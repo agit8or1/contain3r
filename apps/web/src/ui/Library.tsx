@@ -199,7 +199,7 @@ export function Library() {
   }
   return (
     <aside className="left" aria-label="Library" id="left-panel">
-      <div className="tabs" role="tablist" aria-label="Library categories">
+      <div className="tabs cats" role="tablist" aria-label="Library categories">
         {tabs.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} id={`tab-${k}`}>
             {label}

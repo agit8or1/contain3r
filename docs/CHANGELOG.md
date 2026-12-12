@@ -50,6 +50,9 @@ Decisions: ADR 0011–0015. Report: `docs/PHASE3-REPORT.md`.
   floor split, so an edit only re-splits the spaces it touches.
 
 ### Fixed
+- Library categories (Containers, Openings, Walls, Furniture, Outdoor) were cut off in a
+  horizontally scrolling strip with a hidden scrollbar. They are now a wrapping grid, so every
+  category is always visible.
 - Snapped moves no longer leave float residue (e.g. 2.3e-13 mm) in coordinates.
 - 3D picking used stale world matrices for meshes not yet rendered.
 

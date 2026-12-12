@@ -300,6 +300,27 @@ textarea {
   color: var(--text);
   border-bottom-color: var(--accent);
 }
+/* Library categories: a wrapping grid so every category is visible (no hidden scrolling). */
+.tabs.cats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 4px;
+  padding: 8px;
+  overflow: visible;
+}
+.tabs.cats button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 4px;
+  text-align: center;
+}
+.tabs.cats button:hover {
+  color: var(--text);
+}
+.tabs.cats button[aria-selected='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
 .section {
   padding: 12px;
   border-bottom: 1px solid var(--border);
