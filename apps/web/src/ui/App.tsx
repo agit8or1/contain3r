@@ -11,8 +11,9 @@ import {
   selectAll,
   ungroupSelection,
 } from '../actions';
-import { PlanCanvas, View3D } from './Canvases';
-import { EditorContext, PlanContext, useEditor, usePlan, useStore, useUi, type PlanApi } from './hooks';
+import { PlanCanvas } from './Canvases';
+import { View3D } from './View3DPane';
+import { EditorContext, PlanContext, View3DContext, useEditor, usePlan, useStore, useUi, useView3D, type PlanApi, type View3DApi } from './hooks';
 import { PropertiesPanel } from './Inspector';
 import { Library } from './Library';
 import { Modals } from './Modals';
@@ -72,7 +73,12 @@ function isTyping(t: EventTarget | null) {
 function useShortcuts() {
   const ed = useEditor();
   const plan = usePlan();
+  const v3 = useView3D();
   useEffect(() => {
+    const abortAll = () => {
+      plan.current?.abort();
+      v3.current?.ia.abort();
+    };
     const onKey = (e: KeyboardEvent) => {
       if (ed.ui.modal || ed.ui.notice) return;
       const mod = e.ctrlKey || e.metaKey;
@@ -92,14 +98,14 @@ function useShortcuts() {
       const st = ed.store;
       if (mod && k.toLowerCase() === 'z') {
         e.preventDefault();
-        plan.current?.abort();
+        abortAll();
         if (e.shiftKey) st.redo();
         else st.undo();
         return;
       }
       if (mod && k.toLowerCase() === 'y') {
         e.preventDefault();
-        plan.current?.abort();
+        abortAll();
         st.redo();
         return;
       }
@@ -121,18 +127,24 @@ function useShortcuts() {
       }
       if (mod || e.altKey) return;
       if (k === 'Escape') {
-        plan.current?.abort();
+        abortAll();
         plan.current?.clearTransient();
+        v3.current?.ia.clearGhost();
+        if (v3.current?.vp.walking) {
+          v3.current.vp.canvas.dispatchEvent(new CustomEvent('contain3r:walk-off'));
+          return;
+        }
         if (ed.ui.tool.kind !== 'select') ed.setTool({ kind: 'select' });
         else st.setSelection([]);
         return;
       }
-      // 3D view: only view switching and Esc
       if (k === '1') return ed.setUi({ view: '2d' });
       if (k === '2') return ed.setUi({ view: '3d' });
+      if (k === '3') return ed.setUi({ view: 'split' });
       if (k === '?') return ed.setUi({ modal: 'help' });
-      if (ed.ui.view !== '2d') return;
       if (st.inTransaction) return;
+      // plan-only keys (zoom, wall tool, level paging) need the plan; fit works in either view
+      const planOn = ed.ui.view !== '3d';
       const metric = st.doc.units === 'metric';
       const step = e.shiftKey ? (metric ? 100 : 304.8) : metric ? 10 : 25.4;
       switch (k) {
@@ -151,12 +163,13 @@ function useShortcuts() {
           break;
         case 'w':
         case 'W':
-          ed.setTool(ed.ui.tool.kind === 'wall' ? { kind: 'select' } : { kind: 'wall' });
+          if (planOn) ed.setTool(ed.ui.tool.kind === 'wall' ? { kind: 'select' } : { kind: 'wall' });
           break;
         case 'f':
         case 'F':
         case '0':
           plan.current?.fit();
+          v3.current?.vp.fit();
           break;
         case '+':
         case '=':
@@ -195,7 +208,7 @@ function useShortcuts() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ed, plan]);
+  }, [ed, plan, v3]);
 }
 
 function Shell() {
@@ -229,7 +242,20 @@ function Shell() {
       <Library />
       <main className="main" id="main">
         <h1 className="sr-only">Contain3r editor</h1>
-        {ui.view === '2d' ? <PlanCanvas /> : <View3D canvasRef={canvas3d} />}
+        {ui.view === 'split' ? (
+          <div className="split">
+            <div className="split-pane">
+              <PlanCanvas />
+            </div>
+            <div className="split-pane">
+              <View3D canvasRef={canvas3d} />
+            </div>
+          </div>
+        ) : ui.view === '2d' ? (
+          <PlanCanvas />
+        ) : (
+          <View3D canvasRef={canvas3d} />
+        )}
         {ui.toast && (
           <div className="toast" role="status" id="toast">
             {ui.toast}
@@ -254,10 +280,13 @@ function Shell() {
 
 export function App({ editor }: { editor: Editor }) {
   const plan = useRef<PlanApi>({ current: null });
+  const v3 = useRef<View3DApi>({ current: null });
   return (
     <EditorContext.Provider value={editor}>
       <PlanContext.Provider value={plan.current}>
-        <Shell />
+        <View3DContext.Provider value={v3.current}>
+          <Shell />
+        </View3DContext.Provider>
       </PlanContext.Provider>
     </EditorContext.Provider>
   );

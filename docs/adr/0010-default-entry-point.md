@@ -1,6 +1,6 @@
 # ADR 0010 — The root URL stays on the classic studio until the owner reviews Phase 2
 
-- Status: Accepted (Phase 2, 2026-12-12). To be revisited at the Phase 2 review.
+- Status: Superseded by ADR 0011 (2026-12-12, after the owner approved Phase 2).
 - Context: The owner asked to preserve all existing functionality and to review Phase 2 before
   Phase 3. The legacy E2E suite and audit assert that `/` opens the classic studio.
 - Decision:

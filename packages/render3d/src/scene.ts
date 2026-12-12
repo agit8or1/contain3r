@@ -1,0 +1,495 @@
+/**
+ * Instanced 3D scene of a design (no renderer, no DOM: runs in Node for tests).
+ *
+ * - One THREE.Group per level, raised to the level's derived elevation. Inside it, one
+ *   InstancedMesh per element bucket (containers, doors, windows, walls, furniture, decks, flat
+ *   roofs, stair steps), so draw calls grow with levels × buckets, not with the number of items.
+ *   Pitched roofs (rare) get their own mesh.
+ * - A slot table maps each entity to its instances, so picking returns entity ids and updates
+ *   touch only the instances of changed entities. Removal swaps the last instance into the hole.
+ * - Geometry and materials are shared and disposed once; growing a bucket disposes the old mesh.
+ *   The number of GPU geometries is therefore constant under edits.
+ * Units: metres in the scene; plan x → scene x, plan y → scene z, up = scene y.
+ */
+import * as THREE from 'three';
+import { levelElevationsMm, levelHeightsMm, type Design } from '@contain3r/model/v4';
+import { BUCKETS, COLORS, entityParts, type Bucket, type GablePart, type Part } from './parts.js';
+
+export const M = 0.001;
+const INITIAL_CAPACITY = 16;
+
+interface Slot {
+  levelId: string;
+  bucket: Bucket;
+  index: number;
+}
+
+class BucketMesh {
+  mesh: THREE.InstancedMesh;
+  owners: string[] = [];
+  base: number[] = [];
+  constructor(
+    readonly bucket: Bucket,
+    private geo: THREE.BufferGeometry,
+    private mat: THREE.Material,
+    private parent: THREE.Group,
+    capacity = INITIAL_CAPACITY,
+  ) {
+    this.mesh = this.make(capacity);
+  }
+  private make(capacity: number) {
+    const m = new THREE.InstancedMesh(this.geo, this.mat, capacity);
+    m.count = 0;
+    m.name = `bucket:${this.bucket}`;
+    m.userData.bucket = this.bucket;
+    m.castShadow = this.bucket !== 'window';
+    m.receiveShadow = this.bucket !== 'window';
+    m.frustumCulled = false; // a few meshes per level: culling them buys nothing
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.setColorAt(0, new THREE.Color(0xffffff)); // allocate instanceColor
+    this.parent.add(m);
+    return m;
+  }
+  get count() {
+    return this.mesh.count;
+  }
+  private grow() {
+    const old = this.mesh;
+    const next = this.make(old.instanceMatrix.count * 2);
+    next.count = old.count;
+    (next.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
+    (next.instanceColor!.array as Float32Array).set(old.instanceColor!.array as Float32Array);
+    next.instanceMatrix.needsUpdate = true;
+    next.instanceColor!.needsUpdate = true;
+    this.parent.remove(old);
+    old.dispose();
+    this.mesh = next;
+  }
+  add(owner: string, matrix: THREE.Matrix4, base: number, shown: number): number {
+    if (this.mesh.count >= this.mesh.instanceMatrix.count) this.grow();
+    const i = this.mesh.count++;
+    this.owners[i] = owner;
+    this.base[i] = base;
+    this.mesh.setMatrixAt(i, matrix);
+    this.mesh.setColorAt(i, tmpColor.setHex(shown));
+    this.dirty();
+    return i;
+  }
+  /** Remove instance i; returns the owner whose last instance moved into i (if any). */
+  remove(i: number): { owner: string; from: number } | null {
+    const last = this.mesh.count - 1;
+    let moved: { owner: string; from: number } | null = null;
+    if (i !== last) {
+      this.mesh.getMatrixAt(last, tmpMat);
+      this.mesh.setMatrixAt(i, tmpMat);
+      this.mesh.getColorAt(last, tmpColor);
+      this.mesh.setColorAt(i, tmpColor);
+      this.owners[i] = this.owners[last]!;
+      this.base[i] = this.base[last]!;
+      moved = { owner: this.owners[i]!, from: last };
+    }
+    this.owners.length = last;
+    this.base.length = last;
+    this.mesh.count = last;
+    this.dirty();
+    return moved;
+  }
+  color(i: number, hex: number) {
+    this.mesh.setColorAt(i, tmpColor.setHex(hex));
+    this.mesh.instanceColor!.needsUpdate = true;
+  }
+  private dirty() {
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.boundingSphere = null;
+    this.mesh.boundingBox = null;
+  }
+  dispose() {
+    this.parent.remove(this.mesh);
+    this.mesh.dispose();
+  }
+}
+
+const tmpMat = new THREE.Matrix4();
+const tmpColor = new THREE.Color();
+const tmpQ = new THREE.Quaternion();
+const tmpP = new THREE.Vector3();
+const tmpS = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+interface LevelNode {
+  group: THREE.Group;
+  buckets: Map<Bucket, BucketMesh>;
+}
+
+export interface SceneFlags {
+  selection: ReadonlySet<string>;
+  errorIds: ReadonlySet<string>;
+  hover: string | null;
+}
+
+export interface PickHit {
+  id: string;
+  /** world point (metres) */
+  point: THREE.Vector3;
+  levelId: string;
+}
+
+export class DesignScene {
+  /** Add this to a THREE.Scene. */
+  readonly root = new THREE.Group();
+  private levels = new Map<string, LevelNode>();
+  private slots = new Map<string, Slot[]>();
+  private own = new Map<string, THREE.Mesh[]>();
+  private entityLevel = new Map<string, string>();
+  private hostedBy = new Map<string, Set<string>>();
+  private hostOf = new Map<string, string>();
+  private heights = new Map<string, number>();
+  private elevations = new Map<string, number>();
+  private doc: Design | null = null;
+  private flags: SceneFlags = { selection: new Set(), errorIds: new Set(), hover: null };
+  readonly box = new THREE.BoxGeometry(1, 1, 1);
+  private mats = new Map<string, THREE.Material>();
+  lastSyncMs = 0;
+
+  constructor() {
+    this.root.name = 'design';
+  }
+
+  private material(bucket: Bucket | 'gable'): THREE.Material {
+    let m = this.mats.get(bucket);
+    if (m) return m;
+    switch (bucket) {
+      case 'container':
+        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, metalness: 0.25 });
+        break;
+      case 'window':
+        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.7 });
+        break;
+      case 'gable':
+        m = new THREE.MeshStandardMaterial({ color: COLORS.roof, roughness: 0.9, side: THREE.DoubleSide });
+        break;
+      default:
+        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: bucket === 'door' ? 0.7 : 0.85 });
+    }
+    if (this.doubleSided && bucket !== 'gable') m.side = THREE.DoubleSide;
+    m.name = `mat:${bucket}`;
+    this.mats.set(bucket, m);
+    return m;
+  }
+
+  private level(levelId: string): LevelNode {
+    let n = this.levels.get(levelId);
+    if (!n) {
+      const group = new THREE.Group();
+      group.name = `level:${levelId}`;
+      group.userData.levelId = levelId;
+      this.root.add(group);
+      n = { group, buckets: new Map() };
+      this.levels.set(levelId, n);
+    }
+    return n;
+  }
+  private bucket(levelId: string, b: Bucket): BucketMesh {
+    const n = this.level(levelId);
+    let bm = n.buckets.get(b);
+    if (!bm) n.buckets.set(b, (bm = new BucketMesh(b, this.box, this.material(b), n.group)));
+    return bm;
+  }
+
+  /**
+   * Bring the scene in line with the design. `dirty` = changed entity ids (everything when
+   * omitted). Cheap enough to call on every drag preview.
+   */
+  sync(doc: Design, dirty?: Iterable<string>, flags: Partial<SceneFlags> = {}): void {
+    const t0 = performance.now();
+    const prev = this.doc;
+    this.doc = doc;
+    const oldFlags = this.flags;
+    this.flags = { ...this.flags, ...flags };
+    const ids = new Set<string>();
+    // levels: elevations and heights (heights change wall, stair and roof parts)
+    const elev = levelElevationsMm(doc);
+    const hs = levelHeightsMm(doc);
+    const heightChanged = new Set<string>();
+    doc.levels.forEach((l, i) => {
+      this.level(l.id).group.position.y = elev[i]! * M;
+      this.elevations.set(l.id, elev[i]!);
+      if (this.heights.get(l.id) !== hs[i]) heightChanged.add(l.id);
+      this.heights.set(l.id, hs[i]!);
+    });
+    for (const [lid, n] of this.levels)
+      if (!doc.levels.some((l) => l.id === lid)) {
+        for (const b of n.buckets.values()) b.dispose();
+        this.root.remove(n.group);
+        this.levels.delete(lid);
+        this.heights.delete(lid);
+        this.elevations.delete(lid);
+      }
+    if (!dirty || !prev) {
+      for (const id of this.slots.keys()) ids.add(id);
+      for (const id of this.own.keys()) ids.add(id);
+      for (const id in doc.entities) ids.add(id);
+    } else {
+      for (const id of dirty) ids.add(id);
+      if (heightChanged.size)
+        for (const id in doc.entities) {
+          const e = doc.entities[id]!;
+          if ((e.kind === 'wall' || e.kind === 'outdoor') && heightChanged.has(e.levelId)) ids.add(id);
+        }
+    }
+    // openings follow their hosts
+    for (const id of [...ids]) {
+      const hs2 = this.hostedBy.get(id);
+      if (hs2) for (const o of hs2) ids.add(o);
+    }
+    for (const id of ids) this.rebuildEntity(doc, id);
+    // recolour items whose flags changed
+    if (oldFlags !== this.flags) {
+      const re = new Set<string>();
+      if (oldFlags.selection !== this.flags.selection) for (const id of [...oldFlags.selection, ...this.flags.selection]) re.add(id);
+      if (oldFlags.errorIds !== this.flags.errorIds) for (const id of [...oldFlags.errorIds, ...this.flags.errorIds]) re.add(id);
+      if (oldFlags.hover !== this.flags.hover) {
+        if (oldFlags.hover) re.add(oldFlags.hover);
+        if (this.flags.hover) re.add(this.flags.hover);
+      }
+      for (const id of re) if (!ids.has(id)) this.recolor(id);
+    }
+    this.lastSyncMs = performance.now() - t0;
+  }
+
+  /** Update selection / hover / error highlighting only. */
+  setFlags(flags: Partial<SceneFlags>) {
+    if (this.doc) this.sync(this.doc, [], flags);
+    else this.flags = { ...this.flags, ...flags };
+  }
+
+  private shownColor(id: string, base: number): number {
+    if (this.flags.selection.has(id)) return COLORS.selected;
+    if (this.flags.errorIds.has(id)) return COLORS.error;
+    if (this.flags.hover === id) return tmpColor.setHex(base).lerp(WHITE, 0.35).getHex();
+    return base;
+  }
+
+  private recolor(id: string) {
+    for (const s of this.slots.get(id) ?? []) {
+      const bm = this.levels.get(s.levelId)?.buckets.get(s.bucket);
+      if (bm) bm.color(s.index, this.shownColor(id, bm.base[s.index]!));
+    }
+    for (const m of this.own.get(id) ?? []) {
+      const sel = this.flags.selection.has(id);
+      m.material = sel ? this.selectedGable() : this.material('gable');
+    }
+  }
+  private selectedGable() {
+    let m = this.mats.get('gable:sel');
+    if (!m) this.mats.set('gable:sel', (m = new THREE.MeshStandardMaterial({ color: COLORS.selected, roughness: 0.9, side: THREE.DoubleSide })));
+    return m;
+  }
+
+  private removeEntity(id: string) {
+    const slots = this.slots.get(id);
+    if (slots) {
+      // remove highest indices first so swaps never move one of this entity's own slots
+      const sorted = [...slots].sort((a, b) => b.index - a.index);
+      for (const s of sorted) {
+        const bm = this.levels.get(s.levelId)?.buckets.get(s.bucket);
+        if (!bm) continue;
+        const moved = bm.remove(s.index);
+        if (moved && moved.owner !== id) {
+          const os = this.slots.get(moved.owner);
+          const t = os?.find((x) => x.levelId === s.levelId && x.bucket === s.bucket && x.index === moved.from);
+          if (t) t.index = s.index;
+        }
+      }
+      this.slots.delete(id);
+    }
+    const own = this.own.get(id);
+    if (own) {
+      for (const m of own) {
+        m.parent?.remove(m);
+        m.geometry.dispose();
+      }
+      this.own.delete(id);
+    }
+    const h = this.hostOf.get(id);
+    if (h !== undefined) {
+      this.hostedBy.get(h)?.delete(id);
+      this.hostOf.delete(id);
+    }
+    this.entityLevel.delete(id);
+  }
+
+  private rebuildEntity(doc: Design, id: string) {
+    this.removeEntity(id);
+    const e = doc.entities[id];
+    if (!e) return;
+    if (e.kind === 'opening' && e.hostId) {
+      let s = this.hostedBy.get(e.hostId);
+      if (!s) this.hostedBy.set(e.hostId, (s = new Set()));
+      s.add(id);
+      this.hostOf.set(id, e.hostId);
+    }
+    const parts = entityParts(doc, e, this.heights.get(e.levelId) ?? 2896);
+    if (!parts.length) return;
+    this.entityLevel.set(id, e.levelId);
+    const slots: Slot[] = [];
+    for (const p of parts) {
+      if (p.bucket === 'gable') {
+        const m = this.gableMesh(p);
+        m.name = id;
+        m.userData.entityId = id;
+        if (this.flags.selection.has(id)) m.material = this.selectedGable();
+        this.level(e.levelId).group.add(m);
+        const arr = this.own.get(id) ?? [];
+        arr.push(m);
+        this.own.set(id, arr);
+        continue;
+      }
+      const bm = this.bucket(e.levelId, p.bucket);
+      const index = bm.add(id, partMatrix(p, tmpMat), p.color, this.shownColor(id, p.color));
+      slots.push({ levelId: e.levelId, bucket: p.bucket, index });
+    }
+    if (slots.length) this.slots.set(id, slots);
+  }
+
+  private gableMesh(p: GablePart): THREE.Mesh {
+    const L = p.length * M;
+    const S = p.span * M;
+    const shape = new THREE.Shape([new THREE.Vector2(-S / 2, 0), new THREE.Vector2(S / 2, 0), new THREE.Vector2(0, p.rise * M)]);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: L, bevelEnabled: false });
+    geo.translate(0, 0, -L / 2);
+    const m = new THREE.Mesh(geo, this.material('gable'));
+    if (p.alongX) m.rotation.y = Math.PI / 2;
+    m.position.set(p.cx * M, p.y0 * M, p.cz * M);
+    m.castShadow = true;
+    return m;
+  }
+
+  /**
+   * Render (and pick) back faces too. Used with a section cut, so cut boxes show their insides
+   * and a click on a cut box's floor still selects it.
+   */
+  setDoubleSided(on: boolean) {
+    for (const [k, m] of this.mats) if (k !== 'gable' && k !== 'gable:sel') {
+      m.side = on ? THREE.DoubleSide : THREE.FrontSide;
+      m.needsUpdate = true;
+    }
+    this.doubleSided = on;
+  }
+  private doubleSided = false;
+
+  /* ------------------------------------------------------------ queries */
+
+  /** Show or hide levels (level isolation). */
+  setLevelVisible(fn: (levelId: string, index: number) => boolean) {
+    const order = this.doc?.levels.map((l) => l.id) ?? [];
+    for (const [lid, n] of this.levels) n.group.visible = fn(lid, order.indexOf(lid));
+  }
+  isLevelVisible(levelId: string) {
+    return this.levels.get(levelId)?.group.visible ?? false;
+  }
+
+  /** Nearest entity under a ray, on visible levels, skipping points removed by clipping planes. */
+  pick(ray: THREE.Raycaster, clip: readonly THREE.Plane[] = []): PickHit | null {
+    this.root.updateMatrixWorld(true);
+    const targets: THREE.Object3D[] = [];
+    for (const n of this.levels.values()) if (n.group.visible) targets.push(n.group);
+    const hits = ray.intersectObjects(targets, true);
+    for (const h of hits) {
+      if (clip.some((pl) => pl.distanceToPoint(h.point) < 0)) continue;
+      const o = h.object;
+      let id: string | undefined;
+      if ((o as THREE.InstancedMesh).isInstancedMesh && h.instanceId !== undefined) {
+        const lid = o.parent?.userData.levelId as string;
+        id = this.levels.get(lid)?.buckets.get(o.userData.bucket as Bucket)?.owners[h.instanceId];
+      } else id = o.userData.entityId as string | undefined;
+      if (!id) continue;
+      return { id, point: h.point.clone(), levelId: this.entityLevel.get(id)! };
+    }
+    return null;
+  }
+
+  /** World-space bounds of an entity in millimetres (from the GPU instance data), or null. */
+  entityBoxMm(id: string): THREE.Box3 | null {
+    const box = new THREE.Box3();
+    let any = false;
+    const unit = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5));
+    this.root.updateMatrixWorld(true);
+    for (const s of this.slots.get(id) ?? []) {
+      const n = this.levels.get(s.levelId)!;
+      const bm = n.buckets.get(s.bucket)!;
+      bm.mesh.getMatrixAt(s.index, tmpMat);
+      tmpMat.premultiply(n.group.matrixWorld);
+      box.union(unit.clone().applyMatrix4(tmpMat));
+      any = true;
+    }
+    for (const m of this.own.get(id) ?? []) {
+      m.geometry.computeBoundingBox();
+      box.union(m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld));
+      any = true;
+    }
+    if (!any) return null;
+    box.min.multiplyScalar(1 / M);
+    box.max.multiplyScalar(1 / M);
+    return box;
+  }
+
+  /** World bounds (metres) of what is visible, for camera, shadow and section-box limits. */
+  boundsM(): THREE.Box3 {
+    const b = new THREE.Box3();
+    this.root.updateMatrixWorld(true);
+    for (const n of this.levels.values()) {
+      if (!n.group.visible) continue;
+      for (const bm of n.buckets.values()) {
+        if (!bm.count) continue;
+        bm.mesh.computeBoundingBox();
+        if (bm.mesh.boundingBox) b.union(bm.mesh.boundingBox.clone().applyMatrix4(n.group.matrixWorld));
+      }
+      for (const c of n.group.children) if (!(c as THREE.InstancedMesh).isInstancedMesh) b.union(new THREE.Box3().setFromObject(c));
+    }
+    return b;
+  }
+
+  levelElevationMm(levelId: string) {
+    return this.elevations.get(levelId) ?? 0;
+  }
+  levelHeightMm(levelId: string) {
+    return this.heights.get(levelId) ?? 2896;
+  }
+
+  stats() {
+    let meshes = 0;
+    let instances = 0;
+    for (const n of this.levels.values())
+      for (const bm of n.buckets.values())
+        if (bm.count) {
+          meshes++;
+          instances += bm.count;
+        }
+    let own = 0;
+    for (const a of this.own.values()) own += a.length;
+    return { meshes: meshes + own, instances, entities: this.slots.size + this.own.size, levels: this.levels.size };
+  }
+
+  dispose() {
+    for (const n of this.levels.values()) for (const b of n.buckets.values()) b.dispose();
+    for (const a of this.own.values()) for (const m of a) m.geometry.dispose();
+    this.levels.clear();
+    this.slots.clear();
+    this.own.clear();
+    for (const m of this.mats.values()) m.dispose();
+    this.box.dispose();
+  }
+}
+
+const WHITE = new THREE.Color(0xffffff);
+
+export function partMatrix(p: Part, out = new THREE.Matrix4()): THREE.Matrix4 {
+  tmpP.set(p.cx * M, (p.y0 + p.sy / 2) * M, p.cz * M);
+  tmpQ.setFromAxisAngle(UP, p.rotY);
+  tmpS.set(Math.max(p.sx, 1) * M, Math.max(p.sy, 1) * M, Math.max(p.sz, 1) * M);
+  return out.compose(tmpP, tmpQ, tmpS);
+}
+
+export { BUCKETS };

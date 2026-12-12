@@ -49,6 +49,11 @@ export interface ContainerEntity extends EntityBase {
   label?: string;
 }
 
+/**
+ * An opening on a container side or on an interior wall (`hostId` names either). On a wall,
+ * `offsetMm` runs from the wall's first end (x1, y1), and `side` is 'N' (the face to the left of
+ * the direction x1→x2 on screen, +y down) or 'S' (the other face): the face the door swings towards.
+ */
 export interface HostedOpening extends EntityBase {
   kind: 'opening';
   type: OpeningType;
@@ -99,6 +104,8 @@ export interface OutdoorEntity extends EntityBase {
   rot: Rotation;
   widthMm: number;
   depthMm: number;
+  /** Stairs only: number of risers in the flight (default: see stairs.ts). */
+  risers?: number;
 }
 
 /**

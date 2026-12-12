@@ -94,46 +94,81 @@ export function SpacesPanel() {
   const s = useStore();
   const { derived } = useUi();
   const doc = s.doc;
+  const u = doc.units;
+  const rooms = derived.rooms.filter((r) => r.levelId === s.activeLevelId);
   const spaces = derived.spaces.filter((sp) => sp.levelId === s.activeLevelId);
+  const diagonal = derived.diagonalWallIds.filter((id) => doc.entities[id]?.levelId === s.activeLevelId).length;
+  const total = rooms.reduce((a, r) => a + r.areaMm2, 0);
   return (
     <div className="section" id="spaces-pane">
-      <h2>Spaces on {doc.levels.find((l) => l.id === s.activeLevelId)?.name}</h2>
-      {!spaces.length && <p className="fine">No containers on this level yet.</p>}
-      <table className="qty">
+      <h2>Rooms on {doc.levels.find((l) => l.id === s.activeLevelId)?.name}</h2>
+      {!rooms.length && <p className="fine">No containers on this level yet.</p>}
+      <table className="qty" id="rooms-table">
         <thead>
           <tr>
-            <th>Space</th>
+            <th>Room</th>
             <th>Use</th>
-            <th className="n">Gross</th>
-            <th className="n">Net*</th>
+            <th className="n">Net area* / size*</th>
           </tr>
         </thead>
         <tbody>
-          {spaces.map((sp) => (
-            <tr key={sp.key}>
+          {rooms.map((r, i) => (
+            <tr key={r.key} data-room={r.key}>
               <td>
-                <button className="btn ghost small" onClick={() => focusItem(ed, plan.current, sp.containerIds)} title="Select on plan">
-                  {sp.tag.name || `${sp.containerIds.length} box${sp.containerIds.length > 1 ? 'es' : ''}`}
+                <button className="btn ghost small" onClick={() => focusItem(ed, plan.current, r.containerIds)} title="Select the containers of this room">
+                  {r.tag.name || `Room ${i + 1}`}
                 </button>
               </td>
               <td>
-                <select aria-label="Space use" value={sp.tag.use} onChange={(e) => ed.run(setSpaceTag(sp.key, { ...sp.tag, use: e.target.value as SpaceUse }))} className="input">
-                  {SPACE_USES.map((u) => (
-                    <option key={u} value={u}>
-                      {u}
+                <select aria-label={`Use of room ${i + 1}`} value={r.tag.use} onChange={(e) => ed.run(setSpaceTag(r.key, { ...r.tag, use: e.target.value as SpaceUse }))} className="input room-use">
+                  {SPACE_USES.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
                     </option>
                   ))}
                 </select>
               </td>
-              <td className="n">{formatArea(sp.grossAreaMm2, doc.units)}</td>
-              <td className="n">{formatArea(sp.netAreaMm2, doc.units)}</td>
+              <td className="n">
+                <div>{formatArea(r.areaMm2, u)}</div>
+                <div className="room-size" title={r.rectangular ? 'Rectangular room: width × depth' : 'Irregular room: bounding width × depth'}>
+                  {formatLength(r.widthMm, u)} × {formatLength(r.depthMm, u)}
+                  {!r.rectangular && ' (irregular)'}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        {rooms.length > 1 && (
+          <tfoot>
+            <tr>
+              <td colSpan={2}>Total net</td>
+              <td className="n">{formatArea(total, u)}</td>
+            </tr>
+          </tfoot>
+        )}
+      </table>
+      {diagonal > 0 && (
+        <p className="fine warn-text">
+          {diagonal} diagonal wall{diagonal > 1 ? 's do' : ' does'} not split rooms yet. Draw walls horizontal or vertical to split rooms.
+        </p>
+      )}
+      <h3 className="sub">Spaces (gross)</h3>
+      <table className="qty" id="spaces-table">
+        <tbody>
+          {spaces.map((sp) => (
+            <tr key={sp.key}>
+              <td>
+                {sp.containerIds.length} box{sp.containerIds.length > 1 ? 'es' : ''}
+              </td>
+              <td className="n">{formatArea(sp.grossAreaMm2, u)} gross</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="fine">
-        A space is a container, or containers combined by removing a shared wall. Gross = external footprint. *Net uses typical
-        published interior sizes (unverified; varies by manufacturer). Interior walls do not split spaces yet.
+        A space is a container, or containers combined by removing a shared wall. Horizontal and vertical interior walls split spaces into rooms;
+        doors do not join rooms. *Net areas and sizes are measured inside the container walls using typical published interior sizes (unverified;
+        varies by manufacturer) and exclude interior wall thickness. Wall ends within 100 mm of another wall or a container's inner face are treated as closed.
       </p>
     </div>
   );

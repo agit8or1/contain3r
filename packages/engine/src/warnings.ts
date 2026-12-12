@@ -2,11 +2,11 @@
  * Design checks shown to the user. Geometric screening only: none of these is an engineering
  * or code approval, and "no warnings" means only that these checks found nothing.
  */
-import { brokenJoins, collisions, supportCheck, type SpatialIndex } from '@contain3r/geometry';
-import { containerLabel, type Design } from '@contain3r/model/v4';
+import { TOUCH_TOL, brokenJoins, collisions, openingHost, openingPlacement, supportCheck, type SpatialIndex } from '@contain3r/geometry';
+import { OPENING_DEFS, containerLabel, type Design } from '@contain3r/model/v4';
 
 export interface DesignWarning {
-  code: 'overlap' | 'unsupported' | 'bearing' | 'join-broken' | 'wall-removal';
+  code: 'overlap' | 'unsupported' | 'bearing' | 'join-broken' | 'wall-removal' | 'opening-blocked';
   severity: 'error' | 'warning' | 'info';
   levelId: string;
   ids: string[];
@@ -37,6 +37,34 @@ export function designWarnings(d: Design, index: SpatialIndex): DesignWarning[] 
     const j = d.entities[id]!;
     if (j.kind === 'join' && j.status === 'preliminary-engineering')
       out.push({ code: 'wall-removal', severity: 'info', levelId: j.levelId, ids: [j.id, j.a, j.b], message: `Wall removal between ${name(j.a)} and ${name(j.b)} — preliminary. A licensed engineer must design the opening.`, engineering: true });
+  }
+  out.push(...blockedOpenings(d, index, name, lvlName));
+  return out;
+}
+
+/**
+ * Doors and windows on a container side that another container on the same level touches: the
+ * opening is blocked (or, between combined boxes, it lands in the removed wall).
+ */
+function blockedOpenings(d: Design, index: SpatialIndex, name: (id: string) => string, lvlName: Map<string, string>): DesignWarning[] {
+  const out: DesignWarning[] = [];
+  for (const id in d.entities) {
+    const o = d.entities[id]!;
+    if (o.kind !== 'opening' || o.hostId === null) continue;
+    const host = openingHost(d, o);
+    if (host?.kind !== 'container') continue;
+    const p = openingPlacement(o, host);
+    if (!p) continue;
+    // a point just outside the opening's middle, and its two jambs
+    const probe = (t: number) => ({ x: p.a.x + (p.b.x - p.a.x) * t + p.normal.x * (TOUCH_TOL + 1), y: p.a.y + (p.b.y - p.a.y) * t + p.normal.y * (TOUCH_TOL + 1) });
+    const pts = [probe(0.5), probe(0.1), probe(0.9)];
+    const q = { minX: Math.min(...pts.map((x) => x.x)) - 1, minY: Math.min(...pts.map((x) => x.y)) - 1, maxX: Math.max(...pts.map((x) => x.x)) + 1, maxY: Math.max(...pts.map((x) => x.y)) + 1 };
+    for (const it of index.search(o.levelId, q)) {
+      if (it.kind !== 'container' || it.id === host.id) continue;
+      if (!pts.some((x) => x.x > it.minX && x.x < it.maxX && x.y > it.minY && x.y < it.maxY)) continue;
+      out.push({ code: 'opening-blocked', severity: 'warning', levelId: o.levelId, ids: [id, host.id, it.id], message: `A ${OPENING_DEFS[o.type].kind} on ${name(host.id)} (${lvlName.get(o.levelId)}) faces ${name(it.id)}, which touches that wall. Move the opening or the container.`, engineering: false });
+      break;
+    }
   }
   return out;
 }

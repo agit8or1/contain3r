@@ -15,6 +15,7 @@ import {
   OUTDOOR_DEFS,
   containerDims,
   containerLabel,
+  formatArea,
   formatFtIn,
   formatLength,
   furnitureDims,
@@ -29,12 +30,14 @@ import {
 import {
   boxRect,
   containerRect,
+  openingHost,
   openingPlacement,
   sharedFace,
   type IndexItem,
   type Pt,
   type Rect,
   type SnapGuide,
+  type Room,
   type Space,
   type SpatialIndex,
 } from '@contain3r/geometry';
@@ -61,6 +64,8 @@ export interface RenderState {
   /** ids being dragged (enables the cached static layer) */
   dragIds: ReadonlySet<string> | null;
   spaces: readonly Space[] | null;
+  /** rooms (spaces split by interior walls): labelled with use, net area and size */
+  rooms?: readonly Room[] | null;
   showGrid: boolean;
   showDimensions: boolean;
   units: 'imperial' | 'metric';
@@ -138,7 +143,8 @@ export class PlanRenderer {
     const items = this.visible(s, s.levelId);
     const list = exclude ? items.filter((it) => !exclude.has(it.id) && !this.hostIn(s, it.id, exclude)) : items;
     this.drawEntities(ctx, s, list);
-    if (s.spaces) this.drawSpaceLabels(ctx, s);
+    if (s.rooms) this.drawRoomLabels(ctx, s);
+    else if (s.spaces) this.drawSpaceLabels(ctx, s);
   }
 
   private paintStatic(s: RenderState, exclude: ReadonlySet<string>) {
@@ -473,8 +479,7 @@ export class PlanRenderer {
   }
 
   private drawOpening(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OpeningEntity) {
-    const host = o.hostId ? s.doc.entities[o.hostId] : undefined;
-    const p = openingPlacement(o, host?.kind === 'container' ? host : undefined);
+    const p = openingPlacement(o, openingHost(s.doc, o));
     if (!p) return;
     const def = OPENING_DEFS[o.type];
     const k = this.view.scale;
@@ -493,7 +498,8 @@ export class PlanRenderer {
     ctx.strokeStyle = sel ? this.theme.selection : s.hover === o.id ? this.theme.hover : def.kind === 'door' ? this.theme.door : this.theme.window;
     ctx.stroke();
     if (def.kind === 'door' && p.widthMm * k > 12) {
-      const n = { x: -p.normal.x, y: -p.normal.y }; // inward
+      // into the container; on an interior wall, towards the face the user chose
+      const n = openingHost(s.doc, o)?.kind === 'wall' ? p.normal : { x: -p.normal.x, y: -p.normal.y };
       ctx.beginPath();
       if (o.type === 'slidingDoor') {
         // two overlapping panels just inside the wall
@@ -527,6 +533,31 @@ export class PlanRenderer {
       ctx.strokeStyle = sel ? this.theme.selection : this.theme.door;
       ctx.stroke();
       ctx.setLineDash([]);
+    }
+  }
+
+  private drawRoomLabels(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState) {
+    const k = this.view.scale;
+    if (k * 2438 < 40) return;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = this.theme.spaceLabel;
+    for (const r of s.rooms ?? []) {
+      if (r.levelId !== s.levelId) continue;
+      const w = r.widthMm * k;
+      const h = r.depthMm * k;
+      if (w < 46 || h < 22) continue;
+      const lines: string[] = [];
+      if (r.tag.name || r.tag.use !== 'unassigned') lines.push(r.tag.name || r.tag.use[0]!.toUpperCase() + r.tag.use.slice(1));
+      lines.push(formatArea(r.areaMm2, s.units));
+      if (r.rectangular && w > 110 && h > 34) lines.push(`${formatLength(r.widthMm, s.units)} × ${formatLength(r.depthMm, s.units)}`);
+      const p = toScreen(this.view, r.labelAt.x, r.labelAt.y);
+      const lh = 13;
+      const y0 = p.y + 15 - ((lines.length - 1) * lh) / 2;
+      lines.forEach((t, i) => {
+        ctx.font = i === 0 && lines.length === 3 ? '600 11px Inter, system-ui, sans-serif' : '500 10px Inter, system-ui, sans-serif';
+        ctx.fillText(t, p.x, y0 + i * lh, Math.max(40, w - 8));
+      });
     }
   }
 

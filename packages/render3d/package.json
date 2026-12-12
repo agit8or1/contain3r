@@ -1,0 +1,9 @@
+{
+  "name": "@contain3r/render3d",
+  "version": "0.3.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

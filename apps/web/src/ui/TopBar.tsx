@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { renameDesign } from '@contain3r/editor-core';
-import { exportPdfAction, exportPng, openFile, saveFile } from '../actions';
+import { exportPdfAction, exportPng, exportSvgAction, openFile, saveFile } from '../actions';
 import { Icon } from './Icons';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
 
@@ -94,7 +94,8 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
             {item('Save to file', 'save', () => saveFile(ed), 'Ctrl+S', 'menu-save-file')}
             <hr />
             {item('Export image (PNG)', 'image', () => void exportPng(ed, plan.current, canvas3d()), undefined, 'menu-export-png')}
-            {item('Export drawing set (PDF)', 'file', () => void exportPdfAction(ed), undefined, 'menu-export-pdf')}
+            {item('Export plan sheet (SVG, to scale)', 'image', () => exportSvgAction(ed), undefined, 'menu-export-svg')}
+            {item('Export drawing set (PDF, to scale)', 'file', () => void exportPdfAction(ed), undefined, 'menu-export-pdf')}
             <hr />
             {item(dark ? 'Light theme' : 'Dark theme', dark ? 'sun' : 'moon', () => ed.setSettings({ theme: dark ? 'light' : 'dark' }), undefined, 'menu-theme')}
             {item('Keyboard shortcuts and help', 'help', () => ed.setUi({ modal: 'help' }), '?', 'menu-help')}
@@ -129,6 +130,9 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
         </button>
         <button aria-pressed={ui.view === '3d'} onClick={() => ed.setUi({ view: '3d' })} id="view-3d">
           3D<span className="lbl"> View</span>
+        </button>
+        <button aria-pressed={ui.view === 'split'} onClick={() => ed.setUi({ view: 'split' })} id="view-split" className="desktop-only" title="2D plan and 3D view side by side (3)">
+          Split
         </button>
       </div>
       <button className="btn ghost icon desktop-only" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => ed.setSettings({ theme: dark ? 'light' : 'dark' })} id="btn-theme">

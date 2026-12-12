@@ -211,7 +211,7 @@ Phase 1 engineering decisions: npm workspaces instead of npm
 apps/web/src            React UI shell, Editor controller, plan interaction, 3D preview, exports
   editor.ts             owns store + spatial index + takeoff + autosave; exposes a UI snapshot
   plan/interaction.ts   pointer gestures (select, move+snap, marquee, openings, wall ends, pan/pinch/zoom, place, draw walls)
-  view3d/Preview3D.ts   read-only three.js scene, incremental by entity id, explicit dispose
+  view3d/               (Phase 3: interactive 3D editor, see §13a; the Phase 2 Preview3D was replaced)
   export.ts             PNG, PDF drawing set (plan per level, 3D, quantities, placeholder allowances)
 apps/web/dist           committed build output (npm run build:web), opens from file://
 packages/model/src/v4   design schema v4, units/parsing, ISO 668 specs, catalog, legacy importer, file detection
@@ -226,6 +226,23 @@ Data flow: command → `EditorStore` (Immer patches) → `ChangeEvent{dirty ids}
 takeoff recomputes only changed entities) → autosave (debounced) → UI snapshot and canvas
 redraw. The visual editor never computes quantities. Quantities come only from the engine,
 fed by the change stream, so any design change can trigger recalculation (requirements 7 and 8).
+
+## 13a. Phase 3 additions (2026-12-12)
+
+```
+packages/render3d       DOM-free three.js scene: entityParts (2D-consistent boxes), DesignScene
+                        (InstancedMesh per bucket per level, incremental sync, picking), structure overlay
+packages/geometry       + rooms.ts (rooms from spaces and interior walls), snapWallPoint, polar
+packages/render2d       + drawing.ts (vector plan sheets → SVG; jsPDF in the app)
+apps/web/src/view3d     Viewport3D (renderer, camera, orbit/walk, section, levels, gizmo, ghost),
+                        interaction3d (select, drag with snapping, gizmo, placement)
+apps/web/src/placement.ts  shared placement/snap rules for 2D and 3D
+```
+
+Both views edit through the same `EditorStore` commands (begin/preview/commit). The 3D scene
+follows the same change stream as the spatial index, so 2D, 3D, the inspector, undo and the
+takeoff cannot diverge. Rooms and the structure overlay are derived data, recomputed after
+committed changes. Decisions: ADR 0011–0015.
 
 ## 14. Repository layout (target; Phase 1 created `packages/model`, `legacy/` and `tests/`)
 

@@ -18,7 +18,8 @@ import {
 } from '@contain3r/editor-core';
 import type { Editor } from './editor';
 import type { PlanInteraction } from './plan/interaction';
-import { download, exportPdf, renderPlanImage, safeFileName } from './export';
+import { download, exportPdf, planSheets, renderPlanImage, safeFileName } from './export';
+import { sheetToSvg } from '@contain3r/render2d';
 
 export function selected(ed: Editor): string[] {
   return [...ed.store.selection];
@@ -130,12 +131,21 @@ export async function exportPng(ed: Editor, plan: PlanInteraction | null, canvas
 export async function exportPdfAction(ed: Editor) {
   ed.toast('Preparing PDF…');
   try {
-    const blob = await exportPdf(ed.store.doc, ed.index, ed.derived.takeoff, ed.derived.spaces, ed.derived.elevationsMm);
+    const blob = await exportPdf(ed.store.doc, ed.derived.takeoff, ed.derived.rooms);
     download(`${safeFileName(ed.store.doc.name)}.pdf`, blob);
     ed.toast('PDF downloaded');
   } catch (e) {
     ed.setUi({ notice: { title: 'PDF export failed', body: (e as Error).message, tone: 'bad' } });
   }
+}
+
+/** The active level's plan as a scaled vector sheet (SVG, paper millimetres). */
+export function exportSvgAction(ed: Editor) {
+  const d = ed.store.doc;
+  const i = Math.max(0, d.levels.findIndex((l) => l.id === ed.store.activeLevelId));
+  const s = planSheets(d, ed.derived.rooms, new Date().toISOString().slice(0, 10))[i]!;
+  download(`${safeFileName(d.name)}-${safeFileName(d.levels[i]!.name)}-plan.svg`, new Blob([sheetToSvg(s)], { type: 'image/svg+xml' }));
+  ed.toast(`Plan sheet downloaded (scale ${s.scale.label})`);
 }
 
 /** Bring an item into view and select it. */

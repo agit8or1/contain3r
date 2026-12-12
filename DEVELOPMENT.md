@@ -1,22 +1,22 @@
 # Development Guide
 
-## Current state (Phase 2)
+## Current state (Phase 3)
 
 Two editors ship side by side:
 
-- **Phase 2 editor** — `apps/web` (React + TypeScript) on the framework-free packages
-  `model/v4`, `geometry`, `editor-core`, `engine`, `render2d`. Built with
-  `npm run build:web` into `apps/web/dist/` (committed; opens from file://). URL:
-  `http://localhost:8080/apps/web/dist/index.html`.
-- **Classic studio** — the stabilised legacy app in `legacy/` (`index.html`, `app.js`,
-  `app.css`, `vendor/`). The root URL still opens it (ADR 0010). Its calculations come from `packages/model`, which is
+- **Editor (default)** — `apps/web` (React + TypeScript) on the framework-free packages
+  `model/v4`, `geometry`, `editor-core`, `engine`, `render2d` and `render3d`. Built with
+  `npm run build:web` into `apps/web/dist/` (committed; opens from file://). The root URL
+  redirects to it (ADR 0011): `http://localhost:8080/`.
+- **Classic studio** — the original Oasis-derived app in `legacy/` (`index.html`, `app.js`,
+  `app.css`, `vendor/`), at `http://localhost:8080/legacy/`. Its calculations come from `packages/model`, which is
 built into `legacy/vendor/contain3r-model.js`. The built bundle is committed, so
 the app still runs with no build step.
 
 ### Run the app
 
 ```bash
-python3 -m http.server 8080        # http://localhost:8080/ redirects to legacy/
+python3 -m http.server 8080        # http://localhost:8080/ opens the editor; /legacy/ the classic studio
 npm run serve                      # same, with security headers (tests/support/serve.mjs)
 ```
 
@@ -57,6 +57,11 @@ export LD_LIBRARY_PATH=~/chromium-libs/usr/lib/x86_64-linux-gnu
 ```
 
 Package names are for Debian 13. Adjust them for other distributions.
+
+**Vitest on Node 20.** Vitest's reporter calls `Map.groupBy` (Node 21+). On Node 20 a failing
+test crashes the reporter before it prints. Use Node 22 (Active LTS), or locally preload a
+two-line polyfill (`Map.groupBy`/`Object.groupBy`) with `NODE_OPTIONS=--require <file>`.
+Do not commit the polyfill; CI uses Node 22.
 
 ## Target toolchain
 

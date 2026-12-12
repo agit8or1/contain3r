@@ -5,9 +5,10 @@
 import * as z from 'zod/mini';
 import { ALLOWANCE_KEYS, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, WALL_DEFS } from './catalog.js';
-import { clampOffset, normaliseRotation, sideLengthMm } from './dims.js';
+import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
+import { RISER_LIMITS } from './stairs.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -106,6 +107,7 @@ const SCHEMAS = {
     rot,
     widthMm: size,
     depthMm: size,
+    risers: z.optional(z.int().check(z.gte(RISER_LIMITS[0]), z.lte(RISER_LIMITS[1]))),
   }),
   join: z.object({
     ...base,
@@ -266,12 +268,13 @@ export function validateDesign(input: unknown): ValidateResult {
     const path = `entities.${key}`;
     if (e.kind === 'opening' && e.hostId !== null) {
       const host = entities[e.hostId];
-      if (!host || host.kind !== 'container' || host.levelId !== e.levelId) {
-        warn(path, 'removed: opening refers to a container that does not exist on its level');
+      if (!host || (host.kind !== 'container' && host.kind !== 'wall') || host.levelId !== e.levelId) {
+        warn(path, 'removed: opening refers to a container or wall that does not exist on its level');
         delete entities[key];
         continue;
       }
-      const len = sideLengthMm(host, e.side);
+      if (host.kind === 'wall' && (e.side === 'E' || e.side === 'W')) e.side = e.side === 'E' ? 'N' : 'S';
+      const len = hostSideLengthMm(host, e.side);
       const off = clampOffset(e.offsetMm, len, e.widthMm);
       if (e.widthMm > len) warn(path, 'opening is wider than its wall');
       else if (Math.abs(off - e.offsetMm) > 1e-6) warn(path, 'opening moved onto its wall');

@@ -4,20 +4,30 @@ The project rule is *"Test all calculations."* No calculation ships without
 tests, whether it is geometry, a quantity, a price roll-up, a code check or a
 schedule.
 
-## 1. Current state (Phase 2, 2026-12-12)
+## 1. Current state (Phase 3, 2026-12-12)
 
 | Suite | Command | Result |
 |---|---|---|
-| Unit and property tests, all `packages/*` and `tests/unit` | `npm test` (`npx vitest run --coverage`) | **222 tests**; 95.6% lines and 86.0% branches (gate: 90/85) |
-| E2E, Phase 2 editor (`tests/e2e/editor.spec.ts`) | `npm run e2e` | **30 pass**, every major feature, offline, no console errors |
-| E2E, classic studio (`tests/e2e/features.spec.ts`) | `npm run e2e` | 32 pass. 6 `fixme`: 5 done in the new editor (not back-ported), 1 Phase 3 |
-| Performance, 16/32/48/100 (+250/1000) containers | `npm run perf` | 6 pass; budgets asserted; results in `docs/perf/` |
-| Screenshots of the new editor | `npm run screenshots` | `docs/screenshots/phase2/` |
-| Audit harness, classic studio | `npm run audit` | **26 pass, 0 fail** (unchanged from Phase 1) |
+| Unit and property tests, all `packages/*` and `tests/unit` | `npm test` (`npx vitest run --coverage`) | **259 tests**; 94.2% lines and 86.2% branches (gate: 90/85) |
+| E2E, editor (`editor.spec.ts`) | `npm run e2e` | **32 pass**, including the root redirect (ADR 0011) and SVG/PDF sheet exports |
+| E2E, 3D editor (`view3d.spec.ts`) | `npm run e2e` | **12 pass**: selection sync, drag + snap, gizmo, shortcuts, library drop, levels, split view, section box, structure overlay, walk mode |
+| E2E, architecture (`architecture.spec.ts`) | `npm run e2e` | **5 pass**: rooms split by walls, polar walls, doors on interior walls, stairs, move-by |
+| E2E, classic studio at `/legacy/` (`features.spec.ts`) | `npm run e2e` | 32 pass, 6 `fixme` (unchanged) |
+| Performance, 16/32/48/100 (+250/500/1000) containers, 2D and 3D | `npm run perf` | 7 pass; results in `docs/perf/` |
+| Screenshots | `npm run screenshots` | `docs/screenshots/phase2/` (record) and `docs/screenshots/phase3/` |
+| Audit harness, classic studio | `npm run audit` | **27 pass, 0 fail, 6 info** (unchanged) |
 | Lint, types, bundle freshness | `npm run lint`, `npm run typecheck`, `npm run check:bundle`, `npm run check:web` | clean |
 
-Unit tests per package: model 141 (57 for v4), geometry 19, editor-core 41, engine 8,
-render2d 8, layout fixtures 5. Property suites run 10,000 cases by default (`PROP_RUNS`
+**Other browsers** (`E2E_ALL_BROWSERS=1`). Firefox on the development VM: 63 pass, 18 fail.
+17 failures need WebGL, which headless Firefox on that VM does not provide, even with Mesa
+and forced preferences; the classic studio's 3D tests fail the same way. The 18th is the phone
+drawer test, which fails identically on Phase 2 (Playwright does not support `isMobile` in
+Firefox). WebKit could not be launched there (it needs GStreamer and other system libraries).
+CI currently installs only Chromium. The recommended next step is a CI job with
+`npx playwright install --with-deps firefox webkit` and `E2E_ALL_BROWSERS=1`; it is not added yet.
+
+Unit tests per package (Phase 2 baseline): model 141 (57 for v4), geometry 19, editor-core 41, engine 8,
+render2d 8, layout fixtures 5. Phase 3 added render3d 11, rooms 9, Phase 3 commands and snapping 10, drawing sheets 7. Property suites run 10,000 cases by default (`PROP_RUNS`
 overrides): undo/redo round-trips, incremental takeoff = full takeoff, geometry symmetry and
 invariance, length parsing/formatting round-trips.
 

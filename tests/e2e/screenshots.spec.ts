@@ -41,7 +41,9 @@ const selectFirst = (page: any, kind: string, level = 0) =>
     [kind, level],
   );
 
+// The Phase 2 set is a historical record: regenerate it only with SCREENSHOTS_PHASE2=1.
 test('editor screenshots', async ({ page, browser }) => {
+  test.skip(!process.env.SCREENSHOTS_PHASE2, 'Phase 2 record (set SCREENSHOTS_PHASE2=1 to regenerate)');
   await boot(page);
   await page.screenshot({ path: shot('01-start-empty') });
 
@@ -144,4 +146,58 @@ test('editor screenshots', async ({ page, browser }) => {
   await m.waitForTimeout(300);
   await m.screenshot({ path: shot('16-phone-library-drawer') });
   await ctx.close();
+});
+
+/** Phase 3 screenshots (docs/screenshots/phase3/); the Phase 2 set above is kept as a record. */
+const OUT3 = resolve(process.cwd(), 'docs/screenshots/phase3');
+mkdirSync(OUT3, { recursive: true });
+const shot3 = (name: string) => resolve(OUT3, `${name}.png`);
+
+test('phase 3 screenshots', async ({ page }) => {
+  await boot(page);
+  await load(page, largeHome(16, { name: 'Riverside residence (16 containers)' }));
+  // split view with a selection shown in both views and the gizmo
+  await selectFirst(page, 'container');
+  await page.click('#view-split');
+  await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: shot3('01-split-view-selection-gizmo') });
+  // structure overlay, upper levels only up to the active one
+  await page.click('#view-3d');
+  await page.click('#btn-structure');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: shot3('02-structure-overlay') });
+  await page.click('#btn-structure');
+  // section box
+  await page.click('#btn-section');
+  await page.locator('#section-top').fill('4');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: shot3('03-section-box') });
+  await page.click('#btn-section');
+  await page.click('#view-2d');
+  // rooms split by interior walls, with net areas and sizes
+  await page.evaluate(() => {
+    const { editor, plan } = (window as any).__contain3r;
+    editor.store.setActiveLevel(editor.store.doc.levels[0].id);
+    editor.store.setSelection([]);
+    plan.fit();
+  });
+  await page.click('#rtab-spaces');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: shot3('04-rooms-net-areas') });
+  // stair properties
+  await page.evaluate(() => {
+    const { editor } = (window as any).__contain3r;
+    const L = editor.store.doc.levels[0].id;
+    editor.store.execute({ label: 'stairs', select: ['S'], recipe: (d: any) => void (d.entities.S = { id: 'S', levelId: L, kind: 'outdoor', type: 'stairs', cx: -3000, cy: -5000, rot: 0, widthMm: 914.4, depthMm: 3657.6 }) });
+  });
+  await page.click('#rtab-props');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: shot3('05-stair-risers') });
+  // 1,000 containers in 3D
+  await load(page, largeHome(1000, { name: 'Campus (1,000 containers)' }));
+  await page.click('#view-3d');
+  await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 4000, null, { timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: shot3('06-1000-containers-3d') });
 });

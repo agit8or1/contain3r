@@ -41,12 +41,14 @@ container layouts and multiple stories.
 - Phases 0 and 1 are complete. Owner decisions are in docs/adr/0001-0003 (Python/FastAPI backend;
   legacy prices kept as editable "unsourced placeholder allowances"; rebrand with Oasis
   attribution). Licensed cost data is deferred to Phase 6.
-- Phase 2 (editor core) is implemented locally on branch phase-2-editor-core and is
-  **awaiting owner review. Do not start Phase 3 until the owner approves.** Do not push, open PRs
-  or publish tags without approval. Report: docs/PHASE2-REPORT.md. Decisions: docs/adr/0006-0010.
-- New editor: apps/web (React) on packages model/v4, geometry, editor-core, engine and render2d.
-  Build with `npm run build:web` and commit apps/web/dist (it opens from file://).
-- Classic studio: legacy/ (unchanged; the root index.html still redirects to it, ADR 0010).
+- Phase 2 (editor core) was approved by the owner on 2026-12-12 (local tag `phase-2-complete`).
+- Phase 3 (advanced 3D designer) is approved and in progress on branch `phase-3-3d-editor`
+  (checkpoint `checkpoint/pre-phase-3-20261212`). Report: docs/PHASE3-REPORT.md. Decisions:
+  docs/adr/0011-0015. Do not push, open PRs or publish tags without approval.
+- New editor (the default; the root index.html redirects to it, ADR 0011): apps/web (React) on
+  packages model/v4, geometry, editor-core, engine, render2d and render3d. Build with
+  `npm run build:web` and commit apps/web/dist (it opens from file://).
+- Classic studio: legacy/ (the original Oasis-derived editor, unchanged), served at /legacy/.
   Its calculations come from packages/model, bundled to legacy/vendor/contain3r-model.js
   (`npm run build:model`, commit the result).
 - `npm run ci` = lint + typecheck + unit tests + bundle checks + E2E + perf + audit.
@@ -61,7 +63,7 @@ container layouts and multiple stories.
 - SUPPLIER-INTEGRATIONS.md — price provenance, verification status, adapters
 - BUILDING-CODES.md — rule schema, FL/Jacksonville scope, automation levels
 - docs/AUDIT-PHASE1.md — legacy app audit with evidence
-- docs/PHASE2-REPORT.md, docs/perf/, docs/screenshots/phase2/ — Phase 2 results
+- docs/PHASE2-REPORT.md, docs/PHASE3-REPORT.md, docs/perf/, docs/screenshots/ — phase results
 - docs/CHANGELOG.md, docs/adr/ — change history and decision records
 - docs/THIRD-PARTY.md — vendored components and licences
 
@@ -69,7 +71,7 @@ container layouts and multiple stories.
 - Read the relevant doc above before changing an area; update it
   (and docs/CHANGELOG.md) with any major change.
 - Run `npm run audit` (see TESTING.md) before and after changes to the
-  legacy app; never reduce the passing count (26/26 at end of Phase 1).
+  legacy app; never reduce the passing count (27 pass / 0 fail at the start of Phase 3).
 - All HTML goes through the `html` tag / `setHtml` from packages/model;
   never assign innerHTML directly (eslint no-unsanitized enforces it).
 - Price display: only with a price observation record carrying

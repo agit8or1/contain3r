@@ -13,6 +13,8 @@ export interface IndexItem extends Rect {
   levelId: string;
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 export class SpatialIndex {
   private trees = new Map<string, RBush<IndexItem>>();
   private items = new Map<string, IndexItem>();
@@ -73,6 +75,11 @@ export class SpatialIndex {
       this.items.set(id, it);
       this.tree(e.levelId).insert(it);
     }
+  }
+
+  /** Ids of the openings hosted on a container or wall. */
+  hostedOn(id: string): ReadonlySet<string> {
+    return this.hosted.get(id) ?? NONE;
   }
 
   get(id: string): IndexItem | undefined {

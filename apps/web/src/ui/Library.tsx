@@ -17,13 +17,14 @@ import {
 } from '@contain3r/model/v4';
 import { makeContainer, makeFreeOpening, makeFurniture, makeOutdoor, makeWall } from '@contain3r/editor-core';
 import { Icon } from './Icons';
-import { useEditor, usePlan, useStore, useUi } from './hooks';
+import { useEditor, usePlan, useStore, useUi, useView3D } from './hooks';
 
 type Tab = 'containers' | 'openings' | 'walls' | 'furniture' | 'outdoor';
 
 function PaletteItem({ make, label, sub, color, id }: { make: () => Entity; label: string; sub?: string; color?: string; id: string }) {
   const ed = useEditor();
   const plan = usePlan();
+  const v3 = useView3D();
   const { ui } = useUi();
   const active = ui.tool.kind === 'place' && ui.tool.template.kind === make().kind && (ui.tool.template as { type?: string; spec?: string }).type === (make() as { type?: string }).type && (ui.tool.template as { spec?: string }).spec === (make() as { spec?: string }).spec;
   const onPointerDown = (e: React.PointerEvent) => {
@@ -36,16 +37,21 @@ function PaletteItem({ make, label, sub, color, id }: { make: () => Entity; labe
     ed.setTool({ kind: 'place', template: tpl, viaDrag: true });
     const move = (ev: PointerEvent) => {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 4) moved = true;
-      if (moved) plan.current?.dragOver(ev.clientX, ev.clientY);
+      if (moved) {
+        plan.current?.dragOver(ev.clientX, ev.clientY);
+        v3.current?.ia.dragOver(ev.clientX, ev.clientY);
+      }
     };
     const up = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
       if (moved) {
-        if (!plan.current?.dropAt(ev.clientX, ev.clientY, ev.shiftKey)) {
+        const placed = !!plan.current?.dropAt(ev.clientX, ev.clientY, ev.shiftKey) || !!v3.current?.ia.dropAt(ev.clientX, ev.clientY, ev.shiftKey);
+        if (!placed) {
           ed.setTool({ kind: 'select' });
           plan.current?.clearTransient();
+          v3.current?.ia.clearGhost();
         }
       } else {
         ed.setTool({ kind: 'place', template: tpl, viaDrag: false });
@@ -59,10 +65,13 @@ function PaletteItem({ make, label, sub, color, id }: { make: () => Entity; labe
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
     const p = plan.current;
-    if (!p) return;
+    const c3 = v3.current;
+    const canvas = p?.canvas ?? c3?.vp.canvas;
+    if (!canvas) return;
     ed.setTool({ kind: 'place', template: make(), viaDrag: false });
-    const r = p.canvas.getBoundingClientRect();
-    p.dropAt(r.left + r.width / 2, r.top + r.height / 2, false);
+    const r = canvas.getBoundingClientRect();
+    if (p) p.dropAt(r.left + r.width / 2, r.top + r.height / 2, false);
+    else c3?.ia.dropAt(r.left + r.width / 2, r.top + r.height / 2, false);
   };
   return (
     <button type="button" className="pal-item" aria-pressed={active} onPointerDown={onPointerDown} onKeyDown={onKeyDown} id={id} title="Drag onto the plan, or click then click the plan. Enter adds at the centre.">

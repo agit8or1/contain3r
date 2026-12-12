@@ -118,8 +118,19 @@ export interface OpeningPlacement {
   hostId: string | null;
 }
 
-/** Where an opening sits in the plan. Returns null for a hosted opening whose host is missing. */
-export function openingPlacement(o: OpeningEntity, host: ContainerEntity | undefined): OpeningPlacement | null {
+/** The container or interior wall an opening is hosted on (undefined for free or dangling openings). */
+export function openingHost(d: Pick<Design, 'entities'>, o: OpeningEntity): ContainerEntity | WallEntity | undefined {
+  if (o.hostId === null) return undefined;
+  const h = d.entities[o.hostId];
+  return h?.kind === 'container' || h?.kind === 'wall' ? h : undefined;
+}
+
+/**
+ * Where an opening sits in the plan. Returns null for a hosted opening whose host is missing.
+ * On a container the normal points out of the box; on a wall it points to the opening's `side`
+ * face ('N' = left of x1→x2 on screen), the face the door swings towards.
+ */
+export function openingPlacement(o: OpeningEntity, host: ContainerEntity | WallEntity | undefined): OpeningPlacement | null {
   if (o.hostId === null) {
     const d = rotateQ(1, 0, o.rot);
     const n = rotateQ(0, -1, o.rot);
@@ -136,6 +147,15 @@ export function openingPlacement(o: OpeningEntity, host: ContainerEntity | undef
     };
   }
   if (!host) return null;
+  if (host.kind === 'wall') {
+    const len = Math.hypot(host.x2 - host.x1, host.y2 - host.y1) || 1;
+    const dir = { x: (host.x2 - host.x1) / len, y: (host.y2 - host.y1) / len };
+    const sgn = o.side === 'S' || o.side === 'W' ? -1 : 1;
+    const normal = { x: dir.y * sgn, y: -dir.x * sgn };
+    const center = { x: host.x1 + dir.x * o.offsetMm, y: host.y1 + dir.y * o.offsetMm };
+    const h = o.widthMm / 2;
+    return { center, dir, normal, a: { x: center.x - dir.x * h, y: center.y - dir.y * h }, b: { x: center.x + dir.x * h, y: center.y + dir.y * h }, widthMm: o.widthMm, hostId: o.hostId };
+  }
   const s = containerSides(host).find((x) => x.side === o.side)!;
   const dir = { x: (s.b.x - s.a.x) / s.length, y: (s.b.y - s.a.y) / s.length };
   const normal = { x: dir.y, y: -dir.x };
@@ -187,8 +207,7 @@ export function entityRect(d: Pick<Design, 'entities'>, e: Entity): Rect | null 
     case 'wall':
       return wallRect(e);
     case 'opening': {
-      const host = e.hostId ? d.entities[e.hostId] : undefined;
-      const p = openingPlacement(e, host?.kind === 'container' ? host : undefined);
+      const p = openingPlacement(e, openingHost(d, e));
       if (!p) return null;
       const h = OPENING_BAND_MM / 2;
       return {

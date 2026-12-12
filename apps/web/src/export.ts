@@ -1,12 +1,13 @@
 /**
- * Exports: plan PNG, 3D PNG and a PDF drawing set (a plan per level, a 3D view, quantities and
- * the placeholder allowance schedule). jsPDF is the vendored UMD build, loaded on demand.
+ * Exports: plan PNG, 3D PNG, scaled vector plan sheets (SVG) and a PDF drawing set (a vector
+ * plan sheet per level at a standard scale, a 3D view, quantities and the placeholder allowance
+ * schedule). jsPDF is the vendored UMD build, loaded on demand.
  */
-import { ALLOWANCE_DISCLAIMER, formatArea, formatFtIn, formatLength, type Design } from '@contain3r/model/v4';
-import type { SpatialIndex } from '@contain3r/geometry';
+import { ALLOWANCE_DISCLAIMER, formatArea, formatFtIn, type Design } from '@contain3r/model/v4';
+import type { Room, SpatialIndex } from '@contain3r/geometry';
 import type { Takeoff } from '@contain3r/engine';
-import { LIGHT, PlanRenderer, fitRect, type RenderState } from '@contain3r/render2d';
-import { Preview3D, webglAvailable } from './view3d/Preview3D';
+import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, type RenderState, type Sheet } from '@contain3r/render2d';
+import { Viewport3D, webglAvailable } from './view3d/Viewport3D';
 
 export const ATTRIBUTION = 'Contain3r · based on Oasis Container Home Studio, © 2025 Oasis Engineering (MIT License)';
 export const PLANNING_NOTE = 'Planning information only — not engineering, not a permit approval, not a quote.';
@@ -21,8 +22,11 @@ interface JsPdfDoc {
   text(t: string | string[], x: number, y: number, o?: Record<string, unknown>): void;
   line(x1: number, y1: number, x2: number, y2: number): void;
   rect(x: number, y: number, w: number, h: number, style?: string): void;
+  lines(deltas: number[][], x: number, y: number, scale?: number[], style?: string | null, closed?: boolean): void;
+  setLineWidth(w: number): void;
+  setLineDashPattern(p: number[], phase: number): void;
   addImage(data: string, fmt: string, x: number, y: number, w: number, h: number, alias?: string, compression?: string): void;
-  addPage(format?: string, orientation?: string): void;
+  addPage(format?: string | number[], orientation?: string): void;
   splitTextToSize(t: string, w: number): string[];
   setPage(n: number): void;
   getNumberOfPages(): number;
@@ -66,7 +70,7 @@ export function render3DImage(doc: Design, w: number, h: number): string | null 
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const p = new Preview3D(canvas, false);
+  const p = new Viewport3D(canvas, false);
   try {
     p.resize(w, h, 1);
     p.sync(doc);
@@ -90,12 +94,57 @@ export function download(name: string, blob: Blob) {
 
 export const safeFileName = (s: string) => s.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'design';
 
-export async function exportPdf(doc: Design, index: SpatialIndex, takeoff: Takeoff, spaces: RenderState['spaces'], elevationsMm: number[]): Promise<Blob> {
+const PT = 72 / 25.4;
+/** paper size in points, rounded to 0.001 pt (431.8 mm is exactly 1224 pt) */
+const pagePt = (s: Sheet) => [Math.round(s.widthMm * PT * 1000) / 1000, Math.round(s.heightMm * PT * 1000) / 1000];
+const rgb = (hex: string): [number, number, number] => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+/** Draw a vector sheet (paper mm) on the current PDF page (points). */
+export function drawSheet(pdf: JsPdfDoc, s: Sheet) {
+  for (const p of s.prims) {
+    if (p.t === 'text') {
+      pdf.setFont('helvetica', p.bold ? 'bold' : 'normal');
+      pdf.setFontSize(p.size * PT * 1.0);
+      pdf.setTextColor(...rgb(p.color ?? '#000000'));
+      pdf.text(p.text, p.x * PT, p.y * PT, { align: p.anchor === 'start' ? 'left' : p.anchor === 'end' ? 'right' : 'center', ...(p.rot ? { angle: -p.rot } : {}) });
+      continue;
+    }
+    pdf.setLineWidth(Math.max(p.w, 0.05) * PT);
+    pdf.setLineDashPattern((p.dash ?? []).map((v) => v * PT), 0);
+    if (p.t === 'line') {
+      pdf.setDrawColor(...rgb(p.color ?? '#000000'));
+      pdf.line(p.x1 * PT, p.y1 * PT, p.x2 * PT, p.y2 * PT);
+      continue;
+    }
+    const fill = p.fill;
+    const stroke = p.w > 0 ? (p.stroke ?? '#000000') : null;
+    if (fill) pdf.setFillColor(...rgb(fill));
+    if (stroke) pdf.setDrawColor(...rgb(stroke));
+    const style = fill && stroke ? 'FD' : fill ? 'F' : 'S';
+    const d: number[][] = [];
+    for (let i = 1; i < p.pts.length; i++) d.push([(p.pts[i]!.x - p.pts[i - 1]!.x) * PT, (p.pts[i]!.y - p.pts[i - 1]!.y) * PT]);
+    pdf.lines(d, p.pts[0]!.x * PT, p.pts[0]!.y * PT, [1, 1], style, p.closed);
+  }
+  pdf.setLineDashPattern([], 0);
+}
+
+/** One vector sheet per level, all at one scale and position so they overlay. */
+export function planSheets(doc: Design, rooms: readonly Room[] | null, date: string): Sheet[] {
+  const extents = designExtents(doc);
+  return doc.levels.map((l, i) => planSheet(doc, l.id, { rooms: rooms ?? [], extents, date, sheetNumber: `A-${101 + i}` }));
+}
+
+export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly Room[] | null): Promise<Blob> {
   const JsPDF = await loadJsPdf();
-  const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter', compress: true });
-  const W = pdf.internal.pageSize.getWidth();
-  const H = pdf.internal.pageSize.getHeight();
   const date = new Date().toISOString().slice(0, 10);
+  const sheets = planSheets(doc, rooms, date);
+  // the first page takes the first sheet's paper size (points, landscape)
+  const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: pagePt(sheets[0]!), compress: true });
+  const W = 792;
+  const H = 612;
   const header = (title: string) => {
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(15);
@@ -106,16 +155,12 @@ export async function exportPdf(doc: Design, index: SpatialIndex, takeoff: Takeo
     pdf.setTextColor(71, 85, 105);
     pdf.text(`${date} · ${doc.units === 'metric' ? 'metric' : 'feet-inches'} · ISO 668 container sizes`, W - 30, 34, { align: 'right' });
   };
-  // plans
-  doc.levels.forEach((l, i) => {
-    if (i > 0) pdf.addPage('letter', 'landscape');
-    header(`Plan · ${l.name} (floor at ${formatLength(elevationsMm[i] ?? 0, doc.units)})`);
-    const img = renderPlanImage(doc, index, l.id, i > 0 ? doc.levels[i - 1]!.id : null, spaces, 1460, 980, 1.5);
-    pdf.addImage(img.toDataURL('image/png'), 'PNG', 30, 46, W - 60, ((W - 60) * 980) / 1460, `plan${i}`, 'FAST');
-    pdf.setFontSize(8);
-    pdf.setTextColor(100, 116, 139);
-    pdf.text('Not to scale. Dashed outlines show the level below. Dimensions in the editor are authoritative.', 30, H - 34);
+  // plans: vector, to scale (print at 100 % / "actual size")
+  sheets.forEach((s, i) => {
+    if (i > 0) pdf.addPage(pagePt(s), 'landscape');
+    drawSheet(pdf, s);
   });
+  const sheetPages = sheets.length;
   // 3D
   const img3d = render3DImage(doc, 1400, 900);
   if (img3d) {
@@ -158,7 +203,7 @@ export async function exportPdf(doc: Design, index: SpatialIndex, takeoff: Takeo
   }
   // footer on every page
   const n = pdf.getNumberOfPages();
-  for (let p = 1; p <= n; p++) {
+  for (let p = sheetPages + 1; p <= n; p++) {
     pdf.setPage(p);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.5);

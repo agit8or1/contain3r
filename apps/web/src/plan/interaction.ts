@@ -7,14 +7,16 @@
  *   selected wall's end handle reshapes it, dragging on empty space draws a marquee.
  * - pan: middle button, Space + drag, or one finger on empty space; pinch or wheel to zoom.
  * - place tool: a ghost follows the pointer with snapping; click places it.
- * - wall tool: click to start, click to finish (Shift = any angle; default is orthogonal).
+ * - wall tool: click to start, click to finish. Orthogonal by default, Shift = 15° steps, Ctrl+Shift =
+ *   any angle. Ends snap to other walls (ends and lines), container corners and inner/outer faces.
  */
 import { OPENING_DEFS, newId, type Design, type Entity, type OpeningEntity } from '@contain3r/model/v4';
-import { entityRect, nearestWall, ortho, snapMove, snapPoint, snapTargets, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
-import { addEntities, expandGroups, makeWall, moveRecipe, placeOpeningRecipe } from '@contain3r/editor-core';
+import { entityRect, nearestWall, ortho, polar, snapMove, snapTargets, snapWallPoint, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
+import { addEntities, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings } from '@contain3r/editor-core';
 import { DARK, LIGHT, PlanRenderer, fitRect, hitTest, itemsInRect, toScreen, toWorld, wallEndAt, zoomAt, type View } from '@contain3r/render2d';
 import type { Draft } from 'immer';
 import type { Editor } from '../editor';
+import { gridStepMm, positionTemplate, snapLevels } from '../placement';
 
 type Gesture =
   | { t: 'none' }
@@ -160,6 +162,7 @@ export class PlanInteraction {
       marquee: this.marquee,
       dragIds: this.dragIds,
       spaces: ed.derived.spaces,
+      rooms: ed.derived.rooms,
       showGrid: s.grid,
       showDimensions: s.showDimensions,
       units: st.doc.units,
@@ -183,13 +186,10 @@ export class PlanInteraction {
     return SNAP_PX / this.view.scale;
   }
   private snapOpts() {
-    const s = this.editor.ui.settings;
-    const grid = s.snapGrid ? (this.editor.store.doc.units === 'metric' ? 100 : 152.4) : 0;
-    return { tolerance: this.tolMm(), grid, objectSnap: s.snapObjects };
+    return { tolerance: this.tolMm(), grid: gridStepMm(this.editor), objectSnap: this.editor.ui.settings.snapObjects };
   }
   private levels() {
-    const below = this.editor.levelBelow();
-    return below ? [this.editor.store.activeLevelId, below] : [this.editor.store.activeLevelId];
+    return snapLevels(this.editor);
   }
 
   /* ------------------------------------------------------------ pointer events */
@@ -213,7 +213,7 @@ export class PlanInteraction {
     const w = toWorld(this.view, p.x, p.y);
     const tool = ed.ui.tool;
     if (tool.kind === 'place') return this.placeAt(w, e.shiftKey);
-    if (tool.kind === 'wall') return this.wallClick(w, e.shiftKey);
+    if (tool.kind === 'wall') return this.wallClick(w, this.wallMode(e));
     const st = ed.store;
     // wall end handles of a selected wall come first
     if (st.selection.size === 1) {
@@ -313,17 +313,14 @@ export class PlanInteraction {
     if (g2.t === 'wallEnd' && g2.id === e.pointerId) {
       const wall = st.doc.entities[g2.wallId];
       if (wall?.kind !== 'wall') return;
-      let q = snapPoint(w, st.doc, ed.index, st.activeLevelId, this.snapOpts()).p;
       const other = g2.end === 1 ? { x: wall.x2, y: wall.y2 } : { x: wall.x1, y: wall.y1 };
-      if (!e.shiftKey) {
-        const d = ortho(q.x - other.x, q.y - other.y);
-        q = { x: other.x + d.x, y: other.y + d.y };
-      }
+      const q = this.constrainEnd(other, w, this.wallMode(e), g2.wallId);
       st.preview((d: Draft<Design>) => {
         const wl = d.entities[g2.wallId];
         if (wl?.kind !== 'wall') return;
         if (g2.end === 1) Object.assign(wl, { x1: q.x, y1: q.y });
         else Object.assign(wl, { x2: q.x, y2: q.y });
+        reclampOpenings(d, g2.wallId); // doors and windows stay on a shortened wall
       });
       return;
     }
@@ -335,7 +332,7 @@ export class PlanInteraction {
     if (g2.t === 'none') {
       const tool = ed.ui.tool;
       if (tool.kind === 'place') return this.updateGhost(w);
-      if (tool.kind === 'wall') return this.updateWallPreview(w, e.shiftKey);
+      if (tool.kind === 'wall') return this.updateWallPreview(w, this.wallMode(e));
       if (e.pointerType === 'mouse') {
         const h = hitTest(st.doc, ed.index, st.activeLevelId, w, 6 / this.view.scale);
         let cursor = h ? 'move' : 'default';
@@ -430,29 +427,9 @@ export class PlanInteraction {
   }
 
   private positioned(template: Entity, w: Pt): Entity {
-    const ed = this.editor;
-    const st = ed.store;
-    const levelId = st.activeLevelId;
-    if (template.kind === 'opening') {
-      const att = nearestWall(w, st.doc, ed.index, levelId, template.widthMm, 1200, this.snapOpts().grid);
-      const def = OPENING_DEFS[template.type];
-      const base = { id: template.id, levelId, kind: 'opening' as const, type: template.type, widthMm: def.widthMm, heightMm: def.heightMm, sillMm: def.sillMm };
-      this.guides = [];
-      return att ? { ...base, hostId: att.hostId, side: att.side, offsetMm: att.offsetMm } : { ...base, hostId: null, cx: w.x, cy: w.y, rot: 0 };
-    }
-    if (template.kind === 'wall') {
-      const len = Math.hypot(template.x2 - template.x1, template.y2 - template.y1);
-      const p = snapPoint({ x: w.x - len / 2, y: w.y }, st.doc, ed.index, levelId, { ...this.snapOpts(), objectSnap: false }).p;
-      return { ...template, levelId, x1: p.x, y1: p.y, x2: p.x + len, y2: p.y };
-    }
-    if (!('cx' in template)) return template;
-    const t = { ...template, levelId, cx: 0, cy: 0 } as Entity & { cx: number; cy: number };
-    const r0 = entityRect(st.doc, t)!;
-    const o = this.snapOpts();
-    const targets = snapTargets(ed.index, this.levels(), [r0], new Set(), w.x, w.y, o.tolerance);
-    const res = snapMove([r0], w.x, w.y, targets, o);
-    this.guides = res.guides;
-    return { ...t, cx: res.dx, cy: res.dy } as Entity;
+    const r = positionTemplate(this.editor, template, w, this.snapOpts());
+    this.guides = r.guides;
+    return r.entity;
   }
 
   private updateGhost(w: Pt) {
@@ -477,29 +454,49 @@ export class PlanInteraction {
     this.schedule();
   }
 
-  private wallClick(w: Pt, free: boolean) {
+  /** Wall drawing mode from modifier keys: orthogonal by default, Shift = 15° steps, Ctrl/⌘+Shift = any angle. */
+  private wallMode(e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): 'ortho' | 'polar' | 'free' {
+    return e.shiftKey ? (e.ctrlKey || e.metaKey ? 'free' : 'polar') : 'ortho';
+  }
+
+  private wallClick(w: Pt, mode: 'ortho' | 'polar' | 'free') {
     const ed = this.editor;
     const st = ed.store;
-    const p = snapPoint(w, st.doc, ed.index, st.activeLevelId, this.snapOpts()).p;
     if (!this.wallStart) {
-      this.wallStart = p;
+      this.wallStart = snapWallPoint(w, st.doc, ed.index, st.activeLevelId, this.snapOpts()).p;
       return;
     }
-    const end = this.wallEnd(p, free);
+    const end = this.wallEnd(w, mode);
     if (Math.hypot(end.x - this.wallStart.x, end.y - this.wallStart.y) < 100) return;
     ed.run(addEntities([makeWall('interior', st.activeLevelId, this.wallStart.x, this.wallStart.y, end.x, end.y)], 'Draw wall'));
     this.wallStart = end; // continue the chain; Esc ends it
     this.wallPreview = null;
   }
-  private wallEnd(p: Pt, free: boolean): Pt {
-    if (!this.wallStart || free) return p;
-    const d = ortho(p.x - this.wallStart.x, p.y - this.wallStart.y);
-    return { x: this.wallStart.x + d.x, y: this.wallStart.y + d.y };
+  /** End point of a wall from `from` towards the pointer, constrained and snapped. */
+  private constrainEnd(from: Pt, w: Pt, mode: 'ortho' | 'polar' | 'free', excludeId?: string): Pt {
+    const ed = this.editor;
+    const st = ed.store;
+    const o = this.snapOpts();
+    if (mode === 'free') return snapWallPoint(w, st.doc, ed.index, st.activeLevelId, o, excludeId).p;
+    if (mode === 'polar') {
+      const d = polar(w.x - from.x, w.y - from.y, 15);
+      const len = Math.hypot(d.x, d.y);
+      const k = len && o.grid ? Math.round(len / o.grid) * o.grid / len : 1;
+      return { x: from.x + d.x * k, y: from.y + d.y * k };
+    }
+    // orthogonal: snap along the chosen axis only (to wall ends, faces, inner faces or the grid)
+    const d = ortho(w.x - from.x, w.y - from.y);
+    const q = { x: from.x + d.x, y: from.y + d.y };
+    const sp = snapWallPoint(q, st.doc, ed.index, st.activeLevelId, o, excludeId).p;
+    return d.y === 0 ? { x: sp.x, y: from.y } : { x: from.x, y: sp.y };
   }
-  private updateWallPreview(w: Pt, free: boolean) {
+  private wallEnd(p: Pt, mode: 'ortho' | 'polar' | 'free'): Pt {
+    if (!this.wallStart) return p;
+    return this.constrainEnd(this.wallStart, p, mode);
+  }
+  private updateWallPreview(w: Pt, mode: 'ortho' | 'polar' | 'free') {
     if (!this.wallStart) return;
-    const st = this.editor.store;
-    const p = this.wallEnd(snapPoint(w, st.doc, this.editor.index, st.activeLevelId, this.snapOpts()).p, free);
+    const p = this.wallEnd(w, mode);
     this.wallPreview = { x1: this.wallStart.x, y1: this.wallStart.y, x2: p.x, y2: p.y };
     this.schedule();
   }

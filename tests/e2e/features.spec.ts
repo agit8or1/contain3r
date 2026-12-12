@@ -113,14 +113,13 @@ test.describe('Load', () => {
     expect(await page.evaluate(() => document.fonts.check('12px Inter'))).toBe(true);
     await expect(page).toHaveTitle(/Contain3r/);
   });
-  test('root URL redirects to the studio', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForURL('**/legacy/index.html');
+  test('the classic studio is served at /legacy/ (the root URL opens the new editor, ADR 0011)', async ({ page }) => {
+    await page.goto('/legacy/');
+    await page.waitForFunction(() => undoStack?.length >= 1);
     await expect(page.locator('.brand')).toContainText('Contain3r');
   });
   test('works when opened from disk (file://)', async ({ page }) => {
-    await page.goto('file://' + resolve(ROOT, 'index.html'));
-    await page.waitForURL('**/legacy/index.html');
+    await page.goto('file://' + resolve(ROOT, 'legacy/index.html'));
     await page.waitForFunction(() => undoStack?.length >= 1);
     expect(await page.evaluate(() => typeof (window as any).THREE)).toBe('object');
     expect((page as any)._errors).toEqual([]);

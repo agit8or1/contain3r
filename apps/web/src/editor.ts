@@ -9,12 +9,13 @@
  *               → UI snapshot + canvas redraw
  */
 import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, parseDesignFile, type Design, type Entity, type Issue } from '@contain3r/model/v4';
-import { SpatialIndex, detectSpaces, type SnapGuide, type Space } from '@contain3r/geometry';
+import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { TakeoffEngine, designWarnings, type DesignWarning, type Takeoff } from '@contain3r/engine';
 
 export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' };
-export type ViewMode = '2d' | '3d';
+export type ViewMode = '2d' | '3d' | 'split';
+export type LevelMode3D = 'all' | 'upToActive' | 'activeOnly';
 export type ThemeName = 'dark' | 'light';
 
 export interface Settings {
@@ -24,6 +25,10 @@ export interface Settings {
   snapGrid: boolean;
   showDimensions: boolean;
   showUnderlay: boolean;
+  /** 3D: which levels to show */
+  levels3d: LevelMode3D;
+  /** 3D: structural overlay (preliminary screen) */
+  structure3d: boolean;
 }
 
 export interface Notice {
@@ -39,6 +44,10 @@ export interface Derived {
   takeoff: Takeoff;
   warnings: DesignWarning[];
   spaces: Space[];
+  /** spaces split by interior walls (net areas from typical interior sizes — unverified) */
+  rooms: Room[];
+  /** walls that are not orthogonal (they do not split rooms yet) */
+  diagonalWallIds: string[];
   elevationsMm: number[];
   errorIds: Set<string>;
   engineeringIds: Set<string>;
@@ -66,12 +75,13 @@ export interface UiState {
 const SETTINGS_KEY = 'contain3r.settings';
 
 function loadSettings(): Settings {
-  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true };
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false };
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
     if (raw) {
       const s = JSON.parse(raw) as Partial<Settings>;
       for (const k of Object.keys(d) as (keyof Settings)[]) if (typeof s[k] === typeof d[k]) (d as unknown as Record<string, unknown>)[k] = s[k];
+      if (!['all', 'upToActive', 'activeOnly'].includes(d.levels3d)) d.levels3d = 'all';
     }
   } catch {
     /* settings are optional */
@@ -164,13 +174,14 @@ export class Editor {
     const takeoff = this.engine.update(doc);
     const warnings = designWarnings(doc, this.index);
     const spaces = detectSpaces(doc);
+    const { rooms, diagonalWallIds } = detectRooms(doc, spaces);
     const errorIds = new Set<string>();
     const engineeringIds = new Set<string>();
     for (const w of warnings) {
       if (w.code === 'overlap') for (const id of w.ids) errorIds.add(id);
       else if (w.engineering) for (const id of w.ids) engineeringIds.add(id);
     }
-    return { takeoff, warnings, spaces, elevationsMm: levelElevationsMm(doc), errorIds, engineeringIds, recalcMs: performance.now() - t0, revision };
+    return { takeoff, warnings, spaces, rooms, diagonalWallIds, elevationsMm: levelElevationsMm(doc), errorIds, engineeringIds, recalcMs: performance.now() - t0, revision };
   }
 
   /* ------------------------------------------------------------ commands */

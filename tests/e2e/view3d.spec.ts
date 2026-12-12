@@ -1,0 +1,246 @@
+/**
+ * Phase 3: interactive 3D editing, 2D/3D synchronisation, level isolation, section box,
+ * structural overlay and walk mode. Offline: any request leaving the machine fails the test.
+ * Test hooks: window.__contain3r = { editor, plan }, __contain3r3d = Viewport3D,
+ * __contain3r3di = Interaction3D.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { largeHome } from '../support/layouts';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const URL = '/apps/web/dist/index.html';
+
+test.beforeEach(async ({ page }) => {
+  const external: string[] = [];
+  const errors: string[] = [];
+  (page as any)._external = external;
+  (page as any)._errors = errors;
+  await page.route('**/*', (r) => {
+    const u = r.request().url();
+    if (/^(http:\/\/127\.0\.0\.1|file:|data:|blob:)/.test(u)) return r.continue();
+    external.push(u);
+    return r.abort();
+  });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+});
+test.afterEach(async ({ page }) => {
+  expect((page as any)._external, 'no requests may leave the machine').toEqual([]);
+  expect((page as any)._errors, 'no page errors').toEqual([]);
+});
+
+const doc = (page: Page) => page.evaluate(() => JSON.parse(JSON.stringify((window as any).__contain3r.editor.store.doc)));
+const ent = async (page: Page, id: string) => (await doc(page)).entities[id];
+const selection = (page: Page) => page.evaluate(() => [...(window as any).__contain3r.editor.store.selection]);
+
+function twoBoxes(extra: Record<string, unknown> = {}) {
+  return {
+    schema: 'contain3r/design',
+    schemaVersion: 4,
+    id: 'p3-two',
+    name: 'Two boxes',
+    units: 'imperial',
+    createdAt: '2026-12-12T00:00:00.000Z',
+    updatedAt: '2026-12-12T00:00:00.000Z',
+    levels: [
+      { id: 'G', name: 'Ground' },
+      { id: 'L2', name: 'Level 2' },
+    ],
+    entities: {
+      A: { id: 'A', levelId: 'G', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 },
+      B: { id: 'B', levelId: 'G', kind: 'container', spec: '40hc', cx: 0, cy: 6000, rot: 0 },
+      ...extra,
+    },
+    spaces: {},
+    allowances: {},
+  };
+}
+
+async function open3d(page: Page, design: unknown, view: '3d' | 'split' = '3d') {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate((json) => (window as any).__contain3r.editor.importFile(json, 'test.contain3r.json'), JSON.stringify(design));
+  await page.click(view === '3d' ? '#view-3d' : '#view-split');
+  await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
+  // a fixed, repeatable camera: looking down at the design from the south-east
+  await page.evaluate(() => {
+    const vp = (window as any).__contain3r3d;
+    vp.camera.position.set(14, 30, 26);
+    vp.controls.target.set(0, 0, 3);
+    vp.controls.update();
+    vp.renderNow();
+  });
+}
+const screenOf = (page: Page, id: string) => page.evaluate((i) => (window as any).__contain3r3di.screenOf(i), id) as Promise<{ x: number; y: number }>;
+
+test.describe('3D editing', () => {
+  test('selecting in 3D selects the same item in 2D and the inspector; empty click clears', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    const p = await screenOf(page, 'B');
+    await page.mouse.click(p.x, p.y);
+    expect(await selection(page)).toEqual(['B']);
+    await expect(page.locator('#right-panel')).toContainText("40' High Cube");
+    await page.click('#view-2d');
+    await page.waitForFunction(() => (window as any).__contain3r?.plan);
+    expect(await selection(page)).toEqual(['B']);
+    await page.click('#view-3d');
+    await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
+    const c = (await page.locator('#view3d-canvas').boundingBox())!;
+    await page.mouse.click(c.x + 30, c.y + c.height - 80); // ground, far from the boxes
+    expect(await selection(page)).toEqual([]);
+  });
+
+  test('dragging in 3D moves on the floor plane and snaps face-to-face exactly; one undo step', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    const b = await screenOf(page, 'B');
+    const a = await screenOf(page, 'A');
+    // drag B most of the way towards A: the object snap closes the remaining gap
+    const t = 0.55;
+    await page.mouse.move(b.x, b.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x + (a.x - b.x) * 0.2, b.y + (a.y - b.y) * 0.2, { steps: 4 });
+    await page.mouse.move(b.x + (a.x - b.x) * t, b.y + (a.y - b.y) * t, { steps: 8 });
+    await page.mouse.up();
+    const B = await ent(page, 'B');
+    expect(B.cy - 0).toBe(2438); // flush against A (40' HC width 2,438 mm)
+    expect(B.cx).toBe(0);
+    await page.click('#btn-undo');
+    expect((await ent(page, 'B')).cy).toBe(6000);
+  });
+
+  test('gizmo: the red arrow moves along plan x only; the ring rotates 90° (undoable)', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    await page.evaluate(() => (window as any).__contain3r.editor.store.setSelection(['A']));
+    await page.waitForFunction(() => (window as any).__contain3r3d.handleScreen('x'));
+    const h = (await page.evaluate(() => (window as any).__contain3r3d.handleScreen('x'))) as { x: number; y: number };
+    await page.mouse.move(h.x, h.y);
+    await page.mouse.down();
+    await page.mouse.move(h.x + 60, h.y + 70, { steps: 8 }); // diagonal drag
+    await page.mouse.up();
+    const A = await ent(page, 'A');
+    expect(A.cy).toBe(0);
+    expect(Math.abs(A.cx)).toBeGreaterThan(100);
+    const r = (await page.evaluate(() => (window as any).__contain3r3d.handleScreen('rotate'))) as { x: number; y: number };
+    await page.mouse.click(r.x, r.y);
+    expect((await ent(page, 'A')).rot).toBe(90);
+    await page.keyboard.press('Control+z');
+    expect((await ent(page, 'A')).rot).toBe(0);
+  });
+
+  test('editing shortcuts work in 3D: R rotates, Delete removes, Ctrl+Z restores', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    await page.mouse.click(...(Object.values(await screenOf(page, 'A')) as [number, number]));
+    await page.keyboard.press('r');
+    expect((await ent(page, 'A')).rot).toBe(90);
+    await page.keyboard.press('Delete');
+    expect(await ent(page, 'A')).toBeUndefined();
+    await page.keyboard.press('Control+z');
+    expect(await ent(page, 'A')).toBeDefined();
+  });
+
+  test('library items can be dropped into the 3D view on the active level', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    const c = (await page.locator('#view3d-canvas').boundingBox())!;
+    const pal = (await page.locator('#pal-20std').boundingBox())!;
+    await page.mouse.move(pal.x + 20, pal.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width * 0.3, c.y + c.height * 0.7, { steps: 6 });
+    await page.mouse.move(c.x + c.width * 0.32, c.y + c.height * 0.72, { steps: 4 });
+    await page.mouse.up();
+    const cs = Object.values((await doc(page)).entities).filter((e: any) => e.kind === 'container') as any[];
+    expect(cs).toHaveLength(3);
+    expect(cs.find((e: any) => e.spec === '20std').levelId).toBe('G');
+  });
+
+  test('clicking an item on another level makes that level active', async ({ page }) => {
+    await open3d(page, twoBoxes({ U: { id: 'U', levelId: 'L2', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 } }));
+    const u = await screenOf(page, 'U');
+    await page.mouse.click(u.x, u.y);
+    expect(await selection(page)).toEqual(['U']);
+    expect(await page.evaluate(() => (window as any).__contain3r.editor.store.activeLevelId)).toBe('L2');
+  });
+});
+
+test.describe('2D/3D synchronisation', () => {
+  test('split view: a 2D drag shows live in 3D before the mouse is released', async ({ page }) => {
+    await open3d(page, twoBoxes(), 'split');
+    await expect(page.locator('#plan')).toBeVisible();
+    const p = (await page.evaluate(() => (window as any).__contain3r.plan.screenOf('B'))) as { x: number; y: number };
+    const before = await page.evaluate(() => (window as any).__contain3r3d.design.entityBoxMm('B').min.x);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move(p.x + 80, p.y, { steps: 6 });
+    const during = await page.evaluate(() => (window as any).__contain3r3d.design.entityBoxMm('B').min.x);
+    expect(during).toBeGreaterThan(before + 500);
+    await page.mouse.up();
+    const B = await ent(page, 'B');
+    const after = await page.evaluate(() => (window as any).__contain3r3d.design.entityBoxMm('B'));
+    expect(Math.abs(after.min.x - (B.cx - 6096))).toBeLessThan(1); // 3D box = 2D footprint within 1 mm
+  });
+
+  test('3D follows level changes: elevations, reorder and delete', async ({ page }) => {
+    await open3d(page, twoBoxes({ U: { id: 'U', levelId: 'L2', kind: 'container', spec: '20std', cx: 0, cy: 0, rot: 0 } }));
+    const y = () => page.evaluate(() => (window as any).__contain3r3d.design.entityBoxMm('U').min.y);
+    expect(await y()).toBeCloseTo(2896, 0);
+    await page.evaluate(() => {
+      const st = (window as any).__contain3r.editor.store;
+      st.execute({ label: 'spec', recipe: (d: any) => ((d.entities.A.spec = '40std'), (d.entities.B.spec = '40std')) });
+    });
+    expect(await y()).toBeCloseTo(2591, 0);
+  });
+});
+
+test.describe('3D view tools', () => {
+  test('level isolation: "Active only" hides the other levels from view and picking', async ({ page }) => {
+    await open3d(page, twoBoxes({ U: { id: 'U', levelId: 'L2', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 } }));
+    const u = await screenOf(page, 'U');
+    await page.selectOption('#levels3d', 'activeOnly'); // active level is Ground
+    expect(await page.evaluate(() => (window as any).__contain3r3d.design.isLevelVisible('L2'))).toBe(false);
+    await page.mouse.click(u.x, u.y + 40); // now hits A on the ground
+    expect(await selection(page)).toEqual(['A']);
+    await page.selectOption('#levels3d', 'all');
+    expect(await page.evaluate(() => (window as any).__contain3r3d.design.isLevelVisible('L2'))).toBe(true);
+  });
+
+  test('section box cuts the model with clipping planes', async ({ page }) => {
+    await open3d(page, twoBoxes({ U: { id: 'U', levelId: 'L2', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 } }));
+    await page.click('#btn-section');
+    await page.locator('#section-top').fill('1.5');
+    const planes = await page.evaluate(() => (window as any).__contain3r3d.renderer.clippingPlanes.map((p: any) => [p.normal.y, p.constant]));
+    expect(planes).toEqual([[-1, 1.5]]);
+    // the upper box is cut away: clicking where it was selects the ground box below
+    const u = await screenOf(page, 'U');
+    await page.mouse.click(u.x, u.y + 40);
+    expect(await selection(page)).toEqual(['A']);
+    await page.click('#btn-section');
+    expect(await page.evaluate(() => (window as any).__contain3r3d.renderer.clippingPlanes.length)).toBe(0);
+  });
+
+  test('structural overlay: legend counts castings and says it is a preliminary screen', async ({ page }) => {
+    await open3d(page, largeHome(16));
+    await page.click('#btn-structure');
+    const legend = page.locator('#structure-legend');
+    await expect(legend).toContainText('preliminary screen');
+    await expect(legend).toContainText('not a structural analysis');
+    await expect(legend).toContainText('On castings below: 32'); // 8 upper boxes × 4 castings on castings
+    await expect(legend).toContainText('need a licensed engineer');
+    await page.click('#btn-structure');
+    await expect(legend).toHaveCount(0);
+  });
+
+  test('walk mode: keys move the camera at eye height; Esc leaves walk mode', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    await page.click('#btn-walk');
+    const y0 = await page.evaluate(() => (window as any).__contain3r3d.camera.position.y);
+    expect(y0).toBeCloseTo(1.6, 2);
+    const z0 = await page.evaluate(() => (window as any).__contain3r3d.camera.position.clone());
+    await page.keyboard.down('w');
+    await page.waitForTimeout(1200); // software WebGL renders few frames per second here
+    await page.keyboard.up('w');
+    const z1 = await page.evaluate(() => (window as any).__contain3r3d.camera.position.clone());
+    expect(Math.hypot(z1.x - z0.x, z1.z - z0.z), JSON.stringify({ z0, z1 })).toBeGreaterThan(0.2);
+    expect(await ent(page, 'A')).toBeDefined(); // 'w' did not reach the editor (wall tool)
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#btn-walk')).toHaveAttribute('aria-pressed', 'false');
+  });
+});

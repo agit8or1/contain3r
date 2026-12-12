@@ -1,0 +1,4 @@
+/** @contain3r/render3d — instanced three.js scene of a design, structural overlay (no DOM). */
+export * from './parts.js';
+export * from './scene.js';
+export * from './structure.js';

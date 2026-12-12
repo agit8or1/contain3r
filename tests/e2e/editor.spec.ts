@@ -83,6 +83,14 @@ test.describe('load', () => {
     await dragFromPalette(page, 'pal-20std', ...Object.values(await canvasCenter(page)) as [number, number]);
     expect(await entities(page, 'container')).toHaveLength(1);
   });
+  test('the root URL opens the new editor, over http and from disk (ADR 0011)', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForURL('**/apps/web/dist/index.html');
+    await page.waitForFunction(() => (window as any).__contain3r?.plan);
+    await page.goto('file://' + resolve(ROOT, 'index.html'));
+    await page.waitForURL('**/apps/web/dist/index.html');
+    await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  });
   test('attribution and licence are shown in About', async ({ page }) => {
     await open(page);
     await page.click('#btn-about');
@@ -500,6 +508,25 @@ test.describe('quantities, allowances and export', () => {
     expect(text).toContain('unsourced placeholder');
     expect(text).toContain('Oasis Engineering');
     expect(text).toContain('not a permit approval');
+    // plan sheets are vector, to a standard scale, on ANSI B (17 × 11 in = 1224 × 792 pt)
+    expect(text).toContain('Floor plan');
+    expect(text).toMatch(/Scale\s+1\/\d+" = 1'-0"/);
+    expect(buf.toString('latin1')).toMatch(/\/MediaBox \[0 0 1224\.?0* 792\.?0*\]/);
+  });
+  test('SVG plan sheet export: to scale, with title block and notices', async ({ page }) => {
+    await open(page);
+    await loadDesign(page, largeHome(16));
+    await page.click('#btn-file-menu');
+    const dl = page.waitForEvent('download');
+    await page.click('#menu-export-svg');
+    const d = await dl;
+    expect(d.suggestedFilename()).toMatch(/plan\.svg$/);
+    const svg = readFileSync(await d.path(), 'utf8');
+    expect(svg).toContain('width="431.8mm" height="279.4mm"');
+    expect(svg).toMatch(/Scale 1\/\d+&quot; = 1&#39;-0&quot;/);
+    expect(svg).toContain('Oasis Engineering');
+    expect(svg).toContain('not a permit approval');
+    expect(svg).not.toContain('<script');
   });
   test('PNG export of the plan', async ({ page }) => {
     await open(page);

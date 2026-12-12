@@ -100,6 +100,11 @@ does, and lay down the tooling every later phase depends on.
 
 ## Phase 3 — 3D editor · **P1** · 4–6 weeks · Complexity: High
 
+**Status (2026-12-12):** approved by the owner and in progress on `phase-3-3d-editor`. Done:
+interactive 3D editing, split view, levels, section box, walk mode, structure overlay, rooms,
+wall-hosted openings, stairs, wall snapping, vector SVG/PDF sheets, 3D perf suite. See
+`docs/PHASE3-REPORT.md` for evidence and what remains.
+
 **Depends on:** P2.
 
 Work: Three.js ES-module upgrade, instanced container shells, per-container

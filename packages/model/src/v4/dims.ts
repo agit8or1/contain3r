@@ -1,7 +1,7 @@
 /** Basic dimensional helpers for v4 entities (millimetres). */
 import { DEFAULT_LEVEL_HEIGHT_MM, FURNITURE_DEFS } from './catalog.js';
 import { CONTAINER_SPECS } from './specs.js';
-import type { ContainerEntity, Design, Entity, FurnitureEntity, Rotation, Side } from './types.js';
+import type { ContainerEntity, Design, Entity, FurnitureEntity, Rotation, Side, WallEntity } from './types.js';
 
 export interface Dims {
   lengthMm: number;
@@ -25,6 +25,14 @@ export function containerLabel(c: Pick<ContainerEntity, 'spec' | 'custom' | 'lab
 export function sideLengthMm(c: Pick<ContainerEntity, 'spec' | 'custom'>, side: Side): number {
   const d = containerDims(c);
   return side === 'N' || side === 'S' ? d.lengthMm : d.widthMm;
+}
+
+/**
+ * Length of the face an opening sits on: a container side, or the length of an interior wall
+ * (an opening on a wall uses side 'N' or 'S' only to say which face its door swings towards).
+ */
+export function hostSideLengthMm(host: ContainerEntity | WallEntity, side: Side): number {
+  return host.kind === 'wall' ? Math.hypot(host.x2 - host.x1, host.y2 - host.y1) : sideLengthMm(host, side);
 }
 
 /** Clamp an opening's centre offset so the opening lies on its side (centred if it is too wide). */

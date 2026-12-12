@@ -1,6 +1,6 @@
 /** Hit testing in world coordinates, topmost first (same order the renderer draws). */
 import type { Design, Entity } from '@contain3r/model/v4';
-import { boxRect, containsPt, entityRect, furnitureRect, openingPlacement, pointSegDist, type Pt, type Rect, type SpatialIndex } from '@contain3r/geometry';
+import { boxRect, containsPt, entityRect, furnitureRect, openingHost, openingPlacement, pointSegDist, type Pt, type Rect, type SpatialIndex } from '@contain3r/geometry';
 
 const PRIORITY: Record<string, number> = { opening: 0, furniture: 1, wall: 2, container: 3, outdoor: 4 };
 
@@ -32,8 +32,7 @@ function hits(d: Design, e: Entity, p: Pt, tol: number): boolean {
     case 'wall':
       return pointSegDist(p, { x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }) <= Math.max(tol, e.thicknessMm / 2);
     case 'opening': {
-      const host = e.hostId ? d.entities[e.hostId] : undefined;
-      const pl = openingPlacement(e, host?.kind === 'container' ? host : undefined);
+      const pl = openingPlacement(e, openingHost(d, e));
       return !!pl && pointSegDist(p, pl.a, pl.b) <= Math.max(tol, 150);
     }
     case 'join':

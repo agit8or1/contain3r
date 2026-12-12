@@ -13,13 +13,14 @@ import {
   formatLength,
   parseLength,
   sideLengthMm,
+  stairRisers,
   type ContainerEntity,
   type Design,
   type Entity,
   type Side,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, supportCheck, wallLength } from '@contain3r/geometry';
-import { moveEntities, moveToLevel, setProps, setUnits } from '@contain3r/editor-core';
+import { containerRect, entityRect, openingHost, supportCheck, wallLength } from '@contain3r/geometry';
+import { expandGroups, moveEntities, moveToLevel, setProps, setUnits } from '@contain3r/editor-core';
 import {
   alignSelection,
   combineSelection,
@@ -156,6 +157,8 @@ function Actions({ ids, doc }: { ids: string[]; doc: Design }) {
           <Icon name="trash" /> Delete
         </button>
       </div>
+      <h2 style={{ marginTop: 10 }}>Move by (offset)</h2>
+      <MoveBy ids={ids} />
       {ids.length > 1 && (
         <>
           <h2 style={{ marginTop: 10 }}>Align and distribute</h2>
@@ -306,12 +309,23 @@ function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc
   const ed = useEditor();
   const u = doc.units;
   const set = (p: Record<string, unknown>, label?: string) => ed.run(setProps(e.id, p, label)).ok;
-  const host = e.hostId ? (doc.entities[e.hostId] as ContainerEntity | undefined) : undefined;
+  const host = openingHost(doc, e);
   return (
     <div className="section">
       <h2>{OPENING_DEFS[e.type].kind === 'door' ? 'Door' : 'Window'}</h2>
       <Select id="prop-type" label="Type" value={e.type} options={Object.entries(OPENING_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change opening type')} />
-      {host && e.hostId !== null ? (
+      {host?.kind === 'wall' && e.hostId !== null ? (
+        <>
+          <div className="kv">
+            <span>On</span>
+            <b>
+              {WALL_DEFS[host.type].label}, {formatLength(wallLength(host), u)}
+            </b>
+          </div>
+          <Select id="prop-side" label="Opens towards" value={e.side === 'S' || e.side === 'W' ? 'S' : 'N'} options={[['N', 'Left of the wall (start → end)'], ['S', 'Right of the wall (start → end)']] as [Side, string][]} onChange={(v) => set({ side: v }, 'Flip opening')} />
+          <LengthInput id="prop-offset" label="Centre from wall start" mm={e.offsetMm} units={u} onCommit={(v) => set({ offsetMm: v }, 'Move opening')} />
+        </>
+      ) : host?.kind === 'container' && e.hostId !== null ? (
         <>
           <div className="kv">
             <span>On</span>
@@ -322,14 +336,14 @@ function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc
         </>
       ) : (
         <>
-          <p className="fine">Not attached to a wall. Drag it onto a container wall to attach.</p>
+          <p className="fine">Not attached to a wall. Drag it onto a container side or an interior wall to attach.</p>
           <EdgeFields e={e} doc={doc} />
         </>
       )}
       <LengthInput id="prop-ow" label="Width" mm={e.widthMm} units={u} min={300} max={6000} onCommit={(v) => set({ widthMm: v }, 'Resize opening')} />
       <LengthInput id="prop-oh" label="Height" mm={e.heightMm} units={u} min={300} max={3000} onCommit={(v) => set({ heightMm: v }, 'Resize opening')} />
       <LengthInput id="prop-sill" label="Sill height" mm={e.sillMm} units={u} min={0} max={2500} onCommit={(v) => set({ sillMm: v }, 'Edit sill')} />
-      <p className="fine">Cutting the container wall is engineering-dependent (lintel/frame).</p>
+      <p className="fine">{host?.kind === 'wall' ? 'Opening in an interior wall: framing and header per the wall system.' : 'Cutting the container wall is engineering-dependent (lintel/frame).'}</p>
     </div>
   );
 }
@@ -380,11 +394,79 @@ function PlacedProps({ e, doc }: { e: Extract<Entity, { kind: 'furniture' | 'out
       {e.kind === 'outdoor' && (
         <>
           <LengthInput id="prop-w" label="Width" mm={e.widthMm} units={u} min={300} max={100000} onCommit={(v) => set({ widthMm: v }, 'Resize')} />
-          <LengthInput id="prop-d" label="Depth" mm={e.depthMm} units={u} min={300} max={100000} onCommit={(v) => set({ depthMm: v }, 'Resize')} />
+          <LengthInput id="prop-d" label={OUTDOOR_DEFS[e.type].kind === 'stairs' ? 'Run (depth)' : 'Depth'} mm={e.depthMm} units={u} min={300} max={100000} onCommit={(v) => set({ depthMm: v }, 'Resize')} />
         </>
       )}
+      {e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'stairs' && <StairFields e={e} doc={doc} />}
       <Select id="prop-rot" label="Rotation" value={e.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
       <LevelSelect e={e} doc={doc} />
+    </div>
+  );
+}
+
+function StairFields({ e, doc }: { e: Extract<Entity, { kind: 'outdoor' }>; doc: Design }) {
+  const ed = useEditor();
+  const u = doc.units;
+  const h = ed.levelHeightMm(e.levelId);
+  const g = stairRisers(e, h);
+  return (
+    <>
+      <label className="field">
+        <span>Risers</span>
+        <input
+          id="prop-risers"
+          className="input"
+          type="number"
+          min={2}
+          max={40}
+          step={1}
+          value={g.risers}
+          onChange={(ev) => {
+            const v = Number(ev.target.value);
+            if (Number.isInteger(v) && v >= 2 && v <= 40) ed.run(setProps(e.id, { risers: v }, 'Edit stair'));
+          }}
+        />
+      </label>
+      <div className="kv">
+        <span>Floor to floor</span>
+        <b>{formatLength(h, u)}</b>
+      </div>
+      <div className="kv">
+        <span>Riser height</span>
+        <b id="stair-riser">{formatLength(g.riserMm, u)}</b>
+      </div>
+      <div className="kv">
+        <span>Going (as drawn)</span>
+        <b id="stair-going">{formatLength(g.goingMm, u)}</b>
+      </div>
+      <p className="fine">
+        {g.userSet ? 'Riser count set by you.' : 'Riser count is a drawing default.'} Design values to check, not code-compliant values: stair
+        rules depend on the applicable code (screening is a later phase) and the stair manufacturer.
+      </p>
+    </>
+  );
+}
+
+/** Offset command: move the selection by a typed distance. */
+function MoveBy({ ids }: { ids: string[] }) {
+  const ed = useEditor();
+  const u = ed.store.doc.units;
+  const [k, setK] = useState(0);
+  const move = (dx: number, dy: number) => {
+    const d = ed.store.doc;
+    const targets = expandGroups(d, ids).filter((id) => {
+      const x = d.entities[id];
+      return x && !x.locked && x.kind !== 'join' && !(x.kind === 'opening' && x.hostId !== null);
+    });
+    if (!targets.length) return false;
+    const ok = ed.run(moveEntities(targets, dx, dy, 'Move by')).ok;
+    if (ok) setK((n) => n + 1);
+    return ok;
+  };
+  return (
+    <div className="moveby" key={k}>
+      <LengthInput id="moveby-x" label="Move right by" mm={0} units={u} onCommit={(v) => move(v, 0)} />
+      <LengthInput id="moveby-y" label="Move down by" mm={0} units={u} onCommit={(v) => move(0, v)} />
     </div>
   );
 }

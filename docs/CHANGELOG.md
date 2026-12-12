@@ -2,6 +2,61 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [Phase 3] Advanced 3D designer — 2026-12-12 (local, in progress)
+
+Branch `phase-3-3d-editor`, from the approved Phase 2 (local tag `phase-2-complete`).
+Checkpoint before the work: `checkpoint/pre-phase-3-20261212` (local tag, not pushed).
+Decisions: ADR 0011–0015. Report: `docs/PHASE3-REPORT.md`.
+
+### Changed
+- **The new editor is the default** (owner decision, ADR 0011). The root `index.html` opens
+  `apps/web/dist/`. The original Oasis-derived studio is unchanged at `/legacy/`. The classic
+  E2E suite and the audit now open `/legacy/` directly.
+- The PDF drawing set's plans are now **vector sheets at a standard scale** (ADR 0015) instead
+  of "not to scale" raster images.
+
+### Added
+- **Interactive 3D editor** (`packages/render3d`, `apps/web/src/view3d`, ADR 0012):
+  - Instanced scene per level and element type. Incremental sync from the store's change stream,
+    including drag previews. Picking by instance.
+  - Select (Shift toggles, groups expand). Clicking an item on another level activates it.
+  - Drag with face/corner snapping against the active level and the level below. Move gizmo
+    (x/z arrows) and rotate ring; R, Delete, Ctrl+Z/Y work in 3D. Library drop or click
+    placement into 3D with a ghost.
+  - Levels: all / up to active / active only. Section box (height, x, z cuts).
+  - Walk mode (WASD/arrows, Q/E, mouse look, eye height 1.6 m).
+  - **Split view** (2D and 3D side by side, live during drags).
+  - **Structure overlay:** castings by status (on ground support, on a casting below, carrying
+    a roof, unsupported), load paths, ground support points and wall removals. Labelled a
+    "preliminary screen", "not a structural analysis".
+- **Rooms** (ADR 0013): interior walls split spaces into rooms with exact net areas and sizes
+  (rectilinear). Rooms are tagged by use and labelled on the plan. The Rooms panel lists net
+  area and W × D and notes irregular rooms and diagonal walls.
+- **Doors and windows on interior walls** (ADR 0014), with face choice and re-clamping.
+- **`opening-blocked` warning:** an opening on a container side that another container touches.
+- **Stairs:** riser count (2–40) with riser height and going from the floor-to-floor height.
+  The default uses a 190.5 mm drawing target, explicitly **not** a code value.
+- **Wall drawing:** snaps to container inner corners and faces, wall ends and wall lines, then
+  the grid. Ortho by default, Shift = 15° polar, Ctrl+Shift = free.
+- **Move by (offset)** command in the inspector (typed X/Y offsets, one undo step).
+- **Vector exports:** SVG plan sheet of the active level, and a PDF plan set. Both have
+  dimensions, room labels, a scale bar, a north arrow and a title block with the planning
+  notice and Oasis attribution.
+- Tests: 37 new unit tests (render3d 11, rooms 9, Phase 3 commands/snapping 10, drawing
+  sheets 7), 3D E2E 12, architecture E2E 5, root redirect, SVG/PDF export checks. The perf
+  suite measures 3D drag frames, picking, draw calls and geometry stability, and adds 500
+  containers (`docs/perf/PHASE3-PERFORMANCE.md`). Phase 3 screenshots: `docs/screenshots/phase3/`.
+- Rooms panel and drawings show net area and size. Room detection memoises each space's
+  floor split, so an edit only re-splits the spaces it touches.
+
+### Fixed
+- Snapped moves no longer leave float residue (e.g. 2.3e-13 mm) in coordinates.
+- 3D picking used stale world matrices for meshes not yet rendered.
+
+### Unchanged
+- Classic studio (`legacy/`) and its calculations; audit 27 pass / 0 fail.
+  LICENSE and the Oasis Engineering attribution.
+
 ## [Phase 2] Editor core — 2026-12-12 (local, awaiting owner review)
 
 Branch `phase-2-editor-core`. Checkpoint before the work: `checkpoint/pre-phase-2-20261212`

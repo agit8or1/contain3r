@@ -1,6 +1,8 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Editor } from '../editor';
 import type { PlanInteraction } from '../plan/interaction';
+import type { Interaction3D } from '../view3d/interaction3d';
+import type { Viewport3D } from '../view3d/Viewport3D';
 
 export const EditorContext = createContext<Editor | null>(null);
 export interface PlanApi {
@@ -27,3 +29,10 @@ export function useUi() {
 }
 
 export const usePlan = () => useContext(PlanContext);
+
+/** The live 3D viewport and its editing interaction (null when the 3D view is closed). */
+export interface View3DApi {
+  current: { vp: Viewport3D; ia: Interaction3D } | null;
+}
+export const View3DContext = createContext<View3DApi>({ current: null });
+export const useView3D = () => useContext(View3DContext);

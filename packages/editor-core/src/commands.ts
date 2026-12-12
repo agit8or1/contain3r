@@ -10,13 +10,14 @@ import {
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
+  RISER_LIMITS,
   V4_LIMITS,
   WALL_DEFS,
   clampOffset,
+  hostSideLengthMm,
   defaultAllowances,
   newId,
   normaliseRotation,
-  sideLengthMm,
   type ContainerEntity,
   type Design,
   type Entity,
@@ -127,9 +128,10 @@ export function addEntities(entities: Entity[], label = entities.length === 1 ? 
       for (const e of entities) {
         if (e.kind !== 'opening' || e.hostId === null) continue;
         const host = d.entities[e.hostId];
-        if (!host || host.kind !== 'container' || host.levelId !== e.levelId) throw new CommandError('an opening must be on a container on the same level');
+        if (!host || (host.kind !== 'container' && host.kind !== 'wall') || host.levelId !== e.levelId) throw new CommandError('an opening must be on a container or wall on the same level');
         const o = d.entities[e.id] as Draft<Entity> & { offsetMm: number; side: Side; widthMm: number };
-        o.offsetMm = clampOffset(o.offsetMm, sideLengthMm(host, o.side), o.widthMm);
+        if (host.kind === 'wall' && (o.side === 'E' || o.side === 'W')) o.side = o.side === 'E' ? 'N' : 'S';
+        o.offsetMm = clampOffset(o.offsetMm, hostSideLengthMm(host, o.side), o.widthMm);
       }
     },
   };
@@ -177,7 +179,8 @@ export function placeOpeningRecipe(id: string, hostId: string, side: Side, offse
   return (d: D) => {
     const o = get(d, id);
     const host = get(d, hostId);
-    if (o.kind !== 'opening' || host.kind !== 'container' || host.levelId !== o.levelId) throw new CommandError('cannot place the opening there');
+    if (o.kind !== 'opening' || (host.kind !== 'container' && host.kind !== 'wall') || host.levelId !== o.levelId) throw new CommandError('cannot place the opening there');
+    if (host.kind === 'wall' && (side === 'E' || side === 'W')) side = side === 'E' ? 'N' : 'S';
     const next = {
       id: o.id,
       levelId: o.levelId,
@@ -185,7 +188,7 @@ export function placeOpeningRecipe(id: string, hostId: string, side: Side, offse
       type: o.type,
       hostId,
       side,
-      offsetMm: clampOffset(offsetMm, sideLengthMm(host, side), o.widthMm),
+      offsetMm: clampOffset(offsetMm, hostSideLengthMm(host, side), o.widthMm),
       widthMm: o.widthMm,
       heightMm: o.heightMm,
       sillMm: o.sillMm,
@@ -272,6 +275,12 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           if (e.kind !== 'opening' || e.hostId === null) throw new CommandError('side applies to openings on a wall');
           if (!['N', 'E', 'S', 'W'].includes(String(v))) throw new CommandError('side must be N, E, S or W');
           e.side = v as Side;
+          if (d.entities[e.hostId]?.kind === 'wall' && (e.side === 'E' || e.side === 'W')) throw new CommandError('an opening on a wall faces N or S');
+        } else if (k === 'risers') {
+          if (e.kind !== 'outdoor' || OUTDOOR_DEFS[e.type].kind !== 'stairs') throw new CommandError('risers apply to stairs');
+          if (v === null || v === undefined) delete e.risers;
+          else if (typeof v !== 'number' || !Number.isInteger(v) || v < RISER_LIMITS[0] || v > RISER_LIMITS[1]) throw new CommandError(`risers must be a whole number from ${RISER_LIMITS[0]} to ${RISER_LIMITS[1]}`);
+          else e.risers = v;
         } else if (k === 'locked') {
           if (v) e.locked = true;
           else delete e.locked;
@@ -286,18 +295,18 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
 }
 
 /** Keep openings on their walls after a host or opening change. */
-function reclampOpenings(d: D, id: string) {
+export function reclampOpenings(d: D, id: string) {
   const e = d.entities[id];
   if (!e) return;
   const fix = (o: Draft<Entity>) => {
     if (o.kind !== 'opening' || o.hostId === null) return;
     const host = d.entities[o.hostId];
-    if (host?.kind !== 'container') return;
-    const off = clampOffset(o.offsetMm, sideLengthMm(host, o.side), o.widthMm);
+    if (host?.kind !== 'container' && host?.kind !== 'wall') return;
+    const off = clampOffset(o.offsetMm, hostSideLengthMm(host, o.side), o.widthMm);
     if (off !== o.offsetMm) o.offsetMm = off;
   };
   if (e.kind === 'opening') fix(e);
-  if (e.kind === 'container') for (const k in d.entities) if ((d.entities[k] as { hostId?: string }).hostId === id) fix(d.entities[k]!);
+  if (e.kind === 'container' || e.kind === 'wall') for (const k in d.entities) if ((d.entities[k] as { hostId?: string }).hostId === id) fix(d.entities[k]!);
 }
 
 /** Bounds used for group operations (rotate/align). */

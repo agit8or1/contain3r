@@ -1,0 +1,486 @@
+/**
+ * 3D viewport: renderer, camera, orbit and walk navigation, lights, ground, section box, level
+ * isolation, structural overlay, placement ghost, snap guides and the move/rotate gizmo.
+ * Scene content comes from @contain3r/render3d (instanced, incremental). Editing gestures live in
+ * interaction3d.ts. Renders on demand, not in a loop (except while walking).
+ * Units: metres in the scene; plan x → scene x, plan y → scene z, up = scene y.
+ */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Design, Entity } from '@contain3r/model/v4';
+import type { SnapGuide, SupportResult } from '@contain3r/geometry';
+import { DesignScene, M, buildStructureOverlay, entityParts, partMatrix, type Part, type SceneFlags, type StructureOverlay, type StructureSummary } from '@contain3r/render3d';
+
+export type LevelMode = 'all' | 'upToActive' | 'activeOnly';
+export type GizmoHandle = 'x' | 'z' | 'rotate';
+
+export interface SectionState {
+  enabled: boolean;
+  /** cut height above ground, metres */
+  topM: number;
+  /** keep x ≤ this (metres) when set */
+  maxXM: number | null;
+  /** keep z ≤ this (metres) when set */
+  maxZM: number | null;
+}
+
+/** Eye height in walk mode (drawing convention for a standing adult viewpoint). */
+export const EYE_HEIGHT_MM = 1600;
+/** Walk speed, metres per second (Shift: ×3). */
+export const WALK_SPEED = 2.5;
+
+export class Viewport3D {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+  readonly controls: OrbitControls;
+  readonly design = new DesignScene();
+  private ground: THREE.Mesh;
+  private grid: THREE.GridHelper | null = null;
+  private sun: THREE.DirectionalLight;
+  private raf = 0;
+  private fitted = false;
+  private boundsKey = '';
+  private bounds = new THREE.Box3(new THREE.Vector3(-6, 0, -6), new THREE.Vector3(6, 3, 6));
+  private structure: StructureOverlay | null = null;
+  private ghost = new THREE.Group();
+  private ghostMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, depthWrite: false });
+  private guides: THREE.LineSegments | null = null;
+  private gizmo = new THREE.Group();
+  private gizmoBase = new THREE.Vector3();
+  private gizmoMats: THREE.Material[] = [];
+  private gizmoGeos: THREE.BufferGeometry[] = [];
+  section: SectionState = { enabled: false, topM: 100, maxXM: null, maxZM: null };
+  sectionPlanes: THREE.Plane[] = [];
+  levelMode: LevelMode = 'all';
+  private activeLevel: string | null = null;
+  private levelOrder: string[] = [];
+  walking = false;
+  private walkKeys = new Set<string>();
+  private walkLast = 0;
+  private yaw = 0;
+  private pitch = 0;
+  private disposers: (() => void)[] = [];
+  lastBuildMs = 0;
+  onRender: () => void = () => {};
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    dark: boolean,
+  ) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.setTheme(dark);
+    this.scene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.1));
+    this.sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.scene.add(this.sun, this.sun.target);
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x5f7f4a, roughness: 1 }));
+    this.ground.rotation.x = -Math.PI / 2;
+    this.ground.position.y = -0.02;
+    this.ground.receiveShadow = true;
+    this.ground.name = 'ground';
+    this.ghost.name = 'ghost';
+    this.scene.add(this.ground, this.design.root, this.ghost, this.gizmo);
+    this.buildGizmo();
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = false;
+    this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    this.controls.screenSpacePanning = false;
+    this.controls.addEventListener('change', () => this.requestRender());
+    const onKey = (e: KeyboardEvent, down: boolean) => {
+      if (!this.walking) return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'q', 'e'].includes(k)) {
+        if (down) this.walkKeys.add(k);
+        else this.walkKeys.delete(k);
+        if (k !== 'shift') {
+          e.preventDefault();
+          e.stopImmediatePropagation(); // walking keys must not reach the editor shortcuts
+        }
+        this.requestRender();
+      }
+    };
+    const kd = (e: KeyboardEvent) => onKey(e, true);
+    const ku = (e: KeyboardEvent) => onKey(e, false);
+    window.addEventListener('keydown', kd, true);
+    window.addEventListener('keyup', ku, true);
+    this.disposers.push(() => window.removeEventListener('keydown', kd, true), () => window.removeEventListener('keyup', ku, true));
+  }
+
+  setTheme(dark: boolean) {
+    this.scene.background = new THREE.Color(dark ? 0x0b1220 : 0xe2e8f0);
+    this.requestRender();
+  }
+
+  resize(w: number, h: number, dpr: number) {
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / Math.max(1, h);
+    this.camera.updateProjectionMatrix();
+    this.requestRender();
+  }
+
+  requestRender() {
+    if (this.raf) return;
+    this.raf = requestAnimationFrame((t) => {
+      this.raf = 0;
+      if (this.walking) this.walkStep(t);
+      this.renderNow();
+      if (this.walking && this.walkKeys.size) this.requestRender();
+    });
+  }
+  renderNow() {
+    this.scaleGizmo();
+    this.renderer.render(this.scene, this.camera);
+    this.onRender();
+  }
+
+  /* ------------------------------------------------------------ content */
+
+  /**
+   * Bring the scene in line with the design. `dirty` = changed ids (all if omitted).
+   * `committed` = false for drag previews: bounds, ground and shadows are left alone.
+   */
+  sync(doc: Design, dirty?: Iterable<string>, flags: Partial<SceneFlags> = {}, committed = true) {
+    const t0 = performance.now();
+    this.design.sync(doc, dirty, flags);
+    this.levelOrder = doc.levels.map((l) => l.id);
+    if (!this.activeLevel || !this.levelOrder.includes(this.activeLevel)) this.activeLevel = this.levelOrder[0] ?? null;
+    this.applyLevelMode();
+    if (committed) this.updateBounds();
+    this.lastBuildMs = performance.now() - t0;
+    this.requestRender();
+  }
+
+  setFlags(flags: Partial<SceneFlags>) {
+    this.design.setFlags(flags);
+    this.requestRender();
+  }
+
+  setLevels(mode: LevelMode, activeLevelId: string) {
+    this.levelMode = mode;
+    this.activeLevel = activeLevelId;
+    this.applyLevelMode();
+    this.updateBounds();
+    this.requestRender();
+  }
+  private applyLevelMode() {
+    const ai = this.activeLevel ? this.levelOrder.indexOf(this.activeLevel) : 0;
+    this.design.setLevelVisible((lid, i) => this.levelMode === 'all' || (this.levelMode === 'upToActive' ? i <= ai : lid === this.activeLevel));
+    if (this.structure) this.structure.group.visible = true;
+  }
+
+  /** Structural overlay (preliminary screen). Pass null to hide. */
+  setStructure(data: { doc: Design; support: readonly SupportResult[]; elevationsMm: readonly number[] } | null): StructureSummary | null {
+    if (this.structure) {
+      this.scene.remove(this.structure.group);
+      this.structure.dispose();
+      this.structure = null;
+    }
+    if (data) {
+      this.structure = buildStructureOverlay(data.doc, data.support, data.elevationsMm);
+      this.scene.add(this.structure.group);
+    }
+    this.requestRender();
+    return this.structure?.summary ?? null;
+  }
+
+  /** Section box: a horizontal cut and optional vertical cuts. Back faces show inside cut boxes. */
+  setSection(s: SectionState) {
+    this.section = s;
+    const planes: THREE.Plane[] = [];
+    if (s.enabled) {
+      planes.push(new THREE.Plane(new THREE.Vector3(0, -1, 0), s.topM));
+      if (s.maxXM !== null) planes.push(new THREE.Plane(new THREE.Vector3(-1, 0, 0), s.maxXM));
+      if (s.maxZM !== null) planes.push(new THREE.Plane(new THREE.Vector3(0, 0, -1), s.maxZM));
+    }
+    this.sectionPlanes = planes;
+    this.renderer.clippingPlanes = planes;
+    this.design.setDoubleSided(s.enabled);
+    this.requestRender();
+  }
+
+  /** Design bounds in metres (visible levels). */
+  get designBounds(): THREE.Box3 {
+    return this.bounds.clone();
+  }
+
+  private updateBounds() {
+    const b = this.design.boundsM();
+    const empty = b.isEmpty();
+    if (empty) b.set(new THREE.Vector3(-6, 0, -6), new THREE.Vector3(6, 3, 6));
+    const key = [b.min.x, b.min.z, b.max.x, b.max.y, b.max.z].map((v) => v.toFixed(1)).join(',');
+    this.bounds = b;
+    if (key === this.boundsKey && this.fitted) return;
+    this.boundsKey = key;
+    const size = Math.max(b.max.x - b.min.x, b.max.z - b.min.z, 12);
+    const cx = (b.min.x + b.max.x) / 2;
+    const cz = (b.min.z + b.max.z) / 2;
+    this.ground.scale.set(size * 4, size * 4, 1);
+    this.ground.position.set(cx, -0.02, cz);
+    if (this.grid) {
+      this.scene.remove(this.grid);
+      this.grid.geometry.dispose();
+      (this.grid.material as THREE.Material).dispose();
+    }
+    const step = 3.048; // 10 ft
+    const n = Math.min(400, Math.ceil((size * 2) / step));
+    this.grid = new THREE.GridHelper(n * step, n, 0x334155, 0x334155);
+    (this.grid.material as THREE.Material).transparent = true;
+    (this.grid.material as THREE.Material).opacity = 0.25;
+    this.grid.position.set(cx, -0.01, cz);
+    this.scene.add(this.grid);
+    const s = this.sun.shadow.camera;
+    const reach = Math.max(size, b.max.y) * 0.75 + 5;
+    s.left = s.bottom = -reach;
+    s.right = s.top = reach;
+    s.near = 0.5;
+    s.far = reach * 6;
+    s.updateProjectionMatrix();
+    this.sun.position.set(cx + reach, reach * 2, cz + reach * 0.6);
+    this.sun.target.position.set(cx, 0, cz);
+    this.camera.far = Math.max(2000, size * 20);
+    this.camera.updateProjectionMatrix();
+    if (!this.fitted) {
+      this.fit();
+      this.fitted = !empty; // keep auto-framing until there is something to frame
+    }
+  }
+
+  /** Frame the whole design (or a box in metres). */
+  fit(box?: THREE.Box3) {
+    if (this.walking) this.setWalk(false);
+    const b = box ?? this.bounds;
+    const size = Math.max(b.max.x - b.min.x, b.max.z - b.min.z, b.max.y - b.min.y, box ? 4 : 12);
+    const c = b.getCenter(new THREE.Vector3());
+    const dist = size * (box ? 1.6 : 1.3);
+    this.camera.position.set(c.x + dist * 0.6, c.y + dist * 0.7, c.z + dist);
+    this.controls.target.set(c.x, box ? c.y : 0, c.z);
+    this.controls.maxDistance = Math.max(50, size * 10);
+    this.controls.update();
+    this.fitted = true;
+    this.requestRender();
+  }
+
+  /* ------------------------------------------------------------ walk mode */
+
+  /** First-person walk at eye height on a level (WASD / arrows to move, drag to look, Q/E down/up). */
+  setWalk(on: boolean, levelElevationMm = 0) {
+    if (on === this.walking) return;
+    this.walking = on;
+    this.controls.enabled = !on;
+    this.walkKeys.clear();
+    if (on) {
+      const t = this.controls.target;
+      const dir = new THREE.Vector3().subVectors(t, this.camera.position);
+      this.yaw = Math.atan2(-dir.x, -dir.z);
+      this.pitch = 0;
+      this.camera.position.set(t.x, (levelElevationMm + EYE_HEIGHT_MM) * M, t.z);
+      this.applyLook();
+      this.walkLast = 0;
+    } else {
+      const fwd = new THREE.Vector3(0, 0, -1).applyEuler(this.camera.rotation);
+      this.controls.target.copy(this.camera.position).addScaledVector(fwd, 5);
+      this.controls.update();
+    }
+    this.requestRender();
+  }
+  look(dxPx: number, dyPx: number) {
+    this.yaw -= dxPx * 0.004;
+    this.pitch = Math.max(-1.4, Math.min(1.4, this.pitch - dyPx * 0.004));
+    this.applyLook();
+    this.requestRender();
+  }
+  private applyLook() {
+    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+  }
+  private walkStep(t: number) {
+    const dt = this.walkLast ? Math.min(0.25, (t - this.walkLast) / 1000) : 0;
+    this.walkLast = this.walkKeys.size ? t : 0;
+    if (!dt) return;
+    const k = this.walkKeys;
+    const v = WALK_SPEED * (k.has('shift') ? 3 : 1) * dt;
+    const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const p = this.camera.position;
+    if (k.has('w') || k.has('arrowup')) p.addScaledVector(fwd, v);
+    if (k.has('s') || k.has('arrowdown')) p.addScaledVector(fwd, -v);
+    if (k.has('d') || k.has('arrowright')) p.addScaledVector(right, v);
+    if (k.has('a') || k.has('arrowleft')) p.addScaledVector(right, -v);
+    if (k.has('e')) p.y += v;
+    if (k.has('q')) p.y = Math.max(0.3, p.y - v);
+  }
+
+  /* ------------------------------------------------------------ picking helpers */
+
+  /** Raycaster through a canvas-relative pixel. */
+  ray(px: number, py: number): THREE.Raycaster {
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2((px / Math.max(1, r.width)) * 2 - 1, -(py / Math.max(1, r.height)) * 2 + 1);
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(ndc, this.camera);
+    return rc;
+  }
+  /** Plan point (mm) where a ray meets the horizontal plane at `elevationMm`, or null. */
+  planPoint(rc: THREE.Raycaster, elevationMm: number): { x: number; y: number } | null {
+    const hit = rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -elevationMm * M), new THREE.Vector3());
+    return hit ? { x: hit.x / M, y: hit.z / M } : null;
+  }
+  /** Millimetres per screen pixel at a world point (for snap tolerances). */
+  mmPerPixel(at: THREE.Vector3): number {
+    const d = this.camera.position.distanceTo(at);
+    const h = Math.max(1, this.canvas.getBoundingClientRect().height);
+    return ((2 * d * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / h) / M;
+  }
+
+  /* ------------------------------------------------------------ ghost, guides, gizmo */
+
+  setGhost(doc: Design | null, e: Entity | null, levelHeightMm = 2896, elevationMm = 0) {
+    for (const c of [...this.ghost.children]) this.ghost.remove(c);
+    if (doc && e) {
+      for (const p of entityParts(doc, e, levelHeightMm)) {
+        if (p.bucket === 'gable') continue;
+        const m = new THREE.Mesh(this.design.box, this.ghostMat);
+        partMatrix(p as Part, m.matrix);
+        m.matrixAutoUpdate = false;
+        this.ghost.add(m);
+      }
+      this.ghost.position.y = elevationMm * M;
+    }
+    this.requestRender();
+  }
+
+  setGuides(guides: readonly SnapGuide[], elevationMm: number) {
+    if (this.guides) {
+      this.scene.remove(this.guides);
+      this.guides.geometry.dispose();
+      (this.guides.material as THREE.Material).dispose();
+      this.guides = null;
+    }
+    if (guides.length) {
+      const y = elevationMm * M + 0.02;
+      const pts: number[] = [];
+      for (const g of guides) {
+        if (g.axis === 'x') pts.push(g.at * M, y, g.from * M, g.at * M, y, g.to * M);
+        else pts.push(g.from * M, y, g.at * M, g.to * M, y, g.at * M);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      this.guides = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xf43f5e, depthTest: false }));
+      this.guides.renderOrder = 20;
+      this.scene.add(this.guides);
+    }
+    this.requestRender();
+  }
+
+  private buildGizmo() {
+    this.gizmo.name = 'gizmo';
+    this.gizmo.visible = false;
+    const mk = (color: number) => {
+      const m = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
+      this.gizmoMats.push(m);
+      return m;
+    };
+    const shaft = new THREE.CylinderGeometry(0.03, 0.03, 1, 12);
+    const head = new THREE.ConeGeometry(0.09, 0.25, 16);
+    const ring = new THREE.TorusGeometry(0.75, 0.035, 8, 48);
+    this.gizmoGeos.push(shaft, head, ring);
+    const arrow = (handle: GizmoHandle, color: number, rotZ: number, rotY: number) => {
+      const g = new THREE.Group();
+      const mat = mk(color);
+      const s = new THREE.Mesh(shaft, mat);
+      s.position.y = 0.5;
+      const h = new THREE.Mesh(head, mat);
+      h.position.y = 1.1;
+      g.add(s, h);
+      g.rotation.set(0, rotY, rotZ, 'YXZ');
+      g.traverse((o) => {
+        o.userData.handle = handle;
+        o.renderOrder = 30;
+      });
+      this.gizmo.add(g);
+    };
+    arrow('x', 0xef4444, -Math.PI / 2, 0); // +x
+    arrow('z', 0x3b82f6, -Math.PI / 2, -Math.PI / 2); // +z (plan +y, south)
+    const r = new THREE.Mesh(ring, mk(0xfacc15));
+    r.rotation.x = Math.PI / 2;
+    r.userData.handle = 'rotate';
+    r.renderOrder = 30;
+    this.gizmo.add(r);
+  }
+  /** Show the gizmo at a plan point (mm) on a level, or hide it. */
+  setGizmo(at: { x: number; y: number; elevationMm: number } | null) {
+    this.gizmo.visible = !!at && !this.walking;
+    if (at) this.gizmoBase.set(at.x * M, at.elevationMm * M + 0.05, at.y * M);
+    this.requestRender();
+  }
+  private scaleGizmo() {
+    if (!this.gizmo.visible) return;
+    this.gizmo.position.copy(this.gizmoBase);
+    const s = this.camera.position.distanceTo(this.gizmoBase) * 0.09;
+    this.gizmo.scale.setScalar(Math.max(0.2, s));
+  }
+  /** Client coordinates of a gizmo handle (tests, accessibility hints). */
+  handleScreen(handle: GizmoHandle): { x: number; y: number } | null {
+    if (!this.gizmo.visible) return null;
+    this.scaleGizmo();
+    this.gizmo.updateMatrixWorld(true);
+    let target: THREE.Object3D | null = null;
+    this.gizmo.traverse((o) => {
+      if (!target && o.userData.handle === handle && (o as THREE.Mesh).isMesh) target = o;
+    });
+    if (!target) return null;
+    const p = new THREE.Vector3();
+    if (handle === 'rotate') p.set(0.75, 0, 0).applyMatrix4((target as THREE.Object3D).matrixWorld);
+    else (target as THREE.Object3D).getWorldPosition(p);
+    p.project(this.camera);
+    const r = this.canvas.getBoundingClientRect();
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  }
+  pickGizmo(rc: THREE.Raycaster): GizmoHandle | null {
+    if (!this.gizmo.visible) return null;
+    this.scaleGizmo();
+    this.gizmo.updateMatrixWorld(true);
+    const h = rc.intersectObject(this.gizmo, true)[0];
+    return (h?.object.userData.handle as GizmoHandle | undefined) ?? null;
+  }
+
+  /* ------------------------------------------------------------ info */
+
+  stats() {
+    const info = this.renderer.info;
+    const s = this.design.stats();
+    return { ...s, objects: s.entities, geometries: info.memory.geometries, textures: info.memory.textures, calls: info.render.calls, triangles: info.render.triangles };
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    for (const d of this.disposers) d();
+    this.controls.dispose();
+    this.setStructure(null);
+    this.setGuides([], 0);
+    this.design.dispose();
+    this.ghostMat.dispose();
+    for (const m of this.gizmoMats) m.dispose();
+    for (const g of this.gizmoGeos) g.dispose();
+    this.ground.geometry.dispose();
+    (this.ground.material as THREE.Material).dispose();
+    if (this.grid) {
+      this.grid.geometry.dispose();
+      (this.grid.material as THREE.Material).dispose();
+    }
+    this.renderer.dispose();
+  }
+}
+
+export function webglAvailable(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}

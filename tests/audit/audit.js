@@ -67,13 +67,13 @@ const resetToDemo = () => { state.floors = JSON.parse(undoStack[0].key).floors; 
 
   /* ---------- 1. Load + dependencies (offline: every non-local request is blocked) ---------- */
   let { ctx, page } = await newPage(browser);
-  await page.goto(`${BASE}/`); await page.waitForURL('**/legacy/index.html'); await page.waitForTimeout(400);
+  await page.goto(`${BASE}/legacy/`); await page.waitForTimeout(400); // root opens the new editor (ADR 0011); the classic studio lives at /legacy/
   const libs = await page.evaluate(() => ({ three: typeof THREE !== 'undefined' && THREE.REVISION, jspdf: !!window.jspdf, model: typeof Contain3rModel !== 'undefined' && Contain3rModel.MODEL_VERSION, font: document.fonts.check('12px Inter') }));
   rec('load.http', page._errors.length === 0 && page._console.length === 0 && page._failed.length === 0 && !!libs.three && !!libs.model, { libs, errors: page._errors, console: page._console, failedRequests: page._failed });
   await page.screenshot({ path: `${OUT}/01-default-2d.png` });
 
-  // file:// load: root redirect, then the app
-  { const { ctx: c2, page: p2 } = await newPage(browser); await p2.goto('file://' + ROOT + '/index.html'); await p2.waitForURL('**/legacy/index.html'); await p2.waitForTimeout(400);
+  // file:// load of the classic studio
+  { const { ctx: c2, page: p2 } = await newPage(browser); await p2.goto('file://' + ROOT + '/legacy/index.html'); await p2.waitForTimeout(400);
     const t = await p2.evaluate(() => ({ three: typeof THREE, model: typeof Contain3rModel, containers: state.floors[0].items.filter(i => i.kind === 'container').length }));
     rec('load.file-protocol', t.three === 'object' && t.model === 'object' && t.containers === 2 && p2._errors.length === 0 && p2._console.length === 0, { ...t, errors: p2._errors, console: p2._console }); await c2.close(); }
 
