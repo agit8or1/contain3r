@@ -1,0 +1,7 @@
+{
+  "name": "contain3r-audit-harness",
+  "private": true,
+  "description": "Phase 1 audit harness: drives the legacy index.html in headless Chromium",
+  "scripts": { "audit": "node audit.js" },
+  "devDependencies": { "playwright": "^1.50.0" }
+}

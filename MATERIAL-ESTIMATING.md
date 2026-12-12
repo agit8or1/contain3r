@@ -1,0 +1,213 @@
+# Material Estimating (Quantity Takeoff) Design
+
+Status: **Proposed.** The legacy app has no takeoff engine. It multiplies item
+counts by hardcoded, unsourced prices (see [docs/AUDIT-PHASE1.md §4](docs/AUDIT-PHASE1.md)).
+
+## 1. Principles
+
+1. **Quantities come from the design.** Each quantity is a pure function of the facts document (ARCHITECTURE §6) plus explicit, visible assumptions. When the design changes, affected lines recompute.
+2. **Quantities and prices are separate.** The engine outputs *quantities only*. The pricing layer ([SUPPLIER-INTEGRATIONS.md](SUPPLIER-INTEGRATIONS.md)) attaches price observations. An unpriced line shows **"No price"**, never $0 and never a guessed number.
+3. **Every line is explainable.** It shows the formula, the input values, waste factor, rounding rule, assumptions, and the assembly version.
+4. **Every line has a confidence class:**
+
+| Class | Meaning | Example |
+|---|---|---|
+| `measured` | Computed directly from modelled geometry | Drywall area of modelled walls |
+| `derived` | Computed with a documented rule of thumb or ratio the user can edit | Drywall screws per sheet |
+| `preliminary-engineering` | A placeholder size or count that a licensed engineer must confirm | Pier count, header size for a wall removal |
+| `engineer-specified` | Entered from sealed engineering documents | Rebar schedule from the structural drawings |
+| `allowance` | A user-entered lump sum or rate, labelled as an allowance | Finish allowance |
+
+Totals report the split by class, so users can see how much of an estimate
+rests on engineering placeholders.
+
+5. **No embedded industry constants without a source.** Defaults such as waste %, coverage per unit or production rates ship as *editable defaults* tagged `source: "contain3r default — verify"`, or from a cited manufacturer data sheet. They never appear as hidden facts.
+
+## 2. Pipeline
+
+```
+Design model ──► Facts (geometry pkg) ──► Assembly evaluation ──► Quantity lines
+                                              ▲                        │
+                             Assembly library (data/catalog)           ▼
+                                                     Pricing layer (server) ──► Estimate / Budget
+```
+
+An **assembly** is a versioned recipe (JSON) bound to an element type, for
+example `wall.interior.2x4-16oc-gyp-both-sides`:
+
+```jsonc
+{
+  "id": "wall.interior.2x4.16oc.gyp2",
+  "version": 3,
+  "appliesTo": "wall",
+  "inputs": ["length", "height", "openings[]"],
+  "params": { "studSpacing_in": 16, "plates": 3, "drywallSides": 2, "sheet": "4x8" },
+  "lines": [
+    { "item": "stud.2x4.precut", "unit": "ea",
+      "qty": "ceil(length*12/studSpacing_in)+1 + sum(openings, o => 2 + (o.width>4?2:0)) + corners*2",
+      "waste": 0.10, "round": "ceil", "class": "derived" },
+    { "item": "plate.2x4", "unit": "lf", "qty": "plates*length", "waste": 0.10, "class": "derived" },
+    { "item": "gypsum.1/2.4x8", "unit": "sheet", "qty": "drywallSides*netArea/32", "waste": 0.12,
+      "round": "ceil", "class": "measured" }
+  ]
+}
+```
+
+Expressions run in a sandboxed evaluator (a small arithmetic and aggregate
+language with no `eval`). Each assembly ships golden test fixtures (TESTING.md).
+
+## 3. Container geometry inputs
+
+External dimensions come from ISO 668. They are the *catalog source of truth*
+and the user can edit them:
+
+| Nominal | Length | Width | Height std / HC |
+|---|---|---|---|
+| 10' | 9'-9¾" (2,991 mm) | 8'-0" (2,438 mm) | 8'-6" (2,591 mm) / 9'-6" (2,896 mm) |
+| 20' | 19'-10½" (6,058 mm) | 8'-0" | 8'-6" / 9'-6" |
+| 40' | 40'-0" (12,192 mm) | 8'-0" | 8'-6" / 9'-6" |
+| 45' | 45'-0" (13,716 mm) | 8'-0" | 9'-6" (HC typical) |
+
+Interior dimensions, wall corrugation profile, floor construction and tare
+weight **vary by manufacturer**. They are per-spec fields with a source (a
+manufacturer CSC plate or data sheet). They have no universal constants.
+Custom specs are fully user-defined.
+
+**Fix carried from the audit:** the legacy tool models a 20' container as
+20.0 ft long. That is 1.5" too long, so 10 containers placed end to end
+accumulate 15" of error.
+
+## 4. Formulas by category
+
+Notation: `L` length, `H` height, `A` area, `P` perimeter, `n` count; `⌈⌉` is
+ceiling; `w` is the waste factor (an editable default). `EN` marks values that
+**depend on engineering**: the engine can produce a `preliminary-engineering`
+placeholder only, which must be replaced by `engineer-specified` values before
+the estimate is treated as a bid basis.
+
+### 4.1 Containers
+- Count by spec × grade (new/one-trip, cargo-worthy, wind-and-watertight) × condition. Comes straight from the model.
+- Gross footprint `Σ L·W`; **net interior area** from space detection (after removed walls, insulation and finishes). The two are always reported separately.
+- Tare weight `Σ tare` (from the spec) is an input to crane selection and the foundation (`EN`).
+
+### 4.2 Openings and steel reinforcement (`EN`)
+- Corrugated panel removed: `A_cut = Σ (w·h)` per opening. Feeds labour and scrap metal.
+- Framing per opening: `L_frame = 2h + 2w` lf of steel section (tube or channel). **Section size `EN`.**
+- Wall removal between adjacent containers (from the adjacency graph): removed length `L_r` per shared face; header or beam `L_r + 2·bearing`; posts at each end, `2 × H_clear`. **Beam, post, connection and weld sizes `EN`.** Each removal adds the checklist item "engineer reinforcement detail".
+- Cut perimeter `Σ P_cut`, used for labour and consumables (cutting discs, weld wire) through editable ratios (`derived`).
+
+### 4.3 Structural connections (`EN` for type and capacity)
+- Horizontal (side-by-side): coincident corner-casting pairs from adjacency → `n_h` connectors (clamp, weld plate or bolted plate, depending on the chosen detail).
+- Vertical (stacked): bearing corner pairs from the support graph → `n_v` (twistlock, bridge clamp or weld plate).
+- Foundation anchors: corner castings bearing on foundation → `n_a` embed plates or anchors.
+- Unsupported castings and cantilevers raise an `EN` issue. They are never priced silently.
+
+### 4.4 Foundations and concrete (`EN`)
+- Pier layout default: one pier at each foundation-bearing corner casting, plus intermediate piers per a *user-set* span rule (placeholder). Count `n_p`. **`EN`, soil-dependent.**
+- Pier concrete: `V = n_p · (b·b·d)` (square) or `n_p · π r² d` (round), in yd³ = ft³ / 27, then `× (1+w)`.
+- Slab: `V = A_slab · t + thickened edge P · b_e · d_e`.
+- Strip footing: `V = P_footing · b · d`.
+- Rebar: lf by layout spacing → weight by bar size table (data with source); **sizes and spacing `EN`.**
+- Flood zones (from the FEMA lookup) set minimum elevation requirements, which change pier height. They are taken from the code pack, not computed here.
+
+### 4.5 Framing (interior furring and partitions)
+- Studs: `⌈L·12/s⌉ + 1 + 2·n_corners + Σ_openings (2 king/jack + extra)`, then `× (1+w)`.
+- Plates: `n_plates · L` lf.
+- Headers in non-structural partitions: by opening width (`derived`). Load-bearing framing is `EN`.
+- Furring on container walls: per the wall-face net area and the assembly's furring spacing.
+
+### 4.6 Insulation
+- Areas: net wall faces `A_w`, ceiling `A_c`, floor `A_f` from facts, by assembly.
+- Spray foam: board-ft = `A × thickness_in`. Sets (kits) = `⌈board-ft / kit_yield⌉`, with yield from the product data sheet.
+- Batts and boards: `⌈A / coverage_per_unit⌉ · (1+w)`.
+- **Required R-value / U-factor comes from the code pack** for the project's climate zone (BUILDING-CODES.md). The engine checks the assembly's R-value against it and does not hardcode it.
+
+### 4.7 Drywall and finishes
+- Sheets: `⌈A_net / A_sheet · (1+w)⌉` per sheet size, using walls and ceilings from facts.
+- Joint compound, tape and screws: editable ratios per sheet (`derived`).
+- Paint (interior): gallons `= A · coats / coverage` (coverage from the product data sheet).
+- Paint (exterior container skin): `A_skin = A_flat × k_corr`, where `k_corr` is the corrugation surface factor from the container spec's profile. It is derived from profile geometry, not a constant.
+- Primer and coatings follow the same pattern.
+
+### 4.8 Flooring
+- `A_net(room) · (1+w)` per room per finish. Underlayment uses the same area. Transitions come from door openings between rooms with different finishes.
+- Container factory floors are often treated plywood. The assembly offers "seal/encapsulate" or "replace" options. This is flagged as an issue to verify.
+
+### 4.9 Roofing and waterproofing
+- Roof area: `A_plan_with_overhang × √(1+(rise/run)²)`; squares = `A/100`.
+- Membrane or underlayment: same area plus laps (`derived`). Flashing lf = roof perimeter plus penetrations.
+- Seams between adjacent container roofs: Σ shared roof edge length (from adjacency) → seam tape or cover lf.
+- Roof slope and drainage for flat container roofs raise an `EN` and code-pack check.
+
+### 4.10 Windows and doors
+- These are model objects with a product reference: size, type, impact rating, and Florida Product Approval number (code pack).
+- Rough opening = unit size + the manufacturer's allowance (data). Trim, flashing tape and sealant come from per-opening ratios.
+
+### 4.11 Electrical
+- Devices come from the systems layer (receptacles, switches, fixtures, appliances).
+- Circuits and branch wire length: `Σ manhattan(device → panel route) × (1+slack)` via routing on wall faces and ceilings.
+- Boxes, breakers and panel come from device counts and the circuit schedule.
+- The service size and load calculation follow the code pack (NEC Article 220 method as adopted). These are **estimates**; the licensed electrician or engineer is responsible for them. Receptacle spacing screening is in BUILDING-CODES.md.
+
+### 4.12 Plumbing
+- Fixtures come from the model. DWV and supply lengths are routed estimates from each fixture to its stack or main.
+- Fixture units (DFU and WSFU) come from code-pack tables, which drive pipe sizing *screening*. Final sizing is by the licensed plumber or engineer.
+- Water heater and fittings use ratios per fixture (`derived`).
+
+### 4.13 HVAC
+- Block-load **estimate** per zone from envelope facts: areas, R-values, glazing area and orientation (true north from the site), plus climate design data from a cited source.
+- This is labelled "screening estimate, not ACCA Manual J". Equipment sizing must come from a Manual J/S/D performed by a qualified party.
+- Equipment, line sets or ducts, and condensate lines come from the systems layer layout.
+
+### 4.14 Cabinets and fixtures
+- Cabinet runs as linear feet per type (base, wall, tall) from model objects. Countertop area comes from the run depth.
+- Plumbing, lighting fixtures and appliances are counted from the model, each with a product reference.
+
+### 4.15 Fasteners and consumables
+These are ratio-based (`derived`) per assembly: screws per sheet, nails per
+stud, anchors per lf of plate, sealant tubes per lf of joint. All ratios are
+visible and editable.
+
+### 4.16 Delivery, equipment, site
+- Container deliveries: `⌈Σ containers / capacity_per_load⌉` per spec. Load capacity is user-set: a tilt-bed is typically 1×40' or 1–2×20' depending on carrier.
+- Crane: number of picks = containers set. Hours = `picks / picks_per_hour + mobilisation`, with all rates entered by the user or taken from a quote.
+- Equipment rental (lifts, welders, mixers) is linked to checklist phases with user-entered durations.
+
+### 4.17 Labour
+- `hours = Σ quantity × production_rate(item, crew)`. Production rates come from a **user-maintained or licensed** labour library, *never* shipped as authoritative constants.
+- Labour cost = hours × the crew rate from a quote or a user-entered rate. It carries the same verification status as material prices.
+
+## 5. Recompute and invalidation
+
+- Assemblies declare their inputs (fact keys). The engine maintains a dependency index `factKey → lines`.
+- A command's patches give dirty entities, then dirty facts, then dirty lines. Only those lines recompute.
+- Full recompute stays available for CI and reports. Golden tests assert that incremental and full recompute give identical results.
+
+## 6. Output format (QuantityLine)
+
+```jsonc
+{
+  "lineId": "…", "itemKey": "gypsum.1/2.4x8", "unit": "sheet",
+  "quantity": 87, "rawQuantity": 77.4, "waste": 0.12, "rounding": "ceil",
+  "class": "measured", "assembly": "wall.interior.2x4.16oc.gyp2@3",
+  "sources": ["wall:01H…", "wall:01H…"],          // model elements
+  "formula": "drywallSides*netArea/32", "inputs": { "netArea": 1238.4, "drywallSides": 2 },
+  "assumptions": ["sheet 4x8 (32 sf)"], "engineering": null,
+  "phase": "finishes", "trade": "drywall", "csiDivision": "09 29 00"
+}
+```
+
+Lines map to CSI MasterFormat divisions and to construction phases, so purchasing
+lists and schedules group them automatically.
+
+## 7. Engineering-dependent summary
+
+The engine can **count and locate** these items, but a licensed professional
+must **size or approve** them:
+
+- Opening reinforcement framing, wall-removal beams and posts, connections, welds
+- Foundation type, pier size, spacing and depth, rebar, anchors; anything soil-dependent
+- Stacking, offsets and cantilevers; uplift and lateral load paths (wind)
+- Roof framing for added roofs; deck structure
+- Electrical service and load calculation; plumbing sizing; HVAC Manual J/S/D
+- Flood-resistant construction details below the design flood elevation

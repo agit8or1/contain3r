@@ -1,0 +1,207 @@
+# Contain3r Architecture
+
+Status: **Proposed. Awaiting owner approval.** Nothing in this document has been
+implemented yet. The current application is the single-file legacy app
+described in [docs/AUDIT-PHASE1.md](docs/AUDIT-PHASE1.md).
+
+## 1. Guiding principles
+
+1. **The design model is the single source of truth.** 2D and 3D views, quantities, code screening, checklists and purchasing are all *derived* from it and recompute when it changes.
+2. **Every number has provenance.** Each quantity carries its formula and inputs. Each price carries its supplier, date, location and verification status. Each code rule carries its source, edition and jurisdiction. If there is no provenance, the app shows nothing.
+3. **Say what software can't know.** Values that depend on engineering are labelled *engineering-required*. Code screening is never described as permit approval.
+4. **Self-hostable by default.** The whole stack runs with `docker compose up` on one machine, with no mandatory cloud service. Every external integration is optional and pluggable.
+5. **Keep the legacy app working** until the new editor reaches feature parity (ROADMAP Phase 2 exit). After that it stays importable through file migration.
+
+## 2. Why change the framework at all
+
+The audit measured these limits in the current architecture:
+
+| Problem (measured) | Cause | What fixes it |
+|---|---|---|
+| Drag is ~22 fps at 100 containers and ~5 fps at 500 | Full SVG rebuild per pointer-move | Retained-mode canvas renderer with viewport culling and dirty regions |
+| 3D blank at 500 containers; GPU memory grows 48× after 50 edits | Full scene rebuild, no `dispose()`, fixed camera, shadow and ground limits | Incremental scene sync, instancing, resource ownership, camera derived from scene bounds |
+| XSS from design files; app bricked by unknown type | `innerHTML` templating, no schema | Component framework that escapes output by default, plus runtime schema validation |
+| Typed edits not saved or undoable; elevations stale | Ad-hoc mutation of global state | Command-based store with change events |
+| No tests possible without a browser | Logic, DOM and rendering interleaved in one script | Pure domain packages tested headlessly |
+
+A rewrite in place inside one HTML file cannot reach the required scope: 12
+major feature areas with dozens of panels. The change has to be structural.
+
+## 3. Recommended stack
+
+| Layer | Choice | Why this, and what was rejected |
+|---|---|---|
+| Language | **TypeScript** (strict) for all client and domain code | Geometry and estimating bugs are mostly unit and shape errors; types catch them. Plain JS was rejected |
+| UI framework | **React 19 + Vite** | Largest ecosystem for complex editors (docking panels, data grids, forms); good Playwright and Vitest support. Svelte is also viable; React wins on library availability and hiring |
+| App state | **Zustand + Immer patches** | Undo and redo store inverse *patches* rather than full snapshots (scales to big projects); every patch feeds the change stream that drives incremental recompute |
+| 2D plan | **Canvas 2D renderer** over a shared *drawing display list* | Retained scene with spatial index (R-tree via `rbush`), culling and dirty-rect redraw. The same display list renders to **SVG/PDF vector output** for drawing sets. SVG-as-editor was rejected (measured bottleneck). PixiJS/WebGL 2D stays an option if Canvas 2D misses budget |
+| 3D | **Three.js (current release, ES modules)**, imperative scene manager in a React host | `InstancedMesh` for container shells, merged per-container wall geometry rebuilt only when dirty, `three-mesh-bvh` for picking, explicit `dispose()`. react-three-fiber was rejected for the main scene: reconciling thousands of objects adds overhead and hides resource lifetimes. It may be used for small preview widgets |
+| Domain core | `packages/model`, `packages/geometry`, `packages/engine` — framework-free TS | Runs in the browser for live feedback and in Node for CI, golden tests and server-side recompute |
+| Schema | **Zod** schemas exported to **JSON Schema** | One definition validates input on the client, generates server (Pydantic) models, and versions file migrations |
+| Backend | **Python 3.13 + FastAPI** | Strongest ecosystem for geospatial work (Shapely, pyproj, GDAL for FEMA/parcel data), document generation (WeasyPrint), supplier HTTP integrations and AI SDKs. Pydantic models are generated from the shared JSON Schema. *Alternative:* a Node/Fastify backend would give one language; Python was chosen because of GIS and document needs. **Owner may override; see §12** |
+| Database | **PostgreSQL 17 + PostGIS** | Relational data (prices, purchasing, checklists, users) plus geometry (parcels, flood polygons, setbacks). The design document is stored as versioned JSONB |
+| API | **REST (OpenAPI 3.1)** + server-sent events for job progress | REST suits CRUD and caching and generates typed clients (`openapi-typescript`). GraphQL was rejected: no federation need, and it adds complexity |
+| Background jobs | **Procrastinate** (PostgreSQL-backed queue) | Price refresh, PDF rendering, GIS lookups and AI tasks without adding Redis or RabbitMQ, so self-hosting has one fewer service. Celery and Redis can replace it later if needed |
+| File storage | Local filesystem volume behind a storage interface; optional S3-compatible (MinIO) | Receipts, invoices, permits, photos, generated drawings |
+| Auth | Local accounts (Argon2id) + secure HTTP-only session cookies; optional OIDC | Project-scoped roles (§9) |
+| Packaging | Docker Compose: `web` (static + reverse proxy), `api`, `worker`, `db`; optional `engine-runner` (Node) | Single-machine self-host; backups are `pg_dump` plus the files volume |
+| Offline / solo mode | The web app runs standalone with IndexedDB storage when no server is configured | Keeps the original "open and design" use case; server features unlock when connected |
+
+## 4. System overview
+
+```
+┌──────────────────────────── Browser (React SPA) ────────────────────────────┐
+│  Editor shell (panels, themes)                                               │
+│   ├─ 2D Plan (Canvas)   ├─ 3D View (Three.js)   ├─ Systems layers (E/P/M)    │
+│   ├─ Properties         ├─ Takeoff & Cost       ├─ Code screening            │
+│   └─ Construction mgmt (checklists, purchasing, budget, documents)           │
+│                                                                              │
+│  Store (Zustand+Immer) ──patches──► Change stream                            │
+│        │                                   │                                 │
+│        ▼                                   ▼                                 │
+│  packages/model ─► packages/geometry ─► packages/engine                      │
+│  (schema, commands)  (adjacency, rooms,    (assemblies → quantities,         │
+│                       faces, supports)      rule evaluation on facts)        │
+└───────────────┬──────────────────────────────────────────────────────────────┘
+                │ REST + SSE (OpenAPI-typed client)
+┌───────────────▼──────────────── FastAPI (api) ──────────────────────────────┐
+│ auth · projects · design versions · files · pricing · suppliers · rules      │
+│ GIS (FEMA NFHL, ASCE hazard, parcels) · purchasing · budget · AI gateway     │
+└───────┬───────────────────────────┬─────────────────────────┬───────────────┘
+        │                           │                         │
+  PostgreSQL+PostGIS        Procrastinate worker       File storage (volume/S3)
+  (JSONB designs, prices,   (price refresh, PDFs,
+   ledger, rules, audit)     GIS lookups, AI jobs)
+```
+
+## 5. Domain model (packages/model)
+
+Internal unit: **millimetres** (float64), with display in ft-in (to 1/16") or
+metric. Every entity has a ULID `id`, and a `schemaVersion` sits at the document
+root.
+
+```
+Project
+ ├─ Site: parcel polygon (WGS84 + local CRS), true-north angle, elevation datum,
+ │        setbacks, flood zone & BFE (looked up, with source), wind speed (looked up)
+ ├─ Levels[]: name, elevation, floor-to-floor
+ ├─ Containers[]: spec (ref or custom), level, transform (x,y,rotation any°),
+ │        grade/condition, supportedBy[] (containers/foundation),
+ │        modifications[] (cut-outs, wall removals, end-door handling, reinforcement refs)
+ ├─ ContainerSpecs (catalog, user-extensible): nominal size 10/20/40/45, std/HC,
+ │        external & internal dims, corner-casting positions, corrugation profile,
+ │        tare/payload; values carry a source (ISO 668 for external dims; manufacturer for internal)
+ ├─ Openings[]: host (container side or wall), offset, width, height, sill, product ref
+ ├─ Walls[]: polyline, assembly ref, height (to ceiling), joins
+ ├─ Spaces[] (rooms): derived boundaries + user use-type (bedroom, bath, kitchen…)
+ ├─ Structure: foundation elements, connections, reinforcement members
+ │        (all with status: preliminary | engineer-specified | as-built)
+ ├─ Roofs[], Decks[], Stairs[] (parametric: rise/run computed from levels)
+ ├─ Systems: electrical (panel, circuits, devices), plumbing (fixtures, stacks,
+ │        supply), HVAC (equipment, zones, ducts/line-sets)
+ ├─ Assemblies (wall/floor/roof/insulation build-ups, user-editable library)
+ └─ Annotations, dimensions, sheets (drawing set layout)
+```
+
+**Commands** (e.g. `PlaceContainer`, `CombineContainers` (wall removal),
+`StackContainer`, `AddOpening`) are the only way to mutate the model. Each
+command validates its inputs, produces Immer patches, and declares the entities
+it dirtied. This one mechanism gives undo and redo, autosave, collaboration
+later, and incremental recompute.
+
+## 6. Derived geometry (packages/geometry)
+
+These are pure functions with a property-based test suite:
+
+- **Adjacency graph**: which container faces touch or overlap within tolerance. This drives shared-wall detection, connection counts, seam waterproofing and fire separation.
+- **Support graph**: what each container bears on. Unsupported corner castings and cantilevers become *engineering-required* flags.
+- **Collision**: overlapping volumes are flagged and never silently allowed.
+- **Space detection**: interior regions from container shells, removed walls and partitions, giving room polygons, net area and perimeter.
+- **Wall faces**: per-face net areas after openings, used for insulation, drywall, paint and cladding.
+- **Facts document**: a flat, serialisable summary (rooms, openings with clear dimensions, stair geometry, heights, adjacencies). The takeoff engine and the code rules engine both consume it.
+
+## 7. Estimating, pricing and code screening
+
+- **Takeoff engine** (`packages/engine`): data-driven *assemblies* turn facts into quantity lines. Details in [MATERIAL-ESTIMATING.md](MATERIAL-ESTIMATING.md).
+- **Pricing**: the server-side supplier framework attaches *price observations* to quantity lines. Details in [SUPPLIER-INTEGRATIONS.md](SUPPLIER-INTEGRATIONS.md).
+- **Code screening**: versioned jurisdiction rule packs (JSON) evaluated against the facts document, both client-side (live) and server-side (reports). Details in [BUILDING-CODES.md](BUILDING-CODES.md).
+
+**Incremental recompute.** Patches mark entities dirty, the geometry layer
+recomputes affected facts, and the engine re-evaluates only the assemblies
+bound to them. The target is under 50 ms for a single edit at 250 containers;
+it runs in a Web Worker so the UI never blocks.
+
+## 8. Construction management
+
+All of these live server-side and are linked to design versions:
+
+| Module | Behaviour |
+|---|---|
+| Construction checklist | Generated from the design: e.g. if there are wall removals, add "engineer reinforcement detail" and "welding inspection" tasks. Phases follow a construction sequence template (site → foundation → set → structural mods → dry-in → rough MEP → inspections → insulation → finishes → final) |
+| Permit checklist | Generated from the jurisdiction pack: documents required, who must seal them, and fees as a *link to source*, never an invented number |
+| Inspection schedule | Inspections the jurisdiction pack requires, ordered by dependency; dates set by the user |
+| Purchasing | Quantity lines are grouped into purchase lists by supplier and phase. Status runs: draft → quoted → ordered → delivered → installed |
+| Delivery tracking | Expected and actual dates, carrier, crane booking for container sets |
+| Contractors | Directory with trade and licence number (user-entered), assigned to tasks and phases |
+| Budget vs actual | Budget is a frozen snapshot of the estimate (with each line's verification status). Actuals come from invoices and receipts. Variance is shown per line, phase and trade |
+| Documents | Upload, tag (permit, invoice, receipt, drawing, photo, engineering letter) and link to tasks and lines |
+| Change orders | A design diff between versions gives a takeoff delta, a cost delta, and approvals, stored with signatures and timestamps |
+
+The ledger tables (budget, commitments, invoices, payments) are append-only,
+with corrections made by reversing entries, so audit history is never lost.
+
+## 9. Authentication and permissions
+
+There are two kinds of roles:
+
+- **Instance roles:** `admin`, `user`.
+- **Project roles:** `owner`, `designer` (edit design), `estimator` (pricing and quotes), `contractor` (assigned tasks, upload receipts), `viewer`.
+
+Authorisation is enforced server-side on every endpoint through one policy
+module, with tests per route × role. Details in [SECURITY.md](SECURITY.md).
+
+## 10. AI integration layer
+
+- An `ai` service on the server behind a provider interface. Default: the Anthropic Claude API; the admin can point it at a local model endpoint. With no key configured, AI features are hidden and nothing else breaks.
+- AI **proposes commands** (e.g. a layout variant as a list of `PlaceContainer` commands). The user previews and accepts them. AI never writes the model directly.
+- AI outputs are never sources for prices, code rules or engineering values. Any number AI mentions is re-derived by the engine, or shown as unverified.
+- Untrusted text (supplier pages, uploaded documents) is passed as data with prompt-injection-aware handling (see SECURITY.md).
+- Optimisation (e.g. minimising wall-removal length, maximising south glazing) uses deterministic solvers in the engine where possible. AI handles natural-language intent and explanation.
+
+## 11. User interface architecture
+
+The goal is a professional CAD look: dense, precise, keyboard-first and calm.
+It should not look like a dashboard template.
+
+- **Layout:** a top menubar and command bar. A left dock for the project tree (levels, containers, spaces, systems) and the catalog. A central viewport with split 2D/3D, tabs per level, and a section view later. A right dock for the property inspector and context panels. A bottom dock for Takeoff, Cost, Code Screening, Checklist and Issues tables. A status bar shows coordinates, snap modes, units, scale and the save state.
+- **Docking:** panels resize, collapse and detach. Layouts are saved per user.
+- **2D editor:** object snaps (container corners, corner castings, face midpoints, wall ends, grid), orthogonal and polar tracking, typed coordinates and dimensions, multi-select, marquee, groups, align and distribute, temporary dimensions, persistent dimension objects, layers, lineweights and a plot-style preview. Lower levels are shown as a faint underlay.
+- **3D editor:** select and edit in 3D, gizmos for move and rotate with snaps, section box, level isolate, x-ray, and walk mode (first person, collision with walls).
+- **Themes:** light and dark via design tokens (CSS variables). The plot output is always on a light theme.
+- **Responsive:** full editing from 1280 px up. Tablets (≥ 768 px) get review mode with touch pan, pinch zoom and markup. Phones (< 768 px) get read-only views, checklists and receipt capture.
+- **Accessibility:** WCAG 2.2 AA for all panels and forms. The canvas gets keyboard navigation of selection and an accessible object list.
+- **Icons:** an SVG icon set (e.g. Lucide, ISC licence), not emoji.
+
+## 12. Decisions that need owner approval
+
+1. Backend language: Python/FastAPI (recommended) or Node/Fastify.
+2. How to treat the legacy hardcoded prices: see ROADMAP Phase 1, task 1.6.
+3. Rebranding to Contain3r and handling Oasis Engineering CTA links. Attribution is kept either way.
+4. Whether to adopt licensed cost data (paid, e.g. 1build or Craftsman) for "estimate"-tier pricing.
+
+## 13. Proposed repository layout (after Phase 1)
+
+```
+apps/web/            React SPA (Vite)
+apps/api/            FastAPI service + worker
+packages/model/      schema, commands, migrations (incl. legacy v2 importer)
+packages/geometry/   adjacency, support, spaces, faces, facts
+packages/engine/     assemblies, takeoff, rule evaluation
+packages/render2d/   display list, canvas & SVG/PDF backends
+packages/render3d/   Three.js scene manager
+data/catalog/        container specs, assemblies (each with source)
+data/rules/          jurisdiction rule packs (FL, Jacksonville…)
+legacy/              original index.html + vendor/ (frozen, still served)
+tests/               e2e (Playwright), audit harness, golden fixtures
+docs/                audit, ADRs (docs/adr/NNNN-*.md), user docs
+```

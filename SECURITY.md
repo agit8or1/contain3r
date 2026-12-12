@@ -1,0 +1,55 @@
+# Security
+
+## Reporting a vulnerability
+
+Contain3r is self-hosted FOSS. Please report vulnerabilities privately to the
+maintainers through the repository's private security advisory feature, rather
+than in a public issue. Include reproduction steps and the affected version or
+commit. We aim to acknowledge reports within 7 days.
+
+## Current state (legacy app, audited 2026-12-12)
+
+Full details are in [docs/AUDIT-PHASE1.md §5](docs/AUDIT-PHASE1.md). All of
+these are scheduled for ROADMAP Phase 1.
+
+| ID | Severity | Issue | Status |
+|---|---|---|---|
+| S-1 | High | DOM XSS: crafted design JSON (`widthFt`/`lengthFt`) interpolated into `innerHTML` | Open, reproduced by `tests/audit` |
+| S-2 | Medium | No schema validation; unknown item types in autosave crash the app permanently | Open, reproduced |
+| S-3 | Low | Google Fonts CDN request (privacy, offline) | Open |
+| S-4 | Low | No CSP possible with inline script and style | Open |
+| S-5 | Info | `target=_blank` without `rel=noopener` (L337) | Open |
+
+**Until Phase 1 ships, only open design files from sources you trust.**
+
+## Threat model for the target architecture
+
+**Assets:** project designs, documents (permits, invoices, receipts, IDs on
+contractor paperwork), financial ledger data, supplier credentials and API
+keys, user accounts.
+
+**Actors:** an anonymous internet user (if the instance is exposed), an
+authenticated user acting beyond their project role, a malicious shared design
+or document file, compromised or malicious supplier responses, and prompt
+injection through text fed to the AI.
+
+| Area | Controls |
+|---|---|
+| Input handling | All design files and API bodies validated against the shared JSON Schema (Zod client-side, Pydantic server-side); size limits; versioned migrations; no `innerHTML` with data (lint rule `no-unsanitized`) |
+| Output / XSS | React escaping; strict CSP (`default-src 'self'`; no inline script; hashed styles where needed); `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors` |
+| Authentication | Argon2id password hashing; HTTP-only, `Secure`, `SameSite=Lax` session cookies; session rotation on login; rate-limited login and lockout backoff; optional OIDC; optional TOTP |
+| CSRF | SameSite cookies plus a double-submit token on state-changing requests |
+| Authorisation | Deny by default; one policy module; project-scoped roles (ARCHITECTURE §9); a route × role matrix test in CI; object-level checks (IDOR) on every ID parameter |
+| File uploads | Size and type allow-list with content sniffing; stored outside the web root with random names; served with `Content-Disposition: attachment` unless an image or PDF preview is explicitly safe; optional ClamAV scan hook; image re-encoding strips EXIF location by default |
+| Secrets | Supplier and AI keys encrypted at rest (key from environment or a file mounted at runtime, never in the DB in plaintext and never sent to the browser); masked in logs |
+| SSRF | Supplier, GIS and AI adapters use per-adapter host allow-lists; no fetching of user-supplied URLs; private IP ranges blocked |
+| AI | Untrusted text (supplier pages, uploaded docs) passed as quoted data; AI outputs are *proposals* that need user acceptance; AI has no tool that can call external URLs or write the database directly; a prompt-injection regression corpus runs in CI |
+| Data integrity | Append-only ledger; audit log of who changed what (design versions, prices, approvals) |
+| Dependencies | Lockfiles; `pnpm audit`, `pip-audit` and Dependabot/Renovate; vendored libraries tracked with version and licence in `docs/THIRD-PARTY.md` |
+| Deployment | Containers run as non-root; the DB is not exposed publicly; TLS terminated at the reverse proxy; documented backup encryption; a "hardening checklist" in DEVELOPMENT.md |
+| Privacy | No telemetry by default; no third-party CDNs at runtime; user data export and deletion per project |
+
+## Security testing
+
+See [TESTING.md §6](TESTING.md). Each Phase exit requires the security
+checks listed for that phase in ROADMAP.md.
