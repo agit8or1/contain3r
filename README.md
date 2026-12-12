@@ -6,10 +6,33 @@ homes. Contain3r is based on **Oasis Container Home Studio** by
 ([original repository](https://github.com/oasiseng/container_home_layout_tool)),
 released under the MIT License. See [Licence and attribution](#licence-and-attribution).
 
-> **Status: Phase 1 (Stabilise and Foundation).** The app is still the original
-> single-page browser studio, now hardened, tested and rebranded. The professional
-> platform (takeoffs, supplier pricing, MEP, code screening and more) is planned in
-> [ROADMAP.md](ROADMAP.md) and has not been built yet.
+> **Status: Phase 2 (Editor core) — awaiting owner review.** A new editor built for large,
+> multi-level homes (tested to 1,000 containers) runs alongside the original studio, which is
+> kept unchanged. Takeoffs, supplier pricing, MEP, code screening and more are planned in
+> [ROADMAP.md](ROADMAP.md) and have not been built yet.
+
+## The new editor (Phase 2)
+
+Open `apps/web/dist/index.html` (from disk or any static server).
+
+- **Exact sizes.** ISO 668 container sizes (10′, 20′, 40′, 45′, standard and high cube) plus custom sizes.
+  Lengths are stored in millimetres and shown in feet-inches to 1/16″ or metric. You can type
+  `12'6"`, `3810mm` or `3.81 m`.
+- **Snapping.** Containers snap face-to-face and corner-to-corner, then to the ½-ft grid.
+  Hold Shift to constrain a move horizontally or vertically.
+- **Selection and editing.** Multi-select, box select, groups, align, distribute,
+  duplicate, rotate and lock, with full keyboard control.
+- **Container operations.** **Combine** containers (shared wall removed, flagged for engineering),
+  **stack** onto corner castings and add levels automatically.
+- **Levels.** Add, rename, reorder and delete levels, with the level below shown as an underlay.
+- **Spaces and checks.** Spaces with gross and net areas. Overlap, cantilever, bearing and broken-join checks.
+- **Quantities** recalculated incrementally on every change. **Placeholder allowances** are
+  clearly labelled, and anything without a placeholder shows "No price".
+- **Undo/redo** for every change: 500 steps, and a drag is one step.
+- **Projects.** Multiple projects autosaved in the browser (IndexedDB). Save/open files.
+  Original studio files (v2/v3) import automatically.
+- **Other.** Read-only 3D preview of all levels. PNG and PDF (drawing set) export.
+  Light and dark themes. Phone layout. Accessibility checked with axe-core.
 
 > **Planning tool only.** Contain3r does not do engineering, does not approve
 > permits and does not give prices. Cutting container walls, stacking, foundations
@@ -17,7 +40,7 @@ released under the MIT License. See [Licence and attribution](#licence-and-attri
 > app are **unsourced placeholder allowances** inherited from the original tool.
 > They are not estimates or quotes.
 
-## What it does today
+## The classic studio (Phase 1)
 
 - **2D floor plan and 3D view**, kept in sync (Three.js r128 with shadows and orbit controls).
 - **Real-world dimensions** in feet and inches, with a ½-ft snap, cursor readout and scale bar.
@@ -46,14 +69,15 @@ python3 -m http.server 8080        # then open http://localhost:8080/
 npm run serve                      # http://127.0.0.1:8080/
 ```
 
-The app itself lives in `legacy/`. The root `index.html` redirects there.
+The classic studio lives in `legacy/`, and the root `index.html` redirects there. The new
+editor is at `apps/web/dist/index.html`.
 
 ## Develop
 
 ```bash
 npm ci
 npx playwright install chromium    # add --with-deps if you have sudo
-npm run ci                         # lint, typecheck, unit tests, bundle check, E2E, audit
+npm run ci                         # lint, typecheck, unit tests, bundle checks, E2E, perf, audit
 ```
 
 Calculations live in `packages/model` (TypeScript, unit- and property-tested). They are
@@ -69,6 +93,8 @@ bundled into `legacy/vendor/contain3r-model.js` with `npm run build:model`. See
 | [DEVELOPMENT.md](DEVELOPMENT.md) / [TESTING.md](TESTING.md) | Setup, conventions and test strategy |
 | [SECURITY.md](SECURITY.md) | Threat model and findings |
 | [MATERIAL-ESTIMATING.md](MATERIAL-ESTIMATING.md), [SUPPLIER-INTEGRATIONS.md](SUPPLIER-INTEGRATIONS.md), [BUILDING-CODES.md](BUILDING-CODES.md) | Rules for quantities, prices and code screening |
+| [docs/PHASE2-REPORT.md](docs/PHASE2-REPORT.md) | Phase 2 completion report, test results, known issues |
+| [docs/perf/PHASE2-PERFORMANCE.md](docs/perf/PHASE2-PERFORMANCE.md), [docs/screenshots/phase2/](docs/screenshots/phase2/) | Performance results and screenshots |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md), [docs/adr/](docs/adr/) | Change history and decision records |
 | [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md) | Bundled third-party software and licences |
 

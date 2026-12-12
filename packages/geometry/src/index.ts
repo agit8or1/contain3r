@@ -1,0 +1,5 @@
+/** @contain3r/geometry — plan geometry, spatial index, snapping and design analysis (mm). */
+export * from './footprint.js';
+export * from './spatial.js';
+export * from './snap.js';
+export * from './analysis.js';

@@ -1,0 +1,333 @@
+/**
+ * Validation of v4 design documents. Untrusted input in, a safe normalised Design out.
+ * Never throws. A malformed root is rejected; malformed entities are dropped one by one and reported.
+ */
+import * as z from 'zod/mini';
+import { ALLOWANCE_KEYS, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
+import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, WALL_DEFS } from './catalog.js';
+import { clampOffset, normaliseRotation, sideLengthMm } from './dims.js';
+import { ID_PATTERN, newId } from './ids.js';
+import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
+import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
+
+export interface Issue {
+  level: 'error' | 'warning';
+  path: string;
+  message: string;
+}
+export type ValidateResult = { ok: true; design: Design; issues: Issue[] } | { ok: false; issues: Issue[] };
+
+export const V4_LIMITS = Object.freeze({
+  maxBytes: 50 * 1024 * 1024,
+  maxLevels: 100,
+  maxEntities: 200_000,
+  /** ±100,000 ft */
+  maxCoordMm: 30_480_000,
+  maxSizeMm: 609_600,
+  maxNameLength: 120,
+});
+
+const coord = z.number().check(z.gte(-V4_LIMITS.maxCoordMm), z.lte(V4_LIMITS.maxCoordMm));
+const size = z.number().check(z.gt(0), z.lte(V4_LIMITS.maxSizeMm));
+const nonNeg = z.number().check(z.gte(0), z.lte(V4_LIMITS.maxSizeMm));
+const rot = z.number();
+const id = z.string().check(z.regex(ID_PATTERN, 'must be 1-64 letters, digits, _ or -'));
+const name = z.string().check(z.maxLength(V4_LIMITS.maxNameLength));
+const keys = <T extends object>(o: T) => Object.keys(o) as [string, ...string[]];
+const side = z.enum(['N', 'E', 'S', 'W']);
+const base = { id, levelId: id, groupId: z.optional(id), locked: z.optional(z.boolean()) };
+
+const range = (r: readonly [number, number]) => z.number().check(z.gte(r[0]), z.lte(r[1]));
+
+const SCHEMAS = {
+  container: z.object({
+    ...base,
+    kind: z.literal('container'),
+    spec: z.enum([...keys(CONTAINER_SPECS), 'custom'] as [string, ...string[]]),
+    custom: z.optional(
+      z.object({
+        lengthMm: range(CUSTOM_LIMITS.lengthMm),
+        widthMm: range(CUSTOM_LIMITS.widthMm),
+        heightMm: range(CUSTOM_LIMITS.heightMm),
+      }),
+    ),
+    cx: coord,
+    cy: coord,
+    rot,
+    label: z.optional(name),
+  }),
+  hostedOpening: z.object({
+    ...base,
+    kind: z.literal('opening'),
+    type: z.enum(keys(OPENING_DEFS)),
+    hostId: id,
+    side,
+    offsetMm: coord,
+    widthMm: size,
+    heightMm: size,
+    sillMm: nonNeg,
+  }),
+  freeOpening: z.object({
+    ...base,
+    kind: z.literal('opening'),
+    type: z.enum(keys(OPENING_DEFS)),
+    hostId: z.null(),
+    cx: coord,
+    cy: coord,
+    rot,
+    widthMm: size,
+    heightMm: size,
+    sillMm: nonNeg,
+  }),
+  wall: z.object({
+    ...base,
+    kind: z.literal('wall'),
+    type: z.enum(keys(WALL_DEFS)),
+    x1: coord,
+    y1: coord,
+    x2: coord,
+    y2: coord,
+    thicknessMm: size,
+  }),
+  furniture: z.object({
+    ...base,
+    kind: z.literal('furniture'),
+    type: z.enum(keys(FURNITURE_DEFS)),
+    cx: coord,
+    cy: coord,
+    rot,
+  }),
+  outdoor: z.object({
+    ...base,
+    kind: z.literal('outdoor'),
+    type: z.enum(keys(OUTDOOR_DEFS)),
+    cx: coord,
+    cy: coord,
+    rot,
+    widthMm: size,
+    depthMm: size,
+  }),
+  join: z.object({
+    ...base,
+    kind: z.literal('join'),
+    a: id,
+    b: id,
+    status: z.enum(['preliminary-engineering', 'engineer-specified']),
+  }),
+} as const;
+
+const allowanceSchema = z.object({
+  rateCents: z.int().check(z.gte(0), z.lte(1e11)),
+  source: z.enum(['legacy-placeholder', 'user']),
+  updatedAt: z.optional(z.string().check(z.maxLength(40))),
+});
+
+export function describeZodIssue(i: z.core.$ZodIssue): string {
+  const p = i.path.join('.') || '(value)';
+  switch (i.code) {
+    case 'invalid_type':
+      return `${p}: expected ${i.expected}`;
+    case 'too_big':
+      return `${p}: must be at most ${String(i.maximum)}`;
+    case 'too_small':
+      return `${p}: must be at least ${String(i.minimum)}`;
+    case 'invalid_value':
+      return `${p}: must be one of ${i.values.map((v) => JSON.stringify(v)).join(', ')}`;
+    default:
+      return `${p}: ${i.message}`;
+  }
+}
+
+function pick(raw: Record<string, unknown>) {
+  switch (raw.kind) {
+    case 'opening':
+      return raw.hostId === null ? SCHEMAS.freeOpening : SCHEMAS.hostedOpening;
+    case 'container':
+    case 'wall':
+    case 'furniture':
+    case 'outdoor':
+    case 'join':
+      return SCHEMAS[raw.kind];
+    default:
+      return null;
+  }
+}
+
+export function emptyDesign(nameStr = 'Untitled design', now = new Date()): Design {
+  const levelId = newId();
+  return {
+    schema: SCHEMA_ID,
+    schemaVersion: SCHEMA_VERSION,
+    id: newId(),
+    name: nameStr,
+    units: 'imperial',
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+    levels: [{ id: levelId, name: 'Ground' }],
+    entities: {},
+    spaces: {},
+    allowances: defaultAllowances(),
+  };
+}
+
+/** Validate and normalise a v4 document (already JSON-parsed). */
+export function validateDesign(input: unknown): ValidateResult {
+  const issues: Issue[] = [];
+  const fail = (path: string, message: string): ValidateResult => ({
+    ok: false,
+    issues: [...issues, { level: 'error', path, message }],
+  });
+  const warn = (path: string, message: string) => {
+    if (issues.length < 1000) issues.push({ level: 'warning', path, message });
+  };
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return fail('', 'not a design (expected an object)');
+  const root = input as Record<string, unknown>;
+  if (root.schema !== SCHEMA_ID) return fail('schema', 'not a Contain3r design');
+  if (root.schemaVersion !== SCHEMA_VERSION)
+    return fail(
+      'schemaVersion',
+      typeof root.schemaVersion === 'number' && root.schemaVersion > SCHEMA_VERSION
+        ? `made by a newer version of Contain3r (schema ${root.schemaVersion})`
+        : 'unsupported schema version',
+    );
+  const now = new Date().toISOString();
+  const str = (v: unknown, fallback: string) =>
+    typeof v === 'string' && v.trim() ? v.trim().slice(0, V4_LIMITS.maxNameLength) : fallback;
+
+  // levels
+  const levels: Level[] = [];
+  const levelIds = new Set<string>();
+  const rawLevels = Array.isArray(root.levels) ? root.levels.slice(0, V4_LIMITS.maxLevels) : [];
+  rawLevels.forEach((l: unknown, i: number) => {
+    const lo = l && typeof l === 'object' ? (l as Record<string, unknown>) : {};
+    let lid = typeof lo.id === 'string' && ID_PATTERN.test(lo.id) ? lo.id : '';
+    if (!lid || levelIds.has(lid)) {
+      if (lid) warn(`levels[${i}]`, 'duplicate level id replaced');
+      lid = newId();
+    }
+    levelIds.add(lid);
+    levels.push({ id: lid, name: str(lo.name, i === 0 ? 'Ground' : `Level ${i + 1}`) });
+  });
+  if (!levels.length) {
+    warn('levels', 'design had no levels; added "Ground"');
+    const lid = newId();
+    levels.push({ id: lid, name: 'Ground' });
+    levelIds.add(lid);
+  }
+
+  // entities
+  const entities: Record<string, Entity> = {};
+  const rawEnts =
+    root.entities && typeof root.entities === 'object' && !Array.isArray(root.entities)
+      ? Object.entries(root.entities as Record<string, unknown>)
+      : [];
+  if (rawEnts.length > V4_LIMITS.maxEntities) warn('entities', `only the first ${V4_LIMITS.maxEntities} entities were loaded`);
+  for (const [key, raw] of rawEnts.slice(0, V4_LIMITS.maxEntities)) {
+    const path = `entities.${key.slice(0, 64)}`;
+    if (!raw || typeof raw !== 'object') {
+      warn(path, 'removed: not an object');
+      continue;
+    }
+    const schema = pick(raw as Record<string, unknown>);
+    if (!schema) {
+      warn(path, 'removed: unknown entity kind');
+      continue;
+    }
+    const parsed = schema.safeParse(raw);
+    if (!parsed.success) {
+      warn(path, `removed: ${parsed.error.issues.map(describeZodIssue).join('; ')}`);
+      continue;
+    }
+    const e = { ...(parsed.data as Record<string, unknown>) } as unknown as Entity;
+    if (e.id !== key) {
+      warn(path, 'removed: id does not match its key');
+      continue;
+    }
+    if (!levelIds.has(e.levelId)) {
+      warn(path, 'removed: refers to a level that does not exist');
+      continue;
+    }
+    if ('rot' in e) {
+      const r = normaliseRotation(e.rot);
+      if (r !== e.rot) warn(path, `rotation ${e.rot}° snapped to ${r}°`);
+      e.rot = r;
+    }
+    if (e.kind === 'container' && e.spec === 'custom' && !e.custom) {
+      warn(path, 'removed: custom container without dimensions');
+      continue;
+    }
+    if (e.kind === 'container' && e.spec !== 'custom') delete e.custom;
+    entities[key] = e;
+  }
+
+  // references: openings → host containers on the same level; joins → two containers
+  for (const key of Object.keys(entities)) {
+    const e = entities[key]!;
+    const path = `entities.${key}`;
+    if (e.kind === 'opening' && e.hostId !== null) {
+      const host = entities[e.hostId];
+      if (!host || host.kind !== 'container' || host.levelId !== e.levelId) {
+        warn(path, 'removed: opening refers to a container that does not exist on its level');
+        delete entities[key];
+        continue;
+      }
+      const len = sideLengthMm(host, e.side);
+      const off = clampOffset(e.offsetMm, len, e.widthMm);
+      if (e.widthMm > len) warn(path, 'opening is wider than its wall');
+      else if (Math.abs(off - e.offsetMm) > 1e-6) warn(path, 'opening moved onto its wall');
+      e.offsetMm = off;
+    } else if (e.kind === 'join') {
+      const a = entities[e.a];
+      const b = entities[e.b];
+      if (!a || !b || a.kind !== 'container' || b.kind !== 'container' || e.a === e.b) {
+        warn(path, 'removed: join must connect two containers');
+        delete entities[key];
+      }
+    }
+  }
+
+  // space tags
+  const spaces: Design['spaces'] = {};
+  if (root.spaces && typeof root.spaces === 'object') {
+    for (const [k, v] of Object.entries(root.spaces as Record<string, unknown>).slice(0, 10_000)) {
+      const vo = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+      if (k.length > 4096 || !SPACE_USES.includes(vo.use as never)) continue;
+      spaces[k] = { use: vo.use as Design['spaces'][string]['use'] };
+      if (typeof vo.name === 'string' && vo.name.trim()) spaces[k].name = vo.name.trim().slice(0, V4_LIMITS.maxNameLength);
+    }
+  }
+
+  // allowances
+  const allowances: AllowanceTable = defaultAllowances();
+  if (root.allowances && typeof root.allowances === 'object') {
+    for (const [k, v] of Object.entries(root.allowances as Record<string, unknown>)) {
+      if (!ALLOWANCE_KEYS.includes(k)) continue;
+      const p = allowanceSchema.safeParse(v);
+      if (!p.success) warn(`allowances.${k}`, 'ignored: invalid allowance');
+      else Object.assign(allowances[k]!, p.data);
+    }
+  }
+
+  const prov = root.provenance && typeof root.provenance === 'object' ? (root.provenance as Record<string, unknown>) : null;
+  const design: Design = {
+    schema: SCHEMA_ID,
+    schemaVersion: SCHEMA_VERSION,
+    id: typeof root.id === 'string' && ID_PATTERN.test(root.id) ? root.id : newId(),
+    name: str(root.name, 'Untitled design'),
+    units: root.units === 'metric' ? 'metric' : 'imperial',
+    createdAt: typeof root.createdAt === 'string' ? root.createdAt.slice(0, 40) : now,
+    updatedAt: typeof root.updatedAt === 'string' ? root.updatedAt.slice(0, 40) : now,
+    levels,
+    entities,
+    spaces,
+    allowances,
+  };
+  if (prov) {
+    design.provenance = {};
+    if (typeof prov.importedFrom === 'string') design.provenance.importedFrom = prov.importedFrom.slice(0, 120);
+    if (typeof prov.importedAt === 'string') design.provenance.importedAt = prov.importedAt.slice(0, 40);
+    if (Array.isArray(prov.notes))
+      design.provenance.notes = prov.notes.filter((n): n is string => typeof n === 'string').slice(0, 50).map((n) => n.slice(0, 500));
+  }
+  return { ok: true, design, issues };
+}

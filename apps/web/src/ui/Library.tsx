@@ -1,0 +1,211 @@
+import { useState, type ReactNode } from 'react';
+import {
+  CONTAINER_SPECS,
+  FURNITURE_CATEGORIES,
+  FURNITURE_DEFS,
+  OPENING_DEFS,
+  OUTDOOR_DEFS,
+  WALL_DEFS,
+  formatFtIn,
+  formatLength,
+  type Entity,
+  type FurnitureType,
+  type OpeningType,
+  type OutdoorType,
+  type SpecId,
+  type WallType,
+} from '@contain3r/model/v4';
+import { makeContainer, makeFreeOpening, makeFurniture, makeOutdoor, makeWall } from '@contain3r/editor-core';
+import { Icon } from './Icons';
+import { useEditor, usePlan, useStore, useUi } from './hooks';
+
+type Tab = 'containers' | 'openings' | 'walls' | 'furniture' | 'outdoor';
+
+function PaletteItem({ make, label, sub, color, id }: { make: () => Entity; label: string; sub?: string; color?: string; id: string }) {
+  const ed = useEditor();
+  const plan = usePlan();
+  const { ui } = useUi();
+  const active = ui.tool.kind === 'place' && ui.tool.template.kind === make().kind && (ui.tool.template as { type?: string; spec?: string }).type === (make() as { type?: string }).type && (ui.tool.template as { spec?: string }).spec === (make() as { spec?: string }).spec;
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const tpl = make();
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let moved = false;
+    ed.setTool({ kind: 'place', template: tpl, viaDrag: true });
+    const move = (ev: PointerEvent) => {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 4) moved = true;
+      if (moved) plan.current?.dragOver(ev.clientX, ev.clientY);
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      if (moved) {
+        if (!plan.current?.dropAt(ev.clientX, ev.clientY, ev.shiftKey)) {
+          ed.setTool({ kind: 'select' });
+          plan.current?.clearTransient();
+        }
+      } else {
+        ed.setTool({ kind: 'place', template: tpl, viaDrag: false });
+      }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    const p = plan.current;
+    if (!p) return;
+    ed.setTool({ kind: 'place', template: make(), viaDrag: false });
+    const r = p.canvas.getBoundingClientRect();
+    p.dropAt(r.left + r.width / 2, r.top + r.height / 2, false);
+  };
+  return (
+    <button type="button" className="pal-item" aria-pressed={active} onPointerDown={onPointerDown} onKeyDown={onKeyDown} id={id} title="Drag onto the plan, or click then click the plan. Enter adds at the centre.">
+      <span className="name">
+        {color && <span className="swatch" style={{ background: color }} />}
+        {label}
+      </span>
+      {sub && <span className="dims">{sub}</span>}
+    </button>
+  );
+}
+
+export function Library() {
+  const ed = useEditor();
+  const s = useStore();
+  const { ui } = useUi();
+  const [tab, setTab] = useState<Tab>('containers');
+  const L = s.activeLevelId;
+  const u = s.doc.units;
+  const len = (mm: number) => (u === 'metric' ? formatLength(mm, u) : formatFtIn(mm));
+  const tabs: [Tab, string][] = [
+    ['containers', 'Containers'],
+    ['openings', 'Openings'],
+    ['walls', 'Walls'],
+    ['furniture', 'Furniture'],
+    ['outdoor', 'Outdoor'],
+  ];
+  let body: ReactNode;
+  if (tab === 'containers') {
+    const groups: [string, SpecId[]][] = [
+      ["10' and 20'", ['10std', '10hc', '20std', '20hc']],
+      ["40' and 45'", ['40std', '40hc', '45std', '45hc']],
+    ];
+    body = (
+      <>
+        {groups.map(([title, ids]) => (
+          <div className="section" key={title}>
+            <h2>{title}</h2>
+            <div className="palette">
+              {ids.map((id) => {
+                const sp = CONTAINER_SPECS[id];
+                return (
+                  <PaletteItem
+                    key={id}
+                    id={`pal-${id}`}
+                    make={() => makeContainer(id, { levelId: L, cx: 0, cy: 0 })}
+                    label={sp.label}
+                    sub={`${len(sp.external.lengthMm)} × ${len(sp.external.widthMm)} × ${len(sp.external.heightMm)}${sp.designation === 'market' ? ' · non-ISO height' : ''}`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        <div className="section">
+          <h2>Custom</h2>
+          <div className="palette list">
+            <PaletteItem id="pal-custom" make={() => makeContainer('custom', { levelId: L, cx: 0, cy: 0 })} label="Custom size container" sub="Edit length, width and height after placing" />
+          </div>
+        </div>
+        <div className="section">
+          <p className="fine">
+            External sizes per ISO 668. Containers snap to each other&apos;s faces and corners (castings) and to the
+            ½-ft grid. Stack and combine from the properties panel.
+          </p>
+        </div>
+      </>
+    );
+  } else if (tab === 'openings') {
+    body = (
+      <div className="section">
+        <h2>Doors and windows</h2>
+        <div className="palette list">
+          {(Object.keys(OPENING_DEFS) as OpeningType[]).map((t) => {
+            const d = OPENING_DEFS[t];
+            return <PaletteItem key={t} id={`pal-${t}`} make={() => makeFreeOpening(t, { levelId: L, cx: 0, cy: 0 })} label={d.label} color={d.kind === 'door' ? '#f59e0b' : '#22d3ee'} sub={`${len(d.widthMm)} wide × ${len(d.heightMm)} high${d.sillMm ? `, sill ${len(d.sillMm)}` : ''}`} />;
+          })}
+        </div>
+        <p className="fine">Drop near a container wall to attach; drag along the wall to slide it.</p>
+      </div>
+    );
+  } else if (tab === 'walls') {
+    body = (
+      <div className="section">
+        <h2>Interior walls</h2>
+        <div className="palette list">
+          {(Object.keys(WALL_DEFS) as WallType[]).map((t) => (
+            <PaletteItem key={t} id={`pal-wall-${t}`} make={() => makeWall(t, L, -1219.2, 0, 1219.2, 0)} label={WALL_DEFS[t].label} color={WALL_DEFS[t].color} sub={`8'-0" long, edit after placing`} />
+          ))}
+        </div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="btn" aria-pressed={ui.tool.kind === 'wall'} onClick={() => ed.setTool(ui.tool.kind === 'wall' ? { kind: 'select' } : { kind: 'wall' })} id="btn-draw-wall">
+            <Icon name="wall" /> Draw walls <span className="kbd">W</span>
+          </button>
+        </div>
+        <p className="fine">Draw: click to start, click to end (orthogonal; hold Shift for any angle). Esc stops.</p>
+      </div>
+    );
+  } else if (tab === 'furniture') {
+    body = FURNITURE_CATEGORIES.map((cat) => (
+      <div className="section" key={cat} data-furn-cat={cat}>
+        <h2>{cat}</h2>
+        <div className="palette">
+          {(Object.keys(FURNITURE_DEFS) as FurnitureType[])
+            .filter((t) => FURNITURE_DEFS[t].category === cat)
+            .map((t) => {
+              const d = FURNITURE_DEFS[t];
+              return <PaletteItem key={t} id={`pal-${t}`} make={() => makeFurniture(t, { levelId: L, cx: 0, cy: 0 })} label={d.label} color={d.color} sub={`${len(d.widthMm)} × ${len(d.depthMm)}`} />;
+            })}
+        </div>
+      </div>
+    ));
+  } else {
+    body = (
+      <div className="section">
+        <h2>Outdoor and structure</h2>
+        <div className="palette list">
+          {(Object.keys(OUTDOOR_DEFS) as OutdoorType[]).map((t) => {
+            const d = OUTDOOR_DEFS[t];
+            return <PaletteItem key={t} id={`pal-${t}`} make={() => makeOutdoor(t, { levelId: L, cx: 0, cy: 0 })} label={d.label} color={d.color} sub={`${len(d.widthMm)} × ${len(d.depthMm)}, resizable`} />;
+          })}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <aside className="left" aria-label="Library" id="left-panel">
+      <div className="tabs" role="tablist" aria-label="Library categories">
+        {tabs.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} id={`tab-${k}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {body}
+      </div>
+      <div className="section">
+        <div className="note warn">
+          <b>Engineering required.</b> Cutting container walls, stacking, foundations and anchorage must be designed by a
+          licensed engineer. Contain3r screens geometry only; it does not approve designs or permits.
+        </div>
+      </div>
+    </aside>
+  );
+}

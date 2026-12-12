@@ -2,6 +2,54 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [Phase 2] Editor core — 2026-12-12 (local, awaiting owner review)
+
+Branch `phase-2-editor-core`. Checkpoint before the work: `checkpoint/pre-phase-2-20261212`
+(local tag, not pushed). Decisions: ADR 0006–0010. Full report: `docs/PHASE2-REPORT.md`.
+
+### Added
+- **New editor** (`apps/web`, built to `apps/web/dist/`, opens from file://).
+  - React UI shell: library, inspector tabs (Properties, Levels, Spaces, Quantities, Checks),
+    status bar, File menu, projects, help, about and allowances dialogs.
+  - Light and dark themes; phone layout with drawers.
+- **`packages/model/src/v4`** — design file v4 (`contain3r/design`, schemaVersion 4):
+  - Millimetres, with exact feet-inch and metric formatting and parsing.
+  - ISO 668 container specs (10/20/40/45, standard and high cube), plus custom sizes.
+  - Validation that repairs instead of throwing, and import of classic v2/v3 files.
+- **`packages/geometry`** — footprints, R-tree spatial index (rbush), snapping (faces, corners,
+  grid, ortho), collisions, adjacency, support (castings / bearing / cantilever) and space detection.
+- **`packages/editor-core`** — `EditorStore`:
+  - Immer patch history (500 steps), drag transactions and a change stream.
+  - Commands: add, delete, move, rotate, duplicate, align, distribute, group, lock,
+    combine/separate, stack, move to level, levels, space tags, allowances, units, rename.
+  - IndexedDB and in-memory repositories, debounced autosave with retry.
+- **`packages/engine`** — incremental `TakeoffEngine` (`design-quantity` vs
+  `preliminary-engineering` lines) and design warnings.
+- **`packages/render2d`** — Canvas 2D plan renderer:
+  - Culling through the spatial index, and a static layer cached during drags.
+  - Underlay of the level below, opening symbols (swing, double, sliding), dimensions and snap guides.
+  - Hit testing and view transforms.
+- **3D preview** (three.js 0.187): incremental by entity, explicit disposal, all levels.
+- **PDF drawing set** (a plan per level, 3D view, quantities, placeholder allowance schedule,
+  disclaimers and attribution on every page) and PNG export.
+- **First run** imports the classic studio's browser autosave into a project (the original is left untouched).
+- **Tests and tooling:**
+  - Tests: 138 new unit/property tests; 30 E2E tests for the new editor, including axe-core
+    accessibility checks; a performance suite for 16/32/48/100/250/1,000 containers; a
+    screenshot suite; deterministic large-home fixtures.
+  - Build and dev scripts: `build:web`, `dev`, `check:web`, `perf`, `screenshots`.
+
+### Changed
+- `tsconfig`, ESLint, Vitest and Playwright configs now cover `apps/web`, `tests/unit` and the new packages.
+- `tests/support/serve.mjs` serves `apps/web/dist/`.
+- The classic studio's Phase 2 `fixme` tests now point to the new editor's tests.
+- `formatFtIn` lint cleanup (no behaviour change).
+
+### Unchanged
+- Classic studio (`legacy/`), its E2E suite (32 pass) and the audit (26 pass / 0 fail).
+  The root URL still opens the classic studio (ADR 0010). LICENSE and the Oasis attribution
+  are untouched.
+
 ## [Phase 1] Stabilise and foundation — 2026-12-12
 
 Branch `phase-1-stabilize`. Checkpoint before the work: `checkpoint/pre-phase-1-20261212`.

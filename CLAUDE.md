@@ -38,16 +38,18 @@ container layouts and multiple stories.
 - Document all major changes.
 
 ## Current Status (updated 2026-12-12)
-- Phase 0 (audit) and Phase 1 (Stabilize & Foundation) are complete.
-  Owner decisions are in docs/adr/0001-0003 (Python/FastAPI backend;
-  legacy prices kept as editable "unsourced placeholder allowances";
-  rebrand with Oasis attribution). Licensed cost data is deferred to Phase 6.
-- Next: Phase 2 (editor core), per ROADMAP.md. Confirm scope with the owner first.
-- The app is the stabilised legacy studio in legacy/ (index.html, app.js,
-  app.css, vendor/). Its calculations come from packages/model, bundled to
-  legacy/vendor/contain3r-model.js (rebuild with `npm run build:model` and
-  commit the result). The root index.html redirects to it; file:// works.
-- `npm run ci` = lint + typecheck + unit tests + bundle check + E2E + audit.
+- Phases 0 and 1 are complete. Owner decisions are in docs/adr/0001-0003 (Python/FastAPI backend;
+  legacy prices kept as editable "unsourced placeholder allowances"; rebrand with Oasis
+  attribution). Licensed cost data is deferred to Phase 6.
+- Phase 2 (editor core) is implemented locally on branch phase-2-editor-core and is
+  **awaiting owner review. Do not start Phase 3 until the owner approves.** Do not push, open PRs
+  or publish tags without approval. Report: docs/PHASE2-REPORT.md. Decisions: docs/adr/0006-0010.
+- New editor: apps/web (React) on packages model/v4, geometry, editor-core, engine and render2d.
+  Build with `npm run build:web` and commit apps/web/dist (it opens from file://).
+- Classic studio: legacy/ (unchanged; the root index.html still redirects to it, ADR 0010).
+  Its calculations come from packages/model, bundled to legacy/vendor/contain3r-model.js
+  (`npm run build:model`, commit the result).
+- `npm run ci` = lint + typecheck + unit tests + bundle checks + E2E + perf + audit.
 
 ## Documentation Map
 - ARCHITECTURE.md — proposed stack, domain model, data flow, open decisions
@@ -59,6 +61,7 @@ container layouts and multiple stories.
 - SUPPLIER-INTEGRATIONS.md — price provenance, verification status, adapters
 - BUILDING-CODES.md — rule schema, FL/Jacksonville scope, automation levels
 - docs/AUDIT-PHASE1.md — legacy app audit with evidence
+- docs/PHASE2-REPORT.md, docs/perf/, docs/screenshots/phase2/ — Phase 2 results
 - docs/CHANGELOG.md, docs/adr/ — change history and decision records
 - docs/THIRD-PARTY.md — vendored components and licences
 

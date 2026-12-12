@@ -1,0 +1,12 @@
+{
+  "name": "@contain3r/editor-core",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "immer": "^11.2.14"
+  }
+}

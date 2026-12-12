@@ -1,0 +1,5 @@
+/** @contain3r/render2d — Canvas 2D plan renderer, view transforms and hit testing. */
+export * from './view.js';
+export * from './theme.js';
+export * from './renderer.js';
+export * from './hit.js';

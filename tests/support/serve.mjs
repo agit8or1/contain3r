@@ -25,7 +25,7 @@ const TYPES = {
   '.md': 'text/plain; charset=utf-8',
 };
 // Only the app and its docs are served; never dotfiles, node_modules or tests.
-const ALLOWED = [/^\/$/, /^\/index\.html$/, /^\/legacy\//, /^\/LICENSE$/];
+const ALLOWED = [/^\/$/, /^\/index\.html$/, /^\/legacy\//, /^\/apps\/web\/dist\//, /^\/LICENSE$/];
 
 createServer(async (req, res) => {
   const headers = {

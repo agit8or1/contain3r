@@ -294,9 +294,9 @@ test.describe('2D editing', () => {
     await expect(page.locator('.svg-container.overlap')).not.toHaveCount(0);
   });
 
-  test.fixme('snap containers to each other (corner castings, faces) — ROADMAP Phase 2', () => {});
-  test.fixme('custom container sizes, 10 ft and 45 ft boxes — ROADMAP Phase 2', () => {});
-  test.fixme('multi-select, groups, align — ROADMAP Phase 2', () => {});
+  test.fixme('snap containers to each other (corner castings, faces) — done in the Phase 2 editor (tests/e2e/editor.spec.ts); not back-ported to the classic studio', () => {});
+  test.fixme('custom container sizes, 10 ft and 45 ft boxes — done in the Phase 2 editor (tests/e2e/editor.spec.ts); not back-ported to the classic studio', () => {});
+  test.fixme('multi-select, groups, align — done in the Phase 2 editor (tests/e2e/editor.spec.ts); not back-ported to the classic studio', () => {});
 });
 
 /* ------------------------------------------------------------------ Floors & 3D */
@@ -551,6 +551,6 @@ test.describe('UX', () => {
     await expect(page.locator('#right-panel')).not.toBeInViewport();
   });
 
-  test.fixme('light theme — ROADMAP Phase 2', () => {});
-  test.fixme('WCAG 2.2 AA: axe-core clean, keyboard selection of canvas objects — ROADMAP Phase 2', () => {});
+  test.fixme('light theme — done in the Phase 2 editor (tests/e2e/editor.spec.ts); not back-ported to the classic studio', () => {});
+  test.fixme('WCAG 2.2 AA: axe-core clean, keyboard selection of canvas objects — done in the Phase 2 editor (tests/e2e/editor.spec.ts); not back-ported to the classic studio', () => {});
 });

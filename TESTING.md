@@ -4,14 +4,25 @@ The project rule is *"Test all calculations."* No calculation ships without
 tests, whether it is geometry, a quantity, a price roll-up, a code check or a
 schedule.
 
-## 1. Current state (Phase 1, 2026-12-12)
+## 1. Current state (Phase 2, 2026-12-12)
 
 | Suite | Command | Result |
 |---|---|---|
-| Unit and property tests, `packages/model` | `npm test` (`npx vitest run --coverage`) | 84 tests; 91% lines and 89% branches (gate: 90/85) |
-| E2E, one or more tests per feature-inventory row | `npm run e2e` | 32 pass. 6 `fixme` placeholders mark features scheduled for Phases 2 and 3 |
-| Audit harness, legacy app | `npm run audit` | **26 pass, 0 fail, 2 info** (Phase 0 baseline: 7 pass, 14 fail, 9 info) |
-| Lint, types, bundle freshness | `npm run lint`, `npm run typecheck`, `npm run check:bundle` | clean |
+| Unit and property tests, all `packages/*` and `tests/unit` | `npm test` (`npx vitest run --coverage`) | **222 tests**; 95.6% lines and 86.0% branches (gate: 90/85) |
+| E2E, Phase 2 editor (`tests/e2e/editor.spec.ts`) | `npm run e2e` | **30 pass**, every major feature, offline, no console errors |
+| E2E, classic studio (`tests/e2e/features.spec.ts`) | `npm run e2e` | 32 pass. 6 `fixme`: 5 done in the new editor (not back-ported), 1 Phase 3 |
+| Performance, 16/32/48/100 (+250/1000) containers | `npm run perf` | 6 pass; budgets asserted; results in `docs/perf/` |
+| Screenshots of the new editor | `npm run screenshots` | `docs/screenshots/phase2/` |
+| Audit harness, classic studio | `npm run audit` | **26 pass, 0 fail** (unchanged from Phase 1) |
+| Lint, types, bundle freshness | `npm run lint`, `npm run typecheck`, `npm run check:bundle`, `npm run check:web` | clean |
+
+Unit tests per package: model 141 (57 for v4), geometry 19, editor-core 41, engine 8,
+render2d 8, layout fixtures 5. Property suites run 10,000 cases by default (`PROP_RUNS`
+overrides): undo/redo round-trips, incremental takeoff = full takeoff, geometry symmetry and
+invariance, length parsing/formatting round-trips.
+
+`packages/render2d/src/renderer.ts` (Canvas 2D painting) is excluded from unit coverage because
+it needs a browser; it is exercised by every E2E, perf and screenshot run.
 
 `npm run ci` runs all of these, and so does `.github/workflows/ci.yml`.
 

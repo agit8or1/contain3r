@@ -1,9 +1,15 @@
 # Development Guide
 
-## Current state (Phase 1)
+## Current state (Phase 2)
 
-The app is the legacy single-page studio in `legacy/` (`index.html`, `app.js`,
-`app.css`, `vendor/`). Its calculations come from `packages/model`, which is
+Two editors ship side by side:
+
+- **Phase 2 editor** — `apps/web` (React + TypeScript) on the framework-free packages
+  `model/v4`, `geometry`, `editor-core`, `engine`, `render2d`. Built with
+  `npm run build:web` into `apps/web/dist/` (committed; opens from file://). URL:
+  `http://localhost:8080/apps/web/dist/index.html`.
+- **Classic studio** — the stabilised legacy app in `legacy/` (`index.html`, `app.js`,
+  `app.css`, `vendor/`). The root URL still opens it (ADR 0010). Its calculations come from `packages/model`, which is
 built into `legacy/vendor/contain3r-model.js`. The built bundle is committed, so
 the app still runs with no build step.
 
@@ -22,14 +28,18 @@ Opening `index.html` from disk (file://) also works.
 npm ci
 npm test                 # Vitest: unit and property tests for packages/model
 npm run build:model      # rebuild legacy/vendor/contain3r-model.js after editing packages/model
+npm run build:web        # rebuild apps/web/dist after editing apps/web or any package it uses
+npm run dev              # rebuild apps/web/dist on every change (inline source maps)
+npm run perf             # performance tests (writes docs/perf/phase2-results.json)
+npm run screenshots      # editor screenshots into docs/screenshots/phase2/
 npm run e2e              # Playwright E2E (starts serve.mjs on port 4173)
 npm run audit            # audit harness
 npm run lint && npm run typecheck
 npm run ci               # everything, as in CI
 ```
 
-Commit the rebuilt bundle along with any change to `packages/model`.
-`npm run check:bundle` fails if it is stale.
+Commit the rebuilt bundles along with any change to `packages/*` or `apps/web`.
+`npm run check:bundle` and `npm run check:web` fail if they are stale (both builds are deterministic).
 
 ### Run the audit harness
 

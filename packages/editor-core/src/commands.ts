@@ -1,0 +1,670 @@
+/**
+ * Commands: the only way the editor changes the design. Each returns a Mutation for
+ * EditorStore.execute (one undo step). Recipes validate their input and throw CommandError
+ * to reject a change without touching the design.
+ */
+import type { Draft } from 'immer';
+import {
+  CONTAINER_SPECS,
+  CUSTOM_LIMITS,
+  FURNITURE_DEFS,
+  OPENING_DEFS,
+  OUTDOOR_DEFS,
+  V4_LIMITS,
+  WALL_DEFS,
+  clampOffset,
+  defaultAllowances,
+  newId,
+  normaliseRotation,
+  sideLengthMm,
+  type ContainerEntity,
+  type Design,
+  type Entity,
+  type FurnitureType,
+  type OpeningType,
+  type OutdoorType,
+  type Rotation,
+  type Side,
+  type SpaceTag,
+  type SpecId,
+  type WallType,
+} from '@contain3r/model/v4';
+import { containerRect, entityRect, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
+import { CommandError, type Mutation } from './store.js';
+
+type D = Draft<Design>;
+
+/** Minimum shared face length for combining two containers (mm). */
+export const MIN_COMBINE_FACE_MM = 600;
+
+function assertLevel(d: D, levelId: string) {
+  if (!d.levels.some((l) => l.id === levelId)) throw new CommandError('level does not exist');
+}
+function assertCoord(...vs: number[]) {
+  for (const v of vs)
+    if (!Number.isFinite(v) || Math.abs(v) > V4_LIMITS.maxCoordMm) throw new CommandError('position is out of range');
+}
+function get(d: D, id: string): Draft<Entity> {
+  const e = d.entities[id];
+  if (!e) throw new CommandError('item does not exist');
+  return e;
+}
+
+/** Ids that must go with `ids`: openings hosted on them and joins that reference them. */
+export function dependents(d: Design | D, ids: Iterable<string>): Set<string> {
+  const set = new Set(ids);
+  for (const id in d.entities) {
+    const e = d.entities[id]!;
+    if (e.kind === 'opening' && e.hostId && set.has(e.hostId)) set.add(id);
+    if (e.kind === 'join' && (set.has(e.a) || set.has(e.b))) set.add(id);
+  }
+  return set;
+}
+
+/** Expand a selection to whole groups. */
+export function expandGroups(d: Design, ids: Iterable<string>): string[] {
+  const set = new Set(ids);
+  const groups = new Set<string>();
+  for (const id of set) {
+    const g = d.entities[id]?.groupId;
+    if (g) groups.add(g);
+  }
+  if (groups.size)
+    for (const id in d.entities) {
+      const g = d.entities[id]!.groupId;
+      if (g && groups.has(g)) set.add(id);
+    }
+  return [...set];
+}
+
+/* ------------------------------------------------------------------ factories */
+
+export interface PlaceArgs {
+  levelId: string;
+  cx: number;
+  cy: number;
+  rot?: Rotation;
+}
+
+export function makeContainer(spec: SpecId | 'custom', a: PlaceArgs, custom?: ContainerEntity['custom']): ContainerEntity {
+  const c: ContainerEntity = { id: newId(), levelId: a.levelId, kind: 'container', spec, cx: a.cx, cy: a.cy, rot: a.rot ?? 0 };
+  if (spec === 'custom') c.custom = custom ?? { lengthMm: 6058, widthMm: 2438, heightMm: 2591 };
+  return c;
+}
+export function makeFurniture(type: FurnitureType, a: PlaceArgs): Entity {
+  return { id: newId(), levelId: a.levelId, kind: 'furniture', type, cx: a.cx, cy: a.cy, rot: a.rot ?? 0 };
+}
+export function makeOutdoor(type: OutdoorType, a: PlaceArgs): Entity {
+  const def = OUTDOOR_DEFS[type];
+  return { id: newId(), levelId: a.levelId, kind: 'outdoor', type, cx: a.cx, cy: a.cy, rot: a.rot ?? 0, widthMm: def.widthMm, depthMm: def.depthMm };
+}
+export function makeWall(type: WallType, levelId: string, x1: number, y1: number, x2: number, y2: number): Entity {
+  return { id: newId(), levelId, kind: 'wall', type, x1, y1, x2, y2, thicknessMm: WALL_DEFS[type].thicknessMm };
+}
+export function makeHostedOpening(type: OpeningType, levelId: string, hostId: string, side: Side, offsetMm: number): Entity {
+  const def = OPENING_DEFS[type];
+  return { id: newId(), levelId, kind: 'opening', type, hostId, side, offsetMm, widthMm: def.widthMm, heightMm: def.heightMm, sillMm: def.sillMm };
+}
+export function makeFreeOpening(type: OpeningType, a: PlaceArgs): Entity {
+  const def = OPENING_DEFS[type];
+  return { id: newId(), levelId: a.levelId, kind: 'opening', type, hostId: null, cx: a.cx, cy: a.cy, rot: a.rot ?? 0, widthMm: def.widthMm, heightMm: def.heightMm, sillMm: def.sillMm };
+}
+
+/* ------------------------------------------------------------------ entity commands */
+
+export function addEntities(entities: Entity[], label = entities.length === 1 ? 'Add item' : `Add ${entities.length} items`): Mutation {
+  return {
+    label,
+    select: entities.filter((e) => e.kind !== 'join').map((e) => e.id),
+    recipe: (d) => {
+      for (const e of entities) {
+        if (d.entities[e.id]) throw new CommandError('duplicate id');
+        assertLevel(d, e.levelId);
+        if ('cx' in e) assertCoord(e.cx, e.cy);
+        if (e.kind === 'wall') assertCoord(e.x1, e.y1, e.x2, e.y2);
+        d.entities[e.id] = structuredClone(e) as Draft<Entity>;
+      }
+      for (const e of entities) {
+        if (e.kind !== 'opening' || e.hostId === null) continue;
+        const host = d.entities[e.hostId];
+        if (!host || host.kind !== 'container' || host.levelId !== e.levelId) throw new CommandError('an opening must be on a container on the same level');
+        const o = d.entities[e.id] as Draft<Entity> & { offsetMm: number; side: Side; widthMm: number };
+        o.offsetMm = clampOffset(o.offsetMm, sideLengthMm(host, o.side), o.widthMm);
+      }
+    },
+  };
+}
+
+export function deleteEntities(ids: string[]): Mutation {
+  return {
+    label: ids.length === 1 ? 'Delete item' : `Delete ${ids.length} items`,
+    select: [],
+    recipe: (d) => {
+      const all = dependents(d, ids.filter((id) => d.entities[id] && !d.entities[id]!.locked));
+      if (!all.size) throw new CommandError('nothing to delete');
+      for (const id of all) delete d.entities[id];
+    },
+  };
+}
+
+/** Move entities by (dx, dy). Hosted openings move with their host; walls move both ends. */
+export function moveRecipe(ids: readonly string[], dx: number, dy: number) {
+  return (d: D) => {
+    for (const id of ids) {
+      const e = d.entities[id];
+      if (!e || e.locked) continue;
+      if ('cx' in e) {
+        e.cx += dx;
+        e.cy += dy;
+        assertCoord(e.cx, e.cy);
+      } else if (e.kind === 'wall') {
+        e.x1 += dx;
+        e.y1 += dy;
+        e.x2 += dx;
+        e.y2 += dy;
+        assertCoord(e.x1, e.y1, e.x2, e.y2);
+      }
+    }
+  };
+}
+
+export function moveEntities(ids: string[], dx: number, dy: number, label = 'Move'): Mutation {
+  return { label, recipe: moveRecipe(ids, dx, dy) };
+}
+
+/** Slide a hosted opening along its wall (or onto another wall/host). */
+export function placeOpeningRecipe(id: string, hostId: string, side: Side, offsetMm: number) {
+  return (d: D) => {
+    const o = get(d, id);
+    const host = get(d, hostId);
+    if (o.kind !== 'opening' || host.kind !== 'container' || host.levelId !== o.levelId) throw new CommandError('cannot place the opening there');
+    const next = {
+      id: o.id,
+      levelId: o.levelId,
+      kind: 'opening' as const,
+      type: o.type,
+      hostId,
+      side,
+      offsetMm: clampOffset(offsetMm, sideLengthMm(host, side), o.widthMm),
+      widthMm: o.widthMm,
+      heightMm: o.heightMm,
+      sillMm: o.sillMm,
+      ...(o.groupId ? { groupId: o.groupId } : {}),
+    };
+    d.entities[id] = next;
+  };
+}
+
+type Patchable = Partial<Record<string, unknown>>;
+
+const NUM_FIELDS: Record<string, [number, number]> = {
+  cx: [-V4_LIMITS.maxCoordMm, V4_LIMITS.maxCoordMm],
+  cy: [-V4_LIMITS.maxCoordMm, V4_LIMITS.maxCoordMm],
+  x1: [-V4_LIMITS.maxCoordMm, V4_LIMITS.maxCoordMm],
+  y1: [-V4_LIMITS.maxCoordMm, V4_LIMITS.maxCoordMm],
+  x2: [-V4_LIMITS.maxCoordMm, V4_LIMITS.maxCoordMm],
+  y2: [-V4_LIMITS.maxCoordMm, V4_LIMITS.maxCoordMm],
+  offsetMm: [-V4_LIMITS.maxCoordMm, V4_LIMITS.maxCoordMm],
+  widthMm: [50, 100_000],
+  depthMm: [50, 100_000],
+  heightMm: [50, 10_000],
+  sillMm: [0, 10_000],
+  thicknessMm: [10, 1_000],
+};
+
+/**
+ * Set properties of one entity with validation. Changing a container's spec or size re-clamps
+ * the openings on it.
+ */
+export function setProps(id: string, props: Patchable, label = 'Edit properties'): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      const e = get(d, id) as unknown as Record<string, unknown> & Draft<Entity>;
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'id' || k === 'kind' || k === 'levelId') throw new CommandError(`${k} cannot be edited here`);
+        if (k in NUM_FIELDS) {
+          const [lo, hi] = NUM_FIELDS[k]!;
+          if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw new CommandError(`${k} must be between ${lo} and ${hi}`);
+          if (!(k in e)) throw new CommandError(`${k} does not apply to this item`);
+          e[k] = v;
+        } else if (k === 'rot') {
+          if (!('rot' in e)) throw new CommandError('this item cannot be rotated');
+          e.rot = normaliseRotation(Number(v));
+        } else if (k === 'spec') {
+          if (e.kind !== 'container') throw new CommandError('spec applies to containers');
+          if (v !== 'custom' && !(typeof v === 'string' && v in CONTAINER_SPECS)) throw new CommandError('unknown container spec');
+          if (v === 'custom' && !e.custom) {
+            const s = e.spec === 'custom' ? null : CONTAINER_SPECS[e.spec].external;
+            e.custom = s ? { lengthMm: s.lengthMm, widthMm: s.widthMm, heightMm: s.heightMm } : { lengthMm: 6058, widthMm: 2438, heightMm: 2591 };
+          }
+          if (v !== 'custom') delete e.custom;
+          e.spec = v as SpecId | 'custom';
+        } else if (k === 'custom') {
+          if (e.kind !== 'container' || e.spec !== 'custom') throw new CommandError('custom dimensions need a custom container');
+          const c = v as Record<string, unknown>;
+          for (const f of ['lengthMm', 'widthMm', 'heightMm'] as const) {
+            const n = c?.[f];
+            const [lo, hi] = CUSTOM_LIMITS[f];
+            if (typeof n !== 'number' || !Number.isFinite(n) || n < lo || n > hi) throw new CommandError(`${f} must be between ${lo} and ${hi} mm`);
+          }
+          e.custom = { lengthMm: c.lengthMm as number, widthMm: c.widthMm as number, heightMm: c.heightMm as number };
+        } else if (k === 'label') {
+          if (e.kind !== 'container') throw new CommandError('label applies to containers');
+          const s = String(v ?? '').trim().slice(0, V4_LIMITS.maxNameLength);
+          if (s) e.label = s;
+          else delete e.label;
+        } else if (k === 'type') {
+          const table = e.kind === 'opening' ? OPENING_DEFS : e.kind === 'furniture' ? FURNITURE_DEFS : e.kind === 'outdoor' ? OUTDOOR_DEFS : e.kind === 'wall' ? WALL_DEFS : null;
+          if (!table || typeof v !== 'string' || !(v in table)) throw new CommandError('unknown type');
+          (e as { type: string }).type = v;
+          if (e.kind === 'opening') {
+            const def = OPENING_DEFS[v as OpeningType];
+            e.widthMm = def.widthMm;
+            e.heightMm = def.heightMm;
+            e.sillMm = def.sillMm;
+          } else if (e.kind === 'wall') e.thicknessMm = WALL_DEFS[v as WallType].thicknessMm;
+          else if (e.kind === 'outdoor') {
+            e.widthMm = OUTDOOR_DEFS[v as OutdoorType].widthMm;
+            e.depthMm = OUTDOOR_DEFS[v as OutdoorType].depthMm;
+          }
+        } else if (k === 'side') {
+          if (e.kind !== 'opening' || e.hostId === null) throw new CommandError('side applies to openings on a wall');
+          if (!['N', 'E', 'S', 'W'].includes(String(v))) throw new CommandError('side must be N, E, S or W');
+          e.side = v as Side;
+        } else if (k === 'locked') {
+          if (v) e.locked = true;
+          else delete e.locked;
+        } else if (k === 'status') {
+          if (e.kind !== 'join' || (v !== 'preliminary-engineering' && v !== 'engineer-specified')) throw new CommandError('invalid status');
+          e.status = v;
+        } else throw new CommandError(`unknown property ${k}`);
+      }
+      reclampOpenings(d, id);
+    },
+  };
+}
+
+/** Keep openings on their walls after a host or opening change. */
+function reclampOpenings(d: D, id: string) {
+  const e = d.entities[id];
+  if (!e) return;
+  const fix = (o: Draft<Entity>) => {
+    if (o.kind !== 'opening' || o.hostId === null) return;
+    const host = d.entities[o.hostId];
+    if (host?.kind !== 'container') return;
+    const off = clampOffset(o.offsetMm, sideLengthMm(host, o.side), o.widthMm);
+    if (off !== o.offsetMm) o.offsetMm = off;
+  };
+  if (e.kind === 'opening') fix(e);
+  if (e.kind === 'container') for (const k in d.entities) if ((d.entities[k] as { hostId?: string }).hostId === id) fix(d.entities[k]!);
+}
+
+/** Bounds used for group operations (rotate/align). */
+function boundsOf(d: Design | D, ids: readonly string[]): Map<string, Rect> {
+  const m = new Map<string, Rect>();
+  for (const id of ids) {
+    const e = d.entities[id];
+    if (!e) continue;
+    const r = entityRect(d as Design, e as Entity);
+    if (r) m.set(id, r);
+  }
+  return m;
+}
+
+/**
+ * Rotate 90° clockwise (or counter-clockwise) about the centre of the selection. A single item
+ * rotates in place. Hosted openings follow their containers.
+ */
+export function rotateEntities(ids: string[], ccw = false): Mutation {
+  return {
+    label: 'Rotate',
+    recipe: (d) => {
+      const movable = ids.filter((id) => {
+        const e = d.entities[id];
+        return e && !e.locked && (('rot' in e && !(e.kind === 'opening' && e.hostId !== null)) || e.kind === 'wall');
+      });
+      if (!movable.length) throw new CommandError('nothing to rotate');
+      const bb = unionRect(boundsOf(d, movable).values())!;
+      const px = (bb.minX + bb.maxX) / 2;
+      const py = (bb.minY + bb.maxY) / 2;
+      const turn: Rotation = ccw ? 270 : 90;
+      const rp = (x: number, y: number) => {
+        const p = rotateQ(x - px, y - py, turn);
+        return { x: px + p.x, y: py + p.y };
+      };
+      for (const id of movable) {
+        const e = d.entities[id]!;
+        if (e.kind === 'wall') {
+          const a = rp(e.x1, e.y1);
+          const b = rp(e.x2, e.y2);
+          Object.assign(e, { x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+        } else if ('rot' in e) {
+          const c = rp(e.cx, e.cy);
+          e.cx = c.x;
+          e.cy = c.y;
+          e.rot = normaliseRotation(e.rot + turn);
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Duplicate entities, offset by (dx, dy). Openings on duplicated containers and joins between
+ * duplicated containers are copied too. A hosted opening duplicated on its own stays on the same
+ * wall, next to the original.
+ */
+export function duplicateEntities(d0: Design, ids: string[], dx: number, dy: number): Mutation {
+  const set = new Set(ids.filter((id) => d0.entities[id] && d0.entities[id]!.kind !== 'join'));
+  const src = [...set];
+  for (const id in d0.entities) {
+    if (set.has(id)) continue;
+    const e = d0.entities[id]!;
+    if (e.kind === 'opening' && e.hostId && set.has(e.hostId)) src.push(id);
+    if (e.kind === 'join' && set.has(e.a) && set.has(e.b)) src.push(id);
+  }
+  const idMap = new Map(src.map((id) => [id, newId()]));
+  const groupMap = new Map<string, string>();
+  const copies: Entity[] = src.map((id) => {
+    const e = structuredClone(d0.entities[id]!) as Entity;
+    e.id = idMap.get(id)!;
+    delete e.locked;
+    if (e.groupId) {
+      if (!groupMap.has(e.groupId)) groupMap.set(e.groupId, newId());
+      e.groupId = groupMap.get(e.groupId)!;
+    }
+    if (e.kind === 'opening' && e.hostId) {
+      if (idMap.has(e.hostId)) e.hostId = idMap.get(e.hostId)!;
+      else e.offsetMm += e.widthMm + 300; // same wall, next to the original (clamped on add)
+    } else if (e.kind === 'join') {
+      e.a = idMap.get(e.a)!;
+      e.b = idMap.get(e.b)!;
+    } else if ('cx' in e) {
+      e.cx += dx;
+      e.cy += dy;
+    } else if (e.kind === 'wall') {
+      e.x1 += dx;
+      e.x2 += dx;
+      e.y1 += dy;
+      e.y2 += dy;
+    }
+    return e;
+  });
+  const m = addEntities(copies, set.size === 1 ? 'Duplicate item' : `Duplicate ${set.size} items`);
+  return { ...m, select: [...set].map((id) => idMap.get(id)!) };
+}
+
+/* ------------------------------------------------------------------ arrangement */
+
+export type AlignMode = 'left' | 'right' | 'top' | 'bottom' | 'hcenter' | 'vcenter';
+
+export function alignEntities(d0: Design, ids: string[], mode: AlignMode): Mutation {
+  return {
+    label: `Align ${mode}`,
+    recipe: (d) => {
+      const b = boundsOf(d0, ids.filter((id) => moveable(d0, id)));
+      if (b.size < 2) throw new CommandError('select at least two items to align');
+      const all = unionRect(b.values())!;
+      for (const [id, r] of b) {
+        let dx = 0;
+        let dy = 0;
+        if (mode === 'left') dx = all.minX - r.minX;
+        if (mode === 'right') dx = all.maxX - r.maxX;
+        if (mode === 'top') dy = all.minY - r.minY;
+        if (mode === 'bottom') dy = all.maxY - r.maxY;
+        if (mode === 'hcenter') dx = (all.minX + all.maxX) / 2 - (r.minX + r.maxX) / 2;
+        if (mode === 'vcenter') dy = (all.minY + all.maxY) / 2 - (r.minY + r.maxY) / 2;
+        moveRecipe([id], dx, dy)(d);
+      }
+    },
+  };
+}
+
+/** Distribute items so the gaps between them are equal (horizontally or vertically). */
+export function distributeEntities(d0: Design, ids: string[], axis: 'h' | 'v'): Mutation {
+  return {
+    label: axis === 'h' ? 'Distribute horizontally' : 'Distribute vertically',
+    recipe: (d) => {
+      const b = [...boundsOf(d0, ids.filter((id) => moveable(d0, id)))];
+      if (b.length < 3) throw new CommandError('select at least three items to distribute');
+      const lo = (r: Rect) => (axis === 'h' ? r.minX : r.minY);
+      const size = (r: Rect) => (axis === 'h' ? r.maxX - r.minX : r.maxY - r.minY);
+      b.sort((p, q) => lo(p[1]) - lo(q[1]));
+      const start = lo(b[0]![1]);
+      const end = Math.max(...b.map(([, r]) => lo(r) + size(r)));
+      const gap = (end - start - b.reduce((s, [, r]) => s + size(r), 0)) / (b.length - 1);
+      let at = start;
+      for (const [id, r] of b) {
+        const delta = at - lo(r);
+        moveRecipe([id], axis === 'h' ? delta : 0, axis === 'v' ? delta : 0)(d);
+        at += size(r) + gap;
+      }
+    },
+  };
+}
+
+function moveable(d: Design, id: string): boolean {
+  const e = d.entities[id];
+  return !!e && !e.locked && e.kind !== 'join' && !(e.kind === 'opening' && e.hostId !== null);
+}
+
+export function groupEntities(ids: string[]): Mutation {
+  const gid = newId();
+  return {
+    label: 'Group',
+    recipe: (d) => {
+      const targets = ids.filter((id) => d.entities[id] && d.entities[id]!.kind !== 'join');
+      if (targets.length < 2) throw new CommandError('select at least two items to group');
+      for (const id of targets) d.entities[id]!.groupId = gid;
+    },
+  };
+}
+
+export function ungroupEntities(ids: string[]): Mutation {
+  return {
+    label: 'Ungroup',
+    recipe: (d) => {
+      let n = 0;
+      for (const id of ids) {
+        const e = d.entities[id];
+        if (e?.groupId) {
+          delete e.groupId;
+          n++;
+        }
+      }
+      if (!n) throw new CommandError('nothing is grouped');
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ container operations */
+
+/** Combine two adjacent containers into one space (shared wall removal — engineering-dependent). */
+export function combineContainers(a: string, b: string): Mutation {
+  return {
+    label: 'Combine containers',
+    recipe: (d) => {
+      const A = get(d, a);
+      const B = get(d, b);
+      if (A.kind !== 'container' || B.kind !== 'container') throw new CommandError('select two containers');
+      if (A.levelId !== B.levelId) throw new CommandError('containers must be on the same level');
+      const f = sharedFace(containerRect(A), containerRect(B));
+      if (!f || f.length < MIN_COMBINE_FACE_MM) throw new CommandError('containers must share a wall to be combined');
+      for (const id in d.entities) {
+        const j = d.entities[id]!;
+        if (j.kind === 'join' && ((j.a === a && j.b === b) || (j.a === b && j.b === a))) throw new CommandError('already combined');
+      }
+      const id = newId();
+      d.entities[id] = { id, levelId: A.levelId, kind: 'join', a, b, status: 'preliminary-engineering' };
+    },
+  };
+}
+
+export function separateContainers(joinIds: string[]): Mutation {
+  return {
+    label: 'Separate containers',
+    recipe: (d) => {
+      let n = 0;
+      for (const id of joinIds)
+        if (d.entities[id]?.kind === 'join') {
+          delete d.entities[id];
+          n++;
+        }
+      if (!n) throw new CommandError('nothing to separate');
+    },
+  };
+}
+
+/**
+ * Stack: copy containers onto the level above at the same plan position (corner castings
+ * aligned), creating the level if needed. Openings are not copied.
+ */
+export function stackContainers(d0: Design, ids: string[]): Mutation {
+  const conts = ids.map((id) => d0.entities[id]).filter((e): e is ContainerEntity => e?.kind === 'container');
+  const li = conts.length ? d0.levels.findIndex((l) => l.id === conts[0]!.levelId) : -1;
+  const above = d0.levels[li + 1];
+  const newLevel = above ? null : { id: newId(), name: `Level ${li + 2}` };
+  const levelId = above?.id ?? newLevel!.id;
+  const copies = conts.map((c) => ({ ...structuredClone(c), id: newId(), levelId, groupId: undefined, locked: undefined }) as ContainerEntity);
+  for (const c of copies) {
+    delete c.groupId;
+    delete c.locked;
+  }
+  return {
+    label: conts.length === 1 ? 'Stack container' : `Stack ${conts.length} containers`,
+    select: copies.map((c) => c.id),
+    recipe: (d) => {
+      if (!conts.length) throw new CommandError('select containers to stack');
+      if (conts.some((c) => c.levelId !== conts[0]!.levelId)) throw new CommandError('containers must be on the same level');
+      if (newLevel) d.levels.push(newLevel);
+      for (const c of copies) d.entities[c.id] = c;
+    },
+  };
+}
+
+export function moveToLevel(ids: string[], levelId: string): Mutation {
+  return {
+    label: 'Move to level',
+    select: ids,
+    recipe: (d) => {
+      assertLevel(d, levelId);
+      const all = dependents(d, ids);
+      for (const id of all) {
+        const e = d.entities[id];
+        if (!e) continue;
+        if (e.kind === 'join' && !(all.has(e.a) && all.has(e.b))) {
+          delete d.entities[id];
+          continue;
+        }
+        e.levelId = levelId;
+      }
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ levels */
+
+export function addLevel(name?: string, index?: number): Mutation {
+  const id = newId();
+  return {
+    label: 'Add level',
+    recipe: (d) => {
+      if (d.levels.length >= V4_LIMITS.maxLevels) throw new CommandError('too many levels');
+      const at = index ?? d.levels.length;
+      d.levels.splice(at, 0, { id, name: (name ?? '').trim().slice(0, V4_LIMITS.maxNameLength) || `Level ${d.levels.length + 1}` });
+    },
+  };
+}
+export const lastAddedLevelId = (d: Design) => d.levels[d.levels.length - 1]!.id;
+
+export function renameLevel(levelId: string, name: string): Mutation {
+  return {
+    label: 'Rename level',
+    recipe: (d) => {
+      const l = d.levels.find((x) => x.id === levelId);
+      if (!l) throw new CommandError('level does not exist');
+      const n = name.trim().slice(0, V4_LIMITS.maxNameLength);
+      if (!n) throw new CommandError('level name cannot be empty');
+      l.name = n;
+    },
+  };
+}
+
+export function deleteLevel(levelId: string): Mutation {
+  return {
+    label: 'Delete level',
+    select: [],
+    recipe: (d) => {
+      if (d.levels.length <= 1) throw new CommandError('a design needs at least one level');
+      const i = d.levels.findIndex((l) => l.id === levelId);
+      if (i < 0) throw new CommandError('level does not exist');
+      d.levels.splice(i, 1);
+      for (const id in d.entities) if (d.entities[id]!.levelId === levelId) delete d.entities[id];
+    },
+  };
+}
+
+export function moveLevel(levelId: string, delta: -1 | 1): Mutation {
+  return {
+    label: delta > 0 ? 'Move level up' : 'Move level down',
+    recipe: (d) => {
+      const i = d.levels.findIndex((l) => l.id === levelId);
+      const j = i + delta;
+      if (i < 0 || j < 0 || j >= d.levels.length) throw new CommandError('cannot move the level further');
+      const [l] = d.levels.splice(i, 1);
+      d.levels.splice(j, 0, l!);
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ design-level */
+
+export function setSpaceTag(key: string, tag: SpaceTag | null): Mutation {
+  return {
+    label: 'Edit space',
+    recipe: (d) => {
+      if (key.length > 4096) throw new CommandError('invalid space');
+      if (!tag || (tag.use === 'unassigned' && !tag.name)) delete d.spaces[key];
+      else d.spaces[key] = { use: tag.use, ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}) };
+    },
+  };
+}
+
+export function setAllowanceRate(key: string, rateCents: number, at = new Date()): Mutation {
+  return {
+    label: 'Edit allowance',
+    recipe: (d) => {
+      const a = d.allowances[key];
+      if (!a) throw new CommandError('unknown allowance');
+      if (!Number.isInteger(rateCents) || rateCents < 0 || rateCents > 1e11) throw new CommandError('enter an amount of zero or more');
+      a.rateCents = rateCents;
+      a.source = 'user';
+      a.updatedAt = at.toISOString();
+    },
+  };
+}
+
+export function resetAllowances(): Mutation {
+  return {
+    label: 'Reset allowances',
+    recipe: (d) => {
+      d.allowances = defaultAllowances();
+    },
+  };
+}
+
+export function renameDesign(name: string): Mutation {
+  return {
+    label: 'Rename design',
+    recipe: (d) => {
+      const n = name.trim().slice(0, V4_LIMITS.maxNameLength);
+      if (!n) throw new CommandError('name cannot be empty');
+      d.name = n;
+    },
+  };
+}
+
+export function setUnits(units: 'imperial' | 'metric'): Mutation {
+  return { label: 'Change units', recipe: (d) => void (d.units = units) };
+}

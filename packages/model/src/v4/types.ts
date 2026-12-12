@@ -1,0 +1,174 @@
+/**
+ * Contain3r design document, schema version 4.
+ *
+ * Conventions
+ * - Units: millimetres. Plan axes: +x right (east), +y down (south) — the screen convention
+ *   used by the legacy editor, so imported designs look the same.
+ * - Rotation: degrees clockwise, restricted to 0/90/180/270 in this version.
+ * - Placed rectangles (containers, furniture, outdoor) are stored by their CENTRE (cx, cy).
+ *   In the item's local frame, length/width runs along local x and width/depth along local y.
+ * - Container sides, as in the legacy format: N = local −y face, E = +x, S = +y, W = −x.
+ *   Walking the sides clockwise N→E→S→W, an opening's `offsetMm` is the distance from the
+ *   start corner of its side to the opening's centre.
+ * - Entities live in one record keyed by id (fast structural sharing for undo patches and
+ *   incremental recalculation). Levels are ordered bottom to top.
+ * - Derived values (floor elevations, areas, quantities, warnings) are never stored.
+ */
+import type { AllowanceTable } from '../legacy/allowances.js';
+import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
+import type { SpecId } from './specs.js';
+
+export const SCHEMA_ID = 'contain3r/design' as const;
+export const SCHEMA_VERSION = 4 as const;
+
+export type Rotation = 0 | 90 | 180 | 270;
+export type Side = 'N' | 'E' | 'S' | 'W';
+
+interface EntityBase {
+  id: string;
+  levelId: string;
+  /** Items sharing a groupId are selected and moved together. */
+  groupId?: string;
+  locked?: boolean;
+}
+
+export interface CustomDims {
+  lengthMm: number;
+  widthMm: number;
+  heightMm: number;
+}
+
+export interface ContainerEntity extends EntityBase {
+  kind: 'container';
+  /** Catalog spec, or 'custom' with `custom` dimensions. */
+  spec: SpecId | 'custom';
+  custom?: CustomDims;
+  cx: number;
+  cy: number;
+  rot: Rotation;
+  label?: string;
+}
+
+export interface HostedOpening extends EntityBase {
+  kind: 'opening';
+  type: OpeningType;
+  hostId: string;
+  side: Side;
+  offsetMm: number;
+  widthMm: number;
+  heightMm: number;
+  sillMm: number;
+}
+/** An opening not attached to a container wall (legacy "free" openings). */
+export interface FreeOpening extends EntityBase {
+  kind: 'opening';
+  type: OpeningType;
+  hostId: null;
+  cx: number;
+  cy: number;
+  rot: Rotation;
+  widthMm: number;
+  heightMm: number;
+  sillMm: number;
+}
+export type OpeningEntity = HostedOpening | FreeOpening;
+
+export interface WallEntity extends EntityBase {
+  kind: 'wall';
+  type: WallType;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  thicknessMm: number;
+}
+
+export interface FurnitureEntity extends EntityBase {
+  kind: 'furniture';
+  type: FurnitureType;
+  cx: number;
+  cy: number;
+  rot: Rotation;
+}
+
+export interface OutdoorEntity extends EntityBase {
+  kind: 'outdoor';
+  type: OutdoorType;
+  cx: number;
+  cy: number;
+  rot: Rotation;
+  widthMm: number;
+  depthMm: number;
+}
+
+/**
+ * Two adjacent containers combined into one space by removing (part of) the shared wall.
+ * Always engineering-dependent: the status stays 'preliminary-engineering' until an engineer's
+ * design replaces it.
+ */
+export interface JoinEntity extends EntityBase {
+  kind: 'join';
+  a: string;
+  b: string;
+  status: 'preliminary-engineering' | 'engineer-specified';
+}
+
+export type Entity = ContainerEntity | OpeningEntity | WallEntity | FurnitureEntity | OutdoorEntity | JoinEntity;
+export type EntityKind = Entity['kind'];
+export type PlacedEntity = ContainerEntity | FurnitureEntity | OutdoorEntity | FreeOpening;
+
+export interface Level {
+  id: string;
+  name: string;
+}
+
+export type SpaceUse =
+  | 'unassigned'
+  | 'living'
+  | 'bedroom'
+  | 'kitchen'
+  | 'bathroom'
+  | 'dining'
+  | 'office'
+  | 'utility'
+  | 'storage'
+  | 'circulation';
+
+export interface SpaceTag {
+  use: SpaceUse;
+  name?: string;
+}
+
+export interface Design {
+  schema: typeof SCHEMA_ID;
+  schemaVersion: typeof SCHEMA_VERSION;
+  id: string;
+  name: string;
+  units: 'imperial' | 'metric';
+  createdAt: string;
+  updatedAt: string;
+  levels: Level[];
+  entities: Record<string, Entity>;
+  /**
+   * User tags for derived spaces, keyed by the space key (sorted member container ids
+   * joined with '+'). A tag whose key no longer matches a space is kept but ignored.
+   */
+  spaces: Record<string, SpaceTag>;
+  /** Unsourced placeholder allowances (ADR 0002) — never estimates. */
+  allowances: AllowanceTable;
+  /** Where the design came from, e.g. imported legacy file version. */
+  provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
+}
+
+export const SPACE_USES: SpaceUse[] = [
+  'unassigned',
+  'living',
+  'bedroom',
+  'kitchen',
+  'bathroom',
+  'dining',
+  'office',
+  'utility',
+  'storage',
+  'circulation',
+];

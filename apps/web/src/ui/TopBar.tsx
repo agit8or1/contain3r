@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState } from 'react';
+import { renameDesign } from '@contain3r/editor-core';
+import { exportPdfAction, exportPng, openFile, saveFile } from '../actions';
+import { Icon } from './Icons';
+import { useEditor, usePlan, useStore, useUi } from './hooks';
+
+export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft: () => void; onToggleRight: () => void; canvas3d: () => HTMLCanvasElement | null }) {
+  const ed = useEditor();
+  const plan = usePlan();
+  const s = useStore();
+  const { ui } = useUi();
+  const [name, setName] = useState(s.doc.name);
+  const [menu, setMenu] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => setName(s.doc.name), [s.doc.name]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    menuRef.current?.querySelector<HTMLButtonElement>('.menu-list button')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [menu]);
+  const commitName = () => {
+    if (name.trim() && name.trim() !== s.doc.name) ed.run(renameDesign(name));
+    else setName(s.doc.name);
+  };
+  const item = (label: string, icon: string, fn: () => void, kbd?: string, id?: string) => (
+    <button
+      role="menuitem"
+      id={id}
+      onClick={() => {
+        setMenu(false);
+        fn();
+      }}
+    >
+      <Icon name={icon} />
+      {label}
+      {kbd && <span className="kbd">{kbd}</span>}
+    </button>
+  );
+  const dark = ui.settings.theme === 'dark';
+  return (
+    <header className="topbar">
+      <button className="btn ghost icon mobile-only" aria-label="Library" onClick={onToggleLeft} id="btn-toggle-left">
+        <Icon name="menu" />
+      </button>
+      <div className="brand">
+        <span className="logo" aria-hidden="true">
+          C3
+        </span>
+        <span className="name">Contain3r</span>
+      </div>
+      <label className="sr-only" htmlFor="project-name">
+        Design name
+      </label>
+      <input
+        id="project-name"
+        className="project-name"
+        value={name}
+        maxLength={120}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={commitName}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          if (e.key === 'Escape') {
+            setName(s.doc.name);
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+      />
+      <div className="menu" ref={menuRef}>
+        <button className="btn" aria-haspopup="menu" aria-expanded={menu} aria-label="File" onClick={() => setMenu((m) => !m)} id="btn-file-menu">
+          <Icon name="folder" />
+          <span className="lbl">File</span>
+        </button>
+        {menu && (
+          <div className="menu-list" role="menu" aria-label="File">
+            {item('New design', 'plus', () => void ed.newProject(), undefined, 'menu-new')}
+            {item('Projects…', 'folder', () => {
+              void ed.refreshProjects();
+              ed.setUi({ modal: 'projects' });
+            }, 'Ctrl+O', 'menu-projects')}
+            {item('Duplicate design', 'copy', () => void ed.duplicateProject(), undefined, 'menu-duplicate')}
+            <hr />
+            {item('Open file (Contain3r or classic)…', 'upload', () => fileRef.current?.click(), undefined, 'menu-open-file')}
+            {item('Save to file', 'save', () => saveFile(ed), 'Ctrl+S', 'menu-save-file')}
+            <hr />
+            {item('Export image (PNG)', 'image', () => void exportPng(ed, plan.current, canvas3d()), undefined, 'menu-export-png')}
+            {item('Export drawing set (PDF)', 'file', () => void exportPdfAction(ed), undefined, 'menu-export-pdf')}
+            <hr />
+            {item(dark ? 'Light theme' : 'Dark theme', dark ? 'sun' : 'moon', () => ed.setSettings({ theme: dark ? 'light' : 'dark' }), undefined, 'menu-theme')}
+            {item('Keyboard shortcuts and help', 'help', () => ed.setUi({ modal: 'help' }), '?', 'menu-help')}
+            {item('About and attribution', 'info', () => ed.setUi({ modal: 'about' }), undefined, 'menu-about')}
+            <hr />
+            {item('Classic studio (original app)', 'cube', () => window.open('../../../legacy/index.html', '_blank', 'noopener'), undefined, 'menu-classic')}
+          </div>
+        )}
+      </div>
+      <input
+        ref={fileRef}
+        id="file-open"
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void openFile(ed, f, plan.current);
+        }}
+      />
+      <button className="btn ghost" onClick={() => ed.store.undo()} disabled={!s.canUndo} title={s.undoLabel ? `Undo ${s.undoLabel} (Ctrl+Z)` : 'Undo (Ctrl+Z)'} aria-label="Undo" id="btn-undo">
+        <Icon name="undo" />
+      </button>
+      <button className="btn ghost" onClick={() => ed.store.redo()} disabled={!s.canRedo} title={s.redoLabel ? `Redo ${s.redoLabel} (Ctrl+Y)` : 'Redo (Ctrl+Y)'} aria-label="Redo" id="btn-redo">
+        <Icon name="redo" />
+      </button>
+      <div className="spacer" />
+      <div className="seg" role="group" aria-label="View">
+        <button aria-pressed={ui.view === '2d'} onClick={() => ed.setUi({ view: '2d' })} id="view-2d">
+          2D<span className="lbl"> Plan</span>
+        </button>
+        <button aria-pressed={ui.view === '3d'} onClick={() => ed.setUi({ view: '3d' })} id="view-3d">
+          3D<span className="lbl"> View</span>
+        </button>
+      </div>
+      <button className="btn ghost icon desktop-only" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => ed.setSettings({ theme: dark ? 'light' : 'dark' })} id="btn-theme">
+        <Icon name={dark ? 'sun' : 'moon'} />
+      </button>
+      <button className="btn ghost icon desktop-only" aria-label="Keyboard shortcuts and help" onClick={() => ed.setUi({ modal: 'help' })} id="btn-help">
+        <Icon name="help" />
+      </button>
+      <button className="btn ghost icon desktop-only" aria-label="About and attribution" onClick={() => ed.setUi({ modal: 'about' })} id="btn-about">
+        <Icon name="info" />
+      </button>
+      <button className="btn ghost icon mobile-only" aria-label="Properties" onClick={onToggleRight} id="btn-toggle-right">
+        <Icon name="sliders" />
+      </button>
+    </header>
+  );
+}

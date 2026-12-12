@@ -1,0 +1,291 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS } from '@contain3r/model/v4';
+import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
+import { download, money } from '../export';
+import { useEditor, useStore, useUi } from './hooks';
+
+function Dialog({ title, onClose, wide, children, id }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode; id: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('button, input, select, a')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+      if (e.key === 'Tab' && ref.current) {
+        const f = [...ref.current.querySelectorAll<HTMLElement>('button, input, select, a, [tabindex="0"]')].filter((x) => !x.hasAttribute('disabled'));
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) {
+          e.preventDefault();
+          f.at(-1)!.focus();
+        } else if (!e.shiftKey && document.activeElement === f.at(-1)) {
+          e.preventDefault();
+          f[0]!.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      prev?.focus?.();
+    };
+  }, [onClose]);
+  return (
+    <div className="backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} ref={ref} id={id}>
+        <h2 id={`${id}-title`}>{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ProjectsDialog() {
+  const ed = useEditor();
+  const s = useStore();
+  const { ui } = useUi();
+  const close = () => ed.setUi({ modal: null });
+  return (
+    <Dialog title="Projects" onClose={close} wide id="projects-modal">
+      {!ui.persistent && <div className="note bad">This browser does not allow storage here, so projects are not kept after you close the page. Save to a file to keep your work.</div>}
+      <table className="qty projects-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th className="n">Containers</th>
+            <th className="n">Levels</th>
+            <th>Last change</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {ui.projects.map((p) => (
+            <tr key={p.id} className={p.id === s.doc.id ? 'current' : ''}>
+              <td>{p.name}</td>
+              <td className="n">{p.containers}</td>
+              <td className="n">{p.levels}</td>
+              <td>{new Date(p.updatedAt).toLocaleString()}</td>
+              <td className="n">
+                <button className="btn small" onClick={() => void ed.openProject(p.id)} disabled={p.id === s.doc.id}>
+                  Open
+                </button>{' '}
+                <button
+                  className="btn small danger"
+                  aria-label={`Delete ${p.name}`}
+                  onClick={() => {
+                    if (window.confirm(`Delete "${p.name}" from this browser? This cannot be undone. Save it to a file first if you may need it.`)) void ed.deleteProject(p.id);
+                  }}
+                >
+                  Delete
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="fine">Projects are stored in this browser (IndexedDB) and saved automatically. Use File → Save to file for backups or to move a design to another computer.</p>
+      <div className="actions">
+        <button className="btn" onClick={() => void ed.newProject()} id="btn-new-project">
+          New design
+        </button>
+        <button className="btn primary" onClick={close}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function HelpDialog() {
+  const ed = useEditor();
+  const rows: [string, string][] = [
+    ['Click / Shift+click', 'Select / add to selection'],
+    ['Drag on empty space', 'Box select'],
+    ['Drag an item', 'Move with snapping (faces, corners, ½-ft grid)'],
+    ['Shift while dragging', 'Constrain to horizontal/vertical'],
+    ['Arrow keys', 'Nudge 1" (Shift: 1 ft) — metric: 10 mm / 100 mm'],
+    ['R / Shift+R', 'Rotate 90° clockwise / counter-clockwise'],
+    ['D', 'Duplicate'],
+    ['Delete / Backspace', 'Delete'],
+    ['Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z)', 'Undo / redo'],
+    ['Ctrl+A', 'Select all on this level'],
+    ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
+    ['[ and ]', 'Select previous / next item (keyboard selection)'],
+    ['W', 'Draw walls'],
+    ['PageUp / PageDown', 'Level above / below'],
+    ['Space+drag, middle drag, 1 finger', 'Pan'],
+    ['Wheel, pinch, + / −', 'Zoom'],
+    ['F or 0', 'Zoom to fit'],
+    ['1 / 2', '2D plan / 3D view'],
+    ['Ctrl+S', 'Save to file (projects also save automatically)'],
+    ['Esc', 'Cancel / deselect'],
+  ];
+  return (
+    <Dialog title="Keyboard shortcuts" onClose={() => ed.setUi({ modal: null })} id="help-modal">
+      <table className="qty">
+        <tbody>
+          {rows.map(([k, v]) => (
+            <tr key={k}>
+              <td>
+                <span className="kbd">{k}</span>
+              </td>
+              <td>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="actions">
+        <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function AboutDialog() {
+  const ed = useEditor();
+  return (
+    <Dialog title="About Contain3r" onClose={() => ed.setUi({ modal: null })} id="about-modal">
+      <p>Contain3r is a self-hosted, open-source planning tool for shipping-container homes.</p>
+      <p>
+        Based on <b>Oasis Container Home Studio</b> by Oasis Engineering — Copyright © 2025 Oasis Engineering, released under the
+        MIT License. Contain3r is not affiliated with or endorsed by Oasis Engineering.
+      </p>
+      <p>
+        <a href="https://github.com/oasiseng/container_home_layout_tool" target="_blank" rel="noopener noreferrer">
+          Original project
+        </a>{' '}
+        ·{' '}
+        <a href="https://oasisengineering.com" target="_blank" rel="noopener noreferrer">
+          oasisengineering.com
+        </a>
+      </p>
+      <div className="note warn">
+        Planning information only. Contain3r does not perform structural engineering, does not approve permits and does not
+        provide prices. Container sizes follow ISO 668; interior sizes are typical published values.
+      </div>
+      <p className="fine">Includes Three.js (MIT), jsPDF (MIT), React (MIT), Immer (MIT), RBush (ISC), zod (MIT) and the Inter typeface (SIL OFL 1.1).</p>
+      <div className="actions">
+        <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function AllowancesDialog() {
+  const ed = useEditor();
+  const s = useStore();
+  const [bad, setBad] = useState<string | null>(null);
+  return (
+    <Dialog title="Placeholder allowances" onClose={() => ed.setUi({ modal: null })} wide id="allowances-modal">
+      <div className="note warn" id="allowances-disclaimer">
+        <b>NOT an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER}
+      </div>
+      <table className="qty" style={{ marginTop: 10 }} id="allowances-table">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Unit</th>
+            <th className="n">Rate ($)</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ALLOWANCE_KEYS.map((k) => {
+            const a = s.doc.allowances[k]!;
+            return (
+              <tr key={k}>
+                <td>{a.label}</td>
+                <td>{a.unit}</td>
+                <td className="n">
+                  <input
+                    className="input"
+                    style={{ width: 110, textAlign: 'right' }}
+                    data-key={k}
+                    aria-label={`${a.label} rate in dollars per ${a.unit}`}
+                    aria-invalid={bad === k}
+                    defaultValue={(a.rateCents / 100).toFixed(2)}
+                    key={`${k}:${a.rateCents}`}
+                    onBlur={(e) => {
+                      const v = Number(e.target.value.replace(/[$,\s]/g, ''));
+                      if (!e.target.value.trim() || !Number.isFinite(v) || v < 0) return setBad(k);
+                      setBad(null);
+                      const cents = Math.round(v * 100);
+                      if (cents !== a.rateCents) ed.run(setAllowanceRate(k, cents));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                      e.stopPropagation();
+                    }}
+                  />
+                </td>
+                <td>{a.source === 'user' ? <span className="tag user">user-entered {a.updatedAt?.slice(0, 10)}</span> : <span className="tag">unsourced placeholder</span>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="fine">10&apos; and 45&apos; containers, custom sizes and wall removals have no placeholder and are shown as &quot;No price&quot;. Rates: {money(0)} or more.</p>
+      <div className="actions">
+        <button
+          className="btn"
+          id="allowances-reset"
+          onClick={() => {
+            if (window.confirm('Reset every allowance to the original placeholder rates?')) ed.run(resetAllowances());
+          }}
+        >
+          Reset to placeholders
+        </button>
+        <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
+          Done
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function NoticeDialog() {
+  const ed = useEditor();
+  const { ui } = useUi();
+  const n = ui.notice!;
+  return (
+    <Dialog title={n.title} onClose={() => ed.setUi({ notice: null })} id="notice-modal">
+      <div className={`note ${n.tone === 'bad' ? 'bad' : n.tone === 'warn' ? 'warn' : ''}`}>{n.body}</div>
+      {n.items && (
+        <ul id="notice-items">
+          {n.items.map((i, k) => (
+            <li key={k}>{i}</li>
+          ))}
+        </ul>
+      )}
+      <div className="actions">
+        {n.download && (
+          <button className="btn" onClick={() => download(n.download!.name, new Blob([n.download!.text], { type: 'application/json' }))}>
+            Download raw data
+          </button>
+        )}
+        <button className="btn primary" onClick={() => ed.setUi({ notice: null })}>
+          OK
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function Modals() {
+  const { ui } = useUi();
+  return (
+    <>
+      {ui.modal === 'projects' && <ProjectsDialog />}
+      {ui.modal === 'help' && <HelpDialog />}
+      {ui.modal === 'about' && <AboutDialog />}
+      {ui.modal === 'allowances' && <AllowancesDialog />}
+      {ui.notice && <NoticeDialog />}
+    </>
+  );
+}

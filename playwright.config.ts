@@ -5,6 +5,8 @@ const chromiumArgs = ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // performance and screenshot runs are separate scripts (npm run perf / npm run screenshots)
+  testIgnore: [...(process.env.PERF ? [] : ['**/perf.spec.ts']), ...(process.env.SCREENSHOTS ? [] : ['**/screenshots.spec.ts'])],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

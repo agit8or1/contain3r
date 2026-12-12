@@ -1,0 +1,450 @@
+import { useEffect, useState } from 'react';
+import {
+  CONTAINER_SPECS,
+  FURNITURE_DEFS,
+  OPENING_DEFS,
+  OUTDOOR_DEFS,
+  SPEC_IDS,
+  WALL_DEFS,
+  containerDims,
+  containerLabel,
+  formatArea,
+  formatFtIn,
+  formatLength,
+  parseLength,
+  sideLengthMm,
+  type ContainerEntity,
+  type Design,
+  type Entity,
+  type Side,
+} from '@contain3r/model/v4';
+import { containerRect, entityRect, supportCheck, wallLength } from '@contain3r/geometry';
+import { moveEntities, moveToLevel, setProps, setUnits } from '@contain3r/editor-core';
+import {
+  alignSelection,
+  combineSelection,
+  deleteSelection,
+  distributeSelection,
+  duplicateSelection,
+  groupSelection,
+  rotateSelection,
+  separateSelection,
+  stackSelection,
+  ungroupSelection,
+} from '../actions';
+import { Icon } from './Icons';
+import { useEditor, useStore, useUi } from './hooks';
+
+/** A length field that accepts feet-inches or metric input and commits on Enter/blur. */
+export function LengthInput({ id, label, mm, units, onCommit, min, max }: { id: string; label: string; mm: number; units: 'imperial' | 'metric'; onCommit: (mm: number) => boolean; min?: number; max?: number }) {
+  const fmt = (v: number) => (units === 'metric' ? String(Math.round(v * 10) / 10) : formatFtIn(v));
+  const [text, setText] = useState(fmt(mm));
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
+    setText(fmt(mm));
+    setBad(false);
+  }, [mm, units]);
+  const commit = () => {
+    const v = parseLength(text, units === 'metric' ? 'mm' : 'ft');
+    if (v === null || (min !== undefined && v < min) || (max !== undefined && v > max)) {
+      setBad(true);
+      return;
+    }
+    if (Math.abs(v - mm) < 1e-6) {
+      setText(fmt(mm));
+      setBad(false);
+      return;
+    }
+    const ok = onCommit(v);
+    setBad(!ok);
+  };
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        value={text}
+        inputMode="text"
+        aria-invalid={bad}
+        aria-describedby={bad ? `${id}-err` : undefined}
+        onChange={(e) => {
+          setText(e.target.value);
+          setBad(false);
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') {
+            setText(fmt(mm));
+            setBad(false);
+          }
+          e.stopPropagation();
+        }}
+      />
+      {bad && (
+        <span id={`${id}-err`} className="fine" style={{ gridColumn: 2, color: 'var(--bad)' }}>
+          {units === 'metric' ? 'e.g. 2438 or 2.438 m' : `e.g. 12'6" or 3810mm`}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Select<T extends string | number>({ id, label, value, options, onChange }: { id: string; label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} value={String(value)} onChange={(e) => onChange((typeof value === 'number' ? Number(e.target.value) : e.target.value) as T)}>
+        {options.map(([v, l]) => (
+          <option key={String(v)} value={String(v)}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+const ROTS: [number, string][] = [
+  [0, '0°'],
+  [90, '90°'],
+  [180, '180°'],
+  [270, '270°'],
+];
+
+function Actions({ ids, doc }: { ids: string[]; doc: Design }) {
+  const ed = useEditor();
+  const conts = ids.filter((id) => doc.entities[id]?.kind === 'container');
+  const grouped = ids.some((id) => doc.entities[id]?.groupId);
+  const joined = Object.values(doc.entities).some((e) => e.kind === 'join' && (ids.includes(e.a) || ids.includes(e.b)));
+  return (
+    <div className="section">
+      <h2>Actions</h2>
+      <div className="row">
+        <button className="btn small" onClick={() => rotateSelection(ed)} id="act-rotate">
+          <Icon name="rotate" /> Rotate <span className="kbd">R</span>
+        </button>
+        <button className="btn small" onClick={() => duplicateSelection(ed)} id="act-duplicate">
+          <Icon name="copy" /> Duplicate <span className="kbd">D</span>
+        </button>
+        {conts.length > 0 && (
+          <button className="btn small" onClick={() => stackSelection(ed)} id="act-stack">
+            <Icon name="stack" /> Stack above
+          </button>
+        )}
+        {conts.length === 2 && (
+          <button className="btn small" onClick={() => combineSelection(ed)} id="act-combine">
+            <Icon name="combine" /> Combine
+          </button>
+        )}
+        {joined && (
+          <button className="btn small" onClick={() => separateSelection(ed)} id="act-separate">
+            Separate
+          </button>
+        )}
+        {ids.length > 1 && (
+          <button className="btn small" onClick={() => groupSelection(ed)} id="act-group">
+            <Icon name="group" /> Group
+          </button>
+        )}
+        {grouped && (
+          <button className="btn small" onClick={() => ungroupSelection(ed)} id="act-ungroup">
+            Ungroup
+          </button>
+        )}
+        <button className="btn small danger" onClick={() => deleteSelection(ed)} id="act-delete">
+          <Icon name="trash" /> Delete
+        </button>
+      </div>
+      {ids.length > 1 && (
+        <>
+          <h2 style={{ marginTop: 10 }}>Align and distribute</h2>
+          <div className="row">
+            {(
+              [
+                ['left', 'Left'],
+                ['hcenter', 'Centre'],
+                ['right', 'Right'],
+                ['top', 'Top'],
+                ['vcenter', 'Middle'],
+                ['bottom', 'Bottom'],
+              ] as const
+            ).map(([m, l]) => (
+              <button key={m} className="btn small" onClick={() => alignSelection(ed, m)} id={`act-align-${m}`}>
+                {l}
+              </button>
+            ))}
+            <button className="btn small" onClick={() => distributeSelection(ed, 'h')} id="act-dist-h">
+              Space ↔
+            </button>
+            <button className="btn small" onClick={() => distributeSelection(ed, 'v')} id="act-dist-v">
+              Space ↕
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Edit the left/top edge of an item's footprint (moves it). */
+function EdgeFields({ e, doc }: { e: Entity; doc: Design }) {
+  const ed = useEditor();
+  const r = entityRect(doc, e);
+  if (!r) return null;
+  const u = doc.units;
+  return (
+    <>
+      <LengthInput id="prop-x" label="X (left edge)" mm={r.minX} units={u} onCommit={(v) => ed.run(moveEntities([e.id], v - r.minX, 0, 'Move')).ok} />
+      <LengthInput id="prop-y" label="Y (top edge)" mm={r.minY} units={u} onCommit={(v) => ed.run(moveEntities([e.id], 0, v - r.minY, 'Move')).ok} />
+    </>
+  );
+}
+
+function LevelSelect({ e, doc }: { e: Entity; doc: Design }) {
+  const ed = useEditor();
+  return (
+    <Select
+      id="prop-level"
+      label="Level"
+      value={e.levelId}
+      options={doc.levels.map((l) => [l.id, l.name])}
+      onChange={(v) => {
+        if (ed.run(moveToLevel([e.id], v)).ok) {
+          ed.store.setActiveLevel(v);
+          ed.store.setSelection([e.id]);
+        }
+      }}
+    />
+  );
+}
+
+function ContainerProps({ c, doc }: { c: ContainerEntity; doc: Design }) {
+  const ed = useEditor();
+  const { derived } = useUi();
+  const u = doc.units;
+  const d = containerDims(c);
+  const spec = c.spec === 'custom' ? null : CONTAINER_SPECS[c.spec];
+  const support = supportCheck(doc, ed.index).find((x) => x.id === c.id);
+  const joins = Object.values(doc.entities).filter((x) => x.kind === 'join' && (x.a === c.id || x.b === c.id));
+  const set = (p: Record<string, unknown>, label?: string) => ed.run(setProps(c.id, p, label)).ok;
+  const r = containerRect(c);
+  return (
+    <>
+      <div className="section">
+        <h2>Container</h2>
+        <div className="field">
+          <label htmlFor="prop-label">Label</label>
+          <input id="prop-label" key={c.id} defaultValue={c.label ?? ''} placeholder={containerLabel({ ...c, label: undefined })} maxLength={120} onBlur={(e) => (e.target.value.trim() !== (c.label ?? '') ? set({ label: e.target.value }, 'Rename container') : undefined)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+        </div>
+        <Select id="prop-spec" label="Size" value={c.spec} options={[...SPEC_IDS.map((s) => [s, CONTAINER_SPECS[s].label] as [string, string]), ['custom', 'Custom…']]} onChange={(v) => set({ spec: v }, 'Change container size')} />
+        {c.spec === 'custom' && (
+          <>
+            <LengthInput id="prop-len" label="Length" mm={d.lengthMm} units={u} min={1000} max={20000} onCommit={(v) => set({ custom: { ...d, lengthMm: v } }, 'Resize container')} />
+            <LengthInput id="prop-wid" label="Width" mm={d.widthMm} units={u} min={1000} max={4000} onCommit={(v) => set({ custom: { ...d, widthMm: v } }, 'Resize container')} />
+            <LengthInput id="prop-hgt" label="Height" mm={d.heightMm} units={u} min={1500} max={4000} onCommit={(v) => set({ custom: { ...d, heightMm: v } }, 'Resize container')} />
+          </>
+        )}
+        <EdgeFields e={c} doc={doc} />
+        <Select id="prop-rot" label="Rotation" value={c.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
+        <LevelSelect e={c} doc={doc} />
+        <div className="field">
+          <label htmlFor="prop-lock">Locked</label>
+          <input id="prop-lock" type="checkbox" checked={!!c.locked} onChange={(e) => set({ locked: e.target.checked }, e.target.checked ? 'Lock' : 'Unlock')} style={{ width: 'auto' }} />
+        </div>
+      </div>
+      <div className="section">
+        <h2>Dimensions</h2>
+        <div className="kv">
+          <span>External L × W × H</span>
+          <b>
+            {formatLength(d.lengthMm, u)} × {formatLength(d.widthMm, u)} × {formatLength(d.heightMm, u)}
+          </b>
+        </div>
+        <div className="kv">
+          <span>Footprint</span>
+          <b>{formatArea((r.maxX - r.minX) * (r.maxY - r.minY), u)}</b>
+        </div>
+        {spec && (
+          <>
+            <div className="kv">
+              <span>Interior L × W × H</span>
+              <b>
+                {formatLength(spec.interior.lengthMm, u)} × {formatLength(spec.interior.widthMm, u)} × {formatLength(spec.interior.heightMm, u)}
+              </b>
+            </div>
+            <p className="fine">
+              External: {spec.external.source}. Interior: <span className="tag">typical · unverified</span> {spec.interior.source}.
+            </p>
+          </>
+        )}
+        {!spec && <p className="fine">Custom dimensions are user-entered.</p>}
+      </div>
+      <div className="section">
+        <h2>Structure (preliminary screen)</h2>
+        {support && (
+          <div className={`note ${support.status === 'unsupported' || support.status === 'bearing-needs-engineering' ? 'warn' : ''}`} id="prop-support">
+            {support.status === 'ground' && 'On the ground level. Foundation and anchorage need engineering.'}
+            {support.status === 'castings' && 'All four corner castings sit on castings of the level below.'}
+            {support.status === 'bearing-needs-engineering' && 'Corners bear on the roof of the box below, not on castings. Needs structural engineering.'}
+            {support.status === 'unsupported' && 'Some corners have nothing below them (cantilever). Needs structural engineering.'}
+          </div>
+        )}
+        {joins.map((j) => (
+          <div className="note warn" key={j.id} style={{ marginTop: 6 }}>
+            Combined with {containerLabel(doc.entities[j.kind === 'join' && j.a === c.id ? j.b : (j as { a: string }).a] as ContainerEntity)} (shared wall removed).{' '}
+            <span className="tag eng">preliminary-engineering</span>
+          </div>
+        ))}
+        {derived.errorIds.has(c.id) && <div className="note bad" style={{ marginTop: 6 }}>Overlaps another container.</div>}
+      </div>
+    </>
+  );
+}
+
+function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc: Design }) {
+  const ed = useEditor();
+  const u = doc.units;
+  const set = (p: Record<string, unknown>, label?: string) => ed.run(setProps(e.id, p, label)).ok;
+  const host = e.hostId ? (doc.entities[e.hostId] as ContainerEntity | undefined) : undefined;
+  return (
+    <div className="section">
+      <h2>{OPENING_DEFS[e.type].kind === 'door' ? 'Door' : 'Window'}</h2>
+      <Select id="prop-type" label="Type" value={e.type} options={Object.entries(OPENING_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change opening type')} />
+      {host && e.hostId !== null ? (
+        <>
+          <div className="kv">
+            <span>On</span>
+            <b>{containerLabel(host)}</b>
+          </div>
+          <Select id="prop-side" label="Wall" value={e.side} options={(['N', 'E', 'S', 'W'] as Side[]).map((s) => [s, `${s} — ${s === 'N' || s === 'S' ? 'long side' : 'end'} (${formatLength(sideLengthMm(host, s), u)})`])} onChange={(v) => set({ side: v }, 'Move opening')} />
+          <LengthInput id="prop-offset" label="Centre from corner" mm={e.offsetMm} units={u} onCommit={(v) => set({ offsetMm: v }, 'Move opening')} />
+        </>
+      ) : (
+        <>
+          <p className="fine">Not attached to a wall. Drag it onto a container wall to attach.</p>
+          <EdgeFields e={e} doc={doc} />
+        </>
+      )}
+      <LengthInput id="prop-ow" label="Width" mm={e.widthMm} units={u} min={300} max={6000} onCommit={(v) => set({ widthMm: v }, 'Resize opening')} />
+      <LengthInput id="prop-oh" label="Height" mm={e.heightMm} units={u} min={300} max={3000} onCommit={(v) => set({ heightMm: v }, 'Resize opening')} />
+      <LengthInput id="prop-sill" label="Sill height" mm={e.sillMm} units={u} min={0} max={2500} onCommit={(v) => set({ sillMm: v }, 'Edit sill')} />
+      <p className="fine">Cutting the container wall is engineering-dependent (lintel/frame).</p>
+    </div>
+  );
+}
+
+function WallProps({ e, doc }: { e: Extract<Entity, { kind: 'wall' }>; doc: Design }) {
+  const ed = useEditor();
+  const u = doc.units;
+  const set = (p: Record<string, unknown>, label?: string) => ed.run(setProps(e.id, p, label)).ok;
+  const len = wallLength(e);
+  return (
+    <div className="section">
+      <h2>Wall</h2>
+      <Select id="prop-type" label="Type" value={e.type} options={Object.entries(WALL_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change wall type')} />
+      <LengthInput
+        id="prop-wlen"
+        label="Length"
+        mm={len}
+        units={u}
+        min={50}
+        onCommit={(v) => {
+          const k = len > 0 ? v / len : 1;
+          return set({ x2: e.x1 + (e.x2 - e.x1) * k, y2: e.y1 + (e.y2 - e.y1) * k }, 'Resize wall');
+        }}
+      />
+      <LengthInput id="prop-x1" label="Start X" mm={e.x1} units={u} onCommit={(v) => set({ x1: v }, 'Edit wall')} />
+      <LengthInput id="prop-y1" label="Start Y" mm={e.y1} units={u} onCommit={(v) => set({ y1: v }, 'Edit wall')} />
+      <LengthInput id="prop-x2" label="End X" mm={e.x2} units={u} onCommit={(v) => set({ x2: v }, 'Edit wall')} />
+      <LengthInput id="prop-y2" label="End Y" mm={e.y2} units={u} onCommit={(v) => set({ y2: v }, 'Edit wall')} />
+      <LengthInput id="prop-thick" label="Thickness" mm={e.thicknessMm} units={u} min={10} max={1000} onCommit={(v) => set({ thicknessMm: v }, 'Edit wall')} />
+      <LevelSelect e={e} doc={doc} />
+    </div>
+  );
+}
+
+function PlacedProps({ e, doc }: { e: Extract<Entity, { kind: 'furniture' | 'outdoor' }>; doc: Design }) {
+  const ed = useEditor();
+  const u = doc.units;
+  const set = (p: Record<string, unknown>, label?: string) => ed.run(setProps(e.id, p, label)).ok;
+  return (
+    <div className="section">
+      <h2>{e.kind === 'furniture' ? 'Furniture' : 'Outdoor'}</h2>
+      {e.kind === 'furniture' ? (
+        <Select id="prop-type" label="Type" value={e.type} options={Object.entries(FURNITURE_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change furniture')} />
+      ) : (
+        <Select id="prop-type" label="Type" value={e.type} options={Object.entries(OUTDOOR_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change type')} />
+      )}
+      <EdgeFields e={e} doc={doc} />
+      {e.kind === 'outdoor' && (
+        <>
+          <LengthInput id="prop-w" label="Width" mm={e.widthMm} units={u} min={300} max={100000} onCommit={(v) => set({ widthMm: v }, 'Resize')} />
+          <LengthInput id="prop-d" label="Depth" mm={e.depthMm} units={u} min={300} max={100000} onCommit={(v) => set({ depthMm: v }, 'Resize')} />
+        </>
+      )}
+      <Select id="prop-rot" label="Rotation" value={e.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
+      <LevelSelect e={e} doc={doc} />
+    </div>
+  );
+}
+
+export function PropertiesPanel() {
+  const ed = useEditor();
+  const s = useStore();
+  const { derived } = useUi();
+  const doc = s.doc;
+  const ids = [...s.selection].filter((id) => doc.entities[id]);
+  if (!ids.length) {
+    const t = derived.takeoff.totals;
+    return (
+      <div id="props-pane">
+        <div className="section">
+          <h2>Design</h2>
+          <Select id="prop-units" label="Units" value={doc.units} options={[['imperial', 'Feet and inches'], ['metric', 'Metric (mm, m)']]} onChange={(v) => ed.run(setUnits(v))} />
+          <div className="kv">
+            <span>Containers</span>
+            <b id="tot-containers">{t.containers}</b>
+          </div>
+          <div className="kv">
+            <span>Levels</span>
+            <b>{doc.levels.length}</b>
+          </div>
+          <div className="kv">
+            <span>Footprint (all levels)</span>
+            <b id="tot-footprint">{formatArea(t.footprintMm2, doc.units)}</b>
+          </div>
+          <div className="kv">
+            <span>Doors / windows</span>
+            <b>
+              {t.doors} / {t.windows}
+            </b>
+          </div>
+        </div>
+        <div className="section">
+          <p className="fine">Select an item on the plan to edit it. Shift-click or drag a box to select several. Typed lengths accept 12&apos;6&quot;, 12.5&apos;, 3810mm or 3.81m.</p>
+        </div>
+      </div>
+    );
+  }
+  if (ids.length > 1)
+    return (
+      <div id="props-pane">
+        <div className="section">
+          <h2>{ids.length} items selected</h2>
+          <div className="fine">{Object.entries(ids.reduce<Record<string, number>>((a, id) => ({ ...a, [doc.entities[id]!.kind]: (a[doc.entities[id]!.kind] ?? 0) + 1 }), {})).map(([k, n]) => `${n} ${k}`).join(' · ')}</div>
+        </div>
+        <Actions ids={ids} doc={doc} />
+      </div>
+    );
+  const e = doc.entities[ids[0]!]!;
+  return (
+    <div id="props-pane">
+      {e.kind === 'container' && <ContainerProps c={e} doc={doc} />}
+      {e.kind === 'opening' && <OpeningProps e={e} doc={doc} />}
+      {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
+      {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
+      <Actions ids={ids} doc={doc} />
+    </div>
+  );
+}

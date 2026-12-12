@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react';
+import { formatLength } from '@contain3r/model/v4';
+import type { LiveStats } from '../plan/interaction';
+import { useEditor, usePlan, useStore, useUi } from './hooks';
+
+/** Status bar. Cursor/zoom update through a direct subscription so pointer moves never re-render the app. */
+export function StatusBar() {
+  const ed = useEditor();
+  const plan = usePlan();
+  const s = useStore();
+  const { ui, derived } = useUi();
+  const [live, setLive] = useState<LiveStats | null>(null);
+  useEffect(() => {
+    const p = plan.current;
+    if (!p) return;
+    let raf = 0;
+    p.onLive = (l) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        setLive({ ...l });
+      });
+    };
+    return () => {
+      p.onLive = () => {};
+      cancelAnimationFrame(raf);
+    };
+  }, [plan, ui.view]);
+  const u = s.doc.units;
+  const save = { saved: 'All changes saved', pending: 'Unsaved changes…', saving: 'Saving…', error: `Not saved: ${ui.saveError ?? 'storage error'} (retrying)` }[ui.saveStatus];
+  const level = s.doc.levels.find((l) => l.id === s.activeLevelId);
+  return (
+    <footer className="status" aria-label="Status">
+      <span>
+        Level <b id="status-level">{level?.name}</b>
+      </span>
+      <span className="desktop-only">
+        Cursor <b id="status-cursor">{live?.cursor ? `${formatLength(live.cursor.x, u)}, ${formatLength(live.cursor.y, u)}` : '—'}</b>
+      </span>
+      <span>
+        Zoom <b id="status-zoom">{live?.zoomPct ?? 100}%</b>
+      </span>
+      <label className="desktop-only">
+        <input type="checkbox" checked={ui.settings.snapObjects} onChange={(e) => ed.setSettings({ snapObjects: e.target.checked })} id="snap-objects" /> Snap to containers
+      </label>
+      <label className="desktop-only">
+        <input type="checkbox" checked={ui.settings.snapGrid} onChange={(e) => ed.setSettings({ snapGrid: e.target.checked })} id="snap-grid" /> Grid snap
+      </label>
+      <label className="desktop-only">
+        <input type="checkbox" checked={ui.settings.grid} onChange={(e) => ed.setSettings({ grid: e.target.checked })} /> Grid
+      </label>
+      <span style={{ flex: 1 }} />
+      <span className="desktop-only">
+        {plural(derived.takeoff.totals.containers, 'container')} · {plural(s.doc.levels.length, 'level')}
+      </span>
+      <span className={`save ${ui.saveStatus}`} id="save-state" role="status" aria-live="polite">
+        {ui.persistent ? save : 'Not stored in this browser — save to file'}
+      </span>
+    </footer>
+  );
+}
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;

@@ -1,0 +1,264 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Editor } from '../editor';
+import {
+  cycleSelection,
+  deleteSelection,
+  duplicateSelection,
+  groupSelection,
+  nudgeSelection,
+  rotateSelection,
+  saveFile,
+  selectAll,
+  ungroupSelection,
+} from '../actions';
+import { PlanCanvas, View3D } from './Canvases';
+import { EditorContext, PlanContext, useEditor, usePlan, useStore, useUi, type PlanApi } from './hooks';
+import { PropertiesPanel } from './Inspector';
+import { Library } from './Library';
+import { Modals } from './Modals';
+import { ChecksPanel, LevelsPanel, QuantitiesPanel, SpacesPanel } from './Panels';
+import { StatusBar } from './StatusBar';
+import { TopBar } from './TopBar';
+
+type RightTab = 'props' | 'levels' | 'spaces' | 'qty' | 'checks';
+
+function RightPanel() {
+  const { derived } = useUi();
+  const s = useStore();
+  const [tab, setTab] = useState<RightTab>('props');
+  // jump to properties when the selection changes from empty to something
+  const had = useRef(false);
+  useEffect(() => {
+    const has = s.selection.size > 0;
+    if (has && !had.current) setTab('props');
+    had.current = has;
+  }, [s.selection]);
+  // count problems only; per-join "engineer must design the opening" notices are informational
+  const n = derived.warnings.filter((w) => w.severity !== 'info').length;
+  const tabs: [RightTab, string][] = [
+    ['props', 'Properties'],
+    ['levels', 'Levels'],
+    ['spaces', 'Spaces'],
+    ['qty', 'Quantities'],
+    ['checks', n ? `Checks (${n})` : 'Checks'],
+  ];
+  return (
+    <aside className="right" aria-label="Inspector" id="right-panel">
+      <div className="tabs" role="tablist" aria-label="Inspector sections">
+        {tabs.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} id={`rtab-${k}`} aria-controls={`rpanel-${k}`} onClick={() => setTab(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`rpanel-${tab}`} aria-labelledby={`rtab-${tab}`}>
+        {tab === 'props' && <PropertiesPanel />}
+        {tab === 'levels' && <LevelsPanel />}
+        {tab === 'spaces' && <SpacesPanel />}
+        {tab === 'qty' && <QuantitiesPanel />}
+        {tab === 'checks' && <ChecksPanel />}
+      </div>
+    </aside>
+  );
+}
+
+function isTyping(t: EventTarget | null) {
+  const el = t as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+}
+
+function useShortcuts() {
+  const ed = useEditor();
+  const plan = usePlan();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (ed.ui.modal || ed.ui.notice) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key;
+      if (mod && k.toLowerCase() === 's') {
+        e.preventDefault();
+        saveFile(ed);
+        return;
+      }
+      if (mod && k.toLowerCase() === 'o') {
+        e.preventDefault();
+        void ed.refreshProjects();
+        ed.setUi({ modal: 'projects' });
+        return;
+      }
+      if (isTyping(e.target)) return;
+      const st = ed.store;
+      if (mod && k.toLowerCase() === 'z') {
+        e.preventDefault();
+        plan.current?.abort();
+        if (e.shiftKey) st.redo();
+        else st.undo();
+        return;
+      }
+      if (mod && k.toLowerCase() === 'y') {
+        e.preventDefault();
+        plan.current?.abort();
+        st.redo();
+        return;
+      }
+      if (mod && k.toLowerCase() === 'a') {
+        e.preventDefault();
+        selectAll(ed);
+        return;
+      }
+      if (mod && k.toLowerCase() === 'g') {
+        e.preventDefault();
+        if (e.shiftKey) ungroupSelection(ed);
+        else groupSelection(ed);
+        return;
+      }
+      if (mod && k.toLowerCase() === 'd') {
+        e.preventDefault();
+        duplicateSelection(ed);
+        return;
+      }
+      if (mod || e.altKey) return;
+      if (k === 'Escape') {
+        plan.current?.abort();
+        plan.current?.clearTransient();
+        if (ed.ui.tool.kind !== 'select') ed.setTool({ kind: 'select' });
+        else st.setSelection([]);
+        return;
+      }
+      // 3D view: only view switching and Esc
+      if (k === '1') return ed.setUi({ view: '2d' });
+      if (k === '2') return ed.setUi({ view: '3d' });
+      if (k === '?') return ed.setUi({ modal: 'help' });
+      if (ed.ui.view !== '2d') return;
+      if (st.inTransaction) return;
+      const metric = st.doc.units === 'metric';
+      const step = e.shiftKey ? (metric ? 100 : 304.8) : metric ? 10 : 25.4;
+      switch (k) {
+        case 'Delete':
+        case 'Backspace':
+          e.preventDefault();
+          deleteSelection(ed);
+          break;
+        case 'r':
+        case 'R':
+          rotateSelection(ed, e.shiftKey);
+          break;
+        case 'd':
+        case 'D':
+          duplicateSelection(ed);
+          break;
+        case 'w':
+        case 'W':
+          ed.setTool(ed.ui.tool.kind === 'wall' ? { kind: 'select' } : { kind: 'wall' });
+          break;
+        case 'f':
+        case 'F':
+        case '0':
+          plan.current?.fit();
+          break;
+        case '+':
+        case '=':
+          plan.current?.zoomBy(1.25);
+          break;
+        case '-':
+        case '_':
+          plan.current?.zoomBy(0.8);
+          break;
+        case '[':
+          cycleSelection(ed, -1);
+          break;
+        case ']':
+          cycleSelection(ed, 1);
+          break;
+        case 'PageUp':
+        case 'PageDown': {
+          e.preventDefault();
+          const ls = st.doc.levels;
+          const i = ls.findIndex((l) => l.id === st.activeLevelId) + (k === 'PageUp' ? 1 : -1);
+          if (ls[i]) st.setActiveLevel(ls[i]!.id);
+          break;
+        }
+        case 'ArrowLeft':
+        case 'ArrowRight':
+        case 'ArrowUp':
+        case 'ArrowDown': {
+          if (!st.selection.size) return;
+          e.preventDefault();
+          const dx = k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0;
+          const dy = k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0;
+          nudgeSelection(ed, dx, dy);
+          break;
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ed, plan]);
+}
+
+function Shell() {
+  const ed = useEditor();
+  const { ui } = useUi();
+  const [left, setLeft] = useState(false);
+  const [right, setRight] = useState(false);
+  const canvas3d = useRef<HTMLCanvasElement | null>(null);
+  useShortcuts();
+  useEffect(() => {
+    document.documentElement.dataset.theme = ui.settings.theme;
+  }, [ui.settings.theme]);
+  // on phones, close the library drawer once placement starts
+  useEffect(() => {
+    if (ui.tool.kind !== 'select') setLeft(false);
+  }, [ui.tool]);
+  useEffect(() => {
+    const h = () => {
+      void ed.saver.flush();
+    };
+    window.addEventListener('pagehide', h);
+    document.addEventListener('visibilitychange', h);
+    return () => {
+      window.removeEventListener('pagehide', h);
+      document.removeEventListener('visibilitychange', h);
+    };
+  }, [ed]);
+  return (
+    <div className={`app${left ? ' show-left' : ''}${right ? ' show-right' : ''}`}>
+      <TopBar onToggleLeft={() => setLeft((v) => !v)} onToggleRight={() => setRight((v) => !v)} canvas3d={() => canvas3d.current} />
+      <Library />
+      <main className="main" id="main">
+        <h1 className="sr-only">Contain3r editor</h1>
+        {ui.view === '2d' ? <PlanCanvas /> : <View3D canvasRef={canvas3d} />}
+        {ui.toast && (
+          <div className="toast" role="status" id="toast">
+            {ui.toast}
+          </div>
+        )}
+      </main>
+      <RightPanel />
+      <StatusBar />
+      {(left || right) && (
+        <div
+          className="scrim mobile-only"
+          onClick={() => {
+            setLeft(false);
+            setRight(false);
+          }}
+        />
+      )}
+      <Modals />
+    </div>
+  );
+}
+
+export function App({ editor }: { editor: Editor }) {
+  const plan = useRef<PlanApi>({ current: null });
+  return (
+    <EditorContext.Provider value={editor}>
+      <PlanContext.Provider value={plan.current}>
+        <Shell />
+      </PlanContext.Provider>
+    </EditorContext.Provider>
+  );
+}

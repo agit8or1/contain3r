@@ -1,0 +1,651 @@
+/**
+ * Retained-mode Canvas 2D plan renderer.
+ *
+ * - Culling: only entities whose bounds intersect the viewport (queried from the spatial index)
+ *   are drawn, so cost follows what is on screen, not the size of the design.
+ * - Batching: fills and strokes of the same style are drawn as one path.
+ * - Drag layer: while items are dragged, everything else is drawn once into an offscreen
+ *   bitmap; each frame blits it and draws only the moving items.
+ * - Pure drawing: no event handling or state. The editor passes a RenderState per frame.
+ */
+import {
+  CONTAINER_SPECS,
+  FURNITURE_DEFS,
+  OPENING_DEFS,
+  OUTDOOR_DEFS,
+  containerDims,
+  containerLabel,
+  formatFtIn,
+  formatLength,
+  furnitureDims,
+  type ContainerEntity,
+  type Design,
+  type Entity,
+  type FurnitureEntity,
+  type OpeningEntity,
+  type OutdoorEntity,
+  type WallEntity,
+} from '@contain3r/model/v4';
+import {
+  boxRect,
+  containerRect,
+  openingPlacement,
+  sharedFace,
+  type IndexItem,
+  type Pt,
+  type Rect,
+  type SnapGuide,
+  type Space,
+  type SpatialIndex,
+} from '@contain3r/geometry';
+import type { PlanTheme } from './theme.js';
+import { toScreen, visibleWorld, type View } from './view.js';
+
+export interface RenderState {
+  doc: Design;
+  index: SpatialIndex;
+  levelId: string;
+  /** level drawn faintly underneath (normally the one below) */
+  underlayLevelId: string | null;
+  selection: ReadonlySet<string>;
+  hover: string | null;
+  /** ids highlighted as errors (e.g. overlaps) */
+  errorIds: ReadonlySet<string>;
+  /** ids highlighted as engineering-dependent */
+  engineeringIds: ReadonlySet<string>;
+  guides: readonly SnapGuide[];
+  /** placement preview */
+  ghost: readonly Entity[] | null;
+  /** marquee selection rectangle (world) */
+  marquee: Rect | null;
+  /** ids being dragged (enables the cached static layer) */
+  dragIds: ReadonlySet<string> | null;
+  spaces: readonly Space[] | null;
+  showGrid: boolean;
+  showDimensions: boolean;
+  units: 'imperial' | 'metric';
+  /** wall drawing preview (world points) */
+  wallPreview?: { x1: number; y1: number; x2: number; y2: number } | null;
+}
+
+const KIND_ORDER: Record<string, number> = { outdoor: 0, container: 1, join: 2, wall: 3, furniture: 4, opening: 5 };
+
+export interface FrameStats {
+  drawn: number;
+  culled: number;
+  ms: number;
+  cached: boolean;
+}
+
+export class PlanRenderer {
+  readonly ctx: CanvasRenderingContext2D;
+  view: View = { scale: 0.05, panX: 0, panY: 0, width: 300, height: 150 };
+  dpr = 1;
+  theme: PlanTheme;
+  stats: FrameStats = { drawn: 0, culled: 0, ms: 0, cached: false };
+  private layer: { canvas: HTMLCanvasElement | OffscreenCanvas; key: string } | null = null;
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    theme: PlanTheme,
+  ) {
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Canvas 2D is not available');
+    this.ctx = ctx;
+    this.theme = theme;
+  }
+
+  resize(width: number, height: number, dpr: number) {
+    this.dpr = dpr;
+    this.canvas.width = Math.max(1, Math.round(width * dpr));
+    this.canvas.height = Math.max(1, Math.round(height * dpr));
+    this.view = { ...this.view, width, height };
+    this.layer = null;
+  }
+
+  render(s: RenderState): FrameStats {
+    const t0 = performance.now();
+    const ctx = this.ctx;
+    const v = this.view;
+    let cached = false;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (s.dragIds && s.dragIds.size) {
+      const key = this.layerKey(s);
+      if (!this.layer || this.layer.key !== key) this.layer = { canvas: this.paintStatic(s, s.dragIds), key };
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(this.layer.canvas as CanvasImageSource, 0, 0);
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.drawEntities(ctx, s, this.collectDragged(s));
+      cached = true;
+    } else {
+      this.layer = null;
+      this.paintAll(ctx, s, null);
+    }
+    this.drawOverlay(ctx, s);
+    const ms = performance.now() - t0;
+    this.stats = { ...this.stats, ms, cached };
+    void v;
+    return this.stats;
+  }
+
+  /** Draw a complete frame into another context (used for exports). */
+  paintAll(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, exclude: ReadonlySet<string> | null) {
+    const v = this.view;
+    ctx.fillStyle = this.theme.background;
+    ctx.fillRect(0, 0, v.width, v.height);
+    if (s.showGrid) this.drawGrid(ctx, s.units);
+    if (s.underlayLevelId) this.drawUnderlay(ctx, s);
+    const items = this.visible(s, s.levelId);
+    const list = exclude ? items.filter((it) => !exclude.has(it.id) && !this.hostIn(s, it.id, exclude)) : items;
+    this.drawEntities(ctx, s, list);
+    if (s.spaces) this.drawSpaceLabels(ctx, s);
+  }
+
+  private paintStatic(s: RenderState, exclude: ReadonlySet<string>) {
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const c: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.paintAll(ctx, s, exclude);
+    return c;
+  }
+
+  private layerKey(s: RenderState) {
+    const v = this.view;
+    return [v.scale, v.panX, v.panY, v.width, v.height, this.dpr, s.levelId, s.underlayLevelId, [...(s.dragIds ?? [])].join(','), s.showGrid, this.theme.background].join('|');
+  }
+
+  private hostIn(s: RenderState, id: string, set: ReadonlySet<string>) {
+    const e = s.doc.entities[id];
+    return e?.kind === 'opening' && e.hostId !== null && set.has(e.hostId);
+  }
+
+  private collectDragged(s: RenderState): IndexItem[] {
+    const out: IndexItem[] = [];
+    for (const id of s.dragIds ?? []) {
+      const it = s.index.get(id);
+      if (it) out.push(it);
+    }
+    // openings hosted on dragged containers move with them
+    const all = new Set(s.dragIds);
+    for (const it of this.visible(s, s.levelId)) if (!all.has(it.id) && this.hostIn(s, it.id, all)) out.push(it);
+    return out;
+  }
+
+  private visible(s: RenderState, levelId: string): IndexItem[] {
+    const r = visibleWorld(this.view, 40);
+    const items = s.index.search(levelId, r);
+    this.stats.drawn = items.length;
+    this.stats.culled = Math.max(0, s.index.all(levelId).length - items.length);
+    return items;
+  }
+
+  /* ------------------------------------------------------------------ grid */
+
+  private drawGrid(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, units: 'imperial' | 'metric') {
+    const v = this.view;
+    const r = visibleWorld(v);
+    const minor = units === 'metric' ? 500 : 304.8;
+    const major = units === 'metric' ? 5000 : 3048;
+    const lines = (step: number, style: string) => {
+      if (step * v.scale < 6) return;
+      ctx.beginPath();
+      for (let x = Math.floor(r.minX / step) * step; x <= r.maxX; x += step) {
+        const sx = Math.round(toScreen(v, x, 0).x) + 0.5;
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, v.height);
+      }
+      for (let y = Math.floor(r.minY / step) * step; y <= r.maxY; y += step) {
+        const sy = Math.round(toScreen(v, 0, y).y) + 0.5;
+        ctx.moveTo(0, sy);
+        ctx.lineTo(v.width, sy);
+      }
+      ctx.strokeStyle = style;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    };
+    lines(minor, this.theme.gridMinor);
+    lines(major, this.theme.gridMajor);
+    if (major * v.scale < 6) lines(major * 10, this.theme.gridMajor);
+    const o = toScreen(v, 0, 0);
+    ctx.beginPath();
+    ctx.moveTo(Math.round(o.x) + 0.5, 0);
+    ctx.lineTo(Math.round(o.x) + 0.5, v.height);
+    ctx.moveTo(0, Math.round(o.y) + 0.5);
+    ctx.lineTo(v.width, Math.round(o.y) + 0.5);
+    ctx.strokeStyle = this.theme.axis;
+    ctx.stroke();
+  }
+
+  private drawUnderlay(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState) {
+    const items = s.index.search(s.underlayLevelId!, visibleWorld(this.view, 40));
+    ctx.beginPath();
+    for (const it of items) {
+      if (it.kind !== 'container') continue;
+      this.rectPath(ctx, it);
+    }
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = this.theme.underlay;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  /* ------------------------------------------------------------------ entities */
+
+  private rectPath(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, r: Rect) {
+    const a = toScreen(this.view, r.minX, r.minY);
+    ctx.rect(a.x, a.y, (r.maxX - r.minX) * this.view.scale, (r.maxY - r.minY) * this.view.scale);
+  }
+
+  private drawEntities(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, items: IndexItem[]) {
+    const sorted = [...items].sort((a, b) => KIND_ORDER[a.kind]! - KIND_ORDER[b.kind]!);
+    const conts: ContainerEntity[] = [];
+    const rest: Entity[] = [];
+    for (const it of sorted) {
+      const e = s.doc.entities[it.id];
+      if (!e) continue;
+      if (e.kind === 'container') conts.push(e);
+      else rest.push(e);
+    }
+    let i = 0;
+    for (; i < rest.length && rest[i]!.kind === 'outdoor'; i++) this.drawOutdoor(ctx, s, rest[i] as OutdoorEntity);
+    this.drawContainers(ctx, s, conts);
+    for (; i < rest.length; i++) {
+      const e = rest[i]!;
+      if (e.kind === 'wall') this.drawWall(ctx, s, e);
+      else if (e.kind === 'furniture') this.drawFurniture(ctx, s, e);
+      else if (e.kind === 'opening') this.drawOpening(ctx, s, e);
+    }
+    this.drawJoins(ctx, s, conts);
+  }
+
+  private drawContainers(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, conts: ContainerEntity[]) {
+    if (!conts.length) return;
+    const t = this.theme;
+    const k = this.view.scale;
+    const rects = conts.map((c) => [c, containerRect(c)] as const);
+    for (const hc of [false, true]) {
+      ctx.beginPath();
+      for (const [c, r] of rects) if ((c.spec !== 'custom' && CONTAINER_SPECS[c.spec].highCube) === hc) this.rectPath(ctx, r);
+      ctx.fillStyle = hc ? t.containerFillHc : t.containerFill;
+      ctx.fill();
+    }
+    // corrugation ribs, when zoomed in enough to see them (one every ~1 ft)
+    if (k * 304.8 >= 10) {
+      ctx.beginPath();
+      for (const [c, r] of rects) {
+        const along = c.rot === 0 || c.rot === 180;
+        const len = along ? r.maxX - r.minX : r.maxY - r.minY;
+        for (let d = 304.8; d < len; d += 609.6) {
+          const p = along ? toScreen(this.view, r.minX + d, r.minY) : toScreen(this.view, r.minX, r.minY + d);
+          const q = along ? toScreen(this.view, r.minX + d, r.maxY) : toScreen(this.view, r.maxX, r.minY + d);
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+        }
+      }
+      ctx.strokeStyle = t.containerRib;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    for (const [, r] of rects) this.rectPath(ctx, r);
+    ctx.strokeStyle = t.containerStroke;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // door end (W side in local frame) marked with a thicker line
+    if (k * 2438 >= 24) {
+      ctx.beginPath();
+      for (const [c] of rects) {
+        const d = containerDims(c);
+        const a = this.local(c, -d.lengthMm / 2, -d.widthMm / 2);
+        const b = this.local(c, -d.lengthMm / 2, d.widthMm / 2);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+    for (const [c, r] of rects) {
+      const sel = s.selection.has(c.id);
+      const err = s.errorIds.has(c.id);
+      const eng = s.engineeringIds.has(c.id);
+      const hov = s.hover === c.id;
+      if (sel || err || eng || hov) {
+        ctx.beginPath();
+        this.rectPath(ctx, r);
+        ctx.lineWidth = sel ? 3 : 2;
+        ctx.strokeStyle = sel ? t.selection : err ? t.overlap : eng ? t.engineering : t.hover;
+        if (err && !sel) {
+          ctx.fillStyle = 'rgba(239,68,68,0.18)';
+          ctx.fill();
+        }
+        if (eng && !sel && !err) ctx.setLineDash([8, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    // labels
+    if (k * 2438 >= 26) {
+      ctx.fillStyle = t.containerText;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const [c, r] of rects) {
+        const p = toScreen(this.view, (r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2);
+        const vertical = c.rot === 90 || c.rot === 270;
+        const label = containerLabel(c);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        if (vertical) ctx.rotate(-Math.PI / 2);
+        ctx.font = `600 ${Math.min(13, Math.max(9, k * 380))}px Inter, system-ui, sans-serif`;
+        ctx.fillText(label, 0, 0);
+        ctx.restore();
+      }
+    }
+  }
+
+  /** Screen position of a point given in the container's local frame. */
+  private local(c: ContainerEntity, x: number, y: number) {
+    const q = c.rot;
+    const rx = q === 0 ? x : q === 90 ? -y : q === 180 ? -x : y;
+    const ry = q === 0 ? y : q === 90 ? x : q === 180 ? -y : -x;
+    return toScreen(this.view, c.cx + rx, c.cy + ry);
+  }
+
+  private drawJoins(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, conts: ContainerEntity[]) {
+    const ids = new Set(conts.map((c) => c.id));
+    for (const id in s.doc.entities) {
+      const j = s.doc.entities[id]!;
+      if (j.kind !== 'join' || j.levelId !== s.levelId || (!ids.has(j.a) && !ids.has(j.b))) continue;
+      const a = s.doc.entities[j.a];
+      const b = s.doc.entities[j.b];
+      if (a?.kind !== 'container' || b?.kind !== 'container') continue;
+      const f = sharedFace(containerRect(a), containerRect(b));
+      if (!f) continue;
+      const p = f.axis === 'x' ? toScreen(this.view, f.at, f.from + 150) : toScreen(this.view, f.from + 150, f.at);
+      const q = f.axis === 'x' ? toScreen(this.view, f.at, f.to - 150) : toScreen(this.view, f.to - 150, f.at);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+      ctx.strokeStyle = this.theme.background;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = s.selection.has(j.id) ? this.theme.selection : this.theme.join;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  private drawWall(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, w: WallEntity) {
+    const a = toScreen(this.view, w.x1, w.y1);
+    const b = toScreen(this.view, w.x2, w.y2);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineCap = 'butt';
+    ctx.lineWidth = Math.max(3, w.thicknessMm * this.view.scale);
+    ctx.strokeStyle = s.selection.has(w.id) ? this.theme.selection : s.hover === w.id ? this.theme.hover : this.theme.wall;
+    ctx.stroke();
+    if (s.selection.has(w.id))
+      for (const p of [a, b]) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = this.theme.selection;
+        ctx.fill();
+      }
+  }
+
+  private drawFurniture(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, f: FurnitureEntity) {
+    const d = furnitureDims(f);
+    const r = boxRect(f.cx, f.cy, d.lengthMm, d.widthMm, f.rot);
+    ctx.beginPath();
+    this.rectPath(ctx, r);
+    ctx.fillStyle = FURNITURE_DEFS[f.type].color;
+    ctx.globalAlpha = 0.85;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = s.selection.has(f.id) ? 3 : 1;
+    ctx.strokeStyle = s.selection.has(f.id) ? this.theme.selection : s.hover === f.id ? this.theme.hover : this.theme.furnitureStroke;
+    ctx.stroke();
+    const w = (r.maxX - r.minX) * this.view.scale;
+    const h = (r.maxY - r.minY) * this.view.scale;
+    if (w > 44 && h > 16) {
+      const p = toScreen(this.view, f.cx, f.cy);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '500 10px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(FURNITURE_DEFS[f.type].label, p.x, p.y, w - 4);
+    }
+  }
+
+  private drawOutdoor(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OutdoorEntity) {
+    const def = OUTDOOR_DEFS[o.type];
+    const r = boxRect(o.cx, o.cy, o.widthMm, o.depthMm, o.rot);
+    const t = this.theme;
+    ctx.beginPath();
+    this.rectPath(ctx, r);
+    ctx.fillStyle = def.kind === 'deck' ? t.deck : def.kind === 'stairs' ? t.stairs : t.roof;
+    ctx.fill();
+    if (def.kind === 'stairs') {
+      // treads across the run (local depth)
+      ctx.beginPath();
+      const n = 10;
+      for (let i = 1; i < n; i++) {
+        const along = o.rot === 0 || o.rot === 180;
+        if (along) {
+          const y = r.minY + ((r.maxY - r.minY) * i) / n;
+          const p = toScreen(this.view, r.minX, y);
+          const q = toScreen(this.view, r.maxX, y);
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+        } else {
+          const x = r.minX + ((r.maxX - r.minX) * i) / n;
+          const p = toScreen(this.view, x, r.minY);
+          const q = toScreen(this.view, x, r.maxY);
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+        }
+      }
+      ctx.strokeStyle = 'rgba(15,23,42,0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    this.rectPath(ctx, r);
+    ctx.setLineDash(def.kind === 'roof' ? [8, 5] : []);
+    ctx.lineWidth = s.selection.has(o.id) ? 3 : 1;
+    ctx.strokeStyle = s.selection.has(o.id) ? t.selection : s.hover === o.id ? t.hover : t.textMuted;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const w = (r.maxX - r.minX) * this.view.scale;
+    if (w > 50) {
+      const p = toScreen(this.view, o.cx, o.cy);
+      ctx.fillStyle = t.textMuted;
+      ctx.font = '500 11px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(def.kind === 'roof' ? `${def.label} (overhead)` : def.label, p.x, p.y, w - 6);
+    }
+  }
+
+  private drawOpening(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OpeningEntity) {
+    const host = o.hostId ? s.doc.entities[o.hostId] : undefined;
+    const p = openingPlacement(o, host?.kind === 'container' ? host : undefined);
+    if (!p) return;
+    const def = OPENING_DEFS[o.type];
+    const k = this.view.scale;
+    const a = toScreen(this.view, p.a.x, p.a.y);
+    const b = toScreen(this.view, p.b.x, p.b.y);
+    const band = Math.max(4, 160 * k);
+    // gap in the wall + the opening symbol
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineWidth = band;
+    ctx.strokeStyle = this.theme.background;
+    ctx.stroke();
+    ctx.lineWidth = Math.max(2, band * 0.45);
+    const sel = s.selection.has(o.id);
+    ctx.strokeStyle = sel ? this.theme.selection : s.hover === o.id ? this.theme.hover : def.kind === 'door' ? this.theme.door : this.theme.window;
+    ctx.stroke();
+    if (def.kind === 'door' && p.widthMm * k > 12) {
+      const n = { x: -p.normal.x, y: -p.normal.y }; // inward
+      ctx.beginPath();
+      if (o.type === 'slidingDoor') {
+        // two overlapping panels just inside the wall
+        const off = Math.max(3, band * 0.6);
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        const ox = (b.x - a.x) * 0.08;
+        const oy = (b.y - a.y) * 0.08;
+        ctx.moveTo(a.x + n.x * off, a.y + n.y * off);
+        ctx.lineTo(mx + ox + n.x * off, my + oy + n.y * off);
+        ctx.moveTo(mx - ox + n.x * off * 2, my - oy + n.y * off * 2);
+        ctx.lineTo(b.x + n.x * off * 2, b.y + n.y * off * 2);
+        ctx.setLineDash([]);
+      } else {
+        // swing arc(s), inward; double doors swing from both jambs
+        const leaves: [Pt, Pt][] = o.type === 'doubleDoor' ? [[a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }], [b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]] : [[a, b]];
+        for (const [h, t] of leaves) {
+          const w = Math.hypot(t.x - h.x, t.y - h.y);
+          ctx.moveTo(h.x, h.y);
+          ctx.lineTo(h.x + n.x * w, h.y + n.y * w);
+          const start = Math.atan2(n.y, n.x);
+          const end = Math.atan2(t.y - h.y, t.x - h.x);
+          let delta = end - start;
+          while (delta > Math.PI) delta -= 2 * Math.PI;
+          while (delta < -Math.PI) delta += 2 * Math.PI;
+          ctx.arc(h.x, h.y, w, start, end, delta < 0);
+        }
+        ctx.setLineDash([3, 3]);
+      }
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = sel ? this.theme.selection : this.theme.door;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  private drawSpaceLabels(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState) {
+    if (this.view.scale * 2438 < 40) return;
+    ctx.font = '600 11px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = this.theme.spaceLabel;
+    for (const sp of s.spaces ?? []) {
+      if (sp.levelId !== s.levelId || (sp.tag.use === 'unassigned' && !sp.tag.name)) continue;
+      const p = toScreen(this.view, sp.labelAt.x, sp.labelAt.y);
+      const name = sp.tag.name || sp.tag.use[0]!.toUpperCase() + sp.tag.use.slice(1);
+      ctx.fillText(name, p.x, p.y + 15);
+    }
+  }
+
+  /* ------------------------------------------------------------------ overlay */
+
+  private drawOverlay(ctx: CanvasRenderingContext2D, s: RenderState) {
+    const t = this.theme;
+    if (s.ghost?.length) {
+      ctx.globalAlpha = 0.6;
+      this.drawEntitiesDirect(ctx, s, s.ghost);
+      ctx.globalAlpha = 1;
+    }
+    if (s.wallPreview) {
+      const w = s.wallPreview;
+      const a = toScreen(this.view, w.x1, w.y1);
+      const b = toScreen(this.view, w.x2, w.y2);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = t.selection;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      this.dimLabel(ctx, (a.x + b.x) / 2, (a.y + b.y) / 2 - 12, formatLength(Math.hypot(w.x2 - w.x1, w.y2 - w.y1), s.units));
+    }
+    for (const g of s.guides) {
+      const p = g.axis === 'x' ? toScreen(this.view, g.at, g.from) : toScreen(this.view, g.from, g.at);
+      const q = g.axis === 'x' ? toScreen(this.view, g.at, g.to) : toScreen(this.view, g.to, g.at);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = t.guide;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (s.marquee) {
+      ctx.beginPath();
+      this.rectPath(ctx, s.marquee);
+      ctx.fillStyle = t.marquee;
+      ctx.fill();
+      ctx.strokeStyle = t.containerStroke;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    if (s.showDimensions && s.selection.size === 1) {
+      const id = [...s.selection][0]!;
+      const e = s.doc.entities[id];
+      if (e?.kind === 'container') this.drawContainerDims(ctx, e, s.units);
+    }
+  }
+
+  private drawEntitiesDirect(ctx: CanvasRenderingContext2D, s: RenderState, es: readonly Entity[]) {
+    const tmp: Design = { ...s.doc, entities: { ...s.doc.entities } };
+    for (const e of es) tmp.entities[e.id] = e;
+    const st = { ...s, doc: tmp, selection: new Set<string>(), errorIds: new Set<string>(), engineeringIds: new Set<string>(), hover: null };
+    const conts = es.filter((e): e is ContainerEntity => e.kind === 'container');
+    for (const e of es) if (e.kind === 'outdoor') this.drawOutdoor(ctx, st, e);
+    this.drawContainers(ctx, st, conts);
+    for (const e of es) {
+      if (e.kind === 'wall') this.drawWall(ctx, st, e);
+      if (e.kind === 'furniture') this.drawFurniture(ctx, st, e);
+      if (e.kind === 'opening') this.drawOpening(ctx, st, e);
+    }
+  }
+
+  private drawContainerDims(ctx: CanvasRenderingContext2D, c: ContainerEntity, units: 'imperial' | 'metric') {
+    const r = containerRect(c);
+    const t = this.theme;
+    const a = toScreen(this.view, r.minX, r.minY);
+    const b = toScreen(this.view, r.maxX, r.maxY);
+    ctx.strokeStyle = t.dimension;
+    ctx.fillStyle = t.dimension;
+    ctx.lineWidth = 1;
+    const off = 16;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - off);
+    ctx.lineTo(b.x, a.y - off);
+    ctx.moveTo(a.x, a.y - off - 5);
+    ctx.lineTo(a.x, a.y - off + 5);
+    ctx.moveTo(b.x, a.y - off - 5);
+    ctx.lineTo(b.x, a.y - off + 5);
+    ctx.moveTo(b.x + off, a.y);
+    ctx.lineTo(b.x + off, b.y);
+    ctx.moveTo(b.x + off - 5, a.y);
+    ctx.lineTo(b.x + off + 5, a.y);
+    ctx.moveTo(b.x + off - 5, b.y);
+    ctx.lineTo(b.x + off + 5, b.y);
+    ctx.stroke();
+    this.dimLabel(ctx, (a.x + b.x) / 2, a.y - off, units === 'metric' ? formatLength(r.maxX - r.minX, units) : formatFtIn(r.maxX - r.minX));
+    ctx.save();
+    ctx.translate(b.x + off, (a.y + b.y) / 2);
+    ctx.rotate(-Math.PI / 2);
+    this.dimLabel(ctx, 0, 0, units === 'metric' ? formatLength(r.maxY - r.minY, units) : formatFtIn(r.maxY - r.minY));
+    ctx.restore();
+  }
+
+  private dimLabel(ctx: CanvasRenderingContext2D, x: number, y: number, text: string) {
+    ctx.font = '600 11px Inter, system-ui, sans-serif';
+    const w = ctx.measureText(text).width + 8;
+    ctx.fillStyle = this.theme.background;
+    ctx.fillRect(x - w / 2, y - 8, w, 16);
+    ctx.fillStyle = this.theme.dimension;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+  }
+}

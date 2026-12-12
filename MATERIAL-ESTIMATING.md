@@ -179,6 +179,19 @@ visible and editable.
 
 ## 5. Recompute and invalidation
 
+**Built in Phase 2 (`packages/engine`).** `TakeoffEngine.update(doc)` keeps a per-entity
+cache keyed by the (immutable) entity object, so only entities changed by a command are
+recomputed. Per-level footprint unions are cached by the level's container set. The change
+stream from `EditorStore` drives it on every committed change, independently of the visual
+editor. Each `QuantityLine` carries a class: `design-quantity` (counted from the design)
+or `preliminary-engineering` (for example `structure.wallRemoval`, the shared walls removed when
+containers are combined). A property test checks that incremental and full results are identical
+over 1,000 random edit sequences. Only design counts exist so far (containers by spec,
+openings by type, interior wall length, footprint, interior finish area, outdoor areas).
+The assembly-based takeoff below is Phase 5.
+
+The target design for Phase 5:
+
 - Assemblies declare their inputs (fact keys). The engine maintains a dependency index `factKey → lines`.
 - A command's patches give dirty entities, then dirty facts, then dirty lines. Only those lines recompute.
 - Full recompute stays available for CI and reports. Golden tests assert that incremental and full recompute give identical results.

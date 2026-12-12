@@ -1,0 +1,301 @@
+/**
+ * Editor controller: owns the store and everything derived from it, and exposes a snapshot
+ * for the React UI (useSyncExternalStore). Framework-free.
+ *
+ * Data flow:  command → EditorStore (patches) → ChangeEvent
+ *               → SpatialIndex.update(dirty ids)          (every change, incl. drag previews)
+ *               → TakeoffEngine.update / warnings / spaces (committed changes; incremental)
+ *               → Autosaver (committed changes; debounced)
+ *               → UI snapshot + canvas redraw
+ */
+import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, parseDesignFile, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import { SpatialIndex, detectSpaces, type SnapGuide, type Space } from '@contain3r/geometry';
+import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
+import { TakeoffEngine, designWarnings, type DesignWarning, type Takeoff } from '@contain3r/engine';
+
+export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' };
+export type ViewMode = '2d' | '3d';
+export type ThemeName = 'dark' | 'light';
+
+export interface Settings {
+  theme: ThemeName;
+  grid: boolean;
+  snapObjects: boolean;
+  snapGrid: boolean;
+  showDimensions: boolean;
+  showUnderlay: boolean;
+}
+
+export interface Notice {
+  title: string;
+  body: string;
+  items?: string[];
+  tone?: 'info' | 'warn' | 'bad';
+  /** offer to download this text as a file */
+  download?: { name: string; text: string };
+}
+
+export interface Derived {
+  takeoff: Takeoff;
+  warnings: DesignWarning[];
+  spaces: Space[];
+  elevationsMm: number[];
+  errorIds: Set<string>;
+  engineeringIds: Set<string>;
+  /** ms spent on the last derived recalculation */
+  recalcMs: number;
+  revision: number;
+}
+
+export interface UiState {
+  tool: Tool;
+  view: ViewMode;
+  settings: Settings;
+  saveStatus: SaveStatus;
+  saveError: string | null;
+  persistent: boolean;
+  cursor: { x: number; y: number } | null;
+  zoomPct: number;
+  guides: readonly SnapGuide[];
+  notice: Notice | null;
+  modal: null | 'projects' | 'help' | 'about' | 'allowances';
+  projects: ProjectMeta[];
+  toast: string | null;
+}
+
+const SETTINGS_KEY = 'contain3r.settings';
+
+function loadSettings(): Settings {
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true };
+  try {
+    const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
+    if (raw) {
+      const s = JSON.parse(raw) as Partial<Settings>;
+      for (const k of Object.keys(d) as (keyof Settings)[]) if (typeof s[k] === typeof d[k]) (d as unknown as Record<string, unknown>)[k] = s[k];
+    }
+  } catch {
+    /* settings are optional */
+  }
+  return d;
+}
+
+export class Editor {
+  readonly store: EditorStore;
+  readonly index = new SpatialIndex();
+  readonly engine = new TakeoffEngine();
+  readonly saver: Autosaver;
+  derived: Derived;
+  ui: UiState;
+  private listeners = new Set<() => void>();
+  private uiVersion = 0;
+  private snap: { ui: UiState; derived: Derived; v: number } | null = null;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  /** redraw hook set by the plan canvas */
+  requestRender: () => void = () => {};
+
+  constructor(
+    doc: Design,
+    readonly repo: ProjectRepository,
+  ) {
+    this.store = new EditorStore(doc);
+    this.index.rebuild(doc);
+    this.derived = this.compute(doc, 0);
+    this.saver = new Autosaver(this.store, repo, 400);
+    this.ui = {
+      tool: { kind: 'select' },
+      view: '2d',
+      settings: loadSettings(),
+      saveStatus: 'saved',
+      saveError: null,
+      persistent: repo.persistent,
+      cursor: null,
+      zoomPct: 100,
+      guides: [],
+      notice: null,
+      modal: null,
+      projects: [],
+      toast: null,
+    };
+    this.store.onChange((e) => this.onChange(e));
+    this.store.subscribe(() => this.emit());
+    this.saver.onStatus((s) => this.setUi({ saveStatus: s, saveError: this.saver.lastError }));
+  }
+
+  /* ------------------------------------------------------------ subscription */
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+  getSnapshot = () => {
+    const v = this.store.getSnapshot().version * 1_000_000 + this.uiVersion;
+    if (!this.snap || this.snap.v !== v) this.snap = { ui: this.ui, derived: this.derived, v };
+    return this.snap;
+  };
+  private emit() {
+    this.requestRender();
+    for (const fn of this.listeners) fn();
+  }
+  setUi(p: Partial<UiState>) {
+    this.ui = { ...this.ui, ...p };
+    this.uiVersion++;
+    this.emit();
+  }
+  setSettings(p: Partial<Settings>) {
+    const settings = { ...this.ui.settings, ...p };
+    try {
+      globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      /* ignore */
+    }
+    this.setUi({ settings });
+  }
+
+  /* ------------------------------------------------------------ derived data */
+
+  private onChange(e: ChangeEvent) {
+    if (e.source === 'load' || e.structural && e.dirty.size === 0 && e.patches.some((p) => p.path.length === 0)) this.index.rebuild(e.doc);
+    else this.index.update(e.doc, e.dirty);
+    if (e.source !== 'preview') this.derived = this.compute(e.doc, this.derived.revision + 1);
+  }
+
+  private compute(doc: Design, revision: number): Derived {
+    const t0 = performance.now();
+    const takeoff = this.engine.update(doc);
+    const warnings = designWarnings(doc, this.index);
+    const spaces = detectSpaces(doc);
+    const errorIds = new Set<string>();
+    const engineeringIds = new Set<string>();
+    for (const w of warnings) {
+      if (w.code === 'overlap') for (const id of w.ids) errorIds.add(id);
+      else if (w.engineering) for (const id of w.ids) engineeringIds.add(id);
+    }
+    return { takeoff, warnings, spaces, elevationsMm: levelElevationsMm(doc), errorIds, engineeringIds, recalcMs: performance.now() - t0, revision };
+  }
+
+  /* ------------------------------------------------------------ commands */
+
+  run(m: Mutation): Result {
+    const r = this.store.execute(m);
+    if (!r.ok && r.error) this.toast(r.error);
+    return r;
+  }
+
+  toast(msg: string) {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.setUi({ toast: msg });
+    this.toastTimer = setTimeout(() => this.setUi({ toast: null }), 2600);
+  }
+
+  setTool(tool: Tool) {
+    this.setUi({ tool, guides: [] });
+  }
+
+  /** Level directly below the active one (for the underlay and stacking snaps). */
+  levelBelow(): string | null {
+    const ls = this.store.doc.levels;
+    const i = ls.findIndex((l) => l.id === this.store.activeLevelId);
+    return i > 0 ? ls[i - 1]!.id : null;
+  }
+
+  levelHeightMm(levelId: string): number {
+    const i = this.store.doc.levels.findIndex((l) => l.id === levelId);
+    const e = this.derived.elevationsMm;
+    return i >= 0 && i + 1 < e.length ? e[i + 1]! - e[i]! : DEFAULT_LEVEL_HEIGHT_MM;
+  }
+
+  /* ------------------------------------------------------------ projects */
+
+  async refreshProjects() {
+    try {
+      this.setUi({ projects: await this.repo.list() });
+    } catch (e) {
+      this.toast(`Could not list projects: ${(e as Error).message}`);
+    }
+  }
+
+  async openProject(id: string) {
+    await this.saver.flush();
+    const r = await this.repo.load(id);
+    if (!r.ok) {
+      this.setUi({ notice: { title: 'Project could not be opened', body: r.error, tone: 'bad', ...(r.raw ? { download: { name: `contain3r-recovered-${id}.json`, text: r.raw } } : {}) } });
+      return;
+    }
+    this.store.load(r.design);
+    await this.repo.setSetting('lastProject', r.design.id).catch(() => {});
+    this.setUi({ modal: null, tool: { kind: 'select' } });
+    if (r.issues.length) this.showIssues('Project opened with repairs', r.issues);
+  }
+
+  async newProject(name = 'Untitled design') {
+    await this.saver.flush();
+    const d = emptyDesign(name);
+    this.store.load(d);
+    this.saver.markDirty();
+    await this.repo.setSetting('lastProject', d.id).catch(() => {});
+    this.setUi({ modal: null, tool: { kind: 'select' } });
+  }
+
+  async deleteProject(id: string) {
+    await this.repo.delete(id);
+    if (id === this.store.doc.id) await this.newProject();
+    await this.refreshProjects();
+  }
+
+  async duplicateProject() {
+    await this.saver.flush();
+    const d = structuredClone(this.store.doc);
+    const { newId } = await import('@contain3r/model/v4');
+    d.id = newId();
+    d.name = `${d.name} (copy)`.slice(0, 120);
+    d.createdAt = d.updatedAt = new Date().toISOString();
+    this.store.load(d);
+    this.saver.markDirty();
+    await this.saver.flush();
+    await this.repo.setSetting('lastProject', d.id).catch(() => {});
+    this.toast('Project duplicated');
+  }
+
+  /** Open a design file (v4 or legacy). The design becomes a new project. */
+  async importFile(text: string, fileName: string) {
+    const r = parseDesignFile(text, { fileName });
+    if (!r.ok) {
+      this.setUi({ notice: { title: 'File could not be opened', body: r.issues.map((i) => i.message).join('; '), tone: 'bad' } });
+      return false;
+    }
+    await this.saver.flush();
+    const existing = await this.repo.load(r.design.id).catch(() => null);
+    if (existing?.ok) {
+      const { newId } = await import('@contain3r/model/v4');
+      r.design.id = newId(); // never overwrite a stored project with a file of the same id
+    }
+    this.store.load(r.design);
+    this.saver.markDirty();
+    await this.repo.setSetting('lastProject', r.design.id).catch(() => {});
+    if (r.issues.length || r.design.provenance?.notes?.length) this.showIssues(r.format.startsWith('legacy') ? 'Classic design imported' : 'Design opened with repairs', r.issues, r.design.provenance?.notes);
+    else this.toast(`Opened ${fileName}`);
+    return true;
+  }
+
+  showIssues(title: string, issues: Issue[], notes: string[] = []) {
+    const items = [...notes, ...issues.slice(0, 50).map((i) => `${i.path ? i.path + ': ' : ''}${i.message}`)];
+    if (issues.length > 50) items.push(`…and ${issues.length - 50} more`);
+    this.setUi({ notice: { title, body: issues.length ? 'Some items were removed or adjusted:' : 'Notes:', items, tone: issues.length ? 'warn' : 'info' } });
+  }
+}
+
+/** Pick IndexedDB when it works, else an in-memory store (with a visible "not saved" warning). */
+export async function createRepository(): Promise<ProjectRepository> {
+  const { IdbRepository } = await import('@contain3r/editor-core');
+  const f = globalThis.indexedDB;
+  if (f) {
+    const repo = new IdbRepository(f);
+    try {
+      await repo.open();
+      return repo;
+    } catch {
+      /* fall through */
+    }
+  }
+  return new MemoryRepository();
+}

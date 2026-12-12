@@ -68,6 +68,10 @@ does, and lay down the tooling every later phase depends on.
 
 ## Phase 2 — Editor core: model, commands, 2D · **P1** · 6–9 weeks · Complexity: High
 
+> **Status (2026-12-12): implemented locally on branch `phase-2-editor-core`, awaiting owner review.**
+> All acceptance criteria below are met and tested; see docs/PHASE2-REPORT.md for the feature
+> report, deviations (docking panels, polar snap, vector PDF, walls splitting spaces) and known issues.
+
 **Depends on:** P1.
 
 | Work item | Notes |

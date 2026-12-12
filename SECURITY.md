@@ -25,6 +25,23 @@ Hosting note: a meta CSP cannot set `frame-ancestors`. When you serve Contain3r
 publicly, also send CSP, `X-Content-Type-Options` and `frame-ancestors` as HTTP
 headers. `tests/support/serve.mjs` shows the expected set.
 
+## Phase 2 editor (apps/web, 2026-12-12)
+
+- **No raw HTML.** The UI is rendered by React, which escapes all text. There is no
+  `innerHTML`, no `dangerouslySetInnerHTML`, no `eval` or `new Function`.
+  ESLint `no-unsanitized` covers `apps/web/src` too.
+- **CSP.** The same Content Security Policy as the classic studio is set (`script-src 'self'`,
+  `connect-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`). No CDN, font or
+  analytics requests: E2E tests fail on any request that leaves the machine.
+- **Untrusted design files.** All files and stored projects go through `validateDesign`, a zod
+  schema plus reference checks. Bad items are dropped and reported. Files over 50 MB are
+  refused. The `evil.json` fixture (script injection in names, ids and numbers) is tested
+  against the new editor: nothing executes and no elements are injected.
+- **Storage.** IndexedDB, same-origin only. A damaged record is reported and offered for
+  download, never silently discarded. Opening a file with an existing project id creates a new project
+  instead of overwriting.
+- **Links.** External links use `rel="noopener noreferrer"`.
+
 ## Threat model for the target architecture
 
 **Assets:** project designs, documents (permits, invoices, receipts, IDs on

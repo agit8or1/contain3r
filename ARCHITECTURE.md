@@ -32,8 +32,8 @@ major feature areas with dozens of panels. The change has to be structural.
 | Layer | Choice | Why this, and what was rejected |
 |---|---|---|
 | Language | **TypeScript** (strict) for all client and domain code | Geometry and estimating bugs are mostly unit and shape errors; types catch them. Plain JS was rejected |
-| UI framework | **React 19 + Vite** | Largest ecosystem for complex editors (docking panels, data grids, forms); good Playwright and Vitest support. Svelte is also viable; React wins on library availability and hiring |
-| App state | **Zustand + Immer patches** | Undo and redo store inverse *patches* rather than full snapshots (scales to big projects); every patch feeds the change stream that drives incremental recompute |
+| UI framework | **React 19** (built with esbuild into one classic script; Vite was replaced, ADR 0006) | Largest ecosystem for complex editors (docking panels, data grids, forms); good Playwright and Vitest support. Svelte is also viable; React wins on library availability and hiring |
+| App state | **Framework-free `EditorStore` + Immer patches** (Zustand dropped, ADR 0007) | Undo and redo store inverse *patches* rather than full snapshots (scales to big projects); every patch feeds the change stream that drives incremental recompute |
 | 2D plan | **Canvas 2D renderer** over a shared *drawing display list* | Retained scene with spatial index (R-tree via `rbush`), culling and dirty-rect redraw. The same display list renders to **SVG/PDF vector output** for drawing sets. SVG-as-editor was rejected (measured bottleneck). PixiJS/WebGL 2D stays an option if Canvas 2D misses budget |
 | 3D | **Three.js (current release, ES modules)**, imperative scene manager in a React host | `InstancedMesh` for container shells, merged per-container wall geometry rebuilt only when dirty, `three-mesh-bvh` for picking, explicit `dispose()`. react-three-fiber was rejected for the main scene: reconciling thousands of objects adds overhead and hides resource lifetimes. It may be used for small preview widgets |
 | Domain core | `packages/model`, `packages/geometry`, `packages/engine` — framework-free TS | Runs in the browser for live feedback and in Node for CI, golden tests and server-side recompute |
@@ -193,11 +193,41 @@ Approved by the owner on 2026-12-12 ("accept recs"). Recorded in `docs/adr/`.
    ([ADR 0003](docs/adr/0003-rebrand-attribution.md)).
 4. Licensed cost data: **deferred to Phase 6.** Evaluate 1build first. No paid data is used until then.
 
+Phase 2 decisions (built and tested; see docs/PHASE2-REPORT.md):
+esbuild IIFE build of the editor, committed and file://-compatible ([ADR 0006](docs/adr/0006-web-build-esbuild-iife.md));
+a framework-free store with Immer patches instead of Zustand ([ADR 0007](docs/adr/0007-editor-store-immer-patches.md));
+design file v4 in millimetres with ISO 668 sizes, centre positions and quarter turns
+([ADR 0008](docs/adr/0008-v4-design-model-millimetres.md)); IndexedDB projects with debounced
+autosave ([ADR 0009](docs/adr/0009-browser-persistence-indexeddb.md)); root URL stays on the
+classic studio until owner review ([ADR 0010](docs/adr/0010-default-entry-point.md)).
+
 Phase 1 engineering decisions: npm workspaces instead of npm
 ([ADR 0004](docs/adr/0004-npm-workspaces.md)), and calculations bundled from
 `packages/model` into the legacy app ([ADR 0005](docs/adr/0005-legacy-model-bundle.md)).
 
-## 13. Repository layout (target; Phase 1 created `packages/model`, `legacy/` and `tests/`)
+## 13. Phase 2 editor as built (2026-12-12)
+
+```
+apps/web/src            React UI shell, Editor controller, plan interaction, 3D preview, exports
+  editor.ts             owns store + spatial index + takeoff + autosave; exposes a UI snapshot
+  plan/interaction.ts   pointer gestures (select, move+snap, marquee, openings, wall ends, pan/pinch/zoom, place, draw walls)
+  view3d/Preview3D.ts   read-only three.js scene, incremental by entity id, explicit dispose
+  export.ts             PNG, PDF drawing set (plan per level, 3D, quantities, placeholder allowances)
+apps/web/dist           committed build output (npm run build:web), opens from file://
+packages/model/src/v4   design schema v4, units/parsing, ISO 668 specs, catalog, legacy importer, file detection
+packages/geometry       footprints, R-tree spatial index, snapping, collisions, adjacency, support, spaces
+packages/editor-core    EditorStore (patch history, transactions, change stream), commands, repositories, autosave
+packages/engine         incremental TakeoffEngine (design quantities vs preliminary-engineering), design warnings
+packages/render2d       view transform, Canvas 2D plan renderer (culling, static layer during drags), hit testing
+```
+
+Data flow: command → `EditorStore` (Immer patches) → `ChangeEvent{dirty ids}` → spatial index
+(every change, including drag previews) → takeoff / warnings / spaces (committed changes;
+takeoff recomputes only changed entities) → autosave (debounced) → UI snapshot and canvas
+redraw. The visual editor never computes quantities. Quantities come only from the engine,
+fed by the change stream, so any design change can trigger recalculation (requirements 7 and 8).
+
+## 14. Repository layout (target; Phase 1 created `packages/model`, `legacy/` and `tests/`)
 
 ```
 apps/web/            React SPA (Vite)
