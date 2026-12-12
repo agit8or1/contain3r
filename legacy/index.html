@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Contain3r — Container Home Design Studio</title>
+<!--
+  Contain3r. Based on Oasis Container Home Studio, Copyright (c) 2025 Oasis Engineering,
+  released under the MIT License (see LICENSE). Inter font: SIL Open Font License 1.1.
+-->
+<link rel="stylesheet" href="app.css">
+<script src="vendor/three.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/contain3r-model.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <button class="btn ghost drawer-toggle" id="btn-toggle-left" aria-controls="left-panel" aria-expanded="false" title="Library">☰<span class="lbl"> Library</span></button>
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">C3</div>
+      <div><span class="brand-name">Contain3r</span> <small>Container Home Design Studio</small></div>
+    </div>
+    <div class="view-toggle" role="group" aria-label="View">
+      <button id="view-2d" class="active">2D<span class="long"> Floor Plan</span></button>
+      <button id="view-3d">3D<span class="long"> View</span></button>
+    </div>
+    <button class="btn ghost drawer-toggle" id="btn-toggle-right" aria-controls="right-panel" aria-expanded="false" title="Properties">⚙<span class="lbl"> Properties</span></button>
+    <div class="top-actions">
+      <button class="btn ghost" id="btn-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶<span class="lbl"> Undo</span></button>
+      <button class="btn ghost" id="btn-redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷<span class="lbl"> Redo</span></button>
+      <button class="btn ghost" id="btn-help" title="Shortcuts (?)" aria-label="Help">?<span class="lbl"> Help</span></button>
+      <button class="btn" id="btn-save" title="Save design (Ctrl+S)">Save</button>
+      <button class="btn" id="btn-load" title="Open a design file">Open</button>
+      <input type="file" id="file-load" accept=".json,application/json" hidden>
+      <button class="btn" id="btn-export-png">PNG</button>
+      <button class="btn primary" id="btn-export-pdf">PDF</button>
+    </div>
+  </header>
+
+  <!-- LEFT PALETTE -->
+  <aside class="left" id="left-panel" aria-label="Library">
+    <div class="tabs" role="tablist">
+      <button data-tab="containers" class="active" role="tab">Containers</button>
+      <button data-tab="walls" role="tab">Walls</button>
+      <button data-tab="furniture" role="tab">Furniture</button>
+      <button data-tab="outdoor" role="tab">Outdoor</button>
+    </div>
+
+    <div class="left-scroll">
+
+    <div class="tab-panel active" data-panel="containers">
+      <div class="cat-label">Drag onto the canvas</div>
+      <div class="palette-grid" id="pal-containers"></div>
+      <div class="cat-label">Tip</div>
+      <p class="fine">Containers snap to a ½-ft grid. Tap a container to select it, then edit or rotate it from the properties panel, or press <kbd>R</kbd> to rotate.</p>
+    </div>
+
+    <div class="tab-panel" data-panel="walls">
+      <div class="cat-label">Walls &amp; Partitions</div>
+      <div class="palette-list" id="pal-walls"></div>
+      <div class="cat-label">Doors</div>
+      <div class="palette-list" id="pal-doors"></div>
+      <div class="cat-label">Windows</div>
+      <div class="palette-list" id="pal-windows"></div>
+      <p class="fine">Doors and windows attach to the nearest container wall when dropped near it, and always stay on that wall.</p>
+    </div>
+
+    <div class="tab-panel" data-panel="furniture">
+      <div class="cat-label">Bedroom</div><div class="palette-list" data-furn-cat="bedroom"></div>
+      <div class="cat-label">Living</div><div class="palette-list" data-furn-cat="living"></div>
+      <div class="cat-label">Kitchen</div><div class="palette-list" data-furn-cat="kitchen"></div>
+      <div class="cat-label">Dining</div><div class="palette-list" data-furn-cat="dining"></div>
+      <div class="cat-label">Bathroom</div><div class="palette-list" data-furn-cat="bath"></div>
+      <div class="cat-label">Office</div><div class="palette-list" data-furn-cat="office"></div>
+      <div class="cat-label">Utility</div><div class="palette-list" data-furn-cat="utility"></div>
+    </div>
+
+    <div class="tab-panel" data-panel="outdoor">
+      <div class="cat-label">Outdoor &amp; Structure</div>
+      <div class="palette-list" id="pal-outdoor"></div>
+      <p class="fine">Decks, stairs and roofs can be resized after placement. Roof panels sit on top of the tallest container of their floor.</p>
+    </div>
+
+    </div><!-- /.left-scroll -->
+
+    <div class="side-note">
+      <strong>Engineering required.</strong> Cutting container walls, stacking, foundations and anchorage must be designed by a licensed engineer. Contain3r does not approve designs or permits.
+      <button class="link" id="btn-about">About &amp; attribution</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CANVAS -->
+  <main class="main">
+    <div class="canvas-2d active" id="canvas-2d">
+      <svg id="svg2d" xmlns="http://www.w3.org/2000/svg" aria-label="Floor plan"></svg>
+      <div class="view-hint" id="hint-2d">
+        <strong>Tip:</strong> Drag from the library to add. Click to select. Drag selected to move.
+        <kbd>R</kbd> rotate · <kbd>Del</kbd> delete · <kbd>Space</kbd>+drag or middle-drag to pan · scroll or pinch to zoom
+      </div>
+      <div class="zoom-controls">
+        <button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+        <button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+        <button id="zoom-fit" title="Fit to screen" aria-label="Fit to screen" class="small">⛶</button>
+      </div>
+      <div class="scale-bar"><span class="scale-bar-line" id="scale-bar-line"></span><span id="scale-bar-text">10 ft</span></div>
+    </div>
+    <div class="canvas-3d" id="canvas-3d">
+      <div class="view-hint">
+        <strong>3D View:</strong> Left-drag to orbit · Right-drag to pan · Scroll to zoom
+      </div>
+      <div class="compass" aria-hidden="true"><span class="compass-n">N</span><span class="compass-dot">⌖</span></div>
+    </div>
+  </main>
+
+  <!-- RIGHT PROPERTIES -->
+  <aside class="right" id="right-panel" aria-label="Properties">
+    <div class="section">
+      <div class="section-title">Selected Item</div>
+      <div id="props-pane">
+        <div class="no-sel">Select an item on the canvas to edit its properties.</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Project Totals</div>
+      <div class="tot-row big"><span class="lbl">Footprint (sq ft)</span><span class="val" id="tot-sqft">0</span></div>
+      <div class="tot-row"><span class="lbl">Containers</span><span class="val" id="tot-containers">0</span></div>
+      <div class="tot-row"><span class="lbl">Doors / Windows</span><span class="val" id="tot-openings">0 / 0</span></div>
+      <div class="tot-row"><span class="lbl">Furniture pieces</span><span class="val" id="tot-furn">0</span></div>
+      <div class="tot-row"><span class="lbl">Floors used</span><span class="val" id="tot-floors">1</span></div>
+      <div id="design-warnings"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Placeholder Allowances</div>
+      <div class="notice warn" id="allowance-notice"><strong>Not an estimate or a quote.</strong> Unsourced placeholder rates carried over from the original tool, with no supplier, date or location.</div>
+      <div class="bom-list" id="bom-list"></div>
+      <div class="tot-row big total-row">
+        <span class="lbl">Allowance total (unsourced)</span><span class="val" id="tot-cost">$0</span>
+      </div>
+      <button class="btn full" id="btn-edit-allowances">Edit allowances…</button>
+      <p class="fine">Excludes site work, foundations, utilities, engineering, permits and labour. Replace these placeholders with supplier quotes before relying on any total.</p>
+    </div>
+  </aside>
+
+  <!-- BOTTOM BAR -->
+  <footer class="botbar">
+    <div class="stat"><span>Floor:</span></div>
+    <div class="floor-tabs" id="floor-tabs"></div>
+    <button class="btn ghost compact" id="btn-add-floor">+ Add Floor</button>
+    <button class="btn ghost danger compact" id="btn-clear">Clear Floor</button>
+    <div class="spacer"></div>
+    <div class="stat desktop-only"><span>Cursor:</span><strong id="cursor-pos">— , —</strong></div>
+    <div class="stat desktop-only"><span>Zoom:</span><strong id="zoom-pct">100%</strong></div>
+    <div class="stat"><span id="save-state">Auto-saved</span></div>
+  </footer>
+
+  <div class="drawer-scrim" id="drawer-scrim"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal-bg" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="modal">
+    <h2 id="help-title">Keyboard shortcuts</h2>
+    <div class="shortcuts">
+      <kbd>1 / 2</kbd><span>Switch 2D / 3D view</span>
+      <kbd>Space</kbd><span>Hold + drag to pan the 2D view (or middle-drag; one-finger drag on touch)</span>
+      <kbd>Scroll</kbd><span>Zoom in/out at cursor (pinch on touch)</span>
+      <kbd>R</kbd><span>Rotate selected item 90°</span>
+      <kbd>Delete / Backspace</kbd><span>Delete selected item</span>
+      <kbd>D</kbd><span>Duplicate selected item</span>
+      <kbd>Ctrl + Z / Y</kbd><span>Undo / Redo</span>
+      <kbd>Ctrl + S</kbd><span>Save design as JSON</span>
+      <kbd>Esc</kbd><span>Deselect / cancel placement / close dialogs</span>
+      <kbd>?</kbd><span>Show this help</span>
+    </div>
+    <p class="modal-fine">Designs are auto-saved in this browser. Use Save/Open to keep multiple designs as JSON files. Only open design files you trust.</p>
+    <div class="actions"><button class="btn primary" data-close>Got it</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title">
+  <div class="modal">
+    <h2 id="about-title">About Contain3r</h2>
+    <p>Contain3r is a self-hosted, open-source container home design and construction planning tool.</p>
+    <p><strong>Attribution.</strong> Contain3r is based on <em>Oasis Container Home Studio</em>, Copyright © 2025 Oasis Engineering, released under the MIT License. Original project: <a href="https://github.com/oasiseng/container_home_layout_tool" target="_blank" rel="noopener noreferrer">github.com/oasiseng/container_home_layout_tool</a> · <a href="https://oasisengineering.com/" target="_blank" rel="noopener noreferrer">oasisengineering.com</a></p>
+    <p>Third-party components: Three.js (MIT), jsPDF (MIT), Zod (MIT), Inter typeface (SIL Open Font License 1.1).</p>
+    <p><strong>Important.</strong> Contain3r produces planning information only. Placeholder allowances are not estimates or quotes. Nothing in this tool is engineering, plan review or permit approval; structural modifications, foundations and code compliance must be confirmed by licensed professionals and the authority having jurisdiction.</p>
+    <div class="actions"><button class="btn primary" data-close>Close</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="allowances-modal" role="dialog" aria-modal="true" aria-labelledby="allow-title">
+  <div class="modal wide">
+    <h2 id="allow-title">Placeholder allowances</h2>
+    <p class="notice warn" id="allowances-disclaimer"></p>
+    <div class="allow-table-wrap"><table class="allow-table" id="allowances-table"></table></div>
+    <div class="actions">
+      <button class="btn" id="allowances-reset">Reset all to original placeholders</button>
+      <button class="btn primary" data-close>Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="notice-modal" role="dialog" aria-modal="true" aria-labelledby="notice-title">
+  <div class="modal wide">
+    <h2 id="notice-title">Notice</h2>
+    <div id="notice-body"></div>
+    <div class="actions">
+      <button class="btn" id="notice-download" hidden>Download original data</button>
+      <button class="btn primary" data-close>OK</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

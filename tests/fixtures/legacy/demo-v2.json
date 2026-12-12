@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "floors": [
+    {
+      "name": "Ground",
+      "elevation": 0,
+      "items": [
+        { "id": "i1", "kind": "container", "type": "40hc", "x": -20, "y": -4, "rotation": 0 },
+        { "id": "i2", "kind": "container", "type": "20hc", "x": -20, "y": 4, "rotation": 0 },
+        { "id": "i3", "kind": "opening", "type": "slidingDoor", "parentId": "i1", "side": "S", "positionFt": 20 },
+        { "id": "i4", "kind": "opening", "type": "largeWindow", "parentId": "i1", "side": "N", "positionFt": 10 },
+        { "id": "i5", "kind": "opening", "type": "window", "parentId": "i1", "side": "N", "positionFt": 30 },
+        { "id": "i6", "kind": "opening", "type": "door", "parentId": "i2", "side": "S", "positionFt": 10 },
+        { "id": "i7", "kind": "furn", "type": "sofa", "x": -18, "y": -3, "rotation": 0 },
+        { "id": "i8", "kind": "wall", "type": "interior", "x1": 0, "y1": -4, "x2": 0, "y2": 4 },
+        { "id": "i9", "kind": "outdoor", "type": "deck", "x": -18, "y": -14, "rotation": 0, "widthFt": 38, "lengthFt": 8 }
+      ]
+    },
+    {
+      "name": "2nd Floor",
+      "elevation": 9.5,
+      "items": [
+        { "id": "i10", "kind": "container", "type": "40std", "x": -20, "y": -4, "rotation": 0 },
+        { "id": "i11", "kind": "opening", "type": "picWindow", "parentId": "i10", "side": "S", "positionFt": 12 }
+      ]
+    }
+  ],
+  "nextId": 12,
+  "createdAt": "2026-05-28T12:00:00.000Z"
+}

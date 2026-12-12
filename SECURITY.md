@@ -9,18 +9,21 @@ commit. We aim to acknowledge reports within 7 days.
 
 ## Current state (legacy app, audited 2026-12-12)
 
-Full details are in [docs/AUDIT-PHASE1.md §5](docs/AUDIT-PHASE1.md). All of
-these are scheduled for ROADMAP Phase 1.
+Full details are in [docs/AUDIT-PHASE1.md §5](docs/AUDIT-PHASE1.md). All five
+were fixed in Phase 1 (2026-12-12). Regression tests: `tests/audit/audit.js` and
+`tests/e2e/features.spec.ts`.
 
 | ID | Severity | Issue | Status |
 |---|---|---|---|
-| S-1 | High | DOM XSS: crafted design JSON (`widthFt`/`lengthFt`) interpolated into `innerHTML` | Open, reproduced by `tests/audit` |
-| S-2 | Medium | No schema validation; unknown item types in autosave crash the app permanently | Open, reproduced |
-| S-3 | Low | Google Fonts CDN request (privacy, offline) | Open |
-| S-4 | Low | No CSP possible with inline script and style | Open |
-| S-5 | Info | `target=_blank` without `rel=noopener` (L337) | Open |
+| S-1 | High | DOM XSS: crafted design JSON (`widthFt`/`lengthFt`) interpolated into `innerHTML` | **Fixed.** All markup goes through the escaping `html` tag and a single `setHtml` sink, enforced by `eslint-plugin-no-unsanitized`. Imports are schema-validated. |
+| S-2 | Medium | No schema validation; unknown item types in autosave crash the app permanently | **Fixed.** `importDesign` (zod/mini, size and count limits) never throws. Invalid items are dropped and reported, the raw data is backed up, and an unreadable autosave starts an empty project. |
+| S-3 | Low | Google Fonts CDN request (privacy, offline) | **Fixed.** Inter is self-hosted, and E2E fails on any request that leaves the machine. |
+| S-4 | Low | No CSP possible with inline script and style | **Fixed.** Script and CSS are external, and a meta CSP sets `script-src 'self'`. `style-src` still allows `'unsafe-inline'` for element `style` attributes. Removing that is Phase 2 work. |
+| S-5 | Info | `target=_blank` without `rel=noopener` (L337) | **Fixed.** All external links use `rel="noopener noreferrer"`. |
 
-**Until Phase 1 ships, only open design files from sources you trust.**
+Hosting note: a meta CSP cannot set `frame-ancestors`. When you serve Contain3r
+publicly, also send CSP, `X-Content-Type-Options` and `frame-ancestors` as HTTP
+headers. `tests/support/serve.mjs` shows the expected set.
 
 ## Threat model for the target architecture
 
@@ -45,7 +48,7 @@ injection through text fed to the AI.
 | SSRF | Supplier, GIS and AI adapters use per-adapter host allow-lists; no fetching of user-supplied URLs; private IP ranges blocked |
 | AI | Untrusted text (supplier pages, uploaded docs) passed as quoted data; AI outputs are *proposals* that need user acceptance; AI has no tool that can call external URLs or write the database directly; a prompt-injection regression corpus runs in CI |
 | Data integrity | Append-only ledger; audit log of who changed what (design versions, prices, approvals) |
-| Dependencies | Lockfiles; `pnpm audit`, `pip-audit` and Dependabot/Renovate; vendored libraries tracked with version and licence in `docs/THIRD-PARTY.md` |
+| Dependencies | Lockfiles; `npm audit`, `pip-audit` and Dependabot/Renovate; vendored libraries tracked with version and licence in `docs/THIRD-PARTY.md` |
 | Deployment | Containers run as non-root; the DB is not exposed publicly; TLS terminated at the reverse proxy; documented backup encryption; a "hardening checklist" in DEVELOPMENT.md |
 | Privacy | No telemetry by default; no third-party CDNs at runtime; user data export and deletion per project |
 

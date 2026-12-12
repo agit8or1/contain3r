@@ -38,14 +38,16 @@ container layouts and multiple stories.
 - Document all major changes.
 
 ## Current Status (updated 2026-12-12)
-- Phase 0 (audit) complete — see docs/AUDIT-PHASE1.md.
-- Major development is ON HOLD until the owner approves the
-  architecture and roadmap. Phase 1 (Stabilize & Foundation) is
-  the recommended next step.
-- The app is still the single-file legacy app: index.html + vendor/
-  (Three.js r128, jsPDF 2.5.1, unused html2canvas 1.4.1).
-  Serve it over HTTP (`python3 -m http.server`); file:// is broken
-  until Phase 1.
+- Phase 0 (audit) and Phase 1 (Stabilize & Foundation) are complete.
+  Owner decisions are in docs/adr/0001-0003 (Python/FastAPI backend;
+  legacy prices kept as editable "unsourced placeholder allowances";
+  rebrand with Oasis attribution). Licensed cost data is deferred to Phase 6.
+- Next: Phase 2 (editor core), per ROADMAP.md. Confirm scope with the owner first.
+- The app is the stabilised legacy studio in legacy/ (index.html, app.js,
+  app.css, vendor/). Its calculations come from packages/model, bundled to
+  legacy/vendor/contain3r-model.js (rebuild with `npm run build:model` and
+  commit the result). The root index.html redirects to it; file:// works.
+- `npm run ci` = lint + typecheck + unit tests + bundle check + E2E + audit.
 
 ## Documentation Map
 - ARCHITECTURE.md — proposed stack, domain model, data flow, open decisions
@@ -57,16 +59,20 @@ container layouts and multiple stories.
 - SUPPLIER-INTEGRATIONS.md — price provenance, verification status, adapters
 - BUILDING-CODES.md — rule schema, FL/Jacksonville scope, automation levels
 - docs/AUDIT-PHASE1.md — legacy app audit with evidence
+- docs/CHANGELOG.md, docs/adr/ — change history and decision records
+- docs/THIRD-PARTY.md — vendored components and licences
 
 ## Working Rules for Agents
 - Read the relevant doc above before changing an area; update it
-  (and docs/CHANGELOG.md once it exists) with any major change.
-- Run `tests/audit/audit.js` (see TESTING.md) before and after
-  changes to the legacy app; never reduce the passing count.
+  (and docs/CHANGELOG.md) with any major change.
+- Run `npm run audit` (see TESTING.md) before and after changes to the
+  legacy app; never reduce the passing count (26/26 at end of Phase 1).
+- All HTML goes through the `html` tag / `setHtml` from packages/model;
+  never assign innerHTML directly (eslint no-unsanitized enforces it).
 - Price display: only with a price observation record carrying
   source, date, location and status (reference|listed|quoted|invoiced).
-  Otherwise show "No price". The legacy hardcoded prices in
-  index.html are unsourced placeholders (audit §4).
+  Otherwise show "No price". The legacy rates are kept only as
+  allowances labelled "unsourced placeholder" (ADR 0002). Never show them as estimates.
 - Code rules: every rule needs source, edition, jurisdiction,
   effective date and verification; draft rules never run.
   FBC 9th Edition (2026) takes effect 2026-12-31; edition is chosen

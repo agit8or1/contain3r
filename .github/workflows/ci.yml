@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'phase-*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx vitest run --coverage
+      - name: Model bundle is up to date
+        run: npm run check:bundle
+      - run: npm run e2e
+      - name: Audit harness
+        run: npm run audit
+        env:
+          AUDIT_SCALE: '10,100,500'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: |
+            playwright-report/
+            tests/audit/out/
+            coverage/
+          retention-days: 14

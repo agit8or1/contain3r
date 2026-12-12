@@ -1,20 +1,35 @@
 # Development Guide
 
-## Current state (Phase 0)
+## Current state (Phase 1)
 
-The application is still the single-file legacy app (`index.html` plus
-`vendor/`). There is no build step.
+The app is the legacy single-page studio in `legacy/` (`index.html`, `app.js`,
+`app.css`, `vendor/`). Its calculations come from `packages/model`, which is
+built into `legacy/vendor/contain3r-model.js`. The built bundle is committed, so
+the app still runs with no build step.
 
-### Run the legacy app
+### Run the app
 
 ```bash
-cd /opt/contain3r
-python3 -m http.server 8080        # then open http://localhost:8080/
+python3 -m http.server 8080        # http://localhost:8080/ redirects to legacy/
+npm run serve                      # same, with security headers (tests/support/serve.mjs)
 ```
 
-> Opening `index.html` directly from disk (file://) is **currently broken**,
-> because vendored scripts use absolute `/vendor/...` paths (audit finding;
-> fixed in Phase 1). Use a local web server.
+Opening `index.html` from disk (file://) also works.
+
+### Everyday commands
+
+```bash
+npm ci
+npm test                 # Vitest: unit and property tests for packages/model
+npm run build:model      # rebuild legacy/vendor/contain3r-model.js after editing packages/model
+npm run e2e              # Playwright E2E (starts serve.mjs on port 4173)
+npm run audit            # audit harness
+npm run lint && npm run typecheck
+npm run ci               # everything, as in CI
+```
+
+Commit the rebuilt bundle along with any change to `packages/model`.
+`npm run check:bundle` fails if it is stale.
 
 ### Run the audit harness
 
@@ -33,27 +48,19 @@ export LD_LIBRARY_PATH=~/chromium-libs/usr/lib/x86_64-linux-gnu
 
 Package names are for Debian 13. Adjust them for other distributions.
 
-## Target toolchain (from Phase 1)
+## Target toolchain
 
 | Tool | Version policy |
 |---|---|
 | Node.js | Active LTS (20 or later), via `.nvmrc` |
-| pnpm | Workspaces; lockfile committed |
+| npm | Workspaces; `package-lock.json` committed (ADR 0004) |
 | TypeScript | `strict: true`, `noUncheckedIndexedAccess: true` |
 | Python | 3.13, managed with `uv`; `ruff` + `mypy --strict` for `apps/api` |
 | PostgreSQL | 17 + PostGIS, via Docker Compose |
 | Docker / Compose | Used for the full local stack |
 
-Planned commands (to be created in Phase 1, all listed here once they exist):
-
-```bash
-pnpm install
-pnpm dev                 # web app (Vite) against local API, or standalone (IndexedDB)
-pnpm test                # unit + property + golden
-pnpm e2e                 # Playwright
-pnpm lint && pnpm typecheck
-docker compose up        # full stack: web, api, worker, db
-```
+Planned additions: `npm run dev` (Vite, Phase 2) and `docker compose up` for the
+full stack of web, api, worker and db (Phase 4).
 
 ## Conventions
 

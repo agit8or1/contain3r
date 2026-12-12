@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "nextId": 9,
+  "floors": [
+    {
+      "name": "<img src=x onerror=\"window.__pwned='floor'\">",
+      "elevation": 0,
+      "items": [
+        { "id": "i1", "kind": "outdoor", "type": "deck", "x": 0, "y": 0, "rotation": 0, "widthFt": "\"><img src=x onerror=\"window.__pwned='width'\">", "lengthFt": 10 },
+        { "id": "i2\"><img src=x onerror=window.__pwned='id'>", "kind": "container", "type": "40hc", "x": 0, "y": 0, "rotation": 0 },
+        { "id": "i3", "kind": "container", "type": "<b>x</b>", "x": 0, "y": 0, "rotation": 0 },
+        { "id": "i4", "kind": "container", "type": "20hc", "x": 0, "y": 20, "rotation": 0 }
+      ]
+    }
+  ]
+}

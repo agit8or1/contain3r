@@ -182,14 +182,22 @@ It should not look like a dashboard template.
 - **Accessibility:** WCAG 2.2 AA for all panels and forms. The canvas gets keyboard navigation of selection and an accessible object list.
 - **Icons:** an SVG icon set (e.g. Lucide, ISC licence), not emoji.
 
-## 12. Decisions that need owner approval
+## 12. Decisions
 
-1. Backend language: Python/FastAPI (recommended) or Node/Fastify.
-2. How to treat the legacy hardcoded prices: see ROADMAP Phase 1, task 1.6.
-3. Rebranding to Contain3r and handling Oasis Engineering CTA links. Attribution is kept either way.
-4. Whether to adopt licensed cost data (paid, e.g. 1build or Craftsman) for "estimate"-tier pricing.
+Approved by the owner on 2026-12-12 ("accept recs"). Recorded in `docs/adr/`.
 
-## 13. Proposed repository layout (after Phase 1)
+1. Backend: **Python/FastAPI** ([ADR 0001](docs/adr/0001-python-backend.md)).
+2. Legacy prices: **relabelled as editable "unsourced placeholder allowances"**
+   ([ADR 0002](docs/adr/0002-legacy-price-placeholders.md)).
+3. **Rebranded to Contain3r with attribution.** The Oasis sales CTAs are replaced by an About dialog
+   ([ADR 0003](docs/adr/0003-rebrand-attribution.md)).
+4. Licensed cost data: **deferred to Phase 6.** Evaluate 1build first. No paid data is used until then.
+
+Phase 1 engineering decisions: npm workspaces instead of npm
+([ADR 0004](docs/adr/0004-npm-workspaces.md)), and calculations bundled from
+`packages/model` into the legacy app ([ADR 0005](docs/adr/0005-legacy-model-bundle.md)).
+
+## 13. Repository layout (target; Phase 1 created `packages/model`, `legacy/` and `tests/`)
 
 ```
 apps/web/            React SPA (Vite)
@@ -201,7 +209,7 @@ packages/render2d/   display list, canvas & SVG/PDF backends
 packages/render3d/   Three.js scene manager
 data/catalog/        container specs, assemblies (each with source)
 data/rules/          jurisdiction rule packs (FL, Jacksonville…)
-legacy/              original index.html + vendor/ (frozen, still served)
+legacy/              stabilised legacy studio (index.html, app.js, app.css, vendor/), served until Phase 2 parity
 tests/               e2e (Playwright), audit harness, golden fixtures
 docs/                audit, ADRs (docs/adr/NNNN-*.md), user docs
 ```

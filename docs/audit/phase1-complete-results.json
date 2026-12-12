@@ -1,0 +1,404 @@
+[
+  {
+    "id": "load.http",
+    "pass": true,
+    "detail": {
+      "libs": {
+        "three": "128",
+        "jspdf": true,
+        "model": "0.1.0",
+        "font": true
+      },
+      "errors": [],
+      "console": [],
+      "failedRequests": []
+    }
+  },
+  {
+    "id": "load.file-protocol",
+    "pass": true,
+    "detail": {
+      "three": "object",
+      "model": "object",
+      "containers": 2,
+      "errors": [],
+      "console": []
+    }
+  },
+  {
+    "id": "calc.default-total",
+    "pass": true,
+    "detail": {
+      "got": "$63,840",
+      "expected": 63840,
+      "bom": [
+        "Containers $10,700",
+        "Doors & windows $4,100",
+        "Interior walls $0",
+        "Outdoor (deck/roof/stairs) $10,640",
+        "Interior finish $38,400"
+      ],
+      "sqft": "480"
+    }
+  },
+  {
+    "id": "ui.palette-drop-container",
+    "pass": true,
+    "detail": {
+      "id": "i16",
+      "kind": "container",
+      "type": "40std",
+      "x": -6,
+      "y": 6.5,
+      "rotation": 0
+    }
+  },
+  {
+    "id": "ui.door-attaches-to-wall",
+    "pass": true,
+    "detail": {
+      "id": "i17",
+      "kind": "opening",
+      "type": "door",
+      "parentId": "i16",
+      "side": "N",
+      "positionFt": 10
+    }
+  },
+  {
+    "id": "ui.keyboard-edit-undo",
+    "pass": true,
+    "detail": {
+      "rot": 90,
+      "dup": 1,
+      "afterDel": 0,
+      "afterUndo": 1,
+      "afterRedo": 0
+    }
+  },
+  {
+    "id": "bug.select-click-pollutes-history",
+    "pass": true,
+    "detail": "undo stack 6 -> 6 after two plain clicks (no move)"
+  },
+  {
+    "id": "bug.prop-edit-not-autosaved",
+    "pass": true,
+    "detail": {
+      "x": 123,
+      "saved": 123,
+      "orig": -20,
+      "afterUndo": -20
+    }
+  },
+  {
+    "id": "bug.floor-elevation-stale",
+    "pass": true,
+    "detail": {
+      "floor2Elevation": 8.5,
+      "groundMaxHeight": 8.5
+    }
+  },
+  {
+    "id": "bug.opening-off-wall-accepted",
+    "pass": true,
+    "detail": {
+      "sideLen": 8,
+      "width": 5,
+      "pos": 5.5,
+      "shown": "5.5"
+    }
+  },
+  {
+    "id": "perf.3d-geometry-leak",
+    "pass": true,
+    "detail": {
+      "before": 37,
+      "after50Updates": 37
+    }
+  },
+  {
+    "id": "bug.stairs-2d-3d-mismatch",
+    "pass": true,
+    "detail": {
+      "model": [
+        10,
+        20
+      ],
+      "rendered3D": [
+        10,
+        20
+      ]
+    }
+  },
+  {
+    "id": "bug.roof-rotation-ignored-3d",
+    "pass": true,
+    "detail": {
+      "rot2D": 90,
+      "extentX3D": 10,
+      "extentZ3D": 40,
+      "baseY": 9.7,
+      "expectedAfterRotation": "X≈10, Z≈40, base on 9.5 ft containers"
+    }
+  },
+  {
+    "id": "info.free-openings-not-in-3d",
+    "pass": true,
+    "detail": {
+      "meshesBefore": 35,
+      "meshesAfter": 36
+    }
+  },
+  {
+    "id": "export.png",
+    "pass": true,
+    "detail": "186531 bytes"
+  },
+  {
+    "id": "export.pdf",
+    "pass": true,
+    "detail": {
+      "pages": 3,
+      "bytes": 369144,
+      "consoleErrors": []
+    }
+  },
+  {
+    "id": "bug.pdf-export-changes-user-zoom",
+    "pass": true,
+    "detail": {
+      "zoomBefore": {
+        "s": 30,
+        "p": {
+          "x": 200,
+          "y": 100
+        }
+      },
+      "zoomAfter": {
+        "s": 30,
+        "p": {
+          "x": 200,
+          "y": 100
+        }
+      }
+    }
+  },
+  {
+    "id": "bug.pdf-bom-omits-lines",
+    "pass": true,
+    "detail": {
+      "lineCount": 8,
+      "missing": [],
+      "total": "$63,840.00"
+    }
+  },
+  {
+    "id": "info.pdf-single-floor",
+    "pass": true,
+    "detail": "2-floor design → 4 pages (expected 2 plans + 3D + allowances = 4)"
+  },
+  {
+    "id": "sec.xss-via-loaded-json",
+    "pass": true,
+    "detail": {
+      "pwned": null,
+      "notice": true,
+      "kept": [
+        "i2"
+      ],
+      "floorName": "<img src=x onerror=\"window.__pwned=2\">"
+    }
+  },
+  {
+    "id": "bug.unknown-type-autosave-bricks-app",
+    "pass": true,
+    "detail": {
+      "errors": [],
+      "notice": true,
+      "title": "Autosave restored with repairs",
+      "items": [
+        "i2"
+      ],
+      "backups": 1
+    }
+  },
+  {
+    "id": "sec.unreadable-autosave-recovers",
+    "pass": true,
+    "detail": {
+      "errors": [],
+      "notice": true,
+      "items": 0,
+      "download": true
+    }
+  },
+  {
+    "id": "compat.legacy-autosave-migrated",
+    "pass": true,
+    "detail": {
+      "name": "Mine",
+      "ids": [
+        "i4"
+      ],
+      "newKey": true
+    }
+  },
+  {
+    "id": "scale.10",
+    "pass": null,
+    "detail": {
+      "N": 10,
+      "render2D_ms": 8,
+      "svgNodes": 628,
+      "totals_ms": 1.2,
+      "pushHistory_ms": 0.3,
+      "autosaveKB": 7,
+      "historyMB_est": 0.2,
+      "update3D_ms": 9.3,
+      "meshes": 131,
+      "frame3D_ms": 3.7,
+      "drawCalls": 132,
+      "cameraDistFt": 249,
+      "cameraFarFt": 1079,
+      "layoutExtentFt": 168,
+      "dragFrame_ms": 9.4
+    }
+  },
+  {
+    "id": "scale.50",
+    "pass": null,
+    "detail": {
+      "N": 50,
+      "render2D_ms": 22.3,
+      "svgNodes": 1536,
+      "totals_ms": 2.2,
+      "pushHistory_ms": 0.5,
+      "autosaveKB": 27,
+      "historyMB_est": 0.4,
+      "update3D_ms": 30,
+      "meshes": 651,
+      "frame3D_ms": 9.7,
+      "drawCalls": 652,
+      "cameraDistFt": 501,
+      "cameraFarFt": 2171,
+      "layoutExtentFt": 336,
+      "dragFrame_ms": 22.9
+    }
+  },
+  {
+    "id": "scale.100",
+    "pass": null,
+    "detail": {
+      "N": 100,
+      "render2D_ms": 40.9,
+      "svgNodes": 2967,
+      "totals_ms": 3.2,
+      "pushHistory_ms": 1.6,
+      "autosaveKB": 53,
+      "historyMB_est": 0.7,
+      "update3D_ms": 47.9,
+      "meshes": 1301,
+      "frame3D_ms": 21,
+      "drawCalls": 1302,
+      "cameraDistFt": 627,
+      "cameraFarFt": 2717,
+      "layoutExtentFt": 420,
+      "dragFrame_ms": 42.3
+    }
+  },
+  {
+    "id": "scale.250",
+    "pass": null,
+    "detail": {
+      "N": 250,
+      "render2D_ms": 104.6,
+      "svgNodes": 7260,
+      "totals_ms": 5,
+      "pushHistory_ms": 2.5,
+      "autosaveKB": 130,
+      "historyMB_est": 1.7,
+      "update3D_ms": 111.3,
+      "meshes": 3251,
+      "frame3D_ms": 48.7,
+      "drawCalls": 3252,
+      "cameraDistFt": 1005,
+      "cameraFarFt": 4355,
+      "layoutExtentFt": 672,
+      "dragFrame_ms": 107.8
+    }
+  },
+  {
+    "id": "scale.500",
+    "pass": null,
+    "detail": {
+      "N": 500,
+      "render2D_ms": 217.8,
+      "svgNodes": 14368,
+      "totals_ms": 8.1,
+      "pushHistory_ms": 4.5,
+      "autosaveKB": 260,
+      "historyMB_est": 3.2,
+      "update3D_ms": 248.1,
+      "meshes": 6501,
+      "frame3D_ms": 101.4,
+      "drawCalls": 6502,
+      "cameraDistFt": 1446,
+      "cameraFarFt": 6266,
+      "layoutExtentFt": 966,
+      "dragFrame_ms": 232.1
+    }
+  },
+  {
+    "id": "bug.3d-blank-large-layouts",
+    "pass": true,
+    "detail": [
+      {
+        "N": 250,
+        "drawCalls": 3252,
+        "cameraDistFt": 1005,
+        "cameraFarFt": 4355
+      },
+      {
+        "N": 500,
+        "drawCalls": 6502,
+        "cameraDistFt": 1446,
+        "cameraFarFt": 6266
+      }
+    ]
+  },
+  {
+    "id": "perf.grid-lines-grow-with-pan",
+    "pass": true,
+    "detail": {
+      "pan0": 112,
+      "pan2000": 113,
+      "pan20000": 113
+    }
+  },
+  {
+    "id": "info.min-zoom",
+    "pass": null,
+    "detail": "min 2D scale 1 px/ft => a 1600px canvas spans ~1600 ft"
+  },
+  {
+    "id": "ui.mobile-layout",
+    "pass": true,
+    "detail": {
+      "mainWidth": 390,
+      "docWidth": 390,
+      "leftOpen": true,
+      "leftClosed": true,
+      "touchPanDx": 60
+    }
+  },
+  {
+    "id": "bug.overlap-not-detected",
+    "pass": true,
+    "detail": {
+      "sqft": "320",
+      "warning": "⚠ 2 overlapping containers on Ground. Footprint counts overlapping area once.",
+      "highlighted": 2
+    }
+  }
+]

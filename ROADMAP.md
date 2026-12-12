@@ -28,7 +28,16 @@ P10 AI-Assisted Design (needs P2, P5, P8) · P11 Drawing Sets & Reports (needs P
 - Deliverables: [docs/AUDIT-PHASE1.md](docs/AUDIT-PHASE1.md), the audit harness in `tests/audit/`, and the documentation set.
 - Exit criteria met: every feature tested, findings recorded with evidence.
 
-## Phase 1 — Stabilise and foundation · **P0** · 2–3 weeks · Complexity: Medium
+## Phase 1 — Stabilise and foundation ✔ (complete, 2026-12-12) · **P0** · 2–3 weeks · Complexity: Medium
+
+> Delivered on branch `phase-1-stabilize`; see [docs/CHANGELOG.md](docs/CHANGELOG.md).
+> Owner decisions (2026-12-12, "accept recs"): Python/FastAPI backend (ADR 0001),
+> legacy prices relabelled as editable placeholder allowances (ADR 0002), rebrand with
+> attribution and Oasis CTAs replaced by an About dialog (ADR 0003), licensed cost data
+> deferred to Phase 6.
+> Deviations: npm workspaces instead of pnpm (ADR 0004); Vite deferred to Phase 2 because there
+> is no `apps/web` yet; baseline tag is `checkpoint/legacy-baseline-20261212`, not
+> `legacy-v2-baseline`.
 
 **Goal:** fix the critical defects in the legacy app without changing what it
 does, and lay down the tooling every later phase depends on.
@@ -39,7 +48,7 @@ does, and lay down the tooling every later phase depends on.
 | 1.2 | Fix vendored script paths to relative URLs (restores file:// use); self-host the Inter font; delete unused html2canvas |
 | 1.3 | Fix the security issues: escape all `innerHTML` interpolation (or build DOM nodes); validate loaded and autosaved JSON with a schema; on invalid autosave, keep a backup copy and start clean instead of crashing |
 | 1.4 | Fix the data bugs: recompute floor elevations on every change; clamp openings to their host side; commit property edits to history and autosave; push no history on a click without movement; dispose 3D resources; fix grid bounds; stop PDF export from changing the user's zoom; fix the PDF BOM so its lines add up to the total |
-| 1.5 | Monorepo scaffold (pnpm workspaces, TypeScript strict, Vite, Vitest, Playwright, ESLint/Prettier, GitHub Actions or a self-hosted CI script) |
+| 1.5 | Monorepo scaffold (npm workspaces — ADR 0004, TypeScript strict, Vite, Vitest, Playwright, ESLint/Prettier, GitHub Actions or a self-hosted CI script) |
 | 1.6 | **Price policy (owner decision):** (a) relabel the legacy prices as *"Unsourced placeholder allowances (from original tool)"*, make them editable and exclude them from any "estimate" wording; or (b) remove them and show "No price". Recommendation: (a), because it preserves existing functionality and complies with the price rule |
 | 1.7 | `packages/model` v0: Zod schema for the legacy v2 file format, plus an importer with property tests |
 | 1.8 | Rebrand to Contain3r with an attribution notice (owner decision on Oasis CTA links); correct the README licence statement |
@@ -49,6 +58,9 @@ does, and lay down the tooling every later phase depends on.
 - All 14 failing audit checks in `tests/audit/audit.js` pass, and the 7 passing checks still pass.
 - New Playwright E2E tests cover every row of the feature inventory (AUDIT §2).
 - Loading the `evil.json` fixture does not execute script; a corrupt autosave loads an empty project and shows a recovery notice.
+  *As delivered:* an autosave whose root cannot be read loads an empty project. An autosave with some
+  invalid items keeps the valid ones. In both cases a backup copy is kept and a notice is shown
+  (audit checks `bug.unknown-type-autosave-bricks-app` and `sec.unreadable-autosave-recovers`).
 - The app works from `file://` and with the network fully blocked.
 
 **Done when:** CI is green on main; `docs/CHANGELOG.md` updated; the tag

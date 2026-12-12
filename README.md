@@ -1,82 +1,86 @@
-# Container Home Studio
+# Contain3r
 
-An interactive **2D + 3D** container home layout designer that runs entirely in the browser. Drag shipping containers onto a real-world-scale floor plan, cut in doors and windows, place walls and furniture, stack floors, and walk around your design in 3D — then export PNG or PDF plans with a built-in cost estimate.
+Self-hosted, open-source design and construction planning for shipping-container
+homes. Contain3r is based on **Oasis Container Home Studio** by
+[Oasis Engineering](https://oasisengineering.com)
+([original repository](https://github.com/oasiseng/container_home_layout_tool)),
+released under the MIT License. See [Licence and attribution](#licence-and-attribution).
 
-Originally built as a simple 2D drag-and-drop visualizer; rebuilt from the ground up with Three.js for true 3D, real-world dimensions, and a professional designer-grade UI.
+> **Status: Phase 1 (Stabilise and Foundation).** The app is still the original
+> single-page browser studio, now hardened, tested and rebranded. The professional
+> platform (takeoffs, supplier pricing, MEP, code screening and more) is planned in
+> [ROADMAP.md](ROADMAP.md) and has not been built yet.
 
-**Live tool:** open `index.html` in any modern browser, or visit the [GitHub Pages site](https://oasiseng.github.io/container_home_layout_tool/) once Pages is enabled.
+> **Planning tool only.** Contain3r does not do engineering, does not approve
+> permits and does not give prices. Cutting container walls, stacking, foundations
+> and anchorage must be designed by a licensed engineer. The dollar figures in the
+> app are **unsourced placeholder allowances** inherited from the original tool.
+> They are not estimates or quotes.
 
-## Features
+## What it does today
 
-### Design
-- **Two synchronized views** — 2D top-down floor plan and a full 3D walk-around (Three.js, with sun, shadows, ground, and orbit controls). Toggle anytime.
-- **Real dimensions in feet and inches** — everything snaps to 0.5 ft, cursor readout in the status bar, live dimension callouts on selected containers, scale bar in the corner.
-- **Four shipping container types** — 20' Standard, 20' High Cube, 40' Standard, 40' High Cube, with correct heights (8.5' vs 9.5') reflected in 3D.
+- **2D floor plan and 3D view**, kept in sync (Three.js r128 with shadows and orbit controls).
+- **Real-world dimensions** in feet and inches, with a ½-ft snap, cursor readout and scale bar.
+- **Four container types**: 20′ and 40′, standard (8.5′) and high cube (9.5′).
+- **Doors and windows** (6 types) that attach to a container wall, slide along it and
+  stay on it. In 3D they are cut out as openings.
+- **Interior walls**, **32 furniture pieces**, plus **decks, patios, stairs and flat or pitched roofs**.
+- **Multiple floors.** Each floor's elevation follows the tallest container on the floor below.
+- **Overlap warnings.** Overlapping containers are highlighted, and their shared area
+  is counted once in the footprint.
+- **Placeholder allowances** that you can edit, are clearly labelled, and are saved with the design.
+- **Save and open** JSON designs (v3, and the original v2 files load too),
+  autosave in the browser, and full undo/redo.
+- **Export to PNG and PDF.** The PDF has a plan page per floor, a 3D view and an
+  allowance schedule, with attribution and disclaimers on every page.
+- **Phone and tablet layout** with slide-out drawers, plus touch pan and pinch zoom.
+- **Runs fully offline.** Every dependency is vendored, and the page makes no network requests.
 
-### Building elements
-- **Walls** — interior partitions (4") and thin partitions (2"), draggable endpoints.
-- **Doors and windows** — single, double, and sliding doors; standard, large, and picture windows. They automatically attach to the nearest container wall and slide along it. In 3D they cut real openings with proper headers and sills.
-- **Furniture** — 40-piece library covering bedroom, living, kitchen, dining, bathroom, office, and utility. Every piece is real-world sized and rendered as a scaled box in 3D at the correct height.
-- **Outdoor and structure** — resizable decks and patios, stairs (rendered as steps in 3D), flat and pitched roofs.
-- **Multi-floor** — add 2nd / 3rd floors that automatically stack at the correct elevation in 3D. Click a floor tab to rename, right-click to delete.
+## Run it
 
-### Cost and export
-- **Live cost estimate** — bill of materials updates as you build: raw containers, openings, walls (per linear foot), outdoor structures, and interior finish allowance.
-- **Save / load** — JSON file save, JSON load, plus automatic browser autosave so you never lose work between sessions.
-- **PNG export** — high-resolution snapshot of whichever view (2D or 3D) is active.
-- **PDF export** — 3-page printable: light-theme floor plan, 3D visualization, and bill of materials, all branded "Oasis Engineering."
+Open `index.html` in a browser; double-clicking the file works. Or serve the folder:
 
-### UX
-- **Keyboard shortcuts** — `R` rotate, `Del` delete, `D` duplicate, `Space+drag` pan, scroll to zoom, `Ctrl+Z/Y/S` for undo/redo/save, `1`/`2` to switch view, `?` for the help modal.
-- **Undo / redo** with a 50-step history.
-- **Dark designer-grade UI** with sticky Oasis Engineering CTA card in the palette panel and a "get a real quote" link in the cost panel.
-
-## Usage
-
-1. Open `index.html` in Chrome, Firefox, Safari, or Edge.
-2. Drag containers, walls, doors, windows, furniture, or outdoor elements from the left palette onto the canvas.
-3. Click any item to edit its position, rotation, type, or dimensions in the right panel.
-4. Switch to **3D** to walk around your design with the mouse (left-drag to orbit, right-drag to pan, scroll to zoom).
-5. Use the bottom bar to add or rename floors.
-6. Use the top bar to save your JSON, load a previous design, or export PNG / PDF.
-7. Need permit-ready engineering? Click "Get Custom Plans" to contact Oasis Engineering.
-
-## Setup
-
-Single self-contained HTML file. Just open it in a browser — no build, no install. Internet is required on first load for the CDN dependencies:
-
-- **Three.js r128** (3D rendering)
-- **jsPDF 2.5.1** (PDF export)
-- **html2canvas 1.4.1** (loaded but optional; PNG uses native SVG-to-canvas)
-- **Google Fonts: Inter** (typography)
-
-For best performance during development, serve via a local web server:
-
-```
-python -m http.server
-# or VS Code Live Server
+```bash
+python3 -m http.server 8080        # then open http://localhost:8080/
+# or, with Node installed:
+npm run serve                      # http://127.0.0.1:8080/
 ```
 
-## Embedding
+The app itself lives in `legacy/`. The root `index.html` redirects there.
 
-For a WordPress page, use either:
+## Develop
 
-**Option A — iframe to hosted version (recommended once GitHub Pages is enabled):**
-
-```html
-<iframe src="https://oasiseng.github.io/container_home_layout_tool/"
-        style="width:100%;height:850px;border:0;border-radius:8px;display:block"
-        allowfullscreen></iframe>
+```bash
+npm ci
+npx playwright install chromium    # add --with-deps if you have sudo
+npm run ci                         # lint, typecheck, unit tests, bundle check, E2E, audit
 ```
 
-**Option B — direct paste into a Custom HTML block:** copy the entire contents of `index.html`. The tool occupies a full viewport (100vh × 100vw), so if you want a constrained-height embed on a page that has a header/footer, Option A is cleaner.
+Calculations live in `packages/model` (TypeScript, unit- and property-tested). They are
+bundled into `legacy/vendor/contain3r-model.js` with `npm run build:model`. See
+[DEVELOPMENT.md](DEVELOPMENT.md) and [TESTING.md](TESTING.md).
 
-## License
+## Documentation
 
-Unlicensed. For custom licensing, contact Oasis Engineering.
+| Document | Contents |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Target architecture, domain model, decisions |
+| [ROADMAP.md](ROADMAP.md) | Phases, acceptance tests and estimates |
+| [DEVELOPMENT.md](DEVELOPMENT.md) / [TESTING.md](TESTING.md) | Setup, conventions and test strategy |
+| [SECURITY.md](SECURITY.md) | Threat model and findings |
+| [MATERIAL-ESTIMATING.md](MATERIAL-ESTIMATING.md), [SUPPLIER-INTEGRATIONS.md](SUPPLIER-INTEGRATIONS.md), [BUILDING-CODES.md](BUILDING-CODES.md) | Rules for quantities, prices and code screening |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md), [docs/adr/](docs/adr/) | Change history and decision records |
+| [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md) | Bundled third-party software and licences |
 
-## Contact
+## Licence and attribution
 
-For engineered structural plans, modifications, and permit-ready drawings:
-- Website: <https://oasisengineering.com>
-- Contact: <https://oasisengineering.com/contact>
+Contain3r is released under the [MIT License](LICENSE):
+Copyright (c) 2025 Oasis Engineering. Contain3r's changes are offered under the same licence.
+
+The original README said "Unlicensed". The repository's LICENSE file is MIT, and
+that file governs. Contain3r is not affiliated with or endorsed by Oasis Engineering.
+For engineered structural plans you can contact
+[Oasis Engineering](https://oasisengineering.com/contact) or any licensed engineer.
+
+Bundled third-party components (Three.js, jsPDF, Inter, zod) keep their own licences.
+See [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md).

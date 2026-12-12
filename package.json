@@ -1,0 +1,41 @@
+{
+  "name": "contain3r",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted FOSS shipping container home design and construction planning",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build:model": "esbuild packages/model/src/index.ts --bundle --format=iife --global-name=Contain3rModel --target=es2020 --minify --legal-comments=eof \"--banner:js=/*! @contain3r/model | MIT License | (c) 2025 Oasis Engineering and Contain3r contributors. Includes zod (https://zod.dev), MIT License, Copyright (c) 2025 Colin McDonnell. See docs/THIRD-PARTY.md */\" --outfile=legacy/vendor/contain3r-model.js",
+    "check:bundle": "npm run build:model && git diff --exit-code -- legacy/vendor/contain3r-model.js",
+    "serve": "node tests/support/serve.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "audit": "node tests/audit/audit.js",
+    "lint": "eslint .",
+    "format": "prettier --write \"packages/**/*.ts\" \"tests/**/*.{ts,mjs}\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "ci": "npm run lint && npm run typecheck && npm test && npm run check:bundle && npm run e2e && npm run audit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-no-unsanitized": "^4.1.5",
+    "fast-check": "^4.11.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

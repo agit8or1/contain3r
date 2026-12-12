@@ -4,33 +4,51 @@ The project rule is *"Test all calculations."* No calculation ships without
 tests, whether it is geometry, a quantity, a price roll-up, a code check or a
 schedule.
 
-## 1. Current state
+## 1. Current state (Phase 1, 2026-12-12)
 
-The legacy app has **no automated tests**. Phase 0 added an audit harness:
+| Suite | Command | Result |
+|---|---|---|
+| Unit and property tests, `packages/model` | `npm test` (`npx vitest run --coverage`) | 84 tests; 91% lines and 89% branches (gate: 90/85) |
+| E2E, one or more tests per feature-inventory row | `npm run e2e` | 32 pass. 6 `fixme` placeholders mark features scheduled for Phases 2 and 3 |
+| Audit harness, legacy app | `npm run audit` | **26 pass, 0 fail, 2 info** (Phase 0 baseline: 7 pass, 14 fail, 9 info) |
+| Lint, types, bundle freshness | `npm run lint`, `npm run typecheck`, `npm run check:bundle` | clean |
 
-```
-tests/audit/audit.js   # drives the real index.html in headless Chromium (Playwright)
-docs/audit/phase1-results.json, phase1-scale.json   # recorded results, 2026-12-12
-```
+`npm run ci` runs all of these, and so does `.github/workflows/ci.yml`.
 
-Result on commit `fdb21fb`: **7 pass, 14 fail, 9 informational.** The failing
-checks are deliberately written as *assertions of correct behaviour*. They
-become the Phase 1 regression suite, and Phase 1 is done when all of them pass.
+### Audit harness
 
-### Running the audit harness
+`tests/audit/audit.js` drives the real `legacy/index.html` in headless Chromium.
+Check IDs are stable from Phase 0, so you can compare runs with
+`docs/audit/phase1-results.json`. Phase 1 changed the harness as follows:
+
+- Paths and internal names follow the app (`legacy/`, `undoStack`, the `contain3r-autosave` key).
+- Checks that previously mutated `state` directly (`floor-elevation-stale`,
+  `opening-off-wall-accepted`) now go through the real property panel.
+- Former "info" findings that Phase 1 fixed are now assertions: free openings in
+  3D, PDF per floor, and blank 3D at 500 containers.
+- New checks: `sec.unreadable-autosave-recovers` and `compat.legacy-autosave-migrated`.
+- Every page runs offline. Requests to anything except the local server are aborted and fail `load.http`.
 
 ```bash
-cd tests/audit
-npm install
 npx playwright install chromium          # add --with-deps if you have sudo
-node audit.js                            # outputs to tests/audit/out/ (git-ignored)
+npm run audit                            # output in tests/audit/out/ (git-ignored)
+AUDIT_SCALE=10,100 npm run audit         # quicker scale pass
 ```
 
 On hosts without root, where Chromium is missing system libraries, download
 the `.deb`s with `apt-get download`, extract them with `dpkg-deb -x` into a
-local folder, and set `LD_LIBRARY_PATH` to its `usr/lib/x86_64-linux-gnu`. That
-is how the Phase 0 audit ran (DEVELOPMENT.md has the details). WebGL runs on
-SwiftShader (`--use-gl=swiftshader`).
+local folder, and set `LD_LIBRARY_PATH` to its `usr/lib/x86_64-linux-gnu`
+(see DEVELOPMENT.md). WebGL runs on SwiftShader (`--use-gl=swiftshader`).
+
+### Calculation tests in `packages/model`
+
+- `calculations.test.ts`: hand-calculated expected values. For example, the demo
+  layout's allowance total is 6,384,000¢ and its footprint is 480 sq ft.
+- `properties.test.ts`: fast-check properties. The union area is checked against a
+  raster oracle, overlaps against brute force, and import is checked for idempotence
+  and invariants. A non-vacuity check makes sure the generators produce overlaps.
+- `import.test.ts`: hostile and malformed input, and v2 → v3 migration.
+- `html.test.ts`: escaping and the `SafeHtml` contract.
 
 ## 2. Test pyramid for the new architecture
 
@@ -79,4 +97,4 @@ Phase 2/3 add a GPU-backed nightly run.
 - Upload tests: polyglot files, wrong extensions, oversized files, path traversal in filenames.
 - SSRF: adapters refuse non-allow-listed hosts and private IPs.
 - A prompt-injection corpus for AI features.
-- Dependency audits (`pnpm audit`, `pip-audit`) fail CI on high or critical vulnerabilities without a documented exception.
+- Dependency audits (`npm audit`, `pip-audit`) fail CI on high or critical vulnerabilities without a documented exception.
