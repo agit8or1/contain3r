@@ -256,6 +256,22 @@ function Shell() {
         ) : (
           <View3D canvasRef={canvas3d} />
         )}
+        {ui.update && !ui.updateDismissed && (
+          <div className="update-banner" role="status" id="update-banner">
+            <span>
+              Version {ui.update.version} build {ui.update.build} is available.
+            </span>
+            <button className="btn primary" disabled={ui.updating} onClick={() => void ed.applyUpdate()} id="update-reload">
+              {ui.updating ? 'Saving…' : 'Save and reload'}
+            </button>
+            <button className="btn" onClick={() => ed.setUi({ modal: 'about', aboutTab: 'updates' })}>
+              What's new
+            </button>
+            <button className="btn" aria-label="Later" title="Later (the version button keeps a dot)" onClick={() => ed.setUi({ updateDismissed: true })}>
+              ×
+            </button>
+          </div>
+        )}
         {ui.toast && (
           <div className="toast" role="status" id="toast">
             {ui.toast}

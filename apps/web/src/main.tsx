@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { emptyDesign, parseDesignFile, type Design } from '@contain3r/model/v4';
 import { Editor, createRepository } from './editor';
 import { App } from './ui/App';
+import { fetchDeployment, ownDeployment, watchForUpdates } from './version';
 import './styles.css';
 
 const CLASSIC_KEYS = ['contain3r-autosave', 'oasis-layout-autosave'];
@@ -56,6 +57,9 @@ async function boot() {
   else if (issues.length) editor.setUi({ notice: { title: 'Notice', body: issues.join(' '), tone: 'warn' } });
   if (!repo.persistent) editor.toast('Browser storage is unavailable — use File → Save to file to keep your work');
   createRoot(document.getElementById('root')!).render(<App editor={editor} />);
+  // version and update detection (no-op when opened from disk)
+  void fetchDeployment().then((d) => d && editor.setUi({ deployment: ownDeployment(d) }));
+  watchForUpdates((d) => editor.setUi({ update: d, updateDismissed: false }));
 }
 
 boot().catch((e: Error) => {

@@ -3,3 +3,4 @@ tests/audit/out/
 coverage/
 test-results/
 playwright-report/
+apps/web/dist/version.json

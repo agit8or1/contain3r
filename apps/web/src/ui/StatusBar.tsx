@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatLength } from '@contain3r/model/v4';
 import type { LiveStats } from '../plan/interaction';
+import { versionLabel } from '../version';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
 
 /** Status bar. Cursor/zoom update through a direct subscription so pointer moves never re-render the app. */
@@ -56,6 +57,10 @@ export function StatusBar() {
       <span className={`save ${ui.saveStatus}`} id="save-state" role="status" aria-live="polite">
         {ui.persistent ? save : 'Not stored in this browser — save to file'}
       </span>
+      <button className="version-chip" id="app-version" title="About this version: changes, development status and updates" onClick={() => ed.setUi({ modal: 'about', aboutTab: 'about' })}>
+        {versionLabel(ui.deployment)}
+        {ui.update && <span className="update-dot" aria-label="update available" />}
+      </button>
     </footer>
   );
 }

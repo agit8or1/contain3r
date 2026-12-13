@@ -2,6 +2,32 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [0.4.0-dev] Version and build tracking, development status — 2026-12-13 (local)
+
+### Added
+- Version in the status bar: "Contain3r v0.4.0-dev | Build N | commit". Opened from disk it
+  says "local build". Clicking it opens About with five tabs: Version (application, build,
+  deployment time, frontend, backend and database schema versions, phase, overall progress),
+  What's new (this changelog), Development status, Known limitations and Updates.
+- Development status page: progress bars for the 16 areas, computed from 109 documented
+  acceptance criteria in docs/status/acceptance.json (met 1, partial ½, open 0). Every met or
+  partial criterion names its evidence (test or document), and the build fails if a file is
+  missing. `npm run status` prints the same table.
+- Update detection: the app checks version.json every minute and when the tab is shown. A
+  newer deployment shows a banner. "Save and reload" saves first and reloads only after a
+  successful save; otherwise "Update postponed" and nothing is lost.
+- `npm run deploy` (scripts/deploy.mjs): numbered, verified deployments. The build number is
+  recorded outside the web directory only after the server returns the new version.
+- ADR 0020. Tests: tests/unit/project-info.test.ts (6), tests/e2e/version.spec.ts (4).
+
+### Changed
+- The editor's script and stylesheet have content-hashed names (`app.<hash>.js`), so a
+  refresh can never mix files of two deployments (ADR 0006 amendment).
+- The test server serves a labelled test version.json, as a deployment would.
+- The 3D walk-mode browser test waits for movement instead of a fixed 1.2 s (it failed about
+  one run in three under parallel software rendering).
+- Version 0.2.0 → 0.4.0-dev.
+
 ## [C2, first slice] Product-to-design — 2026-12-13 (local)
 
 ### Added

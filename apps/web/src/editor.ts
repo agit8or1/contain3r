@@ -11,6 +11,7 @@
 import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, parseDesignFile, type Design, type Entity, type Issue } from '@contain3r/model/v4';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
+import { reloadUrl, type Deployment } from './version';
 import { TakeoffEngine, designWarnings, type DesignWarning, type Takeoff } from '@contain3r/engine';
 
 export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' };
@@ -68,9 +69,21 @@ export interface UiState {
   guides: readonly SnapGuide[];
   notice: Notice | null;
   modal: null | 'projects' | 'help' | 'about' | 'allowances';
+  /** tab to show when the About dialog opens */
+  aboutTab: AboutTab;
   projects: ProjectMeta[];
   toast: string | null;
+  /** this page's deployment (version.json), null from disk or before it loads */
+  deployment: Deployment | null;
+  /** a newer deployment that is live on the server, offered as a reload */
+  update: Deployment | null;
+  /** an update reload is in progress (saving first) */
+  updating: boolean;
+  /** the update banner was closed (the version button keeps a dot) */
+  updateDismissed: boolean;
 }
+
+export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates';
 
 const SETTINGS_KEY = 'contain3r.settings';
 
@@ -123,8 +136,13 @@ export class Editor {
       guides: [],
       notice: null,
       modal: null,
+      aboutTab: 'about',
       projects: [],
       toast: null,
+      deployment: null,
+      update: null,
+      updating: false,
+      updateDismissed: false,
     };
     this.store.onChange((e) => this.onChange(e));
     this.store.subscribe(() => this.emit());
@@ -214,6 +232,37 @@ export class Editor {
     const e = this.derived.elevationsMm;
     return i >= 0 && i + 1 < e.length ? e[i + 1]! - e[i]! : DEFAULT_LEVEL_HEIGHT_MM;
   }
+
+  /* ------------------------------------------------------------ updates */
+
+  /**
+   * Reload into a newer deployment without losing work: wait for any drag to finish, save, and
+   * reload only when the save succeeded. Without browser storage the user must save to a file first.
+   */
+  async applyUpdate(): Promise<boolean> {
+    const d = this.ui.update;
+    if (!d) return false;
+    this.setUi({ updating: true });
+    try {
+      for (let i = 0; i < 50 && this.store.inTransaction; i++) await new Promise((r) => setTimeout(r, 100));
+      if (this.store.inTransaction) throw new Error('an edit is still in progress');
+      await this.saver.flush();
+      if (!this.repo.persistent) {
+        this.setUi({ notice: { title: 'Save your design first', body: 'This browser does not keep projects, so reloading would lose the design. Use File → Save to file, then reload.', tone: 'warn' } });
+        return false;
+      }
+      if (this.saver.status !== 'saved') throw new Error(this.saver.lastError ? `the design could not be saved (${this.saver.lastError})` : 'the design is not saved yet');
+      this.navigate(reloadUrl(d));
+      return true;
+    } catch (e) {
+      this.setUi({ notice: { title: 'Update postponed', body: `Not reloaded because ${(e as Error).message}. Your design is still open; save it to a file to be safe.`, tone: 'bad' } });
+      return false;
+    } finally {
+      this.setUi({ updating: false });
+    }
+  }
+  /** replaced in tests */
+  navigate = (url: string) => location.replace(url);
 
   /* ------------------------------------------------------------ projects */
 

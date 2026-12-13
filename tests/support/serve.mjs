@@ -39,6 +39,17 @@ createServer(async (req, res) => {
       res.writeHead(404, headers).end('Not found');
       return;
     }
+    if (url === '/apps/web/dist/version.json') {
+      // A deployed app always has version.json (scripts/deploy.mjs). This test server stands in
+      // for a deployment: it serves the real file if present, else a labelled test deployment.
+      const body = await readFile(join(ROOT, url)).catch(async () => {
+        const info = JSON.parse(await readFile(join(ROOT, 'apps/web/dist/build-info.json'), 'utf8'));
+        const rel = JSON.parse(await readFile(join(ROOT, 'release.json'), 'utf8'));
+        return JSON.stringify({ name: 'Contain3r', version: rel.version, channel: 'development', phase: rel.phase, build: 0, commit: 'test', dirty: true, deployedAt: new Date(0).toISOString(), app: info.app, styles: info.styles, frontend: rel.version, backend: null, history: [] });
+      });
+      res.writeHead(200, { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(body);
+      return;
+    }
     let file = normalize(join(ROOT, url));
     if (!file.startsWith(ROOT + sep) && file !== ROOT) throw new Error('traversal');
     if ((await stat(file)).isDirectory()) file = join(file, 'index.html');

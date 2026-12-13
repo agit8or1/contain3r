@@ -2,8 +2,9 @@
 // from file:// as well as any static host (ADR 0006). Usage: node scripts/build-web.mjs [--watch] [--dev]
 import { build, context } from 'esbuild';
 import { copyFile, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { projectInfo } from './project-info.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = join(ROOT, 'apps/web');
@@ -22,7 +23,23 @@ const options = {
   bundle: true,
   format: 'iife',
   target: ['es2022', 'chrome110', 'firefox115', 'safari16'],
-  outfile: join(OUT, 'app.js'),
+  outdir: OUT,
+  // content-hashed names: a deployment can never be mixed with cached files of an older one
+  entryNames: dev ? 'app' : 'app.[hash]',
+  plugins: [
+    {
+      // release, development status and changelog, generated from committed files (scripts/project-info.mjs)
+      name: 'project-info',
+      setup(b) {
+        b.onResolve({ filter: /^contain3r:project-info$/ }, () => ({ path: 'project-info', namespace: 'contain3r' }));
+        b.onLoad({ filter: /.*/, namespace: 'contain3r' }, () => ({
+          contents: JSON.stringify(projectInfo(ROOT)),
+          loader: 'json',
+          watchFiles: [join(ROOT, 'release.json'), join(ROOT, 'docs/status/acceptance.json'), join(ROOT, 'docs/CHANGELOG.md')],
+        }));
+      },
+    },
+  ],
   jsx: 'automatic',
   minify: !dev,
   sourcemap: dev ? 'inline' : false,
@@ -35,10 +52,15 @@ const options = {
   external: ['fonts/*'],
 };
 
+async function writeIndex(js, css) {
+  const html = (await readFile(join(WEB, 'public/index.html'), 'utf8')).replace('href="app.css"', `href="${css}"`).replace('src="app.js"', `src="${js}"`);
+  if (!html.includes(js) || !html.includes(css)) throw new Error('index.html template must reference app.js and app.css');
+  await writeFile(join(OUT, 'index.html'), html);
+}
+
 async function copyStatic() {
   await mkdir(join(OUT, 'vendor'), { recursive: true });
   await mkdir(join(OUT, 'fonts'), { recursive: true });
-  await copyFile(join(WEB, 'public/index.html'), join(OUT, 'index.html'));
   // jsPDF and the Inter font are shared with the classic studio (single vendored copy in legacy/vendor)
   await copyFile(join(ROOT, 'legacy/vendor/jspdf.umd.min.js'), join(OUT, 'vendor/jspdf.umd.min.js'));
   await copyFile(join(ROOT, 'legacy/vendor/fonts/InterVariable.woff2'), join(OUT, 'fonts/InterVariable.woff2'));
@@ -49,6 +71,7 @@ async function copyStatic() {
 if (watch) {
   await rm(OUT, { recursive: true, force: true });
   await copyStatic();
+  await writeIndex('app.js', 'app.css');
   const ctx = await context({ ...options, metafile: false });
   await ctx.watch();
   console.log('watching apps/web/src …');
@@ -56,9 +79,13 @@ if (watch) {
   await rm(OUT, { recursive: true, force: true });
   await copyStatic();
   const r = await build(options);
+  const outs = Object.keys(r.metafile.outputs).map((f) => basename(f));
+  const jsName = outs.find((f) => /^app(\.[A-Z0-9]+)?\.js$/.test(f));
+  const cssName = outs.find((f) => /^app(\.[A-Z0-9]+)?\.css$/.test(f));
+  await writeIndex(jsName, cssName);
   // styles.css imports the font by URL (fonts/…), which is left as-is for the copied file
-  const js = await readFile(join(OUT, 'app.js'));
-  const css = await readFile(join(OUT, 'app.css')).catch(() => Buffer.alloc(0));
-  await writeFile(join(ROOT, 'apps/web/dist/build-info.json'), JSON.stringify({ appJsBytes: js.length, appCssBytes: css.length, inputs: Object.keys(r.metafile.inputs).length }, null, 2) + '\n');
-  console.log(`app.js ${(js.length / 1024).toFixed(0)} KiB, app.css ${(css.length / 1024).toFixed(0)} KiB`);
+  const js = await readFile(join(OUT, jsName));
+  const css = await readFile(join(OUT, cssName));
+  await writeFile(join(OUT, 'build-info.json'), JSON.stringify({ app: jsName, styles: cssName, appJsBytes: js.length, appCssBytes: css.length, inputs: Object.keys(r.metafile.inputs).length }, null, 2) + '\n');
+  console.log(`${jsName} ${(js.length / 1024).toFixed(0)} KiB, ${cssName} ${(css.length / 1024).toFixed(0)} KiB`);
 }

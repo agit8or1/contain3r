@@ -235,7 +235,17 @@ test.describe('3D view tools', () => {
     expect(y0).toBeCloseTo(1.6, 2);
     const z0 = await page.evaluate(() => (window as any).__contain3r3d.camera.position.clone());
     await page.keyboard.down('w');
-    await page.waitForTimeout(1200); // software WebGL renders few frames per second here
+    // software WebGL renders few frames per second under parallel load: wait for movement, not a fixed time
+    await page
+      .waitForFunction(
+        (z) => {
+          const p = (window as any).__contain3r3d.camera.position;
+          return Math.hypot(p.x - z.x, p.z - z.z) > 0.2;
+        },
+        z0,
+        { timeout: 10_000 },
+      )
+      .catch(() => {});
     await page.keyboard.up('w');
     const z1 = await page.evaluate(() => (window as any).__contain3r3d.camera.position.clone());
     expect(Math.hypot(z1.x - z0.x, z1.z - z0.z), JSON.stringify({ z0, z1 })).toBeGreaterThan(0.2);

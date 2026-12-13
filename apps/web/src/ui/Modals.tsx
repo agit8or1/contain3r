@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS } from '@contain3r/model/v4';
 import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { download, money } from '../export';
+import { AboutContent } from './About';
 import { useEditor, useStore, useUi } from './hooks';
 
 function Dialog({ title, onClose, wide, children, id }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode; id: string }) {
@@ -148,26 +149,8 @@ function HelpDialog() {
 function AboutDialog() {
   const ed = useEditor();
   return (
-    <Dialog title="About Contain3r" onClose={() => ed.setUi({ modal: null })} id="about-modal">
-      <p>Contain3r is a self-hosted, open-source planning tool for shipping-container homes.</p>
-      <p>
-        Based on <b>Oasis Container Home Studio</b> by Oasis Engineering — Copyright © 2025 Oasis Engineering, released under the
-        MIT License. Contain3r is not affiliated with or endorsed by Oasis Engineering.
-      </p>
-      <p>
-        <a href="https://github.com/oasiseng/container_home_layout_tool" target="_blank" rel="noopener noreferrer">
-          Original project
-        </a>{' '}
-        ·{' '}
-        <a href="https://oasisengineering.com" target="_blank" rel="noopener noreferrer">
-          oasisengineering.com
-        </a>
-      </p>
-      <div className="note warn">
-        Planning information only. Contain3r does not perform structural engineering, does not approve permits and does not
-        provide prices. Container sizes follow ISO 668; interior sizes are typical published values.
-      </div>
-      <p className="fine">Includes Three.js (MIT), jsPDF (MIT), React (MIT), Immer (MIT), RBush (ISC), zod (MIT) and the Inter typeface (SIL OFL 1.1).</p>
+    <Dialog title="About Contain3r" onClose={() => ed.setUi({ modal: null })} wide id="about-modal">
+      <AboutContent />
       <div className="actions">
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Close

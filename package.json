@@ -1,6 +1,6 @@
 {
   "name": "contain3r",
-  "version": "0.2.0",
+  "version": "0.4.0-dev",
   "private": true,
   "description": "Self-hosted FOSS shipping container home design and construction planning",
   "license": "MIT",
@@ -27,7 +27,9 @@
     "dev": "node scripts/build-web.mjs --watch",
     "check:web": "npm run build:web && git diff --exit-code -- apps/web/dist",
     "perf": "PERF=1 PERF_OUT=docs/perf playwright test tests/e2e/perf.spec.ts --workers=1 --reporter=list",
-    "screenshots": "SCREENSHOTS=1 playwright test tests/e2e/screenshots.spec.ts --workers=1"
+    "screenshots": "SCREENSHOTS=1 playwright test tests/e2e/screenshots.spec.ts --workers=1",
+    "deploy": "node scripts/deploy.mjs",
+    "status": "node scripts/project-info.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

@@ -10,10 +10,10 @@ Every file is vendored, so the app makes no CDN or font-service requests.
 | jsPDF | 2.5.1 | MIT, © 2010-2021 James Hall, yWorks GmbH and contributors. The file's `@license` header lists its embedded components. | `legacy/vendor/jspdf.umd.min.js` | PDF export. |
 | Inter (variable) | 4.1 | SIL Open Font License 1.1 | `legacy/vendor/fonts/InterVariable.woff2`, `Inter-LICENSE.txt` | Replaces the Google Fonts request. |
 | zod (zod/mini) | 4.x | MIT | bundled inside `legacy/vendor/contain3r-model.js` | Import validation. A banner at the top of the bundle carries the zod copyright and licence notice (set in the `build:model` script). |
-| React, React DOM | 19.3.1 | MIT, © Meta Platforms, Inc. and affiliates | bundled in `apps/web/dist/app.js` | UI of the Phase 2 editor. Includes `scheduler` 0.28.0 (MIT). |
-| Immer | 11.2.14 | MIT, © Michel Weststrate | bundled in `apps/web/dist/app.js` | Patches for undo/redo and change tracking (ADR 0007). |
-| RBush | 4.0.1 | MIT, © Vladimir Agafonkin | bundled in `apps/web/dist/app.js` | R-tree spatial index. Includes `quickselect` 3.0.0 (ISC, © Vladimir Agafonkin). |
-| three.js | 0.187.0 | MIT, © three.js authors | bundled in `apps/web/dist/app.js` | 3D preview of the Phase 2 editor (the classic studio keeps r128). Includes `OrbitControls` from its examples. |
+| React, React DOM | 19.3.1 | MIT, © Meta Platforms, Inc. and affiliates | bundled in `apps/web/dist/app.<hash>.js` | UI of the Phase 2 editor. Includes `scheduler` 0.28.0 (MIT). |
+| Immer | 11.2.14 | MIT, © Michel Weststrate | bundled in `apps/web/dist/app.<hash>.js` | Patches for undo/redo and change tracking (ADR 0007). |
+| RBush | 4.0.1 | MIT, © Vladimir Agafonkin | bundled in `apps/web/dist/app.<hash>.js` | R-tree spatial index. Includes `quickselect` 3.0.0 (ISC, © Vladimir Agafonkin). |
+| three.js | 0.187.0 | MIT, © three.js authors | bundled in `apps/web/dist/app.<hash>.js` | 3D preview of the Phase 2 editor (the classic studio keeps r128). Includes `OrbitControls` from its examples. |
 | jsPDF, Inter | as above | as above | copied into `apps/web/dist/vendor/` and `apps/web/dist/fonts/` by `npm run build:web` | Same files as the classic studio. |
 
 Removed in Phase 1: **html2canvas 1.4.1** (MIT). The original app loaded it but never used it.

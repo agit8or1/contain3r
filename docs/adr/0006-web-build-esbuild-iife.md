@@ -19,3 +19,7 @@
   - The bundle is 1.0 MB minified, mostly three.js. Without ES modules, code-splitting 3D out of
     first load would need a second classic script. This is a known issue for Phase 3.
   - Vite can still be adopted later. The source has no esbuild-specific code.
+
+- Amendment (2026-12-13, ADR 0020): the script and stylesheet have content-hashed names
+  (`app.<hash>.js`, `app.<hash>.css`), written into `index.html` by the build; the build stays
+  deterministic. `build-info.json` records the names.

@@ -1,0 +1,223 @@
+{
+  "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
+  "updated": "2026-12-13",
+  "areas": [
+    {
+      "id": "core",
+      "name": "Core platform",
+      "criteria": [
+        { "id": "core-1", "text": "Design file v4: validation repairs bad input instead of failing, and reports what it removed", "source": "ADR 0008", "status": "met", "evidence": ["packages/model/test/v4.test.ts"] },
+        { "id": "core-2", "text": "Every change is undoable; a drag is one undo step; undo is shared by 2D and 3D", "source": "Phase 3 list #19", "status": "met", "evidence": ["packages/editor-core/test/editor.test.ts", "tests/e2e/view3d.spec.ts"] },
+        { "id": "core-3", "text": "Multiple projects with autosave in the browser survive reload", "source": "Phase 2", "status": "met", "evidence": ["tests/e2e/editor.spec.ts"] },
+        { "id": "core-4", "text": "Classic studio files and autosaves import with identical counts", "source": "ROADMAP parity criterion", "status": "met", "evidence": ["tests/e2e/editor.spec.ts", "tests/e2e/features.spec.ts"] },
+        { "id": "core-5", "text": "Runs offline from any static host or from disk; no external requests", "source": "Development rules", "status": "met", "evidence": ["tests/e2e/editor.spec.ts"] },
+        { "id": "core-6", "text": "Visible version, build number and commit; About dialog with versions, changelog and status", "source": "Directive 2026-12-13 (version tracking)", "status": "met", "evidence": ["tests/e2e/version.spec.ts", "tests/unit/project-info.test.ts"] },
+        { "id": "core-7", "text": "A newer deployment is detected and offered as a reload without losing unsaved changes", "source": "Directive 2026-12-13 (version tracking)", "status": "met", "evidence": ["tests/e2e/version.spec.ts"] },
+        { "id": "core-8", "text": "Browser projects sync to the server and can be migrated safely", "source": "ROADMAP F2; directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "core-9", "text": "Design version history with restore in the UI", "source": "ROADMAP D1", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "design2d",
+      "name": "2D design",
+      "criteria": [
+        { "id": "2d-1", "text": "ISO 668 sizes; a 10 × 20 ft row measures 198'-9 1/16\" within 1/16\"", "source": "ROADMAP Phase 2 accuracy", "status": "met", "evidence": ["packages/model/test/v4.test.ts"] },
+        { "id": "2d-2", "text": "Face, corner and grid snapping; ortho and 15° polar for walls", "source": "Phase 3 list #16", "status": "met", "evidence": ["packages/geometry/test/geometry.test.ts", "packages/editor-core/test/phase3.test.ts"] },
+        { "id": "2d-3", "text": "Multi-select, groups, align, distribute, typed dimensions, move-by offsets", "source": "ROADMAP Phase 2", "status": "met", "evidence": ["tests/e2e/editor.spec.ts", "tests/e2e/architecture.spec.ts"] },
+        { "id": "2d-4", "text": "Levels with underlay of the level below", "source": "ROADMAP Phase 2", "status": "met", "evidence": ["tests/e2e/editor.spec.ts"] },
+        { "id": "2d-5", "text": "Interior walls divide rooms; exact net areas and room sizes", "source": "Phase 2 follow-up; Phase 3 list #9", "status": "met", "evidence": ["packages/geometry/test/rooms.test.ts", "tests/e2e/architecture.spec.ts"] },
+        { "id": "2d-6", "text": "Drag p95 ≤ 16 ms at 250 and ≤ 33 ms at 1,000 containers; open 1,000 in ≤ 2 s", "source": "ROADMAP Phase 2 budgets", "status": "met", "evidence": ["tests/e2e/perf.spec.ts", "docs/perf/PHASE2-PERFORMANCE.md"] },
+        { "id": "2d-7", "text": "Accessibility: no serious or critical axe-core violations", "source": "ROADMAP Phase 2", "status": "met", "evidence": ["tests/e2e/editor.spec.ts"] },
+        { "id": "2d-8", "text": "Draggable, resizable and collapsible tool panels", "source": "Phase 3 list #18; Phase 2 follow-up", "status": "open", "evidence": [] },
+        { "id": "2d-9", "text": "Measurement tools and irregular footprints", "source": "ROADMAP D1", "status": "open", "evidence": [] },
+        { "id": "2d-10", "text": "Incremental design validation (warnings recomputed only for changed items)", "source": "Phase 2 follow-up", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "design3d",
+      "name": "3D design",
+      "criteria": [
+        { "id": "3d-1", "text": "2D and 3D stay synchronised, including live drag previews", "source": "Phase 3 list #1", "status": "met", "evidence": ["tests/e2e/view3d.spec.ts", "packages/render3d/test/render3d.test.ts"] },
+        { "id": "3d-2", "text": "Direct selection and manipulation in 3D (drag with snapping, gizmo, shortcuts)", "source": "Phase 3 list #2", "status": "met", "evidence": ["tests/e2e/view3d.spec.ts"] },
+        { "id": "3d-3", "text": "Move, rotate, duplicate, align and stack containers from 3D", "source": "Phase 3 list #3", "status": "partial", "evidence": ["tests/e2e/view3d.spec.ts"], "note": "Move and rotate in 3D; duplicate, align and stack work on the shared selection from the inspector but have no 3D-specific tests" },
+        { "id": "3d-4", "text": "Realistic corrugated container geometry", "source": "Phase 3 list #4", "status": "open", "evidence": [] },
+        { "id": "3d-5", "text": "Door and window openings cut into walls in 3D", "source": "Phase 3 list #6", "status": "open", "evidence": [] },
+        { "id": "3d-6", "text": "Multiple floors with adjustable elevations", "source": "Phase 3 list #7", "status": "partial", "evidence": ["tests/e2e/view3d.spec.ts"], "note": "Elevations follow the level below; custom floor-to-floor heights are not supported" },
+        { "id": "3d-7", "text": "Roof design and editing (pitch, overhang)", "source": "Phase 3 list #8", "status": "open", "evidence": [] },
+        { "id": "3d-8", "text": "First-person walkthrough", "source": "Phase 3 list #10", "status": "met", "evidence": ["tests/e2e/view3d.spec.ts"] },
+        { "id": "3d-9", "text": "Orthographic as well as perspective views", "source": "Phase 3 list #12", "status": "open", "evidence": [] },
+        { "id": "3d-10", "text": "Cutaway views and adjustable wall transparency", "source": "Phase 3 list #13", "status": "partial", "evidence": ["tests/e2e/view3d.spec.ts"], "note": "Section box exists; no wall transparency control" },
+        { "id": "3d-11", "text": "Individually hideable floors, roofs, walls and building systems", "source": "Phase 3 list #14", "status": "partial", "evidence": ["tests/e2e/view3d.spec.ts"], "note": "Levels can be isolated; element categories cannot be hidden" },
+        { "id": "3d-12", "text": "Realistic materials, textures, lighting and shadows", "source": "Phase 3 list #15", "status": "open", "evidence": [] },
+        { "id": "3d-13", "text": "3D at 1,000 containers: bounded draw calls, constant GPU geometries", "source": "Phase 3 list #20", "status": "met", "evidence": ["docs/perf/PHASE3-PERFORMANCE.md", "tests/e2e/perf.spec.ts"] },
+        { "id": "3d-14", "text": "Large 3D libraries load on demand", "source": "Phase 2 follow-up", "status": "open", "evidence": [] },
+        { "id": "3d-15", "text": "Tested in Chromium, Firefox and WebKit", "source": "Phase 2 follow-up", "status": "partial", "evidence": ["docs/PHASE3-REPORT.md"], "note": "Chromium fully; Firefox without WebGL; WebKit cannot launch on the dev host" }
+      ]
+    },
+    {
+      "id": "architecture",
+      "name": "Architectural components",
+      "criteria": [
+        { "id": "arch-1", "text": "Doors and windows hosted on container and interior walls; follow, clamp and cascade", "source": "Phase 3 list #6", "status": "met", "evidence": ["packages/editor-core/test/phase3.test.ts", "tests/e2e/architecture.spec.ts"] },
+        { "id": "arch-2", "text": "Stairs with riser count, riser height and going", "source": "ROADMAP D1", "status": "met", "evidence": ["packages/editor-core/test/phase3.test.ts", "tests/e2e/architecture.spec.ts"] },
+        { "id": "arch-3", "text": "Interior and exterior wall editing", "source": "Phase 3 list #5", "status": "partial", "evidence": ["tests/e2e/editor.spec.ts"], "note": "Interior walls only; container walls are not editable as walls" },
+        { "id": "arch-4", "text": "Component library: railings, balconies, cabinets, fixtures, appliances, MEP devices, ceilings, flooring", "source": "ROADMAP D1", "status": "open", "evidence": [] },
+        { "id": "arch-5", "text": "Every applicable component can reference a real product record", "source": "Directive 2026-12-12 (product system); S2", "status": "partial", "evidence": ["packages/editor-core/test/products.test.ts", "tests/e2e/products.spec.ts"], "note": "Doors and windows only, user-entered from data sheets" },
+        { "id": "arch-6", "text": "Rough opening and installation clearance validation", "source": "S2; S9 test 2", "status": "partial", "evidence": ["packages/catalog/test/requirements-fit-alt.test.ts", "tests/e2e/products.spec.ts"], "note": "Rough-opening fit; installation clearances are not modelled" },
+        { "id": "arch-7", "text": "Door, window, fixture and appliance schedules", "source": "S2", "status": "partial", "evidence": ["packages/editor-core/test/products.test.ts"], "note": "Door and window schedule only" }
+      ]
+    },
+    {
+      "id": "structure",
+      "name": "Structural design tools",
+      "criteria": [
+        { "id": "st-1", "text": "Support screening: castings, bearing, cantilever, wall removals flagged for engineering", "source": "ROADMAP E1 (geometric level)", "status": "met", "evidence": ["packages/geometry/test/geometry.test.ts", "tests/e2e/view3d.spec.ts"] },
+        { "id": "st-2", "text": "Engineering-dependent quantities classed preliminary-engineering", "source": "Development rules", "status": "met", "evidence": ["packages/engine/test/engine.test.ts"] },
+        { "id": "st-3", "text": "Loads, beams, headers, columns and connections as engineer inputs", "source": "ROADMAP E1", "status": "open", "evidence": [] },
+        { "id": "st-4", "text": "Foundation planning", "source": "ROADMAP E1", "status": "open", "evidence": [] },
+        { "id": "st-5", "text": "Four labelled verification levels with an engineering review checklist", "source": "ROADMAP E1", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "backend",
+      "name": "Backend and database",
+      "criteria": [
+        { "id": "be-1", "text": "PostgreSQL with versioned migrations, tested up and down", "source": "ROADMAP F2 acceptance", "status": "open", "evidence": [] },
+        { "id": "be-2", "text": "Documented API with shared TypeScript models and validation", "source": "Directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "be-3", "text": "Project persistence with revisions and recovery", "source": "Directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "be-4", "text": "Accounts and authorisation: route × role matrix test, deny by default", "source": "ROADMAP F2 acceptance", "status": "open", "evidence": [] },
+        { "id": "be-5", "text": "Audit logging of changes and sign-ins", "source": "Directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "be-6", "text": "Secure credential storage outside the web directory", "source": "Directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "be-7", "text": "Background job processing", "source": "Directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "be-8", "text": "Automated backups; restore reproduces projects (hash check)", "source": "ROADMAP F2 acceptance", "status": "open", "evidence": [] },
+        { "id": "be-9", "text": "Health and resource monitoring", "source": "Directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "be-10", "text": "Import and export services", "source": "Directive 2026-12-13", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "catalog",
+      "name": "Product catalog",
+      "criteria": [
+        { "id": "cat-1", "text": "Product schema with GTIN check digits, per-claim sources and verification levels", "source": "ROADMAP F1", "status": "met", "evidence": ["packages/catalog/test/product-identity.test.ts", "packages/catalog/test/units-source.test.ts"] },
+        { "id": "cat-2", "text": "Products merge only on GTIN or manufacturer + model", "source": "ADR 0017", "status": "met", "evidence": ["packages/catalog/test/product-identity.test.ts"] },
+        { "id": "cat-3", "text": "Real records from authorised public sources, mapped verbatim", "source": "S1; C1", "status": "partial", "evidence": ["packages/catalog/test/acceptance-sourced.test.ts"], "note": "7 ENERGY STAR records in test snapshots; no stored catalog yet" },
+        { "id": "cat-4", "text": "Search, filtering and comparison", "source": "C1", "status": "partial", "evidence": ["packages/catalog/test/compare-search-csv.test.ts"], "note": "Domain logic; no catalog UI or database search yet" },
+        { "id": "cat-5", "text": "Stored catalog with UPC/GTIN, model number and SKU lookup", "source": "Directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "cat-6", "text": "CSV/spreadsheet catalog import with per-row errors", "source": "S4; C1", "status": "partial", "evidence": ["packages/catalog/test/compare-search-csv.test.ts"], "note": "Parser and mapping; no import service" },
+        { "id": "cat-7", "text": "Manufacturer specification documents attached to products", "source": "C1", "status": "open", "evidence": [] },
+        { "id": "cat-8", "text": "AI-suggested data never shown as verified", "source": "ADR 0019; C1 acceptance", "status": "met", "evidence": ["packages/catalog/test/units-source.test.ts"] }
+      ]
+    },
+    {
+      "id": "suppliers",
+      "name": "Supplier integrations",
+      "criteria": [
+        { "id": "sup-1", "text": "Source research: which suppliers need accounts, agreements, credentials or manual imports", "source": "Directive 2026-12-13", "status": "met", "evidence": ["docs/design/SUPPLIER-SOURCES.md"] },
+        { "id": "sup-2", "text": "Integration framework: adapters with configuration, enable/disable and contract tests", "source": "ROADMAP P1", "status": "open", "evidence": [] },
+        { "id": "sup-3", "text": "Integration management screen: status, last sync, product count, pricing coverage, errors", "source": "Directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "sup-4", "text": "Manual quotes and price-file imports", "source": "S4; ROADMAP P1", "status": "open", "evidence": [] },
+        { "id": "sup-5", "text": "Scheduled refresh only where authorised", "source": "S4", "status": "open", "evidence": [] },
+        { "id": "sup-6", "text": "ZIP-specific pricing and multi-supplier comparison", "source": "S4; ROADMAP P1", "status": "partial", "evidence": ["packages/catalog/test/compare-search-csv.test.ts"], "note": "Comparison logic only" }
+      ]
+    },
+    {
+      "id": "takeoff",
+      "name": "Material takeoffs",
+      "criteria": [
+        { "id": "to-1", "text": "Quantities update incrementally after every design change (incremental = full)", "source": "S9 test 3", "status": "partial", "evidence": ["packages/engine/test/engine.test.ts"], "note": "Count-level quantities only" },
+        { "id": "to-2", "text": "Purchase quantities: waste, sell units, package rounding, minimums", "source": "ROADMAP F1", "status": "met", "evidence": ["packages/catalog/test/price-purchase.test.ts"] },
+        { "id": "to-3", "text": "Assembly library and QuantityRecord with formula, sources and confidence", "source": "ROADMAP T1", "status": "open", "evidence": [] },
+        { "id": "to-4", "text": "≥ 25 hand-checked golden takeoff fixtures", "source": "ROADMAP T1 acceptance", "status": "open", "evidence": [] },
+        { "id": "to-5", "text": "Substitutions recalculate quantities", "source": "S9 test 5", "status": "open", "evidence": [] },
+        { "id": "to-6", "text": "Installation supplies, fasteners, adhesives and consumables", "source": "Directive 2026-12-12", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "cost",
+      "name": "Cost estimation",
+      "criteria": [
+        { "id": "cost-1", "text": "Prices only with basis, date and source; otherwise \"No price\"", "source": "S9 test 9; ADR 0016", "status": "partial", "evidence": ["packages/catalog/test/price-purchase.test.ts", "tests/e2e/products.spec.ts"], "note": "Enforced in domain and schedule; no priced UI yet" },
+        { "id": "cost-2", "text": "Delivery and tax included with explicit gaps", "source": "S9 test 6", "status": "partial", "evidence": ["packages/catalog/test/price-purchase.test.ts"], "note": "Domain logic only" },
+        { "id": "cost-3", "text": "Supplier prices update estimates", "source": "S9 test 4", "status": "open", "evidence": [] },
+        { "id": "cost-4", "text": "Project estimate with labour, contractors, engineering, permits, crane, contingency", "source": "ROADMAP P2", "status": "open", "evidence": [] },
+        { "id": "cost-5", "text": "Alternative design and cost scenarios", "source": "ROADMAP P2", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "codes",
+      "name": "Building code screening",
+      "criteria": [
+        { "id": "code-1", "text": "Rule schema with source, edition, jurisdiction, effective date; draft rules never run", "source": "BUILDING-CODES.md", "status": "open", "evidence": [] },
+        { "id": "code-2", "text": "FBC 8th/9th edition chosen by permit application date", "source": "ROADMAP R1", "status": "open", "evidence": [] },
+        { "id": "code-3", "text": "Wind, flood, egress, energy and accessibility screening (Jacksonville first)", "source": "Directive 2026-12-12", "status": "open", "evidence": [] },
+        { "id": "code-4", "text": "Permit preparation checklists", "source": "ROADMAP R1", "status": "open", "evidence": [] },
+        { "id": "code-5", "text": "Design issues highlighted in 2D and 3D", "source": "Directive 2026-12-12", "status": "partial", "evidence": ["tests/e2e/editor.spec.ts", "tests/e2e/view3d.spec.ts"], "note": "Geometric design checks highlighted; no code rules yet" }
+      ]
+    },
+    {
+      "id": "procurement",
+      "name": "Procurement",
+      "criteria": [
+        { "id": "proc-1", "text": "Single-supplier vs split basket comparison on delivered cost", "source": "ROADMAP P2", "status": "partial", "evidence": ["packages/catalog/test/compare-search-csv.test.ts"], "note": "Domain logic only" },
+        { "id": "proc-2", "text": "Shopping lists grouped by supplier and construction phase", "source": "S9 test 7", "status": "open", "evidence": [] },
+        { "id": "proc-3", "text": "Purchase orders, receipts and actual expenses (append-only ledger)", "source": "ROADMAP P2", "status": "open", "evidence": [] },
+        { "id": "proc-4", "text": "Budget versus actual reporting", "source": "ROADMAP P2", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "schedule",
+      "name": "Construction scheduling",
+      "criteria": [
+        { "id": "sch-1", "text": "Construction phases, sequencing and timelines", "source": "ROADMAP M1", "status": "open", "evidence": [] },
+        { "id": "sch-2", "text": "Delivery coordination and inspections", "source": "ROADMAP M1", "status": "open", "evidence": [] },
+        { "id": "sch-3", "text": "Change orders from design differences", "source": "ROADMAP M1", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "reporting",
+      "name": "Reporting and exports",
+      "criteria": [
+        { "id": "rep-1", "text": "Vector plan sheets to standard scales (SVG and PDF)", "source": "Phase 2 follow-up; ROADMAP D1", "status": "met", "evidence": ["packages/render2d/test/drawing.test.ts", "tests/e2e/architecture.spec.ts"] },
+        { "id": "rep-2", "text": "PNG export and PDF drawing set with attribution and disclaimers", "source": "Phase 2", "status": "met", "evidence": ["tests/e2e/editor.spec.ts"] },
+        { "id": "rep-3", "text": "Elevation and section drawings", "source": "Phase 3 remaining", "status": "open", "evidence": [] },
+        { "id": "rep-4", "text": "Exports keep product, quantity and pricing details (CSV, XLSX, PDF)", "source": "S9 test 10", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "security",
+      "name": "Security",
+      "criteria": [
+        { "id": "sec-1", "text": "No raw HTML; malicious design files cannot run script", "source": "SECURITY.md", "status": "met", "evidence": ["tests/e2e/editor.spec.ts", "packages/model/test/html.test.ts"] },
+        { "id": "sec-2", "text": "Content Security Policy; no external requests", "source": "SECURITY.md", "status": "met", "evidence": ["tests/e2e/editor.spec.ts"] },
+        { "id": "sec-3", "text": "Only built files are served; databases, credentials and backups outside the web root", "source": "Directive 2026-12-13", "status": "open", "evidence": [] },
+        { "id": "sec-4", "text": "Password hashing, sessions, rate limiting (OWASP ASVS L2 auth items)", "source": "ROADMAP F2 acceptance", "status": "open", "evidence": [] },
+        { "id": "sec-5", "text": "Supplier credentials encrypted at rest", "source": "Directive 2026-12-13", "status": "open", "evidence": [] }
+      ]
+    },
+    {
+      "id": "qa",
+      "name": "Testing and quality assurance",
+      "criteria": [
+        { "id": "qa-1", "text": "Unit coverage ≥ 90% lines / 85% branches", "source": "TESTING.md", "status": "met", "evidence": ["vitest.config.mts"] },
+        { "id": "qa-2", "text": "Property tests ≥ 10,000 cases for geometry and undo", "source": "ROADMAP Phase 2", "status": "met", "evidence": ["packages/geometry/test/geometry.test.ts", "packages/editor-core/test/editor.test.ts"] },
+        { "id": "qa-3", "text": "E2E for every major feature, offline", "source": "Owner Phase 2 requirement 9", "status": "met", "evidence": ["tests/e2e/editor.spec.ts", "tests/e2e/view3d.spec.ts"] },
+        { "id": "qa-4", "text": "Performance suite at 16, 32, 48 and 100+ containers with budgets", "source": "Owner Phase 2 report", "status": "met", "evidence": ["tests/e2e/perf.spec.ts"] },
+        { "id": "qa-5", "text": "Classic studio audit never regresses", "source": "CLAUDE.md", "status": "met", "evidence": ["tests/audit/audit.js"] },
+        { "id": "qa-6", "text": "Cross-browser E2E (Firefox, WebKit)", "source": "Phase 2 follow-up", "status": "partial", "evidence": ["playwright.config.ts"], "note": "Configured; WebKit cannot launch on the dev host" },
+        { "id": "qa-7", "text": "Backend integration tests against PostgreSQL", "source": "ROADMAP F2", "status": "open", "evidence": [] }
+      ]
+    }
+  ],
+  "limitations": [
+    "3D geometry is plain boxes: no corrugation, door leaves or glazing; flat colours.",
+    "Openings are not cut into walls in 3D.",
+    "No elevations, sections or DXF export.",
+    "Level heights follow the tallest container below; no custom floor-to-floor heights.",
+    "Rooms ignore diagonal walls; net areas use typical, unverified container interior sizes.",
+    "The structural overlay is geometric screening only, not engineering.",
+    "Panels are fixed; they cannot be moved or resized.",
+    "No server yet: projects live in this browser only (save to file for backups).",
+    "No product catalog or supplier prices yet; product data is entered from data sheets and shows \"No price\".",
+    "No building code rules yet. Nothing in Contain3r is a permit approval or an engineering approval."
+  ]
+}

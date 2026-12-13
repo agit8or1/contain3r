@@ -47,6 +47,21 @@ npm run ci               # everything, as in CI
 Commit the rebuilt bundles along with any change to `packages/*` or `apps/web`.
 `npm run check:bundle` and `npm run check:web` fail if they are stale (both builds are deterministic).
 
+### Versions, deployment and development status (ADR 0020)
+
+- The version is in `release.json` (and `package.json`): `0.4.0-dev` = development channel.
+  The status bar shows `Contain3r v0.4.0-dev | Build N | <commit>`; click it for About,
+  What's new, Development status, Known limitations and Updates.
+- Deploy with `npm run deploy` (needs a clean tree; `-- --allow-dirty` marks the build `+`).
+  It builds, copies only served files (or, while nginx still serves the repository, writes only
+  `apps/web/dist/version.json`), checks the result over HTTP and then records the next build
+  number in `~/contain3r-data/deploy-state.json`. Config: `~/contain3r-data/deploy.json`.
+- `npm run status` prints the development status computed from
+  `docs/status/acceptance.json`. Change a criterion's status only in the same commit as the
+  test or document that proves it, and list that file as evidence.
+- After editing `release.json`, `docs/status/acceptance.json` or `docs/CHANGELOG.md`, run
+  `npm run build:web` (they are bundled for the About dialog).
+
 ### Run the audit harness
 
 See [TESTING.md §1](TESTING.md#running-the-audit-harness).
