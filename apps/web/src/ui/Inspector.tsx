@@ -20,7 +20,10 @@ import {
   type Side,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, openingHost, supportCheck, wallLength } from '@contain3r/geometry';
-import { expandGroups, moveEntities, moveToLevel, setProps, setUnits } from '@contain3r/editor-core';
+import { clearProductSelection, expandGroups, moveEntities, moveToLevel, selectProduct, setProps, setUnits } from '@contain3r/editor-core';
+import { selectionStatuses } from '@contain3r/engine';
+import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
+import { newId } from '@contain3r/model/v4';
 import {
   alignSelection,
   combineSelection,
@@ -305,6 +308,116 @@ function ContainerProps({ c, doc }: { c: ContainerEntity; doc: Design }) {
   );
 }
 
+/**
+ * Product chosen for an opening (C2). With no supplier or catalog server connected, products are
+ * entered from the manufacturer's data sheet: saved as user-entered data with that document as
+ * the source. Never resizes the opening: the fit check reports mismatches and the user decides.
+ */
+function ProductSection({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc: Design }) {
+  const ed = useEditor();
+  const kind = OPENING_DEFS[e.type].kind;
+  const sel = Object.values(doc.selections ?? {}).find((x) => x.entityId === e.id);
+  const status = sel ? selectionStatuses({ ...doc, selections: { [sel.id]: sel } })[0] : undefined;
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ category: '', manufacturer: '', model: '', name: '', source: '', w: '', h: '' });
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    setOpen(false);
+    setErr('');
+  }, [e.id]);
+  const cats = categoryPaths().filter((c) => c.startsWith(kind === 'door' ? 'doors/' : 'windows/'));
+  const bare = doc.units === 'metric' ? 'mm' : 'in';
+  const save = () => {
+    const w = f.w.trim() ? parseLength(f.w, bare) : null;
+    const h = f.h.trim() ? parseLength(f.h, bare) : null;
+    if (!f.manufacturer.trim() || !f.name.trim() || !f.source.trim()) return setErr('Manufacturer, product name and source document are required.');
+    if ((f.w.trim() && !w) || (f.h.trim() && !h) || (!w !== !h)) return setErr('Enter both rough-opening sizes as printed, or leave both empty.');
+    const r = ed.run(
+      selectProduct(e.id, {
+        productId: `user-${newId()}`,
+        category: f.category || cats[0]!,
+        manufacturer: f.manufacturer.trim(),
+        ...(f.model.trim() ? { model: f.model.trim() } : {}),
+        name: f.name.trim(),
+        level: 'user',
+        source: f.source.trim(),
+        ...(w && h ? { roughOpening: { widthMm: w, heightMm: h, source: f.source.trim() } } : {}),
+      }),
+    );
+    if (!r.ok) return setErr(r.error ?? 'Could not save the product.');
+    setOpen(false);
+    setErr('');
+    setF({ category: '', manufacturer: '', model: '', name: '', source: '', w: '', h: '' });
+  };
+  const input = (k: keyof typeof f, label: string, placeholder = '') => (
+    <div className="field">
+      <label htmlFor={`prod-${k}`}>{label}</label>
+      <input id={`prod-${k}`} value={f[k]} placeholder={placeholder} onChange={(ev) => setF({ ...f, [k]: ev.target.value })} onKeyDown={(ev) => ev.stopPropagation()} />
+    </div>
+  );
+  return (
+    <div className="section" id="product-section">
+      <h2>Product</h2>
+      {sel ? (
+        <>
+          <div className="kv">
+            <span>Selected</span>
+            <b id="prod-selected">
+              {sel.product.manufacturer} {sel.product.model ?? ''} — {sel.product.name}
+            </b>
+          </div>
+          <div className="kv">
+            <span>Data</span>
+            <b>{LEVEL_LABEL[sel.product.level]}</b>
+          </div>
+          <p className="fine">Source: {sel.product.source}</p>
+          {sel.substitutionOf && <p className="fine">Replaces product {sel.substitutionOf} (approved substitution).</p>}
+          {status?.state === 'checked' && (
+            <div id="prod-fit" className={`note ${status.fit.status === 'fits' ? '' : status.fit.status === 'too-large' ? 'bad' : 'warn'}`}>
+              {status.fit.status === 'fits' ? 'Fits the opening: ' : 'Check fit: '}
+              {status.fit.message}. Nothing is resized automatically.
+            </div>
+          )}
+          <div className="kv">
+            <span>Price</span>
+            <b id="prod-price">No price</b>
+          </div>
+          <button type="button" className="btn small" id="prod-remove" onClick={() => ed.run(clearProductSelection(sel.id))}>
+            Remove product
+          </button>
+        </>
+      ) : !open ? (
+        <>
+          <p className="fine" id="prod-none">No product selected.</p>
+          <button type="button" className="btn small" id="prod-enter" onClick={() => setOpen(true)}>
+            Enter product from data sheet…
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="fine">Type the values exactly as printed in the manufacturer&apos;s data sheet or approval document. They are saved as user-entered data, not verified.</p>
+          <Select id="prod-category" label="Category" value={f.category || cats[0]!} options={cats.map((c) => [c, c.split('/')[1]!.replace(/-/g, ' ')] as [string, string])} onChange={(v) => setF({ ...f, category: v })} />
+          {input('manufacturer', 'Manufacturer')}
+          {input('model', 'Model number')}
+          {input('name', 'Product name')}
+          {input('source', 'Source document', 'e.g. data sheet title, page, or URL')}
+          {input('w', `Rough opening width (${bare})`, doc.units === 'metric' ? '1842' : '72 1/2')}
+          {input('h', `Rough opening height (${bare})`, doc.units === 'metric' ? '2045' : '80 1/2')}
+          {err && <div className="note bad" id="prod-error">{err}</div>}
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className="btn small primary" id="prod-save" onClick={save}>
+              Save product
+            </button>
+            <button type="button" className="btn small" onClick={() => (setOpen(false), setErr(''))}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc: Design }) {
   const ed = useEditor();
   const u = doc.units;
@@ -524,6 +637,7 @@ export function PropertiesPanel() {
     <div id="props-pane">
       {e.kind === 'container' && <ContainerProps c={e} doc={doc} />}
       {e.kind === 'opening' && <OpeningProps e={e} doc={doc} />}
+      {e.kind === 'opening' && <ProductSection e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
       <Actions ids={ids} doc={doc} />

@@ -40,6 +40,29 @@ const base = { id, levelId: id, groupId: z.optional(id), locked: z.optional(z.bo
 
 const range = (r: readonly [number, number]) => z.number().check(z.gte(r[0]), z.lte(r[1]));
 
+const text = (max: number) => z.string().check(z.minLength(1), z.maxLength(max));
+const dims = z.optional(z.object({ widthMm: size, heightMm: size, source: text(500) }));
+const selectionSchema = z.object({
+  id,
+  entityId: id,
+  slot: z.literal('main'),
+  product: z.object({
+    productId: text(64),
+    category: text(64),
+    manufacturer: text(200),
+    model: z.optional(text(120)),
+    name: text(300),
+    level: z.enum(['verified-manufacturer', 'verified-supplier', 'imported', 'user', 'ai-suggested', 'unverified']),
+    source: text(500),
+    roughOpening: dims,
+    unitSize: dims,
+    synthetic: z.optional(z.literal(true)),
+  }),
+  offerId: z.optional(text(64)),
+  selectedAt: text(40),
+  substitutionOf: z.optional(text(64)),
+});
+
 const SCHEMAS = {
   container: z.object({
     ...base,
@@ -311,6 +334,33 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // product selections (C2): invalid ones are dropped with a warning; orphans (entity gone) are kept
+  let selections: Design['selections'];
+  if (root.selections && typeof root.selections === 'object') {
+    selections = {};
+    const seen = new Set<string>();
+    for (const [k, v] of Object.entries(root.selections as Record<string, unknown>).slice(0, V4_LIMITS.maxEntities)) {
+      const path = `selections.${k}`;
+      const p = selectionSchema.safeParse(v);
+      if (!p.success) {
+        warn(path, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+        continue;
+      }
+      if (p.data.id !== k) {
+        warn(path, 'removed: id does not match its key');
+        continue;
+      }
+      const slotKey = `${p.data.entityId}/${p.data.slot}`;
+      if (seen.has(slotKey)) {
+        warn(path, 'removed: a product is already selected for this item');
+        continue;
+      }
+      seen.add(slotKey);
+      if (!entities[p.data.entityId]) warn(path, 'kept: the item it was selected for no longer exists (orphaned)');
+      selections[k] = p.data as NonNullable<Design['selections']>[string];
+    }
+  }
+
   const prov = root.provenance && typeof root.provenance === 'object' ? (root.provenance as Record<string, unknown>) : null;
   const design: Design = {
     schema: SCHEMA_ID,
@@ -325,6 +375,7 @@ export function validateDesign(input: unknown): ValidateResult {
     spaces,
     allowances,
   };
+  if (selections && Object.keys(selections).length) design.selections = selections;
   if (prov) {
     design.provenance = {};
     if (typeof prov.importedFrom === 'string') design.provenance.importedFrom = prov.importedFrom.slice(0, 120);

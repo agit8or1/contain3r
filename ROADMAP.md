@@ -138,7 +138,7 @@ FL Product Approval and NOA entry with second-person verification.
 with source links; AI-suggested data never shows as verified (test); stale and discontinued
 flags appear.
 
-### C2 — Product-to-design integration · 4–6 weeks
+### C2 — Product-to-design integration · 4–6 weeks · **first slice built 2026-12-13**
 [S2, S3; D1 components]
 
 Select a real product for windows and doors (then fixtures, appliances, cabinets, HVAC, lights
@@ -147,6 +147,16 @@ window/door schedules; alternatives (exact, equivalent, approximate, ineligible)
 the selection drives quantities, shopping list and budget.
 
 **Acceptance:** S9 tests 1, 2, 5 (selection, dimension match, substitution recalculates).
+
+**First slice (2026-12-13):**
+- Selections in the design file, keyed by stable entity id, with a product snapshot.
+- Select, replace and clear commands, all undoable; replacement is explicit.
+- Live fit re-check and warnings; orphaned selections.
+- Door and window schedule.
+- "Enter product from data sheet" in the editor (user-entered level).
+
+Covered by the unit and browser tests. Remaining: catalog picker (needs C1 service), alternatives
+UI with approval, product-driven quantities (T1).
 
 **Acceptance (2026-12-13 detail):**
 - A selection on an opening survives move, resize, undo/redo and save/open.

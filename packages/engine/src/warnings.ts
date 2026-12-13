@@ -4,9 +4,10 @@
  */
 import { TOUCH_TOL, brokenJoins, collisions, openingHost, openingPlacement, supportCheck, type SpatialIndex } from '@contain3r/geometry';
 import { OPENING_DEFS, containerLabel, type Design } from '@contain3r/model/v4';
+import { selectionStatuses } from './products.js';
 
 export interface DesignWarning {
-  code: 'overlap' | 'unsupported' | 'bearing' | 'join-broken' | 'wall-removal' | 'opening-blocked';
+  code: 'overlap' | 'unsupported' | 'bearing' | 'join-broken' | 'wall-removal' | 'opening-blocked' | 'product-fit' | 'product-orphaned';
   severity: 'error' | 'warning' | 'info';
   levelId: string;
   ids: string[];
@@ -65,6 +66,26 @@ function blockedOpenings(d: Design, index: SpatialIndex, name: (id: string) => s
       out.push({ code: 'opening-blocked', severity: 'warning', levelId: o.levelId, ids: [id, host.id, it.id], message: `A ${OPENING_DEFS[o.type].kind} on ${name(host.id)} (${lvlName.get(o.levelId)}) faces ${name(it.id)}, which touches that wall. Move the opening or the container.`, engineering: false });
       break;
     }
+  }
+  for (const st of selectionStatuses(d)) {
+    const p = st.selection.product;
+    const what = `${p.manufacturer} ${p.model ?? p.name}`;
+    if (st.state === 'orphaned') {
+      out.push({ code: 'product-orphaned', severity: 'warning', levelId: '', ids: [st.selection.id], message: `${what} was selected for an item that no longer exists. Remove the selection or select it for another item.`, engineering: false });
+      continue;
+    }
+    if (st.fit.status === 'fits') continue;
+    const e = d.entities[st.selection.entityId]!;
+    const label = e.kind === 'opening' ? OPENING_DEFS[e.type].label : 'item';
+    const choices = st.fit.options.map((o) => ({ 'choose-another-product': 'choose another product', 'change-opening-size': 'change the opening size', 'accept-with-filler': 'accept with filler framing' })[o]).join(', or ');
+    out.push({
+      code: 'product-fit',
+      severity: st.fit.status === 'too-large' ? 'error' : st.fit.status === 'unknown' ? 'info' : 'warning',
+      levelId: e.levelId,
+      ids: [e.id],
+      message: `${label}: ${what} — ${st.fit.message}.${choices ? ` You can ${choices}.` : ''} Nothing has been resized.`,
+      engineering: false,
+    });
   }
   return out;
 }

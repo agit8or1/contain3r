@@ -2,6 +2,31 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [C2, first slice] Product-to-design — 2026-12-13 (local)
+
+### Added
+- Design files (model v4) can carry **product selections**. Each is keyed by the opening's
+  stable id and holds a snapshot of the product (manufacturer, model, name, data level, source,
+  and rough-opening or unit size with its source), so the file opens offline. Invalid or
+  duplicate selections are dropped on open with a warning. A selection whose opening was deleted
+  is kept and warned about (orphaned).
+- Undoable commands `selectProduct`, `replaceProduct` and `clearProductSelection`. A second
+  selection is refused: replacement is an explicit command that records `substitutionOf`.
+  Selections never change geometry.
+- Engine: `selectionStatuses` re-checks fit against the opening as it is now, on every change.
+  Design checks `product-fit` (with the user's choices, "Nothing has been resized") and
+  `product-orphaned`. `openingSchedule` gives D-/W- marks, product, source, level, fit, and price
+  `null` ("No price").
+- Editor: a Product section in door and window properties ("Enter product from data sheet…").
+  Values are typed as printed and saved as user-entered data with the document as source, with
+  the fit result and "No price". A door and window schedule appears in Quantities.
+- Tests: 7 unit tests (`packages/editor-core/test/products.test.ts`) and 1 browser test
+  (`tests/e2e/products.spec.ts`).
+
+### Not yet
+- Choosing from catalog records in the editor (needs the catalog service, F2/C1), alternatives
+  UI, and quantities driven by the selected product (T1).
+
 ## [Platform foundation] Product intelligence restatement — 2026-12-13 (local)
 
 ### Added

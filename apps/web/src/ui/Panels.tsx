@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ALLOWANCE_DISCLAIMER, SPACE_USES, formatArea, formatLength, type SpaceUse } from '@contain3r/model/v4';
 import { addLevel, deleteLevel, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
+import { openingSchedule } from '@contain3r/engine';
 import { focusItem } from '../actions';
 import { money } from '../export';
 import { Icon } from './Icons';
@@ -210,6 +211,7 @@ export function QuantitiesPanel() {
           material takeoff arrives in Phase 5.
         </p>
       </div>
+      <ScheduleSection />
       <div className="section">
         <h2>Placeholder allowances</h2>
         <div className="note warn" id="allowance-notice">
@@ -270,6 +272,64 @@ export function ChecksPanel() {
         ))}
       </ul>
       <p className="fine">Geometric screening only — not a structural analysis, code review or permit approval.</p>
+    </div>
+  );
+}
+
+const SCHEDULE_ROWS = 200;
+const FIT_LABEL = { fits: 'fits', 'opening-larger': 'opening larger', 'too-large': 'too large', unknown: 'size unknown' } as const;
+
+/** Door and window schedule (C2): each opening, its selected product with source, fit and price. */
+function ScheduleSection() {
+  const ed = useEditor();
+  const plan = usePlan();
+  const s = useStore();
+  const rows = useMemo(() => openingSchedule(s.doc), [s.doc]);
+  const units = s.doc.units;
+  const chosen = rows.filter((r) => r.product).length;
+  return (
+    <div className="section" id="schedule-pane">
+      <h2>Door and window schedule</h2>
+      <p className="fine">
+        {rows.length} openings, {chosen} with a product. Products come from the data sheet entered for each opening; prices appear only when a dated supplier price exists.
+      </p>
+      <table className="qty" id="schedule-table">
+        <thead>
+          <tr>
+            <th>Mark</th>
+            <th>Opening</th>
+            <th>Product</th>
+            <th>Price</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, SCHEDULE_ROWS).map((r) => (
+            <tr key={r.entityId} data-entity={r.entityId} onClick={() => focusItem(ed, plan.current, [r.entityId])} style={{ cursor: 'pointer' }}>
+              <td>{r.mark}</td>
+              <td>
+                {r.typeLabel}
+                <div className="fine">
+                  {formatLength(r.widthMm, units)} × {formatLength(r.heightMm, units)} · {r.levelName}
+                </div>
+              </td>
+              <td>
+                {r.product ? (
+                  <>
+                    {r.product.manufacturer} {r.product.model ?? ''}
+                    <div className="fine">
+                      {r.product.level === 'user' ? 'user-entered' : r.product.level} · {r.fit ? FIT_LABEL[r.fit] : ''}
+                    </div>
+                  </>
+                ) : (
+                  <span className="fine">none selected</span>
+                )}
+              </td>
+              <td className="fine">{r.product ? 'No price' : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > SCHEDULE_ROWS && <p className="fine">Showing the first {SCHEDULE_ROWS} of {rows.length}. Click a row to select the opening.</p>}
     </div>
   );
 }

@@ -197,6 +197,14 @@ Selecting a product never changes the geometry. The design stays as drawn.
 - A substitution is a new selection with `substitutionOf` set, created only by an explicit,
   undoable user action after the alternatives check.
 
+**As built (C2 first slice):**
+- Selections live in the design file as `Design.selections` (model v4).
+- Each `product` is a `ProductRef` snapshot: id, category, manufacturer, model, name, level,
+  source, and `roughOpening` / `unitSize` with their sources. This lets files open offline.
+- The catalog stays the authority. When the server exists (F2), a snapshot that no longer
+  matches the catalog record will be flagged for review, never updated silently.
+- Orphaned state is derived (entity missing), not stored.
+
 ### 2b.4 Assembly bindings
 
 `AssemblyBinding { scenarioId, entityId, facet, assemblyId, assemblyVersion }`: which build-up

@@ -146,6 +146,38 @@ export interface SpaceTag {
   name?: string;
 }
 
+/**
+ * A snapshot of the catalog product chosen for a component, carried in the design file so the
+ * file opens and validates offline (C2, DATA-MODELS §2b.1). Only sourced values are copied; the
+ * catalog stays the authority. Dimensions are what the fit check uses.
+ */
+export interface ProductRef {
+  productId: string;
+  category: string;
+  manufacturer: string;
+  model?: string;
+  name: string;
+  /** verification level of the catalog record when selected (ADR 0019) */
+  level: 'verified-manufacturer' | 'verified-supplier' | 'imported' | 'user' | 'ai-suggested' | 'unverified';
+  /** human-readable source of the record, e.g. "ENERGY STAR … pd_id 2407504" */
+  source: string;
+  roughOpening?: { widthMm: number; heightMm: number; source: string };
+  unitSize?: { widthMm: number; heightMm: number; source: string };
+  synthetic?: true;
+}
+
+/** A product chosen for a design entity. Never changes the geometry. Keyed by stable entity id. */
+export interface ProductSelection {
+  id: string;
+  entityId: string;
+  slot: 'main';
+  product: ProductRef;
+  offerId?: string;
+  selectedAt: string;
+  /** set only by an explicit, user-approved replacement (S3) */
+  substitutionOf?: string;
+}
+
 export interface Design {
   schema: typeof SCHEMA_ID;
   schemaVersion: typeof SCHEMA_VERSION;
@@ -163,6 +195,8 @@ export interface Design {
   spaces: Record<string, SpaceTag>;
   /** Unsourced placeholder allowances (ADR 0002) — never estimates. */
   allowances: AllowanceTable;
+  /** Products chosen for components (C2). A selection whose entity was deleted is kept (orphaned). */
+  selections?: Record<string, ProductSelection>;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }

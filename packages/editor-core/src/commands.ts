@@ -24,6 +24,8 @@ import {
   type FurnitureType,
   type OpeningType,
   type OutdoorType,
+  type ProductRef,
+  type ProductSelection,
   type Rotation,
   type Side,
   type SpaceTag,
@@ -676,4 +678,65 @@ export function renameDesign(name: string): Mutation {
 
 export function setUnits(units: 'imperial' | 'metric'): Mutation {
   return { label: 'Change units', recipe: (d) => void (d.units = units) };
+}
+
+/* ------------------------------------------------------------------ product selection (C2) */
+
+const PRODUCT_KINDS = new Set<Entity['kind']>(['opening']);
+
+function checkRef(p: ProductRef) {
+  for (const dims of [p.roughOpening, p.unitSize])
+    if (dims && !(dims.widthMm > 0 && dims.heightMm > 0 && dims.widthMm <= V4_LIMITS.maxSizeMm && dims.heightMm <= V4_LIMITS.maxSizeMm))
+      throw new CommandError('product dimensions are out of range');
+  if (!p.productId || !p.name || !p.source) throw new CommandError('product record is incomplete');
+}
+
+const selectionFor = (d: D | Design, entityId: string) => Object.values(d.selections ?? {}).find((s) => s.entityId === entityId && s.slot === 'main');
+
+/**
+ * Choose a catalog product for an item. Never changes the geometry: a size mismatch is reported
+ * by the fit check, and the user decides. Refuses if a product is already selected — replacing
+ * is a separate, explicit command (S3).
+ */
+export function selectProduct(entityId: string, product: ProductRef, opts: { offerId?: string; at?: Date; id?: string } = {}): Mutation {
+  return {
+    label: 'Select product',
+    recipe: (d) => {
+      const e = get(d, entityId);
+      if (!PRODUCT_KINDS.has(e.kind)) throw new CommandError('products can be selected for doors and windows only (for now)');
+      checkRef(product);
+      if (selectionFor(d, entityId)) throw new CommandError('a product is already selected: use Replace product');
+      const sel: ProductSelection = { id: opts.id ?? newId(), entityId, slot: 'main', product: { ...product }, selectedAt: (opts.at ?? new Date()).toISOString(), ...(opts.offerId ? { offerId: opts.offerId } : {}) };
+      (d.selections ??= {})[sel.id] = sel;
+    },
+  };
+}
+
+/** Replace the selected product after the user approved an alternative. Records what it replaced. */
+export function replaceProduct(selectionId: string, product: ProductRef, opts: { offerId?: string; at?: Date } = {}): Mutation {
+  return {
+    label: 'Replace product',
+    recipe: (d) => {
+      const sel = d.selections?.[selectionId];
+      if (!sel) throw new CommandError('selection does not exist');
+      checkRef(product);
+      if (sel.product.productId === product.productId) throw new CommandError('that product is already selected');
+      sel.substitutionOf = sel.product.productId;
+      sel.product = { ...product };
+      sel.selectedAt = (opts.at ?? new Date()).toISOString();
+      if (opts.offerId) sel.offerId = opts.offerId;
+      else delete sel.offerId;
+    },
+  };
+}
+
+export function clearProductSelection(selectionId: string): Mutation {
+  return {
+    label: 'Remove product',
+    recipe: (d) => {
+      if (!d.selections?.[selectionId]) throw new CommandError('selection does not exist');
+      delete d.selections[selectionId];
+      if (!Object.keys(d.selections).length) delete d.selections;
+    },
+  };
 }

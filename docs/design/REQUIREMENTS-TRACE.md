@@ -24,9 +24,9 @@ Column meanings:
 
 | Requirement | Exists | Built | Phase | Dependencies |
 |---|---|---|---|---|
-| Select an actual product for a component (window, door …) | Openings with type, size and sill; wall-hosted (ADR 0014) | — | **C2** (next) | none for local-first |
-| Validate product dimensions against the opening; never silently resize | — | `checkFit` (rough opening, unit size, tolerance, choices) | C2 UI and warning | — |
-| Schedules (door, window, fixture, appliance) auto-populate | Takeoff v1 counts openings by type | — | C2 | — |
+| Select an actual product for a component (window, door …) | Openings with type, size and sill; wall-hosted (ADR 0014) | **C2 first slice**: selections in the design file, commands, editor entry from data sheet | C2: catalog picker | C1 service (F2) |
+| Validate product dimensions against the opening; never silently resize | — | `checkFit`; live re-check on every change; `product-fit` warning with choices; editor shows the fit | — | — |
+| Schedules (door, window, fixture, appliance) auto-populate | Takeoff v1 counts openings by type | Door and window schedule (`openingSchedule`, Quantities panel) | C2/T1: fixtures and appliances; exports | — |
 | Framing and installation quantities from the selected product | Takeoff v1 (allowance-labelled) | Purchase maths | T1 | C2 |
 | Shopping list and budget update | — | Purchase and order totals | P2 | T1, P1 |
 
