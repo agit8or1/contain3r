@@ -2,6 +2,42 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [0.5.0-dev] Installer review and corrections — 2026-12-13 (local)
+
+Pre-installation review of `deploy/install-root.sh`. The script was rewritten; it has not been
+run as root yet.
+
+### Fixed
+- **Privilege-escalation risk:** root wrote and `chown`ed files in the app account's home, which
+  a planted symlink could redirect. These writes now run as the app account.
+- **Database password on command lines:** it was visible to all users in `ps`. Now none.
+- **Wrong home directory:** `runuser` kept HOME=/root, so the API CLI would have used
+  `/root/contain3r-data`.
+- **Database move:**
+  - It could be skipped silently: no dump was made if the development cluster happened to be
+    stopped.
+  - The restore was never compared with the source.
+  - A failure after `apt install` made re-runs skip the move for good.
+  - The new cluster would have been SQL_ASCII (root's LANG=C), or on port 5433 if 5432 was busy.
+- **Development cluster still startable:** the API unit still pulled it in through `Wants=`.
+  Masking cannot work for a unit file in the same directory, so the unit is renamed instead.
+- **Pipelines:** `grep -q` under pipefail could turn true checks false (SIGPIPE).
+- **PATH:** missing `/usr/sbin` (runuser) when root logs in without sudo.
+- **nginx:** security headers were lost in some locations; directories without an index
+  returned 403.
+- **API config:** `pgLibPath: null` in api.json fell back to the extracted libraries.
+
+### Added
+- `--preflight` (no root, no changes).
+- Account detection that also works for direct root login (`pct enter`).
+- Move sequence: restore-tested backup, restore as the app role, then the new `server.mjs
+  check-db` comparison, then a restore test with the system binaries. Only then does the API
+  switch over.
+- Automatic recovery of the development database on failure; log and file copies under
+  `/var/log` and `/var/backups/contain3r`; `deploy/ROLLBACK.md`.
+- Exponential restart backoff for the API.
+- Tests: `apps/api/test/db-move.test.ts` (move rehearsal) and `apps/api/test/config.test.ts`.
+
 ## [0.5.0-dev] Backend and database foundation (F2) — 2026-12-13 (local)
 
 Checkpoint `checkpoint/pre-backend-20261213`. Decisions: ADR 0018 accepted (TypeScript on Node,

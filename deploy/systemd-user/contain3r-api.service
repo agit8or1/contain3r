@@ -1,6 +1,8 @@
 # Contain3r API (Node). Listens on 127.0.0.1:8787; nginx proxies /api/ to it.
 [Unit]
 Description=Contain3r API
+# keep retrying at boot until PostgreSQL accepts connections
+StartLimitIntervalSec=0
 After=contain3r-pg.service
 Wants=contain3r-pg.service
 
@@ -10,7 +12,11 @@ Environment=NODE_ENV=production
 WorkingDirectory=/opt/contain3r
 ExecStart=/usr/bin/node /opt/contain3r/apps/api/dist/server.mjs serve
 Restart=on-failure
-RestartSec=3
+# back off on repeated failures: 5 s, then growing in 6 steps to at most 5 minutes between
+# attempts, so a missing database or a broken build cannot keep the CPU busy (systemd >= 254)
+RestartSec=5s
+RestartSteps=6
+RestartMaxDelaySec=5min
 # hardening that works for user services
 NoNewPrivileges=yes
 PrivateTmp=yes

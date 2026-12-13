@@ -83,9 +83,18 @@ Commit the rebuilt bundles along with any change to `packages/*` or `apps/web`.
   file. Without the database server they are skipped with a warning; set
   `CONTAIN3R_REQUIRE_DB=1` to make them fail instead. `tests/e2e/server.spec.ts` starts a real
   API on port 8790 behind the test server's `/api/` proxy.
-- **Root setup** (once, by the owner): `sudo bash deploy/install-root.sh`. It moves nginx to
-  `/srv/contain3r/www` (built files only) and proxies `/api/`. It installs the system
-  PostgreSQL 17 and migrates the data. It enables user services at boot (linger).
+- **Root setup** (once, by the owner, as root; with or without sudo):
+  `bash /opt/contain3r/deploy/install-root.sh`. Check first, without root:
+  `bash deploy/install-root.sh --preflight`. It:
+  - moves nginx to `/srv/contain3r/www` (built files only; template `deploy/nginx/contain3r.conf`)
+    and proxies `/api/`;
+  - installs the system PostgreSQL 17 and moves the data: restore-tested backup → restore →
+    `check-db` comparison → switch;
+  - makes the user services start at boot (linger).
+
+  The app account is `APP_USER`, otherwise the account that called sudo, otherwise the
+  repository's owner. Every step is safe to run again. Rollback: `deploy/ROLLBACK.md`.
+  The move is rehearsed without root by `apps/api/test/db-move.test.ts`.
 - **First administrator**: open File → Server, suppliers and catalog, and use the setup token
   from `~/contain3r-data/secrets/setup-token`.
 

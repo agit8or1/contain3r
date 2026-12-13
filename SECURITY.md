@@ -85,6 +85,17 @@ Controls in place, each covered by apps/api/test:
   listens on 127.0.0.1 only, with scram-sha-256 authentication. The application role is not a
   superuser; it has CREATEDB only for restore tests.
 
+**Installer safety (deploy/install-root.sh, reviewed 2026-12-13).**
+- Root never writes or changes ownership inside the app account's home; those writes run as
+  that account. Otherwise a planted symlink could turn a root write into a privilege escalation.
+- Passwords are never put on a command line.
+- PostgreSQL is checked to listen on localhost only, with host rules limited to
+  127.0.0.1/32 and ::1/128.
+- The site template was tested with an unprivileged nginx. Dot-paths, symlinks out of the web
+  directory, encoded traversal and source paths all return 404.
+- The API unit retries with exponential backoff (5 s up to 5 min) and runs with
+  NoNewPrivileges, so it cannot use sudo.
+
 **Open finding (high): the web server exposes the whole repository.** nginx's document root is
 `/opt/contain3r`, so `node_modules`, tests, docs and scripts are downloadable. No secrets are
 in the repository; they live in `~/contain3r-data`. Fix: `sudo bash deploy/install-root.sh`,

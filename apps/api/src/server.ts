@@ -7,13 +7,15 @@
  *   node apps/api/dist/server.mjs create-admin --email a@b --name "Name"   (password from CONTAIN3R_ADMIN_PASSWORD or stdin)
  *   node apps/api/dist/server.mjs backup [--no-verify]
  *   node apps/api/dist/server.mjs verify-backup <file name>
+ *   node apps/api/dist/server.mjs check-db <backup file name>    compare the live database with a backup's manifest
  *   node apps/api/dist/server.mjs sync <integration id>
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildApp } from './app.js';
 import { hashPassword, validatePassword } from './auth.js';
-import { createBackup, verifyBackup } from './backup.js';
+import { compareManifests, computeManifest, createBackup, verifyBackup, type Manifest } from './backup.js';
+import { readFileSync } from 'node:fs';
 import { loadConfig } from './config.js';
 import { createPool, one } from './db.js';
 import { Worker } from './jobs.js';
@@ -70,6 +72,14 @@ async function main() {
         console.log(v.ok ? 'restore test passed' : `restore test FAILED:\n  ${v.differences.join('\n  ')}`);
         if (!v.ok) process.exitCode = 1;
       }
+      return;
+    }
+    if (cmd === 'check-db') {
+      // used by deploy/install-root.sh after moving the data to another cluster
+      const meta = JSON.parse(readFileSync(join(cfg.backupsDir, `${rest[0] ?? ''}.manifest.json`), 'utf8')) as { manifest: Manifest };
+      const diff = compareManifests(meta.manifest, await computeManifest(db));
+      console.log(diff.length ? `database DIFFERS from the backup:\n  ${diff.join('\n  ')}` : 'database matches the backup');
+      if (diff.length) process.exitCode = 1;
       return;
     }
     if (cmd === 'verify-backup') {

@@ -54,7 +54,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     backupsDir: j.backupsDir ?? join(home, 'backups'),
     filesDir: j.filesDir ?? join(home, 'files'),
     pgBin: j.pgBin ?? (existsSync(join(homedir(), 'pg/root/usr/lib/postgresql/17/bin')) ? join(homedir(), 'pg/root/usr/lib/postgresql/17/bin') : '/usr/lib/postgresql/17/bin'),
-    pgLibPath: j.pgLibPath ?? (existsSync(join(homedir(), 'pg/root/usr/lib/x86_64-linux-gnu')) ? join(homedir(), 'pg/root/usr/lib/x86_64-linux-gnu') : null),
+    // an explicit null in api.json (system PostgreSQL) must not fall back to the extracted copy
+    pgLibPath: 'pgLibPath' in j ? j.pgLibPath : (existsSync(join(homedir(), 'pg/root/usr/lib/x86_64-linux-gnu')) ? join(homedir(), 'pg/root/usr/lib/x86_64-linux-gnu') : null),
     sessionHours: Number(j.sessionHours ?? 12),
     secureCookies: j.secureCookies ?? false,
     backupKeep: Number(j.backupKeep ?? 14),
