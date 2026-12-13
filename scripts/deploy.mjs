@@ -138,6 +138,30 @@ if (vj?.build !== build || !html.includes(info.app) || !js) {
   );
   process.exit(1);
 }
+// 5. backend: restart the API service (user unit) and check it reports this version
+const hasApi = (() => {
+  try {
+    execFileSync('systemctl', ['--user', 'cat', 'contain3r-api.service'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+if (hasApi) {
+  execFileSync('systemctl', ['--user', 'restart', 'contain3r-api.service'], { stdio: 'inherit' });
+  let health = null;
+  for (let i = 0; i < 30 && health?.version !== release.version; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    health = await fetch('http://127.0.0.1:8787/api/health', { cache: 'no-store' })
+      .then((r) => r.json())
+      .catch(() => null);
+  }
+  if (health?.version !== release.version || health.status !== 'ok') {
+    console.error(`API verification failed: ${JSON.stringify(health)}. Build number not recorded.`);
+    process.exit(1);
+  }
+  console.log(`API ${health.version} healthy, schema ${health.schemaVersion}`);
+}
 await mkdir(HOME, { recursive: true });
 await writeAtomic(
   join(HOME, 'deploy-state.json'),
