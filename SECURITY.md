@@ -96,7 +96,7 @@ Controls in place, each covered by apps/api/test:
 - The API unit retries with exponential backoff (5 s up to 5 min) and runs with
   NoNewPrivileges, so it cannot use sudo.
 
-**Open finding (high): the web server exposes the whole repository.** nginx's document root is
+**Resolved 2026-12-13 (install log /var/log/contain3r-install-20261213T220622Z.log): the web server exposed the whole repository.** nginx's document root is
 `/opt/contain3r`, so `node_modules`, tests, docs and scripts are downloadable. No secrets are
 in the repository; they live in `~/contain3r-data`. Fix: `sudo bash deploy/install-root.sh`,
 which serves only built files from `/srv/contain3r/www`. This needs root, so the owner must run

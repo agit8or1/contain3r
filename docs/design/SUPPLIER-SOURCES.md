@@ -12,6 +12,34 @@ Status values used below:
 - **partner-only**: only through approved software partners;
 - **none**: no legitimate programmatic route found, so use files or manual quotes.
 
+## 0. Update 2026-12-13: open certification datasets in use
+
+The data.energystar.gov catalog was listed through Socrata's public catalog API. These datasets
+are imported, specifications only:
+
+| Dataset | Id | Records (2026-12-13) | Imported scope |
+|---|---|---|---|
+| Heat pumps | 83eb-xbyy | 292,626 | Single-zone mini-splits, 9,000–24,000 Btu/h |
+| Water heaters | pbpq-swnu | 1,379 | all |
+| Dehumidifiers | mgiu-hu4z | 598 | all |
+| Ventilating fans | 8dv7-nngq | 1,155 | all |
+| Ceiling fans | 2te3-nmxp | 1,470 | all |
+| Storm windows | qaxz-ikcb | 30 | all |
+
+**Primary windows and doors have no open dataset.** ENERGY STAR publishes certified windows only
+through its product finder (NFRC-certified), not as data. The data.energystar.gov catalog has
+storm windows but no primary windows, doors or skylights. So the authorised routes for real
+window and door records are:
+- the manufacturer's data sheet or Florida Product Approval document, entered at user level with
+  its source;
+- a supplier's price/catalog file;
+- a supplier partner API under its terms.
+
+Other relevant datasets were seen but not yet mapped: central air conditioners (tyr2-hhgu),
+mini-split air conditioners (qj64-j3bn), heat-pump water heaters (v7jr-74b4), downlights
+(ej6d-wb4c) and insulation (kphf-22jd). The insulation dataset has no record ids or model
+numbers, so it is not usable as product identity.
+
 ## 1. Integration matrix
 
 | Source | Prices | Specs | Images | Availability | Access route | Status | Notes and constraints |

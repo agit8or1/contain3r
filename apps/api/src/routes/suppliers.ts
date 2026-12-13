@@ -5,8 +5,16 @@
  * Every price returned carries its basis, source, date and state (ADR 0016); none is invented.
  */
 import {
+  checkFit,
   describePrice,
   gtin14,
+  isSpecKey,
+  numericSpec,
+  SPEC_KEYS,
+  UNITS,
+  type FitResult,
+  type Product,
+  type Unit,
   importPriceFile,
   isValidGtin,
   normalise,
@@ -311,11 +319,53 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
   },
   /* ------------------------------------------------------------ catalog */
   {
+    method: 'POST',
+    url: '/api/integrations/presets/energystar',
+    access: ADMIN,
+    summary: 'Add (or update) the US EPA ENERGY STAR open-data source with the recommended datasets, record the administrator’s acceptance of its terms, and queue an import',
+    body: z.object({ acceptTerms: z.literal(true) }),
+    handler: async (ctx) => {
+      const { deps } = ctx;
+      const r = await tx(deps.db, async (c) => {
+        let sid = (await one<{ id: string }>(c, "SELECT id FROM supplier WHERE name = $1 AND kind = 'data-source'", [ENERGY_STAR_PRESET.supplier]))?.id;
+        if (!sid) {
+          sid = newId('sup');
+          await c.query("INSERT INTO supplier(id, name, kind, website, notes) VALUES ($1,$2,'data-source',$3,$4)", [sid, ENERGY_STAR_PRESET.supplier, ENERGY_STAR_PRESET.website, ENERGY_STAR_PRESET.notes]);
+        }
+        let iid = (await one<{ id: string }>(c, "SELECT id FROM integration WHERE supplier_id = $1 AND adapter = 'energystar'", [sid]))?.id;
+        if (!iid) {
+          iid = newId('int');
+          await c.query("INSERT INTO integration(id, supplier_id, adapter, settings) VALUES ($1,$2,'energystar',$3)", [iid, sid, JSON.stringify(ENERGY_STAR_PRESET.settings)]);
+        } else await c.query('UPDATE integration SET settings = $2 WHERE id = $1', [iid, JSON.stringify(ENERGY_STAR_PRESET.settings)]);
+        await c.query(
+          'UPDATE integration SET terms_version = $2, permitted_uses = $3, terms_accepted_by = $4, terms_accepted_at = now(), enabled = true, refresh_interval_hours = 168 WHERE id = $1',
+          [iid, ENERGY_STAR_PRESET.terms, ['catalog', 'estimating'], ctx.user.id],
+        );
+        await audit(c, { userId: ctx.user.id, ip: ctx.ip, action: 'integration.preset-energystar', subject: `integration:${iid}`, detail: { terms: ENERGY_STAR_PRESET.terms } });
+        return { supplierId: sid, integrationId: iid };
+      });
+      const queued = await enqueue(deps.db, 'supplier-sync', { integrationId: r.integrationId }, { uniqueKey: `sync:${r.integrationId}`, maxAttempts: 1 });
+      return { ...r, queued: !!queued };
+    },
+  },
+  {
     method: 'GET',
     url: '/api/products',
     access: USER,
-    summary: 'Find products by text, UPC/GTIN, manufacturer + model, or supplier SKU',
-    query: z.object({ q: z.string().max(200).optional(), gtin: z.string().max(20).optional(), manufacturer: z.string().max(200).optional(), model: z.string().max(120).optional(), sku: z.string().max(100).optional(), supplierId: z.string().optional(), category: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }),
+    summary:
+      'Find products by text, UPC/GTIN, manufacturer + model, supplier SKU, category, spec ranges (spec=width:600..900:mm, units converted) or fit to an opening (fits=900x2100, mm)',
+    query: z.object({
+      q: z.string().max(200).optional(),
+      gtin: z.string().max(20).optional(),
+      manufacturer: z.string().max(200).optional(),
+      model: z.string().max(120).optional(),
+      sku: z.string().max(100).optional(),
+      supplierId: z.string().optional(),
+      category: z.string().max(200).optional(),
+      spec: z.union([z.string().max(100), z.array(z.string().max(100)).max(8)]).optional(),
+      fits: z.string().regex(/^\d{2,5}x\d{2,5}$/).optional(),
+      limit: z.coerce.number().int().min(1).max(200).default(50),
+    }),
     handler: async ({ deps, query }) => {
       const cols = 'p.id, p.category, p.manufacturer, p.brand, p.name, p.model, p.level, p.status, p.synthetic, p.updated_at';
       if (query.gtin) {
@@ -326,12 +376,43 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
       if (query.sku) return all(deps.db, `SELECT ${cols}, o.supplier_id, o.supplier_sku FROM offer o JOIN product p ON p.id = o.product_id WHERE upper(o.supplier_sku) = upper($1) AND ($2::text IS NULL OR o.supplier_id = $2) LIMIT $3`, [query.sku.trim(), query.supplierId ?? null, query.limit]);
       if (query.model)
         return all(deps.db, `SELECT ${cols} FROM product p WHERE p.model_norm = $1 AND ($2::text IS NULL OR p.manufacturer_norm = $2) LIMIT $3`, [normalise(query.model), query.manufacturer ? normalise(query.manufacturer) : null, query.limit]);
-      return all(
+      const ranges = parseSpecRanges(query.spec);
+      const opening = query.fits ? { widthMm: Number(query.fits.split('x')[0]), heightMm: Number(query.fits.split('x')[1]) } : null;
+      const filtered = ranges.length > 0 || opening !== null;
+      // spec and fit filters read each candidate's record (values in their published units are
+      // converted); candidates are first narrowed in SQL by text and category
+      const rows = await all<Record<string, any>>( // eslint-disable-line @typescript-eslint/no-explicit-any
         deps.db,
-        `SELECT ${cols} FROM product p WHERE ($1::text IS NULL OR p.search @@ plainto_tsquery('simple', $1) OR p.name ILIKE '%' || $1 || '%')
+        `SELECT ${cols}${filtered ? ', p.record' : ''} FROM product p WHERE ($1::text IS NULL OR p.search @@ plainto_tsquery('simple', $1) OR p.name ILIKE '%' || $1 || '%')
            AND ($2::text IS NULL OR p.category = $2 OR p.category LIKE $2 || '/%') ORDER BY p.manufacturer, p.name LIMIT $3`,
-        [query.q?.trim() || null, query.category ?? null, query.limit],
+        [query.q?.trim() || null, query.category ?? null, filtered ? 5000 : query.limit],
       );
+      if (!filtered) return rows;
+      const out: (Record<string, unknown> & { fit?: FitResult })[] = [];
+      for (const r of rows) {
+        const rec = r.record as Product;
+        delete r.record;
+        const matched: Record<string, { value: number; unit: string | null }> = {};
+        let ok = true;
+        for (const f of ranges) {
+          const v = specValue(rec, f.key, f.unit);
+          if (v === null || (f.min !== null && v < f.min) || (f.max !== null && v > f.max)) {
+            ok = false;
+            break;
+          }
+          matched[f.key] = { value: Math.round(v * 1000) / 1000, unit: f.unit };
+        }
+        if (!ok) continue;
+        if (opening) {
+          const fit = checkFit(rec, opening);
+          if (fit.status === 'unknown' || fit.status === 'too-large') continue;
+          out.push({ ...r, matched, fit });
+        } else out.push({ ...r, matched });
+        if (out.length >= query.limit) break;
+      }
+      // exact fits first, then openings that need a filler (smallest gap first)
+      if (opening) out.sort((a, b) => fitRank(a.fit!) - fitRank(b.fit!));
+      return out;
     },
   },
   {
@@ -500,3 +581,51 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
     },
   },
 ];
+
+/** spec=key:min..max[:unit]; either bound may be empty. Unknown keys and unit mismatches are 400s. */
+export function parseSpecRanges(raw: string | string[] | undefined): { key: string; min: number | null; max: number | null; unit: Unit | null }[] {
+  const list = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
+  return list.map((t) => {
+    const m = /^([a-z0-9-]+):(-?\d+(?:\.\d+)?)?\.\.(-?\d+(?:\.\d+)?)?(?::([a-z0-9²³]+))?$/.exec(t.trim());
+    if (!m || (m[2] === undefined && m[3] === undefined)) throw new HttpError(400, `Spec filter "${t}" must look like width:600..900:mm (either bound may be left out).`);
+    const key = m[1]!;
+    if (!isSpecKey(key)) throw new HttpError(400, `Unknown spec key "${key}".`);
+    const def = SPEC_KEYS[key] as { type: string; dimension?: string };
+    if (def.type !== 'number') throw new HttpError(400, `"${key}" is not a numeric spec.`);
+    const unit = (m[4] ?? null) as Unit | null;
+    if (def.dimension && (!unit || !(unit in UNITS) || UNITS[unit].dimension !== def.dimension)) throw new HttpError(400, `"${key}" needs a ${def.dimension} unit, e.g. ${key}:600..900:mm.`);
+    if (!def.dimension && unit) throw new HttpError(400, `"${key}" has no unit.`);
+    return { key, min: m[2] === undefined ? null : Number(m[2]), max: m[3] === undefined ? null : Number(m[3]), unit };
+  });
+}
+
+/** One consistent numeric value for a key (converted to `unit`), or null if missing or conflicting. */
+function specValue(p: Product, key: string, unit: Unit | null): number | null {
+  if (unit) {
+    const v = numericSpec(p, key, unit);
+    return v && 'value' in v ? v.value : null;
+  }
+  const vals = p.specs.filter((c) => c.key === key && typeof c.value === 'number').map((c) => c.value as number);
+  return vals.length && vals.every((v) => v === vals[0]) ? vals[0]! : null;
+}
+
+const fitRank = (f: FitResult) => (f.status === 'fits' ? 0 : 1) * 1e6 + Math.abs(f.deltas.widthMm ?? 0) + Math.abs(f.deltas.heightMm ?? 0);
+
+/**
+ * The ENERGY STAR source as recommended for a Northeast Florida container home: every record of
+ * the smaller datasets, and the heat-pump combinations a container home typically uses
+ * (single-zone mini-splits of 9,000 to 24,000 Btu/h). Specifications only; no prices.
+ */
+export const ENERGY_STAR_PRESET = {
+  supplier: 'US EPA ENERGY STAR',
+  website: 'https://www.energystar.gov',
+  notes: 'Public certification directory (data.energystar.gov). Certified specifications only; no prices or availability. The ENERGY STAR mark is not used.',
+  terms:
+    'data.energystar.gov open data (US EPA; US government work, no account). The ENERGY STAR name and mark are not used to imply endorsement. Accepted by the administrator in Contain3r.',
+  settings: {
+    datasets: ['heatPumps', 'waterHeaters', 'dehumidifiers', 'ventilatingFans', 'ceilingFans', 'stormWindows'],
+    limit: 10000,
+    where: { heatPumps: "product_type='HP - Mini or Multi Split' AND cooling_capacity_btu_h between 9000 and 24000 AND indoor_unit_model_number not like '%+%' AND indoor_unit_model_number not like '%,%' AND indoor_unit_model_number not like '%;%'" },
+  },
+};
+

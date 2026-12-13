@@ -2,6 +2,55 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [0.6.0-dev] Product catalog: real records, search, catalog-linked doors and windows — 2026-12-13 (local)
+
+Checkpoint `checkpoint/pre-catalog-c1-20261213`. The root installation ran on 2026-12-13 (Build 5):
+nginx serves only built files, PostgreSQL 17 is the system service, and services start at boot.
+
+### Added
+- **Real product records** from four more ENERGY STAR open datasets (US EPA): dehumidifiers,
+  ventilating and bath fans, ceiling fans, storm windows. With heat pumps and water heaters that
+  makes six. Mapped value by value and tested on recorded real records.
+  - New categories: `appliances/dehumidifiers`, `electrical/ceiling-fans`, `windows/storm`.
+  - New spec keys: airflow, efficacy, sones, duct diameter, water removal, IEF, annual energy,
+    emissivity, solar transmittance, air leakage, climate rating.
+- **Import:** pages of 1,000 records (up to 20,000 per dataset) and a filter per dataset.
+  - An administrator preset (Suppliers → "Real certified products: US EPA ENERGY STAR"). It
+    records who accepted the terms and refreshes weekly.
+  - Recommended scope: every listed water heater, dehumidifier, fan and storm window, plus
+    single-zone mini-splits of 9,000–24,000 Btu/h. A live rehearsal read 14,349 records with no
+    errors in about 33 s (about 49 MB).
+- **Search:** spec ranges with unit conversion (`spec=rough-opening-width:900..1000:mm`), and fit
+  to an opening (`fits=WxH`, exact fits first, never too large). The Catalog tab has category and
+  spec-range filters and shows the matched values.
+- **Doors and windows from the catalog:**
+  - "Choose from catalog…" in an opening's Product section lists catalog products that fit, with
+    data level and source. Choosing copies only sourced values into the design.
+  - Data-sheet entries can be added to the shared catalog (user level, with their source). The
+    next opening can then choose them.
+- Tests:
+  - `packages/catalog/test/energystar-more.test.ts`
+  - `apps/api/test/catalog-search.test.ts` (6)
+  - `apps/api/test/energystar-live.test.ts` (live; runs only with `CONTAIN3R_LIVE_ENERGYSTAR=1`)
+  - one browser test (data sheet → shared catalog → choose by fit → find by inches)
+
+### Fixed (found by the live rehearsal on real data)
+- Multi-zone heat pumps list their compatible indoor heads. That list is no longer joined into
+  the model number; it is kept as a published spec.
+- Storm-window certification dates are M/D/YYYY; they are now read correctly.
+- Published text over a claim's limit is shortened visibly, with a pointer to the source record.
+- Over-long certification identifiers are left out, never cut.
+- The supplier settings editor kept object settings (per-dataset filters) as `[object Object]`.
+
+### Research
+- No authorised open dataset of primary windows or doors exists. ENERGY STAR lists storm windows
+  only; NFRC's directory is copyrighted; Florida Product Approval is lookup-only.
+- Real door and window records come from manufacturer data sheets or supplier files, never
+  invented. See docs/design/SUPPLIER-SOURCES.md.
+
+### Progress
+- Overall 59% → 60%: product catalog 75% → 81%.
+
 ## [0.5.0-dev] Installer review and corrections — 2026-12-13 (local)
 
 Pre-installation review of `deploy/install-root.sh`. The script was rewritten; it has not been

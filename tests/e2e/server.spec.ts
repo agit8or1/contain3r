@@ -166,6 +166,63 @@ test('suppliers: add, connect an integration with a write-only credential, see s
   await expect(page.locator('#catalog-results')).toContainText('not invented');
 });
 
+test('a door entered from its data sheet goes into the shared catalog; another opening chooses it from the catalog by fit', async ({ page }) => {
+  await signIn(page);
+  await page.keyboard.press('Escape');
+  const units = await page.evaluate(() => (window as any).__contain3r.editor.store.doc.units);
+  await page.evaluate(() => {
+    const ed = (window as any).__contain3r.editor;
+    const L = ed.store.activeLevelId;
+    ed.store.execute({
+      label: 'add',
+      recipe: (d: any) => {
+        d.entities.CC = { id: 'CC', levelId: L, kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 };
+        d.entities.D1 = { id: 'D1', levelId: L, kind: 'opening', type: 'slidingDoor', hostId: 'CC', side: 'S', offsetMm: 3000, widthMm: 1828.8, heightMm: 2032, sillMm: 0 };
+        d.entities.D2 = { id: 'D2', levelId: L, kind: 'opening', type: 'slidingDoor', hostId: 'CC', side: 'S', offsetMm: 8000, widthMm: 1828.8, heightMm: 2032, sillMm: 0 };
+      },
+    });
+    ed.store.setSelection(['D1']);
+  });
+  await page.click('#rtab-props');
+  await page.click('#prod-enter');
+  await page.selectOption('#prod-category', 'doors/sliding-patio');
+  await page.fill('#prod-manufacturer', 'Synthetic Doors Co (test)');
+  await page.fill('#prod-model', 'SD-7280-E2E');
+  await page.fill('#prod-name', 'Synthetic slider');
+  await page.fill('#prod-source', 'Synthetic data sheet, p. 2');
+  await page.fill('#prod-w', units === 'metric' ? '1828.8' : '72');
+  await page.fill('#prod-h', units === 'metric' ? '2032' : '80');
+  await expect(page.locator('#prod-share')).toBeChecked();
+  await page.click('#prod-save');
+  await expect(page.locator('#prod-shared')).toContainText('Added to the shared catalog');
+  const first = await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.selections)[0] as any);
+  expect(first.product.productId).toMatch(/^prd/);
+  // the second opening chooses the same record from the catalog, listed as fitting
+  await page.evaluate(() => (window as any).__contain3r.editor.store.setSelection(['D2']));
+  await page.click('#prod-catalog');
+  const row = page.locator('#catalog-picker .catalog-row', { hasText: 'SD-7280-E2E' });
+  await expect(row).toContainText('fits');
+  await row.getByRole('button', { name: 'Choose' }).click();
+  await expect(page.locator('#prod-selected')).toContainText('SD-7280-E2E');
+  await expect(page.locator('#prod-fit')).toContainText('Fits the opening');
+  const sels = await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.selections) as any[]);
+  expect(sels).toHaveLength(2);
+  expect(new Set(sels.map((x) => x.product.productId)).size).toBe(1);
+  expect(sels.find((x) => x.entityId === 'D2').product).toMatchObject({ level: 'user', roughOpening: { widthMm: 1828.8, heightMm: 2032 } });
+  // and it is findable in the Catalog tab by rough-opening width in inches
+  await page.click('#btn-file-menu');
+  await page.click('#menu-server');
+  await page.click('#server-tab-catalog');
+  await page.selectOption('#catalog-category', 'doors/sliding-patio');
+  await page.selectOption('#catalog-spec', 'rough-opening-width');
+  await page.fill('#catalog-min', '71');
+  await page.fill('#catalog-max', '73');
+  await page.getByLabel('Unit').selectOption('in');
+  await page.click('#catalog-search');
+  await expect(page.locator('#catalog-results')).toContainText('SD-7280-E2E');
+  await expect(page.locator('#catalog-results')).toContainText('rough-opening-width: 72 in');
+});
+
 test('administrator status: resources, warnings and a restore-tested backup', async ({ page }) => {
   await signIn(page);
   await page.click('#server-tab-status');

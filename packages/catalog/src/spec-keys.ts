@@ -55,6 +55,21 @@ export const SPEC_KEYS = {
   gauge: { type: 'string', label: 'Gauge' },
   grade: { type: 'string', label: 'Grade' },
   'warranty-years': { type: 'number', label: 'Warranty (years)' },
+  // ventilation, dehumidification and fans (ENERGY STAR datasets)
+  'airflow-cfm': { type: 'number', label: 'Airflow (cfm)' },
+  'fan-efficacy-cfm-w': { type: 'number', label: 'Efficacy (cfm/W)' },
+  'sound-sones': { type: 'number', label: 'Sound level (sones)' },
+  'duct-diameter': { type: 'number', dimension: 'length', label: 'Duct diameter' },
+  'water-removal-pints-day': { type: 'number', label: 'Water removal (pints/day)' },
+  'integrated-energy-factor': { type: 'number', label: 'Integrated energy factor (L/kWh)' },
+  'annual-energy-kwh': { type: 'number', label: 'Annual energy use (kWh/yr)' },
+  'unit-type': { type: 'string', label: 'Type' },
+  'rated-location': { type: 'string', label: 'Rated location (indoor/outdoor)' },
+  // storm windows
+  emissivity: { type: 'number', label: 'Emissivity' },
+  'solar-transmittance': { type: 'number', label: 'Solar transmittance' },
+  'air-leakage-rating': { type: 'number', label: 'AERC air leakage rating (cfm/ft²)' },
+  'climate-rating': { type: 'string', label: 'ENERGY STAR climate rating' },
 } as const satisfies Record<string, SpecKeyDef>;
 
 export type SpecKey = keyof typeof SPEC_KEYS;

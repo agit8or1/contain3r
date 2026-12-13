@@ -49,6 +49,7 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | PUT | `/api/integrations/:iid/credentials` | admin | Set or clear credentials (stored encrypted; never returned) |
 | POST | `/api/integrations/:iid/sync` | admin | Queue a sync now |
 | GET | `/api/integrations/:iid/runs` | user | Sync history of an integration |
+| POST | `/api/integrations/presets/energystar` | admin | Add (or update) the US EPA ENERGY STAR open-data source with the recommended datasets, record the administrator’s acceptance of its terms, and queue an import |
 
 ## offers
 
@@ -61,7 +62,7 @@ viewer = read; administrators = all). Any route without a declaration is refused
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/products` | user | Find products by text, UPC/GTIN, manufacturer + model, or supplier SKU |
+| GET | `/api/products` | user | Find products by text, UPC/GTIN, manufacturer + model, supplier SKU, category, spec ranges (spec=width:600..900:mm, units converted) or fit to an opening (fits=900x2100, mm) |
 | GET | `/api/products/:pid` | user | A product with its sourced record, offers and each offer’s current price (or “No price”) |
 | POST | `/api/products` | user | Enter a product (validated against the catalog schema; each claim needs its source). Merges only on GTIN or manufacturer + model |
 | POST | `/api/products/:pid/offers` | user | Link a product to a supplier (SKU, sell unit, minimums) |

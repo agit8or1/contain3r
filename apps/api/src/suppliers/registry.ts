@@ -7,7 +7,7 @@
  * and quotes. No scraping. An adapter that has no implementation for a supplier yet says so
  * ("skipped") instead of pretending to sync; missing data stays missing.
  */
-import { ENERGY_STAR_DATASETS, fromEnergyStarHeatPump, fromEnergyStarWaterHeater, type DatasetSnapshot } from '@contain3r/catalog';
+import { ENERGY_STAR_DATASETS, fromEnergyStarCeilingFan, fromEnergyStarDehumidifier, fromEnergyStarHeatPump, fromEnergyStarStormWindow, fromEnergyStarVentilatingFan, fromEnergyStarWaterHeater, type DatasetSnapshot } from '@contain3r/catalog';
 import type { Tx } from '../db.js';
 import { upsertProduct } from './store.js';
 
@@ -57,12 +57,27 @@ export interface Adapter {
 const ES_DATASETS: Record<string, { id: string; name: string; map: typeof fromEnergyStarHeatPump }> = {
   heatPumps: { ...ENERGY_STAR_DATASETS.heatPumps, map: fromEnergyStarHeatPump },
   waterHeaters: { ...ENERGY_STAR_DATASETS.waterHeaters, map: fromEnergyStarWaterHeater },
+  dehumidifiers: { ...ENERGY_STAR_DATASETS.dehumidifiers, map: fromEnergyStarDehumidifier },
+  ventilatingFans: { ...ENERGY_STAR_DATASETS.ventilatingFans, map: fromEnergyStarVentilatingFan },
+  ceilingFans: { ...ENERGY_STAR_DATASETS.ceilingFans, map: fromEnergyStarCeilingFan },
+  stormWindows: { ...ENERGY_STAR_DATASETS.stormWindows, map: fromEnergyStarStormWindow },
 };
+export const ENERGY_STAR_DATASET_KEYS = Object.keys(ES_DATASETS);
+
+export const MAX_RECORDS_PER_DATASET = 20000;
+const PAGE = 1000;
 
 async function syncEnergyStar(ctx: SyncContext): Promise<SyncOutcome> {
   const datasets = (Array.isArray(ctx.settings.datasets) ? ctx.settings.datasets : ['heatPumps', 'waterHeaters']) as string[];
-  const limit = Math.min(5000, Math.max(1, Number(ctx.settings.limit ?? 200)));
-  const where = typeof ctx.settings.where === 'string' && ctx.settings.where ? ctx.settings.where : null;
+  // records per dataset per sync, read in pages; `where` is one SoQL filter for all datasets or
+  // { datasetKey: filter } for each
+  const limit = Math.min(MAX_RECORDS_PER_DATASET, Math.max(1, Number(ctx.settings.limit ?? 200)));
+  const whereFor = (key: string): string | null => {
+    const w = ctx.settings.where;
+    if (typeof w === 'string') return w || null;
+    if (w && typeof w === 'object' && typeof (w as Record<string, unknown>)[key] === 'string') return ((w as Record<string, string>)[key] || null);
+    return null;
+  };
   const headers: Record<string, string> = { 'User-Agent': 'contain3r-catalog-import', ...(ctx.credentials.appToken ? { 'X-App-Token': ctx.credentials.appToken } : {}) };
   const errors: SyncOutcome['errors'] = [];
   let seen = 0;
@@ -72,14 +87,24 @@ async function syncEnergyStar(ctx: SyncContext): Promise<SyncOutcome> {
       errors.push({ item: key, message: 'unknown dataset' });
       continue;
     }
+    const where = whereFor(key);
     const query = `$order=pd_id&$limit=${limit}${where ? `&$where=${where}` : ''}`;
-    const url = `https://data.energystar.gov/resource/${ds.id}.json?${encodeURI(query)}`;
-    const res = await ctx.fetch(url, { headers });
-    if (!res.ok) {
-      errors.push({ item: key, message: `${res.status} ${res.statusText}` });
-      continue;
+    const rows: Record<string, string>[] = [];
+    let failed = false;
+    for (let offset = 0; offset < limit; offset += PAGE) {
+      const page = Math.min(PAGE, limit - offset);
+      const q = new URLSearchParams({ $order: 'pd_id', $limit: String(page), $offset: String(offset), ...(where ? { $where: where } : {}) });
+      const res = await ctx.fetch(`https://data.energystar.gov/resource/${ds.id}.json?${q}`, { headers });
+      if (!res.ok) {
+        errors.push({ item: `${key}@${offset}`, message: `${res.status} ${res.statusText}` });
+        failed = true;
+        break;
+      }
+      const got = (await res.json()) as Record<string, string>[];
+      rows.push(...got);
+      if (got.length < page) break;
     }
-    const rows = (await res.json()) as Record<string, string>[];
+    if (failed && !rows.length) continue;
     const snap: DatasetSnapshot = {
       dataset: { id: ds.id, name: ds.name, publisher: 'US EPA ENERGY STAR', url: `https://data.energystar.gov/resource/${ds.id}.json`, licence: 'US EPA ENERGY STAR open data; the ENERGY STAR mark is not used.' },
       query,
@@ -127,14 +152,14 @@ export const ADAPTERS: Adapter[] = [
   {
     key: 'energystar',
     name: 'ENERGY STAR certified products (US EPA open data)',
-    description: 'Public certification directory: heat pumps and water heaters with certified specifications. No prices, no availability.',
+    description: 'Public certification directory: heat pumps, water heaters, dehumidifiers, ventilating fans, ceiling fans and storm windows with certified specifications. No prices, no availability.',
     access: 'public-dataset',
     capabilities: ['products', 'specifications'],
     credentialFields: [{ name: 'appToken', label: 'Socrata app token (optional, raises rate limits)', secret: true, required: false }],
     settingFields: [
-      { name: 'datasets', label: 'Datasets (heatPumps, waterHeaters)', secret: false, required: false },
-      { name: 'limit', label: 'Records per dataset per sync (max 5000)', secret: false, required: false },
-      { name: 'where', label: 'SoQL filter (optional)', secret: false, required: false },
+      { name: 'datasets', label: 'Datasets (heatPumps, waterHeaters, dehumidifiers, ventilatingFans, ceilingFans, stormWindows)', secret: false, required: false },
+      { name: 'limit', label: 'Records per dataset per sync (max 20000, read 1000 at a time)', secret: false, required: false },
+      { name: 'where', label: 'SoQL filter (optional; for all datasets)', secret: false, required: false },
     ],
     requirements: 'None for small volumes. Using the ENERGY STAR mark needs EPA permission (not used).',
     schedulable: true,

@@ -372,10 +372,11 @@
           "source": "Directive 2026-12-12 (product system); S2",
           "status": "partial",
           "evidence": [
-            "packages/editor-core/test/products.test.ts",
-            "tests/e2e/products.spec.ts"
+            "tests/e2e/server.spec.ts",
+            "tests/e2e/products.spec.ts",
+            "packages/editor-core/test/products.test.ts"
           ],
-          "note": "Doors and windows only, user-entered from data sheets"
+          "note": "Doors and windows: chosen from the shared catalog by fit, or entered from a data sheet and added to the catalog. Other components not yet."
         },
         {
           "id": "arch-6",
@@ -575,12 +576,14 @@
           "id": "cat-3",
           "text": "Real records from authorised public sources, mapped verbatim",
           "source": "S1; C1",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "apps/api/test/suppliers.test.ts",
-            "packages/catalog/test/acceptance-sourced.test.ts"
+            "packages/catalog/test/energystar-more.test.ts",
+            "packages/catalog/test/acceptance-sourced.test.ts",
+            "apps/api/test/catalog-search.test.ts",
+            "apps/api/test/energystar-live.test.ts"
           ],
-          "note": "ENERGY STAR import into the stored catalog is built and tested on recorded real records; the live import runs once an administrator enables it on the server."
+          "note": "Six ENERGY STAR datasets. On the server an administrator starts the import (Suppliers → ENERGY STAR, accepting the terms)."
         },
         {
           "id": "cat-4",
@@ -588,10 +591,11 @@
           "source": "C1",
           "status": "partial",
           "evidence": [
-            "apps/api/test/suppliers.test.ts",
-            "packages/catalog/test/compare-search-csv.test.ts"
+            "apps/api/test/catalog-search.test.ts",
+            "packages/catalog/test/compare-search-csv.test.ts",
+            "tests/e2e/server.spec.ts"
           ],
-          "note": "Text, GTIN, model and SKU search with database indexes and a catalog lookup screen; no filtering by specification ranges in the UI yet."
+          "note": "Text, GTIN, model, SKU, category, spec ranges with unit conversion, and fit to an opening, in the API and the catalog screen. No side-by-side comparison screen yet."
         },
         {
           "id": "cat-5",
@@ -1081,7 +1085,7 @@
     "The structural overlay is geometric screening only, not engineering.",
     "Panels are fixed; they cannot be moved or resized.",
     "The server (accounts, projects, suppliers, catalog) runs on the development host; the browser reaches it once deploy/install-root.sh has connected nginx to it. Saving to the server is manual.",
-    "The catalog has no live supplier prices: only quotes and price files you enter, and certified specifications from ENERGY STAR. Anything without a price record shows \"No price\".",
+    "The catalog has no live supplier prices: only quotes and price files you enter, and certified specifications from ENERGY STAR (no open dataset exists for primary windows and doors; those come from data sheets). Anything without a price record shows \"No price\".",
     "No building code rules yet. Nothing in Contain3r is a permit approval or an engineering approval."
   ]
 }

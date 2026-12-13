@@ -103,7 +103,7 @@ the plan:
 - Supplier terms are part of each adapter's configuration (ABC's aggregator terms forbid price
   comparison).
 
-### F2 — Platform backend, database and accounts · 4–6 weeks · **needs owner decisions**
+### F2 — Platform backend, database and accounts · 4–6 weeks · **built and installed 2026-12-13 (0.5.0-dev, Build 5)**
 [D0 architecture, D10 security; S10 schema]
 
 API service, PostgreSQL schema for the whole chain (projects → revisions → components →
@@ -119,8 +119,22 @@ PostgreSQL is provided on the host (it needs root to install).
 reproduces projects and files (hash check); migrations up/down tested; OWASP ASVS L2 items for
 auth/session/access control documented.
 
-### C1 — Product catalog and data quality · 4–6 weeks
+### C1 — Product catalog and data quality · 4–6 weeks · **in progress (0.6.0-dev)**
 [D2, D11 "Product Catalog"; S1, S8]
+
+Built 2026-12-13 (0.6.0-dev):
+- Six real ENERGY STAR datasets mapped and tested on recorded real records: heat pumps, water
+  heaters, dehumidifiers, ventilating/bath fans, ceiling fans, storm windows. A live rehearsal of
+  the full recommended import read 14,349 records with no errors in about 33 s.
+- Administrator preset that records who accepted the terms, with a weekly refresh.
+- Search by name, UPC/GTIN, manufacturer + model, SKU and category, plus spec ranges with unit
+  conversion and fit to an opening.
+- Finding: no authorised open dataset of primary windows or doors exists. ENERGY STAR lists only
+  storm windows; NFRC data is copyrighted; Florida Product Approval is lookup-only. Real door and
+  window records therefore come from data sheets (user level, with source) or supplier files.
+
+Remaining: specification documents on products (cat-7), a comparison screen, browser forms for
+quotes and price files (sup-4).
 
 Catalog service and UI (search, filters, compare, product page with sources and verification
 level), imports (CSV/XLSX catalogs, manufacturer data sheets entered with their document,
@@ -157,8 +171,9 @@ the selection drives quantities, shopping list and budget.
 - Door and window schedule.
 - "Enter product from data sheet" in the editor (user-entered level).
 
-Covered by the unit and browser tests. Remaining: catalog picker (needs C1 service), alternatives
-UI with approval, product-driven quantities (T1).
+Covered by the unit and browser tests. **Catalog picker built (0.6.0-dev):** choose a door or window from
+the shared catalog, filtered to what fits the opening; data-sheet entries can be added to the
+shared catalog. Remaining: alternatives UI with approval, product-driven quantities (T1).
 
 **Acceptance (2026-12-13 detail):**
 - A selection on an opening survives move, resize, undo/redo and save/open.
@@ -260,7 +275,7 @@ here:
 
 | S9 check | Phase | Status |
 |---|---|---|
-| 1 Real catalog products selectable | C1, C2 | sourced records (ENERGY STAR) mapped and tested; selection UI in C2 |
+| 1 Real catalog products selectable | C1, C2 | six ENERGY STAR datasets import; doors and windows chosen from the shared catalog by fit (0.6.0-dev) |
 | 2 Product dimensions validated against openings | C2 (fit logic in F1) | logic in F1 |
 | 3 Quantities update after design changes | T1 (count-level today) | partial |
 | 4 Supplier prices update estimates | P1 | not started |

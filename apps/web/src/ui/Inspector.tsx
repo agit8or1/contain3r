@@ -23,6 +23,8 @@ import { containerRect, entityRect, openingHost, supportCheck, wallLength } from
 import { clearProductSelection, expandGroups, moveEntities, moveToLevel, selectProduct, setProps, setUnits } from '@contain3r/editor-core';
 import { selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
+import { CatalogPicker } from './CatalogPicker';
+import { useApi } from './Server';
 import { newId } from '@contain3r/model/v4';
 import {
   alignSelection,
@@ -319,22 +321,49 @@ function ProductSection({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; d
   const sel = Object.values(doc.selections ?? {}).find((x) => x.entityId === e.id);
   const status = sel ? selectionStatuses({ ...doc, selections: { [sel.id]: sel } })[0] : undefined;
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const api = useApi();
+  const [share, setShare] = useState(true);
   const [f, setF] = useState({ category: '', manufacturer: '', model: '', name: '', source: '', w: '', h: '' });
   const [err, setErr] = useState('');
+  const [note, setNote] = useState('');
   useEffect(() => {
     setOpen(false);
+    setPicking(false);
     setErr('');
+    setNote('');
   }, [e.id]);
   const cats = categoryPaths().filter((c) => c.startsWith(kind === 'door' ? 'doors/' : 'windows/'));
   const bare = doc.units === 'metric' ? 'mm' : 'in';
-  const save = () => {
+  const save = async () => {
     const w = f.w.trim() ? parseLength(f.w, bare) : null;
     const h = f.h.trim() ? parseLength(f.h, bare) : null;
     if (!f.manufacturer.trim() || !f.name.trim() || !f.source.trim()) return setErr('Manufacturer, product name and source document are required.');
     if ((f.w.trim() && !w) || (f.h.trim() && !h) || (!w !== !h)) return setErr('Enter both rough-opening sizes as printed, or leave both empty.');
+    // shared catalog first (signed in), so the design links to the catalog record; the values and
+    // their source are exactly what was typed, at "user" level
+    let productId = `user-${newId()}`;
+    let shared = '';
+    if (api && share) {
+      if (!api.csrf) await api.me();
+      const ver = { level: 'user', source: { kind: 'user', ref: f.source.trim() } };
+      const record = {
+        category: f.category || cats[0]!,
+        manufacturer: f.manufacturer.trim(),
+        ...(f.model.trim() ? { model: f.model.trim() } : {}),
+        name: f.name.trim(),
+        specs: w && h ? [{ key: 'rough-opening-width', value: Math.round(w * 10) / 10, unit: 'mm', note: `as entered: ${f.w.trim()} ${bare}`, verification: ver }, { key: 'rough-opening-height', value: Math.round(h * 10) / 10, unit: 'mm', note: `as entered: ${f.h.trim()} ${bare}`, verification: ver }] : [],
+        verification: ver,
+      };
+      const res = await api.req<{ id: string; action: string }>('POST', 'products', { product: record });
+      if (res.ok) {
+        productId = res.data.id;
+        shared = res.data.action === 'inserted' ? ' Added to the shared catalog.' : res.data.action === 'kept-stronger' ? ' The shared catalog already has this product (same manufacturer and model) with better-verified data; the design links to it and that record was not changed.' : ' Updated the matching product in the shared catalog (same manufacturer and model).';
+      } else shared = ` Not added to the shared catalog: ${res.status === 401 ? 'sign in under File → Server, suppliers and catalog' : res.error}.`;
+    }
     const r = ed.run(
       selectProduct(e.id, {
-        productId: `user-${newId()}`,
+        productId,
         category: f.category || cats[0]!,
         manufacturer: f.manufacturer.trim(),
         ...(f.model.trim() ? { model: f.model.trim() } : {}),
@@ -347,6 +376,7 @@ function ProductSection({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; d
     if (!r.ok) return setErr(r.error ?? 'Could not save the product.');
     setOpen(false);
     setErr('');
+    setNote(shared.trim());
     setF({ category: '', manufacturer: '', model: '', name: '', source: '', w: '', h: '' });
   };
   const input = (k: keyof typeof f, label: string, placeholder = '') => (
@@ -371,6 +401,7 @@ function ProductSection({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; d
             <b>{LEVEL_LABEL[sel.product.level]}</b>
           </div>
           <p className="fine">Source: {sel.product.source}</p>
+          {note && <p className="fine" id="prod-shared">{note}</p>}
           {sel.substitutionOf && <p className="fine">Replaces product {sel.substitutionOf} (approved substitution).</p>}
           {status?.state === 'checked' && (
             <div id="prod-fit" className={`note ${status.fit.status === 'fits' ? '' : status.fit.status === 'too-large' ? 'bad' : 'warn'}`}>
@@ -386,12 +417,31 @@ function ProductSection({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; d
             Remove product
           </button>
         </>
+      ) : picking ? (
+        <CatalogPicker
+          kind={kind}
+          widthMm={e.widthMm}
+          heightMm={e.heightMm}
+          onCancel={() => setPicking(false)}
+          onChoose={(ref) => {
+            const r = ed.run(selectProduct(e.id, ref));
+            if (r.ok) setPicking(false);
+            else setErr(r.error ?? 'Could not select the product.');
+          }}
+        />
       ) : !open ? (
         <>
           <p className="fine" id="prod-none">No product selected.</p>
-          <button type="button" className="btn small" id="prod-enter" onClick={() => setOpen(true)}>
-            Enter product from data sheet…
-          </button>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {api && (
+              <button type="button" className="btn small" id="prod-catalog" onClick={() => setPicking(true)}>
+                Choose from catalog…
+              </button>
+            )}
+            <button type="button" className="btn small" id="prod-enter" onClick={() => setOpen(true)}>
+              Enter product from data sheet…
+            </button>
+          </div>
         </>
       ) : (
         <>
@@ -403,9 +453,14 @@ function ProductSection({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; d
           {input('source', 'Source document', 'e.g. data sheet title, page, or URL')}
           {input('w', `Rough opening width (${bare})`, doc.units === 'metric' ? '1842' : '72 1/2')}
           {input('h', `Rough opening height (${bare})`, doc.units === 'metric' ? '2045' : '80 1/2')}
+          {api && (
+            <label className="fine">
+              <input type="checkbox" id="prod-share" checked={share} onChange={(ev) => setShare(ev.target.checked)} /> Also add to the shared catalog (as user-entered data with this source)
+            </label>
+          )}
           {err && <div className="note bad" id="prod-error">{err}</div>}
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn small primary" id="prod-save" onClick={save}>
+            <button type="button" className="btn small primary" id="prod-save" onClick={() => void save()}>
               Save product
             </button>
             <button type="button" className="btn small" onClick={() => (setOpen(false), setErr(''))}>

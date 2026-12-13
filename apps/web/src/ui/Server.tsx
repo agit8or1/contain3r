@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import type { Design } from '@contain3r/model/v4';
+import { SPEC_KEYS, UNITS, categoryPaths } from '@contain3r/catalog';
 import { ServerApi, apiBase, bytes, canonical, getLink, money, saveToServer, setLink, sha256, when, type Me } from '../server';
 import { useEditor, useStore, useUi } from './hooks';
 
@@ -14,7 +15,7 @@ type Tab = 'account' | 'projects' | 'suppliers' | 'catalog' | 'status';
 type Row = Record<string, any>;
 
 let shared: ServerApi | null = null;
-function useApi(): ServerApi | null {
+export function useApi(): ServerApi | null {
   const { ui } = useUi();
   const base = apiBase(ui.deployment);
   return useMemo(() => {
@@ -429,6 +430,7 @@ function Suppliers({ api, admin }: { api: ServerApi; admin: boolean }) {
         </tbody>
       </table>
       {open && <SupplierDetail api={api} admin={admin} supplier={list.find((s) => s.id === open)!} adapters={adapters} onChange={load} />}
+      {admin && !list.some((s) => s.name === 'US EPA ENERGY STAR') && <EnergyStarPreset api={api} onDone={load} />}
       {admin && (
         <form
           className="row"
@@ -454,6 +456,40 @@ function Suppliers({ api, admin }: { api: ServerApi; admin: boolean }) {
           </button>
         </form>
       )}
+    </div>
+  );
+}
+
+function EnergyStarPreset({ api, onDone }: { api: ServerApi; onDone: () => Promise<void> }) {
+  const [ok, setOk] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <div className="supplier-detail" id="energystar-preset">
+      <h4>Real certified products: US EPA ENERGY STAR (open data)</h4>
+      <p className="fine">
+        Imports certified records from data.energystar.gov: every listed water heater, dehumidifier, ventilating and bath fan, ceiling fan and storm window, and single-zone
+        mini-split heat pumps of 9,000–24,000 Btu/h (about 14,000 records). Specifications only: ENERGY STAR publishes no prices or availability, so these products show
+        “No price” until a supplier quote or price file is added. Refreshed weekly.
+      </p>
+      <label className="fine">
+        <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} id="energystar-terms" /> I accept the use of data.energystar.gov open data (US EPA, US
+        government work) for this catalog; the ENERGY STAR name and mark are not used to imply endorsement.
+      </label>
+      <div className="row">
+        <button
+          className="btn"
+          id="energystar-add"
+          disabled={!ok}
+          onClick={async () => {
+            const r = await api.req<Row>('POST', 'integrations/presets/energystar', { acceptTerms: true });
+            setMsg(r.ok ? 'Added. The import runs in the background (a few minutes); its result appears in the supplier list.' : (r.error ?? 'failed'));
+            await onDone();
+          }}
+        >
+          Add and import
+        </button>
+      </div>
+      {msg && <p className="fine">{msg}</p>}
     </div>
   );
 }
@@ -509,7 +545,7 @@ function SupplierDetail({ api, admin, supplier, adapters, onChange }: { api: Ser
 function Integration({ api, admin, i, adapter, act }: { api: ServerApi; admin: boolean; i: Row; adapter?: Row; act: (p: Promise<{ ok: boolean; error?: string }>) => Promise<void> }) {
   const [terms, setTerms] = useState({ version: i.terms_version ?? '', uses: (i.permitted_uses as string[]) ?? [] });
   const [creds, setCreds] = useState<Record<string, string>>({});
-  const [settings, setSettings] = useState<Record<string, string>>(Object.fromEntries(Object.entries(i.settings ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)])));
+  const [settings, setSettings] = useState<Record<string, string>>(Object.fromEntries(Object.entries(i.settings ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : v && typeof v === 'object' ? JSON.stringify(v) : String(v)])));
   const setNames = (i.credentials as { name: string; updatedAt: string }[]).map((c) => c.name);
   const run = i.last_run as Row | null;
   return (
@@ -560,7 +596,7 @@ function Integration({ api, admin, i, adapter, act }: { api: ServerApi; admin: b
                 const parsed = Object.fromEntries(
                   Object.entries(settings)
                     .filter(([, v]) => v !== '')
-                    .map(([k, v]) => [k, k === 'datasets' || k === 'zips' ? v.split(/[,\s]+/).filter(Boolean) : /^\d+$/.test(v) ? Number(v) : v]),
+                    .map(([k, v]) => [k, k === 'datasets' || k === 'zips' ? v.split(/[,\s]+/).filter(Boolean) : /^\d+$/.test(v) ? Number(v) : jsonObject(v) ?? v]),
                 );
                 const body: Row = { settings: parsed };
                 if (!i.terms_accepted_at && terms.version && terms.uses.length) body.acceptTerms = { version: terms.version, permittedUses: terms.uses };
@@ -593,9 +629,16 @@ function Catalog({ api }: { api: ServerApi }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
+  const [cat, setCat] = useState('');
+  const [rng, setRng] = useState({ key: '', min: '', max: '', unit: 'mm' });
+  const keyDef = rng.key ? (SPEC_KEYS as Record<string, { dimension?: string }>)[rng.key] : undefined;
   const search = async (e?: FormEvent) => {
     e?.preventDefault();
-    const qs = new URLSearchParams({ [mode]: term, ...(mode === 'model' && mfr ? { manufacturer: mfr } : {}) });
+    const qs = new URLSearchParams({ ...(term || mode !== 'q' ? { [mode]: term } : {}), ...(mode === 'model' && mfr ? { manufacturer: mfr } : {}) });
+    if (mode === 'q') {
+      if (cat) qs.set('category', cat);
+      if (rng.key && (rng.min || rng.max)) qs.append('spec', `${rng.key}:${rng.min}..${rng.max}${keyDef?.dimension ? `:${rng.unit}` : ''}`);
+    }
     const r = await api.req<Row[]>('GET', `products?${qs}`);
     setErr(r.ok ? null : (r.error ?? null));
     setRows(r.ok ? r.data : []);
@@ -615,6 +658,39 @@ function Catalog({ api }: { api: ServerApi }) {
           Find
         </button>
       </form>
+      {mode === 'q' && (
+        <div className="row" style={{ marginTop: 6 }}>
+          <select className="input" style={{ width: 230 }} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category" id="catalog-category">
+            <option value="">All categories</option>
+            {categoryPaths().map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <select className="input" style={{ width: 200 }} value={rng.key} onChange={(e) => setRng({ ...rng, key: e.target.value })} aria-label="Specification" id="catalog-spec">
+            <option value="">Any specification</option>
+            {Object.entries(SPEC_KEYS as Record<string, { type: string; label: string }>)
+              .filter(([, d]) => d.type === 'number')
+              .map(([k, d]) => (
+                <option key={k} value={k}>
+                  {d.label}
+                </option>
+              ))}
+          </select>
+          <input className="input" style={{ width: 70 }} placeholder="min" aria-label="Minimum" value={rng.min} onChange={(e) => setRng({ ...rng, min: e.target.value })} id="catalog-min" />
+          <input className="input" style={{ width: 70 }} placeholder="max" aria-label="Maximum" value={rng.max} onChange={(e) => setRng({ ...rng, max: e.target.value })} id="catalog-max" />
+          {keyDef?.dimension && (
+            <select className="input" style={{ width: 70 }} value={rng.unit} onChange={(e) => setRng({ ...rng, unit: e.target.value })} aria-label="Unit">
+              {Object.entries(UNITS as Record<string, { dimension: string }>)
+                .filter(([, u]) => u.dimension === keyDef.dimension)
+                .map(([u]) => (
+                  <option key={u}>{u}</option>
+                ))}
+            </select>
+          )}
+        </div>
+      )}
       <Err msg={err} />
       {rows && (
         <table className="qty" id="catalog-results">
@@ -635,7 +711,15 @@ function Catalog({ api }: { api: ServerApi }) {
                   {p.synthetic && <span className="fine"> (synthetic test record)</span>}
                 </td>
                 <td>{p.model ?? '—'}</td>
-                <td>{p.level}</td>
+                <td>
+                  {p.level}
+                  {p.matched &&
+                    Object.entries(p.matched as Record<string, { value: number; unit: string | null }>).map(([k, v]) => (
+                      <div key={k} className="fine">
+                        {k}: {v.value} {v.unit ?? ''}
+                      </div>
+                    ))}
+                </td>
               </tr>
             ))}
             {!rows.length && (
@@ -814,4 +898,15 @@ function Status({ api }: { api: ServerApi }) {
       </table>
     </div>
   );
+}
+
+/** A setting typed as a JSON object (for example per-dataset filters) is kept as an object. */
+function jsonObject(v: string): Record<string, unknown> | null {
+  if (!v.trim().startsWith('{')) return null;
+  try {
+    const o = JSON.parse(v) as unknown;
+    return o && typeof o === 'object' && !Array.isArray(o) ? (o as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 }
