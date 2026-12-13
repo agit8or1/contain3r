@@ -244,4 +244,16 @@ describe('importDesign properties', () => {
       { numRuns: RUNS },
     );
   });
+
+  it('regression (fast-check seed 2052923926): -0 coordinates import as 0, so re-import is identical', () => {
+    const raw = { version: 2, nextId: '', floors: [{ name: '', items: [{ id: 'i1', kind: 'container', type: '20std', x: -0, y: 0, rotation: -0 }] }], allowances: {} };
+    const r = importDesign(raw);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const c = r.design.floors[0]!.items[0] as { x: number; rotation: number };
+    expect(Object.is(c.x, -0)).toBe(false);
+    expect(Object.is(c.rotation, -0)).toBe(false);
+    const again = importDesign(serializeDesign(r.design));
+    expect(again.ok && again.design).toEqual(r.design);
+  });
 });

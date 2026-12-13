@@ -28,9 +28,11 @@ export const LIMITS = Object.freeze({
   maxNameLength: 120,
 });
 
-const coord = z.number().check(z.gte(-LIMITS.maxCoordFt), z.lte(LIMITS.maxCoordFt));
+// `+ 0` turns -0 into 0: JSON writes -0 as 0, so keeping it would make import → save → import differ.
+const noNegZero = (v: number) => v + 0;
+const coord = z.pipe(z.number().check(z.gte(-LIMITS.maxCoordFt), z.lte(LIMITS.maxCoordFt)), z.transform(noNegZero));
 const size = z.number().check(z.gte(0.5), z.lte(LIMITS.maxSizeFt));
-const rotation = z._default(z.number(), 0);
+const rotation = z._default(z.pipe(z.number(), z.transform(noNegZero)), 0);
 const id = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1-64 letters, digits, _ or -'));
 const keys = <T extends object>(o: T) => Object.keys(o) as [string, ...string[]];
 

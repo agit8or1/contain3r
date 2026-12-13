@@ -50,6 +50,9 @@ Decisions: ADR 0011–0015. Report: `docs/PHASE3-REPORT.md`.
   floor split, so an edit only re-splits the spaces it touches.
 
 ### Fixed
+- Classic-file import kept `-0` coordinates, which JSON saves as `0`, so a re-imported file
+  differed from the original (found by the import idempotence property test, seed 2052923926;
+  a fixed regression test now covers it). Present since Phase 1.
 - Library categories (Containers, Openings, Walls, Furniture, Outdoor) were cut off in a
   horizontally scrolling strip with a hidden scrollbar. They are now a wrapping grid, so every
   category is always visible.
