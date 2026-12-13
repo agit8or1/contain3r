@@ -1,6 +1,8 @@
-# ADR 0018 — Reconsider the backend language (proposed: TypeScript on Node)
+# ADR 0018 — Backend language: TypeScript on Node.js
 
-- Status: **Proposed — owner decision required.** Would supersede ADR 0001 if accepted.
+- Status: **Accepted by the owner, 2026-12-13** ("Approve ADR 0018. Use TypeScript and Node.js for the
+  backend, superseding the previous Python backend decision."). **Supersedes ADR 0001.**
+  Implementation choices: ADR 0021.
 - Context: ADR 0001 (2026-12-12) chose Python/FastAPI for its GIS and document ecosystem, before
   any domain code existed. Since then the project has built ~10,000 lines of tested TypeScript
   domain code (model, geometry, takeoff, rooms, drawing sheets) and now the catalog, pricing,
@@ -20,5 +22,5 @@
      (MIT) and proj4js (MIT) for GIS; FEMA and ASCE hazard services are REST/JSON. Weaker than
      Python for heavy raster GIS; a small Python worker can be added later for that if needed.
 - Recommendation: option 2. The shared-calculation requirement is the deciding factor.
-- Consequences if accepted: ADR 0001 superseded; ARCHITECTURE §3 updated; CI stays one
+- Consequences: ADR 0001 superseded; ARCHITECTURE §3 updated; CI stays one
   language for the core; PostgreSQL + PostGIS unchanged.

@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['packages/*/test/**/*.test.ts', 'tests/unit/**/*.test.ts'],
+    include: ['packages/*/test/**/*.test.ts', 'tests/unit/**/*.test.ts', 'apps/api/test/**/*.test.ts'],
     // property suites run 10,000 cases each (ROADMAP Phase 2)
     testTimeout: 120_000,
     coverage: {

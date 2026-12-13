@@ -1,0 +1,14 @@
+DROP TABLE tax_rate;
+DROP TABLE price_observation;
+DROP FUNCTION forbid_price_update();
+DROP TABLE offer;
+DROP TABLE verification_event;
+DROP TABLE product_document;
+DROP TABLE product_gtin;
+DROP TABLE product;
+DROP TABLE import_batch;
+DROP TABLE sync_run;
+DROP TABLE integration_credential;
+DROP TABLE integration;
+DROP TABLE supplier_location;
+DROP TABLE supplier;

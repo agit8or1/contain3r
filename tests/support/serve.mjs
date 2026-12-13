@@ -1,6 +1,6 @@
 // Minimal static file server for local use and Playwright (no dependencies).
 // Usage: node tests/support/serve.mjs [--port 8080] [--host 127.0.0.1]
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,17 @@ createServer(async (req, res) => {
   };
   try {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (url.startsWith('/api/')) {
+      // like nginx in production: /api/ goes to the API service (tests start one on C3_API_PORT)
+      const port = Number(process.env.C3_API_PORT ?? 8790);
+      const up = request({ host: '127.0.0.1', port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+        res.writeHead(r.statusCode ?? 502, r.headers);
+        r.pipe(res);
+      });
+      up.on('error', () => res.writeHead(502, { ...headers, 'Content-Type': 'application/json' }).end('{"error":"API not running"}'));
+      req.pipe(up);
+      return;
+    }
     if (!ALLOWED.some((r) => r.test(url)) || url.split('/').some((p) => p.startsWith('.'))) {
       res.writeHead(404, headers).end('Not found');
       return;

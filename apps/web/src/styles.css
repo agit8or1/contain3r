@@ -1017,3 +1017,26 @@ h3.sub {
   padding-left: 18px;
   font-size: 13px;
 }
+
+/* server dialog (ui/Server.tsx) */
+#server-modal h3 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+}
+.supplier-detail {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-top: 10px;
+}
+.integration {
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+td.bad,
+p.bad {
+  color: var(--bad);
+}
+.note.info {
+  border-color: var(--accent);
+}

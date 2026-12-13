@@ -1,6 +1,6 @@
 {
   "name": "contain3r",
-  "version": "0.4.0-dev",
+  "version": "0.5.0-dev",
   "private": true,
   "description": "Self-hosted FOSS shipping container home design and construction planning",
   "license": "MIT",
@@ -21,7 +21,7 @@
     "audit": "node tests/audit/audit.js",
     "lint": "eslint .",
     "format": "prettier --write \"packages/**/*.ts\" \"tests/**/*.{ts,mjs}\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit",
     "ci": "npm run lint && npm run typecheck && npm test && npm run check:bundle && npm run check:web && npm run e2e && npm run perf && npm run audit",
     "build:web": "node scripts/build-web.mjs",
     "dev": "node scripts/build-web.mjs --watch",
@@ -29,7 +29,9 @@
     "perf": "PERF=1 PERF_OUT=docs/perf playwright test tests/e2e/perf.spec.ts --workers=1 --reporter=list",
     "screenshots": "SCREENSHOTS=1 playwright test tests/e2e/screenshots.spec.ts --workers=1",
     "deploy": "node scripts/deploy.mjs",
-    "status": "node scripts/project-info.mjs"
+    "status": "node scripts/project-info.mjs",
+    "build:api": "node scripts/build-api.mjs",
+    "api": "node apps/api/dist/server.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

@@ -55,6 +55,48 @@ headers. `tests/support/serve.mjs` shows the expected set.
   compromised or buggy client cannot store a price without evidence; the server (F2) must
   re-validate with the same schemas.
 
+## Backend (apps/api, 2026-12-13, ADR 0021)
+
+Controls in place, each covered by apps/api/test:
+- **Deny by default.** Every route declares its access (public, user, admin, or a project
+  action). The server refuses to start if a route has none. A route × role matrix test checks
+  every route against eight roles, from anonymous to administrator. Only health, sign-in and
+  first setup are public.
+- **Passwords and sessions.** Argon2id (19 MiB, t=2). Session tokens are 256-bit random values,
+  stored only as SHA-256, in an HttpOnly, SameSite=Strict cookie scoped to /api. Every
+  state-changing request also needs the per-session CSRF token header.
+- **Abuse limits.** An account locks for 15 minutes after 5 failed sign-ins. Sign-in is limited
+  to 10 attempts per IP per minute, and all routes to 600 requests per IP per minute. Failed
+  sign-ins are audited with a hashed address.
+- **First administrator.** Created only with a one-time setup token. The token is written to
+  the secrets directory and deleted after use. The CLI `create-admin` is the alternative.
+- **Secrets.** Kept in `~/contain3r-data/secrets` (mode 700, files 600), outside the
+  repository and the web directory.
+  - Supplier credentials are AES-256-GCM encrypted, with the key file kept separately and the
+    row bound as associated data.
+  - They are never returned by the API or written to the audit log.
+- **Integrity.** Audit log, design revisions, price observations and import batches are
+  append-only, enforced by database triggers. Constraint violations return 4xx, not 500.
+- **Backups.** Taken from one database snapshot, plus content-addressed file copies.
+  - A backup counts as good only after a restore into a scratch database reproduces every
+    table count, every project's revision hashes and every file hash.
+  - Corrupted copies are detected and replaced.
+- **Network.** The API listens on 127.0.0.1 only; nginx proxies `/api/`. PostgreSQL also
+  listens on 127.0.0.1 only, with scram-sha-256 authentication. The application role is not a
+  superuser; it has CREATEDB only for restore tests.
+
+**Open finding (high): the web server exposes the whole repository.** nginx's document root is
+`/opt/contain3r`, so `node_modules`, tests, docs and scripts are downloadable. No secrets are
+in the repository; they live in `~/contain3r-data`. Fix: `sudo bash deploy/install-root.sh`,
+which serves only built files from `/srv/contain3r/www`. This needs root, so the owner must run
+it.
+
+Not yet done:
+- the OWASP ASVS L2 checklist write-up;
+- TLS (the development host is plain HTTP on the LAN, so cookies are not `Secure`; set
+  `secureCookies: true` in api.json behind HTTPS);
+- account recovery without an administrator.
+
 ## Threat model for the target architecture
 
 **Assets:** project designs, documents (permits, invoices, receipts, IDs on

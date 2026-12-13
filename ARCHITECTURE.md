@@ -4,7 +4,7 @@ Status (2026-12-13): the client side (§5–§6, §11, §13, §13a) is **built**
 The platform for the 2026-12-13 Master Development Directive and Additional Requirements is
 described in **§15**. Its domain layer (`packages/catalog`) is being built. The backend (§3
 rows Backend, Database, Jobs, Auth) is **not built**: the backend language is reopened in
-[ADR 0018](docs/adr/0018-backend-language-reconsidered.md) (proposed; owner decision needed).
+[ADR 0018](docs/adr/0018-backend-language-reconsidered.md) (accepted 2026-12-13: TypeScript on Node) and [ADR 0021](docs/adr/0021-postgresql-and-backend-stack.md) (PostgreSQL and backend stack).
 The original app is audited in [docs/AUDIT-PHASE1.md](docs/AUDIT-PHASE1.md).
 
 ## 1. Guiding principles
@@ -41,10 +41,10 @@ major feature areas with dozens of panels. The change has to be structural.
 | 3D | **Three.js (current release, ES modules)**, imperative scene manager in a React host | `InstancedMesh` for container shells, merged per-container wall geometry rebuilt only when dirty, `three-mesh-bvh` for picking, explicit `dispose()`. react-three-fiber was rejected for the main scene: reconciling thousands of objects adds overhead and hides resource lifetimes. It may be used for small preview widgets |
 | Domain core | `packages/model`, `packages/geometry`, `packages/engine` — framework-free TS | Runs in the browser for live feedback and in Node for CI, golden tests and server-side recompute |
 | Schema | **Zod** schemas exported to **JSON Schema** | One definition validates input on the client, generates server (Pydantic) models, and versions file migrations |
-| Backend | **Python 3.13 + FastAPI** | Strongest ecosystem for geospatial work (Shapely, pyproj, GDAL for FEMA/parcel data), document generation (WeasyPrint), supplier HTTP integrations and AI SDKs. Pydantic models are generated from the shared JSON Schema. *Alternative:* a Node/Fastify backend would give one language; Python was chosen because of GIS and document needs. **Reopened 2026-12-13: [ADR 0018](docs/adr/0018-backend-language-reconsidered.md) proposes TypeScript on Node so browser and server share one implementation of every calculation (owner decision pending)** |
-| Database | **PostgreSQL 17 + PostGIS** | Relational data (prices, purchasing, checklists, users) plus geometry (parcels, flood polygons, setbacks). The design document is stored as versioned JSONB |
+| Backend | **TypeScript on Node.js (Fastify, pg, Zod)** — [ADR 0018](docs/adr/0018-backend-language-reconsidered.md), [ADR 0021](docs/adr/0021-postgresql-and-backend-stack.md) | One implementation of every calculation and schema shared by browser and server, so a browser estimate and a server estimate cannot diverge. Supersedes the Python/FastAPI choice (ADR 0001). A small Python worker may be added later for heavy raster GIS if needed |
+| Database | **PostgreSQL 17** (PostGIS added in R1) | Relational data (prices, purchasing, checklists, users). The design document is stored as versioned, immutable JSONB revisions. Geometry columns (parcels, flood polygons) arrive with PostGIS in R1 (ADR 0021) |
 | API | **REST (OpenAPI 3.1)** + server-sent events for job progress | REST suits CRUD and caching and generates typed clients (`openapi-typescript`). GraphQL was rejected: no federation need, and it adds complexity |
-| Background jobs | **Procrastinate** (PostgreSQL-backed queue) | Price refresh, PDF rendering, GIS lookups and AI tasks without adding Redis or RabbitMQ, so self-hosting has one fewer service. Celery and Redis can replace it later if needed |
+| Background jobs | **PostgreSQL job table** (`FOR UPDATE SKIP LOCKED`) | Price refresh, imports, backups and AI tasks without Redis or RabbitMQ, so self-hosting has one fewer service |
 | File storage | Local filesystem volume behind a storage interface; optional S3-compatible (MinIO) | Receipts, invoices, permits, photos, generated drawings |
 | Auth | Local accounts (Argon2id) + secure HTTP-only session cookies; optional OIDC | Project-scoped roles (§9) |
 | Packaging | Docker Compose: `web` (static + reverse proxy), `api`, `worker`, `db`; optional `engine-runner` (Node) | Single-machine self-host; backups are `pg_dump` plus the files volume |
@@ -67,12 +67,12 @@ major feature areas with dozens of panels. The change has to be structural.
 │                       faces, supports)      rule evaluation on facts)        │
 └───────────────┬──────────────────────────────────────────────────────────────┘
                 │ REST + SSE (OpenAPI-typed client)
-┌───────────────▼──────────────── FastAPI (api) ──────────────────────────────┐
+┌───────────────▼──────────────── Node API (apps/api) ──────────────────────────────┐
 │ auth · projects · design versions · files · pricing · suppliers · rules      │
 │ GIS (FEMA NFHL, ASCE hazard, parcels) · purchasing · budget · AI gateway     │
 └───────┬───────────────────────────┬─────────────────────────┬───────────────┘
         │                           │                         │
-  PostgreSQL+PostGIS        Procrastinate worker       File storage (volume/S3)
+  PostgreSQL 17             job worker (pg queue)       File storage (volume/S3)
   (JSONB designs, prices,   (price refresh, PDFs,
    ledger, rules, audit)     GIS lookups, AI jobs)
 ```
@@ -189,7 +189,7 @@ It should not look like a dashboard template.
 
 Approved by the owner on 2026-12-12 ("accept recs"). Recorded in `docs/adr/`.
 
-1. Backend: **Python/FastAPI** ([ADR 0001](docs/adr/0001-python-backend.md)).
+1. Backend: **TypeScript on Node.js** ([ADR 0018](docs/adr/0018-backend-language-reconsidered.md), superseding ADR 0001); PostgreSQL ([ADR 0021](docs/adr/0021-postgresql-and-backend-stack.md)).
 2. Legacy prices: **relabelled as editable "unsourced placeholder allowances"**
    ([ADR 0002](docs/adr/0002-legacy-price-placeholders.md)).
 3. **Rebranded to Contain3r with attribution.** The Oasis sales CTAs are replaced by an About dialog
@@ -208,7 +208,7 @@ Platform decisions (2026-12-13): seven price bases with historical derived
 ([ADR 0016](docs/adr/0016-price-bases-and-provenance.md)); product identity by GTIN or
 manufacturer + model only ([ADR 0017](docs/adr/0017-product-identity.md)); data-quality levels
 with no silent promotion of AI data ([ADR 0019](docs/adr/0019-product-data-quality-and-ai.md)).
-**Pending owner decision:** backend language ([ADR 0018](docs/adr/0018-backend-language-reconsidered.md)).
+Backend language decided 2026-12-13 ([ADR 0018](docs/adr/0018-backend-language-reconsidered.md), accepted).
 
 Phase 1 engineering decisions: npm workspaces instead of npm
 ([ADR 0004](docs/adr/0004-npm-workspaces.md)), and calculations bundled from
@@ -257,7 +257,7 @@ committed changes. Decisions: ADR 0011–0015.
 
 ```
 apps/web/            React SPA (Vite)
-apps/api/            FastAPI service + worker
+apps/api/            Node/TypeScript API service, migrations, job worker, backups
 packages/model/      schema, commands, migrations (incl. legacy v2 importer)
 packages/geometry/   adjacency, support, spaces, faces, facts
 packages/engine/     assemblies, takeoff, rule evaluation
@@ -311,7 +311,7 @@ prices have no legitimate self-serve API and are not scraped.
 | Catalog domain: units, sources and verification levels, spec registry, categories, products, identity, offers, price observations, purchase calculation, tax/delivery, requirements, opening fit, alternatives, offer and basket comparison, search with deterministic query parsing, CSV price-file import | `packages/catalog` | **Built in F1 (domain only, no UI, no data)** |
 | Takeoff v2 (`QuantityRecord`, dependency tracking), assemblies | `packages/engine` | T1 |
 | Product-to-design (selections, schedules, fit UI) | `packages/model` + `apps/web` | C2 |
-| API, persistence, accounts, files, jobs | `apps/api` + PostgreSQL | F2 — blocked on ADR 0018 and a PostgreSQL install |
+| API, persistence, accounts, files, jobs | `apps/api` + PostgreSQL | F2 — in progress (ADR 0018, 0021) |
 | Supplier adapters (authorised feeds, price files, quotes) | `apps/api` workers | P1 — needs authorised sources |
 | Procurement and cost ledger | `packages/procurement` + API | P2 |
 | Structural levels, rule packs, permit checklists | `packages/engine`, `data/rules` | E1, R1 |
@@ -331,3 +331,36 @@ prices have no legitimate self-serve API and are not scraped.
 - Opening fit never changes a design; it returns choices for the user (S2).
 - Price files only add prices to offers already linked to catalog products.
 - Synthetic test records are flagged and never mixed with real records in search or comparison.
+
+## 16. Backend as built (F2, 2026-12-13)
+
+`apps/api` is a Node/TypeScript service (ADR 0018, 0021), bundled by `scripts/build-api.mjs`
+to `apps/api/dist/server.mjs`.
+
+Modules:
+- `http.ts`: route definitions with access declarations and Zod validation.
+- `auth.ts`: Argon2id, sessions, project roles.
+- `routes/`: auth, projects, suppliers and catalog, admin and health.
+- `migrate.ts`: SQL migrations, up and down, checksummed.
+- `jobs.ts`: PostgreSQL queue with SKIP LOCKED.
+- `scheduler.ts`: daily verified backups, authorised supplier refreshes, session cleanup.
+- `backup.ts`: pg_dump from one snapshot, plus a manifest and a restore test.
+- `secrets.ts`: AES-256-GCM vault.
+- `suppliers/`: adapter registry, sync runner, catalog store with identity merge.
+
+The API reference is `docs/API.md`, generated from the route table and checked by a test.
+
+Data flow: the browser editor stays offline-first (IndexedDB). "Save to server" sends the full
+design with the revision it was based on. The server validates it with `packages/model`,
+stores an immutable revision keyed by canonical-JSON SHA-256, and refuses stale bases with 409.
+Opening a server version keeps any different local copy as a duplicate. Product and price
+validation uses the same Zod schemas as the browser (`packages/catalog`).
+
+Runtime layout:
+- **Repository** `/opt/contain3r`: code only.
+- **Web directory** `/srv/contain3r/www`: built files only (after `deploy/install-root.sh`).
+- **Private data** `~/contain3r-data`: `secrets/`, `backups/`, `files/`, `api.json`,
+  `deploy.json`, `deploy-state.json`, and the development `pgdata/`.
+- **Services** (systemd user units in `deploy/systemd-user/`): `contain3r-pg` (development
+  PostgreSQL) and `contain3r-api`.
+

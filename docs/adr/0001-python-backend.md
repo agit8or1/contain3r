@@ -1,6 +1,6 @@
 # ADR 0001 — Python/FastAPI backend
 
-- Status: Accepted (owner, 2026-12-12)
+- Status: **Superseded by ADR 0018** (owner, 2026-12-13). Was accepted 2026-12-12.
 - Context: Phase 4 needs an API, a job worker and persistence. The engineering-heavy parts
   (takeoff, code-rule evaluation, PDF and DXF output, and later analysis and AI tooling) are
   best served by Python's numeric and geospatial ecosystem: shapely, pyproj, ezdxf,

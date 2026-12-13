@@ -1,0 +1,11 @@
+DROP TABLE backup_run;
+DROP TABLE job;
+DROP TABLE audit_log;
+DROP TABLE stored_file;
+DROP TABLE design_revision;
+DROP FUNCTION forbid_revision_update();
+DROP TABLE project_member;
+DROP TABLE project;
+DROP TABLE app_session;
+DROP TABLE app_user;
+DROP FUNCTION forbid_change();

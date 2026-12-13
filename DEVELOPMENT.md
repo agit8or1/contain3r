@@ -62,6 +62,33 @@ Commit the rebuilt bundles along with any change to `packages/*` or `apps/web`.
 - After editing `release.json`, `docs/status/acceptance.json` or `docs/CHANGELOG.md`, run
   `npm run build:web` (they are bundled for the About dialog).
 
+### Backend and database (apps/api, ADR 0021)
+
+- **PostgreSQL 17** runs as the `designer` account from extracted Debian packages:
+  - binaries in `~/pg/root`, data in `~/contain3r-data/pgdata`, listening on 127.0.0.1:5432;
+  - user unit `contain3r-pg`;
+  - roles: `contain3r` (cluster superuser) and `contain3r_app` (application; owns
+    `contain3r` and `contain3r_test`, and has CREATEDB for restore tests and per-test
+    databases);
+  - passwords are in `~/contain3r-data/secrets/`.
+
+  `deploy/install-root.sh` replaces this with the Debian `postgresql-17` service and moves the
+  data across.
+- **API**:
+  - `npm run build:api` builds it; user unit `contain3r-api` runs it on 127.0.0.1:8787;
+  - `npm run deploy` rebuilds it, restarts it and checks `/api/health`.
+- **Commands**: `node apps/api/dist/server.mjs migrate status|up|down [--to N]`, `create-admin`,
+  `backup`, `verify-backup <file>`, `sync <integration>`.
+- **Tests**: the API integration tests (`apps/api/test`) create and drop a fresh database per
+  file. Without the database server they are skipped with a warning; set
+  `CONTAIN3R_REQUIRE_DB=1` to make them fail instead. `tests/e2e/server.spec.ts` starts a real
+  API on port 8790 behind the test server's `/api/` proxy.
+- **Root setup** (once, by the owner): `sudo bash deploy/install-root.sh`. It moves nginx to
+  `/srv/contain3r/www` (built files only) and proxies `/api/`. It installs the system
+  PostgreSQL 17 and migrates the data. It enables user services at boot (linger).
+- **First administrator**: open File → Server, suppliers and catalog, and use the setup token
+  from `~/contain3r-data/secrets/setup-token`.
+
 ### Run the audit harness
 
 See [TESTING.md §1](TESTING.md#running-the-audit-harness).

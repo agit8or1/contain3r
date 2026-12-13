@@ -1,0 +1,16 @@
+# Development PostgreSQL 17 (extracted Debian packages, run as the designer account).
+# Replaced by the system postgresql service when deploy/install-root.sh has been run.
+[Unit]
+Description=Contain3r PostgreSQL 17 (development, user-level)
+
+[Service]
+Type=forking
+Environment=LD_LIBRARY_PATH=%h/pg/root/usr/lib/x86_64-linux-gnu
+ExecStart=%h/pg/root/usr/lib/postgresql/17/bin/pg_ctl -D %h/contain3r-data/pgdata -l %h/contain3r-data/pg.log -w start
+ExecStop=%h/pg/root/usr/lib/postgresql/17/bin/pg_ctl -D %h/contain3r-data/pgdata -m fast -w stop
+PIDFile=%h/contain3r-data/pgdata/postmaster.pid
+Restart=on-failure
+TimeoutSec=60
+
+[Install]
+WantedBy=default.target

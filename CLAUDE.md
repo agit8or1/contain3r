@@ -47,8 +47,11 @@ container layouts and multiple stories.
 - Current branch `platform-foundation` (checkpoint `checkpoint/pre-platform-foundation-20261213`).
   Sequence (ROADMAP.md): F1 domain foundation (packages/catalog, built) → F2 backend → C1 catalog
   → C2 product-to-design → T1 takeoff v2 → … Data models: docs/design/DATA-MODELS.md.
-  Decisions: ADR 0016 price bases, 0017 product identity, 0019 data quality; ADR 0018 (backend
-  language, TS vs ADR 0001 Python) is PROPOSED and awaits the owner.
+  Decisions: ADR 0016 price bases, 0017 product identity, 0019 data quality, 0018 backend =
+  TypeScript/Node (ACCEPTED 2026-12-13, supersedes 0001), 0020 versioning/status, 0021 PostgreSQL.
+- Version: release.json (0.4.0-dev); `npm run deploy` assigns build numbers (state in
+  ~/contain3r-data). Progress = docs/status/acceptance.json (evidence-checked); change a status
+  only with its test. Rebuild apps/web after editing release.json, acceptance.json or CHANGELOG.
 - New editor (the default; root index.html redirects to it, ADR 0011): apps/web (React) on
   packages model/v4, geometry, editor-core, engine, render2d and render3d. Build with
   `npm run build:web` and commit apps/web/dist (it opens from file://).

@@ -1,0 +1,21 @@
+# Contain3r API (Node). Listens on 127.0.0.1:8787; nginx proxies /api/ to it.
+[Unit]
+Description=Contain3r API
+After=contain3r-pg.service
+Wants=contain3r-pg.service
+
+[Service]
+Environment=CONTAIN3R_HOME=%h/contain3r-data
+Environment=NODE_ENV=production
+WorkingDirectory=/opt/contain3r
+ExecStart=/usr/bin/node /opt/contain3r/apps/api/dist/server.mjs serve
+Restart=on-failure
+RestartSec=3
+# hardening that works for user services
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+MemoryMax=1G
+
+[Install]
+WantedBy=default.target

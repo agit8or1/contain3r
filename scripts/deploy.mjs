@@ -59,6 +59,7 @@ if (dirty && !flag('--allow-dirty')) {
 }
 const commit = git('rev-parse', '--short=7', 'HEAD');
 execFileSync(process.execPath, [join(ROOT, 'scripts/build-web.mjs')], { cwd: ROOT, stdio: 'inherit' });
+execFileSync(process.execPath, [join(ROOT, 'scripts/build-api.mjs')], { cwd: ROOT, stdio: 'inherit' });
 if (!dirty && git('status', '--porcelain', '--', 'apps/web/dist')) {
   console.error('The fresh build differs from the committed apps/web/dist. Run npm run build:web and commit.');
   process.exit(1);

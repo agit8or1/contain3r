@@ -68,7 +68,7 @@ export interface UiState {
   zoomPct: number;
   guides: readonly SnapGuide[];
   notice: Notice | null;
-  modal: null | 'projects' | 'help' | 'about' | 'allowances';
+  modal: null | 'projects' | 'help' | 'about' | 'allowances' | 'server';
   /** tab to show when the About dialog opens */
   aboutTab: AboutTab;
   projects: ProjectMeta[];

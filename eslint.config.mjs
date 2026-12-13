@@ -4,7 +4,7 @@ import nounsanitized from 'eslint-plugin-no-unsanitized';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['node_modules/**', 'legacy/vendor/**', 'tests/audit/out/**', 'test-results/**', 'playwright-report/**', 'coverage/**', 'apps/web/dist/**', 'docs/perf/**'] },
+  { ignores: ['node_modules/**', 'legacy/vendor/**', 'tests/audit/out/**', 'test-results/**', 'playwright-report/**', 'coverage/**', 'apps/web/dist/**', 'apps/api/dist/**', 'docs/perf/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

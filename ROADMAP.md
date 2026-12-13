@@ -1,6 +1,8 @@
 # Contain3r Product Roadmap
 
-Status: **Proposed (2026-12-13). Awaiting owner approval of the development sequence (§3).**
+Status: **Approved by the owner 2026-12-13** (development sequence §3; backend TypeScript/Node per
+ADR 0018; PostgreSQL per ADR 0021). Progress is computed from `docs/status/acceptance.json`
+(About → Development status, or `npm run status`).
 This roadmap implements the *Contain3r Master Development Directive* and its *Additional
 Master Requirements* (product intelligence, pricing, takeoffs, procurement), both 2026-12-13.
 It replaces the earlier roadmap; that roadmap's phase numbers still appear in older reports

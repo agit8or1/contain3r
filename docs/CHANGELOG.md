@@ -2,6 +2,76 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [0.5.0-dev] Backend and database foundation (F2) — 2026-12-13 (local)
+
+Checkpoint `checkpoint/pre-backend-20261213`. Decisions: ADR 0018 accepted (TypeScript on Node,
+supersedes ADR 0001); ADR 0021 (PostgreSQL 17 and the backend stack). Roadmap §3 approved.
+
+### Added
+- `apps/api`, the Contain3r API service. API reference: docs/API.md, generated from the code.
+  - **Accounts:** Argon2id passwords, cookie sessions with CSRF protection, lockout and rate
+    limits, first-administrator setup token.
+  - **Roles:** instance roles (admin, member) and project roles (owner, designer, estimator,
+    purchaser, viewer). Every route declares its access (deny by default).
+  - **Audit log:** append-only.
+- PostgreSQL schema via versioned SQL migrations (up and down, checksummed): accounts,
+  sessions, projects, immutable design revisions, files, audit, jobs, backups, suppliers,
+  locations, integrations, encrypted credentials, sync runs, import batches, products, GTINs,
+  documents, verification events, offers, append-only price observations, tax rates.
+- **Projects on the server:**
+  - save as a revision against a base revision (stale saves refused, never overwritten);
+  - restore an old revision as a new one (nothing deleted);
+  - members, archive, delete.
+- **Safe migration of browser projects:** upload is idempotent (already uploaded / different
+  content is detected) and never changes the browser copy. Opening a server version keeps a
+  different local copy as a duplicate.
+- **Supplier integration framework.** Adapters: manual quotes, supplier price files, ENERGY
+  STAR open data, and supplier partner APIs.
+  - The ENERGY STAR adapter reads the public dataset (specifications only, no prices).
+  - Partner APIs store encrypted credentials but report "skipped" until an adapter is written
+    from the supplier's own API documentation. Data is never invented.
+  - Terms must be accepted before an integration is enabled. Scheduled refresh only for
+    adapters that allow it.
+- **Catalog:**
+  - lookup by text, UPC/GTIN (check digit), manufacturer + model, supplier SKU;
+  - manual product entry validated by the catalog schema, merging only on GTIN or
+    manufacturer + model;
+  - offers;
+  - quotes, which need a reference and a valid-until date;
+  - price-file import with per-row errors and a dry run;
+  - price history, with each price's basis, source, date and state; "No price" otherwise.
+- **Operations:**
+  - PostgreSQL job queue (SKIP LOCKED, retries) and a scheduler;
+  - daily backups from one snapshot, with file copies and a restore test into a scratch
+    database (hash comparison);
+  - health endpoint, and an admin resource monitor with capacity warnings.
+- **Browser:** File → "Server, suppliers and catalog…".
+  - Tabs: sign-in/setup, projects (upload, save, history, restore), the supplier management
+    screen (status, last successful sync, product count, pricing coverage, sync errors,
+    credentials, enable/disable, sync), catalog lookup, and server status with backups.
+  - About shows the backend version and database schema.
+- `deploy/install-root.sh`: one-time root setup. nginx serves only built files from
+  /srv/contain3r/www, `/api/` is proxied, the system PostgreSQL 17 is installed and the data
+  migrated, and services start at boot.
+- `deploy/systemd-user/`: user units for the development PostgreSQL and the API.
+- Tests: 25 API integration tests on real PostgreSQL (migrations up/down, route × role matrix,
+  revisions and conflicts, import idempotence, encryption, sync, catalog, price files,
+  backups with tamper detection and concurrent writes, jobs, scheduler, health), the API-docs
+  test, and 4 browser tests (tests/e2e/server.spec.ts).
+
+### Changed
+- The test server proxies `/api/` like nginx.
+- `npm run deploy` also builds and restarts the API and checks its health.
+- Development status: 42% → 59% (backend 0% → 95%, supplier integrations 25% → 83%, catalog
+  56% → 75%).
+
+### Not yet
+- The browser reaches the API on the development URL only after `deploy/install-root.sh`.
+- No automatic background sync of designs.
+- No browser forms for quotes and price files (API only).
+- No server-side exports.
+- The OWASP ASVS write-up is not done.
+
 ## [0.4.0-dev] Version and build tracking, development status — 2026-12-13 (local)
 
 ### Added

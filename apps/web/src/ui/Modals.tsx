@@ -3,6 +3,7 @@ import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS } from '@contain3r/model/v4';
 import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { download, money } from '../export';
 import { AboutContent } from './About';
+import { ServerContent } from './Server';
 import { useEditor, useStore, useUi } from './hooks';
 
 function Dialog({ title, onClose, wide, children, id }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode; id: string }) {
@@ -160,6 +161,20 @@ function AboutDialog() {
   );
 }
 
+function ServerDialog() {
+  const ed = useEditor();
+  return (
+    <Dialog title="Server, suppliers and catalog" onClose={() => ed.setUi({ modal: null })} wide id="server-modal">
+      <ServerContent />
+      <div className="actions">
+        <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 function AllowancesDialog() {
   const ed = useEditor();
   const s = useStore();
@@ -267,6 +282,7 @@ export function Modals() {
       {ui.modal === 'projects' && <ProjectsDialog />}
       {ui.modal === 'help' && <HelpDialog />}
       {ui.modal === 'about' && <AboutDialog />}
+      {ui.modal === 'server' && <ServerDialog />}
       {ui.modal === 'allowances' && <AllowancesDialog />}
       {ui.notice && <NoticeDialog />}
     </>
