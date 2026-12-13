@@ -8,7 +8,8 @@ schedule.
 
 | Suite | Command | Result |
 |---|---|---|
-| Unit and property tests, all `packages/*` and `tests/unit` | `npm test` (`npx vitest run --coverage`) | **259 tests**; 94.2% lines and 86.2% branches (gate: 90/85) |
+| Unit and property tests, all `packages/*` and `tests/unit` | `npm test` (`npx vitest run --coverage`) | **319 tests** (2026-12-13, incl. 59 in `packages/catalog`); gate 90% lines / 85% branches |
+| `packages/catalog` only | `npx vitest run packages/catalog --coverage --coverage.include='packages/catalog/src/**'` | 59 tests; ~99% lines, ~95% branches. Fixtures in `packages/catalog/test/fixtures.ts` are synthetic (`synthetic: true`, GTINs in the GS1 restricted prefix 020) |
 | E2E, editor (`editor.spec.ts`) | `npm run e2e` | **32 pass**, including the root redirect (ADR 0011) and SVG/PDF sheet exports |
 | E2E, 3D editor (`view3d.spec.ts`) | `npm run e2e` | **12 pass**: selection sync, drag + snap, gizmo, shortcuts, library drop, levels, split view, section box, structure overlay, walk mode |
 | E2E, architecture (`architecture.spec.ts`) | `npm run e2e` | **5 pass**: rooms split by walls, polar walls, doors on interior walls, stairs, move-by |

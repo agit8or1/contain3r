@@ -2,6 +2,40 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [Platform foundation] F1 — 2026-12-13 (local)
+
+Branch `platform-foundation` from `0aef5be`; checkpoint `checkpoint/pre-platform-foundation-20261213`.
+Driven by the owner's Master Development Directive and Additional Master Requirements.
+
+### Changed
+- **Independent project.** The git remote to the original Oasis repository was removed; the
+  original import is kept as the local tag `oasis-original-import`. MIT licence and Oasis
+  copyright unchanged. Origin of components documented in `LICENSES.md`.
+- **Roadmap rewritten** for the directives: F1 domain foundation → F2 platform backend → C1
+  catalog → C2 product-to-design → T1 takeoff v2 → T2 MEP → P1 supplier pricing → P2
+  procurement and cost → D1 designer → E1 structural → R1 codes → M1 construction → A1 AI.
+- **Price bases** (ADR 0016) replace the four price statuses: live, quote, catalog, user,
+  invoice, reference, allowance; historical is derived.
+
+### Added
+- `packages/catalog` (domain only; no UI, no data): units with definitional factors only;
+  sources and verification levels (ADR 0019); spec-key registry; category tree for every
+  directive category; product schema with GTIN check digits and per-claim sources; identity
+  (ADR 0017); offers and price observations with per-basis evidence; current/historical price
+  state, history and change alerts; purchase quantities from sourced pack coverage with waste,
+  minimums, increments and price breaks; delivery and tax totals with explicit gaps; requirement
+  checks (meets/fails/unknown); opening fit that never resizes; alternatives (exact, equivalent,
+  approximate, ineligible); offer and basket comparison (single supplier vs split, delivered
+  cost); search with deterministic plain-language parsing; RFC 4180 CSV price-file import.
+  59 tests, ~99% line coverage; all fixtures synthetic.
+- Docs: `docs/BASELINE-2026-12-13.md`, `docs/design/DATA-MODELS.md`, `LICENSES.md`, ADRs
+  0016, 0017, 0019 and **0018 (proposed: TypeScript backend; owner decision needed)**;
+  ARCHITECTURE §15; updates to SUPPLIER-INTEGRATIONS, MATERIAL-ESTIMATING, BUILDING-CODES,
+  README, TESTING, DEVELOPMENT, SECURITY.
+
+### Fixed
+- Search query parser: in "3 x 5 ft" the trailing unit now applies to both numbers.
+
 ## [Phase 3] Advanced 3D designer — 2026-12-12 (local, in progress)
 
 Branch `phase-3-3d-editor`, from the approved Phase 2 (local tag `phase-2-complete`).

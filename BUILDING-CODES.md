@@ -29,6 +29,7 @@ and cannot be activated.
 | `severity` | `blocker` · `warning` · `info` |
 | `message` / `remedy` | Plain-language explanation and typical fixes, with no promise of compliance |
 | `tests` | At least one passing and one failing fixture |
+| `professionalReview` | Whether a result needs review by the design professional or the AHJ (`required` for anything `engineer-required` or `assisted`), and who reviewed it |
 
 Rule packs are versioned JSON in `data/rules/<jurisdiction>/<code>/<edition>/`.
 Local amendments are separate rules that `supersede` state rules by `id`.

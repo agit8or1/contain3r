@@ -1,0 +1,51 @@
+/**
+ * Registry of specification keys: each key has a fixed value type and, for numbers, a unit
+ * dimension. Filters and requirement checks only use registered keys; anything else is kept
+ * as free text from its source and never used to decide fit or eligibility.
+ */
+import type { Dimension } from './units.js';
+
+export interface SpecKeyDef {
+  type: 'number' | 'string' | 'boolean';
+  dimension?: Dimension; // numbers with a physical unit
+  label: string;
+}
+
+export const SPEC_KEYS = {
+  width: { type: 'number', dimension: 'length', label: 'Width (unit size)' },
+  height: { type: 'number', dimension: 'length', label: 'Height (unit size)' },
+  depth: { type: 'number', dimension: 'length', label: 'Depth' },
+  thickness: { type: 'number', dimension: 'length', label: 'Thickness' },
+  length: { type: 'number', dimension: 'length', label: 'Length' },
+  'rough-opening-width': { type: 'number', dimension: 'length', label: 'Rough opening width' },
+  'rough-opening-height': { type: 'number', dimension: 'length', label: 'Rough opening height' },
+  weight: { type: 'number', dimension: 'mass', label: 'Weight' },
+  material: { type: 'string', label: 'Material' },
+  'frame-material': { type: 'string', label: 'Frame material' },
+  color: { type: 'string', label: 'Colour' },
+  finish: { type: 'string', label: 'Finish' },
+  operation: { type: 'string', label: 'Operation (e.g. sliding, casement)' },
+  handing: { type: 'string', label: 'Handing' },
+  glazing: { type: 'string', label: 'Glazing' },
+  'u-factor': { type: 'number', label: 'U-factor (Btu/h·ft²·°F)' },
+  shgc: { type: 'number', label: 'Solar heat gain coefficient' },
+  'design-pressure-pos': { type: 'number', label: 'Design pressure, positive (psf)' },
+  'design-pressure-neg': { type: 'number', label: 'Design pressure, negative (psf)' },
+  'fire-rating-minutes': { type: 'number', label: 'Fire rating (minutes)' },
+  'r-value': { type: 'number', label: 'R-value (h·ft²·°F/Btu)' },
+  'egress-clear-area': { type: 'number', dimension: 'area', label: 'Net clear opening area' },
+  'cooling-capacity-btuh': { type: 'number', label: 'Cooling capacity (Btu/h)' },
+  'heating-capacity-btuh': { type: 'number', label: 'Heating capacity (Btu/h)' },
+  seer2: { type: 'number', label: 'SEER2' },
+  hspf2: { type: 'number', label: 'HSPF2' },
+  voltage: { type: 'number', label: 'Voltage (V)' },
+  amperage: { type: 'number', label: 'Current (A)' },
+  'flow-gpm': { type: 'number', label: 'Flow (gal/min)' },
+  'flush-gpf': { type: 'number', label: 'Flush volume (gal/flush)' },
+  gauge: { type: 'string', label: 'Gauge' },
+  grade: { type: 'string', label: 'Grade' },
+  'warranty-years': { type: 'number', label: 'Warranty (years)' },
+} as const satisfies Record<string, SpecKeyDef>;
+
+export type SpecKey = keyof typeof SPEC_KEYS;
+export const isSpecKey = (k: string): k is SpecKey => Object.hasOwn(SPEC_KEYS, k);

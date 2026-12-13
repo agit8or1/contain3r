@@ -7,19 +7,41 @@ hardcoded and unsourced ([docs/AUDIT-PHASE1.md §4](docs/AUDIT-PHASE1.md)).
 
 1. **Never fabricate prices or availability.** If no price observation exists, the UI shows *No price*. It never shows $0, a guess, or an AI-generated number.
 2. **Every price is a dated observation** with its source, location (ZIP or store), unit basis, retrieval method and expiry.
-3. **Estimates are separate from verified quotes.** Each price has exactly one verification status, shown everywhere it appears (line, subtotal, budget, PDF):
+3. **Estimates are separate from verified quotes.** Each price observation has exactly one
+   **basis** ([ADR 0016](docs/adr/0016-price-bases-and-provenance.md), which supersedes the earlier
+   four-status table), shown everywhere it appears (line, subtotal, budget, PDF):
 
-| Status | Meaning | Allowed sources |
+| Basis | Directive category | Required evidence (enforced by `packages/catalog`) |
 |---|---|---|
-| `reference` | Regional cost data, not tied to a specific purchase | Licensed cost databases (e.g. 1build, Craftsman, RSMeans) |
-| `listed` | A retailer's or distributor's listed price for a specific SKU at a location and time | Authorised retailer or partner APIs, supplier price files |
-| `quoted` | A written quote addressed to this project, with an expiry | Supplier quote (PDF or email) entered or imported by the user |
-| `invoiced` | The actual amount paid | Invoice or receipt |
+| `live` | Verified live supplier price | authorised adapter, retrieval time, expiry (TTL), ZIP or store |
+| `quote` | Dated supplier quote | supplier quote document/reference, quote date, valid-until |
+| `catalog` | Imported catalog price | import batch (file name, SHA-256, who, when) |
+| `user` | User-entered price | who entered it, when |
+| `invoice` | Paid price | invoice or receipt document — evidence of past cost |
+| `reference` | (licensed regional cost data) | dataset and period |
+| `allowance` | Unverified allowance | labelled "not a price"; totalled separately; never in price totals |
 
-Subtotals show the mix, for example "62% quoted, 30% listed, 8% no price".
+   **Historical** prices are derived: an observation that has expired or been superseded by a
+   newer one of the same offer and basis. History drives charts and "price changed" alerts.
+   Stored per observation: current price (pack price + breaks), availability (status, quantity,
+   lead time), ZIP/location, observed and expiry times, source. Delivery and tax are separate
+   dated records (`DeliveryQuote`, `TaxRate`); **no tax rates or delivery fees are built in**.
+   Subtotals show the basis mix, for example "62% quoted, 30% catalog, 8% no price".
 
 4. **Only authorised data access.** We use official APIs, partner programs, licensed data, supplier-provided files, or user-entered quotes. We do **not** ship web scrapers for sites whose terms prohibit automated access. Adapters that fetch third-party data are disabled until an administrator configures credentials and accepts the provider's terms.
 5. **Secrets stay server-side** (SECURITY.md). The browser never calls supplier APIs directly.
+
+## 1a. Status of implementation (2026-12-13)
+
+Built in `packages/catalog` (domain only, tested, no network code): price observations and
+bases, `describePrice`, current/historical state, price history and change, price breaks,
+purchase quantities with sourced pack coverage, delivery and tax totals with gaps, offer
+comparison gated on requirements, single-supplier versus split baskets on delivered cost, and
+CSV price-file import. **No supplier is connected and no real prices are stored.** Adapters
+need authorised access; candidate sources to investigate with the owner (none verified yet):
+supplier-provided price files and quotes from Northeast Florida suppliers, manufacturer data
+sheets and product approval documents (for example the Florida Building Commission's product
+approval system for wind-load and impact data), and partner or licensed APIs.
 
 ## 2. Research findings (December 2026)
 

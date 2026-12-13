@@ -37,21 +37,28 @@ container layouts and multiple stories.
 - Keep the application self-hostable.
 - Document all major changes.
 
-## Current Status (updated 2026-12-12)
-- Phases 0 and 1 are complete. Owner decisions are in docs/adr/0001-0003 (Python/FastAPI backend;
-  legacy prices kept as editable "unsourced placeholder allowances"; rebrand with Oasis
-  attribution). Licensed cost data is deferred to Phase 6.
-- Phase 2 (editor core) was approved by the owner on 2026-12-12 (local tag `phase-2-complete`).
-- Phase 3 (advanced 3D designer) is approved and in progress on branch `phase-3-3d-editor`
-  (checkpoint `checkpoint/pre-phase-3-20261212`). Report: docs/PHASE3-REPORT.md. Decisions:
-  docs/adr/0011-0015. Do not push, open PRs or publish tags without approval.
-- New editor (the default; the root index.html redirects to it, ADR 0011): apps/web (React) on
+## Current Status (updated 2026-12-13)
+- Phases 0–3 are done (Phase 2 approved 2026-12-12, tag `phase-2-complete`; Phase 3 work on
+  branch `phase-3-3d-editor`, report docs/PHASE3-REPORT.md, ADRs 0011-0015).
+- 2026-12-13: the owner's MASTER DEVELOPMENT DIRECTIVE and ADDITIONAL MASTER REQUIREMENTS
+  govern the work (summarised in ROADMAP.md "Ground rules" and the S9 acceptance table). Work is
+  local only: do not push, publish, deploy, purchase, or connect to the original Oasis
+  repository. The `origin` remote was removed; the original is tag `oasis-original-import`.
+- Current branch `platform-foundation` (checkpoint `checkpoint/pre-platform-foundation-20261213`).
+  Sequence (ROADMAP.md): F1 domain foundation (packages/catalog, built) → F2 backend → C1 catalog
+  → C2 product-to-design → T1 takeoff v2 → … Data models: docs/design/DATA-MODELS.md.
+  Decisions: ADR 0016 price bases, 0017 product identity, 0019 data quality; ADR 0018 (backend
+  language, TS vs ADR 0001 Python) is PROPOSED and awaits the owner.
+- New editor (the default; root index.html redirects to it, ADR 0011): apps/web (React) on
   packages model/v4, geometry, editor-core, engine, render2d and render3d. Build with
   `npm run build:web` and commit apps/web/dist (it opens from file://).
-- Classic studio: legacy/ (the original Oasis-derived editor, unchanged), served at /legacy/.
+- Classic studio: legacy/ (the original Oasis-derived editor), served at /legacy/.
   Its calculations come from packages/model, bundled to legacy/vendor/contain3r-model.js
   (`npm run build:model`, commit the result).
 - `npm run ci` = lint + typecheck + unit tests + bundle checks + E2E + perf + audit.
+- Catalog rules: product/price fixtures must be synthetic (`synthetic: true`); never ship invented
+  products, prices, availability or specs. Products merge only on GTIN or manufacturer+model.
+  AI-sourced data stays `ai-suggested`. Missing data yields a gap/unknown, never zero or a pass.
 
 ## Documentation Map
 - ARCHITECTURE.md — proposed stack, domain model, data flow, open decisions
@@ -63,6 +70,7 @@ container layouts and multiple stories.
 - SUPPLIER-INTEGRATIONS.md — price provenance, verification status, adapters
 - BUILDING-CODES.md — rule schema, FL/Jacksonville scope, automation levels
 - docs/AUDIT-PHASE1.md — legacy app audit with evidence
+- docs/BASELINE-2026-12-13.md, docs/design/DATA-MODELS.md, LICENSES.md — platform baseline, data models, origin of components
 - docs/PHASE2-REPORT.md, docs/PHASE3-REPORT.md, docs/perf/, docs/screenshots/ — phase results
 - docs/CHANGELOG.md, docs/adr/ — change history and decision records
 - docs/THIRD-PARTY.md — vendored components and licences

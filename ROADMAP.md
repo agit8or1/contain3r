@@ -1,249 +1,251 @@
-# Contain3r Roadmap
+# Contain3r Product Roadmap
 
-Status: **Proposed. Awaiting owner approval.** Phase 0 is complete.
-Effort figures are rough estimates for **one experienced full-stack developer
-working with AI assistance**, in focused weeks. They are planning ranges, not
-commitments, and will be re-estimated at the end of each phase.
+Status: **Proposed (2026-12-13). Awaiting owner approval of the development sequence (§3).**
+This roadmap implements the *Contain3r Master Development Directive* and its *Additional
+Master Requirements* (product intelligence, pricing, takeoffs, procurement), both 2026-12-13.
+It replaces the earlier roadmap; that roadmap's phase numbers still appear in older reports
+(mapping in §5).
 
-Priority: **P0** = required before anything else ships · **P1** = core product ·
-**P2** = important · **P3** = later.
+Effort figures are rough ranges for **one experienced full-stack developer working with AI
+assistance**, in focused weeks. They are re-estimated at the end of each phase.
 
-## Dependency graph
+## 1. Ground rules for every phase
+
+Each phase:
+
+1. starts from a local Git checkpoint tag (`checkpoint/pre-<phase>-YYYYMMDD`);
+2. delivers one coherent feature group, with automated tests;
+3. re-runs every existing suite (lint, types, unit, E2E, perf, audit) and builds the app;
+4. is checked in the browser (screenshots in `docs/screenshots/<phase>/`);
+5. updates the docs, CHANGELOG and this roadmap;
+6. ends with a report: completion %, features, tests run/passed/failed, known issues,
+   performance, checkpoint, next phase.
+
+A feature that is mocked or shows placeholder data is reported as **not done**. No product,
+specification, price, availability, tax rate or engineering value is invented, in code, test
+fixtures shown to users, or demo data. Test fixtures that are not real are marked
+`synthetic: true` and the app refuses to display them outside tests.
+
+Local only: no pushes, no publishing, no connection to the original Oasis repository (its
+remote was removed on 2026-12-13; the import point is tag `oasis-original-import`).
+
+## 2. Where we are (baseline, 2026-12-13)
+
+See [docs/BASELINE-2026-12-13.md](docs/BASELINE-2026-12-13.md).
+
+| Area | State |
+|---|---|
+| 2D/3D designer | **Strong.** Editor with 2D plan, interactive 3D, split view, levels, rooms, wall-hosted openings, stairs, snapping, undo, IndexedDB projects, vector SVG/PDF plans; tested to 1,000 containers |
+| Component library | **Thin.** Containers, 6 opening types, walls, 32 furniture pieces, decks/patios/stairs/roofs. No railings, balconies, garage doors, cabinets, fixtures, appliances, MEP devices, ceilings, flooring as objects |
+| Product catalog | **None.** First domain slice (this phase) in `packages/catalog` |
+| Pricing | **None real.** Legacy "unsourced placeholder allowances" only (ADR 0002) |
+| Takeoff | **Counts only** (containers, openings, wall length, areas) with an incremental engine |
+| Assemblies, MEP, codes, structure, costing, procurement, construction mgmt, AI | **None** (structure: geometric screening overlay only) |
+| Backend, database, auth | **None.** Browser-only app. No PostgreSQL or Docker on the dev host |
+
+## 3. Proposed development sequence
+
+Dependencies first, so each phase builds on tested foundations. Directive phase numbers are in
+brackets (D = master directive, S = additional requirements).
 
 ```
-P0 Audit ✔
-  └─► P1 Stabilize & Foundation
-        ├─► P2 Editor Core (2D + model) ─┬─► P3 3D Editor
-        │                                 ├─► P5 Takeoff Engine ─► P6 Pricing ─► P9 Construction Mgmt
-        │                                 ├─► P7 Building Systems (E/P/M) ─┘
-        │                                 └─► P8 Code Screening (needs P4 for GIS)
-        └─► P4 Backend & Persistence ─────────┘
-P10 AI-Assisted Design (needs P2, P5, P8) · P11 Drawing Sets & Reports (needs P2, P5, P8)
+F1 Domain foundation ─┬─► F2 Platform backend ─┬─► C1 Catalog & data quality ─► C2 Product-to-design ─┐
+                      │                         │                                                     │
+                      └─► T1 Takeoff v2 & assemblies ─► T2 Building systems (MEP) ─────────────────────┤
+                                                                                                       ▼
+                                 P1 Supplier pricing ─► P2 Procurement & cost model ─► M1 Construction mgmt
+                                                                                                       ▲
+                      D1 Designer completion (component library, versions, measure) ───────────────────┤
+                      E1 Structural coordination ─► R1 Codes, zoning, permits ─────────────────────────┤
+                                                                                     A1 AI assistant ◄─┘
+Cross-cutting in every phase: security, performance, UX (D10, D11), testing (D12)
 ```
 
----
+### F1 — Domain foundation for catalog, pricing and quantities · **domain package built 2026-12-13, awaiting owner review** · 2–3 weeks
+[D2, D3, D4 data models; S1, S2, S3, S4, S8, S10]
 
-## Phase 0 — Audit ✔ (complete, 2026-12-12)
+Framework-free TypeScript package `packages/catalog`, usable in the browser, in tests and on a
+server. Design: [docs/design/DATA-MODELS.md](docs/design/DATA-MODELS.md).
 
-- Deliverables: [docs/AUDIT-PHASE1.md](docs/AUDIT-PHASE1.md), the audit harness in `tests/audit/`, and the documentation set.
-- Exit criteria met: every feature tested, findings recorded with evidence.
+- Units with exact definitional conversions; sell units with sourced coverage.
+- Product, spec claims, certifications, identity/equivalence (ADR 0017), data-quality levels (ADR 0019).
+- Offers, price observations with seven bases and derived *historical* state (ADR 0016),
+  `describePrice`, tax and delivery records.
+- Purchase calculation (waste → sell units → package rounding → minimums → breaks).
+- Requirement checks, supplier comparison, alternatives classification, opening fit check.
+- Deterministic search with a plain-language query parser.
+- CSV price/catalog import with column mapping and per-row errors.
 
-## Phase 1 — Stabilise and foundation ✔ (complete, 2026-12-12) · **P0** · 2–3 weeks · Complexity: Medium
+**Acceptance:** schema tests reject a price without its basis evidence, a quote without
+validity, an AI-suggested claim marked verified; purchase maths matches hand-worked examples;
+a cheaper product that fails or cannot prove a requirement is never ranked eligible; `-0`/float
+edge cases and missing data yield explicit gaps, never zero; ≥ 95 % line coverage of the package.
 
-> Delivered on branch `phase-1-stabilize`; see [docs/CHANGELOG.md](docs/CHANGELOG.md).
-> Owner decisions (2026-12-12, "accept recs"): Python/FastAPI backend (ADR 0001),
-> legacy prices relabelled as editable placeholder allowances (ADR 0002), rebrand with
-> attribution and Oasis CTAs replaced by an About dialog (ADR 0003), licensed cost data
-> deferred to Phase 6.
-> Deviations: npm workspaces instead of pnpm (ADR 0004); Vite deferred to Phase 2 because there
-> is no `apps/web` yet; baseline tag is `checkpoint/legacy-baseline-20261212`, not
-> `legacy-v2-baseline`.
+**Result (2026-12-13):** all acceptance points covered by 59 tests in `packages/catalog/test`
+(~99 % lines, ~95 % branches), including property tests for unit round-trips and pack rounding.
+Not in F1: UI, persistence, real data — those are C1/C2/P1 and need F2 and authorised sources.
 
-**Goal:** fix the critical defects in the legacy app without changing what it
-does, and lay down the tooling every later phase depends on.
+### F2 — Platform backend, database and accounts · 4–6 weeks · **needs owner decisions**
+[D0 architecture, D10 security; S10 schema]
 
-| # | Task |
-|---|---|
-| 1.1 | Git checkpoint tag `legacy-v2-baseline`; move the app to `legacy/` and keep serving it at `/` until Phase 2 parity |
-| 1.2 | Fix vendored script paths to relative URLs (restores file:// use); self-host the Inter font; delete unused html2canvas |
-| 1.3 | Fix the security issues: escape all `innerHTML` interpolation (or build DOM nodes); validate loaded and autosaved JSON with a schema; on invalid autosave, keep a backup copy and start clean instead of crashing |
-| 1.4 | Fix the data bugs: recompute floor elevations on every change; clamp openings to their host side; commit property edits to history and autosave; push no history on a click without movement; dispose 3D resources; fix grid bounds; stop PDF export from changing the user's zoom; fix the PDF BOM so its lines add up to the total |
-| 1.5 | Monorepo scaffold (npm workspaces — ADR 0004, TypeScript strict, Vite, Vitest, Playwright, ESLint/Prettier, GitHub Actions or a self-hosted CI script) |
-| 1.6 | **Price policy (owner decision):** (a) relabel the legacy prices as *"Unsourced placeholder allowances (from original tool)"*, make them editable and exclude them from any "estimate" wording; or (b) remove them and show "No price". Recommendation: (a), because it preserves existing functionality and complies with the price rule |
-| 1.7 | `packages/model` v0: Zod schema for the legacy v2 file format, plus an importer with property tests |
-| 1.8 | Rebrand to Contain3r with an attribution notice (owner decision on Oasis CTA links); correct the README licence statement |
+API service, PostgreSQL schema for the whole chain (projects → revisions → components →
+assemblies → products → suppliers → prices → quantities → purchase orders → actual costs),
+migrations, accounts (Argon2id), project roles, audit log, design version history, file storage,
+background jobs, import batches, backups, rate limiting. The browser app keeps working offline
+and syncs when a server is configured.
 
-**Acceptance tests**
+**Decisions needed:** backend language (ADR 0018 proposes reconsidering ADR 0001) and how
+PostgreSQL is provided on the host (it needs root to install).
 
-- All 14 failing audit checks in `tests/audit/audit.js` pass, and the 7 passing checks still pass.
-- New Playwright E2E tests cover every row of the feature inventory (AUDIT §2).
-- Loading the `evil.json` fixture does not execute script; a corrupt autosave loads an empty project and shows a recovery notice.
-  *As delivered:* an autosave whose root cannot be read loads an empty project. An autosave with some
-  invalid items keeps the valid ones. In both cases a backup copy is kept and a notice is shown
-  (audit checks `bug.unknown-type-autosave-bricks-app` and `sec.unreadable-autosave-recovers`).
-- The app works from `file://` and with the network fully blocked.
+**Acceptance:** route × role authorisation matrix test, deny by default; restore from backup
+reproduces projects and files (hash check); migrations up/down tested; OWASP ASVS L2 items for
+auth/session/access control documented.
 
-**Done when:** CI is green on main; `docs/CHANGELOG.md` updated; the tag
-`phase-1-complete` exists.
+### C1 — Product catalog and data quality · 4–6 weeks
+[D2, D11 "Product Catalog"; S1, S8]
 
-## Phase 2 — Editor core: model, commands, 2D · **P1** · 6–9 weeks · Complexity: High
+Catalog service and UI (search, filters, compare, product page with sources and verification
+level), imports (CSV/XLSX catalogs, manufacturer data sheets entered with their document,
+authorised feeds), verification workflow and staleness, category tree covering every category
+in both directives, PostgreSQL full-text and range search.
 
-> **Status (2026-12-12): implemented locally on branch `phase-2-editor-core`, awaiting owner review.**
-> All acceptance criteria below are met and tested; see docs/PHASE2-REPORT.md for the feature
-> report, deviations (docking panels, polar snap, vector PDF, walls splitting spaces) and known issues.
+**Real data:** the catalog starts empty. Records come only from sources the owner authorises
+(supplier price files and quotes, manufacturer documents, licensed or partner feeds). A
+"reference project" product set is built from those sources for acceptance tests.
 
-**Depends on:** P1.
+**Acceptance:** search for the directive's example ("impact-rated sliding glass door, about
+72 × 80 in, Florida coastal") returns only products with sourced impact and approval claims,
+with source links; AI-suggested data never shows as verified (test); stale and discontinued
+flags appear.
 
-| Work item | Notes |
-|---|---|
-| Parametric container specs | 10/20/40/45, std/HC, ISO 668 external dimensions, custom dimensions, per-spec interior data with source |
-| Command system | Zustand + Immer patches, undo/redo, autosave to IndexedDB with multiple projects |
-| Canvas 2D renderer | Display list, R-tree spatial index, culling, dirty redraw |
-| Snapping | Corners, castings, faces, grid, ortho/polar |
-| Editing | Multi-select, groups, align, typed dimensions |
-| Container operations | Combine (wall removal), stack, offset, collision and support validation |
-| Levels | With underlay of the level below |
-| Spaces | Room detection, use types, net areas |
-| Professional UI shell | Docking panels, light/dark themes, SVG icons, status bar |
-| Legacy v2 import | 100% of legacy features reachable in the new editor (parity checklist) |
+### C2 — Product-to-design integration · 4–6 weeks
+[S2, S3; D1 components]
 
-**Acceptance tests and measurable criteria**
+Select a real product for windows and doors (then fixtures, appliances, cabinets, HVAC, lights
+as they enter the component library); fit validation against the opening (no silent resizing);
+window/door schedules; alternatives (exact, equivalent, approximate, ineligible) with approval;
+the selection drives quantities, shopping list and budget.
 
-- **Performance budgets** (reference machine documented in TESTING.md, CI perf job):
-  - Drag at 250 containers: p95 frame ≤ 16 ms.
-  - Drag at 1,000 containers: p95 ≤ 33 ms.
-  - Open a 1,000-container project in ≤ 2 s.
-- **Geometry:** property-based tests show adjacency, support and collision symmetric and translation/rotation-invariant (≥ 10,000 generated cases per CI run).
-- **Accuracy:** a 10 × 20' end-to-end row measures 198'-9" (ISO length), to within 1/16".
-- **Parity:** every legacy demo and fixture file imports, renders, and gives identical container, opening and wall counts.
-- **Accessibility:** axe-core reports zero serious or critical violations on all panels.
+**Acceptance:** S9 tests 1, 2, 5 (selection, dimension match, substitution recalculates).
 
-## Phase 3 — 3D editor · **P1** · 4–6 weeks · Complexity: High
+### T1 — Takeoff engine v2 and assemblies · 6–8 weeks
+[D4, D5; S5]
 
-**Status (2026-12-12):** approved by the owner and in progress on `phase-3-3d-editor`. Done:
-interactive 3D editing, split view, levels, section box, walk mode, structure overlay, rooms,
-wall-hosted openings, stairs, wall snapping, vector SVG/PDF sheets, 3D perf suite. See
-`docs/PHASE3-REPORT.md` for evidence and what remains.
+Facts from geometry (wall faces net of openings, room floors/ceilings, roof surfaces with pitch
+and overhang, opening perimeters), assembly library and editor (exterior/interior walls,
+container floor/roof, window and door installation, roofs, decks, foundations, bathrooms),
+`QuantityRecord` with formula, sources, units, waste, rounding, confidence, revision;
+dependency-tracked incremental recompute; engineering-dependent items separated.
 
-**Depends on:** P2.
+**Acceptance:** ≥ 25 golden fixtures worked by hand and independently checked (wall drywall,
+studs/track, insulation, window install, door, roof area with pitch, bathroom); design edit
+changes exactly the affected records (S9 test 3); incremental = full recompute.
 
-Work: Three.js ES-module upgrade, instanced container shells, per-container
-merged geometry with dirty rebuild, explicit resource disposal, BVH picking,
-move/rotate gizmos with snaps, section box, level isolation, walk mode, and
-camera and shadow bounds derived from the scene.
+### T2 — Building systems: electrical, plumbing, HVAC · 6–8 weeks
+[D1 components, D4; S5 bathroom]
 
-**Acceptance tests**
+Device/fixture/equipment components bound to products, circuits and runs, fixture units, HVAC
+zones and equipment, screening-only load estimates ("not Manual J", "not a load calculation").
 
-- 500 containers: ≥ 30 fps orbit on the reference machine; draw calls ≤ 300.
-- GPU geometry count stays constant (±1%) after 1,000 random edits.
-- Selecting in 3D selects the same entity in 2D and in the inspector (E2E).
-- 2D/3D consistency suite: for every element type, 3D bounding boxes match the 2D footprint within 1 mm.
+### P1 — Supplier pricing · 5–7 weeks
+[D3; S4]
 
-## Phase 4 — Backend and persistence · **P1** · 4–6 weeks · Complexity: Medium-High
+Adapters: manual quote, catalog/CSV upload, invoice capture, licensed reference data (owner
+choice), retailer/distributor partner APIs **only when authorised**. Scheduled refresh where
+allowed, price history, previous/current price, alerts, staleness, availability, tax by
+jurisdiction from a cited source, delivery quotes, minimums, bulk/contractor breaks, ZIP-based
+supplier comparison for Northeast Florida.
 
-**Depends on:** P1 (can run in parallel with P2/P3).
+**Acceptance:** S9 tests 4, 6, 8, 9; adapter contract tests offline on recorded fixtures; no UI
+path shows a price without basis, date and source (crawl test).
 
-Work: FastAPI service, PostgreSQL+PostGIS, Alembic migrations, OpenAPI and a
-generated TS client, accounts and sessions, project roles, design version
-history, file storage, Procrastinate worker, Docker Compose, backup and restore
-scripts, sync between offline (IndexedDB) and server.
+### P2 — Procurement and project cost model · 5–7 weeks
+[D8; S6, S7]
 
-**Acceptance tests**
+Shopping lists grouped by supplier, category, phase, system, level and location; single-supplier
+versus split comparison on delivered cost; purchase orders, statuses, order numbers,
+deliveries, receipts, invoices; project estimate with all cost categories (labour, contractors,
+engineering, architecture, permits, inspections, crane, delivery, tax, contingency);
+scenarios; budget versus actual; CSV, XLSX and PDF exports.
 
-- `docker compose up` on a clean Linux host gives a working instance in ≤ 10 minutes, following DEVELOPMENT.md only.
-- An authorisation matrix test (every route × every role) passes, with deny by default.
-- Restoring from backup on a fresh host reproduces projects and files byte-for-byte (hash check).
-- OWASP ASVS L2 checklist items for authentication, sessions and access control are documented as met.
+**Acceptance:** S9 tests 6, 7, 10; ledger append-only (constraint test); export round-trip keeps
+product, quantity and pricing details.
 
-## Phase 5 — Takeoff engine · **P1** · 5–7 weeks · Complexity: High
+### D1 — Designer completion · 4–6 weeks (can run alongside F2–C2)
+[D1]
 
-**Depends on:** P2; P7 for the MEP lines.
+Component library with real dimensions (railings, balconies, garage doors, cabinets,
+countertops, kitchens, bathrooms, closets, appliances, lighting, plumbing fixtures, HVAC and
+electrical devices, ceilings, flooring), measurement tools, camera presets, interior/exterior
+views, version history UI, irregular footprints, commercial/garage/accessory building types,
+remaining Phase 3 items (elevations/sections, DXF, stair openings, custom floor heights).
 
-Work: the facts document, assembly DSL and evaluator, an assembly library for
-the categories in MATERIAL-ESTIMATING.md §4.1–4.10 and §4.14–4.16, incremental
-recompute in a Web Worker, confidence classes, and an engineering-required
-issue list.
+### E1 — Structural and engineering coordination · 4–6 weeks
+[D6]
 
-**Acceptance tests**
+Castings, stacking, joins, openings, reinforcement, beams/headers, columns, roof and floor
+loads as *inputs*, foundations, connections, load paths. Four labelled levels: geometric,
+preliminary check, verified calculation (engineer-entered), professional approval
+(document attached). Engineering review checklist with missing inputs.
 
-- ≥ 25 golden fixtures with hand-calculated expected quantities, independently reviewed. The engine must match exactly after rounding.
-- Incremental recompute equals full recompute for 1,000 random edit sequences.
-- A single edit at 250 containers recomputes in ≤ 50 ms (worker-side).
-- 100% of lines carry formula, inputs, assembly version and class (schema-enforced).
+### R1 — Building codes, zoning and permits (Florida, Jacksonville first) · 6–10 weeks + upkeep
+[D7]
 
-## Phase 6 — Pricing and suppliers · **P1** · 4–6 weeks · Complexity: Medium-High
+Rule packs with jurisdiction, edition, source URL, section, effective date, applicability,
+required inputs, result, explanation, professional-review flag; FBC 8th/9th edition by
+application date; zoning (setbacks, coverage, height) kept separate from building code; FEMA
+flood and wind lookups with source and date; permit checklists.
 
-**Depends on:** P4, P5.
+### M1 — Construction management · 5–7 weeks
+[D8]
 
-Work: the supplier data model, the manual-quote, price-file and invoice
-adapters, one licensed `reference` adapter (owner choice), SKU matching, price
-history, taxes from a cited table, local comparison and purchase-split
-optimiser, and status badges everywhere.
+Timelines, sequencing, contractor assignments, inspections, deliveries, progress, change orders
+from design diffs, document library.
 
-**Acceptance tests**
+### A1 — AI assistant · 4–6 weeks
+[D9]
 
-- No UI path or export shows a price without an observation record (property test over the estimate API plus an E2E crawl).
-- Expired observations are excluded from current totals.
-- The adapter contract test suite runs offline on recorded fixtures.
-- Each total shows its status mix, and the percentages sum to 100%.
+Provider-neutral gateway (local or cloud); tools over the real project model, catalog and
+prices; proposals that need confirmation before any design or product change; never a source of
+prices, specs, code requirements or engineering values.
 
-## Phase 7 — Building systems: electrical, plumbing, HVAC · **P2** · 6–8 weeks · Complexity: High
+## 4. Acceptance test project (S9)
 
-**Depends on:** P2 (P3 for 3D routing views).
+A reference project grows with the phases: a large multi-container, multi-level residence with
+several bathrooms and kitchens, several door/window types, two roofing systems, two HVAC systems,
+electrical and plumbing, interior and exterior finishes. Its geometry fixture is built in C2 (`tests/support/`);
+products and prices are attached only from authorised sources. The ten S9 checks are tracked
+here:
 
-Work: device and fixture libraries, the panel and circuit schedule, routed run
-estimates, fixture units, HVAC zones and equipment, and a block-load *screening
-estimate* labelled "not Manual J".
+| S9 check | Phase | Status |
+|---|---|---|
+| 1 Real catalog products selectable | C1, C2 | not started |
+| 2 Product dimensions validated against openings | C2 (fit logic in F1) | logic in F1 |
+| 3 Quantities update after design changes | T1 (count-level today) | partial |
+| 4 Supplier prices update estimates | P1 | not started |
+| 5 Substitutions recalculate quantities | C2, T1 | not started |
+| 6 Delivery and tax included | P1, P2 (maths in F1) | logic in F1 |
+| 7 Shopping lists accurate | P2 | not started |
+| 8 Missing supplier data clearly identified | F1 → P1 | logic in F1 |
+| 9 Unverified prices never shown as verified quotes | F1 → P1 | logic in F1 |
+| 10 Exports keep product, quantity and pricing details | P2 | not started |
 
-**Acceptance:** golden fixtures for wire, pipe and duct lengths on reference
-plans; screening labels present on every HVAC load figure (snapshot test).
+## 5. Earlier roadmap (history)
 
-## Phase 8 — Code screening (Florida / Jacksonville) · **P1** · 5–8 weeks plus ongoing rule maintenance · Complexity: High (domain-heavy)
+| Earlier phase | Content | Status | Now part of |
+|---|---|---|---|
+| 0 Audit | Legacy audit, harness, docs | done | — |
+| 1 Stabilise | Legacy fixes, monorepo, rebrand | done (`phase-1-complete`) | — |
+| 2 Editor core | Model v4, store, 2D editor | done, approved (`phase-2-complete`) | D1 |
+| 3 3D editor | Interactive 3D, rooms, vector plans | part 1 done (`phase-3-3d-editor`) | D1 |
+| 4 Backend | FastAPI, PostgreSQL | not started | F2 |
+| 5 Takeoff | Assemblies | not started | T1 |
+| 6 Pricing | Suppliers | not started | P1 |
+| 7 Building systems | MEP | not started | T2 |
+| 8 Code screening | FL rules | not started | R1 |
+| 9 Construction mgmt | CM | not started | P2, M1 |
+| 10 AI | Assistant | not started | A1 |
+| 11 Drawing sets | Sheets | vector plans done | D1 |
 
-**Depends on:** P2, P4 (GIS lookups), P5 (facts).
-
-Work: the rule schema and evaluator, a CI validator (citation fields, tests,
-draft/verified status), the FBC 9th Edition residential starter pack (egress,
-room size and heights, stairs and guards, smoke alarms, energy prescriptive),
-FEMA NFHL and ASCE Hazard Tool lookups with caching and source display, the
-Jacksonville zoning and floodplain pack, screening report and permit checklist
-generation.
-
-**Acceptance tests**
-
-- 100% of active rules have a source, edition, jurisdiction, effective date, verifier and ≥ 2 fixtures (CI-enforced).
-- The disclaimer appears in the UI and on every report page (E2E and PDF text check).
-- Edition selection by application date: a fixture dated 2026-12-30 runs against the 8th Edition pack, and one dated 2026-12-31 against the 9th.
-- Lookups record their source URL and retrieval timestamp. Without network access, rules degrade to `insufficient-data` and never pass.
-
-## Phase 9 — Construction management · **P2** · 5–7 weeks · Complexity: Medium
-
-**Depends on:** P4, P5, P6 (P8 for permit items).
-
-Work: checklist and sequence templates, permit and inspection schedules,
-purchasing workflow, deliveries, contractors, the append-only budget-vs-actual
-ledger, receipt and invoice upload, change orders driven by design diffs, and
-the document library.
-
-**Acceptance:** a change order between two design versions gives the exact
-takeoff delta (golden test); ledger entries cannot be edited or deleted (DB
-constraint test); the receipt-to-invoiced-price flow works end to end.
-
-## Phase 10 — AI-assisted design · **P3** · 4–6 weeks · Complexity: Medium-High
-
-**Depends on:** P2, P5, P8.
-
-Work: the AI gateway (Claude by default, local model optional), natural-language
-to command proposals with preview and accept, layout variant generation, design
-review explanations, and supplier match suggestions.
-
-**Acceptance:** AI never mutates the model without accepting a preview (E2E);
-AI-mentioned numbers are re-derived or marked unverified; the prompt-injection
-test corpus passes; every feature works with AI disabled.
-
-## Phase 11 — Drawing sets and reports · **P2** · 4–6 weeks · Complexity: Medium-High
-
-**Depends on:** P2, P5, P8.
-
-Work: a sheet layout with title block, vector PDF and SVG from the display
-list, floor plans per level, elevations, sections, schedules (openings,
-containers, rooms), the takeoff and estimate report with status columns, and
-the screening report.
-
-**Acceptance:** vector PDFs (no raster plan images) under 2 MB for the
-reference project; printed scale accuracy within ±0.5% at 1/4"=1'-0".
-
----
-
-## Totals and recommendation
-
-| | Estimate |
-|---|---|
-| Phases 1–6 (usable professional designer and estimator) | ≈ 25–37 developer-weeks |
-| All phases | ≈ 49–72 developer-weeks |
-
-**Recommended first implementation phase:** **Phase 1 (Stabilise and
-foundation).** It is low-risk, it removes the security issue and the data-loss
-bugs that affect today's users, it turns the audit harness into a CI
-regression suite, and it builds the schema and importer that every later phase
-uses to bring legacy designs forward.
+Totals for the remaining sequence: roughly **60–90 developer-weeks**. F1 → C2 → T1 → P1 → P2
+(the product-to-purchase core) is roughly **30–45 weeks**.

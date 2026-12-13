@@ -224,3 +224,26 @@ must **size or approve** them:
 - Roof framing for added roofs; deck structure
 - Electrical service and load calculation; plumbing sizing; HVAC Manual J/S/D
 - Flood-resistant construction details below the design flood elevation
+
+## 8. Takeoff v2 and purchase quantities (2026-12-13)
+
+The directives (D4, S5) require every quantity to carry: source geometry, formula, units,
+waste, package rounding, required and purchased quantities, timestamp, design revision,
+confidence and dependencies. The record is `QuantityRecord`
+([docs/design/DATA-MODELS.md §7](docs/design/DATA-MODELS.md)); it replaces `QuantityLine`
+in T1.
+
+The **purchase** half is built in `packages/catalog` (`calculatePurchase`): required quantity →
+waste (with its source) → sell units using the product's *sourced* coverage or content (a 4×8
+sheet's coverage, a box's count) → whole packs → supplier minimum and order increment → price
+break → extended cost. Every step is kept as text for the audit trail. With no sourced
+coverage the result is a gap ("no coverage"), not an assumed conversion. Only definitional unit
+factors are built in (1 in = 25.4 mm, 1 square = 100 sf, 1 US gal = 231 in³ …).
+
+Worked examples to implement in T1, each with formula, units, source geometry and assumptions:
+window and door (rough opening from the opening, header/jamb framing, flashing tape perimeter,
+sealant length, fasteners per manufacturer instructions); wall (area net of openings, studs at
+the assembly spacing, sheathing, insulation, drywall, tape and mud); bathroom (floor and wall
+tile area, backer board, waterproofing, fixtures from the schedule); roof (area with slope
+factor, underlayment rolls, panels by coverage width, flashing and trim lengths). Engineering-
+dependent quantities stay `preliminary-engineering`.

@@ -1,8 +1,11 @@
 # Contain3r Architecture
 
-Status: **Proposed. Awaiting owner approval.** Nothing in this document has been
-implemented yet. The current application is the single-file legacy app
-described in [docs/AUDIT-PHASE1.md](docs/AUDIT-PHASE1.md).
+Status (2026-12-13): the client side (§5–§6, §11, §13, §13a) is **built** (Phases 1–3).
+The platform for the 2026-12-13 Master Development Directive and Additional Requirements is
+described in **§15**. Its domain layer (`packages/catalog`) is being built. The backend (§3
+rows Backend, Database, Jobs, Auth) is **not built**: the backend language is reopened in
+[ADR 0018](docs/adr/0018-backend-language-reconsidered.md) (proposed; owner decision needed).
+The original app is audited in [docs/AUDIT-PHASE1.md](docs/AUDIT-PHASE1.md).
 
 ## 1. Guiding principles
 
@@ -38,7 +41,7 @@ major feature areas with dozens of panels. The change has to be structural.
 | 3D | **Three.js (current release, ES modules)**, imperative scene manager in a React host | `InstancedMesh` for container shells, merged per-container wall geometry rebuilt only when dirty, `three-mesh-bvh` for picking, explicit `dispose()`. react-three-fiber was rejected for the main scene: reconciling thousands of objects adds overhead and hides resource lifetimes. It may be used for small preview widgets |
 | Domain core | `packages/model`, `packages/geometry`, `packages/engine` — framework-free TS | Runs in the browser for live feedback and in Node for CI, golden tests and server-side recompute |
 | Schema | **Zod** schemas exported to **JSON Schema** | One definition validates input on the client, generates server (Pydantic) models, and versions file migrations |
-| Backend | **Python 3.13 + FastAPI** | Strongest ecosystem for geospatial work (Shapely, pyproj, GDAL for FEMA/parcel data), document generation (WeasyPrint), supplier HTTP integrations and AI SDKs. Pydantic models are generated from the shared JSON Schema. *Alternative:* a Node/Fastify backend would give one language; Python was chosen because of GIS and document needs. **Owner may override; see §12** |
+| Backend | **Python 3.13 + FastAPI** | Strongest ecosystem for geospatial work (Shapely, pyproj, GDAL for FEMA/parcel data), document generation (WeasyPrint), supplier HTTP integrations and AI SDKs. Pydantic models are generated from the shared JSON Schema. *Alternative:* a Node/Fastify backend would give one language; Python was chosen because of GIS and document needs. **Reopened 2026-12-13: [ADR 0018](docs/adr/0018-backend-language-reconsidered.md) proposes TypeScript on Node so browser and server share one implementation of every calculation (owner decision pending)** |
 | Database | **PostgreSQL 17 + PostGIS** | Relational data (prices, purchasing, checklists, users) plus geometry (parcels, flood polygons, setbacks). The design document is stored as versioned JSONB |
 | API | **REST (OpenAPI 3.1)** + server-sent events for job progress | REST suits CRUD and caching and generates typed clients (`openapi-typescript`). GraphQL was rejected: no federation need, and it adds complexity |
 | Background jobs | **Procrastinate** (PostgreSQL-backed queue) | Price refresh, PDF rendering, GIS lookups and AI tasks without adding Redis or RabbitMQ, so self-hosting has one fewer service. Celery and Redis can replace it later if needed |
@@ -201,6 +204,12 @@ design file v4 in millimetres with ISO 668 sizes, centre positions and quarter t
 autosave ([ADR 0009](docs/adr/0009-browser-persistence-indexeddb.md)); root URL stays on the
 classic studio until owner review ([ADR 0010](docs/adr/0010-default-entry-point.md)).
 
+Platform decisions (2026-12-13): seven price bases with historical derived
+([ADR 0016](docs/adr/0016-price-bases-and-provenance.md)); product identity by GTIN or
+manufacturer + model only ([ADR 0017](docs/adr/0017-product-identity.md)); data-quality levels
+with no silent promotion of AI data ([ADR 0019](docs/adr/0019-product-data-quality-and-ai.md)).
+**Pending owner decision:** backend language ([ADR 0018](docs/adr/0018-backend-language-reconsidered.md)).
+
 Phase 1 engineering decisions: npm workspaces instead of npm
 ([ADR 0004](docs/adr/0004-npm-workspaces.md)), and calculations bundled from
 `packages/model` into the legacy app ([ADR 0005](docs/adr/0005-legacy-model-bundle.md)).
@@ -254,9 +263,55 @@ packages/geometry/   adjacency, support, spaces, faces, facts
 packages/engine/     assemblies, takeoff, rule evaluation
 packages/render2d/   display list, canvas & SVG/PDF backends
 packages/render3d/   Three.js scene manager
+packages/catalog/    products, identity, data quality, offers, prices, purchase, comparison, search (F1)
 data/catalog/        container specs, assemblies (each with source)
 data/rules/          jurisdiction rule packs (FL, Jacksonville…)
 legacy/              stabilised legacy studio (index.html, app.js, app.css, vendor/), served until Phase 2 parity
 tests/               e2e (Playwright), audit harness, golden fixtures
 docs/                audit, ADRs (docs/adr/NNNN-*.md), user docs
 ```
+
+## 15. Platform architecture (2026-12-13 directives)
+
+The Master Development Directive (D0–D12) and the Additional Master Requirements (S1–S10) turn
+Contain3r from a design tool into a design-to-purchase platform. The schema chain (S10) is the
+backbone; each link is a module with its own package or service:
+
+```
+Project ─► Geometry (model v4) ─► Architectural components (openings, walls, stairs, rooms)
+   ─► Assemblies (T1) ─► Products (catalog) ─► Suppliers / Offers ─► Price observations
+   ─► Quantity records (takeoff v2) ─► Shopping lists / Purchase orders ─► Receipts / Invoices
+   ─► Actual costs (append-only ledger) ─► Budget vs actual, scenarios
+```
+
+Full entity definitions and the PostgreSQL mapping are in
+[docs/design/DATA-MODELS.md](docs/design/DATA-MODELS.md).
+
+### 15.1 Modules
+
+| Module | Where | State |
+|---|---|---|
+| Design model, geometry, editor, 2D/3D | `packages/model`, `geometry`, `editor-core`, `render2d`, `render3d`, `apps/web` | Built (Phases 1–3) |
+| Catalog domain: units, sources and verification levels, spec registry, categories, products, identity, offers, price observations, purchase calculation, tax/delivery, requirements, opening fit, alternatives, offer and basket comparison, search with deterministic query parsing, CSV price-file import | `packages/catalog` | **Built in F1 (domain only, no UI, no data)** |
+| Takeoff v2 (`QuantityRecord`, dependency tracking), assemblies | `packages/engine` | T1 |
+| Product-to-design (selections, schedules, fit UI) | `packages/model` + `apps/web` | C2 |
+| API, persistence, accounts, files, jobs | `apps/api` + PostgreSQL | F2 — blocked on ADR 0018 and a PostgreSQL install |
+| Supplier adapters (authorised feeds, price files, quotes) | `apps/api` workers | P1 — needs authorised sources |
+| Procurement and cost ledger | `packages/procurement` + API | P2 |
+| Structural levels, rule packs, permit checklists | `packages/engine`, `data/rules` | E1, R1 |
+| AI assistant (tools over the domain API, proposals only) | `apps/api` | A1 |
+
+### 15.2 Invariants enforced in code (F1)
+
+- A price cannot be stored without a basis and the evidence that basis requires; allowances are
+  never prices and never enter totals (ADR 0016).
+- Missing coverage, unit mismatch, missing tax rate or delivery quote makes a cost **null with a
+  gap**, never zero.
+- A product meets a requirement only with sourced claims at the required verification level;
+  missing or conflicting data is *unknown*, and unknown or failing products are never offered as
+  cheaper alternatives (S3).
+- Products merge only on GTIN or manufacturer + model; similar names are review items (ADR 0017).
+- AI-sourced data is schema-limited to `ai-suggested` (ADR 0019).
+- Opening fit never changes a design; it returns choices for the user (S2).
+- Price files only add prices to offers already linked to catalog products.
+- Synthetic test records are flagged and never mixed with real records in search or comparison.

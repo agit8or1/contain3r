@@ -6,12 +6,14 @@ homes. Contain3r is based on **Oasis Container Home Studio** by
 ([original repository](https://github.com/oasiseng/container_home_layout_tool)),
 released under the MIT License. See [Licence and attribution](#licence-and-attribution).
 
-> **Status: Phase 2 (Editor core) — awaiting owner review.** A new editor built for large,
-> multi-level homes (tested to 1,000 containers) runs alongside the original studio, which is
-> kept unchanged. Takeoffs, supplier pricing, MEP, code screening and more are planned in
-> [ROADMAP.md](ROADMAP.md) and have not been built yet.
+> **Status (2026-12-13):** the new editor (2D and interactive 3D, levels, interior walls, rooms,
+> doors, windows, stairs, vector drawing export; tested to 1,000 containers) is the default.
+> The original studio is kept unchanged at `/legacy/`. Work is now on the platform foundation:
+> the product catalog, pricing and purchasing domain (`packages/catalog`) is built and tested,
+> with **no real product or price data yet**. Supplier connections, procurement, MEP, structural
+> and code screening are planned in [ROADMAP.md](ROADMAP.md) and are not built.
 
-## The new editor (Phase 2)
+## The new editor (Phases 2–3)
 
 Open `apps/web/dist/index.html` (from disk or any static server).
 
@@ -93,7 +95,9 @@ bundled into `legacy/vendor/contain3r-model.js` with `npm run build:model`. See
 | [DEVELOPMENT.md](DEVELOPMENT.md) / [TESTING.md](TESTING.md) | Setup, conventions and test strategy |
 | [SECURITY.md](SECURITY.md) | Threat model and findings |
 | [MATERIAL-ESTIMATING.md](MATERIAL-ESTIMATING.md), [SUPPLIER-INTEGRATIONS.md](SUPPLIER-INTEGRATIONS.md), [BUILDING-CODES.md](BUILDING-CODES.md) | Rules for quantities, prices and code screening |
-| [docs/PHASE2-REPORT.md](docs/PHASE2-REPORT.md) | Phase 2 completion report, test results, known issues |
+| [docs/BASELINE-2026-12-13.md](docs/BASELINE-2026-12-13.md), [docs/design/DATA-MODELS.md](docs/design/DATA-MODELS.md) | Platform baseline and catalog/pricing/takeoff/procurement data models |
+| [LICENSES.md](LICENSES.md) | Inherited versus independently developed components |
+| [docs/PHASE2-REPORT.md](docs/PHASE2-REPORT.md), [docs/PHASE3-REPORT.md](docs/PHASE3-REPORT.md) | Phase completion reports, test results, known issues |
 | [docs/perf/PHASE2-PERFORMANCE.md](docs/perf/PHASE2-PERFORMANCE.md), [docs/screenshots/phase2/](docs/screenshots/phase2/) | Performance results and screenshots |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md), [docs/adr/](docs/adr/) | Change history and decision records |
 | [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md) | Bundled third-party software and licences |

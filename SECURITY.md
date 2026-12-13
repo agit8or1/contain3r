@@ -42,6 +42,19 @@ headers. `tests/support/serve.mjs` shows the expected set.
   instead of overwriting.
 - **Links.** External links use `rel="noopener noreferrer"`.
 
+## Platform foundation (packages/catalog, 2026-12-13)
+
+- Untrusted inputs: CSV price files and, later, supplier feeds and uploaded documents. The CSV
+  parser is a strict RFC 4180 parser (no formula evaluation, no network); every row is validated
+  by Zod and rejected rows are reported, never partially applied. Files are fingerprinted
+  (SHA-256) in the import batch for audit.
+- URLs in product and source records are restricted to `http`/`https` (no `javascript:`/`data:`).
+- When exported back to CSV (P2), cells starting with `=`, `+`, `-`, `@` must be escaped against
+  spreadsheet formula injection.
+- Data integrity rules (prices, verification levels, AI data) are schema-enforced so a
+  compromised or buggy client cannot store a price without evidence; the server (F2) must
+  re-validate with the same schemas.
+
 ## Threat model for the target architecture
 
 **Assets:** project designs, documents (permits, invoices, receipts, IDs on
