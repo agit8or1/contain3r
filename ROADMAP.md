@@ -85,6 +85,22 @@ edge cases and missing data yield explicit gaps, never zero; ≥ 95 % line cover
 (~99 % lines, ~95 % branches), including property tests for unit round-trips and pack rounding.
 Not in F1: UI, persistence, real data — those are C1/C2/P1 and need F2 and authorised sources.
 
+### Owner restatement (2026-12-13)
+
+The Product Intelligence, Supplier Pricing, Material Takeoffs and Procurement requirements
+(S1–S10) are mandatory. They are cross-referenced in
+[docs/design/REQUIREMENTS-TRACE.md](docs/design/REQUIREMENTS-TRACE.md). Supplier and data
+sources are in [docs/design/SUPPLIER-SOURCES.md](docs/design/SUPPLIER-SOURCES.md),
+verification rules in [docs/design/VERIFICATION.md](docs/design/VERIFICATION.md) and the
+database draft in [docs/design/schema.sql](docs/design/schema.sql). These findings moved into
+the plan:
+- C1 starts with public certification datasets. The ENERGY STAR mapper and snapshot script are
+  done; manual entry of FL Product Approval and NOA data follows.
+- P1 adapters are limited to own-account APIs (ABC Supply single-customer, Beacon, Ferguson),
+  quotes and price files. Big-box retail has no legitimate self-serve API and will not be scraped.
+- Supplier terms are part of each adapter's configuration (ABC's aggregator terms forbid price
+  comparison).
+
 ### F2 — Platform backend, database and accounts · 4–6 weeks · **needs owner decisions**
 [D0 architecture, D10 security; S10 schema]
 
@@ -109,6 +125,10 @@ level), imports (CSV/XLSX catalogs, manufacturer data sheets entered with their 
 authorised feeds), verification workflow and staleness, category tree covering every category
 in both directives, PostgreSQL full-text and range search.
 
+**Started 2026-12-13:** mapper for public ENERGY STAR heat-pump and water-heater datasets, a
+snapshot script, and sourced acceptance tests. Next: DOE CCD and WaterSense datasets, manual
+FL Product Approval and NOA entry with second-person verification.
+
 **Real data:** the catalog starts empty. Records come only from sources the owner authorises
 (supplier price files and quotes, manufacturer documents, licensed or partner feeds). A
 "reference project" product set is built from those sources for acceptance tests.
@@ -127,6 +147,15 @@ window/door schedules; alternatives (exact, equivalent, approximate, ineligible)
 the selection drives quantities, shopping list and budget.
 
 **Acceptance:** S9 tests 1, 2, 5 (selection, dimension match, substitution recalculates).
+
+**Acceptance (2026-12-13 detail):**
+- A selection on an opening survives move, resize, undo/redo and save/open.
+- Fit is re-validated on every change, and a mismatch raises a warning with the three choices.
+- Deleting the entity orphans the selection visibly.
+- A replacement happens only through an explicit, undoable command, and only for an eligible
+  alternative.
+- Door, window and equipment schedules list the product, its source and verification level,
+  and "No price" where no price exists.
 
 ### T1 — Takeoff engine v2 and assemblies · 6–8 weeks
 [D4, D5; S5]
@@ -219,7 +248,7 @@ here:
 
 | S9 check | Phase | Status |
 |---|---|---|
-| 1 Real catalog products selectable | C1, C2 | not started |
+| 1 Real catalog products selectable | C1, C2 | sourced records (ENERGY STAR) mapped and tested; selection UI in C2 |
 | 2 Product dimensions validated against openings | C2 (fit logic in F1) | logic in F1 |
 | 3 Quantities update after design changes | T1 (count-level today) | partial |
 | 4 Supplier prices update estimates | P1 | not started |

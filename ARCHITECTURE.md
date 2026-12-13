@@ -285,7 +285,23 @@ Project ─► Geometry (model v4) ─► Architectural components (openings, wa
 ```
 
 Full entity definitions and the PostgreSQL mapping are in
-[docs/design/DATA-MODELS.md](docs/design/DATA-MODELS.md).
+[docs/design/DATA-MODELS.md](docs/design/DATA-MODELS.md). The draft DDL is in
+[docs/design/schema.sql](docs/design/schema.sql), the S1–S10 cross-reference in
+[REQUIREMENTS-TRACE.md](docs/design/REQUIREMENTS-TRACE.md), data sources and APIs in
+[SUPPLIER-SOURCES.md](docs/design/SUPPLIER-SOURCES.md), and verification rules in
+[VERIFICATION.md](docs/design/VERIFICATION.md).
+
+### 15.0 Integration layer
+
+```
+ public datasets (ENERGY STAR ✔, DOE, WaterSense) ─┐
+ manual entry of FL approval / NOA / data sheets ──┼─► catalog (products, claims, levels) ─► search / fit / alternatives
+ supplier price files (CSV ✔) / written quotes ────┤
+ own-account APIs (ABC single-customer, Beacon, ───┴─► offers + price observations ─► purchase / comparison / POs
+   Ferguson) — after owner accounts + terms
+```
+Each adapter is disabled until credentials and accepted terms are recorded. Big-box retail
+prices have no legitimate self-serve API and are not scraped.
 
 ### 15.1 Modules
 

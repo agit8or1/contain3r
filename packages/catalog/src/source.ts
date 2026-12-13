@@ -8,6 +8,7 @@ export const SOURCE_KINDS = [
   'manufacturer-document', // data sheet, installation guide, spec sheet
   'manufacturer-feed', // authorised manufacturer data feed
   'approval-document', // product approval, NOA, listing, test report
+  'certification-directory', // public listing by a certification body (ENERGY STAR, AHRI, NFRC, FL product approval)
   'supplier-listing', // a supplier's product page or listing, seen by a person
   'supplier-feed', // authorised supplier API / data feed
   'supplier-quote', // a written quote
@@ -74,7 +75,7 @@ export const verificationSchema = z
     }
     if (v.source.kind === 'ai' && v.level !== 'ai-suggested')
       ctx.addIssue({ code: 'custom', message: 'AI-sourced data can only be ai-suggested (ADR 0019)' });
-    if (v.level === 'imported' && v.source.kind !== 'catalog-import' && v.source.kind !== 'supplier-feed' && v.source.kind !== 'manufacturer-feed')
+    if (v.level === 'imported' && !['catalog-import', 'supplier-feed', 'manufacturer-feed', 'certification-directory'].includes(v.source.kind))
       ctx.addIssue({ code: 'custom', message: 'imported data needs an import or feed source' });
   });
 export type Verification = z.infer<typeof verificationSchema>;

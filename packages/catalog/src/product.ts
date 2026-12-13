@@ -40,7 +40,7 @@ export const specClaimSchema = z
   });
 export type SpecClaim = z.infer<typeof specClaimSchema>;
 
-export const CERT_SCHEMES = ['fl-product-approval', 'miami-dade-noa', 'astm-e1996-impact', 'tdi-windstorm', 'nfrc', 'energy-star', 'ul-listing', 'fire-rating', 'watersense', 'other'] as const;
+export const CERT_SCHEMES = ['fl-product-approval', 'miami-dade-noa', 'astm-e1996-impact', 'tdi-windstorm', 'nfrc', 'energy-star', 'ahri-certified', 'ul-listing', 'fire-rating', 'watersense', 'other'] as const;
 export type CertScheme = (typeof CERT_SCHEMES)[number];
 
 export const certificationSchema = z.object({

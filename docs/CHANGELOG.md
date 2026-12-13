@@ -2,6 +2,33 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [Platform foundation] Product intelligence restatement — 2026-12-13 (local)
+
+### Added
+- `docs/design/REQUIREMENTS-TRACE.md`: S1–S10 cross-referenced against what exists, what is
+  built and what is planned, with dependencies and gaps.
+- `docs/design/SUPPLIER-SOURCES.md`: research on legitimate supplier and product-data sources
+  (Jacksonville and NE Florida first). Integration matrix (prices, specs, images, availability),
+  access routes, supplier-terms constraints, and fallback CSV, quote and manual workflows.
+- `docs/design/VERIFICATION.md`: calculation and data verification requirements.
+- `docs/design/schema.sql`: draft PostgreSQL schema for the whole chain, with stable keys,
+  evidence checks and append-only triggers. Not yet applied or parser-checked.
+- `packages/catalog/src/sources/energystar.ts`: mapper for public ENERGY STAR heat-pump and
+  water-heater records (values copied verbatim; level `imported`; source kind
+  `certification-directory`). `scripts/fetch-energystar-snapshot.mjs` refreshes snapshots.
+- Sourced acceptance tests (`packages/catalog/test/acceptance-sourced.test.ts`): 7 real ENERGY
+  STAR records (snapshot 2026-12-13) with the synthetic 16-container project. Covers faithful
+  mapping, identity, requirement gating, alternatives, "No price", search, staleness, and fit
+  that never edits the design.
+- Spec keys for water heaters and heat pumps; certification scheme `ahri-certified`.
+
+### Changed
+- Product identity (ADR 0017 amendment): systems are identified by outdoor + indoor
+  combination, and wildcard model families never prove identity. Both cases were found in real
+  ENERGY STAR data.
+- DATA-MODELS: stable selection keys, orphaned selections, assembly bindings (§2b).
+- ROADMAP: owner restatement; C1 started; C2 acceptance detail.
+
 ## [Platform foundation] F1 — 2026-12-13 (local)
 
 Branch `platform-foundation` from `0aef5be`; checkpoint `checkpoint/pre-platform-foundation-20261213`.

@@ -2,7 +2,9 @@
 
 Status: **Design (2026-12-13)**. The sections marked ✔ are implemented and tested in
 `packages/catalog` (marked ✔ below). Decisions: ADR 0016 (price bases), ADR 0017 (product
-identity), ADR 0019 (product data quality and AI).
+identity), ADR 0019 (product data quality and AI). Related: [REQUIREMENTS-TRACE.md](REQUIREMENTS-TRACE.md)
+(S1–S10 cross-reference), [SUPPLIER-SOURCES.md](SUPPLIER-SOURCES.md) (data sources and APIs),
+[VERIFICATION.md](VERIFICATION.md) (calculation and data verification), [schema.sql](schema.sql).
 
 These models serve the product catalog, product-to-design integration, supplier pricing,
 material takeoff, procurement and the project cost model (master directive and its
@@ -184,6 +186,24 @@ ProductSelection { productId, offerId?, selectedAt, selectedBy, scenarioId?,
 ```
 
 Selecting a product never changes the geometry. The design stays as drawn.
+
+**Stable relationships.**
+- A selection keys on `(scenario, entityId, slot)`. Entity ids in model v4 never change across
+  edits, undo or save/open, so the link survives moves, resizes and revisions.
+- On every change to that entity the fit is recomputed and stored with the revision it was
+  computed for.
+- If the entity is deleted, the selection becomes `orphaned` and stays visible. It is never
+  silently moved to another entity.
+- A substitution is a new selection with `substitutionOf` set, created only by an explicit,
+  undoable user action after the alternatives check.
+
+### 2b.4 Assembly bindings
+
+`AssemblyBinding { scenarioId, entityId, facet, assemblyId, assemblyVersion }`: which build-up
+(wall layers, roof system, opening installation kit, bathroom package) applies to which
+component face. Takeoff v2 (§7) expands each binding into `QuantityRecord`s whose `sources`
+point back at the entity and facet. Assembly versions are immutable, so old quantity records
+stay reproducible.
 
 ### 2b.2 Fit validation ✔ (first slice)
 
@@ -391,6 +411,10 @@ and equipment, delivery, taxes and contingency. Delivered cost = extended price 
 tax, per supplier order. The single-supplier versus split comparison runs on the shopping list.
 
 ## 8. PostgreSQL mapping (server phase)
+
+The full draft DDL, with keys, append-only triggers and evidence checks, is in
+[schema.sql](schema.sql). It has not yet been applied or parsed by PostgreSQL: no database is
+installed here (F2). The summary below is kept for orientation.
 
 ```
 product(id, category, manufacturer, manufacturer_norm, brand, name, model, model_norm, status,

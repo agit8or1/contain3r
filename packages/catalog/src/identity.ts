@@ -9,6 +9,13 @@ import { gtin14, type Product } from './product.js';
 export const normalise = (s: string): string => s.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
 const loose = (s: string): string => normalise(s).replace(/[^a-z0-9]/g, '');
 
+/** Model numbers listed as families, e.g. 'RE2H50S*-*****': '*' stands for any characters. */
+export const isModelPattern = (m: string): boolean => m.includes('*');
+export function modelPatternMatches(pattern: string, model: string): boolean {
+  const re = new RegExp(`^${normalise(pattern).split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+  return re.test(normalise(model));
+}
+
 export type IdentityResult =
   | { kind: 'same'; by: 'gtin' | 'manufacturer-model'; evidence: string }
   | { kind: 'conflict'; reason: string }
@@ -25,6 +32,11 @@ export function compareIdentity(a: IdentityFields, b: IdentityFields): IdentityR
     if (!sameMfr) return { kind: 'conflict', reason: `GTIN ${shared} is on both records but the manufacturers differ ("${a.manufacturer}" vs "${b.manufacturer}")` };
     if (a.model && b.model && normalise(a.model) !== normalise(b.model)) return { kind: 'conflict', reason: `GTIN ${shared} is on both records but the models differ ("${a.model}" vs "${b.model}")` };
     return { kind: 'same', by: 'gtin', evidence: `GTIN ${shared}` };
+  }
+  if (a.model && b.model && sameMfr && normalise(a.model) !== normalise(b.model) && (isModelPattern(a.model) || isModelPattern(b.model))) {
+    // a model family never proves identity with a specific model (or another family)
+    const fits = (isModelPattern(a.model) && modelPatternMatches(a.model, b.model)) || (isModelPattern(b.model) && modelPatternMatches(b.model, a.model));
+    return fits ? { kind: 'possible', reasons: ['the model falls within a listed model family (wildcard); confirm the exact model'] } : { kind: 'different' };
   }
   if (a.model && b.model && sameMfr && normalise(a.model) === normalise(b.model)) {
     // different GTINs on the "same" model is a conflict (e.g. a colour or pack variant)

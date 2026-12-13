@@ -59,6 +59,7 @@ container layouts and multiple stories.
 - Catalog rules: product/price fixtures must be synthetic (`synthetic: true`); never ship invented
   products, prices, availability or specs. Products merge only on GTIN or manufacturer+model.
   AI-sourced data stays `ai-suggested`. Missing data yields a gap/unknown, never zero or a pass.
+  Only legitimate sources (SUPPLIER-SOURCES.md): no scraping; adapters need owner accounts + accepted terms.
 
 ## Documentation Map
 - ARCHITECTURE.md — proposed stack, domain model, data flow, open decisions
@@ -71,6 +72,7 @@ container layouts and multiple stories.
 - BUILDING-CODES.md — rule schema, FL/Jacksonville scope, automation levels
 - docs/AUDIT-PHASE1.md — legacy app audit with evidence
 - docs/BASELINE-2026-12-13.md, docs/design/DATA-MODELS.md, LICENSES.md — platform baseline, data models, origin of components
+- docs/design/REQUIREMENTS-TRACE.md, SUPPLIER-SOURCES.md, VERIFICATION.md, schema.sql — S1–S10 trace, data sources, verification rules, DB draft
 - docs/PHASE2-REPORT.md, docs/PHASE3-REPORT.md, docs/perf/, docs/screenshots/ — phase results
 - docs/CHANGELOG.md, docs/adr/ — change history and decision records
 - docs/THIRD-PARTY.md — vendored components and licences

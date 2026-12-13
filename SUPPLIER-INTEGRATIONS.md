@@ -43,6 +43,10 @@ supplier-provided price files and quotes from Northeast Florida suppliers, manuf
 sheets and product approval documents (for example the Florida Building Commission's product
 approval system for wind-load and impact data), and partner or licensed APIs.
 
+Research update (2026-12-13), with an integration matrix covering prices, specs, images and
+availability for each source, Jacksonville suppliers, constraints from supplier terms, and the
+fallback CSV, quote and manual workflows: **[docs/design/SUPPLIER-SOURCES.md](docs/design/SUPPLIER-SOURCES.md)**.
+
 ## 2. Research findings (December 2026)
 
 Findings come from web research on 2026-12-12. Items marked *unverified* must be
