@@ -1330,3 +1330,7 @@ tr.ts-missing td {
   font-size: 11px;
   padding: 2px 6px;
 }
+
+/* account button: always visible when a server is connected */
+.account-btn { gap: 6px; max-width: 220px; }
+.account-btn .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

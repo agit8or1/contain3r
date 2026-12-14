@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 (Build 11)
 
 ### Added
+- **Visible account button** in the top bar when a server is connected: "Set up server" before
+  the first administrator exists, "Sign in" when signed out, the signed-in name otherwise.
+  (Sign-in was previously only under File → Server, suppliers and catalog….)
 - **Settings → Data Sources & Integrations** (administrators): overview dashboard (products,
   verified specifications, current / missing / stale prices, connected and disconnected sources,
   failed syncs, last update, schedules, API requests and estimated expenses), first-run setup

@@ -78,7 +78,13 @@ async function openServer(page: Page) {
 const ADMIN = { email: 'admin@example.test', password: 'synthetic admin passphrase' };
 
 test('first start: the administrator is created with the setup token and signed in', async ({ page }) => {
-  await openServer(page);
+  // the top bar shows a visible "Set up server" button before the first administrator exists
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await expect(page.locator('#btn-account')).toHaveAttribute('data-state', 'setup');
+  await expect(page.locator('#btn-account')).toContainText('Set up server');
+  await page.click('#btn-account');
+  await expect(page.locator('#server-modal')).toBeVisible();
   await expect(page.locator('#server-signin')).toContainText('setup token');
   await page.fill('#srv-token', readFileSync(join(home, 'secrets/setup-token'), 'utf8').trim());
   await page.fill('#srv-name', 'Test Admin');
@@ -87,6 +93,10 @@ test('first start: the administrator is created with the setup token and signed 
   await page.click('#srv-submit');
   await expect(page.locator('#server-account')).toContainText('Test Admin');
   await expect(page.locator('#server-tab-status')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#btn-account')).toHaveAttribute('data-state', 'user');
+  await expect(page.locator('#btn-account')).toContainText('Test Admin');
+  await page.click('#btn-account');
   // the About dialog now reports the backend and schema
   await page.keyboard.press('Escape');
   await page.click('#app-version');

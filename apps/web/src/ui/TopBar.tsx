@@ -3,6 +3,49 @@ import { renameDesign } from '@contain3r/editor-core';
 import { exportPdfAction, exportPng, exportSvgAction, openFile, saveFile } from '../actions';
 import { Icon } from './Icons';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
+import { useApi } from './Server';
+
+/**
+ * Always-visible account button when a server is connected: "Set up server" before the first
+ * administrator exists, "Sign in" when signed out, otherwise the signed-in name. Re-checked
+ * whenever a dialog closes, so signing in or out in the Server dialog updates it.
+ */
+function AccountButton() {
+  const api = useApi();
+  const ed = useEditor();
+  const { ui } = useUi();
+  const [state, setState] = useState<{ kind: 'setup' | 'signin' | 'user'; name?: string } | null>(null);
+  useEffect(() => {
+    if (!api || ui.modal) return;
+    let live = true;
+    void (async () => {
+      const s = await api.req<{ needsSetup: boolean }>('GET', 'auth/setup');
+      if (!live || !s.ok) return setState(null);
+      if (s.data?.needsSetup) return setState({ kind: 'setup' });
+      const me = await api.me();
+      if (live) setState(me ? { kind: 'user', name: me.user.display_name } : { kind: 'signin' });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, ui.modal]);
+  if (!api || !state) return null;
+  const label = state.kind === 'setup' ? 'Set up server' : state.kind === 'signin' ? 'Sign in' : state.name!;
+  return (
+    <button
+      className={`btn account-btn${state.kind === 'user' ? ' ghost' : ' primary'}`}
+      id="btn-account"
+      aria-label={label}
+      data-state={state.kind}
+      title={state.kind === 'setup' ? 'Create the first administrator account' : state.kind === 'signin' ? 'Sign in to the Contain3r server' : 'Account, server projects and settings'}
+      onClick={() => ed.setUi({ modal: 'server' })}
+    >
+      <Icon name={state.kind === 'user' ? 'lock' : 'folder'} />
+      <span className="lbl">{label}</span>
+    </button>
+  );
+}
+
 
 export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft: () => void; onToggleRight: () => void; canvas3d: () => HTMLCanvasElement | null }) {
   const ed = useEditor();
@@ -138,6 +181,7 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
           Split
         </button>
       </div>
+      <AccountButton />
       <button className="btn ghost icon desktop-only" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => ed.setSettings({ theme: dark ? 'light' : 'dark' })} id="btn-theme">
         <Icon name={dark ? 'sun' : 'moon'} />
       </button>
