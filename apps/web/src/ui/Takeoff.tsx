@@ -122,9 +122,9 @@ function ItemRow({ it, records, changed }: { it: ItemTotal; records: QuantityRec
           <button className="linklike" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? '▾' : '▸'} {it.label}
           </button>{' '}
-          {it.confidence === 'preliminary-engineering' && <span className="tag eng">engineering</span>}
-          {it.confidence === 'derived' && <span className="tag">ratio</span>}
-          {it.gaps > 0 && <span className="tag warn">gap</span>}
+          {it.gaps < it.records && it.confidence === 'preliminary-engineering' && <span className="tag eng">engineering</span>}
+          {it.gaps < it.records && it.confidence === 'derived' && <span className="tag">ratio</span>}
+          {it.gaps > 0 && <span className="tag warn">{it.gaps === it.records ? 'missing quantity' : `${it.gaps} missing`}</span>}
         </td>
         <td className="n">{it.gaps === it.records ? '—' : fmtQty(it.withWaste, it.unit)}</td>
         <td>{it.unit}</td>
@@ -145,6 +145,7 @@ function ItemRow({ it, records, changed }: { it: ItemTotal; records: QuantityRec
 }
 
 export function MaterialTakeoffSection() {
+  const ed = useEditor();
   const { derived } = useUi();
   const t = derived.takeoff2;
   const [trade, setTrade] = useState('all');
@@ -178,6 +179,9 @@ export function MaterialTakeoffSection() {
             ))}
           </select>
         </label>
+        <button className="btn small" id="btn-takeoff2-settings" onClick={() => ed.setUi({ modal: 'takeoff-settings' })}>
+          Takeoff settings…
+        </button>
         <button className="btn small" id="btn-takeoff2-csv" onClick={() => download('material-takeoff.csv', new Blob([takeoffCsv(t)], { type: 'text/csv' }))}>
           Export CSV
         </button>

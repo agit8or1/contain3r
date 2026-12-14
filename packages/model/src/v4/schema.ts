@@ -5,6 +5,7 @@
 import * as z from 'zod/mini';
 import { ALLOWANCE_KEYS, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, WALL_DEFS } from './catalog.js';
+import { takeoffSettingsSchema } from './takeoff.js';
 import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
@@ -361,6 +362,13 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // takeoff settings (T1): an invalid section is dropped with a warning, the design still opens
+  let takeoff: Design['takeoff'];
+  if (root.takeoff !== undefined) {
+    const p = takeoffSettingsSchema.safeParse(root.takeoff);
+    if (!p.success) warn('takeoff', `ignored: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else takeoff = p.data as Design['takeoff'];
+  }
   const prov = root.provenance && typeof root.provenance === 'object' ? (root.provenance as Record<string, unknown>) : null;
   const design: Design = {
     schema: SCHEMA_ID,
@@ -376,6 +384,7 @@ export function validateDesign(input: unknown): ValidateResult {
     allowances,
   };
   if (selections && Object.keys(selections).length) design.selections = selections;
+  if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (prov) {
     design.provenance = {};
     if (typeof prov.importedFrom === 'string') design.provenance.importedFrom = prov.importedFrom.slice(0, 120);

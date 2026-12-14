@@ -70,7 +70,7 @@ export interface UiState {
   zoomPct: number;
   guides: readonly SnapGuide[];
   notice: Notice | null;
-  modal: null | 'projects' | 'help' | 'about' | 'allowances' | 'server';
+  modal: null | 'projects' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings';
   /** tab to show when the About dialog opens */
   aboutTab: AboutTab;
   projects: ProjectMeta[];

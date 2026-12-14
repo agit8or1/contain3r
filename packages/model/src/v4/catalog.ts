@@ -9,7 +9,12 @@ import { ftToMm } from './units.js';
 export type OpeningType = keyof typeof OPENINGS;
 export type WallType = keyof typeof WALLS;
 export type FurnitureType = keyof typeof FURN;
-export type OutdoorType = keyof typeof OUTDOOR;
+/** Floor areas outside containers, available in the v4 editor only (the classic studio does not know them). */
+const V4_OUTDOOR = {
+  porch: { label: 'Covered Porch', widthFt: 8, lengthFt: 16, heightFt: 1, color: '#b45309', kind: 'deck', unit: 'sf' },
+  framedFloor: { label: 'Framed Room Floor (outside containers)', widthFt: 12, lengthFt: 12, heightFt: 0.5, color: '#64748b', kind: 'deck', unit: 'sf' },
+} as const;
+export type OutdoorType = keyof typeof OUTDOOR | keyof typeof V4_OUTDOOR;
 
 export interface OpeningDef {
   label: string;
@@ -71,7 +76,7 @@ export const FURNITURE_DEFS: Record<FurnitureType, FurnitureDef> = map(FURN, (f)
   heightMm: r(f.heightFt),
   color: f.color,
 }));
-export const OUTDOOR_DEFS: Record<OutdoorType, OutdoorDef> = map(OUTDOOR, (o) => ({
+export const OUTDOOR_DEFS: Record<OutdoorType, OutdoorDef> = map({ ...OUTDOOR, ...V4_OUTDOOR } as Record<OutdoorType, (typeof OUTDOOR)[keyof typeof OUTDOOR] | (typeof V4_OUTDOOR)[keyof typeof V4_OUTDOOR]>, (o) => ({
   label: o.label,
   kind: o.kind,
   unit: o.unit,

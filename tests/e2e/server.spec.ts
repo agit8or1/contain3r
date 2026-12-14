@@ -217,7 +217,7 @@ test('a door entered from its data sheet goes into the shared catalog; another o
   await page.selectOption('#catalog-spec', 'rough-opening-width');
   await page.fill('#catalog-min', '71');
   await page.fill('#catalog-max', '73');
-  await page.getByLabel('Unit').selectOption('in');
+  await page.getByLabel('Unit', { exact: true }).selectOption('in');
   await page.click('#catalog-search');
   await expect(page.locator('#catalog-results')).toContainText('SD-7280-E2E');
   await expect(page.locator('#catalog-results')).toContainText('rough-opening-width: 72 in');

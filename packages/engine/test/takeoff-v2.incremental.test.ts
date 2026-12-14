@@ -61,10 +61,21 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
     const c = `container:${a.id}`;
     const o = `opening:${win.id}`;
     const expected = [
-      ...['framing.furring-strip', 'insulation.spray-foam', 'drywall.gypsum-board', 'fastener.drywall-screw', 'drywall.joint-tape', 'drywall.joint-compound'].map((i) => `container.interior-finish|${c}|${i}`),
+      ...[
+        'framing.furring-strip',
+        'fastener.furring-screw',
+        'adhesive.construction',
+        'insulation.spray-foam',
+        'drywall.gypsum-board',
+        'fastener.drywall-screw',
+        'drywall.joint-tape',
+        'drywall.joint-compound',
+        'paint.primer-interior',
+        'paint.interior',
+      ].map((i) => `container.interior-finish|${c}|${i}`),
       `container.exterior|${c}|container.skin-walls`,
       ...['container.panel-removed', 'steel.cut-perimeter', 'steel.opening-frame'].map((i) => `opening.container-cut|${o}|${i}`),
-      ...['flashing.tape', 'sealant.exterior', 'sealant.interior-air-seal', 'trim.casing'].map((i) => `opening.window.install|${o}|${i}`),
+      ...['flashing.tape', 'sealant.exterior', 'sealant.interior-air-seal', 'trim.casing', 'trim.exterior'].map((i) => `opening.window.install|${o}|${i}`),
     ].sort();
     expect(t.changed).toEqual(expected);
     // unchanged records keep their identity and revision
@@ -87,7 +98,8 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
     const t = run();
     const nb = `container:${b.id}`;
     const fromOld = t.changed.filter((id) => !id.includes(`container:${n.id}`));
-    expect(fromOld).toEqual([`container.exterior|${nb}|container.skin-walls`]);
+    // the shared face is no longer exterior skin, and the shared roof edge now needs seam sealing
+    expect(fromOld).toEqual([`container.exterior|${nb}|container.skin-walls`, `container.exterior|${nb}|sealant.roof-seam`].sort());
     expect(t.changed.filter((id) => id.includes(`container:${n.id}`)).length).toBe(t.records.filter((r) => r.subject.id === n.id).length);
   });
   it('replacing the selected product changes only that opening’s records (S9 test 5)', () => {

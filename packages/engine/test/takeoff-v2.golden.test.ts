@@ -327,13 +327,8 @@ describe('golden: bathroom', () => {
   it('G30 a 20 ft container tagged bathroom: floor tile 149.32 → 165 sf; wall tile P = 54.134 ft × 4 ft = 216.54 → 239 sf; backer 365.85 → 403 sf; fixtures 1 each', () => {
     const { s, lv, c } = box20();
     s.execute(setSpaceTag(c.id, { use: 'bathroom', name: 'Bath 1' }));
-    s.execute(
-      addEntities([
-        makeFurniture('toilet', { levelId: lv, cx: -2000, cy: 0 }),
-        makeFurniture('shower', { levelId: lv, cx: 2000, cy: 0 }),
-        makeFurniture('vanity', { levelId: lv, cx: 0, cy: -800 }),
-      ]),
-    );
+    const fx = [makeFurniture('toilet', { levelId: lv, cx: -2000, cy: 0 }), makeFurniture('shower', { levelId: lv, cx: 2000, cy: 0 }), makeFurniture('vanity', { levelId: lv, cx: 0, cy: -800 })];
+    s.execute(addEntities(fx));
     const t = computeTakeoffV2(s.doc);
     const k = `room:${c.id}`;
     expect(rec(t, 'room.bathroom', k, 'tile.floor').withWaste).toBe(165);
@@ -343,10 +338,11 @@ describe('golden: bathroom', () => {
     expect(wt.withWaste).toBe(239);
     expect(rec(t, 'room.bathroom', k, 'tile.backer-board').withWaste).toBe(403);
     expect(rec(t, 'room.bathroom', k, 'waterproofing.membrane').withWaste).toBe(403);
-    expect(rec(t, 'room.bathroom', k, 'fixture.toilet').required).toBe(1);
-    expect(rec(t, 'room.bathroom', k, 'fixture.shower').required).toBe(1);
-    expect(rec(t, 'room.bathroom', k, 'fixture.vanity').required).toBe(1);
-    expect(has(t, 'room.bathroom', k, 'fixture.bathtub')).toBe(false);
+    // fixtures are taken off from the fixtures themselves (in any room)
+    expect(rec(t, 'furniture.toilet', `furniture:${fx[0]!.id}`, 'fixture.toilet').required).toBe(1);
+    expect(rec(t, 'furniture.shower', `furniture:${fx[1]!.id}`, 'fixture.shower').required).toBe(1);
+    expect(rec(t, 'furniture.vanity', `furniture:${fx[2]!.id}`, 'fixture.vanity').required).toBe(1);
+    expect(t.records.some((r) => r.itemKey === 'fixture.bathtub')).toBe(false);
   });
 });
 

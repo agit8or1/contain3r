@@ -1,225 +1,215 @@
 /**
- * Assembly library, version 1 (MATERIAL-ESTIMATING.md §2, ROADMAP T1).
+ * Assembly library, version 2 (MATERIAL-ESTIMATING.md §2 and §9, ROADMAP T1).
  *
- * An assembly is a versioned recipe bound to one kind of fact subject (a container, an interior
- * wall, an opening, a join, an outdoor item or a bathroom). Each line is a formula over the
- * subject's measured facts and the assembly's parameters, evaluated by the sandboxed evaluator in
- * expr.ts: the formula shown to the user is the formula that runs.
+ * An assembly is a versioned recipe bound to one kind of fact subject and filling one SLOT
+ * (for example 'wall.interior'). A design chooses an assembly per slot, project-wide or per item,
+ * may override any parameter, and may bring its own custom assemblies (TakeoffSettings in the
+ * design file). Each line is a formula over the subject's measured facts and the assembly's
+ * parameters, evaluated by the sandboxed evaluator in expr.ts.
  *
  * Rules (CLAUDE.md, MATERIAL-ESTIMATING.md §1):
  * - Quantities only. No prices.
- * - No hidden industry constants: every parameter carries a source. The defaults below have no
- *   published source and are tagged "contain3r default — verify"; a design may override them.
- * - Unit conversions between dimensions (square feet → sheets, linear feet → tubes) are left to
- *   the purchase step, which uses the chosen product's sourced coverage (packages/catalog).
+ * - No hidden industry constants: every parameter carries a source. Defaults without a published
+ *   source are tagged "contain3r default — verify".
+ * - A parameter whose default is null is a MISSING SPECIFICATION: the lines that need it are gaps
+ *   until the project supplies a value (e.g. the corrugation factor of the container profile).
+ * - Conversions between dimensions (square feet → sheets or gallons, linear feet → tubes or
+ *   pieces) are left to the purchase step, which uses the chosen product's sourced coverage.
+ *   Paint is therefore taken off as coverage area (sf × coats), grout and thin-set as tiled area.
  * - Anything a licensed professional must size is `preliminary-engineering`, with the reason and
- *   the checklist item that clears it.
- * - What cannot be known from the design is a gap (quantity null, with the reason), never a guess.
+ *   the checklist item that clears it. Nothing engineering-dependent is given a size here.
  */
-import type { Unit } from '@contain3r/catalog';
+import type { Assembly, AssemblyLine, Engineering, ParamDef, SubjectKind } from '@contain3r/model/v4';
 
-export type Confidence = 'measured' | 'derived' | 'preliminary-engineering' | 'engineer-specified' | 'allowance';
-export type SubjectKind = 'container' | 'wall' | 'opening' | 'join' | 'outdoor' | 'room';
-
-export interface ParamDef {
-  value: number;
-  unit: string;
-  label: string;
-  source: string;
-}
-
-export interface Engineering {
-  reason: string;
-  checklistItem: string;
-}
-
-export interface AssemblyLine {
-  /** what is needed; becomes QuantityRecord.itemKey */
-  item: string;
-  label: string;
-  unit: Unit;
-  /** formula over facts and params; omitted for a gap line */
-  formula?: string;
-  /** a gap line: the quantity cannot be determined from the design */
-  gap?: string;
-  /** name of the waste-factor parameter (none: no waste) */
-  waste?: string;
-  rounding: 'none' | 'ceil';
-  confidence: Confidence;
-  /** formula; the line is produced only when it evaluates > 0 */
-  when?: string;
-  engineering?: Engineering;
-  assumptions?: string[];
-  trade: string;
-  /** CSI MasterFormat section (grouping only) */
-  csi: string;
-}
-
-export interface Assembly {
-  id: string;
-  version: number;
-  label: string;
-  subject: SubjectKind;
-  params: Record<string, ParamDef>;
-  lines: AssemblyLine[];
-}
+export type { Assembly, AssemblyLine, Confidence, Engineering, ParamDef, SubjectKind } from '@contain3r/model/v4';
 
 export const DEFAULT_SOURCE = 'contain3r default — verify (no published source; set it from your specification or the manufacturer’s instructions)';
-const p = (value: number, unit: string, label: string, source = DEFAULT_SOURCE): ParamDef => ({ value, unit, label, source });
-
+export const MISSING_SOURCE = 'missing specification — enter it from the product data or the drawings';
+const p = (value: number | null, unit: string, label: string, source = value === null ? MISSING_SOURCE : DEFAULT_SOURCE): ParamDef => ({ value, unit, label, source });
 const waste = (v: number, what: string) => p(v, 'fraction', `Waste allowance, ${what}`);
 
-/** Drywall finishing ratios shared by every assembly with gypsum board. */
+type Line = AssemblyLine;
+const L = (item: string, label: string, unit: Line['unit'], formula: string, trade: string, csi: string, more: Partial<Line> = {}): Line => ({
+  item,
+  label,
+  unit,
+  formula,
+  rounding: unit === 'ea' || unit === 'sf' || unit === 'lf' || unit === 'bf' ? 'ceil' : 'none',
+  confidence: 'measured',
+  trade,
+  csi,
+  ...more,
+});
+const G = (item: string, label: string, unit: Line['unit'], gap: string, trade: string, csi: string, more: Partial<Line> = {}): Line => ({
+  item,
+  label,
+  unit,
+  gap,
+  rounding: 'none',
+  confidence: 'derived',
+  trade,
+  csi,
+  ...more,
+});
+const A = (id: string, slot: string, subject: SubjectKind, label: string, params: Record<string, ParamDef>, lines: Line[]): Assembly => ({ id, version: 2, slot, subject, label, params, lines });
+
+/* ------------------------------------------------------------------ shared pieces */
+
 const DRYWALL_RATIOS = {
   screwsPerSf: p(1, 'ea/sf', 'Drywall screws per square foot of board'),
   tapePerSf: p(0.37, 'lf/sf', 'Joint tape per square foot of board'),
   compoundPerSf: p(0.01, 'gal/sf', 'Joint compound per square foot of board'),
 };
-const drywallConsumables = (area: string): AssemblyLine[] => [
-  { item: 'fastener.drywall-screw', label: 'Drywall screws', unit: 'ea', formula: `${area}*screwsPerSf`, rounding: 'ceil', confidence: 'derived', trade: 'drywall', csi: '09 29 00' },
-  { item: 'drywall.joint-tape', label: 'Drywall joint tape', unit: 'lf', formula: `${area}*tapePerSf`, rounding: 'ceil', confidence: 'derived', trade: 'drywall', csi: '09 29 00' },
-  { item: 'drywall.joint-compound', label: 'Drywall joint compound', unit: 'gal', formula: `${area}*compoundPerSf`, rounding: 'none', confidence: 'derived', trade: 'drywall', csi: '09 29 00' },
+const PAINT = { primerCoats: p(1, 'coats', 'Primer coats'), paintCoats: p(2, 'coats', 'Finish paint coats') };
+const finishLines = (area: string): Line[] => [
+  L('fastener.drywall-screw', 'Drywall screws', 'ea', `${area}*screwsPerSf`, 'drywall', '09 29 00', { confidence: 'derived' }),
+  L('drywall.joint-tape', 'Drywall joint tape', 'lf', `${area}*tapePerSf`, 'drywall', '09 29 00', { confidence: 'derived' }),
+  L('drywall.joint-compound', 'Drywall joint compound', 'gal', `${area}*compoundPerSf`, 'drywall', '09 29 00', { confidence: 'derived' }),
+  L('paint.primer-interior', 'Interior primer (coverage area: sf × coats)', 'sf', `${area}*primerCoats`, 'painting', '09 91 23', {
+    assumptions: ['Gallons come from the chosen primer’s spread rate at purchase.'],
+  }),
+  L('paint.interior', 'Interior paint (coverage area: sf × coats)', 'sf', `${area}*paintCoats`, 'painting', '09 91 23', {
+    assumptions: ['Gallons come from the chosen paint’s spread rate at purchase.'],
+  }),
+];
+const trimLines = (run: string): Line[] => [
+  L('trim.baseboard', 'Baseboard', 'lf', run, 'finish carpentry', '06 22 00', { waste: 'waste_trim', when: 'baseboard' }),
+  L('trim.crown', 'Crown moulding', 'lf', run, 'finish carpentry', '06 22 00', { waste: 'waste_trim', when: 'crown' }),
+  L('sealant.caulk-interior', 'Paintable caulk at trim', 'lf', `${run}*(baseboard + crown)`, 'painting', '07 92 00', { when: 'baseboard + crown', confidence: 'derived' }),
+];
+const TRIM = { baseboard: p(1, 'yes = 1', 'Baseboard'), crown: p(0, 'yes = 1', 'Crown moulding'), waste_trim: waste(0.1, 'trim') };
+
+const tileLines = (area: string, where: string): Line[] => [
+  L('tile.grout', `Grout (tiled area${where})`, 'sf', area, 'tile', '09 30 00', { assumptions: ['Pounds come from the grout chart for the chosen tile size and joint width at purchase.'] }),
+  L('tile.thinset', `Thin-set mortar (tiled area${where})`, 'sf', area, 'tile', '09 30 00', { assumptions: ['Bags come from the mortar’s coverage for the chosen trowel notch at purchase.'] }),
 ];
 
-const containerBox: Assembly = {
-  id: 'container.box',
-  version: 1,
-  label: 'Shipping container',
-  subject: 'container',
-  params: {},
-  lines: [
-    { item: 'container.{spec}', label: '{specLabel}', unit: 'ea', formula: '1', rounding: 'none', confidence: 'measured', trade: 'containers', csi: '13 34 00' },
-  ],
+const EN_ROOF: Engineering = { reason: 'Roof framing, its supports and uplift connections depend on spans and wind loads.', checklistItem: 'Roof structural design (wind uplift)' };
+const EN_DECK: Engineering = { reason: 'Joist, beam, ledger, post and footing sizes depend on spans, loads and soil.', checklistItem: 'Deck or porch structural design' };
+const EN_REMOVAL: Engineering = {
+  reason: 'Removing container wall panels interrupts the structure; beam, posts, connections and welds are sized by a licensed engineer.',
+  checklistItem: 'Engineer’s wall-removal reinforcement detail',
 };
+const FASTENER_GAP = 'Missing specification: fastener type, size and spacing come from the product approval or installation instructions of the chosen product.';
 
-const containerInteriorFinish: Assembly = {
-  id: 'container.interior-finish',
-  version: 1,
-  label: 'Container interior: furring, spray foam, drywall (walls and ceiling)',
-  subject: 'container',
-  params: {
-    furringSpacing_in: p(24, 'in', 'Furring strip spacing'),
-    foamThickness_in: p(2, 'in', 'Spray foam thickness (check the R-value against the code pack)'),
-    waste_furring: waste(0.1, 'furring'),
-    waste_foam: waste(0.1, 'spray foam'),
-    waste_drywall: waste(0.1, 'drywall'),
-    ...DRYWALL_RATIOS,
-  },
-  lines: [
-    {
-      item: 'framing.furring-strip',
-      label: 'Furring strips (walls and ceiling)',
-      unit: 'lf',
-      formula: '(wallNet + ceiling)/(furringSpacing_in/12)',
-      waste: 'waste_furring',
-      rounding: 'ceil',
-      confidence: 'derived',
-      trade: 'framing',
-      csi: '06 10 00',
-    },
-    {
-      item: 'insulation.spray-foam',
-      label: 'Spray foam insulation (walls and ceiling)',
-      unit: 'bf',
-      formula: '(wallNet + ceiling)*foamThickness_in',
-      waste: 'waste_foam',
-      rounding: 'ceil',
-      confidence: 'measured',
-      assumptions: ['The kit count comes from the product data sheet’s yield at purchase.'],
-      trade: 'insulation',
-      csi: '07 21 19',
-    },
-    {
-      item: 'drywall.gypsum-board',
-      label: 'Gypsum board (walls and ceiling)',
-      unit: 'sf',
-      formula: 'wallNet + ceiling',
-      waste: 'waste_drywall',
-      rounding: 'ceil',
-      confidence: 'measured',
-      trade: 'drywall',
-      csi: '09 29 00',
-    },
-    ...drywallConsumables('(wallNet + ceiling)'),
-  ],
-};
+/* ------------------------------------------------------------------ containers */
 
-const containerFloor: Assembly = {
-  id: 'container.floor',
-  version: 1,
-  label: 'Container floor: underlayment and finish flooring',
-  subject: 'container',
-  params: { waste_underlayment: waste(0.05, 'underlayment'), waste_flooring: waste(0.1, 'flooring') },
-  lines: [
-    {
-      item: 'flooring.underlayment',
-      label: 'Floor underlayment',
-      unit: 'sf',
-      formula: 'floor',
-      waste: 'waste_underlayment',
-      rounding: 'ceil',
-      confidence: 'measured',
-      assumptions: ['The factory plywood floor is kept and sealed. Replacing it is a separate decision (MATERIAL-ESTIMATING §4.8).'],
-      trade: 'flooring',
-      csi: '09 60 00',
-    },
-    { item: 'flooring.finish', label: 'Finish flooring', unit: 'sf', formula: 'floor', waste: 'waste_flooring', rounding: 'ceil', confidence: 'measured', trade: 'flooring', csi: '09 60 00' },
-  ],
-};
+const containerBox = A('container.box', 'container.box', 'container', 'Shipping container', {}, [L('container.{spec}', '{specLabel}', 'ea', '1', 'containers', '13 34 00', { rounding: 'none' })]);
 
-const containerExterior: Assembly = {
-  id: 'container.exterior',
-  version: 1,
-  label: 'Container exterior skin and roof',
-  subject: 'container',
-  params: {},
-  lines: [
-    {
-      item: 'container.skin-walls',
-      label: 'Exposed exterior wall skin (flat projected area, net of openings)',
-      unit: 'sf',
-      formula: 'skinWalls',
-      rounding: 'none',
-      confidence: 'measured',
-      assumptions: ['Faces against another container on the same level are not exposed.'],
-      trade: 'exterior',
-      csi: '09 96 00',
-    },
-    {
-      item: 'container.skin-roof',
-      label: 'Exposed container roof (flat projected area)',
-      unit: 'sf',
-      formula: 'skinRoof',
-      when: 'skinRoof',
-      rounding: 'none',
-      confidence: 'measured',
-      assumptions: ['Roof area under a container on the level above is not exposed.'],
-      trade: 'roofing',
-      csi: '07 50 00',
-    },
-    {
-      item: 'coating.exterior',
-      label: 'Exterior coating',
-      unit: 'sf',
-      gap: 'Needs the corrugation surface factor from the container profile data (not in the container spec).',
-      rounding: 'none',
-      confidence: 'derived',
-      trade: 'exterior',
-      csi: '09 96 00',
-    },
-  ],
-};
-
-function studWall(id: string, label: string, spacing: number, framing: { stud: string; studLabel: string; plate: string; plateLabel: string; plates: number }): Assembly {
-  return {
+function interiorFinish(id: string, label: string, insulation: Line, extra: Record<string, ParamDef>): Assembly {
+  return A(
     id,
-    version: 1,
+    'container.interior',
+    'container',
     label,
-    subject: 'wall',
-    params: {
+    {
+      furringSpacing_in: p(24, 'in', 'Furring strip spacing'),
+      furringFastenerSpacing_in: p(16, 'in', 'Fastener spacing along each furring strip'),
+      ...extra,
+      waste_furring: waste(0.1, 'furring'),
+      waste_drywall: waste(0.1, 'drywall'),
+      ...DRYWALL_RATIOS,
+      ...PAINT,
+      ...TRIM,
+    },
+    [
+      L('framing.furring-strip', 'Furring strips (walls and ceiling)', 'lf', '(wallNet + ceiling)/(furringSpacing_in/12)', 'framing', '06 10 00', { waste: 'waste_furring', confidence: 'derived' }),
+      L('fastener.furring-screw', 'Self-drilling screws, furring to container', 'ea', '(wallNet + ceiling)/(furringSpacing_in/12)*12/furringFastenerSpacing_in', 'framing', '06 05 23', { confidence: 'derived' }),
+      L('adhesive.construction', 'Construction adhesive bead (furring strips)', 'lf', '(wallNet + ceiling)/(furringSpacing_in/12)', 'framing', '06 05 23', {
+        confidence: 'derived',
+        assumptions: ['One bead under each strip. Tubes come from the adhesive’s bead yield at purchase.'],
+      }),
+      insulation,
+      L('drywall.gypsum-board', 'Gypsum board (walls and ceiling)', 'sf', 'wallNet + ceiling', 'drywall', '09 29 00', { waste: 'waste_drywall' }),
+      ...finishLines('(wallNet + ceiling)'),
+      ...trimLines('(perimeterNet - doorWidth)'),
+    ],
+  );
+}
+const containerInteriorFoam = interiorFinish(
+  'container.interior-finish',
+  'Container interior: furring, closed-cell spray foam, drywall, paint, trim',
+  L('insulation.spray-foam', 'Spray foam insulation (walls and ceiling)', 'bf', '(wallNet + ceiling)*foamThickness_in', 'insulation', '07 21 19', {
+    waste: 'waste_foam',
+    assumptions: ['Kits come from the product data sheet’s yield at purchase. Check the R-value against the code pack.'],
+  }),
+  { foamThickness_in: p(2, 'in', 'Spray foam thickness (check the R-value against the code pack)'), waste_foam: waste(0.1, 'spray foam') },
+);
+const containerInteriorBoard = interiorFinish(
+  'container.interior-rigid-board',
+  'Container interior: furring, rigid foam board, drywall, paint, trim',
+  L('insulation.rigid-board', 'Rigid foam board insulation (walls and ceiling)', 'sf', '(wallNet + ceiling)*layers', 'insulation', '07 21 13', {
+    waste: 'waste_board',
+    assumptions: ['Board thickness and R-value come from the chosen product; check them against the code pack.'],
+  }),
+  { layers: p(1, 'layers', 'Layers of board'), waste_board: waste(0.1, 'foam board') },
+);
+
+const containerFloor = A(
+  'container.floor',
+  'container.floor',
+  'container',
+  'Container floor: underlayment and finish flooring',
+  { waste_underlayment: waste(0.05, 'underlayment'), waste_flooring: waste(0.1, 'flooring'), adhesive: p(0, 'yes = 1', 'Glue-down flooring') },
+  [
+    L('flooring.underlayment', 'Floor underlayment', 'sf', 'floor', 'flooring', '09 60 00', {
+      waste: 'waste_underlayment',
+      assumptions: ['The factory plywood floor is kept and sealed. Replacing it is a separate decision (MATERIAL-ESTIMATING §4.8).'],
+    }),
+    L('flooring.finish', 'Finish flooring', 'sf', 'floor', 'flooring', '09 60 00', { waste: 'waste_flooring', assumptions: ['Cartons come from the chosen flooring’s coverage per carton at purchase.'] }),
+    L('adhesive.flooring', 'Flooring adhesive (glued area)', 'sf', 'floor', 'flooring', '09 60 00', { when: 'adhesive' }),
+    L('flooring.transition', 'Floor transition strips at doors', 'lf', 'doorWidth', 'flooring', '09 60 00', { when: 'doorWidth' }),
+  ],
+);
+
+const containerExterior = A(
+  'container.exterior',
+  'container.exterior',
+  'container',
+  'Container exterior: skin, coatings, roof seams and drainage',
+  {
+    corrugationFactor: p(null, '× flat area', 'Wall corrugation surface factor (from the container profile drawing)'),
+    roofFactor: p(null, '× flat area', 'Roof surface factor (from the container profile drawing)'),
+    coats: p(2, 'coats', 'Exterior topcoats'),
+  },
+  [
+    L('container.skin-walls', 'Exposed exterior wall skin (flat projected area, net of openings)', 'sf', 'skinWalls', 'exterior', '09 96 00', {
+      rounding: 'none',
+      assumptions: ['Faces against another container on the same level are not exposed.'],
+    }),
+    L('container.skin-roof', 'Exposed container roof (flat projected area)', 'sf', 'skinRoof', 'roofing', '07 50 00', { rounding: 'none', when: 'skinRoof', assumptions: ['Roof area under a container on the level above is not exposed.'] }),
+    L('coating.exterior-primer', 'Exterior primer, walls (coverage area)', 'sf', 'skinWalls*corrugationFactor', 'exterior', '09 96 00'),
+    L('coating.exterior', 'Exterior coating, walls (coverage area: sf × coats)', 'sf', 'skinWalls*corrugationFactor*coats', 'exterior', '09 96 00'),
+    L('coating.roof', 'Roof coating (coverage area)', 'sf', 'skinRoof*roofFactor', 'roofing', '07 56 00', { when: 'skinRoof' }),
+    L('sealant.roof-seam', 'Roof seam sealing between adjacent containers', 'lf', 'roofSeam', 'roofing', '07 92 00', { when: 'roofSeam', assumptions: ['Half of each shared roof edge is counted on each container.'] }),
+    G('roofing.container-drainage', 'Container roof slope and drainage', 'ea', 'Missing design: container roofs are nearly flat; slope, drainage and any covering need a design and code screening.', 'roofing', '07 71 00', {
+      when: 'skinRoof',
+    }),
+  ],
+);
+
+const containerAnchors = A('container.anchors', 'container.anchors', 'container', 'Container foundation anchors', {}, [
+  L('structure.container-anchor', 'Foundation anchor points (corner castings bearing on the foundation)', 'ea', '4*onGround', 'foundations', '03 15 19', {
+    when: 'onGround',
+    rounding: 'none',
+    confidence: 'preliminary-engineering',
+    engineering: { reason: 'The anchor type, embedment and the foundation itself depend on soil, wind and flood loads.', checklistItem: 'Foundation and anchorage design' },
+  }),
+]);
+
+/* ------------------------------------------------------------------ interior walls */
+
+function studWall(id: string, slot: string, label: string, spacing: number, f: { stud: string; studLabel: string; plate: string; plateLabel: string; plates: number; csi: string }): Assembly {
+  return A(
+    id,
+    slot,
+    'wall',
+    label,
+    {
       studSpacing_in: p(spacing, 'in', 'Stud spacing'),
-      plates: p(framing.plates, 'ea', framing.plates === 3 ? 'Plates (one bottom, two top)' : 'Tracks (top and bottom)'),
+      plates: p(f.plates, 'ea', f.plates === 3 ? 'Plates (one bottom, two top)' : 'Tracks (top and bottom)'),
       headerBearing_in: p(3, 'in', 'Header length beyond the opening width (both ends)'),
+      anchorSpacing_in: p(24, 'in', 'Bottom plate/track fastener spacing'),
       drywallSides: p(2, 'ea', 'Sides with gypsum board'),
       soundBatts: p(0, 'yes = 1', 'Sound insulation batts in the cavity'),
       defaultHeight_ft: p(8, 'ft', 'Wall height where no container contains the wall'),
@@ -227,325 +217,460 @@ function studWall(id: string, label: string, spacing: number, framing: { stud: s
       waste_drywall: waste(0.1, 'drywall'),
       waste_batts: waste(0.05, 'batts'),
       ...DRYWALL_RATIOS,
+      ...PAINT,
+      ...TRIM,
     },
-    lines: [
-      {
-        item: framing.stud,
-        label: framing.studLabel,
-        unit: 'ea',
-        formula: 'ceil(L*12/studSpacing_in) + 1 + 2*nOpenings + 2*nWide',
+    [
+      L(f.stud, f.studLabel, 'ea', 'ceil(L*12/studSpacing_in) + 1 + 2*nOpenings + 2*nWide', 'framing', f.csi, {
         waste: 'waste_framing',
-        rounding: 'ceil',
         confidence: 'derived',
         assumptions: ['Two extra studs per opening, two more for openings wider than 4 ft.', 'No corner or intersection studs: add them where walls meet.'],
-        trade: 'framing',
-        csi: framing.stud.includes('steel') ? '09 22 16' : '06 11 00',
-      },
-      { item: framing.plate, label: framing.plateLabel, unit: 'lf', formula: 'plates*L', waste: 'waste_framing', rounding: 'ceil', confidence: 'derived', trade: 'framing', csi: framing.stud.includes('steel') ? '09 22 16' : '06 11 00' },
-      {
-        item: 'framing.header',
-        label: 'Opening headers (non-load-bearing)',
-        unit: 'lf',
-        formula: 'openingWidth + nOpenings*headerBearing_in/12',
+      }),
+      L(f.plate, f.plateLabel, 'lf', 'plates*L', 'framing', f.csi, { waste: 'waste_framing', confidence: 'derived' }),
+      L('fastener.plate-anchor', 'Bottom plate/track fasteners', 'ea', 'ceil(L*12/anchorSpacing_in) + 1', 'framing', '06 05 23', { confidence: 'derived' }),
+      L('framing.header', 'Opening headers (non-load-bearing)', 'lf', 'openingWidth + nOpenings*headerBearing_in/12', 'framing', '06 11 00', {
         when: 'nOpenings',
         rounding: 'none',
         confidence: 'derived',
         assumptions: ['Non-load-bearing partition. A load-bearing wall needs an engineered header.'],
-        trade: 'framing',
-        csi: '06 11 00',
-      },
-      { item: 'drywall.gypsum-board', label: 'Gypsum board', unit: 'sf', formula: 'drywallSides*(L*H - openingArea)', waste: 'waste_drywall', rounding: 'ceil', confidence: 'measured', trade: 'drywall', csi: '09 29 00' },
-      { item: 'insulation.batt', label: 'Sound insulation batts', unit: 'sf', formula: 'L*H - openingArea', when: 'soundBatts', waste: 'waste_batts', rounding: 'ceil', confidence: 'measured', trade: 'insulation', csi: '07 21 16' },
-      ...drywallConsumables('drywallSides*(L*H - openingArea)'),
+      }),
+      L('drywall.gypsum-board', 'Gypsum board', 'sf', 'drywallSides*(L*H - openingArea)', 'drywall', '09 29 00', { waste: 'waste_drywall' }),
+      L('insulation.batt', 'Sound insulation batts', 'sf', 'L*H - openingArea', 'insulation', '07 21 16', { when: 'soundBatts', waste: 'waste_batts' }),
+      ...finishLines('drywallSides*(L*H - openingArea)'),
+      ...trimLines('drywallSides*(L - doorWidth)'),
     ],
-  };
+  );
 }
+const wallInterior = studWall('wall.interior.wood-2x4-16oc', 'wall.interior', 'Interior wall: 2×4 wood studs at 16 in, gypsum board both sides', 16, {
+  stud: 'framing.stud-2x4',
+  studLabel: '2×4 studs',
+  plate: 'framing.plate-2x4',
+  plateLabel: '2×4 plates',
+  plates: 3,
+  csi: '06 11 00',
+});
+const wallInteriorSteel = studWall('wall.interior.steel-stud-16oc', 'wall.interior', 'Interior wall: steel studs at 16 in, gypsum board both sides', 16, {
+  stud: 'framing.stud-steel',
+  studLabel: 'Steel studs',
+  plate: 'framing.track-steel',
+  plateLabel: 'Steel track',
+  plates: 2,
+  csi: '09 22 16',
+});
+const wallPartition = studWall('wall.partition.steel-stud-24oc', 'wall.partition', 'Partition: steel studs at 24 in, gypsum board both sides', 24, {
+  stud: 'framing.stud-steel',
+  studLabel: 'Steel studs',
+  plate: 'framing.track-steel',
+  plateLabel: 'Steel track',
+  plates: 2,
+  csi: '09 22 16',
+});
 
-const FASTENER_GAP = 'Fastener type, size and spacing come from the product approval or the installation instructions of the chosen product.';
+/* ------------------------------------------------------------------ openings */
 
-const openingCount: Assembly = {
-  id: 'opening.unit',
-  version: 1,
-  label: 'Door or window unit',
-  subject: 'opening',
-  params: {},
-  lines: [{ item: 'opening.{type}', label: '{typeLabel}', unit: 'ea', formula: '1', rounding: 'none', confidence: 'measured', trade: 'openings', csi: '08 00 00' }],
-};
+const openingUnit = A('opening.unit', 'opening.unit', 'opening', 'Door or window unit', {}, [L('opening.{type}', '{typeLabel}', 'ea', '1', 'openings', '08 00 00', { rounding: 'none' })]);
 
-const openingCut: Assembly = {
-  id: 'opening.container-cut',
-  version: 1,
-  label: 'Opening cut in a container wall',
-  subject: 'opening',
-  params: {},
-  lines: [
-    { item: 'container.panel-removed', label: 'Corrugated panel removed', unit: 'sf', formula: 'w*h', rounding: 'none', confidence: 'measured', trade: 'steel', csi: '05 50 00' },
-    { item: 'steel.cut-perimeter', label: 'Cut perimeter (cutting and labour basis)', unit: 'lf', formula: '2*(w + h)', rounding: 'none', confidence: 'measured', trade: 'steel', csi: '05 50 00' },
-    {
-      item: 'steel.opening-frame',
-      label: 'Steel opening frame',
-      unit: 'lf',
-      formula: '2*(w + h)',
-      rounding: 'none',
-      confidence: 'preliminary-engineering',
-      engineering: { reason: 'The frame section, welds and any lintel are sized by a licensed engineer.', checklistItem: 'Engineer’s opening reinforcement detail' },
-      trade: 'steel',
-      csi: '05 50 00',
-    },
+const openingCut = A('opening.container-cut', 'opening.cut', 'opening', 'Opening cut in a container wall', {}, [
+  L('container.panel-removed', 'Corrugated panel removed', 'sf', 'w*h', 'steel', '05 50 00', { rounding: 'none' }),
+  L('steel.cut-perimeter', 'Cut perimeter (cutting and labour basis)', 'lf', '2*(w + h)', 'steel', '05 50 00', { rounding: 'none' }),
+  L('steel.opening-frame', 'Steel opening frame', 'lf', '2*(w + h)', 'steel', '05 50 00', {
+    rounding: 'none',
+    confidence: 'preliminary-engineering',
+    engineering: { reason: 'The frame section, welds and any lintel are sized by a licensed engineer.', checklistItem: 'Engineer’s opening reinforcement detail' },
+  }),
+]);
+
+const OPENING_TRIM = { flashingLap_in: p(9, 'in', 'Flashing tape lap at each corner'), exteriorTrim: p(1, 'yes = 1', 'Exterior trim around the opening'), waste_trim: waste(0.1, 'trim') };
+
+const windowInstall = A('opening.window.install', 'opening.window', 'opening', 'Window installation', OPENING_TRIM, [
+  L('flashing.tape', 'Flashing tape', 'lf', '2*(w + h) + 4*flashingLap_in/12', 'openings', '07 65 00', { confidence: 'derived', assumptions: ['Sill, both jambs and head, lapped at four corners.'] }),
+  L('sealant.exterior', 'Exterior sealant joint', 'lf', '2*(w + h)', 'openings', '07 92 00'),
+  L('sealant.interior-air-seal', 'Interior air seal (low-expansion foam)', 'lf', '2*(w + h)', 'openings', '07 92 00'),
+  L('trim.casing', 'Interior casing', 'lf', '2*(w + h)', 'finish carpentry', '06 20 00', { waste: 'waste_trim' }),
+  L('trim.exterior', 'Exterior trim', 'lf', '2*(w + h)', 'exterior', '06 20 00', { waste: 'waste_trim', when: 'exteriorTrim*exterior' }),
+  G('fastener.window-install', 'Window installation fasteners', 'ea', FASTENER_GAP, 'openings', '08 50 00'),
+]);
+
+const doorInstall = A('opening.door.install', 'opening.door', 'opening', 'Door installation', OPENING_TRIM, [
+  L('flashing.tape', 'Flashing tape (jambs and head)', 'lf', 'w + 2*h + 2*flashingLap_in/12', 'openings', '07 65 00', { when: 'exterior', confidence: 'derived' }),
+  L('flashing.sill-pan', 'Door sill pan', 'lf', 'w', 'openings', '07 65 00', { when: 'exterior', rounding: 'none' }),
+  L('sealant.exterior', 'Exterior sealant joint', 'lf', 'w + 2*h', 'openings', '07 92 00', { when: 'exterior' }),
+  L('trim.casing', 'Door casing', 'lf', 'casingSides*(w + 2*h)', 'finish carpentry', '06 20 00', {
+    waste: 'waste_trim',
+    assumptions: ['Casing on the inside face of a container door, on both faces of an interior-wall door.'],
+  }),
+  L('trim.exterior', 'Exterior trim', 'lf', 'w + 2*h', 'exterior', '06 20 00', { waste: 'waste_trim', when: 'exteriorTrim*exterior' }),
+  G('fastener.door-install', 'Door installation fasteners', 'ea', FASTENER_GAP, 'openings', '08 10 00'),
+]);
+
+const doorHardware = A(
+  'opening.door.hardware',
+  'opening.hardware',
+  'opening',
+  'Door hardware',
+  { hingesPerLeaf: p(3, 'ea', 'Hinges per door leaf') },
+  [
+    L('hardware.hinge', 'Door hinges', 'ea', 'leaves*hingesPerLeaf', 'openings', '08 71 00', { when: 'leaves', confidence: 'derived', assumptions: ['Not needed when the door is supplied pre-hung with hinges.'] }),
+    L('hardware.lockset', 'Lockset or passage set', 'ea', '1', 'openings', '08 71 00', { when: 'leaves', rounding: 'none' }),
+    L('hardware.flush-bolt', 'Flush bolts (inactive leaf)', 'ea', 'leaves - 1', 'openings', '08 71 00', { when: 'leaves - 1', rounding: 'none' }),
+    L('hardware.door-stop', 'Door stop', 'ea', 'leaves', 'openings', '08 71 00', { when: 'leaves', rounding: 'none' }),
   ],
-};
+);
 
-const windowInstall: Assembly = {
-  id: 'opening.window.install',
-  version: 1,
-  label: 'Window installation',
-  subject: 'opening',
-  params: {
-    flashingLap_in: p(9, 'in', 'Flashing tape lap at each corner'),
-    waste_trim: waste(0.1, 'trim'),
+/* ------------------------------------------------------------------ joins */
+
+const wallRemoval = A('join.wall-removal', 'join.removal', 'join', 'Shared wall removal between combined containers', { bearing_in: p(6, 'in', 'Beam bearing at each end (placeholder until engineered)') }, [
+  L('container.panel-removed', 'Side wall panels removed (both containers)', 'sf', '(La + Lb)*Hc', 'steel', '05 50 00', {
+    rounding: 'none',
+    assumptions: ['Corner posts stay: the panel length is the shared length inside each container.'],
+  }),
+  L('steel.removal-beam', 'Beam over the removed wall', 'lf', 'Lr + 2*bearing_in/12', 'steel', '05 12 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_REMOVAL }),
+  L('steel.removal-post', 'Posts at the ends of the removal', 'lf', '2*Hc', 'steel', '05 12 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_REMOVAL }),
+]);
+
+/* ------------------------------------------------------------------ outdoor and floor areas */
+
+const RAIL = { openSides: p(3, 'sides', 'Open sides needing a guard or railing (long + two short = 3)') };
+const railLine = L('railing.guard', 'Guard / railing (if required by the height above grade)', 'lf', 'max(0, min(openSides, 2))*short + max(0, openSides - 2)*long', 'decks', '06 15 00', {
+  confidence: 'derived',
+  assumptions: ['Open sides counted as two short sides first, then the long side.', 'Whether a guard is required depends on the height above grade (code screening).'],
+});
+
+const deck = A('outdoor.deck', 'outdoor.deck', 'outdoor', 'Deck', { screwsPerSf: p(3.5, 'ea/sf', 'Deck screws per square foot of decking'), waste_decking: waste(0.1, 'decking'), ...RAIL }, [
+  L('decking.boards', 'Decking', 'sf', 'A', 'decks', '06 15 00', { waste: 'waste_decking' }),
+  L('fastener.deck-screw', 'Deck screws', 'ea', 'A*screwsPerSf', 'decks', '06 15 00', { confidence: 'derived' }),
+  railLine,
+  L('structure.deck-framing', 'Deck framing, ledger and footings (area to frame)', 'sf', 'A', 'decks', '06 10 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_DECK }),
+]);
+
+const patio = A(
+  'outdoor.patio',
+  'outdoor.patio',
+  'outdoor',
+  'Concrete patio slab',
+  { thickness_in: p(4, 'in', 'Slab thickness (set by the design)'), waste_concrete: waste(0.05, 'concrete'), waste_vapor: waste(0.1, 'vapour retarder'), waste_form: waste(0.1, 'form boards') },
+  [
+    L('concrete.slab', 'Concrete', 'cy', 'A*thickness_in/12/27', 'concrete', '03 30 00', { waste: 'waste_concrete', confidence: 'derived', assumptions: ['Uniform thickness; no thickened edges.'] }),
+    L('concrete.vapor-retarder', 'Vapour retarder', 'sf', 'A', 'concrete', '07 26 00', { waste: 'waste_vapor' }),
+    L('concrete.edge-form', 'Edge forms', 'lf', '2*(long + short)', 'concrete', '03 11 00', { waste: 'waste_form' }),
+    L('concrete.control-joint', 'Control joints (saw cut or tooled)', 'lf', 'max(0, ceil(long/jointSpacing_ft) - 1)*short + max(0, ceil(short/jointSpacing_ft) - 1)*long', 'concrete', '03 15 00', { confidence: 'derived' }),
+    G('concrete.reinforcement', 'Slab reinforcement', 'sf', 'Missing specification: reinforcement (mesh, fibre or bars) per the design.', 'concrete', '03 20 00'),
+  ],
+);
+patio.params.jointSpacing_ft = p(10, 'ft', 'Control joint spacing');
+
+const porch = A(
+  'outdoor.porch',
+  'outdoor.porch',
+  'outdoor',
+  'Covered porch: floor, ceiling and railing (roof is a separate item)',
+  { screwsPerSf: p(3.5, 'ea/sf', 'Deck screws per square foot of floor'), waste_decking: waste(0.1, 'floor boards'), waste_ceiling: waste(0.1, 'ceiling boards'), ...RAIL },
+  [
+    L('decking.boards', 'Porch floor boards', 'sf', 'A', 'decks', '06 15 00', { waste: 'waste_decking' }),
+    L('fastener.deck-screw', 'Deck screws', 'ea', 'A*screwsPerSf', 'decks', '06 15 00', { confidence: 'derived' }),
+    L('ceiling.porch', 'Porch ceiling boards (soffit)', 'sf', 'A', 'exterior', '06 20 00', { waste: 'waste_ceiling' }),
+    L('paint.exterior-trim', 'Exterior paint, porch ceiling (coverage area: sf × coats)', 'sf', 'A*2', 'painting', '09 91 13', { confidence: 'derived', assumptions: ['Two coats.'] }),
+    railLine,
+    L('structure.porch-framing', 'Porch floor framing, posts and footings (area to frame)', 'sf', 'A', 'decks', '06 10 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_DECK }),
+  ],
+);
+
+const framedFloor = A(
+  'outdoor.framed-floor',
+  'outdoor.framed-floor',
+  'outdoor',
+  'Framed room outside containers: floor and ceiling (walls are drawn as interior walls)',
+  {
+    ceilingInsulation: p(1, 'yes = 1', 'Insulated ceiling'),
+    waste_sheathing: waste(0.1, 'subfloor'),
+    waste_flooring: waste(0.1, 'flooring'),
+    waste_drywall: waste(0.1, 'drywall'),
+    waste_insulation: waste(0.05, 'insulation'),
+    ...DRYWALL_RATIOS,
+    ...PAINT,
+    ...TRIM,
   },
-  lines: [
-    {
-      item: 'flashing.tape',
-      label: 'Flashing tape',
-      unit: 'lf',
-      formula: '2*(w + h) + 4*flashingLap_in/12',
-      rounding: 'ceil',
-      confidence: 'derived',
-      assumptions: ['Sill, both jambs and head, lapped at four corners.'],
-      trade: 'openings',
-      csi: '07 65 00',
-    },
-    { item: 'sealant.exterior', label: 'Exterior sealant joint', unit: 'lf', formula: '2*(w + h)', rounding: 'ceil', confidence: 'measured', trade: 'openings', csi: '07 92 00' },
-    { item: 'sealant.interior-air-seal', label: 'Interior air seal (low-expansion foam)', unit: 'lf', formula: '2*(w + h)', rounding: 'ceil', confidence: 'measured', trade: 'openings', csi: '07 92 00' },
-    { item: 'trim.casing', label: 'Interior casing', unit: 'lf', formula: '2*(w + h)', waste: 'waste_trim', rounding: 'ceil', confidence: 'measured', trade: 'finish carpentry', csi: '06 20 00' },
-    { item: 'fastener.window-install', label: 'Window installation fasteners', unit: 'ea', gap: FASTENER_GAP, rounding: 'none', confidence: 'derived', trade: 'openings', csi: '08 50 00' },
+  [
+    L('sheathing.subfloor', 'Subfloor sheathing', 'sf', 'A', 'framing', '06 16 00', { waste: 'waste_sheathing' }),
+    L('flooring.underlayment', 'Floor underlayment', 'sf', 'A', 'flooring', '09 60 00', { waste: 'waste_flooring' }),
+    L('flooring.finish', 'Finish flooring', 'sf', 'A', 'flooring', '09 60 00', { waste: 'waste_flooring' }),
+    L('drywall.gypsum-board', 'Gypsum board (ceiling)', 'sf', 'A', 'drywall', '09 29 00', { waste: 'waste_drywall' }),
+    L('insulation.batt', 'Ceiling insulation', 'sf', 'A', 'insulation', '07 21 16', { when: 'ceilingInsulation', waste: 'waste_insulation' }),
+    ...finishLines('A'),
+    ...trimLines('2*(long + short)'),
+    L('structure.floor-framing', 'Floor framing and foundation (area to frame)', 'sf', 'A', 'framing', '06 10 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: { reason: 'Joists, beams and the foundation depend on spans, loads and soil.', checklistItem: 'Structural design of the addition' } }),
+    L('structure.ceiling-framing', 'Ceiling and roof framing (area to frame)', 'sf', 'A', 'framing', '06 10 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_ROOF }),
   ],
-};
+);
 
-const doorInstall: Assembly = {
-  id: 'opening.door.install',
-  version: 1,
-  label: 'Door installation',
-  subject: 'opening',
-  params: {
-    flashingLap_in: p(9, 'in', 'Flashing tape lap at each head corner'),
-    waste_trim: waste(0.1, 'trim'),
-  },
-  lines: [
-    {
-      item: 'flashing.tape',
-      label: 'Flashing tape (jambs and head)',
-      unit: 'lf',
-      formula: 'w + 2*h + 2*flashingLap_in/12',
-      when: 'exterior',
-      rounding: 'ceil',
-      confidence: 'derived',
-      trade: 'openings',
-      csi: '07 65 00',
-    },
-    { item: 'flashing.sill-pan', label: 'Door sill pan', unit: 'lf', formula: 'w', when: 'exterior', rounding: 'none', confidence: 'measured', trade: 'openings', csi: '07 65 00' },
-    { item: 'sealant.exterior', label: 'Exterior sealant joint', unit: 'lf', formula: 'w + 2*h', when: 'exterior', rounding: 'ceil', confidence: 'measured', trade: 'openings', csi: '07 92 00' },
-    {
-      item: 'trim.casing',
-      label: 'Door casing',
-      unit: 'lf',
-      formula: 'casingSides*(w + 2*h)',
-      waste: 'waste_trim',
-      rounding: 'ceil',
-      confidence: 'measured',
-      assumptions: ['Casing on the inside face of a container door, on both faces of an interior-wall door.'],
-      trade: 'finish carpentry',
-      csi: '06 20 00',
-    },
-    { item: 'fastener.door-install', label: 'Door installation fasteners', unit: 'ea', gap: FASTENER_GAP, rounding: 'none', confidence: 'derived', trade: 'openings', csi: '08 10 00' },
-  ],
-};
+const stairs = A('outdoor.stairs', 'outdoor.stairs', 'outdoor', 'Exterior stairs', {}, [
+  L('stairs.exterior', 'Exterior stair flight', 'ea', '1', 'stairs', '05 51 00', {
+    rounding: 'none',
+    confidence: 'preliminary-engineering',
+    engineering: { reason: 'Stringers, landings and guards are designed for the actual rise and loads.', checklistItem: 'Stair and guard design' },
+  }),
+]);
 
-const EN_REMOVAL: Engineering = {
-  reason: 'Removing container wall panels interrupts the structure; beam, posts, connections and welds are sized by a licensed engineer.',
-  checklistItem: 'Engineer’s wall-removal reinforcement detail',
-};
-const wallRemoval: Assembly = {
-  id: 'join.wall-removal',
-  version: 1,
-  label: 'Shared wall removal between combined containers',
-  subject: 'join',
-  params: { bearing_in: p(6, 'in', 'Beam bearing at each end (placeholder until engineered)') },
-  lines: [
-    { item: 'container.panel-removed', label: 'Side wall panels removed (both containers)', unit: 'sf', formula: '(La + Lb)*Hc', rounding: 'none', confidence: 'measured', assumptions: ['Corner posts stay: the panel length is the shared length inside each container.'], trade: 'steel', csi: '05 50 00' },
-    { item: 'steel.removal-beam', label: 'Beam over the removed wall', unit: 'lf', formula: 'Lr + 2*bearing_in/12', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_REMOVAL, trade: 'steel', csi: '05 12 00' },
-    { item: 'steel.removal-post', label: 'Posts at the ends of the removal', unit: 'lf', formula: '2*Hc', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_REMOVAL, trade: 'steel', csi: '05 12 00' },
+const SLOPE = 'sqrt(1 + (pitch_in12/12)^2)';
+const DRAIN = { downspoutSpacing_ft: p(35, 'ft', 'Maximum gutter length per downspout') };
+const roofFlat = A(
+  'outdoor.roof-flat',
+  'outdoor.roof-flat',
+  'outdoor',
+  'Low-slope roof with gutter on the low long side',
+  { pitch_in12: p(0.25, 'in per 12 in', 'Roof slope (check the minimum slope for the covering in the code pack)'), waste_roofing: waste(0.1, 'roofing'), ...DRAIN },
+  [
+    L('roofing.area', 'Roof area (with slope)', 'sf', `A*${SLOPE}`, 'roofing', '07 50 00', { rounding: 'none' }),
+    L('roofing.membrane', 'Roof membrane', 'sf', `A*${SLOPE}`, 'roofing', '07 54 00', { waste: 'waste_roofing' }),
+    L('roofing.edge-trim', 'Roof edge trim', 'lf', '2*(long + short)', 'roofing', '07 62 00'),
+    L('drainage.gutter', 'Gutter', 'lf', 'long', 'roofing', '07 71 23'),
+    L('drainage.downspout', 'Downspouts', 'ea', 'ceil(long/downspoutSpacing_ft)', 'roofing', '07 71 23', { confidence: 'derived', assumptions: ['Downspout length depends on the eave height: add it per downspout.'] }),
+    G('fastener.roofing', 'Roof covering fasteners and adhesives', 'ea', 'Missing specification: from the roof covering’s installation instructions and its product approval (wind zone).', 'roofing', '07 50 00'),
+    L('structure.roof-framing', 'Roof framing (plan area to frame)', 'sf', 'A', 'framing', '06 10 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_ROOF }),
   ],
-};
+);
+const roofGable = A(
+  'outdoor.roof-gable',
+  'outdoor.roof-gable',
+  'outdoor',
+  'Gable roof (ridge along the longer side) with gutters on both eaves',
+  { pitch_in12: p(4, 'in per 12 in', 'Roof pitch'), waste_roofing: waste(0.1, 'roofing'), waste_underlayment: waste(0.1, 'underlayment'), ...DRAIN },
+  [
+    L('roofing.area', 'Roof area (with slope)', 'sf', `A*${SLOPE}`, 'roofing', '07 30 00', { rounding: 'none' }),
+    L('roofing.underlayment', 'Roof underlayment', 'sf', `A*${SLOPE}`, 'roofing', '07 30 00', { waste: 'waste_underlayment' }),
+    L('roofing.covering', 'Roof covering', 'sf', `A*${SLOPE}`, 'roofing', '07 30 00', { waste: 'waste_roofing', assumptions: ['Panels, bundles or squares come from the chosen covering’s coverage at purchase.'] }),
+    L('roofing.eave-trim', 'Eave drip edge', 'lf', '2*long', 'roofing', '07 62 00'),
+    L('roofing.rake-trim', 'Rake trim', 'lf', `2*short*${SLOPE}`, 'roofing', '07 62 00'),
+    L('roofing.ridge-cap', 'Ridge cap', 'lf', 'long', 'roofing', '07 30 00'),
+    L('drainage.gutter', 'Gutter', 'lf', '2*long', 'roofing', '07 71 23'),
+    L('drainage.downspout', 'Downspouts', 'ea', '2*ceil(long/downspoutSpacing_ft)', 'roofing', '07 71 23', { confidence: 'derived', assumptions: ['Downspout length depends on the eave height: add it per downspout.'] }),
+    G('fastener.roofing', 'Roof covering fasteners', 'ea', 'Missing specification: from the roof covering’s installation instructions and its product approval (wind zone).', 'roofing', '07 30 00'),
+    L('structure.roof-framing', 'Roof framing (plan area to frame)', 'sf', 'A', 'framing', '06 10 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_ROOF }),
+  ],
+);
 
-const deck: Assembly = {
-  id: 'outdoor.deck',
-  version: 1,
-  label: 'Deck',
-  subject: 'outdoor',
-  params: { screwsPerSf: p(3.5, 'ea/sf', 'Deck screws per square foot of decking'), waste_decking: waste(0.1, 'decking') },
-  lines: [
-    { item: 'decking.boards', label: 'Decking', unit: 'sf', formula: 'A', waste: 'waste_decking', rounding: 'ceil', confidence: 'measured', trade: 'decks', csi: '06 15 00' },
-    { item: 'fastener.deck-screw', label: 'Deck screws', unit: 'ea', formula: 'A*screwsPerSf', rounding: 'ceil', confidence: 'derived', trade: 'decks', csi: '06 15 00' },
-    {
-      item: 'structure.deck-framing',
-      label: 'Deck framing, ledger and footings (area to frame)',
-      unit: 'sf',
-      formula: 'A',
-      rounding: 'none',
-      confidence: 'preliminary-engineering',
-      engineering: { reason: 'Joist, beam, ledger and footing sizes depend on spans, loads and soil.', checklistItem: 'Deck structural design' },
-      trade: 'decks',
-      csi: '06 10 00',
-    },
-  ],
-};
+/* ------------------------------------------------------------------ rooms */
 
-const patio: Assembly = {
-  id: 'outdoor.patio',
-  version: 1,
-  label: 'Concrete patio slab',
-  subject: 'outdoor',
-  params: {
-    thickness_in: p(4, 'in', 'Slab thickness (set by the design)'),
-    waste_concrete: waste(0.05, 'concrete'),
-    waste_vapor: waste(0.1, 'vapour retarder'),
-  },
-  lines: [
-    {
-      item: 'concrete.slab',
-      label: 'Concrete',
-      unit: 'cy',
-      formula: 'A*thickness_in/12/27',
-      waste: 'waste_concrete',
-      rounding: 'none',
-      confidence: 'derived',
-      assumptions: ['Uniform thickness; no thickened edges. Reinforcement per the design.'],
-      trade: 'concrete',
-      csi: '03 30 00',
-    },
-    { item: 'concrete.vapor-retarder', label: 'Vapour retarder', unit: 'sf', formula: 'A', waste: 'waste_vapor', rounding: 'ceil', confidence: 'measured', trade: 'concrete', csi: '07 26 00' },
-  ],
-};
-
-const stairs: Assembly = {
-  id: 'outdoor.stairs',
-  version: 1,
-  label: 'Exterior stairs',
-  subject: 'outdoor',
-  params: {},
-  lines: [
-    {
-      item: 'stairs.exterior',
-      label: 'Exterior stair flight',
-      unit: 'ea',
-      formula: '1',
-      rounding: 'none',
-      confidence: 'preliminary-engineering',
-      engineering: { reason: 'Stringers, landings and guards are designed for the actual rise and loads.', checklistItem: 'Stair and guard design' },
-      trade: 'stairs',
-      csi: '05 51 00',
-    },
-  ],
-};
-
-const EN_ROOF: Engineering = { reason: 'Roof framing, its supports and uplift connections depend on spans and wind loads.', checklistItem: 'Roof structural design (wind uplift)' };
-const roofFlat: Assembly = {
-  id: 'outdoor.roof-flat',
-  version: 1,
-  label: 'Low-slope roof',
-  subject: 'outdoor',
-  params: { pitch_in12: p(0.25, 'in per 12 in', 'Roof slope (check the minimum slope for the covering in the code pack)'), waste_roofing: waste(0.1, 'roofing') },
-  lines: [
-    { item: 'roofing.area', label: 'Roof area (with slope)', unit: 'sf', formula: 'A*sqrt(1 + (pitch_in12/12)^2)', rounding: 'none', confidence: 'measured', trade: 'roofing', csi: '07 50 00' },
-    { item: 'roofing.membrane', label: 'Roof membrane', unit: 'sf', formula: 'A*sqrt(1 + (pitch_in12/12)^2)', waste: 'waste_roofing', rounding: 'ceil', confidence: 'measured', trade: 'roofing', csi: '07 54 00' },
-    { item: 'roofing.edge-trim', label: 'Roof edge trim', unit: 'lf', formula: '2*(long + short)', rounding: 'ceil', confidence: 'measured', trade: 'roofing', csi: '07 62 00' },
-    { item: 'structure.roof-framing', label: 'Roof framing (plan area to frame)', unit: 'sf', formula: 'A', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_ROOF, trade: 'framing', csi: '06 10 00' },
-  ],
-};
-const roofGable: Assembly = {
-  id: 'outdoor.roof-gable',
-  version: 1,
-  label: 'Gable roof (ridge along the longer side)',
-  subject: 'outdoor',
-  params: { pitch_in12: p(4, 'in per 12 in', 'Roof pitch'), waste_roofing: waste(0.1, 'roofing'), waste_underlayment: waste(0.1, 'underlayment') },
-  lines: [
-    { item: 'roofing.area', label: 'Roof area (with slope)', unit: 'sf', formula: 'A*sqrt(1 + (pitch_in12/12)^2)', rounding: 'none', confidence: 'measured', trade: 'roofing', csi: '07 30 00' },
-    { item: 'roofing.underlayment', label: 'Roof underlayment', unit: 'sf', formula: 'A*sqrt(1 + (pitch_in12/12)^2)', waste: 'waste_underlayment', rounding: 'ceil', confidence: 'measured', trade: 'roofing', csi: '07 30 00' },
-    { item: 'roofing.covering', label: 'Roof covering', unit: 'sf', formula: 'A*sqrt(1 + (pitch_in12/12)^2)', waste: 'waste_roofing', rounding: 'ceil', confidence: 'measured', trade: 'roofing', csi: '07 30 00' },
-    { item: 'roofing.eave-trim', label: 'Eave drip edge', unit: 'lf', formula: '2*long', rounding: 'ceil', confidence: 'measured', trade: 'roofing', csi: '07 62 00' },
-    { item: 'roofing.rake-trim', label: 'Rake trim', unit: 'lf', formula: '2*short*sqrt(1 + (pitch_in12/12)^2)', rounding: 'ceil', confidence: 'measured', trade: 'roofing', csi: '07 62 00' },
-    { item: 'roofing.ridge-cap', label: 'Ridge cap', unit: 'lf', formula: 'long', rounding: 'ceil', confidence: 'measured', trade: 'roofing', csi: '07 30 00' },
-    { item: 'structure.roof-framing', label: 'Roof framing (plan area to frame)', unit: 'sf', formula: 'A', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_ROOF, trade: 'framing', csi: '06 10 00' },
-  ],
-};
-
-const bathroom: Assembly = {
-  id: 'room.bathroom',
-  version: 1,
-  label: 'Bathroom: tile, backer board, waterproofing and fixtures',
-  subject: 'room',
-  params: {
+const bathroom = A(
+  'room.bathroom',
+  'room.bathroom',
+  'room',
+  'Bathroom: tile, grout, thin-set, backer board, waterproofing',
+  {
     wallTileHeight_in: p(48, 'in', 'Wall tile height around the room'),
     waste_tile: waste(0.1, 'tile'),
     waste_backer: waste(0.1, 'backer board'),
     waste_membrane: waste(0.1, 'waterproofing'),
   },
-  lines: [
-    { item: 'tile.floor', label: 'Floor tile', unit: 'sf', formula: 'A', waste: 'waste_tile', rounding: 'ceil', confidence: 'measured', trade: 'tile', csi: '09 30 00' },
-    {
-      item: 'tile.wall',
-      label: 'Wall tile',
-      unit: 'sf',
-      formula: 'P*wallTileHeight_in/12',
-      waste: 'waste_tile',
-      rounding: 'ceil',
-      confidence: 'measured',
-      assumptions: ['Tiled to the set height all round; door openings are not deducted.'],
-      trade: 'tile',
-      csi: '09 30 00',
-    },
-    { item: 'tile.backer-board', label: 'Cement backer board (floor and tiled walls)', unit: 'sf', formula: 'A + P*wallTileHeight_in/12', waste: 'waste_backer', rounding: 'ceil', confidence: 'measured', trade: 'tile', csi: '09 28 13' },
-    { item: 'waterproofing.membrane', label: 'Waterproofing membrane (floor and tiled walls)', unit: 'sf', formula: 'A + P*wallTileHeight_in/12', waste: 'waste_membrane', rounding: 'ceil', confidence: 'measured', trade: 'tile', csi: '09 30 00' },
-    { item: 'fixture.toilet', label: 'Toilet', unit: 'ea', formula: 'nToilet', when: 'nToilet', rounding: 'none', confidence: 'measured', trade: 'plumbing', csi: '22 40 00' },
-    { item: 'fixture.shower', label: 'Shower', unit: 'ea', formula: 'nShower', when: 'nShower', rounding: 'none', confidence: 'measured', trade: 'plumbing', csi: '22 40 00' },
-    { item: 'fixture.bathtub', label: 'Bathtub', unit: 'ea', formula: 'nBathtub', when: 'nBathtub', rounding: 'none', confidence: 'measured', trade: 'plumbing', csi: '22 40 00' },
-    { item: 'fixture.vanity', label: 'Vanity', unit: 'ea', formula: 'nVanity', when: 'nVanity', rounding: 'none', confidence: 'measured', trade: 'plumbing', csi: '22 40 00' },
+  [
+    L('tile.floor', 'Floor tile', 'sf', 'A', 'tile', '09 30 00', { waste: 'waste_tile' }),
+    L('tile.wall', 'Wall tile', 'sf', 'P*wallTileHeight_in/12', 'tile', '09 30 00', { waste: 'waste_tile', assumptions: ['Tiled to the set height all round; door openings are not deducted.'] }),
+    ...tileLines('A + P*wallTileHeight_in/12', ', floor and walls'),
+    L('tile.backer-board', 'Cement backer board (floor and tiled walls)', 'sf', 'A + P*wallTileHeight_in/12', 'tile', '09 28 13', { waste: 'waste_backer' }),
+    L('waterproofing.membrane', 'Waterproofing membrane (floor and tiled walls)', 'sf', 'A + P*wallTileHeight_in/12', 'tile', '09 30 00', { waste: 'waste_membrane' }),
+    L('sealant.silicone', 'Silicone at tile-to-fixture and change-of-plane joints', 'lf', 'P', 'tile', '07 92 00', { confidence: 'derived', assumptions: ['One bead along the floor-to-wall joint all round.'] }),
   ],
-};
+);
+
+/* ------------------------------------------------------------------ kitchen and bath fixtures (furniture items) */
+
+const counter = A(
+  'furniture.counter',
+  'furniture.counter',
+  'furniture',
+  'Kitchen counter run: base and wall cabinets, countertop, backsplash',
+  {
+    overhang_in: p(1.5, 'in', 'Countertop front overhang'),
+    wallCabinets: p(1, 'yes = 1', 'Wall cabinets above the run'),
+    backsplash_in: p(18, 'in', 'Backsplash tile height'),
+    waste_tile: waste(0.1, 'tile'),
+  },
+  [
+    L('cabinet.base', 'Base cabinets (run length)', 'lf', 'long', 'casework', '12 32 00', { rounding: 'none' }),
+    L('cabinet.wall', 'Wall cabinets (run length)', 'lf', 'long', 'casework', '12 32 00', { rounding: 'none', when: 'wallCabinets' }),
+    L('countertop.area', 'Countertop', 'sf', 'long*(short + overhang_in/12)', 'casework', '12 36 00', { rounding: 'none' }),
+    L('countertop.edge', 'Countertop finished front edge', 'lf', 'long', 'casework', '12 36 00', { rounding: 'none' }),
+    L('tile.backsplash', 'Backsplash tile', 'sf', 'long*backsplash_in/12', 'tile', '09 30 00', { waste: 'waste_tile', when: 'backsplash_in' }),
+    ...tileLines('long*backsplash_in/12', ', backsplash').map((l) => ({ ...l, when: 'backsplash_in' })),
+    G('cabinet.layout', 'Cabinet boxes, fillers and hardware', 'ea', 'Missing specification: box sizes come from the kitchen layout and the chosen cabinet line.', 'casework', '12 32 00'),
+  ],
+);
+const island = A(
+  'furniture.island',
+  'furniture.island',
+  'furniture',
+  'Kitchen island: base cabinets and countertop',
+  { overhang_in: p(1.5, 'in', 'Countertop overhang on the work sides'), seating_in: p(12, 'in', 'Seating overhang on one long side') },
+  [
+    L('cabinet.base', 'Base cabinets (run length)', 'lf', 'long', 'casework', '12 32 00', { rounding: 'none' }),
+    L('countertop.area', 'Countertop', 'sf', '(long + 2*overhang_in/12)*(short + (overhang_in + seating_in)/12)', 'casework', '12 36 00', { rounding: 'none' }),
+    L('countertop.edge', 'Countertop finished edge', 'lf', '2*(long + short)', 'casework', '12 36 00', { rounding: 'none' }),
+    G('cabinet.layout', 'Cabinet boxes, fillers and hardware', 'ea', 'Missing specification: box sizes come from the kitchen layout and the chosen cabinet line.', 'casework', '12 32 00'),
+  ],
+);
+const fixture = (id: string, label: string, params: Record<string, ParamDef>, lines: Line[]) => A(`furniture.${id}`, `furniture.${id}`, 'furniture', label, params, lines);
+const one = (item: string, label: string, trade: string, csi: string, more: Partial<Line> = {}) => L(item, label, 'ea', '1', trade, csi, { rounding: 'none', ...more });
+const kitchenSink = fixture('sink', 'Kitchen sink installation', { disposal: p(0, 'yes = 1', 'Food waste disposer') }, [
+  one('fixture.kitchen-sink', 'Kitchen sink', 'plumbing', '22 41 00'),
+  one('fixture.faucet-kitchen', 'Kitchen faucet', 'plumbing', '22 41 00'),
+  one('plumbing.sink-drain-kit', 'Sink drain kit (strainer, tailpiece, trap)', 'plumbing', '22 13 00'),
+  L('plumbing.supply-stop', 'Supply shut-off valves', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.supply-line', 'Faucet supply lines', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  one('appliance.disposer', 'Food waste disposer', 'plumbing', '11 31 00', { when: 'disposal' }),
+  L('sealant.silicone', 'Silicone at sink rim', 'lf', '2*(long + short)', 'plumbing', '07 92 00', { confidence: 'derived', assumptions: ['Sink footprint perimeter.'] }),
+]);
+const dishwasher = fixture('dishwasher', 'Dishwasher installation', {}, [
+  one('appliance.dishwasher', 'Dishwasher', 'appliances', '11 31 00'),
+  one('plumbing.dishwasher-kit', 'Dishwasher installation kit (supply line, elbow, drain connection)', 'plumbing', '22 11 00', { confidence: 'derived' }),
+]);
+const range = fixture('stove', 'Range installation', {}, [
+  one('appliance.range', 'Range', 'appliances', '11 31 00'),
+  G('appliance.range-connection', 'Range power or gas connection', 'ea', 'Missing specification: electric cord and receptacle or gas connector per the selected range (T2 systems).', 'appliances', '11 31 00'),
+]);
+const fridge = fixture('fridge', 'Refrigerator installation', { iceMaker: p(1, 'yes = 1', 'Water line for ice maker / dispenser') }, [
+  one('appliance.refrigerator', 'Refrigerator', 'appliances', '11 31 00'),
+  one('plumbing.ice-maker-kit', 'Ice maker water line kit', 'plumbing', '22 11 00', { when: 'iceMaker', confidence: 'derived' }),
+]);
+const toilet = fixture('toilet', 'Toilet installation', {}, [
+  one('fixture.toilet', 'Toilet', 'plumbing', '22 42 00'),
+  one('plumbing.wax-ring', 'Toilet wax ring or seal', 'plumbing', '22 42 00', { confidence: 'derived' }),
+  one('plumbing.closet-bolts', 'Closet bolt set', 'plumbing', '22 42 00', { confidence: 'derived' }),
+  one('plumbing.supply-stop', 'Supply shut-off valve', 'plumbing', '22 11 00', { confidence: 'derived' }),
+  one('plumbing.supply-line', 'Toilet supply line', 'plumbing', '22 11 00', { confidence: 'derived' }),
+]);
+const vanity = fixture('vanity', 'Vanity installation', {}, [
+  one('fixture.vanity', 'Vanity', 'plumbing', '12 35 00'),
+  one('fixture.faucet-lavatory', 'Lavatory faucet', 'plumbing', '22 41 00'),
+  one('plumbing.sink-drain-kit', 'Lavatory drain and trap', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  L('plumbing.supply-stop', 'Supply shut-off valves', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.supply-line', 'Faucet supply lines', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('sealant.silicone', 'Silicone at vanity top and backsplash', 'lf', 'long', 'plumbing', '07 92 00', { confidence: 'derived' }),
+]);
+const shower = fixture('shower', 'Shower installation', {}, [
+  one('fixture.shower', 'Shower base or pan', 'plumbing', '22 41 00'),
+  G('fixture.shower-valve', 'Shower valve and trim', 'ea', 'Missing specification: valve type and trim per the selected shower system.', 'plumbing', '22 41 00'),
+  one('plumbing.shower-drain', 'Shower drain', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  L('sealant.silicone', 'Silicone at shower base', 'lf', 'long + 2*short', 'plumbing', '07 92 00', { confidence: 'derived', assumptions: ['Alcove: the back and both ends against walls.'] }),
+]);
+const bathtub = fixture('bathtub', 'Bathtub installation', {}, [
+  one('fixture.bathtub', 'Bathtub', 'plumbing', '22 41 00'),
+  one('plumbing.tub-drain', 'Tub drain and overflow', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  G('fixture.tub-valve', 'Tub valve and trim', 'ea', 'Missing specification: valve type and trim per the selected fixture.', 'plumbing', '22 41 00'),
+  L('sealant.silicone', 'Silicone at tub', 'lf', 'long + 2*short', 'plumbing', '07 92 00', { confidence: 'derived', assumptions: ['Alcove: the long side and both ends against walls.'] }),
+]);
 
 export const ASSEMBLIES = {
   containerBox,
-  containerInteriorFinish,
+  containerInteriorFoam,
+  containerInteriorBoard,
   containerFloor,
   containerExterior,
-  wallInterior: studWall('wall.interior.wood-2x4-16oc', 'Interior wall: 2×4 wood studs at 16 in, gypsum board both sides', 16, {
-    stud: 'framing.stud-2x4',
-    studLabel: '2×4 studs',
-    plate: 'framing.plate-2x4',
-    plateLabel: '2×4 plates',
-    plates: 3,
-  }),
-  wallPartition: studWall('wall.partition.steel-stud-24oc', 'Partition: steel studs at 24 in, gypsum board both sides', 24, {
-    stud: 'framing.stud-steel',
-    studLabel: 'Steel studs',
-    plate: 'framing.track-steel',
-    plateLabel: 'Steel track',
-    plates: 2,
-  }),
-  openingCount,
+  containerAnchors,
+  wallInterior,
+  wallInteriorSteel,
+  wallPartition,
+  openingUnit,
   openingCut,
   windowInstall,
   doorInstall,
+  doorHardware,
   wallRemoval,
   deck,
   patio,
+  porch,
+  framedFloor,
   stairs,
   roofFlat,
   roofGable,
   bathroom,
+  counter,
+  island,
+  kitchenSink,
+  dishwasher,
+  range,
+  fridge,
+  toilet,
+  vanity,
+  shower,
+  bathtub,
 } satisfies Record<string, Assembly>;
 
 export const ASSEMBLY_LIST: Assembly[] = Object.values(ASSEMBLIES);
 export const assemblyById = (id: string): Assembly | undefined => ASSEMBLY_LIST.find((a) => a.id === id);
+
+/** Slots: where an assembly applies, and the built-in default for it. */
+export interface SlotDef {
+  slot: string;
+  label: string;
+  subject: SubjectKind;
+  default: string;
+}
+export const SLOTS: SlotDef[] = [
+  { slot: 'container.box', label: 'Containers', subject: 'container', default: 'container.box' },
+  { slot: 'container.interior', label: 'Container interior finish', subject: 'container', default: 'container.interior-finish' },
+  { slot: 'container.floor', label: 'Container floor', subject: 'container', default: 'container.floor' },
+  { slot: 'container.exterior', label: 'Container exterior', subject: 'container', default: 'container.exterior' },
+  { slot: 'container.anchors', label: 'Container anchorage', subject: 'container', default: 'container.anchors' },
+  { slot: 'wall.interior', label: 'Interior walls (4 in)', subject: 'wall', default: 'wall.interior.wood-2x4-16oc' },
+  { slot: 'wall.partition', label: 'Partitions (2 in)', subject: 'wall', default: 'wall.partition.steel-stud-24oc' },
+  { slot: 'opening.unit', label: 'Door and window units', subject: 'opening', default: 'opening.unit' },
+  { slot: 'opening.cut', label: 'Openings cut in containers', subject: 'opening', default: 'opening.container-cut' },
+  { slot: 'opening.window', label: 'Window installation', subject: 'opening', default: 'opening.window.install' },
+  { slot: 'opening.door', label: 'Door installation', subject: 'opening', default: 'opening.door.install' },
+  { slot: 'opening.hardware', label: 'Door hardware', subject: 'opening', default: 'opening.door.hardware' },
+  { slot: 'join.removal', label: 'Wall removals', subject: 'join', default: 'join.wall-removal' },
+  { slot: 'outdoor.deck', label: 'Decks', subject: 'outdoor', default: 'outdoor.deck' },
+  { slot: 'outdoor.patio', label: 'Patios', subject: 'outdoor', default: 'outdoor.patio' },
+  { slot: 'outdoor.porch', label: 'Covered porches', subject: 'outdoor', default: 'outdoor.porch' },
+  { slot: 'outdoor.framed-floor', label: 'Framed rooms outside containers', subject: 'outdoor', default: 'outdoor.framed-floor' },
+  { slot: 'outdoor.stairs', label: 'Exterior stairs', subject: 'outdoor', default: 'outdoor.stairs' },
+  { slot: 'outdoor.roof-flat', label: 'Low-slope roofs', subject: 'outdoor', default: 'outdoor.roof-flat' },
+  { slot: 'outdoor.roof-gable', label: 'Pitched roofs', subject: 'outdoor', default: 'outdoor.roof-gable' },
+  { slot: 'room.bathroom', label: 'Bathrooms', subject: 'room', default: 'room.bathroom' },
+  { slot: 'furniture.counter', label: 'Kitchen counters', subject: 'furniture', default: 'furniture.counter' },
+  { slot: 'furniture.island', label: 'Kitchen islands', subject: 'furniture', default: 'furniture.island' },
+  { slot: 'furniture.sink', label: 'Kitchen sinks', subject: 'furniture', default: 'furniture.sink' },
+  { slot: 'furniture.dishwasher', label: 'Dishwashers', subject: 'furniture', default: 'furniture.dishwasher' },
+  { slot: 'furniture.stove', label: 'Ranges', subject: 'furniture', default: 'furniture.stove' },
+  { slot: 'furniture.fridge', label: 'Refrigerators', subject: 'furniture', default: 'furniture.fridge' },
+  { slot: 'furniture.toilet', label: 'Toilets', subject: 'furniture', default: 'furniture.toilet' },
+  { slot: 'furniture.vanity', label: 'Vanities', subject: 'furniture', default: 'furniture.vanity' },
+  { slot: 'furniture.shower', label: 'Showers', subject: 'furniture', default: 'furniture.shower' },
+  { slot: 'furniture.bathtub', label: 'Bathtubs', subject: 'furniture', default: 'furniture.bathtub' },
+];
+export const slotDef = (slot: string) => SLOTS.find((s) => s.slot === slot);
+
+/** Facts each subject kind provides to formulas (validated for custom assemblies). */
+export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
+  container: {
+    L: 'interior length, ft',
+    W: 'interior width, ft',
+    H: 'interior height, ft',
+    wallGross: 'interior wall area before deductions, sf',
+    openingArea: 'openings in the container walls, sf',
+    removedArea: 'wall removed by joins, sf',
+    wallNet: 'interior wall area net of openings and removals, sf',
+    ceiling: 'ceiling area, sf',
+    floor: 'floor area, sf',
+    perimeterNet: 'interior perimeter less removed walls, ft',
+    doorWidth: 'total width of doors in the container walls, ft',
+    skinWalls: 'exposed exterior wall skin (flat), sf',
+    skinRoof: 'exposed roof (flat), sf',
+    roofSeam: 'half the roof edges shared with neighbours, ft',
+    onGround: '1 on the lowest level, else 0',
+  },
+  wall: {
+    L: 'length, ft',
+    H: 'height, ft',
+    nOpenings: 'openings in the wall',
+    nWide: 'openings wider than 4 ft',
+    openingWidth: 'total opening width, ft',
+    openingArea: 'total opening area, sf',
+    doorWidth: 'total door width, ft',
+  },
+  opening: { w: 'width (rough opening when a product gives one), ft', h: 'height, ft', exterior: '1 in a container wall', casingSides: 'faces with casing', leaves: 'door leaves (0 for windows and sliding doors)' },
+  join: { Lr: 'shared external length, ft', La: 'removed length inside the first container, ft', Lb: 'removed length inside the second container, ft', Hc: 'lower interior height, ft' },
+  outdoor: { A: 'plan area, sf', long: 'longer side, ft', short: 'shorter side, ft' },
+  room: { A: 'net floor area, sf', P: 'perimeter, ft' },
+  furniture: { long: 'longer side of the footprint, ft', short: 'shorter side, ft', A: 'footprint area, sf' },
+};

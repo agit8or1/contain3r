@@ -31,6 +31,8 @@ import {
   type SpaceTag,
   type SpecId,
   type WallType,
+  type Assembly,
+  assemblySchema,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
 import { CommandError, type Mutation } from './store.js';
@@ -737,6 +739,102 @@ export function clearProductSelection(selectionId: string): Mutation {
       if (!d.selections?.[selectionId]) throw new CommandError('selection does not exist');
       delete d.selections[selectionId];
       if (!Object.keys(d.selections).length) delete d.selections;
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ takeoff settings (T1) */
+
+const TAKEOFF_ID = /^[a-z0-9][a-z0-9.-]{0,80}$/;
+function takeoffOf(d: Draft<Design>) {
+  return (d.takeoff ??= {});
+}
+function tidyTakeoff(d: Draft<Design>) {
+  const t = d.takeoff;
+  if (!t) return;
+  for (const k of ['overrides', 'slots', 'entities', 'custom'] as const) if (t[k] && !Object.keys(t[k]!).length) delete t[k];
+  if (t.entities) for (const [id, m] of Object.entries(t.entities)) if (!Object.keys(m).length) delete t.entities[id];
+  if (!Object.keys(t).length) delete d.takeoff;
+}
+
+/** Override one assembly parameter for this project; `null` resets it to the default. */
+export function setTakeoffParam(assemblyId: string, param: string, value: number | null): Mutation {
+  return {
+    label: value === null ? 'Reset takeoff setting' : 'Edit takeoff setting',
+    recipe: (d) => {
+      if (!TAKEOFF_ID.test(assemblyId) || !/^[A-Za-z_][A-Za-z0-9_]{0,40}$/.test(param)) throw new CommandError('unknown setting');
+      if (value === null) {
+        if (d.takeoff?.overrides?.[assemblyId]) {
+          delete d.takeoff.overrides[assemblyId]![param];
+          if (!Object.keys(d.takeoff.overrides[assemblyId]!).length) delete d.takeoff.overrides[assemblyId];
+        }
+      } else {
+        if (!Number.isFinite(value) || value < 0 || value > 1e9) throw new CommandError('enter a number of zero or more');
+        const o = (takeoffOf(d).overrides ??= {});
+        (o[assemblyId] ??= {})[param] = value;
+      }
+      tidyTakeoff(d);
+    },
+  };
+}
+
+/** Reset every override of one assembly (or of all assemblies when no id is given). */
+export function resetTakeoffParams(assemblyId?: string): Mutation {
+  return {
+    label: 'Reset takeoff settings',
+    recipe: (d) => {
+      if (!d.takeoff?.overrides) return;
+      if (assemblyId) delete d.takeoff.overrides[assemblyId];
+      else delete d.takeoff.overrides;
+      tidyTakeoff(d);
+    },
+  };
+}
+
+/** Choose the assembly for a slot, project-wide or for one item (`entityId`); `null` returns to the default. */
+export function setTakeoffAssembly(slot: string, assemblyId: string | null, entityId?: string): Mutation {
+  return {
+    label: 'Choose construction assembly',
+    recipe: (d) => {
+      if (!TAKEOFF_ID.test(slot) || (assemblyId !== null && !TAKEOFF_ID.test(assemblyId))) throw new CommandError('unknown assembly');
+      if (entityId !== undefined && !d.entities[entityId]) throw new CommandError('item does not exist');
+      if (entityId === undefined) {
+        if (assemblyId === null) delete d.takeoff?.slots?.[slot];
+        else (takeoffOf(d).slots ??= {})[slot] = assemblyId;
+      } else if (assemblyId === null) delete d.takeoff?.entities?.[entityId]?.[slot];
+      else ((takeoffOf(d).entities ??= {})[entityId] ??= {})[slot] = assemblyId;
+      tidyTakeoff(d);
+    },
+  };
+}
+
+/** Add or replace a custom assembly in this design (its version goes up on every change). */
+export function putCustomAssembly(a: Assembly): Mutation {
+  return {
+    label: 'Save custom assembly',
+    recipe: (d) => {
+      const p = assemblySchema.safeParse(a);
+      if (!p.success) throw new CommandError(`custom assembly: ${p.error.issues[0]?.message ?? 'invalid'}`);
+      if (!a.id.startsWith('custom.')) throw new CommandError('a custom assembly id starts with “custom.”');
+      const c = (takeoffOf(d).custom ??= {});
+      const prev = c[a.id];
+      c[a.id] = { ...structuredClone(a), version: prev ? Math.max(prev.version + 1, a.version) : a.version, custom: a.custom ?? { createdAt: new Date().toISOString() } };
+    },
+  };
+}
+
+/** Remove a custom assembly; slots and items that used it return to their defaults. */
+export function deleteCustomAssembly(id: string): Mutation {
+  return {
+    label: 'Delete custom assembly',
+    recipe: (d) => {
+      const t = d.takeoff;
+      if (!t?.custom?.[id]) throw new CommandError('custom assembly does not exist');
+      delete t.custom[id];
+      if (t.overrides) delete t.overrides[id];
+      for (const [k, v] of Object.entries(t.slots ?? {})) if (v === id) delete t.slots![k];
+      for (const m of Object.values(t.entities ?? {})) for (const [k, v] of Object.entries(m)) if (v === id) delete m[k];
+      tidyTakeoff(d);
     },
   };
 }

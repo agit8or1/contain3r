@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASSEMBLY_LIST, ExprError, evaluateFormula, formulaVariables, parseFormula } from '../src/index.js';
+import { ASSEMBLY_LIST, SUBJECT_FACTS, slotDef, ExprError, evaluateFormula, formulaVariables, parseFormula } from '../src/index.js';
 
 const ev = (s: string, v: Record<string, number> = {}) => evaluateFormula(parseFormula(s), v);
 
@@ -28,16 +28,8 @@ describe('assembly formula language', () => {
     expect(() => parseFormula('('.repeat(60) + '1' + ')'.repeat(60))).toThrow(/nested/);
   });
   it('every assembly line reads only its subject’s facts and its own parameters', () => {
-    const FACTS: Record<string, string[]> = {
-      container: ['L', 'W', 'H', 'wallGross', 'openingArea', 'removedArea', 'wallNet', 'ceiling', 'floor', 'skinWalls', 'skinRoof'],
-      wall: ['L', 'H', 'nOpenings', 'nWide', 'openingWidth', 'openingArea'],
-      opening: ['w', 'h', 'exterior', 'casingSides'],
-      join: ['Lr', 'La', 'Lb', 'Hc'],
-      outdoor: ['A', 'long', 'short'],
-      room: ['A', 'P', 'nToilet', 'nShower', 'nBathtub', 'nVanity'],
-    };
     for (const a of ASSEMBLY_LIST) {
-      const allowed = new Set([...FACTS[a.subject]!, ...Object.keys(a.params)]);
+      const allowed = new Set([...Object.keys(SUBJECT_FACTS[a.subject]), ...Object.keys(a.params)]);
       for (const l of a.lines) {
         expect(!!l.formula !== !!l.gap, `${a.id} ${l.item}: a line has a formula or is a gap`).toBe(true);
         for (const f of [l.formula, l.when]) if (f) for (const v of formulaVariables(parseFormula(f))) expect(allowed.has(v), `${a.id} ${l.item} reads ${v}`).toBe(true);
@@ -45,6 +37,7 @@ describe('assembly formula language', () => {
         if (l.confidence === 'preliminary-engineering') expect(l.engineering, `${a.id} ${l.item}`).toBeDefined();
       }
       for (const [k, p] of Object.entries(a.params)) expect(p.source.length, `${a.id}.${k} needs a source`).toBeGreaterThan(10);
+      expect(slotDef(a.slot)?.subject, `${a.id} fills a known slot for its subject`).toBe(a.subject);
     }
   });
   it('assembly ids are unique and versioned', () => {

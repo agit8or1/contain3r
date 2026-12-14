@@ -24,6 +24,8 @@ import { clearProductSelection, expandGroups, moveEntities, moveToLevel, selectP
 import { selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
 import { CatalogPicker } from './CatalogPicker';
+import { ItemAssemblies } from './TakeoffSettings';
+import { slotsForEntity as slotsFor } from '@contain3r/engine';
 import { useApi } from './Server';
 import { newId } from '@contain3r/model/v4';
 import {
@@ -695,6 +697,7 @@ export function PropertiesPanel() {
       {e.kind === 'opening' && <ProductSection e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
+      <ItemAssemblies entityId={e.id} slots={slotsFor(e, doc)} />
       <Actions ids={ids} doc={doc} />
     </div>
   );

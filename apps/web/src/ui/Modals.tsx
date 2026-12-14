@@ -4,11 +4,16 @@ import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { download, money } from '../export';
 import { AboutContent } from './About';
 import { ServerContent } from './Server';
+import { TakeoffSettingsContent } from './TakeoffSettings';
 import { useEditor, useStore, useUi } from './hooks';
 
 function Dialog({ title, onClose, wide, children, id }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode; id: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  // the latest onClose, so the effect (initial focus, key trap) runs once per dialog, not per render
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
+    const onClose = () => closeRef.current();
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('button, input, select, a')?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -33,7 +38,7 @@ function Dialog({ title, onClose, wide, children, id }: { title: string; onClose
       window.removeEventListener('keydown', onKey, true);
       prev?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} ref={ref} id={id}>
@@ -275,6 +280,15 @@ function NoticeDialog() {
   );
 }
 
+function TakeoffSettingsDialog() {
+  const ed = useEditor();
+  return (
+    <Dialog title="Takeoff settings: assemblies, waste and ratios" id="takeoff-settings-modal" wide onClose={() => ed.setUi({ modal: null })}>
+      <TakeoffSettingsContent />
+    </Dialog>
+  );
+}
+
 export function Modals() {
   const { ui } = useUi();
   return (
@@ -284,6 +298,7 @@ export function Modals() {
       {ui.modal === 'about' && <AboutDialog />}
       {ui.modal === 'server' && <ServerDialog />}
       {ui.modal === 'allowances' && <AllowancesDialog />}
+      {ui.modal === 'takeoff-settings' && <TakeoffSettingsDialog />}
       {ui.notice && <NoticeDialog />}
     </>
   );

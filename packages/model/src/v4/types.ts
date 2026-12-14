@@ -17,6 +17,7 @@
 import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
 import type { SpecId } from './specs.js';
+import type { TakeoffSettings } from './takeoff.js';
 
 export const SCHEMA_ID = 'contain3r/design' as const;
 export const SCHEMA_VERSION = 4 as const;
@@ -197,6 +198,8 @@ export interface Design {
   allowances: AllowanceTable;
   /** Products chosen for components (C2). A selection whose entity was deleted is kept (orphaned). */
   selections?: Record<string, ProductSelection>;
+  /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */
+  takeoff?: TakeoffSettings;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }

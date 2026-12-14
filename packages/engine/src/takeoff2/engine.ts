@@ -2,13 +2,16 @@
  * Takeoff v2 (ROADMAP T1): design → facts → assemblies → QuantityRecords.
  *
  * Facts are measured from the model per SUBJECT (a container, an interior wall, an opening, a
- * join, an outdoor item, a bathroom). Each subject lists the exact inputs it depends on (the
- * entity objects, the openings it hosts, its neighbours, the product selection, the parameter
- * overrides of its assemblies). The editor's updates are immutable, so an unchanged input is the
- * same object: a subject is recomputed only when one of its inputs is a different object, and a
- * record keeps its identity (and its `revision`) while its values do not change. The result is
- * always equal to a full recompute (property-tested); a design edit changes only the affected
- * records (tested).
+ * join, an outdoor item or floor area, a bathroom, a kitchen or bath fixture). Each subject has
+ * SLOTS; the assembly for a slot is the item's own choice, else the project's choice, else the
+ * built-in default (design.takeoff, MATERIAL-ESTIMATING §9). Custom assemblies come from the
+ * design file and are validated before use.
+ *
+ * Each subject lists the exact inputs it depends on (entity objects, hosted openings, neighbours,
+ * the product selection, the chosen assemblies and their parameter overrides). The editor's
+ * updates are immutable, so an unchanged input is the same object: a subject is recomputed only
+ * when one of its inputs changed, and a record keeps its identity (and `revision`) while its
+ * values do not change. The result always equals a full recompute (property-tested).
  *
  * Units in formulas are feet, square feet and inches as the parameter names say (…_in, …_ft).
  * Interior container sizes are typical published figures (unverified), as in the space panel.
@@ -17,6 +20,7 @@ import {
   CONTAINER_SPECS,
   FURNITURE_DEFS,
   OPENING_DEFS,
+  assemblySchema,
   containerDims,
   mmToFt,
   sqMmToSqFt,
@@ -27,12 +31,13 @@ import {
   type OpeningEntity,
   type OutdoorEntity,
   type ProductSelection,
+  type TakeoffSettings,
+  type TakeoffUnit,
   type WallEntity,
 } from '@contain3r/model/v4';
 import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, sharedFace, type Rect, type Room } from '@contain3r/geometry';
-import { ASSEMBLIES, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
-import { compile, evaluate, variables } from './expr.js';
-import type { Unit } from '@contain3r/catalog';
+import { ASSEMBLY_LIST, SLOTS, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
+import { compile, evaluate, parse, variables } from './expr.js';
 
 export interface FactValue {
   value: number;
@@ -45,12 +50,13 @@ export interface QuantityRecord {
   id: string;
   itemKey: string;
   label: string;
-  unit: Unit;
+  unit: TakeoffUnit;
   /** quantity before waste; null for a gap */
   required: number | null;
   /** after waste and the line's rounding; null for a gap */
   withWaste: number | null;
-  gap?: string;
+  /** why there is no quantity (missing specification, missing design, invalid assembly) */
+  gap: string | undefined;
   waste: { factor: number; param: string; source: string } | null;
   rounding: 'none' | 'ceil';
   formula: string | null;
@@ -58,8 +64,9 @@ export interface QuantityRecord {
   inputs: Record<string, FactValue>;
   sources: { entityId: string; facet?: string }[];
   confidence: Confidence;
-  assembly: { id: string; version: number };
-  engineering?: Engineering;
+  assembly: { id: string; version: number; custom: boolean };
+  slot: string;
+  engineering: Engineering | undefined;
   assumptions: string[];
   subject: { kind: Assembly['subject']; id: string; label: string };
   levelId: string | null;
@@ -72,11 +79,12 @@ export interface QuantityRecord {
 export interface ItemTotal {
   itemKey: string;
   label: string;
-  unit: Unit;
+  unit: TakeoffUnit;
   required: number;
   /** Σ required × (1 + waste), rounded once after summing when the item's lines round up */
   withWaste: number;
   records: number;
+  /** weakest confidence among the item's quantified records (gaps excluded) */
   confidence: Confidence;
   gaps: number;
   trade: string;
@@ -88,6 +96,7 @@ export interface TakeoffV2 {
   records: QuantityRecord[];
   items: ItemTotal[];
   byConfidence: Record<Confidence, number>;
+  gaps: number;
   /** subjects whose facts were recomputed by this update */
   recomputed: string[];
   /** ids of records added, changed or removed by this update */
@@ -97,6 +106,12 @@ export interface TakeoffV2 {
 /** Per-design parameter overrides: assembly id → parameter → value. */
 export type ParamOverrides = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
+type Facts = { values: Record<string, FactValue>; sources: QuantityRecord['sources']; names: Record<string, string>; assumptions: string[]; gap?: string };
+interface Resolved {
+  slot: string;
+  assembly: Assembly;
+  errors: string[];
+}
 interface Subject {
   key: string;
   kind: Assembly['subject'];
@@ -104,15 +119,15 @@ interface Subject {
   label: string;
   levelId: string | null;
   deps: unknown[];
-  assemblies: Assembly[];
-  /** computes facts lazily, only when the deps changed */
-  facts: () => { values: Record<string, FactValue>; sources: QuantityRecord['sources']; names: Record<string, string>; assumptions: string[]; gap?: string };
+  slots: Resolved[];
+  facts: () => Facts;
 }
 
 const ft = (mm: number) => mmToFt(mm);
 const sf = (mm2: number) => sqMmToSqFt(mm2);
 const fv = (value: number, unit: string, from: string): FactValue => ({ value, unit, from });
 const CONF_RANK: Record<Confidence, number> = { measured: 0, 'engineer-specified': 1, derived: 2, allowance: 3, 'preliminary-engineering': 4 };
+const DOOR_LEAVES: Record<string, number> = { door: 1, doubleDoor: 2, slidingDoor: 0 };
 
 function interiorSize(c: ContainerEntity): { L: number; W: number; H: number; status: string } {
   if (c.spec === 'custom') {
@@ -125,16 +140,114 @@ function interiorSize(c: ContainerEntity): { L: number; W: number; H: number; st
 
 const name = (c: ContainerEntity) => c.label || (c.spec === 'custom' ? 'custom container' : CONTAINER_SPECS[c.spec].shortLabel);
 
+export type EffectiveParam = ParamDef & { overridden: boolean; default: number | null };
 /** Effective parameters: defaults with the design's overrides applied (finite, ≥ 0 only). */
-export function effectiveParams(a: Assembly, overrides?: ParamOverrides): Record<string, ParamDef & { overridden: boolean }> {
+export function effectiveParams(a: Assembly, overrides?: ParamOverrides): Record<string, EffectiveParam> {
   const o = overrides?.[a.id];
-  const out: Record<string, ParamDef & { overridden: boolean }> = {};
+  const out: Record<string, EffectiveParam> = {};
   for (const [k, d] of Object.entries(a.params)) {
     const v = o?.[k];
-    out[k] = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? { ...d, value: v, source: 'design override (user)', overridden: true } : { ...d, overridden: false };
+    out[k] =
+      typeof v === 'number' && Number.isFinite(v) && v >= 0
+        ? { ...d, value: v, source: 'design override (user)', overridden: true, default: d.value }
+        : { ...d, overridden: false, default: d.value };
   }
   return out;
 }
+
+/* ------------------------------------------------------------------ assembly validation and resolution */
+
+const validated = new WeakMap<Assembly, string[]>();
+/** Problems with an assembly (empty = usable): structure, formulas, names it reads, units per item. */
+export function validateAssembly(a: Assembly): string[] {
+  const hit = validated.get(a);
+  if (hit) return hit;
+  const errs: string[] = [];
+  const shape = assemblySchema.safeParse(a);
+  if (!shape.success) errs.push(...shape.error.issues.map((i) => `${i.path.join('.') || 'assembly'}: ${i.message}`));
+  const def = slotDef(a.slot);
+  if (!def) errs.push(`unknown slot “${a.slot}”`);
+  else if (def.subject !== a.subject) errs.push(`slot “${a.slot}” is for ${def.subject} items, not ${a.subject}`);
+  const facts = SUBJECT_FACTS[a.subject] ?? {};
+  const allowed = new Set([...Object.keys(facts), ...Object.keys(a.params ?? {})]);
+  for (const [i, l] of (a.lines ?? []).entries()) {
+    for (const [what, src] of [
+      ['formula', l.formula],
+      ['condition', l.when],
+    ] as const) {
+      if (!src) continue;
+      try {
+        for (const v of variables(parse(src))) if (!allowed.has(v)) errs.push(`line ${i + 1} (${l.label}): ${what} reads “${v}”, which is neither a fact of a ${a.subject} nor a parameter`);
+      } catch (e) {
+        errs.push(`line ${i + 1} (${l.label}): ${what}: ${(e as Error).message}`);
+      }
+    }
+  }
+  const units = new Map<string, string>();
+  for (const b of ASSEMBLY_LIST) for (const l of b.lines) units.set(l.item, l.unit);
+  for (const l of a.lines ?? []) {
+    const u = units.get(l.item);
+    if (u && u !== l.unit && !l.item.includes('{')) errs.push(`item ${l.item} is measured in ${u} elsewhere, not ${l.unit}`);
+  }
+  validated.set(a, errs);
+  return errs;
+}
+
+const BUILTIN = new Map(ASSEMBLY_LIST.map((a) => [a.id, a]));
+/** Assemblies that can fill a slot: built-ins and the design's custom ones. */
+export function assembliesForSlot(slot: string, settings?: TakeoffSettings): Assembly[] {
+  return [...ASSEMBLY_LIST.filter((a) => a.slot === slot), ...Object.values(settings?.custom ?? {}).filter((a) => a.slot === slot)];
+}
+export function findAssembly(id: string, settings?: TakeoffSettings): Assembly | undefined {
+  return settings?.custom?.[id] ?? BUILTIN.get(id);
+}
+/** Slots an item takes off (for choosing its own assemblies). */
+export function slotsForEntity(e: Design['entities'][string], doc: Design): string[] {
+  switch (e.kind) {
+    case 'container':
+      return ['container.box', 'container.interior', 'container.floor', 'container.exterior', 'container.anchors'];
+    case 'wall':
+      return [e.type === 'partition' ? 'wall.partition' : 'wall.interior'];
+    case 'join':
+      return ['join.removal'];
+    case 'outdoor':
+      return OUTDOOR_SLOT[e.type] ? [OUTDOOR_SLOT[e.type]!] : [];
+    case 'furniture':
+      return FURNITURE_SLOTS.has(`furniture.${e.type}`) ? [`furniture.${e.type}`] : [];
+    case 'opening': {
+      const h = e.hostId === null ? undefined : doc.entities[e.hostId];
+      const door = OPENING_DEFS[e.type].kind === 'door';
+      const s = ['opening.unit'];
+      if (h?.kind === 'container') s.push('opening.cut');
+      if (h?.kind === 'container' || h?.kind === 'wall') s.push(door ? 'opening.door' : 'opening.window', ...(door ? ['opening.hardware'] : []));
+      return s;
+    }
+    default:
+      return [];
+  }
+}
+
+/** 'none' switches a slot off (e.g. no floor finish in a storage container). */
+export const NONE = 'none';
+
+function resolver(settings: TakeoffSettings | undefined) {
+  const cache = new Map<string, Resolved | null>();
+  const resolve = (slot: string, id: string): Resolved | null => {
+    const k = `${slot}\n${id}`;
+    if (cache.has(k)) return cache.get(k)!;
+    let r: Resolved | null = null;
+    if (id !== NONE) {
+      const a = findAssembly(id, settings);
+      if (a && a.slot === slot) r = { slot, assembly: a, errors: a.custom ? validateAssembly(a) : [] };
+      else r = { slot, assembly: BUILTIN.get(slotDef(slot)!.default)!, errors: [] };
+    }
+    cache.set(k, r);
+    return r;
+  };
+  return (slot: string, entityId: string): Resolved | null => resolve(slot, settings?.entities?.[entityId]?.[slot] ?? settings?.slots?.[slot] ?? slotDef(slot)!.default);
+}
+
+/* ------------------------------------------------------------------ neighbour grid */
 
 /** Uniform grid over container footprints (one per level), for neighbour queries. */
 class Grid {
@@ -163,8 +276,32 @@ class Grid {
   }
 }
 
+const OUTDOOR_SLOT: Record<string, string> = {
+  deck: 'outdoor.deck',
+  patio: 'outdoor.patio',
+  porch: 'outdoor.porch',
+  framedFloor: 'outdoor.framed-floor',
+  stairs: 'outdoor.stairs',
+  roofFlat: 'outdoor.roof-flat',
+  roofPitched: 'outdoor.roof-gable',
+};
+const FURNITURE_SLOTS = new Set(SLOTS.filter((s) => s.subject === 'furniture').map((s) => s.slot));
+
+/* ------------------------------------------------------------------ subjects */
+
 function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: readonly Room[] | undefined): Subject[] {
-  const ov = (a: Assembly) => overrides?.[a.id];
+  const pick = resolver(doc.takeoff);
+  /** resolve slots for an item; deps get the resolved assemblies and their overrides */
+  const use = (entityId: string, slots: string[]) => {
+    const rs: Resolved[] = [];
+    const deps: unknown[] = [];
+    for (const s of slots) {
+      const r = pick(s, entityId);
+      deps.push(r?.assembly ?? NONE, r ? overrides?.[r.assembly.id] : undefined);
+      if (r) rs.push(r);
+    }
+    return { rs, deps };
+  };
   const containers: ContainerEntity[] = [];
   const walls: WallEntity[] = [];
   const openings: OpeningEntity[] = [];
@@ -185,17 +322,17 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       case 'opening':
         openings.push(e);
         if (e.hostId !== null) {
-          let a = hosted.get(e.hostId);
-          if (!a) hosted.set(e.hostId, (a = []));
-          a.push(e);
+          const a = hosted.get(e.hostId);
+          if (a) a.push(e);
+          else hosted.set(e.hostId, [e]);
         }
         break;
       case 'join':
         joins.push(e);
         for (const k of [e.a, e.b]) {
-          let a = joinsOf.get(k);
-          if (!a) joinsOf.set(k, (a = []));
-          a.push(e);
+          const a = joinsOf.get(k);
+          if (a) a.push(e);
+          else joinsOf.set(k, [e]);
         }
         break;
       case 'outdoor':
@@ -206,9 +343,6 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         break;
     }
   }
-  const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  for (const a of hosted.values()) a.sort(byId);
-  for (const a of joinsOf.values()) a.sort(byId);
 
   const rect = new Map<ContainerEntity, Rect>();
   const grids = new Map<string, Grid>();
@@ -223,11 +357,12 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   const levelAbove = (id: string) => doc.levels[(levelIdx.get(id) ?? -2) + 1]?.id ?? null;
   const selOf = new Map<string, ProductSelection>();
   for (const s of Object.values(doc.selections ?? {})) if (s.slot === 'main') selOf.set(s.entityId, s);
+  const isDoor = (o: OpeningEntity) => OPENING_DEFS[o.type].kind === 'door';
 
   const out: Subject[] = [];
 
   /* ---------------------------------------------------------------- containers */
-  const C_ASSEMBLIES = [ASSEMBLIES.containerBox, ASSEMBLIES.containerInteriorFinish, ASSEMBLIES.containerFloor, ASSEMBLIES.containerExterior];
+  const C_SLOTS = ['container.box', 'container.interior', 'container.floor', 'container.exterior', 'container.anchors'];
   for (const c of containers) {
     const r = rect.get(c)!;
     const g = grids.get(c.levelId)!;
@@ -237,32 +372,39 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const myOpenings = hosted.get(c.id) ?? [];
     const myJoins = joinsOf.get(c.id) ?? [];
     const partners = myJoins.map((j) => doc.entities[j.a === c.id ? j.b : j.a]);
+    const onGround = levelIdx.get(c.levelId) === 0 ? 1 : 0;
+    const { rs, deps } = use(c.id, C_SLOTS);
     out.push({
       key: `container:${c.id}`,
       kind: 'container',
       id: c.id,
       label: name(c),
       levelId: c.levelId,
-      deps: [c, up, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, ...C_ASSEMBLIES.map(ov)],
-      assemblies: C_ASSEMBLIES,
+      deps: [c, up, onGround, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, '|', ...deps],
+      slots: rs,
       facts: () => {
         const i = interiorSize(c);
         const ext = containerDims(c);
         const ir = interiorRect(c);
         const openArea = myOpenings.reduce((s, o) => s + o.widthMm * Math.min(o.heightMm, i.H), 0);
         let removed = 0;
+        let removedLen = 0;
         for (const j of myJoins) {
           const p = doc.entities[j.a === c.id ? j.b : j.a];
           if (p?.kind !== 'container' || p.levelId !== c.levelId) continue;
           const f = sharedFace(r, rect.get(p)!);
           if (!f) continue;
           const [lo, hi] = f.axis === 'x' ? [ir.minY, ir.maxY] : [ir.minX, ir.maxX];
-          removed += Math.max(0, Math.min(f.to, hi) - Math.max(f.from, lo)) * i.H;
+          const len = Math.max(0, Math.min(f.to, hi) - Math.max(f.from, lo));
+          removedLen += len;
+          removed += len * i.H;
         }
         const shared = neighbours.reduce((s, o) => s + sharedFace(r, rect.get(o)!)!.length, 0);
         const covered = above.reduce((s, o) => s + intersectionArea(r, rect.get(o)!), 0);
         const gross = 2 * (i.L + i.W) * i.H;
+        const skinRoof = Math.max(0, ext.lengthMm * ext.widthMm - covered);
         const src = `${name(c)} interior (${i.status})`;
+        const doors = myOpenings.filter(isDoor);
         return {
           values: {
             L: fv(ft(i.L), 'ft', `${src}: length`),
@@ -274,12 +416,16 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             wallNet: fv(sf(Math.max(0, gross - openArea - removed)), 'sf', `wall area ${sf(gross).toFixed(2)} − openings ${sf(openArea).toFixed(2)} − removed walls ${sf(removed).toFixed(2)} sf`),
             ceiling: fv(sf(i.L * i.W), 'sf', `${src}: L × W`),
             floor: fv(sf(i.L * i.W), 'sf', `${src}: L × W`),
+            perimeterNet: fv(ft(Math.max(0, 2 * (i.L + i.W) - removedLen)), 'ft', `interior perimeter ${ft(2 * (i.L + i.W)).toFixed(2)} − removed walls ${ft(removedLen).toFixed(2)} ft`),
+            doorWidth: fv(ft(doors.reduce((s, o) => s + o.widthMm, 0)), 'ft', `${doors.length} door(s) in this container`),
             skinWalls: fv(
               sf(Math.max(0, (2 * (ext.lengthMm + ext.widthMm) - shared) * ext.heightMm - myOpenings.reduce((s, o) => s + o.widthMm * o.heightMm, 0))),
               'sf',
               `${name(c)} external size (ISO 668): (perimeter − ${ft(shared).toFixed(2)} ft shared with neighbours) × height − openings`,
             ),
-            skinRoof: fv(sf(Math.max(0, ext.lengthMm * ext.widthMm - covered)), 'sf', `${name(c)} external footprint − ${sf(covered).toFixed(1)} sf under containers above`),
+            skinRoof: fv(sf(skinRoof), 'sf', `${name(c)} external footprint − ${sf(covered).toFixed(1)} sf under containers above`),
+            roofSeam: fv(skinRoof > 0 ? ft(shared) / 2 : 0, 'ft', 'half of the edges shared with neighbouring containers (when the roof is exposed)'),
+            onGround: fv(onGround, 'yes = 1', onGround ? 'on the lowest level' : 'on an upper level'),
           },
           sources: [{ entityId: c.id }, ...myOpenings.map((o) => ({ entityId: o.id, facet: 'opening' })), ...myJoins.map((j) => ({ entityId: j.id, facet: 'wall removal' }))],
           names: { spec: c.spec === 'custom' ? 'custom' : c.spec, specLabel: c.spec === 'custom' ? 'Custom container' : CONTAINER_SPECS[c.spec].label },
@@ -291,7 +437,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
 
   /* ---------------------------------------------------------------- interior walls */
   for (const w of walls) {
-    const a = w.type === 'partition' ? ASSEMBLIES.wallPartition : ASSEMBLIES.wallInterior;
+    const slot = w.type === 'partition' ? 'wall.partition' : 'wall.interior';
     const mx = (w.x1 + w.x2) / 2;
     const my = (w.y1 + w.y2) / 2;
     const host = (grids.get(w.levelId)?.near({ minX: mx, minY: my, maxX: mx, maxY: my }) ?? []).find((c) => {
@@ -300,26 +446,29 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     });
     const hostH = host ? interiorSize(host).H : null;
     const ops = hosted.get(w.id) ?? [];
+    const { rs, deps } = use(w.id, [slot]);
     out.push({
       key: `wall:${w.id}`,
       kind: 'wall',
       id: w.id,
       label: w.type === 'partition' ? 'partition' : 'interior wall',
       levelId: w.levelId,
-      deps: [w, host?.spec, host?.custom?.heightMm, ...ops, ov(a)],
-      assemblies: [a],
+      deps: [w, host?.spec, host?.custom?.heightMm, ...ops, ...deps],
+      slots: rs,
       facts: () => {
-        const prm = effectiveParams(a, overrides);
-        const L = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
-        const H = hostH ?? prm.defaultHeight_ft!.value * 304.8;
+        const prm = rs[0] ? effectiveParams(rs[0].assembly, overrides) : {};
+        const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+        const H = hostH ?? (prm.defaultHeight_ft?.value ?? 8) * 304.8;
+        const doors = ops.filter(isDoor);
         return {
           values: {
-            L: fv(ft(L), 'ft', 'wall length (end to end)'),
+            L: fv(ft(len), 'ft', 'wall length (end to end)'),
             H: fv(ft(H), 'ft', host ? `interior height of ${name(host)} (${interiorSize(host).status})` : 'defaultHeight_ft (the wall is not inside a container)'),
             nOpenings: fv(ops.length, 'ea', 'openings in this wall'),
             nWide: fv(ops.filter((o) => o.widthMm > 4 * 304.8).length, 'ea', 'openings wider than 4 ft'),
             openingWidth: fv(ft(ops.reduce((s, o) => s + o.widthMm, 0)), 'ft', 'sum of opening widths'),
             openingArea: fv(sf(ops.reduce((s, o) => s + o.widthMm * Math.min(o.heightMm, H), 0)), 'sf', 'sum of opening width × height'),
+            doorWidth: fv(ft(doors.reduce((s, o) => s + o.widthMm, 0)), 'ft', `${doors.length} door(s) in this wall`),
           },
           sources: [{ entityId: w.id }, ...ops.map((o) => ({ entityId: o.id, facet: 'opening' }))],
           names: {},
@@ -335,28 +484,32 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const hostE = o.hostId === null ? undefined : doc.entities[o.hostId];
     const hostKind = hostE?.kind === 'container' ? 'container' : hostE?.kind === 'wall' ? 'wall' : 'none';
     const sel = selOf.get(o.id);
-    const as: Assembly[] = [ASSEMBLIES.openingCount];
-    if (hostKind === 'container') as.push(ASSEMBLIES.openingCut);
-    if (hostKind !== 'none') as.push(def.kind === 'door' ? ASSEMBLIES.doorInstall : ASSEMBLIES.windowInstall);
+    const slots = ['opening.unit'];
+    if (hostKind === 'container') slots.push('opening.cut');
+    if (hostKind !== 'none') slots.push(def.kind === 'door' ? 'opening.door' : 'opening.window');
+    if (hostKind !== 'none' && def.kind === 'door') slots.push('opening.hardware');
+    const { rs, deps } = use(o.id, slots);
     out.push({
       key: `opening:${o.id}`,
       kind: 'opening',
       id: o.id,
       label: def.label,
       levelId: o.levelId,
-      deps: [o, hostKind, sel, ...as.map(ov)],
-      assemblies: as,
+      deps: [o, hostKind, sel, ...deps],
+      slots: rs,
       facts: () => {
         const ro = sel?.product.roughOpening;
         const w = ro ? ro.widthMm : o.widthMm;
         const h = ro ? ro.heightMm : o.heightMm;
         const from = ro ? `rough opening of ${sel!.product.manufacturer} ${sel!.product.model ?? sel!.product.name} (${ro.source})` : 'opening size in the design (no product with a rough opening selected)';
+        const leaves = DOOR_LEAVES[o.type] ?? 0;
         return {
           values: {
             w: fv(ft(w), 'ft', `width: ${from}`),
             h: fv(ft(h), 'ft', `height: ${from}`),
             exterior: fv(hostKind === 'container' ? 1 : 0, 'yes = 1', hostKind === 'container' ? 'in a container wall (exterior)' : 'in an interior wall'),
             casingSides: fv(hostKind === 'container' ? 1 : 2, 'ea', hostKind === 'container' ? 'inside face only' : 'both faces'),
+            leaves: fv(leaves, 'ea', def.kind === 'door' ? `${def.label}: ${leaves} hinged leaf/leaves` : 'window'),
           },
           sources: [{ entityId: o.id }, ...(o.hostId ? [{ entityId: o.hostId, facet: 'host' }] : [])],
           names: { type: o.type, typeLabel: sel ? `${def.label}: ${sel.product.manufacturer} ${sel.product.model ?? sel.product.name}` : def.label },
@@ -370,18 +523,19 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   for (const j of joins) {
     const a = doc.entities[j.a];
     const b = doc.entities[j.b];
+    const { rs, deps } = use(j.id, ['join.removal']);
     out.push({
       key: `join:${j.id}`,
       kind: 'join',
       id: j.id,
       label: 'wall removal',
       levelId: j.levelId,
-      deps: [j, a, b, ov(ASSEMBLIES.wallRemoval)],
-      assemblies: [ASSEMBLIES.wallRemoval],
-      facts: () => {
+      deps: [j, a, b, ...deps],
+      slots: rs,
+      facts: (): Facts => {
         const f = a?.kind === 'container' && b?.kind === 'container' && a.levelId === b.levelId ? sharedFace(rect.get(a)!, rect.get(b)!) : null;
         if (!f || a?.kind !== 'container' || b?.kind !== 'container')
-          return { values: {} as Record<string, FactValue>, sources: [{ entityId: j.id }], names: {}, assumptions: [], gap: 'The two containers no longer share a wall: move them back together or delete the wall removal.' };
+          return { values: {}, sources: [{ entityId: j.id }], names: {}, assumptions: [], gap: 'The two containers no longer share a wall: move them back together or delete the wall removal.' };
         const hc = Math.min(interiorSize(a).H, interiorSize(b).H);
         const inner = (c: ContainerEntity) => {
           const ir = interiorRect(c);
@@ -403,18 +557,19 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     });
   }
 
-  /* ---------------------------------------------------------------- outdoor */
+  /* ---------------------------------------------------------------- outdoor items and floor areas */
   for (const e of outdoor) {
-    const a =
-      e.type === 'deck' ? ASSEMBLIES.deck : e.type === 'patio' ? ASSEMBLIES.patio : e.type === 'stairs' ? ASSEMBLIES.stairs : e.type === 'roofFlat' ? ASSEMBLIES.roofFlat : ASSEMBLIES.roofGable;
+    const slot = OUTDOOR_SLOT[e.type];
+    if (!slot) continue;
+    const { rs, deps } = use(e.id, [slot]);
     out.push({
       key: `outdoor:${e.id}`,
       kind: 'outdoor',
       id: e.id,
       label: e.type,
       levelId: e.levelId,
-      deps: [e, ov(a)],
-      assemblies: [a],
+      deps: [e, ...deps],
+      slots: rs,
       facts: () => ({
         values: {
           A: fv(sf(e.widthMm * e.depthMm), 'sf', 'plan width × depth'),
@@ -428,32 +583,54 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     });
   }
 
+  /* ---------------------------------------------------------------- kitchen and bath fixtures */
+  for (const f of furniture) {
+    const slot = `furniture.${f.type}`;
+    if (!FURNITURE_SLOTS.has(slot)) continue;
+    const d = FURNITURE_DEFS[f.type];
+    const { rs, deps } = use(f.id, [slot]);
+    out.push({
+      key: `furniture:${f.id}`,
+      kind: 'furniture',
+      id: f.id,
+      label: d.label,
+      levelId: f.levelId,
+      deps: [f.type, f.levelId, ...deps],
+      slots: rs,
+      facts: () => ({
+        values: {
+          long: fv(ft(Math.max(d.widthMm, d.depthMm)), 'ft', `${d.label} footprint, longer side (catalog size)`),
+          short: fv(ft(Math.min(d.widthMm, d.depthMm)), 'ft', `${d.label} footprint, shorter side (catalog size)`),
+          A: fv(sf(d.widthMm * d.depthMm), 'sf', `${d.label} footprint (catalog size)`),
+        },
+        sources: [{ entityId: f.id }],
+        names: {},
+        assumptions: [],
+      }),
+    });
+  }
+
   /* ---------------------------------------------------------------- bathrooms */
   const anyBath = Object.values(doc.spaces).some((t) => t.use === 'bathroom');
   if (anyBath) {
-    const rs = rooms ?? detectRooms(doc, detectSpaces(doc)).rooms;
-    for (const rm of rs) {
+    const rmList = rooms ?? detectRooms(doc, detectSpaces(doc)).rooms;
+    for (const rm of rmList) {
       if (rm.tag.use !== 'bathroom') continue;
-      const fx = furniture.filter((f) => f.levelId === rm.levelId && FURNITURE_DEFS[f.type].category === 'bath' && f.cx > rm.bounds.minX && f.cx < rm.bounds.maxX && f.cy > rm.bounds.minY && f.cy < rm.bounds.maxY);
-      const n = (t: string) => fx.filter((f) => f.type === t).length;
+      const { rs, deps } = use(rm.key, ['room.bathroom']);
       out.push({
         key: `room:${rm.key}`,
         kind: 'room',
         id: rm.key,
         label: rm.tag.name || 'bathroom',
         levelId: rm.levelId,
-        deps: [rm.areaMm2, rm.widthMm, rm.depthMm, rm.rectangular, rm.tag.name, rm.containerIds.join('+'), rm.wallIds.join('+'), ...fx, ov(ASSEMBLIES.bathroom)],
-        assemblies: [ASSEMBLIES.bathroom],
+        deps: [rm.areaMm2, rm.widthMm, rm.depthMm, rm.rectangular, rm.tag.name, rm.containerIds.join('+'), rm.wallIds.join('+'), ...deps],
+        slots: rs,
         facts: () => ({
           values: {
             A: fv(sf(rm.areaMm2), 'sf', 'room net floor area (typical interior sizes, unverified)'),
             P: fv(ft(2 * (rm.widthMm + rm.depthMm)), 'ft', rm.rectangular ? 'room perimeter 2 × (width + depth)' : 'bounding-box perimeter (the room is not rectangular)'),
-            nToilet: fv(n('toilet'), 'ea', 'toilets placed in the room'),
-            nShower: fv(n('shower'), 'ea', 'showers placed in the room'),
-            nBathtub: fv(n('bathtub'), 'ea', 'bathtubs placed in the room'),
-            nVanity: fv(n('vanity'), 'ea', 'vanities placed in the room'),
           },
-          sources: [...rm.containerIds.map((id) => ({ entityId: id, facet: 'room' })), ...rm.wallIds.map((id) => ({ entityId: id, facet: 'room boundary' })), ...fx.map((f) => ({ entityId: f.id, facet: 'fixture' }))],
+          sources: [...rm.containerIds.map((id) => ({ entityId: id, facet: 'room' })), ...rm.wallIds.map((id) => ({ entityId: id, facet: 'room boundary' }))],
           names: {},
           assumptions: rm.rectangular ? [] : ['Perimeter from the bounding box: the room is not rectangular.'],
         }),
@@ -463,6 +640,9 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   return out;
 }
 
+/* ------------------------------------------------------------------ evaluation */
+
+const fill = (s: string, names: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => names[k] ?? k);
 const varCache = new Map<string, string[]>();
 /** Variables of a formula, computed once per formula text. */
 function formulaVars(src: string): string[] {
@@ -471,42 +651,50 @@ function formulaVars(src: string): string[] {
   return v;
 }
 
-const fill = (s: string, names: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => names[k] ?? k);
-
-function evaluateLine(
-  a: Assembly,
-  line: AssemblyLine,
-  sub: Subject,
-  facts: ReturnType<Subject['facts']>,
-  params: ReturnType<typeof effectiveParams>,
-  revision: number,
-): QuantityRecord | null {
+function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subject, facts: Facts, params: Record<string, EffectiveParam>, revision: number): QuantityRecord | null {
   const vars: Record<string, number> = {};
+  const missing: string[] = [];
   for (const [k, v] of Object.entries(facts.values)) vars[k] = v.value;
-  for (const [k, v] of Object.entries(params)) vars[k] = v.value;
-  const itemKey = fill(line.item, facts.names);
-  const gap = facts.gap ?? line.gap;
+  for (const [k, v] of Object.entries(params)) if (v.value !== null) vars[k] = v.value;
+  const need = (src: string | undefined) => {
+    if (!src) return true;
+    let ok = true;
+    for (const v of formulaVars(src))
+      if (!(v in vars)) {
+        ok = false;
+        const p = params[v];
+        if (p && !missing.includes(p.label)) missing.push(p.label);
+      }
+    return ok;
+  };
+  if (line.when !== undefined && !facts.gap && need(line.when) && !(evaluate(compile(line.when), vars) > 0)) return null;
+  let gap = facts.gap ?? line.gap;
   let required: number | null = null;
   let withWaste: number | null = null;
   let waste: QuantityRecord['waste'] = null;
-  let formula: string | null = null;
   const inputs: Record<string, FactValue> = {};
   if (!gap && line.formula) {
-    if (line.when !== undefined && !(evaluate(compile(line.when), vars) > 0)) return null;
-    const ast = compile(line.formula);
-    required = evaluate(ast, vars);
-    for (const k of formulaVars(line.formula)) {
-      const f = facts.values[k];
-      const p = params[k];
-      inputs[k] = f ?? fv(p!.value, p!.unit, `${p!.label} — ${p!.source}`);
+    const okF = need(line.formula);
+    const okW = !line.waste || line.waste in vars;
+    const wp = line.waste ? params[line.waste] : undefined;
+    if (!okW && wp && !missing.includes(wp.label)) missing.push(wp.label);
+    if (!okF || !okW || missing.length) gap = `Missing specification: ${missing.join('; ') || 'a parameter'} (Takeoff settings → ${a.label}).`;
+    else {
+      const ast = compile(line.formula);
+      required = evaluate(ast, vars);
+      for (const k of formulaVars(line.formula)) {
+        const f = facts.values[k];
+        const p = params[k];
+        inputs[k] = f ?? fv(vars[k]!, p!.unit, `${p!.label} — ${p!.source}`);
+      }
+      const w = line.waste ? params[line.waste] : undefined;
+      const factor = w ? vars[line.waste!]! : 0;
+      const raw = required * (1 + factor);
+      withWaste = line.rounding === 'ceil' ? Math.ceil(raw - 1e-9) : raw;
+      waste = w ? { factor, param: line.waste!, source: w.source } : null;
     }
-    const w = line.waste ? params[line.waste] : undefined;
-    const factor = w?.value ?? 0;
-    const raw = required * (1 + factor);
-    withWaste = line.rounding === 'ceil' ? Math.ceil(raw - 1e-9) : raw;
-    waste = w ? { factor, param: line.waste!, source: w.source } : null;
-    formula = line.formula;
   }
+  const itemKey = fill(line.item, facts.names);
   // one literal with every key in a fixed order: all records share one object shape (fast loops)
   return {
     id: `${a.id}|${sub.key}|${itemKey}`,
@@ -515,14 +703,15 @@ function evaluateLine(
     unit: line.unit,
     required,
     withWaste,
-    gap: gap || line.formula ? gap : 'no formula',
+    gap: gap || undefined,
     waste,
     rounding: line.rounding,
-    formula,
+    formula: line.formula ?? null,
     inputs,
     sources: facts.sources,
     confidence: line.confidence,
-    assembly: { id: a.id, version: a.version },
+    assembly: { id: a.id, version: a.version, custom: !!a.custom },
+    slot,
     engineering: line.engineering,
     assumptions: [...facts.assumptions, ...(line.assumptions ?? [])],
     subject: { kind: sub.kind, id: sub.id, label: sub.label },
@@ -533,10 +722,37 @@ function evaluateLine(
   };
 }
 
+function invalidRecord(r: Resolved, sub: Subject, revision: number): QuantityRecord {
+  return {
+    id: `${r.assembly.id}|${sub.key}|assembly.invalid`,
+    itemKey: 'assembly.invalid',
+    label: `Custom assembly “${r.assembly.label}” cannot be used`,
+    unit: 'ea',
+    required: null,
+    withWaste: null,
+    gap: `The custom assembly has errors: ${r.errors.slice(0, 5).join('; ')}`,
+    waste: null,
+    rounding: 'none',
+    formula: null,
+    inputs: {},
+    sources: [{ entityId: sub.id }],
+    confidence: 'derived',
+    assembly: { id: r.assembly.id, version: r.assembly.version, custom: true },
+    slot: r.slot,
+    engineering: undefined,
+    assumptions: [],
+    subject: { kind: sub.kind, id: sub.id, label: sub.label },
+    levelId: sub.levelId,
+    trade: 'settings',
+    csi: '',
+    revision,
+  };
+}
+
 /** Value equality of two records, ignoring `revision`. */
 function sameRecord(a: QuantityRecord, b: QuantityRecord): boolean {
   if (a.required !== b.required || a.withWaste !== b.withWaste || a.label !== b.label || a.gap !== b.gap || a.formula !== b.formula || a.levelId !== b.levelId) return false;
-  if (a.subject.label !== b.subject.label || a.engineering !== b.engineering) return false;
+  if (a.subject.label !== b.subject.label || a.engineering !== b.engineering || a.assembly.version !== b.assembly.version) return false;
   if ((a.waste?.factor ?? -1) !== (b.waste?.factor ?? -1) || a.waste?.source !== b.waste?.source) return false;
   if (!sameList(a.assumptions, b.assumptions)) return false;
   if (a.sources.length !== b.sources.length || a.sources.some((x, i) => x.entityId !== b.sources[i]!.entityId || x.facet !== b.sources[i]!.facet)) return false;
@@ -552,6 +768,7 @@ function sameRecord(a: QuantityRecord, b: QuantityRecord): boolean {
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 export interface TakeoffV2Options {
+  /** parameter overrides; defaults to design.takeoff.overrides */
   overrides?: ParamOverrides;
   /** rooms already detected by the caller (detectRooms), to avoid detecting them twice */
   rooms?: readonly Room[];
@@ -561,11 +778,12 @@ export class TakeoffV2Engine {
   private cache = new Map<string, { deps: unknown[]; records: QuantityRecord[] }>();
 
   update(doc: Design, revision = 0, opts: TakeoffV2Options = {}): TakeoffV2 {
-    const subs = subjects(doc, opts.overrides, opts.rooms);
+    const overrides = opts.overrides ?? doc.takeoff?.overrides;
+    const subs = subjects(doc, overrides, opts.rooms);
     const next = new Map<string, { deps: unknown[]; records: QuantityRecord[] }>();
     const recomputed: string[] = [];
     const records: QuantityRecord[] = [];
-    const paramCache = new Map<Assembly, ReturnType<typeof effectiveParams>>();
+    const paramCache = new Map<Assembly, Record<string, EffectiveParam>>();
     for (const s of subs) {
       const c = this.cache.get(s.key);
       let recs: QuantityRecord[];
@@ -575,21 +793,26 @@ export class TakeoffV2Engine {
         const facts = s.facts();
         const prior = new Map((c?.records ?? []).map((r) => [r.id, r]));
         recs = [];
-        for (const a of s.assemblies) {
-          let params = paramCache.get(a);
-          if (!params) paramCache.set(a, (params = effectiveParams(a, opts.overrides)));
-          for (const line of a.lines) {
-            const r = evaluateLine(a, line, s, facts, params, revision);
-            if (!r) continue;
-            const old = prior.get(r.id);
-            recs.push(old && sameRecord(old, r) ? old : r);
+        for (const r of s.slots) {
+          if (r.errors.length) {
+            const x = invalidRecord(r, s, revision);
+            const old = prior.get(x.id);
+            recs.push(old && sameRecord(old, x) ? old : x);
+            continue;
+          }
+          let params = paramCache.get(r.assembly);
+          if (!params) paramCache.set(r.assembly, (params = effectiveParams(r.assembly, overrides)));
+          for (const line of r.assembly.lines) {
+            const x = evaluateLine(r.assembly, r.slot, line, s, facts, params, revision);
+            if (!x) continue;
+            const old = prior.get(x.id);
+            recs.push(old && sameRecord(old, x) ? old : x);
           }
         }
       }
       next.set(s.key, { deps: s.deps, records: recs });
       for (const r of recs) records.push(r);
     }
-    // records stay in design order (entity order, then assembly line order): deterministic, and no sort per edit
     // changes come only from recomputed subjects and from subjects that disappeared
     const changed: string[] = [];
     for (const key of recomputed) {
@@ -604,43 +827,58 @@ export class TakeoffV2Engine {
     }
     for (const [key, c] of this.cache) if (!next.has(key)) for (const r of c.records) changed.push(r.id);
     this.cache = next;
-    return { designRevision: revision, records, items: totals(records), byConfidence: byConfidence(records), recomputed, changed: changed.sort() };
+    let gaps = 0;
+    for (const r of records) if (r.required === null) gaps++;
+    return { designRevision: revision, records, items: totals(records), byConfidence: byConfidence(records), gaps, recomputed, changed: changed.sort() };
   }
 }
 
 function byConfidence(records: readonly QuantityRecord[]): Record<Confidence, number> {
   const out: Record<Confidence, number> = { measured: 0, derived: 0, 'preliminary-engineering': 0, 'engineer-specified': 0, allowance: 0 };
-  for (const r of records) out[r.confidence]++;
+  for (const r of records) if (r.required !== null) out[r.confidence]++;
   return out;
 }
 
-/** Totals per item: sum before rounding, then round once (ceil when every line of the item rounds up). */
+/** Totals per item: sum before rounding, then round once (ceil when every line of the item rounds up). Gaps are counted, not summed. */
 export function totals(records: readonly QuantityRecord[]): ItemTotal[] {
-  const m = new Map<string, ItemTotal & { raw: number; ceil: boolean }>();
+  type Acc = ItemTotal & { raw: number; ceil: boolean; seen: boolean };
+  const m = new Map<string, Acc>();
   for (const r of records) {
     let t = m.get(r.itemKey);
     if (!t) {
-      t = { itemKey: r.itemKey, label: r.label.replace(/\s*\([^)]*\)\s*$/, ''), unit: r.unit, required: 0, withWaste: 0, raw: 0, ceil: true, records: 0, confidence: r.confidence, gaps: 0, trade: r.trade, csi: r.csi };
+      t = { itemKey: r.itemKey, label: r.label.replace(/\s*\([^)]*\)\s*$/, ''), unit: r.unit, required: 0, withWaste: 0, records: 0, confidence: 'derived', gaps: 0, trade: r.trade, csi: r.csi, raw: 0, ceil: true, seen: false };
       m.set(r.itemKey, t);
     }
     if (t.unit !== r.unit) throw new Error(`item ${r.itemKey} has two units (${t.unit}, ${r.unit})`);
     t.records++;
-    if (CONF_RANK[r.confidence] > CONF_RANK[t.confidence]) t.confidence = r.confidence;
     if (r.required === null) {
       t.gaps++;
       continue;
     }
+    if (!t.seen || CONF_RANK[r.confidence] > CONF_RANK[t.confidence]) t.confidence = r.confidence;
+    t.seen = true;
     t.required += r.required;
     t.raw += r.required * (1 + (r.waste?.factor ?? 0));
     if (r.rounding !== 'ceil') t.ceil = false;
   }
-  return [...m.values()]
-    .map(({ raw, ceil, ...t }) => ({ ...t, withWaste: ceil && t.records > t.gaps ? Math.ceil(raw - 1e-9) : raw }))
-    .sort((a, b) => a.trade.localeCompare(b.trade) || a.itemKey.localeCompare(b.itemKey));
+  const out: ItemTotal[] = [];
+  for (const t of m.values())
+    out.push({
+      itemKey: t.itemKey,
+      label: t.label,
+      unit: t.unit,
+      required: t.required,
+      withWaste: t.ceil && t.seen ? Math.ceil(t.raw - 1e-9) : t.raw,
+      records: t.records,
+      confidence: t.confidence,
+      gaps: t.gaps,
+      trade: t.trade,
+      csi: t.csi,
+    });
+  return out.sort((a, b) => a.trade.localeCompare(b.trade) || a.itemKey.localeCompare(b.itemKey));
 }
 
 /** Non-incremental reference implementation. */
 export function computeTakeoffV2(doc: Design, revision = 0, opts: TakeoffV2Options = {}): TakeoffV2 {
   return new TakeoffV2Engine().update(doc, revision, opts);
 }
-

@@ -52,7 +52,7 @@ test('material takeoff: totals with formula and sources, updates on change, engi
   await expect(detail).toContainText('wallNet + ceiling');
   await expect(detail).toContainText('typical published interior, unverified');
   await expect(detail).toContainText('contain3r default — verify');
-  await expect(detail).toContainText('container.interior-finish v1');
+  await expect(detail).toContainText('container.interior-finish v2');
 
   // a second container: the item total sums before rounding (2 × 631.76 → 1264) and the change is highlighted
   await add(page, 'pal-20std');
@@ -97,4 +97,48 @@ test('material takeoff: a wall removal lists its engineering checklist item', as
   await expect(page.locator('#takeoff2-engineering')).toContainText('wall-removal reinforcement detail');
   // golden G20: (19.350 + 19.350) × 7.851 = 303.84 sf
   await expect(page.locator('#takeoff2-table tr[data-item="container.panel-removed"]')).toContainText('303.8');
+});
+
+test('takeoff settings: edit a waste factor, reset it, enter a missing specification, switch an assembly, per-item choice', async ({ page }) => {
+  await open(page);
+  await add(page, 'pal-20std');
+  await page.click('#rtab-qty');
+  const gyp = page.locator('#takeoff2-table tr[data-item="drywall.gypsum-board"] td.n');
+  await expect(gyp).toHaveText(/632/);
+  await expect(page.locator('#takeoff2-table tr[data-item="coating.exterior"]')).toContainText('missing quantity');
+  await expect(page.locator('#takeoff2-table tr[data-item="coating.exterior"] .tag:not(.warn)')).toHaveCount(0);
+
+  await page.locator('#btn-takeoff2-settings').click();
+  await page.locator('#takeoff-settings [data-slot="container.interior"]').click();
+  const w = page.locator('#ts-params tr[data-param="waste_drywall"] input');
+  await w.fill('0.2');
+  await w.press('Enter');
+  await expect(page.locator('#ts-params tr[data-param="waste_drywall"]')).toContainText('Project value (default 0.1)');
+  await expect(gyp).toHaveText(/690/); // ⌈574.33 × 1.2⌉
+  await page.locator('#ts-params tr[data-param="waste_drywall"] [data-reset]').click();
+  await expect(gyp).toHaveText(/632/);
+
+  await page.locator('#takeoff-settings [data-slot="container.exterior"]').click();
+  for (const k of ['corrugationFactor', 'roofFactor']) {
+    const i = page.locator(`#ts-params tr[data-param="${k}"] input`);
+    await i.fill('1.15');
+    await i.press('Enter');
+  }
+  await expect(page.locator('#takeoff2-table tr[data-item="coating.exterior"]')).not.toContainText('missing quantity');
+
+  await page.locator('#takeoff-settings [data-slot="container.interior"]').click();
+  await page.locator('#ts-assembly').selectOption('container.interior-rigid-board');
+  await expect(page.locator('#takeoff2-table tr[data-item="insulation.rigid-board"]')).toHaveCount(1);
+  await expect(page.locator('#takeoff2-table tr[data-item="insulation.spray-foam"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // per item: back to spray foam for the selected container only
+  await page.click('#rtab-props');
+  await page.locator('#item-assemblies select[data-slot="container.interior"]').selectOption('container.interior-finish');
+  await page.click('#rtab-qty');
+  await expect(page.locator('#takeoff2-table tr[data-item="insulation.spray-foam"]')).toHaveCount(1);
+  // undo restores the project choice
+  await page.keyboard.press('Control+z');
+  await page.click('#rtab-qty');
+  await expect(page.locator('#takeoff2-table tr[data-item="insulation.spray-foam"]')).toHaveCount(0);
 });
