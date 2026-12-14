@@ -47,10 +47,12 @@ export function ServerContent() {
   const [tab, setTab] = useState<Tab>('account');
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [tokenRequired, setTokenRequired] = useState(false);
   const refresh = useCallback(async () => {
     if (!api) return;
-    const s = await api.req<{ needsSetup: boolean }>('GET', 'auth/setup');
+    const s = await api.req<{ needsSetup: boolean; tokenRequired?: boolean }>('GET', 'auth/setup');
     setNeedsSetup(!!s.data?.needsSetup);
+    setTokenRequired(!!s.data?.tokenRequired);
     setMe(await api.me());
   }, [api]);
   useEffect(() => void refresh(), [refresh]);
@@ -81,7 +83,7 @@ export function ServerContent() {
       </div>
       <div className="about-body" role="tabpanel">
         {me === undefined && <p>Connecting…</p>}
-        {me !== undefined && tab === 'account' && <Account api={api} me={me} needsSetup={needsSetup} onChange={refresh} />}
+        {me !== undefined && tab === 'account' && <Account api={api} me={me} needsSetup={needsSetup} tokenRequired={tokenRequired} onChange={refresh} />}
         {me && tab === 'projects' && <Projects api={api} />}
         {me && tab === 'suppliers' && <Suppliers api={api} admin={me.user.role === 'admin'} />}
         {me && tab === 'catalog' && <Catalog api={api} />}
@@ -93,7 +95,7 @@ export function ServerContent() {
 
 /* ------------------------------------------------------------ account */
 
-function Account({ api, me, needsSetup, onChange }: { api: ServerApi; me: Me | null; needsSetup: boolean; onChange: () => Promise<void> }) {
+function Account({ api, me, needsSetup, tokenRequired, onChange }: { api: ServerApi; me: Me | null; needsSetup: boolean; tokenRequired: boolean; onChange: () => Promise<void> }) {
   const [f, setF] = useState({ email: '', password: '', name: '', token: '' });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -122,7 +124,7 @@ function Account({ api, me, needsSetup, onChange }: { api: ServerApi; me: Me | n
     setBusy(true);
     setErr(null);
     if (needsSetup) {
-      const r = await api.req('POST', 'auth/setup', { setupToken: f.token.trim(), email: f.email, displayName: f.name, password: f.password });
+      const r = await api.req('POST', 'auth/setup', { ...(tokenRequired ? { setupToken: f.token.trim() } : {}), email: f.email, displayName: f.name, password: f.password });
       if (!r.ok) {
         setErr(r.error ?? 'Setup failed');
         setBusy(false);
@@ -138,14 +140,22 @@ function Account({ api, me, needsSetup, onChange }: { api: ServerApi; me: Me | n
     <form onSubmit={submit} id="server-signin" style={{ maxWidth: 460 }}>
       {needsSetup && (
         <div className="note info">
-          First start: create the administrator account. The one-time setup token is in <code>~/contain3r-data/secrets/setup-token</code> on the server.
+          {tokenRequired ? (
+            <>
+              First start: create the administrator account. You are connecting from a public address, so the one-time setup token from <code>~/contain3r-data/secrets/setup-token</code> on the server is needed.
+            </>
+          ) : (
+            <>First start: no accounts exist yet. Create the administrator account; it can manage users, data sources and backups.</>
+          )}
         </div>
       )}
       {needsSetup && (
         <>
-          <Field label="Setup token" id="srv-token">
-            <input id="srv-token" value={f.token} onChange={set('token')} autoComplete="off" required />
-          </Field>
+          {tokenRequired && (
+            <Field label="Setup token" id="srv-token">
+              <input id="srv-token" value={f.token} onChange={set('token')} autoComplete="off" required />
+            </Field>
+          )}
           <Field label="Your name" id="srv-name">
             <input id="srv-name" value={f.name} onChange={set('name')} required maxLength={120} />
           </Field>

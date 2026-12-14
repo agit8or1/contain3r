@@ -2,12 +2,17 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 (Build 11)
+## [0.10.0-dev] — 2026-12-14 (Builds 11–14)
 
 ### Added
 - **Visible account button** in the top bar when a server is connected: "Set up server" before
   the first administrator exists, "Sign in" when signed out, the signed-in name otherwise.
   (Sign-in was previously only under File → Server, suppliers and catalog….)
+- **ENERGY STAR: seven more datasets** — room and window air conditioners, downlights, smart
+  thermostats, refrigerators, dishwashers, clothes washers and dryers (about 12,300 certified
+  records), in product search and the recommended import, with dimensions, capacities, energy
+  and water use. Dataset ids verified against the official catalog; mappers tested on real
+  records recorded 2026-12-14. Searches query at most four datasets at a time.
 - **Settings → Data Sources & Integrations** (administrators): overview dashboard (products,
   verified specifications, current / missing / stale prices, connected and disconnected sources,
   failed syncs, last update, schedules, API requests and estimated expenses), first-run setup
@@ -50,6 +55,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
   refused until one is set (found by the new tests before release).
 
 ### Changed
+- **First-administrator setup no longer needs the setup token from a private network.** On a
+  server with no accounts, "Set up server" creates the administrator directly when you connect
+  from the server itself or your LAN. From a public address the token is still required, and
+  setup closes as soon as an account exists.
 - **Acknowledgments & Project Origins**: the README now credits Oasis Engineering and the
   original Container Home Layout Tool directly below the introduction and badges (the separate
   section further down was removed; copyright and licence information is kept). The About dialog

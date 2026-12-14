@@ -32,6 +32,13 @@ export const ENERGY_STAR_DATASETS = {
   ventilatingFans: { id: '8dv7-nngq', name: 'ENERGY STAR Certified Ventilating Fans' },
   ceilingFans: { id: '2te3-nmxp', name: 'ENERGY STAR Certified Ceiling Fans' },
   stormWindows: { id: 'qaxz-ikcb', name: 'ENERGY STAR Certified Storm Windows' },
+  roomAirConditioners: { id: '5xn2-dv4h', name: 'ENERGY STAR Certified Room Air Conditioners' },
+  downlights: { id: 'ej6d-wb4c', name: 'ENERGY STAR Certified Light Fixtures - Downlights' },
+  smartThermostats: { id: '7p2p-wkbf', name: 'ENERGY STAR Certified Smart Thermostats' },
+  refrigerators: { id: 'p5st-her9', name: 'ENERGY STAR Certified Residential Refrigerators' },
+  dishwashers: { id: 'q8py-6w3f', name: 'ENERGY STAR Certified Residential Dishwashers' },
+  clothesWashers: { id: 'bghd-e2wd', name: 'ENERGY STAR Certified Residential Clothes Washers' },
+  clothesDryers: { id: 't9u7-4d2j', name: 'ENERGY STAR Certified Residential Clothes Dryers' },
 } as const;
 
 const num = (v: string | undefined): number | null => {
@@ -256,3 +263,113 @@ export function fromEnergyStarStormWindow(row: Record<string, string>, snap: Dat
   ]);
   return { id: idFor(snap, row), category: 'windows/storm', gtins: [], manufacturer: row.energy_star_partner?.trim() || brand || 'unknown', ...(brand ? { brand } : {}), name: name(brand, row.model_name, row.product_type), model, specs, certifications: [energyStarCert(row, v)], status: 'active', verification: v };
 }
+
+/** Shared shape of the 2026-12-14 mappers: brand, model, published specs, UPC handling, certification. */
+function esProduct(row: Record<string, string>, snap: DatasetSnapshot, category: string, title: (string | undefined)[], map: [field: string, key: SpecKey, unit?: Unit][]): ProductInput {
+  const v = sourceFor(snap, row);
+  const brand = row.brand_name?.trim();
+  const model = row.model_number?.trim() ?? '';
+  const specs = claims(row, v, map);
+  const gtins = upcs(row, model, v, specs);
+  return { id: idFor(snap, row), category, gtins, manufacturer: row.energy_star_partner?.trim() || brand || 'unknown', ...(brand ? { brand } : {}), name: name(brand, ...title), model, specs, certifications: [energyStarCert(row, v)], status: 'active', verification: v } as ProductInput;
+}
+
+/** Room air conditioners (5xn2-dv4h): window, through-the-wall and casement units. */
+export const fromEnergyStarRoomAirConditioner = (row: Record<string, string>, snap: DatasetSnapshot) =>
+  esProduct(row, snap, 'hvac/room-ac', [row.type, 'room air conditioner'], [
+    ['cooling_capacity_btu_hour', 'cooling-capacity-btuh'],
+    ['combined_energy_efficiency_ratio_ceer', 'ceer'],
+    ['voltage_volts', 'voltage'],
+    ['type', 'unit-type'],
+    ['width_inches', 'width', 'in'],
+    ['height_inches', 'height', 'in'],
+    ['depth_inches', 'depth', 'in'],
+    ['weight_lbs', 'weight', 'lb'],
+    ['refrigerant_type', 'refrigerant'],
+    ['annual_energy_use_kwh_yr', 'annual-energy-kwh'],
+  ]);
+
+/** Downlights (ej6d-wb4c): recessed and retrofit downlight fixtures. */
+export const fromEnergyStarDownlight = (row: Record<string, string>, snap: DatasetSnapshot) =>
+  esProduct(row, snap, 'electrical/lighting', [row.model_name, row.fixture_type], [
+    ['fixture_type', 'unit-type'],
+    ['light_output_lumens', 'light-output-lumens'],
+    ['total_input_power_watts', 'input-power-w'],
+    ['energy_efficiency_lm_per_w', 'luminous-efficacy-lm-w'],
+    ['correlated_color_temperature_kelvin', 'color-temperature'],
+    ['color_rendering_index_cri', 'cri'],
+    ['can_size_in', 'diameter', 'in'],
+    ['indoor_outdoor', 'rated-location'],
+  ]);
+
+/** Smart thermostats (7p2p-wkbf). Model numbers are often families with wildcards. */
+export const fromEnergyStarSmartThermostat = (row: Record<string, string>, snap: DatasetSnapshot) =>
+  esProduct(row, snap, 'hvac/controls', [row.model_name], [
+    ['ct_device_communication_method', 'communication-method'],
+    ['network_standby_average_power_consumption', 'standby-power-w'],
+  ]);
+
+/** Residential refrigerators (p5st-her9). */
+export const fromEnergyStarRefrigerator = (row: Record<string, string>, snap: DatasetSnapshot) =>
+  esProduct(row, snap, 'appliances/kitchen', [row.type, 'refrigerator'], [
+    ['type', 'unit-type'],
+    ['capacity_total_volume_ft3', 'capacity', 'cf'],
+    ['width_in', 'width', 'in'],
+    ['height_in', 'height', 'in'],
+    ['annual_energy_use_kwh_yr', 'annual-energy-kwh'],
+  ]);
+
+/** Residential dishwashers (q8py-6w3f). */
+export const fromEnergyStarDishwasher = (row: Record<string, string>, snap: DatasetSnapshot) =>
+  esProduct(row, snap, 'appliances/kitchen', [row.type, 'dishwasher'], [
+    ['type', 'unit-type'],
+    ['capacity_maximum_number_of_place_settings', 'place-settings'],
+    ['width_inches', 'width', 'in'],
+    ['depth_inches', 'depth', 'in'],
+    ['annual_energy_use_kwh_year', 'annual-energy-kwh'],
+    ['water_use_gallons_cycle', 'water-use-gal-cycle'],
+  ]);
+
+/** Residential clothes washers (bghd-e2wd). */
+export const fromEnergyStarClothesWasher = (row: Record<string, string>, snap: DatasetSnapshot) =>
+  esProduct(row, snap, 'appliances/laundry', [row.load_configuration, 'clothes washer'], [
+    ['load_configuration', 'unit-type'],
+    ['volume_cubic_feet', 'capacity', 'cf'],
+    ['width_inches', 'width', 'in'],
+    ['height_inches', 'height', 'in'],
+    ['depth_inches', 'depth', 'in'],
+    ['integrated_modified_energy_factor_imef', 'imef'],
+    ['integrated_water_factor_iwf', 'iwf'],
+    ['annual_energy_use_kwh_year', 'annual-energy-kwh'],
+    ['annual_water_use_gallons_year', 'annual-water-gal'],
+  ]);
+
+/** Residential clothes dryers (t9u7-4d2j). */
+export const fromEnergyStarClothesDryer = (row: Record<string, string>, snap: DatasetSnapshot) =>
+  esProduct(row, snap, 'appliances/laundry', [row.product_type, 'clothes dryer'], [
+    ['product_type', 'unit-type'],
+    ['type', 'fuel'],
+    ['drum_capacity_cu_ft', 'capacity', 'cf'],
+    ['width_inches', 'width', 'in'],
+    ['height_inches', 'height', 'in'],
+    ['depth_inches', 'depth', 'in'],
+    ['combined_energy_factor_cef', 'cef'],
+    ['estimated_annual_energy_use_kwh_yr', 'annual-energy-kwh'],
+  ]);
+
+/** Every ENERGY STAR dataset Contain3r reads, with its mapper (one table for search and sync). */
+export const ENERGY_STAR_MAPPERS: Record<keyof typeof ENERGY_STAR_DATASETS, { id: string; name: string; map: (row: Record<string, string>, snap: DatasetSnapshot) => ProductInput }> = {
+  heatPumps: { ...ENERGY_STAR_DATASETS.heatPumps, map: fromEnergyStarHeatPump },
+  waterHeaters: { ...ENERGY_STAR_DATASETS.waterHeaters, map: fromEnergyStarWaterHeater },
+  dehumidifiers: { ...ENERGY_STAR_DATASETS.dehumidifiers, map: fromEnergyStarDehumidifier },
+  ventilatingFans: { ...ENERGY_STAR_DATASETS.ventilatingFans, map: fromEnergyStarVentilatingFan },
+  ceilingFans: { ...ENERGY_STAR_DATASETS.ceilingFans, map: fromEnergyStarCeilingFan },
+  stormWindows: { ...ENERGY_STAR_DATASETS.stormWindows, map: fromEnergyStarStormWindow },
+  roomAirConditioners: { ...ENERGY_STAR_DATASETS.roomAirConditioners, map: fromEnergyStarRoomAirConditioner },
+  downlights: { ...ENERGY_STAR_DATASETS.downlights, map: fromEnergyStarDownlight },
+  smartThermostats: { ...ENERGY_STAR_DATASETS.smartThermostats, map: fromEnergyStarSmartThermostat },
+  refrigerators: { ...ENERGY_STAR_DATASETS.refrigerators, map: fromEnergyStarRefrigerator },
+  dishwashers: { ...ENERGY_STAR_DATASETS.dishwashers, map: fromEnergyStarDishwasher },
+  clothesWashers: { ...ENERGY_STAR_DATASETS.clothesWashers, map: fromEnergyStarClothesWasher },
+  clothesDryers: { ...ENERGY_STAR_DATASETS.clothesDryers, map: fromEnergyStarClothesDryer },
+};

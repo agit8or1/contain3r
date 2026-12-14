@@ -132,6 +132,7 @@ export const CATEGORIES: Record<string, Top> = {
       central: { label: 'Central air and air handlers', keys: ['cooling-capacity-btuh', 'seer2', 'voltage'] },
       ducts: { label: 'Ductwork, registers, returns', keys: ['width', 'height', 'length', 'material'] },
       ventilation: { label: 'Ventilation, exhaust fans, ERV/HRV', keys: ['airflow-cfm', 'sound-sones', 'duct-diameter', 'fan-efficacy-cfm-w', 'unit-type'] },
+      'room-ac': { label: 'Room and window air conditioners', keys: ['cooling-capacity-btuh', 'ceer', 'voltage', 'width', 'height', 'depth'] },
       controls: { label: 'Thermostats and controls' },
       'line-sets': { label: 'Refrigerant piping', keys: ['length', 'width'] },
     },

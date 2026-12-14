@@ -26,25 +26,41 @@ export const resetLoginLimiter = () => attempts.clear();
 
 export const SETUP_TOKEN_FILE = 'setup-token';
 
+/** Loopback and private-network clients (RFC 1918, unique-local, link-local) may set up without the token. */
+export function onLocalNetwork(ip: string | undefined): boolean {
+  if (!ip) return false;
+  const a = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
+  if (a === '::1' || /^127\./.test(a) || /^10\./.test(a) || /^192\.168\./.test(a) || /^169\.254\./.test(a)) return true;
+  const m = /^172\.(\d+)\./.exec(a);
+  if (m && Number(m[1]) >= 16 && Number(m[1]) <= 31) return true;
+  return /^f[cd][0-9a-f]{2}:/i.test(a) || /^fe[89ab][0-9a-f]:/i.test(a);
+}
+
 export const authRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typescript-eslint/no-explicit-any
   {
     method: 'GET',
     url: '/api/auth/setup',
     access: PUBLIC,
-    summary: 'Whether the first administrator still has to be created',
-    handler: async ({ deps }) => ({ needsSetup: (await one<{ n: number }>(deps.db, 'SELECT count(*)::int AS n FROM app_user'))!.n === 0 }),
+    summary: 'Whether the first administrator still has to be created, and whether this client needs the setup token',
+    handler: async ({ deps, ip }) => {
+      const needsSetup = (await one<{ n: number }>(deps.db, 'SELECT count(*)::int AS n FROM app_user'))!.n === 0;
+      return needsSetup ? { needsSetup, tokenRequired: !onLocalNetwork(ip) } : { needsSetup };
+    },
   },
   {
     method: 'POST',
     url: '/api/auth/setup',
     access: PUBLIC,
-    summary: 'Create the first administrator (needs the one-time setup token from the server)',
-    body: z.object({ setupToken: z.string().min(10).max(200), email, displayName: z.string().trim().min(1).max(120), password: z.string() }),
+    summary: 'Create the first administrator while no account exists (from the local network directly; from a public address only with the one-time setup token)',
+    body: z.object({ setupToken: z.string().max(200).optional(), email, displayName: z.string().trim().min(1).max(120), password: z.string() }),
     handler: async (ctx) => {
       const { deps, body } = ctx;
       const file = join(deps.config.secretsDir, SETUP_TOKEN_FILE);
-      const expected = existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
-      if (!expected || !safeEqual(sha256(body.setupToken), sha256(expected))) throw new HttpError(403, 'Wrong or expired setup token.');
+      if (!onLocalNetwork(ctx.ip)) {
+        // a server reachable from the internet must not hand its first administrator account to whoever arrives first
+        const expected = existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
+        if (!expected || !body.setupToken || !safeEqual(sha256(body.setupToken), sha256(expected))) throw new HttpError(403, 'Setup from a public address needs the one-time setup token from the server.');
+      }
       const bad = validatePassword(body.password);
       if (bad) throw new HttpError(400, bad);
       const hashv = await hashPassword(body.password);

@@ -103,7 +103,7 @@ d('data sources and integrations', () => {
     const pub = await anon.req('GET', '/api/search?q=mini%20split');
     expect(pub.statusCode).toBe(200);
     expect(pub.json().sources.find((s: { source: string }) => s.source === 'energystar')).toMatchObject({ status: 'ok', cached: true });
-    expect(calls.filter((c) => c.includes('energystar')).length).toBe(6); // the member's first search only (6 datasets)
+    expect(calls.filter((c) => c.includes('energystar')).length).toBe(13); // the member's first search only (13 datasets)
   });
 
   it('paid provider: free-only mode, no budget, then budget — each refusal recorded, nothing sent', async () => {

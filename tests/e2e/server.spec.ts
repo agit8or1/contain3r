@@ -85,8 +85,9 @@ test('first start: the administrator is created with the setup token and signed 
   await expect(page.locator('#btn-account')).toContainText('Set up server');
   await page.click('#btn-account');
   await expect(page.locator('#server-modal')).toBeVisible();
-  await expect(page.locator('#server-signin')).toContainText('setup token');
-  await page.fill('#srv-token', readFileSync(join(home, 'secrets/setup-token'), 'utf8').trim());
+  // from the local machine no setup token is asked for
+  await expect(page.locator('#server-signin')).toContainText('no accounts exist yet');
+  await expect(page.locator('#srv-token')).toHaveCount(0);
   await page.fill('#srv-name', 'Test Admin');
   await page.fill('#srv-email', ADMIN.email);
   await page.fill('#srv-password', ADMIN.password);

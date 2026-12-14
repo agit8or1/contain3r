@@ -1605,9 +1605,10 @@
           "source": "Data sources directive 2026-12-14 §4",
           "status": "partial",
           "evidence": [
-            "apps/api/test/datasources.test.ts"
+            "apps/api/test/datasources.test.ts",
+            "packages/catalog/test/energystar-appliances.test.ts"
           ],
-          "note": "DOE CCMS CSV import, barcode (UPCitemdb) lookup and more ENERGY STAR datasets (insulation, lighting, thermostats) are not built yet."
+          "note": "ENERGY STAR now covers 13 datasets (HVAC, water heating, lighting, thermostats, kitchen and laundry appliances). DOE CCMS CSV import and barcode (UPCitemdb) lookup are not built yet; ENERGY STAR insulation records carry no model or record id and are not imported."
         },
         {
           "id": "ds-5",

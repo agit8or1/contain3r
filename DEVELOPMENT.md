@@ -95,8 +95,9 @@ Commit the rebuilt bundles along with any change to `packages/*` or `apps/web`.
   The app account is `APP_USER`, otherwise the account that called sudo, otherwise the
   repository's owner. Every step is safe to run again. Rollback: `deploy/ROLLBACK.md`.
   The move is rehearsed without root by `apps/api/test/db-move.test.ts`.
-- **First administrator**: open File → Server, suppliers and catalog, and use the setup token
-  from `~/contain3r-data/secrets/setup-token`.
+- **First administrator**: open the app from your network and click **Set up server** (top
+  right). No token is needed from a private network; from a public address the setup token in
+  `~/contain3r-data/secrets/setup-token` is.
 
 ### Run the audit harness
 

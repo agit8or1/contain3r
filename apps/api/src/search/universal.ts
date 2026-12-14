@@ -5,7 +5,7 @@
  * chooses to save them. Only the search words are sent to providers, never the design.
  */
 import type { DatasetSnapshot, Product, ProductInput } from '@contain3r/catalog';
-import { ENERGY_STAR_DATASETS, fromEnergyStarCeilingFan, fromEnergyStarDehumidifier, fromEnergyStarHeatPump, fromEnergyStarStormWindow, fromEnergyStarVentilatingFan, fromEnergyStarWaterHeater } from '@contain3r/catalog';
+import { ENERGY_STAR_MAPPERS } from '@contain3r/catalog';
 import { all, type Queryable } from '../db.js';
 
 export interface SearchPrice {
@@ -117,14 +117,7 @@ export async function searchLocal(q: Queryable, term: string, staleAfterDays: nu
 
 /* ------------------------------------------------------------------ ENERGY STAR (live, free) */
 
-const ES: Record<string, { id: string; name: string; map: (row: Record<string, string>, snap: DatasetSnapshot) => ProductInput }> = {
-  heatPumps: { ...ENERGY_STAR_DATASETS.heatPumps, map: fromEnergyStarHeatPump },
-  waterHeaters: { ...ENERGY_STAR_DATASETS.waterHeaters, map: fromEnergyStarWaterHeater },
-  dehumidifiers: { ...ENERGY_STAR_DATASETS.dehumidifiers, map: fromEnergyStarDehumidifier },
-  ventilatingFans: { ...ENERGY_STAR_DATASETS.ventilatingFans, map: fromEnergyStarVentilatingFan },
-  ceilingFans: { ...ENERGY_STAR_DATASETS.ceilingFans, map: fromEnergyStarCeilingFan },
-  stormWindows: { ...ENERGY_STAR_DATASETS.stormWindows, map: fromEnergyStarStormWindow },
-};
+const ES: Record<string, { id: string; name: string; map: (row: Record<string, string>, snap: DatasetSnapshot) => ProductInput }> = ENERGY_STAR_MAPPERS;
 export const ENERGY_STAR_SEARCH_KEYS = Object.keys(ES);
 
 /** Full-text search of the ENERGY STAR datasets (Socrata $q). Returns mapped catalog records. */
@@ -135,8 +128,12 @@ export async function searchEnergyStar(term: string, opts: { datasets?: string[]
   const headers: Record<string, string> = { 'User-Agent': 'contain3r-catalog-search', ...(opts.appToken ? { 'X-App-Token': opts.appToken } : {}) };
   const results: SearchResult[] = [];
   const errors: string[] = [];
-  await Promise.all(
-    keys.map(async (k) => {
+  // at most four requests at a time: the open data portal is shared and throttles bursts
+  const queue = [...keys];
+  const worker = async () => {
+    for (let k = queue.shift(); k !== undefined; k = queue.shift()) await one(k);
+  };
+  const one = async (k: string) => {
       const ds = ES[k]!;
       const qs = new URLSearchParams({ $q: term, $limit: String(per) });
       const url = `https://data.energystar.gov/resource/${ds.id}.json?${qs}`;
@@ -178,7 +175,7 @@ export async function searchEnergyStar(term: string, opts: { datasets?: string[]
       } catch (e) {
         errors.push(`${ds.name}: ${(e as Error).message.slice(0, 160)}`);
       }
-    }),
-  );
+  };
+  await Promise.all(Array.from({ length: Math.min(4, keys.length) }, worker));
   return { results, errors };
 }

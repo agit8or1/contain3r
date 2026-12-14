@@ -7,7 +7,7 @@
  * and quotes. No scraping. An adapter that has no implementation for a supplier yet says so
  * ("skipped") instead of pretending to sync; missing data stays missing.
  */
-import { ENERGY_STAR_DATASETS, fromEnergyStarCeilingFan, fromEnergyStarDehumidifier, fromEnergyStarHeatPump, fromEnergyStarStormWindow, fromEnergyStarVentilatingFan, fromEnergyStarWaterHeater, type DatasetSnapshot } from '@contain3r/catalog';
+import { ENERGY_STAR_MAPPERS, type DatasetSnapshot, type ProductInput } from '@contain3r/catalog';
 import type { Tx } from '../db.js';
 import { upsertProduct } from './store.js';
 
@@ -54,14 +54,7 @@ export interface Adapter {
   sync?: (ctx: SyncContext) => Promise<SyncOutcome>;
 }
 
-const ES_DATASETS: Record<string, { id: string; name: string; map: typeof fromEnergyStarHeatPump }> = {
-  heatPumps: { ...ENERGY_STAR_DATASETS.heatPumps, map: fromEnergyStarHeatPump },
-  waterHeaters: { ...ENERGY_STAR_DATASETS.waterHeaters, map: fromEnergyStarWaterHeater },
-  dehumidifiers: { ...ENERGY_STAR_DATASETS.dehumidifiers, map: fromEnergyStarDehumidifier },
-  ventilatingFans: { ...ENERGY_STAR_DATASETS.ventilatingFans, map: fromEnergyStarVentilatingFan },
-  ceilingFans: { ...ENERGY_STAR_DATASETS.ceilingFans, map: fromEnergyStarCeilingFan },
-  stormWindows: { ...ENERGY_STAR_DATASETS.stormWindows, map: fromEnergyStarStormWindow },
-};
+const ES_DATASETS: Record<string, { id: string; name: string; map: (row: Record<string, string>, snap: DatasetSnapshot) => ProductInput }> = ENERGY_STAR_MAPPERS;
 export const ENERGY_STAR_DATASET_KEYS = Object.keys(ES_DATASETS);
 
 export const MAX_RECORDS_PER_DATASET = 20000;
@@ -157,7 +150,7 @@ export const ADAPTERS: Adapter[] = [
     capabilities: ['products', 'specifications'],
     credentialFields: [{ name: 'appToken', label: 'Socrata app token (optional, raises rate limits)', secret: true, required: false }],
     settingFields: [
-      { name: 'datasets', label: 'Datasets (heatPumps, waterHeaters, dehumidifiers, ventilatingFans, ceilingFans, stormWindows)', secret: false, required: false },
+      { name: 'datasets', label: `Datasets (comma-separated: ${Object.keys(ENERGY_STAR_MAPPERS).join(', ')})`, secret: false, required: false },
       { name: 'limit', label: 'Records per dataset per sync (max 20000, read 1000 at a time)', secret: false, required: false },
       { name: 'where', label: 'SoQL filter (optional; for all datasets)', secret: false, required: false },
     ],

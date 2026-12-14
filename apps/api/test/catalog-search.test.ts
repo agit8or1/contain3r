@@ -125,7 +125,7 @@ d('catalog search', () => {
     expect(b.queued).toBe(false); // already queued
     const row = (await env.db.query('SELECT i.enabled, i.terms_accepted_by, i.settings, i.refresh_interval_hours, u.role FROM integration i JOIN app_user u ON u.id = i.terms_accepted_by WHERE i.id = $1', [a.integrationId])).rows[0];
     expect(row).toMatchObject({ enabled: true, role: 'admin', refresh_interval_hours: 168 });
-    expect(row.settings.datasets).toHaveLength(6);
+    expect(row.settings.datasets).toHaveLength(13);
     expect(row.settings.where.heatPumps).toContain('Mini or Multi Split');
     expect((await env.db.query("SELECT count(*)::int AS n FROM job WHERE kind = 'supplier-sync' AND payload->>'integrationId' = $1", [a.integrationId])).rows[0].n).toBe(1);
   });

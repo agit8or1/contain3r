@@ -62,19 +62,29 @@ d('platform API', () => {
     await expect(env.db.query('DELETE FROM audit_log')).rejects.toThrow(/append-only/);
   });
 
-  it('first-administrator setup needs the setup token and works only once', async () => {
+  it('first-administrator setup: no token from the local network, the token from a public address, and only once', async () => {
     const e2 = await createEnv();
     try {
-      const { writeFileSync, mkdirSync } = await import('node:fs');
+      const { writeFileSync, mkdirSync, existsSync } = await import('node:fs');
       mkdirSync(e2.cfg.secretsDir, { recursive: true });
       writeFileSync(`${e2.cfg.secretsDir}/setup-token`, 'the-setup-token-123');
-      expect((await e2.app.inject({ method: 'GET', url: '/api/auth/setup' })).json()).toEqual({ needsSetup: true });
-      const body = { setupToken: 'wrong-token-000000', email: 'Owner@Example.test', displayName: 'Owner', password: 'a long enough password' };
-      expect((await e2.app.inject({ method: 'POST', url: '/api/auth/setup', payload: body })).statusCode).toBe(403);
-      expect((await e2.app.inject({ method: 'POST', url: '/api/auth/setup', payload: { ...body, setupToken: 'the-setup-token-123', password: 'short' } })).statusCode).toBe(400);
-      expect((await e2.app.inject({ method: 'POST', url: '/api/auth/setup', payload: { ...body, setupToken: 'the-setup-token-123' } })).statusCode).toBe(200);
-      // the token is consumed
-      expect((await e2.app.inject({ method: 'POST', url: '/api/auth/setup', payload: { ...body, setupToken: 'the-setup-token-123' } })).statusCode).toBe(403);
+      const body = { email: 'Owner@Example.test', displayName: 'Owner', password: 'a long enough password' };
+      const pub = { remoteAddress: '203.0.113.9' };
+      expect((await e2.app.inject({ method: 'GET', url: '/api/auth/setup' })).json()).toEqual({ needsSetup: true, tokenRequired: false });
+      expect((await e2.app.inject({ method: 'GET', url: '/api/auth/setup', ...pub })).json()).toEqual({ needsSetup: true, tokenRequired: true });
+      // a public address needs the right token
+      expect((await e2.app.inject({ method: 'POST', url: '/api/auth/setup', payload: body, ...pub })).statusCode).toBe(403);
+      expect((await e2.app.inject({ method: 'POST', url: '/api/auth/setup', payload: { ...body, setupToken: 'wrong-token-000000' }, ...pub })).statusCode).toBe(403);
+      // a LAN client (behind the local proxy) sets up without one; passwords are still checked
+      const lan = { remoteAddress: '127.0.0.1', headers: { 'x-forwarded-for': '192.168.22.50' } };
+      expect((await e2.app.inject({ method: 'POST', url: '/api/auth/setup', payload: { ...body, password: 'short' }, ...lan })).statusCode).toBe(400);
+      expect((await e2.app.inject({ method: 'POST', url: '/api/auth/setup', payload: body, ...lan })).statusCode).toBe(200);
+      expect(existsSync(`${e2.cfg.secretsDir}/setup-token`)).toBe(false);
+      // once an account exists setup is closed for everyone
+      expect((await e2.app.inject({ method: 'GET', url: '/api/auth/setup' })).json()).toEqual({ needsSetup: false });
+      expect((await e2.app.inject({ method: 'POST', url: '/api/auth/setup', payload: { ...body, email: 'second@example.test' } })).statusCode).toBe(409);
+      // a forged forwarding header from a public client is not trusted (only the local proxy is)
+      expect((await e2.app.inject({ method: 'GET', url: '/api/auth/setup', remoteAddress: '203.0.113.9', headers: { 'x-forwarded-for': '192.168.1.2' } })).statusCode).toBe(200);
       const c = await new Client(e2.app).login('owner@example.test', 'a long enough password');
       expect((await c.req('GET', '/api/auth/me')).json().user.role).toBe('admin');
     } finally {

@@ -27,8 +27,8 @@ viewer = read; administrators = all). Any route without a declaration is refused
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/auth/setup` | public | Whether the first administrator still has to be created |
-| POST | `/api/auth/setup` | public | Create the first administrator (needs the one-time setup token from the server) |
+| GET | `/api/auth/setup` | public | Whether the first administrator still has to be created, and whether this client needs the setup token |
+| POST | `/api/auth/setup` | public | Create the first administrator while no account exists (from the local network directly; from a public address only with the one-time setup token) |
 | POST | `/api/auth/login` | public | Sign in; sets an HttpOnly session cookie and returns the CSRF token |
 | POST | `/api/auth/logout` | user | Sign out (ends this session) |
 | GET | `/api/auth/me` | user | The signed-in user and the CSRF token for this session |

@@ -649,7 +649,8 @@ const fitRank = (f: FitResult) => (f.status === 'fits' ? 0 : 1) * 1e6 + Math.abs
 
 /**
  * The ENERGY STAR source as recommended for a Northeast Florida container home: every record of
- * the smaller datasets, and the heat-pump combinations a container home typically uses
+ * the smaller datasets (including room air conditioners, downlights, smart thermostats and the
+ * kitchen and laundry appliances, about 12,300 records on 2026-12-14), and the heat-pump combinations a container home typically uses
  * (single-zone mini-splits of 9,000 to 24,000 Btu/h). Specifications only; no prices.
  */
 export const ENERGY_STAR_PRESET = {
@@ -659,7 +660,7 @@ export const ENERGY_STAR_PRESET = {
   terms:
     'data.energystar.gov open data (US EPA; US government work, no account). The ENERGY STAR name and mark are not used to imply endorsement. Accepted by the administrator in Contain3r.',
   settings: {
-    datasets: ['heatPumps', 'waterHeaters', 'dehumidifiers', 'ventilatingFans', 'ceilingFans', 'stormWindows'],
+    datasets: ['heatPumps', 'waterHeaters', 'dehumidifiers', 'ventilatingFans', 'ceilingFans', 'stormWindows', 'roomAirConditioners', 'downlights', 'smartThermostats', 'refrigerators', 'dishwashers', 'clothesWashers', 'clothesDryers'],
     limit: 10000,
     where: { heatPumps: "product_type='HP - Mini or Multi Split' AND cooling_capacity_btu_h between 9000 and 24000 AND indoor_unit_model_number not like '%+%' AND indoor_unit_model_number not like '%,%' AND indoor_unit_model_number not like '%;%'" },
   },

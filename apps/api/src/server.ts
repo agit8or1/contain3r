@@ -99,7 +99,7 @@ async function main() {
     if ((await one<{ n: number }>(db, 'SELECT count(*)::int AS n FROM app_user'))!.n === 0) {
       const f = join(cfg.secretsDir, SETUP_TOKEN_FILE);
       if (!existsSync(f)) writeFileSync(f, token(24), { mode: 0o600 });
-      console.log(`No accounts yet. Create the first administrator in the app (Server → Set up) with the setup token in ${f}, or run: create-admin --email … --name …`);
+      console.log(`No accounts yet. Create the first administrator in the app (Set up server, top right) from this network; from a public address it needs the setup token in ${f}. Or run: create-admin --email … --name …`);
     }
     const version = apiVersion();
     const app = await buildApp({ db, config: cfg, vault, version, startedAt: new Date() });

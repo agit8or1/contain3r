@@ -70,6 +70,22 @@ export const SPEC_KEYS = {
   'solar-transmittance': { type: 'number', label: 'Solar transmittance' },
   'air-leakage-rating': { type: 'number', label: 'AERC air leakage rating (cfm/ft²)' },
   'climate-rating': { type: 'string', label: 'ENERGY STAR climate rating' },
+  // room air conditioners, lighting, thermostats, appliances (ENERGY STAR, 2026-12-14)
+  ceer: { type: 'number', label: 'Combined energy efficiency ratio (CEER)' },
+  'light-output-lumens': { type: 'number', label: 'Light output (lumens)' },
+  'input-power-w': { type: 'number', label: 'Input power (W)' },
+  'luminous-efficacy-lm-w': { type: 'number', label: 'Efficacy (lm/W)' },
+  'color-temperature': { type: 'string', label: 'Colour temperature (as published)' },
+  cri: { type: 'number', label: 'Colour rendering index (CRI)' },
+  'communication-method': { type: 'string', label: 'Communication method' },
+  'standby-power-w': { type: 'number', label: 'Network standby power (W)' },
+  capacity: { type: 'number', dimension: 'volume', label: 'Capacity (volume)' },
+  'place-settings': { type: 'number', label: 'Place settings' },
+  'water-use-gal-cycle': { type: 'number', label: 'Water use (gal/cycle)' },
+  'annual-water-gal': { type: 'number', label: 'Annual water use (gal/yr)' },
+  imef: { type: 'number', label: 'Integrated modified energy factor (IMEF)' },
+  iwf: { type: 'number', label: 'Integrated water factor (IWF)' },
+  cef: { type: 'number', label: 'Combined energy factor (CEF)' },
 } as const satisfies Record<string, SpecKeyDef>;
 
 export type SpecKey = keyof typeof SPEC_KEYS;

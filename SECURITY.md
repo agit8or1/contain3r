@@ -83,8 +83,14 @@ Controls in place, each covered by apps/api/test:
 - **Abuse limits.** An account locks for 15 minutes after 5 failed sign-ins. Sign-in is limited
   to 10 attempts per IP per minute, and all routes to 600 requests per IP per minute. Failed
   sign-ins are audited with a hashed address.
-- **First administrator.** Created only with a one-time setup token. The token is written to
-  the secrets directory and deleted after use. The CLI `create-admin` is the alternative.
+- **First administrator.** While no account exists, anyone who can reach the server from the
+  server itself or a private network (127/8, 10/8, 172.16/12, 192.168/16, link-local, IPv6
+  unique-local) can create the first administrator without a token. The client address is
+  taken from the connection, or from `X-Forwarded-For` only when the connection comes from the
+  local proxy, so the header cannot be forged from outside. From a public address the one-time
+  setup token in the secrets directory is still required. Setup closes once any account exists
+  (checked under a table lock), and the token is deleted after use. The CLI `create-admin` is
+  the alternative. **Create the administrator before exposing a new server to other networks.**
 - **Secrets.** Kept in `~/contain3r-data/secrets` (mode 700, files 600), outside the
   repository and the web directory.
   - Supplier credentials are AES-256-GCM encrypted, with the key file kept separately and the
