@@ -1,0 +1,196 @@
+/**
+ * Provider catalog for Settings → Data Sources & Integrations: one entry per real-world source,
+ * with what it offers, what it costs, where to register, how to configure it, its storage and
+ * attribution limits, and — honestly — how far Contain3r's implementation goes.
+ *
+ * implementation:
+ *   'working'               implemented and verified against the live source
+ *   'awaiting-credentials'  implemented against the provider's published API documentation and
+ *                           tested against recorded responses; needs the owner's account to go live
+ *   'reference-only'        no usable API; the source is linked so people can look things up and
+ *                           record what they find (e.g. an approval number) with its evidence
+ *   'not-implemented'       a connector is possible but does not exist yet (never shown as working)
+ *   'not-available'         the provider offers no API or data access to Contain3r's users
+ *
+ * Facts about third parties were checked against their official pages on `checkedOn`;
+ * see docs/design/PROVIDER-RESEARCH.md for sources.
+ */
+
+export type ProviderGroup = 'product-database' | 'retail' | 'manufacturer' | 'local' | 'pricing' | 'ai';
+export type Implementation = 'working' | 'awaiting-credentials' | 'reference-only' | 'not-implemented' | 'not-available';
+
+export interface CredentialField {
+  name: string;
+  label: string;
+  /** exactly where the value comes from */
+  whereToGet: string;
+  secret: boolean;
+  required: boolean;
+}
+
+export interface Provider {
+  key: string;
+  name: string;
+  group: ProviderGroup;
+  description: string;
+  productsSupported: string;
+  dataAvailable: string[];
+  prices: 'yes' | 'no' | 'account-pricing' | 'unconfirmed';
+  availability: 'yes' | 'no' | 'unconfirmed';
+  account: string;
+  cost: 'free' | 'paid' | 'free-tier' | 'contract' | 'unknown';
+  costDetail: string;
+  registrationUrl?: string;
+  docsUrl?: string;
+  termsUrl?: string;
+  steps: string[];
+  credentials: CredentialField[];
+  geographic: string;
+  storage: string;
+  attribution: string;
+  complexity: 'low' | 'medium' | 'high';
+  implementation: Implementation;
+  implementationNote: string;
+  /** registry adapter used when an integration is created for this provider */
+  adapter?: string;
+  /** supplier record created for it */
+  supplierKind?: 'retail' | 'distributor' | 'manufacturer' | 'dealer' | 'service' | 'data-source';
+  /** contributes results to universal search */
+  searchable: boolean;
+  paid: boolean;
+  /** default cost per request in millionths of a dollar (owner can change it) */
+  defaultCostMicro?: number;
+  troubleshooting: string[];
+  checkedOn: string;
+}
+
+import { RESEARCHED } from './providers-researched.js';
+
+const CHECKED = '2026-12-14';
+
+export const PROVIDERS: Provider[] = [
+  {
+    key: 'energystar',
+    name: 'ENERGY STAR certified products (US EPA)',
+    group: 'product-database',
+    description: 'The US EPA’s public directory of ENERGY STAR certified products, published as open data (Socrata). Contain3r reads heat pumps and mini-splits, water heaters, dehumidifiers, ventilating fans, ceiling fans and storm windows, with their certified ratings.',
+    productsSupported: 'Heat pumps and mini-splits, water heaters, dehumidifiers, ventilating and bath fans, ceiling fans, storm windows (more datasets can be added).',
+    dataAvailable: ['Brand and model numbers', 'Certified efficiency ratings (SEER2, EER2, HSPF2, UEF …)', 'Capacities', 'Certification dates'],
+    prices: 'no',
+    availability: 'no',
+    account: 'None. An optional free Socrata app token raises the request rate limit.',
+    cost: 'free',
+    costDetail: 'Free public data.',
+    registrationUrl: 'https://data.energystar.gov/profile/edit/developer_settings',
+    docsUrl: 'https://dev.socrata.com/docs/app-tokens.html',
+    termsUrl: 'https://www.energystar.gov/products/spec/energy_star_api_user_essentials_pd',
+    steps: [
+      'Nothing is required: choose “Connect”, accept the terms and the source is available to everyone.',
+      'Optional: for heavier use create a free account at data.energystar.gov, open “Developer settings” in your profile, create an app token and paste it into “Socrata app token”.',
+      'Choose “Sync now” to import the selected datasets into the local catalog, or search them live from Product search.',
+    ],
+    credentials: [{ name: 'appToken', label: 'Socrata app token (optional)', whereToGet: 'data.energystar.gov → sign in → your profile → Developer settings → Create new app token. Copy the “App Token” value (not the secret).', secret: true, required: false }],
+    geographic: 'United States (certification is national).',
+    storage: 'Open government data: may be stored and reused. Records keep their dataset, query and retrieval date.',
+    attribution: 'Cite “US EPA ENERGY STAR”. The ENERGY STAR mark itself is a registered mark and is not used by Contain3r.',
+    complexity: 'low',
+    implementation: 'working',
+    implementationNote: 'Live search (full-text across six datasets) and scheduled bulk import; verified against data.energystar.gov.',
+    adapter: 'energystar',
+    supplierKind: 'data-source',
+    searchable: true,
+    paid: false,
+    troubleshooting: ['HTTP 429: too many requests without an app token; add one or wait.', 'No results: the directory only lists certified products; try the brand or model number.'],
+    checkedOn: CHECKED,
+  },
+  {
+    key: 'searchapi-home-depot',
+    name: 'The Home Depot via SearchAPI.io',
+    group: 'pricing',
+    description: 'SearchAPI.io is a paid third-party service that retrieves The Home Depot’s public product listings (title, brand, model, SKU, price, unit, link, image, pickup and delivery) for a search and ZIP code. It is not an official Home Depot API: SearchAPI collects the listings from homedepot.com itself.',
+    productsSupported: 'Everything listed on homedepot.com.',
+    dataAvailable: ['Product title, brand, model number', 'Listing price for a ZIP code', 'Product link and image', 'Ratings'],
+    prices: 'yes',
+    availability: 'unconfirmed',
+    account: 'A SearchAPI.io account and API key. The owner must accept SearchAPI’s terms and decide whether using Home Depot listings this way suits their purpose.',
+    cost: 'paid',
+    costDetail: 'Plans checked 2026-12-14: Developer $40/month for 10,000 searches (≈ $0.004 each), Production $100/month for 35,000, BigData $250/month. Contain3r keeps this provider off until a monthly budget and the cost per request are set.',
+    registrationUrl: 'https://www.searchapi.io/pricing',
+    docsUrl: 'https://www.searchapi.io/docs/home-depot-search-api',
+    termsUrl: 'https://www.searchapi.io/legal/terms',
+    steps: [
+      'Create an account at searchapi.io and choose a plan (Contain3r never does this for you). Read its terms: the service may not be offered to third parties.',
+      'Copy your API key from the SearchAPI dashboard.',
+      'Here: “Connect”, accept the terms, paste the key into “SearchAPI API key” and save.',
+      'Under limits, set the cost per request from your plan, a monthly budget and request limits; turn off free-data-only mode only if you accept paid requests.',
+      'Use “Test connection” (one paid request) and then enable it; decide who may use it under “Access” (only administrators by default).',
+    ],
+    credentials: [{ name: 'apiKey', label: 'SearchAPI API key', whereToGet: 'searchapi.io → sign in → dashboard → API key.', secret: true, required: true }],
+    geographic: 'United States (Home Depot stores; prices vary by ZIP).',
+    storage: 'SearchAPI’s terms forbid reselling, redistributing or offering its service to third parties without written consent, and require an appropriate licence for third-party content; Home Depot’s site terms also apply to the listings. Contain3r therefore keeps it private to the administrator by default (never public), caches results for 24 hours to avoid repeat charges, and saves a listing only when a person chooses to.',
+    attribution: 'Prices are labelled as third-party listing prices with their date and ZIP; they are not quotes.',
+    complexity: 'low',
+    implementation: 'awaiting-credentials',
+    implementationNote: 'Connector implemented and tested against recorded responses; needs the owner’s API key and budget for a live test.',
+    adapter: 'searchapi-home-depot',
+    supplierKind: 'data-source',
+    searchable: true,
+    paid: true,
+    defaultCostMicro: 0,
+    troubleshooting: ['“The API key was refused”: copy the key again from the dashboard.', '“Rate limit or plan quota reached”: your SearchAPI plan is used up for the period.', '“Free-data-only mode is on”: turn it off under API usage and expenses (it permits paid requests).'],
+    checkedOn: CHECKED,
+  },
+  {
+    key: 'url-import',
+    name: 'Manufacturer and supplier product pages (URL import)',
+    group: 'manufacturer',
+    description: 'Paste the address of a manufacturer’s or supplier’s product page. Contain3r fetches that one page (robots.txt honoured, private networks blocked), reads the structured product data the site publishes (schema.org) and shows it for review; nothing is saved until you confirm. Linked PDFs (data sheets, installation guides, warranties) are kept as links.',
+    productsSupported: 'Any product page that publishes schema.org Product data; others give a title and image to complete by hand.',
+    dataAvailable: ['Name, brand, manufacturer', 'Model, MPN, SKU, GTIN', 'Specifications and dimensions where published', 'Price and currency where published', 'Images, data sheets, installation and warranty documents (links)'],
+    prices: 'yes',
+    availability: 'no',
+    account: 'None.',
+    cost: 'free',
+    costDetail: 'Free. One request per import.',
+    steps: ['Open Import center → Product URL import.', 'Paste the product page address and choose “Fetch”.', 'Check every field against the page, choose a category, and confirm the price only if it applies to you.', 'Save to the catalog.'],
+    credentials: [],
+    geographic: 'Any.',
+    storage: 'Only the facts you confirm are stored, with the page address, retrieval time and content hash as evidence; images and documents stay links to the source.',
+    attribution: 'Each record cites the page it came from.',
+    complexity: 'low',
+    implementation: 'working',
+    implementationNote: 'Working for signed-in users; SSRF protection and robots.txt are enforced on the server.',
+    searchable: false,
+    paid: false,
+    troubleshooting: ['“robots.txt does not allow…”: the site asks automated tools not to read that page; copy the details by hand.', '“resolves to a private address”: only public internet pages can be imported.', 'No price found: many sites do not publish prices in machine-readable form; enter it from a quote instead.'],
+    checkedOn: CHECKED,
+  },
+  {
+    key: 'local-quotes-price-files',
+    name: 'Local suppliers: quotes and price files',
+    group: 'local',
+    description: 'Your local suppliers’ written quotes and price lists. Record a quote (reference and valid-until date required) on a product, or import a supplier’s CSV price file matched by SKU. Managed under Server → Suppliers.',
+    productsSupported: 'Anything your suppliers quote.',
+    dataAvailable: ['Quoted prices with validity', 'Price lists by SKU', 'Pack sizes and order increments'],
+    prices: 'account-pricing',
+    availability: 'no',
+    account: 'Your own supplier relationships.',
+    cost: 'free',
+    costDetail: 'Free.',
+    steps: ['Server → Suppliers → add the supplier and its locations.', 'Link products to the supplier’s SKUs, then record quotes or import its price file.'],
+    credentials: [],
+    geographic: 'Wherever your suppliers deliver.',
+    storage: 'Kept on this server only; quotes and contractor prices are visible to signed-in users of this instance, never to anonymous visitors.',
+    attribution: 'Each price cites its quote or file.',
+    complexity: 'low',
+    implementation: 'working',
+    implementationNote: 'Working; reusable column mappings for recurring spreadsheets and remote feeds are in development.',
+    searchable: false,
+    paid: false,
+    troubleshooting: ['A quote needs its reference and a valid-until date.', 'Price-file rows match existing offers by supplier SKU; link products first.'],
+    checkedOn: CHECKED,
+  },
+];
+PROVIDERS.push(...RESEARCHED);
+
+export const providerByKey = (k: string) => PROVIDERS.find((p) => p.key === k);

@@ -95,6 +95,17 @@ describe('development status', () => {
       'Security',
       'Testing and quality assurance',
       'Installation and administration',
+      'Data sources and product discovery',
+      'Provider management',
+      'Credential security',
+      'Provider permissions',
+      'API usage monitoring and spending limits',
+      'Document generation',
+      'PDF exports',
+      'DOCX exports',
+      'Excel exports',
+      'Furniture and fixture library',
+      'Real product 3D models',
     ]);
     expect(info.status.release.total).toBeGreaterThan(0);
     expect(info.status.overall.testedPercent).toBeLessThanOrEqual(info.status.overall.percent);

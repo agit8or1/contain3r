@@ -90,6 +90,8 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
             }, 'Ctrl+O', 'menu-projects')}
             {item('Duplicate design', 'copy', () => void ed.duplicateProject(), undefined, 'menu-duplicate')}
             {item('Server, suppliers and catalog…', 'folder', () => ed.setUi({ modal: 'server' }), undefined, 'menu-server')}
+            {item('Product search…', 'folder', () => ed.setUi({ modal: 'product-search' }), undefined, 'menu-product-search')}
+            {item('Data sources & integrations…', 'folder', () => ed.setUi({ modal: 'data-sources' }), undefined, 'menu-data-sources')}
             <hr />
             {item('Open file (Contain3r or classic)…', 'upload', () => fileRef.current?.click(), undefined, 'menu-open-file')}
             {item('Save to file', 'save', () => saveFile(ed), 'Ctrl+S', 'menu-save-file')}

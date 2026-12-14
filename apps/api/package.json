@@ -1,6 +1,6 @@
 {
   "name": "@contain3r/api",
-  "version": "0.9.0-dev",
+  "version": "0.10.0-dev",
   "private": true,
   "description": "Contain3r backend: API, migrations, jobs and backups (ADR 0018, 0021)",
   "license": "MIT",

@@ -91,7 +91,7 @@ test('first start: the administrator is created with the setup token and signed 
   await page.keyboard.press('Escape');
   await page.click('#app-version');
   await expect(page.locator('#about-backend')).toContainText('(ok)');
-  await expect(page.locator('#about-schema')).toContainText('migration 2');
+  await expect(page.locator('#about-schema')).toContainText('migration 3');
 });
 
 async function signIn(page: Page) {
@@ -363,4 +363,77 @@ test('administrator status: resources, warnings and a restore-tested backup', as
     await page.getByRole('button', { name: 'Refresh' }).click();
     await expect(page.locator('#backup-list')).toContainText('passed', { timeout: 2000 });
   }).toPass({ timeout: 30_000 });
+});
+
+test('data sources: wizard, overview, provider screens with honest status, write-only keys, paid provider kept off, URL import refusal, product search', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await page.keyboard.press('Escape');
+  await page.click('#btn-file-menu');
+  await page.click('#menu-data-sources');
+  const ds = page.locator('#data-sources-modal');
+  // first visit: the setup wizard with the development default location; configure later
+  await expect(ds.locator('#ds-wizard')).toBeVisible();
+  await expect(ds.locator('#wiz-zip')).toHaveValue('32246');
+  await ds.locator('#wiz-later').click();
+  await expect(ds.locator('#ds-wizard')).toHaveCount(0);
+  // overview dashboard
+  for (const id of ['#ds-total', '#ds-priced', '#ds-missing', '#ds-stale', '#ds-connected', '#ds-failed', '#ds-last', '#ds-requests', '#ds-expenses']) await expect(ds.locator(id)).toBeVisible();
+  await expect(ds.locator('#ds-provider-summary')).toContainText('Free-data-only mode is ON');
+  await expect(ds.locator('#ds-zip')).toHaveValue('32246');
+  // product databases: ENERGY STAR is working and connects after accepting its terms (no request made)
+  await ds.locator('#ds-tab-product-database').click();
+  await expect(ds.locator('tr[data-provider="nfrc-cpd"]')).toContainText('Reference only');
+  await ds.locator('#ds-open-energystar').click();
+  await expect(ds.locator('#ds-impl')).toHaveText('Working');
+  await expect(ds.locator('#ds-steps')).toContainText('Developer settings');
+  await expect(ds.locator('#ds-connect-btn')).toBeDisabled();
+  await ds.locator('#ds-accept-terms').check();
+  await ds.locator('#ds-connect-btn').click();
+  await expect(ds.locator('#ds-state')).toContainText('Enabled');
+  await expect(ds.locator('#ds-state')).toContainText('public-free');
+  // retail: Lowe's is not presented as working
+  await ds.locator('#ds-tab-retail').click();
+  await expect(ds.locator('tr[data-provider="lowes-developer-hub"]')).toContainText('No access available');
+  await ds.locator('#ds-open-lowes-developer-hub').click();
+  await expect(ds.locator('#ds-connect-btn')).toHaveCount(0);
+  await expect(ds.locator('#ds-provider input[type=password]')).toHaveCount(0);
+  // pricing: SearchAPI is built but stays off; its key is write-only
+  await ds.locator('#ds-tab-pricing').click();
+  await ds.locator('#ds-open-searchapi-home-depot').click();
+  await expect(ds.locator('#ds-impl')).toHaveText('Built, awaiting credentials');
+  await ds.locator('#ds-accept-terms').check();
+  await ds.locator('#ds-connect-btn').click();
+  await expect(ds.locator('#ds-state')).toContainText('Disabled');
+  await expect(ds.locator('#ds-state')).toContainText('private-admin');
+  await expect(ds.locator('#ds-access-class option[value="public-free"]')).toBeDisabled();
+  await ds.locator('#cred-apiKey').fill('synthetic-e2e-key-value'); // gitleaks:allow synthetic test value
+  await ds.locator('#ds-cred-save').click();
+  await expect(ds.locator('label[for="cred-apiKey"]')).toContainText('saved');
+  await expect(ds.locator('#cred-apiKey')).toHaveValue('');
+  const list = await call(page, 'GET', 'datasources/providers');
+  expect(JSON.stringify(list)).not.toContain('synthetic-e2e-key-value');
+  // the test does not spend: free-data-only refuses before any request
+  await ds.locator('#ds-test').click();
+  await expect(ds.locator('#ds-provider [role=alert]')).toContainText(/Free-data-only|budget|disabled/);
+  // usage: free-data-only on; emergency stop works
+  await ds.locator('#ds-tab-usage').click();
+  await expect(ds.locator('#ds-free-only')).toBeChecked();
+  await ds.locator('#ds-disable-paid').click();
+  await expect(ds.locator('#ds-usage-tab')).toContainText('All paid services disabled');
+  // import center: private addresses are refused
+  await ds.locator('#ds-tab-import').click();
+  await ds.locator('#url-import-url').fill('http://127.0.0.1:8790/api/health');
+  await ds.locator('#url-import-fetch').click();
+  await expect(ds.locator('#url-import [role=alert]')).toContainText(/private|loopback|Port/);
+  await page.keyboard.press('Escape');
+  // product search: every source reports its own outcome; the paid provider is not used
+  await page.click('#btn-file-menu');
+  await page.click('#menu-product-search');
+  const ps = page.locator('#product-search-modal');
+  await ps.locator('#ps-q').fill('Synthetic window');
+  await ps.locator('#ps-go').click();
+  await expect(ps.locator('#ps-sources')).toContainText('Local catalog', { timeout: 30_000 }); // includes a live ENERGY STAR request
+  await expect(ps.locator('#ps-sources')).toContainText('SearchAPI.io: skipped — Disabled'); // shown to administrators only; members never see it (datasources.test.ts)
+  await expect(ps.locator('#ps-results tr[data-source="local"]').first()).toBeVisible();
 });

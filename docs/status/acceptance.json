@@ -590,6 +590,40 @@
           "text": "Cabinet runs and countertop layout",
           "source": "Master directive 2026-12-14 §12/§15",
           "status": "open"
+        },
+        {
+          "id": "int-90",
+          "text": "Interior 2D editor: room types, wall assemblies, net usable areas after insulation and finishes, guides, grouping, copy/paste",
+          "source": "Docs/interior/access directive 2026-12-14 §9",
+          "status": "open"
+        },
+        {
+          "id": "int-91",
+          "text": "3D interior editing: first-person walkthrough, cutaways, section planes, direct manipulation with snapping and clearance warnings",
+          "source": "Docs/interior/access directive 2026-12-14 §10",
+          "status": "open"
+        },
+        {
+          "id": "int-92",
+          "text": "Material and finish library with realistic rendering modes and image export",
+          "source": "Docs/interior/access directive 2026-12-14 §13",
+          "status": "open"
+        },
+        {
+          "id": "int-93",
+          "text": "Clearance and design checks classified (geometric, manufacturer, recommendation, jurisdiction, engineering) and navigable in 2D and 3D",
+          "source": "Docs/interior/access directive 2026-12-14 §14",
+          "status": "open"
+        },
+        {
+          "id": "int-94",
+          "text": "Interior changes update takeoff and cost, furnishings in an optional separate budget",
+          "source": "Docs/interior/access directive 2026-12-14 §15",
+          "status": "partial",
+          "note": "Walls and furniture feed the takeoff; kitchens and bathrooms as assemblies, and a separate furnishing budget, are not built.",
+          "evidence": [
+            "packages/engine/test/takeoff-v2.settings.test.ts"
+          ]
         }
       ]
     },
@@ -1528,6 +1562,389 @@
             "apps/api/test/ops.test.ts"
           ],
           "note": "Backup restore is tested; upgrade and rollback are documented but not tested on a clean system."
+        }
+      ]
+    },
+    {
+      "id": "datasources",
+      "name": "Data sources and product discovery",
+      "criteria": [
+        {
+          "id": "ds-1",
+          "text": "Settings → Data Sources & Integrations with the ten tabs and the overview dashboard (products, verified specs, current/missing/stale prices, connections, failures, last update, schedules, usage, expenses)",
+          "source": "Data sources directive 2026-12-14 §1",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/datasources.test.ts",
+            "tests/e2e/server.spec.ts",
+            "apps/web/src/ui/DataSources.tsx"
+          ]
+        },
+        {
+          "id": "ds-2",
+          "text": "First-run wizard (location default Jacksonville 32246, units, currency, tax, stores, free sources, paid/AI optional; configure now or later; test connection)",
+          "source": "Data sources directive 2026-12-14 §2",
+          "status": "met",
+          "evidence": [
+            "tests/e2e/server.spec.ts"
+          ]
+        },
+        {
+          "id": "ds-3",
+          "text": "Per-provider screens: offering, cost, registration/docs/terms links checked against official pages, step-by-step setup, only applicable credential fields, test, enable, sync, schedule, troubleshooting",
+          "source": "Data sources directive 2026-12-14 §3",
+          "status": "met",
+          "evidence": [
+            "tests/e2e/server.spec.ts",
+            "docs/design/PROVIDER-RESEARCH.md"
+          ]
+        },
+        {
+          "id": "ds-4",
+          "text": "Free sources: ENERGY STAR live search and import working; NFRC, Florida approvals, Miami-Dade NOA documented as reference-only; DOE CCMS and barcode import still to build",
+          "source": "Data sources directive 2026-12-14 §4",
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/datasources.test.ts"
+          ],
+          "note": "DOE CCMS CSV import, barcode (UPCitemdb) lookup and more ENERGY STAR datasets (insulation, lighting, thermostats) are not built yet."
+        },
+        {
+          "id": "ds-5",
+          "text": "Retail connectors where authorised: SearchAPI Home Depot built (awaiting credentials); Lowe’s, Home Depot official, Ferguson, HD Supply, Grainger, Fastenal, Builders FirstSource, Alibaba and Amazon Business researched and labelled honestly; no connector shown as working without one",
+          "source": "Data sources directive 2026-12-14 §5",
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/product-page.test.ts",
+            "docs/design/PROVIDER-RESEARCH.md"
+          ],
+          "note": "Only SearchAPI Home Depot has a connector, and it has not been tested live (no credentials). The others offer no API to this kind of application, or only after partner approval."
+        },
+        {
+          "id": "ds-6",
+          "text": "Universal product search across the local catalog and enabled providers with source outcomes, filters, sorting, comparison and save to catalog",
+          "source": "Data sources directive 2026-12-14 §6",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/datasources.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
+        },
+        {
+          "id": "ds-7",
+          "text": "Automatic material matching from takeoff quantities (coverage, waste, purchase quantities, supplier comparison, approval before substitution)",
+          "source": "Data sources directive 2026-12-14 §7",
+          "status": "open"
+        },
+        {
+          "id": "ds-8",
+          "text": "Administrator-defined price source priority, every price showing origin, confidence, location, unit and date (priority stored; applying it in estimates still to do)",
+          "source": "Data sources directive 2026-12-14 §8",
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/datasources.test.ts"
+          ],
+          "note": "The order is stored and validated; estimates and comparisons do not yet choose prices by it."
+        },
+        {
+          "id": "ds-9",
+          "text": "Product URL import with SSRF protection, robots.txt, review before saving and assisted manual entry",
+          "source": "Data sources directive 2026-12-14 §9",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/safe-fetch.test.ts",
+            "apps/api/test/product-page.test.ts",
+            "apps/api/test/datasources.test.ts"
+          ]
+        },
+        {
+          "id": "ds-10",
+          "text": "Local supplier management with contacts, service area, delivery, minimums, discounts, tax, lead times, accounts, reusable import mappings and scheduled feeds",
+          "source": "Data sources directive 2026-12-14 §10",
+          "status": "partial",
+          "note": "Suppliers, locations, quotes and price files exist; contacts, service areas, delivery charges, minimums, discounts, lead times, saved import mappings and remote feeds do not.",
+          "evidence": [
+            "apps/api/test/suppliers.test.ts"
+          ]
+        },
+        {
+          "id": "ds-11",
+          "text": "AI-assisted extraction with OpenAI, Anthropic, Ollama and local endpoints, never inventing prices or specifications",
+          "source": "Data sources directive 2026-12-14 §11",
+          "status": "open"
+        },
+        {
+          "id": "ds-12",
+          "text": "Pricing update controls with progress, cancel and change summary",
+          "source": "Data sources directive 2026-12-14 §12",
+          "status": "open"
+        },
+        {
+          "id": "ds-13",
+          "text": "Acceptance report per supplier (implementation, live test, credentials, registration, cost, products, prices, blockers)",
+          "source": "Data sources directive 2026-12-14 §15",
+          "status": "partial",
+          "evidence": [
+            "docs/design/PROVIDER-RESEARCH.md"
+          ],
+          "note": "Research and status are shown per provider; live product and price counts per supplier are not yet reported."
+        }
+      ]
+    },
+    {
+      "id": "provider-mgmt",
+      "name": "Provider management",
+      "criteria": [
+        {
+          "id": "pm-1",
+          "text": "Web-based provider configuration: connect with terms, write-only credentials, test, enable/disable, replace and remove credentials, schedules, audit",
+          "source": "Docs/interior/access directive 2026-12-14 §16",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/datasources.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
+        },
+        {
+          "id": "pm-2",
+          "text": "OAuth, client id/secret, account, branch and endpoint fields for providers that need them",
+          "source": "Docs/interior/access directive 2026-12-14 §16",
+          "status": "partial",
+          "note": "API key and secret fields exist for the generic partner adapter; OAuth flows and per-provider endpoint fields are not built.",
+          "evidence": [
+            "apps/api/src/suppliers/registry.ts"
+          ]
+        },
+        {
+          "id": "pm-3",
+          "text": "Personal (bring-your-own-key) integrations with a visible credential-source indicator and no fallback to administrator credentials",
+          "source": "Docs/interior/access directive 2026-12-14 §19",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "credentials",
+      "name": "Credential security",
+      "criteria": [
+        {
+          "id": "cred-1",
+          "text": "AES-256-GCM authenticated encryption bound to the row; key file outside the database and Git; never returned, logged or audited in plain text",
+          "source": "Docs/interior/access directive 2026-12-14 §20",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/suppliers.test.ts",
+            "apps/api/test/datasources.test.ts"
+          ]
+        },
+        {
+          "id": "cred-2",
+          "text": "Key rotation and encrypted backup recovery of credentials",
+          "source": "Docs/interior/access directive 2026-12-14 §20",
+          "status": "open"
+        },
+        {
+          "id": "cred-3",
+          "text": "Re-authentication for sensitive changes; HTTPS required for remote credential entry",
+          "source": "Docs/interior/access directive 2026-12-14 §20",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "provider-access",
+      "name": "Provider permissions",
+      "criteria": [
+        {
+          "id": "pa-1",
+          "text": "Access classes (public free, free account, private administrator, personal, organisation) enforced on the server; paid providers private by default",
+          "source": "Docs/interior/access directive 2026-12-14 §17",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/datasources.test.ts"
+          ]
+        },
+        {
+          "id": "pa-2",
+          "text": "Granular permissions granted by user, role or all signed-in users; anonymous visitors never reach private providers, cached results or local negotiated prices",
+          "source": "Docs/interior/access directive 2026-12-14 §18",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/datasources.test.ts"
+          ]
+        },
+        {
+          "id": "pa-3",
+          "text": "Additional roles (designer, contractor, project manager, organisation admin, custom), groups, organisations and project-level grants",
+          "source": "Docs/interior/access directive 2026-12-14 §18",
+          "status": "open"
+        },
+        {
+          "id": "pa-4",
+          "text": "Restricted prices never leak through reports, exports, comparisons, totals or price history",
+          "source": "Docs/interior/access directive 2026-12-14 §18",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "api-usage",
+      "name": "API usage monitoring and spending limits",
+      "criteria": [
+        {
+          "id": "au-1",
+          "text": "Free-data-only mode by default; paid providers need a budget and cost per request; global, provider, daily and monthly limits with hard cut-off and an emergency stop",
+          "source": "Docs/interior/access directive 2026-12-14 §21",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/datasources.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
+        },
+        {
+          "id": "au-2",
+          "text": "Limits atomic across concurrent requests (expected cost reserved under a lock); no automatic retries; caching and de-duplication",
+          "source": "Docs/interior/access directive 2026-12-14 §21",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/datasources.test.ts"
+          ]
+        },
+        {
+          "id": "au-3",
+          "text": "Usage dashboard: today, month, per provider, estimated expenses, failed and blocked requests",
+          "source": "Docs/interior/access directive 2026-12-14 §21",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/datasources.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
+        },
+        {
+          "id": "au-4",
+          "text": "Per-user and per-organisation spending limits, concurrency limits, warnings at a threshold, historical charts",
+          "source": "Docs/interior/access directive 2026-12-14 §21",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "documents",
+      "name": "Document generation",
+      "criteria": [
+        {
+          "id": "doc-1",
+          "text": "Reports and Documentation workspace with report builder, templates, preview and revision history from consistent snapshots",
+          "source": "Docs/interior/access directive 2026-12-14 §1, §7",
+          "status": "open"
+        },
+        {
+          "id": "doc-2",
+          "text": "Complete project report (cover, contents with bookmarks, summary, drawings with title blocks and sheet sizes)",
+          "source": "Docs/interior/access directive 2026-12-14 §2",
+          "status": "open"
+        },
+        {
+          "id": "doc-3",
+          "text": "Bill of materials with grouping, subtotals and missing quantities and prices listed separately",
+          "source": "Docs/interior/access directive 2026-12-14 §3",
+          "status": "partial",
+          "note": "The takeoff lists quantities with gaps and allowances; the full BOM document with grouping, prices and product sheets is not built.",
+          "evidence": [
+            "packages/engine/test/takeoff-v2.settings.test.ts"
+          ]
+        },
+        {
+          "id": "doc-4",
+          "text": "Procurement documents (per-supplier lists, POs, RFQs without prices, QR codes) never sent without approval",
+          "source": "Docs/interior/access directive 2026-12-14 §4",
+          "status": "open"
+        },
+        {
+          "id": "doc-5",
+          "text": "Financial reports with charts and scenario comparison; installation and maintenance binder",
+          "source": "Docs/interior/access directive 2026-12-14 §5, §6",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "pdf",
+      "name": "PDF exports",
+      "criteria": [
+        {
+          "id": "pdf-1",
+          "text": "Plan sheets as vector PDF with title block (existing export)",
+          "source": "Docs/interior/access directive 2026-12-14 §1",
+          "status": "partial",
+          "note": "Plan sheet PDF export exists; reports are not yet in PDF.",
+          "evidence": [
+            "tests/e2e/features.spec.ts"
+          ]
+        },
+        {
+          "id": "pdf-2",
+          "text": "Multi-page professional report PDF with bookmarks and page numbers",
+          "source": "Docs/interior/access directive 2026-12-14 §2",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "docx",
+      "name": "DOCX exports",
+      "criteria": [
+        {
+          "id": "docx-1",
+          "text": "Editable DOCX reports with real text and tables",
+          "source": "Docs/interior/access directive 2026-12-14 §1",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "xlsx",
+      "name": "Excel exports",
+      "criteria": [
+        {
+          "id": "xlsx-1",
+          "text": "XLSX bill of materials and cost workbooks; CSV exports",
+          "source": "Docs/interior/access directive 2026-12-14 §1",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "furniture",
+      "name": "Furniture and fixture library",
+      "criteria": [
+        {
+          "id": "fur-1",
+          "text": "Dimensioned generic planning objects in categories (existing furniture set)",
+          "source": "Docs/interior/access directive 2026-12-14 §11",
+          "status": "partial",
+          "note": "About 40 generic furniture items from the original tool, dimensioned; categories and kitchen/bath/utility coverage are incomplete.",
+          "evidence": [
+            "packages/engine/test/takeoff-v2.settings.test.ts"
+          ]
+        },
+        {
+          "id": "fur-2",
+          "text": "Complete categorised library (living, bedroom, kitchen, bath, utility, other, custom), generic objects replaceable by catalog products",
+          "source": "Docs/interior/access directive 2026-12-14 §11",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "models",
+      "name": "Real product 3D models",
+      "criteria": [
+        {
+          "id": "mod-1",
+          "text": "Import GLB/glTF/OBJ/IFC models keeping dimensions, orientation, mounting points and product identity; simplified stand-ins labelled as such",
+          "source": "Docs/interior/access directive 2026-12-14 §12",
+          "status": "open"
         }
       ]
     }

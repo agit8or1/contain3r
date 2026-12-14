@@ -34,6 +34,27 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | GET | `/api/auth/me` | user | The signed-in user and the CSRF token for this session |
 | POST | `/api/auth/password` | user | Change your password (ends your other sessions) |
 
+## catalog
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | `/api/catalog/save-external` | user | Save a reviewed external product record (search result or URL import) to the local catalog |
+| POST | `/api/catalog/import-url/save` | user | Save a reviewed product-page draft: the product (source: the page, retrieval time, content hash) and, only if the user confirms it, the page price as a user-recorded price with its evidence |
+| POST | `/api/catalog/import-url` | user | Fetch one product page the user names (SSRF-protected, robots.txt honoured) and return a draft of what it publishes, for review; nothing is saved |
+
+## datasources
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/datasources/overview` | admin | Dashboard: products, verified specifications, current/missing/stale prices, connections, failures, schedules, usage and expenses |
+| GET | `/api/datasources/settings` | user | Location, units, currency, tax, pricing priorities, free-data-only mode and budgets |
+| PUT | `/api/datasources/settings` | admin | Save data-source settings (validated; every price source kept exactly once in the priority order) |
+| GET | `/api/datasources/providers` | admin | Provider catalog with each provider’s integration, limits, usage, last test and last sync (never credential values) |
+| POST | `/api/datasources/providers/:key/connect` | admin | Create (or re-use) the integration for a provider and record acceptance of its terms; paid providers start disabled with no budget |
+| POST | `/api/datasources/disable-paid` | admin | Emergency stop: disable every paid integration and switch free-data-only mode on |
+| GET | `/api/datasources/usage` | admin | Requests and estimated expenses per provider, today and this month, with limits |
+| GET | `/api/datasources/history` | admin | Synchronisation runs and recent provider requests (newest first) |
+
 ## health
 
 | Method | Path | Access | Purpose |
@@ -50,6 +71,10 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | POST | `/api/integrations/:iid/sync` | admin | Queue a sync now |
 | GET | `/api/integrations/:iid/runs` | user | Sync history of an integration |
 | POST | `/api/integrations/presets/energystar` | admin | Add (or update) the US EPA ENERGY STAR open-data source with the recommended datasets, record the administrator’s acceptance of its terms, and queue an import |
+| PUT | `/api/integrations/:iid/limits` | admin | Request limits, monthly budget, cost per request, categories and refresh interval of an integration |
+| POST | `/api/integrations/:iid/test` | admin | Test the connection with one request (counted against the limits; paid providers need free-data-only mode off and a budget) |
+| PUT | `/api/integrations/:iid/access` | admin | Set who may use an integration: its access class and explicit grants (user, role or all signed-in users) |
+| GET | `/api/integrations/:iid/my-permissions` | user | What the signed-in user may do with an integration |
 
 ## offers
 
@@ -84,6 +109,12 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | GET | `/api/projects/:id/members` | project: read | Project members and roles |
 | PUT | `/api/projects/:id/members` | project: manage | Add a member or change a role (by email) |
 | DELETE | `/api/projects/:id/members/:userId` | project: manage | Remove a member |
+
+## search
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/search` | public | Search the local catalog and every enabled external source at once; each source reports its own outcome |
 
 ## suppliers
 

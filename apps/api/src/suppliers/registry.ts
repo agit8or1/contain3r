@@ -193,4 +193,18 @@ export const ADAPTERS: Adapter[] = [
   },
 ];
 
+// Search-only connectors: they answer universal search (and connection tests) through
+// routes/datasources.ts; a scheduled bulk sync of a whole retail catalog is not offered.
+ADAPTERS.push({
+  key: 'searchapi-home-depot',
+  name: 'SearchAPI.io: The Home Depot engine',
+  description: 'Paid third-party search service returning Home Depot listings (title, brand, model, price, link) for a query and ZIP code. Used for universal product search; results are saved only when a person chooses to.',
+  access: 'partner-api',
+  capabilities: ['products', 'prices', 'availability'],
+  credentialFields: [{ name: 'apiKey', label: 'SearchAPI API key', secret: true, required: true }],
+  settingFields: [],
+  requirements: 'A SearchAPI.io account and API key; the owner accepts SearchAPI’s terms and sets a monthly budget.',
+  schedulable: false,
+});
+
 export const adapterByKey = (k: string) => ADAPTERS.find((a) => a.key === k);

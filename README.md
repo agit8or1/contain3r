@@ -81,14 +81,17 @@ Status legend: **Available** (built and tested) · **In development** (partly bu
 | Engineering items | Wall-removal beams, opening frames, foundations and roof framing are flagged as preliminary placeholders with a checklist item | **Needs professional review** |
 | Product catalog | Products with GTIN validation, per-claim sources and verification levels; genuine ENERGY STAR certification records; CSV import; search and comparison | **Available** |
 | Supplier pricing | Manual quotes and price files with source, date and ZIP; delivered-cost comparison; credentials encrypted on the server | **Available** |
-| Supplier connectors | Lowe's Developer API, Home Depot (official programmes and an optional SearchAPI connector), distributors | **Needs an external account** · in development |
+| Data sources & integrations | Administrator workspace: dashboard, setup wizard, a screen per provider with verified registration and documentation links, write-only encrypted keys, access classes (public, signed-in, private, granted), free-data-only mode, budgets and limits enforced atomically, usage and expenses | **Available** |
+| Product search and URL import | Search the local catalog and enabled sources at once (live ENERGY STAR data works without an account); import a product page with SSRF protection and review | **Available** |
+| Supplier connectors | SearchAPI (Home Depot listings) built and awaiting the owner's key; Lowe's, Home Depot, Ferguson, Grainger, Amazon Business and others researched: most offer no API to this kind of application or need partner approval | **Needs an external account** |
 | Procurement | Purchase quantities with package rounding and minimums; shopping lists, exports and order tracking | **In development** |
 | Estimating | Cost categories, coverage, scenarios, actuals and variance | **Planned** |
 | MEP | Electrical, plumbing and HVAC layout and quantities | **Planned** (plumbing fixtures counted today) |
 | Code screening | Florida, Jacksonville and Duval County preliminary screening with sources and editions | **Planned** |
 | Scheduling | Construction phases, dependencies, Gantt chart, lead times | **Planned** |
-| Exports | Vector plan sheets to scale (SVG, PDF), PNG, takeoff CSV | **Available** · Excel and full PDF reports **planned** |
+| Exports | Vector plan sheets to scale (SVG, PDF), PNG, takeoff CSV | **Available** · full PDF, editable DOCX and Excel reports **planned** |
 | Server | Multi-user projects with roles, revisions and restore, verified backups, audit trail, PostgreSQL | **Available** |
+| Interior design studio | Room-by-room interior design in 2D and 3D, first-person editing, furniture and fixture library, real product models, clearance checks | **In development** (interior walls, rooms and furniture available) |
 | Optional AI | Product identification and document extraction with evidence and human review; everything works without it | **Planned** |
 
 The editor also runs without the server, entirely in the browser, with projects stored

@@ -3,11 +3,11 @@
  * sync_run (status, counts, errors) and an import batch (append-only provenance).
  */
 import { sha256 } from '../secrets.js';
-import { all, one, tx, type Db } from '../db.js';
+import { all, one, tx, type Db, type Queryable } from '../db.js';
 import { newId, type CredentialVault } from '../secrets.js';
 import { adapterByKey, type SyncOutcome } from './registry.js';
 
-export async function loadCredentials(db: Db, vault: CredentialVault, integrationId: string): Promise<Record<string, string>> {
+export async function loadCredentials(db: Queryable, vault: CredentialVault, integrationId: string): Promise<Record<string, string>> {
   const rows = await all<{ name: string; ciphertext: Buffer; iv: Buffer; tag: Buffer; key_id: string }>(db, 'SELECT name, ciphertext, iv, tag, key_id FROM integration_credential WHERE integration_id = $1', [integrationId]);
   return Object.fromEntries(rows.map((r) => [r.name, vault.open({ ciphertext: r.ciphertext, iv: r.iv, tag: r.tag, keyId: r.key_id }, `${integrationId}:${r.name}`)]));
 }

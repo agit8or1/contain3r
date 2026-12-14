@@ -69,7 +69,7 @@ export function toObservation(r: Record<string, any>): PriceObservation { // esl
   };
 }
 
-async function insertObservation(q: Queryable, o: PriceObservation, extra: { importBatchId?: string; delivery?: unknown } = {}) {
+export async function insertObservation(q: Queryable, o: PriceObservation, extra: { importBatchId?: string; delivery?: unknown } = {}) {
   await q.query(
     `INSERT INTO price_observation(id, offer_id, basis, pack_price_cents, breaks, zip, location_id, observed_at, expires_at, source, integration_id, import_batch_id, document_id, availability, delivery, entered_by, synthetic)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,

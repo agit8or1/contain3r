@@ -2,7 +2,49 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [Unreleased]
+## [0.10.0-dev] — 2026-12-14 (Build 11)
+
+### Added
+- **Settings → Data Sources & Integrations** (administrators): overview dashboard (products,
+  verified specifications, current / missing / stale prices, connected and disconnected sources,
+  failed syncs, last update, schedules, API requests and estimated expenses), first-run setup
+  wizard (Jacksonville, FL 32246 default, units, currency, tax, preferred stores, free sources),
+  location and pricing settings with an administrator-defined price-source priority, and a
+  screen for each of 28 providers: what it offers, cost as published, registration,
+  documentation and terms links checked against the official pages on 2026-12-14, step-by-step
+  setup, only that provider's credential fields (write-only, encrypted), connect with terms
+  acceptance, test, enable/disable, sync, schedule, limits, access and troubleshooting. Each
+  provider states honestly whether Contain3r has a working connector.
+- **Provider access classes** (public free, signed-in, private administrator, personal,
+  organisation) enforced on the server for every request, with grants by user, role or all
+  signed-in users. Administrator-funded providers are private by default; anonymous visitors
+  never reach them, their cached results or locally recorded (possibly negotiated) prices.
+- **Expense protection**: free-data-only mode on by default; a paid provider makes no request
+  until it has a monthly budget and a cost per request; daily, monthly, provider and overall
+  limits are checked and the expected cost reserved atomically under a database lock (no
+  overshoot under concurrent requests; no automatic retries); identical lookups are served
+  from a cache; blocked requests are recorded; an emergency "disable all paid services" control.
+- **Universal product search** (File → Product search…, for everyone): the local catalog plus
+  every enabled source the user may use, each reporting its own outcome. Live ENERGY STAR
+  full-text search across six datasets works without an account. Filters, sorting,
+  side-by-side comparison, save to catalog.
+- **SearchAPI connector for Home Depot listings** (engine `home_depot_search`, ZIP-based
+  prices, pickup and delivery), built against the published documentation and tested on
+  recorded synthetic responses; it needs the owner's key and budget for a live test.
+- **Product URL import**: one user-named page fetched with SSRF protection (public addresses
+  only, pinned DNS, checked redirects, size and time limits) and robots.txt respected;
+  schema.org Product data extracted as an evidence-tagged draft for review; saved with the
+  page, time and content hash as its source; a page price is recorded only when the user
+  confirms it.
+- Provider research (docs/design/PROVIDER-RESEARCH.md), the data sources directive and the
+  documentation / interior / provider-access directive (docs/requirements/), and separate
+  progress areas for data sources, provider management, credential security, provider
+  permissions, API usage, document generation, PDF, DOCX, Excel, furniture and product models.
+
+### Fixed
+- The API no longer crashes when an idle database connection is closed by the server.
+- Paid providers with no cost per request set could have bypassed their budget; they are now
+  refused until one is set (found by the new tests before release).
 
 ### Changed
 - **Acknowledgments & Project Origins**: the README now credits Oasis Engineering and the

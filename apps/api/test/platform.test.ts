@@ -110,8 +110,9 @@ d('platform API', () => {
     }
     const bad = { method: 'GET', url: '/api/x', summary: 'no access', handler: async () => ({}) };
     await expect(buildApp({ db: env.db, config: env.cfg, vault: env.vault, version: 't', startedAt: new Date() }, { routes: [bad as never] })).rejects.toThrow(/no access declaration/);
-    // only health and sign-in/setup are public
-    expect(ROUTES.filter((r) => r.access === PUBLIC || r.access.kind === 'public').map((r) => `${r.method} ${r.url}`).sort()).toEqual(['GET /api/auth/setup', 'GET /api/health', 'POST /api/auth/login', 'POST /api/auth/setup'].sort());
+    // only health, sign-in/setup and product search are public (search checks each provider's
+    // access class per request and rate-limits anonymous visitors: datasources.test.ts)
+    expect(ROUTES.filter((r) => r.access === PUBLIC || r.access.kind === 'public').map((r) => `${r.method} ${r.url}`).sort()).toEqual(['GET /api/auth/setup', 'GET /api/health', 'GET /api/search', 'POST /api/auth/login', 'POST /api/auth/setup'].sort());
   });
 
   it('route × role matrix: each role gets exactly the access its declaration allows (deny by default)', async () => {

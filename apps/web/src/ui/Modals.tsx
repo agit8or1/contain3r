@@ -1,3 +1,4 @@
+import { DataSourcesContent, ProductSearchContent } from './DataSources';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS } from '@contain3r/model/v4';
 import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
@@ -180,6 +181,34 @@ function ServerDialog() {
   );
 }
 
+function DataSourcesDialog() {
+  const ed = useEditor();
+  return (
+    <Dialog title="Data Sources & Integrations" onClose={() => ed.setUi({ modal: null })} wide id="data-sources-modal">
+      <DataSourcesContent />
+      <div className="actions">
+        <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function ProductSearchDialog() {
+  const ed = useEditor();
+  return (
+    <Dialog title="Product search" onClose={() => ed.setUi({ modal: null })} wide id="product-search-modal">
+      <ProductSearchContent />
+      <div className="actions">
+        <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 function AllowancesDialog() {
   const ed = useEditor();
   const s = useStore();
@@ -299,6 +328,8 @@ export function Modals() {
       {ui.modal === 'server' && <ServerDialog />}
       {ui.modal === 'allowances' && <AllowancesDialog />}
       {ui.modal === 'takeoff-settings' && <TakeoffSettingsDialog />}
+      {ui.modal === 'data-sources' && <DataSourcesDialog />}
+      {ui.modal === 'product-search' && <ProductSearchDialog />}
       {ui.notice && <NoticeDialog />}
     </>
   );
