@@ -203,7 +203,7 @@ changes exactly the affected records (S9 test 3); incremental = full recompute.
 Device/fixture/equipment components bound to products, circuits and runs, fixture units, HVAC
 zones and equipment, screening-only load estimates ("not Manual J", "not a load calculation").
 
-### P1 — Supplier pricing · 5–7 weeks
+### P1 — Supplier pricing · 5–7 weeks · **manual workflow in the browser built 2026-12-14 (0.7.0-dev)**
 [D3; S4]
 
 Adapters: manual quote, catalog/CSV upload, invoice capture, licensed reference data (owner
@@ -214,6 +214,12 @@ supplier comparison for Northeast Florida.
 
 **Acceptance:** S9 tests 4, 6, 8, 9; adapter contract tests offline on recorded fixtures; no UI
 path shows a price without basis, date and source (crawl test).
+
+Built (0.7.0-dev): quotes, user prices, price files with dry-run check, price history, import
+history, ZIP-specific prices and the side-by-side comparison, in the browser
+(SUPPLIER-INTEGRATIONS.md §1a). Every priced cell of the comparison is checked for basis, date
+and source in `tests/e2e/server.spec.ts`. Open: delivered-cost basket screen (proc-1), prices
+flowing into estimates (S9 test 4, needs T1 quantities), tax rates from a cited source, alerts.
 
 ### P2 — Procurement and project cost model · 5–7 weeks
 [D8; S6, S7]

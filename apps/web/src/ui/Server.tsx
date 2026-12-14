@@ -4,11 +4,12 @@
  * administrator's health and backup view. Talks to apps/api through the same-origin /api/ proxy.
  * Prices appear only with their basis, source and date; otherwise "No price".
  */
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import type { Design } from '@contain3r/model/v4';
 import { SPEC_KEYS, UNITS, categoryPaths } from '@contain3r/catalog';
-import { ServerApi, apiBase, bytes, canonical, getLink, money, saveToServer, setLink, sha256, when, type Me } from '../server';
+import { ServerApi, apiBase, bytes, canonical, getLink, saveToServer, setLink, sha256, when, type Me } from '../server';
 import { useEditor, useStore, useUi } from './hooks';
+import { Compare, ImportHistory, LinkOffer, OfferPrices, PriceFileImport, PriceText, SupplierOffers } from './Pricing';
 
 type Tab = 'account' | 'projects' | 'suppliers' | 'catalog' | 'status';
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -498,6 +499,7 @@ function SupplierDetail({ api, admin, supplier, adapters, onChange }: { api: Ser
   const [ints, setInts] = useState<Row[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState(adapters[0]?.key ?? 'manual');
+  const [version, setVersion] = useState(0);
   const load = useCallback(async () => {
     const r = await api.req<Row[]>('GET', `suppliers/${supplier.id}/integrations`);
     if (r.ok) setInts(r.data);
@@ -523,7 +525,7 @@ function SupplierDetail({ api, admin, supplier, adapters, onChange }: { api: Ser
       {ints.map((i) => (
         <Integration key={i.id} api={api} admin={admin} i={i} adapter={adapters.find((a) => a.key === i.adapter)} act={act} />
       ))}
-      {!ints.length && <p className="fine">No integrations. Quotes and price files can still be entered once a manual or price-file integration is added.</p>}
+      {!ints.length && <p className="fine">No data connections. Quotes and price files do not need one: link products below and import the supplier’s price file, or record quotes from a product in the Catalog tab.</p>}
       {admin && (
         <div className="row">
           <select className="input" style={{ width: 300 }} value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="Integration type">
@@ -537,6 +539,20 @@ function SupplierDetail({ api, admin, supplier, adapters, onChange }: { api: Ser
             Add integration
           </button>
         </div>
+      )}
+      {supplier.kind !== 'data-source' && (
+        <>
+          <SupplierOffers api={api} supplierId={supplier.id} version={version} />
+          <PriceFileImport
+            api={api}
+            supplierId={supplier.id}
+            onDone={() => {
+              setVersion((v) => v + 1);
+              void onChange();
+            }}
+          />
+          <ImportHistory api={api} supplierId={supplier.id} version={version} />
+        </>
       )}
     </div>
   );
@@ -629,6 +645,8 @@ function Catalog({ api }: { api: ServerApi }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [comparing, setComparing] = useState(false);
   const [cat, setCat] = useState('');
   const [rng, setRng] = useState({ key: '', min: '', max: '', unit: 'mm' });
   const keyDef = rng.key ? (SPEC_KEYS as Record<string, { dimension?: string }>)[rng.key] : undefined;
@@ -700,11 +718,12 @@ function Catalog({ api }: { api: ServerApi }) {
               <th>Product</th>
               <th>Model</th>
               <th>Data level</th>
+              <th>Compare</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.id} className="area-row" onClick={async () => setDetail((await api.req<Row>('GET', `products/${p.id}`)).data)}>
+              <tr key={p.id} className="area-row" onClick={async () => setDetail((await api.req<Row>('GET', `products/${p.id}`)).data)} data-product={p.id}>
                 <td>{p.manufacturer}</td>
                 <td>
                   <button className="linklike">{p.name}</button>
@@ -720,11 +739,20 @@ function Catalog({ api }: { api: ServerApi }) {
                       </div>
                     ))}
                 </td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    aria-label={`Compare ${p.manufacturer} ${p.model ?? p.name}`}
+                    checked={picked.includes(p.id)}
+                    disabled={!picked.includes(p.id) && picked.length >= 4}
+                    onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((x) => x !== p.id))}
+                  />
+                </td>
               </tr>
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={4} className="fine">
+                <td colSpan={5} className="fine">
                   Nothing found. Missing products are not invented: add them from a data sheet or a supplier file.
                 </td>
               </tr>
@@ -732,12 +760,38 @@ function Catalog({ api }: { api: ServerApi }) {
           </tbody>
         </table>
       )}
-      {detail && <ProductDetail p={detail} />}
+      {picked.length > 0 && (
+        <div className="row" style={{ marginTop: 6 }}>
+          <button className="btn" id="compare-open" disabled={picked.length < 2} onClick={() => setComparing(true)}>
+            Compare {picked.length} {picked.length < 2 ? '(choose 2 to 4)' : ''}
+          </button>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              setPicked([]);
+              setComparing(false);
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      )}
+      {comparing && picked.length >= 2 && <Compare api={api} ids={picked} onClose={() => setComparing(false)} />}
+      {detail && <ProductDetail api={api} id={detail.id} initial={detail} key={detail.id} />}
     </div>
   );
 }
 
-function ProductDetail({ p }: { p: Row }) {
+function ProductDetail({ api, id, initial }: { api: ServerApi; id: string; initial: Row }) {
+  const [p, setP] = useState<Row>(initial);
+  const [zip, setZip] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const reload = useCallback(async () => {
+    if (zip && !/^\d{5}$/.test(zip)) return;
+    const r = await api.req<Row>('GET', `products/${id}${zip ? `?zip=${zip}` : ''}`);
+    if (r.ok) setP(r.data);
+  }, [api, id, zip]);
+  useEffect(() => void reload(), [reload]);
   const r = p.record as Row;
   return (
     <div className="supplier-detail" id="product-detail">
@@ -763,24 +817,35 @@ function ProductDetail({ p }: { p: Row }) {
           </tbody>
         </table>
       )}
-      <h4>Suppliers</h4>
-      <table className="qty">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h4>Suppliers and prices</h4>
+        <input className="input" style={{ width: 90 }} placeholder="ZIP" aria-label="Prices for ZIP" inputMode="numeric" value={zip} onChange={(e) => setZip(e.target.value.trim())} id="product-zip" />
+      </div>
+      <p className="fine">{zip ? `Prices for ZIP ${zip} and prices that apply everywhere.` : 'Prices that apply everywhere. A price recorded for one ZIP code shows only when you enter that ZIP.'}</p>
+      <table className="qty" id="product-offers">
         <tbody>
           {(p.offers as Row[]).map((o) => (
-            <tr key={o.offer.id}>
-              <td>{o.supplierName}</td>
-              <td>{o.offer.supplierSku ?? ''}</td>
-              <td>
-                {o.noPrice ? (
-                  <b>No price</b>
-                ) : (
-                  <>
-                    <b>{money(o.price.observation.packPriceCents)}</b> / {o.offer.sellUnit.unit} — {o.price.description.label}, {when(o.price.observation.observedAt)}, {o.price.observation.source.ref}
-                    {o.price.observation.expiresAt ? `, valid until ${when(o.price.observation.expiresAt)}` : ''}
-                  </>
-                )}
-              </td>
-            </tr>
+            <Fragment key={o.offer.id}>
+              <tr data-offer={o.offer.id}>
+                <td>{o.supplierName}</td>
+                <td>{o.offer.supplierSku ?? ''}</td>
+                <td>
+                  <PriceText p={o.price} unit={o.offer.sellUnit.unit} />
+                </td>
+                <td>
+                  <button className="linklike" onClick={() => setOpen(open === o.offer.id ? null : o.offer.id)} aria-expanded={open === o.offer.id}>
+                    {open === o.offer.id ? 'Hide prices' : `Prices (${o.history})`}
+                  </button>
+                </td>
+              </tr>
+              {open === o.offer.id && (
+                <tr>
+                  <td colSpan={4}>
+                    <OfferPrices api={api} offer={o.offer} onChange={reload} />
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
           {!p.offers.length && (
             <tr>
@@ -789,6 +854,7 @@ function ProductDetail({ p }: { p: Row }) {
           )}
         </tbody>
       </table>
+      <LinkOffer api={api} productId={id} onDone={reload} />
     </div>
   );
 }

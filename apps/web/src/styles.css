@@ -1048,3 +1048,35 @@ p.bad {
   display: grid;
   gap: 3px;
 }
+
+/* supplier pricing (ui/Pricing.tsx) */
+.record-price,
+.price-file {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.record-price .row,
+.price-file .row {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.price-history td,
+.compare-table td,
+.compare-table th {
+  vertical-align: top;
+}
+.compare-table th {
+  text-align: left;
+  min-width: 150px;
+}
+.compare-section td {
+  border-top: 2px solid var(--border);
+  padding-top: 8px;
+}
+.compare-lowest td {
+  border-top: 2px solid var(--border);
+}
+.compare-lowest .lowest b {
+  color: var(--ok);
+}

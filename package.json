@@ -1,6 +1,6 @@
 {
   "name": "contain3r",
-  "version": "0.6.0-dev",
+  "version": "0.7.0-dev",
   "private": true,
   "description": "Self-hosted FOSS shipping container home design and construction planning",
   "license": "MIT",

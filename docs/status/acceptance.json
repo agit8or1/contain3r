@@ -1,6 +1,6 @@
 {
   "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
-  "updated": "2026-12-13",
+  "updated": "2026-12-14",
   "areas": [
     {
       "id": "core",
@@ -589,13 +589,14 @@
           "id": "cat-4",
           "text": "Search, filtering and comparison",
           "source": "C1",
-          "status": "partial",
+          "status": "met",
           "evidence": [
             "apps/api/test/catalog-search.test.ts",
             "packages/catalog/test/compare-search-csv.test.ts",
-            "tests/e2e/server.spec.ts"
+            "tests/e2e/server.spec.ts",
+            "tests/unit/pricing-ui.test.ts"
           ],
-          "note": "Text, GTIN, model, SKU, category, spec ranges with unit conversion, and fit to an opening, in the API and the catalog screen. No side-by-side comparison screen yet."
+          "note": "Text, GTIN, model, SKU, category, spec ranges with unit conversion and fit to an opening; side-by-side comparison of 2–4 products (specs and supplier prices; only products sold in the same unit are ranked)."
         },
         {
           "id": "cat-5",
@@ -669,11 +670,13 @@
           "id": "sup-4",
           "text": "Manual quotes and price-file imports",
           "source": "S4; ROADMAP P1",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "apps/api/test/suppliers.test.ts"
+            "apps/api/test/suppliers.test.ts",
+            "tests/e2e/server.spec.ts",
+            "tests/unit/pricing-ui.test.ts"
           ],
-          "note": "Quotes and price files work through the API with evidence rules; the browser forms for entering them are not built yet."
+          "note": "Browser forms: link a product to a supplier, record a dated supplier quote (valid-until required) or a user-observed price (optional ZIP, availability, delivery fee, quantity break); price-file import with column mapping, a dry-run check listing every rejected row, then import; append-only import history with file hash."
         },
         {
           "id": "sup-5",
@@ -688,12 +691,13 @@
           "id": "sup-6",
           "text": "ZIP-specific pricing and multi-supplier comparison",
           "source": "S4; ROADMAP P1",
-          "status": "partial",
+          "status": "met",
           "evidence": [
             "apps/api/test/suppliers.test.ts",
+            "tests/e2e/server.spec.ts",
             "packages/catalog/test/compare-search-csv.test.ts"
           ],
-          "note": "Offers per product with ZIP-filtered current prices; comparison logic in the domain; no comparison screen yet."
+          "note": "ZIP filter on product, supplier and comparison screens; a ZIP-specific price applies only to its ZIP (never shown for no ZIP or another ZIP). Side-by-side comparison lists every supplier’s current price or “not sold here” and the lowest price per sell unit."
         }
       ]
     },
@@ -758,12 +762,13 @@
           "id": "cost-1",
           "text": "Prices only with basis, date and source; otherwise \"No price\"",
           "source": "S9 test 9; ADR 0016",
-          "status": "partial",
+          "status": "met",
           "evidence": [
             "packages/catalog/test/price-purchase.test.ts",
-            "tests/e2e/products.spec.ts"
+            "tests/e2e/products.spec.ts",
+            "tests/e2e/server.spec.ts"
           ],
-          "note": "Enforced in domain and schedule; no priced UI yet"
+          "note": "Enforced in the domain and the schedule; the priced screens (product, supplier, comparison, history) show basis, date and source with every price, otherwise “No price” (checked cell by cell in the comparison)."
         },
         {
           "id": "cost-2",

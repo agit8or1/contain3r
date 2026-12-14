@@ -47,6 +47,32 @@ Research update (2026-12-13), with an integration matrix covering prices, specs,
 availability for each source, Jacksonville suppliers, constraints from supplier terms, and the
 fallback CSV, quote and manual workflows: **[docs/design/SUPPLIER-SOURCES.md](docs/design/SUPPLIER-SOURCES.md)**.
 
+### Browser pricing screens (0.7.0-dev, 2026-12-14)
+
+File → "Server, suppliers and catalog…" now covers the manual pricing workflow end to end
+(`apps/web/src/ui/Pricing.tsx`):
+
+- **Catalog → product → Suppliers and prices.** Link the product to a supplier (SKU, sell unit,
+  product page). For each offer: its full price history (date, price and breaks, basis, source,
+  state current / superseded / expired, valid-until), and "Record a quote or price…":
+  - a **dated supplier quote** (`quote`) needs its reference and valid-until date;
+  - a **user-entered price** (`user`) needs where it was seen;
+  - both take optional ZIP, link, availability and lead time, a delivery fee and one quantity
+    break. Prices are never edited or deleted; a newer one of the same basis supersedes the older.
+- **Suppliers → supplier.** Linked products with their current price or "No price"; **price-file
+  import**: choose or paste a CSV, map its columns (common headers such as "Item #" and "Net
+  Price" are recognised), **Check file** (a dry run listing every rejected row; nothing saved),
+  then **Import**. The import history (append-only) keeps the file's SHA-256, who imported it,
+  rows, priced and every rejected row.
+- **Catalog → Compare.** Tick 2–4 results: specifications side by side, every supplier's current
+  price or "not sold here", and the lowest current price per sell unit. Products sold in
+  different units are never ranked against each other. Delivery and tax are not included here
+  (the delivered-cost basket comparison is still domain-only: `proc-1`).
+- **ZIP rule.** A price recorded for a ZIP code applies only to that ZIP. Without a ZIP, the
+  screens show only prices that apply everywhere; with one, those plus that ZIP's prices
+  (`GET /api/products/:pid?zip=`, `GET /api/suppliers/:sid/offers?zip=`).
+- New read endpoints: `GET /api/suppliers/:sid/offers` and `GET /api/suppliers/:sid/imports`.
+
 ## 2. Research findings (December 2026)
 
 Findings come from web research on 2026-12-12. Items marked *unverified* must be

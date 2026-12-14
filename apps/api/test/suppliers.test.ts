@@ -140,6 +140,11 @@ d('supplier integrations and catalog', () => {
     expect(p2.offers[0].noPrice).toBe(false);
     expect(p2.offers[0].price.observation).toMatchObject({ basis: 'quote', packPriceCents: 45000, zip: '32202' });
     expect(p2.offers[0].price.description.label).toBeDefined();
+    // a ZIP-specific price is not offered as the price for anywhere else, or for no ZIP at all
+    for (const q of ['', '?zip=99501']) {
+      const other = (await m.req('GET', `/api/products/${ok.id}${q}`)).json();
+      expect(other.offers[0]).toMatchObject({ noPrice: true, price: null });
+    }
   });
 
   it('price files price linked SKUs only, report every rejected row, keep history and update pricing coverage', async () => {
@@ -157,6 +162,21 @@ d('supplier integrations and catalog', () => {
     expect(hist.map((h: { observation: { basis: string } }) => h.observation.basis).sort()).toEqual(['catalog', 'quote']);
     const sup = (await m.req('GET', '/api/suppliers')).json().find((s: { id: string }) => s.id === supplierId);
     expect(sup).toMatchObject({ offer_count: 2, priced_offer_count: 2, pricing_coverage: 100, product_count: 2 });
+    // the import history keeps the file hash and every rejected row; dry runs leave no trace
+    const imports = (await m.req('GET', `/api/suppliers/${supplierId}/imports`)).json();
+    expect(imports).toHaveLength(1);
+    expect(imports[0]).toMatchObject({ kind: 'price-file', source_name: 'Synthetic price sheet Dec 2026', rows: 4, accepted: 2 });
+    expect(imports[0].file_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(imports[0].errors.map((e: { row: number }) => e.row)).toEqual([3, 4]);
+    // the supplier's linked products each carry their current price with its basis, or "No price"
+    const offers = (await m.req('GET', `/api/suppliers/${supplierId}/offers`)).json();
+    expect(offers.map((o: { offer: { supplierSku: string } }) => o.offer.supplierSku)).toEqual(['SYN-100', 'SYN-200']);
+    for (const o of offers) {
+      expect(o.noPrice).toBe(false);
+      expect(o.price.description.text).toContain('Synthetic price sheet Dec 2026');
+    }
+    expect(offers[1].price.observation).toMatchObject({ basis: 'catalog', packPriceCents: 9950 });
+    expect((await m.req('GET', `/api/suppliers/${supplierId}/offers?zip=123`)).statusCode).toBe(400);
     expect((await m.req('POST', `/api/suppliers/${supplierId}/price-file`, { text: 'A,B\n1,2', sourceName: 'x', mapping: { sku: 'SKU', price: 'Price' } })).statusCode).toBe(400);
   });
 

@@ -169,7 +169,9 @@ const anyDesign = fc.record({
 
 describe('importDesign properties', () => {
   it('generator exercises the success path (guards against vacuous properties)', () => {
-    const samples = fc.sample(anyDesign, 1000).map((d) => importDesign(d));
+    // fixed seed: the thresholds are statistical (openings ranged 16–43 per 1,000 unseeded draws),
+    // so an unseeded sample failed now and then; a seed keeps the guard and makes it deterministic
+    const samples = fc.sample(anyDesign, { numRuns: 1000, seed: 20261214 }).map((d) => importDesign(d));
     const withItems = samples.filter((r) => r.ok && r.design.floors.some((f) => f.items.length > 0)).length;
     const withOpenings = samples.filter(
       (r) => r.ok && r.design.floors.some((f) => f.items.some((i) => i.kind === 'opening')),

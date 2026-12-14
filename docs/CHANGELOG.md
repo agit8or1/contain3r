@@ -2,6 +2,45 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [0.7.0-dev] Supplier pricing in the browser: quotes, price files, history, comparison — 2026-12-14 (local)
+
+Checkpoint `checkpoint/pre-pricing-ui-20261214`.
+
+### Added
+- **Record prices in the browser** (Catalog → product → Suppliers and prices):
+  - link a product to a supplier (SKU, sell unit, product page);
+  - record a dated supplier quote (reference and valid-until required) or a user-entered price
+    (where it was seen), with optional ZIP, link, availability, lead time, delivery fee and a
+    quantity break;
+  - read each offer's price history: basis, source, date, valid-until and state (current,
+    superseded, expired).
+- **Price-file import** (Suppliers → supplier): choose or paste a CSV, map its columns (common
+  headers recognised), check it first (dry run, every rejected row listed, nothing saved), then
+  import. Import history with file hash, importer, rows, priced and rejected rows. The supplier
+  panel lists its linked products with their current price or "No price".
+- **Side-by-side comparison** (Catalog → tick 2–4 → Compare): specifications, each supplier's
+  current price or "not sold here", and the lowest current price per sell unit, optionally for a
+  ZIP. Products sold in different units are not ranked together.
+- API: `GET /api/suppliers/:sid/offers` (with `?zip=`), `GET /api/suppliers/:sid/imports`.
+- Tests: one browser test against a fresh database (link, quote, validation, supersede, ZIP
+  price, price file check and import, comparison, and a check that every priced cell shows
+  basis, date and source); `tests/unit/pricing-ui.test.ts` (7); API assertions for the new
+  endpoints and the ZIP rule.
+
+### Changed
+- **A ZIP-specific price applies only to its ZIP.** Before, a product or offer list asked for
+  without a ZIP also showed prices recorded for one ZIP code as if they applied everywhere.
+
+### Fixed
+- The model property test "generator exercises the success path" used an unseeded sample with a
+  statistical threshold (more than 20 designs with openings per 1,000; measured 16–43), so it
+  failed now and then. It now uses a fixed seed.
+- `docs/API.md` regenerated for the two new routes.
+
+### Progress
+- sup-4 (quotes and price files), sup-6 (ZIP pricing and multi-supplier comparison), cat-4
+  (search, filtering and comparison) and cost-1 (prices only with basis, date and source) are met.
+
 ## [0.6.0-dev] Product catalog: real records, search, catalog-linked doors and windows — 2026-12-13 (local)
 
 Checkpoint `checkpoint/pre-catalog-c1-20261213`. The root installation ran on 2026-12-13 (Build 5):

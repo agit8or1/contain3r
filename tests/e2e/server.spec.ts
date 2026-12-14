@@ -223,6 +223,137 @@ test('a door entered from its data sheet goes into the shared catalog; another o
   await expect(page.locator('#catalog-results')).toContainText('rough-opening-width: 72 in');
 });
 
+/** Call the API from the signed-in page (same session cookie and CSRF token as the UI). */
+async function call(page: Page, method: string, path: string, body?: unknown): Promise<any> {
+  return page.evaluate(
+    async ([m, p, b]) => {
+      const me = await (await fetch('/api/auth/me')).json();
+      const r = await fetch(`/api/${p}`, { method: m as string, headers: { 'content-type': 'application/json', 'x-csrf-token': me.csrf }, body: b === undefined ? undefined : JSON.stringify(b) });
+      return r.json();
+    },
+    [method, path, body] as const,
+  );
+}
+
+test('pricing: link a product to suppliers, record a quote and an observed price, import a checked price file, read history, compare side by side', async ({ page }) => {
+  await signIn(page);
+  // two SYNTHETIC products (entered as if from data sheets) and two suppliers
+  const product = (model: string, width: number) => ({
+    product: {
+      category: 'windows/single-hung',
+      manufacturer: 'Synthetic Windows Co (test)',
+      name: `Synthetic window ${model}`,
+      model,
+      specs: [{ key: 'rough-opening-width', value: width, unit: 'in', verification: { level: 'user', source: { kind: 'user', ref: 'synthetic data sheet' } } }],
+      verification: { level: 'user', source: { kind: 'user', ref: 'synthetic data sheet' } },
+      synthetic: true,
+    },
+  });
+  const a = await call(page, 'POST', 'products', product('SW-3648-E2E', 36));
+  const b = await call(page, 'POST', 'products', product('SW-2436-E2E', 24));
+  expect(a.id && b.id).toBeTruthy();
+  for (const name of ['Synthetic Supply A (test)', 'Synthetic Supply B (test)']) await call(page, 'POST', 'suppliers', { name, kind: 'distributor' });
+
+  // link product A to supplier A from the product detail
+  await page.click('#server-tab-catalog');
+  await page.fill('#catalog-term', 'SW-3648-E2E');
+  await page.click('#catalog-search');
+  await page.locator('#catalog-results tr', { hasText: 'SW-3648-E2E' }).locator('button.linklike').click();
+  const detail = page.locator('#product-detail');
+  await expect(detail).toContainText('No supplier offers linked. No price.');
+  await detail.getByLabel('Supplier', { exact: true }).selectOption({ label: 'Synthetic Supply A (test)' });
+  await detail.locator('#offer-sku').fill('SWA-3648');
+  await detail.locator('#offer-link-submit').click();
+  const offerRow = detail.locator('#product-offers tr', { hasText: 'Synthetic Supply A' });
+  await expect(offerRow).toContainText('No price');
+
+  // a quote needs its valid-until date; then it shows with basis, date and reference
+  await offerRow.getByRole('button', { name: /Prices/ }).click();
+  await detail.locator('[data-action=record-price]').click();
+  const form = detail.locator('.record-price');
+  await form.getByLabel(/Price per ea/).fill('312.40');
+  await form.getByLabel('Quote number or reference').fill('Synthetic quote Q-77');
+  await form.getByLabel(/Valid until/).fill('2099-01-31');
+  await form.locator('[data-action=save-price]').click();
+  await expect(offerRow).toContainText('$312.40');
+  await expect(offerRow).toContainText('Dated supplier quote');
+  await expect(offerRow).toContainText('Synthetic quote Q-77');
+  await expect(offerRow).toContainText('expires 2099-01-31');
+
+  // a newer quote supersedes it; the history keeps both
+  await detail.locator('[data-action=record-price]').click();
+  await form.getByLabel(/Price per ea/).fill('abc');
+  await form.getByLabel('Quote number or reference').fill('Synthetic quote Q-78');
+  await form.getByLabel(/Valid until/).fill('2099-02-28');
+  await form.locator('[data-action=save-price]').click();
+  await expect(form).toContainText('Enter the price as an amount');
+  await form.getByLabel(/Price per ea/).fill('299.00');
+  await form.locator('[data-action=save-price]').click();
+  await expect(offerRow).toContainText('$299.00');
+  const hist = detail.locator('.price-history');
+  await expect(hist.locator('tbody tr')).toHaveCount(2);
+  await expect(hist.locator('tbody tr').first()).toContainText('current');
+  await expect(hist.locator('tbody tr').nth(1)).toContainText('superseded');
+
+  // a price seen in a store applies only to its ZIP code
+  await detail.locator('[data-action=record-price]').click();
+  await form.getByLabel('What is it?').selectOption('user');
+  await form.getByLabel(/Price per ea/).fill('289.99');
+  await form.getByLabel('Where you saw it').fill('Synthetic store shelf tag');
+  await form.getByLabel('ZIP (optional)').fill('32202');
+  await form.locator('[data-action=save-price]').click();
+  await expect(hist.locator('tbody tr')).toHaveCount(3);
+  await expect(hist.locator('tbody tr', { hasText: 'Synthetic store shelf tag' })).toContainText('User-entered price · ZIP 32202');
+  await detail.locator('#product-zip').fill('32202');
+  await expect(offerRow).toContainText('$289.99');
+  await expect(offerRow).toContainText('ZIP 32202');
+  await detail.locator('#product-zip').fill('99501');
+  await expect(offerRow).toContainText('$299.00');
+  await expect(offerRow).not.toContainText('ZIP 32202');
+  await detail.locator('#product-zip').fill('');
+  await expect(offerRow).toContainText('$299.00');
+
+  // product B: linked to supplier B by SKU, priced from a price file with a column mapping
+  await call(page, 'POST', `products/${b.id}/offers`, { supplierId: (await call(page, 'GET', 'suppliers')).find((s: any) => s.name.startsWith('Synthetic Supply B')).id, supplierSku: 'SWB-2436', sellUnit: { unit: 'ea' } });
+  await page.click('#server-tab-suppliers');
+  await page.locator('#supplier-table tr', { hasText: 'Synthetic Supply B' }).click();
+  await expect(page.locator('#supplier-offers')).toContainText('SWB-2436');
+  await expect(page.locator('#supplier-offers')).toContainText('No price');
+  await page.fill('#price-file-text', 'Item #,Net Price,Effective\nSWB-2436,187.25,2026-12-01\nNOT-LINKED,10.00,2026-12-01\n');
+  await expect(page.locator('#price-map-sku')).toHaveValue('Item #');
+  await page.selectOption('#price-map-price', 'Net Price');
+  await page.selectOption('#price-map-effectiveDate', 'Effective');
+  await page.fill('#price-file-source', 'Synthetic Supply B price sheet Dec 2026');
+  await expect(page.locator('#price-file-import')).toBeDisabled();
+  await page.click('#price-file-check');
+  await expect(page.locator('#price-file-result')).toContainText('2 rows: 1 will be priced, 1 rejected');
+  await expect(page.locator('#price-file-result')).toContainText('NOT-LINKED is not linked');
+  await page.click('#price-file-import');
+  await expect(page.locator('#price-file')).toContainText('Imported: 1 of 2 rows priced');
+  await expect(page.locator('#supplier-offers')).toContainText('$187.25');
+  await expect(page.locator('#supplier-offers')).toContainText('Imported catalog price');
+  await expect(page.locator('#import-history')).toContainText('Synthetic Supply B price sheet Dec 2026');
+
+  // side-by-side comparison: specs, every supplier's price or "not sold here", the lowest per sell unit
+  await page.click('#server-tab-catalog');
+  await page.fill('#catalog-term', 'Synthetic window');
+  await page.click('#catalog-search');
+  await page.getByLabel('Compare Synthetic Windows Co (test) SW-3648-E2E').check();
+  await page.getByLabel('Compare Synthetic Windows Co (test) SW-2436-E2E').check();
+  await page.click('#compare-open');
+  const cmp = page.locator('#compare');
+  await expect(cmp.locator('tr', { hasText: 'rough-opening-width' })).toContainText('36 in');
+  await expect(cmp.locator('tr', { hasText: 'rough-opening-width' })).toContainText('24 in');
+  await expect(cmp.locator('tr[data-supplier]', { hasText: 'Synthetic Supply A' })).toContainText('$299.00');
+  await expect(cmp.locator('tr[data-supplier]', { hasText: 'Synthetic Supply A' })).toContainText('not sold here');
+  await expect(cmp.locator('.compare-lowest .lowest')).toContainText('$187.25');
+  await expect(cmp.locator('.compare-lowest .lowest')).toContainText('Imported catalog price · 2026-12-01 · Synthetic Supply B price sheet Dec 2026');
+  // every price on the screen carries its basis, date and source (ROADMAP P1 acceptance)
+  const priced = await cmp.locator('td').filter({ has: page.locator('b', { hasText: /^\$\d/ }) }).all();
+  expect(priced).toHaveLength(4); // two supplier cells and two lowest-price cells
+  for (const cell of priced) await expect(cell).toContainText(/ · \d{4}-\d{2}-\d{2} · /);
+});
+
 test('administrator status: resources, warnings and a restore-tested backup', async ({ page }) => {
   await signIn(page);
   await page.click('#server-tab-status');

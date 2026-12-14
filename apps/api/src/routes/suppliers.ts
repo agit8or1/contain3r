@@ -428,7 +428,7 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
       const now = new Date();
       const out = [];
       for (const o of offers) {
-        const obs = (await all(deps.db, 'SELECT * FROM price_observation WHERE offer_id = $1 AND ($2::text IS NULL OR zip IS NULL OR zip = $2) ORDER BY observed_at DESC', [o.id, query.zip ?? null])).map(toObservation);
+        const obs = (await all(deps.db, 'SELECT * FROM price_observation WHERE offer_id = $1 AND (zip IS NULL OR zip = $2) ORDER BY observed_at DESC', [o.id, query.zip ?? null])).map(toObservation);
         const descs = obs.map((x) => ({ observation: x, description: describePrice(x, now, obs) }));
         const current = descs.find((d) => d.description.state === 'current') ?? null;
         out.push({ offer: toOffer(o), supplierName: o.supplier_name, price: current, noPrice: !current, history: descs.length });
@@ -578,6 +578,42 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
         await audit(c, { userId: ctx.user.id, ip: ctx.ip, action: 'price-file.imported', subject: `import:${batchId}`, detail: { supplier: params.sid, rows: r.batch.rows, accepted: r.observations.length } });
       });
       return { batchId, rows: r.batch.rows, accepted: r.observations.length, errors: r.errors };
+    },
+  },
+  {
+    method: 'GET',
+    url: '/api/suppliers/:sid/imports',
+    access: USER,
+    summary: 'Price-file import history of a supplier (append-only): file hash, rows, accepted and every rejected row',
+    handler: async ({ deps, params }) =>
+      all(
+        deps.db,
+        `SELECT b.id, b.kind, b.source_name, b.file_sha256, b.imported_at, b.rows, b.accepted, b.errors, u.display_name AS imported_by_name
+           FROM import_batch b LEFT JOIN app_user u ON u.id = b.imported_by WHERE b.supplier_id = $1 ORDER BY b.imported_at DESC LIMIT 100`,
+        [params.sid],
+      ),
+  },
+  {
+    method: 'GET',
+    url: '/api/suppliers/:sid/offers',
+    access: USER,
+    summary: 'Products linked to a supplier (SKU, sell unit) with each offer’s current price, or “No price”',
+    query: z.object({ zip: z.string().regex(/^\d{5}$/).optional() }),
+    handler: async ({ deps, params, query }) => {
+      const offers = await all<Record<string, unknown>>(
+        deps.db,
+        'SELECT o.*, p.manufacturer, p.name AS product_name, p.model, p.synthetic AS product_synthetic FROM offer o JOIN product p ON p.id = o.product_id WHERE o.supplier_id = $1 ORDER BY o.supplier_sku NULLS LAST, p.name LIMIT 1000',
+        [params.sid],
+      );
+      const obs = offers.length
+        ? (await all(deps.db, 'SELECT * FROM price_observation WHERE offer_id = ANY($1) AND (zip IS NULL OR zip = $2) ORDER BY observed_at DESC', [offers.map((o) => o.id), query.zip ?? null])).map(toObservation)
+        : [];
+      const now = new Date();
+      return offers.map((o) => {
+        const mine = obs.filter((x) => x.offerId === o.id);
+        const cur = mine.map((x) => ({ observation: x, description: describePrice(x, now, mine) })).find((d) => d.description.state === 'current') ?? null;
+        return { offer: toOffer(o), productId: o.product_id, manufacturer: o.manufacturer, productName: o.product_name, model: o.model, synthetic: !!o.product_synthetic, price: cur, noPrice: !cur, history: mine.length };
+      });
     },
   },
 ];

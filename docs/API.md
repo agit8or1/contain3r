@@ -98,6 +98,8 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | GET | `/api/suppliers/:sid/integrations` | user | Integrations of a supplier (credential names and dates only; values are never returned) |
 | POST | `/api/suppliers/:sid/integrations` | admin | Add an integration (disabled until its terms are accepted) |
 | POST | `/api/suppliers/:sid/price-file` | user | Import a supplier price file (CSV). Rows match linked offers by SKU; nothing else is created |
+| GET | `/api/suppliers/:sid/imports` | user | Price-file import history of a supplier (append-only): file hash, rows, accepted and every rejected row |
+| GET | `/api/suppliers/:sid/offers` | user | Products linked to a supplier (SKU, sell unit) with each offer’s current price, or “No price” |
 
 ## users
 
