@@ -91,7 +91,7 @@ test('first start: the administrator is created with the setup token and signed 
   await page.keyboard.press('Escape');
   await page.click('#app-version');
   await expect(page.locator('#about-backend')).toContainText('(ok)');
-  await expect(page.locator('#about-schema')).toContainText('migration 3');
+  await expect(page.locator('#about-schema')).toContainText('migration 4');
 });
 
 async function signIn(page: Page) {

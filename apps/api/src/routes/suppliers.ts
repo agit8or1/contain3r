@@ -335,7 +335,7 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
         let iid = (await one<{ id: string }>(c, "SELECT id FROM integration WHERE supplier_id = $1 AND adapter = 'energystar'", [sid]))?.id;
         if (!iid) {
           iid = newId('int');
-          await c.query("INSERT INTO integration(id, supplier_id, adapter, settings) VALUES ($1,$2,'energystar',$3)", [iid, sid, JSON.stringify(ENERGY_STAR_PRESET.settings)]);
+          await c.query("INSERT INTO integration(id, supplier_id, adapter, provider, access_class, settings) VALUES ($1,$2,'energystar','energystar','public-free',$3)", [iid, sid, JSON.stringify(ENERGY_STAR_PRESET.settings)]);
         } else await c.query('UPDATE integration SET settings = $2 WHERE id = $1', [iid, JSON.stringify(ENERGY_STAR_PRESET.settings)]);
         await c.query(
           'UPDATE integration SET terms_version = $2, permitted_uses = $3, terms_accepted_by = $4, terms_accepted_at = now(), enabled = true, refresh_interval_hours = 168 WHERE id = $1',
