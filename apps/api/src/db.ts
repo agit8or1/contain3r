@@ -8,8 +8,20 @@ export type Db = pg.Pool;
 export type Tx = pg.PoolClient;
 export type Queryable = Db | Tx;
 
+/**
+ * An idle client can lose its connection (database restart, administrator command, network).
+ * pg reports that as an 'error' event on the pool; without a listener Node would crash the API.
+ * The broken client is discarded by the pool; the next query opens a new connection.
+ */
+export function guardPool<T extends pg.Pool>(pool: T, label: string): T {
+  pool.on('error', (e: Error & { code?: string }) => {
+    console.warn(`[db] ${label}: idle connection lost (${e.code ?? 'error'}: ${e.message}); it will be replaced`);
+  });
+  return pool;
+}
+
 export function createPool(cfg: Config): Db {
-  return new pg.Pool({ ...cfg.db, application_name: 'contain3r-api', idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 });
+  return guardPool(new pg.Pool({ ...cfg.db, application_name: 'contain3r-api', idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 }), 'pool');
 }
 
 /** Run `fn` in a transaction; rolled back if it throws. */

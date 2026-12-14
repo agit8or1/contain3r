@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import pg from 'pg';
 import type { Config } from './config.js';
-import { all, one, type Db, type Queryable } from './db.js';
+import { all, guardPool, one, type Db, type Queryable } from './db.js';
 import { newId } from './secrets.js';
 
 const run = promisify(execFile);
@@ -122,7 +122,7 @@ export async function verifyBackup(db: Db, cfg: Config, fileName: string): Promi
   await db.query(`CREATE DATABASE ${scratch}`);
   try {
     await run(join(cfg.pgBin, 'pg_restore'), [...connArgs(cfg, scratch), '--no-owner', '--exit-on-error', file], { env: pgEnv(cfg), maxBuffer: 1 << 24 });
-    const p = new pg.Pool({ ...cfg.db, database: scratch, max: 2 });
+    const p = guardPool(new pg.Pool({ ...cfg.db, database: scratch, max: 2 }), 'restore check');
     try {
       differences.push(...compareManifests(meta.manifest, await computeManifest(p)));
     } finally {

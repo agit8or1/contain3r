@@ -14,6 +14,7 @@ import { emptyDesign } from '@contain3r/model/v4';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addUser, Client, createEnv, DB_OK, type Env } from './support.js';
+import { guardPool } from '../src/db.js';
 
 const d = describe.skipIf(!DB_OK);
 const ROOT = resolve(__dirname, '../../..');
@@ -23,7 +24,7 @@ d('database move rehearsal (deploy/install-root.sh)', () => {
   let env: Env;
   let home: string;
   const target = `c3move_${Date.now().toString(36)}`;
-  const admin = () => new pg.Pool({ ...env.cfg.db, database: 'contain3r_test', max: 1 });
+  const admin = () => guardPool(new pg.Pool({ ...env.cfg.db, database: 'contain3r_test', max: 1 }), 'test admin');
   const cli = (database: string, ...args: string[]) => {
     writeFileSync(join(home, 'api.json'), JSON.stringify({ db: { database }, backupsDir: env.cfg.backupsDir, filesDir: env.cfg.filesDir, secretsDir: join(home, 'secrets') }));
     return spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, CONTAIN3R_HOME: home }, encoding: 'utf8' });
@@ -83,7 +84,7 @@ d('database move rehearsal (deploy/install-root.sh)', () => {
     expect(v.stdout.trim()).toBe('restore test passed');
 
     // the moved database is usable: migrations current, projects and revisions present
-    const t = new pg.Pool({ ...env.cfg.db, database: target, max: 1 });
+    const t = guardPool(new pg.Pool({ ...env.cfg.db, database: target, max: 1 }), 'test target');
     expect((await t.query('SELECT count(*)::int AS n FROM design_revision')).rows[0].n).toBe(8);
     expect((await t.query('SELECT count(*)::int AS n FROM integration_credential')).rows[0].n).toBe(1);
     const st = cli(target, 'migrate', 'status');

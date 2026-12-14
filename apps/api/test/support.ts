@@ -12,7 +12,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { hashPassword } from '../src/auth.js';
 import { loadConfig, type Config } from '../src/config.js';
-import { createPool, type Db } from '../src/db.js';
+import { createPool, guardPool, type Db } from '../src/db.js';
 import { migrateUp } from '../src/migrate.js';
 import { CredentialVault, newId } from '../src/secrets.js';
 
@@ -28,7 +28,7 @@ export interface Env {
 export async function dbAvailable(): Promise<boolean> {
   const base = loadConfig();
   if (!base.db.password) return false;
-  const p = new pg.Pool({ ...base.db, database: 'contain3r_test', max: 1, connectionTimeoutMillis: 2000 });
+  const p = guardPool(new pg.Pool({ ...base.db, database: 'contain3r_test', max: 1, connectionTimeoutMillis: 2000 }), 'test probe');
   try {
     await p.query('SELECT 1');
     return true;
@@ -47,7 +47,7 @@ if (!DB_OK) {
 export async function createEnv(opts: { migrate?: boolean } = {}): Promise<Env> {
   const base = loadConfig();
   const name = `c3t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-  const admin = new pg.Pool({ ...base.db, database: 'contain3r_test', max: 1 });
+  const admin = guardPool(new pg.Pool({ ...base.db, database: 'contain3r_test', max: 1 }), 'test admin');
   await admin.query(`CREATE DATABASE ${name}`);
   const dir = mkdtempSync(join(tmpdir(), 'c3api-'));
   const cfg: Config = { ...base, db: { ...base.db, database: name, max: 5 }, secretsDir: join(dir, 'secrets'), backupsDir: join(dir, 'backups'), filesDir: join(dir, 'files'), home: dir };
