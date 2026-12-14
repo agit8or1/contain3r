@@ -71,6 +71,8 @@ jobs:
         run: npm run build:api
       - name: Status graphics match the acceptance data
         run: npm run check:status
+      - name: Copyright, licence and attribution notices; upstream licence evidence intact
+        run: npm run check:notices
       - name: Documentation links and versions
         run: node scripts/check-docs.mjs
       - name: Bundle size report

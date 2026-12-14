@@ -45,7 +45,9 @@ The original repository is inconsistent about its licence: its `LICENSE` file is
 "Unlicensed. For custom licensing, contact Oasis Engineering." Contain3r relies on the MIT grant
 in the `LICENSE` file, which is the licence instrument distributed with the code, and keeps that
 notice verbatim. The owner may wish to confirm the intended licence with Oasis Engineering; no
-change has been made to the licence because of this note.
+change has been made to the licence because of this note. The preserved evidence (original
+LICENSE, commits, GitHub licence metadata and screenshots) is in
+[docs/legal/upstream/oasis-engineering/](docs/legal/upstream/oasis-engineering/README.md).
 
 The original repository is named `container_home_layout_tool` ("Container Home Layout Tool"),
 and its application is titled "Oasis Container Home Studio"; both names refer to the same work.

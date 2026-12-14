@@ -1,0 +1,183 @@
+{
+  "subject": "Upstream licensing evidence: Oasis Engineering, Container Home Layout Tool",
+  "repository": "https://github.com/oasiseng/container_home_layout_tool",
+  "capturedAt": "2026-12-14T230330Z",
+  "method": "scripts/capture-upstream-evidence.mjs: public GitHub API and raw.githubusercontent.com (unauthenticated, read-only); screenshots by Playwright/Chromium of the live pages",
+  "expected": {
+    "licenseCreationCommit": "af740cdc6caa5a363c41baac02d2617db5032bf4",
+    "snapshotCommit": "a8945695fab60d5a459306df6d539515a6f01b05",
+    "licenseBlob": "ff488ade23dc2bd8b3f417cb67339ef259c26508"
+  },
+  "currentHead": {
+    "sha": "a8945695fab60d5a459306df6d539515a6f01b05",
+    "date": "2026-05-28T12:56:46Z"
+  },
+  "checks": [
+    {
+      "name": "LICENSE at snapshot commit has the verified blob id",
+      "ok": true
+    },
+    {
+      "name": "LICENSE at license creation commit has the verified blob id",
+      "ok": true
+    },
+    {
+      "name": "license creation commit added LICENSE with that blob",
+      "ok": true
+    },
+    {
+      "name": "snapshot commit exists",
+      "ok": true
+    },
+    {
+      "name": "GitHub detects the license as MIT",
+      "ok": true
+    },
+    {
+      "name": "LICENSE has exactly one commit (never changed since creation)",
+      "ok": true
+    },
+    {
+      "name": "current HEAD LICENSE unchanged",
+      "ok": true
+    }
+  ],
+  "items": [
+    {
+      "path": "files/LICENSE",
+      "source": "https://raw.githubusercontent.com/oasiseng/container_home_layout_tool/a8945695fab60d5a459306df6d539515a6f01b05/LICENSE",
+      "acquiredAt": "2026-12-14T23:03:31.054Z",
+      "bytes": 1074,
+      "sha256": "1ff344a6db2519d3eac1cb3e3eccbe4eb2a3d2a1a7af6c2254b4dd574092b7ea",
+      "gitBlob": "ff488ade23dc2bd8b3f417cb67339ef259c26508"
+    },
+    {
+      "path": "files/README.md",
+      "source": "https://raw.githubusercontent.com/oasiseng/container_home_layout_tool/a8945695fab60d5a459306df6d539515a6f01b05/README.md",
+      "acquiredAt": "2026-12-14T23:03:31.166Z",
+      "bytes": 4844,
+      "sha256": "f598afcd9a3bbe18574493f99cb0f81c12ad5f7314cd03b54dbacfb78ca4afed",
+      "gitBlob": "d8430e822d64e79de2d6aa8ec6a40adb3c47ba21"
+    },
+    {
+      "path": "files/container_home_layout_tool.md",
+      "source": "https://raw.githubusercontent.com/oasiseng/container_home_layout_tool/a8945695fab60d5a459306df6d539515a6f01b05/container_home_layout_tool.md",
+      "acquiredAt": "2026-12-14T23:03:31.269Z",
+      "bytes": 3505,
+      "sha256": "2a0b7cd1a7c91c8d482fd4bbbdf7e7942cd7b00fbbb914c585bb40a02ac337ad",
+      "gitBlob": "17e9ec81aa7d5751c0c572870e2c8935fa69324d"
+    },
+    {
+      "path": "files/index.html",
+      "source": "https://raw.githubusercontent.com/oasiseng/container_home_layout_tool/a8945695fab60d5a459306df6d539515a6f01b05/index.html",
+      "acquiredAt": "2026-12-14T23:03:31.397Z",
+      "bytes": 98279,
+      "sha256": "98af485b343acab8d0921afde85d13f3e1aff2b23ccffbd3cf582bcd689f1a10",
+      "gitBlob": "dd9ea81bc0f6cadb17f0b14d80f72bab865aae61"
+    },
+    {
+      "path": "files/LICENSE.at-license-creation-commit",
+      "source": "https://raw.githubusercontent.com/oasiseng/container_home_layout_tool/af740cdc6caa5a363c41baac02d2617db5032bf4/LICENSE",
+      "acquiredAt": "2026-12-14T23:03:31.508Z",
+      "bytes": 1074,
+      "sha256": "1ff344a6db2519d3eac1cb3e3eccbe4eb2a3d2a1a7af6c2254b4dd574092b7ea",
+      "gitBlob": "ff488ade23dc2bd8b3f417cb67339ef259c26508"
+    },
+    {
+      "path": "files/LICENSE.at-current-head",
+      "source": "https://raw.githubusercontent.com/oasiseng/container_home_layout_tool/a8945695fab60d5a459306df6d539515a6f01b05/LICENSE",
+      "acquiredAt": "2026-12-14T23:03:31.741Z",
+      "bytes": 1074,
+      "sha256": "1ff344a6db2519d3eac1cb3e3eccbe4eb2a3d2a1a7af6c2254b4dd574092b7ea",
+      "gitBlob": "ff488ade23dc2bd8b3f417cb67339ef259c26508"
+    },
+    {
+      "path": "github-api/repository.json",
+      "source": "https://api.github.com/repos/oasiseng/container_home_layout_tool",
+      "acquiredAt": "2026-12-14T23:03:31.923Z",
+      "bytes": 6644,
+      "sha256": "4d8619172b837f37d65da8c44cf093ca02283dc3996365f336ecbc62bb369759",
+      "gitBlob": "aaabc67cbb035b61cdc3fb089caa6225631c07df"
+    },
+    {
+      "path": "github-api/license.json",
+      "source": "https://api.github.com/repos/oasiseng/container_home_layout_tool/license",
+      "acquiredAt": "2026-12-14T23:03:32.121Z",
+      "bytes": 2595,
+      "sha256": "e6da2e84d339b1476abfcb6a2aaa6d9b92191fcfb5aad28d0a088d6a751fc5a1",
+      "gitBlob": "8becb42c8ce339da0eaee254ffad458fe152483f"
+    },
+    {
+      "path": "github-api/commit-license-creation.json",
+      "source": "https://api.github.com/repos/oasiseng/container_home_layout_tool/commits/af740cdc6caa5a363c41baac02d2617db5032bf4",
+      "acquiredAt": "2026-12-14T23:03:32.282Z",
+      "bytes": 6782,
+      "sha256": "0d32aef6900b8d41b34be3982805fb5fd1dcc599086ca178c300cec7a4b6b0c6",
+      "gitBlob": "59510c275bb50524c46259eeffdf21afbb9fc122"
+    },
+    {
+      "path": "github-api/commit-snapshot.json",
+      "source": "https://api.github.com/repos/oasiseng/container_home_layout_tool/commits/a8945695fab60d5a459306df6d539515a6f01b05",
+      "acquiredAt": "2026-12-14T23:03:32.431Z",
+      "bytes": 14854,
+      "sha256": "6f9fae926f64adb23f37f98b5e3f5c937a55d848858de6c30c02c324d1f00b71",
+      "gitBlob": "e984637e548bc6644bac07a44b1ab335ec1286f0"
+    },
+    {
+      "path": "github-api/commit-current-head.json",
+      "source": "https://api.github.com/repos/oasiseng/container_home_layout_tool/commits/a8945695fab60d5a459306df6d539515a6f01b05",
+      "acquiredAt": "2026-12-14T23:03:32.460Z",
+      "bytes": 14854,
+      "sha256": "6f9fae926f64adb23f37f98b5e3f5c937a55d848858de6c30c02c324d1f00b71",
+      "gitBlob": "e984637e548bc6644bac07a44b1ab335ec1286f0"
+    },
+    {
+      "path": "github-api/license-file-history.json",
+      "source": "https://api.github.com/repos/oasiseng/container_home_layout_tool/commits?path=LICENSE",
+      "acquiredAt": "2026-12-14T23:03:32.641Z",
+      "bytes": 5104,
+      "sha256": "462108acfee6dc416e9c100fae10e33de19b7f0b671baf4f156909d17097ece5",
+      "gitBlob": "14413f9d046b8415981850d40305d9cec7e89fc9"
+    },
+    {
+      "path": "github-api/tree-snapshot.json",
+      "source": "https://api.github.com/repos/oasiseng/container_home_layout_tool/git/trees/a8945695fab60d5a459306df6d539515a6f01b05",
+      "acquiredAt": "2026-12-14T23:03:32.833Z",
+      "bytes": 1418,
+      "sha256": "baab15ca3a906a06fbebc9df900e58dff3413c8c82404f2993383a9119337e25",
+      "gitBlob": "521ca201e3346e701c5ba156ca59bdebaabf0d2e"
+    },
+    {
+      "path": "screenshots/01-repository-home.png",
+      "source": "https://github.com/oasiseng/container_home_layout_tool",
+      "acquiredAt": "2026-12-14T23:03:36.237Z",
+      "bytes": 578877,
+      "sha256": "53e1df5360726e083ac3e772f1b9bd30e6def743ef39aa10364f09a391f01587",
+      "pageTitle": "GitHub - oasiseng/container_home_layout_tool: The Container Home Layout Tool is an interactive web application that allows users to visually design the footprint of a container home by dragging and dropping standard shipping container templates (20' HC and 40' HC) onto a grid. · GitHub"
+    },
+    {
+      "path": "screenshots/02-license-at-snapshot-commit.png",
+      "source": "https://github.com/oasiseng/container_home_layout_tool/blob/a8945695fab60d5a459306df6d539515a6f01b05/LICENSE",
+      "acquiredAt": "2026-12-14T23:03:38.620Z",
+      "bytes": 165820,
+      "sha256": "cb347895056fb52d3a3b88abd6b9f6cdcf20f6c2d893982c31343bedbdfd7a9c",
+      "pageTitle": "container_home_layout_tool/LICENSE at a8945695fab60d5a459306df6d539515a6f01b05 · oasiseng/container_home_layout_tool · GitHub"
+    },
+    {
+      "path": "screenshots/03-license-creation-commit.png",
+      "source": "https://github.com/oasiseng/container_home_layout_tool/commit/af740cdc6caa5a363c41baac02d2617db5032bf4",
+      "acquiredAt": "2026-12-14T23:03:41.100Z",
+      "bytes": 142064,
+      "sha256": "b4a6f7ebc0f164ad623ff177031ff09944bdbc70f334db166114b104fc02d1a3",
+      "pageTitle": "Create LICENSE · oasiseng/container_home_layout_tool@af740cd · GitHub"
+    },
+    {
+      "path": "screenshots/04-license-current-main.png",
+      "source": "https://github.com/oasiseng/container_home_layout_tool/blob/main/LICENSE",
+      "acquiredAt": "2026-12-14T23:03:42.668Z",
+      "bytes": 164700,
+      "sha256": "ac01b6e5b0de94600b0958320c14acc7b39ce35cf80b085b19d28def6147c278",
+      "pageTitle": "container_home_layout_tool/LICENSE at main · oasiseng/container_home_layout_tool · GitHub"
+    }
+  ]
+}

@@ -98,3 +98,7 @@ container layouts and multiple stories.
   `git tag checkpoint/pre-<change>-YYYYMMDD`.
 - LICENSE: keep the Oasis Engineering notice and the permission text verbatim (our line
   "Copyright (c) 2026 Dewey Straughn" was added 2026-12-14 at the owner's request).
+
+- Upstream licence evidence (docs/legal/upstream/oasis-engineering/) is append-only: never edit
+  a snapshot; add one with `npm run evidence:capture -- --archive <dir>` and append index.json.
+  `npm run check:notices` must pass (CI enforces it).

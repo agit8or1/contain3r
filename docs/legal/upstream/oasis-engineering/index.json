@@ -1,0 +1,11 @@
+{
+  "note": "Append-only register of evidence snapshots. Never edit or remove an entry; add a new snapshot instead (node scripts/capture-upstream-evidence.mjs). scripts/check-notices.mjs verifies every listed snapshot against these hashes.",
+  "snapshots": [
+    {
+      "id": "2026-12-14T230330Z",
+      "sha256OfSHA256SUMS": "bd80038940ba26ac4eb8c7cd9678723c5c88d0dbcb0b503d5d1bf66955edd91d",
+      "upstreamHead": "a8945695fab60d5a459306df6d539515a6f01b05",
+      "allChecksPassed": true
+    }
+  ]
+}

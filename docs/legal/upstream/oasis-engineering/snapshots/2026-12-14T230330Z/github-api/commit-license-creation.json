@@ -1,0 +1,101 @@
+{
+  "sha": "af740cdc6caa5a363c41baac02d2617db5032bf4",
+  "node_id": "C_kwDOPPNNWNoAKGFmNzQwY2RjNmNhYTVhMzYzYzQxYmFhYzAyZDI2MTdkYjUwMzJiZjQ",
+  "commit": {
+    "author": {
+      "name": "Oasis Engineering",
+      "email": "221696722+oasiseng@users.noreply.github.com",
+      "date": "2025-07-19T11:32:53Z"
+    },
+    "committer": {
+      "name": "GitHub",
+      "email": "noreply@github.com",
+      "date": "2025-07-19T11:32:53Z"
+    },
+    "message": "Create LICENSE",
+    "tree": {
+      "sha": "1b22f1cdc61bcdd44da0a7ec43a2c27c6d731331",
+      "url": "https://api.github.com/repos/oasiseng/container_home_layout_tool/git/trees/1b22f1cdc61bcdd44da0a7ec43a2c27c6d731331"
+    },
+    "url": "https://api.github.com/repos/oasiseng/container_home_layout_tool/git/commits/af740cdc6caa5a363c41baac02d2617db5032bf4",
+    "comment_count": 0,
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJoe4JlCRC1aQ7uu5UhlAAAYFkQAIkEv8e1Q5INMqj2lDuMUZ9Z\neE7CjJ3x++H75+OEiWOvegFMUNoeMg8ikrQcTyUP0Zji/mDHT63U7cIq+r0+XfJx\nNTHpftfyYZUwuSo34aSa1iVnnO0Xof35Nc/O64ph3ahSzzqmFiUcjmB3PPg+xx/v\n5xYKWzAgW9mZqKyIn+nytSGUkQuSM24rNbW/r1hYjZsWPo/hdjZ4NcMBcyIKfFJA\nv0fnNv6PemosoUhUH4oYSlrK/Rmz1jq5mD8wSHeTHYFp91qIUyHACa4SMkZniK3j\n7aExkS1B5EkivoRRJUZTS8hQjCjdoFDKpFr5WlDOdHIstu7fgwKHTjcLDM7KPOyE\nQLir0XqtgFZxLXgyOTUMG3UNlvA6xKi3pQIrfp11Y00rZgWq0jGpVwMlY24AbB4n\n8Qgt80GPrLhaLExIjZEEeqTFajp85CDDA+PmQrlQ0R9DmmkBjUJFZ3Hc1cHrOQ5O\nsjawl4bqfnP5YOnEteSNHK3paJ5GZk4EMQfJf1lTADIp/WRQfL9rsC5CbYnnvKIa\nOGPj2EMdaWuuPeuDjaR98ENAVS8XScYyJIX0X+1u6qN8NyKFqL89dDR5FoKS5l70\n/ckG4ydsri/b7WDsYOKAAXKzmRPFdPwBERBJYeDZEIbyNuxK9dOcqE741dAoiRo2\ndN7ZyfpbeI+XtZAo52QC\n=h8dA\n-----END PGP SIGNATURE-----\n",
+      "payload": "tree 1b22f1cdc61bcdd44da0a7ec43a2c27c6d731331\nparent 1f0a830da15ccc797dd9de016199025519c56ff9\nauthor Oasis Engineering <221696722+oasiseng@users.noreply.github.com> 1752924773 -0400\ncommitter GitHub <noreply@github.com> 1752924773 -0400\n\nCreate LICENSE",
+      "verified_at": "2025-07-19T11:32:54Z"
+    }
+  },
+  "url": "https://api.github.com/repos/oasiseng/container_home_layout_tool/commits/af740cdc6caa5a363c41baac02d2617db5032bf4",
+  "html_url": "https://github.com/oasiseng/container_home_layout_tool/commit/af740cdc6caa5a363c41baac02d2617db5032bf4",
+  "comments_url": "https://api.github.com/repos/oasiseng/container_home_layout_tool/commits/af740cdc6caa5a363c41baac02d2617db5032bf4/comments",
+  "author": {
+    "login": "oasiseng",
+    "id": 221696722,
+    "node_id": "U_kgDODTbS0g",
+    "avatar_url": "https://avatars.githubusercontent.com/u/221696722?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/oasiseng",
+    "html_url": "https://github.com/oasiseng",
+    "followers_url": "https://api.github.com/users/oasiseng/followers",
+    "following_url": "https://api.github.com/users/oasiseng/following{/other_user}",
+    "gists_url": "https://api.github.com/users/oasiseng/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/oasiseng/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/oasiseng/subscriptions",
+    "organizations_url": "https://api.github.com/users/oasiseng/orgs",
+    "repos_url": "https://api.github.com/users/oasiseng/repos",
+    "events_url": "https://api.github.com/users/oasiseng/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/oasiseng/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "web-flow",
+    "id": 19864447,
+    "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/web-flow",
+    "html_url": "https://github.com/web-flow",
+    "followers_url": "https://api.github.com/users/web-flow/followers",
+    "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+    "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+    "organizations_url": "https://api.github.com/users/web-flow/orgs",
+    "repos_url": "https://api.github.com/users/web-flow/repos",
+    "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/web-flow/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "1f0a830da15ccc797dd9de016199025519c56ff9",
+      "url": "https://api.github.com/repos/oasiseng/container_home_layout_tool/commits/1f0a830da15ccc797dd9de016199025519c56ff9",
+      "html_url": "https://github.com/oasiseng/container_home_layout_tool/commit/1f0a830da15ccc797dd9de016199025519c56ff9"
+    }
+  ],
+  "stats": {
+    "total": 21,
+    "additions": 21,
+    "deletions": 0
+  },
+  "files": [
+    {
+      "sha": "ff488ade23dc2bd8b3f417cb67339ef259c26508",
+      "filename": "LICENSE",
+      "status": "added",
+      "additions": 21,
+      "deletions": 0,
+      "changes": 21,
+      "blob_url": "https://github.com/oasiseng/container_home_layout_tool/blob/af740cdc6caa5a363c41baac02d2617db5032bf4/LICENSE",
+      "raw_url": "https://github.com/oasiseng/container_home_layout_tool/raw/af740cdc6caa5a363c41baac02d2617db5032bf4/LICENSE",
+      "contents_url": "https://api.github.com/repos/oasiseng/container_home_layout_tool/contents/LICENSE?ref=af740cdc6caa5a363c41baac02d2617db5032bf4",
+      "patch": "@@ -0,0 +1,21 @@\n+MIT License\n+\n+Copyright (c) 2025 Oasis Engineering\n+\n+Permission is hereby granted, free of charge, to any person obtaining a copy\n+of this software and associated documentation files (the \"Software\"), to deal\n+in the Software without restriction, including without limitation the rights\n+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n+copies of the Software, and to permit persons to whom the Software is\n+furnished to do so, subject to the following conditions:\n+\n+The above copyright notice and this permission notice shall be included in all\n+copies or substantial portions of the Software.\n+\n+THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n+SOFTWARE."
+    }
+  ]
+}

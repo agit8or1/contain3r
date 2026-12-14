@@ -14,6 +14,14 @@ All notable changes to Contain3r. Dates are ISO 8601.
   License. No Oasis Engineering logo is used.
 - PNG/PDF export and drawing-sheet attribution name both copyright holders.
 - Builds and deployments now ship THIRD_PARTY_NOTICES.txt next to LICENSE.txt.
+- **Upstream licence evidence** preserved in `docs/legal/upstream/oasis-engineering/`: the
+  original LICENSE (blob `ff488ad`, verified at the creation commit `af740cd`, the snapshot
+  `a894569` and the current HEAD), README and source files, GitHub API licence metadata, real
+  browser screenshots of the GitHub pages, UTC acquisition times and SHA-256 checksums, with a
+  provenance document. Snapshots are append-only (`npm run evidence:capture` adds a new dated
+  one); a copy is archived outside the repository.
+- `npm run check:notices` (in CI) fails if the LICENSE, README acknowledgment, About card,
+  shipped notices, original source headers or preserved evidence are removed or altered.
 - LICENSES.md records an upstream inconsistency (README "Unlicensed" versus the MIT LICENSE
   file); the licence is unchanged.
 
