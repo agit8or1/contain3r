@@ -184,7 +184,7 @@ shared catalog. Remaining: alternatives UI with approval, product-driven quantit
 - Door, window and equipment schedules list the product, its source and verification level,
   and "No price" where no price exists.
 
-### T1 — Takeoff engine v2 and assemblies · 6–8 weeks
+### T1 — Takeoff engine v2 and assemblies · 6–8 weeks · **first slice built 2026-12-14 (0.8.0-dev)**
 [D4, D5; S5]
 
 Facts from geometry (wall faces net of openings, room floors/ceilings, roof surfaces with pitch
@@ -196,6 +196,13 @@ dependency-tracked incremental recompute; engineering-dependent items separated.
 **Acceptance:** ≥ 25 golden fixtures worked by hand and independently checked (wall drywall,
 studs/track, insulation, window install, door, roof area with pitch, bathroom); design edit
 changes exactly the affected records (S9 test 3); incremental = full recompute.
+
+Built (0.8.0-dev): facts, 17 assemblies, `QuantityRecord`, the formula language, dependency-
+tracked incremental recompute, 32 independently checked golden fixtures and the takeoff view
+in the editor (MATERIAL-ESTIMATING.md §5–§8). Open: an editor for assembly parameters and
+assemblies (overrides exist in the engine), tile setting materials and adhesives, rooms and
+ceilings outside containers, kitchens and cabinets, MEP (T2), connection to the purchase step
+and estimates (P2).
 
 ### T2 — Building systems: electrical, plumbing, HVAC · 6–8 weeks
 [D1 components, D4; S5 bathroom]
@@ -283,9 +290,9 @@ here:
 |---|---|---|
 | 1 Real catalog products selectable | C1, C2 | six ENERGY STAR datasets import; doors and windows chosen from the shared catalog by fit (0.6.0-dev) |
 | 2 Product dimensions validated against openings | C2 (fit logic in F1) | logic in F1 |
-| 3 Quantities update after design changes | T1 (count-level today) | partial |
+| 3 Quantities update after design changes | T1 | met: an edit changes exactly the affected quantity records (0.8.0-dev) |
 | 4 Supplier prices update estimates | P1 | not started |
-| 5 Substitutions recalculate quantities | C2, T1 | not started |
+| 5 Substitutions recalculate quantities | C2, T1 | met for doors and windows: the product's rough opening drives its quantities (0.8.0-dev) |
 | 6 Delivery and tax included | P1, P2 (maths in F1) | logic in F1 |
 | 7 Shopping lists accurate | P2 | not started |
 | 8 Missing supplier data clearly identified | F1 → P1 | logic in F1 |

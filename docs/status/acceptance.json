@@ -709,11 +709,12 @@
           "id": "to-1",
           "text": "Quantities update incrementally after every design change (incremental = full)",
           "source": "S9 test 3",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "packages/engine/test/engine.test.ts"
+            "packages/engine/test/engine.test.ts",
+            "packages/engine/test/takeoff-v2.incremental.test.ts"
           ],
-          "note": "Count-level quantities only"
+          "note": "Assembly takeoff: per-subject dependency tracking; tests show an edit changes exactly the affected records, and 500 random edit sequences give incremental = full."
         },
         {
           "id": "to-2",
@@ -728,29 +729,46 @@
           "id": "to-3",
           "text": "Assembly library and QuantityRecord with formula, sources and confidence",
           "source": "ROADMAP T1",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/engine/src/takeoff2/assemblies.ts",
+            "packages/engine/test/takeoff-v2.expr.test.ts",
+            "packages/engine/test/takeoff-v2.golden.test.ts",
+            "tests/e2e/takeoff.spec.ts"
+          ],
+          "note": "17 versioned assemblies evaluated by a sandboxed formula language. Each QuantityRecord carries formula, inputs with origin, waste with source, rounding, confidence, source geometry and revision. Parameter overrides are supported in the engine; there is no editing screen yet."
         },
         {
           "id": "to-4",
           "text": "≥ 25 hand-checked golden takeoff fixtures",
           "source": "ROADMAP T1 acceptance",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/takeoff-v2.golden.test.ts",
+            "docs/status/takeoff-golden-check.md"
+          ],
+          "note": "32 golden fixtures (G01–G32), recomputed independently: 76 values agree."
         },
         {
           "id": "to-5",
           "text": "Substitutions recalculate quantities",
           "source": "S9 test 5",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/takeoff-v2.golden.test.ts",
+            "packages/engine/test/takeoff-v2.incremental.test.ts"
+          ],
+          "note": "Replacing the selected door/window product recalculates its rough-opening quantities (G31) and only that opening’s records."
         },
         {
           "id": "to-6",
           "text": "Installation supplies, fasteners, adhesives and consumables",
           "source": "Directive 2026-12-12",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/takeoff-v2.golden.test.ts"
+          ],
+          "note": "Drywall screws, tape and compound, deck screws, flashing tape, sill pans, sealant and air seal are taken off. Window and door installation fasteners are listed as gaps (they come from the product approval). Tile setting materials, grout and adhesives are not yet covered."
         }
       ]
     },

@@ -1,6 +1,6 @@
 # Material Estimating (Quantity Takeoff) Design
 
-Status: **Proposed.** The legacy app has no takeoff engine. It multiplies item
+Status: **First slice built (0.8.0-dev, 2026-12-14)**: §5 and §8 describe what exists. The legacy app has no takeoff engine. It multiplies item
 counts by hardcoded, unsourced prices (see [docs/AUDIT-PHASE1.md §4](docs/AUDIT-PHASE1.md)).
 
 ## 1. Principles
@@ -247,3 +247,37 @@ the assembly spacing, sheathing, insulation, drywall, tape and mud); bathroom (f
 tile area, backer board, waterproofing, fixtures from the schedule); roof (area with slope
 factor, underlayment rolls, panels by coverage width, flashing and trim lengths). Engineering-
 dependent quantities stay `preliminary-engineering`.
+
+## 9. Takeoff v2 as built (0.8.0-dev, 2026-12-14)
+
+Code: `packages/engine/src/takeoff2/` (`expr.ts` formula language, `assemblies.ts` library v1,
+`engine.ts` facts and records). The editor shows it on the Quantities tab.
+
+- **Subjects and facts.** A subject is a container, interior wall, opening, wall removal, outdoor
+  item or bathroom room. Its facts are measured in ft and sf. Container interiors use the
+  typical published interior sizes (unverified). Each fact carries where it came from.
+  - **Container facts:** wall area net of openings and removed walls, ceiling and floor, and the
+    exposed exterior skin. Faces shared with a touching container on the same level are not
+    exposed. The exposed roof excludes area under containers on the level above.
+  - **Wall facts:** length, height (the interior height of the container the wall is in, else
+    the assembly's default), and the openings in the wall.
+  - **Opening facts:** width and height from the selected product's rough opening when it has
+    one, else the opening's size in the design.
+- **Dependencies.** Each subject lists the exact objects it reads: the entity, hosted openings,
+  joins and partners, neighbours, containers above, the product selection, and parameter
+  overrides. It is recomputed only when one of them is a different object. A record keeps its
+  identity and `revision` while its values are unchanged; `changed` lists what an edit altered.
+- **Totals.** Per item, the engine sums required × (1 + waste) and rounds once.
+- **Parameters.** Every waste factor and ratio is an editable default tagged
+  "contain3r default — verify". `TakeoffV2Options.overrides` replaces them per design and tags
+  the record "design override (user)". There is no editing screen yet.
+- **Gaps.** A line that cannot be quantified from the design returns `required: null` with
+  the reason. It is never zero.
+- **Golden fixtures.** `packages/engine/test/takeoff-v2.golden.test.ts` has 32 fixtures. The
+  independent recomputation is recorded in `docs/status/takeoff-golden-check.md`.
+- **Not yet covered:**
+  - tile setting materials, grout and adhesives;
+  - kitchens and cabinets;
+  - ceilings and floors outside containers;
+  - MEP (T2);
+  - the purchase step (sheets, tubes and kits from product coverage) and estimates (P2).

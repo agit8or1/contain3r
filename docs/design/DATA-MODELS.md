@@ -368,7 +368,7 @@ number of suppliers) builds on this in the pricing phase.
 - In the server version this becomes PostgreSQL full-text search plus trigram indexes. The
   natural-language layer (AI) only proposes filters; results always come from the records.
 
-## 7. Quantity records (takeoff v2), planned
+## 7. Quantity records (takeoff v2), built 0.8.0-dev
 
 Replaces `QuantityLine` in `packages/engine` (directive Phase 4):
 
@@ -391,6 +391,13 @@ QuantityRecord {
   engineering?: { reason: string, checklistItem: string }
 }
 ```
+
+As built (`packages/engine/src/takeoff2/engine.ts`) the record also has `label`, `withWaste`
+(after waste and the line's rounding), `gap` (with `required: null`), `subject`, `levelId`,
+`trade` and `csi`. `revision` is the design revision at which the record was last recomputed;
+the takeoff's own `designRevision` says which revision all records are valid for. `computedAt`
+is not stored per record, so that incremental and full results compare equal. `requirement` is
+not populated yet.
 
 Purchased quantity and cost are **not** stored on the record; they come from §4 for whichever
 offer is selected, so changing the supplier never changes the takeoff.

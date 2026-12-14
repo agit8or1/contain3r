@@ -5,6 +5,7 @@ import { openingSchedule } from '@contain3r/engine';
 import { focusItem } from '../actions';
 import { money } from '../export';
 import { Icon } from './Icons';
+import { MaterialTakeoffSection } from './Takeoff';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
 
 export function LevelsPanel() {
@@ -207,10 +208,10 @@ export function QuantitiesPanel() {
           </tbody>
         </table>
         <p className="fine">
-          Recalculated on every change ({derived.recalcMs.toFixed(1)} ms). Interior wall total {formatLength(t.totals.wallLengthMm, units)}. Full
-          material takeoff arrives in Phase 5.
+          Recalculated on every change ({derived.recalcMs.toFixed(1)} ms). Interior wall total {formatLength(t.totals.wallLengthMm, units)}.
         </p>
       </div>
+      <MaterialTakeoffSection />
       <ScheduleSection />
       <div className="section">
         <h2>Placeholder allowances</h2>

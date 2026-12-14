@@ -1080,3 +1080,27 @@ p.bad {
 .compare-lowest .lowest b {
   color: var(--ok);
 }
+
+/* material takeoff (T1) */
+.tag.warn {
+  color: var(--warn);
+}
+#takeoff2 tr.to-changed td {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+#takeoff2 tr.to-detail ul {
+  margin: 4px 0;
+  padding-left: 14px;
+}
+#takeoff2 li.to-rec {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+#takeoff2 .to-formula code,
+#takeoff2 .to-inputs code {
+  font-size: 11px;
+}
+#takeoff2 .to-gap,
+#takeoff2 .to-eng {
+  color: var(--warn);
+}

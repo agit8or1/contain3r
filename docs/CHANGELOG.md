@@ -2,6 +2,64 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [0.8.0-dev] Material takeoff from assemblies (T1 first slice) — 2026-12-14 (local)
+
+Checkpoint `checkpoint/pre-takeoff-v2-20261214`.
+
+### Added
+- **Takeoff v2** (`packages/engine/src/takeoff2`): design → measured facts → versioned
+  assemblies → `QuantityRecord`s (DATA-MODELS §7). Each record carries its formula, the input
+  values with their origin, waste factor with its source, rounding, confidence class, source
+  geometry, assembly id and version, engineering reason and checklist item where one applies,
+  CSI section, trade and the design revision it was computed at. Quantities only, no prices.
+- **Assembly library v1** (17 assemblies): container box; container interior finish (furring,
+  spray foam, gypsum board, screws, tape, compound); container floor; container exterior skin
+  and exposed roof; 2×4 wood interior wall and steel-stud partition (studs, plates/track,
+  headers, board, optional batts, consumables); opening unit; opening cut in a container wall
+  (panel removed, cut perimeter, steel frame as preliminary engineering); window and door
+  installation (flashing, sill pan, sealant, air seal, casing); wall removal (panels, beam and
+  posts as preliminary engineering); deck; patio slab; exterior stairs; low-slope and gable
+  roofs (slope factor, membrane/underlayment/covering, edge, eave, rake and ridge trim, framing
+  as preliminary engineering); bathroom (floor and wall tile, backer board, waterproofing,
+  fixtures placed in the room).
+- **Formula language** (`expr.ts`): arithmetic, powers and whitelisted functions, no `eval`.
+  The formula shown is the formula evaluated. Tests check that every assembly line reads only
+  its subject's facts and its own parameters.
+- **Gaps instead of guesses:** exterior coating (needs the corrugation factor), window and
+  door installation fasteners (from the product approval), wall removals whose containers no
+  longer touch.
+- **Product rough openings drive quantities:** selecting or replacing a door or window product
+  recalculates its cut and installation quantities (S9 test 5).
+- **Editor:** Quantities tab → "Material takeoff (assemblies)": item totals by trade, each
+  expandable to its records with formula, inputs, waste source and a link to the source item.
+  Records changed by the last edit are highlighted. Engineering placeholders and gaps are
+  summarised. CSV export with every record (no price columns, formula injection neutralised).
+- Tests: 32 golden fixtures, independently recomputed (docs/status/takeoff-golden-check.md);
+  incremental tests (an edit changes exactly the affected records; 500 random edit sequences
+  give incremental = full); formula-language tests; two browser tests.
+
+### Changed
+- The quantities panel no longer says the material takeoff "arrives in Phase 5".
+
+### Progress
+- to-1, to-3, to-4 and to-5 are met; to-6 (installation supplies and consumables) is partial.
+
+### Performance
+- The takeoff runs on every committed edit. The perf suite (`npm run perf`, docs/perf) passes
+  every budget. Its 1,000-container layout (5,525 entities, 35,361 quantity records) compares
+  with 0.7.0-dev as follows:
+
+  | Measure | 0.7.0-dev | Now |
+  |---|---|---|
+  | Edit | 38 ms | 61 ms |
+  | Drag commit | 201 ms | 286 ms |
+  | Undo of a large drag | 60 ms | 122 ms |
+  | Heap | 21 MiB | 38 MiB |
+
+  Three changes brought the first version down from 452 ms per drag commit and 224 ms per undo:
+  records share one object shape, change detection looks only at recomputed subjects, and
+  records are compared field by field instead of through JSON.
+
 ## [0.7.0-dev] Supplier pricing in the browser: quotes, price files, history, comparison — 2026-12-14 (local)
 
 Checkpoint `checkpoint/pre-pricing-ui-20261214`.

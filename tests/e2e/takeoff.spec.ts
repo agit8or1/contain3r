@@ -1,0 +1,100 @@
+/**
+ * Material takeoff v2 (T1) in the browser: item totals, the formula and sources behind each,
+ * update on change, engineering placeholders and gaps, CSV export without prices. Offline.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const URL = '/apps/web/dist/index.html';
+
+test.beforeEach(async ({ page }) => {
+  const external: string[] = [];
+  const errors: string[] = [];
+  (page as any)._external = external;
+  (page as any)._errors = errors;
+  await page.route('**/*', (r) => {
+    const u = r.request().url();
+    if (/^(http:\/\/127\.0\.0\.1|file:|data:|blob:)/.test(u)) return r.continue();
+    external.push(u);
+    return r.abort();
+  });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+});
+test.afterEach(async ({ page }) => {
+  expect((page as any)._external, 'no requests may leave the machine').toEqual([]);
+  expect((page as any)._errors, 'no page errors').toEqual([]);
+});
+
+async function open(page: Page) {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+}
+async function add(page: Page, palette: string) {
+  await page.locator(`#${palette}`).focus();
+  await page.keyboard.press('Enter');
+}
+
+test('material takeoff: totals with formula and sources, updates on change, engineering and gaps, CSV without prices', async ({ page }) => {
+  await open(page);
+  await add(page, 'pal-20std');
+  await page.click('#rtab-qty');
+  const row = page.locator('#takeoff2-table tr[data-item="drywall.gypsum-board"]');
+  // golden G01: 574.33 sf × 1.10 → 632 sf
+  await expect(row).toContainText('632');
+  await expect(page.locator('#takeoff2-table tr[data-item="container.20std"]')).toContainText('1');
+  await expect(page.locator('#takeoff2-gaps')).toContainText('cannot be quantified');
+
+  // the formula, inputs, waste source and source geometry behind the number
+  await row.locator('button.linklike').click();
+  const detail = page.locator('#takeoff2 li.to-rec').first();
+  await expect(detail).toContainText('wallNet + ceiling');
+  await expect(detail).toContainText('typical published interior, unverified');
+  await expect(detail).toContainText('contain3r default — verify');
+  await expect(detail).toContainText('container.interior-finish v1');
+
+  // a second container: the item total sums before rounding (2 × 631.76 → 1264) and the change is highlighted
+  await add(page, 'pal-20std');
+  await expect(row).toContainText('1,264');
+  await expect(row).toHaveClass(/to-changed/);
+  await expect(page.locator('#takeoff2-changed')).toContainText('Last edit changed');
+
+  // filtering by trade: board, screws, tape, compound
+  await page.selectOption('#takeoff2-trade', 'drywall');
+  await expect(page.locator('#takeoff2-table tbody tr[data-item]')).toHaveCount(4);
+  await page.selectOption('#takeoff2-trade', 'all');
+
+  // CSV: every record, formula and confidence, and no price column
+  const dl = page.waitForEvent('download');
+  await page.click('#btn-takeoff2-csv');
+  const csv = readFileSync(await (await dl).path(), 'utf8');
+  const lines = csv.trim().split('\r\n');
+  const head = lines[0]!;
+  expect(head).toContain('"formula"');
+  expect(head).toContain('"confidence"');
+  expect(head.toLowerCase()).not.toMatch(/price|cost|\$/);
+  expect(lines.some((l) => l.includes('"drywall.gypsum-board"') && l.includes('"wallNet + ceiling"'))).toBe(true);
+  expect(lines.some((l) => l.includes('"coating.exterior"') && l.includes('corrugation'))).toBe(true);
+});
+
+test('material takeoff: a wall removal lists its engineering checklist item', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const ed = (window as any).__contain3r.editor;
+    const lv = ed.store.doc.levels[0].id;
+    const c = (id: string, cy: number) => ({ id, levelId: lv, kind: 'container', spec: '20std', cx: 0, cy, rot: 0 });
+    ed.run({
+      label: 'test setup',
+      recipe: (d: any) => {
+        d.entities.A = c('A', 0);
+        d.entities.B = c('B', 2438);
+        d.entities.J = { id: 'J', levelId: lv, kind: 'join', a: 'A', b: 'B', status: 'preliminary-engineering' };
+      },
+    });
+  });
+  await page.click('#rtab-qty');
+  await expect(page.locator('#takeoff2-engineering')).toContainText('wall-removal reinforcement detail');
+  // golden G20: (19.350 + 19.350) × 7.851 = 303.84 sf
+  await expect(page.locator('#takeoff2-table tr[data-item="container.panel-removed"]')).toContainText('303.8');
+});

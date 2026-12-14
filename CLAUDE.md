@@ -49,7 +49,8 @@ container layouts and multiple stories.
   → C2 product-to-design → T1 takeoff v2 → … Data models: docs/design/DATA-MODELS.md.
   Decisions: ADR 0016 price bases, 0017 product identity, 0019 data quality, 0018 backend =
   TypeScript/Node (ACCEPTED 2026-12-13, supersedes 0001), 0020 versioning/status, 0021 PostgreSQL.
-- Version: release.json (0.7.0-dev, 2026-12-14: supplier pricing screens, apps/web/src/ui/Pricing.tsx); `npm run deploy` assigns build numbers (state in
+- Version: release.json (0.8.0-dev, 2026-12-14: assembly takeoff, packages/engine/src/takeoff2, apps/web/src/ui/Takeoff.tsx;
+  golden fixtures must stay hand-checked: recompute new ones independently, see docs/status/takeoff-golden-check.md); `npm run deploy` assigns build numbers (state in
   ~/contain3r-data). Progress = docs/status/acceptance.json (evidence-checked); change a status
   only with its test. Rebuild apps/web after editing release.json, acceptance.json or CHANGELOG.
 - New editor (the default; root index.html redirects to it, ADR 0011): apps/web (React) on

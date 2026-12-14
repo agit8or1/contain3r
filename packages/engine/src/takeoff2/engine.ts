@@ -1,0 +1,646 @@
+/**
+ * Takeoff v2 (ROADMAP T1): design → facts → assemblies → QuantityRecords.
+ *
+ * Facts are measured from the model per SUBJECT (a container, an interior wall, an opening, a
+ * join, an outdoor item, a bathroom). Each subject lists the exact inputs it depends on (the
+ * entity objects, the openings it hosts, its neighbours, the product selection, the parameter
+ * overrides of its assemblies). The editor's updates are immutable, so an unchanged input is the
+ * same object: a subject is recomputed only when one of its inputs is a different object, and a
+ * record keeps its identity (and its `revision`) while its values do not change. The result is
+ * always equal to a full recompute (property-tested); a design edit changes only the affected
+ * records (tested).
+ *
+ * Units in formulas are feet, square feet and inches as the parameter names say (…_in, …_ft).
+ * Interior container sizes are typical published figures (unverified), as in the space panel.
+ */
+import {
+  CONTAINER_SPECS,
+  FURNITURE_DEFS,
+  OPENING_DEFS,
+  containerDims,
+  mmToFt,
+  sqMmToSqFt,
+  type ContainerEntity,
+  type Design,
+  type FurnitureEntity,
+  type JoinEntity,
+  type OpeningEntity,
+  type OutdoorEntity,
+  type ProductSelection,
+  type WallEntity,
+} from '@contain3r/model/v4';
+import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, sharedFace, type Rect, type Room } from '@contain3r/geometry';
+import { ASSEMBLIES, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
+import { compile, evaluate, variables } from './expr.js';
+import type { Unit } from '@contain3r/catalog';
+
+export interface FactValue {
+  value: number;
+  unit: string;
+  from: string;
+}
+
+export interface QuantityRecord {
+  /** stable: assembly + subject + item */
+  id: string;
+  itemKey: string;
+  label: string;
+  unit: Unit;
+  /** quantity before waste; null for a gap */
+  required: number | null;
+  /** after waste and the line's rounding; null for a gap */
+  withWaste: number | null;
+  gap?: string;
+  waste: { factor: number; param: string; source: string } | null;
+  rounding: 'none' | 'ceil';
+  formula: string | null;
+  /** the facts and parameters the formula reads, with their units and origin */
+  inputs: Record<string, FactValue>;
+  sources: { entityId: string; facet?: string }[];
+  confidence: Confidence;
+  assembly: { id: string; version: number };
+  engineering?: Engineering;
+  assumptions: string[];
+  subject: { kind: Assembly['subject']; id: string; label: string };
+  levelId: string | null;
+  trade: string;
+  csi: string;
+  /** design revision at which this record was last computed */
+  revision: number;
+}
+
+export interface ItemTotal {
+  itemKey: string;
+  label: string;
+  unit: Unit;
+  required: number;
+  /** Σ required × (1 + waste), rounded once after summing when the item's lines round up */
+  withWaste: number;
+  records: number;
+  confidence: Confidence;
+  gaps: number;
+  trade: string;
+  csi: string;
+}
+
+export interface TakeoffV2 {
+  designRevision: number;
+  records: QuantityRecord[];
+  items: ItemTotal[];
+  byConfidence: Record<Confidence, number>;
+  /** subjects whose facts were recomputed by this update */
+  recomputed: string[];
+  /** ids of records added, changed or removed by this update */
+  changed: string[];
+}
+
+/** Per-design parameter overrides: assembly id → parameter → value. */
+export type ParamOverrides = Readonly<Record<string, Readonly<Record<string, number>>>>;
+
+interface Subject {
+  key: string;
+  kind: Assembly['subject'];
+  id: string;
+  label: string;
+  levelId: string | null;
+  deps: unknown[];
+  assemblies: Assembly[];
+  /** computes facts lazily, only when the deps changed */
+  facts: () => { values: Record<string, FactValue>; sources: QuantityRecord['sources']; names: Record<string, string>; assumptions: string[]; gap?: string };
+}
+
+const ft = (mm: number) => mmToFt(mm);
+const sf = (mm2: number) => sqMmToSqFt(mm2);
+const fv = (value: number, unit: string, from: string): FactValue => ({ value, unit, from });
+const CONF_RANK: Record<Confidence, number> = { measured: 0, 'engineer-specified': 1, derived: 2, allowance: 3, 'preliminary-engineering': 4 };
+
+function interiorSize(c: ContainerEntity): { L: number; W: number; H: number; status: string } {
+  if (c.spec === 'custom') {
+    const d = containerDims(c);
+    return { L: Math.max(0, d.lengthMm - 160), W: Math.max(0, d.widthMm - 86), H: Math.max(0, d.heightMm - 198), status: 'custom size less typical wall allowances (assumed)' };
+  }
+  const i = CONTAINER_SPECS[c.spec].interior;
+  return { L: i.lengthMm, W: i.widthMm, H: i.heightMm, status: 'typical published interior, unverified' };
+}
+
+const name = (c: ContainerEntity) => c.label || (c.spec === 'custom' ? 'custom container' : CONTAINER_SPECS[c.spec].shortLabel);
+
+/** Effective parameters: defaults with the design's overrides applied (finite, ≥ 0 only). */
+export function effectiveParams(a: Assembly, overrides?: ParamOverrides): Record<string, ParamDef & { overridden: boolean }> {
+  const o = overrides?.[a.id];
+  const out: Record<string, ParamDef & { overridden: boolean }> = {};
+  for (const [k, d] of Object.entries(a.params)) {
+    const v = o?.[k];
+    out[k] = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? { ...d, value: v, source: 'design override (user)', overridden: true } : { ...d, overridden: false };
+  }
+  return out;
+}
+
+/** Uniform grid over container footprints (one per level), for neighbour queries. */
+class Grid {
+  private cells = new Map<number, ContainerEntity[]>();
+  constructor(private readonly size = 4000) {}
+  private range(r: Rect): [number, number, number, number] {
+    return [Math.floor(r.minX / this.size), Math.floor(r.maxX / this.size), Math.floor(r.minY / this.size), Math.floor(r.maxY / this.size)];
+  }
+  add(c: ContainerEntity, r: Rect) {
+    const [x0, x1, y0, y1] = this.range(r);
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++) {
+        const k = x * 1_000_003 + y;
+        const a = this.cells.get(k);
+        if (a) a.push(c);
+        else this.cells.set(k, [c]);
+      }
+  }
+  /** Candidates in insertion (design) order, each once. */
+  near(r: Rect): ContainerEntity[] {
+    const [x0, x1, y0, y1] = this.range(r);
+    if (x0 === x1 && y0 === y1) return this.cells.get(x0 * 1_000_003 + y0) ?? [];
+    const seen = new Set<ContainerEntity>();
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (const c of this.cells.get(x * 1_000_003 + y) ?? []) seen.add(c);
+    return [...seen];
+  }
+}
+
+function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: readonly Room[] | undefined): Subject[] {
+  const ov = (a: Assembly) => overrides?.[a.id];
+  const containers: ContainerEntity[] = [];
+  const walls: WallEntity[] = [];
+  const openings: OpeningEntity[] = [];
+  const joins: JoinEntity[] = [];
+  const outdoor: OutdoorEntity[] = [];
+  const furniture: FurnitureEntity[] = [];
+  const hosted = new Map<string, OpeningEntity[]>();
+  const joinsOf = new Map<string, JoinEntity[]>();
+  for (const id in doc.entities) {
+    const e = doc.entities[id]!;
+    switch (e.kind) {
+      case 'container':
+        containers.push(e);
+        break;
+      case 'wall':
+        walls.push(e);
+        break;
+      case 'opening':
+        openings.push(e);
+        if (e.hostId !== null) {
+          let a = hosted.get(e.hostId);
+          if (!a) hosted.set(e.hostId, (a = []));
+          a.push(e);
+        }
+        break;
+      case 'join':
+        joins.push(e);
+        for (const k of [e.a, e.b]) {
+          let a = joinsOf.get(k);
+          if (!a) joinsOf.set(k, (a = []));
+          a.push(e);
+        }
+        break;
+      case 'outdoor':
+        outdoor.push(e);
+        break;
+      case 'furniture':
+        furniture.push(e);
+        break;
+    }
+  }
+  const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  for (const a of hosted.values()) a.sort(byId);
+  for (const a of joinsOf.values()) a.sort(byId);
+
+  const rect = new Map<ContainerEntity, Rect>();
+  const grids = new Map<string, Grid>();
+  for (const c of containers) {
+    const r = containerRect(c);
+    rect.set(c, r);
+    let g = grids.get(c.levelId);
+    if (!g) grids.set(c.levelId, (g = new Grid()));
+    g.add(c, r);
+  }
+  const levelIdx = new Map(doc.levels.map((l, i) => [l.id, i]));
+  const levelAbove = (id: string) => doc.levels[(levelIdx.get(id) ?? -2) + 1]?.id ?? null;
+  const selOf = new Map<string, ProductSelection>();
+  for (const s of Object.values(doc.selections ?? {})) if (s.slot === 'main') selOf.set(s.entityId, s);
+
+  const out: Subject[] = [];
+
+  /* ---------------------------------------------------------------- containers */
+  const C_ASSEMBLIES = [ASSEMBLIES.containerBox, ASSEMBLIES.containerInteriorFinish, ASSEMBLIES.containerFloor, ASSEMBLIES.containerExterior];
+  for (const c of containers) {
+    const r = rect.get(c)!;
+    const g = grids.get(c.levelId)!;
+    const neighbours = g.near({ minX: r.minX - TOUCH_TOL, minY: r.minY - TOUCH_TOL, maxX: r.maxX + TOUCH_TOL, maxY: r.maxY + TOUCH_TOL }).filter((o) => o !== c && sharedFace(r, rect.get(o)!));
+    const up = levelAbove(c.levelId);
+    const above = up ? (grids.get(up)?.near(r) ?? []).filter((o) => intersectionArea(r, rect.get(o)!) > 0) : [];
+    const myOpenings = hosted.get(c.id) ?? [];
+    const myJoins = joinsOf.get(c.id) ?? [];
+    const partners = myJoins.map((j) => doc.entities[j.a === c.id ? j.b : j.a]);
+    out.push({
+      key: `container:${c.id}`,
+      kind: 'container',
+      id: c.id,
+      label: name(c),
+      levelId: c.levelId,
+      deps: [c, up, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, ...C_ASSEMBLIES.map(ov)],
+      assemblies: C_ASSEMBLIES,
+      facts: () => {
+        const i = interiorSize(c);
+        const ext = containerDims(c);
+        const ir = interiorRect(c);
+        const openArea = myOpenings.reduce((s, o) => s + o.widthMm * Math.min(o.heightMm, i.H), 0);
+        let removed = 0;
+        for (const j of myJoins) {
+          const p = doc.entities[j.a === c.id ? j.b : j.a];
+          if (p?.kind !== 'container' || p.levelId !== c.levelId) continue;
+          const f = sharedFace(r, rect.get(p)!);
+          if (!f) continue;
+          const [lo, hi] = f.axis === 'x' ? [ir.minY, ir.maxY] : [ir.minX, ir.maxX];
+          removed += Math.max(0, Math.min(f.to, hi) - Math.max(f.from, lo)) * i.H;
+        }
+        const shared = neighbours.reduce((s, o) => s + sharedFace(r, rect.get(o)!)!.length, 0);
+        const covered = above.reduce((s, o) => s + intersectionArea(r, rect.get(o)!), 0);
+        const gross = 2 * (i.L + i.W) * i.H;
+        const src = `${name(c)} interior (${i.status})`;
+        return {
+          values: {
+            L: fv(ft(i.L), 'ft', `${src}: length`),
+            W: fv(ft(i.W), 'ft', `${src}: width`),
+            H: fv(ft(i.H), 'ft', `${src}: height`),
+            wallGross: fv(sf(gross), 'sf', `${src}: 2 × (L + W) × H`),
+            openingArea: fv(sf(openArea), 'sf', `${myOpenings.length} opening(s) in this container (width × height)`),
+            removedArea: fv(sf(removed), 'sf', `${myJoins.length} wall removal(s): shared length inside the container × H`),
+            wallNet: fv(sf(Math.max(0, gross - openArea - removed)), 'sf', `wall area ${sf(gross).toFixed(2)} − openings ${sf(openArea).toFixed(2)} − removed walls ${sf(removed).toFixed(2)} sf`),
+            ceiling: fv(sf(i.L * i.W), 'sf', `${src}: L × W`),
+            floor: fv(sf(i.L * i.W), 'sf', `${src}: L × W`),
+            skinWalls: fv(
+              sf(Math.max(0, (2 * (ext.lengthMm + ext.widthMm) - shared) * ext.heightMm - myOpenings.reduce((s, o) => s + o.widthMm * o.heightMm, 0))),
+              'sf',
+              `${name(c)} external size (ISO 668): (perimeter − ${ft(shared).toFixed(2)} ft shared with neighbours) × height − openings`,
+            ),
+            skinRoof: fv(sf(Math.max(0, ext.lengthMm * ext.widthMm - covered)), 'sf', `${name(c)} external footprint − ${sf(covered).toFixed(1)} sf under containers above`),
+          },
+          sources: [{ entityId: c.id }, ...myOpenings.map((o) => ({ entityId: o.id, facet: 'opening' })), ...myJoins.map((j) => ({ entityId: j.id, facet: 'wall removal' }))],
+          names: { spec: c.spec === 'custom' ? 'custom' : c.spec, specLabel: c.spec === 'custom' ? 'Custom container' : CONTAINER_SPECS[c.spec].label },
+          assumptions: [],
+        };
+      },
+    });
+  }
+
+  /* ---------------------------------------------------------------- interior walls */
+  for (const w of walls) {
+    const a = w.type === 'partition' ? ASSEMBLIES.wallPartition : ASSEMBLIES.wallInterior;
+    const mx = (w.x1 + w.x2) / 2;
+    const my = (w.y1 + w.y2) / 2;
+    const host = (grids.get(w.levelId)?.near({ minX: mx, minY: my, maxX: mx, maxY: my }) ?? []).find((c) => {
+      const ir = interiorRect(c);
+      return mx >= ir.minX && mx <= ir.maxX && my >= ir.minY && my <= ir.maxY;
+    });
+    const hostH = host ? interiorSize(host).H : null;
+    const ops = hosted.get(w.id) ?? [];
+    out.push({
+      key: `wall:${w.id}`,
+      kind: 'wall',
+      id: w.id,
+      label: w.type === 'partition' ? 'partition' : 'interior wall',
+      levelId: w.levelId,
+      deps: [w, host?.spec, host?.custom?.heightMm, ...ops, ov(a)],
+      assemblies: [a],
+      facts: () => {
+        const prm = effectiveParams(a, overrides);
+        const L = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+        const H = hostH ?? prm.defaultHeight_ft!.value * 304.8;
+        return {
+          values: {
+            L: fv(ft(L), 'ft', 'wall length (end to end)'),
+            H: fv(ft(H), 'ft', host ? `interior height of ${name(host)} (${interiorSize(host).status})` : 'defaultHeight_ft (the wall is not inside a container)'),
+            nOpenings: fv(ops.length, 'ea', 'openings in this wall'),
+            nWide: fv(ops.filter((o) => o.widthMm > 4 * 304.8).length, 'ea', 'openings wider than 4 ft'),
+            openingWidth: fv(ft(ops.reduce((s, o) => s + o.widthMm, 0)), 'ft', 'sum of opening widths'),
+            openingArea: fv(sf(ops.reduce((s, o) => s + o.widthMm * Math.min(o.heightMm, H), 0)), 'sf', 'sum of opening width × height'),
+          },
+          sources: [{ entityId: w.id }, ...ops.map((o) => ({ entityId: o.id, facet: 'opening' }))],
+          names: {},
+          assumptions: [],
+        };
+      },
+    });
+  }
+
+  /* ---------------------------------------------------------------- openings */
+  for (const o of openings) {
+    const def = OPENING_DEFS[o.type];
+    const hostE = o.hostId === null ? undefined : doc.entities[o.hostId];
+    const hostKind = hostE?.kind === 'container' ? 'container' : hostE?.kind === 'wall' ? 'wall' : 'none';
+    const sel = selOf.get(o.id);
+    const as: Assembly[] = [ASSEMBLIES.openingCount];
+    if (hostKind === 'container') as.push(ASSEMBLIES.openingCut);
+    if (hostKind !== 'none') as.push(def.kind === 'door' ? ASSEMBLIES.doorInstall : ASSEMBLIES.windowInstall);
+    out.push({
+      key: `opening:${o.id}`,
+      kind: 'opening',
+      id: o.id,
+      label: def.label,
+      levelId: o.levelId,
+      deps: [o, hostKind, sel, ...as.map(ov)],
+      assemblies: as,
+      facts: () => {
+        const ro = sel?.product.roughOpening;
+        const w = ro ? ro.widthMm : o.widthMm;
+        const h = ro ? ro.heightMm : o.heightMm;
+        const from = ro ? `rough opening of ${sel!.product.manufacturer} ${sel!.product.model ?? sel!.product.name} (${ro.source})` : 'opening size in the design (no product with a rough opening selected)';
+        return {
+          values: {
+            w: fv(ft(w), 'ft', `width: ${from}`),
+            h: fv(ft(h), 'ft', `height: ${from}`),
+            exterior: fv(hostKind === 'container' ? 1 : 0, 'yes = 1', hostKind === 'container' ? 'in a container wall (exterior)' : 'in an interior wall'),
+            casingSides: fv(hostKind === 'container' ? 1 : 2, 'ea', hostKind === 'container' ? 'inside face only' : 'both faces'),
+          },
+          sources: [{ entityId: o.id }, ...(o.hostId ? [{ entityId: o.hostId, facet: 'host' }] : [])],
+          names: { type: o.type, typeLabel: sel ? `${def.label}: ${sel.product.manufacturer} ${sel.product.model ?? sel.product.name}` : def.label },
+          assumptions: hostKind === 'none' ? ['Not placed in a wall: installation items are not taken off.'] : [],
+        };
+      },
+    });
+  }
+
+  /* ---------------------------------------------------------------- joins */
+  for (const j of joins) {
+    const a = doc.entities[j.a];
+    const b = doc.entities[j.b];
+    out.push({
+      key: `join:${j.id}`,
+      kind: 'join',
+      id: j.id,
+      label: 'wall removal',
+      levelId: j.levelId,
+      deps: [j, a, b, ov(ASSEMBLIES.wallRemoval)],
+      assemblies: [ASSEMBLIES.wallRemoval],
+      facts: () => {
+        const f = a?.kind === 'container' && b?.kind === 'container' && a.levelId === b.levelId ? sharedFace(rect.get(a)!, rect.get(b)!) : null;
+        if (!f || a?.kind !== 'container' || b?.kind !== 'container')
+          return { values: {} as Record<string, FactValue>, sources: [{ entityId: j.id }], names: {}, assumptions: [], gap: 'The two containers no longer share a wall: move them back together or delete the wall removal.' };
+        const hc = Math.min(interiorSize(a).H, interiorSize(b).H);
+        const inner = (c: ContainerEntity) => {
+          const ir = interiorRect(c);
+          const [lo, hi] = f.axis === 'x' ? [ir.minY, ir.maxY] : [ir.minX, ir.maxX];
+          return Math.max(0, Math.min(f.to, hi) - Math.max(f.from, lo));
+        };
+        return {
+          values: {
+            Lr: fv(ft(f.length), 'ft', `shared wall length of ${name(a)} and ${name(b)} (external)`),
+            La: fv(ft(inner(a)), 'ft', `removed panel length inside ${name(a)} (between its corner posts)`),
+            Lb: fv(ft(inner(b)), 'ft', `removed panel length inside ${name(b)} (between its corner posts)`),
+            Hc: fv(ft(hc), 'ft', 'lower of the two interior heights (typical published, unverified)'),
+          },
+          sources: [{ entityId: j.id }, { entityId: a.id, facet: 'side wall' }, { entityId: b.id, facet: 'side wall' }],
+          names: {},
+          assumptions: [],
+        };
+      },
+    });
+  }
+
+  /* ---------------------------------------------------------------- outdoor */
+  for (const e of outdoor) {
+    const a =
+      e.type === 'deck' ? ASSEMBLIES.deck : e.type === 'patio' ? ASSEMBLIES.patio : e.type === 'stairs' ? ASSEMBLIES.stairs : e.type === 'roofFlat' ? ASSEMBLIES.roofFlat : ASSEMBLIES.roofGable;
+    out.push({
+      key: `outdoor:${e.id}`,
+      kind: 'outdoor',
+      id: e.id,
+      label: e.type,
+      levelId: e.levelId,
+      deps: [e, ov(a)],
+      assemblies: [a],
+      facts: () => ({
+        values: {
+          A: fv(sf(e.widthMm * e.depthMm), 'sf', 'plan width × depth'),
+          long: fv(ft(Math.max(e.widthMm, e.depthMm)), 'ft', 'longer plan side'),
+          short: fv(ft(Math.min(e.widthMm, e.depthMm)), 'ft', 'shorter plan side'),
+        },
+        sources: [{ entityId: e.id }],
+        names: {},
+        assumptions: [],
+      }),
+    });
+  }
+
+  /* ---------------------------------------------------------------- bathrooms */
+  const anyBath = Object.values(doc.spaces).some((t) => t.use === 'bathroom');
+  if (anyBath) {
+    const rs = rooms ?? detectRooms(doc, detectSpaces(doc)).rooms;
+    for (const rm of rs) {
+      if (rm.tag.use !== 'bathroom') continue;
+      const fx = furniture.filter((f) => f.levelId === rm.levelId && FURNITURE_DEFS[f.type].category === 'bath' && f.cx > rm.bounds.minX && f.cx < rm.bounds.maxX && f.cy > rm.bounds.minY && f.cy < rm.bounds.maxY);
+      const n = (t: string) => fx.filter((f) => f.type === t).length;
+      out.push({
+        key: `room:${rm.key}`,
+        kind: 'room',
+        id: rm.key,
+        label: rm.tag.name || 'bathroom',
+        levelId: rm.levelId,
+        deps: [rm.areaMm2, rm.widthMm, rm.depthMm, rm.rectangular, rm.tag.name, rm.containerIds.join('+'), rm.wallIds.join('+'), ...fx, ov(ASSEMBLIES.bathroom)],
+        assemblies: [ASSEMBLIES.bathroom],
+        facts: () => ({
+          values: {
+            A: fv(sf(rm.areaMm2), 'sf', 'room net floor area (typical interior sizes, unverified)'),
+            P: fv(ft(2 * (rm.widthMm + rm.depthMm)), 'ft', rm.rectangular ? 'room perimeter 2 × (width + depth)' : 'bounding-box perimeter (the room is not rectangular)'),
+            nToilet: fv(n('toilet'), 'ea', 'toilets placed in the room'),
+            nShower: fv(n('shower'), 'ea', 'showers placed in the room'),
+            nBathtub: fv(n('bathtub'), 'ea', 'bathtubs placed in the room'),
+            nVanity: fv(n('vanity'), 'ea', 'vanities placed in the room'),
+          },
+          sources: [...rm.containerIds.map((id) => ({ entityId: id, facet: 'room' })), ...rm.wallIds.map((id) => ({ entityId: id, facet: 'room boundary' })), ...fx.map((f) => ({ entityId: f.id, facet: 'fixture' }))],
+          names: {},
+          assumptions: rm.rectangular ? [] : ['Perimeter from the bounding box: the room is not rectangular.'],
+        }),
+      });
+    }
+  }
+  return out;
+}
+
+const varCache = new Map<string, string[]>();
+/** Variables of a formula, computed once per formula text. */
+function formulaVars(src: string): string[] {
+  let v = varCache.get(src);
+  if (!v) varCache.set(src, (v = [...variables(compile(src))]));
+  return v;
+}
+
+const fill = (s: string, names: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => names[k] ?? k);
+
+function evaluateLine(
+  a: Assembly,
+  line: AssemblyLine,
+  sub: Subject,
+  facts: ReturnType<Subject['facts']>,
+  params: ReturnType<typeof effectiveParams>,
+  revision: number,
+): QuantityRecord | null {
+  const vars: Record<string, number> = {};
+  for (const [k, v] of Object.entries(facts.values)) vars[k] = v.value;
+  for (const [k, v] of Object.entries(params)) vars[k] = v.value;
+  const itemKey = fill(line.item, facts.names);
+  const gap = facts.gap ?? line.gap;
+  let required: number | null = null;
+  let withWaste: number | null = null;
+  let waste: QuantityRecord['waste'] = null;
+  let formula: string | null = null;
+  const inputs: Record<string, FactValue> = {};
+  if (!gap && line.formula) {
+    if (line.when !== undefined && !(evaluate(compile(line.when), vars) > 0)) return null;
+    const ast = compile(line.formula);
+    required = evaluate(ast, vars);
+    for (const k of formulaVars(line.formula)) {
+      const f = facts.values[k];
+      const p = params[k];
+      inputs[k] = f ?? fv(p!.value, p!.unit, `${p!.label} — ${p!.source}`);
+    }
+    const w = line.waste ? params[line.waste] : undefined;
+    const factor = w?.value ?? 0;
+    const raw = required * (1 + factor);
+    withWaste = line.rounding === 'ceil' ? Math.ceil(raw - 1e-9) : raw;
+    waste = w ? { factor, param: line.waste!, source: w.source } : null;
+    formula = line.formula;
+  }
+  // one literal with every key in a fixed order: all records share one object shape (fast loops)
+  return {
+    id: `${a.id}|${sub.key}|${itemKey}`,
+    itemKey,
+    label: fill(line.label, facts.names),
+    unit: line.unit,
+    required,
+    withWaste,
+    gap: gap || line.formula ? gap : 'no formula',
+    waste,
+    rounding: line.rounding,
+    formula,
+    inputs,
+    sources: facts.sources,
+    confidence: line.confidence,
+    assembly: { id: a.id, version: a.version },
+    engineering: line.engineering,
+    assumptions: [...facts.assumptions, ...(line.assumptions ?? [])],
+    subject: { kind: sub.kind, id: sub.id, label: sub.label },
+    levelId: sub.levelId,
+    trade: line.trade,
+    csi: line.csi,
+    revision,
+  };
+}
+
+/** Value equality of two records, ignoring `revision`. */
+function sameRecord(a: QuantityRecord, b: QuantityRecord): boolean {
+  if (a.required !== b.required || a.withWaste !== b.withWaste || a.label !== b.label || a.gap !== b.gap || a.formula !== b.formula || a.levelId !== b.levelId) return false;
+  if (a.subject.label !== b.subject.label || a.engineering !== b.engineering) return false;
+  if ((a.waste?.factor ?? -1) !== (b.waste?.factor ?? -1) || a.waste?.source !== b.waste?.source) return false;
+  if (!sameList(a.assumptions, b.assumptions)) return false;
+  if (a.sources.length !== b.sources.length || a.sources.some((x, i) => x.entityId !== b.sources[i]!.entityId || x.facet !== b.sources[i]!.facet)) return false;
+  const ka = Object.keys(a.inputs);
+  if (ka.length !== Object.keys(b.inputs).length) return false;
+  for (const k of ka) {
+    const x = a.inputs[k]!;
+    const y = b.inputs[k];
+    if (!y || x.value !== y.value || x.unit !== y.unit || x.from !== y.from) return false;
+  }
+  return true;
+}
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+export interface TakeoffV2Options {
+  overrides?: ParamOverrides;
+  /** rooms already detected by the caller (detectRooms), to avoid detecting them twice */
+  rooms?: readonly Room[];
+}
+
+export class TakeoffV2Engine {
+  private cache = new Map<string, { deps: unknown[]; records: QuantityRecord[] }>();
+
+  update(doc: Design, revision = 0, opts: TakeoffV2Options = {}): TakeoffV2 {
+    const subs = subjects(doc, opts.overrides, opts.rooms);
+    const next = new Map<string, { deps: unknown[]; records: QuantityRecord[] }>();
+    const recomputed: string[] = [];
+    const records: QuantityRecord[] = [];
+    const paramCache = new Map<Assembly, ReturnType<typeof effectiveParams>>();
+    for (const s of subs) {
+      const c = this.cache.get(s.key);
+      let recs: QuantityRecord[];
+      if (c && c.deps.length === s.deps.length && c.deps.every((d, i) => Object.is(d, s.deps[i]))) recs = c.records;
+      else {
+        recomputed.push(s.key);
+        const facts = s.facts();
+        const prior = new Map((c?.records ?? []).map((r) => [r.id, r]));
+        recs = [];
+        for (const a of s.assemblies) {
+          let params = paramCache.get(a);
+          if (!params) paramCache.set(a, (params = effectiveParams(a, opts.overrides)));
+          for (const line of a.lines) {
+            const r = evaluateLine(a, line, s, facts, params, revision);
+            if (!r) continue;
+            const old = prior.get(r.id);
+            recs.push(old && sameRecord(old, r) ? old : r);
+          }
+        }
+      }
+      next.set(s.key, { deps: s.deps, records: recs });
+      for (const r of recs) records.push(r);
+    }
+    // records stay in design order (entity order, then assembly line order): deterministic, and no sort per edit
+    // changes come only from recomputed subjects and from subjects that disappeared
+    const changed: string[] = [];
+    for (const key of recomputed) {
+      const before = this.cache.get(key)?.records ?? [];
+      const after = next.get(key)!.records;
+      const ids = new Set<string>();
+      for (const r of after) {
+        ids.add(r.id);
+        if (!before.includes(r)) changed.push(r.id);
+      }
+      for (const r of before) if (!ids.has(r.id)) changed.push(r.id);
+    }
+    for (const [key, c] of this.cache) if (!next.has(key)) for (const r of c.records) changed.push(r.id);
+    this.cache = next;
+    return { designRevision: revision, records, items: totals(records), byConfidence: byConfidence(records), recomputed, changed: changed.sort() };
+  }
+}
+
+function byConfidence(records: readonly QuantityRecord[]): Record<Confidence, number> {
+  const out: Record<Confidence, number> = { measured: 0, derived: 0, 'preliminary-engineering': 0, 'engineer-specified': 0, allowance: 0 };
+  for (const r of records) out[r.confidence]++;
+  return out;
+}
+
+/** Totals per item: sum before rounding, then round once (ceil when every line of the item rounds up). */
+export function totals(records: readonly QuantityRecord[]): ItemTotal[] {
+  const m = new Map<string, ItemTotal & { raw: number; ceil: boolean }>();
+  for (const r of records) {
+    let t = m.get(r.itemKey);
+    if (!t) {
+      t = { itemKey: r.itemKey, label: r.label.replace(/\s*\([^)]*\)\s*$/, ''), unit: r.unit, required: 0, withWaste: 0, raw: 0, ceil: true, records: 0, confidence: r.confidence, gaps: 0, trade: r.trade, csi: r.csi };
+      m.set(r.itemKey, t);
+    }
+    if (t.unit !== r.unit) throw new Error(`item ${r.itemKey} has two units (${t.unit}, ${r.unit})`);
+    t.records++;
+    if (CONF_RANK[r.confidence] > CONF_RANK[t.confidence]) t.confidence = r.confidence;
+    if (r.required === null) {
+      t.gaps++;
+      continue;
+    }
+    t.required += r.required;
+    t.raw += r.required * (1 + (r.waste?.factor ?? 0));
+    if (r.rounding !== 'ceil') t.ceil = false;
+  }
+  return [...m.values()]
+    .map(({ raw, ceil, ...t }) => ({ ...t, withWaste: ceil && t.records > t.gaps ? Math.ceil(raw - 1e-9) : raw }))
+    .sort((a, b) => a.trade.localeCompare(b.trade) || a.itemKey.localeCompare(b.itemKey));
+}
+
+/** Non-incremental reference implementation. */
+export function computeTakeoffV2(doc: Design, revision = 0, opts: TakeoffV2Options = {}): TakeoffV2 {
+  return new TakeoffV2Engine().update(doc, revision, opts);
+}
+

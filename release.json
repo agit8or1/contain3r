@@ -1,8 +1,8 @@
 {
   "$comment": "Semantic version of the Contain3r application. Bump minor for a feature release, patch for fixes; the prerelease tag sets the channel (-dev = development, -beta = beta, none = stable). The build number is not here: it is assigned by scripts/deploy.mjs on each successful deployment.",
-  "version": "0.7.0-dev",
+  "version": "0.8.0-dev",
   "phase": {
-    "id": "P1",
-    "name": "Supplier pricing: quotes, price files, history and comparison"
+    "id": "T1",
+    "name": "Material takeoffs: assemblies, quantity records and golden fixtures"
   }
 }
