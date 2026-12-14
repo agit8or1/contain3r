@@ -31,7 +31,7 @@
     `docs/status/acceptance.json`: each criterion has text, source, status (`met`, `partial`,
     `open`) and evidence files; met = 1, partial = ½ (needs a note saying what is missing),
     open = 0. The build fails if a met or partial criterion has no evidence or names a file
-    that does not exist. The result and the recent changelog (parsed from docs/CHANGELOG.md)
+    that does not exist. The result and the recent changelog (parsed from CHANGELOG.md)
     are bundled at build time, so About works offline and from disk.
 - Consequences: editing `release.json`, `acceptance.json` or `CHANGELOG.md` changes the bundle,
   so `npm run build:web` must be re-run before committing (enforced by `check:web`). From disk

@@ -1,0 +1,4 @@
+# Reviewed gitleaks findings, one fingerprint each (never a rule or path wildcard).
+# 2026-12-14: synthetic credential in the encryption test ("sk-test-SECRET-123"); the test proves
+# credentials are encrypted and never returned. Not a real key. Current file: inline gitleaks:allow.
+c98d561b049680133250e64ccdf9ae92e5db1f95:apps/api/test/suppliers.test.ts:generic-api-key:44

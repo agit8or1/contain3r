@@ -107,13 +107,18 @@ export function compareManifests(a: Manifest, b: Manifest): string[] {
   return d;
 }
 
+/** Prefix of the scratch databases restore tests create for one source database (lower-case, ≤ 31 chars). */
+export function scratchPrefix(cfg: Config): string {
+  return `contain3r_restore_${createHash('sha256').update(cfg.db.database).digest('hex').slice(0, 8)}_`;
+}
+
 /** Restore a backup into a scratch database, compare its manifest, check file copies, drop the scratch database. */
 export async function verifyBackup(db: Db, cfg: Config, fileName: string): Promise<VerifyResult> {
   const file = join(cfg.backupsDir, fileName);
   const meta = JSON.parse(await readFile(file + '.manifest.json', 'utf8')) as { sha256: string; manifest: Manifest; id: string };
   const differences: string[] = [];
   if (sha(await readFile(file)) !== meta.sha256) differences.push('dump file checksum differs from the manifest');
-  const scratch = `contain3r_restore_${Date.now().toString(36)}`;
+  const scratch = `${scratchPrefix(cfg)}${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
   await db.query(`CREATE DATABASE ${scratch}`);
   try {
     await run(join(cfg.pgBin, 'pg_restore'), [...connArgs(cfg, scratch), '--no-owner', '--exit-on-error', file], { env: pgEnv(cfg), maxBuffer: 1 << 24 });

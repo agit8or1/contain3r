@@ -2,6 +2,62 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [0.9.0-dev] Takeoff settings, custom assemblies and GitHub migration — 2026-12-14
+
+### Added
+- **Takeoff settings** (T1): every waste factor, ratio and specification is editable per
+  project, with its default and source shown and a reset per setting and per assembly. The
+  construction assembly for each slot can be chosen for the whole project or for one item
+  (Properties → Construction assemblies), or switched off. Settings are saved in the design file
+  and every change can be undone.
+- **Custom assemblies**: duplicate a built-in assembly, edit its settings, lines, formulas,
+  conditions, units, waste, rounding and confidence, and save it to the project and to a personal
+  library in the browser. The engine validates custom assemblies (structure, formula syntax,
+  only facts and parameters of the subject, consistent units) and turns an invalid one into a
+  single gap record instead of a wrong quantity.
+- **Assembly library v2** (32 assemblies, `version: 2`): container interior with foam or rigid
+  board, primer and paint by coats, baseboard and crown, caulk, furring screws and construction
+  adhesive; floor underlayment, glue-down adhesive and transitions; exterior primer and coating,
+  roof coating and roof seam sealant; container anchors (preliminary engineering); exterior trim,
+  door hardware (hinges, locksets, flush bolts, stops); porch and framed floor outside
+  containers; patio edge forms and control joints; gutters and downspouts on both roof types;
+  kitchen and bath fixtures (base and wall cabinets, countertop, edge, backsplash tile, grout and
+  thin-set, sinks, dishwasher, range, refrigerator, toilet, vanity, shower, bathtub).
+- **Missing specifications are gaps**: a setting without a sourced default (for example the
+  corrugation surface factor, cabinet layout, shower valve) produces a gap that names the setting
+  to enter, never an invented number.
+- **GitHub repository** (private): MIT licence with the original notice kept verbatim and the
+  new copyright line, THIRD_PARTY_NOTICES.md, CONTRIBUTING, CODE_OF_CONDUCT, SUPPORT, SECURITY,
+  README with acknowledgment, original logo and generated status graphics.
+- **Status measured three ways** from one dataset: development, testing (criteria proven by
+  automated tests) and release readiness (separate release criteria). The registry now includes
+  the 2026-12-14 directive's requirements (163 criteria, 22 areas). The in-app status page and
+  the README graphics (`npm run status:graphics`, checked in CI) show the same figures.
+- **CI and security workflows**: clean install, lockfile check, lint, typecheck, unit and
+  integration tests against PostgreSQL 17, browser tests, build reproducibility, bundle budget,
+  status-graphic and documentation checks, performance (informational on shared runners),
+  Gitleaks, npm audit, licence compliance, CycloneDX SBOM, actionlint, Dependabot. Actions are
+  pinned to commit hashes with read-only permissions.
+
+### Changed
+- Development percentage drops from 65 % to 52 % because the scope grew (103 → 163 criteria),
+  not because work was lost.
+- Secure cookies are on by default (the code defaulted to off, contrary to its documentation);
+  plain-HTTP LAN installations set `"secureCookies": false` in their own `api.json`.
+- The changelog moved to the repository root.
+
+### Fixed
+- Gap rows in the takeoff showed a "ratio" tag; they now say "missing quantity".
+- Dialogs re-ran their focus handling on every store change, so pressing Enter in a dialog field
+  could activate the first button.
+- Backup restore tests could count another test file's scratch database (now named per source
+  database).
+
+### Performance
+- The larger assembly library costs time at 1,000 containers (Chromium, reference machine):
+  edit 61 → 69 ms, drag commit 286 → 367 ms, undo 122 → 182 ms, heap 38 → 48 MiB. All budgets
+  pass; improving this is the performance milestone.
+
 ## [0.8.0-dev] Material takeoff from assemblies (T1 first slice) — 2026-12-14 (local)
 
 Checkpoint `checkpoint/pre-takeoff-v2-20261214`.

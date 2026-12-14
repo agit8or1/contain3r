@@ -37,28 +37,22 @@ container layouts and multiple stories.
 - Keep the application self-hostable.
 - Document all major changes.
 
-## Current Status (updated 2026-12-13)
-- Phases 0–3 are done (Phase 2 approved 2026-12-12, tag `phase-2-complete`; Phase 3 work on
-  branch `phase-3-3d-editor`, report docs/PHASE3-REPORT.md, ADRs 0011-0015).
-- 2026-12-13: the owner's MASTER DEVELOPMENT DIRECTIVE and ADDITIONAL MASTER REQUIREMENTS
-  govern the work (summarised in ROADMAP.md "Ground rules" and the S9 acceptance table). Work is
-  local only: do not push, publish, deploy, purchase, or connect to the original Oasis
-  repository. The `origin` remote was removed; the original is tag `oasis-original-import`.
-- Current branch `platform-foundation` (checkpoint `checkpoint/pre-platform-foundation-20261213`).
-  Sequence (ROADMAP.md): F1 domain foundation (packages/catalog, built) → F2 backend → C1 catalog
-  → C2 product-to-design → T1 takeoff v2 → … Data models: docs/design/DATA-MODELS.md.
-  Decisions: ADR 0016 price bases, 0017 product identity, 0019 data quality, 0018 backend =
-  TypeScript/Node (ACCEPTED 2026-12-13, supersedes 0001), 0020 versioning/status, 0021 PostgreSQL.
-- Version: release.json (0.8.0-dev, 2026-12-14: assembly takeoff, packages/engine/src/takeoff2, apps/web/src/ui/Takeoff.tsx;
-  golden fixtures must stay hand-checked: recompute new ones independently, see docs/status/takeoff-golden-check.md); `npm run deploy` assigns build numbers (state in
-  ~/contain3r-data). Progress = docs/status/acceptance.json (evidence-checked); change a status
-  only with its test. Rebuild apps/web after editing release.json, acceptance.json or CHANGELOG.
-- New editor (the default; root index.html redirects to it, ADR 0011): apps/web (React) on
-  packages model/v4, geometry, editor-core, engine, render2d and render3d. Build with
-  `npm run build:web` and commit apps/web/dist (it opens from file://).
-- Classic studio: legacy/ (the original Oasis-derived editor), served at /legacy/.
-  Its calculations come from packages/model, bundled to legacy/vendor/contain3r-model.js
-  (`npm run build:model`, commit the result).
+## Current Status (updated 2026-12-14)
+- **Read docs/HANDOFF.md first.** Workflow: docs/DEVELOPMENT-WORKFLOW.md. Requirements of the
+  2026-12-14 master directive: docs/requirements/MASTER-DIRECTIVE-2026-12-14.md (earlier
+  directives: ROADMAP.md ground rules and S9 table).
+- GitHub: private repo `agit8or1/contain3r` (origin), branch `main`. Authorised: push reviewed
+  commits, branches, milestone tags, free CI. NOT authorised: making it public, purchases, paid
+  services or API charges, external communications, orders. Never connect to the original Oasis
+  repository (tag `oasis-original-import`). Scan for secrets before every push.
+- Version: release.json; `npm run deploy` assigns build numbers (state in ~/contain3r-data).
+  Progress: docs/status/acceptance.json (evidence-checked; development, testing and release
+  readiness measured separately); after changing it run `npm run status:graphics`.
+- Golden takeoff fixtures stay hand-checked: recompute new ones independently
+  (docs/status/takeoff-golden-check.md).
+- Editor: apps/web (React) on packages model/v4, geometry, editor-core, engine, render2d,
+  render3d; build with `npm run build:web` and commit apps/web/dist. Classic studio: legacy/
+  (calculations bundled by `npm run build:model`, commit the result). API: apps/api (PostgreSQL).
 - `npm run ci` = lint + typecheck + unit tests + bundle checks + E2E + perf + audit.
 - Catalog rules: product/price fixtures must be synthetic (`synthetic: true`); never ship invented
   products, prices, availability or specs. Products merge only on GTIN or manufacturer+model.
@@ -78,12 +72,14 @@ container layouts and multiple stories.
 - docs/BASELINE-2026-12-13.md, docs/design/DATA-MODELS.md, LICENSES.md — platform baseline, data models, origin of components
 - docs/design/REQUIREMENTS-TRACE.md, SUPPLIER-SOURCES.md, VERIFICATION.md, schema.sql — S1–S10 trace, data sources, verification rules, DB draft
 - docs/PHASE2-REPORT.md, docs/PHASE3-REPORT.md, docs/perf/, docs/screenshots/ — phase results
-- docs/CHANGELOG.md, docs/adr/ — change history and decision records
-- docs/THIRD-PARTY.md — vendored components and licences
+- CHANGELOG.md, docs/adr/ — change history and decision records
+- docs/THIRD-PARTY.md, THIRD_PARTY_NOTICES.md — components, data and licences
+- docs/HANDOFF.md, docs/DEVELOPMENT-WORKFLOW.md, docs/requirements/ — handoff, workflow, directives
+- docs/security/ — publication review, GitHub security features
 
 ## Working Rules for Agents
 - Read the relevant doc above before changing an area; update it
-  (and docs/CHANGELOG.md) with any major change.
+  (and CHANGELOG.md) with any major change.
 - Run `npm run audit` (see TESTING.md) before and after changes to the
   legacy app; never reduce the passing count (27 pass / 0 fail at the start of Phase 3).
 - All HTML goes through the `html` tag / `setHtml` from packages/model;
@@ -100,4 +96,5 @@ container layouts and multiple stories.
   `preliminary-engineering` until replaced by engineer-specified data.
 - Tag a checkpoint before risky changes:
   `git tag checkpoint/pre-<change>-YYYYMMDD`.
-- Do not modify LICENSE or remove the Oasis Engineering copyright notice.
+- LICENSE: keep the Oasis Engineering notice and the permission text verbatim (our line
+  "Copyright (c) 2026 Dewey Straughn" was added 2026-12-14 at the owner's request).

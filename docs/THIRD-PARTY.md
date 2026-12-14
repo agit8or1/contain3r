@@ -24,3 +24,11 @@ and esbuild keeps their `@license` comments at the end of `app.js`.
 Development-only tools (Vitest, Playwright, ESLint, TypeScript, esbuild, fast-check,
 Prettier, fake-indexeddb 6.2.9 (Apache-2.0), @axe-core/playwright 4.14.1 and axe-core (MPL-2.0))
 are not distributed. All are free and open source. Their licences are recorded in `package-lock.json`.
+
+## Server (apps/api)
+
+The API server installs its dependencies from npm at build time; they are not committed.
+Direct dependencies: **Fastify** 5 (MIT), **node-postgres** `pg` 8 (MIT), **@node-rs/argon2** 2
+(MIT). Their full dependency tree (62 packages, checked 2026-12-14) is MIT (54), ISC (4),
+BSD-3-Clause (3) and BSD-2-Clause (1). PostgreSQL itself is installed from the operating system
+(PostgreSQL License).

@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emptyDesign } from '@contain3r/model/v4';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { compareManifests, computeManifest, createBackup, pruneBackups, verifyBackup } from '../src/backup.js';
+import { compareManifests, computeManifest, createBackup, pruneBackups, scratchPrefix, verifyBackup } from '../src/backup.js';
 import { claim, enqueue, runOne } from '../src/jobs.js';
 import { capacityWarnings } from '../src/routes/admin.js';
 import { resetLoginLimiter } from '../src/routes/auth.js';
@@ -59,7 +59,8 @@ d('backups and restore', () => {
     writeFileSync(b.file, dump);
     expect((await verifyBackup(env.db, env.cfg, file).catch((e: Error) => ({ ok: false, differences: [e.message] }))).ok).toBe(false);
     // no scratch databases are left behind
-    expect((await env.db.query("SELECT count(*)::int AS n FROM pg_database WHERE datname LIKE 'contain3r_restore_%'")).rows[0].n).toBe(0);
+    // (only this test database's own scratch copies: other test files may be restoring in parallel)
+    expect((await env.db.query('SELECT count(*)::int AS n FROM pg_database WHERE starts_with(datname, $1)', [scratchPrefix(env.cfg)])).rows[0].n).toBe(0);
   });
 
   it('writes during a backup do not break its restore test (manifest and dump share one snapshot)', async () => {

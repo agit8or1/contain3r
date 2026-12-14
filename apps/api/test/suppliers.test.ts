@@ -41,7 +41,7 @@ d('supplier integrations and catalog', () => {
 
   it('credentials are stored encrypted, bound to their row, and never returned', async () => {
     const i = (await a.req('POST', `/api/suppliers/${supplierId}/integrations`, { adapter: 'partner-api', settings: { accountNumber: 'A-1' } })).json();
-    expect((await a.req('PUT', `/api/integrations/${i.id}/credentials`, { values: { apiKey: 'sk-test-SECRET-123' } })).statusCode).toBe(204);
+    expect((await a.req('PUT', `/api/integrations/${i.id}/credentials`, { values: { apiKey: 'sk-test-SECRET-123' } })).statusCode).toBe(204); // gitleaks:allow synthetic test value, checks it is never stored in plain text
     expect((await a.req('PUT', `/api/integrations/${i.id}/credentials`, { values: { notAField: 'x' } })).statusCode).toBe(400);
     expect((await m.req('PUT', `/api/integrations/${i.id}/credentials`, { values: { apiKey: 'x' } })).statusCode).toBe(403);
     const row = (await env.db.query('SELECT * FROM integration_credential WHERE integration_id = $1', [i.id])).rows[0];

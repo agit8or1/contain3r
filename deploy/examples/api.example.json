@@ -1,0 +1,12 @@
+{
+  "$comment": "Copy to $CONTAIN3R_HOME/api.json (default ~/contain3r-data/api.json). Every key is optional. Secrets are never put here: the database password is read from secrets/db-app.pw (mode 600) or CONTAIN3R_DB_PASSWORD; the credential-encryption key is created in secrets/credentials.key on first use.",
+  "host": "127.0.0.1",
+  "port": 8787,
+  "basePath": "/api",
+  "db": { "host": "127.0.0.1", "port": 5432, "database": "contain3r", "user": "contain3r_app", "max": 10 },
+  "pgBin": "/usr/lib/postgresql/17/bin",
+  "pgLibPath": null,
+  "sessionHours": 12,
+  "secureCookies": true,
+  "backupKeep": 14
+}

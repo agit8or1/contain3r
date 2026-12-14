@@ -37,7 +37,28 @@ describe('development status', () => {
       { root: ROOT },
     );
     expect(st.areas.map((a: { percent: number }) => a.percent)).toEqual([38, 100]); // 1.5/4 = 37.5 → 38
-    expect(st.overall).toEqual({ total: 6, met: 3, partial: 1, percent: 58 }); // 3.5/6 = 58.3
+    // package.json is not a test file, so nothing here is proven by an automated test
+    expect(st.overall).toEqual({ total: 6, met: 3, partial: 1, open: 2, percent: 58, testedPercent: 0 }); // 3.5/6 = 58.3
+    expect(st.release).toMatchObject({ total: 0, percent: 0 });
+  });
+
+  it('testing counts only criteria whose evidence includes an automated test; release readiness is separate (hand-checked)', () => {
+    const T = ['tests/unit/project-info.test.ts'];
+    const st = computeStatus(
+      {
+        areas: [
+          { id: 'a', name: 'A', criteria: [crit('a1', 'met', { evidence: T }), crit('a2', 'met'), crit('a3', 'partial', { evidence: T }), crit('a4', 'open')] },
+        ],
+        release: { criteria: [crit('r1', 'met'), crit('r2', 'open'), crit('rel-10', 'open')] },
+      },
+      { root: ROOT },
+    );
+    // development 2.5/4 = 62.5 → 63; testing (1 + 0.5)/4 = 37.5 → 38
+    expect(st.overall).toMatchObject({ percent: 63, testedPercent: 38 });
+    expect(st.areas[0].criteria.map((c: { tested: boolean }) => c.tested)).toEqual([true, false, true, false]);
+    // rel-10 is computed (an area below 80 %), never taken from the file: 1/3 → 33
+    expect(st.release).toMatchObject({ total: 3, met: 1, open: 2, percent: 33 });
+    expect(st.overall.percent).toBe(63); // release criteria do not change development
   });
 
   it('rejects claims without evidence, missing evidence files, partial without a note, duplicates and unknown statuses', () => {
@@ -49,26 +70,34 @@ describe('development status', () => {
     expect(bad([crit('x1', 'done')])).toThrow(/unknown status/);
   });
 
-  it('the committed registry is valid and covers the 16 areas the owner listed', () => {
+  it('the committed registry is valid and covers the areas the owner listed (2026-12-13 and 2026-12-14 directives)', () => {
     const info = projectInfo(ROOT);
     expect(info.status.areas.map((a: { name: string }) => a.name)).toEqual([
       'Core platform',
+      'Backend and database',
       '2D design',
       '3D design',
       'Architectural components',
       'Structural design tools',
-      'Backend and database',
+      'Interior design',
+      'Electrical',
+      'Plumbing',
+      'HVAC',
       'Product catalog',
+      'Product intelligence (optional AI)',
       'Supplier integrations',
       'Material takeoffs',
       'Cost estimation',
-      'Building code screening',
       'Procurement',
       'Construction scheduling',
+      'Building code screening',
       'Reporting and exports',
       'Security',
       'Testing and quality assurance',
+      'Installation and administration',
     ]);
+    expect(info.status.release.total).toBeGreaterThan(0);
+    expect(info.status.overall.testedPercent).toBeLessThanOrEqual(info.status.overall.percent);
     expect(info.status.overall.percent).toBeGreaterThanOrEqual(0);
     expect(info.status.overall.percent).toBeLessThanOrEqual(100);
   });

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="96" viewBox="0 0 440 96" role="img" aria-labelledby="t">
+<title id="t">Contain3r</title>
+<g transform="translate(8 14)">
+<path d="M4 22 L44 6 L76 18 L76 54 L36 70 L4 58 Z" fill="none" stroke="#0d9488" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M4 22 L36 34 L76 18 M36 34 L36 70" fill="none" stroke="#0d9488" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M12 31 V57 M20 34 V60 M28 37 V63" stroke="#0d9488" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+<path d="M46 36 L66 28 V48 L46 56 Z" fill="#0d9488" opacity="0.28"/>
+</g>
+<text x="104" y="58" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif" font-size="44" font-weight="750" letter-spacing="-0.5" fill="#0f172a">Contain<tspan fill="#0d9488">3</tspan>r</text>
+<text x="106" y="82" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif" font-size="12.5" letter-spacing="2.2" fill="#475569">CONTAINER HOME DESIGN · ESTIMATING</text>
+</svg>

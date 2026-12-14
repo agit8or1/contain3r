@@ -57,7 +57,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     // an explicit null in api.json (system PostgreSQL) must not fall back to the extracted copy
     pgLibPath: 'pgLibPath' in j ? j.pgLibPath : (existsSync(join(homedir(), 'pg/root/usr/lib/x86_64-linux-gnu')) ? join(homedir(), 'pg/root/usr/lib/x86_64-linux-gnu') : null),
     sessionHours: Number(j.sessionHours ?? 12),
-    secureCookies: j.secureCookies ?? false,
+    secureCookies: env.CONTAIN3R_SECURE_COOKIES ? env.CONTAIN3R_SECURE_COOKIES !== '0' : (j.secureCookies ?? true),
     backupKeep: Number(j.backupKeep ?? 14),
   };
   return { ...cfg, ...overrides, db: { ...cfg.db, ...(overrides.db ?? {}) } };

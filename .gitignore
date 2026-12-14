@@ -5,3 +5,22 @@ test-results/
 playwright-report/
 apps/web/dist/version.json
 apps/api/dist/
+
+# Installation-specific data and secrets never belong in the repository
+# (runtime data lives in ~/contain3r-data, outside the repository; see docs/OPERATIONS.md)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.dump.manifest.json
+*.sql.gz
+*.log
+contain3r-data/
+secrets/
+backups/
+uploads/
+.claude/settings.local.json

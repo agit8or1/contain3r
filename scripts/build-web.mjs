@@ -35,7 +35,7 @@ const options = {
         b.onLoad({ filter: /.*/, namespace: 'contain3r' }, () => ({
           contents: JSON.stringify(projectInfo(ROOT)),
           loader: 'json',
-          watchFiles: [join(ROOT, 'release.json'), join(ROOT, 'docs/status/acceptance.json'), join(ROOT, 'docs/CHANGELOG.md')],
+          watchFiles: [join(ROOT, 'release.json'), join(ROOT, 'docs/status/acceptance.json'), join(ROOT, 'CHANGELOG.md')],
         }));
       },
     },

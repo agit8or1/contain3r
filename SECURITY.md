@@ -2,10 +2,25 @@
 
 ## Reporting a vulnerability
 
-Contain3r is self-hosted FOSS. Please report vulnerabilities privately to the
-maintainers through the repository's private security advisory feature, rather
-than in a public issue. Include reproduction steps and the affected version or
-commit. We aim to acknowledge reports within 7 days.
+Please report vulnerabilities **privately** through the repository's
+[private security advisory](https://github.com/agit8or1/contain3r/security/advisories/new)
+feature, not in a public issue. Include reproduction steps and the affected version and build
+(shown in the app's About dialog). We aim to acknowledge reports within 7 days.
+
+## Supported versions
+
+Contain3r has no formal release yet. Security fixes go to `main`.
+
+## Security model in brief
+
+- Credentials for suppliers and other services are encrypted on the server and are never sent
+  to the browser, written to logs or included in exports.
+- Runtime data (database, secrets, backups, uploaded files) lives outside the repository and the
+  web root.
+- The editor renders no raw HTML, sends no requests to third parties and runs under a Content
+  Security Policy.
+- Every push is scanned for secrets (Gitleaks); see
+  [docs/security/PUBLICATION-REVIEW.md](docs/security/PUBLICATION-REVIEW.md).
 
 ## Current state (legacy app, audited 2026-12-12)
 

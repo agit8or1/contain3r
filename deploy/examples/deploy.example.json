@@ -1,0 +1,8 @@
+{
+  "$comment": "Copy to $CONTAIN3R_HOME/deploy.json for `npm run deploy`. mode: www (copy the built site to target) or in-place. url: where the site is served, used for the post-deploy health check.",
+  "mode": "www",
+  "target": "/srv/contain3r/www",
+  "url": "http://127.0.0.1/",
+  "api": "/api/",
+  "restartApi": true
+}

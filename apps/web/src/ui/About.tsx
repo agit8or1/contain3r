@@ -118,12 +118,24 @@ export function AboutContent() {
                   </td>
                 </tr>
                 <tr>
-                  <th>Overall progress</th>
+                  <th>Development</th>
                   <td>
                     <Bar percent={st.overall.percent} /> {st.overall.percent}% of {st.overall.total} acceptance criteria{' '}
                     <button className="linklike" onClick={() => setTab('status')}>
                       details
                     </button>
+                  </td>
+                </tr>
+                <tr>
+                  <th>Testing</th>
+                  <td>
+                    <Bar percent={st.overall.testedPercent} /> {st.overall.testedPercent}% proven by automated tests
+                  </td>
+                </tr>
+                <tr>
+                  <th>Release readiness</th>
+                  <td>
+                    <Bar percent={st.release.percent} /> {st.release.percent}% of {st.release.total} release criteria
                   </td>
                 </tr>
               </tbody>
@@ -175,7 +187,7 @@ export function AboutContent() {
                 ))}
               </section>
             ))}
-            <p className="fine">The full history is in docs/CHANGELOG.md.</p>
+            <p className="fine">The full history is in CHANGELOG.md.</p>
           </div>
         )}
         {tab === 'status' && <StatusPage />}
@@ -279,7 +291,8 @@ function StatusPage() {
       <p className="fine">
         Computed from {st.overall.total} documented acceptance criteria (docs/status/acceptance.json, updated{' '}
         {st.updated}). {st.rule}. A criterion counts only with a test or document as evidence; mocked features count as
-        not done.
+        not done. Development, testing and release readiness are measured separately: implemented work counts toward
+        development whether or not it has an automated test yet.
       </p>
       <table className="qty status-table">
         <tbody>
@@ -298,7 +311,7 @@ function StatusPage() {
                   <b>{a.percent}%</b>
                 </td>
                 <td className="fine">
-                  {a.met} met · {a.partial} partial · {a.open} open
+                  {a.met} met · {a.partial} partial · {a.open} open · tested {a.testedPercent}%
                 </td>
               </tr>
               {open === a.id && (
@@ -308,6 +321,7 @@ function StatusPage() {
                       {a.criteria.map((c) => (
                         <li key={c.id} className={c.status}>
                           <span className={`chip ${c.status}`}>{c.status}</span> {c.text}
+                          {c.status !== 'open' && !c.tested && <span className="fine"> · no automated test yet</span>}
                           {c.note && <span className="fine"> — {c.note}</span>}
                           <span className="fine"> ({c.source})</span>
                         </li>
@@ -327,11 +341,31 @@ function StatusPage() {
               <b id="status-overall">{st.overall.percent}%</b>
             </td>
             <td className="fine">
-              {st.overall.met} met · {st.overall.partial} partial of {st.overall.total}
+              {st.overall.met} met · {st.overall.partial} partial of {st.overall.total} · tested <b id="status-tested">{st.overall.testedPercent}%</b>
+            </td>
+          </tr>
+          <tr className="overall">
+            <th>Release readiness</th>
+            <td>
+              <Bar percent={st.release.percent} />
+            </td>
+            <td className="n">
+              <b id="status-release">{st.release.percent}%</b>
+            </td>
+            <td className="fine">
+              {st.release.met} met · {st.release.partial} partial of {st.release.total} release criteria
             </td>
           </tr>
         </tbody>
       </table>
+      <ul className="criteria" id="status-release-criteria">
+        {st.release.criteria.map((c) => (
+          <li key={c.id} className={c.status}>
+            <span className={`chip ${c.status}`}>{c.status}</span> {c.text}
+            {c.note && <span className="fine"> — {c.note}</span>}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

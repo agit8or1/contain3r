@@ -1,5 +1,5 @@
 // Project information for the app: release, development status (computed from
-// docs/status/acceptance.json) and the recent changelog (parsed from docs/CHANGELOG.md).
+// docs/status/acceptance.json) and the recent changelog (parsed from CHANGELOG.md).
 // Used by scripts/build-web.mjs (bundled into the app), scripts/deploy.mjs and `npm run status`.
 // Deterministic: depends only on committed files.
 import { existsSync, readFileSync } from 'node:fs';
@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WEIGHT = { met: 1, partial: 0.5, open: 0 };
+/** Evidence that is an automated test (counts toward testing completion). */
+export const isTestFile = (p) => /(^|\/)(test|tests)\/|\.(test|spec)\.[cm]?[jt]sx?$/.test(p);
 
 export function channelOf(version) {
   const pre = /^\d+\.\d+\.\d+(?:-([0-9A-Za-z.-]+))?$/.exec(version);
@@ -23,61 +25,76 @@ export function readRelease(root = ROOT) {
   return { version: r.version, channel: channelOf(r.version), phase: r.phase };
 }
 
-/** Validate the acceptance registry and compute percentages. Throws on invalid data. */
+/**
+ * Validate the acceptance registry and compute the three separate measures:
+ * - development: met = 1, partial = 0.5, open = 0 (implemented counts, tested or not);
+ * - testing: the same score, counted only where the evidence includes an automated test;
+ * - release readiness: the registry's release criteria (not part of development).
+ * Throws on invalid data.
+ */
 export function computeStatus(registry, { root = ROOT, checkEvidence = true } = {}) {
   const errors = [];
   const ids = new Set();
-  const areas = registry.areas.map((a) => {
+  const check = (c) => {
+    if (ids.has(c.id)) errors.push(`duplicate criterion id ${c.id}`);
+    ids.add(c.id);
+    if (!(c.status in WEIGHT)) errors.push(`${c.id}: unknown status "${c.status}"`);
+    if (!c.text || !c.source) errors.push(`${c.id}: text and source are required`);
+    if (c.status !== 'open' && !(c.evidence?.length > 0)) errors.push(`${c.id}: a ${c.status} criterion needs evidence`);
+    if (c.status === 'partial' && !c.note) errors.push(`${c.id}: a partial criterion needs a note saying what is missing`);
+    if (checkEvidence) for (const p of c.evidence ?? []) if (!existsSync(join(root, p))) errors.push(`${c.id}: evidence file not found: ${p}`);
+  };
+  const tested = (c) => (c.evidence ?? []).some(isTestFile);
+  const summarise = (list) => {
     const counts = { met: 0, partial: 0, open: 0 };
-    for (const c of a.criteria) {
-      if (ids.has(c.id)) errors.push(`duplicate criterion id ${c.id}`);
-      ids.add(c.id);
-      if (!(c.status in WEIGHT)) errors.push(`${c.id}: unknown status "${c.status}"`);
-      if (!c.text || !c.source) errors.push(`${c.id}: text and source are required`);
-      if (c.status !== 'open' && !(c.evidence?.length > 0))
-        errors.push(`${c.id}: a ${c.status} criterion needs evidence`);
-      if (c.status === 'partial' && !c.note)
-        errors.push(`${c.id}: a partial criterion needs a note saying what is missing`);
-      if (checkEvidence)
-        for (const p of c.evidence ?? [])
-          if (!existsSync(join(root, p))) errors.push(`${c.id}: evidence file not found: ${p}`);
+    let testScore = 0;
+    for (const c of list) {
+      check(c);
       counts[c.status] = (counts[c.status] ?? 0) + 1;
+      if (tested(c)) testScore += WEIGHT[c.status] ?? 0;
     }
-    const total = a.criteria.length;
+    const total = list.length;
     const score = counts.met + counts.partial * 0.5;
     return {
-      id: a.id,
-      name: a.name,
       total,
       ...counts,
+      score,
+      testScore,
       percent: total ? Math.round((score / total) * 100) : 0,
-      criteria: a.criteria.map(({ id, text, source, status, note }) => ({
-        id,
-        text,
-        source,
-        status,
-        ...(note ? { note } : {}),
-      })),
+      testedPercent: total ? Math.round((testScore / total) * 100) : 0,
+      criteria: list.map(({ id, text, source, status, note, evidence }) => ({ id, text, source, status, tested: tested({ evidence }), ...(note ? { note } : {}) })),
     };
-  });
-  if (errors.length) throw new Error(`docs/status/acceptance.json is invalid:\n  ${errors.join('\n  ')}`);
+  };
+  const areas = registry.areas.map((a) => ({ id: a.id, name: a.name, ...summarise(a.criteria) }));
   const total = areas.reduce((s, a) => s + a.total, 0);
-  const score = areas.reduce((s, a) => s + a.met + a.partial * 0.5, 0);
+  const score = areas.reduce((s, a) => s + a.score, 0);
+  const testScore = areas.reduce((s, a) => s + a.testScore, 0);
+  // rel-10 is computed, never set by hand
+  const allAreas80 = areas.every((a) => a.percent >= 80);
+  const relList = (registry.release?.criteria ?? []).map((c) =>
+    c.id === 'rel-10' ? { ...c, status: allAreas80 ? 'met' : 'open', evidence: allAreas80 ? ['docs/status/acceptance.json'] : undefined } : c,
+  );
+  const release = summarise(relList);
+  if (errors.length) throw new Error(`docs/status/acceptance.json is invalid:\n  ${errors.join('\n  ')}`);
+  const pct = (x) => (total ? Math.round((x / total) * 100) : 0);
   return {
     updated: registry.updated,
-    rule: 'met = 1, partial = 0.5, open = 0; area % = score ÷ criteria in the area; overall % = score ÷ all criteria',
+    rule: 'met = 1, partial = 0.5, open = 0; area % = score ÷ criteria in the area; overall % = score ÷ all criteria. Testing counts only criteria whose evidence includes an automated test. Release readiness uses the separate release criteria.',
     overall: {
       total,
       met: areas.reduce((s, a) => s + a.met, 0),
       partial: areas.reduce((s, a) => s + a.partial, 0),
-      percent: total ? Math.round((score / total) * 100) : 0,
+      open: areas.reduce((s, a) => s + a.open, 0),
+      percent: pct(score),
+      testedPercent: pct(testScore),
     },
+    release: { total: release.total, met: release.met, partial: release.partial, open: release.open, percent: release.percent, criteria: release.criteria },
     areas,
     limitations: registry.limitations ?? [],
   };
 }
 
-/** Parse the newest `limit` sections of docs/CHANGELOG.md into {title, date, groups:[{heading, items}]} */
+/** Parse the newest `limit` sections of CHANGELOG.md into {title, date, groups:[{heading, items}]} */
 export function parseChangelog(text, limit = 6) {
   const out = [];
   let cur = null;
@@ -118,7 +135,7 @@ export function projectInfo(root = ROOT) {
   return {
     release: readRelease(root),
     status: computeStatus(JSON.parse(readFileSync(join(root, 'docs/status/acceptance.json'), 'utf8')), { root }),
-    changelog: parseChangelog(readFileSync(join(root, 'docs/CHANGELOG.md'), 'utf8')),
+    changelog: parseChangelog(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')),
   };
 }
 
@@ -133,8 +150,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(
       `${a.name.padEnd(32)} ${bar(a.percent)} ${String(a.percent).padStart(3)}%  (${a.met} met, ${a.partial} partial, ${a.open} open)`,
     );
-  console.log(
-    `\n${'Overall'.padEnd(32)} ${bar(info.status.overall.percent)} ${String(info.status.overall.percent).padStart(3)}%  (${info.status.overall.total} criteria)`,
-  );
+  const o = info.status.overall;
+  console.log(`\n${'Development (overall)'.padEnd(32)} ${bar(o.percent)} ${String(o.percent).padStart(3)}%  (${o.total} criteria: ${o.met} met, ${o.partial} partial, ${o.open} open)`);
+  console.log(`${'Testing'.padEnd(32)} ${bar(o.testedPercent)} ${String(o.testedPercent).padStart(3)}%  (criteria proven by automated tests)`);
+  const r = info.status.release;
+  console.log(`${'Release readiness'.padEnd(32)} ${bar(r.percent)} ${String(r.percent).padStart(3)}%  (${r.total} release criteria: ${r.met} met, ${r.partial} partial, ${r.open} open)`);
   console.log(`Rule: ${info.status.rule}`);
 }

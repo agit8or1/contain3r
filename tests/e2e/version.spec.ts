@@ -114,7 +114,9 @@ test('a deployed build shows version, build number and commit; About lists versi
   });
   await page.locator('#about-tab-status').click();
   await expect(page.locator('#status-overall')).toHaveText(`${st.overall.percent}%`);
-  await expect(page.locator('.status-table tr.area-row')).toHaveCount(16);
+  await expect(page.locator('.status-table tr.area-row')).toHaveCount(st.areas.length);
+  await expect(page.locator('#status-tested')).toHaveText(`${st.overall.testedPercent}%`);
+  await expect(page.locator('#status-release')).toHaveText(`${st.release.percent}%`);
   await page.locator('#status-backend').click();
   await expect(page.locator('.criteria li').first()).toBeVisible();
   await page.locator('#about-tab-limitations').click();

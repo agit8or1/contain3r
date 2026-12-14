@@ -1,41 +1,135 @@
+# Build and test on every push and pull request. Never deploys anywhere.
 name: CI
 
 on:
   push:
-    branches: [main, 'phase-*']
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '20'
+
 jobs:
-  test:
+  build-and-test:
+    name: Build, lint, typecheck, unit and integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: contain3r_app
+          POSTGRES_PASSWORD: ci-only-throwaway
+          POSTGRES_DB: contain3r_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U contain3r_app -d contain3r_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CONTAIN3R_HOME: /tmp/contain3r-home
+      CONTAIN3R_DB_PASSWORD: ci-only-throwaway
+      CONTAIN3R_REQUIRE_DB: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: PostgreSQL 17 client tools (pg_dump, pg_restore) for the backup tests
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - name: Test configuration (throwaway, CI only)
+        run: |
+          mkdir -p "$CONTAIN3R_HOME"
+          printf '{"pgBin":"/usr/lib/postgresql/17/bin","pgLibPath":null,"secureCookies":false}\n' > "$CONTAIN3R_HOME/api.json"
+      - name: Clean install from the lockfile
+        run: npm ci
+      - name: Lockfile unchanged by install
+        run: git diff --exit-code -- package-lock.json
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Unit, property, migration, backup-restore and API integration tests
+        run: npm test
+      - name: Web build is reproducible and committed
+        run: npm run check:web
+      - name: Classic studio bundle is current
+        run: npm run check:bundle
+      - name: API build
+        run: npm run build:api
+      - name: Status graphics match the acceptance data
+        run: npm run check:status
+      - name: Documentation links and versions
+        run: node scripts/check-docs.mjs
+      - name: Bundle size report
+        run: |
+          {
+            echo '### Bundle size'
+            echo '| File | KiB |'
+            echo '|---|---|'
+            for f in apps/web/dist/*.js apps/web/dist/*.css; do echo "| $(basename "$f") | $(( $(stat -c%s "$f") / 1024 )) |"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Bundle size budget (editor JavaScript under 2,048 KiB)
+        run: |
+          s=$(stat -c%s apps/web/dist/app.*.js)
+          echo "editor bundle: $((s / 1024)) KiB"
+          test "$s" -lt $((2048 * 1024))
+
+  browser:
+    name: Browser tests (Chromium)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npx vitest run --coverage
-      - name: Model bundle is up to date
-        run: npm run check:bundle
       - run: npm run e2e
-      - name: Audit harness
+      - name: Legacy studio audit
         run: npm run audit
-        env:
-          AUDIT_SCALE: '10,100,500'
-      - if: always()
-        uses: actions/upload-artifact@v4
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-output
-          path: |
-            playwright-report/
-            tests/audit/out/
-            coverage/
-          retention-days: 14
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
+
+  performance:
+    name: Performance regression (informational on shared runners)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # shared runners vary in speed; budgets are enforced on the reference machine (TESTING.md)
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run perf
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-results
+          path: docs/perf/phase3-results.json
+          retention-days: 30

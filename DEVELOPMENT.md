@@ -59,7 +59,7 @@ Commit the rebuilt bundles along with any change to `packages/*` or `apps/web`.
 - `npm run status` prints the development status computed from
   `docs/status/acceptance.json`. Change a criterion's status only in the same commit as the
   test or document that proves it, and list that file as evidence.
-- After editing `release.json`, `docs/status/acceptance.json` or `docs/CHANGELOG.md`, run
+- After editing `release.json`, `docs/status/acceptance.json` or `CHANGELOG.md`, run
   `npm run build:web` (they are bundled for the About dialog).
 
 ### Backend and database (apps/api, ADR 0021)
@@ -151,7 +151,7 @@ full stack of web, api, worker and db (Phase 4).
 - `main` stays releasable. Work happens on `phase-N-<topic>` branches merged by PR.
 - **Checkpoint before significant changes:** tag the commit before a risky change (e.g. `checkpoint/pre-<change>-YYYYMMDD`), and tag each phase exit `phase-N-complete`.
 - Commit messages: imperative summary line, then the reason for the change. Reference audit IDs (e.g. `Fix S-1 XSS in property panel`).
-- Every major change updates `docs/CHANGELOG.md` and any affected document in the root documentation set.
+- Every major change updates `CHANGELOG.md` and any affected document in the root documentation set.
 
 ## Definition of done (every PR)
 

@@ -96,6 +96,108 @@
       ]
     },
     {
+      "id": "backend",
+      "name": "Backend and database",
+      "criteria": [
+        {
+          "id": "be-1",
+          "text": "PostgreSQL with versioned migrations, tested up and down",
+          "source": "ROADMAP F2 acceptance",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/platform.test.ts"
+          ]
+        },
+        {
+          "id": "be-2",
+          "text": "Documented API with shared TypeScript models and validation",
+          "source": "Directive 2026-12-13",
+          "status": "met",
+          "evidence": [
+            "docs/API.md",
+            "apps/api/test/api-docs.test.ts",
+            "apps/api/test/suppliers.test.ts"
+          ]
+        },
+        {
+          "id": "be-3",
+          "text": "Project persistence with revisions and recovery",
+          "source": "Directive 2026-12-13",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/platform.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
+        },
+        {
+          "id": "be-4",
+          "text": "Accounts and authorisation: route × role matrix test, deny by default",
+          "source": "ROADMAP F2 acceptance",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/platform.test.ts"
+          ]
+        },
+        {
+          "id": "be-5",
+          "text": "Audit logging of changes and sign-ins",
+          "source": "Directive 2026-12-13",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/platform.test.ts"
+          ]
+        },
+        {
+          "id": "be-6",
+          "text": "Secure credential storage outside the web directory",
+          "source": "Directive 2026-12-13",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/suppliers.test.ts"
+          ]
+        },
+        {
+          "id": "be-7",
+          "text": "Background job processing",
+          "source": "Directive 2026-12-13",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/ops.test.ts"
+          ]
+        },
+        {
+          "id": "be-8",
+          "text": "Automated backups; restore reproduces projects (hash check)",
+          "source": "ROADMAP F2 acceptance",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/ops.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
+        },
+        {
+          "id": "be-9",
+          "text": "Health and resource monitoring",
+          "source": "Directive 2026-12-13",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/ops.test.ts"
+          ]
+        },
+        {
+          "id": "be-10",
+          "text": "Import and export services",
+          "source": "Directive 2026-12-13",
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/platform.test.ts",
+            "apps/api/test/suppliers.test.ts"
+          ],
+          "note": "Imports: design files and browser projects, price files, ENERGY STAR datasets. No server-side export service yet (exports are made in the browser)."
+        }
+      ]
+    },
+    {
       "id": "design2d",
       "name": "2D design",
       "criteria": [
@@ -448,104 +550,125 @@
       ]
     },
     {
-      "id": "backend",
-      "name": "Backend and database",
+      "id": "interior",
+      "name": "Interior design",
       "criteria": [
         {
-          "id": "be-1",
-          "text": "PostgreSQL with versioned migrations, tested up and down",
-          "source": "ROADMAP F2 acceptance",
+          "id": "int-1",
+          "text": "Rooms detected from containers and walls, with use tags and net areas",
+          "source": "ROADMAP",
           "status": "met",
           "evidence": [
-            "apps/api/test/platform.test.ts"
+            "packages/geometry/test/rooms.test.ts",
+            "tests/e2e/features.spec.ts"
           ]
         },
         {
-          "id": "be-2",
-          "text": "Documented API with shared TypeScript models and validation",
-          "source": "Directive 2026-12-13",
+          "id": "int-2",
+          "text": "Furniture, kitchen and bath fixtures placed in plan and 3D",
+          "source": "ROADMAP",
           "status": "met",
           "evidence": [
-            "docs/API.md",
-            "apps/api/test/api-docs.test.ts",
-            "apps/api/test/suppliers.test.ts"
+            "packages/editor-core/test/editor.test.ts",
+            "tests/e2e/editor.spec.ts"
           ]
         },
         {
-          "id": "be-3",
-          "text": "Project persistence with revisions and recovery",
-          "source": "Directive 2026-12-13",
+          "id": "int-3",
+          "text": "Interior finishes per room (floor, wall, ceiling) driving takeoff",
+          "source": "Master directive 2026-12-14 §18/§21",
+          "status": "open"
+        },
+        {
+          "id": "int-4",
+          "text": "Adjustable ceiling heights",
+          "source": "Master directive 2026-12-14 §18/§21",
+          "status": "open"
+        },
+        {
+          "id": "int-5",
+          "text": "Cabinet runs and countertop layout",
+          "source": "Master directive 2026-12-14 §12/§15",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "electrical",
+      "name": "Electrical",
+      "criteria": [
+        {
+          "id": "el-1",
+          "text": "Electrical devices placed in the design (outlets, switches, lights, panel)",
+          "source": "Master directive 2026-12-14 §13 (T2)",
+          "status": "open"
+        },
+        {
+          "id": "el-2",
+          "text": "Circuits and panel schedule (preliminary, engineering flagged)",
+          "source": "Master directive 2026-12-14 §13 (T2)",
+          "status": "open"
+        },
+        {
+          "id": "el-3",
+          "text": "Wire, conduit and box quantities from routed geometry",
+          "source": "Master directive 2026-12-14 §13 (T2)",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "plumbing",
+      "name": "Plumbing",
+      "criteria": [
+        {
+          "id": "pl-1",
+          "text": "Plumbing fixtures placed and counted (toilet, vanity, shower, bath, sink, dishwasher)",
+          "source": "T1 takeoff",
           "status": "met",
           "evidence": [
-            "apps/api/test/platform.test.ts",
-            "tests/e2e/server.spec.ts"
+            "packages/engine/test/takeoff-v2.golden.test.ts"
           ]
         },
         {
-          "id": "be-4",
-          "text": "Accounts and authorisation: route × role matrix test, deny by default",
-          "source": "ROADMAP F2 acceptance",
-          "status": "met",
-          "evidence": [
-            "apps/api/test/platform.test.ts"
-          ]
+          "id": "pl-2",
+          "text": "Supply and drain routing in the design",
+          "source": "Master directive 2026-12-14 §13 (T2)",
+          "status": "open"
         },
         {
-          "id": "be-5",
-          "text": "Audit logging of changes and sign-ins",
-          "source": "Directive 2026-12-13",
-          "status": "met",
-          "evidence": [
-            "apps/api/test/platform.test.ts"
-          ]
-        },
+          "id": "pl-3",
+          "text": "Pipe, fitting and valve quantities from routed geometry",
+          "source": "Master directive 2026-12-14 §13 (T2)",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "hvac",
+      "name": "HVAC",
+      "criteria": [
         {
-          "id": "be-6",
-          "text": "Secure credential storage outside the web directory",
-          "source": "Directive 2026-12-13",
-          "status": "met",
-          "evidence": [
-            "apps/api/test/suppliers.test.ts"
-          ]
-        },
-        {
-          "id": "be-7",
-          "text": "Background job processing",
-          "source": "Directive 2026-12-13",
-          "status": "met",
-          "evidence": [
-            "apps/api/test/ops.test.ts"
-          ]
-        },
-        {
-          "id": "be-8",
-          "text": "Automated backups; restore reproduces projects (hash check)",
-          "source": "ROADMAP F2 acceptance",
-          "status": "met",
-          "evidence": [
-            "apps/api/test/ops.test.ts",
-            "tests/e2e/server.spec.ts"
-          ]
-        },
-        {
-          "id": "be-9",
-          "text": "Health and resource monitoring",
-          "source": "Directive 2026-12-13",
-          "status": "met",
-          "evidence": [
-            "apps/api/test/ops.test.ts"
-          ]
-        },
-        {
-          "id": "be-10",
-          "text": "Import and export services",
-          "source": "Directive 2026-12-13",
+          "id": "hv-1",
+          "text": "Real HVAC equipment records (ENERGY STAR heat pumps) selectable as products",
+          "source": "Master directive 2026-12-14 §7",
           "status": "partial",
           "evidence": [
-            "apps/api/test/platform.test.ts",
-            "apps/api/test/suppliers.test.ts"
+            "packages/catalog/test/energystar-more.test.ts"
           ],
-          "note": "Imports: design files and browser projects, price files, ENERGY STAR datasets. No server-side export service yet (exports are made in the browser)."
+          "note": "Records exist in the catalog; no HVAC equipment placement in the design."
+        },
+        {
+          "id": "hv-2",
+          "text": "Equipment placement and preliminary load inputs (engineering flagged)",
+          "source": "Master directive 2026-12-14 §13 (T2)",
+          "status": "open"
+        },
+        {
+          "id": "hv-3",
+          "text": "Duct, line-set and condensate quantities from routed geometry",
+          "source": "Master directive 2026-12-14 §13 (T2)",
+          "status": "open"
         }
       ]
     },
@@ -631,6 +754,56 @@
           "evidence": [
             "packages/catalog/test/units-source.test.ts"
           ]
+        },
+        {
+          "id": "cat-9",
+          "text": "Normalised product with many supplier offers; exact, compatible and approximate matches kept apart",
+          "source": "Master directive 2026-12-14 §9/§12",
+          "status": "partial",
+          "evidence": [
+            "packages/catalog/test/product-identity.test.ts"
+          ],
+          "note": "Identity and offers exist; compatible and approximate match classes are not implemented."
+        },
+        {
+          "id": "cat-10",
+          "text": "Synthetic catalog tests at 10k, 100k and 1M products (search and pagination)",
+          "source": "Master directive 2026-12-14 §21/§25",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "intelligence",
+      "name": "Product intelligence (optional AI)",
+      "criteria": [
+        {
+          "id": "ai-1",
+          "text": "AI provider settings: OpenAI, Anthropic, Ollama, OpenAI-compatible; keys encrypted; limits; per-feature switches",
+          "source": "Master directive 2026-12-14 §10/§13",
+          "status": "open"
+        },
+        {
+          "id": "ai-2",
+          "text": "Extraction from documents and pages with source evidence and human review; never invents prices or specifications",
+          "source": "Master directive 2026-12-14 §10/§13",
+          "status": "open"
+        },
+        {
+          "id": "ai-3",
+          "text": "Untrusted content cannot drive actions (prompt-injection isolation); no project data sent without consent",
+          "source": "Master directive 2026-12-14 §10/§13",
+          "status": "open"
+        },
+        {
+          "id": "ai-4",
+          "text": "Everything works without AI",
+          "source": "ADR 0002",
+          "status": "met",
+          "evidence": [
+            "packages/catalog/test/units-source.test.ts",
+            "tests/e2e/products.spec.ts"
+          ]
         }
       ]
     },
@@ -698,6 +871,84 @@
             "packages/catalog/test/compare-search-csv.test.ts"
           ],
           "note": "ZIP filter on product, supplier and comparison screens; a ZIP-specific price applies only to its ZIP (never shown for no ZIP or another ZIP). Side-by-side comparison lists every supplier’s current price or “not sold here” and the lowest price per sell unit."
+        },
+        {
+          "id": "sup-7",
+          "text": "Lowe's official Product Catalog API connector (credentials in the admin UI)",
+          "source": "Master directive 2026-12-14 §7/§10",
+          "status": "open"
+        },
+        {
+          "id": "sup-8",
+          "text": "Home Depot: official programme research and an optional SearchAPI connector; third-party observed prices labelled",
+          "source": "Master directive 2026-12-14 §7/§10",
+          "status": "open"
+        },
+        {
+          "id": "sup-9",
+          "text": "ENERGY STAR imports across HVAC, heat pumps, water heaters, appliances, lighting and other categories",
+          "source": "Master directive 2026-12-14 §7/§10",
+          "status": "partial",
+          "evidence": [
+            "packages/catalog/test/energystar-more.test.ts",
+            "packages/catalog/src/sources/energystar.ts"
+          ],
+          "note": "Six datasets (heat pumps, water heaters, dehumidifiers, ventilating fans, ceiling fans, storm windows); refrigerators, other appliances, lighting and the remaining categories are not imported yet."
+        },
+        {
+          "id": "sup-10",
+          "text": "Window and door certification data: NFRC, Florida Product Approval, Miami-Dade NOA (import or lookup path)",
+          "source": "Master directive 2026-12-14 §10",
+          "status": "partial",
+          "evidence": [
+            "docs/design/SUPPLIER-SOURCES.md"
+          ],
+          "note": "Researched and documented; no import or lookup implemented."
+        },
+        {
+          "id": "sup-11",
+          "text": "Per-supplier research record (API, account, authorisation, pricing, inventory, costs, alternatives) for every listed supplier and Jacksonville regional distributors",
+          "source": "Master directive 2026-12-14 §7/§10",
+          "status": "partial",
+          "evidence": [
+            "docs/design/SUPPLIER-SOURCES.md"
+          ],
+          "note": "Grainger, Fastenal, HD Supply, McMaster-Carr, Menards, Alibaba, Amazon Business and equipment rental are not yet covered."
+        },
+        {
+          "id": "sup-12",
+          "text": "Settings → Integrations → Suppliers with the six status classes, test, schedule, usage, quota and cost",
+          "source": "Master directive 2026-12-14 §8/§11",
+          "status": "partial",
+          "evidence": [
+            "tests/e2e/server.spec.ts",
+            "apps/api/test/suppliers.test.ts"
+          ],
+          "note": "Status, last sync, product count, pricing coverage and errors exist; status classes, usage, quota and cost do not."
+        },
+        {
+          "id": "sup-13",
+          "text": "Product URL import (schema.org/JSON-LD) with SSRF, DNS-rebinding, redirect and size protection and a review step",
+          "source": "Master directive 2026-12-14 §9/§12",
+          "status": "open"
+        },
+        {
+          "id": "sup-14",
+          "text": "Barcode scanning from a phone camera (UPC/EAN/GTIN)",
+          "source": "Master directive 2026-12-14 §9/§12",
+          "status": "open"
+        },
+        {
+          "id": "sup-15",
+          "text": "Specification PDF, quote, invoice and receipt import with review (optional OCR)",
+          "source": "Master directive 2026-12-14 §9/§16/§19",
+          "status": "open"
+        },
+        {
+          "id": "sup-16",
+          "text": "Price history: current and previous price, change %, notifications, frozen and current-market estimates",
+          "source": "Master directive 2026-12-14 §11/§14",
+          "status": "open"
         }
       ]
     },
@@ -764,11 +1015,57 @@
           "id": "to-6",
           "text": "Installation supplies, fasteners, adhesives and consumables",
           "source": "Directive 2026-12-12",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "packages/engine/test/takeoff-v2.golden.test.ts"
-          ],
-          "note": "Drywall screws, tape and compound, deck screws, flashing tape, sill pans, sealant and air seal are taken off. Window and door installation fasteners are listed as gaps (they come from the product approval). Tile setting materials, grout and adhesives are not yet covered."
+            "packages/engine/src/takeoff2/assemblies.ts",
+            "packages/engine/test/takeoff-v2.settings.test.ts",
+            "packages/engine/test/takeoff-v2.expr.test.ts"
+          ]
+        },
+        {
+          "id": "to-7",
+          "text": "Editable waste factors, ratios and specifications per project, with reset per setting and per assembly",
+          "source": "Master directive 2026-12-14 §13/§16",
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/takeoff-v2.settings.test.ts",
+            "tests/e2e/takeoff.spec.ts"
+          ]
+        },
+        {
+          "id": "to-8",
+          "text": "Editable and reusable custom assemblies: validated before use, project and per-item choice, personal library",
+          "source": "Master directive 2026-12-14 §13/§16",
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/takeoff-v2.settings.test.ts",
+            "tests/e2e/takeoff.spec.ts",
+            "apps/web/src/ui/TakeoffSettings.tsx"
+          ]
+        },
+        {
+          "id": "to-9",
+          "text": "Independently hand-checked golden fixtures for the v2 additions (coatings, trim, tile, cabinets, hardware, gutters)",
+          "source": "Master directive 2026-12-14 §16",
+          "status": "open"
+        },
+        {
+          "id": "to-10",
+          "text": "Foundations, concrete, rebar and structural steel as preliminary-engineering quantities",
+          "source": "Master directive 2026-12-14 §16",
+          "status": "open"
+        },
+        {
+          "id": "to-11",
+          "text": "Site preparation, landscaping, tools and equipment",
+          "source": "Master directive 2026-12-14 §16",
+          "status": "open"
+        },
+        {
+          "id": "to-12",
+          "text": "Cutting optimisation (sheet and linear stock) with diagrams; heuristic and proven-optimal results labelled",
+          "source": "Master directive 2026-12-14 §14/§17",
+          "status": "open"
         }
       ]
     },
@@ -818,6 +1115,122 @@
           "source": "ROADMAP P2",
           "status": "open",
           "evidence": []
+        },
+        {
+          "id": "cost-6",
+          "text": "Budget and Estimating workspace: all cost categories, cost per sf, conditioned and unconditioned area",
+          "source": "Master directive 2026-12-14 §17/§20",
+          "status": "open"
+        },
+        {
+          "id": "cost-7",
+          "text": "Pricing coverage and material coverage shown separately; incomplete estimates never shown as complete",
+          "source": "Master directive 2026-12-14 §17/§20",
+          "status": "open"
+        },
+        {
+          "id": "cost-8",
+          "text": "Charts with drill-down; actuals, remaining budget and variance",
+          "source": "Master directive 2026-12-14 §17/§20",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "procurement",
+      "name": "Procurement",
+      "criteria": [
+        {
+          "id": "proc-1",
+          "text": "Single-supplier vs split basket comparison on delivered cost",
+          "source": "ROADMAP P2",
+          "status": "partial",
+          "evidence": [
+            "packages/catalog/test/compare-search-csv.test.ts"
+          ],
+          "note": "Domain logic only"
+        },
+        {
+          "id": "proc-2",
+          "text": "Shopping lists grouped by supplier and construction phase",
+          "source": "S9 test 7",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "proc-3",
+          "text": "Purchase orders, receipts and actual expenses (append-only ledger)",
+          "source": "ROADMAP P2",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "proc-4",
+          "text": "Budget versus actual reporting",
+          "source": "ROADMAP P2",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "proc-5",
+          "text": "Shopping lists with SKU, link, unit and extended price, tax, freight and delivered total; PDF, CSV and Excel export",
+          "source": "Master directive 2026-12-14 §15/§18",
+          "status": "open"
+        },
+        {
+          "id": "proc-6",
+          "text": "Quote comparison against requirements; RFQ drafts (never sent automatically)",
+          "source": "Master directive 2026-12-14 §16/§19",
+          "status": "open"
+        },
+        {
+          "id": "proc-7",
+          "text": "Best-price strategies: lowest item, lowest delivered, fewest suppliers, fastest, preferred, pickup or delivery",
+          "source": "Master directive 2026-12-14 §15/§18",
+          "status": "partial",
+          "evidence": [
+            "packages/catalog/test/compare-search-csv.test.ts"
+          ],
+          "note": "Single versus split basket on delivered cost only."
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "name": "Construction scheduling",
+      "criteria": [
+        {
+          "id": "sch-1",
+          "text": "Construction phases, sequencing and timelines",
+          "source": "ROADMAP M1",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "sch-2",
+          "text": "Delivery coordination and inspections",
+          "source": "ROADMAP M1",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "sch-3",
+          "text": "Change orders from design differences",
+          "source": "ROADMAP M1",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "sch-4",
+          "text": "Gantt chart, dependencies and critical path",
+          "source": "Master directive 2026-12-14 §23",
+          "status": "open"
+        },
+        {
+          "id": "sch-5",
+          "text": "Supplier lead times and delivery scheduling linked to materials",
+          "source": "Master directive 2026-12-14 §23",
+          "status": "open"
         }
       ]
     },
@@ -863,70 +1276,12 @@
             "tests/e2e/view3d.spec.ts"
           ],
           "note": "Geometric design checks highlighted; no code rules yet"
-        }
-      ]
-    },
-    {
-      "id": "procurement",
-      "name": "Procurement",
-      "criteria": [
-        {
-          "id": "proc-1",
-          "text": "Single-supplier vs split basket comparison on delivered cost",
-          "source": "ROADMAP P2",
-          "status": "partial",
-          "evidence": [
-            "packages/catalog/test/compare-search-csv.test.ts"
-          ],
-          "note": "Domain logic only"
         },
         {
-          "id": "proc-2",
-          "text": "Shopping lists grouped by supplier and construction phase",
-          "source": "S9 test 7",
-          "status": "open",
-          "evidence": []
-        },
-        {
-          "id": "proc-3",
-          "text": "Purchase orders, receipts and actual expenses (append-only ledger)",
-          "source": "ROADMAP P2",
-          "status": "open",
-          "evidence": []
-        },
-        {
-          "id": "proc-4",
-          "text": "Budget versus actual reporting",
-          "source": "ROADMAP P2",
-          "status": "open",
-          "evidence": []
-        }
-      ]
-    },
-    {
-      "id": "schedule",
-      "name": "Construction scheduling",
-      "criteria": [
-        {
-          "id": "sch-1",
-          "text": "Construction phases, sequencing and timelines",
-          "source": "ROADMAP M1",
-          "status": "open",
-          "evidence": []
-        },
-        {
-          "id": "sch-2",
-          "text": "Delivery coordination and inspections",
-          "source": "ROADMAP M1",
-          "status": "open",
-          "evidence": []
-        },
-        {
-          "id": "sch-3",
-          "text": "Change orders from design differences",
-          "source": "ROADMAP M1",
-          "status": "open",
-          "evidence": []
+          "id": "code-6",
+          "text": "Readiness dashboard: missing materials, products, prices, engineering, code issues, each linked to the component",
+          "source": "Master directive 2026-12-14 §19/§22",
+          "status": "open"
         }
       ]
     },
@@ -1021,6 +1376,28 @@
           "evidence": [
             "apps/api/test/suppliers.test.ts"
           ]
+        },
+        {
+          "id": "sec-6",
+          "text": "Pre-publication review: gitleaks on history and tree, findings reviewed individually, runtime data outside the repository",
+          "source": "Master directive 2026-12-14 §2/§5",
+          "status": "met",
+          "evidence": [
+            "docs/security/PUBLICATION-REVIEW.md",
+            ".gitleaksignore"
+          ]
+        },
+        {
+          "id": "sec-7",
+          "text": "Optional two-factor authentication",
+          "source": "Master directive 2026-12-14 §20/§24",
+          "status": "open"
+        },
+        {
+          "id": "sec-8",
+          "text": "Safe outbound fetching (private networks, metadata, rebinding, redirects, size and time limits)",
+          "source": "Master directive 2026-12-14 §9/§12",
+          "status": "open"
         }
       ]
     },
@@ -1095,6 +1472,62 @@
             "apps/api/test/suppliers.test.ts",
             "apps/api/test/ops.test.ts"
           ]
+        },
+        {
+          "id": "qa-8",
+          "text": "GitHub Actions: build, typecheck, lint, unit, browser, migration, backup-restore, gitleaks, SBOM, licences, actionlint",
+          "source": "Master directive 2026-12-14 §6/§9",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "install",
+      "name": "Installation and administration",
+      "criteria": [
+        {
+          "id": "ins-1",
+          "text": "First-run setup with one-time ownership verification and administrator creation",
+          "source": "ADR 0021",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/platform.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
+        },
+        {
+          "id": "ins-2",
+          "text": "Setup wizard: location, suppliers, units, currency, AI, estimating defaults (optional steps deferrable)",
+          "source": "Master directive 2026-12-14 §20/§24",
+          "status": "open"
+        },
+        {
+          "id": "ins-3",
+          "text": "Administration: users, roles, backups and restore, health",
+          "source": "ADR 0021",
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/ops.test.ts",
+            "tests/e2e/server.spec.ts"
+          ],
+          "note": "Users, roles, backups, restore test and health exist; audit-log viewer, jobs, certificates and updates UI do not."
+        },
+        {
+          "id": "ins-4",
+          "text": "Copy-and-paste installer for Debian and Ubuntu LTS (incl. unprivileged LXC), tested on clean systems",
+          "source": "Master directive 2026-12-14 §20/§24",
+          "status": "open"
+        },
+        {
+          "id": "ins-5",
+          "text": "Upgrade, rollback and restore tested in isolated environments",
+          "source": "Master directive 2026-12-14 §20/§24",
+          "status": "partial",
+          "evidence": [
+            "deploy/ROLLBACK.md",
+            "apps/api/test/ops.test.ts"
+          ],
+          "note": "Backup restore is tested; upgrade and rollback are documented but not tested on a clean system."
         }
       ]
     }
@@ -1110,5 +1543,88 @@
     "The server (accounts, projects, suppliers, catalog) runs on the development host; the browser reaches it once deploy/install-root.sh has connected nginx to it. Saving to the server is manual.",
     "The catalog has no live supplier prices: only quotes and price files you enter, and certified specifications from ENERGY STAR (no open dataset exists for primary windows and doors; those come from data sheets). Anything without a price record shows \"No price\".",
     "No building code rules yet. Nothing in Contain3r is a permit approval or an engineering approval."
-  ]
+  ],
+  "release": {
+    "$comment": "Release readiness: what must be true before a formal release. Not part of the development percentage.",
+    "criteria": [
+      {
+        "id": "rel-1",
+        "text": "Clean installation tested on supported Debian and Ubuntu LTS",
+        "source": "Master directive 2026-12-14 §20",
+        "status": "open"
+      },
+      {
+        "id": "rel-2",
+        "text": "Continuous integration green on main for the release commit",
+        "source": "Master directive 2026-12-14 §6",
+        "status": "open"
+      },
+      {
+        "id": "rel-3",
+        "text": "Secret scan clean on the published history",
+        "source": "Master directive 2026-12-14 §2",
+        "status": "met",
+        "evidence": [
+          "docs/security/PUBLICATION-REVIEW.md"
+        ]
+      },
+      {
+        "id": "rel-4",
+        "text": "Licences and third-party notices complete",
+        "source": "Master directive 2026-12-14 §1",
+        "status": "met",
+        "evidence": [
+          "THIRD_PARTY_NOTICES.md",
+          "LICENSE"
+        ]
+      },
+      {
+        "id": "rel-5",
+        "text": "Backup and restore verified",
+        "source": "ADR 0021",
+        "status": "met",
+        "evidence": [
+          "apps/api/test/ops.test.ts"
+        ]
+      },
+      {
+        "id": "rel-6",
+        "text": "Accessibility and performance budgets pass",
+        "source": "TESTING.md",
+        "status": "met",
+        "evidence": [
+          "tests/e2e/editor.spec.ts",
+          "tests/e2e/perf.spec.ts"
+        ]
+      },
+      {
+        "id": "rel-7",
+        "text": "Cross-browser tested (Chromium, Firefox, WebKit)",
+        "source": "ROADMAP",
+        "status": "partial",
+        "evidence": [
+          "docs/PHASE3-REPORT.md"
+        ],
+        "note": "Chromium automated; Firefox and WebKit not in the automated suite."
+      },
+      {
+        "id": "rel-8",
+        "text": "User documentation and installation guide published after testing",
+        "source": "Master directive 2026-12-14 §4/§7",
+        "status": "open"
+      },
+      {
+        "id": "rel-9",
+        "text": "Upgrade and rollback rehearsed",
+        "source": "Master directive 2026-12-14 §20",
+        "status": "open"
+      },
+      {
+        "id": "rel-10",
+        "text": "Every development area at or above 80%",
+        "source": "Master directive 2026-12-14 §5",
+        "status": "open"
+      }
+    ]
+  }
 }

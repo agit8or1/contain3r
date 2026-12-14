@@ -7,6 +7,8 @@ declare module 'contain3r:project-info' {
     source: string;
     status: 'met' | 'partial' | 'open';
     note?: string;
+    /** evidence includes an automated test */
+    tested: boolean;
   }
   export interface AreaStatus {
     id: string;
@@ -16,6 +18,7 @@ declare module 'contain3r:project-info' {
     partial: number;
     open: number;
     percent: number;
+    testedPercent: number;
     criteria: Criterion[];
   }
   export interface ChangelogEntry {
@@ -28,7 +31,8 @@ declare module 'contain3r:project-info' {
     status: {
       updated: string;
       rule: string;
-      overall: { total: number; met: number; partial: number; percent: number };
+      overall: { total: number; met: number; partial: number; open: number; percent: number; testedPercent: number };
+      release: { total: number; met: number; partial: number; open: number; percent: number; criteria: Criterion[] };
       areas: AreaStatus[];
       limitations: string[];
     };
