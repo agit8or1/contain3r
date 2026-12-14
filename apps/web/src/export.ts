@@ -9,7 +9,7 @@ import type { Takeoff } from '@contain3r/engine';
 import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, type RenderState, type Sheet } from '@contain3r/render2d';
 import { Viewport3D, webglAvailable } from './view3d/Viewport3D';
 
-export const ATTRIBUTION = 'Contain3r · based on Oasis Container Home Studio, © 2025 Oasis Engineering (MIT License)';
+export const ATTRIBUTION = 'Contain3r · originated from the Container Home Layout Tool by Oasis Engineering · © 2025 Oasis Engineering, © 2026 Dewey Straughn (MIT License)';
 export const PLANNING_NOTE = 'Planning information only — not engineering, not a permit approval, not a quote.';
 
 interface JsPdfDoc {

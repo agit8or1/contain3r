@@ -66,6 +66,7 @@ async function copyStatic() {
   await copyFile(join(ROOT, 'legacy/vendor/fonts/InterVariable.woff2'), join(OUT, 'fonts/InterVariable.woff2'));
   await copyFile(join(ROOT, 'legacy/vendor/fonts/Inter-LICENSE.txt'), join(OUT, 'fonts/Inter-LICENSE.txt'));
   await copyFile(join(ROOT, 'LICENSE'), join(OUT, 'LICENSE.txt'));
+  await copyFile(join(ROOT, 'THIRD_PARTY_NOTICES.md'), join(OUT, 'THIRD_PARTY_NOTICES.txt'));
 }
 
 if (watch) {

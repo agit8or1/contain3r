@@ -22,9 +22,24 @@ real product records, supplier pricing and procurement planning.
 
 [Features](#features) · [Development status](#development-status) · [Architecture](ARCHITECTURE.md) ·
 [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) ·
-[Contributing](CONTRIBUTING.md) · [FAQ](#frequently-asked-questions)
+[Contributing](CONTRIBUTING.md) · [FAQ](#frequently-asked-questions) ·
+[Acknowledgments](#acknowledgments--project-origins)
 
 </div>
+
+## Acknowledgments & Project Origins
+
+Contain3r originated from the open-source [Container Home Layout Tool](https://github.com/oasiseng/container_home_layout_tool), originally developed by [Oasis Engineering](https://oasisengineering.com).
+
+We sincerely appreciate Oasis Engineering for making their original work available to the open-source community and providing the foundation upon which Contain3r was built.
+
+Contain3r has since evolved into an independently maintained project with expanded architectural design capabilities, construction estimating, material management, product sourcing, procurement planning, and backend infrastructure.
+
+**Original Project:** Oasis Engineering
+
+**Continued Development & Enhancements:** Dewey Straughn (agit8or1)
+
+Contain3r is independently maintained and is not affiliated with or endorsed by Oasis Engineering.
 
 [![The Contain3r editor in split view: a two-level residence of 40 ft high-cube containers in the 2D plan on the left and the interactive 3D model on the right, with a container selected and its properties, structure screening and engineering notice in the inspector](docs/screenshots/phase3/01-split-view-selection-gizmo.png)](docs/screenshots/)
 
@@ -145,20 +160,6 @@ design. Structural work, foundations and code compliance need licensed professio
 imports use the internet only when you configure them.
 
 **Can I use it commercially?** Yes, under the MIT License.
-
-## Acknowledgments
-
-Contain3r originated from the open-source
-[Container Home Layout Tool](https://github.com/oasiseng/container_home_layout_tool) by
-[Oasis Engineering](https://oasisengineering.com), released under the MIT License.
-
-Contain3r is an independently maintained project with an expanded architecture, backend
-infrastructure, architectural design tools, construction estimating, product sourcing and
-procurement capabilities. We appreciate Oasis Engineering's original contribution to the
-open-source community.
-
-Contain3r is independently developed and is not affiliated with or endorsed by Oasis
-Engineering.
 
 ## License
 

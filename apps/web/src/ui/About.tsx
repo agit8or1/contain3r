@@ -67,6 +67,7 @@ export function AboutContent() {
       <div className="about-body" role="tabpanel">
         {tab === 'about' && (
           <>
+            <Acknowledgments />
             <table className="qty kv" id="about-versions">
               <tbody>
                 <tr>
@@ -141,23 +142,6 @@ export function AboutContent() {
               </tbody>
             </table>
             <p>Contain3r is a self-hosted, open-source planning tool for shipping-container homes.</p>
-            <p>
-              Based on <b>Oasis Container Home Studio</b> by Oasis Engineering — Copyright © 2025 Oasis Engineering,
-              released under the MIT License. Contain3r is not affiliated with or endorsed by Oasis Engineering.
-            </p>
-            <p>
-              <a
-                href="https://github.com/oasiseng/container_home_layout_tool"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Original project
-              </a>{' '}
-              ·{' '}
-              <a href="https://oasisengineering.com" target="_blank" rel="noopener noreferrer">
-                oasisengineering.com
-              </a>
-            </p>
             <div className="note warn">
               Planning information only. Contain3r does not perform structural engineering, does not approve permits and
               does not provide prices. Container sizes follow ISO 668; interior sizes are typical published values.
@@ -367,5 +351,95 @@ function StatusPage() {
         ))}
       </ul>
     </div>
+  );
+}
+
+const EXT = { target: '_blank', rel: 'noopener noreferrer' } as const;
+
+/** Acknowledgment of the original project (always visible at the top of About). */
+function Acknowledgments() {
+  return (
+    <section className="ack-card" id="about-acknowledgments" aria-labelledby="ack-title">
+      <h3 id="ack-title">Acknowledgments &amp; Project Origins</h3>
+      <p>
+        Contain3r originated from the open-source{' '}
+        <a href="https://github.com/oasiseng/container_home_layout_tool" {...EXT}>
+          Container Home Layout Tool
+        </a>
+        , originally developed by{' '}
+        <a href="https://oasisengineering.com" {...EXT}>
+          Oasis Engineering
+        </a>
+        .
+      </p>
+      <p>
+        We sincerely appreciate Oasis Engineering for making their original work available to the open-source community and
+        providing the foundation upon which Contain3r was built.
+      </p>
+      <p>
+        Contain3r has since evolved into an independently maintained project with expanded architectural design capabilities,
+        construction estimating, material management, product sourcing, procurement planning, and backend infrastructure.
+      </p>
+      <dl className="ack-facts">
+        <div>
+          <dt>Original developer</dt>
+          <dd>Oasis Engineering</dd>
+        </div>
+        <div>
+          <dt>Original project</dt>
+          <dd>
+            <a href="https://github.com/oasiseng/container_home_layout_tool" {...EXT}>
+              Container Home Layout Tool
+            </a>{' '}
+            <span className="fine">(its application is titled Container Home Studio)</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Continued development</dt>
+          <dd>Dewey Straughn (agit8or1)</dd>
+        </div>
+        <div>
+          <dt>Contain3r repository</dt>
+          <dd>
+            <a href="https://github.com/agit8or1/contain3r" {...EXT}>
+              github.com/agit8or1/contain3r
+            </a>{' '}
+            <span className="fine">(private while in development)</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Copyright</dt>
+          <dd>
+            Copyright © 2025 Oasis Engineering
+            <br />
+            Copyright © 2026 Dewey Straughn
+          </dd>
+        </div>
+        <div>
+          <dt>License</dt>
+          <dd>
+            MIT License, for the original work and for Contain3r&apos;s contributions. The full text ships with the application
+            (LICENSE) and is in the repository.
+          </dd>
+        </div>
+      </dl>
+      <p className="fine">
+        Links:{' '}
+        <a href="https://github.com/oasiseng/container_home_layout_tool" {...EXT}>
+          original repository
+        </a>{' '}
+        ·{' '}
+        <a href="https://oasisengineering.com" {...EXT}>
+          oasisengineering.com
+        </a>{' '}
+        ·{' '}
+        <a href="https://github.com/agit8or1/contain3r" {...EXT}>
+          Contain3r on GitHub
+        </a>
+      </p>
+      <p className="fine ack-independent">
+        Contain3r is independently maintained and is not affiliated with or endorsed by Oasis Engineering.
+      </p>
+    </section>
   );
 }

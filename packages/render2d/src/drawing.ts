@@ -24,7 +24,7 @@ import {
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, furnitureRect, interiorRect, openingHost, openingPlacement, sharedFace, unionRect, type Pt, type Rect, type Room } from '@contain3r/geometry';
 
-export const DRAWING_ATTRIBUTION = 'Contain3r · based on Oasis Container Home Studio, © 2025 Oasis Engineering (MIT License)';
+export const DRAWING_ATTRIBUTION = 'Contain3r · originated from the Container Home Layout Tool by Oasis Engineering · © 2025 Oasis Engineering, © 2026 Dewey Straughn (MIT License)';
 export const DRAWING_NOTICE = 'PRELIMINARY — planning information only. Not for construction, not engineering, not a permit approval. Verify all dimensions on site; container interiors are typical published sizes.';
 
 export type Prim =

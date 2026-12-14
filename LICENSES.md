@@ -37,3 +37,15 @@ self-hosting; record them there.
 No third-party product, price or code data is bundled. Test fixtures that look like products
 or prices are synthetic and marked `synthetic: true`. Building-code text is not reproduced;
 rules cite sections and link to official sources (BUILDING-CODES.md).
+
+## 5. Upstream licensing note (reported 2026-12-14, licence unchanged)
+
+The original repository is inconsistent about its licence: its `LICENSE` file is the MIT License
+("Copyright (c) 2025 Oasis Engineering"), while its README's "License" section said
+"Unlicensed. For custom licensing, contact Oasis Engineering." Contain3r relies on the MIT grant
+in the `LICENSE` file, which is the licence instrument distributed with the code, and keeps that
+notice verbatim. The owner may wish to confirm the intended licence with Oasis Engineering; no
+change has been made to the licence because of this note.
+
+The original repository is named `container_home_layout_tool` ("Container Home Layout Tool"),
+and its application is titled "Oasis Container Home Studio"; both names refer to the same work.

@@ -1179,3 +1179,48 @@ tr.ts-missing td {
     max-height: 30vh;
   }
 }
+
+/* About: acknowledgment card */
+.ack-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  background: var(--raised);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 0 0 14px;
+}
+.ack-card h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.ack-card p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.ack-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin: 10px 0;
+}
+.ack-facts dt {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.ack-facts dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.ack-independent {
+  margin-bottom: 0;
+}
+@media (max-width: 600px) {
+  .ack-facts {
+    grid-template-columns: 1fr;
+  }
+}
+.ack-card .fine {
+  color: var(--muted);
+}

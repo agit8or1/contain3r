@@ -101,6 +101,7 @@ if (config.mode === 'www') {
   await cp(join(ROOT, 'legacy'), join(stage, 'legacy'), { recursive: true });
   await cp(join(ROOT, 'index.html'), join(stage, 'index.html'));
   await cp(join(ROOT, 'LICENSE'), join(stage, 'LICENSE.txt'));
+  await cp(join(ROOT, 'THIRD_PARTY_NOTICES.md'), join(stage, 'THIRD_PARTY_NOTICES.txt'));
   // keep the scripts of recent builds so pages still open on them keep working until reloaded
   const keep = new Set(state.history.slice(0, KEEP_OLD_BUILDS).flatMap((h) => [h.app, h.app.replace(/\.js$/, '.css')]));
   for (const f of await readdir(webDir).catch(() => []))
@@ -114,7 +115,7 @@ if (config.mode === 'www') {
     await rename(join(stage, d), join(config.target, d));
     await rm(join(config.target, d + '.old'), { recursive: true, force: true });
   }
-  for (const f of ['index.html', 'LICENSE.txt']) await rename(join(stage, f), join(config.target, f));
+  for (const f of ['index.html', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.txt']) await rename(join(stage, f), join(config.target, f));
   await rm(stage, { recursive: true, force: true });
 } else {
   // in-place: nginx serves the repository; only version.json is written (git-ignored)

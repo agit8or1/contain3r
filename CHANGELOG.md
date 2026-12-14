@@ -2,6 +2,21 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [Unreleased]
+
+### Changed
+- **Acknowledgments & Project Origins**: the README now credits Oasis Engineering and the
+  original Container Home Layout Tool directly below the introduction and badges (the separate
+  section further down was removed; copyright and licence information is kept). The About dialog
+  opens with an always-visible acknowledgment card: original developer, original project,
+  continued development, links to the original repository, Oasis Engineering's website and the
+  Contain3r repository (new tab, `noopener noreferrer`), both copyright lines and the MIT
+  License. No Oasis Engineering logo is used.
+- PNG/PDF export and drawing-sheet attribution name both copyright holders.
+- Builds and deployments now ship THIRD_PARTY_NOTICES.txt next to LICENSE.txt.
+- LICENSES.md records an upstream inconsistency (README "Unlicensed" versus the MIT LICENSE
+  file); the licence is unchanged.
+
 ## [0.9.0-dev] Takeoff settings, custom assemblies and GitHub migration — 2026-12-14
 
 ### Added
