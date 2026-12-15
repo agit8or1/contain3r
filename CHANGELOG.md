@@ -2,9 +2,13 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–19)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–20)
 
 ### Added
+- **Exact-value requirements** in the requirements editor (for example material or grade, for
+  categories that have such specifications), and each product option now shows what its packs
+  provide and the overage (for example "20 × ea = 640 sf, 8 sf over"), so sheet or pack sizes can
+  be compared.
 - **Product requirements per takeoff item** (Products and prices → Add requirements…). Set
   minimums and maximums for the specifications of the item's catalog category (for example
   thickness ≥ 0.625 in and fire rating ≥ 60 minutes for gypsum board, R-value for insulation),

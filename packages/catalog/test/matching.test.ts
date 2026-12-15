@@ -80,7 +80,7 @@ describe('material matching', () => {
     const r = matchItem(drywall, ctx());
     // 1500 / 32 = 46.875 → 47 sheets; B: 47 × $14.00 = $658.00; A: 47 × $15.00 = $705.00
     expect(r.status).toBe('suggested');
-    expect(r.recommended).toMatchObject({ offerId: 'ob', packs: 47, packPriceCents: 1_400, extendedCents: 65_800 });
+    expect(r.recommended).toMatchObject({ offerId: 'ob', packs: 47, purchased: 1_504, overage: 4, packPriceCents: 1_400, extendedCents: 65_800 }); // 47 × 32 = 1504 sf
     expect(r.options.map((o) => o.offerId)).toEqual(['ob', 'oa', 'oc']);
     expect(r.options[2]).toMatchObject({ extendedCents: null, packs: null });
     expect(r.options[2]!.gaps.join(' ')).toMatch(/cannot convert/);

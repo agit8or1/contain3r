@@ -201,6 +201,9 @@ export interface MatchOption {
   checks: Check[];
   sellUnit: string;
   packs: number | null;
+  /** what the packs provide, and how much more than needed, in the item's unit */
+  purchased: number | null;
+  overage: number | null;
   packPriceCents: number | null;
   extendedCents: number | null;
   price: { basis: string; text: string; source: PriceSource; sourceLabel: string; rank: number; stale: boolean; observationId: string; observedAt: string } | null;
@@ -283,6 +286,8 @@ function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
     checks: o.requirement.checks,
     sellUnit: o.offer.sellUnit.unit,
     packs: o.purchase.packs,
+    purchased: o.purchase.purchased?.value ?? null,
+    overage: o.purchase.overage?.value ?? null,
     packPriceCents: o.purchase.packPriceCents,
     extendedCents: o.purchase.extendedCents,
     price:

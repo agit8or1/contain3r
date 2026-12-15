@@ -38,6 +38,17 @@ export function numericKeysFor(categories: readonly string[]): string[] {
   return out;
 }
 
+/** Text specification keys of the given categories (for exact-value requirements). */
+export function textKeysFor(categories: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const c of categories) {
+    const [t, l] = c.split('/');
+    for (const k of CATEGORIES[t!]?.leaves[l!]?.keys ?? [])
+      if (specDef(k)?.type === 'string' && !out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
 /** "thickness ≥ 0.625 in, fire-rating-minutes ≥ 60, ul-listing; user data or better — why" */
 export function requirementText(r: MaterialRequirement): string {
   const rg = r.ranges.map((x) => {
@@ -68,6 +79,10 @@ export function RequirementEditor({
   onCancel: () => void;
 }) {
   const keys = numericKeysFor(categories);
+  const textKeys = textKeysFor(categories);
+  const [equals, setEquals] = useState<{ key: string; value: string }[]>(
+    (value?.equals ?? []).map((e) => ({ key: e.key, value: String(e.value) })),
+  );
   const [ranges, setRanges] = useState<{ key: string; min: string; max: string; unit?: string }[]>(
     (value?.ranges ?? []).map((r) => ({
       key: r.key,
@@ -178,6 +193,52 @@ export function RequirementEditor({
         <p className="fine">
           The catalog category of this item has no numeric specifications; certifications can still be required.
         </p>
+      )}
+      {equals.map((q, i) => (
+        <div className="row" key={`eq${i}`} data-equals={q.key}>
+          <select
+            className="input"
+            aria-label="Exact specification"
+            value={q.key}
+            onChange={(e) => setEquals(equals.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))}
+          >
+            {textKeys.map((k) => (
+              <option key={k} value={k}>
+                {specDef(k)?.label ?? k}
+              </option>
+            ))}
+          </select>
+          <span className="fine">is</span>
+          <input
+            className="input"
+            aria-label="Exact value"
+            placeholder="e.g. galvanized steel"
+            value={q.value}
+            maxLength={200}
+            onChange={(e) => setEquals(equals.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
+          />
+          <button
+            className="btn small ghost"
+            aria-label={`Remove ${q.key}`}
+            onClick={() => setEquals(equals.filter((_, j) => j !== i))}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      {textKeys.length > 0 && (
+        <button
+          className="btn small ghost"
+          data-action="add-equals"
+          onClick={() =>
+            setEquals([
+              ...equals,
+              { key: textKeys.find((k) => !equals.some((q) => q.key === k)) ?? textKeys[0]!, value: '' },
+            ])
+          }
+        >
+          + Exact value
+        </button>
       )}
       <details>
         <summary className="fine">Certifications ({certs.length})</summary>

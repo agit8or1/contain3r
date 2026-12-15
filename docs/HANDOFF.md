@@ -37,8 +37,8 @@ Keep this current at each milestone. Read it first in a new session.
 
 ## Next, in order
 
-1. Data sources, continued: matching with sheet-size choice and exact-value (text)
-   requirements in the editor; price checks for selected items only and provider syncs from the same
+1. Data sources, continued: layout-aware sheet-size optimisation (needs wall and ceiling
+   dimensions per surface, not just areas); price checks for selected items only and provider syncs from the same
    control; DOE CCMS CSV import, more ENERGY STAR datasets, barcode lookup; local supplier
    details (contacts, service area, discounts, accounts) and saved import mappings; personal
    (bring-your-own-key) integrations; per-user limits.

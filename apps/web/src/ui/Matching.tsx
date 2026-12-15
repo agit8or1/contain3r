@@ -83,7 +83,9 @@ function OptionText({ o, unit }: { o: Row; unit: string }) {
         {o.preferred ? ' (preferred)' : ''}
       </span>
       <div className="fine">
-        {o.packs !== null ? `${o.packs} × ${o.sellUnit}` : `cannot convert ${unit} into ${o.sellUnit}`}
+        {o.packs !== null
+          ? `${o.packs} × ${o.sellUnit}${o.purchased !== null && o.sellUnit !== unit ? ` = ${fmtQty(o.purchased, unit)} ${unit}${o.overage ? `, ${fmtQty(o.overage, unit)} ${unit} over` : ''}` : ''}`
+          : `cannot convert ${unit} into ${o.sellUnit}`}
         {' · '}
         {o.extendedCents !== null ? (
           <>

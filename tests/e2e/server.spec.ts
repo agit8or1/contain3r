@@ -411,7 +411,7 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   // 632 / 32 = 19.75 → 20 sheets × $13.00 = $260.00
   await expect(row).toHaveAttribute('data-status', 'suggested');
   await expect(row).toContainText('Synthetic 1/2 in board E2E');
-  await expect(row).toContainText('20 × ea');
+  await expect(row).toContainText('20 × ea = 640 sf, 8 sf over'); // 20 × 32 sf
   await expect(row).toContainText('$260.00');
   await expect(row).toContainText('User-entered price, priority');
   await expect(page.locator('#matching-summary')).toContainText('Approved products: No price'); // suggestions are not counted
