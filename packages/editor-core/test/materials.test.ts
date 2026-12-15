@@ -1,7 +1,7 @@
 /** Approved materials: explicit approvals per takeoff item, substitutions recorded, saved in the file. */
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, parseDesignFile, serializeDesignV4, validateDesign } from '@contain3r/model/v4';
-import { EditorStore, approveMaterial, clearFrozenEstimate, clearMaterial, setFrozenEstimate } from '../src/index.js';
+import { EditorStore, approveMaterial, clearFrozenEstimate, clearMaterial, setFrozenEstimate, setMaterialRequirement } from '../src/index.js';
 
 const AT = new Date('2026-12-15T12:00:00Z');
 // SYNTHETIC catalog ids
@@ -107,5 +107,29 @@ describe('frozen estimate', () => {
     raw.frozenEstimate.lines['paint.interior'] = raw.frozenEstimate.lines['drywall.gypsum-board'];
     const w = validateDesign(raw);
     expect(w.ok && w.design.frozenEstimate).toBeUndefined();
+  });
+});
+
+describe('product requirements per item', () => {
+  const req = { ranges: [{ key: 'thickness', min: 0.625, unit: 'in' }], equals: [], certifications: [{ scheme: 'ul-listing' }], minLevel: 'user' as const, why: 'Type X at the unit separation' };
+  it('set, refuse empty or inverted ranges, remove; round-trips; invalid ones dropped with a warning', () => {
+    const s = new EditorStore(emptyDesign());
+    expect(s.execute(setMaterialRequirement('drywall.gypsum-board', { ranges: [], equals: [], certifications: [] })).ok).toBe(false);
+    expect(s.execute(setMaterialRequirement('drywall.gypsum-board', { ...req, ranges: [{ key: 'thickness', unit: 'in' }] })).ok).toBe(false);
+    expect(s.execute(setMaterialRequirement('drywall.gypsum-board', { ...req, ranges: [{ key: 'thickness', min: 2, max: 1 }] })).ok).toBe(false);
+    expect(s.execute(setMaterialRequirement('Bad Key', req)).ok).toBe(false);
+    expect(s.execute(setMaterialRequirement('drywall.gypsum-board', req)).ok).toBe(true);
+    const parsed = parseDesignFile(serializeDesignV4(s.doc));
+    expect(parsed.ok && parsed.design.materialRequirements).toEqual({ 'drywall.gypsum-board': req });
+    const raw = JSON.parse(serializeDesignV4(s.doc));
+    raw.materialRequirements['paint.interior'] = { ranges: 'nope' };
+    const v = validateDesign(raw);
+    expect(v.ok && Object.keys(v.design.materialRequirements!)).toEqual(['drywall.gypsum-board']);
+    expect(v.ok && v.issues.some((i) => i.path === 'materialRequirements.paint.interior')).toBe(true);
+    expect(s.execute(setMaterialRequirement('drywall.gypsum-board', null)).ok).toBe(true);
+    expect(s.doc.materialRequirements).toBeUndefined();
+    expect(s.execute(setMaterialRequirement('drywall.gypsum-board', null)).ok).toBe(false);
+    s.undo();
+    expect(s.doc.materialRequirements!['drywall.gypsum-board']!.why).toBe('Type X at the unit separation');
   });
 });

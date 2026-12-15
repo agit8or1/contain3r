@@ -18,6 +18,7 @@ import { compareOffers, type Candidate, type OfferOption } from './compare.js';
 import type { CategoryPath } from './categories.js';
 import { selectPrice, type PriceObservation, type PriceSelectionOptions, type PriceSource } from './price.js';
 import type { Unit } from './units.js';
+import type { Check, Requirement } from './requirements.js';
 
 /** Why an item has no product category. */
 const LABOUR = 'Labour or work, not a product to buy.';
@@ -176,6 +177,8 @@ export interface MatchItem {
   quantity: number;
   /** weakest confidence among the item's records */
   confidence?: string;
+  /** what the product must meet (from the design); unknown data never meets it */
+  requirement?: Requirement;
 }
 
 export interface ApprovedMatch {
@@ -194,6 +197,8 @@ export interface MatchOption {
   preferred: boolean;
   eligible: boolean;
   requirement: string;
+  /** each requirement check with its evidence (empty without requirements) */
+  checks: Check[];
   sellUnit: string;
   packs: number | null;
   packPriceCents: number | null;
@@ -208,6 +213,7 @@ export type MatchStatus =
   | 'approved-problem'
   | 'suggested'
   | 'no-priced-candidate'
+  | 'no-eligible-candidate'
   | 'no-candidates'
   | 'not-matchable'
   | 'engineering';
@@ -274,6 +280,7 @@ function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
     preferred: !!ctx.preferredSuppliers?.has(o.offer.supplierId),
     eligible: o.eligible,
     requirement: o.requirement.result,
+    checks: o.requirement.checks,
     sellUnit: o.offer.sellUnit.unit,
     packs: o.purchase.packs,
     packPriceCents: o.purchase.packPriceCents,
@@ -337,7 +344,7 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
     {
       id: item.itemKey,
       label: item.label,
-      requirement: { ranges: [], certifications: [], minLevel: 'unverified' },
+      requirement: item.requirement ?? { ranges: [], certifications: [], minLevel: 'unverified' },
       required: { value: item.quantity, unit: item.unit },
       candidates: cands,
     },
@@ -355,7 +362,11 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
     const a = options.find((o) => o.offerId === approvedRef.offerId && o.productId === approvedRef.productId) ?? null;
     let problem: string | undefined;
     if (!a) problem = 'The approved product or supplier offer is no longer available in the catalog for this item.';
-    else if (!a.eligible) problem = `The approved product no longer meets the requirement (${a.requirement}).`;
+    else if (!a.eligible)
+      problem = `The approved product ${a.requirement === 'fails' ? 'does not meet' : 'is not verified against'} the requirements: ${a.checks
+        .filter((c) => c.result !== 'meets')
+        .map((c) => `${c.what} ${c.detail}`)
+        .join('; ')}.`;
     else if (a.extendedCents === null) problem = a.gaps.join(' ') || 'No price.';
     return {
       ...base,
@@ -378,8 +389,14 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
   return {
     ...base,
     categories,
-    status: recommended ? 'suggested' : 'no-priced-candidate',
-    ...(recommended ? {} : { reason: 'Candidates exist but none has a current price in a compatible unit: No price.' }),
+    status: recommended ? 'suggested' : options.some((o) => o.eligible) ? 'no-priced-candidate' : 'no-eligible-candidate',
+    ...(recommended
+      ? {}
+      : options.some((o) => o.eligible)
+        ? { reason: 'Products meet the requirements but none has a current price in a compatible unit: No price.' }
+        : {
+            reason: `No offered product meets the requirements (${options.filter((o) => o.requirement === 'fails').length} fail, ${options.filter((o) => o.requirement === 'unknown').length} need verified data).`,
+          }),
     recommended,
     options: options.slice(0, limit),
     candidates: options.length,
@@ -407,7 +424,7 @@ export function summariseMatches(results: readonly MatchResult[]): MatchSummary 
     priced: pricedRows.length,
     approvedUnpriced: approvedRows.length - pricedRows.length,
     suggested: results.filter((r) => r.status === 'suggested').length,
-    unmatched: results.filter((r) => r.status === 'no-candidates' || r.status === 'no-priced-candidate').length,
+    unmatched: results.filter((r) => r.status === 'no-candidates' || r.status === 'no-priced-candidate' || r.status === 'no-eligible-candidate').length,
     notMatchable: results.filter((r) => r.status === 'not-matchable' || r.status === 'engineering').length,
     approvedTotalCents: pricedRows.length ? pricedRows.reduce((s, r) => s + r.approved!.extendedCents!, 0) : null,
     sourceMix,

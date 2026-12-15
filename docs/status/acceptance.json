@@ -1644,7 +1644,7 @@
             "packages/engine/test/takeoff-matching-map.test.ts",
             "tests/e2e/server.spec.ts"
           ],
-          "note": "Takeoff items map to catalog categories; candidates are compared on purchase quantity (coverage, content, minimums; waste already in the takeoff quantity) and price by the price-source priority; preferred suppliers first; only approved products are priced, replacements are recorded approvals in the design; delivered cost per supplier order (delivery terms, free-over, minimum order, pickup, settings tax rate; unknown parts keep the total open). Not yet: item-specific specification and certification requirements, sheet-size optimisation, a delivered-cost basket optimiser across suppliers."
+          "note": "Takeoff items map to catalog categories; candidates are compared on purchase quantity (coverage, content, minimums; waste already in the takeoff quantity) and price by the price-source priority; preferred suppliers first; only approved products are priced, replacements are recorded approvals in the design; delivered cost per supplier order (delivery terms, free-over, minimum order, pickup, settings tax rate; unknown parts keep the total open). Item requirements (specification ranges, certifications, weakest accepted data source) are stored in the design and checked with evidence; missing or weakly sourced data never meets them. Not yet: sheet-size optimisation, a delivered-cost basket optimiser across suppliers."
         },
         {
           "id": "ds-8",

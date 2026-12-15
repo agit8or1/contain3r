@@ -5,6 +5,11 @@
  * is approved or changed here: approval is an explicit, undoable edit of the design.
  */
 import {
+  CERT_SCHEMES,
+  isSpecKey,
+  SPEC_KEYS,
+  UNITS,
+  UNIT_KEYS,
   deliveredCost,
   type SupplierTerms,
   type TaxRate,
@@ -23,6 +28,27 @@ import { getDsSettings } from '../suppliers/metering.js';
 import { priceSelectionOptions, supplierTerms, toObservation, toOffer } from './suppliers.js';
 
 const itemKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,80}$/);
+/** A requirement on catalog specification keys: numeric keys with a unit of their dimension. */
+const requirement = z
+  .object({
+    ranges: z.array(z.object({ key: z.string(), min: z.number().finite().optional(), max: z.number().finite().optional(), unit: z.enum(UNIT_KEYS).optional() })).max(20).default([]),
+    equals: z.array(z.object({ key: z.string(), value: z.union([z.string().max(200), z.number().finite(), z.boolean()]) })).max(20).default([]),
+    certifications: z.array(z.object({ scheme: z.enum(CERT_SCHEMES) })).max(10).default([]),
+    minLevel: z.enum(['verified-manufacturer', 'verified-supplier', 'imported', 'user']).default('user'),
+    why: z.string().max(300).optional(),
+  })
+  .superRefine((r, ctx) => {
+    for (const rg of r.ranges) {
+      const def = isSpecKey(rg.key) ? (SPEC_KEYS[rg.key] as { type: string; dimension?: string }) : null;
+      if (!def) ctx.addIssue({ code: 'custom', message: `Unknown specification key "${rg.key}".` });
+      else if (def.type !== 'number') ctx.addIssue({ code: 'custom', message: `"${rg.key}" is not a numeric specification.` });
+      else if (def.dimension && (!rg.unit || UNITS[rg.unit].dimension !== def.dimension)) ctx.addIssue({ code: 'custom', message: `"${rg.key}" needs a ${def.dimension} unit.` });
+      else if (!def.dimension && rg.unit) ctx.addIssue({ code: 'custom', message: `"${rg.key}" has no unit.` });
+      if (rg.min === undefined && rg.max === undefined) ctx.addIssue({ code: 'custom', message: `"${rg.key}": give a minimum, a maximum or both.` });
+    }
+    for (const e of r.equals) if (!isSpecKey(e.key)) ctx.addIssue({ code: 'custom', message: `Unknown specification key "${e.key}".` });
+  });
+
 const body = z.object({
   items: z
     .array(
@@ -32,6 +58,7 @@ const body = z.object({
         unit: z.enum(TAKEOFF_MATCH_UNITS),
         quantity: z.number().finite().min(0).max(1e9),
         confidence: z.string().max(40).optional(),
+        requirement: requirement.optional(),
       }),
     )
     .max(1000),

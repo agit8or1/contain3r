@@ -79,7 +79,12 @@ Quantity lines become priced estimate lines only through an approved product:
    Nothing is swapped silently.
 4. **Totals.** Only approved, priced lines are summed, with the price sources used. Approved
    lines without a price are counted as "without a usable price", never as zero.
-5. **Delivered cost** (`deliveredCost`, `packages/catalog/src/delivered.ts`). Approved lines are
+5. **Requirements.** `Design.materialRequirements` holds per item what the product must meet:
+   ranges of catalog specification keys (with a unit of the key's dimension), exact values,
+   certifications and the weakest accepted verification level (default user-entered). Matching
+   passes them to `checkRequirement`; only "meets" is eligible. Missing, conflicting or weakly
+   sourced data is "unknown" and never eligible. Approved products that fail are flagged.
+6. **Delivered cost** (`deliveredCost`, `packages/catalog/src/delivered.ts`). Approved lines are
    grouped into one order per supplier; `orderTotal` adds the supplier's delivery terms (fee,
    free over a threshold, minimum-order warning; none for pickup) and the settings tax rate
    (on delivery too when the supplier taxes it). The browser computes it over all batches, so

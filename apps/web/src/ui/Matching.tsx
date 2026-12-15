@@ -5,7 +5,14 @@
  * in the total; suggestions are never counted, and a missing price is "No price", never zero.
  */
 import { useRef, useState } from 'react';
-import { approveMaterial, clearFrozenEstimate, clearMaterial, setFrozenEstimate } from '@contain3r/editor-core';
+import {
+  approveMaterial,
+  clearFrozenEstimate,
+  clearMaterial,
+  setFrozenEstimate,
+  setMaterialRequirement,
+} from '@contain3r/editor-core';
+import { RequirementEditor, requirementText } from './MatchRequirements';
 import {
   deliveredCost,
   type SupplierTerms,
@@ -59,6 +66,7 @@ const STATUS: Record<string, string> = {
   'approved-problem': 'approved — check',
   suggested: 'suggestion',
   'no-priced-candidate': 'No price',
+  'no-eligible-candidate': 'none meets requirements',
   'no-candidates': 'no product yet',
   'not-matchable': 'not a product',
   engineering: 'engineering',
@@ -87,6 +95,13 @@ function OptionText({ o, unit }: { o: Row; unit: string }) {
           <b>No price</b>
         )}
       </div>
+      {o.checks?.length > 0 && (
+        <div className="fine" data-role="checks">
+          {(o.checks as Row[])
+            .map((c) => `${c.result === 'meets' ? '✓' : c.result === 'fails' ? '✗' : '?'} ${c.what}: ${c.detail}`)
+            .join(' · ')}
+        </div>
+      )}
     </>
   );
 }
@@ -106,6 +121,8 @@ export function MaterialMatchingSection() {
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const reqs = s.doc.materialRequirements ?? {};
 
   const t = derived.takeoff2;
   /** Check every item in batches (progress and cancel); a cancelled or failed check keeps the previous results. */
@@ -123,6 +140,9 @@ export function MaterialMatchingSection() {
         unit: i.unit,
         quantity: i.withWaste,
         confidence: i.confidence,
+        ...(ed.store.doc.materialRequirements?.[i.itemKey]
+          ? { requirement: ed.store.doc.materialRequirements[i.itemKey] }
+          : {}),
       }));
     const ids = Object.fromEntries(
       Object.entries(approved).map(([k, v]) => [k, { productId: v.productId, offerId: v.offerId }]),
@@ -395,6 +415,11 @@ export function MaterialMatchingSection() {
                   <tr key={r.itemKey} data-item={r.itemKey} data-status={r.status}>
                     <td>
                       {r.label}
+                      {reqs[r.itemKey] && (
+                        <div className="fine" data-role="requirement">
+                          Must meet: {requirementText(reqs[r.itemKey]!)}
+                        </div>
+                      )}
                       <div className="fine">
                         <span
                           className={`chip ${r.status === 'approved' ? 'met' : r.status === 'suggested' ? 'open' : 'partial'}`}
@@ -481,7 +506,35 @@ export function MaterialMatchingSection() {
                             Remove approval
                           </button>
                         )}
+                        {r.categories.length > 0 && editing !== r.itemKey && (
+                          <button
+                            className="btn small ghost"
+                            data-action="edit-requirement"
+                            onClick={() => setEditing(r.itemKey)}
+                          >
+                            {reqs[r.itemKey] ? 'Requirements…' : 'Add requirements…'}
+                          </button>
+                        )}
                       </div>
+                      {editing === r.itemKey && (
+                        <RequirementEditor
+                          categories={r.categories}
+                          value={reqs[r.itemKey] ?? null}
+                          onCancel={() => setEditing(null)}
+                          onRemove={() => {
+                            ed.run(setMaterialRequirement(r.itemKey, null));
+                            setEditing(null);
+                            void run(ed.store.doc.materials ?? {});
+                          }}
+                          onSave={(req) => {
+                            const x = ed.run(setMaterialRequirement(r.itemKey, req));
+                            if (!x.ok) return x.error ?? 'Not saved.';
+                            setEditing(null);
+                            void run(ed.store.doc.materials ?? {});
+                            return null;
+                          }}
+                        />
+                      )}
                     </td>
                   </tr>
                 );

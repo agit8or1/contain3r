@@ -451,6 +451,22 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await expect(page.locator('#matching-summary')).toContainText('Approved products: $280.00');
   await page.unroute('**/api/matching');
 
+  // a requirement the board's data does not show: the approval is flagged, never swapped
+  await row.locator('[data-action=edit-requirement]').click();
+  const editor = row.locator('[data-role=requirement-editor]');
+  await editor.locator('[data-action=add-range]').click();
+  await editor.getByLabel('Specification').selectOption({ label: 'Thickness' });
+  await editor.getByLabel('Minimum').fill('0.625');
+  await editor.getByLabel('Reason').fill('Type X at the unit separation (synthetic)');
+  await editor.locator('[data-action=save-requirement]').click();
+  await expect(row.locator('[data-role=requirement]')).toContainText('Must meet: Thickness ≥ 0.625 in — Type X at the unit separation (synthetic)');
+  await expect(row).toHaveAttribute('data-status', 'approved-problem');
+  await expect(row).toContainText('is not verified against the requirements: thickness not stated by any source');
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.doc.materialRequirements['drywall.gypsum-board'].ranges)).toEqual([{ key: 'thickness', min: 0.625, unit: 'in' }]);
+  await row.locator('[data-action=edit-requirement]').click();
+  await row.locator('[data-action=remove-requirement]').click();
+  await expect(row).toHaveAttribute('data-status', 'approved');
+
   // labour, measurement and engineering items are listed only on request
   await expect(page.locator('#matching-table tr[data-status=not-matchable]')).toHaveCount(0);
   await page.check('#matching-show-all');

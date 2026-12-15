@@ -149,6 +149,39 @@ describe('material matching', () => {
     expect(r.options.every((o) => o.extendedCents === null)).toBe(true);
   });
 
+  it('item requirements: only products that meet them are eligible; unknown data never passes', () => {
+    const spec = (key: string, value: number, unit?: 'in') => ({ key, value, ...(unit ? { unit } : {}), verification: ver() });
+    const fiveEighths = product({ id: 'g58', category: 'envelope/drywall', model: 'G58', specs: [spec('thickness', 0.625, 'in'), spec('fire-rating-minutes', 60)] });
+    const half = product({ id: 'g12', category: 'envelope/drywall', model: 'G12', specs: [spec('thickness', 0.5, 'in')] });
+    const sheetOf = (id: string, pid: string) => offer({ id, productId: pid, supplierId: 'sA', sellUnit: { unit: 'ea', coverage: { value: 32, unit: 'sf' }, verification: ver() } });
+    const o58 = sheetOf('o58', 'g58');
+    const o12 = sheetOf('o12', 'g12');
+    const c = ctx({
+      candidates: () => [
+        { product: fiveEighths, offer: o58 },
+        { product: half, offer: o12 },
+      ],
+      prices: [obs({ id: 'p58', offerId: 'o58', packPriceCents: 1_800 }), obs({ id: 'p12', offerId: 'o12', packPriceCents: 1_200 })],
+    });
+    const req = { ranges: [{ key: 'thickness', min: 0.625, unit: 'in' as const }, { key: 'fire-rating-minutes', min: 60 }], certifications: [], minLevel: 'user' as const, why: 'Type X at the unit separation' };
+    // without requirements the cheaper 1/2 in board is recommended
+    expect(matchItem(drywall, c).recommended?.productId).toBe('g12');
+    const r = matchItem({ ...drywall, requirement: req }, c);
+    // 1500/32 → 47 × $18.00 = $846.00
+    expect(r.recommended).toMatchObject({ productId: 'g58', extendedCents: 84_600, requirement: 'meets' });
+    const h = r.options.find((o) => o.productId === 'g12')!;
+    expect(h).toMatchObject({ eligible: false, requirement: 'fails' });
+    expect(h.checks.map((x) => [x.what, x.result])).toEqual([['thickness', 'fails'], ['fire-rating-minutes', 'unknown']]);
+    // an approved product that does not meet a requirement added later is flagged, not replaced
+    const a = matchItem({ ...drywall, requirement: req }, { ...c, approved: { 'drywall.gypsum-board': { productId: 'g12', offerId: 'o12' } } });
+    expect(a.status).toBe('approved-problem');
+    expect(a.approvedProblem).toMatch(/does not meet the requirements: thickness 0.5 in \(need 0.625…∞ in/);
+    // nothing meets: reported, never recommended
+    const none = matchItem({ ...drywall, requirement: { ...req, ranges: [{ key: 'thickness', min: 1, unit: 'in' as const }] } }, c);
+    expect(none).toMatchObject({ status: 'no-eligible-candidate', recommended: null });
+    expect(none.reason).toMatch(/2 fail, 0 need verified data/);
+  });
+
   it('test data and real data are never mixed', () => {
     const real = { ...oA, id: 'or' };
     delete (real as { synthetic?: true }).synthetic;

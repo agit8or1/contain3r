@@ -2,9 +2,17 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–18)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–19)
 
 ### Added
+- **Product requirements per takeoff item** (Products and prices → Add requirements…). Set
+  minimums and maximums for the specifications of the item's catalog category (for example
+  thickness ≥ 0.625 in and fire rating ≥ 60 minutes for gypsum board, R-value for insulation),
+  required certifications, and the weakest data source accepted. Only products whose sourced
+  data meets them are recommended. Each product shows its checks with their source (✓ meets, ✗
+  fails, ? not stated or not verified). An approved product that does not meet a requirement is
+  flagged with the reason, never replaced. Requirements are saved in the design
+  (`Design.materialRequirements`).
 - **Delivered cost of approved products.** Products and prices now groups the approved products
   into one order per supplier and adds each supplier's delivery charge (free-over threshold,
   minimum-order warning, lead time) and the sales tax rate from Data sources settings, with an

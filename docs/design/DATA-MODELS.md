@@ -202,6 +202,8 @@ Selecting a product never changes the geometry. The design stays as drawn.
 - Products approved for takeoff items live in `Design.materials` (2026-12-15), keyed by item
   key: product and offer ids, a name snapshot, supplier name, approval time and `substitutionOf`
   when a different product replaced an approved one. Invalid entries are dropped with a warning.
+- `Design.materialRequirements` (2026-12-15): per takeoff item, specification ranges, exact
+  values, certifications, weakest accepted verification level and a reason.
 - `Design.frozenEstimate` (2026-12-15): the approved lines as frozen, with prices and price
   evidence. An invalid frozen estimate is removed as a whole, with a warning.
 - Each `product` is a `ProductRef` snapshot: id, category, manufacturer, model, name, level,

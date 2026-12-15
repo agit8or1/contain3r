@@ -197,6 +197,20 @@ export interface MaterialApproval {
   substitutionOf?: string;
 }
 
+/**
+ * What the product for a takeoff item must meet (material matching): numeric ranges and exact
+ * values of catalog specification keys, certifications, and the weakest verification level
+ * accepted. Missing or weakly sourced data never meets a requirement.
+ */
+export interface MaterialRequirement {
+  ranges: { key: string; min?: number; max?: number; unit?: string }[];
+  equals: { key: string; value: string | number | boolean }[];
+  certifications: { scheme: string }[];
+  minLevel?: 'verified-manufacturer' | 'verified-supplier' | 'imported' | 'user';
+  /** the reason, shown with the requirement (e.g. "Type X board at the unit separation") */
+  why?: string;
+}
+
 /** One approved line of a frozen estimate (prices as they were when frozen, with their evidence). */
 export interface FrozenEstimateLine {
   itemKey: string;
@@ -245,6 +259,8 @@ export interface Design {
   selections?: Record<string, ProductSelection>;
   /** Products approved for takeoff items, keyed by item key (material matching). */
   materials?: Record<string, MaterialApproval>;
+  /** Product requirements per takeoff item (material matching). */
+  materialRequirements?: Record<string, MaterialRequirement>;
   /** The frozen estimate of approved products (pricing update controls). */
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */

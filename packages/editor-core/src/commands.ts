@@ -27,6 +27,7 @@ import {
   type ProductRef,
   type ProductSelection,
   type MaterialApproval,
+  type MaterialRequirement,
   type FrozenEstimateRecord,
   MATERIAL_ITEM_KEY,
   type Rotation,
@@ -777,6 +778,29 @@ export function clearMaterial(itemKey: string): Mutation {
       if (!d.materials?.[itemKey]) throw new CommandError('no product is approved for this item');
       delete d.materials[itemKey];
       if (!Object.keys(d.materials).length) delete d.materials;
+    },
+  };
+}
+
+/** Set (or with null, remove) what the product for a takeoff item must meet. */
+export function setMaterialRequirement(itemKey: string, req: MaterialRequirement | null): Mutation {
+  return {
+    label: req ? 'Set product requirements' : 'Remove product requirements',
+    recipe: (d) => {
+      if (!MATERIAL_ITEM_KEY.test(itemKey)) throw new CommandError('not a takeoff item key');
+      if (!req) {
+        if (!d.materialRequirements?.[itemKey]) throw new CommandError('no requirements are set for this item');
+        delete d.materialRequirements[itemKey];
+        if (!Object.keys(d.materialRequirements).length) delete d.materialRequirements;
+        return;
+      }
+      if (!req.ranges.length && !req.equals.length && !req.certifications.length) throw new CommandError('add at least one requirement');
+      for (const r of req.ranges) {
+        if (r.min === undefined && r.max === undefined) throw new CommandError(`${r.key}: give a minimum, a maximum or both`);
+        if (r.min !== undefined && r.max !== undefined && r.min > r.max) throw new CommandError(`${r.key}: the minimum is above the maximum`);
+        if ([r.min, r.max].some((x) => x !== undefined && !Number.isFinite(x))) throw new CommandError(`${r.key}: not a number`);
+      }
+      (d.materialRequirements ??= {})[itemKey] = structuredClone(req);
     },
   };
 }

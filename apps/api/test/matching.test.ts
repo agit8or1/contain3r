@@ -152,6 +152,24 @@ d('material matching', () => {
     expect((await a.req('GET', '/api/suppliers')).json().find((x: { id: string }) => x.id === sids.A).delivery_terms).toBeNull();
   });
 
+  it('item requirements are checked against sourced specifications; bad requirements are refused', async () => {
+    // the synthetic board states no thickness: a thickness requirement can only be "unknown", never met
+    const req = { ranges: [{ key: 'thickness', min: 0.625, unit: 'in' }] };
+    const r = (await m.req('POST', '/api/matching', { items: [{ ...items[0], requirement: req }] })).json().results[0];
+    expect(r).toMatchObject({ status: 'no-eligible-candidate', recommended: null });
+    expect(r.options[0].checks[0]).toMatchObject({ what: 'thickness', result: 'unknown' });
+    for (const bad of [
+      { ranges: [{ key: 'no-such-key', min: 1 }] },
+      { ranges: [{ key: 'thickness', min: 1 }] }, // a length needs a unit
+      { ranges: [{ key: 'thickness', min: 1, unit: 'gal' }] },
+      { ranges: [{ key: 'r-value', min: 10, unit: 'in' }] },
+      { ranges: [{ key: 'r-value' }] },
+      { certifications: [{ scheme: 'made-up' }] },
+    ])
+      expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], requirement: bad }] })).statusCode).toBe(400);
+    expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], requirement: { ranges: [{ key: 'r-value', min: 10 }] } }] })).statusCode).toBe(200);
+  });
+
   it('validates input and requires sign-in', async () => {
     expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], unit: 'furlong' }] })).statusCode).toBe(400);
     expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], quantity: -1 }] })).statusCode).toBe(400);

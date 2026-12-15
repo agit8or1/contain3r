@@ -77,6 +77,15 @@ const materialSchema = z.object({
   substitutionOf: z.optional(text(64)),
 });
 
+const specKey = z.string().check(z.regex(/^[a-z0-9][a-z0-9-]{0,59}$/));
+const materialRequirementSchema = z.object({
+  ranges: z.array(z.object({ key: specKey, min: z.optional(z.number()), max: z.optional(z.number()), unit: z.optional(text(8)) })).check(z.maxLength(20)),
+  equals: z.array(z.object({ key: specKey, value: z.union([text(200), z.number(), z.boolean()]) })).check(z.maxLength(20)),
+  certifications: z.array(z.object({ scheme: text(40) })).check(z.maxLength(10)),
+  minLevel: z.optional(z.enum(['verified-manufacturer', 'verified-supplier', 'imported', 'user'])),
+  why: z.optional(text(300)),
+});
+
 const cents = z.nullable(z.number().check(z.int(), z.gte(0), z.lte(1e13)));
 const frozenLineSchema = z.object({
   itemKey: z.string().check(z.regex(MATERIAL_ITEM_KEY)),
@@ -419,6 +428,18 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // product requirements per takeoff item: invalid ones are dropped with a warning
+  let materialRequirements: Design['materialRequirements'];
+  if (root.materialRequirements && typeof root.materialRequirements === 'object') {
+    materialRequirements = {};
+    for (const [k, v] of Object.entries(root.materialRequirements as Record<string, unknown>).slice(0, V4_LIMITS.maxEntities)) {
+      const p = materialRequirementSchema.safeParse(v);
+      if (!MATERIAL_ITEM_KEY.test(k)) warn(`materialRequirements.${k}`, 'removed: not a takeoff item key');
+      else if (!p.success) warn(`materialRequirements.${k}`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else materialRequirements[k] = p.data as NonNullable<Design['materialRequirements']>[string];
+    }
+  }
+
   // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
   let frozenEstimate: Design['frozenEstimate'];
   if (root.frozenEstimate !== undefined) {
@@ -451,6 +472,7 @@ export function validateDesign(input: unknown): ValidateResult {
   };
   if (selections && Object.keys(selections).length) design.selections = selections;
   if (materials && Object.keys(materials).length) design.materials = materials;
+  if (materialRequirements && Object.keys(materialRequirements).length) design.materialRequirements = materialRequirements;
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (prov) {
