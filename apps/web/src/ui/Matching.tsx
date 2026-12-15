@@ -27,6 +27,7 @@ import {
 import { money } from '../server';
 import { fmtQty } from './Takeoff';
 import { useApi } from './Server';
+import { setMatching, useMatching, type MatchingSnapshot } from '../matchingStore';
 import { useEditor, useStore, useUi } from './hooks';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -119,7 +120,8 @@ export function MaterialMatchingSection() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const cancelled = useRef(false);
-  const [res, setRes] = useState<Row | null>(null);
+  const res = useMatching() as Row | null;
+  const setRes = (r: Row) => setMatching(r as MatchingSnapshot);
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -186,6 +188,8 @@ export function MaterialMatchingSection() {
     setRes({
       zip: zip || null,
       checkedAt: new Date().toISOString(),
+      designRevision: t.designRevision,
+      pickup,
       results,
       terms,
       taxRate,
@@ -268,7 +272,10 @@ export function MaterialMatchingSection() {
               type="checkbox"
               id="matching-pickup"
               checked={pickup}
-              onChange={(e) => setPickup(e.target.checked)}
+              onChange={(e) => {
+                setPickup(e.target.checked);
+                if (res) setRes({ ...res, pickup: e.target.checked });
+              }}
             />{' '}
             Pick up (no delivery)
           </label>

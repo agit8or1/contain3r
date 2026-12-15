@@ -1353,8 +1353,13 @@
           "id": "rep-4",
           "text": "Exports keep product, quantity and pricing details (CSV, XLSX, PDF)",
           "source": "S9 test 10",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/reports/src/bom.ts",
+            "packages/reports/test/reports.test.ts",
+            "tests/e2e/server.spec.ts"
+          ],
+          "note": "CSV, XLSX, DOCX and PDF of the bill of materials keep the product (manufacturer, name, model), supplier, SKU, quantities, purchase packs, unit and extended prices with their source and date."
         }
       ]
     },
@@ -1856,7 +1861,12 @@
           "id": "doc-1",
           "text": "Reports and Documentation workspace with report builder, templates, preview and revision history from consistent snapshots",
           "source": "Docs/interior/access directive 2026-12-14 §1, §7",
-          "status": "open"
+          "status": "partial",
+          "note": "Report builder in Quantities → Reports: grouping, detailed columns, with or without prices; one snapshot (takeoff of the current revision plus the last product check; a stale check is left out). Not yet: templates, section selection and order, preview, revision history.",
+          "evidence": [
+            "apps/web/src/ui/Reports.tsx",
+            "tests/e2e/server.spec.ts"
+          ]
         },
         {
           "id": "doc-2",
@@ -1868,17 +1878,25 @@
           "id": "doc-3",
           "text": "Bill of materials with grouping, subtotals and missing quantities and prices listed separately",
           "source": "Docs/interior/access directive 2026-12-14 §3",
-          "status": "partial",
-          "note": "The takeoff lists quantities with gaps and allowances; the full BOM document with grouping, prices and product sheets is not built.",
+          "status": "met",
+          "note": "Bill of materials report (packages/reports): grouping by trade, supplier or CSI division; subtotals; priced total with \"Priced lines n of m\"; missing prices, missing quantities and engineering-dependent items listed separately; unpriced lines shown as \"No price\", never dropped or zero; delivered cost by supplier; condensed and detailed columns.",
           "evidence": [
-            "packages/engine/test/takeoff-v2.settings.test.ts"
+            "packages/reports/src/bom.ts",
+            "packages/reports/test/reports.test.ts",
+            "tests/e2e/server.spec.ts"
           ]
         },
         {
           "id": "doc-4",
           "text": "Procurement documents (per-supplier lists, POs, RFQs without prices, QR codes) never sent without approval",
           "source": "Docs/interior/access directive 2026-12-14 §4",
-          "status": "open"
+          "status": "partial",
+          "note": "Request-for-quotation form of the bill of materials (no prices anywhere). Not yet: per-supplier lists, purchase orders, QR codes.",
+          "evidence": [
+            "packages/reports/src/bom.ts",
+            "packages/reports/test/reports.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
         },
         {
           "id": "doc-5",
@@ -1906,7 +1924,12 @@
           "id": "pdf-2",
           "text": "Multi-page professional report PDF with bookmarks and page numbers",
           "source": "Docs/interior/access directive 2026-12-14 §2",
-          "status": "open"
+          "status": "partial",
+          "note": "Bill of materials PDF: title block, a bookmark per section, header rows repeated on each page, page numbers and attribution on every page. Not yet: the complete project report with drawings and a contents page.",
+          "evidence": [
+            "apps/web/src/reportPdf.ts",
+            "tests/e2e/server.spec.ts"
+          ]
         }
       ]
     },
@@ -1918,7 +1941,12 @@
           "id": "docx-1",
           "text": "Editable DOCX reports with real text and tables",
           "source": "Docs/interior/access directive 2026-12-14 §1",
-          "status": "open"
+          "status": "met",
+          "note": "Word reports with real headings (navigation pane, table of contents), editable tables with repeated header rows and a page-number footer (packages/reports/src/docx.ts); checked with python-docx.",
+          "evidence": [
+            "packages/reports/src/docx.ts",
+            "packages/reports/test/reports.test.ts"
+          ]
         }
       ]
     },
@@ -1930,7 +1958,12 @@
           "id": "xlsx-1",
           "text": "XLSX bill of materials and cost workbooks; CSV exports",
           "source": "Docs/interior/access directive 2026-12-14 §1",
-          "status": "open"
+          "status": "partial",
+          "note": "Bill of materials workbook: a sheet per section, numeric money cells with a currency format, frozen header rows; CSV with formula-injection protection. Not yet: cost workbooks (budget, actuals).",
+          "evidence": [
+            "packages/reports/src/xlsx.ts",
+            "packages/reports/test/reports.test.ts"
+          ]
         }
       ]
     },

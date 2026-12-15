@@ -7,6 +7,7 @@ import { money } from '../export';
 import { Icon } from './Icons';
 import { MaterialTakeoffSection } from './Takeoff';
 import { MaterialMatchingSection } from './Matching';
+import { ReportsSection } from './Reports';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
 
 export function LevelsPanel() {
@@ -214,6 +215,7 @@ export function QuantitiesPanel() {
       </div>
       <MaterialTakeoffSection />
       <MaterialMatchingSection />
+      <ReportsSection />
       <ScheduleSection />
       <div className="section">
         <h2>Placeholder allowances</h2>

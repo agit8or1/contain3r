@@ -2,9 +2,20 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–20)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–21)
 
 ### Added
+- **Reports: bill of materials** (Quantities → Reports) as PDF, Word (DOCX), Excel (XLSX) and
+  CSV, all from one snapshot: the takeoff of the current design revision plus the products
+  approved at the last product check (a check made before the design changed is left out, with a
+  note). Grouping by trade, supplier or CSI division with subtotals; condensed or detailed columns
+  (CSI, quantity basis, price source and date, requirement result); or without any prices as a
+  request for quotation. Unpriced lines stay in the list as "No price" and are listed again under
+  Missing prices; items with quantity gaps and engineering-dependent items have their own
+  sections; delivered cost per supplier when products are approved. Excel cells hold numbers
+  with a currency format; Word files have real headings and tables; the PDF has bookmarks,
+  repeated table headers and page numbers. New package `@contain3r/reports`; new dependency
+  fflate 0.8.4 (MIT) for ZIP packaging.
 - **Exact-value requirements** in the requirements editor (for example material or grade, for
   categories that have such specifications), and each product option now shows what its packs
   provide and the overage (for example "20 × ea = 640 sf, 8 sf over"), so sheet or pack sizes can

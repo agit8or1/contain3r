@@ -11,6 +11,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
+import { strFromU8, unzipSync } from 'fflate';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ROOT = resolve(__dirname, '../..');
@@ -450,6 +451,34 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await expect(page.locator('#matching-info')).toContainText('Cancelled');
   await expect(page.locator('#matching-summary')).toContainText('Approved products: $280.00');
   await page.unroute('**/api/matching');
+
+  // reports from the same snapshot: every format downloads, the approved line is priced, nothing unpriced becomes $0
+  const report = async (id: string) => {
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click(id)]);
+    return { name: dl.suggestedFilename(), bytes: readFileSync((await dl.path())!) };
+  };
+  const xlsx = await report('#btn-report-xlsx');
+  expect(xlsx.name).toMatch(/-bom-r\d+\.xlsx$/);
+  const sheets = unzipSync(new Uint8Array(xlsx.bytes));
+  const bomSheet = strFromU8(sheets['xl/worksheets/sheet2.xml']!);
+  expect(bomSheet).toContain('Gypsum board');
+  expect(bomSheet).toContain('<v>280</v>'); // 20 × $14.00
+  expect(bomSheet).toContain('No price');
+  const docx = strFromU8(unzipSync(new Uint8Array((await report('#btn-report-docx')).bytes))['word/document.xml']!);
+  expect(docx).toContain('$280.00');
+  expect(docx).toContain('Synthetic Board Supply (test)');
+  const pdf = await report('#btn-report-pdf');
+  expect(pdf.bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(pdf.bytes.length).toBeGreaterThan(3_000);
+  await page.uncheck('#report-prices');
+  const csv = await report('#btn-report-csv');
+  expect(csv.name).toMatch(/-rfq-r\d+\.csv$/);
+  const csvText = csv.bytes.toString('utf8');
+  expect(csvText).toContain('Gypsum board');
+  expect(csvText).not.toMatch(/\$|280\.00|Unit price|Extended/);
+  expect(csvText).not.toMatch(/\d\.\d{3}/); // quantities rounded to 2 decimals
+  await page.check('#report-prices');
+  await expect(page.locator('#report-last')).toContainText('lines');
 
   // a requirement the board's data does not show: the approval is flagged, never swapped
   await row.locator('[data-action=edit-requirement]').click();
