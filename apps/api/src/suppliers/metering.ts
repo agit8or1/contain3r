@@ -8,21 +8,11 @@
  *  - records the request (never its credentials or the user's design) in provider_request.
  */
 import { createHash } from 'node:crypto';
+import { PRICE_SOURCES } from '@contain3r/catalog';
 import { z } from 'zod';
 import { one, tx, type Db, type Queryable } from '../db.js';
 
-export const PRICE_SOURCES = ['quote', 'supplier-api', 'pricing-provider', 'price-file', 'manufacturer', 'cached-verified', 'user', 'allowance'] as const;
-export type PriceSource = (typeof PRICE_SOURCES)[number];
-export const PRICE_SOURCE_LABEL: Record<PriceSource, string> = {
-  quote: 'Current approved supplier quotation',
-  'supplier-api': 'Authorised supplier API price',
-  'pricing-provider': 'Authorised third-party pricing provider',
-  'price-file': 'Imported supplier price list',
-  manufacturer: 'Manufacturer pricing',
-  'cached-verified': 'Previously verified price (still within its validity)',
-  user: 'User-entered price',
-  allowance: 'Preliminary allowance (clearly labelled)',
-};
+export { PRICE_SOURCES, PRICE_SOURCE_LABEL, type PriceSource } from '@contain3r/catalog';
 
 export const dsSettingsSchema = z.object({
   setupCompleted: z.boolean(),

@@ -8,7 +8,7 @@
  * compareBaskets: a whole list bought from one supplier versus split across suppliers, on
  * delivered cost (product + delivery + tax), with coverage and gaps.
  */
-import { BASIS_LABEL, currentPrice, type DeliveryQuote, type Offer, type PriceBasis, type PriceObservation, type TaxRate } from './price.js';
+import { BASIS_LABEL, currentPrice, type DeliveryQuote, type PriceSelectionOptions, type Offer, type PriceBasis, type PriceObservation, type TaxRate } from './price.js';
 import type { Product } from './product.js';
 import { calculatePurchase, orderTotal, type OrderTotal, type Purchase } from './purchase.js';
 import { checkRequirement, type Requirement, type RequirementResult } from './requirements.js';
@@ -47,12 +47,12 @@ export interface OfferComparison {
   basisMix: Partial<Record<PriceBasis, number>>;
 }
 
-export function compareOffers(need: Need, prices: readonly PriceObservation[], now: Date): OfferComparison {
+export function compareOffers(need: Need, prices: readonly PriceObservation[], now: Date, priceOpts: PriceSelectionOptions = {}): OfferComparison {
   const options: OfferOption[] = need.candidates
     .filter((c) => !c.product.synthetic === !c.offer.synthetic)
     .map(({ product, offer }) => {
       const requirement = checkRequirement(product, need.requirement, now);
-      const price = currentPrice(offer.id, prices, now);
+      const price = currentPrice(offer.id, prices, now, priceOpts);
       const purchase = calculatePurchase({ required: need.required, offer, price, now, ...(need.waste ? { waste: need.waste } : {}) });
       return { product, offer, requirement, eligible: requirement.result === 'meets', purchase, availability: price?.availability ?? null };
     });
@@ -112,8 +112,8 @@ function plan(name: string, comps: OfferComparison[], pick: (c: OfferComparison)
  * eligible priced offer per need, then adds each supplier's delivery and tax. It is greedy: it
  * does not search for combinations that cross a free-delivery threshold.
  */
-export function compareBaskets(needs: readonly Need[], prices: readonly PriceObservation[], suppliers: readonly SupplierContext[], now: Date): { single: BasketPlan[]; split: BasketPlan; note: string } {
-  const comps = needs.map((n) => compareOffers(n, prices, now));
+export function compareBaskets(needs: readonly Need[], prices: readonly PriceObservation[], suppliers: readonly SupplierContext[], now: Date, priceOpts: PriceSelectionOptions = {}): { single: BasketPlan[]; split: BasketPlan; note: string } {
+  const comps = needs.map((n) => compareOffers(n, prices, now, priceOpts));
   const ctx = new Map(suppliers.map((s) => [s.supplierId, s]));
   const ids = [...new Set(comps.flatMap((c) => c.options.map((o) => o.offer.supplierId)))].sort();
   const single = ids.map((sid) => plan(`All from ${sid}`, comps, (c) => c.options.find((o) => o.offer.supplierId === sid && o.eligible && o.purchase.extendedCents !== null) ?? null, ctx, now));

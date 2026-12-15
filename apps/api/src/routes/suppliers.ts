@@ -7,6 +7,8 @@
 import {
   checkFit,
   describePrice,
+  selectPrice,
+  type PriceSelectionOptions,
   gtin14,
   isSpecKey,
   numericSpec,
@@ -33,6 +35,8 @@ import { enqueue } from '../jobs.js';
 import { newId } from '../secrets.js';
 import { ADAPTERS, adapterByKey } from '../suppliers/registry.js';
 import { upsertProduct } from '../suppliers/store.js';
+import { getDsSettings } from '../suppliers/metering.js';
+import { PROVIDERS } from '../suppliers/providers.js';
 
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : undefined);
 
@@ -93,6 +97,32 @@ export async function insertObservation(q: Queryable, o: PriceObservation, extra
       !!o.synthetic,
     ],
   );
+}
+
+/** Adapter keys of third-party pricing providers (their live prices rank as 'pricing-provider'). */
+const PRICING_ADAPTERS = PROVIDERS.filter((p) => p.group === 'pricing' && p.adapter).map((p) => p.adapter!);
+
+/** The owner's price-source order and stale threshold, for every price this server selects. */
+export async function priceSelectionOptions(q: Queryable): Promise<PriceSelectionOptions> {
+  const s = await getDsSettings(q);
+  const ids = await all<{ id: string }>(q, 'SELECT id FROM integration WHERE adapter = ANY($1)', [PRICING_ADAPTERS]);
+  return { priorities: s.priorities, staleAfterDays: s.staleAfterDays, pricingProviderAdapters: new Set(ids.map((r) => r.id)) };
+}
+
+/** The selected price of one offer with its description and why it was chosen, or null ("No price"). */
+export function selectedPrice(offerId: string, obs: PriceObservation[], now: Date, opts: PriceSelectionOptions) {
+  const sel = selectPrice(offerId, obs, now, opts);
+  if (!sel) return null;
+  const mine = obs.filter((o) => o.offerId === offerId);
+  return {
+    observation: sel.observation,
+    description: describePrice(sel.observation, now, mine),
+    source: sel.source,
+    sourceLabel: sel.sourceLabel,
+    rank: sel.rank,
+    stale: sel.stale,
+    alternatives: sel.alternatives.map((a) => ({ id: a.observation.id, basis: a.observation.basis, source: a.source, packPriceCents: a.observation.packPriceCents, observedAt: a.observation.observedAt })),
+  };
 }
 
 const SUPPLIER_STATS = `
@@ -419,19 +449,19 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
     method: 'GET',
     url: '/api/products/:pid',
     access: USER,
-    summary: 'A product with its sourced record, offers and each offer’s current price (or “No price”)',
+    summary: 'A product with its sourced record, offers and each offer’s current price chosen by the price-source priority (or “No price”)',
     query: z.object({ zip: z.string().regex(/^\d{5}$/).optional() }),
     handler: async ({ deps, params, query }) => {
       const p = await one<Record<string, unknown>>(deps.db, 'SELECT id, record, level, synthetic, updated_at FROM product WHERE id = $1', [params.pid]);
       if (!p) throw new HttpError(404, 'No such product.');
       const offers = await all<Record<string, unknown>>(deps.db, 'SELECT o.*, s.name AS supplier_name FROM offer o JOIN supplier s ON s.id = o.supplier_id WHERE o.product_id = $1', [params.pid]);
       const now = new Date();
+      const opts = await priceSelectionOptions(deps.db);
       const out = [];
       for (const o of offers) {
         const obs = (await all(deps.db, 'SELECT * FROM price_observation WHERE offer_id = $1 AND (zip IS NULL OR zip = $2) ORDER BY observed_at DESC', [o.id, query.zip ?? null])).map(toObservation);
-        const descs = obs.map((x) => ({ observation: x, description: describePrice(x, now, obs) }));
-        const current = descs.find((d) => d.description.state === 'current') ?? null;
-        out.push({ offer: toOffer(o), supplierName: o.supplier_name, price: current, noPrice: !current, history: descs.length });
+        const current = selectedPrice(String(o.id), obs, now, opts);
+        out.push({ offer: toOffer(o), supplierName: o.supplier_name, price: current, noPrice: !current, history: obs.length });
       }
       return { ...p, offers: out };
     },
@@ -597,7 +627,7 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
     method: 'GET',
     url: '/api/suppliers/:sid/offers',
     access: USER,
-    summary: 'Products linked to a supplier (SKU, sell unit) with each offer’s current price, or “No price”',
+    summary: 'Products linked to a supplier (SKU, sell unit) with each offer’s current price chosen by the price-source priority, or “No price”',
     query: z.object({ zip: z.string().regex(/^\d{5}$/).optional() }),
     handler: async ({ deps, params, query }) => {
       const offers = await all<Record<string, unknown>>(
@@ -609,9 +639,10 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
         ? (await all(deps.db, 'SELECT * FROM price_observation WHERE offer_id = ANY($1) AND (zip IS NULL OR zip = $2) ORDER BY observed_at DESC', [offers.map((o) => o.id), query.zip ?? null])).map(toObservation)
         : [];
       const now = new Date();
+      const opts = await priceSelectionOptions(deps.db);
       return offers.map((o) => {
         const mine = obs.filter((x) => x.offerId === o.id);
-        const cur = mine.map((x) => ({ observation: x, description: describePrice(x, now, mine) })).find((d) => d.description.state === 'current') ?? null;
+        const cur = selectedPrice(String(o.id), mine, now, opts);
         return { offer: toOffer(o), productId: o.product_id, manufacturer: o.manufacturer, productName: o.product_name, model: o.model, synthetic: !!o.product_synthetic, price: cur, noPrice: !cur, history: mine.length };
       });
     },

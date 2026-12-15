@@ -5,6 +5,13 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 (Builds 11–14)
 
 ### Added
+- **Price-source priority applied** (2026-12-15). The order set in Data sources → Settings now
+  decides which current price product pages, supplier lists and supplier comparisons use.
+  Before, the newest current price was shown whatever its source. Each price says which source
+  supplied it and its place in the order, counts the other current prices not used, and is
+  marked stale after the configured number of days. Expired prices and allowances are never
+  used, whatever their place. Supplier API, third-party pricing provider and previously
+  verified (older live) prices are told apart.
 - **Visible account button** in the top bar when a server is connected: "Set up server" before
   the first administrator exists, "Sign in" when signed out, the signed-in name otherwise.
   (Sign-in was previously only under File → Server, suppliers and catalog….)

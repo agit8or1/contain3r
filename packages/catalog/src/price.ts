@@ -163,15 +163,104 @@ export function packPriceFor(o: Pick<PriceObservation, 'packPriceCents' | 'break
 const BASIS_PREFERENCE: PriceBasis[] = ['quote', 'live', 'catalog', 'user', 'reference'];
 
 /**
- * The observation to use for an offer now: current only, by basis preference, newest first.
- * Returns null when there is no current price (the caller shows "No price").
+ * Price sources as the owner ranks them in Data sources → Settings → Price source priority.
+ * Each observation falls into exactly one (priceSourceOf). 'manufacturer' has no basis yet and
+ * 'allowance' is never selected as a price: both stay in the order so saved settings keep them.
  */
-export function currentPrice(offerId: string, observations: readonly PriceObservation[], now: Date, opts: { minBasis?: PriceBasis[] } = {}): PriceObservation | null {
+export const PRICE_SOURCES = ['quote', 'supplier-api', 'pricing-provider', 'price-file', 'manufacturer', 'cached-verified', 'user', 'allowance'] as const;
+export type PriceSource = (typeof PRICE_SOURCES)[number];
+export const PRICE_SOURCE_LABEL: Record<PriceSource, string> = {
+  quote: 'Current approved supplier quotation',
+  'supplier-api': 'Authorised supplier API price',
+  'pricing-provider': 'Authorised third-party pricing provider',
+  'price-file': 'Imported supplier price list',
+  manufacturer: 'Manufacturer pricing',
+  'cached-verified': 'Previously verified price (still within its validity)',
+  user: 'User-entered price',
+  allowance: 'Preliminary allowance (clearly labelled)',
+};
+
+export interface PriceSelectionOptions {
+  /** restrict to these bases (default: every basis that is a price) */
+  minBasis?: PriceBasis[];
+  /** the owner's order; when absent the built-in basis preference applies */
+  priorities?: readonly PriceSource[];
+  /** a live price older than this is 'cached-verified', and any non-quote price is labelled stale */
+  staleAfterDays?: number;
+  /** adapters (as stored on live observations) that are third-party pricing providers, not the supplier */
+  pricingProviderAdapters?: ReadonlySet<string>;
+}
+
+const DAY_MS = 86_400_000;
+
+/** Older than the stale threshold (quotes carry their own validity and are never "stale"). */
+export function isPriceStale(o: PriceObservation, now: Date, staleAfterDays: number | undefined): boolean {
+  if (staleAfterDays === undefined || o.basis === 'quote') return false;
+  return now.getTime() - Date.parse(o.observedAt) > staleAfterDays * DAY_MS;
+}
+
+/** Which ranked price source an observation counts as. */
+export function priceSourceOf(o: PriceObservation, now: Date, opts: Pick<PriceSelectionOptions, 'staleAfterDays' | 'pricingProviderAdapters'> = {}): PriceSource {
+  switch (o.basis) {
+    case 'quote':
+      return 'quote';
+    case 'live':
+      if (isPriceStale(o, now, opts.staleAfterDays)) return 'cached-verified';
+      return o.adapter && opts.pricingProviderAdapters?.has(o.adapter) ? 'pricing-provider' : 'supplier-api';
+    case 'reference':
+      return 'pricing-provider';
+    case 'catalog':
+      return 'price-file';
+    case 'user':
+      return 'user';
+    case 'invoice':
+      return 'cached-verified'; // never current (priceState), listed for completeness
+    case 'allowance':
+      return 'allowance';
+  }
+}
+
+export interface PriceSelection {
+  observation: PriceObservation;
+  source: PriceSource;
+  sourceLabel: string;
+  /** 1-based position of the source in the order used */
+  rank: number;
+  stale: boolean;
+  /** other current prices for the offer that lost to this one (each still shows its own source) */
+  alternatives: { observation: PriceObservation; source: PriceSource }[];
+}
+
+/**
+ * The observation to use for an offer now, with why: current only, by the owner's source order
+ * (or the built-in basis preference), newest first within a source. Never an allowance, an
+ * invoice or an expired price. Null means "No price" — never zero.
+ */
+export function selectPrice(offerId: string, observations: readonly PriceObservation[], now: Date, opts: PriceSelectionOptions = {}): PriceSelection | null {
   const mine = observations.filter((o) => o.offerId === offerId);
   const allowed = opts.minBasis ?? BASIS_PREFERENCE;
-  const cur = mine.filter((o) => allowed.includes(o.basis) && priceState(o, now, mine) === 'current');
-  cur.sort((a, b) => BASIS_PREFERENCE.indexOf(a.basis) - BASIS_PREFERENCE.indexOf(b.basis) || Date.parse(b.observedAt) - Date.parse(a.observedAt));
-  return cur[0] ?? null;
+  const order: readonly PriceSource[] = opts.priorities?.length ? [...opts.priorities, ...PRICE_SOURCES.filter((p) => !opts.priorities!.includes(p))] : PRICE_SOURCES;
+  const cur = mine
+    .filter((o) => allowed.includes(o.basis) && priceState(o, now, mine) === 'current')
+    .map((o) => ({ observation: o, source: priceSourceOf(o, now, opts) }))
+    .filter((x) => x.source !== 'allowance');
+  const key = (x: { observation: PriceObservation; source: PriceSource }) => (opts.priorities?.length ? order.indexOf(x.source) : BASIS_PREFERENCE.indexOf(x.observation.basis));
+  cur.sort((a, b) => key(a) - key(b) || Date.parse(b.observation.observedAt) - Date.parse(a.observation.observedAt) || (a.observation.id < b.observation.id ? -1 : 1));
+  const best = cur[0];
+  if (!best) return null;
+  return {
+    observation: best.observation,
+    source: best.source,
+    sourceLabel: PRICE_SOURCE_LABEL[best.source],
+    rank: order.indexOf(best.source) + 1,
+    stale: isPriceStale(best.observation, now, opts.staleAfterDays),
+    alternatives: cur.slice(1),
+  };
+}
+
+/** The observation selectPrice chooses, or null ("No price"). */
+export function currentPrice(offerId: string, observations: readonly PriceObservation[], now: Date, opts: PriceSelectionOptions = {}): PriceObservation | null {
+  return selectPrice(offerId, observations, now, opts)?.observation ?? null;
 }
 
 /** Price history of an offer (oldest first) with each observation's state, for charts and alerts. */

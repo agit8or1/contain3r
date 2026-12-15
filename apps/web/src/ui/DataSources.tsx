@@ -264,7 +264,7 @@ function SettingsForm({ api }: { api: ServerApi }) {
         </label>
       </div>
       <h4>Price source priority</h4>
-      <p className="fine">When a product has prices from several sources, the first available source in this order is used. Older, lower-ranked or incompatible prices are never substituted silently: each price shows its source.</p>
+      <p className="fine">When a product has current prices from several sources, the first source in this order is used on product pages, supplier lists and comparisons (and for estimate lines once takeoff materials are matched to products), and each price says which source it came from. Expired prices and allowances are never used, whatever their place. A live price older than the stale limit counts as a previously verified price.</p>
       <ol className="ds-priorities" id="ds-priorities">
         {s.priorities.map((k: string, i: number) => (
           <li key={k} data-source={k}>

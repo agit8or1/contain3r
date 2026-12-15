@@ -88,7 +88,7 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | GET | `/api/products` | user | Find products by text, UPC/GTIN, manufacturer + model, supplier SKU, category, spec ranges (spec=width:600..900:mm, units converted) or fit to an opening (fits=900x2100, mm) |
-| GET | `/api/products/:pid` | user | A product with its sourced record, offers and each offer’s current price (or “No price”) |
+| GET | `/api/products/:pid` | user | A product with its sourced record, offers and each offer’s current price chosen by the price-source priority (or “No price”) |
 | POST | `/api/products` | user | Enter a product (validated against the catalog schema; each claim needs its source). Merges only on GTIN or manufacturer + model |
 | POST | `/api/products/:pid/offers` | user | Link a product to a supplier (SKU, sell unit, minimums) |
 
@@ -130,7 +130,7 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | POST | `/api/suppliers/:sid/integrations` | admin | Add an integration (disabled until its terms are accepted) |
 | POST | `/api/suppliers/:sid/price-file` | user | Import a supplier price file (CSV). Rows match linked offers by SKU; nothing else is created |
 | GET | `/api/suppliers/:sid/imports` | user | Price-file import history of a supplier (append-only): file hash, rows, accepted and every rejected row |
-| GET | `/api/suppliers/:sid/offers` | user | Products linked to a supplier (SKU, sell unit) with each offer’s current price, or “No price” |
+| GET | `/api/suppliers/:sid/offers` | user | Products linked to a supplier (SKU, sell unit) with each offer’s current price chosen by the price-source priority, or “No price” |
 
 ## users
 

@@ -72,6 +72,18 @@ File → "Server, suppliers and catalog…" now covers the manual pricing workfl
   screens show only prices that apply everywhere; with one, those plus that ZIP's prices
   (`GET /api/products/:pid?zip=`, `GET /api/suppliers/:sid/offers?zip=`).
 - New read endpoints: `GET /api/suppliers/:sid/offers` and `GET /api/suppliers/:sid/imports`.
+- **Price-source priority (2026-12-15).** When an offer has several current prices, the server
+  uses the administrator's order from Data sources → Settings (`selectPrice` in
+  `packages/catalog/src/price.ts`). Each observation counts as one source: `quote` → quotation;
+  `live` → authorised supplier API, or third-party pricing provider when its integration uses a
+  `pricing` provider's adapter (SearchAPI); a `live` price older than the stale limit →
+  previously verified price; `reference` → pricing provider; `catalog` → imported price list;
+  `user` → user-entered. No basis maps to manufacturer pricing yet. Within a source the newest
+  wins. Expired, superseded, invoice and allowance observations are never selected whatever
+  their rank, so a missing price is still "No price". Every selected price carries `source`,
+  `sourceLabel`, `rank`, `stale` and the current prices it beat (`alternatives`); the UI shows
+  "used: … (priority n)" and a stale chip. Product pages, supplier lists and comparisons use it;
+  estimate lines will use it once takeoff materials are matched to products.
 
 ## 2. Research findings (December 2026)
 

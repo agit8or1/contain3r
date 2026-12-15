@@ -45,6 +45,13 @@ export function PriceText({ p, unit }: { p: Row | null; unit: string }) {
     <>
       <b>{money(p.observation.packPriceCents)}</b> / {unit} <span className="fine">— {p.description.text}</span>
       {p.observation.zip && <span className="fine"> · ZIP {p.observation.zip}</span>}
+      {p.sourceLabel && (
+        <span className="fine price-source" title="Chosen by the price source priority in Data sources & integrations → Settings">
+          {' '}
+          · used: {p.sourceLabel} (priority {p.rank}){p.alternatives?.length ? ` · ${p.alternatives.length} other current price${p.alternatives.length === 1 ? '' : 's'} not used` : ''}
+        </span>
+      )}
+      {p.stale && <> <span className="chip partial">stale — check before buying</span></>}
     </>
   );
 }

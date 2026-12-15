@@ -6,7 +6,7 @@
  */
 import { CATEGORIES, inCategory } from './categories.js';
 import { normalise } from './identity.js';
-import { currentPrice, type Offer, type PriceObservation } from './price.js';
+import { currentPrice, type Offer, type PriceObservation, type PriceSelectionOptions } from './price.js';
 import { gtin14, type CertScheme, type Product } from './product.js';
 import { checkRequirement, type Requirement } from './requirements.js';
 import { LEVEL_RANK, type VerificationLevel } from './source.js';
@@ -53,7 +53,7 @@ export interface SearchResult {
 
 const haystack = (p: Product) => normalise([p.manufacturer, p.brand ?? '', p.name, p.model ?? '', p.description ?? '', p.category.replace('/', ' ')].join(' '));
 
-export function search(records: readonly CatalogRecord[], q: Query, prices: readonly PriceObservation[], now: Date): SearchResult {
+export function search(records: readonly CatalogRecord[], q: Query, prices: readonly PriceObservation[], now: Date, priceOpts: PriceSelectionOptions = {}): SearchResult {
   const hits: SearchHit[] = [];
   let missing = 0;
   const terms = (q.text ?? []).map(normalise).filter(Boolean);
@@ -90,7 +90,7 @@ export function search(records: readonly CatalogRecord[], q: Query, prices: read
     // price: cheapest current price among the product's offers (per pack)
     let best: PriceObservation | null = null;
     for (const o of r.offers) {
-      const cp = currentPrice(o.id, prices, now);
+      const cp = currentPrice(o.id, prices, now, priceOpts);
       if (cp && (!best || cp.packPriceCents < best.packPriceCents)) best = cp;
     }
     if ((q.priceMaxCents !== undefined || q.priceMinCents !== undefined) && !best) continue;

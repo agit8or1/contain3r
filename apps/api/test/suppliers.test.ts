@@ -180,6 +180,31 @@ d('supplier integrations and catalog', () => {
     expect((await m.req('POST', `/api/suppliers/${supplierId}/price-file`, { text: 'A,B\n1,2', sourceName: 'x', mapping: { sku: 'SKU', price: 'Price' } })).statusCode).toBe(400);
   });
 
+  it('the saved price-source priority decides which current price is shown, with its source and rank', async () => {
+    // SYN-100 at ZIP 32202 has a synthetic quote ($450.00, 12-10) and a price-file price ($455.00, 12-12)
+    const priced = async () => (await m.req('GET', `/api/suppliers/${supplierId}/offers?zip=32202`)).json().find((o: { offer: { supplierSku: string } }) => o.offer.supplierSku === 'SYN-100').price;
+    const s = (await a.req('GET', '/api/datasources/settings')).json().settings;
+    try {
+      const def = await priced();
+      expect(def).toMatchObject({ source: 'quote', rank: 1, sourceLabel: 'Current approved supplier quotation', stale: false });
+      expect(def.observation).toMatchObject({ basis: 'quote', packPriceCents: 45000 });
+      expect(def.alternatives).toEqual([expect.objectContaining({ source: 'price-file', packPriceCents: 45500 })]);
+      // the owner puts imported price lists first: the newer, dearer file price is used, never mixed
+      expect((await a.req('PUT', '/api/datasources/settings', { ...s, priorities: ['price-file', 'quote'], staleAfterDays: 1 })).statusCode).toBe(200);
+      const file = await priced();
+      expect(file).toMatchObject({ source: 'price-file', rank: 1, stale: true });
+      expect(file.observation).toMatchObject({ basis: 'catalog', packPriceCents: 45500 });
+      // the product page agrees with the supplier list
+      const pid = (await env.db.query("SELECT product_id FROM offer WHERE supplier_sku = 'SYN-100'")).rows[0].product_id;
+      expect((await m.req('GET', `/api/products/${pid}?zip=32202`)).json().offers[0].price).toMatchObject({ source: 'price-file', rank: 1 });
+      // the saved order kept every source exactly once
+      expect((await a.req('GET', '/api/datasources/settings')).json().settings.priorities).toHaveLength(8);
+    } finally {
+      await a.req('PUT', '/api/datasources/settings', s);
+    }
+    expect((await priced()).source).toBe('quote');
+  });
+
   it('scheduled refresh runs only for enabled, schedulable integrations that are due, and is never queued twice', async () => {
     const jobs = async () => (await env.db.query("SELECT payload->>'integrationId' AS i FROM job WHERE kind = 'supplier-sync' AND status = 'queued'")).rows.map((r) => r.i);
     const es = (await env.db.query("SELECT id FROM integration WHERE adapter = 'energystar'")).rows[0].id;

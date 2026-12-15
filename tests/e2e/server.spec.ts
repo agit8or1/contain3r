@@ -315,12 +315,23 @@ test('pricing: link a product to suppliers, record a quote and an observed price
   await form.locator('[data-action=save-price]').click();
   await expect(hist.locator('tbody tr')).toHaveCount(3);
   await expect(hist.locator('tbody tr', { hasText: 'Synthetic store shelf tag' })).toContainText('User-entered price · ZIP 32202');
+  // at 32202 both prices are current: the quote is used (first in the default price-source order)
+  await detail.locator('#product-zip').fill('32202');
+  await expect(offerRow).toContainText('$299.00');
+  await expect(offerRow).toContainText('used: Current approved supplier quotation (priority 1) · 1 other current price not used');
+  // the administrator ranks user-entered prices first: the store price is used, at its ZIP only
+  const { settings } = await call(page, 'GET', 'datasources/settings');
+  await call(page, 'PUT', 'datasources/settings', { ...settings, priorities: ['user', ...settings.priorities.filter((k: string) => k !== 'user')] });
+  await detail.locator('#product-zip').fill('');
   await detail.locator('#product-zip').fill('32202');
   await expect(offerRow).toContainText('$289.99');
   await expect(offerRow).toContainText('ZIP 32202');
+  await expect(offerRow).toContainText('used: User-entered price (priority 1)');
   await detail.locator('#product-zip').fill('99501');
   await expect(offerRow).toContainText('$299.00');
   await expect(offerRow).not.toContainText('ZIP 32202');
+  await expect(offerRow).toContainText('(priority 2)');
+  await call(page, 'PUT', 'datasources/settings', settings);
   await detail.locator('#product-zip').fill('');
   await expect(offerRow).toContainText('$299.00');
 
