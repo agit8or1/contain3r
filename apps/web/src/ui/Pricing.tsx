@@ -696,3 +696,129 @@ export function Compare({ api, ids, onClose }: { api: ServerApi; ids: string[]; 
     </div>
   );
 }
+
+/* ------------------------------------------------------------ delivery terms */
+
+/** "$75.00 delivery, free over $1,000.00, minimum order $100.00, 2 days; delivery taxed — Branch phone call, 2026-12-15" */
+export function termsText(t: Row): string {
+  const parts = [`${money(t.feeCents)} delivery`];
+  if (t.freeOverCents !== undefined) parts.push(`free over ${money(t.freeOverCents)}`);
+  if (t.minOrderCents !== undefined) parts.push(`minimum order ${money(t.minOrderCents)}`);
+  if (t.leadTimeDays !== undefined) parts.push(`${t.leadTimeDays} days lead time`);
+  parts.push(t.taxDelivery ? 'delivery taxed' : 'delivery not taxed');
+  return `${parts.join(', ')} — ${t.basis === 'quote' ? 'quoted' : 'noted'}: ${t.reference}, ${String(t.observedAt).slice(0, 10)}${t.expiresAt ? `, valid until ${String(t.expiresAt).slice(0, 10)}` : ''}`;
+}
+
+/** A supplier's delivery terms: shown to everyone, edited by administrators. Used for delivered cost. */
+export function DeliveryTerms({ api, admin, supplier, onChange }: { api: ServerApi; admin: boolean; supplier: Row; onChange: () => Promise<void> }) {
+  const t = supplier.delivery_terms as Row | null;
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [f, setF] = useState({ fee: '', freeOver: '', minOrder: '', lead: '', taxDelivery: false, basis: 'user' as 'user' | 'quote', reference: '', date: today(), expires: '' });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const money$ = (v: string, label: string, required = false): number | undefined | false => {
+    if (!v.trim()) return required ? (setMsg(`${label} is required (enter 0 for free delivery).`), false) : undefined;
+    const c = dollarsToCents(v);
+    if (c === null) return (setMsg(`${label}: enter an amount such as 75.00.`), false);
+    return c;
+  };
+  const save = async () => {
+    setMsg(null);
+    const fee = money$(f.fee, 'Delivery fee', true);
+    const freeOver = money$(f.freeOver, 'Free over');
+    const minOrder = money$(f.minOrder, 'Minimum order');
+    if (fee === false || freeOver === false || minOrder === false) return;
+    if (!f.reference.trim()) return setMsg('Say where the terms come from (quote number, web page, phone call).');
+    if (f.basis === 'quote' && !f.expires) return setMsg('Quoted terms need their valid-until date.');
+    const terms = {
+      feeCents: fee,
+      ...(freeOver !== undefined ? { freeOverCents: freeOver } : {}),
+      ...(minOrder !== undefined ? { minOrderCents: minOrder } : {}),
+      ...(f.lead.trim() ? { leadTimeDays: Number(f.lead) } : {}),
+      taxDelivery: f.taxDelivery,
+      basis: f.basis,
+      reference: f.reference.trim(),
+      observedAt: dayToIso(f.date),
+      ...(f.expires ? { expiresAt: endOfDayIso(f.expires) } : {}),
+    };
+    const r = await api.req('PUT', `suppliers/${supplier.id}/delivery-terms`, { terms });
+    if (!r.ok) return setMsg(errText(r));
+    setOpen(false);
+    await onChange();
+  };
+  const clear = async () => {
+    const r = await api.req('PUT', `suppliers/${supplier.id}/delivery-terms`, { terms: null });
+    if (!r.ok) return setMsg(errText(r));
+    await onChange();
+  };
+  const id = (k: string) => `dt-${k}`;
+  return (
+    <div className="ds-section" id="delivery-terms">
+      <h4>Delivery terms</h4>
+      <p className={t ? '' : 'fine'} id="delivery-terms-text">
+        {t ? termsText(t) : 'No delivery terms recorded: delivered cost stays open for this supplier.'}
+      </p>
+      {admin && !open && (
+        <div className="row">
+          <button className="btn small" id="dt-edit" onClick={() => setOpen(true)}>
+            {t ? 'Change delivery terms…' : 'Record delivery terms…'}
+          </button>
+          {t && (
+            <button className="btn small ghost" id="dt-clear" onClick={() => void clear()}>
+              Remove
+            </button>
+          )}
+        </div>
+      )}
+      {admin && open && (
+        <div className="price-form" id="dt-form">
+          <div className="ds-grid">
+            <L id={id('fee')} label="Delivery fee ($)">
+              <input className="input" id={id('fee')} value={f.fee} onChange={set('fee')} inputMode="decimal" />
+            </L>
+            <L id={id('free')} label="Free over ($, optional)">
+              <input className="input" id={id('free')} value={f.freeOver} onChange={set('freeOver')} inputMode="decimal" />
+            </L>
+            <L id={id('min')} label="Minimum order ($, optional)">
+              <input className="input" id={id('min')} value={f.minOrder} onChange={set('minOrder')} inputMode="decimal" />
+            </L>
+            <L id={id('lead')} label="Lead time (days, optional)">
+              <input className="input" id={id('lead')} type="number" min={0} max={365} value={f.lead} onChange={set('lead')} />
+            </L>
+            <L id={id('basis')} label="Where from">
+              <select className="input" id={id('basis')} value={f.basis} onChange={set('basis')}>
+                <option value="user">Noted (web page, phone call, counter)</option>
+                <option value="quote">Written quote</option>
+              </select>
+            </L>
+            <L id={id('ref')} label="Reference">
+              <input className="input" id={id('ref')} value={f.reference} onChange={set('reference')} placeholder="quote number, page, or who you spoke to" />
+            </L>
+            <L id={id('date')} label="Date">
+              <input className="input" id={id('date')} type="date" value={f.date} onChange={set('date')} />
+            </L>
+            <L id={id('expires')} label={f.basis === 'quote' ? 'Valid until (required)' : 'Valid until (optional)'}>
+              <input className="input" id={id('expires')} type="date" value={f.expires} onChange={set('expires')} />
+            </L>
+          </div>
+          <label className="check">
+            <input type="checkbox" id={id('tax')} checked={f.taxDelivery} onChange={(e) => setF({ ...f, taxDelivery: e.target.checked })} /> The supplier charges sales tax on delivery
+          </label>
+          <div className="row">
+            <button className="btn small primary" id="dt-save" onClick={() => void save()}>
+              Save delivery terms
+            </button>
+            <button className="btn small ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {msg && (
+        <div className="note bad" role="alert">
+          {msg}
+        </div>
+      )}
+    </div>
+  );
+}

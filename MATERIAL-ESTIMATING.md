@@ -78,8 +78,13 @@ Quantity lines become priced estimate lines only through an approved product:
    product that loses its offer, price or eligibility stays approved, and the problem is shown.
    Nothing is swapped silently.
 4. **Totals.** Only approved, priced lines are summed, with the price sources used. Approved
-   lines without a price are counted as "without a usable price", never as zero. Delivery and
-   tax are not included yet.
+   lines without a price are counted as "without a usable price", never as zero.
+5. **Delivered cost** (`deliveredCost`, `packages/catalog/src/delivered.ts`). Approved lines are
+   grouped into one order per supplier; `orderTotal` adds the supplier's delivery terms (fee,
+   free over a threshold, minimum-order warning; none for pickup) and the settings tax rate
+   (on delivery too when the supplier taxes it). The browser computes it over all batches, so
+   thresholds see the whole order. Missing terms, rate or prices leave the total open. The
+   frozen estimate holds product lines only.
 
 ### 2.2 Frozen estimate and price checks (as built, 2026-12-15)
 

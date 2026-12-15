@@ -5,6 +5,7 @@
  * Every price returned carries its basis, source, date and state (ADR 0016); none is invented.
  */
 import {
+  type SupplierTerms,
   checkFit,
   describePrice,
   selectPrice,
@@ -125,6 +126,48 @@ export function selectedPrice(offerId: string, obs: PriceObservation[], now: Dat
   };
 }
 
+/** A supplier's delivery terms as entered by an administrator (from a quote or the supplier's published terms). */
+export const deliveryTermsSchema = z
+  .object({
+    feeCents: z.number().int().min(0).max(10_000_000),
+    freeOverCents: z.number().int().min(0).max(1_000_000_000).optional(),
+    minOrderCents: z.number().int().min(0).max(1_000_000_000).optional(),
+    leadTimeDays: z.number().int().min(0).max(365).optional(),
+    taxDelivery: z.boolean(),
+    basis: z.enum(['quote', 'user']),
+    reference: z.string().trim().min(1).max(300),
+    observedAt: z.iso.datetime({ offset: true }),
+    expiresAt: z.iso.datetime({ offset: true }).optional(),
+  })
+  .refine((t) => t.basis !== 'quote' || !!t.expiresAt, { message: 'Quoted delivery terms need their valid-until date.' })
+  .refine((t) => !t.expiresAt || Date.parse(t.expiresAt) > Date.parse(t.observedAt), { message: 'Valid-until must be after the date noted.' });
+export type DeliveryTerms = z.infer<typeof deliveryTermsSchema>;
+
+/** Supplier row → terms for deliveredCost (stored terms that no longer validate count as none). */
+export function supplierTerms(r: { id: string; name: string; delivery_terms?: unknown; synthetic?: boolean }): SupplierTerms {
+  const t = deliveryTermsSchema.safeParse(r.delivery_terms);
+  if (!t.success) return { supplierId: r.id, supplierName: r.name, delivery: null, taxDelivery: false };
+  const d = t.data;
+  return {
+    supplierId: r.id,
+    supplierName: r.name,
+    taxDelivery: d.taxDelivery,
+    delivery: {
+      id: `terms-${r.id}`,
+      supplierId: r.id,
+      feeCents: d.feeCents,
+      ...(d.freeOverCents !== undefined ? { freeOverCents: d.freeOverCents } : {}),
+      ...(d.minOrderCents !== undefined ? { minOrderCents: d.minOrderCents } : {}),
+      ...(d.leadTimeDays !== undefined ? { leadTimeDays: d.leadTimeDays } : {}),
+      basis: d.basis,
+      observedAt: d.observedAt,
+      ...(d.expiresAt ? { expiresAt: d.expiresAt } : {}),
+      source: { kind: d.basis === 'quote' ? 'supplier-quote' : 'user', ref: d.reference },
+      ...(r.synthetic ? { synthetic: true as const } : {}),
+    },
+  };
+}
+
 const SUPPLIER_STATS = `
 SELECT s.*,
   (SELECT count(*)::int FROM integration i WHERE i.supplier_id = s.id AND i.enabled) AS integrations_enabled,
@@ -182,6 +225,19 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
       );
       if (!r.rowCount) throw new HttpError(404, 'No such supplier.');
       await audit(ctx.deps.db, { userId: ctx.user.id, ip: ctx.ip, action: 'supplier.updated', subject: `supplier:${ctx.params.sid}`, detail: b });
+      return undefined;
+    },
+  },
+  {
+    method: 'PUT',
+    url: '/api/suppliers/:sid/delivery-terms',
+    access: ADMIN,
+    summary: 'Set or clear a supplier’s delivery terms (fee, free-over, minimum order, lead time, delivery taxed, source and dates)',
+    body: z.object({ terms: deliveryTermsSchema.nullable() }),
+    handler: async (ctx) => {
+      const r = await ctx.deps.db.query('UPDATE supplier SET delivery_terms = $2 WHERE id = $1', [ctx.params.sid, ctx.body.terms ? JSON.stringify(ctx.body.terms) : null]);
+      if (!r.rowCount) throw new HttpError(404, 'No such supplier.');
+      await audit(ctx.deps.db, { userId: ctx.user.id, ip: ctx.ip, action: 'supplier.delivery-terms', subject: `supplier:${ctx.params.sid}`, detail: ctx.body.terms });
       return undefined;
     },
   },

@@ -2,9 +2,19 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–17)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–18)
 
 ### Added
+- **Delivered cost of approved products.** Products and prices now groups the approved products
+  into one order per supplier and adds each supplier's delivery charge (free-over threshold,
+  minimum-order warning, lead time) and the sales tax rate from Data sources settings, with an
+  optional "Pick up" mode. Anything unknown (no delivery terms, no tax rate, an unpriced or
+  unavailable item) keeps the total open and is listed, never counted as zero.
+- **Supplier delivery terms** (Server → Suppliers → supplier): fee, free-over amount, minimum
+  order, lead time, whether delivery is taxed, where the terms come from (written quote with
+  valid-until date, or noted from a page or call) and the date. Database migration 0005;
+  API `PUT /api/suppliers/:sid/delivery-terms`; `POST /api/matching` returns `delivered`,
+  `suppliers` and `taxRate` and accepts `fulfilment: "pickup"`.
 - **Price checks against a frozen estimate** (Quantities tab → Products and prices). "Freeze
   estimate" saves the approved lines with their prices and price evidence in the design.
   Each later check runs in batches with a progress bar and **Cancel** (a cancelled or failed

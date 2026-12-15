@@ -7,6 +7,9 @@
 import { useRef, useState } from 'react';
 import { approveMaterial, clearFrozenEstimate, clearMaterial, setFrozenEstimate } from '@contain3r/editor-core';
 import {
+  deliveredCost,
+  type SupplierTerms,
+  type TaxRate,
   compareWithFrozen,
   freezeEstimate,
   summariseMatches,
@@ -95,6 +98,7 @@ export function MaterialMatchingSection() {
   const s = useStore();
   const materials = s.doc.materials ?? {};
   const [zip, setZip] = useState('');
+  const [pickup, setPickup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const cancelled = useRef(false);
@@ -124,6 +128,8 @@ export function MaterialMatchingSection() {
       Object.entries(approved).map(([k, v]) => [k, { productId: v.productId, offerId: v.offerId }]),
     );
     const results: Row[] = [];
+    const terms = new Map<string, SupplierTerms>();
+    let taxRate: TaxRate | null = null;
     let failed = 0;
     let lastError = '';
     setProgress({ done: 0, total: items.length });
@@ -135,8 +141,11 @@ export function MaterialMatchingSection() {
         approved: Object.fromEntries(batch.filter((x) => ids[x.itemKey]).map((x) => [x.itemKey, ids[x.itemKey]])),
         ...(zip ? { zip } : {}),
       });
-      if (r.ok) results.push(...r.data.results);
-      else {
+      if (r.ok) {
+        results.push(...r.data.results);
+        for (const x of r.data.suppliers as SupplierTerms[]) terms.set(x.supplierId, x);
+        taxRate = r.data.taxRate;
+      } else {
         failed += batch.length;
         lastError = r.error ?? 'Matching failed.';
       }
@@ -156,6 +165,8 @@ export function MaterialMatchingSection() {
       zip: zip || null,
       checkedAt: new Date().toISOString(),
       results,
+      terms,
+      taxRate,
       summary: summariseMatches(results as MatchResult[]),
     });
   };
@@ -197,6 +208,9 @@ export function MaterialMatchingSection() {
   };
 
   const sum = res?.summary;
+  const delivered = res
+    ? deliveredCost(res.results as MatchResult[], res.terms, res.taxRate, new Date(res.checkedAt), { pickup })
+    : null;
   const results: Row[] = res?.results ?? [];
   const shown = results.filter((r) => showAll || !['not-matchable', 'engineering'].includes(r.status));
   const approvedCount = Object.keys(materials).length;
@@ -226,6 +240,15 @@ export function MaterialMatchingSection() {
               style={{ width: '6em' }}
               onChange={(e) => setZip(e.target.value.replace(/\D/g, ''))}
             />
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              id="matching-pickup"
+              checked={pickup}
+              onChange={(e) => setPickup(e.target.checked)}
+            />{' '}
+            Pick up (no delivery)
           </label>
           <button
             className="btn small primary"
@@ -265,7 +288,6 @@ export function MaterialMatchingSection() {
             ({sum.priced} of {sum.approved} approved items priced
             {sum.approvedUnpriced ? `, ${sum.approvedUnpriced} without a usable price` : ''}; {sum.suggested} with a
             suggestion; {sum.unmatched} without a product; {sum.notMatchable} labour, measurement or engineering items).
-            Delivery and tax not included.
           </span>
           {sum.withLowerPrice > 0 && (
             <span className="fine" id="matching-savings">
@@ -275,6 +297,45 @@ export function MaterialMatchingSection() {
             </span>
           )}
         </p>
+      )}
+      {delivered && delivered.orders.length > 0 && (
+        <div className="note" id="matching-delivered">
+          <b>Delivered cost: {delivered.totalCents === null ? 'not complete' : money(delivered.totalCents)}</b>{' '}
+          <span className="fine">
+            (products {delivered.subtotalCents === null ? 'No price' : money(delivered.subtotalCents)} +{' '}
+            {pickup
+              ? 'pickup'
+              : `delivery ${delivered.deliveryCents === null ? 'unknown' : money(delivered.deliveryCents)}`}{' '}
+            + tax {delivered.taxCents === null ? 'not set' : money(delivered.taxCents)})
+          </span>
+          <table className="qty">
+            <tbody>
+              {delivered.orders.map((o) => (
+                <tr key={o.supplierId} data-supplier={o.supplierId}>
+                  <td>
+                    {o.supplierName}{' '}
+                    <span className="fine">
+                      ({o.itemKeys.length} item{o.itemKeys.length === 1 ? '' : 's'}
+                      {o.leadTimeDays !== null ? `, ${o.leadTimeDays} days lead time` : ''})
+                    </span>
+                  </td>
+                  <td className="n">{o.totalCents === null ? '—' : money(o.totalCents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {delivered.gaps.length > 0 && (
+            <ul className="fine" id="matching-delivered-gaps">
+              {delivered.gaps.map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+          )}
+          <div className="fine">
+            Delivery terms are set per supplier (Server → Suppliers); the tax rate in Data sources settings. Unknown
+            parts are never counted as zero.
+          </div>
+        </div>
       )}
       {res && (
         <div className="row">

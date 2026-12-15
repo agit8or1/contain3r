@@ -9,7 +9,7 @@ import type { Design } from '@contain3r/model/v4';
 import { SPEC_KEYS, UNITS, categoryPaths } from '@contain3r/catalog';
 import { ServerApi, apiBase, bytes, canonical, getLink, saveToServer, setLink, sha256, when, type Me } from '../server';
 import { useEditor, useStore, useUi } from './hooks';
-import { Compare, ImportHistory, LinkOffer, OfferPrices, PriceFileImport, PriceText, SupplierOffers } from './Pricing';
+import { Compare, DeliveryTerms, ImportHistory, LinkOffer, OfferPrices, PriceFileImport, PriceText, SupplierOffers } from './Pricing';
 
 type Tab = 'account' | 'projects' | 'suppliers' | 'catalog' | 'status';
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -552,6 +552,7 @@ function SupplierDetail({ api, admin, supplier, adapters, onChange }: { api: Ser
       )}
       {supplier.kind !== 'data-source' && (
         <>
+          <DeliveryTerms api={api} admin={admin} supplier={supplier} onChange={onChange} />
           <SupplierOffers api={api} supplierId={supplier.id} version={version} />
           <PriceFileImport
             api={api}

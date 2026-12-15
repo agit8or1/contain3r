@@ -5,6 +5,9 @@
  * is approved or changed here: approval is an explicit, undoable edit of the design.
  */
 import {
+  deliveredCost,
+  type SupplierTerms,
+  type TaxRate,
   categoriesFor,
   matchItems,
   TAKEOFF_MATCH_UNITS,
@@ -14,10 +17,10 @@ import {
   type Product,
 } from '@contain3r/catalog';
 import { z } from 'zod';
-import { all } from '../db.js';
+import { all, one } from '../db.js';
 import { USER, type RouteDef } from '../http.js';
 import { getDsSettings } from '../suppliers/metering.js';
-import { priceSelectionOptions, toObservation, toOffer } from './suppliers.js';
+import { priceSelectionOptions, supplierTerms, toObservation, toOffer } from './suppliers.js';
 
 const itemKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,80}$/);
 const body = z.object({
@@ -40,6 +43,7 @@ const body = z.object({
     .regex(/^\d{5}$/)
     .optional(),
   limit: z.number().int().min(1).max(20).default(5),
+  fulfilment: z.enum(['delivery', 'pickup']).default('delivery'),
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -106,11 +110,31 @@ export const matchingRoutes: RouteDef<any, any>[] = [
         preferredSuppliers: preferred,
         limit: b.limit,
       });
+      // delivery terms of every supplier that appears, and the administrator's sales tax rate
+      const sids = [
+        ...new Set(out.results.flatMap((r) => [r.approved, ...r.options].filter(Boolean).map((o) => o!.supplierId))),
+      ];
+      const terms: SupplierTerms[] = sids.length
+        ? (
+            await all<{ id: string; name: string; delivery_terms: unknown; synthetic: boolean }>(
+              deps.db,
+              'SELECT id, name, delivery_terms, synthetic FROM supplier WHERE id = ANY($1)',
+              [sids],
+            )
+          ).map(supplierTerms)
+        : [];
+      const taxRate = await settingsTaxRate(deps.db, settings);
+      const delivered = deliveredCost(out.results, new Map(terms.map((t) => [t.supplierId, t])), taxRate, new Date(), {
+        pickup: b.fulfilment === 'pickup',
+      });
       const named = <T extends { supplierId: string } | null>(o: T) =>
         o ? { ...o, supplierName: supplierName.get(o.supplierId) ?? o.supplierId } : o;
       return {
         zip: b.zip ?? null,
         summary: out.summary,
+        suppliers: terms,
+        taxRate,
+        delivered,
         results: out.results.map((r) => ({
           ...r,
           approved: named(r.approved),
@@ -121,3 +145,24 @@ export const matchingRoutes: RouteDef<any, any>[] = [
     },
   },
 ];
+
+/** The sales tax rate the administrator entered in Data sources settings, or null (tax then stays open). */
+async function settingsTaxRate(
+  q: Parameters<typeof getDsSettings>[0],
+  settings: Awaited<ReturnType<typeof getDsSettings>>,
+): Promise<TaxRate | null> {
+  const pct = settings.tax.ratePercent;
+  if (pct === null) return null;
+  const row = await one<{ updated_at: Date }>(q, 'SELECT updated_at FROM datasource_settings');
+  return {
+    id: 'datasource-settings',
+    jurisdiction: settings.place || `ZIP ${settings.zip}`,
+    zip: settings.zip,
+    rateBasisPoints: Math.round(pct * 100),
+    effectiveFrom: (row?.updated_at ?? new Date(0)).toISOString().slice(0, 10),
+    source: {
+      kind: 'user',
+      ref: `Sales tax rate entered in Data sources settings${settings.tax.note ? ` (${settings.tax.note.slice(0, 200)})` : ''}`,
+    },
+  };
+}

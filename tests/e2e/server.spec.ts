@@ -102,7 +102,7 @@ test('first start: the administrator is created with the setup token and signed 
   await page.keyboard.press('Escape');
   await page.click('#app-version');
   await expect(page.locator('#about-backend')).toContainText('(ok)');
-  await expect(page.locator('#about-schema')).toContainText('migration 4');
+  await expect(page.locator('#about-schema')).toContainText('migration 5');
 });
 
 async function signIn(page: Page) {
@@ -386,6 +386,20 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   const sup = await call(page, 'POST', 'suppliers', { name: 'Synthetic Board Supply (test)', kind: 'retail' });
   const offer = await call(page, 'POST', `products/${board.id}/offers`, { supplierId: sup.id, supplierSku: 'SG-E2E-1', sellUnit: sheet });
   await call(page, 'POST', `offers/${offer.id}/prices`, { basis: 'user', packPriceCents: 1300, observedAt: '2026-12-14T10:00:00Z', reference: 'Synthetic shelf tag' });
+  // the administrator records the supplier's delivery terms and a sales tax rate (both synthetic)
+  await page.click('#server-tab-suppliers');
+  await page.locator('#supplier-table tr', { hasText: 'Synthetic Board Supply' }).click();
+  await expect(page.locator('#delivery-terms-text')).toContainText('No delivery terms recorded');
+  await page.click('#dt-edit');
+  await page.fill('#dt-fee', '50');
+  await page.fill('#dt-lead', '2');
+  await page.click('#dt-save');
+  await expect(page.locator('[role=alert]', { hasText: 'Say where the terms come from' })).toBeVisible();
+  await page.fill('#dt-ref', 'Synthetic counter conversation');
+  await page.click('#dt-save');
+  await expect(page.locator('#delivery-terms-text')).toContainText('$50.00 delivery, 2 days lead time, delivery not taxed — noted: Synthetic counter conversation');
+  const { settings } = await call(page, 'GET', 'datasources/settings');
+  await call(page, 'PUT', 'datasources/settings', { ...settings, tax: { ratePercent: 7.5, note: 'synthetic test rate' } });
   await page.keyboard.press('Escape');
 
   // one 20 ft container: 632 sf of gypsum board after waste (golden G01)
@@ -405,6 +419,14 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await row.locator('[data-action=approve]').click();
   await expect(row).toHaveAttribute('data-status', 'approved');
   await expect(page.locator('#matching-summary')).toContainText('Approved products: $260.00');
+  // delivered: $260.00 + $50.00 delivery + 7.5 % tax on $260.00 ($19.50; delivery not taxed) = $329.50
+  const del = page.locator('#matching-delivered');
+  await expect(del).toContainText('Delivered cost: $329.50');
+  await expect(del).toContainText('delivery $50.00');
+  await expect(del).toContainText('2 days lead time');
+  await page.check('#matching-pickup');
+  await expect(del).toContainText('Delivered cost: $279.50'); // pickup: no delivery charge
+  await page.uncheck('#matching-pickup');
   const mat = await page.evaluate(() => (window as any).__contain3r.editor.store.doc.materials);
   expect(mat['drywall.gypsum-board']).toMatchObject({ productId: board.id, offerId: offer.id, supplierName: 'Synthetic Board Supply (test)' });
   // freeze the estimate, then a newer price arrives: the check shows the change against the frozen estimate
@@ -439,6 +461,7 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await expect(page.locator('#matching-summary')).toContainText('Approved products: No price');
   expect(await page.evaluate(() => (window as any).__contain3r.editor.store.doc.materials)).toBeUndefined();
   await expect(page.locator('#estimate-compare')).toContainText('1 no longer approved');
+  await call(page, 'PUT', 'datasources/settings', settings);
 });
 
 test('administrator status: resources, warnings and a restore-tested backup', async ({ page }) => {

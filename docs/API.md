@@ -129,6 +129,7 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | GET | `/api/suppliers` | user | Suppliers with integration status, last successful sync, product count, pricing coverage and last sync errors |
 | POST | `/api/suppliers` | admin | Add a supplier |
 | PATCH | `/api/suppliers/:sid` | admin | Edit a supplier |
+| PUT | `/api/suppliers/:sid/delivery-terms` | admin | Set or clear a supplier’s delivery terms (fee, free-over, minimum order, lead time, delivery taxed, source and dates) |
 | DELETE | `/api/suppliers/:sid` | admin | Remove a supplier that has no offers or imports (price history is never deleted this way) |
 | GET | `/api/suppliers/:sid/locations` | user | Supplier locations (stores, branches) |
 | POST | `/api/suppliers/:sid/locations` | admin | Add a supplier location |

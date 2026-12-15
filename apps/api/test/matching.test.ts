@@ -14,6 +14,7 @@ d('material matching', () => {
   let m: Client;
   let pid: string;
   const offers: Record<string, string> = {};
+  const sids: Record<string, string> = {};
   const sheet = {
     unit: 'ea',
     coverage: { value: 32, unit: 'sf' },
@@ -40,6 +41,7 @@ d('material matching', () => {
     ).json().id;
     for (const name of ['Synthetic Supply A (test)', 'Synthetic Supply B (test)']) {
       const sid = (await a.req('POST', '/api/suppliers', { name, kind: 'distributor' })).json().id;
+      sids[name.slice(17, 18)] = sid;
       offers[name.slice(17, 18)] = (
         await m.req('POST', `/api/products/${pid}/offers`, {
           supplierId: sid,
@@ -118,6 +120,36 @@ d('material matching', () => {
     } finally {
       await a.req('PUT', '/api/datasources/settings', s);
     }
+  });
+
+  it('delivered cost: supplier delivery terms and the settings tax rate, or open when unknown', async () => {
+    const approved = { 'drywall.gypsum-board': { productId: pid, offerId: offers.A } };
+    // no terms, no tax rate: subtotal only, the total stays open
+    let r = (await m.req('POST', '/api/matching', { items, approved })).json();
+    expect(r.delivered).toMatchObject({ subtotalCents: 70500, deliveryCents: null, taxCents: null, totalCents: null });
+    expect(r.delivered.gaps.join(' ')).toMatch(/no delivery quote on record/);
+    const terms = { feeCents: 7500, freeOverCents: 100000, minOrderCents: 10000, leadTimeDays: 2, taxDelivery: true, basis: 'user', reference: 'Synthetic: branch phone call', observedAt: '2026-12-15T09:00:00Z' };
+    expect((await m.req('PUT', `/api/suppliers/${sids.A}/delivery-terms`, { terms })).statusCode).toBe(403);
+    expect((await a.req('PUT', `/api/suppliers/${sids.A}/delivery-terms`, { terms: { ...terms, basis: 'quote' } })).statusCode).toBe(400); // a quote needs valid-until
+    expect((await a.req('PUT', `/api/suppliers/${sids.A}/delivery-terms`, { terms: { ...terms, feeCents: -1 } })).statusCode).toBe(400);
+    expect((await a.req('PUT', `/api/suppliers/${sids.A}/delivery-terms`, { terms })).statusCode).toBe(204);
+    const s = (await a.req('GET', '/api/datasources/settings')).json().settings;
+    try {
+      await a.req('PUT', '/api/datasources/settings', { ...s, tax: { ratePercent: 7.5, note: 'synthetic test rate' } });
+      r = (await m.req('POST', '/api/matching', { items, approved })).json();
+      // 705.00 + 75.00 delivery = 780.00; tax 7.5 % = 58.50; total 838.50
+      expect(r.delivered).toMatchObject({ subtotalCents: 70500, deliveryCents: 7500, taxCents: 5850, totalCents: 83850, gaps: [] });
+      expect(r.delivered.orders[0]).toMatchObject({ supplierName: 'Synthetic Supply A (test)', leadTimeDays: 2 });
+      expect(r.taxRate).toMatchObject({ rateBasisPoints: 750, zip: s.zip });
+      expect(r.suppliers.find((t: { supplierId: string }) => t.supplierId === sids.A).delivery.source).toMatchObject({ kind: 'user', ref: 'Synthetic: branch phone call' });
+      // pickup: no delivery; 705.00 × 7.5 % = 52.875 → 52.88
+      r = (await m.req('POST', '/api/matching', { items, approved, fulfilment: 'pickup' })).json();
+      expect(r.delivered).toMatchObject({ deliveryCents: 0, taxCents: 5288, totalCents: 75788, pickup: true });
+    } finally {
+      await a.req('PUT', '/api/datasources/settings', s);
+    }
+    expect((await a.req('PUT', `/api/suppliers/${sids.A}/delivery-terms`, { terms: null })).statusCode).toBe(204);
+    expect((await a.req('GET', '/api/suppliers')).json().find((x: { id: string }) => x.id === sids.A).delivery_terms).toBeNull();
   });
 
   it('validates input and requires sign-in', async () => {
