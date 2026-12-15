@@ -13,3 +13,4 @@ export * from './compare.js';
 export * from './search.js';
 export * from './csv.js';
 export * from './sources/energystar.js';
+export * from './matching.js';

@@ -56,6 +56,31 @@ example `wall.interior.2x4-16oc-gyp-both-sides`:
 Expressions run in a sandboxed evaluator (a small arithmetic and aggregate
 language with no `eval`). Each assembly ships golden test fixtures (TESTING.md).
 
+### 2.1 Material matching and approval (as built, 2026-12-15)
+
+Quantity lines become priced estimate lines only through an approved product:
+
+1. **Categories.** `ITEM_CATEGORIES` (`packages/catalog/src/matching.ts`) maps each takeoff item
+   to catalog categories, or states why it has none: labour (control joints, steel cutting),
+   measurements used by other lines (roof area, container skin), items sized by the engineer
+   (structure, steel members, stairs), layout-dependent items (cabinet layout), and doors and
+   windows (chosen per opening in the Inspector). A test keeps every built-in assembly item
+   covered. Records classed `preliminary-engineering` are never matched.
+2. **Candidates.** `POST /api/matching` compares every supplier offer in those categories with
+   `compareOffers`: purchase quantity from the offer's sell unit (coverage or content, minimums
+   and increments), price chosen by the price-source priority, cheapest eligible first. The
+   quantity sent is the takeoff quantity *after* waste, so no second waste is applied. Offers in
+   other units (e.g. sheets for gallons) cannot be converted and are never priced or offered.
+   Test data and real data are never mixed.
+3. **Approval.** The recommendation (a preferred supplier first, otherwise the cheapest) is only
+   a suggestion. The user approves a product, which is an undoable edit stored in the design
+   (`Design.materials`). Choosing another product later records `substitutionOf`. An approved
+   product that loses its offer, price or eligibility stays approved, and the problem is shown.
+   Nothing is swapped silently.
+4. **Totals.** Only approved, priced lines are summed, with the price sources used. Approved
+   lines without a price are counted as "without a usable price", never as zero. Delivery and
+   tax are not included yet.
+
 ## 3. Container geometry inputs
 
 External dimensions come from ISO 668. They are the *catalog source of truth*

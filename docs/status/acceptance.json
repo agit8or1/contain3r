@@ -1,6 +1,6 @@
 {
   "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "areas": [
     {
       "id": "core",
@@ -1635,17 +1635,27 @@
           "id": "ds-7",
           "text": "Automatic material matching from takeoff quantities (coverage, waste, purchase quantities, supplier comparison, approval before substitution)",
           "source": "Data sources directive 2026-12-14 §7",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/catalog/test/matching.test.ts",
+            "apps/api/test/matching.test.ts",
+            "packages/editor-core/test/materials.test.ts",
+            "packages/engine/test/takeoff-matching-map.test.ts",
+            "tests/e2e/server.spec.ts"
+          ],
+          "note": "Takeoff items map to catalog categories; candidates are compared on purchase quantity (coverage, content, minimums; waste already in the takeoff quantity) and price by the price-source priority; preferred suppliers first; only approved products are priced, replacements are recorded approvals in the design. Not yet: delivered cost (delivery and tax) per basket, item-specific specification and certification requirements, sheet-size optimisation."
         },
         {
           "id": "ds-8",
-          "text": "Administrator-defined price source priority, every price showing origin, confidence, location, unit and date (priority stored; applying it in estimates still to do)",
+          "text": "Administrator-defined price source priority, every price showing origin, confidence, location, unit and date",
           "source": "Data sources directive 2026-12-14 §8",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "apps/api/test/datasources.test.ts"
-          ],
-          "note": "The order is stored and validated; estimates and comparisons do not yet choose prices by it."
+            "packages/catalog/test/price-priority.test.ts",
+            "apps/api/test/suppliers.test.ts",
+            "apps/api/test/datasources.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
         },
         {
           "id": "ds-9",

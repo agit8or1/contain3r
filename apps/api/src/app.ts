@@ -7,11 +7,12 @@ import { HttpError, register, type Deps, type RouteDef } from './http.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { datasourceRoutes } from './routes/datasources.js';
+import { matchingRoutes } from './routes/matching.js';
 import { projectRoutes } from './routes/projects.js';
 import { supplierRoutes } from './routes/suppliers.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const ROUTES: RouteDef<any, any>[] = [...adminRoutes, ...authRoutes, ...projectRoutes, ...supplierRoutes, ...datasourceRoutes];
+export const ROUTES: RouteDef<any, any>[] = [...adminRoutes, ...authRoutes, ...projectRoutes, ...supplierRoutes, ...datasourceRoutes, ...matchingRoutes];
 
 export async function buildApp(deps: Deps, opts: { logger?: boolean; routes?: RouteDef<any, any>[] } = {}): Promise<FastifyInstance> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 16 * 1024 * 1024, trustProxy: '127.0.0.1' });

@@ -1,0 +1,410 @@
+/**
+ * Material matching (data-sources directive item 7): takeoff quantities → suitable catalog
+ * products, purchase quantities and current prices, with approval.
+ *
+ * - Each takeoff item maps to catalog categories (ITEM_CATEGORIES). Items that are labour,
+ *   layout-dependent or sized by an engineer have no category and a stated reason; records
+ *   classed preliminary-engineering are never matched automatically.
+ * - Candidates are compared with compareOffers: requirement first, then purchase quantity in the
+ *   offer's sell unit (coverage, content, minimums), then the price chosen by the owner's
+ *   price-source priority. The quantity is already after waste (the takeoff applied it), so no
+ *   second waste is added here.
+ * - A recommendation is only a suggestion. An estimate line exists only for an APPROVED product
+ *   (substitutions only with approval). An approved product that is no longer offered, no longer
+ *   meets the requirement or has no current price stays approved and shows the problem: it is
+ *   never swapped silently. Missing prices are "No price", never zero.
+ */
+import { compareOffers, type Candidate, type OfferOption } from './compare.js';
+import type { CategoryPath } from './categories.js';
+import { selectPrice, type PriceObservation, type PriceSelectionOptions, type PriceSource } from './price.js';
+import type { Unit } from './units.js';
+
+/** Why an item has no product category. */
+const LABOUR = 'Labour or work, not a product to buy.';
+const ENGINEER = 'Sized by the engineer: match it once the member or system is specified.';
+const LAYOUT = 'Depends on the detailed layout: choose the products in the item itself.';
+const MEASURE = 'A measurement used by other lines, not a product.';
+
+export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | { none: string }>> = {
+  'adhesive.construction': ['hardware/general'],
+  'adhesive.flooring': ['hardware/general', 'finishes/flooring'],
+  'appliance.range-connection': {
+    none: 'Depends on fuel and the range chosen; priced with the appliance and its connection.',
+  },
+  'cabinet.base': ['finishes/cabinets'],
+  'cabinet.wall': ['finishes/cabinets'],
+  'cabinet.layout': { none: LAYOUT },
+  'ceiling.porch': ['finishes/panels'],
+  'coating.exterior': ['finishes/paint'],
+  'coating.exterior-primer': ['finishes/paint'],
+  'coating.roof': ['finishes/paint', 'roofing/membranes'],
+  'concrete.control-joint': { none: LABOUR },
+  'concrete.edge-form': ['foundations/forms'],
+  'concrete.reinforcement': ['foundations/rebar'],
+  'concrete.slab': ['foundations/concrete'],
+  'concrete.vapor-retarder': ['foundations/vapor-drainage'],
+  'container.panel-removed': { none: MEASURE },
+  'container.skin-roof': { none: MEASURE },
+  'container.skin-walls': { none: MEASURE },
+  'countertop.area': ['finishes/countertops'],
+  'countertop.edge': { none: 'Fabrication, priced with the countertop.' },
+  'decking.boards': ['framing/dimensional'],
+  'drainage.downspout': ['roofing/gutters'],
+  'drainage.gutter': ['roofing/gutters'],
+  'drywall.gypsum-board': ['envelope/drywall'],
+  'drywall.joint-compound': ['hardware/general'],
+  'drywall.joint-tape': ['hardware/general'],
+  'fastener.deck-screw': ['hardware/fasteners', 'framing/fasteners'],
+  'fastener.door-install': ['hardware/fasteners', 'framing/fasteners'],
+  'fastener.drywall-screw': ['hardware/fasteners', 'framing/fasteners'],
+  'fastener.furring-screw': ['hardware/fasteners', 'framing/fasteners'],
+  'fastener.plate-anchor': ['hardware/fasteners', 'foundations/anchors'],
+  'fastener.roofing': ['hardware/fasteners'],
+  'fastener.window-install': ['hardware/fasteners', 'framing/fasteners'],
+  'fixture.shower-valve': ['plumbing/fixtures', 'plumbing/valves-fittings'],
+  'fixture.tub-valve': ['plumbing/fixtures', 'plumbing/valves-fittings'],
+  'flashing.sill-pan': ['windows/flashing-install'],
+  'flashing.tape': ['windows/flashing-install'],
+  'flooring.finish': ['finishes/flooring'],
+  'flooring.transition': ['finishes/trim', 'finishes/flooring'],
+  'flooring.underlayment': ['finishes/flooring'],
+  'framing.furring-strip': ['framing/dimensional'],
+  'framing.header': ['framing/dimensional', 'framing/engineered'],
+  'hardware.door-stop': ['doors/hardware'],
+  'hardware.flush-bolt': ['doors/hardware'],
+  'hardware.hinge': ['doors/hardware'],
+  'hardware.lockset': ['doors/hardware'],
+  'insulation.batt': ['envelope/mineral-wool', 'envelope/fiberglass'],
+  'insulation.rigid-board': ['envelope/rigid'],
+  'insulation.spray-foam': ['envelope/spray-foam'],
+  'paint.exterior-trim': ['finishes/paint'],
+  'paint.interior': ['finishes/paint'],
+  'paint.primer-interior': ['finishes/paint'],
+  'plumbing.supply-line': ['plumbing/valves-fittings'],
+  'plumbing.supply-stop': ['plumbing/valves-fittings'],
+  'railing.guard': { none: 'Guard design depends on the height above grade and the code: choose it with the design.' },
+  'roofing.area': { none: MEASURE },
+  'roofing.container-drainage': { none: ENGINEER },
+  'roofing.covering': ['roofing/metal', 'roofing/shingles'],
+  'roofing.eave-trim': ['roofing/flashing'],
+  'roofing.edge-trim': ['roofing/flashing'],
+  'roofing.membrane': ['roofing/membranes'],
+  'roofing.rake-trim': ['roofing/flashing'],
+  'roofing.ridge-cap': ['roofing/flashing'],
+  'roofing.underlayment': ['roofing/membranes'],
+  'sealant.caulk-interior': ['waterproofing/sealants'],
+  'sealant.exterior': ['waterproofing/sealants'],
+  'sealant.interior-air-seal': ['waterproofing/sealants', 'envelope/spray-foam'],
+  'sealant.roof-seam': ['waterproofing/sealants', 'roofing/membranes'],
+  'sealant.silicone': ['waterproofing/sealants'],
+  'sheathing.subfloor': ['framing/sheathing'],
+  'stairs.exterior': { none: ENGINEER },
+  'steel.cut-perimeter': { none: LABOUR },
+  'steel.opening-frame': { none: ENGINEER },
+  'steel.removal-beam': { none: ENGINEER },
+  'steel.removal-post': { none: ENGINEER },
+  'structure.ceiling-framing': { none: ENGINEER },
+  'structure.container-anchor': { none: ENGINEER },
+  'structure.deck-framing': { none: ENGINEER },
+  'structure.floor-framing': { none: ENGINEER },
+  'structure.porch-framing': { none: ENGINEER },
+  'structure.roof-framing': { none: ENGINEER },
+  'tile.backer-board': ['finishes/panels'],
+  'tile.backsplash': ['finishes/flooring'],
+  'tile.floor': ['finishes/flooring'],
+  'tile.wall': ['finishes/flooring'],
+  'tile.grout': ['finishes/flooring', 'hardware/general'],
+  'tile.thinset': ['finishes/flooring', 'hardware/general'],
+  'trim.baseboard': ['finishes/trim'],
+  'trim.casing': ['finishes/trim'],
+  'trim.crown': ['finishes/trim'],
+  'trim.exterior': ['finishes/trim', 'envelope/siding'],
+  'waterproofing.membrane': ['waterproofing/membranes'],
+  'framing.stud-2x4': ['framing/dimensional'],
+  'framing.plate-2x4': ['framing/dimensional'],
+  'framing.stud-steel': ['framing/metal-studs'],
+  'framing.track-steel': ['framing/metal-studs'],
+  'fixture.kitchen-sink': ['plumbing/fixtures'],
+  'fixture.faucet-kitchen': ['plumbing/fixtures'],
+  'fixture.faucet-lavatory': ['plumbing/fixtures'],
+  'fixture.toilet': ['plumbing/fixtures'],
+  'fixture.vanity': ['finishes/cabinets', 'plumbing/fixtures'],
+  'fixture.shower': ['plumbing/fixtures'],
+  'fixture.bathtub': ['plumbing/fixtures'],
+  'plumbing.sink-drain-kit': ['plumbing/drain-vent-septic', 'plumbing/valves-fittings'],
+  'plumbing.dishwasher-kit': ['plumbing/valves-fittings'],
+  'plumbing.ice-maker-kit': ['plumbing/valves-fittings'],
+  'plumbing.wax-ring': ['plumbing/drain-vent-septic', 'plumbing/valves-fittings'],
+  'plumbing.closet-bolts': ['plumbing/drain-vent-septic', 'plumbing/valves-fittings'],
+  'plumbing.shower-drain': ['plumbing/drain-vent-septic'],
+  'plumbing.tub-drain': ['plumbing/drain-vent-septic'],
+  'appliance.disposer': ['appliances/kitchen'],
+  'appliance.dishwasher': ['appliances/kitchen'],
+  'appliance.range': ['appliances/kitchen'],
+  'appliance.refrigerator': ['appliances/kitchen'],
+};
+
+/** Items whose key is completed per design ('container.{spec}', 'opening.{type}'). */
+const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string }][] = [
+  [
+    'opening.',
+    {
+      none: 'Doors and windows are chosen one opening at a time: select the product in the opening (Inspector → Product).',
+    },
+  ],
+  ['container.', ['containers/iso', 'containers/modified']],
+];
+
+/** Categories to search for an item, or why there are none. Unknown (custom) items: none. */
+export function categoriesFor(itemKey: string): { categories: readonly CategoryPath[] } | { none: string } {
+  const m = ITEM_CATEGORIES[itemKey] ?? ITEM_PREFIXES.find(([p]) => itemKey.startsWith(p))?.[1];
+  if (!m)
+    return {
+      none: 'No product category is defined for this item yet: choose a product in the catalog and approve it.',
+    };
+  return Array.isArray(m) ? { categories: m as readonly CategoryPath[] } : (m as { none: string });
+}
+
+/** Units a takeoff quantity can have (the takeoff's units; all are catalog units). */
+export const TAKEOFF_MATCH_UNITS = ['ea', 'lf', 'sf', 'bf', 'cy', 'cf', 'gal', 'lb', 'sq'] as const;
+
+export interface MatchItem {
+  itemKey: string;
+  label: string;
+  unit: Unit;
+  /** after waste and rounding (takeoff withWaste) */
+  quantity: number;
+  /** weakest confidence among the item's records */
+  confidence?: string;
+}
+
+export interface ApprovedMatch {
+  productId: string;
+  offerId: string;
+}
+
+export interface MatchOption {
+  productId: string;
+  productName: string;
+  manufacturer?: string;
+  model?: string;
+  offerId: string;
+  supplierId: string;
+  supplierSku?: string;
+  preferred: boolean;
+  eligible: boolean;
+  requirement: string;
+  sellUnit: string;
+  packs: number | null;
+  packPriceCents: number | null;
+  extendedCents: number | null;
+  price: { basis: string; text: string; source: PriceSource; sourceLabel: string; rank: number; stale: boolean } | null;
+  gaps: string[];
+  steps: string[];
+}
+
+export type MatchStatus =
+  | 'approved'
+  | 'approved-problem'
+  | 'suggested'
+  | 'no-priced-candidate'
+  | 'no-candidates'
+  | 'not-matchable'
+  | 'engineering';
+
+export interface MatchResult {
+  itemKey: string;
+  label: string;
+  unit: Unit;
+  quantity: number;
+  status: MatchStatus;
+  reason?: string;
+  categories: readonly CategoryPath[];
+  approved: MatchOption | null;
+  /** problem with the approved product (gone, fails requirement, no price, unit) */
+  approvedProblem?: string;
+  recommended: MatchOption | null;
+  /** up to `limit` options: eligible priced (cheapest first), eligible unpriced, ineligible */
+  options: MatchOption[];
+  candidates: number;
+}
+
+export interface MatchSummary {
+  items: number;
+  approved: number;
+  /** approved lines with a current price */
+  priced: number;
+  /** approved lines without a usable price (shown as "No price") */
+  approvedUnpriced: number;
+  suggested: number;
+  unmatched: number;
+  notMatchable: number;
+  /** sum of approved priced lines; null when nothing is priced */
+  approvedTotalCents: number | null;
+  /** price sources used by the approved priced lines */
+  sourceMix: Partial<Record<PriceSource, number>>;
+}
+
+export interface MatchContext {
+  /** candidates per category (products with their offers) */
+  candidates: (category: CategoryPath) => readonly Candidate[];
+  /** the candidate for an approved offer outside the item's categories (a product the user chose) */
+  offerCandidate?: (offerId: string) => Candidate | undefined;
+  prices: readonly PriceObservation[];
+  now: Date;
+  priceOpts?: PriceSelectionOptions;
+  approved?: Readonly<Record<string, ApprovedMatch>>;
+  preferredSuppliers?: ReadonlySet<string>;
+  limit?: number;
+}
+
+function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
+  const sel = o.purchase.price ? selectPrice(o.offer.id, ctx.prices, ctx.now, ctx.priceOpts ?? {}) : null;
+  return {
+    productId: o.product.id,
+    productName: o.product.name,
+    ...(o.product.manufacturer ? { manufacturer: o.product.manufacturer } : {}),
+    ...(o.product.model ? { model: o.product.model } : {}),
+    offerId: o.offer.id,
+    supplierId: o.offer.supplierId,
+    ...(o.offer.supplierSku ? { supplierSku: o.offer.supplierSku } : {}),
+    preferred: !!ctx.preferredSuppliers?.has(o.offer.supplierId),
+    eligible: o.eligible,
+    requirement: o.requirement.result,
+    sellUnit: o.offer.sellUnit.unit,
+    packs: o.purchase.packs,
+    packPriceCents: o.purchase.packPriceCents,
+    extendedCents: o.purchase.extendedCents,
+    price:
+      o.purchase.price && sel
+        ? {
+            basis: o.purchase.price.basis,
+            text: o.purchase.price.text,
+            source: sel.source,
+            sourceLabel: sel.sourceLabel,
+            rank: sel.rank,
+            stale: sel.stale,
+          }
+        : null,
+    gaps: o.purchase.gaps.map((g) => g.message),
+    steps: o.purchase.steps,
+  };
+}
+
+/** Match one item. */
+export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
+  const base = {
+    itemKey: item.itemKey,
+    label: item.label,
+    unit: item.unit,
+    quantity: item.quantity,
+    approved: null,
+    recommended: null,
+    options: [],
+    candidates: 0,
+  };
+  const approvedRef = ctx.approved?.[item.itemKey];
+  const cats = categoriesFor(item.itemKey);
+  const categories = 'categories' in cats ? cats.categories : [];
+  if (item.confidence === 'preliminary-engineering' && !approvedRef)
+    return {
+      ...base,
+      categories,
+      status: 'engineering',
+      reason: 'Preliminary engineering quantity: match it after the engineer specifies it.',
+    };
+  if (!('categories' in cats) && !approvedRef)
+    return { ...base, categories, status: 'not-matchable', reason: cats.none };
+
+  const seen = new Set<string>();
+  const cands: Candidate[] = [];
+  for (const c of categories)
+    for (const x of ctx.candidates(c))
+      if (!seen.has(x.offer.id)) {
+        seen.add(x.offer.id);
+        cands.push(x);
+      }
+  if (approvedRef && !seen.has(approvedRef.offerId)) {
+    const x = ctx.offerCandidate?.(approvedRef.offerId);
+    if (x) cands.push(x);
+  }
+  const cmp = compareOffers(
+    {
+      id: item.itemKey,
+      label: item.label,
+      requirement: { ranges: [], certifications: [], minLevel: 'unverified' },
+      required: { value: item.quantity, unit: item.unit },
+      candidates: cands,
+    },
+    ctx.prices,
+    ctx.now,
+    ctx.priceOpts ?? {},
+  );
+  const options = cmp.options.map((o) => toOption(o, ctx));
+  // preferred suppliers first among equally eligible priced options, then cheapest
+  const priced = options.filter((o) => o.eligible && o.extendedCents !== null);
+  const recommended = priced.find((o) => o.preferred) ?? priced[0] ?? null;
+  const limit = ctx.limit ?? 5;
+
+  if (approvedRef) {
+    const a = options.find((o) => o.offerId === approvedRef.offerId && o.productId === approvedRef.productId) ?? null;
+    let problem: string | undefined;
+    if (!a) problem = 'The approved product or supplier offer is no longer available in the catalog for this item.';
+    else if (!a.eligible) problem = `The approved product no longer meets the requirement (${a.requirement}).`;
+    else if (a.extendedCents === null) problem = a.gaps.join(' ') || 'No price.';
+    return {
+      ...base,
+      categories,
+      status: problem ? 'approved-problem' : 'approved',
+      approved: a,
+      ...(problem ? { approvedProblem: problem } : {}),
+      recommended,
+      options: options.slice(0, limit),
+      candidates: options.length,
+    };
+  }
+  if (!options.length)
+    return {
+      ...base,
+      categories,
+      status: 'no-candidates',
+      reason: `No catalog product in ${categories.join(' or ')} is offered by a supplier yet.`,
+    };
+  return {
+    ...base,
+    categories,
+    status: recommended ? 'suggested' : 'no-priced-candidate',
+    ...(recommended ? {} : { reason: 'Candidates exist but none has a current price in a compatible unit: No price.' }),
+    recommended,
+    options: options.slice(0, limit),
+    candidates: options.length,
+  };
+}
+
+export function matchItems(
+  items: readonly MatchItem[],
+  ctx: MatchContext,
+): { results: MatchResult[]; summary: MatchSummary } {
+  const results = items.map((i) => matchItem(i, ctx));
+  const approvedRows = results.filter((r) => r.status === 'approved' || r.status === 'approved-problem');
+  const pricedRows = results.filter(
+    (r) => r.status === 'approved' && r.approved?.extendedCents !== null && r.approved?.extendedCents !== undefined,
+  );
+  const sourceMix: Partial<Record<PriceSource, number>> = {};
+  for (const r of pricedRows)
+    if (r.approved?.price) sourceMix[r.approved.price.source] = (sourceMix[r.approved.price.source] ?? 0) + 1;
+  return {
+    results,
+    summary: {
+      items: results.length,
+      approved: approvedRows.length,
+      priced: pricedRows.length,
+      approvedUnpriced: approvedRows.length - pricedRows.length,
+      suggested: results.filter((r) => r.status === 'suggested').length,
+      unmatched: results.filter((r) => r.status === 'no-candidates' || r.status === 'no-priced-candidate').length,
+      notMatchable: results.filter((r) => r.status === 'not-matchable' || r.status === 'engineering').length,
+      approvedTotalCents: pricedRows.length ? pricedRows.reduce((s, r) => s + r.approved!.extendedCents!, 0) : null,
+      sourceMix,
+    },
+  };
+}

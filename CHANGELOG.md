@@ -2,9 +2,17 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 (Builds 11–14)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–16)
 
 ### Added
+- **Products and prices for the takeoff** (Quantities tab, 2026-12-15). "Find products and
+  prices" matches each takeoff quantity to catalog products offered by your suppliers. It shows
+  how many to buy in the supplier's unit (for example 632 sf of gypsum board = 20 sheets), the
+  price chosen by the price-source priority with its source, and a recommendation (preferred
+  suppliers first, then the cheapest). Only products you **approve** are priced in the total.
+  Approvals are saved in the design, can be undone, and record what they replaced. Labour,
+  measurement, engineering, door and window items say why they are not matched. A missing price
+  stays "No price". API: `POST /api/matching`.
 - **Price-source priority applied** (2026-12-15). The order set in Data sources → Settings now
   decides which current price product pages, supplier lists and supplier comparisons use.
   Before, the newest current price was shown whatever its source. Each price says which source

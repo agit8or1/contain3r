@@ -1,0 +1,123 @@
+/**
+ * Material matching (data-sources directive item 7). Stateless: the browser sends the takeoff
+ * items (quantities after waste) and the approvals stored in the design; the server answers with
+ * candidate products, purchase quantities and prices chosen by the price-source priority. Nothing
+ * is approved or changed here: approval is an explicit, undoable edit of the design.
+ */
+import {
+  categoriesFor,
+  matchItems,
+  TAKEOFF_MATCH_UNITS,
+  type Candidate,
+  type CategoryPath,
+  type PriceObservation,
+  type Product,
+} from '@contain3r/catalog';
+import { z } from 'zod';
+import { all } from '../db.js';
+import { USER, type RouteDef } from '../http.js';
+import { getDsSettings } from '../suppliers/metering.js';
+import { priceSelectionOptions, toObservation, toOffer } from './suppliers.js';
+
+const itemKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,80}$/);
+const body = z.object({
+  items: z
+    .array(
+      z.object({
+        itemKey,
+        label: z.string().min(1).max(300),
+        unit: z.enum(TAKEOFF_MATCH_UNITS),
+        quantity: z.number().finite().min(0).max(1e9),
+        confidence: z.string().max(40).optional(),
+      }),
+    )
+    .max(1000),
+  approved: z
+    .record(itemKey, z.object({ productId: z.string().min(1).max(64), offerId: z.string().min(1).max(64) }))
+    .default({}),
+  zip: z
+    .string()
+    .regex(/^\d{5}$/)
+    .optional(),
+  limit: z.number().int().min(1).max(20).default(5),
+});
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const matchingRoutes: RouteDef<any, any>[] = [
+  {
+    method: 'POST',
+    url: '/api/matching',
+    access: USER,
+    summary:
+      'Match takeoff quantities to catalog products: purchase quantities and prices by the price-source priority; approved products priced, nothing changed',
+    body,
+    handler: async ({ deps, body: b }) => {
+      const cats = new Set<CategoryPath>();
+      for (const i of b.items) {
+        const c = categoriesFor(i.itemKey);
+        if ('categories' in c) for (const x of c.categories) cats.add(x);
+      }
+      const approvedOffers = Object.values(b.approved as Record<string, { offerId: string }>).map((a) => a.offerId);
+      const rows =
+        cats.size || approvedOffers.length
+          ? await all<Record<string, unknown>>(
+              deps.db,
+              `SELECT o.*, p.record AS product_record, p.category AS product_category, s.name AS supplier_name
+               FROM offer o JOIN product p ON p.id = o.product_id JOIN supplier s ON s.id = o.supplier_id
+              WHERE p.category = ANY($1) OR o.id = ANY($2)
+              ORDER BY p.id, o.id LIMIT 5000`,
+              [[...cats], approvedOffers],
+            )
+          : [];
+      const byCategory = new Map<string, Candidate[]>();
+      const byOffer = new Map<string, Candidate>();
+      const supplierName = new Map<string, string>();
+      for (const r of rows) {
+        const product = { ...(r.product_record as Product), id: String(r.product_id) };
+        // offers recorded before 2026-12-15 did not inherit their test product's synthetic flag
+        const c: Candidate = { product, offer: toOffer({ ...r, synthetic: r.synthetic || !!product.synthetic }) };
+        byOffer.set(c.offer.id, c);
+        supplierName.set(c.offer.supplierId, String(r.supplier_name));
+        const list = byCategory.get(String(r.product_category)) ?? [];
+        list.push(c);
+        byCategory.set(String(r.product_category), list);
+      }
+      const prices: PriceObservation[] = byOffer.size
+        ? (
+            await all(
+              deps.db,
+              'SELECT * FROM price_observation WHERE offer_id = ANY($1) AND (zip IS NULL OR zip = $2) ORDER BY observed_at DESC',
+              [[...byOffer.keys()], b.zip ?? null],
+            )
+          ).map(toObservation)
+        : [];
+      const settings = await getDsSettings(deps.db);
+      const wanted = new Set(settings.preferredSuppliers.map((n) => n.trim().toLowerCase()));
+      const preferred = new Set(
+        [...supplierName].filter(([, n]) => wanted.has(n.trim().toLowerCase())).map(([id]) => id),
+      );
+      const out = matchItems(b.items, {
+        candidates: (c) => byCategory.get(c) ?? [],
+        offerCandidate: (id) => byOffer.get(id),
+        prices,
+        now: new Date(),
+        priceOpts: await priceSelectionOptions(deps.db),
+        approved: b.approved,
+        preferredSuppliers: preferred,
+        limit: b.limit,
+      });
+      const named = <T extends { supplierId: string } | null>(o: T) =>
+        o ? { ...o, supplierName: supplierName.get(o.supplierId) ?? o.supplierId } : o;
+      return {
+        zip: b.zip ?? null,
+        summary: out.summary,
+        results: out.results.map((r) => ({
+          ...r,
+          approved: named(r.approved),
+          recommended: named(r.recommended),
+          options: r.options.map(named),
+        })),
+      };
+    },
+  },
+];

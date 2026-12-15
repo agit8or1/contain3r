@@ -6,6 +6,7 @@ import { focusItem } from '../actions';
 import { money } from '../export';
 import { Icon } from './Icons';
 import { MaterialTakeoffSection } from './Takeoff';
+import { MaterialMatchingSection } from './Matching';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
 
 export function LevelsPanel() {
@@ -212,6 +213,7 @@ export function QuantitiesPanel() {
         </p>
       </div>
       <MaterialTakeoffSection />
+      <MaterialMatchingSection />
       <ScheduleSection />
       <div className="section">
         <h2>Placeholder allowances</h2>

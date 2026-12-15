@@ -1334,3 +1334,11 @@ tr.ts-missing td {
 /* account button: always visible when a server is connected */
 .account-btn { gap: 6px; max-width: 220px; }
 .account-btn .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matching-actions {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.matching-actions select.input {
+  max-width: 100%;
+}

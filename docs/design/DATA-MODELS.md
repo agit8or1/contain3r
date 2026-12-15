@@ -199,6 +199,9 @@ Selecting a product never changes the geometry. The design stays as drawn.
 
 **As built (C2 first slice):**
 - Selections live in the design file as `Design.selections` (model v4).
+- Products approved for takeoff items live in `Design.materials` (2026-12-15), keyed by item
+  key: product and offer ids, a name snapshot, supplier name, approval time and `substitutionOf`
+  when a different product replaced an approved one. Invalid entries are dropped with a warning.
 - Each `product` is a `ProductRef` snapshot: id, category, manufacturer, model, name, level,
   source, and `roughOpening` / `unitSize` with their sources. This lets files open offline.
 - The catalog stays the authority. When the server exists (F2), a snapshot that no longer

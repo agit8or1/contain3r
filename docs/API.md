@@ -76,6 +76,12 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | PUT | `/api/integrations/:iid/access` | admin | Set who may use an integration: its access class and explicit grants (user, role or all signed-in users) |
 | GET | `/api/integrations/:iid/my-permissions` | user | What the signed-in user may do with an integration |
 
+## matching
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | `/api/matching` | user | Match takeoff quantities to catalog products: purchase quantities and prices by the price-source priority; approved products priced, nothing changed |
+
 ## offers
 
 | Method | Path | Access | Purpose |

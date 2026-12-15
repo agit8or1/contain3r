@@ -495,7 +495,8 @@ export const supplierRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @ty
       const b = ctx.body;
       const id = newId('ofr');
       try {
-        await ctx.deps.db.query('INSERT INTO offer(id, product_id, supplier_id, supplier_sku, url, sell_unit, min_order_packs, order_increment) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [
+        // an offer for a synthetic (test) product is test data too
+        await ctx.deps.db.query('INSERT INTO offer(id, product_id, supplier_id, supplier_sku, url, sell_unit, min_order_packs, order_increment, synthetic) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,(SELECT synthetic FROM product WHERE id = $2))', [
           id,
           ctx.params.pid,
           b.supplierId,

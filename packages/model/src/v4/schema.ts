@@ -64,6 +64,19 @@ const selectionSchema = z.object({
   substitutionOf: z.optional(text(64)),
 });
 
+export const MATERIAL_ITEM_KEY = /^[a-z0-9][a-z0-9._-]{0,80}$/;
+const materialSchema = z.object({
+  itemKey: z.string().check(z.regex(MATERIAL_ITEM_KEY, 'must be a takeoff item key')),
+  productId: text(64),
+  offerId: text(64),
+  productName: text(300),
+  manufacturer: z.optional(text(200)),
+  model: z.optional(text(120)),
+  supplierName: z.optional(text(200)),
+  approvedAt: text(40),
+  substitutionOf: z.optional(text(64)),
+});
+
 const SCHEMAS = {
   container: z.object({
     ...base,
@@ -362,6 +375,25 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // approved materials: invalid ones are dropped with a warning
+  let materials: Design['materials'];
+  if (root.materials && typeof root.materials === 'object') {
+    materials = {};
+    for (const [k, v] of Object.entries(root.materials as Record<string, unknown>).slice(0, V4_LIMITS.maxEntities)) {
+      const path = `materials.${k}`;
+      const p = materialSchema.safeParse(v);
+      if (!p.success) {
+        warn(path, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+        continue;
+      }
+      if (p.data.itemKey !== k) {
+        warn(path, 'removed: item key does not match its key');
+        continue;
+      }
+      materials[k] = p.data as NonNullable<Design['materials']>[string];
+    }
+  }
+
   // takeoff settings (T1): an invalid section is dropped with a warning, the design still opens
   let takeoff: Design['takeoff'];
   if (root.takeoff !== undefined) {
@@ -384,6 +416,7 @@ export function validateDesign(input: unknown): ValidateResult {
     allowances,
   };
   if (selections && Object.keys(selections).length) design.selections = selections;
+  if (materials && Object.keys(materials).length) design.materials = materials;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (prov) {
     design.provenance = {};

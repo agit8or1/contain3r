@@ -26,6 +26,8 @@ import {
   type OutdoorType,
   type ProductRef,
   type ProductSelection,
+  type MaterialApproval,
+  MATERIAL_ITEM_KEY,
   type Rotation,
   type Side,
   type SpaceTag,
@@ -739,6 +741,41 @@ export function clearProductSelection(selectionId: string): Mutation {
       if (!d.selections?.[selectionId]) throw new CommandError('selection does not exist');
       delete d.selections[selectionId];
       if (!Object.keys(d.selections).length) delete d.selections;
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ approved materials */
+
+export type MaterialChoice = Omit<MaterialApproval, 'itemKey' | 'approvedAt' | 'substitutionOf'>;
+
+/**
+ * Approve a catalog product for a takeoff item. Replacing an approved product is itself an
+ * explicit approval and records the product it replaced; nothing is ever swapped automatically.
+ */
+export function approveMaterial(itemKey: string, choice: MaterialChoice, opts: { at?: Date } = {}): Mutation {
+  return {
+    label: 'Approve product for material',
+    recipe: (d) => {
+      if (!MATERIAL_ITEM_KEY.test(itemKey)) throw new CommandError('not a takeoff item key');
+      if (!choice.productId || !choice.offerId || !choice.productName) throw new CommandError('product record is incomplete');
+      const prev = d.materials?.[itemKey];
+      if (prev && prev.productId === choice.productId && prev.offerId === choice.offerId) throw new CommandError('that product is already approved');
+      const a: MaterialApproval = { ...choice, itemKey, approvedAt: (opts.at ?? new Date()).toISOString() };
+      if (prev && prev.productId !== choice.productId) a.substitutionOf = prev.productId;
+      else if (prev?.substitutionOf) a.substitutionOf = prev.substitutionOf; // same product, other supplier
+      (d.materials ??= {})[itemKey] = a;
+    },
+  };
+}
+
+export function clearMaterial(itemKey: string): Mutation {
+  return {
+    label: 'Remove approved product',
+    recipe: (d) => {
+      if (!d.materials?.[itemKey]) throw new CommandError('no product is approved for this item');
+      delete d.materials[itemKey];
+      if (!Object.keys(d.materials).length) delete d.materials;
     },
   };
 }

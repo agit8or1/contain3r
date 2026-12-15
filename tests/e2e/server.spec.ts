@@ -376,6 +376,48 @@ test('pricing: link a product to suppliers, record a quote and an observed price
   for (const cell of priced) await expect(cell).toContainText(/ · \d{4}-\d{2}-\d{2} · /);
 });
 
+test('products and prices: takeoff quantities matched to catalog products, approved into the design, priced only when approved', async ({ page }) => {
+  await signIn(page);
+  // a SYNTHETIC gypsum board sold by the sheet (one sheet covers 32 sf) with a user-entered price
+  const sheet = { unit: 'ea', coverage: { value: 32, unit: 'sf' }, verification: { level: 'user', source: { kind: 'user', ref: 'synthetic: 4x8 sheet = 32 sf' } } };
+  const board = await call(page, 'POST', 'products', {
+    product: { category: 'envelope/drywall', manufacturer: 'Synthetic Gypsum (test)', name: 'Synthetic 1/2 in board E2E', model: 'SG-E2E', verification: { level: 'user', source: { kind: 'user', ref: 'synthetic' } }, synthetic: true },
+  });
+  const sup = await call(page, 'POST', 'suppliers', { name: 'Synthetic Board Supply (test)', kind: 'retail' });
+  const offer = await call(page, 'POST', `products/${board.id}/offers`, { supplierId: sup.id, supplierSku: 'SG-E2E-1', sellUnit: sheet });
+  await call(page, 'POST', `offers/${offer.id}/prices`, { basis: 'user', packPriceCents: 1300, observedAt: '2026-12-14T10:00:00Z', reference: 'Synthetic shelf tag' });
+  await page.keyboard.press('Escape');
+
+  // one 20 ft container: 632 sf of gypsum board after waste (golden G01)
+  await page.locator('#pal-20std').focus();
+  await page.keyboard.press('Enter');
+  await page.click('#rtab-qty');
+  await page.click('#btn-matching-run');
+  const row = page.locator('#matching-table tr[data-item="drywall.gypsum-board"]');
+  // 632 / 32 = 19.75 → 20 sheets × $13.00 = $260.00
+  await expect(row).toHaveAttribute('data-status', 'suggested');
+  await expect(row).toContainText('Synthetic 1/2 in board E2E');
+  await expect(row).toContainText('20 × ea');
+  await expect(row).toContainText('$260.00');
+  await expect(row).toContainText('User-entered price, priority');
+  await expect(page.locator('#matching-summary')).toContainText('Approved products: No price'); // suggestions are not counted
+
+  await row.locator('[data-action=approve]').click();
+  await expect(row).toHaveAttribute('data-status', 'approved');
+  await expect(page.locator('#matching-summary')).toContainText('Approved products: $260.00');
+  const mat = await page.evaluate(() => (window as any).__contain3r.editor.store.doc.materials);
+  expect(mat['drywall.gypsum-board']).toMatchObject({ productId: board.id, offerId: offer.id, supplierName: 'Synthetic Board Supply (test)' });
+  // labour, measurement and engineering items are listed only on request
+  await expect(page.locator('#matching-table tr[data-status=not-matchable]')).toHaveCount(0);
+  await page.check('#matching-show-all');
+  expect(await page.locator('#matching-table tr[data-status=not-matchable]').count()).toBeGreaterThan(0);
+
+  // undo removes the approval like any other edit
+  await row.locator('[data-action=unapprove]').click();
+  await expect(page.locator('#matching-summary')).toContainText('Approved products: No price');
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.doc.materials)).toBeUndefined();
+});
+
 test('administrator status: resources, warnings and a restore-tested backup', async ({ page }) => {
   await signIn(page);
   await page.click('#server-tab-status');

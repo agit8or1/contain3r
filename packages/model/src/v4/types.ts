@@ -179,6 +179,24 @@ export interface ProductSelection {
   substitutionOf?: string;
 }
 
+/**
+ * A catalog product approved for a takeoff item (material matching). Approval is explicit: the
+ * estimate prices an item only from its approved product, and a replacement is a new approval
+ * that records what it replaced. A snapshot of names is kept so the file reads without a server.
+ */
+export interface MaterialApproval {
+  itemKey: string;
+  productId: string;
+  offerId: string;
+  productName: string;
+  manufacturer?: string;
+  model?: string;
+  supplierName?: string;
+  approvedAt: string;
+  /** product id this approval replaced (an approved substitution) */
+  substitutionOf?: string;
+}
+
 export interface Design {
   schema: typeof SCHEMA_ID;
   schemaVersion: typeof SCHEMA_VERSION;
@@ -198,6 +216,8 @@ export interface Design {
   allowances: AllowanceTable;
   /** Products chosen for components (C2). A selection whose entity was deleted is kept (orphaned). */
   selections?: Record<string, ProductSelection>;
+  /** Products approved for takeoff items, keyed by item key (material matching). */
+  materials?: Record<string, MaterialApproval>;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */
   takeoff?: TakeoffSettings;
   /** Where the design came from, e.g. imported legacy file version. */
