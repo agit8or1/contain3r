@@ -4,8 +4,16 @@
  * approves a product (an undoable edit saved in the design). Only approved products are priced
  * in the total; suggestions are never counted, and a missing price is "No price", never zero.
  */
-import { useState } from 'react';
-import { approveMaterial, clearMaterial } from '@contain3r/editor-core';
+import { useRef, useState } from 'react';
+import { approveMaterial, clearFrozenEstimate, clearMaterial, setFrozenEstimate } from '@contain3r/editor-core';
+import {
+  compareWithFrozen,
+  freezeEstimate,
+  summariseMatches,
+  type EstimateComparison,
+  type FrozenEstimate,
+  type MatchResult,
+} from '@contain3r/catalog';
 import { money } from '../server';
 import { fmtQty } from './Takeoff';
 import { useApi } from './Server';
@@ -13,6 +21,35 @@ import { useEditor, useStore, useUi } from './hooks';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
+
+const BATCH = 40;
+
+const CHANGE: Record<string, string> = {
+  up: 'price up',
+  down: 'price down',
+  product: 'other product',
+  quantity: 'quantity changed',
+  'now-missing': 'price gone',
+  'now-priced': 'now priced',
+  new: 'new since freeze',
+};
+
+/** "2 lines: 1 up, 1 without a price now" — only the counts that are not zero. */
+function changeText(c: EstimateComparison): string {
+  const m = c.summary;
+  const parts: [number, string][] = [
+    [m.up, 'up'],
+    [m.down, 'down'],
+    [m.unchanged, 'unchanged'],
+    [m.changed, 'with another product or quantity'],
+    [m.missing, 'without a price now'],
+    [m.newlyPriced, 'newly priced'],
+    [m.added, 'approved since'],
+    [m.removed, 'no longer approved'],
+  ];
+  const list = parts.filter(([n]) => n > 0).map(([n, t]) => `${n} ${t}`);
+  return `${m.compared} line${m.compared === 1 ? '' : 's'}${list.length ? `: ${list.join(', ')}` : ''}`;
+}
 
 const STATUS: Record<string, string> = {
   approved: 'approved',
@@ -59,15 +96,21 @@ export function MaterialMatchingSection() {
   const materials = s.doc.materials ?? {};
   const [zip, setZip] = useState('');
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const cancelled = useRef(false);
   const [res, setRes] = useState<Row | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
   const t = derived.takeoff2;
+  /** Check every item in batches (progress and cancel); a cancelled or failed check keeps the previous results. */
   const run = async (approved = materials) => {
     if (!api) return;
     setBusy(true);
     setErr(null);
+    setInfo(null);
+    cancelled.current = false;
     const items = t.items
       .filter((i) => i.withWaste > 0)
       .map((i) => ({
@@ -77,17 +120,60 @@ export function MaterialMatchingSection() {
         quantity: i.withWaste,
         confidence: i.confidence,
       }));
-    const r = await api.req<Row>('POST', 'matching', {
-      items,
-      approved: Object.fromEntries(
-        Object.entries(approved).map(([k, v]) => [k, { productId: v.productId, offerId: v.offerId }]),
-      ),
-      ...(zip ? { zip } : {}),
-    });
+    const ids = Object.fromEntries(
+      Object.entries(approved).map(([k, v]) => [k, { productId: v.productId, offerId: v.offerId }]),
+    );
+    const results: Row[] = [];
+    let failed = 0;
+    let lastError = '';
+    setProgress({ done: 0, total: items.length });
+    for (let i = 0; i < items.length; i += BATCH) {
+      if (cancelled.current) break;
+      const batch = items.slice(i, i + BATCH);
+      const r = await api.req<Row>('POST', 'matching', {
+        items: batch,
+        approved: Object.fromEntries(batch.filter((x) => ids[x.itemKey]).map((x) => [x.itemKey, ids[x.itemKey]])),
+        ...(zip ? { zip } : {}),
+      });
+      if (r.ok) results.push(...r.data.results);
+      else {
+        failed += batch.length;
+        lastError = r.error ?? 'Matching failed.';
+      }
+      setProgress({ done: Math.min(i + BATCH, items.length), total: items.length });
+    }
     setBusy(false);
-    if (!r.ok) return setErr(r.error ?? 'Matching failed.');
-    setRes(r.data);
+    setProgress(null);
+    if (cancelled.current)
+      return setInfo(
+        `Cancelled after ${results.length + failed} of ${items.length} items. Nothing changed; the previous results are kept.`,
+      );
+    if (failed)
+      return setErr(
+        `${failed} of ${items.length} items could not be checked (${lastError}). The previous results are kept.`,
+      );
+    setRes({
+      zip: zip || null,
+      checkedAt: new Date().toISOString(),
+      results,
+      summary: summariseMatches(results as MatchResult[]),
+    });
   };
+  const current = (): FrozenEstimate | null =>
+    res ? freezeEstimate(res.results as never, new Date(res.checkedAt), res.zip ?? undefined) : null;
+  const freeze = () => {
+    const est = current();
+    if (!est || !Object.keys(est.lines).length)
+      return setErr('Approve at least one product before freezing the estimate.');
+    const r = ed.run(setFrozenEstimate(est));
+    if (!r.ok) return setErr(r.error ?? 'Could not freeze the estimate.');
+    setInfo(
+      `Estimate frozen: ${Object.keys(est.lines).length} approved lines, ${est.totalCents === null ? 'No price' : money(est.totalCents)}. Later checks are compared with it.`,
+    );
+  };
+  const frozen = s.doc.frozenEstimate ?? null;
+  const cmp: EstimateComparison | null = frozen && res ? compareWithFrozen(frozen as FrozenEstimate, current()!) : null;
+  const changeOf = new Map(cmp?.lines.map((l) => [l.itemKey, l]) ?? []);
   const approve = (itemKey: string, o: Row) => {
     const r = ed.run(
       approveMaterial(itemKey, {
@@ -156,6 +242,22 @@ export function MaterialMatchingSection() {
           {err}
         </div>
       )}
+      {progress && (
+        <div className="row" id="matching-progress">
+          <progress max={progress.total} value={progress.done} />{' '}
+          <span className="fine">
+            Checked {progress.done} of {progress.total} items
+          </span>
+          <button className="btn small ghost" id="btn-matching-cancel" onClick={() => (cancelled.current = true)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {info && (
+        <div className="note" id="matching-info">
+          {info}
+        </div>
+      )}
       {sum && (
         <p id="matching-summary">
           <b>Approved products: {sum.approvedTotalCents === null ? 'No price' : money(sum.approvedTotalCents)}</b>{' '}
@@ -165,7 +267,52 @@ export function MaterialMatchingSection() {
             suggestion; {sum.unmatched} without a product; {sum.notMatchable} labour, measurement or engineering items).
             Delivery and tax not included.
           </span>
+          {sum.withLowerPrice > 0 && (
+            <span className="fine" id="matching-savings">
+              {' '}
+              Lower prices available for {sum.withLowerPrice} approved item{sum.withLowerPrice === 1 ? '' : 's'} (up to{' '}
+              {money(sum.possibleSavingsCents)}), used only if you approve them.
+            </span>
+          )}
         </p>
+      )}
+      {res && (
+        <div className="row">
+          <button className="btn small" id="btn-estimate-freeze" onClick={freeze} disabled={busy}>
+            {frozen ? 'Freeze again (replace)' : 'Freeze estimate'}
+          </button>
+          {frozen && (
+            <button
+              className="btn small ghost"
+              id="btn-estimate-unfreeze"
+              onClick={() => ed.run(clearFrozenEstimate())}
+            >
+              Remove frozen estimate
+            </button>
+          )}
+        </div>
+      )}
+      {frozen && !res && (
+        <p className="fine" id="estimate-frozen">
+          Estimate frozen {frozen.frozenAt.slice(0, 10)}:{' '}
+          {frozen.totalCents === null ? 'No price' : money(frozen.totalCents)} ({Object.keys(frozen.lines).length}{' '}
+          lines). Check prices to compare.
+        </p>
+      )}
+      {cmp && (
+        <div className="note" id="estimate-compare">
+          <b>
+            Since the estimate frozen {cmp.frozenAt.slice(0, 10)}:{' '}
+            {cmp.summary.deltaCents === 0
+              ? 'no change'
+              : `${cmp.summary.deltaCents > 0 ? '+' : '−'}${money(Math.abs(cmp.summary.deltaCents))}`}
+          </b>{' '}
+          <span className="fine">
+            ({frozen!.totalCents === null ? 'No price' : money(frozen!.totalCents)} →{' '}
+            {cmp.summary.afterCents === null ? 'No price' : money(cmp.summary.afterCents)}). {changeText(cmp)}. Lines
+            without a price now are left out of the change, never priced from the frozen estimate.
+          </span>
+        </div>
       )}
       {res && (
         <>
@@ -193,6 +340,14 @@ export function MaterialMatchingSection() {
                         >
                           {STATUS[r.status] ?? r.status}
                         </span>
+                        {CHANGE[changeOf.get(r.itemKey)?.change ?? ''] && (
+                          <span className="chip partial" data-change={changeOf.get(r.itemKey)!.change}>
+                            {CHANGE[changeOf.get(r.itemKey)!.change]}
+                            {changeOf.get(r.itemKey)!.deltaCents
+                              ? ` ${changeOf.get(r.itemKey)!.deltaCents! > 0 ? '+' : '−'}${money(Math.abs(changeOf.get(r.itemKey)!.deltaCents!))}`
+                              : ''}
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="n">

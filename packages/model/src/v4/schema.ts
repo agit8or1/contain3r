@@ -77,6 +77,31 @@ const materialSchema = z.object({
   substitutionOf: z.optional(text(64)),
 });
 
+const cents = z.nullable(z.number().check(z.int(), z.gte(0), z.lte(1e13)));
+const frozenLineSchema = z.object({
+  itemKey: z.string().check(z.regex(MATERIAL_ITEM_KEY)),
+  label: text(300),
+  productId: text(64),
+  offerId: text(64),
+  productName: text(300),
+  supplierName: z.optional(text(200)),
+  quantity: z.number().check(z.gte(0), z.lte(1e9)),
+  unit: text(8),
+  packs: z.nullable(z.number().check(z.int(), z.gte(0), z.lte(1e9))),
+  sellUnit: text(8),
+  packPriceCents: cents,
+  extendedCents: cents,
+  priceSource: z.optional(text(40)),
+  observationId: z.optional(text(64)),
+  observedAt: z.optional(text(40)),
+});
+const frozenEstimateSchema = z.object({
+  frozenAt: text(40),
+  zip: z.optional(z.string().check(z.regex(/^\d{5}$/))),
+  totalCents: cents,
+  lines: z.record(z.string().check(z.regex(MATERIAL_ITEM_KEY)), frozenLineSchema),
+});
+
 const SCHEMAS = {
   container: z.object({
     ...base,
@@ -394,6 +419,15 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
+  let frozenEstimate: Design['frozenEstimate'];
+  if (root.frozenEstimate !== undefined) {
+    const p = frozenEstimateSchema.safeParse(root.frozenEstimate);
+    if (!p.success) warn('frozenEstimate', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (Object.entries(p.data.lines).some(([k, l]) => l.itemKey !== k)) warn('frozenEstimate', 'removed: a line key does not match its item');
+    else frozenEstimate = p.data as Design['frozenEstimate'];
+  }
+
   // takeoff settings (T1): an invalid section is dropped with a warning, the design still opens
   let takeoff: Design['takeoff'];
   if (root.takeoff !== undefined) {
@@ -417,6 +451,7 @@ export function validateDesign(input: unknown): ValidateResult {
   };
   if (selections && Object.keys(selections).length) design.selections = selections;
   if (materials && Object.keys(materials).length) design.materials = materials;
+  if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (prov) {
     design.provenance = {};

@@ -2,9 +2,18 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–16)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–17)
 
 ### Added
+- **Price checks against a frozen estimate** (Quantities tab → Products and prices). "Freeze
+  estimate" saves the approved lines with their prices and price evidence in the design.
+  Each later check runs in batches with a progress bar and **Cancel** (a cancelled or failed
+  check changes nothing), then shows the change since the freeze: lines up, down, unchanged,
+  with another product or quantity, without a price now, newly approved or no longer approved,
+  and the total change. Each row is marked with its own change. A line that has lost its price
+  is reported, never priced from the frozen estimate. The summary also says how many approved
+  items have a lower price available and how much could be saved (never applied without
+  approval).
 - **Products and prices for the takeoff** (Quantities tab, 2026-12-15). "Find products and
   prices" matches each takeoff quantity to catalog products offered by your suppliers. It shows
   how many to buy in the supplier's unit (for example 632 sf of gypsum board = 20 sheets), the

@@ -197,6 +197,33 @@ export interface MaterialApproval {
   substitutionOf?: string;
 }
 
+/** One approved line of a frozen estimate (prices as they were when frozen, with their evidence). */
+export interface FrozenEstimateLine {
+  itemKey: string;
+  label: string;
+  productId: string;
+  offerId: string;
+  productName: string;
+  supplierName?: string;
+  quantity: number;
+  unit: string;
+  packs: number | null;
+  sellUnit: string;
+  packPriceCents: number | null;
+  extendedCents: number | null;
+  priceSource?: string;
+  observationId?: string;
+  observedAt?: string;
+}
+
+/** The estimate as frozen by the user, kept to compare later price checks against. */
+export interface FrozenEstimateRecord {
+  frozenAt: string;
+  zip?: string;
+  totalCents: number | null;
+  lines: Record<string, FrozenEstimateLine>;
+}
+
 export interface Design {
   schema: typeof SCHEMA_ID;
   schemaVersion: typeof SCHEMA_VERSION;
@@ -218,6 +245,8 @@ export interface Design {
   selections?: Record<string, ProductSelection>;
   /** Products approved for takeoff items, keyed by item key (material matching). */
   materials?: Record<string, MaterialApproval>;
+  /** The frozen estimate of approved products (pricing update controls). */
+  frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */
   takeoff?: TakeoffSettings;
   /** Where the design came from, e.g. imported legacy file version. */

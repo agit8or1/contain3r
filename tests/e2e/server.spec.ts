@@ -407,6 +407,28 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await expect(page.locator('#matching-summary')).toContainText('Approved products: $260.00');
   const mat = await page.evaluate(() => (window as any).__contain3r.editor.store.doc.materials);
   expect(mat['drywall.gypsum-board']).toMatchObject({ productId: board.id, offerId: offer.id, supplierName: 'Synthetic Board Supply (test)' });
+  // freeze the estimate, then a newer price arrives: the check shows the change against the frozen estimate
+  await page.click('#btn-estimate-freeze');
+  await expect(page.locator('#matching-info')).toContainText('Estimate frozen: 1 approved lines, $260.00');
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.doc.frozenEstimate.totalCents)).toBe(26000);
+  await call(page, 'POST', `offers/${offer.id}/prices`, { basis: 'user', packPriceCents: 1400, observedAt: '2026-12-15T09:00:00Z', reference: 'Synthetic shelf tag, later' });
+  await page.click('#btn-matching-run');
+  // 20 × $14.00 = $280.00: +$20.00
+  await expect(page.locator('#estimate-compare')).toContainText('+$20.00');
+  await expect(page.locator('#estimate-compare')).toContainText('$260.00 → $280.00');
+  await expect(page.locator('#estimate-compare')).toContainText('1 up');
+  await expect(row.locator('[data-change=up]')).toContainText('price up +$20.00');
+  // a cancelled check changes nothing
+  await page.route('**/api/matching', async (r) => {
+    await new Promise((f) => setTimeout(f, 800));
+    await r.fallback();
+  });
+  await page.click('#btn-matching-run');
+  await page.click('#btn-matching-cancel');
+  await expect(page.locator('#matching-info')).toContainText('Cancelled');
+  await expect(page.locator('#matching-summary')).toContainText('Approved products: $280.00');
+  await page.unroute('**/api/matching');
+
   // labour, measurement and engineering items are listed only on request
   await expect(page.locator('#matching-table tr[data-status=not-matchable]')).toHaveCount(0);
   await page.check('#matching-show-all');
@@ -416,6 +438,7 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await row.locator('[data-action=unapprove]').click();
   await expect(page.locator('#matching-summary')).toContainText('Approved products: No price');
   expect(await page.evaluate(() => (window as any).__contain3r.editor.store.doc.materials)).toBeUndefined();
+  await expect(page.locator('#estimate-compare')).toContainText('1 no longer approved');
 });
 
 test('administrator status: resources, warnings and a restore-tested backup', async ({ page }) => {

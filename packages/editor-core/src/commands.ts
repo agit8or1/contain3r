@@ -27,6 +27,7 @@ import {
   type ProductRef,
   type ProductSelection,
   type MaterialApproval,
+  type FrozenEstimateRecord,
   MATERIAL_ITEM_KEY,
   type Rotation,
   type Side,
@@ -776,6 +777,27 @@ export function clearMaterial(itemKey: string): Mutation {
       if (!d.materials?.[itemKey]) throw new CommandError('no product is approved for this item');
       delete d.materials[itemKey];
       if (!Object.keys(d.materials).length) delete d.materials;
+    },
+  };
+}
+
+/** Freeze the estimate (replaces an earlier frozen one; undo brings it back). */
+export function setFrozenEstimate(est: FrozenEstimateRecord): Mutation {
+  return {
+    label: 'Freeze estimate',
+    recipe: (d) => {
+      if (!est.frozenAt || !est.lines) throw new CommandError('estimate is incomplete');
+      d.frozenEstimate = structuredClone(est);
+    },
+  };
+}
+
+export function clearFrozenEstimate(): Mutation {
+  return {
+    label: 'Remove frozen estimate',
+    recipe: (d) => {
+      if (!d.frozenEstimate) throw new CommandError('no estimate is frozen');
+      delete d.frozenEstimate;
     },
   };
 }

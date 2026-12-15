@@ -1,7 +1,7 @@
 /** Approved materials: explicit approvals per takeoff item, substitutions recorded, saved in the file. */
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, parseDesignFile, serializeDesignV4, validateDesign } from '@contain3r/model/v4';
-import { EditorStore, approveMaterial, clearMaterial } from '../src/index.js';
+import { EditorStore, approveMaterial, clearFrozenEstimate, clearMaterial, setFrozenEstimate } from '../src/index.js';
 
 const AT = new Date('2026-12-15T12:00:00Z');
 // SYNTHETIC catalog ids
@@ -71,5 +71,41 @@ describe('approved materials', () => {
     if (!v.ok) return;
     expect(Object.keys(v.design.materials!)).toEqual(['container.40hc']);
     expect(v.issues.map((i) => i.path)).toEqual(expect.arrayContaining(['materials.bad', 'materials.paint.interior']));
+  });
+});
+
+describe('frozen estimate', () => {
+  const est = {
+    frozenAt: AT.toISOString(),
+    zip: '32246',
+    totalCents: 26_000,
+    lines: {
+      'drywall.gypsum-board': { itemKey: 'drywall.gypsum-board', label: 'Gypsum board', productId: 'syn-gb', offerId: 'syn-oa', productName: 'Synthetic board', quantity: 632, unit: 'sf', packs: 20, sellUnit: 'ea', packPriceCents: 1_300, extendedCents: 26_000, priceSource: 'user', observationId: 'obs1', observedAt: '2026-12-14T10:00:00Z' },
+    },
+  };
+  it('freeze, replace, undo, clear; round-trips through the file', () => {
+    const s = new EditorStore(emptyDesign());
+    expect(s.execute(clearFrozenEstimate()).ok).toBe(false);
+    expect(s.execute(setFrozenEstimate(est)).ok).toBe(true);
+    expect(s.execute(setFrozenEstimate({ ...est, totalCents: 1 })).ok).toBe(true);
+    s.undo();
+    expect(s.doc.frozenEstimate!.totalCents).toBe(26_000);
+    const parsed = parseDesignFile(serializeDesignV4(s.doc));
+    expect(parsed.ok && parsed.design.frozenEstimate).toEqual(est);
+    expect(s.execute(clearFrozenEstimate()).ok).toBe(true);
+    expect(s.doc.frozenEstimate).toBeUndefined();
+  });
+  it('an invalid frozen estimate is removed whole, with a warning', () => {
+    const s = new EditorStore(emptyDesign());
+    s.execute(setFrozenEstimate(est));
+    const raw = JSON.parse(serializeDesignV4(s.doc));
+    raw.frozenEstimate.lines['drywall.gypsum-board'].extendedCents = -5;
+    const v = validateDesign(raw);
+    expect(v.ok && v.design.frozenEstimate).toBeUndefined();
+    expect(v.ok && v.issues.some((i) => i.path === 'frozenEstimate')).toBe(true);
+    raw.frozenEstimate.lines['drywall.gypsum-board'].extendedCents = 26_000;
+    raw.frozenEstimate.lines['paint.interior'] = raw.frozenEstimate.lines['drywall.gypsum-board'];
+    const w = validateDesign(raw);
+    expect(w.ok && w.design.frozenEstimate).toBeUndefined();
   });
 });

@@ -198,7 +198,7 @@ export interface MatchOption {
   packs: number | null;
   packPriceCents: number | null;
   extendedCents: number | null;
-  price: { basis: string; text: string; source: PriceSource; sourceLabel: string; rank: number; stale: boolean } | null;
+  price: { basis: string; text: string; source: PriceSource; sourceLabel: string; rank: number; stale: boolean; observationId: string; observedAt: string } | null;
   gaps: string[];
   steps: string[];
 }
@@ -243,6 +243,9 @@ export interface MatchSummary {
   approvedTotalCents: number | null;
   /** price sources used by the approved priced lines */
   sourceMix: Partial<Record<PriceSource, number>>;
+  /** approved priced lines for which a cheaper eligible offer exists (not used unless approved) */
+  withLowerPrice: number;
+  possibleSavingsCents: number;
 }
 
 export interface MatchContext {
@@ -284,6 +287,8 @@ function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
             sourceLabel: sel.sourceLabel,
             rank: sel.rank,
             stale: sel.stale,
+            observationId: sel.observation.id,
+            observedAt: sel.observation.observedAt,
           }
         : null,
     gaps: o.purchase.gaps.map((g) => g.message),
@@ -381,30 +386,37 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
   };
 }
 
-export function matchItems(
-  items: readonly MatchItem[],
-  ctx: MatchContext,
-): { results: MatchResult[]; summary: MatchSummary } {
-  const results = items.map((i) => matchItem(i, ctx));
+/** Lower total available for an approved, priced line (a suggestion only), or 0. */
+export function possibleSavingCents(r: MatchResult): number {
+  const a = r.approved;
+  const b = r.recommended;
+  if (r.status !== 'approved' || !a || !b || a.extendedCents === null || b.extendedCents === null || b.offerId === a.offerId) return 0;
+  return Math.max(0, a.extendedCents - b.extendedCents);
+}
+
+/** Summary of match results (also used to merge results checked in batches). */
+export function summariseMatches(results: readonly MatchResult[]): MatchSummary {
   const approvedRows = results.filter((r) => r.status === 'approved' || r.status === 'approved-problem');
-  const pricedRows = results.filter(
-    (r) => r.status === 'approved' && r.approved?.extendedCents !== null && r.approved?.extendedCents !== undefined,
-  );
+  const pricedRows = results.filter((r) => r.status === 'approved' && r.approved?.extendedCents !== null && r.approved?.extendedCents !== undefined);
   const sourceMix: Partial<Record<PriceSource, number>> = {};
-  for (const r of pricedRows)
-    if (r.approved?.price) sourceMix[r.approved.price.source] = (sourceMix[r.approved.price.source] ?? 0) + 1;
+  for (const r of pricedRows) if (r.approved?.price) sourceMix[r.approved.price.source] = (sourceMix[r.approved.price.source] ?? 0) + 1;
+  const savings = results.map(possibleSavingCents);
   return {
-    results,
-    summary: {
-      items: results.length,
-      approved: approvedRows.length,
-      priced: pricedRows.length,
-      approvedUnpriced: approvedRows.length - pricedRows.length,
-      suggested: results.filter((r) => r.status === 'suggested').length,
-      unmatched: results.filter((r) => r.status === 'no-candidates' || r.status === 'no-priced-candidate').length,
-      notMatchable: results.filter((r) => r.status === 'not-matchable' || r.status === 'engineering').length,
-      approvedTotalCents: pricedRows.length ? pricedRows.reduce((s, r) => s + r.approved!.extendedCents!, 0) : null,
-      sourceMix,
-    },
+    items: results.length,
+    approved: approvedRows.length,
+    priced: pricedRows.length,
+    approvedUnpriced: approvedRows.length - pricedRows.length,
+    suggested: results.filter((r) => r.status === 'suggested').length,
+    unmatched: results.filter((r) => r.status === 'no-candidates' || r.status === 'no-priced-candidate').length,
+    notMatchable: results.filter((r) => r.status === 'not-matchable' || r.status === 'engineering').length,
+    approvedTotalCents: pricedRows.length ? pricedRows.reduce((s, r) => s + r.approved!.extendedCents!, 0) : null,
+    sourceMix,
+    withLowerPrice: savings.filter((x) => x > 0).length,
+    possibleSavingsCents: savings.reduce((a, b) => a + b, 0),
   };
+}
+
+export function matchItems(items: readonly MatchItem[], ctx: MatchContext): { results: MatchResult[]; summary: MatchSummary } {
+  const results = items.map((i) => matchItem(i, ctx));
+  return { results, summary: summariseMatches(results) };
 }

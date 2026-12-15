@@ -1688,7 +1688,13 @@
           "id": "ds-12",
           "text": "Pricing update controls with progress, cancel and change summary",
           "source": "Data sources directive 2026-12-14 §12",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/catalog/test/estimate-compare.test.ts",
+            "packages/editor-core/test/materials.test.ts",
+            "tests/e2e/server.spec.ts"
+          ],
+          "note": "Check prices for all takeoff items in batches with progress and cancel (a cancelled or failed check changes nothing); freeze the estimate in the design; compare with it (up, down, unchanged, other product or quantity, missing, new, removed, total change); lower prices available. Not yet: update selected items only, triggering provider syncs and availability refresh from the same control, delivered-cost comparison."
         },
         {
           "id": "ds-13",

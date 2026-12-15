@@ -8,6 +8,7 @@ import {
   ITEM_CATEGORIES,
   matchItem,
   matchItems,
+  possibleSavingCents,
   PRICE_SOURCES,
   type Candidate,
   type CategoryPath,
@@ -106,6 +107,8 @@ describe('material matching', () => {
     expect(r.status).toBe('approved');
     expect(r.approved).toMatchObject({ offerId: 'oa', extendedCents: 70_500 });
     expect(r.recommended?.offerId).toBe('ob'); // shown as a possible saving, never swapped in
+    expect(possibleSavingCents(r)).toBe(4_700); // 70500 − 65800
+    expect(matchItems([drywall], ctx({ approved: { 'drywall.gypsum-board': { productId: 'gb', offerId: 'oa' } } })).summary).toMatchObject({ withLowerPrice: 1, possibleSavingsCents: 4_700 });
   });
 
   it('an approved product that lost its price or offer stays approved with the problem shown', () => {

@@ -81,6 +81,16 @@ Quantity lines become priced estimate lines only through an approved product:
    lines without a price are counted as "without a usable price", never as zero. Delivery and
    tax are not included yet.
 
+### 2.2 Frozen estimate and price checks (as built, 2026-12-15)
+
+"Freeze estimate" stores the approved lines in `Design.frozenEstimate`: product, offer,
+quantity, packs, pack and extended price, price source, observation id and date. A price check
+re-matches every item in batches of 40 (progress, cancel). `compareWithFrozen`
+(`packages/catalog/src/estimate-compare.ts`) classifies each line as unchanged, up, down,
+product (another approved product or offer), quantity, now-missing, still-missing, now-priced,
+new or removed. The total change counts only lines priced both times; missing lines are counted
+separately and are never filled in from the frozen prices.
+
 ## 3. Container geometry inputs
 
 External dimensions come from ISO 668. They are the *catalog source of truth*
