@@ -411,6 +411,14 @@ const stairs = A('outdoor.stairs', 'outdoor.stairs', 'outdoor', 'Exterior stairs
   }),
 ]);
 
+const stairsInterior = A('outdoor.stairs-interior', 'outdoor.stairs-interior', 'outdoor', 'Interior stairs', {}, [
+  L('stairs.interior', 'Interior stair flight with floor opening', 'ea', '1', 'stairs', '06 43 00', {
+    rounding: 'none',
+    confidence: 'preliminary-engineering',
+    engineering: { reason: 'Stringers, the trimmed floor opening, headroom, handrails and guards are designed for the actual rise, loads and code.', checklistItem: 'Stair and guard design' },
+  }),
+]);
+
 const SLOPE = 'sqrt(1 + (pitch_in12/12)^2)';
 const DRAIN = { downspoutSpacing_ft: p(35, 'ft', 'Maximum gutter length per downspout') };
 const roofFlat = A(
@@ -580,6 +588,7 @@ export const ASSEMBLIES = {
   porch,
   framedFloor,
   stairs,
+  stairsInterior,
   roofFlat,
   roofGable,
   bathroom,
@@ -624,6 +633,7 @@ export const SLOTS: SlotDef[] = [
   { slot: 'outdoor.porch', label: 'Covered porches', subject: 'outdoor', default: 'outdoor.porch' },
   { slot: 'outdoor.framed-floor', label: 'Framed rooms outside containers', subject: 'outdoor', default: 'outdoor.framed-floor' },
   { slot: 'outdoor.stairs', label: 'Exterior stairs', subject: 'outdoor', default: 'outdoor.stairs' },
+  { slot: 'outdoor.stairs-interior', label: 'Interior stairs', subject: 'outdoor', default: 'outdoor.stairs-interior' },
   { slot: 'outdoor.roof-flat', label: 'Low-slope roofs', subject: 'outdoor', default: 'outdoor.roof-flat' },
   { slot: 'outdoor.roof-gable', label: 'Pitched roofs', subject: 'outdoor', default: 'outdoor.roof-gable' },
   { slot: 'room.bathroom', label: 'Bathrooms', subject: 'room', default: 'room.bathroom' },

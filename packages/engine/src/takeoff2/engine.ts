@@ -282,6 +282,7 @@ const OUTDOOR_SLOT: Record<string, string> = {
   porch: 'outdoor.porch',
   framedFloor: 'outdoor.framed-floor',
   stairs: 'outdoor.stairs',
+  stairsInterior: 'outdoor.stairs-interior',
   roofFlat: 'outdoor.roof-flat',
   roofPitched: 'outdoor.roof-gable',
 };

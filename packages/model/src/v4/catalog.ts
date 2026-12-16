@@ -13,6 +13,8 @@ export type FurnitureType = keyof typeof FURN;
 const V4_OUTDOOR = {
   porch: { label: 'Covered Porch', widthFt: 8, lengthFt: 16, heightFt: 1, color: '#b45309', kind: 'deck', unit: 'sf' },
   framedFloor: { label: 'Framed Room Floor (outside containers)', widthFt: 12, lengthFt: 12, heightFt: 0.5, color: '#64748b', kind: 'deck', unit: 'sf' },
+  /** A straight interior flight to the level above: the 3D view cuts the floor above it. */
+  stairsInterior: { label: 'Interior Stairs', widthFt: 3, lengthFt: 12, heightFt: 8, color: '#a8a29e', kind: 'stairs', unit: 'ea' },
 } as const;
 export type OutdoorType = keyof typeof OUTDOOR | keyof typeof V4_OUTDOOR;
 

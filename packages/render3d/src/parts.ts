@@ -16,16 +16,21 @@ import {
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
-  containerDims,
   furnitureDims,
   stairRisers,
+  type ContainerEntity,
   type Design,
   type Entity,
+  type HostedOpening,
+  type OpeningEntity,
+  type OutdoorEntity,
+  type WallEntity,
 } from '@contain3r/model/v4';
-import { entityRect, openingHost, openingPlacement } from '@contain3r/geometry';
+import { containerRect, entityRect, interiorRect, openingHost, openingPlacement, sharedFace, type OpeningPlacement, type Rect } from '@contain3r/geometry';
+import { LINING_MM, containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
-export type Bucket = 'container' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair';
-export const BUCKETS: readonly Bucket[] = ['container', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair'];
+export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair';
+export const BUCKETS: readonly Bucket[] = ['container', 'frame', 'lining', 'floor', 'ceiling', 'trim', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair'];
 
 export interface Part {
   bucket: Bucket;
@@ -56,18 +61,29 @@ export interface GablePart {
 export const FURNITURE_LIFT_MM = 60;
 export const WALL_BASE_MM = 50;
 export const WALL_TOP_GAP_MM = 150;
-/** Depth of a door or window box drawn on a container wall (drawing convention). */
+/** Depth of a free (unhosted) door or window box (drawing convention). */
 export const OPENING_DEPTH_MM = 60;
 /** Drawing thickness of decks and flat roofs (not a structural depth). */
 export const DECK_DRAW_MM = 150;
 export const ROOF_DRAW_MM = 200;
+/** Door and window frame member (jamb, head, sill) and door leaf thickness (drawing values). */
+export const JAMB_MM = 40;
+export const LEAF_MM = 45;
+export const GLASS_MM = 12;
 
 export const COLORS = {
   container: 0x8fa8c8,
   containerHc: 0x5eadb8,
   containerCustom: 0x9ca3af,
+  frame: 0x4b5563,
+  casting: 0x374151,
+  lining: 0xf1efe9,
+  floor: 0xb08d57,
+  ceiling: 0xfafaf9,
+  roofPanel: 0x7b8794,
+  trim: 0xf8fafc,
   door: 0x92400e,
-  window: 0x67e8f9,
+  window: 0x9bd9f0,
   wall: 0xe7e5e4,
   deck: 0xa16207,
   stair: 0x78716c,
@@ -76,47 +92,281 @@ export const COLORS = {
   error: 0xdc2626,
 } as const;
 
+/**
+ * What the parts of one entity depend on besides the entity: hosted openings (cut the host),
+ * join partners (cut both shared walls), interior stairs (cut floors and ceilings), the floor and
+ * ceiling under a point, which doors are open (a view state, never stored in the design) and the
+ * level of detail.
+ */
+export interface PartsContext {
+  hosted(hostId: string): readonly HostedOpening[];
+  partners(containerId: string): readonly ContainerEntity[];
+  /** plan rects of the interior stairs on a level */
+  stairsOn(levelId: string): readonly Rect[];
+  levelBelow(levelId: string): string | null;
+  /** floor top and ceiling (above the level floor) of the container interior at a point, or null */
+  floorAt(levelId: string, x: number, y: number): { floor: number; ceiling: number } | null;
+  openDoors: ReadonlySet<string>;
+  detail: 'full' | 'simple';
+}
+
+export const isInteriorStair = (e: Entity): e is OutdoorEntity => e.kind === 'outdoor' && e.type === 'stairsInterior';
+
+/** Indices for parts, built lazily from the design (one pass per index). */
+export function partsContext(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels'>>, opts: { openDoors?: ReadonlySet<string>; detail?: 'full' | 'simple' } = {}): PartsContext {
+  let hosted: Map<string, HostedOpening[]> | null = null;
+  let joins: Map<string, ContainerEntity[]> | null = null;
+  let stairs: Map<string, Rect[]> | null = null;
+  let boxes: Map<string, ContainerEntity[]> | null = null;
+  const order = (doc.levels ?? []).map((l) => l.id);
+  const build = () => {
+    hosted = new Map();
+    joins = new Map();
+    stairs = new Map();
+    boxes = new Map();
+    for (const id in doc.entities) {
+      const e = doc.entities[id]!;
+      if (e.kind === 'opening' && e.hostId) {
+        const a = hosted.get(e.hostId);
+        if (a) a.push(e);
+        else hosted.set(e.hostId, [e]);
+      } else if (e.kind === 'join') {
+        const a = doc.entities[e.a];
+        const b = doc.entities[e.b];
+        if (a?.kind !== 'container' || b?.kind !== 'container' || a.levelId !== b.levelId) continue;
+        if (!sharedFace(containerRect(a), containerRect(b))) continue;
+        for (const [x, y] of [
+          [a, b],
+          [b, a],
+        ] as const) {
+          const l = joins.get(x.id);
+          if (l) l.push(y);
+          else joins.set(x.id, [y]);
+        }
+      } else if (isInteriorStair(e)) {
+        const r = entityRect(doc, e);
+        if (!r) continue;
+        const l = stairs.get(e.levelId);
+        if (l) l.push(r);
+        else stairs.set(e.levelId, [r]);
+      } else if (e.kind === 'container') {
+        const l = boxes.get(e.levelId);
+        if (l) l.push(e);
+        else boxes.set(e.levelId, [e]);
+      }
+    }
+  };
+  return {
+    hosted: (id) => (hosted ?? (build(), hosted!)).get(id) ?? [],
+    partners: (id) => (joins ?? (build(), joins!)).get(id) ?? [],
+    stairsOn: (lid) => (stairs ?? (build(), stairs!)).get(lid) ?? [],
+    levelBelow: (lid) => {
+      const i = order.indexOf(lid);
+      return i > 0 ? order[i - 1]! : null;
+    },
+    floorAt: (lid, x, y) => {
+      for (const c of (boxes ?? (build(), boxes!)).get(lid) ?? []) {
+        const r = interiorRect(c);
+        if (x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY) {
+          const s = shellDims(c);
+          return { floor: s.floorTopMm, ceiling: s.ceilingMm };
+        }
+      }
+      return null;
+    },
+    openDoors: opts.openDoors ?? new Set(),
+    detail: opts.detail ?? 'full',
+  };
+}
+
+const PIECE_BUCKET: Record<ShellPiece, Bucket> = {
+  steel: 'container',
+  frame: 'frame',
+  casting: 'frame',
+  lining: 'lining',
+  floor: 'floor',
+  ceiling: 'ceiling',
+  roof: 'container',
+};
+
+function boxPart(bucket: Bucket, color: number, minX: number, maxX: number, minY: number, maxY: number, y0: number, y1: number): Part {
+  return { bucket, cx: (minX + maxX) / 2, cz: (minY + maxY) / 2, y0, sx: maxX - minX, sy: y1 - y0, sz: maxY - minY, rotY: 0, color };
+}
+
+/** Heights of an opening above the level floor, given the floor it stands on. */
+function openingHeights(o: OpeningEntity, floor: number, top: number): { y0: number; y1: number } {
+  const y0 = floor + o.sillMm;
+  return { y0, y1: Math.min(top, y0 + o.heightMm) };
+}
+
+/** Wall holes of a container from its hosted openings. */
+function containerOpeningHoles(doc: Pick<Design, 'entities'>, c: ContainerEntity, ctx: PartsContext): Partial<Record<Face, FaceHole[]>> {
+  const out: Partial<Record<Face, FaceHole[]>> = {};
+  const s = shellDims(c);
+  for (const o of ctx.hosted(c.id)) {
+    const p = openingPlacement(o, c);
+    if (!p) continue;
+    const face = faceOfNormal(p.normal);
+    const along = face === 'minY' || face === 'maxY' ? p.center.x : p.center.y;
+    const { y0, y1 } = openingHeights(o, s.floorTopMm, s.interiorTopMm);
+    (out[face] ??= []).push({ a: along - o.widthMm / 2, b: along + o.widthMm / 2, y0, y1 });
+  }
+  void doc;
+  return out;
+}
+
+/** Floor and top of an interior wall: on the container floor when it stands inside one. */
+function wallSpan(w: WallEntity, levelHeightMm: number, ctx: PartsContext): { base: number; top: number } {
+  const f = ctx.floorAt(w.levelId, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2);
+  return f ? { base: f.floor, top: f.ceiling } : { base: WALL_BASE_MM, top: Math.max(WALL_BASE_MM + 100, levelHeightMm - WALL_TOP_GAP_MM) };
+}
+
+/** A box in an opening's frame: along the wall from its centre, across from its reference line. */
+function framePart(p: OpeningPlacement, bucket: Bucket, color: number, a0: number, a1: number, n0: number, n1: number, y0: number, y1: number): Part {
+  const am = (a0 + a1) / 2;
+  const nm = (n0 + n1) / 2;
+  return {
+    bucket,
+    cx: p.center.x + p.dir.x * am + p.normal.x * nm,
+    cz: p.center.y + p.dir.y * am + p.normal.y * nm,
+    y0,
+    sx: Math.abs(a1 - a0),
+    sy: y1 - y0,
+    sz: Math.abs(n1 - n0),
+    rotY: -Math.atan2(p.dir.y, p.dir.x),
+    color,
+  };
+}
+
+/** Frame, leaves and glass of a hosted opening. */
+function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEntity | WallEntity, levelHeightMm: number, ctx: PartsContext): Part[] {
+  const def = OPENING_DEFS[o.type];
+  let n0: number; // across the wall, along p.normal: n0 = inner face … n1 = outer face
+  let n1: number;
+  let floor: number;
+  let top: number;
+  let swing: 1 | -1; // doors swing towards +normal (wall openings: the 'side' face) or into the box
+  if (host.kind === 'container') {
+    const s = shellDims(host);
+    const face = faceOfNormal(p.normal);
+    const depth = (face === 'minY' ? s.interior.minY - s.external.minY : face === 'maxY' ? s.external.maxY - s.interior.maxY : face === 'minX' ? s.interior.minX - s.external.minX : s.external.maxX - s.interior.maxX) + LINING_MM;
+    n0 = -depth;
+    n1 = 0;
+    floor = s.floorTopMm;
+    top = s.interiorTopMm;
+    swing = -1;
+  } else {
+    const span = wallSpan(host, levelHeightMm, ctx);
+    n0 = -host.thicknessMm / 2;
+    n1 = host.thicknessMm / 2;
+    floor = span.base;
+    top = span.top;
+    swing = 1;
+  }
+  const { y0, y1 } = openingHeights(o, floor, top);
+  const w = o.widthMm;
+  const a = -w / 2;
+  const b = w / 2;
+  const J = Math.min(JAMB_MM, w / 6);
+  const out: Part[] = [
+    framePart(p, 'trim', COLORS.trim, a, a + J, n0, n1, y0, y1),
+    framePart(p, 'trim', COLORS.trim, b - J, b, n0, n1, y0, y1),
+    framePart(p, 'trim', COLORS.trim, a + J, b - J, n0, n1, y1 - J, y1),
+  ];
+  const mid = (n0 + n1) / 2;
+  const leafTop = y1 - J;
+  if (def.kind === 'window') {
+    out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0 - 20, n1, y0, y0 + J));
+    out.push(framePart(p, 'window', COLORS.window, a + J, b - J, mid - GLASS_MM / 2, mid + GLASS_MM / 2, y0 + J, leafTop));
+    return out;
+  }
+  const open = ctx.openDoors.has(o.id);
+  const face = swing === 1 ? n1 : n0; // the face the leaves swing out of
+  const leaf = (hingeAt: number, towards: 1 | -1, width: number) => {
+    if (!open) {
+      const l0 = towards === 1 ? hingeAt : hingeAt - width;
+      return framePart(p, 'door', COLORS.door, l0, l0 + width, mid - LEAF_MM / 2, mid + LEAF_MM / 2, y0, leafTop);
+    }
+    // open 90°: the leaf stands across the wall at its hinge, out of the swing face
+    const l0 = towards === 1 ? hingeAt : hingeAt - LEAF_MM;
+    return framePart(p, 'door', COLORS.door, l0, l0 + LEAF_MM, face, face + swing * width, y0, leafTop);
+  };
+  const clear = w - 2 * J;
+  if (o.type === 'slidingDoor') {
+    // two glazed panels overlapping by 50 mm; open: the second slides behind the first
+    const half = (clear + 50) / 2;
+    const g = (x0: number, off: number) => framePart(p, 'window', COLORS.window, x0, x0 + half, mid + off - GLASS_MM / 2, mid + off + GLASS_MM / 2, y0, leafTop);
+    out.push(g(a + J, -30), g(open ? a + J : b - J - half, 30));
+    out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0, n1, y0, y0 + 15));
+    return out;
+  }
+  if (o.type === 'doubleDoor') out.push(leaf(a + J, 1, clear / 2), leaf(b - J, -1, clear / 2));
+  else out.push(leaf(a + J, 1, clear));
+  return out;
+}
+
 /** Parts of one entity. `levelHeightMm` is the floor-to-floor height of the entity's level. */
-export function entityParts(doc: Pick<Design, 'entities'>, e: Entity, levelHeightMm: number): (Part | GablePart)[] {
+export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels'>>, e: Entity, levelHeightMm: number, ctx: PartsContext = partsContext(doc)): (Part | GablePart)[] {
   switch (e.kind) {
     case 'container': {
-      const d = containerDims(e);
-      const q = e.rot === 90 || e.rot === 270;
-      const color = e.spec === 'custom' ? COLORS.containerCustom : CONTAINER_SPECS[e.spec].highCube ? COLORS.containerHc : COLORS.container;
-      return [{ bucket: 'container', cx: e.cx, cz: e.cy, y0: 0, sx: q ? d.widthMm : d.lengthMm, sy: d.heightMm, sz: q ? d.lengthMm : d.widthMm, rotY: 0, color }];
+      const steel = e.spec === 'custom' ? COLORS.containerCustom : CONTAINER_SPECS[e.spec].highCube ? COLORS.containerHc : COLORS.container;
+      const below = ctx.levelBelow(e.levelId);
+      const boxes = containerShell(e, {
+        openingHoles: containerOpeningHoles(doc, e, ctx),
+        partners: ctx.partners(e.id),
+        stairsUp: ctx.stairsOn(e.levelId),
+        stairsFromBelow: below ? ctx.stairsOn(below) : [],
+        detail: ctx.detail,
+      });
+      return boxes.map((b) =>
+        boxPart(
+          PIECE_BUCKET[b.piece],
+          b.piece === 'steel' ? steel : b.piece === 'roof' ? COLORS.roofPanel : b.piece === 'casting' ? COLORS.casting : b.piece === 'frame' ? COLORS.frame : COLORS[b.piece],
+          b.minX,
+          b.maxX,
+          b.minY,
+          b.maxY,
+          b.y0,
+          b.y1,
+        ),
+      );
     }
     case 'opening': {
       const host = openingHost(doc, e);
       const p = openingPlacement(e, host);
       if (!p) return [];
+      if (host) return openingParts(e, p, host, levelHeightMm, ctx);
       const door = OPENING_DEFS[e.type].kind === 'door';
-      // on a container: a thin box just outside the wall; on an interior wall: through the wall
-      const onWall = host?.kind === 'wall';
-      const depth = onWall ? host.thicknessMm + 20 : OPENING_DEPTH_MM;
-      const push = onWall || !host ? 0 : 20;
-      return [
-        {
-          bucket: door ? 'door' : 'window',
-          cx: p.center.x + p.normal.x * push,
-          cz: p.center.y + p.normal.y * push,
-          y0: e.sillMm,
-          sx: e.widthMm,
-          sy: e.heightMm,
-          sz: depth,
-          rotY: -Math.atan2(p.dir.y, p.dir.x),
-          color: door ? COLORS.door : COLORS.window,
-        },
-      ];
+      return [{ bucket: door ? 'door' : 'window', cx: p.center.x, cz: p.center.y, y0: e.sillMm, sx: e.widthMm, sy: e.heightMm, sz: OPENING_DEPTH_MM, rotY: -Math.atan2(p.dir.y, p.dir.x), color: door ? COLORS.door : COLORS.window }];
     }
     case 'wall': {
       const len = Math.hypot(e.x2 - e.x1, e.y2 - e.y1);
-      const h = Math.max(100, levelHeightMm - WALL_BASE_MM - WALL_TOP_GAP_MM);
-      return [{ bucket: 'wall', cx: (e.x1 + e.x2) / 2, cz: (e.y1 + e.y2) / 2, y0: WALL_BASE_MM, sx: len, sy: h, sz: e.thicknessMm, rotY: -Math.atan2(e.y2 - e.y1, e.x2 - e.x1), color: COLORS.wall }];
+      const { base, top } = wallSpan(e, levelHeightMm, ctx);
+      const holes: FaceHole[] = [];
+      for (const o of ctx.hosted(e.id)) {
+        const h = openingHeights(o, base, top);
+        holes.push({ a: o.offsetMm - o.widthMm / 2, b: o.offsetMm + o.widthMm / 2, ...h });
+      }
+      const ux = len ? (e.x2 - e.x1) / len : 1;
+      const uy = len ? (e.y2 - e.y1) / len : 0;
+      const rotY = -Math.atan2(e.y2 - e.y1, e.x2 - e.x1);
+      return solidSegments(0, len, base, top, holes).map((s) => ({
+        bucket: 'wall' as const,
+        cx: e.x1 + ux * ((s.a + s.b) / 2),
+        cz: e.y1 + uy * ((s.a + s.b) / 2),
+        y0: s.y0,
+        sx: s.b - s.a,
+        sy: s.y1 - s.y0,
+        sz: e.thicknessMm,
+        rotY,
+        color: COLORS.wall,
+      }));
     }
     case 'furniture': {
       const d = furnitureDims(e);
       const q = e.rot === 90 || e.rot === 270;
-      return [{ bucket: 'furniture', cx: e.cx, cz: e.cy, y0: FURNITURE_LIFT_MM, sx: q ? d.widthMm : d.lengthMm, sy: d.heightMm, sz: q ? d.lengthMm : d.widthMm, rotY: 0, color: parseInt(FURNITURE_DEFS[e.type].color.slice(1), 16) }];
+      const f = ctx.floorAt(e.levelId, e.cx, e.cy);
+      return [{ bucket: 'furniture', cx: e.cx, cz: e.cy, y0: f ? f.floor : FURNITURE_LIFT_MM, sx: q ? d.widthMm : d.lengthMm, sy: d.heightMm, sz: q ? d.lengthMm : d.widthMm, rotY: 0, color: parseInt(FURNITURE_DEFS[e.type].color.slice(1), 16) }];
     }
     case 'outdoor': {
       const def = OUTDOOR_DEFS[e.type];
@@ -125,7 +375,9 @@ export function entityParts(doc: Pick<Design, 'entities'>, e: Entity, levelHeigh
       const dpt = r.maxY - r.minY;
       if (def.kind === 'deck') return [{ bucket: 'deck', cx: e.cx, cz: e.cy, y0: 0, sx: w, sy: DECK_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.deck }];
       if (def.kind === 'stairs') {
-        // a straight flight rising along the item's local depth (+y at rot 0) to the next floor
+        // a straight flight rising along the item's local depth (+y at rot 0) to the next floor;
+        // an interior flight starts on the container floor it stands on
+        const base = isInteriorStair(e) ? (ctx.floorAt(e.levelId, e.cx, e.cy)?.floor ?? 0) : 0;
         const n = stairRisers(e, levelHeightMm).risers;
         const along = e.rot === 0 || e.rot === 180;
         const runTotal = along ? dpt : w;
@@ -135,7 +387,7 @@ export function entityParts(doc: Pick<Design, 'entities'>, e: Entity, levelHeigh
         for (let i = 0; i < n; i++) {
           const top = ((i + 1) * levelHeightMm) / n;
           const off = (-runTotal / 2 + run * (i + 0.5)) * sign;
-          parts.push({ bucket: 'stair', cx: e.cx + (along ? 0 : off), cz: e.cy + (along ? off : 0), y0: 0, sx: along ? w : run, sy: top, sz: along ? run : dpt, rotY: 0, color: COLORS.stair });
+          parts.push({ bucket: 'stair', cx: e.cx + (along ? 0 : off), cz: e.cy + (along ? off : 0), y0: base, sx: along ? w : run, sy: top, sz: along ? run : dpt, rotY: 0, color: COLORS.stair });
         }
         return parts;
       }

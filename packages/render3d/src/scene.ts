@@ -12,8 +12,12 @@
  * Units: metres in the scene; plan x → scene x, plan y → scene z, up = scene y.
  */
 import * as THREE from 'three';
-import { levelElevationsMm, levelHeightsMm, type Design } from '@contain3r/model/v4';
-import { BUCKETS, COLORS, entityParts, type Bucket, type GablePart, type Part } from './parts.js';
+import { levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
+import { containerRect, entityRect, interiorRect, type Rect } from '@contain3r/geometry';
+import { BUCKETS, COLORS, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
+
+/** Above this many containers the shells leave out rails and castings (level of detail). */
+export const DETAIL_CONTAINER_LIMIT = 200;
 
 export const M = 0.001;
 const INITIAL_CAPACITY = 16;
@@ -42,7 +46,7 @@ class BucketMesh {
     m.count = 0;
     m.name = `bucket:${this.bucket}`;
     m.userData.bucket = this.bucket;
-    m.castShadow = this.bucket !== 'window';
+    m.castShadow = this.bucket !== 'window' && this.bucket !== 'ceiling';
     m.receiveShadow = this.bucket !== 'window';
     m.frustumCulled = false; // a few meshes per level: culling them buys nothing
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -147,6 +151,11 @@ export class DesignScene {
   private heights = new Map<string, number>();
   private elevations = new Map<string, number>();
   private doc: Design | null = null;
+  private ctx: PartsContext | null = null;
+  private openDoors = new Set<string>();
+  /** 'auto': full detail up to DETAIL_CONTAINER_LIMIT containers */
+  detailMode: 'auto' | 'full' | 'simple' = 'auto';
+  private detail: 'full' | 'simple' = 'full';
   private flags: SceneFlags = { selection: new Set(), errorIds: new Set(), hover: null };
   readonly box = new THREE.BoxGeometry(1, 1, 1);
   private mats = new Map<string, THREE.Material>();
@@ -164,7 +173,13 @@ export class DesignScene {
         m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, metalness: 0.25 });
         break;
       case 'window':
-        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.7 });
+        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.35, depthWrite: false });
+        break;
+      case 'frame':
+        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.35 });
+        break;
+      case 'floor':
+        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 });
         break;
       case 'gable':
         m = new THREE.MeshStandardMaterial({ color: COLORS.roof, roughness: 0.9, side: THREE.DoubleSide });
@@ -204,7 +219,15 @@ export class DesignScene {
   sync(doc: Design, dirty?: Iterable<string>, flags: Partial<SceneFlags> = {}): void {
     const t0 = performance.now();
     const prev = this.doc;
+    const prevCtx = this.ctx;
     this.doc = doc;
+    let boxes = 0;
+    for (const id in doc.entities) if (doc.entities[id]!.kind === 'container') boxes++;
+    const detail = this.detailMode === 'auto' ? (boxes > DETAIL_CONTAINER_LIMIT ? 'simple' : 'full') : this.detailMode;
+    const detailChanged = detail !== this.detail;
+    this.detail = detail;
+    this.ctx = partsContext(doc, { openDoors: this.openDoors, detail });
+    const levelsChanged = !prev || prev.levels.length !== doc.levels.length || prev.levels.some((l, i) => l.id !== doc.levels[i]!.id);
     const oldFlags = this.flags;
     this.flags = { ...this.flags, ...flags };
     const ids = new Set<string>();
@@ -226,16 +249,19 @@ export class DesignScene {
         this.heights.delete(lid);
         this.elevations.delete(lid);
       }
-    if (!dirty || !prev) {
+    if (!dirty || !prev || levelsChanged) {
       for (const id of this.slots.keys()) ids.add(id);
       for (const id of this.own.keys()) ids.add(id);
       for (const id in doc.entities) ids.add(id);
     } else {
       for (const id of dirty) ids.add(id);
+      for (const id of [...ids]) for (const x of this.dependents(prev, doc, id, prevCtx)) ids.add(x);
+      if (detailChanged)
+        for (const id in doc.entities) if (doc.entities[id]!.kind === 'container') ids.add(id);
       if (heightChanged.size)
         for (const id in doc.entities) {
           const e = doc.entities[id]!;
-          if ((e.kind === 'wall' || e.kind === 'outdoor') && heightChanged.has(e.levelId)) ids.add(id);
+          if ((e.kind === 'wall' || e.kind === 'outdoor' || e.kind === 'opening') && heightChanged.has(e.levelId)) ids.add(id);
         }
     }
     // openings follow their hosts
@@ -256,6 +282,72 @@ export class DesignScene {
       for (const id of re) if (!ids.has(id)) this.recolor(id);
     }
     this.lastSyncMs = performance.now() - t0;
+  }
+
+  /**
+   * Entities whose parts depend on entity `id` (before or after the change): the host of an
+   * opening, both containers of a join, join partners of a container, floors and ceilings cut by
+   * an interior stair, and items standing on a container floor.
+   */
+  private dependents(prev: Design, doc: Design, id: string, prevCtx: PartsContext | null): Set<string> {
+    const out = new Set<string>();
+    const touched: { levelId: string; rect: Rect; kind: 'container' | 'stair' }[] = [];
+    for (const [d, ctx] of [
+      [prev, prevCtx],
+      [doc, this.ctx],
+    ] as const) {
+      const e = d.entities[id];
+      if (!e) continue;
+      if (e.kind === 'opening' && e.hostId) out.add(e.hostId);
+      else if (e.kind === 'join') {
+        out.add(e.a);
+        out.add(e.b);
+      } else if (e.kind === 'container') {
+        for (const p of ctx?.partners(id) ?? []) out.add(p.id);
+        touched.push({ levelId: e.levelId, rect: interiorRect(e), kind: 'container' });
+      } else if (isInteriorStair(e)) {
+        const r = entityRect(d, e);
+        if (r) touched.push({ levelId: e.levelId, rect: r, kind: 'stair' });
+      }
+    }
+    if (!touched.length) return out;
+    const overlaps = (a: Rect, b: Rect) => a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;
+    const order = doc.levels.map((l) => l.id);
+    for (const t of touched) {
+      const above = order[order.indexOf(t.levelId) + 1];
+      for (const xid in doc.entities) {
+        if (xid === id) continue;
+        const x = doc.entities[xid]!;
+        if (t.kind === 'stair') {
+          if (x.kind === 'container' && (x.levelId === t.levelId || x.levelId === above) && overlaps(containerRect(x), t.rect)) out.add(xid);
+          continue;
+        }
+        // items standing on (or hosted in) the container's floor, and stairs cutting it
+        if (x.levelId !== t.levelId && !(isInteriorStair(x) && order[order.indexOf(x.levelId) + 1] === t.levelId)) continue;
+        const pt = standPoint(x);
+        if (pt && pt.x >= t.rect.minX && pt.x <= t.rect.maxX && pt.y >= t.rect.minY && pt.y <= t.rect.maxY) out.add(xid);
+      }
+    }
+    return out;
+  }
+
+  /** Open or close a door (a view state: the design does not change). */
+  setDoorOpen(id: string, open: boolean) {
+    if (open === this.openDoors.has(id)) return;
+    if (open) this.openDoors.add(id);
+    else this.openDoors.delete(id);
+    if (this.doc) this.sync(this.doc, [id]);
+  }
+  isDoorOpen(id: string) {
+    return this.openDoors.has(id);
+  }
+  /** Ids of the open doors. */
+  openDoorIds(): ReadonlySet<string> {
+    return this.openDoors;
+  }
+  /** Shell level of detail in use. */
+  detailLevel() {
+    return this.detail;
   }
 
   /** Update selection / hover / error highlighting only. */
@@ -330,7 +422,7 @@ export class DesignScene {
       s.add(id);
       this.hostOf.set(id, e.hostId);
     }
-    const parts = entityParts(doc, e, this.heights.get(e.levelId) ?? 2896);
+    const parts = entityParts(doc, e, this.heights.get(e.levelId) ?? 2896, this.ctx ?? partsContext(doc));
     if (!parts.length) return;
     this.entityLevel.set(id, e.levelId);
     const slots: Slot[] = [];
@@ -435,6 +527,17 @@ export class DesignScene {
     return box;
   }
 
+  /** Instance matrices of an entity, rounded and sorted (tests compare incremental and full builds). */
+  entityInstances(id: string): string[] {
+    const out: string[] = [];
+    for (const sl of this.slots.get(id) ?? []) {
+      const bm = this.levels.get(sl.levelId)!.buckets.get(sl.bucket)!;
+      bm.mesh.getMatrixAt(sl.index, tmpMat);
+      out.push(`${sl.bucket}:${tmpMat.elements.map((v) => v.toFixed(4)).join(',')}`);
+    }
+    return out.sort();
+  }
+
   /** World bounds (metres) of what is visible, for camera, shadow and section-box limits. */
   boundsM(): THREE.Box3 {
     const b = new THREE.Box3();
@@ -484,6 +587,19 @@ export class DesignScene {
 }
 
 const WHITE = new THREE.Color(0xffffff);
+
+/** The plan point an item stands on (for the floor under it). */
+function standPoint(e: Entity): { x: number; y: number } | null {
+  switch (e.kind) {
+    case 'wall':
+      return { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2 };
+    case 'furniture':
+    case 'outdoor':
+      return { x: e.cx, y: e.cy };
+    default:
+      return null;
+  }
+}
 
 export function partMatrix(p: Part, out = new THREE.Matrix4()): THREE.Matrix4 {
   tmpP.set(p.cx * M, (p.y0 + p.sy / 2) * M, p.cz * M);

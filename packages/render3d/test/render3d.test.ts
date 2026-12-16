@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPatches, enablePatches, produceWithPatches } from 'immer';
 import { CONTAINER_SPECS, emptyDesign, levelElevationsMm, stairRisers, type Design, type Entity, type Rotation, type SpecId } from '@contain3r/model/v4';
 import { SpatialIndex, entityRect, openingHost, openingPlacement, supportCheck } from '@contain3r/geometry';
-import { DesignScene, buildStructureOverlay, entityParts, partPlanRect } from '../src/index.js';
+import { DesignScene, WALL_BASE_MM, buildStructureOverlay, entityParts, partPlanRect, shellDims } from '../src/index.js';
 
 enablePatches();
 const RUNS = Math.min(200, Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.PROP_RUNS ?? 200));
@@ -49,24 +49,26 @@ describe('2D/3D consistency (ROADMAP Phase 3 acceptance)', () => {
       const b = s.entityBoxMm(e.id);
       expect(b, e.id).not.toBeNull();
       if (e.kind === 'opening') {
-        // openings: the 3D box spans exactly the opening along its wall, centred on it
-        const p = openingPlacement(e, openingHost(d, e))!;
+        // openings: frame and leaves span exactly the opening along its wall, centred on it, from
+        // the finished floor + sill (container floor for container openings)
+        const host = openingHost(d, e);
+        const p = openingPlacement(e, host)!;
         const cx = (b!.min.x + b!.max.x) / 2;
         const cz = (b!.min.z + b!.max.z) / 2;
-        const push = e.hostId && d.entities[e.hostId]!.kind === 'container' ? 20 : 0;
-        expect(near(cx, p.center.x + p.normal.x * push), e.id).toBe(true);
-        expect(near(cz, p.center.y + p.normal.y * push), e.id).toBe(true);
+        expect(near((cx - p.center.x) * p.dir.x + (cz - p.center.y) * p.dir.y, 0), e.id).toBe(true);
         const along = Math.abs(p.dir.x) * (b!.max.x - b!.min.x) + Math.abs(p.dir.y) * (b!.max.z - b!.min.z);
         if (Math.abs(p.dir.x) < 1e-9 || Math.abs(p.dir.y) < 1e-9) expect(near(along, e.widthMm), e.id).toBe(true);
-        expect(near(b!.min.y - elev[d.levels.findIndex((l) => l.id === e.levelId)]!, e.sillMm), e.id).toBe(true);
+        const floor = host?.kind === 'container' ? shellDims(host).floorTopMm : host?.kind === 'wall' ? WALL_BASE_MM : 0;
+        expect(near(b!.min.y - elev[d.levels.findIndex((l) => l.id === e.levelId)]!, floor + e.sillMm), e.id).toBe(true);
         continue;
       }
       const r = entityRect(d, e)!;
       if (e.kind === 'wall') {
         // the 2D wall rect is the segment's box grown by half the thickness on every side; the 3D
         // box is the exact oriented wall. Compare the oriented size instead.
-        const parts = entityParts(d, e, 2896);
-        const pr = partPlanRect(parts[0]!);
+        const parts = entityParts(d, e, 2896).filter((x) => x.bucket === 'wall');
+        const prs = parts.map((x) => partPlanRect(x));
+        const pr = { minX: Math.min(...prs.map((x) => x.minX)), maxX: Math.max(...prs.map((x) => x.maxX)), minY: Math.min(...prs.map((x) => x.minY)), maxY: Math.max(...prs.map((x) => x.maxY)) };
         expect(near(b!.min.x, pr.minX) && near(b!.max.x, pr.maxX) && near(b!.min.z, pr.minY) && near(b!.max.z, pr.maxY), e.id).toBe(true);
         expect(near((b!.min.x + b!.max.x) / 2, (r.minX + r.maxX) / 2) && near((b!.min.z + b!.max.z) / 2, (r.minY + r.maxY) / 2), e.id).toBe(true);
         continue;
@@ -101,7 +103,12 @@ function edit(d: Design, rnd: () => number): Design {
       if (k < 0.5) x.entities[id] = { id, levelId: lv, kind: 'container', spec: rnd() < 0.5 ? '20std' : '40hc', cx: rnd() * 50000, cy: rnd() * 50000, rot: ROTS[Math.floor(rnd() * 4)]! };
       else if (k < 0.7) x.entities[id] = { id, levelId: lv, kind: 'wall', type: 'interior', x1: rnd() * 9000, y1: rnd() * 9000, x2: rnd() * 9000 + 200, y2: rnd() * 9000, thicknessMm: 100 };
       else if (k < 0.85) x.entities[id] = { id, levelId: lv, kind: 'furniture', type: 'sofa', cx: rnd() * 9000, cy: rnd() * 9000, rot: 0 };
-      else x.entities[id] = { id, levelId: lv, kind: 'outdoor', type: 'stairs', cx: rnd() * 9000, cy: rnd() * 9000, rot: 0, widthMm: 1000, depthMm: 3000 };
+      else if (k < 0.92) x.entities[id] = { id, levelId: lv, kind: 'outdoor', type: rnd() < 0.5 ? 'stairs' : 'stairsInterior', cx: rnd() * 9000, cy: rnd() * 9000, rot: 0, widthMm: 1000, depthMm: 3000 };
+      else {
+        // a join between two random containers (valid only when they share a face)
+        const cs = ids.filter((i) => x.entities[i]!.kind === 'container');
+        if (cs.length > 1) x.entities[id] = { id, levelId: lv, kind: 'join', a: cs[Math.floor(rnd() * cs.length)]!, b: cs[Math.floor(rnd() * cs.length)]!, status: 'preliminary-engineering' };
+      }
       // an opening on a random existing container or wall
       const host = ids.length ? x.entities[pick()] : undefined;
       if (host && (host.kind === 'container' || host.kind === 'wall')) {
@@ -134,7 +141,7 @@ function signature(s: DesignScene, d: Design): string[] {
     .sort()
     .map((id) => {
       const b = s.entityBoxMm(id);
-      return b ? `${id}:${[b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map((v) => v.toFixed(3)).join(',')}` : `${id}:-`;
+      return b ? `${id}:${[b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map((v) => v.toFixed(3)).join(',')}|${s.entityInstances(id).join(';')}` : `${id}:-`;
     });
 }
 
@@ -219,10 +226,9 @@ describe('picking and level isolation', () => {
     const between = new THREE.Plane(new THREE.Vector3(0, -1, 0), 3.0); // keep y <= 3 m: under level 2
     expect(s.pick(down(0, 500), [between])?.id).toBe('c-10std-0');
     const through = new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.0); // cuts the ground box itself
-    expect(s.pick(down(0, 500), [through])).toBeNull(); // its roof is cut away and inner faces are not drawn…
-    s.setDoubleSided(true);
-    expect(s.pick(down(0, 500), [through])?.id).toBe('c-10std-0'); // …until back faces are on
-    s.setDoubleSided(false);
+    const hit = s.pick(down(0, 500), [through]); // the box is hollow: the ray reaches its floor
+    expect(hit?.id).toBe('c-10std-0');
+    expect(hit!.point.y).toBeCloseTo(shellDims(d.entities['c-10std-0'] as never).floorTopMm / 1000, 3);
   });
   it('selection recolours instances without rebuilding them', () => {
     const before = signature(s, d);
