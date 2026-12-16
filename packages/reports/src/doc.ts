@@ -26,12 +26,27 @@ export interface Table {
   total?: Cell[];
 }
 
+/**
+ * A drawing the writer gets from its caller by `ref` (a plan sheet or an image). Writers that
+ * cannot carry drawings (XLSX, CSV) print the caption and `missing` text instead.
+ */
+export interface Figure {
+  ref: string;
+  caption: string;
+}
+
 export interface Section {
   heading: string;
+  /** stable identifier for builders that reuse sections (headings may change) */
+  key?: string;
   /** 1 = section, 2 = subsection */
   level?: 1 | 2;
   paragraphs?: string[];
   table?: Table;
+  /** drawings, each on its own page in the PDF and Word versions */
+  figures?: Figure[];
+  /** start this section on a new page */
+  pageBreak?: boolean;
 }
 
 export interface ReportDoc {
@@ -42,6 +57,20 @@ export interface ReportDoc {
   sections: Section[];
   /** shown on every page / at the end */
   footer: string;
+  /** a cover page: title, subtitle, metadata and `notice` on a page of their own */
+  cover?: { notice: string };
+  /** a contents page listing the sections and the figures */
+  contents?: boolean;
+}
+
+/** Contents entries in document order: sections (level 1 and 2) and figures (level 3). */
+export function contentsEntries(doc: ReportDoc): { text: string; level: 1 | 2 | 3; section: number; figure?: number }[] {
+  const out: { text: string; level: 1 | 2 | 3; section: number; figure?: number }[] = [];
+  doc.sections.forEach((s, i) => {
+    out.push({ text: s.heading, level: s.level ?? 1, section: i });
+    (s.figures ?? []).forEach((f, k) => out.push({ text: f.caption, level: 3, section: i, figure: k }));
+  });
+  return out;
 }
 
 export const formatMoney = (cents: number): string =>

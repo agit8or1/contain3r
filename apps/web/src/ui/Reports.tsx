@@ -1,5 +1,6 @@
 /**
- * Report builder: bill of materials, shopping lists and requests for quotation. Each is built
+ * Report builder: the complete project report, bill of materials, shopping lists and requests
+ * for quotation. Each is built
  * from one snapshot (the takeoff of the current design revision plus the last product check)
  * and rendered to PDF, Word (DOCX), Excel (XLSX) or CSV. Files are downloaded only: nothing is
  * sent to suppliers or ordered.
@@ -7,31 +8,37 @@
 import { useState } from 'react';
 import { deliveredCost, type MatchResult } from '@contain3r/catalog';
 import {
+  PROJECT_SECTIONS,
+  PROJECT_SECTION_LABEL,
   bomReport,
+  projectReport,
   shoppingReport,
   shoppingSuppliers,
   toCsv,
   toDocx,
   toXlsx,
   type BomGroup,
+  type BomInput,
+  type ProjectSection,
   type ReportDoc,
   type Table,
 } from '@contain3r/reports';
 import { download, safeFileName } from '../export';
 import { reportPdf } from '../reportPdf';
+import { docxImages, projectChecks, projectDrawings, projectFacts, type ProjectDrawings } from '../projectReport';
 import { useMatching } from '../matchingStore';
 import { RELEASE, fetchDeployment } from '../version';
 import { useStore, useUi } from './hooks';
 
 type Format = 'pdf' | 'docx' | 'xlsx' | 'csv';
-type Kind = 'bom' | 'list' | 'rfq';
+type Kind = 'project' | 'bom' | 'list' | 'rfq';
 const MIME: Record<Format, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   csv: 'text/csv;charset=utf-8',
 };
-const KIND_FILE: Record<Kind, string> = { bom: 'bom', list: 'shopping-list', rfq: 'rfq' };
+const KIND_FILE: Record<Kind, string> = { project: 'project-report', bom: 'bom', list: 'shopping-list', rfq: 'rfq' };
 
 /** A table without its tick-box columns (CSV has nothing to tick). */
 function withoutChecks(t: Table): Table {
@@ -44,7 +51,8 @@ export function ReportsSection() {
   const s = useStore();
   const { derived } = useUi();
   const m = useMatching();
-  const [kind, setKind] = useState<Kind>('bom');
+  const [kind, setKind] = useState<Kind>('project');
+  const [parts, setParts] = useState<ProjectSection[]>([...PROJECT_SECTIONS]);
   const [group, setGroup] = useState<BomGroup>('trade');
   const [detailed, setDetailed] = useState(false);
   const [prices, setPrices] = useState(true);
@@ -57,10 +65,10 @@ export function ReportsSection() {
   const stale = m !== null && m.designRevision !== t.designRevision;
   const usable = m && !stale ? m : null;
   const suppliers = usable ? shoppingSuppliers(usable.results as MatchResult[], [...usable.terms.values()]) : [];
-  const needsProducts = kind !== 'bom';
+  const needsProducts = kind === 'list' || kind === 'rfq';
   const pickedSupplier = suppliers.some((x) => x.supplierId === supplier) ? supplier : '';
 
-  const build = async (): Promise<ReportDoc> => {
+  const build = async (): Promise<{ doc: ReportDoc; drawings: ProjectDrawings | null }> => {
     const dep = await fetchDeployment();
     const at = new Date();
     const project = {
@@ -74,9 +82,9 @@ export function ReportsSection() {
           pickup: usable.pickup,
         })
       : null;
-    if (kind !== 'bom') {
+    if (kind === 'list' || kind === 'rfq') {
       if (!usable) throw new Error('check products first');
-      return shoppingReport(
+      const doc = shoppingReport(
         {
           project,
           at,
@@ -89,35 +97,49 @@ export function ReportsSection() {
         },
         { kind, prices, ...(pickedSupplier ? { supplierId: pickedSupplier } : {}) },
       );
+      return { doc, drawings: null };
     }
-    return bomReport(
-      {
-        project,
-        at,
-        items: items.map((i) => ({
-          itemKey: i.itemKey,
-          label: i.label,
-          unit: i.unit,
-          required: i.required,
-          withWaste: i.withWaste,
-          confidence: i.confidence,
-          gaps: i.gaps,
-          trade: i.trade,
-          csi: i.csi,
-        })),
-        ...(usable
-          ? { matches: usable.results as MatchResult[], delivered, ...(usable.zip ? { zip: usable.zip } : {}) }
-          : {}),
-      },
-      { group, prices, form: detailed ? 'detailed' : 'condensed' },
-    );
+    const bomInput: BomInput = {
+      project,
+      at,
+      items: items.map((i) => ({
+        itemKey: i.itemKey,
+        label: i.label,
+        unit: i.unit,
+        required: i.required,
+        withWaste: i.withWaste,
+        confidence: i.confidence,
+        gaps: i.gaps,
+        trade: i.trade,
+        csi: i.csi,
+      })),
+      ...(usable
+        ? { matches: usable.results as MatchResult[], delivered, ...(usable.zip ? { zip: usable.zip } : {}) }
+        : {}),
+    };
+    if (kind === 'project') {
+      const drawings = parts.includes('drawings')
+        ? projectDrawings(s.doc, derived, at.toISOString().slice(0, 10))
+        : null;
+      const doc = projectReport(
+        {
+          ...bomInput,
+          facts: projectFacts(s.doc, derived),
+          checks: projectChecks(s.doc, derived),
+          drawings: drawings?.figures ?? [],
+        },
+        { group, prices, sections: parts },
+      );
+      return { doc, drawings };
+    }
+    return { doc: bomReport(bomInput, { group, prices, form: detailed ? 'detailed' : 'condensed' }), drawings: null };
   };
 
   const make = async (f: Format) => {
     setBusy(f);
     setErr(null);
     try {
-      const doc = await build();
+      const { doc, drawings } = await build();
       const tables = doc.sections.filter((x) => x.table);
       // CSV holds the bill of materials table, or each supplier's lines under its name
       const csv = () =>
@@ -126,10 +148,18 @@ export function ReportsSection() {
           ? toCsv(doc.sections.find((x) => x.heading === 'Bill of materials')!.table!)
           : tables.map((x) => `${x.heading}\r\n${toCsv(withoutChecks(x.table!))}`).join('\r\n'));
       const bytes =
-        f === 'pdf' ? await reportPdf(doc) : f === 'docx' ? toDocx(doc) : f === 'xlsx' ? toXlsx(doc) : csv();
-      const who = pickedSupplier
-        ? `-${safeFileName(suppliers.find((x) => x.supplierId === pickedSupplier)!.name)}`
-        : '';
+        f === 'pdf'
+          ? await reportPdf(doc, drawings?.pdf)
+          : f === 'docx'
+            ? toDocx(doc, new Date(), drawings ? await docxImages(drawings) : undefined)
+            : f === 'xlsx'
+              ? toXlsx(doc)
+              : csv();
+      // the supplier choice belongs to shopping lists and RFQs only
+      const who =
+        needsProducts && pickedSupplier
+          ? `-${safeFileName(suppliers.find((x) => x.supplierId === pickedSupplier)!.name)}`
+          : '';
       const name = `${safeFileName(s.doc.name || 'design')}-${kind === 'bom' && !prices ? 'bom-rfq' : KIND_FILE[kind]}${who}-r${t.designRevision}.${f}`;
       download(name, bytes instanceof Blob ? bytes : new Blob([bytes as BlobPart], { type: MIME[f] }));
       setLast(`${name} (${tables.reduce((n, x) => n + x.table!.rows.length, 0)} lines)`);
@@ -147,12 +177,13 @@ export function ReportsSection() {
         <label className="fine">
           Report{' '}
           <select className="input" id="report-kind" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+            <option value="project">Complete project report</option>
             <option value="bom">Bill of materials</option>
             <option value="list">Shopping list per supplier</option>
             <option value="rfq">Request for quotation per supplier</option>
           </select>
         </label>
-        {kind === 'bom' ? (
+        {kind === 'project' || kind === 'bom' ? (
           <>
             <label className="fine">
               Group by{' '}
@@ -168,15 +199,17 @@ export function ReportsSection() {
                 <option value="none">no grouping</option>
               </select>
             </label>
-            <label className="check fine">
-              <input
-                type="checkbox"
-                id="report-detailed"
-                checked={detailed}
-                onChange={(e) => setDetailed(e.target.checked)}
-              />{' '}
-              Detailed columns
-            </label>
+            {kind === 'bom' && (
+              <label className="check fine">
+                <input
+                  type="checkbox"
+                  id="report-detailed"
+                  checked={detailed}
+                  onChange={(e) => setDetailed(e.target.checked)}
+                />{' '}
+                Detailed columns
+              </label>
+            )}
           </>
         ) : (
           <label className="fine">
@@ -204,18 +237,43 @@ export function ReportsSection() {
           </label>
         )}
       </div>
+      {kind === 'project' && (
+        <fieldset className="row" id="report-parts" style={{ flexWrap: 'wrap', border: 0, padding: 0, margin: 0 }}>
+          <legend className="fine">Sections (with a cover page and contents)</legend>
+          {PROJECT_SECTIONS.map((p) => (
+            <label key={p} className="check fine">
+              <input
+                type="checkbox"
+                id={`report-part-${p}`}
+                checked={parts.includes(p)}
+                disabled={p === 'costs' && !prices}
+                onChange={(e) =>
+                  setParts((xs) =>
+                    e.target.checked
+                      ? PROJECT_SECTIONS.filter((x) => x === p || xs.includes(x))
+                      : xs.filter((x) => x !== p),
+                  )
+                }
+              />{' '}
+              {PROJECT_SECTION_LABEL[p]}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <p className="fine">
-        {kind === 'bom'
-          ? `From this design's takeoff (revision ${t.designRevision}, ${items.length} items)${usable ? ` and the products approved at the last check (${new Date(usable.checkedAt).toLocaleString()}${usable.zip ? `, ZIP ${usable.zip}` : ''}).` : '.'}`
-          : kind === 'list'
-            ? 'What to buy from each supplier: packs, SKU, a link (QR code in the PDF), and boxes to tick when purchased and received. Nothing is ordered.'
-            : 'The approved lines for each supplier without any price, with blank columns for their price, availability and lead time. You send it yourself; the app sends nothing.'}
+        {kind === 'project'
+          ? `Cover, contents, project summary, design checks, costs, a plan sheet per level to scale and a 3D view, and the bill of materials, from revision ${t.designRevision}${usable ? ` and the products approved at the last check (${new Date(usable.checkedAt).toLocaleString()})` : ''}.`
+          : kind === 'bom'
+            ? `From this design's takeoff (revision ${t.designRevision}, ${items.length} items)${usable ? ` and the products approved at the last check (${new Date(usable.checkedAt).toLocaleString()}${usable.zip ? `, ZIP ${usable.zip}` : ''}).` : '.'}`
+            : kind === 'list'
+              ? 'What to buy from each supplier: packs, SKU, a link (QR code in the PDF), and boxes to tick when purchased and received. Nothing is ordered.'
+              : 'The approved lines for each supplier without any price, with blank columns for their price, availability and lead time. You send it yourself; the app sends nothing.'}
       </p>
       {!m && (
         <p className="fine" id="reports-note">
           {needsProducts
             ? 'Check products under Products and prices first: shopping lists and requests for quotation list approved products.'
-            : 'Products have not been checked in this session: the bill of materials lists quantities, with products "Not selected".'}
+            : `Products have not been checked in this session: the ${kind === 'project' ? 'report' : 'bill of materials'} lists quantities, with products "Not selected".`}
         </p>
       )}
       {stale && (
@@ -227,12 +285,17 @@ export function ReportsSection() {
         </p>
       )}
       <div className="row">
-        {(['pdf', 'docx', 'xlsx', 'csv'] as Format[]).map((f) => (
+        {(kind === 'project'
+          ? (['pdf', 'docx', 'xlsx'] as Format[])
+          : (['pdf', 'docx', 'xlsx', 'csv'] as Format[])
+        ).map((f) => (
           <button
             key={f}
             className="btn small"
             id={`btn-report-${f}`}
-            disabled={busy !== null || !items.length || (needsProducts && !usable)}
+            disabled={
+              busy !== null || (kind === 'project' ? !parts.length : !items.length) || (needsProducts && !usable)
+            }
             onClick={() => void make(f)}
           >
             {busy === f ? 'Making…' : { pdf: 'PDF', docx: 'Word', xlsx: 'Excel', csv: 'CSV' }[f]}

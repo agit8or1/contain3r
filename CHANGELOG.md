@@ -2,9 +2,19 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–22)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–23)
 
 ### Added
+- **Complete project report** (Quantities → Reports, now the default report) as PDF, Word and
+  Excel from one snapshot: a cover page with the planning notice and the statement that the
+  automated design checks are not a code review or permit approval; contents (PDF: page numbers
+  and links; Word: a contents field Word fills in on opening); project summary (levels with floor
+  elevations, containers by type, footprint and unverified net interior areas, doors, windows,
+  estimate status); design checks; cost summary from recorded prices only; drawing sheets (a
+  vector plan sheet per level at its own paper size, ANSI B or A3, with title block and scale,
+  plus the 3D view); the bill of materials with missing prices, missing quantities and
+  engineering-dependent items; method and limitations. Sections can be left out. Word embeds the
+  sheets as 150 dpi images; Excel lists the drawings by name.
 - **Shopping lists and requests for quotation per supplier** (Quantities → Reports), for all
   suppliers or one. Shopping list: what to buy (packs, SKU, model, what the packs cover), unit
   and extended price, the order total with delivery and tax, the supplier's website and its
@@ -116,6 +126,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
   permissions, API usage, document generation, PDF, DOCX, Excel, furniture and product models.
 
 ### Fixed
+- A supplier chosen for a shopping list no longer ends up in the file name of a later bill of
+  materials.
 - The API no longer crashes when an idle database connection is closed by the server.
 - Paid providers with no cost per request set could have bypassed their budget; they are now
   refused until one is set (found by the new tests before release).

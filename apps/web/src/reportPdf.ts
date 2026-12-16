@@ -1,12 +1,20 @@
 /**
  * PDF rendering of a report document (packages/reports): title block, metadata, headings with
  * PDF outline bookmarks, paragraphs, and tables with wrapped cells, header rows repeated on each
- * page, right-aligned numbers, and a footer with page numbers. Letter landscape, jsPDF core
- * fonts (WinAnsi), so characters outside it are replaced with plain equivalents.
+ * page, right-aligned numbers, and a footer with page numbers. Optional cover page, contents
+ * page (page numbers and links), and figures: plan sheets drawn as vectors to scale on their own
+ * paper size, or images fitted to a Letter page. Letter landscape, jsPDF core fonts (WinAnsi),
+ * so characters outside it are replaced with plain equivalents.
  */
 import qrcode from 'qrcode-generator';
-import { cellText, isNumericKind, type Cell, type ReportDoc, type Table } from '@contain3r/reports';
-import { ATTRIBUTION, loadJsPdf } from './export';
+import { cellText, contentsEntries, isNumericKind, type Cell, type ReportDoc, type Table } from '@contain3r/reports';
+import type { Sheet } from '@contain3r/render2d';
+import { ATTRIBUTION, drawSheet, loadJsPdf, pagePt } from './export';
+
+/** What a figure ref resolves to in the PDF. */
+export type PdfFigure =
+  | { kind: 'sheet'; sheet: Sheet }
+  | { kind: 'image'; dataUrl: string; format: 'JPEG' | 'PNG'; widthPx: number; heightPx: number };
 
 /** Characters the PDF core fonts cannot show, mapped to plain text. */
 export function pdfSafe(s: string): string {
@@ -32,7 +40,18 @@ type Pdf = {
   text(t: string | string[], x: number, y: number, o?: Record<string, unknown>): void;
   line(x1: number, y1: number, x2: number, y2: number): void;
   rect(x: number, y: number, w: number, h: number, style?: string): void;
-  addPage(format?: string, orientation?: string): void;
+  addPage(format?: string | number[], orientation?: string): void;
+  addImage(
+    data: string,
+    fmt: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    alias?: string,
+    compression?: string,
+  ): void;
+  link?(x: number, y: number, w: number, h: number, o: { pageNumber: number }): void;
   splitTextToSize(t: string, w: number): string[];
   setPage(n: number): void;
   getNumberOfPages(): number;
@@ -42,7 +61,7 @@ type Pdf = {
   output(type: 'blob'): Blob;
 };
 
-export async function reportPdf(doc: ReportDoc): Promise<Blob> {
+export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, PdfFigure> = new Map()): Promise<Blob> {
   const JsPDF = await loadJsPdf();
   const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter', compress: true }) as unknown as Pdf;
   pdf.setProperties?.({ title: pdfSafe(doc.title), subject: pdfSafe(doc.subtitle ?? ''), creator: 'Contain3r' });
@@ -61,38 +80,96 @@ export async function reportPdf(doc: ReportDoc): Promise<Blob> {
     if (y + h > BOTTOM) newPage();
   };
   const ink = () => pdf.setTextColor(15, 23, 42);
+  /** pages that carry a drawing sheet with its own title block (no report footer) */
+  const sheetPages = new Set<number>();
+  /** page of each contents entry, in contentsEntries order */
+  const entryPages: number[] = [];
+  const entries = doc.contents ? contentsEntries(doc) : [];
 
-  // title block
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(20);
-  ink();
-  pdf.text(pdfSafe(doc.title), M, y + 14);
-  y += 24;
-  if (doc.subtitle) {
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(12);
-    pdf.setTextColor(71, 85, 105);
-    pdf.text(pdfSafe(doc.subtitle), M, y + 8);
-    y += 20;
-  }
-  pdf.setFontSize(9);
-  for (const [k, v] of doc.meta) {
+  if (doc.cover) {
+    // cover page: title, subtitle and metadata in the upper third, the notice in a box below
+    y = H * 0.22;
     pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(30);
     ink();
-    pdf.text(pdfSafe(`${k}:`), M, y + 8);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text(pdfSafe(v), M + 110, y + 8);
-    y += 12;
+    pdf.text(pdfSafe(doc.title), M + 20, y);
+    y += 30;
+    if (doc.subtitle) {
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(18);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text(pdfSafe(doc.subtitle), M + 20, y);
+      y += 34;
+    }
+    pdf.setDrawColor(15, 23, 42);
+    pdf.setLineWidth(1.5);
+    pdf.line(M + 20, y, W - M - 20, y);
+    y += 22;
+    pdf.setFontSize(10.5);
+    for (const [k, v] of doc.meta) {
+      pdf.setFont('helvetica', 'bold');
+      ink();
+      pdf.text(pdfSafe(k), M + 20, y);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(pdfSafe(v), M + 190, y);
+      y += 16;
+    }
+    y += 20;
+    pdf.setFontSize(10);
+    const lines = pdf.splitTextToSize(pdfSafe(doc.cover.notice), W - 2 * M - 64);
+    const boxH = lines.length * 13 + 20;
+    pdf.setFillColor(255, 251, 235);
+    pdf.setDrawColor(180, 83, 9);
+    pdf.setLineWidth(1);
+    pdf.rect(M + 20, y, W - 2 * M - 40, boxH, 'FD');
+    pdf.setTextColor(120, 53, 15);
+    lines.forEach((l, i) => pdf.text(l, M + 32, y + 18 + i * 13));
+    newPage();
+  } else {
+    // title block
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(20);
+    ink();
+    pdf.text(pdfSafe(doc.title), M, y + 14);
+    y += 24;
+    if (doc.subtitle) {
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(12);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text(pdfSafe(doc.subtitle), M, y + 8);
+      y += 20;
+    }
+    pdf.setFontSize(9);
+    for (const [k, v] of doc.meta) {
+      pdf.setFont('helvetica', 'bold');
+      ink();
+      pdf.text(pdfSafe(`${k}:`), M, y + 8);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(pdfSafe(v), M + 110, y + 8);
+      y += 12;
+    }
+    y += 8;
   }
-  y += 8;
 
+  // contents: reserve its pages now, fill them in when every page number is known
+  const CONTENTS_LH = 15;
+  const perContentsPage = Math.floor((BOTTOM - M - 34) / CONTENTS_LH);
+  const contentsPages = entries.length ? Math.ceil(entries.length / perContentsPage) : 0;
+  if (contentsPages && y > M) newPage();
+  const contentsStart = page();
+  for (let i = 0; i < contentsPages; i++) newPage();
+
+  let first = true;
   for (const s of doc.sections) {
+    if (s.pageBreak && !first && y > M) newPage();
+    first = false;
     need(s.table ? 60 : 30);
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(s.level === 2 ? 11 : 13);
     ink();
     pdf.text(pdfSafe(s.heading), M, y + 12);
     pdf.outline?.add(null, pdfSafe(s.heading), { pageNumber: page() });
+    entryPages.push(page());
     y += 20;
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(9);
@@ -106,6 +183,62 @@ export async function reportPdf(doc: ReportDoc): Promise<Blob> {
     }
     if (s.table) drawTable(s.table);
     y += 8;
+    for (const f of s.figures ?? []) {
+      const fig = figures.get(f.ref);
+      if (fig?.kind === 'sheet') {
+        pdf.addPage(pagePt(fig.sheet), 'landscape');
+        drawSheet(pdf as unknown as Parameters<typeof drawSheet>[0], fig.sheet);
+        sheetPages.add(page());
+      } else {
+        newPage();
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(13);
+        ink();
+        pdf.text(pdfSafe(f.caption), M, y + 12);
+        y += 22;
+        if (fig) {
+          const k = Math.min((W - 2 * M) / fig.widthPx, (BOTTOM - y) / fig.heightPx);
+          const w = fig.widthPx * k;
+          const h = fig.heightPx * k;
+          pdf.addImage(fig.dataUrl, fig.format, M + (W - 2 * M - w) / 2, y, w, h, f.ref, 'FAST');
+        } else {
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(9);
+          pdf.text('This drawing could not be made in this browser.', M, y + 8);
+        }
+      }
+      pdf.outline?.add(null, pdfSafe(f.caption), { pageNumber: page() });
+      entryPages.push(page());
+      // following content starts on a new Letter page
+      y = BOTTOM + 1;
+    }
+  }
+
+  if (contentsPages) {
+    entries.forEach((e, i) => {
+      const p = contentsStart + Math.floor(i / perContentsPage);
+      pdf.setPage(p);
+      const row = i % perContentsPage;
+      if (row === 0) {
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(16);
+        ink();
+        pdf.text(i === 0 ? 'Contents' : 'Contents (continued)', M, M + 14);
+        if (i === 0) pdf.outline?.add(null, 'Contents', { pageNumber: p });
+      }
+      const ty = M + 40 + row * CONTENTS_LH;
+      const x = M + (e.level - 1) * 18;
+      pdf.setFont('helvetica', e.level === 1 ? 'bold' : e.level === 3 ? 'italic' : 'normal');
+      pdf.setFontSize(e.level === 1 ? 10.5 : 9.5);
+      ink();
+      const label = pdf.splitTextToSize(pdfSafe(e.text), W - M - 60 - x)[0] ?? '';
+      pdf.text(label, x, ty);
+      pdf.text(String(entryPages[i] ?? ''), W - M, ty, { align: 'right' });
+      pdf.setDrawColor(203, 213, 225);
+      pdf.setLineWidth(0.3);
+      pdf.line(x, ty + 3.5, W - M, ty + 3.5);
+      if (entryPages[i]) pdf.link?.(x, ty - 10, W - M - x, CONTENTS_LH, { pageNumber: entryPages[i]! });
+    });
   }
 
   function drawTable(t: Table) {
@@ -233,6 +366,7 @@ export async function reportPdf(doc: ReportDoc): Promise<Blob> {
 
   const n = page();
   for (let p = 1; p <= n; p++) {
+    if (sheetPages.has(p)) continue;
     pdf.setPage(p);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7);

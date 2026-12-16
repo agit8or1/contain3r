@@ -192,12 +192,13 @@ export function bomReport(input: BomInput, opts: BomOptions): ReportDoc {
         ]
       : []),
   ];
-  sections.push({ heading: 'Summary', paragraphs: summary });
-  sections.push({ heading: 'Bill of materials', table: bom });
+  sections.push({ key: 'summary', heading: 'Summary', paragraphs: summary });
+  sections.push({ key: 'bom', heading: 'Bill of materials', table: bom });
 
   if (opts.prices && opts.group !== 'none') {
     const groups = [...new Set(buyable.map((l) => l.group))];
     sections.push({
+      key: 'subtotals',
       heading: `Subtotals by ${groupLabel.toLowerCase()}`,
       table: {
         columns: [
@@ -224,6 +225,7 @@ export function bomReport(input: BomInput, opts: BomOptions): ReportDoc {
 
   if (opts.prices) {
     sections.push({
+      key: 'missing-prices',
       heading: 'Missing prices',
       paragraphs: unpriced.length
         ? ['These lines are not in the total. Approve a product with a current price, or record a quote.']
@@ -253,6 +255,7 @@ export function bomReport(input: BomInput, opts: BomOptions): ReportDoc {
   }
   if (gapItems.length)
     sections.push({
+      key: 'missing-quantities',
       heading: 'Missing quantities',
       paragraphs: [
         'Some takeoff lines of these items have no quantity; the quantities shown cover only the lines that could be measured.',
@@ -269,6 +272,7 @@ export function bomReport(input: BomInput, opts: BomOptions): ReportDoc {
     });
   if (eng.length)
     sections.push({
+      key: 'engineering',
       heading: 'Engineering-dependent items',
       paragraphs: ['Quantities are preliminary until an engineer specifies them; they are not matched to products.'],
       table: {
@@ -284,6 +288,7 @@ export function bomReport(input: BomInput, opts: BomOptions): ReportDoc {
   const d = input.delivered;
   if (opts.prices && d && d.orders.length)
     sections.push({
+      key: 'delivered',
       heading: d.pickup ? 'Supplier orders (pickup)' : 'Delivered cost by supplier',
       paragraphs: [
         d.totalCents === null
@@ -326,6 +331,7 @@ export function bomReport(input: BomInput, opts: BomOptions): ReportDoc {
     });
 
   sections.push({
+    key: 'method',
     heading: 'Method and assumptions',
     paragraphs: [
       'Quantities come from the takeoff of this design revision: geometry measured by the app, waste factors and rounding per assembly. "Quantity basis" gives the weakest basis among each item\'s lines (measured, derived, allowance, preliminary-engineering).',

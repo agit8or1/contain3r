@@ -118,6 +118,12 @@ is drawn with jsPDF in `apps/web/src/reportPdf.ts`.
   branches, a link per line (QR code in the PDF) and Purchased / Received boxes.
 - **Request for quotation per supplier**: the same lines with no price anywhere and blank
   columns for the supplier's price, availability and lead time.
+- **Complete project report** (`project.ts`): cover, contents, project summary, design checks,
+  cost summary, drawing sheets and the bill of materials parts above (the same `bomReport`
+  sections, so both reports agree), then method and limitations. Areas and lengths arrive
+  formatted from the editor (`apps/web/src/projectReport.ts`); the report computes nothing from
+  geometry. Plan sheets are the vector sheets of the drawing set (`planSheet`), drawn to scale on
+  their own paper size in the PDF and rasterised at 150 dpi for Word.
 
 Reports are downloaded files. The app sends nothing to suppliers and orders nothing.
 

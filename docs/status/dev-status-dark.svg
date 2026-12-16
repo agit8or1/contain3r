@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="716" viewBox="0 0 900 716" role="img" aria-labelledby="t d">
 <title id="t">Contain3r development status</title>
-<desc id="d">Development 53%, testing 50%, release readiness 45%. Core platform 94%, Backend and database 95%, 2D design 70%, 3D design 43%, Architectural components 57%, Structural design tools 40%, Interior design 25%, Electrical 0%, Plumbing 33%, HVAC 17%, Product catalog 75%, Product intelligence (optional AI) 25%, Supplier integrations 50%, Material takeoffs 67%, Cost estimation 19%, Procurement 43%, Construction scheduling 0%, Building code screening 8%, Reporting and exports 75%, Security 63%, Testing and quality assurance 81%, Installation and administration 40%, Data sources and product discovery 69%, Provider management 50%, Credential security 33%, Provider permissions 50%, API usage monitoring and spending limits 75%, Document generation 40%, PDF exports 50%, DOCX exports 100%, Excel exports 50%, Furniture and fixture library 25%, Real product 3D models 0%.</desc>
+<desc id="d">Development 53%, testing 50%, release readiness 45%. Core platform 94%, Backend and database 95%, 2D design 70%, 3D design 43%, Architectural components 57%, Structural design tools 40%, Interior design 25%, Electrical 0%, Plumbing 33%, HVAC 17%, Product catalog 75%, Product intelligence (optional AI) 25%, Supplier integrations 50%, Material takeoffs 67%, Cost estimation 19%, Procurement 43%, Construction scheduling 0%, Building code screening 8%, Reporting and exports 75%, Security 63%, Testing and quality assurance 81%, Installation and administration 40%, Data sources and product discovery 69%, Provider management 50%, Credential security 33%, Provider permissions 50%, API usage monitoring and spending limits 75%, Document generation 60%, PDF exports 50%, DOCX exports 100%, Excel exports 50%, Furniture and fixture library 25%, Real product 3D models 0%.</desc>
 <rect x="0.5" y="0.5" width="899" height="715" rx="12" fill="#0d1117" stroke="#30363d"/>
 <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
 <text x="28" y="38" font-size="18" font-weight="700" fill="#e6edf3">Development status</text>
@@ -8,7 +8,7 @@
 <rect x="28" y="54" width="273.3333333333333" height="74" rx="10" fill="#161b22" stroke="#30363d"/>
 <text x="44" y="78" font-size="12" fill="#9da7b3">Development</text>
 <text x="44" y="108" font-size="28" font-weight="700" fill="#58a6ff">53%</text>
-<text x="285.3333333333333" y="108" font-size="11" fill="#9da7b3" text-anchor="end">88 met · 42 partial · 77 open</text>
+<text x="285.3333333333333" y="108" font-size="11" fill="#9da7b3" text-anchor="end">89 met · 42 partial · 76 open</text>
 <rect x="44" y="116" width="241.33333333333331" height="5" rx="2.5" fill="#21262d"/>
 <rect x="44" y="116" width="127.90666666666667" height="5" rx="2.5" fill="#58a6ff"/>
 <rect x="313.3333333333333" y="54" width="273.3333333333333" height="74" rx="10" fill="#161b22" stroke="#30363d"/>
@@ -156,9 +156,9 @@
 <text x="872" y="433" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">75%</text>
 <text x="462" y="463" font-size="12.5" fill="#e6edf3">Document generation</text>
 <rect x="662" y="453" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="453" width="65.6" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="462" width="65.6" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="463" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">40%</text>
+<rect x="662" y="453" width="98.4" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="462" width="98.4" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="463" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">60%</text>
 <text x="462" y="493" font-size="12.5" fill="#e6edf3">PDF exports</text>
 <rect x="662" y="483" width="164" height="12" rx="6" fill="#21262d"/>
 <rect x="662" y="483" width="82" height="12" rx="6" fill="#58a6ff"/>

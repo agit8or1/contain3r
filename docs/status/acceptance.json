@@ -1879,7 +1879,7 @@
           "text": "Reports and Documentation workspace with report builder, templates, preview and revision history from consistent snapshots",
           "source": "Docs/interior/access directive 2026-12-14 §1, §7",
           "status": "partial",
-          "note": "Report builder in Quantities → Reports: grouping, detailed columns, with or without prices; one snapshot (takeoff of the current revision plus the last product check; a stale check is left out). Not yet: templates, section selection and order, preview, revision history.",
+          "note": "Report builder in Quantities → Reports: complete project report with section selection, bill of materials, shopping lists and RFQs; grouping, detailed columns, with or without prices; one snapshot (takeoff of the current revision plus the last product check; a stale check is left out). Not yet: templates, section order, preview, revision history.",
           "evidence": [
             "apps/web/src/ui/Reports.tsx",
             "tests/e2e/server.spec.ts"
@@ -1889,7 +1889,15 @@
           "id": "doc-2",
           "text": "Complete project report (cover, contents with bookmarks, summary, drawings with title blocks and sheet sizes)",
           "source": "Docs/interior/access directive 2026-12-14 §2",
-          "status": "open"
+          "status": "met",
+          "note": "Complete project report (packages/reports/src/project.ts) as PDF, Word and Excel: cover page with the planning and screening notices; contents with page numbers and links (PDF) or a TOC field (Word); PDF bookmarks; project summary (levels, containers by type, areas, estimate status); design checks; cost summary; a vector plan sheet per level at its own paper size (ANSI B or A3) with title block and scale; 3D view; bill of materials with missing prices and quantities; method and limitations.",
+          "evidence": [
+            "packages/reports/src/project.ts",
+            "packages/reports/test/project.test.ts",
+            "apps/web/src/reportPdf.ts",
+            "apps/web/src/projectReport.ts",
+            "tests/e2e/server.spec.ts"
+          ]
         },
         {
           "id": "doc-3",

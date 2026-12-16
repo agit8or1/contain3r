@@ -458,6 +458,7 @@ test('products and prices: takeoff quantities matched to catalog products, appro
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click(id)]);
     return { name: dl.suggestedFilename(), bytes: readFileSync((await dl.path())!) };
   };
+  await page.selectOption('#report-kind', 'bom');
   const xlsx = await report('#btn-report-xlsx');
   expect(xlsx.name).toMatch(/-bom-r\d+\.xlsx$/);
   const sheets = unzipSync(new Uint8Array(xlsx.bytes));
@@ -496,6 +497,27 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   expect(rfqX).toContain('Please quote the items below for delivery. ');
   expect(rfqX).toContain('Your unit price');
   expect(rfqX).not.toMatch(/\$|<v>280<\/v>|<v>14<\/v>/);
+
+  // complete project report: cover, contents, a vector plan sheet per level at its paper size, the same priced line
+  await page.selectOption('#report-kind', 'project');
+  await expect(page.locator('#btn-report-csv')).toHaveCount(0);
+  const proj = await report('#btn-report-pdf');
+  expect(proj.name).toMatch(/-project-report-r\d+\.pdf$/);
+  const projPdf = proj.bytes.toString('latin1');
+  for (const t of ['/Title (Contents)', '/Title (Project summary)', '/Title (Design checks)', '/Title (Drawing sheets)', '/Title (Bill of materials)'])
+    expect(projPdf).toContain(t);
+  expect(projPdf).toMatch(/\/MediaBox \[0 0 1224\.?0* 792\.?0*\]/); // ANSI B plan sheet (11 × 17 in)
+  expect(projPdf).toMatch(/\/MediaBox \[0 0 792\.?0* 612\.?0*\]/); // Letter landscape text pages
+  const projDocx = unzipSync(new Uint8Array((await report('#btn-report-docx')).bytes));
+  const projXml = strFromU8(projDocx['word/document.xml']!);
+  for (const t of ['Project report', 'TOC \\o', 'Design checks', 'Drawing sheets', '$280.00', 'not a permit approval'])
+    expect(projXml).toContain(t);
+  expect(projDocx['word/media/figure1.png']!.subarray(1, 4)).toEqual(new Uint8Array([0x50, 0x4e, 0x47])); // PNG plan sheet
+  // sections can be left out
+  await page.uncheck('#report-part-drawings');
+  const noDrawings = strFromU8(unzipSync(new Uint8Array((await report('#btn-report-docx')).bytes))['word/document.xml']!);
+  expect(noDrawings).not.toContain('Drawing sheets');
+  await page.check('#report-part-drawings');
   await page.selectOption('#report-kind', 'bom');
   await expect(page.locator('#report-last')).toContainText('lines');
 

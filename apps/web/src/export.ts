@@ -96,7 +96,7 @@ export const safeFileName = (s: string) => s.replace(/[^\w.-]+/g, '-').replace(/
 
 const PT = 72 / 25.4;
 /** paper size in points, rounded to 0.001 pt (431.8 mm is exactly 1224 pt) */
-const pagePt = (s: Sheet) => [Math.round(s.widthMm * PT * 1000) / 1000, Math.round(s.heightMm * PT * 1000) / 1000];
+export const pagePt = (s: Sheet) => [Math.round(s.widthMm * PT * 1000) / 1000, Math.round(s.heightMm * PT * 1000) / 1000];
 const rgb = (hex: string): [number, number, number] => {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];

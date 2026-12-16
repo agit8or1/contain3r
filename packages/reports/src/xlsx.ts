@@ -107,8 +107,20 @@ export function toXlsx(doc: ReportDoc, at: Date = new Date()): Uint8Array {
     rows: [
       ...doc.meta,
       ...doc.sections
-        .filter((s) => !s.table && s.paragraphs?.length)
-        .map((s) => [s.heading, s.paragraphs!.join(' ')] as [string, string]),
+        .filter((s) => !s.table && (s.paragraphs?.length || s.figures?.length))
+        .map(
+          (s) =>
+            [
+              s.heading,
+              [
+                ...(s.paragraphs ?? []),
+                ...(s.figures?.length
+                  ? [`Drawings (in the PDF and Word versions): ${s.figures.map((f) => f.caption).join('; ')}.`]
+                  : []),
+              ].join(' '),
+            ] as [string, string],
+        ),
+      ...(doc.cover ? [['Notice', doc.cover.notice] as [string, string]] : []),
       ['Note', doc.footer],
     ],
   };
