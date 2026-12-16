@@ -557,6 +557,23 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   expect(await page.locator('#matching-table tbody tr').count()).toBe(rowsBefore);
   await page.unroute('**/api/matching');
 
+  // availability per line: the supplier reports 5 sheets for the 20 needed (15 short)
+  await call(page, 'POST', `offers/${offer.id}/prices`, {
+    basis: 'user',
+    packPriceCents: 1500,
+    observedAt: new Date(Date.now() - 60_000).toISOString(),
+    reference: 'Synthetic shelf tag, stock count',
+    availability: { status: 'limited', qty: 5 },
+  });
+  await page.click('#btn-matching-check-selected');
+  await expect(row.locator('[data-role=availability]')).toHaveAttribute('data-level', 'problem');
+  await expect(row.locator('[data-role=availability]')).toContainText('Limited stock: 5 available for 20 needed (15 short)');
+  await expect(page.locator('#matching-stock')).toContainText('0 available, 1 out of stock or short');
+  await expect(page.locator('#matching-summary')).toContainText('Approved products: $300.00'); // unchanged
+  await page.check('#matching-stock-only');
+  await expect(page.locator('#matching-table tbody tr')).toHaveCount(1);
+  await page.uncheck('#matching-stock-only');
+
   // labour, measurement and engineering items are listed only on request
   await expect(page.locator('#matching-table tr[data-status=not-matchable]')).toHaveCount(0);
   await page.check('#matching-show-all');

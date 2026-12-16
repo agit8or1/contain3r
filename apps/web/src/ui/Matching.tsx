@@ -102,6 +102,12 @@ function OptionText({ o, unit }: { o: Row; unit: string }) {
           <b>No price</b>
         )}
       </div>
+      {o.availability && (
+        <div className={`fine stock stock-${o.availability.level}`} data-role="availability" data-level={o.availability.level}>
+          {o.availability.level === 'problem' ? '⚠ ' : ''}
+          {o.availability.text}
+        </div>
+      )}
       {o.checks?.length > 0 && (
         <div className="fine" data-role="checks">
           {(o.checks as Row[])
@@ -129,6 +135,7 @@ export function MaterialMatchingSection() {
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [stockOnly, setStockOnly] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const reqs = s.doc.materialRequirements ?? {};
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -335,7 +342,11 @@ export function MaterialMatchingSection() {
     ? deliveredCost(res.results as MatchResult[], res.terms, res.taxRate, new Date(res.checkedAt), { pickup })
     : null;
   const results: Row[] = res?.results ?? [];
-  const shown = results.filter((r) => showAll || !['not-matchable', 'engineering'].includes(r.status));
+  const stockIssue = (r: Row) => ['problem', 'attention'].includes(r.approved?.availability?.level ?? '');
+  const shown = results.filter(
+    (r) => (showAll || !['not-matchable', 'engineering'].includes(r.status)) && (!stockOnly || stockIssue(r)),
+  );
+  const stock = sum?.availability as Record<'ok' | 'attention' | 'problem' | 'unknown', number> | undefined;
   const approvedCount = Object.keys(materials).length;
   return (
     <div className="section" id="matching">
@@ -420,6 +431,15 @@ export function MaterialMatchingSection() {
               {' '}
               Lower prices available for {sum.withLowerPrice} approved item{sum.withLowerPrice === 1 ? '' : 's'} (up to{' '}
               {money(sum.possibleSavingsCents)}), used only if you approve them.
+            </span>
+          )}
+          {stock && sum.approved > 0 && (
+            <span className="fine" id="matching-stock">
+              {' '}
+              Stock of the approved products, as last reported by the suppliers: {stock.ok} available
+              {stock.problem ? `, ${stock.problem} out of stock or short` : ''}
+              {stock.attention ? `, ${stock.attention} limited, special order or out of date` : ''}
+              {stock.unknown ? `, ${stock.unknown} not reported` : ''}.
             </span>
           )}
         </p>
@@ -638,6 +658,23 @@ export function MaterialMatchingSection() {
                             it)
                           </div>
                         )}
+                      {r.availableAlternative && (
+                        <div className="fine" data-role="available-alternative">
+                          In stock for the whole quantity: {r.availableAlternative.productName} from{' '}
+                          {r.availableAlternative.supplierName} (
+                          {r.availableAlternative.extendedCents === null
+                            ? 'No price'
+                            : money(r.availableAlternative.extendedCents)}
+                          ; not used unless you approve it){' '}
+                          <button
+                            className="btn small ghost"
+                            data-action="approve-available"
+                            onClick={() => approve(r.itemKey, r.availableAlternative)}
+                          >
+                            Approve this instead
+                          </button>
+                        </div>
+                      )}
                       <div className="row matching-actions">
                         {!cur && r.recommended && r.status !== 'approved-problem' && (
                           <button
@@ -722,6 +759,15 @@ export function MaterialMatchingSection() {
               id="matching-show-all"
             />{' '}
             Show labour, measurement and engineering items too
+          </label>{' '}
+          <label className="check fine">
+            <input
+              type="checkbox"
+              checked={stockOnly}
+              onChange={(e) => setStockOnly(e.target.checked)}
+              id="matching-stock-only"
+            />{' '}
+            Only approved products with a stock problem or warning
           </label>
         </>
       )}

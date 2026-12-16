@@ -225,6 +225,19 @@ describe('shopping lists', () => {
     expect(doc.sections[2]!.paragraphs![0]).toMatch(/Also quote these/);
   });
 
+  it('stock reports that need a look are listed per supplier, never in a request for quotation', () => {
+    const short = { status: 'in-stock', level: 'problem', covers: 'no', stale: false, qty: 12, text: 'In stock: 12 available for 20 needed (8 short) (reported 2026-12-16)' } as const;
+    const ok = { status: 'in-stock', level: 'ok', covers: 'yes', stale: false, qty: 50, text: 'In stock: 50 available for 40 needed (reported 2026-12-16)' } as const;
+    const m = [
+      res('drywall.gypsum-board', 'Gypsum board', 'approved', opt({ availability: short })),
+      res('framing.furring', 'Furring strips', 'approved', opt({ supplierId: 'sB', supplierName: 'Beta Lumber (test)', availability: ok }), 316, 'lf'),
+    ];
+    const doc = shoppingReport({ ...input, matches: m }, { kind: 'list', prices: true });
+    expect(doc.sections[0]!.paragraphs).toContain('Stock: Gypsum board: In stock: 12 available for 20 needed (8 short) (reported 2026-12-16).');
+    expect(JSON.stringify(doc.sections[1])).not.toMatch(/Stock:/);
+    expect(JSON.stringify(shoppingReport({ ...input, matches: m }, { kind: 'rfq', prices: false }))).not.toMatch(/Stock:|short/);
+  });
+
   it('nothing approved: says so', () => {
     const doc = shoppingReport(
       { ...input, matches: input.matches.filter((m) => !m.approved) },

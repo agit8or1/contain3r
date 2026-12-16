@@ -19,6 +19,7 @@ import type { CategoryPath } from './categories.js';
 import { selectPrice, type PriceObservation, type PriceSelectionOptions, type PriceSource } from './price.js';
 import type { Unit } from './units.js';
 import type { Check, Requirement } from './requirements.js';
+import { emptyAvailabilityCounts, lineAvailability, type AvailabilityCounts, type LineAvailability } from './availability.js';
 
 /** Why an item has no product category. */
 const LABOUR = 'Labour or work, not a product to buy.';
@@ -211,6 +212,8 @@ export interface MatchOption {
   price: { basis: string; text: string; source: PriceSource; sourceLabel: string; rank: number; stale: boolean; observationId: string; observedAt: string } | null;
   gaps: string[];
   steps: string[];
+  /** the supplier's latest stock report against the packs needed (absent in older snapshots) */
+  availability?: LineAvailability;
 }
 
 export type MatchStatus =
@@ -238,6 +241,9 @@ export interface MatchResult {
   /** up to `limit` options: eligible priced (cheapest first), eligible unpriced, ineligible */
   options: MatchOption[];
   candidates: number;
+  /** when the approved product is out of stock or short: the cheapest eligible priced option
+   * reported in stock for the whole quantity (a suggestion; never applied without approval) */
+  availableAlternative?: MatchOption;
 }
 
 export interface MatchSummary {
@@ -257,6 +263,8 @@ export interface MatchSummary {
   /** approved priced lines for which a cheaper eligible offer exists (not used unless approved) */
   withLowerPrice: number;
   possibleSavingsCents: number;
+  /** availability of the approved products (lines with an approved option) */
+  availability: AvailabilityCounts;
 }
 
 export interface MatchContext {
@@ -270,6 +278,8 @@ export interface MatchContext {
   approved?: Readonly<Record<string, ApprovedMatch>>;
   preferredSuppliers?: ReadonlySet<string>;
   limit?: number;
+  /** availability reports older than this many days are marked out of date (default 7) */
+  availabilityStaleDays?: number;
 }
 
 function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
@@ -308,6 +318,7 @@ function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
         : null,
     gaps: o.purchase.gaps.map((g) => g.message),
     steps: o.purchase.steps,
+    availability: lineAvailability(o.offer.id, ctx.prices, o.purchase.packs, ctx.now, ctx.availabilityStaleDays),
   };
 }
 
@@ -376,6 +387,10 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
         .map((c) => `${c.what} ${c.detail}`)
         .join('; ')}.`;
     else if (a.extendedCents === null) problem = a.gaps.join(' ') || 'No price.';
+    const alt =
+      a?.availability?.level === 'problem'
+        ? options.find((o) => o.offerId !== a.offerId && o.eligible && o.extendedCents !== null && o.availability?.level === 'ok' && o.availability.covers === 'yes')
+        : undefined;
     return {
       ...base,
       categories,
@@ -385,6 +400,7 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
       recommended,
       options: options.slice(0, limit),
       candidates: options.length,
+      ...(alt ? { availableAlternative: alt } : {}),
     };
   }
   if (!options.length)
@@ -426,6 +442,8 @@ export function summariseMatches(results: readonly MatchResult[]): MatchSummary 
   const sourceMix: Partial<Record<PriceSource, number>> = {};
   for (const r of pricedRows) if (r.approved?.price) sourceMix[r.approved.price.source] = (sourceMix[r.approved.price.source] ?? 0) + 1;
   const savings = results.map(possibleSavingCents);
+  const availability = emptyAvailabilityCounts();
+  for (const r of approvedRows) if (r.approved) availability[r.approved.availability?.level ?? 'unknown']++;
   return {
     items: results.length,
     approved: approvedRows.length,
@@ -438,6 +456,7 @@ export function summariseMatches(results: readonly MatchResult[]): MatchSummary 
     sourceMix,
     withLowerPrice: savings.filter((x) => x > 0).length,
     possibleSavingsCents: savings.reduce((a, b) => a + b, 0),
+    availability,
   };
 }
 

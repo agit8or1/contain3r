@@ -120,6 +120,20 @@ with the reason. The browser polls `POST /api/matching/sync-status` for up to tw
 checks the prices; a sync still running is reported as such and its prices appear in a later
 check. Syncs obey the same terms, credentials and free-data-only rules as *Sync now*.
 
+**Availability per line (2026-12-16).** Each product option carries the supplier's latest stock
+report for its offer (`lineAvailability`, `packages/catalog/src/availability.ts`): the newest
+`availability` of any of the offer's price observations, whatever the basis, except
+allowances and reports dated in the future. The reported quantity is in the offer's sell unit
+and is compared with the packs the line needs. Levels: *ok* (in stock, enough or no quantity
+given), *attention* (limited, special order, or a report older than 7 days or carried by an
+expired observation), *problem* (out of stock, or fewer packs than needed, with the shortfall)
+and *unknown* (no report, or a reported "unknown"). The summary counts the levels of the
+approved products, and a filter lists only the approved products with a problem or warning.
+When an approved product is out of stock or short, the cheapest eligible priced option that is
+reported in stock for the whole quantity is pointed at; it is approved only by the user.
+Availability never changes a price, a total, a recommendation or an approval. Shopping lists
+repeat the problem and attention reports per supplier; requests for quotation do not.
+
 ### 2.3 Reports from the estimate (as built, 2026-12-16)
 
 Quantities → Reports builds every report from one snapshot: the takeoff of the current design

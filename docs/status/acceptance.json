@@ -1715,13 +1715,14 @@
           "source": "Data sources directive 2026-12-14 §12",
           "status": "partial",
           "evidence": [
+            "packages/catalog/test/availability.test.ts",
             "packages/catalog/test/estimate-compare.test.ts",
             "packages/editor-core/test/materials.test.ts",
             "tests/unit/matching-store.test.ts",
             "apps/api/test/matching.test.ts",
             "tests/e2e/server.spec.ts"
           ],
-          "note": "Check prices for all takeoff items in batches with progress and cancel (a cancelled or failed check changes nothing); check selected items only, merged into the last full check while the other quantities are unchanged (approvals and requirement edits re-check just their item); administrators can sync the selected items' providers first from the same control (enabled integrations with an automatic sync are queued once, the check waits up to two minutes, every skipped provider is listed with the reason); freeze the estimate in the design; compare with it (up, down, unchanged, other product or quantity, missing, new, removed, total change); lower prices available. Not yet: availability shown per line after a sync, delivered-cost comparison with the frozen estimate."
+          "note": "Check prices for all takeoff items in batches with progress and cancel (a cancelled or failed check changes nothing); check selected items only, merged into the last full check while the other quantities are unchanged (approvals and requirement edits re-check just their item); administrators can sync the selected items' providers first from the same control (enabled integrations with an automatic sync are queued once, the check waits up to two minutes, every skipped provider is listed with the reason); freeze the estimate in the design; compare with it (up, down, unchanged, other product or quantity, missing, new, removed, total change); lower prices available; availability per line from the latest stock report of each offer (in stock, limited, out of stock, special order, lead time, packs available against packs needed, out of date after 7 days), counted for the approved products, filterable, with an in-stock alternative pointed at (never applied without approval) and stock notes in the shopping lists. Not yet: delivered-cost comparison with the frozen estimate."
         },
         {
           "id": "ds-13",

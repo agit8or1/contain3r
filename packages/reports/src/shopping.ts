@@ -135,6 +135,9 @@ export function shoppingReport(input: ShoppingInput, opts: ShoppingOptions): Rep
       paras.push(
         `Check before buying: ${problems.map((r) => `${r.label}: ${r.approvedProblem ?? 'approved product has a problem'}`).join(' ')}`,
       );
+    // the supplier's last stock report, where it needs a look (never in a request for quotation)
+    const stock = rfq ? [] : rows.filter((r) => r.approved?.availability && ['problem', 'attention'].includes(r.approved.availability.level));
+    if (stock.length) paras.push(`Stock: ${stock.map((r) => `${r.label}: ${r.approved!.availability!.text}.`).join(' ')}`);
     const table = {
       columns: cols,
       rows: rows.map((r): Cell[] => {

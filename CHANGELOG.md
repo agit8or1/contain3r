@@ -2,9 +2,19 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–24)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
 
 ### Added
+- **Availability per line** (Quantities → Products and prices): every product option shows the
+  supplier's latest stock report for it (in stock, limited, out of stock, special order, lead
+  time) with the packs available against the packs needed and the shortfall, and marks reports
+  older than 7 days as possibly out of date. The summary counts the approved products that are
+  available, short or out of stock, limited or special order, and not reported; a filter shows
+  only the approved products with a stock problem or warning. When an approved product is out
+  of stock or short, an option reported in stock for the whole quantity is offered with
+  *Approve this instead* (never applied on its own). Availability changes no price, total or
+  approval. Shopping lists note stock problems per supplier. Reports come from synced, imported
+  or entered price observations; nothing is assumed when none is recorded.
 - **Check prices for selected items only** (Quantities → Products and prices): tick items and
   choose *Check selected*; only those items are re-matched and merged into the last full check,
   the other rows keep their earlier prices (re-checked rows say when), and the summary and

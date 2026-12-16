@@ -227,6 +227,37 @@ d('material matching', () => {
     expect(logged).toBe(1);
   });
 
+  it('availability per line: the latest stock report against the packs; an in-stock alternative is pointed at', async () => {
+    const at = new Date(Date.now() - 3_600_000).toISOString(); // an hour ago: current
+    await m.req('POST', `/api/offers/${offers.A}/prices`, {
+      basis: 'user',
+      packPriceCents: 1500,
+      observedAt: at,
+      reference: 'Synthetic shelf tag A, out of stock',
+      availability: { status: 'out-of-stock' },
+    });
+    await m.req('POST', `/api/offers/${offers.B}/prices`, {
+      basis: 'user',
+      packPriceCents: 1400,
+      observedAt: at,
+      reference: 'Synthetic shelf tag B, 100 on hand',
+      availability: { status: 'in-stock', qty: 100 },
+    });
+    const approved = { 'drywall.gypsum-board': { productId: pid, offerId: offers.A } };
+    const r = (await m.req('POST', '/api/matching', { items, approved })).json();
+    const dw = r.results[0];
+    // still approved and priced as approved (47 × $15.00); availability changes nothing but the notice
+    expect(dw).toMatchObject({ status: 'approved', approved: { offerId: offers.A, extendedCents: 70500, availability: { status: 'out-of-stock', level: 'problem' } } });
+    expect(dw.availableAlternative).toMatchObject({
+      offerId: offers.B,
+      supplierName: 'Synthetic Supply B (test)',
+      availability: { level: 'ok', covers: 'yes', qty: 100 },
+    });
+    expect(dw.availableAlternative.availability.text).toMatch(/^In stock: 100 available for 47 needed \(reported /);
+    expect(r.summary.availability).toEqual({ ok: 0, attention: 0, problem: 1, unknown: 0 });
+    expect(r.summary.approvedTotalCents).toBe(70500);
+  });
+
   it('validates input and requires sign-in', async () => {
     expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], unit: 'furlong' }] })).statusCode).toBe(400);
     expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], quantity: -1 }] })).statusCode).toBe(400);

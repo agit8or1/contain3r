@@ -219,6 +219,7 @@ export const matchingRoutes: RouteDef<any, any>[] = [
           approved: named(r.approved),
           recommended: named(r.recommended),
           options: r.options.map(named),
+          ...(r.availableAlternative ? { availableAlternative: named(r.availableAlternative) } : {}),
         })),
       };
     },

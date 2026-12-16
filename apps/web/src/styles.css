@@ -999,6 +999,12 @@ h3.sub {
 .chip.open {
   color: var(--muted);
 }
+.stock-problem {
+  color: var(--bad);
+}
+.stock-attention {
+  color: var(--warn);
+}
 .change h3 {
   margin: 12px 0 4px;
   font-size: 14px;
