@@ -192,6 +192,41 @@ d('material matching', () => {
     expect(r.contacts.find((c: { supplierId: string }) => c.supplierId === sids.B)).toEqual({ supplierId: sids.B, locations: [] });
   });
 
+  it('syncs the providers of checked items: enabled syncing integrations are queued once, others listed with the reason', async () => {
+    const add = async (sid: string, adapter: string, enable: boolean) => {
+      const id = (await a.req('POST', `/api/suppliers/${sid}/integrations`, { adapter })).json().id;
+      if (enable)
+        expect(
+          (await a.req('PATCH', `/api/integrations/${id}`, { enabled: true, acceptTerms: { version: 'synthetic terms (test)', permittedUses: ['estimating'] } })).statusCode,
+        ).toBe(204);
+      return id as string;
+    };
+    const es = await add(sids.A!, 'energystar', true);
+    const manual = await add(sids.B!, 'manual', true);
+    const off = await add(sids.B!, 'energystar', false);
+    const other = (await a.req('POST', '/api/suppliers', { name: 'Synthetic Supply C (test)', kind: 'distributor' })).json().id;
+    expect((await m.req('POST', '/api/matching/sync', { supplierIds: [sids.A] })).statusCode).toBe(403);
+    expect((await a.req('POST', '/api/matching/sync', { supplierIds: [] })).statusCode).toBe(400);
+    const r = (await a.req('POST', '/api/matching/sync', { supplierIds: [sids.A, sids.B, other, sids.A] })).json();
+    expect(r.queued).toEqual([expect.objectContaining({ integrationId: es, supplierId: sids.A, alreadyQueued: false, jobId: expect.any(Number) })]);
+    expect(r.skipped.map((x: { integrationId: string }) => x.integrationId).sort()).toEqual([manual, off].sort());
+    expect(r.skipped.find((x: { integrationId: string }) => x.integrationId === off).reason).toMatch(/disabled/);
+    expect(r.skipped.find((x: { integrationId: string }) => x.integrationId === manual).reason).toMatch(/no automatic sync/);
+    expect(r.withoutIntegration).toEqual([other]);
+    // asking again while it is pending returns the same job, not a second one
+    const again = (await a.req('POST', '/api/matching/sync', { supplierIds: [sids.A] })).json();
+    expect(again.queued).toEqual([expect.objectContaining({ jobId: r.queued[0].jobId, alreadyQueued: true })]);
+    const jobId = r.queued[0].jobId;
+    expect((await a.req('POST', '/api/matching/sync-status', { jobIds: [jobId] })).json()).toEqual([expect.objectContaining({ id: jobId, status: 'queued' })]);
+    await env.db.query("UPDATE job SET status = 'done', result = $2 WHERE id = $1", [jobId, JSON.stringify({ status: 'ok', productsSeen: 3 })]);
+    expect((await a.req('POST', '/api/matching/sync-status', { jobIds: [jobId] })).json()).toEqual([
+      { id: jobId, status: 'done', last_error: null, result: { status: 'ok', productsSeen: 3 } },
+    ]);
+    expect((await m.req('POST', '/api/matching/sync-status', { jobIds: [jobId] })).statusCode).toBe(403);
+    const logged = (await env.db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'integration.sync-requested' AND subject = $1", [`integration:${es}`])).rows[0].n;
+    expect(logged).toBe(1);
+  });
+
   it('validates input and requires sign-in', async () => {
     expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], unit: 'furlong' }] })).statusCode).toBe(400);
     expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], quantity: -1 }] })).statusCode).toBe(400);

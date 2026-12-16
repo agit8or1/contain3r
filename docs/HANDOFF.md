@@ -26,6 +26,8 @@ Keep this current at each milestone. Read it first in a new session.
 - Product requirements per takeoff item (`Design.materialRequirements`), checked in matching.
 - Reports: bill of materials as PDF, DOCX, XLSX and CSV (`packages/reports`, Quantities → Reports).
 - Shopping lists (QR codes, tick boxes) and requests for quotation per supplier.
+- Price checks for selected items (merged into the last full check) and provider syncs of
+  those items' suppliers from the same control (`POST /api/matching/sync`, MATERIAL-ESTIMATING.md §2.2).
 - Complete project report: cover, contents, summary, design checks, costs, vector plan sheets
   per level and 3D view, bill of materials (`project.ts`, `apps/web/src/projectReport.ts`).
 - DS1 data sources (0.10.0-dev): Data Sources & Integrations workspace, 28 researched providers
@@ -42,8 +44,7 @@ Keep this current at each milestone. Read it first in a new session.
 ## Next, in order
 
 1. Data sources, continued: layout-aware sheet-size optimisation (needs wall and ceiling
-   dimensions per surface, not just areas); price checks for selected items only and provider syncs from the same
-   control; DOE CCMS CSV import, more ENERGY STAR datasets, barcode lookup; local supplier
+   dimensions per surface, not just areas); availability per line after a sync; DOE CCMS CSV import, more ENERGY STAR datasets, barcode lookup; local supplier
    details (contacts, service area, discounts, accounts) and saved import mappings; personal
    (bring-your-own-key) integrations; per-user limits.
 2. Documents, continued (the BOM report and the DOCX/XLSX/CSV/PDF writers exist in

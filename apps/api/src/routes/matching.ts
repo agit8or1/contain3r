@@ -23,7 +23,10 @@ import {
 } from '@contain3r/catalog';
 import { z } from 'zod';
 import { all, one } from '../db.js';
-import { USER, type RouteDef } from '../http.js';
+import { ADMIN, USER, type RouteDef } from '../http.js';
+import { audit } from '../audit.js';
+import { enqueue } from '../jobs.js';
+import { adapterByKey } from '../suppliers/registry.js';
 import { getDsSettings } from '../suppliers/metering.js';
 import { priceSelectionOptions, supplierTerms, toObservation, toOffer } from './suppliers.js';
 
@@ -219,6 +222,63 @@ export const matchingRoutes: RouteDef<any, any>[] = [
         })),
       };
     },
+  },
+  {
+    method: 'POST',
+    url: '/api/matching/sync',
+    access: ADMIN,
+    summary:
+      'Queue a sync of the enabled integrations of the given suppliers (those offering the checked items); integrations that cannot sync are listed with the reason, nothing else is changed',
+    body: z.object({ supplierIds: z.array(z.string().min(1).max(64)).min(1).max(100) }),
+    handler: async (ctx) => {
+      const ids = [...new Set(ctx.body.supplierIds as string[])];
+      const rows = await all<{ id: string; supplier_id: string; supplier_name: string; adapter: string; enabled: boolean }>(
+        ctx.deps.db,
+        `SELECT i.id, i.supplier_id, s.name AS supplier_name, i.adapter, i.enabled
+           FROM integration i JOIN supplier s ON s.id = i.supplier_id
+          WHERE i.supplier_id = ANY($1) ORDER BY s.name, i.id`,
+        [ids],
+      );
+      type Base = { integrationId: string; supplierId: string; supplierName: string; adapter: string };
+      const queued: (Base & { jobId: number; alreadyQueued: boolean })[] = [];
+      const skipped: (Base & { reason: string })[] = [];
+      for (const r of rows) {
+        const a = adapterByKey(r.adapter);
+        const base: Base = { integrationId: r.id, supplierId: r.supplier_id, supplierName: r.supplier_name, adapter: a?.name ?? r.adapter };
+        if (!r.enabled) skipped.push({ ...base, reason: 'The integration is disabled.' });
+        else if (!a?.sync) skipped.push({ ...base, reason: 'This adapter has no automatic sync; use its import or entry screen.' });
+        else {
+          const key = `sync:${r.id}`;
+          const jobId = await enqueue(ctx.deps.db, 'supplier-sync', { integrationId: r.id }, { uniqueKey: key, createdBy: ctx.user.id, maxAttempts: 1 });
+          const pending =
+            jobId ??
+            (await one<{ id: number }>(ctx.deps.db, "SELECT id FROM job WHERE unique_key = $1 AND status IN ('queued','running') ORDER BY id DESC LIMIT 1", [key]))?.id;
+          if (pending === undefined) skipped.push({ ...base, reason: 'Could not be queued; try again.' });
+          else {
+            queued.push({ ...base, jobId: Number(pending), alreadyQueued: jobId === null });
+            if (jobId !== null)
+              await audit(ctx.deps.db, { userId: ctx.user.id, ip: ctx.ip, action: 'integration.sync-requested', subject: `integration:${r.id}`, detail: { from: 'matching' } });
+          }
+        }
+      }
+      const covered = new Set(rows.map((r) => r.supplier_id));
+      return { queued, skipped, withoutIntegration: ids.filter((id) => !covered.has(id)) };
+    },
+  },
+  {
+    method: 'POST',
+    url: '/api/matching/sync-status',
+    access: ADMIN,
+    summary: 'Status and outcome of supplier sync jobs queued from Products and prices',
+    body: z.object({ jobIds: z.array(z.number().int().positive()).min(1).max(100) }),
+    handler: async ({ deps, body: b }) =>
+      (
+        await all<{ id: string | number; status: string; last_error: string | null; result: unknown }>(
+          deps.db,
+          "SELECT id, status, last_error, result FROM job WHERE kind = 'supplier-sync' AND id = ANY($1) ORDER BY id",
+          [b.jobIds],
+        )
+      ).map((j) => ({ ...j, id: Number(j.id) })),
   },
 ];
 

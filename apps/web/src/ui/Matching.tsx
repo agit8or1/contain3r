@@ -4,7 +4,7 @@
  * approves a product (an undoable edit saved in the design). Only approved products are priced
  * in the total; suggestions are never counted, and a missing price is "No price", never zero.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   approveMaterial,
   clearFrozenEstimate,
@@ -27,7 +27,7 @@ import {
 import { money } from '../server';
 import { fmtQty } from './Takeoff';
 import { useApi } from './Server';
-import { setMatching, useMatching, type MatchingSnapshot } from '../matchingStore';
+import { mergeable, mergeMatching, setMatching, suppliersOf, useMatching, type MatchingSnapshot } from '../matchingStore';
 import type { SupplierContact } from '@contain3r/reports';
 import { useEditor, useStore, useUi } from './hooks';
 
@@ -35,6 +35,9 @@ import { useEditor, useStore, useUi } from './hooks';
 type Row = Record<string, any>;
 
 const BATCH = 40;
+/** how long a check waits for provider syncs it queued before checking prices anyway */
+const SYNC_WAIT_MS = 120_000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const CHANGE: Record<string, string> = {
   up: 'price up',
@@ -128,23 +131,43 @@ export function MaterialMatchingSection() {
   const [showAll, setShowAll] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const reqs = s.doc.materialRequirements ?? {};
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [syncFirst, setSyncFirst] = useState(false);
+  const [admin, setAdmin] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!api) return;
+    let live = true;
+    void api.me().then((me) => live && setAdmin(me?.user.role === 'admin'));
+    return () => {
+      live = false;
+    };
+  }, [api]);
 
   const t = derived.takeoff2;
-  /** Check every item in batches (progress and cancel); a cancelled or failed check keeps the previous results. */
-  const run = async (approved = materials) => {
+  const checkable = t.items
+    .filter((i) => i.withWaste > 0)
+    .map((i) => ({ itemKey: i.itemKey, label: i.label, unit: i.unit, quantity: i.withWaste, confidence: i.confidence }));
+  /** a partial check is merged only into a check whose other quantities are still those of the takeoff */
+  const current = mergeable(res as MatchingSnapshot | null, checkable);
+  /**
+   * Check items in batches (progress and cancel); a cancelled or failed check keeps the previous
+   * results. With `only`, just those items are checked and merged into the last full check.
+   */
+  const run = async (approved = materials, only?: readonly string[], keepNote = false) => {
     if (!api) return;
+    const partial = only !== undefined && current;
+    const want = partial ? new Set(only) : null;
     setBusy(true);
     setErr(null);
     setInfo(null);
+    if (!keepNote) setSyncNote(null);
     cancelled.current = false;
-    const items = t.items
-      .filter((i) => i.withWaste > 0)
+    const items = checkable
+      .filter((i) => !want || want.has(i.itemKey))
       .map((i) => ({
-        itemKey: i.itemKey,
+        ...i,
         label: i.label.slice(0, 300),
-        unit: i.unit,
-        quantity: i.withWaste,
-        confidence: i.confidence,
         ...(ed.store.doc.materialRequirements?.[i.itemKey]
           ? { requirement: ed.store.doc.materialRequirements[i.itemKey] }
           : {}),
@@ -188,9 +211,17 @@ export function MaterialMatchingSection() {
       return setErr(
         `${failed} of ${items.length} items could not be checked (${lastError}). The previous results are kept.`,
       );
+    const checkedAt = new Date().toISOString();
+    if (partial && res) {
+      setRes(mergeMatching(res as MatchingSnapshot, { checkedAt, designRevision: t.designRevision, results, terms, contacts: [...contacts.values()], taxRate }));
+      return setInfo(
+        `Checked ${items.length} item${items.length === 1 ? '' : 's'} again${zip !== (res.zip ?? '') ? ` (ZIP ${zip || 'any'}; the other rows keep ZIP ${res.zip ?? 'any'})` : ''}. The other rows are from the check of ${new Date(res.checkedAt).toLocaleString()}.`,
+      );
+    }
+    setSelected(new Set());
     setRes({
       zip: zip || null,
-      checkedAt: new Date().toISOString(),
+      checkedAt,
       designRevision: t.designRevision,
       pickup,
       results,
@@ -200,10 +231,72 @@ export function MaterialMatchingSection() {
       summary: summariseMatches(results as MatchResult[]),
     });
   };
-  const current = (): FrozenEstimate | null =>
+  /**
+   * Re-checks the selected items; first, if asked (administrators), queues a sync of every
+   * enabled integration of the suppliers offering them and waits for it (cancel stops waiting).
+   */
+  const checkSelected = async () => {
+    if (!api || !res || !selected.size) return;
+    const keys = [...selected];
+    setSyncNote(null);
+    if (syncFirst && admin) {
+      const sids = suppliersOf(res as MatchingSnapshot, keys);
+      if (!sids.length) setSyncNote('No supplier offers the selected items yet, so there is no provider to sync.');
+      else {
+        setBusy(true);
+        setErr(null);
+        setInfo('Queuing provider syncs…');
+        cancelled.current = false;
+        const q = await api.req<Row>('POST', 'matching/sync', { supplierIds: sids.slice(0, 100) });
+        if (!q.ok) {
+          setBusy(false);
+          setInfo(null);
+          return setErr(`Provider syncs could not be queued (${q.error ?? 'error'}). Nothing was checked.`);
+        }
+        const queued = q.data.queued as Row[];
+        const parts: string[] = [];
+        const jobIds = queued.map((j) => j.jobId as number);
+        const done = new Map<number, Row>();
+        const until = Date.now() + SYNC_WAIT_MS;
+        while (jobIds.length && done.size < jobIds.length && Date.now() < until && !cancelled.current) {
+          setInfo(`Syncing ${jobIds.length - done.size} of ${jobIds.length} provider${jobIds.length === 1 ? '' : 's'}…`);
+          await sleep(1500);
+          const st = await api.req<Row[]>('POST', 'matching/sync-status', { jobIds });
+          if (st.ok) for (const j of st.data) if (j.status === 'done' || j.status === 'failed') done.set(j.id, j);
+        }
+        for (const j of queued) {
+          const r = done.get(j.jobId);
+          parts.push(
+            `${j.supplierName} (${j.adapter}): ${
+              !r
+                ? 'still running; prices from it appear in a later check'
+                : r.status === 'failed'
+                  ? `failed — ${r.last_error ?? 'see Synchronization history'}`
+                  : `${r.result?.status ?? 'done'}${r.result?.productsSeen ? `, ${r.result.productsSeen} products seen` : ''}${r.result?.message ? ` — ${r.result.message}` : ''}`
+            }`,
+          );
+        }
+        for (const x of q.data.skipped as Row[]) parts.push(`${x.supplierName} (${x.adapter}): not synced — ${x.reason}`);
+        const none = (q.data.withoutIntegration as string[]).length;
+        if (none) parts.push(`${none} supplier${none === 1 ? ' has' : 's have'} no integration (prices come from files, quotes or entries)`);
+        setSyncNote(parts.join('\n'));
+        setBusy(false);
+        if (cancelled.current) return setInfo('Stopped waiting for provider syncs; nothing was checked. Syncs already queued still run.');
+      }
+    }
+    await run(materials, keys, true);
+  };
+  const toggle = (k: string, on: boolean) =>
+    setSelected((prev) => {
+      const n = new Set(prev);
+      if (on) n.add(k);
+      else n.delete(k);
+      return n;
+    });
+  const snapshotEstimate = (): FrozenEstimate | null =>
     res ? freezeEstimate(res.results as never, new Date(res.checkedAt), res.zip ?? undefined) : null;
   const freeze = () => {
-    const est = current();
+    const est = snapshotEstimate();
     if (!est || !Object.keys(est.lines).length)
       return setErr('Approve at least one product before freezing the estimate.');
     const r = ed.run(setFrozenEstimate(est));
@@ -213,7 +306,7 @@ export function MaterialMatchingSection() {
     );
   };
   const frozen = s.doc.frozenEstimate ?? null;
-  const cmp: EstimateComparison | null = frozen && res ? compareWithFrozen(frozen as FrozenEstimate, current()!) : null;
+  const cmp: EstimateComparison | null = frozen && res ? compareWithFrozen(frozen as FrozenEstimate, snapshotEstimate()!) : null;
   const changeOf = new Map(cmp?.lines.map((l) => [l.itemKey, l]) ?? []);
   const approve = (itemKey: string, o: Row) => {
     const r = ed.run(
@@ -227,14 +320,14 @@ export function MaterialMatchingSection() {
       }),
     );
     if (!r.ok) return setErr(r.error ?? 'Could not approve.');
-    void run({ ...materials, [itemKey]: { productId: o.productId, offerId: o.offerId } as never });
+    void run({ ...materials, [itemKey]: { productId: o.productId, offerId: o.offerId } as never }, [itemKey]);
   };
   const unapprove = (itemKey: string) => {
     const r = ed.run(clearMaterial(itemKey));
     if (!r.ok) return setErr(r.error ?? 'Could not remove the approval.');
     const rest = { ...materials };
     delete rest[itemKey];
-    void run(rest);
+    void run(rest, [itemKey]);
   };
 
   const sum = res?.summary;
@@ -410,9 +503,62 @@ export function MaterialMatchingSection() {
       )}
       {res && (
         <>
+          <div className="row" id="matching-selection">
+            <button
+              className="btn small"
+              id="btn-matching-check-selected"
+              disabled={busy || !selected.size || !current || (zip.length > 0 && zip.length !== 5)}
+              title={current ? undefined : 'Quantities changed since the last check: check all items first.'}
+              onClick={() => void checkSelected()}
+            >
+              Check selected{selected.size ? ` (${selected.size})` : ''}
+            </button>
+            {admin && (
+              <label className="check fine">
+                <input
+                  type="checkbox"
+                  id="matching-sync-first"
+                  checked={syncFirst}
+                  onChange={(e) => setSyncFirst(e.target.checked)}
+                />{' '}
+                Sync their providers first
+              </label>
+            )}
+            {selected.size > 0 && (
+              <button className="btn small ghost" id="btn-matching-select-none" onClick={() => setSelected(new Set())}>
+                Clear selection
+              </button>
+            )}
+            <span className="fine">
+              {current
+                ? 'Tick items to check their prices again without checking everything.'
+                : 'Quantities changed since the last check: check all items first.'}
+            </span>
+          </div>
+          {syncNote && (
+            <div className="note" id="matching-sync-note">
+              <b>Provider sync</b>
+              <ul className="fine">
+                {syncNote.split('\n').map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <table className="qty" id="matching-table">
             <thead>
               <tr>
+                <th>
+                  <input
+                    type="checkbox"
+                    id="matching-select-all"
+                    aria-label="Select all shown items"
+                    checked={shown.length > 0 && shown.every((r) => selected.has(r.itemKey))}
+                    onChange={(e) =>
+                      setSelected(e.target.checked ? new Set([...selected, ...shown.map((r) => r.itemKey as string)]) : new Set())
+                    }
+                  />
+                </th>
                 <th>Item</th>
                 <th className="n">Qty</th>
                 <th>Product</th>
@@ -427,7 +573,21 @@ export function MaterialMatchingSection() {
                 return (
                   <tr key={r.itemKey} data-item={r.itemKey} data-status={r.status}>
                     <td>
+                      <input
+                        type="checkbox"
+                        data-action="select"
+                        aria-label={`Select ${r.label}`}
+                        checked={selected.has(r.itemKey)}
+                        onChange={(e) => toggle(r.itemKey, e.target.checked)}
+                      />
+                    </td>
+                    <td>
                       {r.label}
+                      {r.checkedAt && (
+                        <div className="fine" data-role="checked-at">
+                          checked again {new Date(r.checkedAt).toLocaleTimeString()}
+                        </div>
+                      )}
                       {reqs[r.itemKey] && (
                         <div className="fine" data-role="requirement">
                           Must meet: {requirementText(reqs[r.itemKey]!)}
@@ -537,13 +697,13 @@ export function MaterialMatchingSection() {
                           onRemove={() => {
                             ed.run(setMaterialRequirement(r.itemKey, null));
                             setEditing(null);
-                            void run(ed.store.doc.materials ?? {});
+                            void run(ed.store.doc.materials ?? {}, [r.itemKey]);
                           }}
                           onSave={(req) => {
                             const x = ed.run(setMaterialRequirement(r.itemKey, req));
                             if (!x.ok) return x.error ?? 'Not saved.';
                             setEditing(null);
-                            void run(ed.store.doc.materials ?? {});
+                            void run(ed.store.doc.materials ?? {}, [r.itemKey]);
                             return null;
                           }}
                         />

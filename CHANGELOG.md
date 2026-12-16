@@ -2,9 +2,18 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–23)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–24)
 
 ### Added
+- **Check prices for selected items only** (Quantities → Products and prices): tick items and
+  choose *Check selected*; only those items are re-matched and merged into the last full check,
+  the other rows keep their earlier prices (re-checked rows say when), and the summary and
+  delivered cost are recomputed. Allowed only while the other quantities are unchanged.
+  Approving, removing an approval and editing requirements now re-check just that item instead
+  of the whole takeoff. Administrators can *Sync their providers first*: the enabled
+  integrations of the suppliers offering the selected items are queued
+  (`POST /api/matching/sync`, status from `POST /api/matching/sync-status`), the check waits up
+  to two minutes, and every provider that was not synced is listed with the reason.
 - **Complete project report** (Quantities → Reports, now the default report) as PDF, Word and
   Excel from one snapshot: a cover page with the planning notice and the statement that the
   automated design checks are not a code review or permit approval; contents (PDF: page numbers

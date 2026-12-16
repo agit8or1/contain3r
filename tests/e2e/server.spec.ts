@@ -537,6 +537,26 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await row.locator('[data-action=remove-requirement]').click();
   await expect(row).toHaveAttribute('data-status', 'approved');
 
+  // check only the selected item (syncing its providers first): one item is sent, the other rows are kept
+  await call(page, 'POST', `offers/${offer.id}/prices`, { basis: 'user', packPriceCents: 1500, observedAt: '2026-12-16T09:00:00Z', reference: 'Synthetic shelf tag, latest' });
+  const sent: number[] = [];
+  await page.route('**/api/matching', async (r) => {
+    sent.push(r.request().postDataJSON().items.length);
+    await r.fallback();
+  });
+  const rowsBefore = await page.locator('#matching-table tbody tr').count();
+  await expect(page.locator('#btn-matching-check-selected')).toBeDisabled();
+  await row.locator('[data-action=select]').check();
+  await page.check('#matching-sync-first');
+  await page.click('#btn-matching-check-selected');
+  await expect(page.locator('#matching-sync-note')).toContainText('1 supplier has no integration');
+  await expect(page.locator('#matching-info')).toContainText('Checked 1 item again');
+  await expect(row.locator('[data-role=checked-at]')).toContainText('checked again');
+  await expect(page.locator('#matching-summary')).toContainText('Approved products: $300.00'); // 20 × $15.00
+  expect(sent).toEqual([1]);
+  expect(await page.locator('#matching-table tbody tr').count()).toBe(rowsBefore);
+  await page.unroute('**/api/matching');
+
   // labour, measurement and engineering items are listed only on request
   await expect(page.locator('#matching-table tr[data-status=not-matchable]')).toHaveCount(0);
   await page.check('#matching-show-all');

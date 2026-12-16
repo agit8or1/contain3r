@@ -101,6 +101,25 @@ product (another approved product or offer), quantity, now-missing, still-missin
 new or removed. The total change counts only lines priced both times; missing lines are counted
 separately and are never filled in from the frozen prices.
 
+**Selected items (2026-12-16).** Ticking items and choosing *Check selected* re-matches only
+those items and merges them into the last full check (`mergeMatching` in
+`apps/web/src/matchingStore.ts`): their rows are replaced in place and marked "checked again",
+the other rows keep their earlier prices, and the summary and delivered cost are recomputed from
+the merged rows. A merge is allowed only while every other row's quantity and unit still equal
+the takeoff (`mergeable`); otherwise the whole takeoff must be checked again. Approving,
+removing an approval and editing a requirement re-check just that item the same way. The
+snapshot keeps the time of the last full check (its oldest prices) and the time of the last
+partial check separately.
+
+**Provider syncs from the same control.** Administrators can tick *Sync their providers first*:
+`POST /api/matching/sync` takes the suppliers that offer the selected items (approved, suggested
+or other options) and queues the `supplier-sync` job of each enabled integration whose adapter
+has an automatic sync (at most one pending job per integration; a pending one is reused).
+Disabled integrations, adapters without a sync and suppliers without an integration are listed
+with the reason. The browser polls `POST /api/matching/sync-status` for up to two minutes, then
+checks the prices; a sync still running is reported as such and its prices appear in a later
+check. Syncs obey the same terms, credentials and free-data-only rules as *Sync now*.
+
 ### 2.3 Reports from the estimate (as built, 2026-12-16)
 
 Quantities → Reports builds every report from one snapshot: the takeoff of the current design

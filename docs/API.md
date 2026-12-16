@@ -81,6 +81,8 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | POST | `/api/matching` | user | Match takeoff quantities to catalog products: purchase quantities and prices by the price-source priority; approved products priced, nothing changed |
+| POST | `/api/matching/sync` | admin | Queue a sync of the enabled integrations of the given suppliers (those offering the checked items); integrations that cannot sync are listed with the reason, nothing else is changed |
+| POST | `/api/matching/sync-status` | admin | Status and outcome of supplier sync jobs queued from Products and prices |
 
 ## offers
 

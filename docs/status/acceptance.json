@@ -1717,9 +1717,11 @@
           "evidence": [
             "packages/catalog/test/estimate-compare.test.ts",
             "packages/editor-core/test/materials.test.ts",
+            "tests/unit/matching-store.test.ts",
+            "apps/api/test/matching.test.ts",
             "tests/e2e/server.spec.ts"
           ],
-          "note": "Check prices for all takeoff items in batches with progress and cancel (a cancelled or failed check changes nothing); freeze the estimate in the design; compare with it (up, down, unchanged, other product or quantity, missing, new, removed, total change); lower prices available. Not yet: update selected items only, triggering provider syncs and availability refresh from the same control, delivered-cost comparison."
+          "note": "Check prices for all takeoff items in batches with progress and cancel (a cancelled or failed check changes nothing); check selected items only, merged into the last full check while the other quantities are unchanged (approvals and requirement edits re-check just their item); administrators can sync the selected items' providers first from the same control (enabled integrations with an automatic sync are queued once, the check waits up to two minutes, every skipped provider is listed with the reason); freeze the estimate in the design; compare with it (up, down, unchanged, other product or quantity, missing, new, removed, total change); lower prices available. Not yet: availability shown per line after a sync, delivered-cost comparison with the frozen estimate."
         },
         {
           "id": "ds-13",
