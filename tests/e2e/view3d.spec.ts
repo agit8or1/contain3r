@@ -253,4 +253,64 @@ test.describe('3D view tools', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#btn-walk')).toHaveAttribute('aria-pressed', 'false');
   });
+
+  test('walk mode: a closed door stops the walker; E opens it and the walker steps inside onto the floor', async ({ page }) => {
+    const door = { id: 'D', levelId: 'G', kind: 'opening', type: 'door', hostId: 'A', side: 'N', offsetMm: 6096, widthMm: 914, heightMm: 2032, sillMm: 0 };
+    await open3d(page, twoBoxes({ D: door }));
+    await page.click('#btn-walk');
+    await expect(page.locator('#btn-fly')).toHaveAttribute('aria-pressed', 'false');
+    // stand 2 m north of the door, facing south (plan +y)
+    await page.evaluate(() => {
+      const vp = (window as any).__contain3r3d;
+      vp.setNav('walk', 0, { x: 0, y: -3200 });
+      vp.yaw = Math.PI;
+      vp.look(0, 0);
+      vp.renderNow();
+    });
+    const pos = () => page.evaluate(() => ({ ...(window as any).__contain3r3d.walker }));
+    expect((await pos()).feet).toBe(0);
+    // software WebGL draws a few frames per second, and each frame moves at most 0.25 s: step the
+    // viewport's own physics frame at a fixed 60 fps with W held, so the test checks collisions, not frame rate
+    const walkFor = (seconds: number) =>
+      page.evaluate((secs) => {
+        const vp = (window as any).__contain3r3d;
+        let t = performance.now();
+        vp.walkLast = t;
+        vp.walkKeys.add('w');
+        for (let i = 0; i < secs * 60; i++) vp.physicsFrame((t += 1000 / 60));
+        vp.walkKeys.delete('w');
+        for (let i = 0; i < 60; i++) vp.physicsFrame((t += 1000 / 60));
+        vp.walkLast = 0;
+        vp.renderNow();
+      }, seconds);
+    // closed: the walker reaches the door and stops in front of it
+    await walkFor(3);
+    let p = await pos();
+    expect(p.z, JSON.stringify(p)).toBeGreaterThan(-1219 - 400);
+    expect(p.z, JSON.stringify(p)).toBeLessThan(-1219);
+    // E opens the door in reach
+    await page.keyboard.press('e');
+    expect(await page.evaluate(() => (window as any).__contain3r3d.design.isDoorOpen('D'))).toBe(true);
+    await walkFor(1.5);
+    p = await pos();
+    expect(p.z, JSON.stringify(p)).toBeGreaterThan(-1000); // inside box A
+    expect(p.feet).toBe(148); // on the container floor
+    expect(await page.evaluate(() => (window as any).__contain3r3d.camera.position.y)).toBeCloseTo((148 + 1600) / 1000, 3);
+    // Outside puts the walker back in front of the entrance
+    await page.click('#btn-walk-outside');
+    p = await pos();
+    expect(p.z).toBeLessThan(-1219 - 1000);
+    expect(p.feet).toBe(0);
+    // walk mode never changes the design
+    expect((await doc(page)).entities.D).toEqual(door);
+  });
+
+  test('fly mode moves freely and leaves with Esc', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    await page.click('#btn-fly');
+    await expect(page.locator('#btn-fly')).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => (window as any).__contain3r3d.walker)).toBeNull();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#btn-fly')).toHaveAttribute('aria-pressed', 'false');
+  });
 });

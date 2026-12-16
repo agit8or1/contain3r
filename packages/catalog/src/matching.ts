@@ -101,6 +101,7 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'sealant.silicone': ['waterproofing/sealants'],
   'sheathing.subfloor': ['framing/sheathing'],
   'stairs.exterior': { none: ENGINEER },
+  'stairs.interior': { none: ENGINEER },
   'steel.cut-perimeter': { none: LABOUR },
   'steel.opening-frame': { none: ENGINEER },
   'steel.removal-beam': { none: ENGINEER },

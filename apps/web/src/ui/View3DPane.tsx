@@ -3,7 +3,7 @@ import { formatLength } from '@contain3r/model/v4';
 import { supportCheck } from '@contain3r/geometry';
 import type { StructureSummary } from '@contain3r/render3d';
 import { Interaction3D } from '../view3d/interaction3d';
-import { Viewport3D, webglAvailable, type LevelMode, type SectionState } from '../view3d/Viewport3D';
+import { Viewport3D, webglAvailable, type LevelMode, type NavMode, type SectionState } from '../view3d/Viewport3D';
 import { Icon } from './Icons';
 import { useEditor, useStore, useUi, useView3D } from './hooks';
 
@@ -30,7 +30,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   const v3 = useView3D();
   const wrap = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(webglAvailable() ? null : NO_WEBGL);
-  const [walk, setWalk] = useState(false);
+  const [nav, setNav] = useState<NavMode>('orbit');
   const [section, setSection] = useState<SectionState>({ enabled: false, topM: 100, maxXM: null, maxZM: null });
   const [summary, setSummary] = useState<StructureSummary | null>(null);
   const [heightM, setHeightM] = useState(10);
@@ -111,14 +111,14 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   useEffect(() => {
     const c = v3.current;
     if (!c) return;
-    c.vp.setWalk(walk, ed.derived.elevationsMm[ed.store.doc.levels.findIndex((l) => l.id === ed.store.activeLevelId)] ?? 0);
-    c.vp.setGizmo(walk ? null : c.ia.selectionCenter());
-    if (walk) c.vp.canvas.focus();
-  }, [walk, ed, v3]);
+    c.vp.setNav(nav, ed.derived.elevationsMm[ed.store.doc.levels.findIndex((l) => l.id === ed.store.activeLevelId)] ?? 0);
+    c.vp.setGizmo(nav !== 'orbit' ? null : c.ia.selectionCenter());
+    if (nav !== 'orbit') c.vp.canvas.focus();
+  }, [nav, ed, v3]);
   useEffect(() => {
     const c = canvasRef.current;
     if (!c) return;
-    const off = () => setWalk(false);
+    const off = () => setNav('orbit');
     c.addEventListener('contain3r:walk-off', off);
     return () => c.removeEventListener('contain3r:walk-off', off);
   }, [canvasRef, error]);
@@ -126,8 +126,11 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
 
   const u = s.doc.units;
   const placing = ui.tool.kind === 'place';
-  const hint = walk
-    ? 'Walk: W A S D or arrows to move, drag to look, Q / E down / up, Shift faster. Esc leaves walk mode.'
+  const hint =
+    nav === 'walk'
+      ? 'Walk: W A S D or arrows to move, drag to look, Shift faster, E or click to open and close doors. Walls, closed doors, windows and furniture stop you; stairs take you up. Esc leaves.'
+      : nav === 'fly'
+        ? 'Fly: W A S D or arrows to move, drag to look, Q / E down / up, Shift faster. No collisions. Esc leaves.'
     : placing
       ? 'Click to place on the active level · Shift+click to place several · Esc to cancel'
       : 'Click to select · drag an item to move it (snaps like the plan) · arrows: move along x / y · ring: rotate 90° · drag empty space to orbit, right-drag to pan, wheel to zoom';
@@ -177,9 +180,17 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
           <button className="btn" aria-pressed={ui.settings.structure3d} id="btn-structure" onClick={() => ed.setSettings({ structure3d: !ui.settings.structure3d })} title="Structural overlay: castings, load paths, supports, wall removals (preliminary screen)">
             Structure
           </button>
-          <button className="btn" aria-pressed={walk} id="btn-walk" onClick={() => setWalk((x) => !x)} title="Walk through the active level at eye height">
+          <button className="btn" aria-pressed={nav === 'walk'} id="btn-walk" onClick={() => setNav((x) => (x === 'walk' ? 'orbit' : 'walk'))} title="Walk through the house at eye height: walls, doors and furniture stop you, stairs take you up">
             Walk
           </button>
+          <button className="btn" aria-pressed={nav === 'fly'} id="btn-fly" onClick={() => setNav((x) => (x === 'fly' ? 'orbit' : 'fly'))} title="Fly freely through the model (no collisions)">
+            Fly
+          </button>
+          {nav === 'walk' && (
+            <button className="btn" id="btn-walk-outside" onClick={() => v3.current?.vp.returnOutside()} title="Go back outside to the entrance">
+              Outside
+            </button>
+          )}
         </div>
       )}
       {summary && (

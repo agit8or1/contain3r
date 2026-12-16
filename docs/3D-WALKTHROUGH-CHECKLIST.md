@@ -1,0 +1,52 @@
+# 3D engine and walkthrough checklist
+
+Persistent progress list for the
+[3D engine and walkthrough directive (2026-12-16)](requirements/3D-ENGINE-WALKTHROUGH-DIRECTIVE-2026-12-16.md).
+Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested (evidence named),
+`[~]` = partly done, `[ ]` = not started. Nothing is ticked without a test.
+
+## First priority: a hollow, furnished, walkable home
+
+- [x] Hollow containers: posts, rails, castings, recessed steel walls, lining, floor, roof and
+      ceiling as separate parts (`packages/render3d/src/shell.ts`; `test/shell.test.ts`).
+- [x] Clear interior dimensions from the spec (40' HC floor top 148 mm, room 11,904 × 2,224 mm;
+      drawing values, not construction data).
+- [x] Door and window openings cut into steel and lining; frames, leaves and glass; deleting an
+      opening rebuilds the wall (`shell.test.ts`).
+- [x] Joins remove the shared wall on both containers and connect the floors; unjoined
+      neighbours keep both walls (`shell.test.ts`, `walk.test.ts`).
+- [x] Interior stairs: openings in the ceiling, roof and the floor above; the flight rises one
+      floor-to-floor height (`shell.test.ts`, `render3d.test.ts`).
+- [x] Collision world from the same parts the renderer draws, per level elevation, with a
+      uniform grid (`packages/render3d/src/walk.ts`).
+- [x] Grounded walker: capsule in plan, wall sliding, bounded substeps (no tunnelling at 5 fps),
+      gravity, step-up, stairs up and down, ceilings (`walk.test.ts`).
+- [x] Closed doors, windows and furniture block; doors open and close with E or a click within
+      3 m (view state only, the design is unchanged) (`walk.test.ts`, `tests/e2e/view3d.spec.ts`).
+- [x] Walk start: a picked plan point when the body fits there, else outside the first ground
+      floor exterior door; *Outside* returns there (`walk.test.ts`, `view3d.spec.ts`).
+- [x] Fly mode kept separately (no collisions) (`view3d.spec.ts`).
+- [ ] Furnished demonstration home (kitchen with island, bedrooms, bathroom, deck, outdoor stair).
+
+## Remaining by directive section
+
+- §2 Open source: [ ] evaluation of openPlan3D, three.js Octree/Capsule/PointerLockControls,
+  navcat, three-mesh-bvh, Poly Haven, Kenney (licences, redistribution, offline).
+- §3 Geometry: [~] corrugation is drawn as flat recessed panels (no profile yet); [ ] lining
+  thickness from the chosen wall assembly; [ ] LOD beyond the full/simple detail switch.
+- §4 Openings: [~] door and window types share one frame/leaf model; [ ] handles, sills, trim
+  variants, sliding and double leaves animated; [ ] engineering warnings shown in walk mode.
+- §5 Walkthrough: [~] keys, drag look, Shift, acceleration, gravity, Esc; [ ] pointer lock,
+  touch joystick, eye height / speed / FOV settings, reduced motion, start point picked in 2D.
+  Note: each frame advances at most 0.25 s, so below 4 fps walking slows down.
+- §6 Multi-storey: [x] walking up and down interior stairs; [ ] landings, handrails and guards
+  as colliders, headroom checks, adjustable floor-to-floor heights, active floor follows the walker.
+- §7 Viewing modes: [~] orbit, walk, fly, section, level isolation; [ ] dollhouse, roof removed,
+  wall transparency, orthographic, exploded, guided tour, per-category visibility, mini-map.
+- §8 Automatic walkthroughs (navmesh, click-to-walk, saved viewpoints and tours): [ ]
+- §9 Furniture editing in 3D, GLB/glTF import: [ ]
+- §10 PBR materials and lighting presets: [ ]
+- §11 Export (PNG 1080p/4K, GLB, room views): [ ]
+- §12 Performance at 16–1,000 containers with the hollow shells: [~] the existing perf budgets
+  run in `npm run perf`; walk start time and frame times are not measured yet.
+- §13 Demonstration home, 22-step journey, screenshots and recording: [ ]

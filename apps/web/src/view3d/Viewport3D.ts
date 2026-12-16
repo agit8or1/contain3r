@@ -9,7 +9,29 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Design, Entity } from '@contain3r/model/v4';
 import type { SnapGuide, SupportResult } from '@contain3r/geometry';
-import { DesignScene, M, buildStructureOverlay, entityParts, partMatrix, type Part, type SceneFlags, type StructureOverlay, type StructureSummary } from '@contain3r/render3d';
+import {
+  DEFAULT_WALK,
+  DesignScene,
+  M,
+  buildCollisionWorld,
+  buildStructureOverlay,
+  doorInReach,
+  entityParts,
+  findStart,
+  partMatrix,
+  standAt,
+  updateCollisionWorld,
+  walkStep as physicsStep,
+  type CollisionWorld,
+  type Part,
+  type SceneFlags,
+  type StructureOverlay,
+  type StructureSummary,
+  type WalkParams,
+  type WalkState,
+} from '@contain3r/render3d';
+
+export type NavMode = 'orbit' | 'walk' | 'fly';
 
 export type LevelMode = 'all' | 'upToActive' | 'activeOnly';
 export type GizmoHandle = 'x' | 'z' | 'rotate';
@@ -55,7 +77,15 @@ export class Viewport3D {
   levelMode: LevelMode = 'all';
   private activeLevel: string | null = null;
   private levelOrder: string[] = [];
-  walking = false;
+  /** orbit: edit; walk: grounded first person with collisions; fly: free movement */
+  nav: NavMode = 'orbit';
+  get walking() {
+    return this.nav !== 'orbit';
+  }
+  walkParams: WalkParams = { ...DEFAULT_WALK };
+  walker: WalkState | null = null;
+  world: CollisionWorld | null = null;
+  private doc: Design | null = null;
   private walkKeys = new Set<string>();
   private walkLast = 0;
   private yaw = 0;
@@ -93,6 +123,12 @@ export class Viewport3D {
     const onKey = (e: KeyboardEvent, down: boolean) => {
       if (!this.walking) return;
       const k = e.key.toLowerCase();
+      if (this.nav === 'walk' && k === 'e' && down) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) this.toggleDoorAhead();
+        return;
+      }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'q', 'e'].includes(k)) {
         if (down) this.walkKeys.add(k);
         else this.walkKeys.delete(k);
@@ -127,9 +163,10 @@ export class Viewport3D {
     if (this.raf) return;
     this.raf = requestAnimationFrame((t) => {
       this.raf = 0;
-      if (this.walking) this.walkStep(t);
+      if (this.nav === 'fly') this.flyStep(t);
+      else if (this.nav === 'walk') this.physicsFrame(t);
       this.renderNow();
-      if (this.walking && this.walkKeys.size) this.requestRender();
+      if ((this.nav === 'fly' && this.walkKeys.size) || (this.nav === 'walk' && this.walkerMoving())) this.requestRender();
     });
   }
   renderNow() {
@@ -146,7 +183,9 @@ export class Viewport3D {
    */
   sync(doc: Design, dirty?: Iterable<string>, flags: Partial<SceneFlags> = {}, committed = true) {
     const t0 = performance.now();
+    this.doc = doc;
     this.design.sync(doc, dirty, flags);
+    if (this.world && committed) this.world = buildCollisionWorld(doc, { openDoors: this.design.openDoorIds(), detail: this.design.detailLevel() });
     this.levelOrder = doc.levels.map((l) => l.id);
     if (!this.activeLevel || !this.levelOrder.includes(this.activeLevel)) this.activeLevel = this.levelOrder[0] ?? null;
     this.applyLevelMode();
@@ -267,27 +306,106 @@ export class Viewport3D {
 
   /* ------------------------------------------------------------ walk mode */
 
-  /** First-person walk at eye height on a level (WASD / arrows to move, drag to look, Q/E down/up). */
+  /** Walk (grounded, with collisions) on or off; kept for callers that only know on/off. */
   setWalk(on: boolean, levelElevationMm = 0) {
-    if (on === this.walking) return;
-    this.walking = on;
-    this.controls.enabled = !on;
+    this.setNav(on ? 'walk' : 'orbit', levelElevationMm);
+  }
+
+  /**
+   * Navigation mode. Walk starts at `start` (a plan point, mm) or at the orbit target when the
+   * body fits there, else in front of the first exterior door (findStart); fly starts at eye
+   * height above the active level, as the old walk mode did.
+   */
+  setNav(mode: NavMode, levelElevationMm = 0, start?: { x: number; y: number }) {
+    if (mode === this.nav && !start) return;
+    const was = this.nav;
+    this.nav = mode;
+    this.controls.enabled = mode === 'orbit';
     this.walkKeys.clear();
-    if (on) {
+    this.walkLast = 0;
+    if (mode === 'orbit') {
+      this.walker = null;
+      this.world = null;
+      const fwd = new THREE.Vector3(0, 0, -1).applyEuler(this.camera.rotation);
+      this.controls.target.copy(this.camera.position).addScaledVector(fwd, 5);
+      this.controls.update();
+      this.requestRender();
+      return;
+    }
+    if (was === 'orbit') {
       const t = this.controls.target;
       const dir = new THREE.Vector3().subVectors(t, this.camera.position);
       this.yaw = Math.atan2(-dir.x, -dir.z);
       this.pitch = 0;
-      this.camera.position.set(t.x, (levelElevationMm + EYE_HEIGHT_MM) * M, t.z);
-      this.applyLook();
-      this.walkLast = 0;
-    } else {
-      const fwd = new THREE.Vector3(0, 0, -1).applyEuler(this.camera.rotation);
-      this.controls.target.copy(this.camera.position).addScaledVector(fwd, 5);
-      this.controls.update();
     }
+    if (mode === 'fly') {
+      this.walker = null;
+      this.world = null;
+      if (was === 'orbit') this.camera.position.set(this.controls.target.x, (levelElevationMm + EYE_HEIGHT_MM) * M, this.controls.target.z);
+      this.applyLook();
+      this.requestRender();
+      return;
+    }
+    // walk
+    const doc = this.doc;
+    this.world = doc ? buildCollisionWorld(doc, { openDoors: this.design.openDoorIds(), detail: this.design.detailLevel() }) : null;
+    let spot: { x: number; z: number; feet: number } | null = null;
+    if (this.world) {
+      const p = start ?? (was === 'orbit' ? { x: this.controls.target.x / M, y: this.controls.target.z / M } : { x: this.camera.position.x / M, y: this.camera.position.z / M });
+      spot = standAt(this.world, p.x, p.y, levelElevationMm, this.walkParams);
+      if (!spot && doc) {
+        const f = findStart(this.world, doc, this.walkParams);
+        spot = f;
+        this.yaw = f.yaw;
+        this.pitch = 0;
+      }
+    }
+    spot ??= { x: this.controls.target.x / M, z: this.controls.target.z / M, feet: levelElevationMm };
+    this.walker = { x: spot.x, z: spot.z, feet: spot.feet, vx: 0, vz: 0, vy: 0, grounded: true };
+    this.placeEye();
     this.requestRender();
   }
+
+  /** Back outside in front of the entrance (or beside the design). */
+  returnOutside() {
+    if (this.nav !== 'walk' || !this.world || !this.doc) return;
+    const f = findStart(this.world, this.doc, this.walkParams);
+    this.walker = { x: f.x, z: f.z, feet: f.feet, vx: 0, vz: 0, vy: 0, grounded: true };
+    this.yaw = f.yaw;
+    this.pitch = 0;
+    this.placeEye();
+    this.requestRender();
+  }
+
+  /** Open or close a door (view state only: nothing in the design changes). */
+  toggleDoor(id: string): boolean {
+    const open = !this.design.isDoorOpen(id);
+    this.design.setDoorOpen(id, open);
+    if (this.world && this.doc) updateCollisionWorld(this.world, this.doc, [id], { openDoors: this.design.openDoorIds(), detail: this.design.detailLevel() });
+    this.requestRender();
+    return open;
+  }
+  /** The door in front of the walker within reach, toggled; returns its id or null. */
+  toggleDoorAhead(): string | null {
+    if (!this.world || !this.walker) return null;
+    const id = doorInReach(this.world, this.walker, this.yaw);
+    if (id) this.toggleDoor(id);
+    return id;
+  }
+  /** A click in walk mode: toggles the door under the pointer when it is within 3 m. */
+  clickInWalk(px: number, py: number): string | null {
+    const doc = this.doc;
+    if (!doc) return null;
+    const hit = this.design.pick(this.ray(px, py), this.sectionPlanes);
+    if (!hit || hit.point.distanceTo(this.camera.position) > 3) return null;
+    const e = doc.entities[hit.id];
+    if (e?.kind !== 'opening' || !e.hostId) return null;
+    const isDoor = ['door', 'doubleDoor', 'slidingDoor'].includes(e.type);
+    if (!isDoor) return null;
+    this.toggleDoor(e.id);
+    return e.id;
+  }
+
   look(dxPx: number, dyPx: number) {
     this.yaw -= dxPx * 0.004;
     this.pitch = Math.max(-1.4, Math.min(1.4, this.pitch - dyPx * 0.004));
@@ -297,7 +415,28 @@ export class Viewport3D {
   private applyLook() {
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
-  private walkStep(t: number) {
+  private placeEye() {
+    const w = this.walker;
+    if (!w) return;
+    this.camera.position.set(w.x * M, (w.feet + this.walkParams.eyeMm) * M, w.z * M);
+    this.applyLook();
+  }
+  private walkerMoving() {
+    const w = this.walker;
+    return !!w && (this.walkKeys.size > 0 || !w.grounded || Math.hypot(w.vx, w.vz) > 1);
+  }
+  private physicsFrame(t: number) {
+    const dt = this.walkLast ? (t - this.walkLast) / 1000 : 0;
+    this.walkLast = this.walkerMoving() ? t : 0;
+    if (!dt || !this.walker || !this.world) return;
+    const k = this.walkKeys;
+    const forward = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
+    const strafe = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
+    this.walker = physicsStep(this.world, this.walker, { forward, strafe, run: k.has('shift'), yaw: this.yaw }, dt, this.walkParams);
+    this.placeEye();
+  }
+  /** Free flight (no collisions): the former walk mode. */
+  private flyStep(t: number) {
     const dt = this.walkLast ? Math.min(0.25, (t - this.walkLast) / 1000) : 0;
     this.walkLast = this.walkKeys.size ? t : 0;
     if (!dt) return;

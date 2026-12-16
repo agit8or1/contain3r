@@ -26,7 +26,7 @@ type Gesture =
   | { t: 'none' }
   | { t: 'press'; id: number; sx: number; sy: number; hit: string | null; level: string | null; shift: boolean; handle: GizmoHandle | null }
   | { t: 'move'; id: number; ids: string[]; rects: Rect[]; elevationMm: number; start: Pt; applied: Pt; axis: 'x' | 'z' | null }
-  | { t: 'look'; id: number; x: number; y: number }
+  | { t: 'look'; id: number; x: number; y: number; sx: number; sy: number }
   | { t: 'orbit'; id: number };
 
 export class Interaction3D {
@@ -83,7 +83,7 @@ export class Interaction3D {
     const p = this.local(e);
     const ed = this.editor;
     if (this.vp.walking) {
-      this.gesture = { t: 'look', id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.gesture = { t: 'look', id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY };
       this.vp.canvas.setPointerCapture?.(e.pointerId);
       return;
     }
@@ -187,6 +187,15 @@ export class Interaction3D {
     if (!('id' in g) || g.id !== e.pointerId) return;
     this.gesture = { t: 'none' };
     const st = this.editor.store;
+    if (g.t === 'look') {
+      // a click (no drag) in walk mode opens or closes the door under the pointer
+      if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < DRAG_THRESHOLD_PX && this.vp.nav === 'walk') {
+        const p = this.local(e);
+        const id = this.vp.clickInWalk(p.x, p.y);
+        if (id) this.editor.toast(this.vp.design.isDoorOpen(id) ? 'Door opened' : 'Door closed');
+      }
+      return;
+    }
     if (g.t === 'press') {
       if (g.handle === 'rotate') return rotateSelection(this.editor, e.shiftKey);
       if (g.handle) return;

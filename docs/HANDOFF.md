@@ -43,7 +43,17 @@ Keep this current at each milestone. Read it first in a new session.
 - GitHub migration: licence, notices, pre-publication review, README, status graphics, CI and
   security workflows.
 
+- 3D engine and walkthrough (directive 2026-12-16, branch `feature/3d-walkthrough`): hollow
+  container shells with cut openings, joins and stair openings (`packages/render3d/src/shell.ts`);
+  grounded first-person walk with collisions, doors that open, stairs between levels
+  (`walk.ts`); fly mode. Checklist: [3D-WALKTHROUGH-CHECKLIST.md](3D-WALKTHROUGH-CHECKLIST.md).
+
 ## Next, in order
+
+0. 3D walkthrough directive, continued (owner's newest directive, first priority; see the
+   checklist): furnished demonstration home, pointer lock / touch / walk settings, open-source
+   evaluation (§2), navmesh tours, viewing modes, materials and lighting, exports, performance
+   at 16–1,000 containers with the hollow shells. Merge the branch into `main` once CI passes.
 
 1. Data sources, continued: layout-aware sheet-size optimisation (needs wall and ceiling
    dimensions per surface, not just areas); delivered-cost comparison with the frozen estimate;

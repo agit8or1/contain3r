@@ -328,15 +328,21 @@
           "id": "3d-4",
           "text": "Realistic corrugated container geometry",
           "source": "Phase 3 list #4",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "packages/render3d/test/shell.test.ts"
+          ],
+          "note": "Hollow shells with posts, rails, castings, recessed steel walls, lining, floor and ceiling; corrugation is drawn as flat recessed panels, no profile yet"
         },
         {
           "id": "3d-5",
           "text": "Door and window openings cut into walls in 3D",
           "source": "Phase 3 list #6",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/render3d/test/shell.test.ts",
+            "packages/render3d/test/walk.test.ts"
+          ]
         },
         {
           "id": "3d-6",
@@ -361,8 +367,10 @@
           "source": "Phase 3 list #10",
           "status": "met",
           "evidence": [
-            "tests/e2e/view3d.spec.ts"
-          ]
+            "tests/e2e/view3d.spec.ts",
+            "packages/render3d/test/walk.test.ts"
+          ],
+          "note": "Grounded walk with collisions (walls, closed doors, windows, furniture), stairs between levels and doors that open; fly mode kept separately. Pointer lock, touch, settings and navmesh tours are open (docs/3D-WALKTHROUGH-CHECKLIST.md)"
         },
         {
           "id": "3d-9",
@@ -601,7 +609,12 @@
           "id": "int-91",
           "text": "3D interior editing: first-person walkthrough, cutaways, section planes, direct manipulation with snapping and clearance warnings",
           "source": "Docs/interior/access directive 2026-12-14 §10",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/render3d/test/walk.test.ts",
+            "tests/e2e/view3d.spec.ts"
+          ],
+          "note": "First-person walkthrough with collisions and section box exist; direct furniture manipulation with clearance warnings in walk mode is not built"
         },
         {
           "id": "int-92",

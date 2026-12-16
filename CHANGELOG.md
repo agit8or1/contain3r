@@ -5,6 +5,16 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
 
 ### Added
+- **Hollow, walkable containers in 3D** (branch `feature/3d-walkthrough`, directive of
+  2026-12-16, progress in docs/3D-WALKTHROUGH-CHECKLIST.md): containers are drawn as frames
+  (posts, rails, castings), recessed steel walls, interior lining, floor and ceiling, with real
+  holes for doors and windows (frames, leaves, glass), the shared wall removed on both boxes of a
+  join with the floors connected, and floor and ceiling openings over interior stairs. Drawing
+  values, not construction data. **Walk** is now grounded with collisions computed from the same
+  parts: walls, closed doors, windows and furniture stop you, you slide along walls, step up onto
+  floors and climb the stairs to the next level; E or a click opens and closes a door (view
+  state only, the design does not change); *Outside* returns to the entrance. The former free
+  camera is kept as **Fly**.
 - **Availability per line** (Quantities → Products and prices): every product option shows the
   supplier's latest stock report for it (in stock, limited, out of stock, special order, lead
   time) with the packs available against the packs needed and the shortfall, and marks reports
