@@ -7,3 +7,4 @@ export * from './walk.js';
 export * from './controls.js';
 export * from './nav.js';
 export * from './tour.js';
+export * from './viewmodes.js';

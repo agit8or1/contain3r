@@ -71,7 +71,7 @@ describe('hollow containers', () => {
     expect(solidAt(p, 5000, 1000, 2000)).toBe(false);
     expect(solidAt(p, 0, 0, 100, ['floor'])).toBe(true); // floor
     expect(solidAt(p, 0, 0, 2830, ['ceiling'])).toBe(true); // ceiling lining 2806–2846
-    expect(solidAt(p, 0, 0, 2870, ['container'])).toBe(true); // roof panel
+    expect(solidAt(p, 0, 0, 2870, ['roof'])).toBe(true); // roof panel (its own bucket, so roofs can be hidden)
     expect(solidAt(p, 0, -1219 + 10, 1500, ['container'])).toBe(false); // the 20 mm corrugation recess
     expect(solidAt(p, 0, -1219 + 30, 1500, ['container'])).toBe(true); // steel
     expect(solidAt(p, 0, -1176 + 30, 1500, ['lining'])).toBe(true); // lining inside the steel (interior face at y = −1176)

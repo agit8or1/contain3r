@@ -186,7 +186,7 @@ const PIECE_BUCKET: Record<ShellPiece, Bucket> = {
   lining: 'lining',
   floor: 'floor',
   ceiling: 'ceiling',
-  roof: 'container',
+  roof: 'roof',
 };
 
 function boxPart(bucket: Bucket, color: number, minX: number, maxX: number, minY: number, maxY: number, y0: number, y1: number): Part {

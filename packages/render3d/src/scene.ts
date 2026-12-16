@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
 import { containerRect, entityRect, interiorRect, type Rect } from '@contain3r/geometry';
+import { WALL_BUCKETS } from './viewmodes.js';
 import { BUCKETS, COLORS, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
 
 /** Above this many containers the shells leave out rails and castings (level of detail). */
@@ -30,6 +31,8 @@ interface Slot {
 
 class BucketMesh {
   mesh: THREE.InstancedMesh;
+  /** shown (view categories); kept when the mesh grows */
+  visible = true;
   owners: string[] = [];
   base: number[] = [];
   constructor(
@@ -44,6 +47,7 @@ class BucketMesh {
   private make(capacity: number) {
     const m = new THREE.InstancedMesh(this.geo, this.mat, capacity);
     m.count = 0;
+    m.visible = this.visible;
     m.name = `bucket:${this.bucket}`;
     m.userData.bucket = this.bucket;
     m.castShadow = this.bucket !== 'window' && this.bucket !== 'ceiling';
@@ -188,6 +192,7 @@ export class DesignScene {
         m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: bucket === 'door' ? 0.7 : 0.85 });
     }
     if (this.doubleSided && bucket !== 'gable') m.side = THREE.DoubleSide;
+    if (bucket !== 'gable' && WALL_BUCKETS.has(bucket)) applyOpacity(m, this.wallOpacity);
     m.name = `mat:${bucket}`;
     this.mats.set(bucket, m);
     return m;
@@ -208,7 +213,10 @@ export class DesignScene {
   private bucket(levelId: string, b: Bucket): BucketMesh {
     const n = this.level(levelId);
     let bm = n.buckets.get(b);
-    if (!bm) n.buckets.set(b, (bm = new BucketMesh(b, this.box, this.material(b), n.group)));
+    if (!bm) {
+      n.buckets.set(b, (bm = new BucketMesh(b, this.box, this.material(b), n.group)));
+      bm.visible = bm.mesh.visible = !this.hidden.has(b);
+    }
     return bm;
   }
 
@@ -236,7 +244,7 @@ export class DesignScene {
     const hs = levelHeightsMm(doc);
     const heightChanged = new Set<string>();
     doc.levels.forEach((l, i) => {
-      this.level(l.id).group.position.y = elev[i]! * M;
+      this.level(l.id).group.position.y = (elev[i]! + (this.explodeGapMm * i)) * M;
       this.elevations.set(l.id, elev[i]!);
       if (this.heights.get(l.id) !== hs[i]) heightChanged.add(l.id);
       this.heights.set(l.id, hs[i]!);
@@ -452,6 +460,7 @@ export class DesignScene {
     const geo = new THREE.ExtrudeGeometry(shape, { depth: L, bevelEnabled: false });
     geo.translate(0, 0, -L / 2);
     const m = new THREE.Mesh(geo, this.material('gable'));
+    m.visible = !this.hidden.has('gable');
     if (p.alongX) m.rotation.y = Math.PI / 2;
     m.position.set(p.cx * M, p.y0 * M, p.cz * M);
     m.castShadow = true;
@@ -471,6 +480,40 @@ export class DesignScene {
   }
   private doubleSided = false;
 
+  /* ------------------------------------------------------------ viewing modes (§7) */
+
+  private hidden = new Set<Bucket | 'gable'>();
+  private wallOpacity = 1;
+  private explodeGapMm = 0;
+
+  /** Hide element buckets (view categories); hidden buckets are not picked either. */
+  setHiddenBuckets(hidden: ReadonlySet<Bucket | 'gable'>) {
+    this.hidden = new Set(hidden);
+    for (const n of this.levels.values()) for (const [b, bm] of n.buckets) bm.visible = bm.mesh.visible = !this.hidden.has(b);
+    for (const ms of this.own.values()) for (const m of ms) m.visible = !this.hidden.has('gable');
+  }
+  isBucketHidden(b: Bucket | 'gable') {
+    return this.hidden.has(b);
+  }
+  /** Wall see-through: opacity of the container steel, frame, lining and interior walls (0.15…1). */
+  setWallOpacity(op: number) {
+    this.wallOpacity = Math.min(1, Math.max(0.15, op));
+    for (const [k, m] of this.mats) if (WALL_BUCKETS.has(k as Bucket)) applyOpacity(m, this.wallOpacity);
+  }
+  /** Exploded levels: level i is drawn i × gap higher (0 = assembled). Picking and bounds follow. */
+  setExplode(gapMm: number) {
+    this.explodeGapMm = Math.max(0, gapMm);
+    this.doc?.levels.forEach((l, i) => {
+      const n = this.levels.get(l.id);
+      if (n) n.group.position.y = ((this.elevations.get(l.id) ?? 0) + this.explodeGapMm * i) * M;
+    });
+  }
+  /** How far a level is drawn above its real elevation (mm; non-zero only when exploded). */
+  levelDisplayOffsetMm(levelId: string): number {
+    const i = this.doc?.levels.findIndex((l) => l.id === levelId) ?? -1;
+    return i > 0 ? i * this.explodeGapMm : 0;
+  }
+
   /* ------------------------------------------------------------ queries */
 
   /** Show or hide levels (level isolation). */
@@ -482,8 +525,11 @@ export class DesignScene {
     return this.levels.get(levelId)?.group.visible ?? false;
   }
 
-  /** Nearest entity under a ray, on visible levels, skipping points removed by clipping planes. */
-  pick(ray: THREE.Raycaster, clip: readonly THREE.Plane[] = []): PickHit | null {
+  /**
+   * Nearest entity under a ray, on visible levels, skipping points removed by clipping planes,
+   * hidden buckets, and buckets `canPick` refuses (walls made see-through).
+   */
+  pick(ray: THREE.Raycaster, clip: readonly THREE.Plane[] = [], canPick?: (b: Bucket | 'gable') => boolean): PickHit | null {
     this.root.updateMatrixWorld(true);
     const targets: THREE.Object3D[] = [];
     for (const n of this.levels.values()) if (n.group.visible) targets.push(n.group);
@@ -491,6 +537,9 @@ export class DesignScene {
     for (const h of hits) {
       if (clip.some((pl) => pl.distanceToPoint(h.point) < 0)) continue;
       const o = h.object;
+      if (!o.visible) continue;
+      const bk = (o.userData.bucket as Bucket | undefined) ?? 'gable';
+      if (canPick && !canPick(bk)) continue;
       let id: string | undefined;
       if ((o as THREE.InstancedMesh).isInstancedMesh && h.instanceId !== undefined) {
         const lid = o.parent?.userData.levelId as string;
@@ -609,3 +658,12 @@ export function partMatrix(p: Part, out = new THREE.Matrix4()): THREE.Matrix4 {
 }
 
 export { BUCKETS };
+
+function applyOpacity(m: THREE.Material, op: number) {
+  const see = op < 1;
+  if (m.transparent === see && m.opacity === op) return;
+  m.transparent = see;
+  m.opacity = op;
+  m.depthWrite = !see;
+  m.needsUpdate = true;
+}
