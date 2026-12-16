@@ -1,6 +1,23 @@
 import { Fragment, useEffect, useState } from 'react';
 import type { AboutTab } from '../editor';
-import { PROJECT, RELEASE, fetchDeployment, type Deployment } from '../version';
+import type { ProjectDetails } from 'contain3r:project-info';
+import { RELEASE, fetchDeployment, loadProjectDetails, type Deployment } from '../version';
+
+/** Status and changelog, loaded on first use; null while loading, a string on failure. */
+function useProjectDetails(): ProjectDetails | string | null {
+  const [d, setD] = useState<ProjectDetails | string | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadProjectDetails().then(
+      (x) => live && setD(x),
+      (e: Error) => live && setD(e.message),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return d;
+}
 import { useEditor, useUi } from './hooks';
 
 interface Health {
@@ -46,7 +63,13 @@ export function AboutContent() {
   useEffect(() => {
     void fetchHealth(d?.backend?.url).then(setHealth);
   }, [d?.backend?.url]);
-  const st = PROJECT.status;
+  const pd = useProjectDetails();
+  const st = pd && typeof pd === 'object' ? pd.status : null;
+  const pending = (
+    <p className="fine" id="about-details-pending">
+      {typeof pd === 'string' ? pd : 'Loading…'}
+    </p>
+  );
   return (
     <div className="about">
       <div className="tabs" role="tablist" aria-label="About">
@@ -118,6 +141,8 @@ export function AboutContent() {
                     {RELEASE.phase.id} — {RELEASE.phase.name}
                   </td>
                 </tr>
+                {st ? (
+                  <>
                 <tr>
                   <th>Development</th>
                   <td>
@@ -139,6 +164,13 @@ export function AboutContent() {
                     <Bar percent={st.release.percent} /> {st.release.percent}% of {st.release.total} release criteria
                   </td>
                 </tr>
+                  </>
+                ) : (
+                  <tr>
+                    <th>Development</th>
+                    <td>{pending}</td>
+                  </tr>
+                )}
               </tbody>
             </table>
             <p>Contain3r is a self-hosted, open-source planning tool for shipping-container homes.</p>
@@ -154,7 +186,8 @@ export function AboutContent() {
         )}
         {tab === 'changes' && (
           <div id="about-changelog">
-            {PROJECT.changelog.map((c) => (
+            {!pd || typeof pd === 'string' ? pending : null}
+            {(pd && typeof pd === 'object' ? pd.changelog : []).map((c) => (
               <section key={c.title + c.date} className="change">
                 <h3>
                   {c.title} {c.date && <span className="fine">{c.date}</span>}
@@ -174,10 +207,11 @@ export function AboutContent() {
             <p className="fine">The full history is in CHANGELOG.md.</p>
           </div>
         )}
-        {tab === 'status' && <StatusPage />}
+        {tab === 'status' && (st ? <StatusPage st={st} /> : pending)}
         {tab === 'limitations' && (
           <ul id="about-limitations" className="limits">
-            {st.limitations.map((l) => (
+            {!st && <li>{pending}</li>}
+            {(st?.limitations ?? []).map((l) => (
               <li key={l}>{l}</li>
             ))}
           </ul>
@@ -267,8 +301,7 @@ function Bar({ percent }: { percent: number }) {
   );
 }
 
-function StatusPage() {
-  const st = PROJECT.status;
+function StatusPage({ st }: { st: ProjectDetails['status'] }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div id="status-page">

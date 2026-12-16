@@ -172,3 +172,19 @@ test('if the design cannot be saved, the page is not reloaded and the design sta
   expect(await page.evaluate(() => (window as any).__marker)).toBe('same page');
   expect(await count(page)).toBe(n);
 });
+
+test('status and changelog are not in the editor bundle; opened from disk, About still loads them', async ({ page }) => {
+  const info = JSON.parse(readFileSync(resolve(ROOT, 'apps/web/dist/build-info.json'), 'utf8'));
+  const bundle = readFileSync(resolve(ROOT, 'apps/web/dist', info.app), 'utf8');
+  expect(bundle).not.toContain('"changelog"');
+  expect(bundle).toContain(info.projectInfo);
+  await page.goto('file://' + resolve(ROOT, 'apps/web/dist/index.html'));
+  await page.waitForFunction(() => (window as any).__contain3r?.plan); // eslint-disable-line @typescript-eslint/no-explicit-any
+  expect(await page.evaluate(() => typeof (window as any).__contain3rProjectInfo)).toBe('undefined'); // eslint-disable-line @typescript-eslint/no-explicit-any
+  await page.locator('#app-version').click();
+  await expect(page.locator('#about-build')).toBeVisible();
+  await page.locator('#about-tab-changes').click();
+  await expect(page.locator('#about-changelog h3').first()).toBeVisible();
+  await page.locator('#about-tab-status').click();
+  await expect(page.locator('#status-overall')).toHaveText(/\d+%/);
+});

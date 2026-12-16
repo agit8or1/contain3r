@@ -60,17 +60,19 @@ Keep this current at each milestone. Read it first in a new session.
 - Accounts and sharing (owner request 2026-12-16, branch `feature/users-sharing`): Users tab and
   Sharing panel in `apps/web/src/ui/Accounts.tsx`; `must_change_password` (migration 0006);
   project list `mine`, `owner_name`, `member_count`; tests `apps/api/test/accounts.test.ts`.
+- Provider key requirement: `KEY_NEED` in `apps/api/src/suppliers/providers.ts` (none,
+  self-serve-key, approval; `apps/api/test/provider-keys.test.ts` keeps it consistent with the
+  credentials); shown in Data sources (`KEY_TEXT`, filter `#ds-filter-nokey`).
+- Status and changelog load on demand from `apps/web/dist/project-info.<hash>.js`
+  (`loadProjectDetails` in `apps/web/src/version.ts`); the bundle keeps the release only.
+  Editor script 1,963 KiB of the 2,048 KiB budget.
 - Supplier directory: `packages/catalog/src/directory.ts` (links only; evidence in
   `docs/design/research/supplier-directory-2026-12-16.md`), "Search at" links in `Takeoff.tsx`,
   `DirectoryAdd` and `SupplierSearch` in `Server.tsx`.
 
 ## Next, in order
 
-0. Editor bundle headroom (blocks merging the 3D branch): 2,043 of 2,048 KiB. About 85 KiB is
-   the status and changelog data (`contain3r:project-info`) that only the About dialog uses;
-   load it as a separate script (works from file://) or split the 3D view into a deferred
-   bundle (§12).
-0b. 3D walkthrough directive, continued (resume branch `feature/3d-walkthrough` at the
+0. 3D walkthrough directive, continued (resume branch `feature/3d-walkthrough` at the
    `wip(3d)` commit: view categories, wall opacity, exploded levels and mini-map logic are in
    `render3d/src/viewmodes.ts` and `scene.ts`; the toolbar, orthographic camera, mini-map overlay
    and active-floor following are not wired yet). Then, per the checklist: materials and

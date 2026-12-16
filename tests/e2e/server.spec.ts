@@ -621,8 +621,17 @@ test('data sources: wizard, overview, provider screens with honest status, write
   // product databases: ENERGY STAR is working and connects after accepting its terms (no request made)
   await ds.locator('#ds-tab-product-database').click();
   await expect(ds.locator('tr[data-provider="nfrc-cpd"]')).toContainText('Reference only');
+  // which sources need no API key or account
+  await expect(ds.locator('tr[data-provider="energystar"]')).toContainText('No key needed');
+  await expect(ds.locator('tr[data-provider="ahri-directory"]')).toContainText('Account or contract');
+  await ds.locator('#ds-filter-nokey').check();
+  await expect(ds.locator('tr[data-provider="ahri-directory"]')).toHaveCount(0);
+  expect(await ds.locator('#ds-provider-list tbody tr').count()).toBeGreaterThan(0);
+  await expect(ds.locator('#ds-provider-list tbody tr:not([data-key-need="none"])')).toHaveCount(0);
+  await ds.locator('#ds-filter-nokey').uncheck();
   await ds.locator('#ds-open-energystar').click();
   await expect(ds.locator('#ds-impl')).toHaveText('Working');
+  await expect(ds.locator('#ds-key-need')).toHaveText('No key needed');
   await expect(ds.locator('#ds-steps')).toContainText('Developer settings');
   await expect(ds.locator('#ds-connect-btn')).toBeDisabled();
   await ds.locator('#ds-accept-terms').check();

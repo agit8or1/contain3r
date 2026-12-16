@@ -4,12 +4,24 @@ import { build, context } from 'esbuild';
 import { copyFile, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { projectInfo } from './project-info.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = join(ROOT, 'apps/web');
 const OUT = join(WEB, 'dist');
 const watch = process.argv.includes('--watch');
+
+// Development status and changelog (≈ 90 KiB, only the About dialog shows them) are written to a
+// separate script loaded on demand; the bundle carries the release and that script's name.
+// A classic script (not fetch) so it also loads from file://.
+function projectDetails() {
+  const info = projectInfo(ROOT);
+  const text = `window.__contain3rProjectInfo=${JSON.stringify({ status: info.status, changelog: info.changelog })};\n`;
+  const hash = createHash('sha256').update(text).digest('hex').slice(0, 8).toUpperCase();
+  return { release: info.release, file: `project-info.${hash}.js`, text };
+}
+let details = projectDetails();
 const dev = process.argv.includes('--dev') || watch;
 
 const banner =
@@ -33,7 +45,7 @@ const options = {
       setup(b) {
         b.onResolve({ filter: /^contain3r:project-info$/ }, () => ({ path: 'project-info', namespace: 'contain3r' }));
         b.onLoad({ filter: /.*/, namespace: 'contain3r' }, () => ({
-          contents: JSON.stringify(projectInfo(ROOT)),
+          contents: JSON.stringify({ release: (details = projectDetails()).release, detailsFile: details.file }),
           loader: 'json',
           watchFiles: [join(ROOT, 'release.json'), join(ROOT, 'docs/status/acceptance.json'), join(ROOT, 'CHANGELOG.md')],
         }));
@@ -58,6 +70,10 @@ async function writeIndex(js, css) {
   await writeFile(join(OUT, 'index.html'), html);
 }
 
+async function writeDetails() {
+  await writeFile(join(OUT, details.file), details.text);
+}
+
 async function copyStatic() {
   await mkdir(join(OUT, 'vendor'), { recursive: true });
   await mkdir(join(OUT, 'fonts'), { recursive: true });
@@ -73,6 +89,7 @@ if (watch) {
   await rm(OUT, { recursive: true, force: true });
   await copyStatic();
   await writeIndex('app.js', 'app.css');
+  await writeDetails();
   const ctx = await context({ ...options, metafile: false });
   await ctx.watch();
   console.log('watching apps/web/src …');
@@ -80,6 +97,7 @@ if (watch) {
   await rm(OUT, { recursive: true, force: true });
   await copyStatic();
   const r = await build(options);
+  await writeDetails();
   const outs = Object.keys(r.metafile.outputs).map((f) => basename(f));
   const jsName = outs.find((f) => /^app(\.[A-Z0-9]+)?\.js$/.test(f));
   const cssName = outs.find((f) => /^app(\.[A-Z0-9]+)?\.css$/.test(f));
@@ -87,6 +105,6 @@ if (watch) {
   // styles.css imports the font by URL (fonts/…), which is left as-is for the copied file
   const js = await readFile(join(OUT, jsName));
   const css = await readFile(join(OUT, cssName));
-  await writeFile(join(OUT, 'build-info.json'), JSON.stringify({ app: jsName, styles: cssName, appJsBytes: js.length, appCssBytes: css.length, inputs: Object.keys(r.metafile.inputs).length }, null, 2) + '\n');
+  await writeFile(join(OUT, 'build-info.json'), JSON.stringify({ app: jsName, styles: cssName, appJsBytes: js.length, appCssBytes: css.length, projectInfo: details.file, projectInfoBytes: Buffer.byteLength(details.text), inputs: Object.keys(r.metafile.inputs).length }, null, 2) + '\n');
   console.log(`${jsName} ${(js.length / 1024).toFixed(0)} KiB, ${cssName} ${(css.length / 1024).toFixed(0)} KiB`);
 }

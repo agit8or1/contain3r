@@ -26,8 +26,8 @@ declare module 'contain3r:project-info' {
     date: string | null;
     groups: { heading: string; items: string[] }[];
   }
-  const info: {
-    release: { version: string; channel: 'development' | 'beta' | 'stable'; phase: { id: string; name: string } };
+  /** status and changelog: loaded on demand from `detailsFile` (scripts/build-web.mjs) */
+  export interface ProjectDetails {
     status: {
       updated: string;
       rule: string;
@@ -37,6 +37,10 @@ declare module 'contain3r:project-info' {
       limitations: string[];
     };
     changelog: ChangelogEntry[];
+  }
+  const info: {
+    release: { version: string; channel: 'development' | 'beta' | 'stable'; phase: { id: string; name: string } };
+    detailsFile: string;
   };
   export default info;
 }

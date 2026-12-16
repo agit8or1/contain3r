@@ -242,7 +242,7 @@ export function SupplierLinks({ query, trade }: { query: string; trade: string }
           </a>
         </span>
       ))}{' '}
-      <span>— opens the supplier&apos;s own site; its prices are not imported (record a quote to use one).</span>
+      <span>— links, no API key needed: they open the supplier&apos;s own site; its prices are not imported (record a quote to use one).</span>
     </p>
   );
 }

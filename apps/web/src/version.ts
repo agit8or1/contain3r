@@ -9,10 +9,34 @@
  *   version is live and the app offers a reload (after saving).
  * - Opened from disk (file://) there is no version.json: the app shows "local build".
  */
-import info from 'contain3r:project-info';
+import info, { type ProjectDetails } from 'contain3r:project-info';
 
-export const PROJECT = info;
 export const RELEASE = info.release;
+
+// the app script's own address, captured while the bundle first runs (currentScript is null later)
+const SCRIPT_BASE = typeof document !== 'undefined' && document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : '';
+let details: Promise<ProjectDetails> | null = null;
+/**
+ * Development status and changelog, from the build's project-info script (loaded once, on
+ * demand: only the About dialog needs them). A script tag, not fetch, so it works from file://.
+ */
+export function loadProjectDetails(): Promise<ProjectDetails> {
+  const w = window as unknown as { __contain3rProjectInfo?: ProjectDetails };
+  if (w.__contain3rProjectInfo) return Promise.resolve(w.__contain3rProjectInfo);
+  details ??= new Promise<ProjectDetails>((resolve, reject) => {
+    const s = document.createElement('script');
+    // next to the app script (index.html and the bundle live in the same folder)
+    s.src = new URL(info.detailsFile, SCRIPT_BASE || location.href).href;
+    s.onload = () => (w.__contain3rProjectInfo ? resolve(w.__contain3rProjectInfo) : reject(new Error('empty')));
+    s.onerror = () => {
+      details = null;
+      s.remove();
+      reject(new Error('The status file of this build is no longer on the server; reload the page.'));
+    };
+    document.head.appendChild(s);
+  });
+  return details;
+}
 
 export interface Deployment {
   name: string;

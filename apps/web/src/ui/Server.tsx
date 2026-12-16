@@ -522,7 +522,7 @@ function DirectoryAdd({ api, existing, onDone }: { api: ServerApi; existing: Row
       {open && (
         <>
           <p className="fine">
-            Well-known US suppliers with their websites (checked {SUPPLIER_DIRECTORY_CHECKED}). Adding one records its name and website only: no products, prices or
+            Well-known US suppliers with their websites (checked {SUPPLIER_DIRECTORY_CHECKED}). None of these need an API key: they are links. Adding one records its name and website only: no products, prices or
             availability. Quantity lines link to the supplier&apos;s own site search; to use a price, record a quote or import the supplier&apos;s price file.
           </p>
           <div className="row" style={{ marginBottom: 6 }}>

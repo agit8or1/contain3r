@@ -62,7 +62,48 @@ export interface Provider {
   defaultCostMicro?: number;
   troubleshooting: string[];
   checkedOn: string;
+  /** whether an API key or account is needed to get data (KEY_NEED); set for every provider */
+  apiKey?: KeyNeed;
+  apiKeyNote?: string;
 }
+
+/**
+ * What a provider needs before it gives data: 'none' (public data, a public look-up site, or
+ * local software: no key, no account), 'self-serve-key' (sign up and get a key yourself, usually
+ * paid), 'approval' (a partner programme, customer contract or approval). From each provider's
+ * `account` research; checked 2026-12-14. A test keeps it consistent with `credentials`.
+ */
+export type KeyNeed = 'none' | 'self-serve-key' | 'approval';
+export const KEY_NEED: Readonly<Record<string, readonly [KeyNeed, string]>> = {
+  energystar: ['none', 'Open data; an optional free app token only raises the rate limit.'],
+  'url-import': ['none', 'Reads a public product page you paste.'],
+  'local-quotes-price-files': ['none', 'Your own quotes and price files.'],
+  'nfrc-cpd': ['none', 'Public search site (look-up only).'],
+  'florida-product-approval': ['none', 'Public search site (look-up only).'],
+  'miami-dade-noa': ['none', 'Public search site (look-up only).'],
+  'cec-maedbs': ['none', 'Public search site (look-up only).'],
+  'doe-ccms': ['none', 'Free public data: no account, sign-in or key (connector not built yet).'],
+  upcitemdb: ['none', 'Free trial endpoint without a key (about 100 requests a day); paid plans use a key (connector not built yet).'],
+  ollama: ['none', 'Runs on your own machine; a key only for Ollama cloud (connector not built yet).'],
+  'searchapi-home-depot': ['self-serve-key', 'SearchAPI.io account and API key (paid plans).'],
+  'serpapi-home-depot': ['self-serve-key', 'SerpApi account and API key (free plan of 250 searches a month).'],
+  'openai-api': ['self-serve-key', 'OpenAI platform account and API key (paid usage).'],
+  'anthropic-api': ['self-serve-key', 'Claude Console account and API key (paid usage).'],
+  'lowes-developer-hub': ['approval', "Approved Lowe's commerce partner."],
+  'home-depot-official': ['approval', 'No public API; procurement punch-out for business buyers.'],
+  ferguson: ['approval', 'Ferguson customer with a procurement system.'],
+  'hd-supply': ['approval', 'HD Supply customer account.'],
+  grainger: ['approval', 'Contract Grainger account through eProcurement.'],
+  fastenal: ['approval', 'Fastenal customer account.'],
+  'builders-firstsource': ['approval', 'BFS customer portal.'],
+  'alibaba-open-platform': ['approval', 'App approval and OAuth token.'],
+  'amazon-business-product-search': ['approval', 'Amazon Business API onboarding and approval.'],
+  'ahri-directory': ['approval', 'Paid AHRI data subscription (public search site is free).'],
+  'rsmeans-gordian': ['approval', 'Commercial licence through Gordian sales.'],
+  '1build': ['approval', '1build organisation account and API key (contract).'],
+  'craftsman-national-estimator': ['approval', 'National Estimator Cloud subscription.'],
+  buildzoom: ['approval', 'Sales contract.'],
+};
 
 import { RESEARCHED } from './providers-researched.js';
 
@@ -192,5 +233,11 @@ export const PROVIDERS: Provider[] = [
   },
 ];
 PROVIDERS.push(...RESEARCHED);
+for (const p of PROVIDERS) {
+  const k = KEY_NEED[p.key];
+  if (!k) throw new Error(`KEY_NEED has no entry for provider ${p.key}`);
+  p.apiKey = k[0];
+  p.apiKeyNote = k[1];
+}
 
 export const providerByKey = (k: string) => PROVIDERS.find((p) => p.key === k);

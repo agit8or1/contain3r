@@ -406,13 +406,26 @@ function SetupWizard({ api, providers, onDone }: { api: ServerApi; providers: Ro
 
 /* ------------------------------------------------------------------ providers */
 
+export const KEY_TEXT: Record<string, { label: string; cls: string }> = {
+  none: { label: 'No key needed', cls: 'ok' },
+  'self-serve-key': { label: 'Your own API key', cls: 'warn' },
+  approval: { label: 'Account or contract', cls: '' },
+};
+
 function ProviderList({ list, onOpen, loading }: { list: Row[]; onOpen: (k: string) => void; loading: boolean }) {
+  const [noKey, setNoKey] = useState(false);
   if (loading) return <p className="fine">Loading…</p>;
+  const shown = noKey ? list.filter((p) => p.apiKey === 'none') : list;
   return (
+    <>
+    <label className="row fine" style={{ margin: '4px 0' }}>
+      <input type="checkbox" id="ds-filter-nokey" checked={noKey} onChange={(e) => setNoKey(e.target.checked)} /> Only sources that need no API key or account ({list.filter((p) => p.apiKey === 'none').length})
+    </label>
     <table className="qty ds-providers" id="ds-provider-list">
       <thead>
         <tr>
           <th>Provider</th>
+          <th>API key</th>
           <th>Cost</th>
           <th>Prices</th>
           <th>Contain3r</th>
@@ -421,10 +434,15 @@ function ProviderList({ list, onOpen, loading }: { list: Row[]; onOpen: (k: stri
         </tr>
       </thead>
       <tbody>
-        {list.map((p) => (
-          <tr key={p.key} data-provider={p.key}>
+        {shown.map((p) => (
+          <tr key={p.key} data-provider={p.key} data-key-need={p.apiKey}>
             <td>
               <b>{p.name}</b>
+            </td>
+            <td>
+              <span className={`tag ${KEY_TEXT[p.apiKey]?.cls ?? ''}`} title={p.apiKeyNote}>
+                {KEY_TEXT[p.apiKey]?.label ?? '—'}
+              </span>
             </td>
             <td>{COST[p.cost] ?? p.cost}</td>
             <td>{p.prices === 'yes' ? 'yes' : p.prices === 'account-pricing' ? 'your quotes' : p.prices === 'no' ? 'no' : 'unconfirmed'}</td>
@@ -441,6 +459,7 @@ function ProviderList({ list, onOpen, loading }: { list: Row[]; onOpen: (k: stri
         ))}
       </tbody>
     </table>
+    </>
   );
 }
 
@@ -473,7 +492,11 @@ function ProviderScreen({ api, p, onBack, onChange }: { api: ServerApi; p: Row; 
         <span className={`tag ${IMPL[p.implementation]?.cls ?? ''}`} id="ds-impl">
           {IMPL[p.implementation]?.label}
         </span>{' '}
-        <span className="tag">{COST[p.cost]}</span> {p.paid && <span className="tag warn">Paid: administrator-funded, private by default</span>}
+        <span className="tag">{COST[p.cost]}</span>{' '}
+        <span className={`tag ${KEY_TEXT[p.apiKey]?.cls ?? ''}`} id="ds-key-need">
+          {KEY_TEXT[p.apiKey]?.label}
+        </span>{' '}
+        <span className="fine">{p.apiKeyNote}</span> {p.paid && <span className="tag warn">Paid: administrator-funded, private by default</span>}
       </p>
       <p>{p.description}</p>
       <p className="note" id="ds-impl-note">

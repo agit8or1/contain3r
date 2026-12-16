@@ -5,6 +5,15 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
 
 ### Added
+- **Which sources need no API key** (Server → Data sources): every provider is marked *No key
+  needed*, *Your own API key* or *Account or contract*, with a one-line reason, and a filter shows
+  only the ten that need no key or account (ENERGY STAR, product-page import, your quotes and
+  price files, the NFRC, Florida, Miami-Dade and California look-up sites, DOE CCMS, UPCitemdb's
+  free trial and a local Ollama). The supplier directory and the quantity links say that they
+  need no key: they are links to the suppliers' sites.
+- Faster start: the development status and changelog (about 90 KiB) are no longer inside the
+  editor script; the About dialog loads them when it opens (also from disk). The editor script is
+  1,963 KiB (was 2,046).
 - **Users** (Server → Users, administrators): add people with a generated temporary password,
   rename them, make them administrators or members, reset a password, disable or enable an
   account; the list shows when each person was last active and how many projects they have.
