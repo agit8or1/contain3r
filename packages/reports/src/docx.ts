@@ -4,7 +4,7 @@
  * a page footer, Letter landscape pages. Editable text, no images of text. Zipped with fflate.
  */
 import { strToU8, zipSync } from 'fflate';
-import { cellText, xmlText, type Cell, type Column, type ReportDoc, type Table } from './doc.js';
+import { cellText, isNumericKind, xmlText, type Cell, type Column, type ReportDoc, type Table } from './doc.js';
 import { coreProps } from './xlsx.js';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -22,7 +22,7 @@ function tableXml(t: Table): string {
   const weights = t.columns.map((c) => Math.max(6, c.width ?? c.label.length + 2));
   const sum = weights.reduce((a, b) => a + b, 0);
   const widths = weights.map((w) => Math.floor((w / sum) * TABLE_TWIPS));
-  const right = (i: number) => t.columns[i]!.kind !== 'text';
+  const right = (i: number) => isNumericKind(t.columns[i]!.kind);
   const cell = (text: string, i: number, bold: boolean, shade = false) =>
     `<w:tc><w:tcPr><w:tcW w:w="${widths[i]}" w:type="dxa"/>${shade ? '<w:shd w:val="clear" w:color="auto" w:fill="E8ECF2"/>' : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/>${right(i) ? '<w:jc w:val="right"/>' : ''}</w:pPr>${run(text, bold, 16)}</w:p></w:tc>`;
   const header = `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${t.columns.map((c, i) => cell(c.label, i, true, true)).join('')}</w:tr>`;

@@ -194,6 +194,8 @@ export interface MatchOption {
   offerId: string;
   supplierId: string;
   supplierSku?: string;
+  /** the supplier's product page (from the offer), for links and QR codes */
+  url?: string;
   preferred: boolean;
   eligible: boolean;
   requirement: string;
@@ -280,6 +282,7 @@ function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
     offerId: o.offer.id,
     supplierId: o.offer.supplierId,
     ...(o.offer.supplierSku ? { supplierSku: o.offer.supplierSku } : {}),
+    ...(o.offer.url ? { url: o.offer.url } : {}),
     preferred: !!ctx.preferredSuppliers?.has(o.offer.supplierId),
     eligible: o.eligible,
     requirement: o.requirement.result,

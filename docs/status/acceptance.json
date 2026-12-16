@@ -1,6 +1,6 @@
 {
   "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "areas": [
     {
       "id": "core",
@@ -1188,8 +1188,13 @@
           "id": "proc-2",
           "text": "Shopping lists grouped by supplier and construction phase",
           "source": "S9 test 7",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "packages/reports/src/shopping.ts",
+            "packages/reports/test/shopping.test.ts",
+            "tests/e2e/server.spec.ts"
+          ],
+          "note": "Shopping lists grouped by supplier, with Purchased and Received boxes. Not yet: grouping by construction phase."
         },
         {
           "id": "proc-3",
@@ -1209,13 +1214,25 @@
           "id": "proc-5",
           "text": "Shopping lists with SKU, link, unit and extended price, tax, freight and delivered total; PDF, CSV and Excel export",
           "source": "Master directive 2026-12-14 §15/§18",
-          "status": "open"
+          "status": "met",
+          "note": "Shopping list per supplier (Quantities → Reports): SKU, model, packs to buy and what they cover, a link per line (QR code in the PDF), unit and extended price, order total with delivery and tax from the delivered-cost calculation, website and branches; PDF, Word, Excel and CSV.",
+          "evidence": [
+            "packages/reports/src/shopping.ts",
+            "packages/reports/test/shopping.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
         },
         {
           "id": "proc-6",
           "text": "Quote comparison against requirements; RFQ drafts (never sent automatically)",
           "source": "Master directive 2026-12-14 §16/§19",
-          "status": "open"
+          "status": "partial",
+          "note": "RFQ drafts per supplier: approved lines without any price and blank columns for price, availability and lead time; downloaded only, never sent. Not yet: entering returned quotes and comparing them against requirements.",
+          "evidence": [
+            "packages/reports/src/shopping.ts",
+            "packages/reports/test/shopping.test.ts",
+            "tests/e2e/server.spec.ts"
+          ]
         },
         {
           "id": "proc-7",
@@ -1891,10 +1908,10 @@
           "text": "Procurement documents (per-supplier lists, POs, RFQs without prices, QR codes) never sent without approval",
           "source": "Docs/interior/access directive 2026-12-14 §4",
           "status": "partial",
-          "note": "Request-for-quotation form of the bill of materials (no prices anywhere). Not yet: per-supplier lists, purchase orders, QR codes.",
+          "note": "Per-supplier shopping lists with QR codes and Purchased/Received boxes; requests for quotation without prices; nothing is sent or ordered (files only). Not yet: purchase orders.",
           "evidence": [
-            "packages/reports/src/bom.ts",
-            "packages/reports/test/reports.test.ts",
+            "packages/reports/src/shopping.ts",
+            "packages/reports/test/shopping.test.ts",
             "tests/e2e/server.spec.ts"
           ]
         },

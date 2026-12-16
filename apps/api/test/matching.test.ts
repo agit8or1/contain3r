@@ -40,12 +40,18 @@ d('material matching', () => {
       })
     ).json().id;
     for (const name of ['Synthetic Supply A (test)', 'Synthetic Supply B (test)']) {
-      const sid = (await a.req('POST', '/api/suppliers', { name, kind: 'distributor' })).json().id;
+      const L = name.slice(17, 18);
+      const sid = (await a.req('POST', '/api/suppliers', { name, kind: 'distributor', ...(L === 'A' ? { website: 'https://a.example.test' } : {}) })).json().id;
+      if (L === 'A') {
+        await a.req('POST', `/api/suppliers/${sid}/locations`, { name: 'A elsewhere (test)', zip: '10001' });
+        await a.req('POST', `/api/suppliers/${sid}/locations`, { name: 'A Jacksonville (test)', address: '1 Test St', zip: '32202' });
+      }
       sids[name.slice(17, 18)] = sid;
       offers[name.slice(17, 18)] = (
         await m.req('POST', `/api/products/${pid}/offers`, {
           supplierId: sid,
           supplierSku: `SG-${name.slice(17, 18)}`,
+          ...(L === 'A' ? { url: 'https://a.example.test/p/sg-a' } : {}),
           sellUnit: sheet,
         })
       ).json().id;
@@ -168,6 +174,22 @@ d('material matching', () => {
     ])
       expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], requirement: bad }] })).statusCode).toBe(400);
     expect((await m.req('POST', '/api/matching', { items: [{ ...items[0], requirement: { ranges: [{ key: 'r-value', min: 10 }] } }] })).statusCode).toBe(200);
+  });
+
+  it('shopping-list details: offer links and supplier contacts, branches at the ZIP first', async () => {
+    const approved = { 'drywall.gypsum-board': { productId: pid, offerId: offers.A } };
+    const r = (await m.req('POST', '/api/matching', { items, approved, zip: '32202' })).json();
+    expect(r.results[0].approved).toMatchObject({ url: 'https://a.example.test/p/sg-a', supplierName: 'Synthetic Supply A (test)' });
+    const a = r.contacts.find((c: { supplierId: string }) => c.supplierId === sids.A);
+    expect(a).toEqual({
+      supplierId: sids.A,
+      website: 'https://a.example.test',
+      locations: [
+        { name: 'A Jacksonville (test)', address: '1 Test St', zip: '32202' },
+        { name: 'A elsewhere (test)', zip: '10001' },
+      ],
+    });
+    expect(r.contacts.find((c: { supplierId: string }) => c.supplierId === sids.B)).toEqual({ supplierId: sids.B, locations: [] });
   });
 
   it('validates input and requires sign-in', async () => {

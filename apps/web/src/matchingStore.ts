@@ -5,6 +5,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { SupplierTerms, TaxRate } from '@contain3r/catalog';
+import type { SupplierContact } from '@contain3r/reports';
 
 export interface MatchingSnapshot {
   zip: string | null;
@@ -14,6 +15,8 @@ export interface MatchingSnapshot {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   results: Record<string, any>[];
   terms: Map<string, SupplierTerms>;
+  /** supplier websites and branches (shopping lists) */
+  contacts: SupplierContact[];
   taxRate: TaxRate | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   summary: Record<string, any>;

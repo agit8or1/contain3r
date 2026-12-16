@@ -31,9 +31,25 @@ const itemKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,80}$/);
 /** A requirement on catalog specification keys: numeric keys with a unit of their dimension. */
 const requirement = z
   .object({
-    ranges: z.array(z.object({ key: z.string(), min: z.number().finite().optional(), max: z.number().finite().optional(), unit: z.enum(UNIT_KEYS).optional() })).max(20).default([]),
-    equals: z.array(z.object({ key: z.string(), value: z.union([z.string().max(200), z.number().finite(), z.boolean()]) })).max(20).default([]),
-    certifications: z.array(z.object({ scheme: z.enum(CERT_SCHEMES) })).max(10).default([]),
+    ranges: z
+      .array(
+        z.object({
+          key: z.string(),
+          min: z.number().finite().optional(),
+          max: z.number().finite().optional(),
+          unit: z.enum(UNIT_KEYS).optional(),
+        }),
+      )
+      .max(20)
+      .default([]),
+    equals: z
+      .array(z.object({ key: z.string(), value: z.union([z.string().max(200), z.number().finite(), z.boolean()]) }))
+      .max(20)
+      .default([]),
+    certifications: z
+      .array(z.object({ scheme: z.enum(CERT_SCHEMES) }))
+      .max(10)
+      .default([]),
     minLevel: z.enum(['verified-manufacturer', 'verified-supplier', 'imported', 'user']).default('user'),
     why: z.string().max(300).optional(),
   })
@@ -41,12 +57,16 @@ const requirement = z
     for (const rg of r.ranges) {
       const def = isSpecKey(rg.key) ? (SPEC_KEYS[rg.key] as { type: string; dimension?: string }) : null;
       if (!def) ctx.addIssue({ code: 'custom', message: `Unknown specification key "${rg.key}".` });
-      else if (def.type !== 'number') ctx.addIssue({ code: 'custom', message: `"${rg.key}" is not a numeric specification.` });
-      else if (def.dimension && (!rg.unit || UNITS[rg.unit].dimension !== def.dimension)) ctx.addIssue({ code: 'custom', message: `"${rg.key}" needs a ${def.dimension} unit.` });
+      else if (def.type !== 'number')
+        ctx.addIssue({ code: 'custom', message: `"${rg.key}" is not a numeric specification.` });
+      else if (def.dimension && (!rg.unit || UNITS[rg.unit].dimension !== def.dimension))
+        ctx.addIssue({ code: 'custom', message: `"${rg.key}" needs a ${def.dimension} unit.` });
       else if (!def.dimension && rg.unit) ctx.addIssue({ code: 'custom', message: `"${rg.key}" has no unit.` });
-      if (rg.min === undefined && rg.max === undefined) ctx.addIssue({ code: 'custom', message: `"${rg.key}": give a minimum, a maximum or both.` });
+      if (rg.min === undefined && rg.max === undefined)
+        ctx.addIssue({ code: 'custom', message: `"${rg.key}": give a minimum, a maximum or both.` });
     }
-    for (const e of r.equals) if (!isSpecKey(e.key)) ctx.addIssue({ code: 'custom', message: `Unknown specification key "${e.key}".` });
+    for (const e of r.equals)
+      if (!isSpecKey(e.key)) ctx.addIssue({ code: 'custom', message: `Unknown specification key "${e.key}".` });
   });
 
 const body = z.object({
@@ -150,6 +170,34 @@ export const matchingRoutes: RouteDef<any, any>[] = [
             )
           ).map(supplierTerms)
         : [];
+      // contact details for shopping lists: website, and branches (those at the ZIP first)
+      const contacts = sids.length
+        ? await (async () => {
+            const sup = await all<{ id: string; website: string | null }>(
+              deps.db,
+              'SELECT id, website FROM supplier WHERE id = ANY($1)',
+              [sids],
+            );
+            const locs = await all<{ supplier_id: string; name: string; address: string | null; zip: string | null }>(
+              deps.db,
+              `SELECT supplier_id, name, address, zip FROM supplier_location WHERE supplier_id = ANY($1)
+                ORDER BY supplier_id, (zip IS NOT DISTINCT FROM $2) DESC, name LIMIT 500`,
+              [sids, b.zip ?? null],
+            );
+            return sup.map((x) => ({
+              supplierId: x.id,
+              ...(x.website ? { website: x.website } : {}),
+              locations: locs
+                .filter((l) => l.supplier_id === x.id)
+                .slice(0, 3)
+                .map((l) => ({
+                  name: l.name,
+                  ...(l.address ? { address: l.address } : {}),
+                  ...(l.zip ? { zip: l.zip } : {}),
+                })),
+            }));
+          })()
+        : [];
       const taxRate = await settingsTaxRate(deps.db, settings);
       const delivered = deliveredCost(out.results, new Map(terms.map((t) => [t.supplierId, t])), taxRate, new Date(), {
         pickup: b.fulfilment === 'pickup',
@@ -160,6 +208,7 @@ export const matchingRoutes: RouteDef<any, any>[] = [
         zip: b.zip ?? null,
         summary: out.summary,
         suppliers: terms,
+        contacts,
         taxRate,
         delivered,
         results: out.results.map((r) => ({

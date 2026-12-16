@@ -2,9 +2,18 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–21)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-15 (Builds 11–22)
 
 ### Added
+- **Shopping lists and requests for quotation per supplier** (Quantities → Reports), for all
+  suppliers or one. Shopping list: what to buy (packs, SKU, model, what the packs cover), unit
+  and extended price, the order total with delivery and tax, the supplier's website and its
+  branches (those at the ZIP first), a link per line (a QR code in the PDF, sized to scan) and
+  Purchased / Received boxes to tick. Request for quotation: the same lines without any price,
+  a request text and blank columns for the supplier's price, availability and lead time. Lines
+  without a chosen product are listed so nothing is forgotten. Files only: nothing is sent or
+  ordered. Matching results now carry each offer's product link and the suppliers' websites
+  and branches. New dependency qrcode-generator 2.0.4 (MIT).
 - **Reports: bill of materials** (Quantities → Reports) as PDF, Word (DOCX), Excel (XLSX) and
   CSV, all from one snapshot: the takeoff of the current design revision plus the products
   approved at the last product check (a check made before the design changed is left out, with a

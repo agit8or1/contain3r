@@ -28,6 +28,7 @@ import { money } from '../server';
 import { fmtQty } from './Takeoff';
 import { useApi } from './Server';
 import { setMatching, useMatching, type MatchingSnapshot } from '../matchingStore';
+import type { SupplierContact } from '@contain3r/reports';
 import { useEditor, useStore, useUi } from './hooks';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -154,6 +155,7 @@ export function MaterialMatchingSection() {
     const results: Row[] = [];
     const terms = new Map<string, SupplierTerms>();
     let taxRate: TaxRate | null = null;
+    const contacts = new Map<string, SupplierContact>();
     let failed = 0;
     let lastError = '';
     setProgress({ done: 0, total: items.length });
@@ -168,6 +170,7 @@ export function MaterialMatchingSection() {
       if (r.ok) {
         results.push(...r.data.results);
         for (const x of r.data.suppliers as SupplierTerms[]) terms.set(x.supplierId, x);
+        for (const x of (r.data.contacts ?? []) as SupplierContact[]) contacts.set(x.supplierId, x);
         taxRate = r.data.taxRate;
       } else {
         failed += batch.length;
@@ -192,6 +195,7 @@ export function MaterialMatchingSection() {
       pickup,
       results,
       terms,
+      contacts: [...contacts.values()],
       taxRate,
       summary: summariseMatches(results as MatchResult[]),
     });

@@ -4,7 +4,8 @@
  * carry the same content from one snapshot.
  */
 
-export type CellKind = 'text' | 'number' | 'money' | 'quantity';
+/** 'check': an empty box to tick by hand; 'link': an http(s) URL (a QR code in the PDF, text elsewhere) */
+export type CellKind = 'text' | 'number' | 'money' | 'quantity' | 'check' | 'link';
 /** Money is integer cents; null is shown as the column's `empty` text (e.g. "No price"), never 0. */
 export type Cell = string | number | null;
 
@@ -50,6 +51,7 @@ export const formatQuantity = (q: number): string => q.toLocaleString('en-US', {
 
 /** A cell as display text (CSV, DOCX, PDF). */
 export function cellText(c: Cell, col: Column): string {
+  if (col.kind === 'check') return '☐';
   if (c === null || c === undefined) return col.empty ?? '';
   if (typeof c === 'string') return c;
   if (col.kind === 'money') return formatMoney(c);
@@ -70,3 +72,6 @@ export function xmlText(s: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+/** Numeric columns are right-aligned in every format. */
+export const isNumericKind = (k: CellKind): boolean => k === 'number' || k === 'money' || k === 'quantity';

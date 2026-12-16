@@ -101,6 +101,26 @@ product (another approved product or offer), quantity, now-missing, still-missin
 new or removed. The total change counts only lines priced both times; missing lines are counted
 separately and are never filled in from the frozen prices.
 
+### 2.3 Reports from the estimate (as built, 2026-12-16)
+
+Quantities → Reports builds every report from one snapshot: the takeoff of the current design
+revision and the last product check (left out, with a note, if the design changed since).
+`packages/reports` holds the format-neutral document and the DOCX, XLSX and CSV writers; the PDF
+is drawn with jsPDF in `apps/web/src/reportPdf.ts`.
+
+- **Bill of materials** (`bom.ts`): every takeoff item; grouping by trade, supplier or CSI
+  division with subtotals; the total counts priced product lines only and says how many;
+  unpriced lines stay as "No price" and are listed again under Missing prices; quantity gaps and
+  engineering-dependent items have their own sections; lines that are not products to buy
+  (measurements) show "n/a". Without prices it becomes a request-for-quotation list.
+- **Shopping list per supplier** (`shopping.ts`): packs, SKU, model, what the packs cover, unit
+  and extended price, the order total with delivery and tax (§2.1 step 6), website and
+  branches, a link per line (QR code in the PDF) and Purchased / Received boxes.
+- **Request for quotation per supplier**: the same lines with no price anywhere and blank
+  columns for the supplier's price, availability and lead time.
+
+Reports are downloaded files. The app sends nothing to suppliers and orders nothing.
+
 ## 3. Container geometry inputs
 
 External dimensions come from ISO 668. They are the *catalog source of truth*

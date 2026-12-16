@@ -384,8 +384,9 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   const board = await call(page, 'POST', 'products', {
     product: { category: 'envelope/drywall', manufacturer: 'Synthetic Gypsum (test)', name: 'Synthetic 1/2 in board E2E', model: 'SG-E2E', verification: { level: 'user', source: { kind: 'user', ref: 'synthetic' } }, synthetic: true },
   });
-  const sup = await call(page, 'POST', 'suppliers', { name: 'Synthetic Board Supply (test)', kind: 'retail' });
-  const offer = await call(page, 'POST', `products/${board.id}/offers`, { supplierId: sup.id, supplierSku: 'SG-E2E-1', sellUnit: sheet });
+  const sup = await call(page, 'POST', 'suppliers', { name: 'Synthetic Board Supply (test)', kind: 'retail', website: 'https://board.example.test' });
+  await call(page, 'POST', `suppliers/${sup.id}/locations`, { name: 'Board Supply Jacksonville (test)', address: '1 Test St', zip: '32202' });
+  const offer = await call(page, 'POST', `products/${board.id}/offers`, { supplierId: sup.id, supplierSku: 'SG-E2E-1', url: 'https://board.example.test/p/sg-e2e-1', sellUnit: sheet });
   await call(page, 'POST', `offers/${offer.id}/prices`, { basis: 'user', packPriceCents: 1300, observedAt: '2026-12-14T10:00:00Z', reference: 'Synthetic shelf tag' });
   // the administrator records the supplier's delivery terms and a sales tax rate (both synthetic)
   await page.click('#server-tab-suppliers');
@@ -478,6 +479,24 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   expect(csvText).not.toMatch(/\$|280\.00|Unit price|Extended/);
   expect(csvText).not.toMatch(/\d\.\d{3}/); // quantities rounded to 2 decimals
   await page.check('#report-prices');
+
+  // shopping list per supplier: website, branch, link, tick boxes; RFQ: no prices
+  await page.selectOption('#report-kind', 'list');
+  await expect(page.locator('#report-supplier option')).toHaveText(['all (1)', 'Synthetic Board Supply (test) (1)']);
+  await page.selectOption('#report-supplier', { label: 'Synthetic Board Supply (test) (1)' });
+  const list = await report('#btn-report-docx');
+  expect(list.name).toMatch(/-shopping-list-Synthetic-Board-Supply-test-r\d+\.docx$/);
+  const listXml = strFromU8(unzipSync(new Uint8Array(list.bytes))['word/document.xml']!);
+  for (const t of ['Shopping list — Synthetic Board Supply (test)', 'Website: https://board.example.test', 'Branch: Board Supply Jacksonville (test), 1 Test St, 32202', '20 × ea', '$280.00', 'https://board.example.test/p/sg-e2e-1', '☐'])
+    expect(listXml).toContain(t);
+  const listPdf = await report('#btn-report-pdf');
+  expect(listPdf.bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  await page.selectOption('#report-kind', 'rfq');
+  const rfqX = strFromU8(unzipSync(new Uint8Array((await report('#btn-report-xlsx')).bytes))['xl/worksheets/sheet2.xml']!);
+  expect(rfqX).toContain('Please quote the items below for delivery. ');
+  expect(rfqX).toContain('Your unit price');
+  expect(rfqX).not.toMatch(/\$|<v>280<\/v>|<v>14<\/v>/);
+  await page.selectOption('#report-kind', 'bom');
   await expect(page.locator('#report-last')).toContainText('lines');
 
   // a requirement the board's data does not show: the approval is flagged, never swapped
