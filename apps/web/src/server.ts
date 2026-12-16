@@ -16,7 +16,7 @@ export interface ApiResult<T> {
   detail?: unknown;
 }
 export interface Me {
-  user: { id: string; email: string; display_name: string; role: 'admin' | 'member' };
+  user: { id: string; email: string; display_name: string; role: 'admin' | 'member'; must_change_password?: boolean };
   csrf: string;
 }
 export interface Link {

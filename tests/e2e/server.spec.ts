@@ -103,7 +103,7 @@ test('first start: the administrator is created with the setup token and signed 
   await page.keyboard.press('Escape');
   await page.click('#app-version');
   await expect(page.locator('#about-backend')).toContainText('(ok)');
-  await expect(page.locator('#about-schema')).toContainText('migration 5');
+  await expect(page.locator('#about-schema')).toContainText('migration 6');
 });
 
 async function signIn(page: Page) {
@@ -669,4 +669,85 @@ test('data sources: wizard, overview, provider screens with honest status, write
   await expect(ps.locator('#ps-sources')).toContainText('Local catalog', { timeout: 30_000 }); // includes a live ENERGY STAR request
   await expect(ps.locator('#ps-sources')).toContainText('SearchAPI.io: skipped — Disabled'); // shown to administrators only; members never see it (datasources.test.ts)
   await expect(ps.locator('#ps-results tr[data-source="local"]').first()).toBeVisible();
+});
+
+test('users and sharing: the administrator adds a person, shares a project; they choose a password and find it under Shared with me', async ({ page, browser }) => {
+  await signIn(page);
+  // a project of the administrator's own
+  await page.evaluate(() => {
+    const ed = (window as any).__contain3r.editor;
+    ed.store.execute({ label: 'rename', recipe: (d: any) => void (d.name = 'Synthetic Shared House') });
+  });
+  await page.click('#server-tab-projects');
+  await page.click('#server-save');
+  await expect(page.locator('#server-list')).toContainText('Synthetic Shared House');
+
+  await page.click('#server-tab-users');
+  const add = page.locator('#user-add');
+  await add.getByLabel('Name').fill('Synthetic Colleague');
+  await add.getByLabel('Email').fill('colleague@example.test');
+  const temp = await add.getByLabel('Temporary password').inputValue();
+  expect(temp).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);
+  await page.click('#user-add-submit');
+  await expect(page.locator('#server-users .note.info')).toContainText(temp);
+  const row = page.locator('#users-table tr[data-email="colleague@example.test"]');
+  await expect(row).toContainText('temporary password');
+
+  // share as designer
+  await page.click('#server-tab-projects');
+  const mine = page.locator('#server-list tr[data-project="Synthetic Shared House"]');
+  await mine.getByRole('button', { name: 'Sharing' }).click();
+  await page.locator('#share-add').getByLabel('Share with (email)').fill('nobody@example.test');
+  await page.locator('#share-add').getByRole('button', { name: 'Share' }).click();
+  await expect(page.locator('#server-sharing .note.bad')).toContainText('No active account');
+  await page.locator('#share-add').getByLabel('Share with (email)').fill('colleague@example.test');
+  await page.locator('#share-add').getByLabel('Their role').selectOption('designer');
+  await page.locator('#share-add').getByRole('button', { name: 'Share' }).click();
+  await expect(page.locator('#server-sharing tr[data-email="colleague@example.test"]')).toBeVisible();
+  await expect(mine).toContainText('2 people');
+
+  // the colleague, in another browser
+  const ctx = await browser.newContext();
+  const p2 = await ctx.newPage();
+  await p2.route('**/version.json*', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ json: { ...(await res.json()), backend: { url: '/api/' } } });
+  });
+  await p2.route('**/*', (r) => (/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(r.request().url()) ? r.fallback() : r.abort()));
+  await openServer(p2);
+  await p2.fill('#srv-email', 'colleague@example.test');
+  await p2.fill('#srv-password', temp);
+  await p2.click('#srv-submit');
+  await expect(p2.locator('#password-required')).toBeVisible();
+  // other tabs ask for the password first too
+  await p2.click('#server-tab-projects');
+  await expect(p2.locator('#password-required')).toBeVisible();
+  await expect(p2.locator('#server-projects')).toHaveCount(0);
+  await p2.fill('#pw-current', temp);
+  await p2.fill('#pw-next', 'colleague own passphrase');
+  await p2.fill('#pw-again', 'colleague own passphrase');
+  await p2.click('#pw-submit');
+  await expect(p2.locator('#server-projects')).toBeVisible();
+  await expect(p2.locator('#server-tab-users')).toHaveCount(0); // members do not manage accounts
+  const shared = p2.locator('#server-shared tr[data-project="Synthetic Shared House"]');
+  await expect(shared).toContainText('Test Admin');
+  await expect(shared).toContainText('designer');
+  await expect(p2.locator('#server-list')).toContainText('You have no projects on the server yet');
+  await shared.getByRole('button', { name: 'Open' }).click();
+  await expect(p2.locator('#server-msg')).toContainText('Opened “Synthetic Shared House”');
+  // a designer can save a revision of the shared project
+  await p2.evaluate(() => {
+    const ed = (window as any).__contain3r.editor;
+    ed.store.execute({ label: 'rename', recipe: (d: any) => void (d.name = 'Synthetic Shared House, edited') });
+  });
+  await p2.click('#server-save');
+  await expect(p2.locator('#server-msg')).toContainText('Saved as revision 2');
+  await ctx.close();
+
+  // back as administrator: the account is active and the project shows the new revision
+  await page.click('#server-tab-users');
+  await expect(row).toContainText('active');
+  await expect(row).toContainText('1'); // one project
+  await page.click('#server-tab-projects');
+  await expect(page.locator('#server-list tr', { hasText: 'Synthetic Shared House, edited' })).toBeVisible();
 });

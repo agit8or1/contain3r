@@ -9,9 +9,10 @@ import type { Design } from '@contain3r/model/v4';
 import { SPEC_KEYS, UNITS, categoryPaths } from '@contain3r/catalog';
 import { ServerApi, apiBase, bytes, canonical, getLink, saveToServer, setLink, sha256, when, type Me } from '../server';
 import { useEditor, useStore, useUi } from './hooks';
+import { PasswordChange, Sharing, Users } from './Accounts';
 import { Compare, DeliveryTerms, ImportHistory, LinkOffer, OfferPrices, PriceFileImport, PriceText, SupplierOffers } from './Pricing';
 
-type Tab = 'account' | 'projects' | 'suppliers' | 'catalog' | 'status';
+type Tab = 'account' | 'projects' | 'users' | 'suppliers' | 'catalog' | 'status';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
 
@@ -66,6 +67,7 @@ export function ServerContent() {
   const tabs: { id: Tab; label: string; show: boolean }[] = [
     { id: 'account', label: me ? 'Account' : 'Sign in', show: true },
     { id: 'projects', label: 'Projects', show: !!me },
+    { id: 'users', label: 'Users', show: me?.user.role === 'admin' },
     { id: 'suppliers', label: 'Suppliers', show: !!me },
     { id: 'catalog', label: 'Catalog', show: !!me },
     { id: 'status', label: 'Server status', show: me?.user.role === 'admin' },
@@ -84,10 +86,12 @@ export function ServerContent() {
       <div className="about-body" role="tabpanel">
         {me === undefined && <p>Connecting…</p>}
         {me !== undefined && tab === 'account' && <Account api={api} me={me} needsSetup={needsSetup} tokenRequired={tokenRequired} onChange={refresh} />}
-        {me && tab === 'projects' && <Projects api={api} />}
-        {me && tab === 'suppliers' && <Suppliers api={api} admin={me.user.role === 'admin'} />}
-        {me && tab === 'catalog' && <Catalog api={api} />}
-        {me && tab === 'status' && <Status api={api} />}
+        {me?.user.must_change_password && tab !== 'account' && <PasswordChange api={api} required onDone={refresh} />}
+        {me && !me.user.must_change_password && tab === 'projects' && <Projects api={api} meId={me.user.id} />}
+        {me && !me.user.must_change_password && tab === 'users' && <Users api={api} meId={me.user.id} />}
+        {me && !me.user.must_change_password && tab === 'suppliers' && <Suppliers api={api} admin={me.user.role === 'admin'} />}
+        {me && !me.user.must_change_password && tab === 'catalog' && <Catalog api={api} />}
+        {me && !me.user.must_change_password && tab === 'status' && <Status api={api} />}
       </div>
     </div>
   );
@@ -106,6 +110,7 @@ function Account({ api, me, needsSetup, tokenRequired, onChange }: { api: Server
         <p>
           Signed in as <b>{me.user.display_name}</b> ({me.user.email}, {me.user.role === 'admin' ? 'administrator' : 'member'}).
         </p>
+        {me.user.must_change_password ? <PasswordChange api={api} required onDone={onChange} /> : null}
         <button
           className="btn"
           id="server-signout"
@@ -117,6 +122,7 @@ function Account({ api, me, needsSetup, tokenRequired, onChange }: { api: Server
         >
           Sign out
         </button>
+        {!me.user.must_change_password && <PasswordChange api={api} required={false} onDone={onChange} />}
       </div>
     );
   const submit = async (e: FormEvent) => {
@@ -177,7 +183,7 @@ function Account({ api, me, needsSetup, tokenRequired, onChange }: { api: Server
 
 /* ------------------------------------------------------------ projects */
 
-function Projects({ api }: { api: ServerApi }) {
+function Projects({ api, meId }: { api: ServerApi; meId: string }) {
   const ed = useEditor();
   const s = useStore();
   const [server, setServer] = useState<Row[]>([]);
@@ -186,6 +192,7 @@ function Projects({ api }: { api: ServerApi }) {
   const [msg, setMsg] = useState<{ tone: 'info' | 'bad' | 'warn'; text: string } | null>(null);
   const [conflict, setConflict] = useState(false);
   const [history, setHistory] = useState<{ project: Row; revs: Row[] } | null>(null);
+  const [sharing, setSharing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     const r = await api.req<Row[]>('GET', 'projects');
@@ -306,43 +313,68 @@ function Projects({ api }: { api: ServerApi }) {
       <button className="btn" onClick={() => void uploadAll()} disabled={busy || !local.length} id="server-upload-all">
         Upload browser projects to the server
       </button>
-      <h3>On the server</h3>
-      <table className="qty" id="server-list">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th className="n">Revision</th>
-            <th>Saved</th>
-            <th>Your role</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {server.map((p) => (
-            <tr key={p.id}>
-              <td>{p.name}</td>
-              <td className="n">{p.current_rev}</td>
-              <td>{when(p.saved_at)}</td>
-              <td>{p.role}</td>
-              <td className="row">
-                <button className="btn small" onClick={() => void open(p.id)} disabled={busy}>
-                  Open
-                </button>
-                <button className="btn small" onClick={async () => setHistory({ project: p, revs: (await api.req<Row[]>('GET', `projects/${p.id}/revisions`)).data ?? [] })}>
-                  History
-                </button>
-              </td>
-            </tr>
-          ))}
-          {!server.length && (
-            <tr>
-              <td colSpan={5} className="fine">
-                No projects on the server yet.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      {(
+        [
+          ['My projects', server.filter((p) => p.mine), 'You have no projects on the server yet. Save this design to the server to start one.'],
+          ['Shared with me', server.filter((p) => !p.mine), 'Nothing is shared with you yet. A project owner shares it under Sharing.'],
+        ] as [string, Row[], string][]
+      ).map(([title, rows, empty]) => (
+        <div className="project-group" key={title}>
+          <h3>{title}</h3>
+          <table className="qty" id={title === 'My projects' ? 'server-list' : 'server-shared'}>
+            <thead>
+              <tr>
+                <th>Name</th>
+                {title !== 'My projects' && <th>Owner</th>}
+                <th className="n">Revision</th>
+                <th>Saved</th>
+                <th>Your role</th>
+                <th>People</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((p) => (
+                <Fragment key={p.id}>
+                  <tr data-project={p.name}>
+                    <td>{p.name}</td>
+                    {title !== 'My projects' && <td>{p.owner_name}</td>}
+                    <td className="n">{p.current_rev}</td>
+                    <td>{when(p.saved_at)}</td>
+                    <td>{p.role}</td>
+                    <td className="fine">{p.member_count > 1 ? `${p.member_count} people` : 'only you'}</td>
+                    <td className="row">
+                      <button className="btn small" onClick={() => void open(p.id)} disabled={busy}>
+                        Open
+                      </button>
+                      <button className="btn small" onClick={async () => setHistory({ project: p, revs: (await api.req<Row[]>('GET', `projects/${p.id}/revisions`)).data ?? [] })}>
+                        History
+                      </button>
+                      <button className="btn small" aria-expanded={sharing === p.id} onClick={() => setSharing(sharing === p.id ? null : p.id)}>
+                        Sharing
+                      </button>
+                    </td>
+                  </tr>
+                  {sharing === p.id && (
+                    <tr>
+                      <td colSpan={7}>
+                        <Sharing api={api} project={p} meId={meId} onChange={load} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+              {!rows.length && (
+                <tr>
+                  <td colSpan={7} className="fine">
+                    {empty}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ))}
       {history && (
         <div id="server-history">
           <h4>History of “{history.project.name}”</h4>

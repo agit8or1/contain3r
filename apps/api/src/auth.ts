@@ -26,6 +26,8 @@ export interface User {
   email: string;
   display_name: string;
   role: InstanceRole;
+  /** an administrator set the password: ask the user to choose their own */
+  must_change_password?: boolean;
 }
 export interface Session {
   user: User;
@@ -65,7 +67,7 @@ export async function checkLogin(q: Queryable, email: string, password: string):
   }
   if (u.disabled_at) return { ok: false, reason: 'disabled' };
   await q.query('UPDATE app_user SET failed_logins = 0, locked_until = NULL WHERE id = $1', [u.id]);
-  return { ok: true, user: { id: u.id, email: u.email, display_name: u.display_name, role: u.role } };
+  return { ok: true, user: { id: u.id, email: u.email, display_name: u.display_name, role: u.role, must_change_password: !!u.must_change_password } };
 }
 
 export async function createSession(q: Queryable, userId: string, hours: number, meta: { ip?: string; ua?: string }) {
@@ -80,13 +82,13 @@ export async function loadSession(q: Queryable, t: string | undefined): Promise<
   const h = sha256(t);
   const r = await one<User & { csrf_token: string; last_seen_at: Date }>(
     q,
-    `SELECT u.id, u.email, u.display_name, u.role, s.csrf_token, s.last_seen_at FROM app_session s JOIN app_user u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.display_name, u.role, u.must_change_password, s.csrf_token, s.last_seen_at FROM app_session s JOIN app_user u ON u.id = s.user_id
      WHERE s.token_sha256 = $1 AND s.expires_at > now() AND u.disabled_at IS NULL`,
     [h],
   );
   if (!r) return null;
   if (Date.now() - r.last_seen_at.getTime() > 60_000) await q.query('UPDATE app_session SET last_seen_at = now() WHERE token_sha256 = $1', [h]);
-  return { user: { id: r.id, email: r.email, display_name: r.display_name, role: r.role }, csrf: r.csrf_token, tokenHash: h };
+  return { user: { id: r.id, email: r.email, display_name: r.display_name, role: r.role, must_change_password: !!r.must_change_password }, csrf: r.csrf_token, tokenHash: h };
 }
 
 export async function projectRole(q: Queryable, user: User, projectId: string): Promise<ProjectRole | 'admin' | null> {

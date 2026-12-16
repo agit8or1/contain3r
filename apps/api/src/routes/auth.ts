@@ -126,7 +126,8 @@ export const authRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typesc
       if (!r.ok) throw new HttpError(401, 'Current password is wrong.');
       const bad = validatePassword(body.next);
       if (bad) throw new HttpError(400, bad);
-      await deps.db.query('UPDATE app_user SET password_hash = $2, password_changed_at = now() WHERE id = $1', [user.id, await hashPassword(body.next)]);
+      if (body.next === body.current) throw new HttpError(400, 'Choose a password different from the current one.');
+      await deps.db.query('UPDATE app_user SET password_hash = $2, password_changed_at = now(), must_change_password = false WHERE id = $1', [user.id, await hashPassword(body.next)]);
       await deps.db.query('DELETE FROM app_session WHERE user_id = $1 AND token_sha256 <> $2', [user.id, ctx.session!.tokenHash]);
       await audit(deps.db, { userId: user.id, ip: ctx.ip, action: 'auth.password-changed', subject: `user:${user.id}` });
       return undefined;
@@ -137,7 +138,15 @@ export const authRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typesc
     url: '/api/users',
     access: ADMIN,
     summary: 'List accounts',
-    handler: async ({ deps }) => (await deps.db.query('SELECT id, email, display_name, role, disabled_at, created_at FROM app_user ORDER BY created_at')).rows,
+    handler: async ({ deps }) =>
+      (
+        await deps.db.query(
+          `SELECT u.id, u.email, u.display_name, u.role, u.disabled_at, u.created_at, u.must_change_password,
+             (SELECT max(s.last_seen_at) FROM app_session s WHERE s.user_id = u.id) AS last_seen_at,
+             (SELECT count(*)::int FROM project_member m WHERE m.user_id = u.id) AS project_count
+           FROM app_user u ORDER BY u.created_at`,
+        )
+      ).rows,
   },
   {
     method: 'POST',
@@ -151,7 +160,7 @@ export const authRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typesc
       if (bad) throw new HttpError(400, bad);
       const id = newId('usr');
       try {
-        await deps.db.query('INSERT INTO app_user(id, email, display_name, password_hash, role) VALUES ($1,$2,$3,$4,$5)', [id, body.email, body.displayName, await hashPassword(body.password), body.role]);
+        await deps.db.query('INSERT INTO app_user(id, email, display_name, password_hash, role, must_change_password) VALUES ($1,$2,$3,$4,$5,true)', [id, body.email, body.displayName, await hashPassword(body.password), body.role]);
       } catch (e) {
         if ((e as { code?: string }).code === '23505') throw new HttpError(409, 'An account with this email exists.');
         throw e;
@@ -164,18 +173,38 @@ export const authRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typesc
     method: 'PATCH',
     url: '/api/users/:userId',
     access: ADMIN,
-    summary: 'Change an account role or disable/enable it',
-    body: z.object({ role: z.enum(['admin', 'member']).optional(), disabled: z.boolean().optional() }),
+    summary: 'Change an account: name, role, disable/enable, or set a temporary password',
+    body: z.object({
+      role: z.enum(['admin', 'member']).optional(),
+      disabled: z.boolean().optional(),
+      displayName: z.string().trim().min(1).max(120).optional(),
+      /** a new temporary password: the user's sessions end and they choose their own at sign-in */
+      password: z.string().optional(),
+    }),
     handler: async (ctx) => {
       const { deps, body, params } = ctx;
       if (params.userId === ctx.user.id && (body.disabled || body.role === 'member')) throw new HttpError(400, 'You cannot remove your own administrator access.');
+      if (params.userId === ctx.user.id && body.password !== undefined) throw new HttpError(400, 'Change your own password under Account.');
+      if (body.password !== undefined) {
+        const bad = validatePassword(body.password);
+        if (bad) throw new HttpError(400, bad);
+      }
+      const hashv = body.password !== undefined ? await hashPassword(body.password) : null;
       const r = await deps.db.query(
-        `UPDATE app_user SET role = coalesce($2, role), disabled_at = CASE WHEN $3::boolean IS NULL THEN disabled_at WHEN $3 THEN now() ELSE NULL END WHERE id = $1`,
-        [params.userId, body.role ?? null, body.disabled ?? null],
+        `UPDATE app_user SET role = coalesce($2, role), disabled_at = CASE WHEN $3::boolean IS NULL THEN disabled_at WHEN $3 THEN now() ELSE NULL END,
+           display_name = coalesce($4, display_name),
+           password_hash = coalesce($5, password_hash),
+           password_changed_at = CASE WHEN $5::text IS NULL THEN password_changed_at ELSE now() END,
+           must_change_password = CASE WHEN $5::text IS NULL THEN must_change_password ELSE true END,
+           failed_logins = CASE WHEN $5::text IS NULL THEN failed_logins ELSE 0 END,
+           locked_until = CASE WHEN $5::text IS NULL THEN locked_until ELSE NULL END
+         WHERE id = $1`,
+        [params.userId, body.role ?? null, body.disabled ?? null, body.displayName ?? null, hashv],
       );
       if (!r.rowCount) throw new HttpError(404, 'No such account.');
-      if (body.disabled) await deps.db.query('DELETE FROM app_session WHERE user_id = $1', [params.userId]);
-      await audit(deps.db, { userId: ctx.user.id, ip: ctx.ip, action: 'user.updated', subject: `user:${params.userId}`, detail: body });
+      if (body.disabled || hashv) await deps.db.query('DELETE FROM app_session WHERE user_id = $1', [params.userId]);
+      const { password, ...rest } = body;
+      await audit(deps.db, { userId: ctx.user.id, ip: ctx.ip, action: 'user.updated', subject: `user:${params.userId}`, detail: { ...rest, ...(password !== undefined ? { passwordReset: true } : {}) } });
       return undefined;
     },
   },

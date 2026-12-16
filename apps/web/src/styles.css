@@ -1486,3 +1486,17 @@ tr.ts-missing td {
   background: rgba(255, 255, 255, 0.7);
   pointer-events: none;
 }
+
+/* accounts and sharing */
+.row.wrap {
+  flex-wrap: wrap;
+}
+.panel-box {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+.project-group {
+  margin-top: 12px;
+}

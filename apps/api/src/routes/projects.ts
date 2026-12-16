@@ -53,7 +53,10 @@ async function createProject(c: Tx, userId: string, design: Design, text: string
 }
 
 const summary = `SELECT p.id, p.design_id, p.name, p.current_rev, p.site_zip, p.created_at, p.updated_at, p.archived_at, m.role,
+  p.created_by, (p.created_by = m.user_id) AS mine, cu.display_name AS owner_name,
+  (SELECT count(*)::int FROM project_member pm WHERE pm.project_id = p.id) AS member_count,
   r.bytes, r.created_at AS saved_at FROM project p JOIN project_member m ON m.project_id = p.id
+  JOIN app_user cu ON cu.id = p.created_by
   LEFT JOIN design_revision r ON r.project_id = p.id AND r.rev = p.current_rev`;
 
 export const projectRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -191,6 +194,8 @@ export const projectRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typ
         if (p.doc_sha256 === v.hash) return { rev: p.current_rev, sha256: v.hash, unchanged: true, issues: v.issues };
         const rev = p.current_rev + 1;
         await insertRevision(c, { projectId: params.id!, rev, parent: p.current_rev, text: v.text, hash: v.hash, source: 'save', message: body.message, userId: ctx.user.id });
+        // the project list follows a renamed design (everyone sharing it sees the new name)
+        await c.query('UPDATE project SET name = $2 WHERE id = $1', [params.id, v.design.name.slice(0, 200) || 'Untitled design']);
         await audit(c, { userId: ctx.user.id, ip: ctx.ip, action: 'project.saved', subject: `project:${params.id}`, projectId: params.id, detail: { rev, sha256: v.hash } });
         return { rev, sha256: v.hash, unchanged: false, issues: v.issues };
       });
