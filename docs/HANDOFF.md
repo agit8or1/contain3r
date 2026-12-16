@@ -52,13 +52,17 @@ Keep this current at each milestone. Read it first in a new session.
   for overlaps and walk reachability (`packages/render3d/test/samples.test.ts`).
 - Walkthrough controls: pointer lock, touch joystick, walk settings (`Settings.walk`, pure logic
   in `packages/render3d/src/controls.ts`), start point picked in the plan (`walk-start` tool).
+- Automatic walks and tours (§8): planner and follower in `packages/render3d/src/nav.ts`, tours
+  in `tour.ts`, saved data `Design.walkthrough` (`packages/model/src/v4/walkthrough.ts`, commands
+  in `editor-core`), UI `ToursPanel`/`AutoWalkBar` in `View3DPane.tsx`. Open-source evaluation:
+  `docs/design/3D-OPEN-SOURCE-EVALUATION.md` (no navmesh library, by decision).
 
 ## Next, in order
 
 0. 3D walkthrough directive, continued (owner's newest directive, first priority; see the
-   checklist): open-source
-   evaluation (§2), navmesh tours, viewing modes, materials and lighting, exports, performance
-   at 16–1,000 containers with the hollow shells. Merge the branch into `main` once CI passes.
+   checklist): viewing modes (§7, with a walk mini-map), materials and lighting (§10), exports
+   (§11), performance at 16–1,000 containers with the hollow shells (§12). Merge the branch into
+   `main` once CI passes.
 
 1. Data sources, continued: layout-aware sheet-size optimisation (needs wall and ceiling
    dimensions per surface, not just areas); delivered-cost comparison with the frozen estimate;

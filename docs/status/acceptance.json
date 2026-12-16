@@ -372,7 +372,19 @@
             "packages/render3d/test/controls.test.ts",
             "tests/e2e/walkcontrols.spec.ts"
           ],
-          "note": "Grounded walk with collisions (walls, closed doors, windows, furniture), stairs between levels and doors that open; fly mode kept separately; pointer lock, touch joystick, walk settings (eye height, speed, field of view, look, reduced motion) and a start point picked in the plan. Navmesh tours and guided walkthroughs are open (docs/3D-WALKTHROUGH-CHECKLIST.md)"
+          "note": "Grounded walk with collisions (walls, closed doors, windows, furniture), stairs between levels and doors that open; fly mode kept separately; pointer lock, touch joystick, walk settings (eye height, speed, field of view, look, reduced motion) and a start point picked in the plan. Automatic walks and tours are item 3d-17; gamepad and a mini-map are open (docs/3D-WALKTHROUGH-CHECKLIST.md)"
+        },
+        {
+          "id": "3d-17",
+          "text": "Automatic walkthroughs: click-to-walk, saved viewpoints and tours",
+          "source": "3D directive 2026-12-16 §8",
+          "status": "met",
+          "evidence": [
+            "packages/render3d/test/nav.test.ts",
+            "packages/editor-core/test/walkthrough.test.ts",
+            "tests/e2e/tours.spec.ts"
+          ],
+          "note": "Clearance-aware A* over the walker's own collision world (no separate navmesh; docs/design/3D-OPEN-SOURCE-EVALUATION.md), multi-floor via stairs, unreachable goals rejected with a reason and never walked partly; double-click to walk; named viewpoints and tours saved in the design file; play, pause, resume, stop, speed, wait per stop; walking keys interrupt. No mini-map yet"
         },
         {
           "id": "3d-9",
@@ -444,7 +456,7 @@
             "packages/render3d/test/samples.test.ts",
             "tests/e2e/samples.spec.ts"
           ],
-          "note": "Eleven samples (File \u2192 Sample designs), each checked for valid data, furniture clear of walls, stairs, door leaves and other furniture, and every container and furniture item reachable on foot from the front door. Open: lighting and finishes in the demonstration home (needs PBR materials, \u00a710), the 22-step journey, screenshots and a recording"
+          "note": "Eleven samples (File → Sample designs), each checked for valid data, furniture clear of walls, stairs, door leaves and other furniture, and every container and furniture item reachable on foot from the front door. Open: lighting and finishes in the demonstration home (needs PBR materials, §10), the 22-step journey, screenshots and a recording"
         }
       ]
     },

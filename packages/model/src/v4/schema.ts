@@ -6,6 +6,7 @@ import * as z from 'zod/mini';
 import { ALLOWANCE_KEYS, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, WALL_DEFS } from './catalog.js';
 import { takeoffSettingsSchema } from './takeoff.js';
+import { WALKTHROUGH_LIMITS, normaliseYawDeg, type Tour, type Viewpoint, type WalkthroughData } from './walkthrough.js';
 import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
@@ -456,6 +457,7 @@ export function validateDesign(input: unknown): ValidateResult {
     if (!p.success) warn('takeoff', `ignored: ${p.error.issues.map(describeZodIssue).join('; ')}`);
     else takeoff = p.data as Design['takeoff'];
   }
+  const walkthrough = root.walkthrough !== undefined ? validateWalkthrough(root.walkthrough, levelIds, warn) : undefined;
   const prov = root.provenance && typeof root.provenance === 'object' ? (root.provenance as Record<string, unknown>) : null;
   const design: Design = {
     schema: SCHEMA_ID,
@@ -475,6 +477,7 @@ export function validateDesign(input: unknown): ValidateResult {
   if (materialRequirements && Object.keys(materialRequirements).length) design.materialRequirements = materialRequirements;
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
+  if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;
   if (prov) {
     design.provenance = {};
     if (typeof prov.importedFrom === 'string') design.provenance.importedFrom = prov.importedFrom.slice(0, 120);
@@ -483,4 +486,64 @@ export function validateDesign(input: unknown): ValidateResult {
       design.provenance.notes = prov.notes.filter((n): n is string => typeof n === 'string').slice(0, 50).map((n) => n.slice(0, 500));
   }
   return { ok: true, design, issues };
+}
+
+const W = WALKTHROUGH_LIMITS;
+const wName = z.string().check(z.minLength(1), z.maxLength(W.maxNameLength));
+const viewpointSchema = z.object({
+  id,
+  name: wName,
+  levelId: id,
+  x: coord,
+  y: coord,
+  yawDeg: z.number().check(z.gte(-3600), z.lte(3600)),
+  pitchDeg: z.number().check(z.gte(-W.maxPitchDeg), z.lte(W.maxPitchDeg)),
+});
+const tourSchema = z.object({
+  id,
+  name: wName,
+  stops: z.array(z.object({ viewpointId: id, dwellS: z.number().check(z.gte(0), z.lte(W.maxDwellS)) })),
+});
+
+/**
+ * Saved viewpoints and tours (3D directive §8). Invalid entries are dropped with a warning; a
+ * viewpoint on a level that no longer exists is dropped, and so is every tour stop that names a
+ * missing viewpoint (a tour left without stops is dropped too). Order is kept.
+ */
+export function validateWalkthrough(raw: unknown, levelIds: ReadonlySet<string>, warn: (path: string, message: string) => void): WalkthroughData {
+  const out: WalkthroughData = { viewpoints: [], tours: [] };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    warn('walkthrough', 'ignored: not an object');
+    return out;
+  }
+  const r = raw as Record<string, unknown>;
+  const vps = Array.isArray(r.viewpoints) ? r.viewpoints : [];
+  if (vps.length > W.maxViewpoints) warn('walkthrough.viewpoints', `only the first ${W.maxViewpoints} viewpoints were loaded`);
+  const seen = new Set<string>();
+  vps.slice(0, W.maxViewpoints).forEach((v: unknown, i: number) => {
+    const path = `walkthrough.viewpoints[${i}]`;
+    const p = viewpointSchema.safeParse(v);
+    if (!p.success) return warn(path, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    if (seen.has(p.data.id)) return warn(path, 'removed: duplicate id');
+    if (!levelIds.has(p.data.levelId)) return warn(path, 'removed: its level no longer exists');
+    seen.add(p.data.id);
+    const vp: Viewpoint = { ...p.data, name: p.data.name.trim() || 'Viewpoint', yawDeg: normaliseYawDeg(p.data.yawDeg) };
+    out.viewpoints.push(vp);
+  });
+  const tours = Array.isArray(r.tours) ? r.tours : [];
+  if (tours.length > W.maxTours) warn('walkthrough.tours', `only the first ${W.maxTours} tours were loaded`);
+  const tourIds = new Set<string>();
+  tours.slice(0, W.maxTours).forEach((t: unknown, i: number) => {
+    const path = `walkthrough.tours[${i}]`;
+    const p = tourSchema.safeParse(t);
+    if (!p.success) return warn(path, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    if (tourIds.has(p.data.id)) return warn(path, 'removed: duplicate id');
+    const stops = p.data.stops.slice(0, W.maxStops).filter((s) => seen.has(s.viewpointId));
+    if (stops.length < Math.min(p.data.stops.length, W.maxStops)) warn(path, 'stops naming a missing viewpoint were removed');
+    if (!stops.length) return warn(path, 'removed: no stops left');
+    tourIds.add(p.data.id);
+    const tour: Tour = { id: p.data.id, name: p.data.name.trim() || 'Tour', stops };
+    out.tours.push(tour);
+  });
+  return out;
 }

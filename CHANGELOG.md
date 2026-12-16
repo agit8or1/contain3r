@@ -5,6 +5,17 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
 
 ### Added
+- **Automatic walks and tours** (3D → Walk): double-click a floor to walk there along a planned
+  route, through doorways and up stairs; closed doors on the way open. *Tours* saves named
+  viewpoints (where you stand and look) and tours of them with a wait at each stop; they are kept
+  in the design file. A tour plays with pause, resume, stop and speed, and any walking key pauses
+  it. A spot with no room to stand, or one that cannot be reached, is refused with the reason;
+  a tour is never walked part of the way. Routes are planned in the walk's own collision world,
+  so they agree with what stops you. Deleting a level removes its viewpoints and their stops.
+- **3D open-source evaluation** (docs/design/3D-OPEN-SOURCE-EVALUATION.md): openPlan3D, three.js
+  Octree/Capsule/PointerLockControls, navcat, three-mesh-bvh (MIT), Poly Haven and Kenney (CC0),
+  with what is used and why.
+- Faster collision queries in walk mode (no set allocation per query).
 - **Walkthrough controls** (3D → Walk): *Mouse look* captures the mouse (crosshair; a click
   opens the door at the centre; Esc releases the mouse, a second Esc leaves walk mode); an
   on-screen joystick on touch screens (or on request); *Settings* for eye height, walking speed,

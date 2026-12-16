@@ -1391,6 +1391,67 @@ tr.ts-missing td {
   justify-content: flex-end;
   gap: 8px;
 }
+.tours-panel {
+  width: 340px;
+  max-height: calc(100% - 120px);
+  overflow-y: auto;
+}
+.tours-panel .row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.tours-panel .row input:not([type='number']) {
+  flex: 1;
+  min-width: 0;
+}
+.tours-panel .mini.inline,
+.autowalk-bar .mini.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+.tours-panel input[type='number'] {
+  width: 56px;
+}
+.tours-panel ul.viewpoints {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tours-panel ul.viewpoints li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.tours-panel .vp-name {
+  flex: 1;
+  min-width: 0;
+}
+.tours-panel .order {
+  font-size: 11px;
+  min-width: 1.2em;
+  text-align: center;
+}
+.autowalk-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel, #111a2e);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
 .walk-crosshair {
   position: absolute;
   left: 50%;

@@ -37,8 +37,10 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
 
 ## Remaining by directive section
 
-- §2 Open source: [ ] evaluation of openPlan3D, three.js Octree/Capsule/PointerLockControls,
-  navcat, three-mesh-bvh, Poly Haven, Kenney (licences, redistribution, offline).
+- §2 Open source: [x] evaluation of openPlan3D, three.js Octree/Capsule/PointerLockControls,
+  navcat, three-mesh-bvh, Poly Haven, Kenney: licences checked (MIT; assets CC0), decisions and
+  reasons in [design/3D-OPEN-SOURCE-EVALUATION.md](design/3D-OPEN-SOURCE-EVALUATION.md). Nothing
+  new ships yet; Poly Haven and Kenney are candidates for §10 and §9.
 - §3 Geometry: [~] corrugation is drawn as flat recessed panels (no profile yet); [ ] lining
   thickness from the chosen wall assembly; [ ] LOD beyond the full/simple detail switch.
 - §4 Openings: [~] door and window types share one frame/leaf model; [ ] handles, sills, trim
@@ -56,7 +58,16 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
   as colliders, headroom checks, adjustable floor-to-floor heights, active floor follows the walker.
 - §7 Viewing modes: [~] orbit, walk, fly, section, level isolation; [ ] dollhouse, roof removed,
   wall transparency, orthographic, exploded, guided tour, per-category visibility, mini-map.
-- §8 Automatic walkthroughs (navmesh, click-to-walk, saved viewpoints and tours): [ ]
+- §8 Automatic walkthroughs: [x] clearance-aware A* over the walker's collision world (floor
+  height as third coordinate, so stairs and upper floors are found), smoothed, never partial;
+  unreachable or blocked goals rejected with a reason; closed doors on the route open (view
+  state); the route is walked by the same physics as the keys (`render3d/src/nav.ts`;
+  `test/nav.test.ts`). [x] Double-click a floor to walk there. [x] Named viewpoints (save, go,
+  rename, delete) and tours (ordered stops, wait per stop) saved in the design file, one undo step
+  each, validated on load (`model/v4/walkthrough.ts`, `editor-core` commands;
+  `walkthrough.test.ts`). [x] Play, pause, resume, stop, speed; walking keys pause; a tour with an
+  unreachable stop does not start and names it (`render3d/src/tour.ts`; `tests/e2e/tours.spec.ts`).
+  [ ] Mini-map; looping tours; room-to-room by room name (rooms are not modelled yet).
 - §9 Furniture editing in 3D, GLB/glTF import: [ ]
 - §10 PBR materials and lighting presets: [ ]
 - §11 Export (PNG 1080p/4K, GLB, room views): [ ]

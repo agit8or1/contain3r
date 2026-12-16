@@ -18,6 +18,7 @@ import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
 import type { SpecId } from './specs.js';
 import type { TakeoffSettings } from './takeoff.js';
+import type { WalkthroughData } from './walkthrough.js';
 
 export const SCHEMA_ID = 'contain3r/design' as const;
 export const SCHEMA_VERSION = 4 as const;
@@ -265,6 +266,8 @@ export interface Design {
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */
   takeoff?: TakeoffSettings;
+  /** Saved walkthrough viewpoints and tours (3D directive §8); never change quantities. */
+  walkthrough?: WalkthroughData;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }

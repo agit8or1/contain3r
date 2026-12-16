@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatLength } from '@contain3r/model/v4';
+import { WALKTHROUGH_LIMITS, formatLength, newId, type Viewpoint } from '@contain3r/model/v4';
+import { deleteTour, deleteViewpoint, renameViewpoint, saveTour, saveViewpoint } from '@contain3r/editor-core';
 import { supportCheck } from '@contain3r/geometry';
 import { DEFAULT_WALK_SETTINGS, WALK_LIMITS, resolve, stickInput, type StructureSummary, type Tristate, type WalkSettings } from '@contain3r/render3d';
 import { Interaction3D } from '../view3d/interaction3d';
-import { Viewport3D, webglAvailable, type LevelMode, type NavMode, type SectionState } from '../view3d/Viewport3D';
+import { Viewport3D, webglAvailable, type AutoWalkInfo, type LevelMode, type NavMode, type SectionState } from '../view3d/Viewport3D';
 import { Icon } from './Icons';
 import { useEditor, useStore, useUi, useView3D } from './hooks';
 
@@ -134,6 +135,163 @@ function WalkSettingsPanel({ value, units, onChange, onClose }: { value: WalkSet
   );
 }
 
+/** Saved viewpoints and tours (§8): save where you stand, walk to a viewpoint, build and play tours. */
+function ToursPanel({ vp, onClose }: { vp: () => Viewport3D | undefined; onClose: () => void }) {
+  const ed = useEditor();
+  const s = useStore();
+  const wt = s.doc.walkthrough ?? { viewpoints: [], tours: [] };
+  const [name, setName] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [dwell, setDwell] = useState(3);
+  const [tourName, setTourName] = useState('');
+  const byId = new Map(wt.viewpoints.map((v) => [v.id, v]));
+  const inTour = picked.filter((id) => byId.has(id));
+  const say = (msg: string | null) => msg && ed.toast(msg);
+  const saveView = () => {
+    const v = vp()?.currentView();
+    if (!v) return;
+    const r = ed.run(saveViewpoint({ id: newId(), name: name.trim() || `View ${wt.viewpoints.length + 1}`, ...v }));
+    if (r.ok) {
+      setName('');
+      ed.toast('Viewpoint saved');
+    }
+  };
+  const play = (stops: { viewpoint: Viewpoint; dwellS: number }[], title: string) => {
+    const msg = vp()?.playTour(stops, title) ?? null;
+    say(msg);
+    if (!msg) onClose();
+  };
+  return (
+    <div className="walk-settings tours-panel" id="tours-panel" role="dialog" aria-label="Viewpoints and tours">
+      <b>Viewpoints</b>
+      <div className="row">
+        <input id="viewpoint-name" placeholder={`View ${wt.viewpoints.length + 1}`} value={name} maxLength={WALKTHROUGH_LIMITS.maxNameLength} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveView()} aria-label="Name of the new viewpoint" />
+        <button className="btn small primary" id="btn-save-viewpoint" onClick={saveView} title="Save where you stand and look">
+          Save view
+        </button>
+      </div>
+      {wt.viewpoints.length === 0 ? (
+        <p className="fine">Walk somewhere, look at what matters and save the view. Double-click a floor (or press G) to walk to it.</p>
+      ) : (
+        <ul className="viewpoints" id="viewpoint-list">
+          {wt.viewpoints.map((v) => {
+            const n = inTour.indexOf(v.id);
+            return (
+              <li key={v.id} data-viewpoint={v.id}>
+                <label className="check" title="Add to the new tour (in the order picked)">
+                  <input type="checkbox" checked={n >= 0} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, v.id] : p.filter((x) => x !== v.id)))} aria-label={`Add ${v.name} to the tour`} />
+                  {n >= 0 ? <span className="order">{n + 1}</span> : null}
+                </label>
+                <input
+                  className="vp-name"
+                  defaultValue={v.name}
+                  key={v.name}
+                  maxLength={WALKTHROUGH_LIMITS.maxNameLength}
+                  aria-label="Viewpoint name"
+                  onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== v.name && ed.run(renameViewpoint(v.id, e.target.value))}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                />
+                <button className="btn small" onClick={() => say(vp()?.goToViewpoint(v) ?? null)} title="Walk there and look">
+                  Go
+                </button>
+                <button className="btn small" onClick={() => ed.run(deleteViewpoint(v.id))} aria-label={`Delete ${v.name}`} title="Delete (its tour stops go too)">
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {wt.viewpoints.length > 0 && (
+        <>
+          <b>New tour</b>
+          <div className="row">
+            <input id="tour-name" placeholder={`Tour ${wt.tours.length + 1}`} value={tourName} maxLength={WALKTHROUGH_LIMITS.maxNameLength} onChange={(e) => setTourName(e.target.value)} aria-label="Tour name" />
+            <label className="mini inline">
+              <span>Wait s</span>
+              <input id="tour-dwell" type="number" min={0} max={WALKTHROUGH_LIMITS.maxDwellS} step={1} value={dwell} onChange={(e) => setDwell(Math.max(0, Math.min(WALKTHROUGH_LIMITS.maxDwellS, Number(e.target.value) || 0)))} />
+            </label>
+          </div>
+          <button
+            className="btn small"
+            id="btn-save-tour"
+            disabled={!inTour.length}
+            onClick={() => {
+              const r = ed.run(saveTour({ id: newId(), name: tourName.trim() || `Tour ${wt.tours.length + 1}`, stops: inTour.map((id) => ({ viewpointId: id, dwellS: dwell })) }));
+              if (r.ok) {
+                setPicked([]);
+                setTourName('');
+              }
+            }}
+          >
+            Save tour of {inTour.length} stop{inTour.length === 1 ? '' : 's'}
+          </button>
+        </>
+      )}
+      {wt.tours.length > 0 && (
+        <>
+          <b>Tours</b>
+          <ul className="viewpoints" id="tour-list">
+            {wt.tours.map((t) => (
+              <li key={t.id} data-tour={t.id}>
+                <span className="vp-name">
+                  {t.name} <span className="fine">· {t.stops.length} stop{t.stops.length === 1 ? '' : 's'}</span>
+                </span>
+                <button className="btn small primary" onClick={() => play(t.stops.map((st) => ({ viewpoint: byId.get(st.viewpointId)!, dwellS: st.dwellS })), t.name)}>
+                  Play
+                </button>
+                <button className="btn small" onClick={() => ed.run(deleteTour(t.id))} aria-label={`Delete ${t.name}`}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="fine">Routes are planned through the walk&apos;s own collision world; doors on the way open. A stop that cannot be reached stops the tour before it starts. Moving or looking pauses a walk.</p>
+      <div className="actions">
+        <button className="btn small primary" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The automatic walk in progress: where it is going, pause or resume, stop, speed. */
+function AutoWalkBar({ info, speed, onSpeed, vp }: { info: AutoWalkInfo; speed: number; onSpeed: (v: number) => void; vp: () => Viewport3D | undefined }) {
+  const ed = useEditor();
+  const doing = info.status === 'paused' ? 'Paused' : info.phase === 'dwell' ? 'At' : info.phase === 'turn' ? 'Looking at' : 'Walking';
+  return (
+    <div className="autowalk-bar" id="autowalk-bar" role="status" aria-live="polite">
+      <span id="autowalk-label">
+        {doing} · {info.label}
+        {info.stops > 1 ? ` (${info.stop} of ${info.stops})` : ''}
+      </span>
+      {info.status === 'paused' ? (
+        <button className="btn small primary" id="autowalk-resume" onClick={() => { const m = vp()?.resumeTour(); if (m) ed.toast(m); vp()?.canvas.focus(); }}>
+          Resume
+        </button>
+      ) : (
+        <button className="btn small" id="autowalk-pause" onClick={() => vp()?.pauseTour()}>
+          Pause
+        </button>
+      )}
+      <button className="btn small" id="autowalk-stop" onClick={() => vp()?.stopTour()}>
+        Stop
+      </button>
+      <label className="mini inline">
+        <span>Speed</span>
+        <select id="autowalk-speed" value={speed} onChange={(e) => onSpeed(Number(e.target.value))}>
+          <option value={0.5}>Slow</option>
+          <option value={0.75}>Steady</option>
+          <option value={1}>Walking</option>
+        </select>
+      </label>
+    </div>
+  );
+}
+
 const NO_WEBGL = 'WebGL is not available in this browser, so the 3D view cannot be shown. The 2D plan and all other features still work.';
 
 /** Interactive 3D view: select, move, rotate and place items; section box; levels; walk; structure. */
@@ -150,6 +308,10 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   const [heightM, setHeightM] = useState(10);
   const [locked, setLocked] = useState(false);
   const [showWalkSettings, setShowWalkSettings] = useState(false);
+  const [showTours, setShowTours] = useState(false);
+  const [auto, setAuto] = useState<AutoWalkInfo | null>(null);
+  const [tourSpeed, setTourSpeed] = useState(1);
+  const vpOf = () => v3.current?.vp;
   const systemReduced = useMedia('(prefers-reduced-motion: reduce)');
   const coarse = useMedia('(pointer: coarse)');
   const ws = ui.settings.walk;
@@ -166,6 +328,8 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
       return;
     }
     vp.onPointerLockChange = setLocked;
+    vp.onAutoWalk = (i) => setAuto(i.active ? { ...i } : null);
+    vp.onWalkMessage = (m) => m && ed.toast(m);
     const ia = new Interaction3D(vp, ed);
     v3.current = { vp, ia };
     const w = window as unknown as { __contain3r3d?: unknown; __contain3r3di?: unknown };
@@ -234,7 +398,9 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   }, [ui.walkStart, ed, v3]);
   useEffect(() => {
     if (nav === 'orbit') setShowWalkSettings(false);
+    if (nav !== 'walk') setShowTours(false);
   }, [nav]);
+  useEffect(() => v3.current?.vp.setTourSpeed(tourSpeed), [tourSpeed, v3]);
   useEffect(() => v3.current?.vp.setLevels(ui.settings.levels3d, ed.store.activeLevelId), [ui.settings.levels3d, ed, v3]);
   useEffect(() => {
     const c = v3.current;
@@ -267,8 +433,8 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   const hint =
     nav === 'walk'
       ? locked
-        ? 'Mouse look: move the mouse to look, W A S D to walk, click or E to open and close the door ahead. Esc releases the mouse.'
-        : 'Walk: W A S D or arrows to move, drag to look (or Mouse look), Shift faster, E or click to open and close doors. Walls, closed doors, windows and furniture stop you; stairs take you up. Esc leaves.'
+        ? 'Mouse look: move the mouse to look, W A S D to walk, click or E to open and close the door ahead, G to walk to the point in the middle. Esc releases the mouse.'
+        : 'Walk: W A S D or arrows to move, drag to look (or Mouse look), Shift faster, E or click to open and close doors, double-click a floor (or G) to walk there. Walls, closed doors, windows and furniture stop you; stairs take you up. Esc leaves.'
       : nav === 'fly'
         ? 'Fly: W A S D or arrows to move, drag to look, Q / E down / up, Shift faster. No collisions. Esc leaves.'
     : placing
@@ -340,16 +506,21 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
             </button>
           )}
           {nav === 'walk' && (
-            <button className="btn" id="btn-walk-outside" onClick={() => v3.current?.vp.returnOutside()} title="Go back outside to the entrance">
-              Outside
-            </button>
+            <>
+              <button className="btn" id="btn-walk-outside" onClick={() => v3.current?.vp.returnOutside()} title="Go back outside to the entrance">
+                Outside
+              </button>
+              <button className="btn" id="btn-tours" aria-pressed={showTours} aria-expanded={showTours} onClick={() => { setShowTours((x) => !x); setShowWalkSettings(false); }} title="Saved viewpoints and guided tours">
+                Tours
+              </button>
+            </>
           )}
           {nav !== 'orbit' && (
             <>
               <button className="btn" id="btn-mouse-look" aria-pressed={locked} onClick={() => (locked ? v3.current?.vp.unlockPointer() : v3.current?.vp.lockPointer())} title="Capture the mouse to look around; Esc releases it">
                 Mouse look
               </button>
-              <button className="btn" id="btn-walk-settings" aria-pressed={showWalkSettings} aria-expanded={showWalkSettings} onClick={() => setShowWalkSettings((x) => !x)} title="Eye height, speed, field of view, look and motion">
+              <button className="btn" id="btn-walk-settings" aria-pressed={showWalkSettings} aria-expanded={showWalkSettings} onClick={() => { setShowWalkSettings((x) => !x); setShowTours(false); }} title="Eye height, speed, field of view, look and motion">
                 Settings
               </button>
             </>
@@ -382,6 +553,8 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
         </div>
       )}
       {showWalkSettings && nav !== 'orbit' && <WalkSettingsPanel value={ws} units={u} onChange={(w) => ed.setSettings({ walk: w })} onClose={() => setShowWalkSettings(false)} />}
+      {showTours && nav === 'walk' && <ToursPanel vp={vpOf} onClose={() => { setShowTours(false); v3.current?.vp.canvas.focus(); }} />}
+      {auto && nav === 'walk' && <AutoWalkBar info={auto} speed={tourSpeed} onSpeed={setTourSpeed} vp={vpOf} />}
       {locked && <div className="walk-crosshair" id="walk-crosshair" aria-hidden="true" />}
       {joystick && !error && <Joystick onMove={(f, st) => v3.current?.vp.setStick(f, st)} />}
       <div className="canvas-hint view3d-hint">{hint}</div>

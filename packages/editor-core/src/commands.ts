@@ -37,6 +37,11 @@ import {
   type WallType,
   type Assembly,
   assemblySchema,
+  WALKTHROUGH_LIMITS,
+  ID_PATTERN,
+  normaliseYawDeg,
+  type Tour,
+  type Viewpoint,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
 import { CommandError, type Mutation } from './store.js';
@@ -618,6 +623,8 @@ export function deleteLevel(levelId: string): Mutation {
       if (i < 0) throw new CommandError('level does not exist');
       d.levels.splice(i, 1);
       for (const id in d.entities) if (d.entities[id]!.levelId === levelId) delete d.entities[id];
+      const gone = (d.walkthrough?.viewpoints ?? []).filter((v) => v.levelId === levelId).map((v) => v.id);
+      for (const id of gone) dropViewpoint(d, id);
     },
   };
 }
@@ -822,6 +829,112 @@ export function clearFrozenEstimate(): Mutation {
     recipe: (d) => {
       if (!d.frozenEstimate) throw new CommandError('no estimate is frozen');
       delete d.frozenEstimate;
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ walkthrough viewpoints and tours (§8) */
+
+function walkthroughOf(d: D) {
+  return (d.walkthrough ??= { viewpoints: [], tours: [] });
+}
+function tidyWalkthrough(d: D) {
+  const w = d.walkthrough;
+  if (w && !w.viewpoints.length && !w.tours.length) delete d.walkthrough;
+}
+function cleanName(n: string, what: string) {
+  const t = n.trim().slice(0, WALKTHROUGH_LIMITS.maxNameLength);
+  if (!t) throw new CommandError(`${what} name cannot be empty`);
+  return t;
+}
+/** Remove a viewpoint, every tour stop that names it, and tours left without stops. */
+function dropViewpoint(d: D, id: string) {
+  const w = d.walkthrough;
+  if (!w) return;
+  w.viewpoints = w.viewpoints.filter((v) => v.id !== id);
+  for (const t of w.tours) t.stops = t.stops.filter((s) => s.viewpointId !== id);
+  w.tours = w.tours.filter((t) => t.stops.length);
+  tidyWalkthrough(d);
+}
+
+/** Save a viewpoint: a new one is appended, an existing id is replaced in place. */
+export function saveViewpoint(v: Viewpoint): Mutation {
+  return {
+    label: 'Save viewpoint',
+    recipe: (d) => {
+      if (!ID_PATTERN.test(v.id)) throw new CommandError('invalid viewpoint id');
+      assertLevel(d, v.levelId);
+      assertCoord(v.x, v.y);
+      if (!Number.isFinite(v.yawDeg) || !Number.isFinite(v.pitchDeg)) throw new CommandError('view direction is not a number');
+      const m = WALKTHROUGH_LIMITS.maxPitchDeg;
+      const vp: Viewpoint = { id: v.id, name: cleanName(v.name, 'viewpoint'), levelId: v.levelId, x: v.x, y: v.y, yawDeg: normaliseYawDeg(v.yawDeg), pitchDeg: Math.max(-m, Math.min(m, v.pitchDeg)) };
+      const w = walkthroughOf(d);
+      const i = w.viewpoints.findIndex((x) => x.id === v.id);
+      if (i >= 0) w.viewpoints[i] = vp;
+      else {
+        if (w.viewpoints.length >= WALKTHROUGH_LIMITS.maxViewpoints) throw new CommandError(`at most ${WALKTHROUGH_LIMITS.maxViewpoints} viewpoints`);
+        w.viewpoints.push(vp);
+      }
+    },
+  };
+}
+
+export function renameViewpoint(id: string, name: string): Mutation {
+  return {
+    label: 'Rename viewpoint',
+    recipe: (d) => {
+      const v = d.walkthrough?.viewpoints.find((x) => x.id === id);
+      if (!v) throw new CommandError('viewpoint does not exist');
+      v.name = cleanName(name, 'viewpoint');
+    },
+  };
+}
+
+/** Delete a viewpoint; its stops leave every tour (a tour with no stops left is deleted). */
+export function deleteViewpoint(id: string): Mutation {
+  return {
+    label: 'Delete viewpoint',
+    recipe: (d) => {
+      if (!d.walkthrough?.viewpoints.some((x) => x.id === id)) throw new CommandError('viewpoint does not exist');
+      dropViewpoint(d, id);
+    },
+  };
+}
+
+/** Save a tour (new or replaced by id). Every stop must name a saved viewpoint. */
+export function saveTour(t: Tour): Mutation {
+  return {
+    label: 'Save tour',
+    recipe: (d) => {
+      if (!ID_PATTERN.test(t.id)) throw new CommandError('invalid tour id');
+      const L = WALKTHROUGH_LIMITS;
+      if (!t.stops.length) throw new CommandError('a tour needs at least one stop');
+      if (t.stops.length > L.maxStops) throw new CommandError(`at most ${L.maxStops} stops`);
+      const w = walkthroughOf(d);
+      const ids = new Set(w.viewpoints.map((v) => v.id));
+      for (const s of t.stops) {
+        if (!ids.has(s.viewpointId)) throw new CommandError('a stop names a viewpoint that does not exist');
+        if (!Number.isFinite(s.dwellS) || s.dwellS < 0 || s.dwellS > L.maxDwellS) throw new CommandError(`wait times are 0 to ${L.maxDwellS} seconds`);
+      }
+      const tour: Tour = { id: t.id, name: cleanName(t.name, 'tour'), stops: t.stops.map((s) => ({ viewpointId: s.viewpointId, dwellS: s.dwellS })) };
+      const i = w.tours.findIndex((x) => x.id === t.id);
+      if (i >= 0) w.tours[i] = tour;
+      else {
+        if (w.tours.length >= L.maxTours) throw new CommandError(`at most ${L.maxTours} tours`);
+        w.tours.push(tour);
+      }
+    },
+  };
+}
+
+export function deleteTour(id: string): Mutation {
+  return {
+    label: 'Delete tour',
+    recipe: (d) => {
+      const w = d.walkthrough;
+      if (!w?.tours.some((x) => x.id === id)) throw new CommandError('tour does not exist');
+      w.tours = w.tours.filter((x) => x.id !== id);
+      tidyWalkthrough(d);
     },
   };
 }

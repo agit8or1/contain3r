@@ -51,6 +51,14 @@ export class Interaction3D {
     on('pointermove', (e) => this.move(e));
     on('pointerup', (e) => this.up(e));
     on('pointercancel', () => this.abort());
+    // walk mode: double-click a floor (or the ground) to walk there along a planned route
+    on('dblclick', (e) => {
+      if (this.vp.nav !== 'walk' || this.vp.pointerLocked) return;
+      e.preventDefault();
+      const p = this.local(e);
+      const msg = this.vp.walkTo(p.x, p.y);
+      if (msg) this.editor.toast(msg);
+    });
     on('pointerleave', () => {
       if (this.ghost && this.editor.ui.tool.kind === 'place' && !this.editor.ui.tool.viaDrag) this.clearGhost();
       this.setHover(null);

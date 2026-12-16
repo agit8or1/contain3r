@@ -5,3 +5,5 @@ export * from './scene.js';
 export * from './structure.js';
 export * from './walk.js';
 export * from './controls.js';
+export * from './nav.js';
+export * from './tour.js';

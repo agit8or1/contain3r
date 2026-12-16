@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { Design, Entity } from '@contain3r/model/v4';
+import { OPENING_DEFS, levelElevationsMm, type Design, type Entity, type Viewpoint } from '@contain3r/model/v4';
 import type { SnapGuide, SupportResult } from '@contain3r/geometry';
 import {
   DEFAULT_WALK,
@@ -15,7 +15,16 @@ import {
   DesignScene,
   applyLook,
   M,
+  NavPlanner,
+  PATH_FAILURE_TEXT,
+  TourPlayer,
   buildCollisionWorld,
+  doorsOnPath,
+  goalPoint,
+  planTour,
+  viewpointLook,
+  viewpointStand,
+  worldBounds,
   buildStructureOverlay,
   doorInReach,
   entityParts,
@@ -26,8 +35,10 @@ import {
   walkParamsFor,
   walkStep as physicsStep,
   type CollisionWorld,
+  type NavPoint,
   type Part,
   type SceneFlags,
+  type TourStopPlan,
   type StructureOverlay,
   type StructureSummary,
   type WalkParams,
@@ -36,6 +47,18 @@ import {
 } from '@contain3r/render3d';
 
 export type NavMode = 'orbit' | 'walk' | 'fly';
+
+/** What the automatic walk is doing, for the toolbar (changes only, not every frame). */
+export interface AutoWalkInfo {
+  active: boolean;
+  status: 'playing' | 'paused' | 'done' | 'stuck' | 'idle';
+  /** "Walking to …", the tour name */
+  label: string;
+  stop: number;
+  stops: number;
+  phase: 'walk' | 'turn' | 'dwell';
+}
+const IDLE_WALK: AutoWalkInfo = { active: false, status: 'idle', label: '', stop: 0, stops: 0, phase: 'walk' };
 
 export type LevelMode = 'all' | 'upToActive' | 'activeOnly';
 export type GizmoHandle = 'x' | 'z' | 'rotate';
@@ -102,6 +125,16 @@ export class Viewport3D {
   private yaw = 0;
   private pitch = 0;
   private disposers: (() => void)[] = [];
+  /** automatic walks: a planner kept for the walk (doors planned open), warmed in idle time */
+  private planner: NavPlanner | null = null;
+  private plannerWarm = 0;
+  private tour: TourPlayer | null = null;
+  private tourName = '';
+  private route: THREE.Line | null = null;
+  /** 0.25…1 of the walking speed for automatic walks and tours */
+  tourSpeed = 1;
+  autoWalk: AutoWalkInfo = IDLE_WALK;
+  onAutoWalk: (info: AutoWalkInfo) => void = () => {};
   lastBuildMs = 0;
   onRender: () => void = () => {};
 
@@ -133,6 +166,9 @@ export class Viewport3D {
     this.controls.addEventListener('change', () => this.requestRender());
     const onKey = (e: KeyboardEvent, down: boolean) => {
       if (!this.walking) return;
+      // typing in a field (a viewpoint name, a slider) is not walking
+      const tg = e.target as HTMLElement | null;
+      if (down && tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
       const k = e.key.toLowerCase();
       if (this.nav === 'walk' && k === 'e' && down) {
         e.preventDefault();
@@ -140,7 +176,17 @@ export class Viewport3D {
         if (!e.repeat) this.toggleDoorAhead();
         return;
       }
+      if (this.nav === 'walk' && k === 'g' && down) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) {
+          const r = this.canvas.getBoundingClientRect();
+          this.onWalkMessage(this.walkTo(r.width / 2, r.height / 2));
+        }
+        return;
+      }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'q', 'e'].includes(k)) {
+        if (down && k !== 'shift') this.interruptTour();
         if (down) this.walkKeys.add(k);
         else this.walkKeys.delete(k);
         if (k !== 'shift') {
@@ -205,6 +251,7 @@ export class Viewport3D {
   }
   /** On-screen joystick input; zero stops. */
   setStick(forward: number, strafe: number) {
+    if (forward || strafe) this.interruptTour();
     this.stick = { forward, strafe };
     this.requestRender();
   }
@@ -229,7 +276,7 @@ export class Viewport3D {
       if (this.nav === 'fly') this.flyStep(t);
       else if (this.nav === 'walk') this.physicsFrame(t);
       this.renderNow();
-      if ((this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && this.walkerMoving())) this.requestRender();
+      if ((this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
     });
   }
   renderNow() {
@@ -248,7 +295,10 @@ export class Viewport3D {
     const t0 = performance.now();
     this.doc = doc;
     this.design.sync(doc, dirty, flags);
-    if (this.world && committed) this.world = buildCollisionWorld(doc, { openDoors: this.design.openDoorIds(), detail: this.design.detailLevel() });
+    if (this.world && committed) {
+      this.world = buildCollisionWorld(doc, { openDoors: this.design.openDoorIds(), detail: this.design.detailLevel() });
+      this.resetPlanner(); // the routes learnt so far may cross what changed
+    }
     this.levelOrder = doc.levels.map((l) => l.id);
     if (!this.activeLevel || !this.levelOrder.includes(this.activeLevel)) this.activeLevel = this.levelOrder[0] ?? null;
     this.applyLevelMode();
@@ -389,6 +439,8 @@ export class Viewport3D {
     this.walkLast = 0;
     this.stick = { forward: 0, strafe: 0 };
     this.applyFov();
+    this.stopTour();
+    this.planner = null;
     if (mode === 'orbit') {
       this.unlockPointer();
       this.walker = null;
@@ -431,6 +483,7 @@ export class Viewport3D {
     const honoured = !start || (spot.x === start.x && spot.z === start.y);
     this.walker = { x: spot.x, z: spot.z, feet: spot.feet, vx: 0, vz: 0, vy: 0, grounded: true };
     this.placeEye();
+    this.resetPlanner();
     this.requestRender();
     return honoured;
   }
@@ -438,6 +491,7 @@ export class Viewport3D {
   /** Back outside in front of the entrance (or beside the design). */
   returnOutside() {
     if (this.nav !== 'walk' || !this.world || !this.doc) return;
+    this.stopTour();
     const f = findStart(this.world, this.doc, this.walkParams);
     this.walker = { x: f.x, z: f.z, feet: f.feet, vx: 0, vz: 0, vy: 0, grounded: true };
     this.yaw = f.yaw;
@@ -475,7 +529,204 @@ export class Viewport3D {
     return e.id;
   }
 
+  /* ------------------------------------------------------------ automatic walks (§8) */
+
+  /** Messages for the user (toasts) from automatic walks. */
+  onWalkMessage: (msg: string | null) => void = () => {};
+
+  private doorIds(): Set<string> {
+    const out = new Set<string>();
+    const doc = this.doc;
+    if (!doc) return out;
+    for (const id in doc.entities) {
+      const e = doc.entities[id]!;
+      if (e.kind === 'opening' && OPENING_DEFS[e.type].kind === 'door') out.add(id);
+    }
+    return out;
+  }
+  /** The planner of this walk: the design with every door open (doors on a route are opened as it starts). */
+  private navPlanner(): NavPlanner | null {
+    if (this.planner) return this.planner;
+    const doc = this.doc;
+    if (!doc || this.nav !== 'walk') return null;
+    const navWorld = buildCollisionWorld(doc, { openDoors: this.doorIds(), detail: this.design.detailLevel() });
+    this.planner = new NavPlanner(navWorld, this.walkParams);
+    return this.planner;
+  }
+  /** Forget what was learnt (the design changed) and learn the walkable area again in idle moments. */
+  private resetPlanner() {
+    this.planner = null;
+    clearTimeout(this.plannerWarm);
+    if (this.nav !== 'walk') return;
+    let bounds: ReturnType<typeof worldBounds> | undefined;
+    const step = () => {
+      this.plannerWarm = 0;
+      const nav = this.navPlanner();
+      const w = this.walker;
+      if (!nav || !w) return;
+      bounds ??= worldBounds(nav.world);
+      const done = nav.warm({ x: w.x, z: w.z, feet: w.feet }, 200, bounds ?? undefined);
+      if (!done && this.planner === nav) this.plannerWarm = window.setTimeout(step, 16);
+    };
+    this.plannerWarm = window.setTimeout(step, 50);
+  }
+  private here(): NavPoint | null {
+    const w = this.walker;
+    return w ? { x: w.x, z: w.z, feet: w.feet } : null;
+  }
+  private levelElevation(levelId: string): number | null {
+    const doc = this.doc;
+    if (!doc) return null;
+    const i = doc.levels.findIndex((l) => l.id === levelId);
+    return i < 0 ? null : (levelElevationsMm(doc)[i] ?? 0);
+  }
+
+  /**
+   * Walk to what is under a canvas pixel (a floor, the ground, or the floor in front of a wall).
+   * Returns a message for the user, or null when the walk started without one.
+   */
+  walkTo(px: number, py: number): string | null {
+    if (this.nav !== 'walk' || !this.world || !this.walker) return null;
+    const rc = this.ray(px, py);
+    const hit = this.design.pick(rc, this.sectionPlanes);
+    let at: THREE.Vector3 | null = hit?.point ?? null;
+    if (!at) at = rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    if (!at) return 'Point at a floor or the ground to walk there';
+    // the clicked surface, else a little back towards the eye (a wall: the floor in front of it)
+    const back = new THREE.Vector3(this.camera.position.x - at.x, 0, this.camera.position.z - at.z).normalize();
+    const maxFeet = at.y / M + 5;
+    let goal: NavPoint | null = null;
+    for (const d of [0, 0.3, 0.6, 0.9]) {
+      goal = goalPoint(this.world, (at.x + back.x * d) / M, (at.z + back.z * d) / M, maxFeet, this.walkParams);
+      if (goal) break;
+    }
+    if (!goal) return 'No room to stand there';
+    return this.startAutoWalk([{ point: goal, yaw: null, pitch: null, dwellS: 0, label: 'there' }], 'Walking there', false);
+  }
+
+  /** Walk to a saved viewpoint and turn to its view. */
+  goToViewpoint(v: Viewpoint): string | null {
+    return this.playTour([{ viewpoint: v, dwellS: 0 }], `Walking to ${v.name}`, false);
+  }
+
+  /** Play a tour: every stop is planned first; an unreachable stop rejects the tour (named). */
+  playTour(stops: readonly { viewpoint: Viewpoint; dwellS: number }[], name: string, isTour = true): string | null {
+    if (this.nav !== 'walk' || !this.world) return 'Start walking first';
+    const plans: TourStopPlan[] = [];
+    for (const s of stops) {
+      const el = this.levelElevation(s.viewpoint.levelId);
+      const point = el === null ? null : viewpointStand(this.world, s.viewpoint, el, this.walkParams);
+      if (!point) return `${isTour ? 'Tour not started: ' : ''}${s.viewpoint.name}: no room to stand there now`;
+      const look = viewpointLook(s.viewpoint);
+      plans.push({ point, yaw: look.yaw, pitch: look.pitch, dwellS: s.dwellS, label: s.viewpoint.name });
+    }
+    return this.startAutoWalk(plans, name, isTour);
+  }
+
+  private startAutoWalk(stops: TourStopPlan[], name: string, isTour: boolean): string | null {
+    const nav = this.navPlanner();
+    const from = this.here();
+    if (!nav || !from || !this.world) return null;
+    this.stopTour();
+    const plan = planTour(nav, from, stops, this.walkParams);
+    if (!plan.ok) return isTour ? `Tour not started: ${plan.label}: ${PATH_FAILURE_TEXT[plan.reason]}` : `Cannot walk there: ${PATH_FAILURE_TEXT[plan.reason]}`;
+    // open the closed doors the routes go through (view state only)
+    const doors = this.doorIds();
+    for (const leg of plan.legs) for (const id of doorsOnPath(this.world, leg.route, doors, this.walkParams)) if (!this.design.isDoorOpen(id)) this.toggleDoor(id);
+    this.tour = new TourPlayer(plan.legs, this.tourSpeed, this.reducedMotion ? 1.2 : 2.5);
+    this.tourName = name;
+    this.showRoute(plan.legs.flatMap((l) => l.route));
+    this.walkKeys.clear();
+    this.publishAutoWalk();
+    this.requestRender();
+    return null;
+  }
+  pauseTour() {
+    this.tour?.pause();
+    this.publishAutoWalk();
+  }
+  resumeTour(): string | null {
+    const t = this.tour;
+    const nav = this.navPlanner();
+    if (!t || !nav) return null;
+    const ok = t.resume((a, b) => {
+      const r = nav.find(a, b);
+      return r.ok ? r.points : null;
+    }, this.here() ?? undefined);
+    if (ok) {
+      const leg = t.current;
+      if (leg) for (const id of doorsOnPath(this.world!, leg.route, this.doorIds(), this.walkParams)) if (!this.design.isDoorOpen(id)) this.toggleDoor(id);
+    }
+    this.publishAutoWalk();
+    this.requestRender();
+    return ok ? null : 'No way on from here: the tour stopped';
+  }
+  stopTour() {
+    if (!this.tour) return;
+    this.tour = null;
+    this.showRoute(null);
+    this.publishAutoWalk();
+  }
+  setTourSpeed(v: number) {
+    this.tourSpeed = Math.max(0.25, Math.min(1, v));
+    if (this.tour) this.tour.speed = this.tourSpeed;
+  }
+  /** The user moved: an automatic walk pauses (resume carries on from there). */
+  private interruptTour() {
+    if (this.tour?.status !== 'playing') return;
+    this.tour.pause();
+    this.publishAutoWalk();
+  }
+  private publishAutoWalk() {
+    const t = this.tour;
+    let info: AutoWalkInfo;
+    if (!t) info = IDLE_WALK;
+    else {
+      const leg = t.current;
+      const label = t.legs.length > 1 ? `${this.tourName}: ${leg?.label ?? ''}` : this.tourName;
+      info = { active: t.active, status: t.status, label, stop: Math.min(t.leg + 1, t.legs.length), stops: t.legs.length, phase: t.phase };
+    }
+    const a = this.autoWalk;
+    if (a.active === info.active && a.status === info.status && a.label === info.label && a.stop === info.stop && a.phase === info.phase) return;
+    this.autoWalk = info;
+    if (t && (t.status === 'done' || t.status === 'stuck')) {
+      if (t.status === 'stuck') this.onWalkMessage('The walk was blocked on the way and stopped');
+      this.tour = null;
+      this.showRoute(null);
+      this.autoWalk = IDLE_WALK;
+    }
+    this.onAutoWalk(this.autoWalk);
+  }
+  /** The planned route as a line just above the floors (never in exports: removed when the walk ends). */
+  private showRoute(pts: readonly NavPoint[] | null) {
+    if (this.route) {
+      this.scene.remove(this.route);
+      this.route.geometry.dispose();
+      (this.route.material as THREE.Material).dispose();
+      this.route = null;
+    }
+    if (!pts || pts.length < 2) return;
+    const geo = new THREE.BufferGeometry().setFromPoints(pts.map((q) => new THREE.Vector3(q.x * M, q.feet * M + 0.03, q.z * M)));
+    this.route = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.8 }));
+    this.route.name = 'walk-route';
+    this.route.renderOrder = 25;
+    this.scene.add(this.route);
+  }
+  /** Where the walker stands and looks, as a viewpoint (without id and name). */
+  currentView(): Omit<Viewpoint, 'id' | 'name'> | null {
+    const w = this.walker;
+    const doc = this.doc;
+    if (!w || !doc) return null;
+    const ev = levelElevationsMm(doc);
+    // the highest level whose floor is at or below the feet (one step of tolerance)
+    let li = 0;
+    for (let i = 0; i < ev.length; i++) if (ev[i]! <= w.feet + this.walkParams.stepMm) li = i;
+    const deg = 180 / Math.PI;
+    return { levelId: doc.levels[li]!.id, x: Math.round(w.x), y: Math.round(w.z), yawDeg: Math.round(this.yaw * deg * 10) / 10, pitchDeg: Math.round(this.pitch * deg * 10) / 10 };
+  }
+
   look(dxPx: number, dyPx: number) {
+    this.interruptTour();
     const l = applyLook(this.yaw, this.pitch, dxPx, dyPx, this.walkSettings);
     this.yaw = l.yaw;
     this.pitch = l.pitch;
@@ -500,8 +751,18 @@ export class Viewport3D {
   }
   private physicsFrame(t: number) {
     const dt = this.walkLast ? (t - this.walkLast) / 1000 : 0;
-    this.walkLast = this.walkerMoving() ? t : 0;
+    const touring = this.tour?.status === 'playing';
+    this.walkLast = this.walkerMoving() || touring ? t : 0;
     if (!dt || !this.walker || !this.world) return;
+    if (touring && this.tour) {
+      const v = this.tour.step(this.world, { walker: this.walker, yaw: this.yaw, pitch: this.pitch }, Math.min(0.25, dt), this.walkParams);
+      this.walker = v.walker;
+      this.yaw = v.yaw;
+      this.pitch = v.pitch;
+      this.placeEye();
+      this.publishAutoWalk();
+      return;
+    }
     const k = this.walkKeys;
     const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
     const forward = clamp1((k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0) + this.stick.forward);
@@ -675,6 +936,8 @@ export class Viewport3D {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.plannerWarm);
+    this.showRoute(null);
     for (const d of this.disposers) d();
     this.controls.dispose();
     this.setStructure(null);

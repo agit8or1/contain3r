@@ -33,6 +33,8 @@ export interface Collider {
   /** world heights (mm) */
   y0: number;
   y1: number;
+  /** query de-duplication stamp (internal) */
+  mark?: number;
   /** plan bounds (for the grid) */
   minX: number;
   maxX: number;
@@ -82,13 +84,30 @@ export class CollisionWorld {
       this.count++;
     }
   }
+  private stamp = 0;
   /** Colliders whose plan bounds meet the square [x ± r] × [z ± r]. */
   query(x: number, z: number, r: number): Collider[] {
-    const out = new Set<Collider>();
-    for (let i = Math.floor((x - r) / GRID_MM); i <= Math.floor((x + r) / GRID_MM); i++)
-      for (let j = Math.floor((z - r) / GRID_MM); j <= Math.floor((z + r) / GRID_MM); j++)
-        for (const c of this.cells.get(`${i},${j}`) ?? []) if (c.maxX >= x - r && c.minX <= x + r && c.maxZ >= z - r && c.minZ <= z + r) out.add(c);
-    return [...out];
+    const out: Collider[] = [];
+    const st = ++this.stamp;
+    const i0 = Math.floor((x - r) / GRID_MM);
+    const i1 = Math.floor((x + r) / GRID_MM);
+    const j0 = Math.floor((z - r) / GRID_MM);
+    const j1 = Math.floor((z + r) / GRID_MM);
+    const single = i0 === i1 && j0 === j1; // one cell: nothing to de-duplicate
+    for (let i = i0; i <= i1; i++)
+      for (let j = j0; j <= j1; j++) {
+        const cell = this.cells.get(`${i},${j}`);
+        if (!cell) continue;
+        for (const c of cell) {
+          if (c.maxX < x - r || c.minX > x + r || c.maxZ < z - r || c.minZ > z + r) continue;
+          if (!single) {
+            if (c.mark === st) continue;
+            c.mark = st;
+          }
+          out.push(c);
+        }
+      }
+    return out;
   }
   colliders(entityId: string): readonly Collider[] {
     return this.byEntity.get(entityId) ?? [];

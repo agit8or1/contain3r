@@ -10,6 +10,7 @@ export * from './legacy.js';
 export * from './file.js';
 export * from './stairs.js';
 export * from './takeoff.js';
+export * from './walkthrough.js';
 export { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, defaultAllowances } from '../legacy/allowances.js';
 export type { Allowance, AllowanceTable } from '../legacy/allowances.js';
 export { escapeHtml } from '../html.js';
