@@ -17,3 +17,4 @@ export * from './availability.js';
 export * from './matching.js';
 export * from './estimate-compare.js';
 export * from './delivered.js';
+export * from './directory.js';

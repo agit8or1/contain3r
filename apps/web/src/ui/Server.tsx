@@ -6,7 +6,7 @@
  */
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import type { Design } from '@contain3r/model/v4';
-import { SPEC_KEYS, UNITS, categoryPaths } from '@contain3r/catalog';
+import { SPEC_KEYS, SUPPLIER_DIRECTORY, SUPPLIER_DIRECTORY_CHECKED, UNITS, categoryPaths, directoryByWebsite, directorySearchUrl } from '@contain3r/catalog';
 import { ServerApi, apiBase, bytes, canonical, getLink, saveToServer, setLink, sha256, when, type Me } from '../server';
 import { useEditor, useStore, useUi } from './hooks';
 import { PasswordChange, Sharing, Users } from './Accounts';
@@ -474,6 +474,7 @@ function Suppliers({ api, admin }: { api: ServerApi; admin: boolean }) {
       </table>
       {open && <SupplierDetail api={api} admin={admin} supplier={list.find((s) => s.id === open)!} adapters={adapters} onChange={load} />}
       {admin && !list.some((s) => s.name === 'US EPA ENERGY STAR') && <EnergyStarPreset api={api} onDone={load} />}
+      {admin && <DirectoryAdd api={api} existing={list} onDone={load} />}
       {admin && (
         <form
           className="row"
@@ -500,6 +501,94 @@ function Suppliers({ api, admin }: { api: ServerApi; admin: boolean }) {
         </form>
       )}
     </div>
+  );
+}
+
+/** Add suppliers from the built-in directory (name, kind, website and a note; no products or prices). */
+function DirectoryAdd({ api, existing, onDone }: { api: ServerApi; existing: Row[]; onDone: () => Promise<void> }) {
+  // already added: the same website, or the same name
+  const have = new Set(existing.map((s) => directoryByWebsite(s.website)?.key).filter(Boolean));
+  const names = new Set(existing.map((s) => String(s.name).trim().toLowerCase()));
+  const left = SUPPLIER_DIRECTORY.filter((d) => !have.has(d.key) && !names.has(d.name.toLowerCase()));
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const [msg, setMsg] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!left.length) return null;
+  return (
+    <div id="supplier-directory" className="panel-box">
+      <button className="linklike" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? '▾' : '▸'} Add from the supplier directory ({left.length} available)
+      </button>
+      {open && (
+        <>
+          <p className="fine">
+            Well-known US suppliers with their websites (checked {SUPPLIER_DIRECTORY_CHECKED}). Adding one records its name and website only: no products, prices or
+            availability. Quantity lines link to the supplier&apos;s own site search; to use a price, record a quote or import the supplier&apos;s price file.
+          </p>
+          <div className="row" style={{ marginBottom: 6 }}>
+            <button className="btn small" onClick={() => setPick(new Set(left.map((d) => d.key)))}>
+              Select all
+            </button>
+            <button className="btn small" onClick={() => setPick(new Set())}>
+              Clear
+            </button>
+          </div>
+          <table className="qty">
+            <tbody>
+              {left.map((d) => (
+                <tr key={d.key} data-key={d.key}>
+                  <td>
+                    <label>
+                      <input type="checkbox" checked={pick.has(d.key)} onChange={(e) => setPick((p) => { const n = new Set(p); if (e.target.checked) n.add(d.key); else n.delete(d.key); return n; })} /> {d.name}
+                    </label>
+                  </td>
+                  <td className="fine">{d.categories.join(', ')}</td>
+                  <td className="fine">{d.coverage}</td>
+                  <td>
+                    <a href={d.website} target="_blank" rel="noopener noreferrer">
+                      website
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button
+            className="btn primary"
+            id="supplier-directory-add"
+            disabled={!pick.size}
+            onClick={async () => {
+              const errs: string[] = [];
+              for (const d of left.filter((x) => pick.has(x.key))) {
+                const r = await api.req('POST', 'suppliers', { name: d.name, kind: d.kind, website: d.website, notes: `${d.coverage}. ${d.notes} (supplier directory ${SUPPLIER_DIRECTORY_CHECKED})` });
+                if (!r.ok) errs.push(`${d.name}: ${r.error}`);
+              }
+              setMsg(errs.length ? errs.join(' · ') : `Added ${pick.size} supplier${pick.size === 1 ? '' : 's'}.`);
+              setPick(new Set());
+              await onDone();
+            }}
+          >
+            Add selected
+          </button>
+          {msg && <p className="fine" role="status">{msg}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function SupplierSearch({ website }: { website: string | null }) {
+  const d = directoryByWebsite(website);
+  const [q, setQ] = useState('');
+  if (!d?.searchUrl) return null;
+  const url = directorySearchUrl(d, q);
+  return (
+    <form className="row" onSubmit={(e) => { e.preventDefault(); if (url) window.open(url, '_blank', 'noopener,noreferrer'); }} id="supplier-site-search">
+      <input className="input" style={{ width: 220 }} placeholder={`Search ${d.name}…`} aria-label={`Search ${d.name}`} value={q} onChange={(e) => setQ(e.target.value)} />
+      <button className="btn small" type="submit" disabled={!url}>
+        Open search on their site
+      </button>
+    </form>
   );
 }
 
@@ -556,6 +645,7 @@ function SupplierDetail({ api, admin, supplier, adapters, onChange }: { api: Ser
   return (
     <div className="supplier-detail" id="supplier-detail">
       <h4>{supplier.name}</h4>
+      <SupplierSearch website={supplier.website ?? null} />
       {supplier.website && (
         <p className="fine">
           <a href={supplier.website} target="_blank" rel="noopener noreferrer">

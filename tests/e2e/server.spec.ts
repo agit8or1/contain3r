@@ -106,7 +106,10 @@ test('first start: the administrator is created with the setup token and signed 
   await expect(page.locator('#about-schema')).toContainText('migration 6');
 });
 
+// the administrator's session is reused across tests: sign-in is rate limited per address (10 a minute)
+let adminCookies: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>> = [];
 async function signIn(page: Page) {
+  if (adminCookies.length) await page.context().addCookies(adminCookies);
   await openServer(page);
   await expect(page.locator('#server-signin, #server-account')).toBeVisible();
   if (await page.locator('#server-signin').isVisible()) {
@@ -115,6 +118,7 @@ async function signIn(page: Page) {
     await page.click('#srv-submit');
   }
   await expect(page.locator('#server-account')).toBeVisible();
+  adminCookies = await page.context().cookies();
 }
 
 test('browser projects upload once; saves create revisions; restore brings an old version back without deleting anything', async ({ page }) => {
@@ -669,6 +673,31 @@ test('data sources: wizard, overview, provider screens with honest status, write
   await expect(ps.locator('#ps-sources')).toContainText('Local catalog', { timeout: 30_000 }); // includes a live ENERGY STAR request
   await expect(ps.locator('#ps-sources')).toContainText('SearchAPI.io: skipped — Disabled'); // shown to administrators only; members never see it (datasources.test.ts)
   await expect(ps.locator('#ps-results tr[data-source="local"]').first()).toBeVisible();
+});
+
+test('supplier directory: the administrator adds well-known suppliers by name and website; their detail offers a search on their own site', async ({ page }) => {
+  await signIn(page);
+  await page.click('#server-tab-suppliers');
+  const dir = page.locator('#supplier-directory');
+  await dir.getByRole('button', { name: /Add from the supplier directory/ }).click();
+  await dir.locator('tr[data-key="homedepot"] input[type=checkbox]').check();
+  await dir.locator('tr[data-key="ferguson"] input[type=checkbox]').check();
+  await page.click('#supplier-directory-add');
+  await expect(dir).toContainText('Added 2 suppliers');
+  await expect(page.locator('#supplier-table')).toContainText('The Home Depot');
+  await expect(page.locator('#supplier-table')).toContainText('Ferguson');
+  // added ones leave the directory list
+  await expect(dir.locator('tr[data-key="homedepot"]')).toHaveCount(0);
+  await page.locator('#supplier-table').getByRole('button', { name: 'The Home Depot', exact: true }).click();
+  const search = page.locator('#supplier-site-search');
+  await search.getByLabel('Search The Home Depot').fill('R-13 insulation');
+  // record what would open instead of leaving the machine
+  await page.evaluate(() => {
+    (window as any).__opened = [];
+    window.open = ((u: string, t: string, f: string) => void (window as any).__opened.push([u, t, f])) as any;
+  });
+  await search.getByRole('button').click();
+  expect(await page.evaluate(() => (window as any).__opened)).toEqual([['https://www.homedepot.com/s/R-13%20insulation', '_blank', 'noopener,noreferrer']]);
 });
 
 test('users and sharing: the administrator adds a person, shares a project; they choose a password and find it under Shared with me', async ({ page, browser }) => {

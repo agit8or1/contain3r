@@ -142,3 +142,21 @@ test('takeoff settings: edit a waste factor, reset it, enter a missing specifica
   await page.click('#rtab-qty');
   await expect(page.locator('#takeoff2-table tr[data-item="insulation.spray-foam"]')).toHaveCount(0);
 });
+
+test('supplier links: an item links to searches on suppliers that carry its trade; nothing is requested until clicked', async ({ page }) => {
+  await open(page);
+  await add(page, 'pal-20std');
+  await page.click('#rtab-qty');
+  const row = page.locator('#takeoff2-table tr[data-item="drywall.gypsum-board"]');
+  await row.locator('button.linklike').click();
+  const links = page.locator('#takeoff2 .supplier-links[data-trade="drywall"] a');
+  await expect(links.first()).toHaveText('The Home Depot');
+  const label = (await row.locator('button.linklike').innerText()).replace(/^[▾▸]\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  await expect(links.first()).toHaveAttribute('href', `https://www.homedepot.com/s/${encodeURIComponent(label)}`);
+  await expect(links.first()).toHaveAttribute('target', '_blank');
+  await expect(links.first()).toHaveAttribute('rel', 'noopener noreferrer');
+  const names = await links.allInnerTexts();
+  expect(names).toEqual(expect.arrayContaining(["Lowe's", 'ABC Supply', 'QXO (formerly Beacon)'])); // insulation and drywall carriers
+  expect(names).not.toContain('Graybar'); // electrical only
+  await expect(page.locator('#takeoff2 .supplier-links').first()).toContainText('prices are not imported');
+});

@@ -147,4 +147,4 @@ viewer = read; administrators = all). Any route without a declaration is refused
 |---|---|---|---|
 | GET | `/api/users` | admin | List accounts |
 | POST | `/api/users` | admin | Create an account |
-| PATCH | `/api/users/:userId` | admin | Change an account role or disable/enable it |
+| PATCH | `/api/users/:userId` | admin | Change an account: name, role, disable/enable, or set a temporary password |

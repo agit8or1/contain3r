@@ -100,6 +100,16 @@ numbers, so it is not usable as product identity.
   comparison, so ABC data enters comparisons only through the owner's single-customer account,
   for their own purchasing.
 
+## 3a. Supplier directory (links only, 2026-12-16)
+
+`packages/catalog/src/directory.ts` lists well-known US suppliers with their website and, where it
+was confirmed, the address of their own site search. Quantity lines show "Search at" links that
+open the supplier's site in a new tab when the user clicks; administrators can add directory
+suppliers to the server (name, kind, website, a note). This is not an integration: nothing is
+requested, scraped or stored from those sites, and no product, price or availability comes from
+the directory. Prices still come only from quotes, price files, or accounts under the supplier's
+terms. Evidence per link: docs/design/research/supplier-directory-2026-12-16.md.
+
 ## 4. Fallback workflows (no API)
 
 | Workflow | What the user does | What Contain3r stores | Built? |

@@ -5,6 +5,25 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
 
 ### Added
+- **Users** (Server → Users, administrators): add people with a generated temporary password,
+  rename them, make them administrators or members, reset a password, disable or enable an
+  account; the list shows when each person was last active and how many projects they have.
+  Someone given a temporary password chooses their own before anything else. Anyone can change
+  their password under Account. Nothing is emailed: the administrator passes the password on.
+- **Own and shared projects** (Server → Projects): *My projects* and *Shared with me* (with the
+  owner's name), how many people are on each, and *Sharing*: an owner adds people by email as
+  owner, designer (edits), estimator, purchaser or viewer (read only), changes roles and removes
+  people. Saves from several people never overwrite each other (a stale save is refused). A
+  design renamed and saved renames the project for everyone.
+- **Supplier directory**: 24 well-known US suppliers (The Home Depot, Lowe's, Menards, Ace, True
+  Value, 84 Lumber, Walmart, Amazon, Grainger, Zoro, Graybar, Platt, Ferguson, SupplyHouse,
+  Build.com, ABC Supply, QXO (formerly Beacon), Builders FirstSource and six container sellers)
+  with their websites. Each quantity line (Quantities → material takeoff, open a line) links to a
+  search for that item on the sites of suppliers that carry its trade; Server → Suppliers adds
+  directory suppliers in one step, and a supplier's detail offers a search on its own site.
+  Links only: no prices, products or availability are taken from these sites; 16 search addresses
+  were confirmed (docs/design/research/supplier-directory-2026-12-16.md), the rest link to the
+  website.
 - **Automatic walks and tours** (3D → Walk): double-click a floor to walk there along a planned
   route, through doorways and up stairs; closed doors on the way open. *Tours* saves named
   viewpoints (where you stand and look) and tours of them with a wait at each stop; they are kept

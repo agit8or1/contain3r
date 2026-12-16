@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import type { ItemTotal, QuantityRecord, TakeoffV2 } from '@contain3r/engine';
+import { directorySearchUrl, suppliersForTrade } from '@contain3r/catalog';
 import { focusItem } from '../actions';
 import { download } from '../export';
 import { useEditor, usePlan, useUi } from './hooks';
@@ -137,6 +138,7 @@ function ItemRow({ it, records, changed }: { it: ItemTotal; records: QuantityRec
                 <RecordDetail key={r.id} r={r} />
               ))}
             </ul>
+            <SupplierLinks query={it.label} trade={it.trade} />
           </td>
         </tr>
       )}
@@ -221,5 +223,26 @@ export function MaterialTakeoffSection() {
         </div>
       )}
     </div>
+  );
+}
+
+/** "Search at" links to the suppliers' own websites (supplier directory): links only, no prices. */
+export function SupplierLinks({ query, trade }: { query: string; trade: string }) {
+  const q = query.replace(/\s*\([^)]*\)\s*$/, '');
+  const list = suppliersForTrade(trade);
+  if (!list.length || !q.trim()) return null;
+  return (
+    <p className="supplier-links fine" data-trade={trade}>
+      Search at:{' '}
+      {list.map((sup, i) => (
+        <span key={sup.key}>
+          {i > 0 && ' · '}
+          <a href={directorySearchUrl(sup, q)!} target="_blank" rel="noopener noreferrer" title={`${sup.name} (${sup.coverage}): ${sup.notes}`}>
+            {sup.name}
+          </a>
+        </span>
+      ))}{' '}
+      <span>— opens the supplier&apos;s own site; its prices are not imported (record a quote to use one).</span>
+    </p>
   );
 }

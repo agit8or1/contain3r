@@ -57,12 +57,25 @@ Keep this current at each milestone. Read it first in a new session.
   in `editor-core`), UI `ToursPanel`/`AutoWalkBar` in `View3DPane.tsx`. Open-source evaluation:
   `docs/design/3D-OPEN-SOURCE-EVALUATION.md` (no navmesh library, by decision).
 
+- Accounts and sharing (owner request 2026-12-16, branch `feature/users-sharing`): Users tab and
+  Sharing panel in `apps/web/src/ui/Accounts.tsx`; `must_change_password` (migration 0006);
+  project list `mine`, `owner_name`, `member_count`; tests `apps/api/test/accounts.test.ts`.
+- Supplier directory: `packages/catalog/src/directory.ts` (links only; evidence in
+  `docs/design/research/supplier-directory-2026-12-16.md`), "Search at" links in `Takeoff.tsx`,
+  `DirectoryAdd` and `SupplierSearch` in `Server.tsx`.
+
 ## Next, in order
 
-0. 3D walkthrough directive, continued (owner's newest directive, first priority; see the
-   checklist): viewing modes (§7, with a walk mini-map), materials and lighting (§10), exports
-   (§11), performance at 16–1,000 containers with the hollow shells (§12). Merge the branch into
-   `main` once CI passes.
+0. Editor bundle headroom (blocks merging the 3D branch): 2,043 of 2,048 KiB. About 85 KiB is
+   the status and changelog data (`contain3r:project-info`) that only the About dialog uses;
+   load it as a separate script (works from file://) or split the 3D view into a deferred
+   bundle (§12).
+0b. 3D walkthrough directive, continued (resume branch `feature/3d-walkthrough` at the
+   `wip(3d)` commit: view categories, wall opacity, exploded levels and mini-map logic are in
+   `render3d/src/viewmodes.ts` and `scene.ts`; the toolbar, orthographic camera, mini-map overlay
+   and active-floor following are not wired yet). Then, per the checklist: materials and
+   lighting (§10), exports (§11), performance at 16–1,000 containers with the hollow shells
+   (§12). Merge the branch into `main` once CI passes.
 
 1. Data sources, continued: layout-aware sheet-size optimisation (needs wall and ceiling
    dimensions per surface, not just areas); delivered-cost comparison with the frozen estimate;

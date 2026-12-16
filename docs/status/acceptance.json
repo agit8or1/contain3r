@@ -1602,9 +1602,10 @@
           "status": "partial",
           "evidence": [
             "apps/api/test/ops.test.ts",
-            "tests/e2e/server.spec.ts"
+            "tests/e2e/server.spec.ts",
+            "apps/api/test/accounts.test.ts"
           ],
-          "note": "Users, roles, backups, restore test and health exist; audit-log viewer, jobs, certificates and updates UI do not."
+          "note": "Users screen (add people with a temporary password they must change, rename, roles, password reset, disable), backups, restore test and health exist; audit-log viewer, jobs, certificates and updates UI do not."
         },
         {
           "id": "ins-4",
@@ -1734,12 +1735,24 @@
           "text": "Local supplier management with contacts, service area, delivery, minimums, discounts, tax, lead times, accounts, reusable import mappings and scheduled feeds",
           "source": "Data sources directive 2026-12-14 §10",
           "status": "partial",
-          "note": "Suppliers, locations, quotes, price files, and delivery terms (fee, free-over threshold, minimum order, lead time, delivery taxed, source and validity) exist; contacts, service areas, contractor discounts, account numbers, saved import mappings and remote feeds do not.",
+          "note": "Suppliers, locations, quotes, price files, and delivery terms (fee, free-over threshold, minimum order, lead time, delivery taxed, source and validity) exist; contacts, service areas, contractor discounts, account numbers, saved import mappings and remote feeds do not. A built-in supplier directory (ds-10a) adds well-known suppliers by name and website.",
           "evidence": [
             "apps/api/test/suppliers.test.ts",
             "apps/api/test/matching.test.ts",
             "tests/e2e/server.spec.ts"
           ]
+        },
+        {
+          "id": "ds-10a",
+          "text": "Supplier directory: well-known US suppliers with websites and checked site-search links from each quantity line (links only, no prices)",
+          "source": "Owner request 2026-12-16",
+          "status": "met",
+          "evidence": [
+            "packages/catalog/test/directory.test.ts",
+            "tests/e2e/takeoff.spec.ts",
+            "tests/e2e/server.spec.ts"
+          ],
+          "note": "24 suppliers (big-box, electrical, plumbing/HVAC, roofing, lumber dealers, container sellers); 16 search addresses confirmed (docs/design/research/supplier-directory-2026-12-16.md), the rest website only. Nothing is fetched or priced from these sites; local (Jacksonville) branches are not listed."
         },
         {
           "id": "ds-11",
@@ -1860,7 +1873,12 @@
           "id": "pa-3",
           "text": "Additional roles (designer, contractor, project manager, organisation admin, custom), groups, organisations and project-level grants",
           "source": "Docs/interior/access directive 2026-12-14 §18",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/accounts.test.ts",
+            "tests/e2e/server.spec.ts"
+          ],
+          "note": "Project-level grants: an owner shares a project by email as owner, designer, estimator, purchaser or viewer (designers edit, the others read); projects list as your own or shared with you. Groups, organisations, contractor/project-manager and custom roles do not exist."
         },
         {
           "id": "pa-4",
