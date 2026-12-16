@@ -47,11 +47,14 @@ Keep this current at each milestone. Read it first in a new session.
   container shells with cut openings, joins and stair openings (`packages/render3d/src/shell.ts`);
   grounded first-person walk with collisions, doors that open, stairs between levels
   (`walk.ts`); fly mode. Checklist: [3D-WALKTHROUGH-CHECKLIST.md](3D-WALKTHROUGH-CHECKLIST.md).
+- Sample designs (File → Sample designs, `packages/model/src/v4/samples.ts`): eleven furnished
+  layouts including the demonstration home, built with `SampleBuilder` room kits; each is checked
+  for overlaps and walk reachability (`packages/render3d/test/samples.test.ts`).
 
 ## Next, in order
 
 0. 3D walkthrough directive, continued (owner's newest directive, first priority; see the
-   checklist): furnished demonstration home, pointer lock / touch / walk settings, open-source
+   checklist): pointer lock / touch / walk settings, open-source
    evaluation (§2), navmesh tours, viewing modes, materials and lighting, exports, performance
    at 16–1,000 containers with the hollow shells. Merge the branch into `main` once CI passes.
 

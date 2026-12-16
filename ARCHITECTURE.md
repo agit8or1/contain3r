@@ -253,7 +253,10 @@ axis-aligned parts (frame, recessed steel, lining, floor, ceiling) with holes fo
 and stairs; `render3d/walk.ts` turns the same parts into a collision world (oriented boxes per
 level elevation in a 2 m grid) and steps a grounded walker with bounded substeps. Rendering and
 collision share one calculation, so what you see is what stops you. Door open/closed is view state
-in `DesignScene`, never written to the design.
+in `DesignScene`, never written to the design. Sample designs (`model/v4/samples.ts`) are plain v4
+designs built in code by `SampleBuilder` (room kits for kitchens, bathrooms, bedrooms); their test
+walks the collision world with a grid search from `findStart`, so a layout that blocks a room or
+a door fails the build.
 
 Both views edit through the same `EditorStore` commands (begin/preview/commit). The 3D scene
 follows the same change stream as the spatial index, so 2D, 3D, the inspector, undo and the

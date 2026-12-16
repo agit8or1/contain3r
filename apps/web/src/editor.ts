@@ -8,7 +8,7 @@
  *               → Autosaver (committed changes; debounced)
  *               → UI snapshot + canvas redraw
  */
-import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, parseDesignFile, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, parseDesignFile, sampleDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
@@ -70,7 +70,7 @@ export interface UiState {
   zoomPct: number;
   guides: readonly SnapGuide[];
   notice: Notice | null;
-  modal: null | 'projects' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search';
+  modal: null | 'projects' | 'samples' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search';
   /** tab to show when the About dialog opens */
   aboutTab: AboutTab;
   projects: ProjectMeta[];
@@ -298,6 +298,19 @@ export class Editor {
     this.saver.markDirty();
     await this.repo.setSetting('lastProject', d.id).catch(() => {});
     this.setUi({ modal: null, tool: { kind: 'select' } });
+  }
+
+  /** Open a fresh copy of a sample design as a new project (the sample itself never changes). */
+  async openSample(id: string) {
+    const d = sampleDesign(id);
+    if (!d) return;
+    await this.saver.flush();
+    this.store.load(d);
+    this.saver.markDirty();
+    await this.saver.flush();
+    await this.repo.setSetting('lastProject', d.id).catch(() => {});
+    this.setUi({ modal: null, tool: { kind: 'select' } });
+    this.toast(`Opened sample: ${d.name}`);
   }
 
   async deleteProject(id: string) {

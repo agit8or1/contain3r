@@ -26,7 +26,14 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
 - [x] Walk start: a picked plan point when the body fits there, else outside the first ground
       floor exterior door; *Outside* returns there (`walk.test.ts`, `view3d.spec.ts`).
 - [x] Fly mode kept separately (no collisions) (`view3d.spec.ts`).
-- [ ] Furnished demonstration home (kitchen with island, bedrooms, bathroom, deck, outdoor stair).
+- [x] Furnished demonstration home: kitchen with island and dining, living, office in a separate
+      unjoined box, two bedrooms and two bathrooms, interior stair, porch, roof deck and outdoor
+      stair (`packages/model/src/v4/samples.ts`; `samples.test.ts`, `tests/e2e/samples.spec.ts`).
+      Lighting and finishes wait for §10.
+- [x] Sample designs (owner request 2026-12-16): eleven furnished layouts from a studio to a
+      six-box residence, File → Sample designs; each is validated, its furniture is checked
+      against walls, stairs, open door leaves and other furniture, and every container and item
+      must be reachable on foot from the front door in the collision world (`samples.test.ts`).
 
 ## Remaining by directive section
 
@@ -49,4 +56,5 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
 - §11 Export (PNG 1080p/4K, GLB, room views): [ ]
 - §12 Performance at 16–1,000 containers with the hollow shells: [~] the existing perf budgets
   run in `npm run perf`; walk start time and frame times are not measured yet.
-- §13 Demonstration home, 22-step journey, screenshots and recording: [ ]
+- §13 Demonstration home, 22-step journey, screenshots and recording: [~] the home and an E2E walk
+  from its front door up the interior stair (`samples.spec.ts`); journey, screenshots, recording open.

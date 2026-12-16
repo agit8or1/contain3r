@@ -127,6 +127,7 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
         {menu && (
           <div className="menu-list" role="menu" aria-label="File">
             {item('New design', 'plus', () => void ed.newProject(), undefined, 'menu-new')}
+            {item('Sample designs…', 'folder', () => ed.setUi({ modal: 'samples' }), undefined, 'menu-samples')}
             {item('Projects…', 'folder', () => {
               void ed.refreshProjects();
               ed.setUi({ modal: 'projects' });

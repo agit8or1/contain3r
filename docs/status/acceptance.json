@@ -432,6 +432,17 @@
             "docs/PHASE3-REPORT.md"
           ],
           "note": "Chromium fully; Firefox without WebGL; WebKit cannot launch on the dev host"
+        },
+        {
+          "id": "3d-16",
+          "text": "Furnished demonstration home and sample designs that open, validate and can be walked through",
+          "source": "3D walkthrough directive 2026-12-16 §13",
+          "status": "partial",
+          "evidence": [
+            "packages/render3d/test/samples.test.ts",
+            "tests/e2e/samples.spec.ts"
+          ],
+          "note": "Eleven samples (File \u2192 Sample designs), each checked for valid data, furniture clear of walls, stairs, door leaves and other furniture, and every container and furniture item reachable on foot from the front door. Open: lighting and finishes in the demonstration home (needs PBR materials, \u00a710), the 22-step journey, screenshots and a recording"
         }
       ]
     },

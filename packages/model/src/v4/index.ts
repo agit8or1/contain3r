@@ -13,3 +13,4 @@ export * from './takeoff.js';
 export { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, defaultAllowances } from '../legacy/allowances.js';
 export type { Allowance, AllowanceTable } from '../legacy/allowances.js';
 export { escapeHtml } from '../html.js';
+export * from './samples.js';

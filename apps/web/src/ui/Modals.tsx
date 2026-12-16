@@ -1,6 +1,6 @@
 import { DataSourcesContent, ProductSearchContent } from './DataSources';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, SAMPLE_DESIGNS } from '@contain3r/model/v4';
 import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { download, money } from '../export';
 import { AboutContent } from './About';
@@ -98,6 +98,37 @@ function ProjectsDialog() {
         <button className="btn" onClick={() => void ed.newProject()} id="btn-new-project">
           New design
         </button>
+        <button className="btn primary" onClick={close}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function SamplesDialog() {
+  const ed = useEditor();
+  const close = () => ed.setUi({ modal: null });
+  return (
+    <Dialog title="Sample designs" onClose={close} wide id="samples-modal">
+      <p className="fine">
+        Furnished layouts to explore the editor, quantities and the 3D walkthrough. Opening one creates a new project with a copy of it; your current project stays saved. Joins,
+        cantilevers, stairs and decks in the samples are drawings, not engineered designs.
+      </p>
+      <ul className="sample-list">
+        {SAMPLE_DESIGNS.map((x) => (
+          <li key={x.id}>
+            <div>
+              <strong>{x.name}</strong>
+              <div className="fine">{x.description}</div>
+            </div>
+            <button className="btn small" onClick={() => void ed.openSample(x.id)} id={`sample-${x.id}`} aria-label={`Open sample: ${x.name}`}>
+              Open
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="actions">
         <button className="btn primary" onClick={close}>
           Close
         </button>
@@ -323,6 +354,7 @@ export function Modals() {
   return (
     <>
       {ui.modal === 'projects' && <ProjectsDialog />}
+      {ui.modal === 'samples' && <SamplesDialog />}
       {ui.modal === 'help' && <HelpDialog />}
       {ui.modal === 'about' && <AboutDialog />}
       {ui.modal === 'server' && <ServerDialog />}

@@ -5,6 +5,15 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
 
 ### Added
+- **Sample designs** (File → Sample designs): eleven furnished layouts to open as a new project:
+  the demonstration home of the 3D walkthrough directive (two storeys: joined kitchen, dining and
+  living; a separate office box; bedrooms and two bathrooms; interior and outdoor stairs; porch
+  and roof deck), a garden studio, one-, two- and three-bedroom homes, a stacked townhouse,
+  courtyard pavilions, a home office and guest suite, a cantilevered two-storey, a six-box
+  residence and a workshop with a cabin. Each is checked automatically: it validates, no
+  furniture overlaps a wall, stair, open door leaf or other furniture, and every container and
+  every furniture item can be reached on foot from the front door in the walkthrough's collision
+  world. Joins, cantilevers, stairs and decks in them are drawings, not engineered designs.
 - **Hollow, walkable containers in 3D** (branch `feature/3d-walkthrough`, directive of
   2026-12-16, progress in docs/3D-WALKTHROUGH-CHECKLIST.md): containers are drawn as frames
   (posts, rails, castings), recessed steel walls, interior lining, floor and ceiling, with real
