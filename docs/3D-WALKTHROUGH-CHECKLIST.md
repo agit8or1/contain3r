@@ -43,8 +43,14 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
   thickness from the chosen wall assembly; [ ] LOD beyond the full/simple detail switch.
 - §4 Openings: [~] door and window types share one frame/leaf model; [ ] handles, sills, trim
   variants, sliding and double leaves animated; [ ] engineering warnings shown in walk mode.
-- §5 Walkthrough: [~] keys, drag look, Shift, acceleration, gravity, Esc; [ ] pointer lock,
-  touch joystick, eye height / speed / FOV settings, reduced motion, start point picked in 2D.
+- §5 Walkthrough: [x] keys, drag look, Shift, acceleration, gravity, Esc; [x] pointer lock
+  (*Mouse look*, crosshair, click acts at the centre, Esc releases the mouse first); [x] touch
+  joystick (analog, dead zone; automatic on touch screens); [x] walk settings: eye height
+  1.0–2.0 m (sets the headroom body height), speed 0.3–3 m/s, field of view 40–100°, look
+  sensitivity, invert, reduced motion (follows the system; caps 1 m/s, no running, eased starts);
+  kept in the browser; [x] start point picked in the 2D plan (*Start from plan*; a point with no
+  room to stand falls back to the entrance and says so) (`render3d/src/controls.ts`;
+  `test/controls.test.ts`, `tests/e2e/walkcontrols.spec.ts`). [ ] Gamepad; touch look uses drag.
   Note: each frame advances at most 0.25 s, so below 4 fps walking slows down.
 - §6 Multi-storey: [x] walking up and down interior stairs; [ ] landings, handrails and guards
   as colliders, headroom checks, adjustable floor-to-floor heights, active floor follows the walker.

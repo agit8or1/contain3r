@@ -50,11 +50,13 @@ Keep this current at each milestone. Read it first in a new session.
 - Sample designs (File → Sample designs, `packages/model/src/v4/samples.ts`): eleven furnished
   layouts including the demonstration home, built with `SampleBuilder` room kits; each is checked
   for overlaps and walk reachability (`packages/render3d/test/samples.test.ts`).
+- Walkthrough controls: pointer lock, touch joystick, walk settings (`Settings.walk`, pure logic
+  in `packages/render3d/src/controls.ts`), start point picked in the plan (`walk-start` tool).
 
 ## Next, in order
 
 0. 3D walkthrough directive, continued (owner's newest directive, first priority; see the
-   checklist): pointer lock / touch / walk settings, open-source
+   checklist): open-source
    evaluation (§2), navmesh tours, viewing modes, materials and lighting, exports, performance
    at 16–1,000 containers with the hollow shells. Merge the branch into `main` once CI passes.
 

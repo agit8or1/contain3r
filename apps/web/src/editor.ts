@@ -12,9 +12,10 @@ import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, parseDesignFil
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
+import { DEFAULT_WALK_SETTINGS, normaliseWalkSettings, type WalkSettings } from '@contain3r/render3d';
 import { TakeoffEngine, TakeoffV2Engine, designWarnings, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
 
-export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' };
+export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'walk-start' };
 export type ViewMode = '2d' | '3d' | 'split';
 export type LevelMode3D = 'all' | 'upToActive' | 'activeOnly';
 export type ThemeName = 'dark' | 'light';
@@ -30,6 +31,8 @@ export interface Settings {
   levels3d: LevelMode3D;
   /** 3D: structural overlay (preliminary screen) */
   structure3d: boolean;
+  /** 3D walkthrough: eye height, speed, field of view, look, reduced motion, touch controls */
+  walk: WalkSettings;
 }
 
 export interface Notice {
@@ -83,6 +86,8 @@ export interface UiState {
   updating: boolean;
   /** the update banner was closed (the version button keeps a dot) */
   updateDismissed: boolean;
+  /** a walk start picked in the plan, for the 3D view to start walking there */
+  walkStart: { x: number; y: number; levelId: string } | null;
 }
 
 export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates';
@@ -90,13 +95,14 @@ export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates
 const SETTINGS_KEY = 'contain3r.settings';
 
 function loadSettings(): Settings {
-  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false };
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, walk: { ...DEFAULT_WALK_SETTINGS } };
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
     if (raw) {
       const s = JSON.parse(raw) as Partial<Settings>;
       for (const k of Object.keys(d) as (keyof Settings)[]) if (typeof s[k] === typeof d[k]) (d as unknown as Record<string, unknown>)[k] = s[k];
       if (!['all', 'upToActive', 'activeOnly'].includes(d.levels3d)) d.levels3d = 'all';
+      d.walk = normaliseWalkSettings(s.walk);
     }
   } catch {
     /* settings are optional */
@@ -146,6 +152,7 @@ export class Editor {
       update: null,
       updating: false,
       updateDismissed: false,
+      walkStart: null,
     };
     this.store.onChange((e) => this.onChange(e));
     this.store.subscribe(() => this.emit());
@@ -222,6 +229,11 @@ export class Editor {
 
   setTool(tool: Tool) {
     this.setUi({ tool, guides: [] });
+  }
+
+  /** A walk start picked in the plan (walk-start tool): the 3D view starts walking there. */
+  pickWalkStart(x: number, y: number) {
+    this.setUi({ walkStart: { x, y, levelId: this.store.activeLevelId }, tool: { kind: 'select' }, guides: [], view: this.ui.view === '2d' ? 'split' : this.ui.view });
   }
 
   /** Level directly below the active one (for the underlay and stacking snaps). */

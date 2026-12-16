@@ -53,7 +53,9 @@ export function PlanCanvas() {
       ? 'Click the plan to place · Shift+click to place several · Esc to cancel'
       : tool.kind === 'wall'
         ? 'Click to start a wall, click to end it · Shift: 15° steps, Ctrl+Shift: any angle · ends snap to walls and inner faces · Esc to stop'
-        : null;
+        : tool.kind === 'walk-start'
+          ? 'Click where the walk should start on this level · Esc to cancel'
+          : null;
   const describe = `Plan of ${s.doc.levels.find((l) => l.id === s.activeLevelId)?.name}. ${s.selection.size} selected. Use [ and ] to select items, arrows to move, R to rotate.`;
   return (
     <div ref={wrap} style={{ position: 'absolute', inset: 0 }}>

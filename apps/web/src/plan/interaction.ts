@@ -214,6 +214,7 @@ export class PlanInteraction {
     const tool = ed.ui.tool;
     if (tool.kind === 'place') return this.placeAt(w, e.shiftKey);
     if (tool.kind === 'wall') return this.wallClick(w, this.wallMode(e));
+    if (tool.kind === 'walk-start') return ed.pickWalkStart(w.x, w.y);
     const st = ed.store;
     // wall end handles of a selected wall come first
     if (st.selection.size === 1) {

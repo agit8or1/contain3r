@@ -5,6 +5,15 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
 
 ### Added
+- **Walkthrough controls** (3D → Walk): *Mouse look* captures the mouse (crosshair; a click
+  opens the door at the centre; Esc releases the mouse, a second Esc leaves walk mode); an
+  on-screen joystick on touch screens (or on request); *Settings* for eye height, walking speed,
+  field of view, look sensitivity and inverted look, and reduced motion, which follows the
+  system setting and caps the speed at 1 m/s without running. Settings are kept in the browser.
+  *Start from plan* picks the walk's start point in the 2D plan; a point with no room to stand
+  starts at the entrance and says so.
+- Fixed: a click in the 3D view right after the camera moved (walking, before the next frame was
+  drawn) aimed from where the camera had been; picking now uses the current camera.
 - **Sample designs** (File → Sample designs): eleven furnished layouts to open as a new project:
   the demonstration home of the 3D walkthrough directive (two storeys: joined kitchen, dining and
   living; a separate office box; bedrooms and two bathrooms; interior and outdoor stairs; porch

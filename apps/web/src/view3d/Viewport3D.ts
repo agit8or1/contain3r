@@ -11,7 +11,9 @@ import type { Design, Entity } from '@contain3r/model/v4';
 import type { SnapGuide, SupportResult } from '@contain3r/geometry';
 import {
   DEFAULT_WALK,
+  DEFAULT_WALK_SETTINGS,
   DesignScene,
+  applyLook,
   M,
   buildCollisionWorld,
   buildStructureOverlay,
@@ -21,6 +23,7 @@ import {
   partMatrix,
   standAt,
   updateCollisionWorld,
+  walkParamsFor,
   walkStep as physicsStep,
   type CollisionWorld,
   type Part,
@@ -28,6 +31,7 @@ import {
   type StructureOverlay,
   type StructureSummary,
   type WalkParams,
+  type WalkSettings,
   type WalkState,
 } from '@contain3r/render3d';
 
@@ -46,15 +50,15 @@ export interface SectionState {
   maxZM: number | null;
 }
 
-/** Eye height in walk mode (drawing convention for a standing adult viewpoint). */
-export const EYE_HEIGHT_MM = 1600;
-/** Walk speed, metres per second (Shift: ×3). */
+/** Fly speed, metres per second at the default walking speed (Shift: ×3). */
 export const WALK_SPEED = 2.5;
+/** Vertical field of view while orbiting (walk and fly use the walk setting). */
+export const ORBIT_FOV_DEG = 45;
 
 export class Viewport3D {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+  readonly camera = new THREE.PerspectiveCamera(ORBIT_FOV_DEG, 1, 0.1, 5000);
   readonly controls: OrbitControls;
   readonly design = new DesignScene();
   private ground: THREE.Mesh;
@@ -83,6 +87,13 @@ export class Viewport3D {
     return this.nav !== 'orbit';
   }
   walkParams: WalkParams = { ...DEFAULT_WALK };
+  walkSettings: WalkSettings = { ...DEFAULT_WALK_SETTINGS };
+  reducedMotion = false;
+  /** on-screen joystick input (−1…1), added to the keys */
+  stick = { forward: 0, strafe: 0 };
+  /** the mouse is captured (pointer lock): moving it looks around, a click acts at the centre */
+  pointerLocked = false;
+  onPointerLockChange: (locked: boolean) => void = () => {};
   walker: WalkState | null = null;
   world: CollisionWorld | null = null;
   private doc: Design | null = null;
@@ -144,6 +155,58 @@ export class Viewport3D {
     window.addEventListener('keydown', kd, true);
     window.addEventListener('keyup', ku, true);
     this.disposers.push(() => window.removeEventListener('keydown', kd, true), () => window.removeEventListener('keyup', ku, true));
+    const lockChange = () => {
+      const locked = document.pointerLockElement === canvas;
+      if (locked === this.pointerLocked) return;
+      this.pointerLocked = locked;
+      this.onPointerLockChange(locked);
+    };
+    const lockMove = (e: MouseEvent) => {
+      if (this.pointerLocked && this.walking) this.look(e.movementX, e.movementY);
+    };
+    document.addEventListener('pointerlockchange', lockChange);
+    document.addEventListener('mousemove', lockMove);
+    this.disposers.push(
+      () => document.removeEventListener('pointerlockchange', lockChange),
+      () => document.removeEventListener('mousemove', lockMove),
+      () => this.unlockPointer(),
+    );
+  }
+
+  /** Capture the mouse for looking around (walk and fly). Needs a user gesture; false when unsupported. */
+  lockPointer(): boolean {
+    if (!this.walking || typeof this.canvas.requestPointerLock !== 'function') return false;
+    try {
+      const r = this.canvas.requestPointerLock() as unknown;
+      if (r instanceof Promise) r.catch(() => {});
+    } catch {
+      return false;
+    }
+    return true;
+  }
+  unlockPointer() {
+    if (typeof document !== 'undefined' && document.pointerLockElement === this.canvas) document.exitPointerLock?.();
+  }
+
+  /** Walk settings (eye height, speed, field of view, look, reduced motion). */
+  setWalkSettings(ws: WalkSettings, reducedMotion: boolean) {
+    this.walkSettings = { ...ws };
+    this.reducedMotion = reducedMotion;
+    this.walkParams = walkParamsFor(ws, reducedMotion);
+    if (this.walking) this.applyFov();
+    this.placeEye();
+    this.requestRender();
+  }
+  private applyFov() {
+    const fov = this.walking ? this.walkSettings.fovDeg : ORBIT_FOV_DEG;
+    if (this.camera.fov === fov) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+  }
+  /** On-screen joystick input; zero stops. */
+  setStick(forward: number, strafe: number) {
+    this.stick = { forward, strafe };
+    this.requestRender();
   }
 
   setTheme(dark: boolean) {
@@ -166,7 +229,7 @@ export class Viewport3D {
       if (this.nav === 'fly') this.flyStep(t);
       else if (this.nav === 'walk') this.physicsFrame(t);
       this.renderNow();
-      if ((this.nav === 'fly' && this.walkKeys.size) || (this.nav === 'walk' && this.walkerMoving())) this.requestRender();
+      if ((this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && this.walkerMoving())) this.requestRender();
     });
   }
   renderNow() {
@@ -314,23 +377,27 @@ export class Viewport3D {
   /**
    * Navigation mode. Walk starts at `start` (a plan point, mm) or at the orbit target when the
    * body fits there, else in front of the first exterior door (findStart); fly starts at eye
-   * height above the active level, as the old walk mode did.
+   * height above the active level, as the old walk mode did. Returns false when a given `start`
+   * had no room to stand and the walk began at the entrance instead.
    */
-  setNav(mode: NavMode, levelElevationMm = 0, start?: { x: number; y: number }) {
-    if (mode === this.nav && !start) return;
+  setNav(mode: NavMode, levelElevationMm = 0, start?: { x: number; y: number }): boolean {
+    if (mode === this.nav && !start) return true;
     const was = this.nav;
     this.nav = mode;
     this.controls.enabled = mode === 'orbit';
     this.walkKeys.clear();
     this.walkLast = 0;
+    this.stick = { forward: 0, strafe: 0 };
+    this.applyFov();
     if (mode === 'orbit') {
+      this.unlockPointer();
       this.walker = null;
       this.world = null;
       const fwd = new THREE.Vector3(0, 0, -1).applyEuler(this.camera.rotation);
       this.controls.target.copy(this.camera.position).addScaledVector(fwd, 5);
       this.controls.update();
       this.requestRender();
-      return;
+      return true;
     }
     if (was === 'orbit') {
       const t = this.controls.target;
@@ -341,10 +408,10 @@ export class Viewport3D {
     if (mode === 'fly') {
       this.walker = null;
       this.world = null;
-      if (was === 'orbit') this.camera.position.set(this.controls.target.x, (levelElevationMm + EYE_HEIGHT_MM) * M, this.controls.target.z);
+      if (was === 'orbit') this.camera.position.set(this.controls.target.x, (levelElevationMm + this.walkSettings.eyeMm) * M, this.controls.target.z);
       this.applyLook();
       this.requestRender();
-      return;
+      return true;
     }
     // walk
     const doc = this.doc;
@@ -361,9 +428,11 @@ export class Viewport3D {
       }
     }
     spot ??= { x: this.controls.target.x / M, z: this.controls.target.z / M, feet: levelElevationMm };
+    const honoured = !start || (spot.x === start.x && spot.z === start.y);
     this.walker = { x: spot.x, z: spot.z, feet: spot.feet, vx: 0, vz: 0, vy: 0, grounded: true };
     this.placeEye();
     this.requestRender();
+    return honoured;
   }
 
   /** Back outside in front of the entrance (or beside the design). */
@@ -407,8 +476,9 @@ export class Viewport3D {
   }
 
   look(dxPx: number, dyPx: number) {
-    this.yaw -= dxPx * 0.004;
-    this.pitch = Math.max(-1.4, Math.min(1.4, this.pitch - dyPx * 0.004));
+    const l = applyLook(this.yaw, this.pitch, dxPx, dyPx, this.walkSettings);
+    this.yaw = l.yaw;
+    this.pitch = l.pitch;
     this.applyLook();
     this.requestRender();
   }
@@ -423,25 +493,30 @@ export class Viewport3D {
   }
   private walkerMoving() {
     const w = this.walker;
-    return !!w && (this.walkKeys.size > 0 || !w.grounded || Math.hypot(w.vx, w.vz) > 1);
+    return !!w && (this.walkKeys.size > 0 || this.stickActive() || !w.grounded || Math.hypot(w.vx, w.vz) > 1);
+  }
+  private stickActive() {
+    return this.stick.forward !== 0 || this.stick.strafe !== 0;
   }
   private physicsFrame(t: number) {
     const dt = this.walkLast ? (t - this.walkLast) / 1000 : 0;
     this.walkLast = this.walkerMoving() ? t : 0;
     if (!dt || !this.walker || !this.world) return;
     const k = this.walkKeys;
-    const forward = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
-    const strafe = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
+    const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
+    const forward = clamp1((k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0) + this.stick.forward);
+    const strafe = clamp1((k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0) + this.stick.strafe);
     this.walker = physicsStep(this.world, this.walker, { forward, strafe, run: k.has('shift'), yaw: this.yaw }, dt, this.walkParams);
     this.placeEye();
   }
   /** Free flight (no collisions): the former walk mode. */
   private flyStep(t: number) {
     const dt = this.walkLast ? Math.min(0.25, (t - this.walkLast) / 1000) : 0;
-    this.walkLast = this.walkKeys.size ? t : 0;
+    this.walkLast = this.walkKeys.size || this.stickActive() ? t : 0;
     if (!dt) return;
     const k = this.walkKeys;
-    const v = WALK_SPEED * (k.has('shift') ? 3 : 1) * dt;
+    const base = (WALK_SPEED * this.walkSettings.speedMps) / DEFAULT_WALK_SETTINGS.speedMps;
+    const v = base * (k.has('shift') && !this.reducedMotion ? 3 : 1) * dt;
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     const p = this.camera.position;
@@ -449,6 +524,7 @@ export class Viewport3D {
     if (k.has('s') || k.has('arrowdown')) p.addScaledVector(fwd, -v);
     if (k.has('d') || k.has('arrowright')) p.addScaledVector(right, v);
     if (k.has('a') || k.has('arrowleft')) p.addScaledVector(right, -v);
+    p.addScaledVector(fwd, v * this.stick.forward).addScaledVector(right, v * this.stick.strafe);
     if (k.has('e')) p.y += v;
     if (k.has('q')) p.y = Math.max(0.3, p.y - v);
   }
@@ -460,6 +536,8 @@ export class Viewport3D {
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2((px / Math.max(1, r.width)) * 2 - 1, -(py / Math.max(1, r.height)) * 2 + 1);
     const rc = new THREE.Raycaster();
+    // the camera may have moved since the last frame (walking, a click before the next render)
+    this.camera.updateMatrixWorld();
     rc.setFromCamera(ndc, this.camera);
     return rc;
   }

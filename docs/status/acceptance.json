@@ -368,9 +368,11 @@
           "status": "met",
           "evidence": [
             "tests/e2e/view3d.spec.ts",
-            "packages/render3d/test/walk.test.ts"
+            "packages/render3d/test/walk.test.ts",
+            "packages/render3d/test/controls.test.ts",
+            "tests/e2e/walkcontrols.spec.ts"
           ],
-          "note": "Grounded walk with collisions (walls, closed doors, windows, furniture), stairs between levels and doors that open; fly mode kept separately. Pointer lock, touch, settings and navmesh tours are open (docs/3D-WALKTHROUGH-CHECKLIST.md)"
+          "note": "Grounded walk with collisions (walls, closed doors, windows, furniture), stairs between levels and doors that open; fly mode kept separately; pointer lock, touch joystick, walk settings (eye height, speed, field of view, look, reduced motion) and a start point picked in the plan. Navmesh tours and guided walkthroughs are open (docs/3D-WALKTHROUGH-CHECKLIST.md)"
         },
         {
           "id": "3d-9",

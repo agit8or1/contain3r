@@ -130,6 +130,10 @@ function useShortcuts() {
         abortAll();
         plan.current?.clearTransient();
         v3.current?.ia.clearGhost();
+        if (v3.current?.vp.pointerLocked) {
+          v3.current.vp.unlockPointer(); // first Esc releases the mouse, the next leaves walk mode
+          return;
+        }
         if (v3.current?.vp.walking) {
           v3.current.vp.canvas.dispatchEvent(new CustomEvent('contain3r:walk-off'));
           return;

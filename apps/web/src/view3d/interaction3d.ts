@@ -7,7 +7,8 @@
  *   one undo step per drag;
  * - gizmo: the red/blue arrows move along plan x / plan y only; the yellow ring rotates 90°;
  * - place tool / library drag: a ghost follows the pointer on the active level, click places;
- * - walk mode: drag to look (movement keys are handled by the viewport).
+ * - walk mode: drag to look (movement keys are handled by the viewport); with the mouse captured
+ *   (pointer lock) the mouse looks and a click acts on the door at the centre of the view.
  */
 import { Vector3 as THREE_V } from 'three';
 import type { Entity } from '@contain3r/model/v4';
@@ -82,6 +83,14 @@ export class Interaction3D {
     if (e.button !== 0) return;
     const p = this.local(e);
     const ed = this.editor;
+    if (this.vp.walking && this.vp.pointerLocked) {
+      // mouse captured: the view looks with the mouse; a click acts on what is at the centre
+      if (this.vp.nav === 'walk') {
+        const r = this.vp.canvas.getBoundingClientRect();
+        this.vp.clickInWalk(r.width / 2, r.height / 2);
+      }
+      return;
+    }
     if (this.vp.walking) {
       this.gesture = { t: 'look', id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY };
       this.vp.canvas.setPointerCapture?.(e.pointerId);
