@@ -198,7 +198,13 @@ no editing handles); switch in the 3D toolbar (`tests/e2e/realistic.spec.ts`).
   without editing handles (`tests/e2e/realistic.spec.ts` checks the PNG's size).
 - [x] Orthographic, section, level isolation, exploded levels, walkthrough and tours (3D
   walkthrough branch).
-- [x] Ambient occlusion pass (Phase 4). [ ] Keyboard shortcuts for camera views.
+- [x] Ambient occlusion pass (Phase 4).
+- [x] Keyboard shortcuts for camera views: **4** 3D, **5** top, **6** front, **7** back, **8**
+  left, **9** right (1–3 already switch plan / 3D / split), main row or number pad, wherever a 3D
+  view is shown (3D or split; ignored in the plan alone and while typing); **Shift+F** frames
+  the selection. Same animated move as the View panel's buttons, whose tooltips show the key; in
+  the help dialog. Camera only, the design never changes (`render3d/test/cameras.test.ts`
+  `CAMERA_PRESET_KEYS`, `tests/e2e/realistic.spec.ts` *camera keys*).
 
 ## Phase 8 — Optimisation and validation
 

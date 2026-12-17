@@ -5,7 +5,7 @@
  * the design or its quantities.
  */
 import { useEffect, useRef } from 'react';
-import { CAMERA_PRESETS, CAMERA_PRESET_LABELS, DEFAULT_RENDER, RENDER_LIMITS, type CameraPreset, VIEW_CATEGORIES, VIEW_PRESETS, WALL_OPACITY_MIN, minimapProject, minimapUnproject, presetOf, type MinimapKind, type RenderMode, type RenderSettings, type View3DSettings, type ViewPreset } from '@contain3r/render3d';
+import { CAMERA_PRESETS, CAMERA_PRESET_KEYS, CAMERA_PRESET_LABELS, DEFAULT_RENDER, RENDER_LIMITS, type CameraPreset, VIEW_CATEGORIES, VIEW_PRESETS, WALL_OPACITY_MIN, minimapProject, minimapUnproject, presetOf, type MinimapKind, type RenderMode, type RenderSettings, type View3DSettings, type ViewPreset } from '@contain3r/render3d';
 import type { Viewport3D } from '../view3d/Viewport3D';
 
 const PRESET_TEXT: Record<ViewPreset, string> = { full: 'Everything', roofOff: 'No roof', dollhouse: 'Dollhouse (no roof or ceilings)' };
@@ -20,11 +20,11 @@ export function ViewPanel({ value, onChange, onClose, camera }: { value: View3DS
           <b>Camera</b>
           <div className="row" role="group" aria-label="Camera views" style={{ flexWrap: 'wrap' }}>
             {CAMERA_PRESETS.map((k) => (
-              <button key={k} className="btn small" id={`camera-${k}`} title={`${CAMERA_PRESET_LABELS[k]} view of the whole design`} onClick={() => camera.preset(k)}>
+              <button key={k} className="btn small" id={`camera-${k}`} title={`${CAMERA_PRESET_LABELS[k]} view of the whole design (key ${CAMERA_PRESET_KEYS[k]})`} aria-keyshortcuts={CAMERA_PRESET_KEYS[k]} onClick={() => camera.preset(k)}>
                 {CAMERA_PRESET_LABELS[k].replace(/ \(.*\)$/, '')}
               </button>
             ))}
-            <button className="btn small" id="camera-fit-selection" title="Frame the selected items (all when nothing is selected)" onClick={camera.fitSelection}>
+            <button className="btn small" id="camera-fit-selection" title="Frame the selected items (all when nothing is selected; Shift+F)" aria-keyshortcuts="Shift+F" onClick={camera.fitSelection}>
               Fit selection
             </button>
           </div>

@@ -11,6 +11,7 @@ import {
   selectAll,
   ungroupSelection,
 } from '../actions';
+import { presetForKey } from '@contain3r/render3d';
 import { PlanCanvas } from './Canvases';
 import { View3D } from './View3DPane';
 import { EditorContext, PlanContext, View3DContext, useEditor, usePlan, useStore, useUi, useView3D, type PlanApi, type View3DApi } from './hooks';
@@ -146,6 +147,14 @@ function useShortcuts() {
       if (k === '2') return ed.setUi({ view: '3d' });
       if (k === '3') return ed.setUi({ view: 'split' });
       if (k === '?') return ed.setUi({ modal: 'help' });
+      const preset = presetForKey(k);
+      if (preset) {
+        // camera views (§11): only where a 3D view is shown; leaves walk mode like the buttons
+        if (ed.ui.view === '2d' || !v3.current) return;
+        e.preventDefault();
+        v3.current.vp.viewPreset(preset);
+        return;
+      }
       if (st.inTransaction) return;
       // plan-only keys (zoom, wall tool, level paging) need the plan; fit works in either view
       const planOn = ed.ui.view !== '3d';
@@ -171,6 +180,13 @@ function useShortcuts() {
           break;
         case 'f':
         case 'F':
+          // Shift+F frames the selection in 3D (the plan has no selection fit: it fits all)
+          if (e.shiftKey && ed.ui.view !== '2d') {
+            v3.current?.vp.fitSelection([...st.selection]);
+            if (planOn) plan.current?.fit();
+            break;
+          }
+        // falls through
         case '0':
           plan.current?.fit();
           v3.current?.vp.fit();

@@ -194,7 +194,11 @@ function HelpDialog() {
     ['Space+drag, middle drag, 1 finger', 'Pan'],
     ['Wheel, pinch, + / −', 'Zoom'],
     ['F or 0', 'Zoom to fit'],
-    ['1 / 2', '2D plan / 3D view'],
+    ['Shift+F', '3D: frame the selection (all when nothing is selected)'],
+    ['1 / 2 / 3', '2D plan / 3D view / split'],
+    ['4 / 5', '3D camera: 3D view / top (north up)'],
+    ['6 / 7', '3D camera: front (south) / back (north)'],
+    ['8 / 9', '3D camera: left (west) / right (east)'],
     ['Ctrl+S', 'Save to file (projects also save automatically)'],
     ['Esc', 'Cancel / deselect'],
   ];

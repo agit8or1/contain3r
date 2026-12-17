@@ -1,6 +1,6 @@
 /** Camera presets and transitions (realistic-renderer directive §11). */
 import { describe, expect, it } from 'vitest';
-import { CAMERA_PRESETS, ease, lerpView, presetView, screenshotScale, transitionMs, type BoxM, type V3 } from '../src/index.js';
+import { CAMERA_PRESETS, CAMERA_PRESET_KEYS, ease, presetForKey, lerpView, presetView, screenshotScale, transitionMs, type BoxM, type V3 } from '../src/index.js';
 
 const box: BoxM = { min: [-6, 0, -3], max: [6, 6, 3] };
 const len = (v: V3) => Math.hypot(...v);
@@ -69,5 +69,17 @@ describe('transitions', () => {
     expect(screenshotScale(4, 1600, 900, 4096)).toBe(2);
     expect(screenshotScale(3, 5000, 900, 4096)).toBe(1);
     expect(screenshotScale(0, 100, 100, 4096)).toBe(1);
+  });
+});
+
+describe('camera preset keys', () => {
+  it('each preset has its own digit 4–9, clear of the 1–3 view keys, and maps back', () => {
+    const keys = CAMERA_PRESETS.map((p) => CAMERA_PRESET_KEYS[p]);
+    expect(new Set(keys).size).toBe(CAMERA_PRESETS.length);
+    for (const p of CAMERA_PRESETS) {
+      expect(CAMERA_PRESET_KEYS[p]).toMatch(/^[4-9]$/);
+      expect(presetForKey(CAMERA_PRESET_KEYS[p])).toBe(p);
+    }
+    for (const k of ['0', '1', '2', '3', 'f', 'F', 't', '', 'Numpad5']) expect(presetForKey(k)).toBeNull();
   });
 });

@@ -14,6 +14,25 @@ export const CAMERA_PRESET_LABELS: Readonly<Record<CameraPreset, string>> = {
   right: 'Right (east)',
 };
 
+/**
+ * Keyboard shortcuts for the presets (§11): 1–3 already switch plan / 3D / split, so the views
+ * take the next six digits, on the main row and the number pad alike.
+ */
+export const CAMERA_PRESET_KEYS: Readonly<Record<CameraPreset, string>> = {
+  iso: '4',
+  top: '5',
+  front: '6',
+  back: '7',
+  left: '8',
+  right: '9',
+};
+
+/** The preset a key press asks for, or null. `key` is KeyboardEvent.key. */
+export function presetForKey(key: string): CameraPreset | null {
+  for (const p of CAMERA_PRESETS) if (CAMERA_PRESET_KEYS[p] === key) return p;
+  return null;
+}
+
 export type V3 = [number, number, number];
 export interface BoxM {
   min: V3;

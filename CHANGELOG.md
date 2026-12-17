@@ -15,6 +15,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Added
+- **Keyboard shortcuts for 3D camera views** (realistic-renderer directive §11): **4** 3D, **5**
+  top, **6** front, **7** back, **8** left, **9** right, and **Shift+F** to frame the selection,
+  wherever a 3D view is shown. Listed in the help dialog (**?**) and in the View panel's tooltips.
 - **Site and landscaping** (realistic-renderer directive §8): a *Site and landscaping* group in
   the Outdoor library with shade tree, conifer, palm, shrub, hedge, garden bed, privacy and
   picket fences, driveway, walkway and post light. Plan symbols (canopies, fence posts, paving,

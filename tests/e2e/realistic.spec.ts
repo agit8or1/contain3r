@@ -173,6 +173,56 @@ test('cameras: preset views animate and frame the design, fit selection, high-re
   expect(await page.evaluate(() => (window as any).__contain3r3d.gizmo.visible)).toBe(gizmo0);
 });
 
+test('camera keys: 4–9 choose the preset views where a 3D view is shown, Shift+F frames the selection; the plan ignores them', async ({ page }) => {
+  await openDemo(page);
+  const cam = () =>
+    page.evaluate(() => {
+      const vp = (window as any).__contain3r3d;
+      const p = vp.camera.position;
+      const t = vp.controls.target;
+      return { moving: vp.cameraMoving, preset: vp.lastPreset as string, d: [p.x - t.x, p.y - t.y, p.z - t.z] as [number, number, number] };
+    });
+  const settle = () => expect.poll(async () => (await cam()).moving).toBe(false);
+  const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  await page.keyboard.press('5');
+  await settle();
+  let c = await cam();
+  expect(c.preset).toBe('top');
+  expect(c.d[1]).toBeGreaterThan(10);
+  expect(Math.abs(c.d[0])).toBeLessThan(0.5);
+  await page.keyboard.press('7');
+  await settle();
+  c = await cam();
+  expect(c.preset).toBe('back');
+  expect(c.d[2]).toBeLessThan(-10); // from the north (−z)
+  await page.keyboard.press('9');
+  await settle();
+  c = await cam();
+  expect(c.preset).toBe('right');
+  expect(c.d[0]).toBeGreaterThan(10); // from the east (+x)
+  const far = Math.hypot(...c.d);
+  await page.evaluate(() => {
+    const st = (window as any).__contain3r.editor.store;
+    st.setSelection([(Object.values(st.doc.entities) as any[]).find((e) => e.kind === 'container').id]);
+  });
+  await page.keyboard.press('Shift+F');
+  await settle();
+  expect(Math.hypot(...(await cam()).d)).toBeLessThan(far);
+  // the keys only move the camera
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
+  // in the plan alone the digits do nothing to the 3D camera
+  await page.keyboard.press('1');
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.ui.view)).toBe('2d');
+  await page.keyboard.press('6');
+  await page.keyboard.press('2');
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.ui.view)).toBe('3d');
+  await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
+  expect(await page.evaluate(() => (window as any).__contain3r3d.lastPreset)).not.toBe('front');
+  // the help lists them
+  await page.keyboard.press('?');
+  await expect(page.locator('#help-modal')).toContainText('front (south) / back (north)');
+});
+
 test('doors: cargo doors and room doors swing open and shut from the View panel; view only, the design never changes', async ({ page }) => {
   await openDemo(page);
   const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
