@@ -21,6 +21,7 @@ import {
 } from './catalog.js';
 import { emptyDesign } from './schema.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
+import type { Finishes, SiteGroundFinish } from './finishes.js';
 import type { Design, Entity, Rotation, Side, SpaceUse } from './types.js';
 
 /** Finished lining inside the steel (render3d shell.ts LINING_MM); the clear room is inset by it. */
@@ -37,6 +38,29 @@ export interface Rect {
 /** A coordinate inside a room: a number is measured from the room's min side, [n] from its max side. */
 export type At = number | [number];
 type Dir = 'N' | 'E' | 'S' | 'W';
+
+/**
+ * Furniture whose 3D model faces along the catalog footprint's long side turned a quarter (the
+ * catalog lists their long side in y). Mirrors render3d's `furnitureTurned` for the drawn models;
+ * packages/render3d/test/samples.test.ts checks that the two agree.
+ */
+export const FRONT_TURNED: ReadonlySet<FurnitureType> = new Set<FurnitureType>([
+  'closet',
+  'dresser',
+  'diningTable4',
+  'diningTable6',
+  'bathtub',
+  'vanity',
+  'desk',
+]);
+/** Within this distance of a wall on its front axis, an item faces away from that wall. */
+const FACE_AWAY_MM = 600;
+
+/** The plan direction an item's front faces (render3d furnitureModelParts): rot 0 → −y, 90 → +x, … */
+export function furnitureFront(type: FurnitureType, rot: Rotation): { x: number; y: number } {
+  const r = (rot + (FRONT_TURNED.has(type) ? 90 : 0)) % 360;
+  return r === 0 ? { x: 0, y: -1 } : r === 90 ? { x: 1, y: 0 } : r === 180 ? { x: 0, y: 1 } : { x: -1, y: 0 };
+}
 
 /** Builds a design from containers placed at rotation 0 (length along x). */
 export class SampleBuilder {
@@ -160,21 +184,51 @@ export class SampleBuilder {
     const f = FURNITURE_DEFS[type];
     return rot === 90 || rot === 270 ? { x: f.depthMm, y: f.widthMm } : { x: f.widthMm, y: f.depthMm };
   }
-  /** Furniture in a container's room, its corner `ax`, `ay` from the room's sides (see At). */
-  furn(box: string, type: FurnitureType, rot: Rotation, ax: At, ay: At): string {
+  /**
+   * Furniture in a container's room, its corner `ax`, `ay` from the room's sides (see At).
+   * The footprint is fixed by `rot`; unless `exactRot`, the item is turned half round when that
+   * makes its front face away from the nearer wall on its front axis (within 600 mm), and dining
+   * chairs face the nearest dining table.
+   */
+  furn(box: string, type: FurnitureType, rot: Rotation, ax: At, ay: At, exactRot = false): string {
     const r = this.room(box);
     const s = SampleBuilder.furnSize(type, rot);
     const x0 = typeof ax === 'number' ? r.minX + ax : r.maxX - ax[0] - s.x;
     const y0 = typeof ay === 'number' ? r.minY + ay : r.maxY - ay[0] - s.y;
+    const cx = Math.round(x0 + s.x / 2);
+    const cy = Math.round(y0 + s.y / 2);
+    let turn = false;
+    if (!exactRot) {
+      const f = furnitureFront(type, rot);
+      if (type === 'diningChair') {
+        const t = this.nearestTable(this.levelOf(box), cx, cy);
+        if (t) turn = f.x * (t.cx - cx) + f.y * (t.cy - cy) < 0;
+      } else {
+        // distance to the wall in front of the item and to the wall behind it
+        const ahead = f.x > 0 ? r.maxX - (x0 + s.x) : f.x < 0 ? x0 - r.minX : f.y > 0 ? r.maxY - (y0 + s.y) : y0 - r.minY;
+        const behind = f.x > 0 ? x0 - r.minX : f.x < 0 ? r.maxX - (x0 + s.x) : f.y > 0 ? y0 - r.minY : r.maxY - (y0 + s.y);
+        turn = ahead < behind && ahead <= FACE_AWAY_MM;
+      }
+    }
     return this.add({
       id: this.next(type),
       levelId: this.levelOf(box),
       kind: 'furniture',
       type,
-      cx: Math.round(x0 + s.x / 2),
-      cy: Math.round(y0 + s.y / 2),
-      rot,
+      cx,
+      cy,
+      rot: turn ? (((rot + 180) % 360) as Rotation) : rot,
     });
+  }
+  private nearestTable(level: string, x: number, y: number) {
+    let best: { cx: number; cy: number } | null = null;
+    let bd = Infinity;
+    for (const e of Object.values(this.d.entities)) {
+      if (e.kind !== 'furniture' || e.levelId !== level || (e.type !== 'diningTable4' && e.type !== 'diningTable6')) continue;
+      const dd = Math.hypot(e.cx - x, e.cy - y);
+      if (dd < bd) [best, bd] = [e, dd];
+    }
+    return best;
   }
   outdoor(level: string, type: OutdoorType, r: Rect): string {
     return this.add({
@@ -210,6 +264,20 @@ export class SampleBuilder {
   }
   tag(boxes: readonly string[], use: SpaceUse, name: string) {
     this.d.spaces[[...boxes].sort().join('+')] = { use, name };
+  }
+  /** Surface finishes of containers, walls, decks or stairs (drawing choices: no product, no quantity). */
+  finish(ids: readonly string[], f: Finishes) {
+    for (const id of ids) {
+      const e = this.d.entities[id];
+      if (e && (e.kind === 'container' || e.kind === 'wall' || e.kind === 'outdoor')) e.finishes = { ...f };
+    }
+  }
+  /** The same finishes on every container placed so far that has none yet. */
+  finishAll(f: Finishes) {
+    for (const e of Object.values(this.d.entities)) if (e.kind === 'container' && !e.finishes) e.finishes = { ...f };
+  }
+  ground(g: SiteGroundFinish) {
+    this.d.site = { ground: g };
   }
 
   // ---- room kits ----------------------------------------------------------------------------
@@ -579,6 +647,658 @@ function workshopCabin(): Design {
   return b.d;
 }
 
+// ---- more samples: small homes, L and U plans, two- and three-storey homes -----------------
+
+function tinyHome(): Design {
+  const b = new SampleBuilder('Tiny home (one 20′ standard)');
+  b.box('t', 0, '20std', 0, 0, 'Tiny home');
+  b.opening('t', 'N', 700, 'door');
+  b.opening('t', 'W', 0, 'window');
+  b.opening('t', 'S', -400, 'window');
+  b.furn('t', 'bedTwin', 0, GAP, GAP);
+  b.furn('t', 'desk', 90, 1050, GAP);
+  b.kitchen('t', 1050, 'S', ['fridge', 'stove', 'sink']);
+  b.bathroom('t', 1300, 'E');
+  b.tag(['t'], 'living', 'Tiny home');
+  b.finishAll({
+    exterior: { id: 'painted-steel', color: '#2f5d50' },
+    floor: { id: 'laminate' },
+    interiorWalls: { id: 'plywood' },
+  });
+  b.ground('gravel');
+  return b.d;
+}
+
+function backyardAdu(): Design {
+  const b = new SampleBuilder('Backyard ADU (one 40′ high cube with porch)');
+  const g = b.lvl(0);
+  b.box('a', 0, '40hc', 0, 0, 'ADU');
+  b.opening('a', 'S', -200, 'door');
+  b.opening('a', 'W', 0, 'window');
+  b.opening('a', 'N', -4300, 'window');
+  b.opening('a', 'S', 2067, 'window');
+  b.opening('a', 'N', 4800, 'window');
+  b.bedroom('a', -2400, 'W', 'bedQueen');
+  b.bathroom('a', 3600, 'E');
+  b.kitchen('a', 3652, 'N', ['fridge', 'stove', 'sink', 'dishwasher', 'counter']);
+  b.furn('a', 'washer', 0, 3652, [GAP]);
+  b.furn('a', 'dryer', 0, 3652 + 701 + GAP, [GAP]);
+  b.furn('a', 'sofa', 0, 6952, [GAP]);
+  b.outdoor(g, 'porch', { minX: -3000, maxX: 3000, minY: 1219, maxY: 3657 });
+  b.tag(['a'], 'living', 'ADU');
+  b.finishAll({
+    exterior: { id: 'fibre-cement', color: '#5f7f8f' },
+    floor: { id: 'vinyl-plank' },
+    interiorWalls: { id: 'drywall-painted', color: '#efe9df' },
+    roof: { id: 'standing-seam', color: '#3b3f45' },
+  });
+  return b.d;
+}
+
+function lShapedHome(): Design {
+  const b = new SampleBuilder('L-shaped home (one 40′ and two 20′ high cubes)');
+  const g = b.lvl(0);
+  b.box('a', 0, '40hc', 0, 0, 'Kitchen, living and main bedroom');
+  b.box('b', 0, '20hc', -3067, 2438, 'Dining');
+  b.box('c', 0, '20hc', -3067, 4876, 'Bedroom and bath');
+  b.join('a', 'b');
+  b.join('b', 'c');
+  b.opening('b', 'W', 2438, 'door'); // front door
+  b.opening('b', 'E', 2438, 'door'); // to the deck
+  b.opening('a', 'S', 1200, 'slidingDoor');
+  b.opening('a', 'N', 4500, 'window');
+  b.opening('a', 'N', -1500, 'window');
+  b.opening('a', 'E', 0, 'window');
+  b.opening('c', 'S', -1000, 'window');
+  b.opening('c', 'W', 4876, 'window');
+  b.outdoor(g, 'deck', { minX: -38, maxX: 6096, minY: 1219, maxY: 4800 });
+  // a: kitchen run, sofa, main bedroom at the east end
+  b.kitchen('a', GAP, 'N');
+  b.furn('a', 'sofa', 0, 5652, GAP);
+  b.bedroom('a', 2400, 'E', 'bedKing');
+  b.furn('a', 'dresser', 0, 9314, [GAP]);
+  // b: dining and an armchair
+  b.dining('b', 1500, 579);
+  b.furn('b', 'armchair', 0, 3752, [GAP]);
+  // c: bath and bedroom behind a wall with two doors
+  const w = b.wall(g, -6096, 3657, -38, 3657);
+  b.wallDoor(w, 1596, 'S');
+  b.wallDoor(w, 3696, 'S');
+  b.wall(g, -3067, 3657, -3067, 6095);
+  b.furn('c', 'toilet', 0, GAP, [GAP]);
+  b.furn('c', 'vanity', 90, 600, [GAP]);
+  b.furn('c', 'shower', 0, 1910, [GAP]);
+  b.furn('c', 'bedQueen', 0, [GAP], [GAP]);
+  b.furn('c', 'nightstand', 0, [GAP + 1524 + GAP], [GAP]);
+  b.tag(['a', 'b', 'c'], 'living', 'Home');
+  b.finishAll({ exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
+  return b.d;
+}
+
+function uShapedCourtyard(): Design {
+  const b = new SampleBuilder('U-shaped courtyard home (one 40′ and four 10′ high cubes)');
+  const g = b.lvl(0);
+  b.box('a', 0, '40hc', 0, 0, 'Kitchen, dining and living');
+  b.box('w1', 0, '10hc', -4600, 2438, 'Laundry');
+  b.box('w2', 0, '10hc', -4600, 4876, 'Bedroom');
+  b.box('e1', 0, '10hc', 4600, 2438, 'Bathroom');
+  b.box('e2', 0, '10hc', 4600, 4876, 'Study');
+  b.join('a', 'w1');
+  b.join('a', 'e1');
+  b.outdoor(g, 'deck', { minX: -3104, maxX: 3104, minY: 1219, maxY: 6095 });
+  b.opening('a', 'E', 0, 'door'); // front door
+  b.opening('a', 'S', -1800, 'slidingDoor');
+  b.opening('a', 'N', -1500, 'window');
+  b.opening('a', 'N', 3500, 'window');
+  b.opening('w1', 'E', 2200, 'door');
+  b.opening('w2', 'E', 5300, 'door');
+  b.opening('w2', 'W', 4876, 'window');
+  b.opening('e1', 'E', 2438, 'window');
+  b.opening('e2', 'W', 4600, 'door');
+  b.opening('e2', 'E', 4876, 'window');
+  b.opening('e2', 'S', 4200, 'window');
+  // a: kitchen, table for four against the south wall, living at the east end
+  b.kitchen('a', GAP, 'N');
+  b.furn('a', 'diningTable4', 0, 6552, [GAP]);
+  b.furn('a', 'diningChair', 0, 6085, 1312);
+  b.furn('a', 'diningChair', 0, 7629, 1312);
+  b.furn('a', 'sofa', 0, 8452, GAP);
+  b.furn('a', 'tvStand', 0, 8752, [GAP]);
+  // w1 laundry, w2 bedroom
+  b.furn('w1', 'washer', 0, GAP, [GAP]);
+  b.furn('w1', 'dryer', 0, 721, [GAP]);
+  b.furn('w1', 'waterHeater', 0, 1432, [GAP]);
+  b.furn('w2', 'bedQueen', 0, GAP, GAP);
+  b.furn('w2', 'nightstand', 0, 1544, GAP);
+  // e1 bathroom behind a wall with a door from the living room
+  const w = b.wall(g, 3105, 1219, 6096, 1219);
+  b.wallDoor(w, 1995, 'S');
+  b.furn('e1', 'bathtub', 90, [GAP], [GAP]);
+  b.furn('e1', 'toilet', 0, GAP, [GAP]);
+  b.furn('e1', 'vanity', 90, GAP, GAP);
+  // e2 study
+  b.furn('e2', 'desk', 0, [GAP], GAP);
+  b.furn('e2', 'officeChair', 0, 1312, 200);
+  b.furn('e2', 'bookshelf', 0, [GAP], [GAP]);
+  b.furn('e2', 'filingCab', 0, GAP, [GAP]);
+  b.tag(['a', 'e1', 'w1'], 'living', 'Main wing');
+  b.tag(['w2'], 'bedroom', 'Bedroom');
+  b.tag(['e2'], 'office', 'Study');
+  b.finishAll({
+    exterior: { id: 'stucco', color: '#e8dcc8' },
+    floor: { id: 'tile-porcelain' },
+    roof: { id: 'membrane' },
+  });
+  b.ground('paving');
+  return b.d;
+}
+
+function guestHouse(): Design {
+  const b = new SampleBuilder('Main house and guest house around a large deck');
+  const g = b.lvl(0);
+  b.box('m', 0, '40hc', 0, 0, 'Main house');
+  b.box('h', 0, '20hc', 10000, 0, 'Guest house');
+  b.outdoor(g, 'deck', { minX: -6096, maxX: 13029, minY: 1219, maxY: 5500 });
+  b.opening('m', 'N', 4500, 'door');
+  b.opening('m', 'S', -1000, 'slidingDoor');
+  b.opening('m', 'S', 2600, 'window');
+  b.opening('m', 'N', -1500, 'window');
+  b.opening('h', 'S', 9600, 'door');
+  b.opening('h', 'E', -400, 'window');
+  b.opening('h', 'N', 10000, 'window');
+  // main: bath at the west end, kitchen, living
+  b.bathroom('m', -3600, 'W');
+  b.kitchen('m', 2410, 'N', ['fridge', 'counter', 'sink', 'stove']);
+  b.furn('m', 'tvStand', 0, 7752, GAP);
+  b.furn('m', 'sofa', 0, 7552, [GAP]);
+  b.furn('m', 'armchair', 0, 9752, [GAP]);
+  // guest house: shower room, bed, armchair
+  b.bathroom('h', 8700, 'W');
+  b.furn('h', 'bedQueen', 90, [GAP], GAP);
+  b.furn('h', 'nightstand', 0, [GAP], [GAP]);
+  b.furn('h', 'armchair', 0, 1685, GAP);
+  b.tag(['m'], 'living', 'Main house');
+  b.tag(['h'], 'bedroom', 'Guest house');
+  b.finishAll({
+    exterior: { id: 'painted-steel', color: '#f2f2ee' },
+    floor: { id: 'tile-porcelain' },
+    roof: { id: 'membrane' },
+  });
+  b.ground('grass');
+  return b.d;
+}
+
+function sideBySideDuplex(): Design {
+  const b = new SampleBuilder('Side-by-side duplex (two 40′ high cubes, two units)');
+  b.box('a', 0, '40hc', 0, 0, 'Unit A');
+  b.box('b', 0, '40hc', 0, 2438, 'Unit B');
+  // unit A faces north
+  b.opening('a', 'N', 1500, 'door');
+  b.opening('a', 'N', -4300, 'window');
+  b.opening('a', 'N', 4800, 'window');
+  b.opening('a', 'W', 0, 'window');
+  b.bedroom('a', -2400, 'W', 'bedQueen');
+  b.kitchen('a', 3700, 'S', ['counter', 'stove', 'sink', 'fridge']);
+  b.furn('a', 'loveseat', 0, 3700, GAP);
+  b.bathroom('a', 3100, 'E');
+  // unit B faces south
+  b.opening('b', 'S', 1500, 'door');
+  b.opening('b', 'S', -4300, 'window');
+  b.opening('b', 'S', 4800, 'window');
+  b.opening('b', 'E', 2438, 'window');
+  b.bedroom('b', 2400, 'E', 'bedQueen');
+  b.kitchen('b', 2913, 'N', ['fridge', 'counter', 'stove', 'sink']);
+  b.furn('b', 'loveseat', 0, 4400, [GAP]);
+  b.bathroom('b', -3100, 'W');
+  b.tag(['a'], 'living', 'Unit A');
+  b.tag(['b'], 'living', 'Unit B');
+  b.finish(['a'], { exterior: { id: 'painted-steel', color: '#c8553d' }, floor: { id: 'laminate' } });
+  b.finish(['b'], { exterior: { id: 'painted-steel', color: '#3d7ea6' }, floor: { id: 'vinyl-plank' } });
+  return b.d;
+}
+
+function fourBedroomRanch(): Design {
+  const b = new SampleBuilder('Four-bedroom single-storey home (four joined 40′ high cubes)');
+  for (const [i, id] of ['a', 'b', 'c', 'd'].entries()) b.box(id, 0, '40hc', 0, i * 2438);
+  b.join('a', 'b');
+  b.join('b', 'c');
+  b.join('c', 'd');
+  b.opening('d', 'S', 0, 'door');
+  b.opening('a', 'N', -4300, 'window');
+  b.opening('a', 'N', 1000, 'window');
+  b.opening('b', 'E', 2438, 'doubleDoor');
+  b.opening('c', 'W', 4876, 'window');
+  b.opening('c', 'E', 4876, 'window');
+  b.opening('d', 'S', -4300, 'window');
+  b.opening('d', 'S', 4300, 'window');
+  // a: main bedroom, kitchen, bath
+  b.bedroom('a', -2400, 'W', 'bedKing', 'S');
+  b.bathroom('a', 3600, 'E', 'S');
+  b.kitchen('a', 3700, 'N');
+  // b: dining and living
+  b.dining('b', 7000, 579);
+  b.furn('b', 'sofa', 0, 4200, 700);
+  b.furn('b', 'tvStand', 0, 4000, [GAP]);
+  b.furn('b', 'bookshelf', 0, GAP, GAP);
+  // c: two bedrooms off the hall; d: bedroom, bath, laundry
+  b.bedroom('c', -2400, 'W', 'bedTwin', 'N');
+  b.bedroom('c', 2400, 'E', 'bedTwin', 'N');
+  b.bedroom('d', -2400, 'W', 'bedQueen', 'N');
+  b.bathroom('d', 2400, 'E', 'N');
+  b.furn('d', 'washer', 0, 6800, [GAP]);
+  b.furn('d', 'dryer', 0, 6800 + 701 + GAP, [GAP]);
+  b.tag(['a', 'b', 'c', 'd'], 'living', 'Home');
+  b.finishAll({
+    exterior: { id: 'painted-steel', color: '#6b705c' },
+    floor: { id: 'hardwood' },
+    interiorWalls: { id: 'drywall-painted', color: '#f4f1ea' },
+    roof: { id: 'standing-seam', color: '#3f4238' },
+  });
+  return b.d;
+}
+
+function stackedDuplex(): Design {
+  const b = new SampleBuilder('Stacked duplex (two one-bedroom units)', ['Ground', 'Upper']);
+  const g = b.lvl(0);
+  const u = b.lvl(1);
+  // ground unit
+  b.box('a', 0, '40hc', 0, 0, 'Ground unit');
+  b.opening('a', 'S', 1500, 'door');
+  b.opening('a', 'N', -4300, 'window');
+  b.opening('a', 'N', 4800, 'window');
+  b.opening('a', 'S', -1000, 'window');
+  b.bedroom('a', -2400, 'W');
+  b.kitchen('a', 3700, 'N', ['fridge', 'counter', 'stove', 'sink']);
+  b.furn('a', 'sofa', 0, 3700, [GAP]);
+  b.bathroom('a', 3100, 'E');
+  // upper unit: its own outdoor stair to a landing at its door
+  b.stair(g, false, { minX: -7600, maxX: -3600, minY: 1219, maxY: 2119 }, 'E');
+  b.outdoor(u, 'deck', { minX: -3600, maxX: -1000, minY: 1219, maxY: 2419 });
+  b.box('b', 1, '40hc', 0, 0, 'Upper unit');
+  b.opening('b', 'S', -2200, 'door');
+  b.opening('b', 'N', -4500, 'window');
+  b.opening('b', 'N', 4500, 'window');
+  b.opening('b', 'S', 4000, 'window');
+  b.bathroom('b', -3600, 'W');
+  b.kitchen('b', 2410, 'N', ['fridge', 'stove', 'sink', 'counter']);
+  b.furn('b', 'loveseat', 0, 5552, [GAP]);
+  b.bedroom('b', 2400, 'E', 'bedQueen');
+  b.tag(['a'], 'living', 'Ground unit');
+  b.tag(['b'], 'living', 'Upper unit');
+  b.finishAll({ exterior: { id: 'corten' }, floor: { id: 'laminate' } });
+  return b.d;
+}
+
+function liveWork(): Design {
+  const b = new SampleBuilder('Live-work: shop below, apartment above', ['Ground', 'Upper']);
+  const g = b.lvl(0);
+  const u = b.lvl(1);
+  // ground: shop or studio with a washroom
+  b.box('s', 0, '40hc', 0, 0, 'Shop');
+  b.opening('s', 'N', 0, 'doubleDoor');
+  b.opening('s', 'N', 3500, 'picWindow');
+  b.opening('s', 'S', -2000, 'window');
+  b.bathroom('s', -3800, 'W');
+  b.furn('s', 'bookshelf', 0, 2252, GAP);
+  b.furn('s', 'bookshelf', 0, 2252 + 914 + GAP, GAP);
+  b.furn('s', 'counter', 0, 2952, [GAP]);
+  b.furn('s', 'desk', 0, [GAP], GAP);
+  b.furn('s', 'officeChair', 0, [800], 500);
+  b.furn('s', 'filingCab', 0, [GAP], [GAP]);
+  // outdoor stair to the apartment landing
+  b.stair(g, false, { minX: 4000, maxX: 8000, minY: 1219, maxY: 2119 }, 'W');
+  b.outdoor(u, 'deck', { minX: 1500, maxX: 4000, minY: 1219, maxY: 2419 });
+  // upper: one-bedroom apartment
+  b.box('a', 1, '40hc', 0, 0, 'Apartment');
+  b.opening('a', 'S', 3000, 'door');
+  b.opening('a', 'N', -4300, 'window');
+  b.opening('a', 'S', -4000, 'window');
+  b.opening('a', 'N', 4800, 'window');
+  b.bedroom('a', -2400, 'W', 'bedQueen');
+  b.bathroom('a', 3600, 'E');
+  b.kitchen('a', 3652, 'N', ['fridge', 'counter', 'stove', 'sink']);
+  b.furn('a', 'loveseat', 0, 5052, [GAP]);
+  b.tag(['s'], 'office', 'Shop');
+  b.tag(['a'], 'living', 'Apartment');
+  b.finish(['s'], { exterior: { id: 'painted-steel', color: '#9b2c2c' }, floor: { id: 'concrete-floor' } });
+  b.finish(['a'], { exterior: { id: 'painted-steel', color: '#2b2d42' }, floor: { id: 'hardwood' } });
+  b.ground('concrete');
+  return b.d;
+}
+
+function roofTerrace(): Design {
+  const b = new SampleBuilder('Two-storey home with roof terrace', ['Ground', 'Upper']);
+  const g = b.lvl(0);
+  const u = b.lvl(1);
+  b.box('a', 0, '40hc', 0, 0, 'Kitchen and dining');
+  b.box('b', 0, '40hc', 0, 2438, 'Living and guest room');
+  b.join('a', 'b');
+  b.box('c', 1, '40hc', 0, 2438, 'Main suite');
+  b.outdoor(u, 'deck', { minX: -6096, maxX: 6096, minY: -1219, maxY: 1219 });
+  b.opening('a', 'N', 2700, 'door');
+  b.opening('a', 'N', -3000, 'window');
+  b.opening('b', 'S', 1200, 'slidingDoor');
+  b.opening('b', 'S', -2000, 'window');
+  b.opening('b', 'W', 2438, 'window');
+  b.opening('c', 'N', -5000, 'slidingDoor');
+  b.opening('c', 'S', 1200, 'largeWindow');
+  b.opening('c', 'N', 4800, 'window');
+  // ground
+  b.kitchen('a', GAP, 'N');
+  b.dining('a', 6100, 579);
+  b.bathroom('a', 3600, 'E', 'S');
+  b.stair(g, true, { minX: -4000, maxX: 0, minY: 2640, maxY: 3540 }, 'W');
+  b.bedroom('b', 2400, 'E', 'bedTwin', 'N');
+  b.furn('b', 'sofa', 90, GAP, GAP);
+  b.furn('b', 'armchair', 0, 1152, GAP);
+  // upper: bedroom suite opening onto the roof terrace over a
+  b.furn('c', 'closet', 90, 2152, GAP);
+  b.furn('c', 'bedQueen', 90, 6152, GAP);
+  b.furn('c', 'nightstand', 0, 6152 + 2042 + GAP, GAP);
+  b.bathroom('c', 3600, 'E');
+  b.tag(['a', 'b'], 'living', 'Ground floor');
+  b.tag(['c'], 'bedroom', 'Main suite');
+  b.finishAll({
+    exterior: { id: 'painted-steel', color: '#d9d4c7' },
+    floor: { id: 'hardwood' },
+    interiorWalls: { id: 'drywall-painted', color: '#f7f5f0' },
+    roof: { id: 'membrane' },
+  });
+  return b.d;
+}
+
+function familyFourBedroom(): Design {
+  const b = new SampleBuilder('Four-bedroom two-storey family home (four 40′ high cubes)', ['Ground', 'Upper']);
+  const g = b.lvl(0);
+  b.box('a', 0, '40hc', 0, 0, 'Kitchen and dining');
+  b.box('b', 0, '40hc', 0, 2438, 'Living and guest room');
+  b.join('a', 'b');
+  b.box('c', 1, '40hc', 0, 0, 'Bedrooms');
+  b.box('d', 1, '40hc', 0, 2438, 'Bath, hall and bedroom');
+  b.join('c', 'd');
+  b.opening('a', 'N', 2700, 'door');
+  b.opening('a', 'N', -3000, 'window');
+  b.opening('b', 'S', -5000, 'window');
+  b.opening('b', 'S', 4300, 'window');
+  b.opening('b', 'E', 2438, 'window');
+  b.opening('c', 'N', -4500, 'window');
+  b.opening('c', 'N', 4500, 'window');
+  b.opening('d', 'S', -4500, 'window');
+  b.opening('d', 'S', 4500, 'window');
+  // ground: stair rising east along the south wall of b
+  b.kitchen('a', GAP, 'N');
+  b.dining('a', 6100, 579);
+  b.bathroom('a', 3600, 'E', 'S');
+  b.stair(g, true, { minX: -3000, maxX: 1000, minY: 2640, maxY: 3540 }, 'E');
+  b.furn('b', 'sofa', 90, GAP, GAP);
+  b.furn('b', 'coffeeTable', 90, 1252, 464);
+  b.furn('b', 'armchair', 0, 3252, GAP);
+  b.bedroom('b', 2400, 'E', 'bedQueen', 'N');
+  // upper: three bedrooms and a bath
+  b.bedroom('c', -2400, 'W', 'bedQueen', 'S');
+  b.bedroom('c', 2400, 'E', 'bedKing', 'S');
+  b.furn('c', 'bookshelf', 0, 4500, GAP);
+  b.bathroom('d', -3300, 'W');
+  b.bedroom('d', 3000, 'E', 'bedTwin');
+  b.tag(['a', 'b'], 'living', 'Ground floor');
+  b.tag(['c', 'd'], 'bedroom', 'Upper floor');
+  b.finishAll({
+    exterior: { id: 'fibre-cement', color: '#8a9a8c' },
+    floor: { id: 'vinyl-plank' },
+    roof: { id: 'standing-seam', color: '#2f3a3a' },
+  });
+  b.finish(['c', 'd'], { exterior: { id: 'timber-cladding' }, floor: { id: 'carpet' } });
+  return b.d;
+}
+
+function cantileverStudio(): Design {
+  const b = new SampleBuilder('Cantilevered studio (40′ over 20′, engineering-dependent)', ['Ground', 'Upper']);
+  const g = b.lvl(0);
+  b.box('e', 0, '20hc', 0, 0, 'Entry');
+  b.box('u', 1, '40hc', 0, 0, 'Studio (cantilevered 3 m each end)');
+  b.opening('e', 'N', 0, 'door');
+  b.opening('e', 'W', 0, 'window');
+  b.stair(g, true, { minX: -2000, maxX: 2000, minY: 202, maxY: 1102 }, 'W');
+  b.furn('e', 'bookshelf', 0, GAP, GAP);
+  b.furn('e', 'waterHeater', 0, GAP, [GAP]);
+  b.opening('u', 'N', -500, 'window');
+  b.opening('u', 'N', 4500, 'window');
+  b.opening('u', 'S', 0, 'largeWindow');
+  b.opening('u', 'E', 0, 'window');
+  b.bathroom('u', -4000, 'W');
+  b.kitchen('u', 2352, 'N', ['fridge', 'stove', 'counter', 'sink', 'dishwasher']);
+  b.bedroom('u', 2600, 'E', 'bedQueen');
+  b.tag(['e'], 'circulation', 'Entry');
+  b.tag(['u'], 'living', 'Studio');
+  b.finish(['e'], { exterior: { id: 'weathered-steel' }, floor: { id: 'concrete-floor' } });
+  b.finish(['u'], { exterior: { id: 'painted-steel', color: '#1f2933' }, floor: { id: 'concrete-floor' } });
+  b.ground('gravel');
+  return b.d;
+}
+
+function cabinLoft(): Design {
+  const b = new SampleBuilder('Cabin with sleeping loft (two 20′ standard)', ['Ground', 'Loft']);
+  const g = b.lvl(0);
+  const u = b.lvl(1);
+  b.box('c', 0, '20std', 0, 0, 'Cabin');
+  b.box('l', 1, '20std', 0, 0, 'Sleeping loft');
+  b.opening('c', 'S', -1800, 'door');
+  b.opening('c', 'W', 600, 'window');
+  b.opening('c', 'S', 400, 'window');
+  b.bathroom('c', 1300, 'E');
+  b.kitchen('c', GAP, 'N', ['fridge', 'stove', 'sink']);
+  b.furn('c', 'loveseat', 0, 2485, [GAP]);
+  // outdoor stair along the north face to a landing at the loft door
+  b.stair(g, false, { minX: -1000, maxX: 3000, minY: -2119, maxY: -1219 }, 'W');
+  b.outdoor(u, 'deck', { minX: -3029, maxX: -1000, minY: -2419, maxY: -1219 });
+  b.opening('l', 'N', -2000, 'door');
+  b.opening('l', 'E', 0, 'window');
+  b.opening('l', 'S', 0, 'window');
+  b.furn('l', 'bedQueen', 90, [GAP], GAP);
+  b.furn('l', 'nightstand', 0, [GAP], [GAP]);
+  b.furn('l', 'dresser', 90, GAP, [GAP]);
+  b.tag(['c'], 'living', 'Cabin');
+  b.tag(['l'], 'bedroom', 'Sleeping loft');
+  b.finishAll({
+    exterior: { id: 'timber-cladding' },
+    interiorWalls: { id: 'plywood' },
+    floor: { id: 'hardwood' },
+    roof: { id: 'standing-seam', color: '#5b3a29' },
+  });
+  b.ground('soil');
+  return b.d;
+}
+
+function longHouse(): Design {
+  const b = new SampleBuilder('Two-storey long house (two 45′ high cubes)', ['Ground', 'Upper']);
+  const g = b.lvl(0);
+  b.box('a', 0, '45hc', 0, 0, 'Living and kitchen');
+  b.box('b', 1, '45hc', 0, 0, 'Study and bedroom');
+  b.opening('a', 'N', 2500, 'door');
+  b.opening('a', 'W', 0, 'window');
+  b.opening('a', 'N', -5000, 'window');
+  b.opening('a', 'S', -5000, 'window');
+  b.stair(g, true, { minX: -4000, maxX: 0, minY: -1102, maxY: -202 }, 'W');
+  b.furn('a', 'sofa', 90, GAP, GAP);
+  b.furn('a', 'coffeeTable', 90, 1800, 503);
+  b.furn('a', 'tvStand', 0, 3214, [GAP]);
+  b.kitchen('a', 6914, 'S', ['fridge', 'counter', 'stove', 'sink']);
+  b.bathroom('a', 5200, 'E');
+  b.opening('b', 'N', -2000, 'window');
+  b.opening('b', 'N', 5300, 'window');
+  b.opening('b', 'S', 1000, 'window');
+  b.opening('b', 'E', 0, 'window');
+  b.bathroom('b', -4800, 'W');
+  b.furn('b', 'desk', 90, 7014, GAP);
+  b.furn('b', 'officeChair', 0, 7514, 862);
+  b.furn('b', 'bookshelf', 0, 2914, [GAP]);
+  b.bedroom('b', 2600, 'E', 'bedQueen');
+  b.tag(['a'], 'living', 'Ground floor');
+  b.tag(['b'], 'bedroom', 'Upper floor');
+  b.finishAll({
+    exterior: { id: 'galvanized' },
+    floor: { id: 'hardwood' },
+    interiorWalls: { id: 'timber-interior' },
+  });
+  b.ground('gravel');
+  return b.d;
+}
+
+function studioOverLiving(): Design {
+  const b = new SampleBuilder('Two-storey with studio and roof deck (40′ and 20′ high cubes)', ['Ground', 'Upper']);
+  const g = b.lvl(0);
+  const u = b.lvl(1);
+  b.box('a', 0, '40hc', 0, 0, 'Living, kitchen and bath');
+  b.box('b', 1, '20hc', -3067, 0, 'Bedroom studio');
+  b.outdoor(u, 'deck', { minX: -38, maxX: 6096, minY: -1219, maxY: 1219 });
+  b.stair(g, false, { minX: 4000, maxX: 4900, minY: 1219, maxY: 5219 }, 'N');
+  b.opening('a', 'S', -3000, 'door');
+  b.opening('a', 'N', -1500, 'window');
+  b.opening('a', 'S', 1000, 'window');
+  b.opening('a', 'N', 4800, 'window');
+  b.kitchen('a', GAP, 'N');
+  b.furn('a', 'tvStand', 0, 5952, GAP);
+  b.furn('a', 'sofa', 0, 5652, [GAP]);
+  b.furn('a', 'armchair', 0, 7852, [GAP]);
+  b.bathroom('a', 3600, 'E');
+  b.opening('b', 'E', 0, 'door');
+  b.opening('b', 'W', 0, 'window');
+  b.opening('b', 'N', -2700, 'window');
+  b.opening('b', 'S', -2700, 'window');
+  b.furn('b', 'bedQueen', 90, GAP, GAP);
+  b.furn('b', 'nightstand', 0, GAP, [GAP]);
+  b.furn('b', 'desk', 90, 2433, GAP);
+  b.furn('b', 'dresser', 90, 3033, [GAP]);
+  b.tag(['a'], 'living', 'Living');
+  b.tag(['b'], 'bedroom', 'Bedroom studio');
+  b.finish(['a'], { exterior: { id: 'concrete-exterior' }, floor: { id: 'vinyl-plank' } });
+  b.finish(['b'], { exterior: { id: 'corten' }, floor: { id: 'vinyl-plank' } });
+  b.ground('gravel');
+  return b.d;
+}
+
+function threeStoreyTower(): Design {
+  const b = new SampleBuilder('Three-storey home (six 40′ high cubes)', ['Ground', 'Upper', 'Third']);
+  const g = b.lvl(0);
+  const u = b.lvl(1);
+  b.box('a', 0, '40hc', 0, 0, 'Kitchen and dining');
+  b.box('b', 0, '40hc', 0, 2438, 'Living and guest room');
+  b.box('c', 1, '40hc', 0, 0, 'Bath and bedroom');
+  b.box('d', 1, '40hc', 0, 2438, 'Hall and bedroom');
+  b.box('e', 2, '40hc', 0, 0, 'Main bath');
+  b.box('f', 2, '40hc', 0, 2438, 'Main bedroom and lounge');
+  b.join('a', 'b');
+  b.join('c', 'd');
+  b.join('e', 'f');
+  b.opening('a', 'N', 2700, 'door');
+  b.opening('a', 'N', -3000, 'window');
+  b.opening('b', 'S', 1200, 'slidingDoor');
+  b.opening('b', 'W', 2438, 'window');
+  b.opening('c', 'N', -5000, 'window');
+  b.opening('c', 'N', 4500, 'window');
+  b.opening('d', 'S', 4500, 'window');
+  b.opening('d', 'S', -2000, 'window');
+  b.opening('e', 'N', 4500, 'window');
+  b.opening('e', 'N', -2000, 'picWindow');
+  b.opening('f', 'S', -2000, 'window');
+  b.opening('f', 'S', 4500, 'window');
+  b.opening('f', 'E', 2438, 'window');
+  // ground: stair 1 in b rising west
+  b.kitchen('a', GAP, 'N');
+  b.dining('a', 6100, 579);
+  b.bathroom('a', 3600, 'E', 'S');
+  b.stair(g, true, { minX: -4000, maxX: 0, minY: 2640, maxY: 3540 }, 'W');
+  b.furn('b', 'sofa', 90, GAP, GAP);
+  b.furn('b', 'armchair', 0, 1452, GAP);
+  b.bedroom('b', 2400, 'E', 'bedQueen', 'N');
+  // upper: stair 2 in c rising west; powder room, two bedrooms
+  b.stair(u, true, { minX: -3500, maxX: 500, minY: -1102, maxY: -202 }, 'W');
+  b.bathroom('c', -4500, 'W', 'S');
+  b.bedroom('c', 2400, 'E', 'bedQueen', 'S');
+  b.bedroom('d', 2400, 'E', 'bedTwin');
+  b.furn('d', 'bookshelf', 0, 6552, GAP);
+  // third: main bath, main bedroom, lounge
+  b.bathroom('e', 2400, 'E', 'S');
+  b.bedroom('f', 2400, 'E', 'bedKing');
+  b.furn('f', 'sofa', 0, 2952, [GAP]);
+  b.furn('f', 'armchair', 0, 5252, [GAP]);
+  b.furn('f', 'desk', 0, GAP, [GAP]);
+  b.furn('f', 'officeChair', 0, 900, [700]);
+  b.tag(['a', 'b'], 'living', 'Ground floor');
+  b.tag(['c', 'd'], 'bedroom', 'Upper floor');
+  b.tag(['e', 'f'], 'bedroom', 'Third floor');
+  b.finishAll({
+    exterior: { id: 'painted-steel', color: '#34495e' },
+    floor: { id: 'laminate' },
+    roof: { id: 'membrane' },
+  });
+  b.finish(['e', 'f'], { exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
+  b.ground('paving');
+  return b.d;
+}
+
+function terraceTower(): Design {
+  const b = new SampleBuilder('Three-storey home with top-floor terrace (five 40′ high cubes)', ['Ground', 'Upper', 'Third']);
+  const g = b.lvl(0);
+  const u = b.lvl(1);
+  const t = b.lvl(2);
+  b.box('a', 0, '40hc', 0, 0, 'Office and laundry');
+  b.box('b', 0, '40hc', 0, 2438, 'Guest suite');
+  b.box('c', 1, '40hc', 0, 0, 'Kitchen');
+  b.box('d', 1, '40hc', 0, 2438, 'Dining and living');
+  b.box('e', 2, '40hc', 0, 0, 'Main bedroom');
+  b.join('a', 'b');
+  b.join('c', 'd');
+  b.outdoor(t, 'deck', { minX: -6096, maxX: 6096, minY: 1219, maxY: 3657 });
+  b.opening('a', 'N', 2000, 'door');
+  b.opening('a', 'N', -2500, 'window');
+  b.opening('b', 'S', -2000, 'window');
+  b.opening('b', 'S', 4500, 'window');
+  b.opening('c', 'N', 3000, 'window');
+  b.opening('c', 'N', -5000, 'window');
+  b.opening('d', 'S', 3800, 'window');
+  b.opening('d', 'S', -2000, 'picWindow');
+  b.opening('e', 'S', 1400, 'slidingDoor');
+  b.opening('e', 'N', -1000, 'window');
+  b.opening('e', 'N', 4500, 'window');
+  // ground: laundry, office, shower room; guest bedroom and sitting area
+  b.furn('a', 'washer', 0, GAP, GAP);
+  b.furn('a', 'dryer', 0, 721, GAP);
+  b.furn('a', 'waterHeater', 0, 1432, GAP);
+  b.furn('a', 'desk', 90, 4452, GAP);
+  b.furn('a', 'officeChair', 0, 4952, 862);
+  b.furn('a', 'filingCab', 0, 6052, GAP);
+  b.furn('a', 'bookshelf', 0, 6519, GAP);
+  b.bathroom('a', 3600, 'E', 'S');
+  b.stair(g, true, { minX: -4000, maxX: 0, minY: 2640, maxY: 3540 }, 'W');
+  b.furn('b', 'loveseat', 90, GAP, GAP);
+  b.bedroom('b', 2400, 'E', 'bedQueen', 'N');
+  // upper: kitchen with island, dining and living
+  b.stair(u, true, { minX: -3500, maxX: 500, minY: -1102, maxY: -202 }, 'W');
+  b.bathroom('c', -4500, 'W', 'S');
+  b.kitchen('c', 7252, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
+  b.furn('c', 'island', 0, 9552, 1262);
+  b.dining('d', 6952, 579);
+  b.furn('d', 'sofa', 0, 9152, [GAP]);
+  b.furn('d', 'armchair', 0, [GAP], GAP);
+  b.furn('d', 'coffeeTable', 0, 9152, 574);
+  // third: main bedroom opening onto the terrace over d
+  b.bedroom('e', 2400, 'E', 'bedKing');
+  b.furn('e', 'dresser', 90, 2952, [GAP]);
+  b.furn('e', 'armchair', 0, 6552, GAP);
+  b.tag(['a', 'b'], 'bedroom', 'Ground floor');
+  b.tag(['c', 'd'], 'living', 'Upper floor');
+  b.tag(['e'], 'bedroom', 'Main bedroom');
+  b.finishAll({
+    exterior: { id: 'painted-steel', color: '#b7b7a4' },
+    floor: { id: 'concrete-floor' },
+    roof: { id: 'membrane' },
+  });
+  b.finish(['c', 'd', 'e'], { exterior: { id: 'painted-steel', color: '#b7b7a4' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
+  b.ground('grass');
+  return b.d;
+}
+
 export interface SampleDesign {
   id: string;
   name: string;
@@ -656,6 +1376,119 @@ export const SAMPLE_DESIGNS: readonly SampleDesign[] = [
     name: 'Workshop and cabin',
     description: 'A 40′ standard workshop and a 20′ standard cabin around a patio.',
     build: workshopCabin,
+  },
+  {
+    id: 'tiny-home',
+    name: 'Tiny home',
+    description: 'One 20′ standard: twin bed, desk, galley kitchen and a shower room.',
+    build: tinyHome,
+  },
+  {
+    id: 'backyard-adu',
+    name: 'Backyard ADU',
+    description: 'One 40′ high cube with a covered porch: bedroom, kitchen, laundry, living and bath.',
+    build: backyardAdu,
+  },
+  {
+    id: 'l-shaped',
+    name: 'L-shaped home',
+    description:
+      'A 40′ and two 20′ high cubes joined in an L around a deck: kitchen, living, dining, two bedrooms and a bath.',
+    build: lShapedHome,
+  },
+  {
+    id: 'u-shaped-courtyard',
+    name: 'U-shaped courtyard home',
+    description:
+      'A 40′ high cube with four 10′ high cubes forming a U around a courtyard deck: living, bedroom, bath, laundry and study.',
+    build: uShapedCourtyard,
+  },
+  {
+    id: 'guest-house',
+    name: 'Main house and guest house',
+    description:
+      'A 40′ living pavilion and a 20′ guest house sharing a large deck (pool-deck style; no pool is modelled).',
+    build: guestHouse,
+  },
+  {
+    id: 'side-by-side-duplex',
+    name: 'Side-by-side duplex',
+    description: 'Two one-bedroom units in two 40′ high cubes placed side by side (not joined), entered from opposite sides.',
+    build: sideBySideDuplex,
+  },
+  {
+    id: 'four-bedroom-ranch',
+    name: 'Four-bedroom single-storey home',
+    description: 'Four joined 40′ high cubes on one floor: four bedrooms, two baths, kitchen, dining, living and laundry.',
+    build: fourBedroomRanch,
+  },
+  {
+    id: 'stacked-duplex',
+    name: 'Stacked duplex',
+    description:
+      'Two storeys, two units: a one-bedroom unit on each floor; the upper unit has its own outdoor stair and landing.',
+    build: stackedDuplex,
+  },
+  {
+    id: 'live-work',
+    name: 'Live-work shop and apartment',
+    description:
+      'Two storeys: a shop or studio with a washroom below, a one-bedroom apartment above reached by an outdoor stair.',
+    build: liveWork,
+  },
+  {
+    id: 'roof-terrace',
+    name: 'Two-storey home with roof terrace',
+    description:
+      'Two joined 40′ high cubes below, one 40′ suite above opening onto a roof deck; interior stair. Roof decks need an engineer.',
+    build: roofTerrace,
+  },
+  {
+    id: 'family-four-bedroom',
+    name: 'Four-bedroom two-storey family home',
+    description:
+      'Four 40′ high cubes on two floors: kitchen, dining, living and guest room below; three bedrooms and a bath above.',
+    build: familyFourBedroom,
+  },
+  {
+    id: 'cantilever-studio',
+    name: 'Cantilevered studio',
+    description:
+      'A 40′ studio over a 20′ entry, cantilevered 3 m at each end, with an interior stair. Cantilevers need an engineer.',
+    build: cantileverStudio,
+  },
+  {
+    id: 'cabin-loft',
+    name: 'Cabin with sleeping loft',
+    description: 'Two stacked 20′ standard boxes: cabin below, bedroom loft above reached by an outdoor stair and landing.',
+    build: cabinLoft,
+  },
+  {
+    id: 'long-house-45',
+    name: 'Two-storey long house (45′)',
+    description: 'Two stacked 45′ high cubes with an interior stair: living, kitchen and bath below; study, bedroom and bath above.',
+    build: longHouse,
+  },
+  {
+    id: 'studio-roof-deck',
+    name: 'Studio over living with roof deck',
+    description:
+      'A 40′ high cube below, a 20′ bedroom studio above beside a roof deck, reached by an outdoor stair. Roof decks need an engineer.',
+    build: studioOverLiving,
+  },
+  {
+    id: 'three-storey',
+    name: 'Three-storey home',
+    description:
+      'Six 40′ high cubes on three floors with two interior stairs: living and guest room, two bedrooms, main suite and lounge.',
+    build: threeStoreyTower,
+  },
+  {
+    id: 'three-storey-terrace',
+    name: 'Three-storey home with terrace',
+    description:
+      'Five 40′ high cubes on three floors: office, laundry and guest suite; kitchen and living; main bedroom opening onto a terrace.',
+    build: terraceTower,
   },
 ];
 

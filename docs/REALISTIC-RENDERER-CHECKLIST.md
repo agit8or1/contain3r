@@ -136,8 +136,31 @@ no editing handles); switch in the 3D toolbar (`tests/e2e/realistic.spec.ts`).
 - [x] Pipeline documented ([ASSET-PIPELINE.md](ASSET-PIPELINE.md)), including the optional
   Blender / glTF Transform steps. [ ] Blender and glTF Transform are not installed here: no
   model has been made or optimised with them.
-- [ ] Models for beds, kitchen and bathroom items, office chair (Poly Haven has no close CC0
-  match for most; they stay procedural boxes). [ ] Interior lights.
+- [x] Models for beds, kitchen and bathroom items, office chair and the rest: Poly Haven has no
+  close CC0 match, so 22 types are **built in code** (`render3d/src/furnishings.ts`): beds with
+  upholstered headboards, mattress, folded duvet, pillows and throw; wardrobe; fridge (French
+  doors, freezer drawer, dispenser), range (glass top, burners, cast-iron grates, oven window,
+  knobs), base cabinets with shaker drawers and bar handles under a quartz top, island with
+  waterfall ends, sink with undermount basin and gooseneck faucet, dishwasher; dining tables;
+  toilet, glass shower with rain head, alcove bath, vanity with vessel basin and mirror; office
+  chair, filing cabinet; front-loading washer and dryer, water heater, outdoor HVAC unit. PBR
+  materials (stainless, chrome, enamel, porcelain, glass, quartz, painted fronts, wood, fabric),
+  one part per material, 1–10 parts and at most a few thousand triangles each; built at the
+  catalog size, baked by `normaliseModel` like a GLB, so placement, picking, bounds and
+  collision are unchanged. A missing GLB falls back to its procedural model
+  (`render3d/test/furnishings.test.ts`, `tests/e2e/realistic.spec.ts`). Screenshots:
+  `docs/screenshots/renderer/furnishings/`.
+- [x] Facing: an item's front is fixed by the renderer (rotation 0 faces plan −y; elongated
+  items whose model front is on the long side are turned a quarter; footprints within 15 % of
+  square never turn: `furnitureTurned`). The samples choose rotations so fronts face away from
+  the wall behind them and chairs face their table (`render3d/test/samples.test.ts`).
+- [x] Interior lights: a row of flush ceiling fixtures in every container (about one per 3.2 m,
+  off interior walls and stair openings; `render3d/src/fixtures.ts`) drawn in Realistic and
+  Presentation, glowing when lit; point lights (no shadows) at the fixtures nearest the eye —
+  Medium 4, High 8, Ultra 12, none at Low — fading out between 6 and 10 m so unshadowed light
+  does not reach the ground outside. *Interior lights* in the Lighting panel turns them off.
+  Drawing only: not entities, never picked, not an electrical plan.
+  [ ] Not measured on a GPU.
 
 ## Phase 6 — Site
 

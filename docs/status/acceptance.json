@@ -437,7 +437,7 @@
             "packages/render3d/test/lod.test.ts",
             "tests/e2e/realistic.spec.ts"
           ],
-          "note": "PBR finish library with vendored CC0 textures, HDR sky and image-based light, sun from the time of day, tone mapping, shadows by quality; Design / Realistic / Presentation; screen-space ambient occlusion (GTAO) in Presentation at High+ and Realistic at Ultra (docs/screenshots/renderer/ao/); distance level of detail draws far containers as boxes (packages/render3d/test/lod.test.ts)."
+          "note": "PBR finish library with vendored CC0 textures, HDR sky and image-based light, sun from the time of day, tone mapping, shadows by quality; Design / Realistic / Presentation; screen-space ambient occlusion (GTAO) in Presentation at High+ and Realistic at Ultra (docs/screenshots/renderer/ao/); distance level of detail draws far containers as boxes (packages/render3d/test/lod.test.ts); ceiling light fixtures with point lights near the eye, off by setting (packages/render3d/test/furnishings.test.ts)."
         },
         {
           "id": "3d-13",
@@ -480,7 +480,7 @@
             "packages/render3d/test/samples.test.ts",
             "tests/e2e/samples.spec.ts"
           ],
-          "note": "Eleven samples (File → Sample designs), each checked for valid data, furniture clear of walls, stairs, door leaves and other furniture, and every container and furniture item reachable on foot from the front door. Open: lighting and finishes in the demonstration home (needs PBR materials, §10), the 22-step journey, screenshots and a recording"
+          "note": "28 samples (9 two-storey, 2 three-storey; File → Sample designs, filter by storeys), each checked for valid data, furniture clear of walls, stairs, door leaves and other furniture, and every container and furniture item reachable on foot from the front door, and furniture facing away from the wall behind it. Open: lighting and finishes in the demonstration home (needs PBR materials, §10), the 22-step journey, screenshots and a recording"
         }
       ]
     },
@@ -2125,7 +2125,7 @@
     }
   ],
   "limitations": [
-    "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. Distance level of detail is not measured on a GPU; beds, kitchen and bath items are still boxes.",
+    "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. Distance level of detail and interior point lights are not measured on a GPU; beds, kitchen, bath and laundry items are procedural models built in code, not scanned products.",
     "Openings are not cut into walls in 3D.",
     "No elevations, sections or DXF export.",
     "Level heights follow the tallest container below; no custom floor-to-floor heights.",

@@ -106,21 +106,58 @@ function ProjectsDialog() {
   );
 }
 
+/** Storeys and containers of each sample (built once, on first opening of the list). */
+let sampleFacts: Map<string, { storeys: number; boxes: number }> | null = null;
+function factsOfSamples() {
+  if (sampleFacts) return sampleFacts;
+  sampleFacts = new Map();
+  for (const x of SAMPLE_DESIGNS) {
+    const d = x.build();
+    const lv = new Set<string>();
+    let boxes = 0;
+    for (const e of Object.values(d.entities))
+      if (e.kind === 'container') {
+        boxes++;
+        lv.add(e.levelId);
+      }
+    sampleFacts.set(x.id, { storeys: lv.size, boxes });
+  }
+  return sampleFacts;
+}
+type SampleFilter = 'all' | 'one' | 'multi';
+
 function SamplesDialog() {
   const ed = useEditor();
   const close = () => ed.setUi({ modal: null });
+  const [filter, setFilter] = useState<SampleFilter>('all');
+  const facts = factsOfSamples();
+  const shown = SAMPLE_DESIGNS.filter((x) => {
+    const n = facts.get(x.id)?.storeys ?? 1;
+    return filter === 'all' || (filter === 'one' ? n <= 1 : n >= 2);
+  });
+  const label: Record<SampleFilter, string> = { all: `All (${SAMPLE_DESIGNS.length})`, one: 'One storey', multi: 'Two storeys or more' };
   return (
     <Dialog title="Sample designs" onClose={close} wide id="samples-modal">
       <p className="fine">
         Furnished layouts to explore the editor, quantities and the 3D walkthrough. Opening one creates a new project with a copy of it; your current project stays saved. Joins,
         cantilevers, stairs and decks in the samples are drawings, not engineered designs.
       </p>
+      <div className="seg" role="group" aria-label="Show samples" id="samples-filter">
+        {(['all', 'one', 'multi'] as const).map((f) => (
+          <button key={f} className="btn small" id={`samples-filter-${f}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            {label[f]}
+          </button>
+        ))}
+      </div>
       <ul className="sample-list">
-        {SAMPLE_DESIGNS.map((x) => (
+        {shown.map((x) => (
           <li key={x.id}>
             <div>
               <strong>{x.name}</strong>
               <div className="fine">{x.description}</div>
+              <div className="fine sample-facts">
+                {facts.get(x.id)!.storeys === 1 ? 'One storey' : `${facts.get(x.id)!.storeys} storeys`} · {facts.get(x.id)!.boxes} container{facts.get(x.id)!.boxes === 1 ? '' : 's'}
+              </div>
             </div>
             <button className="btn small" onClick={() => void ed.openSample(x.id)} id={`sample-${x.id}`} aria-label={`Open sample: ${x.name}`}>
               Open

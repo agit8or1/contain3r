@@ -1378,8 +1378,15 @@ tr.ts-missing td {
 /* File → Sample designs */
 .dialog .sample-list {
   list-style: none;
-  margin: 0 0 12px;
+  margin: 8px 0 12px;
   padding: 0;
+}
+#samples-filter {
+  margin-top: 8px;
+}
+.sample-list .sample-facts {
+  margin-top: 2px;
+  opacity: 0.85;
 }
 .sample-list li {
   display: flex;

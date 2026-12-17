@@ -18,6 +18,7 @@ import { WALL_BUCKETS } from './viewmodes.js';
 import { BUCKETS, COLORS, doorAmountOf, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
 import { containerVisualParts, openingVisualParts, type Shape, type VisualPart } from './detail.js';
 import { ShapeLibrary } from './shapes.js';
+import { interiorLightSpots, type LightSpot } from './fixtures.js';
 import { disposeModel, furnitureModelParts, isModelShape, modelShape, type FurnitureModel } from './models.js';
 import { DEFAULT_BUCKET_FINISH, createFinishMaterial, finishForBucket, finishInstanceColor, type MaterialOptions } from './materials.js';
 import type { FinishId, Finishes } from '@contain3r/model/v4';
@@ -71,7 +72,7 @@ class BucketMesh {
     m.userData.finish = this.finish;
     // detail shapes (corrugation, castings, bars) stay out of the shadow pass: the boxes and posts
     // behind them already cast the container's shadow, and thin sheets would only add acne
-    m.castShadow = this.bucket !== 'window' && this.bucket !== 'ceiling' && (this.shape === 'box' || this.shape === 'post' || this.shape.startsWith('model:'));
+    m.castShadow = this.bucket !== 'window' && this.bucket !== 'ceiling' && (this.shape === 'box' || this.shape === 'post' || (this.shape.startsWith('model:') && !this.mat.transparent));
     m.receiveShadow = this.bucket !== 'window';
     m.frustumCulled = false; // a few meshes per level: culling them buys nothing
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -390,7 +391,102 @@ export class DesignScene {
       }
       for (const id of re) if (!ids.has(id)) this.recolor(id);
     }
+    if (this.fixturesOn) {
+      const k = (e: Entity | undefined) => e?.kind === 'container' || e?.kind === 'wall' || (!!e && isInteriorStair(e));
+      if (!dirty || !prev || levelsChanged || [...ids].some((id) => k(doc.entities[id]) || k(prev.entities[id]))) this.rebuildFixtures();
+    }
     this.lastSyncMs = performance.now() - t0;
+  }
+
+  /* ------------------------------------------------------------ interior light fixtures (§8) */
+
+  private fixturesOn = false;
+  private fixtureLevels = new Map<string, THREE.InstancedMesh[]>();
+  private fixtureSpotList: LightSpot[] = [];
+  private fixtureGeo: THREE.BufferGeometry[] | null = null;
+  private fixtureMats: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] | null = null;
+  private fixtureGlow = 0;
+
+  /**
+   * Draw ceiling light fixtures (Realistic and Presentation): a flush drum on each light spot of
+   * `interiorLightSpots`. Drawing only — never picked, never part of an entity's bounds.
+   */
+  setLightFixtures(on: boolean) {
+    if (on === this.fixturesOn) return;
+    this.fixturesOn = on;
+    if (on) this.rebuildFixtures();
+    else this.clearFixtures();
+  }
+  /** How bright the fixtures' diffusers glow: 0 (lights off) … 1 (lights on). */
+  setFixtureGlow(t: number) {
+    this.fixtureGlow = Math.max(0, Math.min(1, t));
+    if (this.fixtureMats) this.fixtureMats[1].emissiveIntensity = 0.15 + 2.6 * this.fixtureGlow;
+  }
+  /**
+   * Light spots of the fixtures on visible levels (not when ceilings are hidden), in world metres
+   * just under the diffuser: where the viewer puts its point lights.
+   */
+  fixtureLights(): { x: number; y: number; z: number; levelId: string }[] {
+    if (!this.fixturesOn || this.hidden.has('ceiling')) return [];
+    const out: { x: number; y: number; z: number; levelId: string }[] = [];
+    for (const sp of this.fixtureSpotList) {
+      const n = this.levels.get(sp.levelId);
+      if (!n || !n.group.visible) continue;
+      out.push({ x: sp.x * M, y: n.group.position.y + (sp.ceilingMm - 90) * M, z: sp.y * M, levelId: sp.levelId });
+    }
+    return out;
+  }
+  get fixtureCount() {
+    return this.fixturesOn ? this.fixtureSpotList.length : 0;
+  }
+  private clearFixtures() {
+    for (const ms of this.fixtureLevels.values())
+      for (const m of ms) {
+        m.parent?.remove(m);
+        m.dispose();
+      }
+    this.fixtureLevels.clear();
+    this.fixtureSpotList = [];
+  }
+  private rebuildFixtures() {
+    this.clearFixtures();
+    if (!this.doc) return;
+    if (!this.fixtureGeo) {
+      // housing: a shallow drum hanging from the ceiling (top at y = 0); diffuser under it
+      this.fixtureGeo = [new THREE.CylinderGeometry(0.17, 0.19, 0.05, 28).translate(0, -0.025, 0), new THREE.CylinderGeometry(0.165, 0.165, 0.008, 28).translate(0, -0.054, 0)];
+      const lens = new THREE.MeshStandardMaterial({ color: 0xfff8ee, roughness: 0.6, emissive: 0xffdcae });
+      lens.name = 'fixture:lens';
+      const housing = new THREE.MeshStandardMaterial({ color: 0xe8e6e2, roughness: 0.45, metalness: 0.2 });
+      housing.name = 'fixture:housing';
+      this.fixtureMats = [housing, lens];
+      this.setFixtureGlow(this.fixtureGlow);
+    }
+    this.fixtureSpotList = interiorLightSpots(this.doc);
+    const byLevel = new Map<string, LightSpot[]>();
+    for (const sp of this.fixtureSpotList) {
+      const a = byLevel.get(sp.levelId);
+      if (a) a.push(sp);
+      else byLevel.set(sp.levelId, [sp]);
+    }
+    const hide = this.hidden.has('ceiling');
+    for (const [lid, spots] of byLevel) {
+      const n = this.level(lid);
+      const ms = this.fixtureGeo.map((g, k) => {
+        const m = new THREE.InstancedMesh(g, this.fixtureMats![k]!, spots.length);
+        m.name = k ? 'fixtures:lens' : 'fixtures:housing';
+        m.userData.fixtures = true;
+        m.userData.key = k ? 'fixture|lens' : 'fixture|housing';
+        m.castShadow = false;
+        m.receiveShadow = false;
+        m.frustumCulled = false;
+        m.visible = !hide;
+        spots.forEach((sp, i) => m.setMatrixAt(i, tmpMat.makeTranslation(sp.x * M, sp.ceilingMm * M, sp.y * M)));
+        m.instanceMatrix.needsUpdate = true;
+        n.group.add(m);
+        return m;
+      });
+      this.fixtureLevels.set(lid, ms);
+    }
   }
 
   /**
@@ -706,6 +802,7 @@ export class DesignScene {
     this.hidden = new Set(hidden);
     for (const n of this.levels.values()) for (const bm of n.buckets.values()) bm.visible = bm.mesh.visible = !this.hidden.has(bm.bucket);
     for (const ms of this.own.values()) for (const m of ms) m.visible = !this.hidden.has('gable');
+    for (const ms of this.fixtureLevels.values()) for (const m of ms) m.visible = !this.hidden.has('ceiling');
   }
   isBucketHidden(b: Bucket | 'gable') {
     return this.hidden.has(b);
@@ -841,6 +938,11 @@ export class DesignScene {
   }
 
   dispose() {
+    this.clearFixtures();
+    for (const g of this.fixtureGeo ?? []) g.dispose();
+    for (const m of this.fixtureMats ?? []) m.dispose();
+    this.fixtureGeo = null;
+    this.fixtureMats = null;
     for (const m of this.models.values()) disposeModel(m);
     this.models.clear();
     for (const n of this.levels.values()) for (const b of n.buckets.values()) b.dispose();

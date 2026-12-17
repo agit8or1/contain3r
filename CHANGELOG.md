@@ -10,6 +10,20 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Added
+- **28 sample designs** (owner request 2026-12-17, 17 new): tiny home, backyard ADU, L- and
+  U-shaped homes, guest house around a deck, side-by-side and stacked duplexes, four-bedroom
+  ranch, live-work with the shop below, two-storey homes with roof terrace, sleeping loft,
+  cantilevered studio, 45′ long house and four-bedroom family home, and two three-storey homes;
+  each with its own finishes and site ground. The sample list filters by storeys and shows the
+  storeys and containers of each. Cantilevers, joins, stairs and decks remain drawings that need
+  an engineer.
+- **Realistic 3D furniture and appliances**: beds, wardrobe, fridge, range, kitchen cabinets,
+  island, sink, dishwasher, dining tables, toilet, shower, bath, vanity with mirror, office chair,
+  filing cabinet, washer, dryer, water heater and outdoor HVAC unit are drawn as detailed models
+  (built in code, nothing downloaded) instead of coloured boxes; items in the samples face into
+  the room. **Interior lights**: ceiling fixtures in every container, lighting the rooms near the
+  view from Medium quality up; *Interior lights* in the Lighting panel turns them off. Drawing
+  only: quantities and the electrical plan do not change.
 - **Sample designs are easier to find** (owner request 2026-12-17): a **Samples** button in the
   top bar opens the list, and an empty plan shows a *Start from a sample* card with Garden
   studio, Two-bedroom home, Demonstration home and *All samples…*. The card closes once

@@ -51,6 +51,8 @@ const meshKeys = (page: Page) =>
   });
 
 test('modes, lighting and vendored assets: textures and the sky load from the app; the design never changes', async ({ page }) => {
+  // Presentation at High in software WebGL (occlusion) draws slowly
+  test.setTimeout(400_000);
   const asked: string[] = [];
   page.on('request', (r) => /\/assets\//.test(r.url()) && asked.push(r.url()));
   await openDemo(page);
@@ -58,12 +60,14 @@ test('modes, lighting and vendored assets: textures and the sky load from the ap
   // software WebGL: Auto picks Low (no textures); High turns them on
   expect((await vpState(page)).quality).toBe('low');
   await page.click('#btn-lighting');
+  // interior point lights have their own test and slow software WebGL a lot at High
+  await page.locator('#render-interior-lights').uncheck();
   await page.selectOption('#render-quality', 'high');
-  await expect.poll(async () => (await vpState(page)).env).toBe(true);
+  await expect.poll(async () => (await vpState(page)).env, { timeout: 90_000 }).toBe(true);
   await expect.poll(async () => {
     const t = (await vpState(page)).tex;
     return t.requested > 5 && t.loaded === t.requested && t.failed === 0;
-  }).toBe(true);
+  }, { timeout: 90_000 }).toBe(true);
   expect(asked.every((u) => u.startsWith('http://127.0.0.1') && /\/apps\/web\/assets\/(textures|hdri|models)\//.test(u))).toBe(true);
   expect(asked.some((u) => u.endsWith('.hdr'))).toBe(true);
   // furniture models for the types in the design, from the app's own server
@@ -232,6 +236,8 @@ test('ambient occlusion: Presentation at High draws through the occlusion pass; 
   // software WebGL: Auto is Low, where the pass is never used
   expect(await ao()).toBe(false);
   await page.click('#btn-lighting');
+  // interior point lights are not under test here and slow software WebGL a lot at High
+  await page.locator('#render-interior-lights').uncheck();
   await page.selectOption('#render-quality', 'high');
   await page.click('#render-mode-realistic');
   expect(await ao()).toBe(false); // Realistic only at Ultra
@@ -278,5 +284,51 @@ test('distance level of detail: far containers turn to boxes as the camera leave
   expect(far.objects).toBe(near.objects);
   await moveTo(5);
   await expect.poll(async () => (await st()).far, { timeout: 60_000 }).toBeLessThan(far.far);
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
+});
+
+test('furnishings and interior lights: procedural models for beds, kitchen and bath; ceiling fixtures lit near the eye; off by setting; view only', async ({ page }) => {
+  await openDemo(page);
+  const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  const info = () => page.evaluate(() => (window as any).__contain3r3d.lightInfo());
+  // Low (software WebGL default): no textures, so no models, no fixtures, no point lights
+  expect(await info()).toEqual({ fixtures: 0, bulbs: 0, lit: 0 });
+  await page.click('#btn-lighting');
+  await page.selectOption('#render-quality', 'high');
+  // procedural models (built in code, nothing fetched) for the types without a vendored model
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r3d.models.status.procedural), { timeout: 90_000 }).toBeGreaterThan(5);
+  const types: string[] = await page.evaluate(() => (window as any).__contain3r3d.design.modelTypes);
+  for (const t of ['bedQueen', 'fridge', 'stove', 'toilet', 'bathtub', 'vanity']) expect(types).toContain(t);
+  const keys = await meshKeys(page);
+  expect(keys.some((k) => k.startsWith('furniture|model:toilet:'))).toBe(true);
+  // ceiling fixtures in every container; 8 point lights at High, lit near the eye
+  const i1 = await info();
+  expect(i1.fixtures).toBeGreaterThan(10);
+  expect(i1.bulbs).toBe(8);
+  await page.evaluate(() => {
+    const vp = (window as any).__contain3r3d;
+    vp.camera.position.set(-3, 1.6, 0.3);
+    vp.controls.target.set(0, 1.2, 0);
+    vp.controls.update();
+    vp.renderNow();
+  });
+  expect((await info()).lit).toBe(8);
+  // far away: the lights fade out (no glow on the ground outside)
+  await page.evaluate(() => {
+    const vp = (window as any).__contain3r3d;
+    vp.camera.position.set(80, 60, 80);
+    vp.controls.update();
+    vp.renderNow();
+  });
+  expect((await info()).lit).toBe(0);
+  // the setting turns the point lights off; the fixtures stay drawn
+  await page.uncheck('#render-interior-lights');
+  await expect.poll(async () => (await info()).bulbs).toBe(0);
+  expect((await info()).fixtures).toBe(i1.fixtures);
+  await page.check('#render-interior-lights');
+  await expect.poll(async () => (await info()).bulbs).toBe(8);
+  // Design mode: boxes, no fixtures
+  await page.click('#render-mode-design');
+  await expect.poll(async () => (await info()).fixtures).toBe(0);
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
 });

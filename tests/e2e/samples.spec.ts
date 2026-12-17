@@ -38,6 +38,7 @@ async function openSample(page: Page, id: string) {
 }
 
 test('every sample design opens from the File menu as its own new project', async ({ page }) => {
+  test.setTimeout(300_000);
   await page.goto(URL);
   await page.waitForFunction(() => (window as any).__contain3r?.plan);
   await expect(page.locator('#samples-modal')).toHaveCount(0);
@@ -46,7 +47,7 @@ test('every sample design opens from the File menu as its own new project', asyn
   const buttons = await page
     .locator('#samples-modal button[id^="sample-"]')
     .evaluateAll((bs) => bs.map((b) => b.id.slice('sample-'.length)));
-  expect(buttons.length).toBeGreaterThanOrEqual(10);
+  expect(buttons.length).toBeGreaterThanOrEqual(25);
   await page.keyboard.press('Escape');
   const seen = new Set<string>();
   for (const id of buttons) {
@@ -135,6 +136,19 @@ test('samples are offered on an empty plan and from the Samples button', async (
   // the top-bar button opens the full list
   await page.click('#btn-samples');
   await expect(page.locator('#samples-modal')).toBeVisible();
+  // filter by storeys: one storey and two-or-more split the list between them
+  const count = () => page.locator('#samples-modal button[id^="sample-"]').count();
+  const all = await count();
+  await page.click('#samples-filter-one');
+  const one = await count();
+  await expect(page.locator('#samples-modal .sample-facts').first()).toHaveText(/^One storey/);
+  await page.click('#samples-filter-multi');
+  const multi = await count();
+  await expect(page.locator('#samples-modal .sample-facts').first()).toHaveText(/^\d storeys/);
+  expect(multi).toBeGreaterThanOrEqual(8);
+  expect(one + multi).toBe(all);
+  await page.click('#samples-filter-all');
+  expect(await count()).toBe(all);
   await page.keyboard.press('Escape');
   // a new empty design shows the card again; closing it hides it for that design
   await page.click('#btn-file-menu');

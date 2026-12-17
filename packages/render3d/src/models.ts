@@ -78,17 +78,27 @@ export function normaliseModel(root: THREE.Object3D, yawDeg = 0): FurnitureModel
 }
 
 /**
+ * Whether a model is turned a quarter to fit an item's footprint: its long side goes along the
+ * footprint's long side. Footprints within 15 % of square never turn, so square items (chairs,
+ * ranges, showers) always face plan −y at rotation 0, whatever the model's own proportions.
+ */
+export function furnitureTurned(d: { lengthMm: number; widthMm: number }, modelSizeMm: readonly number[]): boolean {
+  const ratio = Math.max(d.lengthMm, d.widthMm) / Math.max(1, Math.min(d.lengthMm, d.widthMm));
+  if (ratio < 1.15) return false;
+  return modelSizeMm[0]! >= modelSizeMm[2]! !== d.lengthMm >= d.widthMm;
+}
+
+/**
  * Where an item's model is drawn: its long side along the footprint's long side, width and depth
  * filling the footprint (the design is the source of truth), the height keeping the model's
- * proportions. At rotation 0 the front faces plan −y (the back against the wall, as the samples
- * place furniture), or +x for items longer in y; it turns with the item.
+ * proportions. At rotation 0 the front faces plan −y, or +x when the model is turned (see
+ * furnitureTurned); it turns with the item: 90° → +x, 180° → +y, 270° → −x (plus the quarter).
  */
 export function furnitureModelParts(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, model: FurnitureModel, floorMm: number): VisualPart[] {
   const d = furnitureDims(e); // footprint at rotation 0: lengthMm along x, widthMm along y
   // the catalog names sides inconsistently (a sofa's long side is its width, a desk's its length):
   // the model's long side goes along the footprint's long side; an item long in y faces +x
-  const modelWide = model.sizeMm[0] >= model.sizeMm[2];
-  const turn = modelWide !== d.lengthMm >= d.widthMm;
+  const turn = furnitureTurned(d, model.sizeMm);
   const across = turn ? d.widthMm : d.lengthMm; // along the model's x (its front)
   const deep = turn ? d.lengthMm : d.widthMm;
   const kx = across / Math.max(1, model.sizeMm[0]);

@@ -294,6 +294,10 @@ export function LightingPanel({ value, effective, gpu, textures, onChange, onClo
         <input type="checkbox" id="render-ao" checked={value.ambientOcclusion} onChange={(e) => set({ ambientOcclusion: e.target.checked })} /> Ambient occlusion
         <span className="fine"> (Presentation at High+, Realistic at Ultra)</span>
       </label>
+      <label className="row" title="Ceiling lights in every container, lit in Realistic and Presentation; from Medium quality they also light the rooms nearest the view">
+        <input type="checkbox" id="render-interior-lights" checked={value.interiorLights} onChange={(e) => set({ interiorLights: e.target.checked })} /> Interior lights
+        <span className="fine"> (room light from Medium quality)</span>
+      </label>
       <p className="fine">
         The sun follows an equinox path at a mid latitude: an impression of daylight, not a solar study. Textures {textures.loaded}/{textures.requested}
         {textures.failed ? `, ${textures.failed} missing (drawn plain)` : ''}. GPU: {gpu || 'unknown'}.

@@ -15,3 +15,5 @@ export * from './finishSchedule.js';
 export * from './lighting.js';
 export * from './cameras.js';
 export * from './models.js';
+export * from './furnishings.js';
+export * from './fixtures.js';

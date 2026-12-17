@@ -1,11 +1,13 @@
 /**
  * Furniture models (realistic-renderer directive §6, §9): loads the vendored CC0 GLB models listed
  * in assets/models/manifest.json from the app's own server, on demand, for the furniture types in
- * the design. Missing or broken files leave the plain boxes; nothing is fetched elsewhere.
+ * the design. Types without a vendored model (beds, kitchen, bath, laundry and other fixtures)
+ * get a procedural model built in code (render3d `furnishings.ts`). Missing or broken files fall
+ * back to the procedural model when there is one, else the plain box; nothing is fetched elsewhere.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { normaliseModel, type FurnitureModel } from '@contain3r/render3d';
+import { normaliseModel, proceduralFurniture, type FurnitureModel } from '@contain3r/render3d';
 import { ASSET_BASE } from './textures';
 
 interface ManifestEntry {
@@ -17,7 +19,7 @@ interface ManifestEntry {
 export class ModelLibrary {
   private manifest: Promise<Record<string, ManifestEntry>> | null = null;
   private asked = new Set<string>();
-  readonly status = { requested: 0, loaded: 0, failed: 0 };
+  readonly status = { requested: 0, loaded: 0, failed: 0, procedural: 0 };
   private loader = new GLTFLoader();
   private disposed = false;
   constructor(private readonly base = ASSET_BASE) {
@@ -49,7 +51,10 @@ export class ModelLibrary {
     for (const type of want) {
       const e = list[type];
       this.asked.add(type);
-      if (!e || !/^[\w-]+\.glb$/.test(e.file)) continue;
+      if (!e || !/^[\w-]+\.glb$/.test(e.file)) {
+        this.useProcedural(type, use);
+        continue;
+      }
       this.status.requested++;
       this.loader
         .loadAsync(`${this.base}models/${e.file}`)
@@ -66,8 +71,17 @@ export class ModelLibrary {
         })
         .catch(() => {
           this.status.failed++;
+          if (!this.disposed) this.useProcedural(type, use);
         });
     }
+  }
+  /** Build the procedural model of a type, if it has one. */
+  private useProcedural(type: string, use: (type: string, model: FurnitureModel) => void) {
+    const g = proceduralFurniture(type);
+    if (!g) return;
+    use(type, normaliseModel(g));
+    g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.status.procedural++;
   }
   dispose() {
     this.disposed = true;

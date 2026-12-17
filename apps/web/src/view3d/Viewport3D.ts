@@ -117,6 +117,9 @@ export const WALK_SPEED = 2.5;
 /** Vertical field of view while orbiting (walk and fly use the walk setting). */
 export const ORBIT_FOV_DEG = 45;
 
+/** Point-light intensity of a lit ceiling fixture (candela; three's physical light units). */
+const BULB_INTENSITY = 1.5;
+
 export class Viewport3D {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -430,6 +433,10 @@ export class Viewport3D {
     this.applyGround();
     if (this.grid) this.grid.visible = !cfg.textures;
     this.requestModels();
+    // ceiling fixtures (textured modes) and point lights at the nearest ones
+    this.design.setLightFixtures(cfg.fixtures);
+    this.design.setFixtureGlow(rs.interiorLights ? 1 : 0);
+    this.setBulbCount(cfg.pointLights);
     if (cfg.environmentMap) this.loadEnvironment(environmentFor(rs));
     else {
       this.scene.environment = null;
@@ -546,7 +553,49 @@ export class Viewport3D {
     }
     return this.design.updateLod(this.camera.position);
   }
+  /* ------------------------------------------------------------ interior lights (§8) */
+
+  /** point lights moved to the ceiling fixtures nearest the eye before each frame */
+  private bulbs: THREE.PointLight[] = [];
+  private setBulbCount(n: number) {
+    while (this.bulbs.length > n) {
+      const l = this.bulbs.pop()!;
+      this.scene.remove(l);
+      l.dispose();
+    }
+    while (this.bulbs.length < n) {
+      // a warm-white ceiling light: about 800 lm, reaching a few metres (no shadows)
+      const l = new THREE.PointLight(0xffd7a8, 0, 6.5, 2);
+      l.castShadow = false;
+      l.name = 'interior-light';
+      this.scene.add(l);
+      this.bulbs.push(l);
+    }
+  }
+  private placeBulbs() {
+    if (!this.bulbs.length) return;
+    const spots = this.design.fixtureLights();
+    const eye = this.orthoActive ? this.ortho.position : this.camera.position;
+    const d2 = (p: { x: number; y: number; z: number }) => (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2;
+    spots.sort((a, b) => d2(a) - d2(b));
+    this.bulbs.forEach((l, i) => {
+      const sp = spots[i];
+      // full strength within 6 m of the eye, fading out by 10 m: the lights cast no shadows, so a
+      // far one would also light the ground outside its container
+      const fade = sp ? Math.min(1, Math.max(0, (10 - Math.sqrt(d2(sp))) / 4)) : 0;
+      if (sp && fade > 0) {
+        l.position.set(sp.x, sp.y, sp.z);
+        l.intensity = BULB_INTENSITY * fade;
+      } else l.intensity = 0;
+    });
+  }
+  /** Ceiling fixtures and point lights (tests). */
+  lightInfo() {
+    return { fixtures: this.design.fixtureCount, bulbs: this.bulbs.length, lit: this.bulbs.filter((l) => l.intensity > 0).length };
+  }
+
   renderNow() {
+    this.placeBulbs();
     this.scaleGizmo();
     if (this.orthoActive) {
       // keep the perspective camera where the view is (callers read camera.position)
