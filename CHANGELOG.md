@@ -10,6 +10,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Added
+- **Sample designs are easier to find** (owner request 2026-12-17): a **Samples** button in the
+  top bar opens the list, and an empty plan shows a *Start from a sample* card with Garden
+  studio, Two-bedroom home, Demonstration home and *All samples…*. The card closes once
+  something is placed, or with its × to start from scratch; it hides while placing.
 - **Realistic 3D** (in progress on `feature/realistic-threejs-renderer`): containers drawn with
   real corrugated sides, ends and roofs, folded corner posts, ISO corner castings and cargo doors
   with locking bars and hinges; doors and windows with frames, sashes, sills, casings, handles and

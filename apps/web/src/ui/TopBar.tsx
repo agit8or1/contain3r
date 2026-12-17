@@ -152,6 +152,10 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
           </div>
         )}
       </div>
+      <button className="btn" id="btn-samples" title="Open a furnished sample design as a new project" onClick={() => ed.setUi({ modal: 'samples' })}>
+        <Icon name="grid" />
+        <span className="lbl">Samples</span>
+      </button>
       <input
         ref={fileRef}
         id="file-open"

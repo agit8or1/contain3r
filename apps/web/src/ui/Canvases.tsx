@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { SAMPLE_DESIGNS } from '@contain3r/model/v4';
 import { PlanInteraction } from '../plan/interaction';
 import { Icon } from './Icons';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
@@ -14,6 +15,43 @@ function useResize(el: React.RefObject<HTMLElement | null>, fn: (w: number, h: n
     ro.observe(node);
     return () => ro.disconnect();
   }, [el]);
+}
+
+/** Samples offered directly on an empty plan (the rest are under "All samples…"). */
+const QUICK_SAMPLES = ['garden-studio', 'two-bedroom', 'demonstration-home'];
+
+/**
+ * Shown on the plan while the design is empty: open a sample in one click, or close it and
+ * start from scratch. Hidden while a tool other than Select is active, so it never covers a
+ * placement click; closing it lasts until the next design is opened.
+ */
+function StartCard() {
+  const ed = useEditor();
+  const s = useStore();
+  const { ui } = useUi();
+  const [closedFor, setClosedFor] = useState<string | null>(null);
+  const empty = Object.keys(s.doc.entities).length === 0;
+  if (!empty || ui.tool.kind !== 'select' || closedFor === s.doc.id) return null;
+  const quick = QUICK_SAMPLES.map((id) => SAMPLE_DESIGNS.find((x) => x.id === id)).filter((x) => x !== undefined);
+  return (
+    <section className="start-card" id="start-card" aria-label="Start from a sample">
+      <button className="btn ghost icon start-close" aria-label="Close: start from scratch" title="Start from scratch" onClick={() => setClosedFor(s.doc.id)} id="start-card-close">
+        <Icon name="x" />
+      </button>
+      <strong>Start from a sample</strong>
+      <p className="fine">Open a furnished layout as a new project, or drag containers from the library to start your own.</p>
+      <div className="start-samples">
+        {quick.map((x) => (
+          <button key={x.id} className="btn small" title={x.description} onClick={() => void ed.openSample(x.id)} id={`start-sample-${x.id}`}>
+            {x.name}
+          </button>
+        ))}
+        <button className="btn small primary" onClick={() => ed.setUi({ modal: 'samples' })} id="start-all-samples">
+          All samples…
+        </button>
+      </div>
+    </section>
+  );
 }
 
 export function PlanCanvas() {
@@ -64,6 +102,7 @@ export function PlanCanvas() {
         {describe}
       </span>
       {hint && <div className="canvas-hint">{hint}</div>}
+      <StartCard />
       <div className="canvas-tools">
         <button className="btn icon" aria-label="Zoom in" onClick={() => plan.current?.zoomBy(1.25)} id="btn-zoom-in">
           <Icon name="plus" />

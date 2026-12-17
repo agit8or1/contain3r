@@ -585,6 +585,32 @@ table.qty tfoot td {
   z-index: 3;
   max-width: calc(100% - 24px);
 }
+.start-card {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: min(520px, calc(100% - 24px));
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 40px 12px 14px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+}
+.start-card p {
+  margin: 4px 0 10px;
+}
+.start-card .start-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.start-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .toolbar-float {
   position: absolute;
   left: 50%;

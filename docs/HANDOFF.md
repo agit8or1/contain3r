@@ -50,7 +50,7 @@ Keep this current at each milestone. Read it first in a new session.
   container shells with cut openings, joins and stair openings (`packages/render3d/src/shell.ts`);
   grounded first-person walk with collisions, doors that open, stairs between levels
   (`walk.ts`); fly mode. Checklist: [3D-WALKTHROUGH-CHECKLIST.md](3D-WALKTHROUGH-CHECKLIST.md).
-- Sample designs (File → Sample designs, `packages/model/src/v4/samples.ts`): eleven furnished
+- Sample designs (top-bar Samples button, the empty-plan start card, or File → Sample designs, `packages/model/src/v4/samples.ts`): eleven furnished
   layouts including the demonstration home, built with `SampleBuilder` room kits; each is checked
   for overlaps and walk reachability (`packages/render3d/test/samples.test.ts`).
 - Walkthrough controls: pointer lock, touch joystick, walk settings (`Settings.walk`, pure logic

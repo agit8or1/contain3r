@@ -31,7 +31,8 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
       stair (`packages/model/src/v4/samples.ts`; `samples.test.ts`, `tests/e2e/samples.spec.ts`).
       Lighting and finishes wait for §10.
 - [x] Sample designs (owner request 2026-12-16): eleven furnished layouts from a studio to a
-      six-box residence, File → Sample designs; each is validated, its furniture is checked
+      six-box residence, File → Sample designs, the top-bar Samples button or the empty-plan
+      start card (2026-12-17); each is validated, its furniture is checked
       against walls, stairs, open door leaves and other furniture, and every container and item
       must be reachable on foot from the front door in the collision world (`samples.test.ts`).
 

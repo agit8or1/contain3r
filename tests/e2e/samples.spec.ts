@@ -123,3 +123,26 @@ test('demonstration home: walk from the front door into the kitchen, then up the
   p = await pos();
   expect(p.feet, JSON.stringify(p)).toBe(2896 + 148);
 });
+
+test('samples are offered on an empty plan and from the Samples button', async ({ page }) => {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  // a fresh browser starts with an empty design: the start card offers samples
+  await expect(page.locator('#start-card')).toBeVisible();
+  await page.click('#start-sample-garden-studio');
+  expect((await doc(page)).name).toMatch(/^Garden studio/);
+  await expect(page.locator('#start-card')).toHaveCount(0);
+  // the top-bar button opens the full list
+  await page.click('#btn-samples');
+  await expect(page.locator('#samples-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // a new empty design shows the card again; closing it hides it for that design
+  await page.click('#btn-file-menu');
+  await page.click('#menu-new');
+  await expect(page.locator('#start-card')).toBeVisible();
+  await page.click('#start-all-samples');
+  await expect(page.locator('#samples-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.click('#start-card-close');
+  await expect(page.locator('#start-card')).toHaveCount(0);
+});
