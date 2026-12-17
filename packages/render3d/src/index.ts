@@ -11,6 +11,7 @@ export * from './viewmodes.js';
 export * from './detail.js';
 export * from './shapes.js';
 export * from './materials.js';
+export * from './finishSchedule.js';
 export * from './lighting.js';
 export * from './cameras.js';
 export * from './models.js';

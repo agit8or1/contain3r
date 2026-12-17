@@ -633,10 +633,13 @@
           "text": "Interior finishes per room (floor, wall, ceiling) driving takeoff",
           "source": "Master directive 2026-12-14 §18/§21",
           "status": "partial",
-          "note": "Finishes per container surface (interior walls, floor, ceiling) and per interior wall are chosen, saved and drawn; they deliberately do not drive the takeoff yet (no finish schedule).",
+          "note": "Finishes per container surface (interior walls, floor, ceiling) and per interior wall are chosen, saved and drawn, and listed in the project report's finish schedule (per level, surface and finish, chosen or default); they deliberately do not drive the takeoff yet.",
           "evidence": [
             "packages/editor-core/test/finishes.test.ts",
-            "tests/e2e/realistic.spec.ts"
+            "packages/render3d/test/finishSchedule.test.ts",
+            "packages/reports/test/project.test.ts",
+            "tests/e2e/realistic.spec.ts",
+            "tests/e2e/server.spec.ts"
           ]
         },
         {

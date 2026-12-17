@@ -49,20 +49,39 @@ export interface ProjectCheck {
   engineering: boolean;
 }
 
+/** One row of the finish schedule (render3d `finishSchedule`): a selection, never a product or price. */
+export interface ProjectFinishRow {
+  level: string;
+  surface: string;
+  finish: string;
+  /** #rrggbb or '' */
+  colour: string;
+  paintable: boolean;
+  items: { name: string; count: number }[];
+  /** chosen in the design (false: the default the 3D view draws) */
+  chosen: boolean;
+}
+
+export const FINISHES_NOT_PRODUCTS =
+  'Finishes are selections for the drawings and the 3D view, not products: they carry no brand, price or performance data and do not change any quantity in the bill of materials.';
+
 export interface ProjectReportInput extends BomInput {
   facts: ProjectFacts;
   checks: readonly ProjectCheck[];
   /** drawings in sheet order (plan per level, 3D view); the writers resolve `ref` */
   drawings: readonly Figure[];
+  /** finish schedule rows; the section is left out when absent */
+  finishes?: readonly ProjectFinishRow[];
 }
 
-export const PROJECT_SECTIONS = ['summary', 'checks', 'costs', 'drawings', 'bom', 'method'] as const;
+export const PROJECT_SECTIONS = ['summary', 'checks', 'costs', 'drawings', 'finishes', 'bom', 'method'] as const;
 export type ProjectSection = (typeof PROJECT_SECTIONS)[number];
 export const PROJECT_SECTION_LABEL: Record<ProjectSection, string> = {
   summary: 'Project summary',
   checks: 'Design checks',
   costs: 'Cost summary',
   drawings: 'Drawing sheets',
+  finishes: 'Finish schedule',
   bom: 'Bill of materials',
   method: 'Method and limitations',
 };
@@ -230,6 +249,42 @@ export function projectReport(input: ProjectReportInput, opts: ProjectReportOpti
           ]
         : ['No drawing could be made for this design.'],
       figures: [...input.drawings],
+    });
+  }
+
+  if (want.has('finishes') && input.finishes) {
+    const rows = input.finishes;
+    const defaults = rows.filter((r) => !r.chosen).length;
+    sections.push({
+      key: 'finishes',
+      heading: PROJECT_SECTION_LABEL.finishes,
+      pageBreak: true,
+      paragraphs: [
+        rows.some((r) => r.chosen)
+          ? `${plural(rows.length - defaults, 'row')} chosen in the design, ${plural(defaults, 'row')} with the default the 3D view draws.`
+          : 'No finishes have been chosen yet: every row shows the default the 3D view draws.',
+        FINISHES_NOT_PRODUCTS,
+      ],
+      table: {
+        columns: [
+          { key: 'l', label: 'Level', kind: 'text', width: 12 },
+          { key: 's', label: 'Surface', kind: 'text', width: 14 },
+          { key: 'f', label: 'Finish', kind: 'text', width: 24 },
+          { key: 'c', label: 'Colour', kind: 'text', width: 9 },
+          { key: 'i', label: 'Items', kind: 'text', width: 34 },
+          { key: 'n', label: 'Count', kind: 'number', width: 7 },
+          { key: 'o', label: 'Source', kind: 'text', width: 9 },
+        ],
+        rows: rows.map((r) => [
+          r.level,
+          r.surface,
+          r.finish,
+          r.colour || (r.paintable ? 'default' : '—'),
+          r.items.map((i) => (i.count > 1 ? `${i.name} ×${i.count}` : i.name)).join(', '),
+          r.items.reduce((n, i) => n + i.count, 0),
+          r.chosen ? 'chosen' : 'default',
+        ]),
+      },
     });
   }
 

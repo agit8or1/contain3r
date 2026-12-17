@@ -31,6 +31,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   (none with *Reduced motion*), and **cargo doors open**: 3D → *View* → *Open cargo doors* folds
   every container's cargo doors back against its sides (or click a container's door end while
   walking); *Open doors* opens every room door. View only: the design does not change.
+  **Finish schedule**: the project report lists the finish of every surface (by level, with
+  colours and the items it applies to, chosen or default) and the site ground, as a part that
+  can be left out; no prices or quantities.
 - Smaller editor script: zod's unused translated error messages are no longer bundled
   (1,850 KiB, was 2,107 with the realistic renderer).
 - **3D viewing modes** (3D → *View*): show everything, *No roof* or *Dollhouse* (no roof or

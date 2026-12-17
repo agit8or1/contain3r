@@ -3,24 +3,10 @@
  * container, interior wall or outdoor item. One undo step each; validated against the catalog.
  */
 import type { Draft } from 'immer';
-import { FINISHES, OUTDOOR_DEFS, isFinishId, isSiteGround, type Entity, type FinishChoice, type FinishSurface, type SiteGroundFinish } from '@contain3r/model/v4';
+import { FINISHES, finishSurfacesOf, isFinishId, isSiteGround, type Entity, type FinishChoice, type FinishSurface, type SiteGroundFinish } from '@contain3r/model/v4';
 import { CommandError, type Mutation } from './store.js';
 
-/** Surfaces each kind of item has. */
-export function finishSurfacesOf(e: Entity): FinishSurface[] {
-  switch (e.kind) {
-    case 'container':
-      return ['exterior', 'interiorWalls', 'floor', 'ceiling', 'roof'];
-    case 'wall':
-      return ['interiorWalls'];
-    case 'outdoor': {
-      const k = OUTDOOR_DEFS[e.type].kind;
-      return k === 'roof' ? ['roof'] : k === 'deck' || k === 'stairs' ? ['floor'] : [];
-    }
-    default:
-      return [];
-  }
-}
+export { finishSurfacesOf } from '@contain3r/model/v4';
 
 /** Set (or clear, with null) the finish of one surface of an item. */
 export function setFinish(id: string, surface: FinishSurface, choice: FinishChoice | null): Mutation {

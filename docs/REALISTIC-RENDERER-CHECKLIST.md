@@ -87,7 +87,12 @@ Frame time in software WebGL is higher with detail; distance-based LOD is Phase 
 - [x] Finishes in the inspector (§13): one dropdown per surface plus a colour for paintable
   finishes, one undo step each (`editor-core` `setFinish`, validated); the 3D view redraws only
   that item. Finishes never change a takeoff quantity (`editor-core/test/finishes.test.ts`).
-- [ ] Finish schedule in reports (finish per surface listed beside quantities, no prices).
+- [x] Finish schedule in reports: the project report's *Finish schedule* section (its own part,
+  can be left out) lists, per level and surface, the finish the 3D view draws, its colour, the
+  items (by label or type, with counts), and whether it was chosen or is the default; the site
+  ground last. Defaults come from the renderer's own table (`render3d/src/finishSchedule.ts`,
+  `finishSchedule.test.ts`), so the schedule and the view agree. No prices, brands or
+  quantities: a finish is a selection (`reports/test/project.test.ts`, `tests/e2e/server.spec.ts`).
 - [ ] Material browser with swatches; GLB furniture models (Phase 5).
 
 ## Phase 4 — Lighting

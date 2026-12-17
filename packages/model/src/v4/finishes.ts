@@ -5,6 +5,9 @@
  * performance data is implied, and finishes do not change any takeoff quantity by themselves.
  */
 
+import { OUTDOOR_DEFS } from './catalog.js';
+import type { Entity } from './types.js';
+
 export type FinishCategory = 'exterior' | 'interior' | 'flooring' | 'ceiling' | 'roofing' | 'other' | 'site';
 
 /** Surfaces a finish can be chosen for. */
@@ -118,4 +121,20 @@ export function finishColor(c: FinishChoice | undefined): string | undefined {
   if (!c) return undefined;
   const d = FINISHES[c.id];
   return d.paintable ? (c.color ?? d.color) : undefined;
+}
+
+/** Surfaces each kind of item has a finish for (containers, interior walls, decks, stairs, roofs). */
+export function finishSurfacesOf(e: Entity): FinishSurface[] {
+  switch (e.kind) {
+    case 'container':
+      return ['exterior', 'interiorWalls', 'floor', 'ceiling', 'roof'];
+    case 'wall':
+      return ['interiorWalls'];
+    case 'outdoor': {
+      const k = OUTDOOR_DEFS[e.type].kind;
+      return k === 'roof' ? ['roof'] : k === 'deck' || k === 'stairs' ? ['floor'] : [];
+    }
+    default:
+      return [];
+  }
 }

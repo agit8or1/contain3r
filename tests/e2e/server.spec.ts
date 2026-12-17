@@ -508,13 +508,13 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   const proj = await report('#btn-report-pdf');
   expect(proj.name).toMatch(/-project-report-r\d+\.pdf$/);
   const projPdf = proj.bytes.toString('latin1');
-  for (const t of ['/Title (Contents)', '/Title (Project summary)', '/Title (Design checks)', '/Title (Drawing sheets)', '/Title (Bill of materials)'])
+  for (const t of ['/Title (Contents)', '/Title (Project summary)', '/Title (Design checks)', '/Title (Drawing sheets)', '/Title (Finish schedule)', '/Title (Bill of materials)'])
     expect(projPdf).toContain(t);
   expect(projPdf).toMatch(/\/MediaBox \[0 0 1224\.?0* 792\.?0*\]/); // ANSI B plan sheet (11 × 17 in)
   expect(projPdf).toMatch(/\/MediaBox \[0 0 792\.?0* 612\.?0*\]/); // Letter landscape text pages
   const projDocx = unzipSync(new Uint8Array((await report('#btn-report-docx')).bytes));
   const projXml = strFromU8(projDocx['word/document.xml']!);
-  for (const t of ['Project report', 'TOC \\o', 'Design checks', 'Drawing sheets', '$280.00', 'not a permit approval'])
+  for (const t of ['Project report', 'TOC \\o', 'Design checks', 'Drawing sheets', 'Finish schedule', 'Painted container steel', 'Site ground', '$280.00', 'not a permit approval'])
     expect(projXml).toContain(t);
   expect(projDocx['word/media/figure1.png']!.subarray(1, 4)).toEqual(new Uint8Array([0x50, 0x4e, 0x47])); // PNG plan sheet
   // sections can be left out

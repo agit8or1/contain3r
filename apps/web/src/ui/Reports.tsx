@@ -23,6 +23,7 @@ import {
   type ReportDoc,
   type Table,
 } from '@contain3r/reports';
+import { finishSchedule } from '@contain3r/render3d';
 import { download, safeFileName } from '../export';
 import { reportPdf } from '../reportPdf';
 import { docxImages, projectChecks, projectDrawings, projectFacts, type ProjectDrawings } from '../projectReport';
@@ -127,6 +128,7 @@ export function ReportsSection() {
           facts: projectFacts(s.doc, derived),
           checks: projectChecks(s.doc, derived),
           drawings: drawings?.figures ?? [],
+          finishes: finishSchedule(s.doc),
         },
         { group, prices, sections: parts },
       );
