@@ -75,10 +75,15 @@ Keep this current at each milestone. Read it first in a new session.
 
 ## Next, in order
 
-0. 3D walkthrough directive, continued (branch `feature/3d-walkthrough`; viewing modes §7, the
-   walk mini-map and the active level following the walker are done). Next, per the checklist:
-   materials and lighting (§10), exports (§11), performance at 16–1,000 containers with the
-   hollow shells (§12). Merge the branch into `main` once CI passes.
+0. **Realistic renderer directive** (2026-12-17,
+   [requirements/REALISTIC-RENDERER-DIRECTIVE-2026-12-17.md](requirements/REALISTIC-RENDERER-DIRECTIVE-2026-12-17.md),
+   progress in [REALISTIC-RENDERER-CHECKLIST.md](REALISTIC-RENDERER-CHECKLIST.md)) on branch
+   `feature/realistic-threejs-renderer` (cut from `feature/3d-walkthrough`, not merged). Phases 1–2
+   (baseline, corrugated containers, castings, posts, cargo doors, opening detail) are done; next
+   Phase 3 (PBR material library, vendored CC0 textures with a manifest), then 4 lighting, 5
+   interiors, 6 site, 7 modes and cameras, 8 LOD, performance and validation. Then the 3D
+   walkthrough checklist leftovers (§9 furniture/GLB, §11 exports, §12) fold into those phases.
+   Do not merge into `main` without the owner; deploy to the dev server only after validation.
 
 1. Data sources, continued: layout-aware sheet-size optimisation (needs wall and ceiling
    dimensions per surface, not just areas); delivered-cost comparison with the frozen estimate;

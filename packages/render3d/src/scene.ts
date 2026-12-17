@@ -13,9 +13,11 @@
  */
 import * as THREE from 'three';
 import { levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
-import { containerRect, entityRect, interiorRect, type Rect } from '@contain3r/geometry';
+import { containerRect, entityRect, interiorRect, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { WALL_BUCKETS } from './viewmodes.js';
 import { BUCKETS, COLORS, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
+import { containerVisualParts, openingVisualParts, type Shape, type VisualPart } from './detail.js';
+import { ShapeLibrary } from './shapes.js';
 
 /** Above this many containers the shells leave out rails and castings (level of detail). */
 export const DETAIL_CONTAINER_LIMIT = 200;
@@ -25,9 +27,14 @@ const INITIAL_CAPACITY = 16;
 
 interface Slot {
   levelId: string;
-  bucket: Bucket;
+  /** bucket and shape (meshKey) */
+  key: string;
   index: number;
+  /** drawn only, not part of the entity's bounds */
+  decor?: true;
 }
+/** One instanced mesh per bucket and shape on each level. */
+export const meshKey = (bucket: Bucket, shape: Shape) => (shape === 'box' ? bucket : `${bucket}|${shape}`);
 
 class BucketMesh {
   mesh: THREE.InstancedMesh;
@@ -37,6 +44,7 @@ class BucketMesh {
   base: number[] = [];
   constructor(
     readonly bucket: Bucket,
+    readonly shape: Shape,
     private geo: THREE.BufferGeometry,
     private mat: THREE.Material,
     private parent: THREE.Group,
@@ -48,9 +56,13 @@ class BucketMesh {
     const m = new THREE.InstancedMesh(this.geo, this.mat, capacity);
     m.count = 0;
     m.visible = this.visible;
-    m.name = `bucket:${this.bucket}`;
+    m.name = `bucket:${meshKey(this.bucket, this.shape)}`;
     m.userData.bucket = this.bucket;
-    m.castShadow = this.bucket !== 'window' && this.bucket !== 'ceiling';
+    m.userData.key = meshKey(this.bucket, this.shape);
+    m.userData.shape = this.shape;
+    // detail shapes (corrugation, castings, bars) stay out of the shadow pass: the boxes and posts
+    // behind them already cast the container's shadow, and thin sheets would only add acne
+    m.castShadow = this.bucket !== 'window' && this.bucket !== 'ceiling' && (this.shape === 'box' || this.shape === 'post');
     m.receiveShadow = this.bucket !== 'window';
     m.frustumCulled = false; // a few meshes per level: culling them buys nothing
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -127,7 +139,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 interface LevelNode {
   group: THREE.Group;
-  buckets: Map<Bucket, BucketMesh>;
+  /** by meshKey */
+  buckets: Map<string, BucketMesh>;
 }
 
 export interface SceneFlags {
@@ -162,6 +175,8 @@ export class DesignScene {
   private detail: 'full' | 'simple' = 'full';
   private flags: SceneFlags = { selection: new Set(), errorIds: new Set(), hover: null };
   readonly box = new THREE.BoxGeometry(1, 1, 1);
+  /** shared geometries of the visual shapes (corrugation, posts, castings, bars) */
+  readonly shapes = new ShapeLibrary(this.box);
   private mats = new Map<string, THREE.Material>();
   lastSyncMs = 0;
 
@@ -210,11 +225,12 @@ export class DesignScene {
     }
     return n;
   }
-  private bucket(levelId: string, b: Bucket): BucketMesh {
+  private bucket(levelId: string, b: Bucket, shape: Shape = 'box'): BucketMesh {
     const n = this.level(levelId);
-    let bm = n.buckets.get(b);
+    const key = meshKey(b, shape);
+    let bm = n.buckets.get(key);
     if (!bm) {
-      n.buckets.set(b, (bm = new BucketMesh(b, this.box, this.material(b), n.group)));
+      n.buckets.set(key, (bm = new BucketMesh(b, shape, this.shapes.get(shape), this.material(b), n.group)));
       bm.visible = bm.mesh.visible = !this.hidden.has(b);
     }
     return bm;
@@ -373,7 +389,7 @@ export class DesignScene {
 
   private recolor(id: string) {
     for (const s of this.slots.get(id) ?? []) {
-      const bm = this.levels.get(s.levelId)?.buckets.get(s.bucket);
+      const bm = this.levels.get(s.levelId)?.buckets.get(s.key);
       if (bm) bm.color(s.index, this.shownColor(id, bm.base[s.index]!));
     }
     for (const m of this.own.get(id) ?? []) {
@@ -393,12 +409,12 @@ export class DesignScene {
       // remove highest indices first so swaps never move one of this entity's own slots
       const sorted = [...slots].sort((a, b) => b.index - a.index);
       for (const s of sorted) {
-        const bm = this.levels.get(s.levelId)?.buckets.get(s.bucket);
+        const bm = this.levels.get(s.levelId)?.buckets.get(s.key);
         if (!bm) continue;
         const moved = bm.remove(s.index);
         if (moved && moved.owner !== id) {
           const os = this.slots.get(moved.owner);
-          const t = os?.find((x) => x.levelId === s.levelId && x.bucket === s.bucket && x.index === moved.from);
+          const t = os?.find((x) => x.levelId === s.levelId && x.key === s.key && x.index === moved.from);
           if (t) t.index = s.index;
         }
       }
@@ -430,8 +446,17 @@ export class DesignScene {
       s.add(id);
       this.hostOf.set(id, e.hostId);
     }
-    const parts = entityParts(doc, e, this.heights.get(e.levelId) ?? 2896, this.ctx ?? partsContext(doc));
-    if (!parts.length) return;
+    const raw = entityParts(doc, e, this.heights.get(e.levelId) ?? 2896, this.ctx ?? partsContext(doc));
+    if (!raw.length) return;
+    // how the parts are drawn: container shells get corrugation, posts, castings and doors
+    const parts: (VisualPart | GablePart)[] =
+      e.kind === 'container' ? containerVisualParts(e, raw as Part[], this.detail) : raw.map((p) => (p.bucket === 'gable' ? p : { ...p, shape: 'box' as const }));
+    // doors and windows: sashes, sills, casings, flashing, panels, handles, hinges, thresholds
+    if (e.kind === 'opening' && e.hostId && this.detail === 'full') {
+      const host = openingHost(doc, e);
+      const pl = host ? openingPlacement(e, host) : null;
+      if (host && pl) parts.push(...openingVisualParts(e, pl, host, this.heights.get(e.levelId) ?? 2896, this.ctx ?? partsContext(doc)));
+    }
     this.entityLevel.set(id, e.levelId);
     const slots: Slot[] = [];
     for (const p of parts) {
@@ -446,9 +471,9 @@ export class DesignScene {
         this.own.set(id, arr);
         continue;
       }
-      const bm = this.bucket(e.levelId, p.bucket);
+      const bm = this.bucket(e.levelId, p.bucket, p.shape);
       const index = bm.add(id, partMatrix(p, tmpMat), p.color, this.shownColor(id, p.color));
-      slots.push({ levelId: e.levelId, bucket: p.bucket, index });
+      slots.push(p.decor ? { levelId: e.levelId, key: meshKey(p.bucket, p.shape), index, decor: true } : { levelId: e.levelId, key: meshKey(p.bucket, p.shape), index });
     }
     if (slots.length) this.slots.set(id, slots);
   }
@@ -489,7 +514,7 @@ export class DesignScene {
   /** Hide element buckets (view categories); hidden buckets are not picked either. */
   setHiddenBuckets(hidden: ReadonlySet<Bucket | 'gable'>) {
     this.hidden = new Set(hidden);
-    for (const n of this.levels.values()) for (const [b, bm] of n.buckets) bm.visible = bm.mesh.visible = !this.hidden.has(b);
+    for (const n of this.levels.values()) for (const bm of n.buckets.values()) bm.visible = bm.mesh.visible = !this.hidden.has(bm.bucket);
     for (const ms of this.own.values()) for (const m of ms) m.visible = !this.hidden.has('gable');
   }
   isBucketHidden(b: Bucket | 'gable') {
@@ -543,7 +568,7 @@ export class DesignScene {
       let id: string | undefined;
       if ((o as THREE.InstancedMesh).isInstancedMesh && h.instanceId !== undefined) {
         const lid = o.parent?.userData.levelId as string;
-        id = this.levels.get(lid)?.buckets.get(o.userData.bucket as Bucket)?.owners[h.instanceId];
+        id = this.levels.get(lid)?.buckets.get(o.userData.key as string)?.owners[h.instanceId];
       } else id = o.userData.entityId as string | undefined;
       if (!id) continue;
       return { id, point: h.point.clone(), levelId: this.entityLevel.get(id)! };
@@ -558,8 +583,9 @@ export class DesignScene {
     const unit = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5));
     this.root.updateMatrixWorld(true);
     for (const s of this.slots.get(id) ?? []) {
+      if (s.decor) continue;
       const n = this.levels.get(s.levelId)!;
-      const bm = n.buckets.get(s.bucket)!;
+      const bm = n.buckets.get(s.key)!;
       bm.mesh.getMatrixAt(s.index, tmpMat);
       tmpMat.premultiply(n.group.matrixWorld);
       box.union(unit.clone().applyMatrix4(tmpMat));
@@ -580,9 +606,9 @@ export class DesignScene {
   entityInstances(id: string): string[] {
     const out: string[] = [];
     for (const sl of this.slots.get(id) ?? []) {
-      const bm = this.levels.get(sl.levelId)!.buckets.get(sl.bucket)!;
+      const bm = this.levels.get(sl.levelId)!.buckets.get(sl.key)!;
       bm.mesh.getMatrixAt(sl.index, tmpMat);
-      out.push(`${sl.bucket}:${tmpMat.elements.map((v) => v.toFixed(4)).join(',')}`);
+      out.push(`${sl.key}:${tmpMat.elements.map((v) => v.toFixed(4)).join(',')}`);
     }
     return out.sort();
   }
@@ -631,6 +657,7 @@ export class DesignScene {
     this.slots.clear();
     this.own.clear();
     for (const m of this.mats.values()) m.dispose();
+    this.shapes.dispose();
     this.box.dispose();
   }
 }

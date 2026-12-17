@@ -222,7 +222,7 @@ function wallSpan(w: WallEntity, levelHeightMm: number, ctx: PartsContext): { ba
 }
 
 /** A box in an opening's frame: along the wall from its centre, across from its reference line. */
-function framePart(p: OpeningPlacement, bucket: Bucket, color: number, a0: number, a1: number, n0: number, n1: number, y0: number, y1: number): Part {
+export function framePart(p: OpeningPlacement, bucket: Bucket, color: number, a0: number, a1: number, n0: number, n1: number, y0: number, y1: number): Part {
   const am = (a0 + a1) / 2;
   const nm = (n0 + n1) / 2;
   return {
@@ -238,10 +238,32 @@ function framePart(p: OpeningPlacement, bucket: Bucket, color: number, a0: numbe
   };
 }
 
-/** Frame, leaves and glass of a hosted opening. */
-function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEntity | WallEntity, levelHeightMm: number, ctx: PartsContext): Part[] {
-  const def = OPENING_DEFS[o.type];
-  let n0: number; // across the wall, along p.normal: n0 = inner face … n1 = outer face
+/** Where an opening's frame and leaves are, in its frame (a along the wall, n across it). */
+export interface OpeningLayout {
+  /** n0 = inner face … n1 = outer face (container openings: n1 = the external face) */
+  n0: number;
+  n1: number;
+  y0: number;
+  y1: number;
+  /** jamb member, half width, leaf top, the across-wall middle */
+  J: number;
+  a: number;
+  b: number;
+  mid: number;
+  leafTop: number;
+  /** the face door leaves swing out of, and towards which side (+1 = +normal) */
+  face: number;
+  swing: 1 | -1;
+  open: boolean;
+  /** hinged leaves: hinge position along the wall, which way the leaf runs from it, width */
+  leaves: { hingeA: number; towards: 1 | -1; width: number }[];
+  /** host is a container (exterior wall) */
+  exterior: boolean;
+}
+
+/** Layout of a hosted opening (shared by its parts and its drawn hardware, detail.ts). */
+export function openingLayout(o: OpeningEntity, p: OpeningPlacement, host: ContainerEntity | WallEntity, levelHeightMm: number, ctx: PartsContext): OpeningLayout {
+  let n0: number;
   let n1: number;
   let floor: number;
   let top: number;
@@ -268,20 +290,34 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
   const a = -w / 2;
   const b = w / 2;
   const J = Math.min(JAMB_MM, w / 6);
+  const clear = w - 2 * J;
+  const leaves: OpeningLayout['leaves'] =
+    OPENING_DEFS[o.type].kind !== 'door' || o.type === 'slidingDoor'
+      ? []
+      : o.type === 'doubleDoor'
+        ? [
+            { hingeA: a + J, towards: 1, width: clear / 2 },
+            { hingeA: b - J, towards: -1, width: clear / 2 },
+          ]
+        : [{ hingeA: a + J, towards: 1, width: clear }];
+  return { n0, n1, y0, y1, J, a, b, mid: (n0 + n1) / 2, leafTop: y1 - J, face: swing === 1 ? n1 : n0, swing, open: ctx.openDoors.has(o.id), leaves, exterior: host.kind === 'container' };
+}
+
+/** Frame, leaves and glass of a hosted opening. */
+function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEntity | WallEntity, levelHeightMm: number, ctx: PartsContext): Part[] {
+  const def = OPENING_DEFS[o.type];
+  const L = openingLayout(o, p, host, levelHeightMm, ctx);
+  const { n0, n1, y0, y1, J, a, b, mid, leafTop, face, swing, open } = L;
   const out: Part[] = [
     framePart(p, 'trim', COLORS.trim, a, a + J, n0, n1, y0, y1),
     framePart(p, 'trim', COLORS.trim, b - J, b, n0, n1, y0, y1),
     framePart(p, 'trim', COLORS.trim, a + J, b - J, n0, n1, y1 - J, y1),
   ];
-  const mid = (n0 + n1) / 2;
-  const leafTop = y1 - J;
   if (def.kind === 'window') {
     out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0 - 20, n1, y0, y0 + J));
     out.push(framePart(p, 'window', COLORS.window, a + J, b - J, mid - GLASS_MM / 2, mid + GLASS_MM / 2, y0 + J, leafTop));
     return out;
   }
-  const open = ctx.openDoors.has(o.id);
-  const face = swing === 1 ? n1 : n0; // the face the leaves swing out of
   const leaf = (hingeAt: number, towards: 1 | -1, width: number) => {
     if (!open) {
       const l0 = towards === 1 ? hingeAt : hingeAt - width;
@@ -291,7 +327,7 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
     const l0 = towards === 1 ? hingeAt : hingeAt - LEAF_MM;
     return framePart(p, 'door', COLORS.door, l0, l0 + LEAF_MM, face, face + swing * width, y0, leafTop);
   };
-  const clear = w - 2 * J;
+  const clear = o.widthMm - 2 * J;
   if (o.type === 'slidingDoor') {
     // two glazed panels overlapping by 50 mm; open: the second slides behind the first
     const half = (clear + 50) / 2;
@@ -300,8 +336,7 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
     out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0, n1, y0, y0 + 15));
     return out;
   }
-  if (o.type === 'doubleDoor') out.push(leaf(a + J, 1, clear / 2), leaf(b - J, -1, clear / 2));
-  else out.push(leaf(a + J, 1, clear));
+  for (const l of L.leaves) out.push(leaf(l.hingeA, l.towards, l.width));
   return out;
 }
 

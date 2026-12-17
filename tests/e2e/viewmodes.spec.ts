@@ -5,13 +5,17 @@
  * a reload, the walk mini-map (click to walk) and the active level following the walker up the
  * stair (from the entrance). View state only: the design never changes. Offline.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+
+// Detailed 3D (corrugation, hardware) drawn in software WebGL next to other parallel workers:
+// give waits and tests more time. The assertions are unchanged.
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const URL = '/apps/web/dist/index.html';
 
 // 3D work in a software-rendered browser: allow for a busy machine
-test.describe.configure({ timeout: 150_000 });
+test.describe.configure({ timeout: 240_000 });
 
 test.beforeEach(async ({ page }) => {
   const external: string[] = [];

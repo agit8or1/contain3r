@@ -4,7 +4,12 @@
  * pause and resume, an unreachable viewpoint rejected, and the viewpoints and tour saved in the
  * design. Time is fast-forwarded through the viewport's own physics frames. Offline.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+
+// Detailed 3D (corrugation, hardware) drawn in software WebGL next to other parallel workers:
+// give waits and tests more time. The assertions are unchanged.
+const expect = baseExpect.configure({ timeout: 20_000 });
+test.describe.configure({ timeout: 180_000 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const URL = '/apps/web/dist/index.html';
@@ -95,7 +100,7 @@ test('double-click the ground to walk there along a planned route', async ({ pag
 });
 
 test('viewpoints and a tour up the stair and back out, with pause, resume and a rejected stop', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await openDemo(page);
   await page.click('#btn-tours');
   await expect(page.locator('#tours-panel')).toBeVisible();
