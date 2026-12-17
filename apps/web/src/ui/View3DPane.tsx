@@ -6,6 +6,7 @@ import { DEFAULT_WALK_SETTINGS, WALK_LIMITS, resolve, stickInput, type Structure
 import { Interaction3D } from '../view3d/interaction3d';
 import { Viewport3D, webglAvailable, type AutoWalkInfo, type LevelMode, type NavMode, type SectionState } from '../view3d/Viewport3D';
 import { Icon } from './Icons';
+import { Minimap, ViewPanel } from './ViewModes';
 import { useEditor, useStore, useUi, useView3D } from './hooks';
 
 function useResize(el: React.RefObject<HTMLElement | null>, fn: (w: number, h: number) => void) {
@@ -309,6 +310,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   const [locked, setLocked] = useState(false);
   const [showWalkSettings, setShowWalkSettings] = useState(false);
   const [showTours, setShowTours] = useState(false);
+  const [showView, setShowView] = useState(false);
   const [auto, setAuto] = useState<AutoWalkInfo | null>(null);
   const [tourSpeed, setTourSpeed] = useState(1);
   const vpOf = () => v3.current?.vp;
@@ -330,6 +332,13 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
     vp.onPointerLockChange = setLocked;
     vp.onAutoWalk = (i) => setAuto(i.active ? { ...i } : null);
     vp.onWalkMessage = (m) => m && ed.toast(m);
+    // the active level follows the walker up and down the stairs
+    vp.onWalkLevel = (lid) => {
+      if (ed.store.activeLevelId === lid) return;
+      ed.store.setActiveLevel(lid);
+      ed.toast(`Level: ${ed.store.doc.levels.find((l) => l.id === lid)?.name ?? ''}`);
+    };
+    vp.setViewSettings(ed.ui.settings.view3d);
     const ia = new Interaction3D(vp, ed);
     v3.current = { vp, ia };
     const w = window as unknown as { __contain3r3d?: unknown; __contain3r3di?: unknown };
@@ -384,6 +393,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
 
   useEffect(() => v3.current?.vp.setTheme(ui.settings.theme === 'dark'), [ui.settings.theme, v3]);
   useEffect(() => v3.current?.vp.setWalkSettings(ws, reduced), [ws, reduced, v3, error]);
+  useEffect(() => v3.current?.vp.setViewSettings(ui.settings.view3d), [ui.settings.view3d, v3, error]);
   // a walk start picked in the plan (walk-start tool)
   useEffect(() => {
     const c = v3.current;
@@ -483,6 +493,20 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
               )}
             </>
           )}
+          <button
+            className="btn"
+            id="btn-view"
+            aria-pressed={showView}
+            aria-expanded={showView}
+            onClick={() => {
+              setShowView((x) => !x);
+              setShowWalkSettings(false);
+              setShowTours(false);
+            }}
+            title="What to show: no roof, dollhouse, walls, furniture, see-through walls, orthographic, exploded levels"
+          >
+            View
+          </button>
           <button className="btn" aria-pressed={ui.settings.structure3d} id="btn-structure" onClick={() => ed.setSettings({ structure3d: !ui.settings.structure3d })} title="Structural overlay: castings, load paths, supports, wall removals (preliminary screen)">
             Structure
           </button>
@@ -510,7 +534,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
               <button className="btn" id="btn-walk-outside" onClick={() => v3.current?.vp.returnOutside()} title="Go back outside to the entrance">
                 Outside
               </button>
-              <button className="btn" id="btn-tours" aria-pressed={showTours} aria-expanded={showTours} onClick={() => { setShowTours((x) => !x); setShowWalkSettings(false); }} title="Saved viewpoints and guided tours">
+              <button className="btn" id="btn-tours" aria-pressed={showTours} aria-expanded={showTours} onClick={() => { setShowTours((x) => !x); setShowWalkSettings(false); setShowView(false); }} title="Saved viewpoints and guided tours">
                 Tours
               </button>
             </>
@@ -520,7 +544,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
               <button className="btn" id="btn-mouse-look" aria-pressed={locked} onClick={() => (locked ? v3.current?.vp.unlockPointer() : v3.current?.vp.lockPointer())} title="Capture the mouse to look around; Esc releases it">
                 Mouse look
               </button>
-              <button className="btn" id="btn-walk-settings" aria-pressed={showWalkSettings} aria-expanded={showWalkSettings} onClick={() => { setShowWalkSettings((x) => !x); setShowTours(false); }} title="Eye height, speed, field of view, look and motion">
+              <button className="btn" id="btn-walk-settings" aria-pressed={showWalkSettings} aria-expanded={showWalkSettings} onClick={() => { setShowWalkSettings((x) => !x); setShowTours(false); setShowView(false); }} title="Eye height, speed, field of view, look and motion">
                 Settings
               </button>
             </>
@@ -552,6 +576,8 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
           </p>
         </div>
       )}
+      {showView && <ViewPanel value={ui.settings.view3d} onChange={(v) => ed.setSettings({ view3d: v })} onClose={() => setShowView(false)} />}
+      {nav === 'walk' && ui.settings.view3d.minimap && !error && <Minimap vp={vpOf} onMessage={(m) => ed.toast(m)} />}
       {showWalkSettings && nav !== 'orbit' && <WalkSettingsPanel value={ws} units={u} onChange={(w) => ed.setSettings({ walk: w })} onClose={() => setShowWalkSettings(false)} />}
       {showTours && nav === 'walk' && <ToursPanel vp={vpOf} onClose={() => { setShowTours(false); v3.current?.vp.canvas.focus(); }} />}
       {auto && nav === 'walk' && <AutoWalkBar info={auto} speed={tourSpeed} onSpeed={setTourSpeed} vp={vpOf} />}

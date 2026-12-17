@@ -25,6 +25,14 @@ import {
   viewpointLook,
   viewpointStand,
   worldBounds,
+  DEFAULT_VIEW3D,
+  EXPLODE_GAP_MM,
+  hiddenBuckets,
+  orthoHalfSize,
+  pickableBucket,
+  levelAtFeet,
+  minimapShapes,
+  type MinimapShape,
   buildStructureOverlay,
   doorInReach,
   entityParts,
@@ -44,6 +52,9 @@ import {
   type WalkParams,
   type WalkSettings,
   type WalkState,
+  type Bucket,
+  type PickHit,
+  type View3DSettings,
 } from '@contain3r/render3d';
 
 export type NavMode = 'orbit' | 'walk' | 'fly';
@@ -81,7 +92,30 @@ export const ORBIT_FOV_DEG = 45;
 export class Viewport3D {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
+  /** the perspective camera (orbit, walk and fly) */
   readonly camera = new THREE.PerspectiveCamera(ORBIT_FOV_DEG, 1, 0.1, 5000);
+  /** the orthographic camera, used while orbiting with the orthographic projection */
+  readonly ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, -2000, 5000);
+  /** view settings (§7): hidden categories, wall opacity, projection, exploded levels, mini-map */
+  viewSettings: View3DSettings = { ...DEFAULT_VIEW3D, hidden: [] };
+  private hiddenSet = new Set<Bucket | 'gable'>();
+  /** the camera the view is drawn and picked with */
+  get view(): THREE.PerspectiveCamera | THREE.OrthographicCamera {
+    return this.orthoActive ? this.ortho : this.camera;
+  }
+  private get orthoActive() {
+    return this.viewSettings.projection === 'orthographic' && this.nav === 'orbit';
+  }
+  /** levels are pulled apart (editing gestures are paused) */
+  get exploded() {
+    return this.viewSettings.explode && this.nav === 'orbit';
+  }
+  /** what a click can select: not hidden, not see-through walls */
+  readonly canPick = (b: Bucket | 'gable') => pickableBucket(b, this.viewSettings, this.hiddenSet);
+  /** Nearest entity under a ray, honouring the section box and the view settings. */
+  pickAt(rc: THREE.Raycaster): PickHit | null {
+    return this.design.pick(rc, this.sectionPlanes, this.canPick);
+  }
   readonly controls: OrbitControls;
   readonly design = new DesignScene();
   private ground: THREE.Mesh;
@@ -131,6 +165,10 @@ export class Viewport3D {
   private tour: TourPlayer | null = null;
   private tourName = '';
   private route: THREE.Line | null = null;
+  private routePts: readonly NavPoint[] = [];
+  /** the level the walker stands on changed (the active level follows it) */
+  onWalkLevel: (levelId: string) => void = () => {};
+  private walkLevel = '';
   /** 0.25…1 of the walking speed for automatic walks and tours */
   tourSpeed = 1;
   autoWalk: AutoWalkInfo = IDLE_WALK;
@@ -266,6 +304,12 @@ export class Viewport3D {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
+    if (this.orthoActive) {
+      const halfH = this.ortho.top;
+      this.ortho.left = -halfH * this.camera.aspect;
+      this.ortho.right = halfH * this.camera.aspect;
+      this.ortho.updateProjectionMatrix();
+    }
     this.requestRender();
   }
 
@@ -281,7 +325,12 @@ export class Viewport3D {
   }
   renderNow() {
     this.scaleGizmo();
-    this.renderer.render(this.scene, this.camera);
+    if (this.orthoActive) {
+      // keep the perspective camera where the view is (callers read camera.position)
+      this.camera.position.copy(this.ortho.position);
+      this.camera.quaternion.copy(this.ortho.quaternion);
+    }
+    this.renderer.render(this.scene, this.view);
     this.onRender();
   }
 
@@ -340,6 +389,49 @@ export class Viewport3D {
     return this.structure?.summary ?? null;
   }
 
+  /**
+   * Viewing modes (§7): hide categories (roofs, ceilings, walls …), see-through walls, exploded
+   * levels, perspective or orthographic. View state only: the design and quantities never change.
+   */
+  setViewSettings(v: View3DSettings) {
+    const was = this.viewSettings;
+    this.viewSettings = { ...v, hidden: [...v.hidden] };
+    this.hiddenSet = hiddenBuckets(v.hidden);
+    this.design.setHiddenBuckets(this.hiddenSet);
+    this.design.setWallOpacity(v.wallOpacity);
+    if (was.explode !== v.explode) this.applyExplode();
+    if (was.projection !== v.projection && this.nav === 'orbit') this.useProjection();
+    this.requestRender();
+  }
+  private applyExplode() {
+    this.design.setExplode(this.exploded ? EXPLODE_GAP_MM : 0);
+    this.updateBounds();
+    if (this.exploded) this.setGizmo(null);
+  }
+  /** Point the orbit controls at the camera of the current projection, keeping the view. */
+  private useProjection() {
+    const t = this.controls.target;
+    if (this.orthoActive) {
+      this.ortho.position.copy(this.camera.position);
+      this.ortho.quaternion.copy(this.camera.quaternion);
+      this.ortho.zoom = 1;
+      const { halfW, halfH } = orthoHalfSize(this.camera.position.distanceTo(t), ORBIT_FOV_DEG, this.camera.aspect);
+      this.ortho.left = -halfW;
+      this.ortho.right = halfW;
+      this.ortho.top = halfH;
+      this.ortho.bottom = -halfH;
+      this.ortho.updateProjectionMatrix();
+      this.controls.object = this.ortho;
+    } else {
+      // the perspective camera moves to show about the same area as the zoomed orthographic view
+      const dir = new THREE.Vector3().subVectors(this.ortho.position, t).divideScalar(Math.max(0.05, this.ortho.zoom));
+      this.camera.position.copy(t).add(dir);
+      this.camera.lookAt(t);
+      this.controls.object = this.camera;
+    }
+    this.controls.update();
+  }
+
   /** Section box: a horizontal cut and optional vertical cuts. Back faces show inside cut boxes. */
   setSection(s: SectionState) {
     this.section = s;
@@ -396,6 +488,8 @@ export class Viewport3D {
     this.sun.target.position.set(cx, 0, cz);
     this.camera.far = Math.max(2000, size * 20);
     this.camera.updateProjectionMatrix();
+    this.ortho.far = this.camera.far;
+    this.ortho.updateProjectionMatrix();
     if (!this.fitted) {
       this.fit();
       this.fitted = !empty; // keep auto-framing until there is something to frame
@@ -412,7 +506,11 @@ export class Viewport3D {
     this.camera.position.set(c.x + dist * 0.6, c.y + dist * 0.7, c.z + dist);
     this.controls.target.set(c.x, box ? c.y : 0, c.z);
     this.controls.maxDistance = Math.max(50, size * 10);
-    this.controls.update();
+    if (this.orthoActive) {
+      this.controls.object = this.camera;
+      this.camera.lookAt(this.controls.target);
+      this.useProjection();
+    } else this.controls.update();
     this.fitted = true;
     this.requestRender();
   }
@@ -441,15 +539,28 @@ export class Viewport3D {
     this.applyFov();
     this.stopTour();
     this.planner = null;
+    this.walkLevel = '';
     if (mode === 'orbit') {
       this.unlockPointer();
       this.walker = null;
       this.world = null;
       const fwd = new THREE.Vector3(0, 0, -1).applyEuler(this.camera.rotation);
       this.controls.target.copy(this.camera.position).addScaledVector(fwd, 5);
+      this.controls.object = this.camera;
       this.controls.update();
+      if (this.orthoActive) this.useProjection();
+      if (this.viewSettings.explode) this.applyExplode();
       this.requestRender();
       return true;
+    }
+    // walk and fly: perspective, levels assembled
+    if (was === 'orbit') {
+      if (this.viewSettings.projection === 'orthographic') {
+        this.camera.position.copy(this.ortho.position);
+        this.camera.quaternion.copy(this.ortho.quaternion);
+        this.controls.object = this.camera;
+      }
+      if (this.viewSettings.explode) this.design.setExplode(0);
     }
     if (was === 'orbit') {
       const t = this.controls.target;
@@ -519,7 +630,7 @@ export class Viewport3D {
   clickInWalk(px: number, py: number): string | null {
     const doc = this.doc;
     if (!doc) return null;
-    const hit = this.design.pick(this.ray(px, py), this.sectionPlanes);
+    const hit = this.pickAt(this.ray(px, py));
     if (!hit || hit.point.distanceTo(this.camera.position) > 3) return null;
     const e = doc.entities[hit.id];
     if (e?.kind !== 'opening' || !e.hostId) return null;
@@ -588,7 +699,7 @@ export class Viewport3D {
   walkTo(px: number, py: number): string | null {
     if (this.nav !== 'walk' || !this.world || !this.walker) return null;
     const rc = this.ray(px, py);
-    const hit = this.design.pick(rc, this.sectionPlanes);
+    const hit = this.pickAt(rc);
     let at: THREE.Vector3 | null = hit?.point ?? null;
     if (!at) at = rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     if (!at) return 'Point at a floor or the ground to walk there';
@@ -705,6 +816,7 @@ export class Viewport3D {
       (this.route.material as THREE.Material).dispose();
       this.route = null;
     }
+    this.routePts = pts ?? [];
     if (!pts || pts.length < 2) return;
     const geo = new THREE.BufferGeometry().setFromPoints(pts.map((q) => new THREE.Vector3(q.x * M, q.feet * M + 0.03, q.z * M)));
     this.route = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.8 }));
@@ -741,6 +853,30 @@ export class Viewport3D {
     if (!w) return;
     this.camera.position.set(w.x * M, (w.feet + this.walkParams.eyeMm) * M, w.z * M);
     this.applyLook();
+    const doc = this.doc;
+    if (doc && w.grounded) {
+      const lid = doc.levels[levelAtFeet(levelElevationsMm(doc), w.feet, this.walkParams.stepMm)]?.id ?? '';
+      if (lid && lid !== this.walkLevel) {
+        const first = !this.walkLevel;
+        this.walkLevel = lid;
+        if (!first) this.onWalkLevel(lid);
+      }
+    }
+  }
+
+  /** The walker's surroundings for the mini-map (plan mm), or null when not walking. */
+  minimap(spanMm: number): { shapes: MinimapShape[]; x: number; z: number; yaw: number; route: readonly NavPoint[] } | null {
+    const w = this.walker;
+    if (!w || !this.world || this.nav !== 'walk') return null;
+    return { shapes: minimapShapes(this.world, w.x, w.z, w.feet, spanMm * 0.75, this.walkParams.heightMm), x: w.x, z: w.z, yaw: this.yaw, route: this.routePts };
+  }
+  /** Walk to a plan point on the walker's floor (a click on the mini-map). */
+  walkToPlan(x: number, z: number): string | null {
+    const w = this.walker;
+    if (this.nav !== 'walk' || !this.world || !w) return null;
+    const goal = goalPoint(this.world, x, z, w.feet + 1000, this.walkParams);
+    if (!goal) return 'No room to stand there';
+    return this.startAutoWalk([{ point: goal, yaw: null, pitch: null, dwellS: 0, label: 'there' }], 'Walking there', false);
   }
   private walkerMoving() {
     const w = this.walker;
@@ -799,7 +935,7 @@ export class Viewport3D {
     const rc = new THREE.Raycaster();
     // the camera may have moved since the last frame (walking, a click before the next render)
     this.camera.updateMatrixWorld();
-    rc.setFromCamera(ndc, this.camera);
+    rc.setFromCamera(ndc, this.view);
     return rc;
   }
   /** Plan point (mm) where a ray meets the horizontal plane at `elevationMm`, or null. */
@@ -809,8 +945,9 @@ export class Viewport3D {
   }
   /** Millimetres per screen pixel at a world point (for snap tolerances). */
   mmPerPixel(at: THREE.Vector3): number {
-    const d = this.camera.position.distanceTo(at);
     const h = Math.max(1, this.canvas.getBoundingClientRect().height);
+    if (this.orthoActive) return (this.ortho.top - this.ortho.bottom) / this.ortho.zoom / h / M;
+    const d = this.camera.position.distanceTo(at);
     return ((2 * d * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / h) / M;
   }
 
@@ -891,14 +1028,14 @@ export class Viewport3D {
   }
   /** Show the gizmo at a plan point (mm) on a level, or hide it. */
   setGizmo(at: { x: number; y: number; elevationMm: number } | null) {
-    this.gizmo.visible = !!at && !this.walking;
+    this.gizmo.visible = !!at && !this.walking && !this.exploded;
     if (at) this.gizmoBase.set(at.x * M, at.elevationMm * M + 0.05, at.y * M);
     this.requestRender();
   }
   private scaleGizmo() {
     if (!this.gizmo.visible) return;
     this.gizmo.position.copy(this.gizmoBase);
-    const s = this.camera.position.distanceTo(this.gizmoBase) * 0.09;
+    const s = this.orthoActive ? ((this.ortho.top - this.ortho.bottom) / this.ortho.zoom) * 0.045 : this.camera.position.distanceTo(this.gizmoBase) * 0.09;
     this.gizmo.scale.setScalar(Math.max(0.2, s));
   }
   /** Client coordinates of a gizmo handle (tests, accessibility hints). */
@@ -914,7 +1051,7 @@ export class Viewport3D {
     const p = new THREE.Vector3();
     if (handle === 'rotate') p.set(0.75, 0, 0).applyMatrix4((target as THREE.Object3D).matrixWorld);
     else (target as THREE.Object3D).getWorldPosition(p);
-    p.project(this.camera);
+    p.project(this.view);
     const r = this.canvas.getBoundingClientRect();
     return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
   }

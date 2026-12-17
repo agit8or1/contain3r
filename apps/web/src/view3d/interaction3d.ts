@@ -111,8 +111,9 @@ export class Interaction3D {
     }
     const rc = this.vp.ray(p.x, p.y);
     const handle = this.vp.pickGizmo(rc);
-    const hit = handle ? null : this.vp.design.pick(rc, this.vp.sectionPlanes);
-    const editable = handle || (hit && !ed.store.doc.entities[hit.id]?.locked);
+    const hit = handle ? null : this.vp.pickAt(rc);
+    // exploded levels: a click selects, a drag orbits (items are not where they are drawn)
+    const editable = !this.vp.exploded && (handle || (hit && !ed.store.doc.entities[hit.id]?.locked));
     if (editable) {
       // keep OrbitControls out of it
       e.stopImmediatePropagation();
@@ -139,7 +140,7 @@ export class Interaction3D {
     }
     if (g.t === 'press' && g.id === e.pointerId) {
       if (Math.hypot(p.x - g.sx, p.y - g.sy) < DRAG_THRESHOLD_PX) return;
-      if (!g.hit && !g.handle) {
+      if ((!g.hit && !g.handle) || this.vp.exploded) {
         this.gesture = { t: 'orbit', id: g.id };
         return;
       }
@@ -255,8 +256,8 @@ export class Interaction3D {
       const p = this.local(ev);
       const rc = this.vp.ray(p.x, p.y);
       const handle = this.vp.pickGizmo(rc);
-      const hit = handle ? null : this.vp.design.pick(rc, this.vp.sectionPlanes);
-      this.vp.canvas.style.cursor = handle ? (handle === 'rotate' ? 'pointer' : 'move') : hit ? 'move' : 'grab';
+      const hit = handle ? null : this.vp.pickAt(rc);
+      this.vp.canvas.style.cursor = handle ? (handle === 'rotate' ? 'pointer' : 'move') : hit && !this.vp.exploded ? 'move' : hit ? 'pointer' : 'grab';
       this.setHover(hit?.id ?? null);
     });
   }
@@ -297,6 +298,10 @@ export class Interaction3D {
   }
 
   private placeAt(p: Pt, keep: boolean): boolean {
+    if (this.vp.exploded) {
+      this.editor.toast('Levels are pulled apart: turn off Exploded to place items');
+      return false;
+    }
     const ed = this.editor;
     const tool = ed.ui.tool;
     if (tool.kind !== 'place') return false;
@@ -326,7 +331,7 @@ export class Interaction3D {
   screenOf(id: string): Pt | null {
     const b = this.vp.design.entityBoxMm(id);
     if (!b) return null;
-    const c = new THREE_V((b.min.x + b.max.x) / 2000, (b.min.y + b.max.y) / 2000, (b.min.z + b.max.z) / 2000).project(this.vp.camera);
+    const c = new THREE_V((b.min.x + b.max.x) / 2000, (b.min.y + b.max.y) / 2000, (b.min.z + b.max.z) / 2000).project(this.vp.view);
     const r = this.vp.canvas.getBoundingClientRect();
     return { x: r.left + ((c.x + 1) / 2) * r.width, y: r.top + ((1 - c.y) / 2) * r.height };
   }

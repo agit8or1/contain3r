@@ -2,9 +2,18 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
+## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
 ### Added
+- **3D viewing modes** (3D → *View*): show everything, *No roof* or *Dollhouse* (no roof or
+  ceilings), or pick element categories (roofs, ceilings, walls, floors and decks, doors and
+  windows, furniture, stairs); a *Walls see-through* slider (up to 85%; when mostly transparent,
+  clicks reach what is inside); orthographic as well as perspective orbit; *Exploded* pulls the
+  levels 3 m apart (editing in 3D pauses, clicking still selects). View settings only: the design
+  and its quantities never change, and walking still collides with hidden parts. Kept in the
+  browser.
+- **Walk mini-map**: a plan of the floor around you, north up, with the planned route; click a
+  spot to walk there. The active level now follows you up and down the stairs.
 - **Which sources need no API key** (Server → Data sources): every provider is marked *No key
   needed*, *Your own API key* or *Account or contract*, with a one-line reason, and a filter shows
   only the ten that need no key or account (ENERGY STAR, product-page import, your quotes and

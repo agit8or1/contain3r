@@ -1,6 +1,6 @@
 {
   "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "areas": [
     {
       "id": "core",
@@ -372,7 +372,7 @@
             "packages/render3d/test/controls.test.ts",
             "tests/e2e/walkcontrols.spec.ts"
           ],
-          "note": "Grounded walk with collisions (walls, closed doors, windows, furniture), stairs between levels and doors that open; fly mode kept separately; pointer lock, touch joystick, walk settings (eye height, speed, field of view, look, reduced motion) and a start point picked in the plan. Automatic walks and tours are item 3d-17; gamepad and a mini-map are open (docs/3D-WALKTHROUGH-CHECKLIST.md)"
+          "note": "Grounded walk with collisions (walls, closed doors, windows, furniture), stairs between levels and doors that open; fly mode kept separately; pointer lock, touch joystick, walk settings (eye height, speed, field of view, look, reduced motion) and a start point picked in the plan. Automatic walks and tours are item 3d-17; a mini-map while walking (click to walk there) and the active level following the walker are in; gamepad is open (docs/3D-WALKTHROUGH-CHECKLIST.md)"
         },
         {
           "id": "3d-17",
@@ -384,24 +384,30 @@
             "packages/editor-core/test/walkthrough.test.ts",
             "tests/e2e/tours.spec.ts"
           ],
-          "note": "Clearance-aware A* over the walker's own collision world (no separate navmesh; docs/design/3D-OPEN-SOURCE-EVALUATION.md), multi-floor via stairs, unreachable goals rejected with a reason and never walked partly; double-click to walk; named viewpoints and tours saved in the design file; play, pause, resume, stop, speed, wait per stop; walking keys interrupt. No mini-map yet"
+          "note": "Clearance-aware A* over the walker's own collision world (no separate navmesh; docs/design/3D-OPEN-SOURCE-EVALUATION.md), multi-floor via stairs, unreachable goals rejected with a reason and never walked partly; double-click to walk; named viewpoints and tours saved in the design file; play, pause, resume, stop, speed, wait per stop; walking keys interrupt. The walk mini-map shows the route and walks to a clicked spot"
         },
         {
           "id": "3d-9",
           "text": "Orthographic as well as perspective views",
           "source": "Phase 3 list #12",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/render3d/test/viewmodes.test.ts",
+            "tests/e2e/viewmodes.spec.ts"
+          ],
+          "note": "3D → View → Projection: orthographic orbit with the same framing, picking, gizmo and snapping as perspective; walk and fly stay perspective"
         },
         {
           "id": "3d-10",
           "text": "Cutaway views and adjustable wall transparency",
           "source": "Phase 3 list #13",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "tests/e2e/view3d.spec.ts"
+            "tests/e2e/view3d.spec.ts",
+            "packages/render3d/test/viewmodes.test.ts",
+            "tests/e2e/viewmodes.spec.ts"
           ],
-          "note": "Section box exists; no wall transparency control"
+          "note": "Section box, no-roof and dollhouse presets, and a wall see-through slider (0–85%); below 50% opacity clicks pass through walls to what is inside"
         },
         {
           "id": "3d-11",
@@ -409,9 +415,11 @@
           "source": "Phase 3 list #14",
           "status": "partial",
           "evidence": [
-            "tests/e2e/view3d.spec.ts"
+            "tests/e2e/view3d.spec.ts",
+            "packages/render3d/test/viewmodes.test.ts",
+            "tests/e2e/viewmodes.spec.ts"
           ],
-          "note": "Levels can be isolated; element categories cannot be hidden"
+          "note": "Levels can be isolated or exploded; roofs, ceilings, walls, floors and decks, doors and windows, furniture and stairs can each be hidden (and are then not clickable). Building systems (electrical, plumbing, HVAC) have no 3D geometry yet, so they cannot be shown or hidden"
         },
         {
           "id": "3d-12",

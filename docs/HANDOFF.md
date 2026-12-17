@@ -18,6 +18,9 @@ Keep this current at each milestone. Read it first in a new session.
 
 ## Recently completed
 
+- 3D viewing modes (2026-12-17): 3D → *View* panel (no roof, dollhouse, element categories,
+  wall see-through, orthographic, exploded levels), walk mini-map, active level follows the walker
+  (`render3d/src/viewmodes.ts`, `apps/web/src/ui/ViewModes.tsx`).
 - Price-source priority applied to every server-selected price (`selectPrice`, 2026-12-15).
 - Material matching with approval: `POST /api/matching`, `Design.materials`, Quantities tab →
   Products and prices (MATERIAL-ESTIMATING.md §2.1).
@@ -72,12 +75,10 @@ Keep this current at each milestone. Read it first in a new session.
 
 ## Next, in order
 
-0. 3D walkthrough directive, continued (resume branch `feature/3d-walkthrough` at the
-   `wip(3d)` commit: view categories, wall opacity, exploded levels and mini-map logic are in
-   `render3d/src/viewmodes.ts` and `scene.ts`; the toolbar, orthographic camera, mini-map overlay
-   and active-floor following are not wired yet). Then, per the checklist: materials and
-   lighting (§10), exports (§11), performance at 16–1,000 containers with the hollow shells
-   (§12). Merge the branch into `main` once CI passes.
+0. 3D walkthrough directive, continued (branch `feature/3d-walkthrough`; viewing modes §7, the
+   walk mini-map and the active level following the walker are done). Next, per the checklist:
+   materials and lighting (§10), exports (§11), performance at 16–1,000 containers with the
+   hollow shells (§12). Merge the branch into `main` once CI passes.
 
 1. Data sources, continued: layout-aware sheet-size optimisation (needs wall and ceiling
    dimensions per surface, not just areas); delivered-cost comparison with the frozen estimate;
