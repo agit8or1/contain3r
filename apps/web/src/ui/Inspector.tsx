@@ -24,6 +24,7 @@ import { clearProductSelection, expandGroups, finishSurfacesOf, moveEntities, mo
 import { selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
 import { CatalogPicker } from './CatalogPicker';
+import { MaterialBrowser, swatchStyle } from './MaterialBrowser';
 import { ItemAssemblies } from './TakeoffSettings';
 import { slotsForEntity as slotsFor } from '@contain3r/engine';
 import { useApi } from './Server';
@@ -236,6 +237,8 @@ function LevelSelect({ e, doc }: { e: Entity; doc: Design }) {
  */
 function FinishFields({ e }: { e: Entity }) {
   const ed = useEditor();
+  const [browse, setBrowse] = useState<FinishSurface | null>(null);
+  useEffect(() => setBrowse(null), [e.id]);
   const surfaces = finishSurfacesOf(e);
   if (!surfaces.length) return null;
   const fin = ('finishes' in e ? e.finishes : undefined) as Finishes | undefined;
@@ -249,7 +252,7 @@ function FinishFields({ e }: { e: Entity }) {
         return (
           <div className="field" key={sf}>
             <label htmlFor={`finish-${sf}`}>{FINISH_SURFACE_LABELS[sf]}</label>
-            <div className="row" style={{ gap: 4 }}>
+            <div className="row finish-row" style={{ gap: 4 }}>
               <select id={`finish-${sf}`} value={cur?.id ?? ''} onChange={(ev) => run(sf, ev.target.value ? { id: ev.target.value as FinishId } : null)}>
                 <option value="">Default</option>
                 {finishesFor(sf).map((id) => (
@@ -258,6 +261,18 @@ function FinishFields({ e }: { e: Entity }) {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                className="btn small icon mb-open"
+                id={`finish-${sf}-browse`}
+                aria-expanded={browse === sf}
+                aria-controls={`finish-${sf}-browser`}
+                title={`Browse ${FINISH_SURFACE_LABELS[sf].toLowerCase()} materials with swatches`}
+                onClick={() => setBrowse(browse === sf ? null : sf)}
+              >
+                <span className={`mb-swatch-sm${cur ? '' : ' mb-default'}`} style={cur ? swatchStyle(cur) : undefined} aria-hidden="true" />
+                <span className="sr-only">Browse materials</span>
+              </button>
               {cur && def?.paintable && (
                 <input
                   type="color"
@@ -269,6 +284,17 @@ function FinishFields({ e }: { e: Entity }) {
                 />
               )}
             </div>
+            {browse === sf && (
+              <MaterialBrowser
+                surface={sf}
+                current={cur}
+                onPick={(c) => run(sf, c)}
+                onClose={() => {
+                  setBrowse(null);
+                  document.getElementById(`finish-${sf}-browse`)?.focus();
+                }}
+              />
+            )}
           </div>
         );
       })}

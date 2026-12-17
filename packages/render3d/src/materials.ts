@@ -182,6 +182,35 @@ export function finishInstanceColor(choice: FinishChoice, partColor: number): nu
   return spec.texture && spec.maps?.includes('color') ? 0xffffff : spec.color;
 }
 
+/** What a material-browser swatch shows for a finish (realistic-renderer directive §13). */
+export interface FinishSwatch {
+  /** colour map, relative to the asset folder (apps/web/assets/), when the finish has one */
+  image?: string;
+  /** #rrggbb: the paint colour of paintable finishes, else the map's measured mean or the finish colour */
+  color: string;
+  /** the image is a neutral map tinted by `color` (paintable finishes), as the 3D view draws it */
+  tinted: boolean;
+  /** metallic (metalness ≥ 0.5): the swatch adds a sheen */
+  metallic: boolean;
+  /** glass: drawn see-through */
+  glass: boolean;
+}
+
+const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+
+/**
+ * The swatch of a finish: the same colour map, tint and colour the 3D view uses, so the browser
+ * shows what will be drawn. Procedural finishes (shingles, standing seam) show their colour.
+ */
+export function finishSwatch(choice: FinishChoice): FinishSwatch {
+  const def = FINISHES[choice.id];
+  const spec = MATERIAL_SPECS[choice.id];
+  const image = spec.texture && spec.maps?.includes('color') ? `textures/${spec.texture}/color.jpg` : undefined;
+  const paint = def.paintable ? finishColor(choice) : undefined;
+  const color = paint ?? (image ? hex(TEXTURE_MEAN[spec.texture!] ?? 0xbfbfbf) : hex(spec.color));
+  return { ...(image ? { image } : {}), color, tinted: !!(image && paint), metallic: spec.metalness >= 0.5, glass: !!spec.physical };
+}
+
 /* ------------------------------------------------------------------ three.js materials */
 
 /** World-projected texture coordinates for instanced boxes (box projection on the facing plane). */

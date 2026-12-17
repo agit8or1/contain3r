@@ -439,7 +439,7 @@
             "packages/render3d/test/site.test.ts",
             "tests/e2e/realistic.spec.ts"
           ],
-          "note": "PBR finish library with vendored CC0 textures, HDR sky and image-based light, sun from the time of day, tone mapping, shadows by quality; Design / Realistic / Presentation; screen-space ambient occlusion (GTAO) in Presentation at High+ and Realistic at Ultra (docs/screenshots/renderer/ao/); distance level of detail draws far containers as boxes (packages/render3d/test/lod.test.ts); ceiling light fixtures that glow, off by setting; no interior point lights (removed 2026-12-17: unshadowed, they tinted neighbouring rooms) (packages/render3d/test/furnishings.test.ts); site and landscaping (trees, shrubs, hedge, garden bed, fences, driveway, walkway, post light) drawn in plan and 3D with models in Realistic, never a quantity; flat ground only (packages/render3d/test/site.test.ts, docs/screenshots/renderer/site/); camera preset views on keys 4–9 and Shift+F to frame the selection (packages/render3d/test/cameras.test.ts)."
+          "note": "PBR finish library with vendored CC0 textures, HDR sky and image-based light, sun from the time of day, tone mapping, shadows by quality; Design / Realistic / Presentation; screen-space ambient occlusion (GTAO) in Presentation at High+ and Realistic at Ultra (docs/screenshots/renderer/ao/); distance level of detail draws far containers as boxes (packages/render3d/test/lod.test.ts); ceiling light fixtures that glow, off by setting; no interior point lights (removed 2026-12-17: unshadowed, they tinted neighbouring rooms) (packages/render3d/test/furnishings.test.ts); site and landscaping (trees, shrubs, hedge, garden bed, fences, driveway, walkway, post light) drawn in plan and 3D with models in Realistic, never a quantity; flat ground only (packages/render3d/test/site.test.ts, docs/screenshots/renderer/site/); camera preset views on keys 4–9 and Shift+F to frame the selection (packages/render3d/test/cameras.test.ts); material browser with texture swatches per surface (docs/screenshots/renderer/materials/)."
         },
         {
           "id": "3d-13",
@@ -680,7 +680,7 @@
           "text": "Material and finish library with realistic rendering modes and image export",
           "source": "Docs/interior/access directive 2026-12-14 §13",
           "status": "met",
-          "note": "About 45 finishes with colours for paintable ones, rendering modes, quality presets, high-resolution PNG export.",
+          "note": "About 45 finishes with colours for paintable ones, browsed as texture swatches by category with search, rendering modes, quality presets, high-resolution PNG export.",
           "evidence": [
             "packages/render3d/test/cameras.test.ts",
             "packages/render3d/test/materials.test.ts",

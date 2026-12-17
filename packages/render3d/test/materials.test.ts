@@ -21,6 +21,7 @@ import {
   environmentFor,
   finishForBucket,
   finishInstanceColor,
+  finishSwatch,
   meshKey,
   modeConfig,
   normaliseRenderSettings,
@@ -280,5 +281,33 @@ describe('detail level by quality (§12)', () => {
     s.sync(d);
     expect(corrugated(s)).toBeGreaterThan(0);
     s.dispose();
+  });
+});
+
+describe('material browser swatches', () => {
+  it('every finish has a swatch; its image is the vendored colour map the 3D view draws', () => {
+    for (const id of FINISH_IDS) {
+      const sw = finishSwatch({ id });
+      expect(sw.color, id).toMatch(/^#[0-9a-f]{6}$/);
+      const spec = MATERIAL_SPECS[id];
+      if (spec.texture && spec.maps?.includes('color')) {
+        expect(sw.image).toBe(`textures/${spec.texture}/color.jpg`);
+        expect(existsSync(resolve(ASSETS, sw.image!)), id).toBe(true);
+      } else expect(sw.image, id).toBeUndefined();
+    }
+  });
+
+  it('paintable finishes show the chosen colour (the default when none); others the measured or finish colour', () => {
+    expect(finishSwatch({ id: 'stucco' }).color).toBe(FINISHES.stucco.color);
+    expect(finishSwatch({ id: 'stucco', color: '#123456' }).color).toBe('#123456');
+    expect(finishSwatch({ id: 'brick' }).color).toBe(`#${TEXTURE_MEAN.brick!.toString(16).padStart(6, '0')}`);
+    expect(finishSwatch({ id: 'brick', color: '#123456' }).tinted).toBe(false);
+    expect(finishSwatch({ id: 'galvanized' }).metallic).toBe(true);
+    expect(finishSwatch({ id: 'carpet' }).metallic).toBe(false);
+    expect(finishSwatch({ id: 'glass' }).glass).toBe(true);
+    for (const id of FINISH_IDS) {
+      const sw = finishSwatch({ id });
+      expect(sw.tinted, id).toBe(!!sw.image && FINISHES[id].paintable);
+    }
   });
 });

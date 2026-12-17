@@ -87,8 +87,8 @@ Keep this current at each milestone. Read it first in a new session.
    ambient occlusion (4, 7), distance level of detail (8), procedural models for beds, kitchen,
    bath and laundry, ceiling fixtures (point lights removed: they tinted neighbouring rooms),
    furniture facing, many more samples (5), site and landscaping catalog (6), keyboard shortcuts
-   for camera views (7). Open (checklist):
-   sloped terrain (not supported), material browser with swatches, a GPU benchmark (software WebGL could not measure Realistic + High
+   for camera views (7), material browser with swatches (3). Open (checklist):
+   sloped terrain (not supported), a GPU benchmark (software WebGL could not measure Realistic + High
    above 50 containers).
    Do not merge into `main` without the owner; deploy to the dev server only after validation.
 

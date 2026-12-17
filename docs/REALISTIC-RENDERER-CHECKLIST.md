@@ -93,7 +93,15 @@ Frame time in software WebGL is higher with detail; distance-based LOD is Phase 
   ground last. Defaults come from the renderer's own table (`render3d/src/finishSchedule.ts`,
   `finishSchedule.test.ts`), so the schedule and the view agree. No prices, brands or
   quantities: a finish is a selection (`reports/test/project.test.ts`, `tests/e2e/server.spec.ts`).
-- [ ] Material browser with swatches; GLB furniture models (Phase 5).
+- [x] Material browser with swatches (§13): a swatch button beside each surface's finish
+  dropdown in the inspector opens the finishes offered for that surface as tiles, grouped by
+  category (Exterior, Interior walls, Flooring, …) with a search box and a *Default* tile. A
+  swatch is the finish's own vendored colour map, tinted by its colour for paintable finishes,
+  else its measured or finish colour, with a sheen for metals (`render3d` `finishSwatch`, the same
+  map, tint and colour the 3D view uses). A pick is one undo step, like the dropdown; Escape
+  closes it and focus returns to the button; the chosen tile is marked (`aria-pressed`).
+  Swatches load from this server only (`materials.test.ts`, `tests/e2e/realistic.spec.ts`
+  *material browser*). Screenshots: `docs/screenshots/renderer/materials/`. GLB furniture: Phase 5.
 
 ## Phase 4 — Lighting
 

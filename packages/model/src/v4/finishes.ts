@@ -9,6 +9,15 @@ import { OUTDOOR_DEFS } from './catalog.js';
 import type { Entity } from './types.js';
 
 export type FinishCategory = 'exterior' | 'interior' | 'flooring' | 'ceiling' | 'roofing' | 'other' | 'site';
+export const FINISH_CATEGORY_LABELS: Readonly<Record<FinishCategory, string>> = {
+  exterior: 'Exterior',
+  interior: 'Interior walls',
+  flooring: 'Flooring',
+  ceiling: 'Ceilings',
+  roofing: 'Roofing',
+  other: 'Other',
+  site: 'Site',
+};
 
 /** Surfaces a finish can be chosen for. */
 export type FinishSurface = 'exterior' | 'interiorWalls' | 'floor' | 'ceiling' | 'roof' | 'trim';

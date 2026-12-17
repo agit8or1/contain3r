@@ -129,6 +129,59 @@ test('finishes: chosen in the inspector, drawn at once, saved in the design, und
   await expect.poll(async () => (await meshKeys(page)).some((k) => k.includes('@') && !/^(paving|fence)/.test(k))).toBe(false);
 });
 
+test('material browser: swatches from the vendored maps, grouped and searchable; a pick is one undo step', async ({ page }) => {
+  const swatches: string[] = [];
+  page.on('response', (r) => /\/assets\/textures\/[^/]+\/color\.jpg$/.test(r.url()) && r.status() === 200 && swatches.push(r.url()));
+  await openDemo(page);
+  const id = await page.evaluate(() => {
+    const ed = (window as any).__contain3r.editor;
+    const c = Object.values(ed.store.doc.entities).find((e: any) => e.kind === 'container' && !e.finishes) as any;
+    ed.store.setSelection([c.id]);
+    return c.id as string;
+  });
+  const fin = () => page.evaluate((i) => (window as any).__contain3r.editor.store.doc.entities[i].finishes, id);
+  await page.click('#finish-exterior-browse');
+  const br = page.locator('#finish-exterior-browser');
+  await expect(br).toBeVisible();
+  await expect(br.locator('input[type=search]')).toBeFocused();
+  // every exterior finish plus Default, grouped by category; Default is the current one
+  const offered = await br.locator('.mb-tile').count();
+  expect(offered).toBeGreaterThan(10);
+  await expect(br.locator('[data-finish=""]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(br.getByRole('group', { name: 'Exterior' })).toBeVisible();
+  // textured swatches show the colour maps, loaded from this server
+  await expect.poll(() => swatches.some((u) => u.endsWith('/textures/brick/color.jpg'))).toBe(true);
+  // search narrows the list; digits typed there are not camera keys
+  await br.locator('input[type=search]').fill('brick');
+  await expect(br.locator('.mb-tile')).toHaveCount(2);
+  await br.locator('[data-finish="brick"]').click();
+  await expect(br).toHaveCount(0);
+  await expect(page.locator('#finish-exterior-browse')).toBeFocused();
+  expect(await fin()).toEqual({ exterior: { id: 'brick' } });
+  await expect(page.locator('#finish-exterior')).toHaveValue('brick');
+  await expect.poll(() => meshKeys(page)).toContain('container|corrugated@brick');
+  // the chosen one is marked; Escape closes without a change
+  await page.click('#finish-exterior-browse');
+  await expect(br.locator('[data-finish="brick"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(br).toHaveCount(0);
+  expect(await fin()).toEqual({ exterior: { id: 'brick' } });
+  // a paintable finish: the swatch is tinted with its colour, and the colour picker appears
+  await page.click('#finish-exterior-browse');
+  const stucco = br.locator('[data-finish="stucco"] .mb-swatch');
+  expect(await stucco.evaluate((el) => getComputedStyle(el).backgroundBlendMode)).toContain('multiply');
+  await br.locator('[data-finish="stucco"]').click();
+  await expect(page.locator('#finish-exterior-color')).toBeVisible();
+  // Default clears it; each pick was one undo step
+  await page.click('#finish-exterior-browse');
+  await br.locator('[data-finish=""]').click();
+  expect(await fin()).toBeUndefined();
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  expect(await fin()).toEqual({ exterior: { id: 'stucco' } });
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  expect(await fin()).toEqual({ exterior: { id: 'brick' } });
+});
+
 test('cameras: preset views animate and frame the design, fit selection, high-resolution image without handles', async ({ page }) => {
   await openDemo(page);
   const cam = () =>
@@ -325,9 +378,10 @@ test('distance level of detail: far containers turn to boxes as the camera leave
   const near = await st();
   await moveTo(2000);
   await expect.poll(async () => (await st()).far, { timeout: 60_000 }).toBeGreaterThan(0);
+  // corrugation, castings, bars and opening hardware are gone: far fewer instances (redrawn at
+  // most 60 items a frame, so under load the count takes a few frames to settle)
+  await expect.poll(async () => (await st()).instances, { timeout: 60_000 }).toBeLessThan(near.instances / 2);
   const far = await st();
-  // corrugation, castings, bars and opening hardware are gone: far fewer instances
-  expect(far.instances).toBeLessThan(near.instances / 2);
   expect(far.objects).toBe(near.objects);
   await moveTo(5);
   await expect.poll(async () => (await st()).far, { timeout: 60_000 }).toBeLessThan(far.far);
