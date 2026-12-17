@@ -57,10 +57,12 @@ const options = {
       // English default is imported directly from locales/en.js and is unaffected.
       name: 'zod-english-only',
       setup(b) {
+        // a stable id (not an absolute path): esbuild's content hash includes module paths, and
+        // the build must not depend on where the repository is checked out
         b.onResolve({ filter: /^\.\.\/locales\/index\.js$/ }, (args) =>
-          /[\\/]node_modules[\\/]zod[\\/]/.test(args.importer) ? { path: join(dirname(args.importer), '../locales/en.js'), namespace: 'zod-locales' } : undefined,
+          /[\\/]node_modules[\\/]zod[\\/]/.test(args.importer) ? { path: 'zod-locales-en-only', namespace: 'zod-locales', pluginData: { dir: join(dirname(args.importer), '../locales') } } : undefined,
         );
-        b.onLoad({ filter: /.*/, namespace: 'zod-locales' }, (args) => ({ contents: `export { default as en } from ${JSON.stringify(args.path)};`, loader: 'js', resolveDir: dirname(args.path) }));
+        b.onLoad({ filter: /.*/, namespace: 'zod-locales' }, (args) => ({ contents: `export { default as en } from './en.js';`, loader: 'js', resolveDir: args.pluginData.dir }));
       },
     },
   ],
