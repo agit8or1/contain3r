@@ -29,6 +29,8 @@ export interface RenderSettings {
   exposure: number;
   ambient: number;
   shadows: boolean;
+  /** ambient occlusion where the quality allows it (Presentation at High+, Realistic at Ultra) */
+  ambientOcclusion: boolean;
   /** 'auto' follows the time of day */
   environment: EnvironmentId | 'auto';
 }
@@ -43,6 +45,7 @@ export const DEFAULT_RENDER: Readonly<RenderSettings> = Object.freeze({
   exposure: 1,
   ambient: 1,
   shadows: true,
+  ambientOcclusion: true,
   environment: 'auto',
 });
 
@@ -77,6 +80,7 @@ export function normaliseRenderSettings(raw: unknown): RenderSettings {
     exposure: num('exposure'),
     ambient: num('ambient'),
     shadows: typeof r.shadows === 'boolean' ? r.shadows : d.shadows,
+    ambientOcclusion: typeof r.ambientOcclusion === 'boolean' ? r.ambientOcclusion : d.ambientOcclusion,
     environment: r.environment === 'day' || r.environment === 'dusk' ? r.environment : 'auto',
   };
 }
@@ -87,7 +91,7 @@ export interface QualityPreset {
   pixelRatioCap: number;
   anisotropy: number;
   textures: boolean;
-  /** ambient occlusion (Presentation only) */
+  /** ambient occlusion: in Presentation at this quality, in Realistic only at Ultra */
   ao: boolean;
   /** containers above which every container is drawn as plain boxes (no corrugation, castings) */
   detailLimit: number;
@@ -134,7 +138,7 @@ export interface ModeConfig {
   /** see QualityPreset.detailLimit */
   detailLimit: number;
 }
-export function modeConfig(s: Pick<RenderSettings, 'mode' | 'shadows'>, q: Quality): ModeConfig {
+export function modeConfig(s: Pick<RenderSettings, 'mode' | 'shadows'> & { ambientOcclusion?: boolean }, q: Quality): ModeConfig {
   const p = QUALITY_PRESETS[q];
   if (s.mode === 'design')
     return { textures: false, environmentMap: false, skyBackground: false, shadows: s.shadows && (q === 'high' || q === 'ultra'), shadowMapSize: 1024, softShadows: false, ao: false, gizmos: true, pixelRatioCap: Math.min(1.5, p.pixelRatioCap), anisotropy: 1, detailLimit: p.detailLimit };
@@ -147,7 +151,9 @@ export function modeConfig(s: Pick<RenderSettings, 'mode' | 'shadows'>, q: Quali
     shadows: s.shadows,
     shadowMapSize: pres ? Math.min(4096, p.shadowMapSize * 2) : p.shadowMapSize,
     softShadows: p.softShadows || pres,
-    ao: pres && p.ao,
+    // screen-space ambient occlusion costs a second geometry pass and a blur: Presentation at
+    // High and Ultra, Realistic only at Ultra; never in Design or at Low
+    ao: s.ambientOcclusion !== false && p.ao && (pres || q === 'ultra'),
     gizmos: !pres,
     pixelRatioCap: p.pixelRatioCap,
     anisotropy: p.anisotropy,

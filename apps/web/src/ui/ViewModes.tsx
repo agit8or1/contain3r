@@ -290,6 +290,10 @@ export function LightingPanel({ value, effective, gpu, textures, onChange, onClo
       <label className="row">
         <input type="checkbox" id="render-shadows" checked={value.shadows} onChange={(e) => set({ shadows: e.target.checked })} /> Shadows
       </label>
+      <label className="row" title="Soft shading where surfaces meet: Presentation at High and Ultra, Realistic at Ultra">
+        <input type="checkbox" id="render-ao" checked={value.ambientOcclusion} onChange={(e) => set({ ambientOcclusion: e.target.checked })} /> Ambient occlusion
+        <span className="fine"> (Presentation at High+, Realistic at Ultra)</span>
+      </label>
       <p className="fine">
         The sun follows an equinox path at a mid latitude: an impression of daylight, not a solar study. Textures {textures.loaded}/{textures.requested}
         {textures.failed ? `, ${textures.failed} missing (drawn plain)` : ''}. GPU: {gpu || 'unknown'}.

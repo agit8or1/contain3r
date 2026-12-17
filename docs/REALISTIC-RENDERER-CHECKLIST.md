@@ -108,7 +108,16 @@ Frame time in software WebGL is higher with detail; distance-based LOD is Phase 
 - [x] Lighting panel in the 3D toolbar: quality (Auto from the GPU: software renderers Low,
   integrated GPUs Medium, others High), time of day, north, sun, sky light, fill, exposure, sky,
   shadows; kept in the browser, never in the design.
-- [ ] Ambient occlusion (Presentation, High+): flag in the presets, pass not built yet.
+- [x] Ambient occlusion (`apps/web/src/view3d/ao.ts`): three's GTAO with its Poisson denoise,
+  reach about 0.5 m, in Presentation at High and Ultra and in Realistic at Ultra; never in Design
+  or at Low (so never the software-WebGL default). The scene is drawn to the canvas as without
+  it, then the occlusion is multiplied on top: an EffectComposer was tried first and dropped,
+  because resolving a multisampled HDR target before tone mapping turned the specular glints on
+  the corrugation into bright streaks. The shadow map is not redrawn for GTAO's normal pass;
+  orthographic views get their own pass; off while walls are see-through (it would shade what is
+  seen through a wall). *Ambient occlusion* in the Lighting panel turns it off
+  (`materials.test.ts`, `tests/e2e/realistic.spec.ts`: on/off, a real picture, only darker).
+  Screenshots: `docs/screenshots/renderer/ao/`. Not measured on a GPU.
 
 ## Phase 10 of the directive — rendering modes: [x] Design (flat colours, grid, no environment,
 fast), Realistic (textures, sky, environment, grass ground), Presentation (largest soft shadows,
@@ -149,7 +158,7 @@ no editing handles); switch in the 3D toolbar (`tests/e2e/realistic.spec.ts`).
   without editing handles (`tests/e2e/realistic.spec.ts` checks the PNG's size).
 - [x] Orthographic, section, level isolation, exploded levels, walkthrough and tours (3D
   walkthrough branch).
-- [ ] Ambient occlusion pass. [ ] Keyboard shortcuts for camera views.
+- [x] Ambient occlusion pass (Phase 4). [ ] Keyboard shortcuts for camera views.
 
 ## Phase 8 — Optimisation and validation
 

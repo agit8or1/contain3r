@@ -83,8 +83,8 @@ Keep this current at each milestone. Read it first in a new session.
    textures and skies (3), tone mapping, HDR environment, sun, quality presets (4), room finishes
    and 10 CC0 furniture models (5), site ground (6), Design/Realistic/Presentation, camera
    presets, fit selection and image export (7), detail level by quality and benchmarks (8),
-   door swing animation and opening cargo doors (2), finish schedule in the project report (3).
-   Open (checklist): ambient occlusion, distance LOD,
+   door swing animation and opening cargo doors (2), finish schedule in the project report (3),
+   ambient occlusion (4, 7). Open (checklist): distance LOD,
    models for beds/kitchen/bath, terrain and planting, a GPU benchmark (software WebGL could not
    measure Realistic + High above 50 containers).
    Do not merge into `main` without the owner; deploy to the dev server only after validation.

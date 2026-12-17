@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { AmbientOcclusion } from './ao';
 import { OPENING_DEFS, levelElevationsMm, type Design, type Entity, type Viewpoint } from '@contain3r/model/v4';
 import type { SnapGuide, SupportResult } from '@contain3r/geometry';
 import {
@@ -433,6 +434,7 @@ export class Viewport3D {
       this.envRequest = '';
     }
     this.applyBackground();
+    this.updateAo();
     this.resize(this.size.w, this.size.h, this.size.dpr);
     if (!cfg.gizmos) this.gizmo.visible = false;
     this.requestRender();
@@ -507,6 +509,7 @@ export class Viewport3D {
     this.size = { w, h, dpr };
     this.renderer.setPixelRatio(Math.min(dpr, this.modeCfg.pixelRatioCap));
     this.renderer.setSize(w, h, false);
+    this.ao?.setSize();
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
     if (this.orthoActive) {
@@ -537,7 +540,8 @@ export class Viewport3D {
       this.camera.position.copy(this.ortho.position);
       this.camera.quaternion.copy(this.ortho.quaternion);
     }
-    this.renderer.render(this.scene, this.view);
+    if (this.ao) this.ao.render(this.view);
+    else this.renderer.render(this.scene, this.view);
     this.onRender();
   }
 
@@ -609,9 +613,27 @@ export class Viewport3D {
     this.hiddenSet = hiddenBuckets(v.hidden);
     this.design.setHiddenBuckets(this.hiddenSet);
     this.design.setWallOpacity(v.wallOpacity);
+    this.updateAo();
     if (was.explode !== v.explode) this.applyExplode();
     if (was.projection !== v.projection && this.nav === 'orbit') this.useProjection();
     this.requestRender();
+  }
+  /**
+   * Ambient occlusion on or off (render3d modeConfig). Off while walls are see-through: the pass
+   * would darken what is seen through a wall as if the wall were solid.
+   */
+  private updateAo() {
+    const want = this.modeCfg.ao && this.viewSettings.wallOpacity >= 1;
+    if (want && !this.ao) this.ao = new AmbientOcclusion(this.renderer, this.scene, this.view);
+    else if (!want && this.ao) {
+      this.ao.dispose();
+      this.ao = null;
+    }
+  }
+  private ao: AmbientOcclusion | null = null;
+  /** ambient occlusion is being drawn */
+  get aoActive() {
+    return !!this.ao;
   }
   private applyExplode() {
     this.design.setExplode(this.exploded ? EXPLODE_GAP_MM : 0);
@@ -817,6 +839,7 @@ export class Viewport3D {
     try {
       this.renderer.setPixelRatio(scale);
       this.renderer.setSize(w, h, false);
+      this.ao?.setSize();
       this.renderNow();
       const blob = await new Promise<Blob | null>((res) => this.renderer.domElement.toBlob(res, 'image/png'));
       if (!blob) throw new Error('The browser could not make the image.');
@@ -1456,6 +1479,8 @@ export class Viewport3D {
       this.grid.geometry.dispose();
       (this.grid.material as THREE.Material).dispose();
     }
+    this.ao?.dispose();
+    this.ao = null;
     this.renderer.dispose();
   }
 }

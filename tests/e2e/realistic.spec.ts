@@ -201,3 +201,56 @@ test('doors: cargo doors and room doors swing open and shut from the View panel;
   await expect.poll(async () => (await st()).moving, { timeout: 60_000 }).toBe(false);
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
 });
+
+test('ambient occlusion: Presentation at High draws through the occlusion pass; the setting and see-through walls turn it off', async ({ page }) => {
+  await openDemo(page);
+  const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  const ao = () => page.evaluate(() => (window as any).__contain3r3d.aoActive as boolean);
+  // draw one frame now and measure it in the same task (the drawing buffer is not preserved)
+  const frame = () =>
+    page.evaluate(() => {
+      const vp = (window as any).__contain3r3d;
+      vp.renderNow();
+      const src = vp.renderer.domElement as HTMLCanvasElement;
+      const c = document.createElement('canvas');
+      c.width = 160;
+      c.height = 90;
+      const g = c.getContext('2d')!;
+      g.drawImage(src, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      let sq = 0;
+      const n = d.length / 4;
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!;
+        sum += l;
+        sq += l * l;
+      }
+      const mean = sum / n;
+      return { mean, sd: Math.sqrt(Math.max(0, sq / n - mean * mean)) };
+    });
+  // software WebGL: Auto is Low, where the pass is never used
+  expect(await ao()).toBe(false);
+  await page.click('#btn-lighting');
+  await page.selectOption('#render-quality', 'high');
+  await page.click('#render-mode-realistic');
+  expect(await ao()).toBe(false); // Realistic only at Ultra
+  await page.click('#render-mode-presentation');
+  await expect.poll(ao).toBe(true);
+  const withAo = await frame();
+  // a real picture, not a blank or black target
+  expect(withAo.mean).toBeGreaterThan(20);
+  expect(withAo.sd).toBeGreaterThan(5);
+  // the setting turns it off; occlusion only darkens
+  await page.locator('#render-ao').uncheck();
+  await expect.poll(ao).toBe(false);
+  const without = await frame();
+  expect(withAo.mean).toBeLessThanOrEqual(without.mean + 0.5);
+  await page.locator('#render-ao').check();
+  await expect.poll(ao).toBe(true);
+  // see-through walls: off (it would shade what is seen through a wall)
+  await page.click('#btn-view');
+  await page.locator('#view-wall-opacity').fill('0.5');
+  await expect.poll(ao).toBe(false);
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
+});

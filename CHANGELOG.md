@@ -33,7 +33,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walking); *Open doors* opens every room door. View only: the design does not change.
   **Finish schedule**: the project report lists the finish of every surface (by level, with
   colours and the items it applies to, chosen or default) and the site ground, as a part that
-  can be left out; no prices or quantities.
+  can be left out; no prices or quantities. **Ambient occlusion**: soft shading where surfaces
+  meet (corrugation, steps, under decks) in Presentation at High and Ultra quality and in
+  Realistic at Ultra; *Lighting* → *Ambient occlusion* turns it off.
 - Smaller editor script: zod's unused translated error messages are no longer bundled
   (1,850 KiB, was 2,107 with the realistic renderer).
 - **3D viewing modes** (3D → *View*): show everything, *No roof* or *Dollhouse* (no roof or
