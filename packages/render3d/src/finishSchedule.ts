@@ -17,7 +17,7 @@ import {
   type FinishChoice,
   type FinishSurface,
 } from '@contain3r/model/v4';
-import { finishForBucket } from './materials.js';
+import { finishForBucket, siteDefaultFinish } from './materials.js';
 import type { Bucket } from './parts.js';
 
 export interface FinishScheduleRow {
@@ -41,7 +41,9 @@ export interface FinishScheduleRow {
 function bucketOf(e: Entity, surface: FinishSurface): Bucket | 'gable' {
   if (e.kind === 'wall') return 'wall';
   if (e.kind === 'outdoor') {
-    const k = OUTDOOR_DEFS[e.type].kind;
+    const d = OUTDOOR_DEFS[e.type];
+    const k = d.kind;
+    if (k === 'site') return d.site === 'fence' ? 'fence' : 'paving';
     if (k === 'deck') return 'deck';
     if (k === 'stairs') return 'stair';
     return e.type === 'roofFlat' ? 'roof' : 'gable';
@@ -61,7 +63,7 @@ function bucketOf(e: Entity, surface: FinishSurface): Bucket | 'gable' {
 export function surfaceFinish(e: Entity, surface: FinishSurface): { choice: FinishChoice; chosen: boolean } {
   const own = (e as { finishes?: Partial<Record<FinishSurface, FinishChoice>> }).finishes?.[surface];
   if (own) return { choice: own, chosen: true };
-  return { choice: finishForBucket(bucketOf(e, surface), undefined, e.kind), chosen: false };
+  return { choice: finishForBucket(bucketOf(e, surface), undefined, e.kind, siteDefaultFinish(e)), chosen: false };
 }
 
 /** The name an item goes by in the schedule: its own label, else its type. */

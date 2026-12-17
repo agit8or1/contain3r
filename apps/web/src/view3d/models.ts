@@ -4,10 +4,11 @@
  * the design. Types without a vendored model (beds, kitchen, bath, laundry and other fixtures)
  * get a procedural model built in code (render3d `furnishings.ts`). Missing or broken files fall
  * back to the procedural model when there is one, else the plain box; nothing is fetched elsewhere.
+ * Site items (trees, shrubs, hedges, garden beds, post lights) are always procedural (landscape.ts).
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { normaliseModel, proceduralFurniture, type FurnitureModel } from '@contain3r/render3d';
+import { normaliseModel, proceduralFurniture, proceduralSite, type FurnitureModel } from '@contain3r/render3d';
 import { ASSET_BASE } from './textures';
 
 interface ManifestEntry {
@@ -77,7 +78,7 @@ export class ModelLibrary {
   }
   /** Build the procedural model of a type, if it has one. */
   private useProcedural(type: string, use: (type: string, model: FurnitureModel) => void) {
-    const g = proceduralFurniture(type);
+    const g = proceduralFurniture(type) ?? proceduralSite(type);
     if (!g) return;
     use(type, normaliseModel(g));
     g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());

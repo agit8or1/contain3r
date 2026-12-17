@@ -131,7 +131,9 @@ export function finishSurfacesOf(e: Entity): FinishSurface[] {
     case 'wall':
       return ['interiorWalls'];
     case 'outdoor': {
-      const k = OUTDOOR_DEFS[e.type].kind;
+      const d = OUTDOOR_DEFS[e.type];
+      const k = d.kind;
+      if (k === 'site') return d.site === 'paving' ? ['floor'] : d.site === 'fence' ? ['exterior'] : [];
       return k === 'roof' ? ['roof'] : k === 'deck' || k === 'stairs' ? ['floor'] : [];
     }
     default:

@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { rotateQ } from '@contain3r/geometry';
-import { furnitureDims, type FurnitureEntity } from '@contain3r/model/v4';
+import { furnitureDims, siteItemHeightMm, type FurnitureEntity, type OutdoorEntity } from '@contain3r/model/v4';
 import type { VisualPart } from './detail.js';
 
 export interface ModelPart {
@@ -107,6 +107,18 @@ export function furnitureModelParts(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy
   const f = rotateQ(0, -1, ((e.rot + (turn ? 90 : 0)) % 360) as FurnitureEntity['rot']);
   const rotY = Math.atan2(f.x, f.y);
   return model.parts.map((_, i) => ({ bucket: 'furniture' as const, shape: modelShape(e.type, i), cx: e.cx, cz: e.cy, y0: floorMm, sx: across, sy, sz: deep, rotY, color: 0xffffff }));
+}
+
+/**
+ * Where a site item's model is drawn (trees, shrubs, hedges, beds, post lights): filling its
+ * footprint (width along the item's width), as tall as its drawn height (siteItemHeightMm), on the
+ * ground, turning with the item like furniture. Drawn in the 'site' bucket.
+ */
+export function siteModelParts(e: Pick<OutdoorEntity, 'type' | 'cx' | 'cy' | 'rot' | 'widthMm' | 'depthMm'>, model: FurnitureModel): VisualPart[] {
+  const f = rotateQ(0, -1, e.rot);
+  const rotY = Math.atan2(f.x, f.y);
+  const sy = siteItemHeightMm(e);
+  return model.parts.map((_, i) => ({ bucket: 'site' as const, shape: modelShape(e.type, i), cx: e.cx, cz: e.cy, y0: 0, sx: e.widthMm, sy, sz: e.depthMm, rotY, color: 0xffffff }));
 }
 
 /** Free a model's geometries, materials and textures. */

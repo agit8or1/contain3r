@@ -606,13 +606,22 @@ function PlacedProps({ e, doc }: { e: Extract<Entity, { kind: 'furniture' | 'out
       {e.kind === 'furniture' ? (
         <Select id="prop-type" label="Type" value={e.type} options={Object.entries(FURNITURE_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change furniture')} />
       ) : (
-        <Select id="prop-type" label="Type" value={e.type} options={Object.entries(OUTDOOR_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change type')} />
+        <Select
+          id="prop-type"
+          label="Type"
+          value={e.type}
+          options={Object.entries(OUTDOOR_DEFS)
+            .filter(([, d]) => (d.kind === 'site') === (OUTDOOR_DEFS[e.type].kind === 'site'))
+            .map(([k, d]) => [k, d.label] as [string, string])}
+          onChange={(v) => set({ type: v }, 'Change type')}
+        />
       )}
       <EdgeFields e={e} doc={doc} />
       {e.kind === 'outdoor' && (
         <>
-          <LengthInput id="prop-w" label="Width" mm={e.widthMm} units={u} min={300} max={100000} onCommit={(v) => set({ widthMm: v }, 'Resize')} />
-          <LengthInput id="prop-d" label={OUTDOOR_DEFS[e.type].kind === 'stairs' ? 'Run (depth)' : 'Depth'} mm={e.depthMm} units={u} min={300} max={100000} onCommit={(v) => set({ depthMm: v }, 'Resize')} />
+          <LengthInput id="prop-w" label={OUTDOOR_DEFS[e.type].site === 'fence' || OUTDOOR_DEFS[e.type].site === 'hedge' ? 'Length' : 'Width'} mm={e.widthMm} units={u} min={OUTDOOR_DEFS[e.type].kind === 'site' ? 100 : 300} max={100000} onCommit={(v) => set({ widthMm: v }, 'Resize')} />
+          <LengthInput id="prop-d" label={OUTDOOR_DEFS[e.type].kind === 'stairs' ? 'Run (depth)' : OUTDOOR_DEFS[e.type].site === 'fence' ? 'Thickness' : 'Depth'} mm={e.depthMm} units={u} min={OUTDOOR_DEFS[e.type].kind === 'site' ? 100 : 300} max={100000} onCommit={(v) => set({ depthMm: v }, 'Resize')} />
+          {OUTDOOR_DEFS[e.type].kind === 'site' && <p className="fine">Landscaping is drawn in plan and 3D only: it is not a takeoff quantity, a foundation or a grading plan.</p>}
         </>
       )}
       {e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'stairs' && <StairFields e={e} doc={doc} />}

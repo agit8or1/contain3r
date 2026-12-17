@@ -5,6 +5,7 @@ import {
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
+  SITE_TYPES,
   WALL_DEFS,
   formatFtIn,
   formatLength,
@@ -189,9 +190,18 @@ export function Library() {
       <div className="section">
         <h2>Outdoor and structure</h2>
         <div className="palette list">
-          {(Object.keys(OUTDOOR_DEFS) as OutdoorType[]).map((t) => {
+          {(Object.keys(OUTDOOR_DEFS) as OutdoorType[])
+            .filter((t) => OUTDOOR_DEFS[t].kind !== 'site')
+            .map((t) => {
+              const d = OUTDOOR_DEFS[t];
+              return <PaletteItem key={t} id={`pal-${t}`} make={() => makeOutdoor(t, { levelId: L, cx: 0, cy: 0 })} label={d.label} color={d.color} sub={`${len(d.widthMm)} × ${len(d.depthMm)}, resizable`} />;
+            })}
+        </div>
+        <h2 id="site-catalog">Site and landscaping</h2>
+        <div className="palette list">
+          {SITE_TYPES.map((t) => {
             const d = OUTDOOR_DEFS[t];
-            return <PaletteItem key={t} id={`pal-${t}`} make={() => makeOutdoor(t, { levelId: L, cx: 0, cy: 0 })} label={d.label} color={d.color} sub={`${len(d.widthMm)} × ${len(d.depthMm)}, resizable`} />;
+            return <PaletteItem key={t} id={`pal-${t}`} make={() => makeOutdoor(t, { levelId: L, cx: 0, cy: 0 })} label={d.label} color={d.color} sub={`${len(d.widthMm)} × ${len(d.depthMm)}, drawn only`} />;
           })}
         </div>
       </div>

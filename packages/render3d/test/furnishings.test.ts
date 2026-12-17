@@ -12,6 +12,7 @@ import {
   PROCEDURAL_FURNITURE,
   interiorLightSpots,
   modeConfig,
+  QUALITY_PRESETS,
   normaliseModel,
   normaliseRenderSettings,
   proceduralFurniture,
@@ -138,14 +139,13 @@ describe('interior light fixtures', () => {
     s.setLightFixtures(true);
     const n = interiorLightSpots(d).length;
     expect(s.fixtureCount).toBe(n);
-    expect(s.fixtureLights()).toHaveLength(n);
     // drawing only: entities, their instances and the scene's entity stats do not change
     expect(s.entityInstances('a')).toEqual(inst0);
     expect(s.stats().entities).toBe(stats0.entities);
     // never picked
     const ray = new THREE.Raycaster(new THREE.Vector3(0.6, 10, 0), new THREE.Vector3(0, -1, 0));
-    const lights = s.fixtureLights();
-    ray.set(new THREE.Vector3(lights[0]!.x, lights[0]!.y - 0.02, lights[0]!.z), new THREE.Vector3(0, 1, 0));
+    const sp = interiorLightSpots(d)[0]!;
+    ray.set(new THREE.Vector3(sp.x / 1000, 2.5, sp.y / 1000), new THREE.Vector3(0, 1, 0));
     const hit = s.pick(ray);
     expect(hit === null || typeof hit.id === 'string').toBe(true);
     // a container removed: its fixtures go
@@ -155,29 +155,24 @@ describe('interior light fixtures', () => {
     s.sync(d2, ['d']);
     expect(s.fixtureCount).toBe(interiorLightSpots(d2).length);
     expect(s.fixtureCount).toBeLessThan(n);
-    // ceilings hidden: no lights; shown again
-    s.setHiddenBuckets(new Set(['ceiling']));
-    expect(s.fixtureLights()).toHaveLength(0);
-    s.setHiddenBuckets(new Set());
-    expect(s.fixtureLights().length).toBe(s.fixtureCount);
-    // hidden level: its lights are left out
-    s.setLevelVisible((_id, i) => i === 0);
-    expect(s.fixtureLights().every((l) => l.levelId === d.levels[0]!.id)).toBe(true);
     s.setLightFixtures(false);
     expect(s.fixtureCount).toBe(0);
     s.dispose();
   });
 
-  it('settings: on by default, off by choice; point lights by quality, none in Design or at Low', () => {
+  it('settings: on by default, off by choice; fixtures in textured modes; no interior point lights at any quality', () => {
     expect(normaliseRenderSettings({}).interiorLights).toBe(true);
     expect(normaliseRenderSettings({ interiorLights: false }).interiorLights).toBe(false);
     expect(normaliseRenderSettings({ interiorLights: 'yes' }).interiorLights).toBe(true);
     const r = { mode: 'realistic' as const, shadows: true };
-    expect(modeConfig({ ...r, interiorLights: true }, 'low')).toMatchObject({ fixtures: false, pointLights: 0 });
-    expect(modeConfig({ ...r, interiorLights: true }, 'medium')).toMatchObject({ fixtures: true, pointLights: 4 });
-    expect(modeConfig({ ...r, interiorLights: true }, 'high').pointLights).toBe(8);
-    expect(modeConfig({ ...r, interiorLights: false }, 'high')).toMatchObject({ fixtures: true, pointLights: 0 });
-    expect(modeConfig({ mode: 'design', shadows: true, interiorLights: true }, 'ultra')).toMatchObject({ fixtures: false, pointLights: 0 });
-    expect(modeConfig({ mode: 'presentation', shadows: true, interiorLights: true }, 'low')).toMatchObject({ fixtures: true, pointLights: 4 });
+    expect(modeConfig(r, 'low').fixtures).toBe(false);
+    expect(modeConfig(r, 'medium').fixtures).toBe(true);
+    expect(modeConfig({ mode: 'design', shadows: true }, 'ultra').fixtures).toBe(false);
+    expect(modeConfig({ mode: 'presentation', shadows: true }, 'low').fixtures).toBe(true);
+    // unshadowed point lights shone through walls and tinted the neighbouring rooms: removed
+    for (const q of ['low', 'medium', 'high', 'ultra'] as const) {
+      expect('pointLights' in modeConfig(r, q)).toBe(false);
+      expect('pointLights' in QUALITY_PRESETS[q]).toBe(false);
+    }
   });
 });

@@ -15,6 +15,19 @@ const V4_OUTDOOR = {
   framedFloor: { label: 'Framed Room Floor (outside containers)', widthFt: 12, lengthFt: 12, heightFt: 0.5, color: '#64748b', kind: 'deck', unit: 'sf' },
   /** A straight interior flight to the level above: the 3D view cuts the floor above it. */
   stairsInterior: { label: 'Interior Stairs', widthFt: 3, lengthFt: 12, heightFt: 8, color: '#a8a29e', kind: 'stairs', unit: 'ea' },
+  // Site and landscaping (realistic-renderer directive §8): drawn in plan and 3D, never a quantity.
+  // A tree's or shrub's footprint is its canopy; a fence's width is its length.
+  treeShade: { label: 'Shade tree', widthFt: 20, lengthFt: 20, heightFt: 26, color: '#4d7c0f', kind: 'site', unit: 'ea', site: 'tree' },
+  treeConifer: { label: 'Conifer', widthFt: 10, lengthFt: 10, heightFt: 22, color: '#166534', kind: 'site', unit: 'ea', site: 'tree' },
+  treePalm: { label: 'Palm', widthFt: 12, lengthFt: 12, heightFt: 20, color: '#65a30d', kind: 'site', unit: 'ea', site: 'tree' },
+  shrub: { label: 'Shrub', widthFt: 4, lengthFt: 4, heightFt: 3.5, color: '#3f6212', kind: 'site', unit: 'ea', site: 'shrub' },
+  hedge: { label: 'Hedge', widthFt: 12, lengthFt: 2.5, heightFt: 4, color: '#365314', kind: 'site', unit: 'ea', site: 'hedge' },
+  gardenBed: { label: 'Garden bed', widthFt: 10, lengthFt: 4, heightFt: 1.5, color: '#78350f', kind: 'site', unit: 'ea', site: 'bed' },
+  fencePrivacy: { label: 'Privacy fence', widthFt: 16, lengthFt: 0.5, heightFt: 6, color: '#a16207', kind: 'site', unit: 'ea', site: 'fence' },
+  fencePicket: { label: 'Picket fence', widthFt: 16, lengthFt: 0.5, heightFt: 3.5, color: '#f5f5f4', kind: 'site', unit: 'ea', site: 'fence' },
+  driveway: { label: 'Driveway', widthFt: 12, lengthFt: 30, heightFt: 0.1, color: '#57534e', kind: 'site', unit: 'ea', site: 'paving' },
+  walkway: { label: 'Walkway', widthFt: 3.5, lengthFt: 16, heightFt: 0.1, color: '#a8a29e', kind: 'site', unit: 'ea', site: 'paving' },
+  postLight: { label: 'Post light', widthFt: 1, lengthFt: 1, heightFt: 7, color: '#1f2937', kind: 'site', unit: 'ea', site: 'light' },
 } as const;
 export type OutdoorType = keyof typeof OUTDOOR | keyof typeof V4_OUTDOOR;
 
@@ -41,9 +54,13 @@ export interface FurnitureDef {
   heightMm: number;
   color: string;
 }
+/** What a site item is drawn as (kind 'site'). */
+export type SiteShape = 'tree' | 'shrub' | 'hedge' | 'bed' | 'fence' | 'paving' | 'light';
 export interface OutdoorDef {
   label: string;
-  kind: 'deck' | 'stairs' | 'roof';
+  /** 'site': landscaping and site works drawn only, never a takeoff quantity */
+  kind: 'deck' | 'stairs' | 'roof' | 'site';
+  site?: SiteShape;
   unit: 'sf' | 'ea';
   widthMm: number;
   depthMm: number;
@@ -86,7 +103,24 @@ export const OUTDOOR_DEFS: Record<OutdoorType, OutdoorDef> = map({ ...OUTDOOR, .
   depthMm: r(o.lengthFt),
   heightMm: r(o.heightFt),
   color: o.color,
+  ...('site' in o ? { site: o.site } : {}),
 }));
+
+/** Site and landscaping types (drawn only; never a takeoff quantity). */
+export const SITE_TYPES = (Object.keys(OUTDOOR_DEFS) as OutdoorType[]).filter((t) => OUTDOOR_DEFS[t].kind === 'site');
+export const isSiteItem = (e: { kind: string; type?: string }): boolean => e.kind === 'outdoor' && OUTDOOR_DEFS[e.type as OutdoorType]?.kind === 'site';
+
+/**
+ * Drawn height of a site item: trees and shrubs grow with their canopy (the mean of width and
+ * depth against the catalog's, within 0.4–3×); fences, hedges, beds, paving and lights keep the
+ * catalog height. A drawing value, not a specification.
+ */
+export function siteItemHeightMm(e: { type: OutdoorType; widthMm: number; depthMm: number }): number {
+  const d = OUTDOOR_DEFS[e.type];
+  if (d.site !== 'tree' && d.site !== 'shrub') return d.heightMm;
+  const k = (e.widthMm + e.depthMm) / Math.max(1, d.widthMm + d.depthMm);
+  return Math.round(d.heightMm * Math.min(3, Math.max(0.4, k)));
+}
 
 export const FURNITURE_CATEGORIES = [...new Set(Object.values(FURNITURE_DEFS).map((f) => f.category))];
 

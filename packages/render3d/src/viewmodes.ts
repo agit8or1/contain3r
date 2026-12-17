@@ -6,7 +6,7 @@
 import type { Bucket } from './parts.js';
 import type { Collider, CollisionWorld } from './walk.js';
 
-export type ViewCategory = 'roofs' | 'ceilings' | 'walls' | 'floors' | 'openings' | 'furniture' | 'stairs';
+export type ViewCategory = 'roofs' | 'ceilings' | 'walls' | 'floors' | 'openings' | 'furniture' | 'stairs' | 'site';
 
 /** Categories in toolbar order, with the scene buckets each one shows or hides. */
 export const VIEW_CATEGORIES: readonly { id: ViewCategory; label: string; buckets: readonly (Bucket | 'gable')[] }[] = [
@@ -17,6 +17,7 @@ export const VIEW_CATEGORIES: readonly { id: ViewCategory; label: string; bucket
   { id: 'openings', label: 'Doors and windows', buckets: ['door', 'window', 'trim'] },
   { id: 'furniture', label: 'Furniture', buckets: ['furniture'] },
   { id: 'stairs', label: 'Stairs', buckets: ['stair'] },
+  { id: 'site', label: 'Landscaping', buckets: ['site', 'paving', 'fence'] },
 ];
 const CATEGORY_IDS = new Set<string>(VIEW_CATEGORIES.map((c) => c.id));
 
@@ -111,7 +112,7 @@ export interface MinimapShape {
 }
 
 const kindOf = (b: Bucket): MinimapKind | null =>
-  b === 'floor' || b === 'deck' ? 'floor' : b === 'door' ? 'door' : b === 'window' ? 'window' : b === 'furniture' ? 'furniture' : b === 'stair' ? 'stair' : b === 'container' || b === 'lining' || b === 'wall' || b === 'frame' ? 'wall' : null;
+  b === 'floor' || b === 'deck' || b === 'paving' ? 'floor' : b === 'door' ? 'door' : b === 'window' ? 'window' : b === 'furniture' || b === 'site' || b === 'fence' ? 'furniture' : b === 'stair' ? 'stair' : b === 'container' || b === 'lining' || b === 'wall' || b === 'frame' ? 'wall' : null;
 
 function corners(c: Collider): [number, number][] {
   const out: [number, number][] = [];

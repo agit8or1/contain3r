@@ -76,6 +76,7 @@ import {
   doorFace,
   hasCargoDoors,
   partsContext,
+  hasSiteModel,
 } from '@contain3r/render3d';
 import { containerRect } from '@contain3r/geometry';
 import { TextureLibrary } from './textures';
@@ -116,9 +117,6 @@ export interface SectionState {
 export const WALK_SPEED = 2.5;
 /** Vertical field of view while orbiting (walk and fly use the walk setting). */
 export const ORBIT_FOV_DEG = 45;
-
-/** Point-light intensity of a lit ceiling fixture (candela; three's physical light units). */
-const BULB_INTENSITY = 1.5;
 
 export class Viewport3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -433,10 +431,9 @@ export class Viewport3D {
     this.applyGround();
     if (this.grid) this.grid.visible = !cfg.textures;
     this.requestModels();
-    // ceiling fixtures (textured modes) and point lights at the nearest ones
+    // ceiling fixtures (textured modes): they glow but cast no light (no interior point lights)
     this.design.setLightFixtures(cfg.fixtures);
     this.design.setFixtureGlow(rs.interiorLights ? 1 : 0);
-    this.setBulbCount(cfg.pointLights);
     if (cfg.environmentMap) this.loadEnvironment(environmentFor(rs));
     else {
       this.scene.environment = null;
@@ -454,7 +451,7 @@ export class Viewport3D {
     const types = new Set<string>();
     for (const id in this.doc.entities) {
       const e = this.doc.entities[id]!;
-      if (e.kind === 'furniture') types.add(e.type);
+      if (e.kind === 'furniture' || (e.kind === 'outdoor' && hasSiteModel(e.type))) types.add(e.type);
     }
     void this.models.request(types, (type, model) => {
       this.design.setFurnitureModel(type, model);
@@ -553,49 +550,12 @@ export class Viewport3D {
     }
     return this.design.updateLod(this.camera.position);
   }
-  /* ------------------------------------------------------------ interior lights (§8) */
-
-  /** point lights moved to the ceiling fixtures nearest the eye before each frame */
-  private bulbs: THREE.PointLight[] = [];
-  private setBulbCount(n: number) {
-    while (this.bulbs.length > n) {
-      const l = this.bulbs.pop()!;
-      this.scene.remove(l);
-      l.dispose();
-    }
-    while (this.bulbs.length < n) {
-      // a warm-white ceiling light: about 800 lm, reaching a few metres (no shadows)
-      const l = new THREE.PointLight(0xffd7a8, 0, 6.5, 2);
-      l.castShadow = false;
-      l.name = 'interior-light';
-      this.scene.add(l);
-      this.bulbs.push(l);
-    }
-  }
-  private placeBulbs() {
-    if (!this.bulbs.length) return;
-    const spots = this.design.fixtureLights();
-    const eye = this.orthoActive ? this.ortho.position : this.camera.position;
-    const d2 = (p: { x: number; y: number; z: number }) => (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2;
-    spots.sort((a, b) => d2(a) - d2(b));
-    this.bulbs.forEach((l, i) => {
-      const sp = spots[i];
-      // full strength within 6 m of the eye, fading out by 10 m: the lights cast no shadows, so a
-      // far one would also light the ground outside its container
-      const fade = sp ? Math.min(1, Math.max(0, (10 - Math.sqrt(d2(sp))) / 4)) : 0;
-      if (sp && fade > 0) {
-        l.position.set(sp.x, sp.y, sp.z);
-        l.intensity = BULB_INTENSITY * fade;
-      } else l.intensity = 0;
-    });
-  }
-  /** Ceiling fixtures and point lights (tests). */
+  /** Ceiling fixtures drawn (tests). The fixtures only glow: there are no interior point lights. */
   lightInfo() {
-    return { fixtures: this.design.fixtureCount, bulbs: this.bulbs.length, lit: this.bulbs.filter((l) => l.intensity > 0).length };
+    return { fixtures: this.design.fixtureCount };
   }
 
   renderNow() {
-    this.placeBulbs();
     this.scaleGizmo();
     if (this.orthoActive) {
       // keep the perspective camera where the view is (callers read camera.position)
@@ -747,11 +707,15 @@ export class Viewport3D {
   }
 
   private updateBounds() {
+    // the ground, grid and sun's shadow cover the whole site; framing and camera presets use the
+    // building alone (a fenced garden would otherwise push the camera out past the detail distance)
     const b = this.design.boundsM();
     const empty = b.isEmpty();
     if (empty) b.set(new THREE.Vector3(-6, 0, -6), new THREE.Vector3(6, 3, 6));
-    const key = [b.min.x, b.min.z, b.max.x, b.max.y, b.max.z].map((v) => v.toFixed(1)).join(',');
-    this.bounds = b;
+    const building = this.design.boundsM({ building: true });
+    const frame = building.isEmpty() ? b.clone() : building;
+    const key = [b.min.x, b.min.z, b.max.x, b.max.y, b.max.z, frame.min.x, frame.max.x].map((v) => v.toFixed(1)).join(',');
+    this.bounds = frame;
     if (key === this.boundsKey && this.fitted) return;
     this.boundsKey = key;
     const size = Math.max(b.max.x - b.min.x, b.max.z - b.min.z, 12);

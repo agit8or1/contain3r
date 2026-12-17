@@ -5,11 +5,26 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
 ### Fixed
+- **3D walkthrough: rooms next to the one you stood in looked red** (owner report 2026-12-17).
+  The interior point lights were warm and cast no shadows, so the lights in neighbouring rooms
+  shone through the walls and tinted them. The point lights are removed: ceiling fixtures are
+  still drawn and their diffusers still glow (*Interior lights* in the Lighting panel), but they
+  no longer light the rooms. Also makes Medium and higher quality cheaper to draw.
 - Realistic 3D: two of each container's four walls showed the inside lining instead of the
   corrugated steel from outside (the steel sheet faced inwards on the north- and west-facing
   walls in plan).
 
 ### Added
+- **Site and landscaping** (realistic-renderer directive §8): a *Site and landscaping* group in
+  the Outdoor library with shade tree, conifer, palm, shrub, hedge, garden bed, privacy and
+  picket fences, driveway, walkway and post light. Plan symbols (canopies, fence posts, paving,
+  light) in the editor and the construction drawings; in 3D fences are posts, rails and boards
+  or pickets at any length, driveways and walkways take a ground finish (asphalt and paving
+  stones by default, chosen in the inspector), and in Realistic and Presentation trees, shrubs,
+  hedges, beds and post lights are detailed models built in code. *Landscaping* in the View
+  panel hides them. The demonstration home has a landscaped site. Drawing only: never a
+  takeoff quantity, a foundation, an elevation or a grading plan; the finish schedule lists
+  paving and fence finishes. Sloped terrain is not supported: the ground stays flat.
 - **28 sample designs** (owner request 2026-12-17, 17 new): tiny home, backyard ADU, L- and
   U-shaped homes, guest house around a deck, side-by-side and stacked duplexes, four-bedroom
   ranch, live-work with the shop below, two-storey homes with roof terrace, sleeping loft,
@@ -21,9 +36,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   island, sink, dishwasher, dining tables, toilet, shower, bath, vanity with mirror, office chair,
   filing cabinet, washer, dryer, water heater and outdoor HVAC unit are drawn as detailed models
   (built in code, nothing downloaded) instead of coloured boxes; items in the samples face into
-  the room. **Interior lights**: ceiling fixtures in every container, lighting the rooms near the
-  view from Medium quality up; *Interior lights* in the Lighting panel turns them off. Drawing
-  only: quantities and the electrical plan do not change.
+  the room. **Interior lights**: ceiling fixtures in every container that glow (see Fixed:
+  they no longer cast light); *Interior lights* in the Lighting panel turns the glow off.
+  Drawing only: quantities and the electrical plan do not change.
 - **Sample designs are easier to find** (owner request 2026-12-17): a **Samples** button in the
   top bar opens the list, and an empty plan shows a *Start from a sample* card with Garden
   studio, Two-bedroom home, Demonstration home and *All samples…*. The card closes once

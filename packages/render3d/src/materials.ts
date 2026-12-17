@@ -122,6 +122,8 @@ export const BUCKET_SURFACE: Readonly<Partial<Record<Bucket, FinishSurface>>> = 
   floor: 'floor',
   deck: 'floor',
   stair: 'floor',
+  paving: 'floor',
+  fence: 'exterior',
   ceiling: 'ceiling',
   trim: 'trim',
 };
@@ -139,16 +141,31 @@ export const DEFAULT_BUCKET_FINISH: Readonly<Record<Bucket | 'gable', FinishId>>
   furniture: 'plastic',
   deck: 'timber-cladding',
   stair: 'concrete',
+  site: 'plastic',
+  paving: 'concrete',
+  fence: 'timber-cladding',
   gable: 'roof-corrugated',
 };
 
 /** The finish a part is drawn with: the entity's choice for the bucket's surface, else the default. */
-export function finishForBucket(bucket: Bucket | 'gable', finishes: Partial<Record<FinishSurface, FinishChoice>> | undefined, entityKind: string): FinishChoice {
+export function finishForBucket(bucket: Bucket | 'gable', finishes: Partial<Record<FinishSurface, FinishChoice>> | undefined, entityKind: string, fallback?: FinishId): FinishChoice {
   // outdoor roofs (flat and pitched) choose under 'roof'; the frame keeps the default steel
   const surface: FinishSurface | undefined = bucket === 'gable' || (bucket === 'roof' && entityKind === 'outdoor') ? 'roof' : bucket === 'frame' ? undefined : BUCKET_SURFACE[bucket];
   const chosen = surface ? finishes?.[surface] : undefined;
-  return chosen ?? { id: DEFAULT_BUCKET_FINISH[bucket] };
+  return chosen ?? { id: fallback ?? DEFAULT_BUCKET_FINISH[bucket] };
 }
+
+/**
+ * The default finish of a site item that has one, when it differs from its bucket's: driveways
+ * are asphalt, walkways paving stones, picket fences painted (vinyl) boards.
+ */
+export const SITE_DEFAULT_FINISH: Readonly<Partial<Record<string, FinishId>>> = {
+  driveway: 'asphalt',
+  walkway: 'paving',
+  fencePrivacy: 'timber-cladding',
+  fencePicket: 'vinyl-siding',
+};
+export const siteDefaultFinish = (e: { kind: string; type?: string }): FinishId | undefined => (e.kind === 'outdoor' && e.type ? SITE_DEFAULT_FINISH[e.type] : undefined);
 
 /**
  * The instance colour of a part with a finish: paintable finishes use the chosen colour (else the

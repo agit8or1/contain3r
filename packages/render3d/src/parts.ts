@@ -11,6 +11,7 @@
  * - furniture sits FURNITURE_LIFT_MM above the container's external base to read as "on the floor";
  * - interior walls run from WALL_BASE_MM to WALL_TOP_GAP_MM below the level height.
  */
+import { siteParts } from './site.js';
 import {
   CONTAINER_SPECS,
   FURNITURE_DEFS,
@@ -29,8 +30,8 @@ import {
 import { containerRect, entityRect, interiorRect, openingHost, openingPlacement, sharedFace, type OpeningPlacement, type Rect } from '@contain3r/geometry';
 import { LINING_MM, containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
-export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair';
-export const BUCKETS: readonly Bucket[] = ['container', 'frame', 'lining', 'floor', 'ceiling', 'trim', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair'];
+export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair' | 'site' | 'paving' | 'fence';
+export const BUCKETS: readonly Bucket[] = ['container', 'frame', 'lining', 'floor', 'ceiling', 'trim', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair', 'site', 'paving', 'fence'];
 
 export interface Part {
   bucket: Bucket;
@@ -463,6 +464,7 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
     }
     case 'outdoor': {
       const def = OUTDOOR_DEFS[e.type];
+      if (def.kind === 'site') return siteParts(e);
       const r = entityRect(doc, e)!;
       const w = r.maxX - r.minX;
       const dpt = r.maxY - r.minY;

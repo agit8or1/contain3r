@@ -60,8 +60,6 @@ test('modes, lighting and vendored assets: textures and the sky load from the ap
   // software WebGL: Auto picks Low (no textures); High turns them on
   expect((await vpState(page)).quality).toBe('low');
   await page.click('#btn-lighting');
-  // interior point lights have their own test and slow software WebGL a lot at High
-  await page.locator('#render-interior-lights').uncheck();
   await page.selectOption('#render-quality', 'high');
   await expect.poll(async () => (await vpState(page)).env, { timeout: 90_000 }).toBe(true);
   await expect.poll(async () => {
@@ -127,7 +125,8 @@ test('finishes: chosen in the inspector, drawn at once, saved in the design, und
   // undo three times: back to the default finishes and plain meshes
   for (let i = 0; i < 3; i++) await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
   expect(await page.evaluate((i) => (window as any).__contain3r.editor.store.doc.entities[i].finishes, id)).toBeUndefined();
-  await expect.poll(async () => (await meshKeys(page)).some((k) => k.includes('@'))).toBe(false);
+  // (site items keep their own defaults: asphalt driveway, paving-stone walkway, vinyl pickets)
+  await expect.poll(async () => (await meshKeys(page)).some((k) => k.includes('@') && !/^(paving|fence)/.test(k))).toBe(false);
 });
 
 test('cameras: preset views animate and frame the design, fit selection, high-resolution image without handles', async ({ page }) => {
@@ -236,8 +235,6 @@ test('ambient occlusion: Presentation at High draws through the occlusion pass; 
   // software WebGL: Auto is Low, where the pass is never used
   expect(await ao()).toBe(false);
   await page.click('#btn-lighting');
-  // interior point lights are not under test here and slow software WebGL a lot at High
-  await page.locator('#render-interior-lights').uncheck();
   await page.selectOption('#render-quality', 'high');
   await page.click('#render-mode-realistic');
   expect(await ao()).toBe(false); // Realistic only at Ultra
@@ -287,12 +284,12 @@ test('distance level of detail: far containers turn to boxes as the camera leave
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
 });
 
-test('furnishings and interior lights: procedural models for beds, kitchen and bath; ceiling fixtures lit near the eye; off by setting; view only', async ({ page }) => {
+test('furnishings and light fixtures: procedural models for beds, kitchen and bath; ceiling fixtures that glow but cast no light; view only', async ({ page }) => {
   await openDemo(page);
   const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
   const info = () => page.evaluate(() => (window as any).__contain3r3d.lightInfo());
-  // Low (software WebGL default): no textures, so no models, no fixtures, no point lights
-  expect(await info()).toEqual({ fixtures: 0, bulbs: 0, lit: 0 });
+  // Low (software WebGL default): no textures, so no models and no fixtures
+  expect(await info()).toEqual({ fixtures: 0 });
   await page.click('#btn-lighting');
   await page.selectOption('#render-quality', 'high');
   // procedural models (built in code, nothing fetched) for the types without a vendored model
@@ -301,34 +298,60 @@ test('furnishings and interior lights: procedural models for beds, kitchen and b
   for (const t of ['bedQueen', 'fridge', 'stove', 'toilet', 'bathtub', 'vanity']) expect(types).toContain(t);
   const keys = await meshKeys(page);
   expect(keys.some((k) => k.startsWith('furniture|model:toilet:'))).toBe(true);
-  // ceiling fixtures in every container; 8 point lights at High, lit near the eye
+  // ceiling fixtures in every container; no interior point lights (unshadowed, they lit the
+  // neighbouring rooms through the walls)
   const i1 = await info();
   expect(i1.fixtures).toBeGreaterThan(10);
-  expect(i1.bulbs).toBe(8);
-  await page.evaluate(() => {
-    const vp = (window as any).__contain3r3d;
-    vp.camera.position.set(-3, 1.6, 0.3);
-    vp.controls.target.set(0, 1.2, 0);
-    vp.controls.update();
-    vp.renderNow();
-  });
-  expect((await info()).lit).toBe(8);
-  // far away: the lights fade out (no glow on the ground outside)
-  await page.evaluate(() => {
-    const vp = (window as any).__contain3r3d;
-    vp.camera.position.set(80, 60, 80);
-    vp.controls.update();
-    vp.renderNow();
-  });
-  expect((await info()).lit).toBe(0);
-  // the setting turns the point lights off; the fixtures stay drawn
+  expect(await page.evaluate(() => {
+    let n = 0;
+    (window as any).__contain3r3d.scene.traverse((o: any) => (n += o.isPointLight ? 1 : 0));
+    return n;
+  })).toBe(0);
+  // the setting dims the fixtures' glow; they stay drawn
   await page.uncheck('#render-interior-lights');
-  await expect.poll(async () => (await info()).bulbs).toBe(0);
-  expect((await info()).fixtures).toBe(i1.fixtures);
+  await expect.poll(async () => (await info()).fixtures).toBe(i1.fixtures);
   await page.check('#render-interior-lights');
-  await expect.poll(async () => (await info()).bulbs).toBe(8);
   // Design mode: boxes, no fixtures
   await page.click('#render-mode-design');
   await expect.poll(async () => (await info()).fixtures).toBe(0);
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
+});
+
+test('site and landscaping: placed from the library, drawn in plan and 3D (models in Realistic), never a quantity', async ({ page }) => {
+  test.setTimeout(300_000);
+  await openDemo(page);
+  const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  const lines = () => page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.derived.takeoff.lines));
+  const lines0 = await lines();
+  // the demonstration home has landscaping: paving and fences drawn from parts even at Low
+  const keys0 = await meshKeys(page);
+  expect(keys0.some((k) => k.startsWith('paving'))).toBe(true);
+  expect(keys0.some((k) => k.startsWith('fence'))).toBe(true);
+  expect(keys0.some((k) => k === 'site')).toBe(true);
+  // Realistic at High: trees, shrubs, beds and post lights get their models (built in code)
+  await page.click('#btn-lighting');
+  await page.selectOption('#render-quality', 'high');
+  await expect.poll(async () => (await meshKeys(page)).some((k) => k.startsWith('site|model:treeShade:')), { timeout: 120_000 }).toBe(true);
+  const types: string[] = await page.evaluate(() => (window as any).__contain3r3d.design.modelTypes);
+  for (const t of ['treeShade', 'treePalm', 'treeConifer', 'shrub', 'hedge', 'gardenBed', 'postLight']) expect(types).toContain(t);
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
+  // placed from the library onto the plan: the inspector says it is drawn only; no takeoff line
+  await page.click('#view-2d');
+  await page.click('#tab-outdoor');
+  await expect(page.locator('#site-catalog')).toBeVisible();
+  const ids0: string[] = await page.evaluate(() => Object.keys((window as any).__contain3r.editor.store.doc.entities));
+  const pb = (await page.locator('#plan').boundingBox())!;
+  await page.locator('#pal-treePalm').scrollIntoViewIfNeeded();
+  const b = (await page.locator('#pal-treePalm').boundingBox())!;
+  await page.mouse.move(b.x + 20, b.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(pb.x + 120, pb.y + pb.height - 160, { steps: 5 });
+  await page.mouse.move(pb.x + 100, pb.y + pb.height - 140, { steps: 5 });
+  await page.mouse.up();
+  const id = await page.evaluate((before) => Object.keys((window as any).__contain3r.editor.store.doc.entities).find((k) => !before.includes(k)), ids0) as string;
+  expect(await page.evaluate((i) => (window as any).__contain3r.editor.store.doc.entities[i].type, id)).toBe('treePalm');
+  await page.evaluate((i) => (window as any).__contain3r.editor.store.setSelection([i]), id);
+  await expect(page.locator('#prop-type option')).toHaveCount(11);
+  await expect(page.getByText('not a takeoff quantity')).toBeVisible();
+  expect(await lines()).toBe(lines0);
 });

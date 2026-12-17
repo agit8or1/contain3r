@@ -33,7 +33,7 @@ export interface RenderSettings {
   ambientOcclusion: boolean;
   /** 'auto' follows the time of day */
   environment: EnvironmentId | 'auto';
-  /** ceiling light fixtures lit (Realistic and Presentation; point lights from Medium quality) */
+  /** ceiling light fixtures glow (Realistic and Presentation); drawing only, they cast no light */
   interiorLights: boolean;
 }
 
@@ -105,17 +105,12 @@ export interface QualityPreset {
    * 90 m in a 1600 px wide view with a 50° field of view.
    */
   lodDistanceM: number;
-  /**
-   * Point lights at the ceiling fixtures nearest the eye (no shadows). Each light adds to every
-   * lit pixel's shader cost, so Low has none (the fixtures still glow).
-   */
-  pointLights: number;
 }
 export const QUALITY_PRESETS: Readonly<Record<Quality, QualityPreset>> = {
-  low: { shadowMapSize: 1024, softShadows: false, pixelRatioCap: 1, anisotropy: 1, textures: false, ao: false, detailLimit: 60, lodDistanceM: 40, pointLights: 0 },
-  medium: { shadowMapSize: 2048, softShadows: false, pixelRatioCap: 1.5, anisotropy: 4, textures: true, ao: false, detailLimit: 150, lodDistanceM: 60, pointLights: 4 },
-  high: { shadowMapSize: 2048, softShadows: true, pixelRatioCap: 2, anisotropy: 8, textures: true, ao: true, detailLimit: 250, lodDistanceM: 90, pointLights: 8 },
-  ultra: { shadowMapSize: 4096, softShadows: true, pixelRatioCap: 2, anisotropy: 16, textures: true, ao: true, detailLimit: 600, lodDistanceM: 150, pointLights: 12 },
+  low: { shadowMapSize: 1024, softShadows: false, pixelRatioCap: 1, anisotropy: 1, textures: false, ao: false, detailLimit: 60, lodDistanceM: 40 },
+  medium: { shadowMapSize: 2048, softShadows: false, pixelRatioCap: 1.5, anisotropy: 4, textures: true, ao: false, detailLimit: 150, lodDistanceM: 60 },
+  high: { shadowMapSize: 2048, softShadows: true, pixelRatioCap: 2, anisotropy: 8, textures: true, ao: true, detailLimit: 250, lodDistanceM: 90 },
+  ultra: { shadowMapSize: 4096, softShadows: true, pixelRatioCap: 2, anisotropy: 16, textures: true, ao: true, detailLimit: 600, lodDistanceM: 150 },
 };
 
 /** What the GPU looks like (from WebGL; tests pass their own). */
@@ -156,13 +151,11 @@ export interface ModeConfig {
   lodDistanceM: number;
   /** ceiling fixtures drawn (textured modes) */
   fixtures: boolean;
-  /** point lights at the nearest fixtures (see QualityPreset.pointLights; 0 when the lights are off) */
-  pointLights: number;
 }
-export function modeConfig(s: Pick<RenderSettings, 'mode' | 'shadows'> & { ambientOcclusion?: boolean; interiorLights?: boolean }, q: Quality): ModeConfig {
+export function modeConfig(s: Pick<RenderSettings, 'mode' | 'shadows'> & { ambientOcclusion?: boolean }, q: Quality): ModeConfig {
   const p = QUALITY_PRESETS[q];
   if (s.mode === 'design')
-    return { textures: false, environmentMap: false, skyBackground: false, shadows: s.shadows && (q === 'high' || q === 'ultra'), shadowMapSize: 1024, softShadows: false, ao: false, gizmos: true, pixelRatioCap: Math.min(1.5, p.pixelRatioCap), anisotropy: 1, detailLimit: p.detailLimit, lodDistanceM: p.lodDistanceM, fixtures: false, pointLights: 0 };
+    return { textures: false, environmentMap: false, skyBackground: false, shadows: s.shadows && (q === 'high' || q === 'ultra'), shadowMapSize: 1024, softShadows: false, ao: false, gizmos: true, pixelRatioCap: Math.min(1.5, p.pixelRatioCap), anisotropy: 1, detailLimit: p.detailLimit, lodDistanceM: p.lodDistanceM, fixtures: false };
   const pres = s.mode === 'presentation';
   return {
     textures: p.textures || pres,
@@ -181,7 +174,6 @@ export function modeConfig(s: Pick<RenderSettings, 'mode' | 'shadows'> & { ambie
     detailLimit: p.detailLimit,
     lodDistanceM: pres ? p.lodDistanceM * 1.5 : p.lodDistanceM,
     fixtures: p.textures || pres,
-    pointLights: s.interiorLights === false ? 0 : pres ? Math.max(4, p.pointLights) : p.pointLights,
   };
 }
 

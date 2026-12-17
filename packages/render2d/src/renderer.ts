@@ -432,6 +432,7 @@ export class PlanRenderer {
     const def = OUTDOOR_DEFS[o.type];
     const r = boxRect(o.cx, o.cy, o.widthMm, o.depthMm, o.rot);
     const t = this.theme;
+    if (def.kind === 'site') return this.drawSite(ctx, s, o, r);
     ctx.beginPath();
     this.rectPath(ctx, r);
     ctx.fillStyle = def.kind === 'deck' ? t.deck : def.kind === 'stairs' ? t.stairs : t.roof;
@@ -476,6 +477,129 @@ export class PlanRenderer {
       ctx.textBaseline = 'middle';
       ctx.fillText(def.kind === 'roof' ? `${def.label} (overhead)` : def.label, p.x, p.y, w - 6);
     }
+  }
+
+  /**
+   * Site and landscaping symbols: a canopy circle with its trunk for trees (spokes for palms and
+   * conifers), a soft mass for shrubs and hedges, posts along a fence, a toned slab for paving,
+   * a ringed point for a post light. Drawing only.
+   */
+  private drawSite(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OutdoorEntity, r: Rect) {
+    const def = OUTDOOR_DEFS[o.type];
+    const t = this.theme;
+    const k = this.view.scale;
+    const a = toScreen(this.view, r.minX, r.minY);
+    const w = (r.maxX - r.minX) * k;
+    const h = (r.maxY - r.minY) * k;
+    const c = { x: a.x + w / 2, y: a.y + h / 2 };
+    const sel = s.selection.has(o.id);
+    const hov = s.hover === o.id;
+    const line = sel ? t.selection : hov ? t.hover : def.color;
+    const alpha = (hex: string, al: number) => {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${al})`;
+    };
+    ctx.save();
+    ctx.lineWidth = sel ? 3 : 1.2;
+    ctx.strokeStyle = line;
+    switch (def.site) {
+      case 'tree':
+      case 'shrub': {
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, w / 2, h / 2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = alpha(def.color, def.site === 'tree' ? 0.22 : 0.38);
+        ctx.fill();
+        ctx.stroke();
+        if (def.site === 'tree') {
+          ctx.beginPath();
+          if (o.type === 'treeShade') ctx.ellipse(c.x, c.y, Math.max(2, w * 0.04), Math.max(2, h * 0.04), 0, 0, Math.PI * 2);
+          else {
+            // palm fronds and conifer branches: spokes from the trunk
+            const n = o.type === 'treePalm' ? 9 : 12;
+            for (let i = 0; i < n; i++) {
+              const an = (i / n) * Math.PI * 2;
+              ctx.moveTo(c.x, c.y);
+              ctx.lineTo(c.x + Math.cos(an) * w * 0.45, c.y + Math.sin(an) * h * 0.45);
+            }
+          }
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'hedge':
+      case 'bed': {
+        ctx.beginPath();
+        const rr = Math.min(w, h) * (def.site === 'hedge' ? 0.45 : 0.08);
+        ctx.roundRect(a.x, a.y, w, h, rr);
+        ctx.fillStyle = alpha(def.color, def.site === 'hedge' ? 0.4 : 0.3);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+      case 'fence': {
+        ctx.beginPath();
+        this.rectPath(ctx, r);
+        ctx.fillStyle = alpha(def.color === '#f5f5f4' ? '#78716c' : def.color, 0.7);
+        ctx.fill();
+        ctx.stroke();
+        // posts at most every 8 ft
+        const along = o.rot === 0 || o.rot === 180;
+        const len = o.widthMm;
+        const spans = Math.max(1, Math.ceil(len / 2438));
+        const ps = Math.max(3, 89 * k);
+        ctx.fillStyle = sel ? t.selection : '#44403c';
+        for (let i = 0; i <= spans; i++) {
+          const u = -len / 2 + (len * i) / spans;
+          const p = toScreen(this.view, o.cx + (along ? u : 0), o.cy + (along ? 0 : u));
+          ctx.fillRect(p.x - ps / 2, p.y - ps / 2, ps, ps);
+        }
+        break;
+      }
+      case 'paving': {
+        ctx.beginPath();
+        this.rectPath(ctx, r);
+        ctx.fillStyle = alpha(def.color, 0.3);
+        ctx.fill();
+        ctx.setLineDash([6, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        break;
+      }
+      case 'light': {
+        const rad = Math.max(4, Math.min(w, h) / 2);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, rad, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(250,204,21,0.55)';
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(c.x - rad * 1.4, c.y);
+        ctx.lineTo(c.x + rad * 1.4, c.y);
+        ctx.moveTo(c.x, c.y - rad * 1.4);
+        ctx.lineTo(c.x, c.y + rad * 1.4);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        break;
+      }
+    }
+    if (sel || hov) {
+      ctx.beginPath();
+      this.rectPath(ctx, r);
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = line;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if ((def.site === 'paving' || def.site === 'bed') && w > 60 && h > 16) {
+      ctx.fillStyle = t.textMuted;
+      ctx.font = '500 11px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(def.label, c.x, c.y, w - 6);
+    }
+    ctx.restore();
   }
 
   private drawOpening(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OpeningEntity) {

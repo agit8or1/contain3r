@@ -17,7 +17,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FURNITURE_DEFS, type FurnitureType } from '@contain3r/model/v4';
 
-type MatKey =
+export type MatKey =
   | 'stainless'
   | 'chrome'
   | 'brushed'
@@ -44,7 +44,19 @@ type MatKey =
   | 'steel'
   | 'copper'
   | 'grille'
-  | 'kick';
+  | 'kick'
+  // site and landscaping (landscape.ts)
+  | 'bark'
+  | 'palmBark'
+  | 'leaf'
+  | 'leafLight'
+  | 'needle'
+  | 'frond'
+  | 'mulch'
+  | 'edging'
+  | 'bloomA'
+  | 'bloomB'
+  | 'lantern';
 
 /** Material specs: colour (linear workflow, sRGB hex), roughness, metalness, extras. */
 const MATS: Record<MatKey, { color: number; roughness: number; metalness: number; opacity?: number; physical?: boolean }> = {
@@ -75,6 +87,17 @@ const MATS: Record<MatKey, { color: number; roughness: number; metalness: number
   copper: { color: 0xb87333, roughness: 0.3, metalness: 1 },
   grille: { color: 0x2a2c2e, roughness: 0.6, metalness: 0.5 },
   kick: { color: 0x1f2022, roughness: 0.8, metalness: 0 },
+  bark: { color: 0x4a3a2c, roughness: 0.95, metalness: 0 },
+  palmBark: { color: 0x7a6650, roughness: 0.92, metalness: 0 },
+  leaf: { color: 0x3d5a1f, roughness: 0.85, metalness: 0 },
+  leafLight: { color: 0x5b7a2a, roughness: 0.85, metalness: 0 },
+  needle: { color: 0x1f3d24, roughness: 0.9, metalness: 0 },
+  frond: { color: 0x4f7a26, roughness: 0.75, metalness: 0 },
+  mulch: { color: 0x4a2f1d, roughness: 1, metalness: 0 },
+  edging: { color: 0x6b5a48, roughness: 0.85, metalness: 0 },
+  bloomA: { color: 0xc2416b, roughness: 0.7, metalness: 0 },
+  bloomB: { color: 0xe8c547, roughness: 0.7, metalness: 0 },
+  lantern: { color: 0xfff1d6, roughness: 0.2, metalness: 0 },
 };
 
 function makeMaterial(k: MatKey): THREE.Material {
@@ -83,6 +106,12 @@ function makeMaterial(k: MatKey): THREE.Material {
     k === 'glass' || k === 'darkGlass'
       ? new THREE.MeshPhysicalMaterial({ color: s.color, roughness: s.roughness, metalness: s.metalness, ior: 1.5, reflectivity: 0.5 })
       : new THREE.MeshStandardMaterial({ color: s.color, roughness: s.roughness, metalness: s.metalness });
+  if (k === 'frond') m.side = THREE.DoubleSide;
+  if (k === 'leaf' || k === 'leafLight' || k === 'needle') (m as THREE.MeshStandardMaterial).flatShading = true;
+  if (k === 'lantern') {
+    (m as THREE.MeshStandardMaterial).emissive.setHex(0xffd49a);
+    (m as THREE.MeshStandardMaterial).emissiveIntensity = 0.8;
+  }
   if (s.opacity !== undefined) {
     m.transparent = true;
     m.opacity = s.opacity;
@@ -93,7 +122,7 @@ function makeMaterial(k: MatKey): THREE.Material {
 }
 
 /** Collects geometry per material, then merges it into one mesh per material. */
-class Kit {
+export class Kit {
   private parts = new Map<MatKey, THREE.BufferGeometry[]>();
   constructor(private readonly overrides: Partial<Record<MatKey, number>> = {}) {}
 

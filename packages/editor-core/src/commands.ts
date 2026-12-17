@@ -273,6 +273,8 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
         } else if (k === 'type') {
           const table = e.kind === 'opening' ? OPENING_DEFS : e.kind === 'furniture' ? FURNITURE_DEFS : e.kind === 'outdoor' ? OUTDOOR_DEFS : e.kind === 'wall' ? WALL_DEFS : null;
           if (!table || typeof v !== 'string' || !(v in table)) throw new CommandError('unknown type');
+          // landscaping stays landscaping: a deck or roof never turns into a tree (its quantities would vanish)
+          if (e.kind === 'outdoor' && (OUTDOOR_DEFS[e.type].kind === 'site') !== (OUTDOOR_DEFS[v as OutdoorType].kind === 'site')) throw new CommandError('a site item changes only to another site item');
           (e as { type: string }).type = v;
           if (e.kind === 'opening') {
             const def = OPENING_DEFS[v as OpeningType];

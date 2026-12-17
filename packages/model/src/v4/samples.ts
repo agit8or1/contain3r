@@ -393,6 +393,24 @@ function demonstrationHome(): Design {
   b.outdoor(g, 'deck', { minX: -4000, maxX: 4000, minY: 3657, maxY: 6095 });
   b.outdoor(u, 'deck', { minX: -4000, maxX: 4000, minY: 3657, maxY: 6095 });
   b.stair(g, false, { minX: 4000, maxX: 8000, minY: 5195, maxY: 6095 }, 'W');
+  // site (drawn only, never a quantity): a walk to the front door between post lights and
+  // planting, a driveway by the office, trees, a hedge, a front picket fence and a back fence
+  b.outdoor(g, 'walkway', { minX: 67, maxX: 1133, minY: -9000, maxY: -1250 });
+  b.outdoor(g, 'postLight', { minX: -450, maxX: -145, minY: -6200, maxY: -5895 });
+  b.outdoor(g, 'postLight', { minX: 1345, maxX: 1650, minY: -6200, maxY: -5895 });
+  b.outdoor(g, 'gardenBed', { minX: -5800, maxX: -2752, minY: -2600, maxY: -1380 });
+  b.outdoor(g, 'gardenBed', { minX: 2000, maxX: 5048, minY: -2600, maxY: -1380 });
+  b.outdoor(g, 'shrub', { minX: -1900, maxX: -681, minY: -2700, maxY: -1481 });
+  b.outdoor(g, 'shrub', { minX: 1881, maxX: 3100, minY: -4400, maxY: -3181 });
+  b.outdoor(g, 'driveway', { minX: 10800, maxX: 14458, minY: -12000, maxY: -2000 });
+  b.outdoor(g, 'treeShade', { minX: -11500, maxX: -5404, minY: -9500, maxY: -3404 });
+  b.outdoor(g, 'treePalm', { minX: 5500, maxX: 9158, minY: -8000, maxY: -4342 });
+  b.outdoor(g, 'treeConifer', { minX: 16500, maxX: 19548, minY: 3000, maxY: 6048 });
+  b.outdoor(g, 'treeConifer', { minX: -12500, maxX: -9452, minY: 4000, maxY: 7048 });
+  b.outdoor(g, 'hedge', { minX: -9000, maxX: -5342, minY: 6800, maxY: 7562 });
+  b.outdoor(g, 'fencePicket', { minX: -12000, maxX: -500, minY: -12076, maxY: -11924 });
+  b.outdoor(g, 'fencePicket', { minX: 1700, maxX: 10200, minY: -12076, maxY: -11924 });
+  b.outdoor(g, 'fencePrivacy', { minX: -14000, maxX: 20000, minY: 9924, maxY: 10076 });
   // upper: two bedrooms (e) and a bathroom off the landing and hall (f)
   b.box('e', 1, '40hc', 0, 0, 'Bedrooms');
   b.box('f', 1, '40hc', 0, 2438, 'Hall and bath');

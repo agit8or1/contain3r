@@ -147,6 +147,24 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     if (x.kind !== 'outdoor') continue;
     const r = entityRect(d, x)!;
     const def = OUTDOOR_DEFS[x.type];
+    if (def.kind === 'site') {
+      // landscaping: canopies and post lights as circles (16-gons), the rest as their outline
+      if (def.site === 'tree' || def.site === 'shrub' || def.site === 'light') {
+        const cx = (r.minX + r.maxX) / 2;
+        const cy = (r.minY + r.maxY) / 2;
+        const n = 16;
+        for (let i = 0; i < n; i++) {
+          const a0 = (i / n) * Math.PI * 2;
+          const a1 = ((i + 1) / n) * Math.PI * 2;
+          line(P(cx + (Math.cos(a0) * (r.maxX - r.minX)) / 2, cy + (Math.sin(a0) * (r.maxY - r.minY)) / 2), P(cx + (Math.cos(a1) * (r.maxX - r.minX)) / 2, cy + (Math.sin(a1) * (r.maxY - r.minY)) / 2), W_FINE);
+        }
+        if (def.site === 'tree') text(P(cx, cy), def.label, 1.8);
+      } else {
+        rect(r, W_FINE, undefined, '#000', def.site === 'paving' ? [2, 1] : undefined);
+        if (def.site !== 'fence') text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2), def.label, 1.8);
+      }
+      continue;
+    }
     if (def.kind === 'roof') {
       rect(r, W_LIGHT, undefined, '#000', [3, 1.5]);
       text(P((r.minX + r.maxX) / 2, r.minY), `${def.label} (overhead)`, 2, 'middle');

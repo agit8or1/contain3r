@@ -12,15 +12,17 @@
  * Units: metres in the scene; plan x → scene x, plan y → scene z, up = scene y.
  */
 import * as THREE from 'three';
-import { levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
+import { OUTDOOR_DEFS, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
 import { containerRect, entityRect, interiorRect, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { WALL_BUCKETS } from './viewmodes.js';
 import { BUCKETS, COLORS, doorAmountOf, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
 import { containerVisualParts, openingVisualParts, type Shape, type VisualPart } from './detail.js';
 import { ShapeLibrary } from './shapes.js';
 import { interiorLightSpots, type LightSpot } from './fixtures.js';
-import { disposeModel, furnitureModelParts, isModelShape, modelShape, type FurnitureModel } from './models.js';
-import { DEFAULT_BUCKET_FINISH, createFinishMaterial, finishForBucket, finishInstanceColor, type MaterialOptions } from './materials.js';
+import { disposeModel, furnitureModelParts, isModelShape, modelShape, siteModelParts, type FurnitureModel } from './models.js';
+import { DEFAULT_BUCKET_FINISH, createFinishMaterial, finishForBucket, finishInstanceColor, siteDefaultFinish, type MaterialOptions } from './materials.js';
+import { hasSiteModel } from './landscape.js';
+import { SITE_BUCKETS, siteFarParts } from './site.js';
 import type { FinishId, Finishes } from '@contain3r/model/v4';
 
 /** Above this many containers the shells leave out rails and castings (level of detail). */
@@ -262,7 +264,7 @@ export class DesignScene {
   setFurnitureModel(type: string, model: FurnitureModel | null) {
     const old = this.models.get(type);
     if (old === model) return;
-    const ids = this.doc ? Object.values(this.doc.entities).filter((e) => e.kind === 'furniture' && e.type === type).map((e) => e.id) : [];
+    const ids = this.doc ? Object.values(this.doc.entities).filter((e) => (e.kind === 'furniture' || e.kind === 'outdoor') && e.type === type).map((e) => e.id) : [];
     if (old) {
       // take the items out, drop the old part meshes and free the model
       for (const id of ids) this.removeEntity(id);
@@ -289,7 +291,7 @@ export class DesignScene {
     const doc = this.doc;
     if (!doc) return;
     const ids = Object.values(doc.entities)
-      .filter((e) => e.kind === 'furniture' && types.has(e.type))
+      .filter((e) => (e.kind === 'furniture' || e.kind === 'outdoor') && types.has(e.type))
       .map((e) => e.id);
     for (const id of ids) this.rebuildEntity(doc, id);
   }
@@ -421,20 +423,6 @@ export class DesignScene {
   setFixtureGlow(t: number) {
     this.fixtureGlow = Math.max(0, Math.min(1, t));
     if (this.fixtureMats) this.fixtureMats[1].emissiveIntensity = 0.15 + 2.6 * this.fixtureGlow;
-  }
-  /**
-   * Light spots of the fixtures on visible levels (not when ceilings are hidden), in world metres
-   * just under the diffuser: where the viewer puts its point lights.
-   */
-  fixtureLights(): { x: number; y: number; z: number; levelId: string }[] {
-    if (!this.fixturesOn || this.hidden.has('ceiling')) return [];
-    const out: { x: number; y: number; z: number; levelId: string }[] = [];
-    for (const sp of this.fixtureSpotList) {
-      const n = this.levels.get(sp.levelId);
-      if (!n || !n.group.visible) continue;
-      out.push({ x: sp.x * M, y: n.group.position.y + (sp.ceilingMm - 90) * M, z: sp.y * M, levelId: sp.levelId });
-    }
-    return out;
   }
   get fixtureCount() {
     return this.fixturesOn ? this.fixtureSpotList.length : 0;
@@ -591,7 +579,8 @@ export class DesignScene {
   private lodCenter(doc: Design, e: Entity, out: THREE.Vector3): THREE.Vector3 | null {
     let r: Rect | null = null;
     if (e.kind === 'container') r = containerRect(e);
-    else if (e.kind === 'furniture') r = this.models.has(e.type) && this.modelsOn ? entityRect(doc, e) : null;
+    else if (e.kind === 'furniture' || (e.kind === 'outdoor' && hasSiteModel(e.type))) r = this.models.has(e.type) && this.modelsOn ? entityRect(doc, e) : null;
+    else if (e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].site === 'fence') r = entityRect(doc, e);
     else if (e.kind === 'opening' && e.hostId && doc.entities[e.hostId]?.kind === 'wall') r = entityRect(doc, e);
     if (!r) return null;
     const y = this.levels.get(e.levelId)?.group.position.y ?? 0;
@@ -722,12 +711,16 @@ export class DesignScene {
     // how the parts are drawn: container shells get corrugation, posts, castings and doors (near
     // the eye; far ones are drawn as their boxes)
     const vis = this.detail === 'full' && !this.isFar(doc, e) ? 'full' : 'simple';
-    const model = e.kind === 'furniture' && vis === 'full' && this.modelsOn ? this.models.get(e.type) : undefined;
+    // far fences: one box for the run instead of posts, rails and pickets
+    if (vis === 'simple' && e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].site === 'fence') raw.splice(0, raw.length, ...siteFarParts(e));
+    const model = (e.kind === 'furniture' || (e.kind === 'outdoor' && hasSiteModel(e.type))) && vis === 'full' && this.modelsOn ? this.models.get(e.type) : undefined;
     const parts: (VisualPart | GablePart)[] =
       e.kind === 'container'
         ? containerVisualParts(e, raw as Part[], vis, this.ctx ? doorAmountOf(this.ctx, e.id) : 0)
         : model && e.kind === 'furniture'
           ? furnitureModelParts(e, model, (raw[0] as Part).y0)
+          : model && e.kind === 'outdoor'
+            ? siteModelParts(e, model)
           : raw.map((p) => (p.bucket === 'gable' ? p : { ...p, shape: 'box' as const }));
     // doors and windows: sashes, sills, casings, flashing, panels, handles, hinges, thresholds
     if (e.kind === 'opening' && e.hostId && vis === 'full') {
@@ -751,7 +744,7 @@ export class DesignScene {
         this.own.set(id, arr);
         continue;
       }
-      const choice = finishForBucket(p.bucket, finishes, e.kind);
+      const choice = finishForBucket(p.bucket, finishes, e.kind, siteDefaultFinish(e));
       const color = finishInstanceColor(choice, p.color);
       const bm = this.bucket(e.levelId, p.bucket, p.shape, choice.id);
       const index = bm.add(id, partMatrix(p, tmpMat), color, this.shownColor(id, color));
@@ -901,13 +894,15 @@ export class DesignScene {
   }
 
   /** World bounds (metres) of what is visible, for camera, shadow and section-box limits. */
-  boundsM(): THREE.Box3 {
+  boundsM(opts: { building?: boolean } = {}): THREE.Box3 {
     const b = new THREE.Box3();
     this.root.updateMatrixWorld(true);
     for (const n of this.levels.values()) {
       if (!n.group.visible) continue;
       for (const bm of n.buckets.values()) {
         if (!bm.count) continue;
+        // the building alone: landscaping (trees, fences, paving) left out, for camera framing
+        if (opts.building && SITE_BUCKETS.has(bm.bucket)) continue;
         bm.mesh.computeBoundingBox();
         if (bm.mesh.boundingBox) b.union(bm.mesh.boundingBox.clone().applyMatrix4(n.group.matrixWorld));
       }

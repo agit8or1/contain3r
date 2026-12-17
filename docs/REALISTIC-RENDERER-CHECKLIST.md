@@ -156,11 +156,12 @@ no editing handles); switch in the 3D toolbar (`tests/e2e/realistic.spec.ts`).
   the wall behind them and chairs face their table (`render3d/test/samples.test.ts`).
 - [x] Interior lights: a row of flush ceiling fixtures in every container (about one per 3.2 m,
   off interior walls and stair openings; `render3d/src/fixtures.ts`) drawn in Realistic and
-  Presentation, glowing when lit; point lights (no shadows) at the fixtures nearest the eye —
-  Medium 4, High 8, Ultra 12, none at Low — fading out between 6 and 10 m so unshadowed light
-  does not reach the ground outside. *Interior lights* in the Lighting panel turns them off.
-  Drawing only: not entities, never picked, not an electrical plan.
-  [ ] Not measured on a GPU.
+  Presentation, their diffusers glowing; *Interior lights* in the Lighting panel turns the glow
+  off. Drawing only: not entities, never picked, not an electrical plan. **Point lights removed
+  (owner, 2026-12-17)**: the warm, unshadowed point lights at the nearest fixtures shone through
+  walls and tinted the neighbouring rooms red in the walkthrough. No interior point lights at any
+  quality (`furnishings.test.ts`, `tests/e2e/realistic.spec.ts` counts none in the scene).
+  Lighting rooms properly would need shadowed lights or baked light, not planned.
 
 ## Phase 6 — Site
 
@@ -168,7 +169,23 @@ no editing handles); switch in the 3D toolbar (`tests/e2e/realistic.spec.ts`).
   validated on load, undoable (`setSiteGround`), chosen under Design in the inspector, drawn with
   its texture in Realistic and Presentation; never a quantity.
 - [x] HDR sky background (day, dusk) and textured grass by default.
-- [ ] Terrain, slopes, driveways, planting and fences (no catalog items yet).
+- [x] Site and landscaping catalog (`model/v4/catalog.ts`, kind `site`): shade tree, conifer,
+  palm, shrub, hedge, garden bed, privacy and picket fences, driveway, walkway, post light; in
+  the library's *Site and landscaping* group, resizable, rotatable, undoable; changing type stays
+  within the group. Drawing only: the takeoffs skip them (`site.test.ts` compares both takeoff
+  engines with and without the demonstration home's landscaping), never foundations or
+  elevations; the inspector says so. Plan symbols in the editor (`render2d/renderer.ts`) and the
+  drawings (`drawing.ts`). 3D (`render3d/src/site.ts`): fences are posts (at most every 8 ft),
+  rails and boards or pickets at any length, finish under *Exterior walls* (timber cladding and
+  vinyl by default); driveways and walkways a 40 mm slab with a floor finish (asphalt and paving
+  stones by default), in the finish schedule; trees and shrubs a trunk and canopy, growing with
+  their canopy (`siteItemHeightMm`). Realistic and Presentation draw models built in code
+  (`render3d/src/landscape.ts`: jittered low-poly canopies, tiered conifer, ringed palm with
+  arching fronds, trimmed hedge, edged bed with shrubs and flowers, lantern post light), seeded so
+  every load is the same. *Landscaping* view category. Screenshots:
+  `docs/screenshots/renderer/site/`.
+- [~] Terrain and slopes: not supported; the ground is flat at the design's datum (the directive
+  asks for them "where supported"). Grading needs survey data and engineering.
 
 ## Phase 7 — Presentation and cameras
 

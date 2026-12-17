@@ -101,6 +101,7 @@ function contribution(e: Entity): Contribution | null {
       return { key: `wall.${e.type}`, category: 'walls', label: WALL_DEFS[e.type].label, unit: 'lf', cls: 'design-quantity', q: mmToFt(wallLength(e)) };
     case 'outdoor': {
       const def = OUTDOOR_DEFS[e.type];
+      if (def.kind === 'site') return null; // landscaping and site works are drawn only, never counted
       return { key: `outdoor.${e.type}`, category: 'outdoor', label: def.label, unit: def.unit, cls: 'design-quantity', q: def.unit === 'ea' ? 1 : sqMmToSqFt(e.widthMm * e.depthMm) };
     }
     case 'furniture':

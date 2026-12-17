@@ -433,11 +433,13 @@
           "evidence": [
             "docs/screenshots/renderer/after/",
             "docs/screenshots/renderer/ao/",
+            "docs/screenshots/renderer/site/",
             "packages/render3d/test/materials.test.ts",
             "packages/render3d/test/lod.test.ts",
+            "packages/render3d/test/site.test.ts",
             "tests/e2e/realistic.spec.ts"
           ],
-          "note": "PBR finish library with vendored CC0 textures, HDR sky and image-based light, sun from the time of day, tone mapping, shadows by quality; Design / Realistic / Presentation; screen-space ambient occlusion (GTAO) in Presentation at High+ and Realistic at Ultra (docs/screenshots/renderer/ao/); distance level of detail draws far containers as boxes (packages/render3d/test/lod.test.ts); ceiling light fixtures with point lights near the eye, off by setting (packages/render3d/test/furnishings.test.ts)."
+          "note": "PBR finish library with vendored CC0 textures, HDR sky and image-based light, sun from the time of day, tone mapping, shadows by quality; Design / Realistic / Presentation; screen-space ambient occlusion (GTAO) in Presentation at High+ and Realistic at Ultra (docs/screenshots/renderer/ao/); distance level of detail draws far containers as boxes (packages/render3d/test/lod.test.ts); ceiling light fixtures that glow, off by setting; no interior point lights (removed 2026-12-17: unshadowed, they tinted neighbouring rooms) (packages/render3d/test/furnishings.test.ts); site and landscaping (trees, shrubs, hedge, garden bed, fences, driveway, walkway, post light) drawn in plan and 3D with models in Realistic, never a quantity; flat ground only (packages/render3d/test/site.test.ts, docs/screenshots/renderer/site/)."
         },
         {
           "id": "3d-13",
@@ -1169,7 +1171,8 @@
           "id": "to-11",
           "text": "Site preparation, landscaping, tools and equipment",
           "source": "Master directive 2026-12-14 §16",
-          "status": "open"
+          "status": "open",
+          "note": "Landscaping can be drawn (site catalog, realistic-renderer §8) but is deliberately not quantified: no site preparation, planting or fencing takeoff yet."
         },
         {
           "id": "to-12",
@@ -2125,7 +2128,7 @@
     }
   ],
   "limitations": [
-    "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. Distance level of detail and interior point lights are not measured on a GPU; beds, kitchen, bath and laundry items are procedural models built in code, not scanned products.",
+    "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. Distance level of detail and landscaping models are not measured on a GPU; there are no interior point lights; beds, kitchen, bath and laundry items are procedural models built in code, not scanned products.",
     "Openings are not cut into walls in 3D.",
     "No elevations, sections or DXF export.",
     "Level heights follow the tallest container below; no custom floor-to-floor heights.",
