@@ -878,7 +878,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
               {summary.supportPoints} support points
             </li>
             <li>
-              <i style={{ background: '#ef4444', opacity: 0.6 }} /> Wall removals: {summary.joins}
+              <i style={{ background: 'transparent', border: '2px solid #ef4444' }} /> Wall removals (outlined): {summary.joins}
             </li>
           </ul>
           <p className="fine">

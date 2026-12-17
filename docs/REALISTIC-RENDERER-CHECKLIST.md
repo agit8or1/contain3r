@@ -170,6 +170,9 @@ no editing handles); switch in the 3D toolbar (`tests/e2e/realistic.spec.ts`).
   walls and tinted the neighbouring rooms red in the walkthrough. No interior point lights at any
   quality (`furnishings.test.ts`, `tests/e2e/realistic.spec.ts` counts none in the scene).
   Lighting rooms properly would need shadowed lights or baked light, not planned.
+  The red tint the owner still saw after that (only on the room next to the walker) was the
+  *Structure* overlay's translucent red panel in each removed wall; wall removals are now a red
+  outline (`render3d.test.ts`, `docs/screenshots/renderer/structure-tint/`).
 
 ## Phase 6 — Site
 

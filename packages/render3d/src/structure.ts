@@ -120,9 +120,13 @@ export function buildStructureOverlay(doc: Design, support: readonly SupportResu
     group.add(im);
     disposables.push(geo, mat, im);
   }
-  // wall removals: translucent panels on the shared face
-  const joinMat = new THREE.MeshBasicMaterial({ color: STRUCTURE_COLORS.join, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
-  const joinGeo = new THREE.PlaneGeometry(1, 1);
+  // wall removals: a red outline round the opening in the shared face. Not a filled panel: a
+  // translucent panel there sat between the two rooms, so from inside one container the room
+  // next door looked filtered red (owner report 2026-12-17).
+  const joinMat = new THREE.LineBasicMaterial({ color: STRUCTURE_COLORS.join });
+  const joinGeo = new THREE.BufferGeometry();
+  // unit rectangle in the xy plane (scaled to the opening, less 10 mm a side so the lines clear the lining)
+  joinGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
   disposables.push(joinMat, joinGeo);
   for (const id in doc.entities) {
     const j = doc.entities[id]!;
@@ -135,9 +139,9 @@ export function buildStructureOverlay(doc: Design, support: readonly SupportResu
     summary.joins++;
     summary.engineeringItems++;
     const h = Math.min(containerDims(a).heightMm, containerDims(b).heightMm);
-    const m = new THREE.Mesh(joinGeo, joinMat);
+    const m = new THREE.LineLoop(joinGeo, joinMat);
     const mid = (f.from + f.to) / 2;
-    m.scale.set(f.length * M, h * M, 1);
+    m.scale.set(f.length * M - 0.02, h * M - 0.02, 1);
     if (f.axis === 'x') {
       m.rotation.y = Math.PI / 2;
       m.position.set(f.at * M, ((elevOf.get(a.levelId) ?? 0) + h / 2) * M, mid * M);

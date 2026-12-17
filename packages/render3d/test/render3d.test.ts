@@ -289,6 +289,12 @@ describe('structural overlay (preliminary screen)', () => {
     expect(o.summary.supportPoints).toBe(6); // two boxes side by side share two corners
     expect(o.summary.joins).toBe(1);
     expect(o.summary.engineeringItems).toBe(3); // v (roof bearing), w (unsupported corners), the join
+    // the wall removal is an outline, never a filled panel: a translucent panel between the two
+    // rooms tinted the room next door red in the walkthrough (owner report 2026-12-17)
+    const joins = o.group.children.filter((c) => c.name.startsWith('join:'));
+    expect(joins).toHaveLength(1);
+    expect((joins[0] as THREE.LineLoop).isLineLoop).toBe(true);
+    expect(o.group.children.some((c) => (c as THREE.Mesh).isMesh && c.name.startsWith('join:'))).toBe(false);
     o.dispose();
   });
 });

@@ -5,6 +5,12 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
 ### Fixed
+- **3D: the room next to the one you stood in was still filtered red** (owner report 2026-12-17,
+  after the point lights were removed). The cause was the *Structure* overlay (a setting kept in
+  the browser): it marked each removed wall between joined containers with a translucent red
+  panel filling the opening, so the room beyond was always seen through red. Wall removals are
+  now drawn as a red outline round the opening. Screenshots:
+  `docs/screenshots/renderer/structure-tint/`.
 - **3D walkthrough: rooms next to the one you stood in looked red** (owner report 2026-12-17).
   The interior point lights were warm and cast no shadows, so the lights in neighbouring rooms
   shone through the walls and tinted them. The point lights are removed: ceiling fixtures are
