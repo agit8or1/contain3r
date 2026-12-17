@@ -43,9 +43,22 @@ sills, flashing) are flagged `decor` and left out of the entity's bounds. Above
 - [~] Doors and windows: sash frames, centre mullions (> 1.1 m clear), transoms (> 1.7 m), interior
   stools and exterior sills, casings (inside; both faces on interior walls), steel flashing on
   container faces, raised door panels, lever handles on both faces, hinges, thresholds, sliding
-  door frames and pulls; open doors carry their hardware. [ ] Door opening animation (doors snap
-  open, as before); [ ] reflective glass (Phase 3–4 materials).
-- [ ] Cargo doors opening in presentation and walk modes.
+  door frames and pulls; open doors carry their hardware. [x] Door opening animation: how far a
+  door is open is a view state (0 … 1, `PartsContext.doorAmount`); hinged leaves move to the
+  swing face while turning about the hinge (rigid, `swingLeafPart`), panels and handles go with
+  the leaf, sliding panels slide; 0.7 s eased, none with reduced motion. Collision changes at
+  once to the target state and never sees the in-between leaf (`test/doors.test.ts`).
+  [x] Reflective glass (physical material, Phase 3).
+- [x] Cargo doors open in every mode (View panel *Open / Shut cargo doors*, *Open / Shut doors*
+  for all hosted doors; in walk mode a click on a container's door end within 3 m): both leaves
+  swing out about hinges just outside the corner posts to 270°, folded back along the side walls
+  (1.8 s), and the end wall shows behind them. View state only: the design, the shell boxes,
+  collision and the container's bounds do not change (`test/doors.test.ts`,
+  `tests/e2e/realistic.spec.ts`). Screenshots: `docs/screenshots/renderer/doors/`.
+  Open cargo leaves are drawn only: walking does not collide with them.
+- [x] Fixed: corrugated sheets on the minY and minX faces faced inwards (single-sided), so from
+  outside those faces showed the lining; sheets now face out on every face (ray test per face
+  and rotation in `test/detail.test.ts`). The cargo-door gasket is a rim, not a plate.
 
 Cost (headless, `docs/perf/render-phase2.json` vs baseline): triangles per 20' container about
 10,000 at first; reduced by drawing only the outer face of the sheets (the lining covers them from

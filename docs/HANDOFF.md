@@ -82,8 +82,9 @@ Keep this current at each milestone. Read it first in a new session.
    corrugated containers and opening detail (1–2), finish catalog + PBR materials + vendored CC0
    textures and skies (3), tone mapping, HDR environment, sun, quality presets (4), room finishes
    and 10 CC0 furniture models (5), site ground (6), Design/Realistic/Presentation, camera
-   presets, fit selection and image export (7), detail level by quality and benchmarks (8).
-   Open (checklist): ambient occlusion, distance LOD, door animation, finish schedule in reports,
+   presets, fit selection and image export (7), detail level by quality and benchmarks (8),
+   door swing animation and opening cargo doors (2).
+   Open (checklist): ambient occlusion, distance LOD, finish schedule in reports,
    models for beds/kitchen/bath, terrain and planting, a GPU benchmark (software WebGL could not
    measure Realistic + High above 50 containers).
    Do not merge into `main` without the owner; deploy to the dev server only after validation.

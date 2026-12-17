@@ -28,6 +28,22 @@ export function ViewPanel({ value, onChange, onClose, camera }: { value: View3DS
               Fit selection
             </button>
           </div>
+          {camera.doors && (
+            <div className="row" role="group" aria-label="Doors (view only)" style={{ flexWrap: 'wrap' }}>
+              <button className="btn small" id="doors-cargo-open" title="Swing every container's cargo doors open against its sides (view only: the design does not change)" onClick={() => camera.doors!('cargo', true)}>
+                Open cargo doors
+              </button>
+              <button className="btn small" id="doors-cargo-shut" title="Shut every container's cargo doors" onClick={() => camera.doors!('cargo', false)}>
+                Shut cargo doors
+              </button>
+              <button className="btn small" id="doors-all-open" title="Open every door in the design (view only)" onClick={() => camera.doors!('rooms', true)}>
+                Open doors
+              </button>
+              <button className="btn small" id="doors-all-shut" title="Shut every door in the design" onClick={() => camera.doors!('rooms', false)}>
+                Shut doors
+              </button>
+            </div>
+          )}
           <div className="row">
             <select id="camera-shot-scale" aria-label="Image size" defaultValue="2">
               <option value="1">Screen size</option>
@@ -206,6 +222,8 @@ export interface CameraControls {
   preset: (p: CameraPreset) => void;
   fitSelection: () => void;
   screenshot: (scale: number) => void;
+  /** open or shut the cargo doors of every container, or every hosted door (view only) */
+  doors?: (which: 'cargo' | 'rooms', open: boolean) => void;
 }
 
 const MODE_TEXT: Record<RenderMode, string> = { design: 'Design', realistic: 'Realistic', presentation: 'Presentation' };

@@ -72,11 +72,19 @@ import {
   screenshotScale,
   type CameraPreset,
   type CameraView,
+  doorFace,
+  hasCargoDoors,
+  partsContext,
 } from '@contain3r/render3d';
+import { containerRect } from '@contain3r/geometry';
 import { TextureLibrary } from './textures';
 import { ModelLibrary } from './models';
 
 export type NavMode = 'orbit' | 'walk' | 'fly';
+
+/** How long a door leaf and a pair of cargo doors take to swing open (none with reduced motion). */
+export const DOOR_SWING_MS = 700;
+export const CARGO_SWING_MS = 1800;
 
 /** What the automatic walk is doing, for the toolbar (changes only, not every frame). */
 export interface AutoWalkInfo {
@@ -515,10 +523,11 @@ export class Viewport3D {
     this.raf = requestAnimationFrame((t) => {
       this.raf = 0;
       if (this.camAnim) this.camStep(t);
+      if (this.design.doorsMoving) this.design.stepDoors(t);
       if (this.nav === 'fly') this.flyStep(t);
       else if (this.nav === 'walk') this.physicsFrame(t);
       this.renderNow();
-      if (this.camAnim || (this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
+      if (this.camAnim || this.design.doorsMoving || (this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
     });
   }
   renderNow() {
@@ -916,13 +925,50 @@ export class Viewport3D {
     this.requestRender();
   }
 
-  /** Open or close a door (view state only: nothing in the design changes). */
+  /**
+   * Open or close a door, or a container's cargo doors (view state only: nothing in the design
+   * changes). Collision follows at once; the leaves swing unless motion is reduced.
+   */
   toggleDoor(id: string): boolean {
     const open = !this.design.isDoorOpen(id);
-    this.design.setDoorOpen(id, open);
-    if (this.world && this.doc) updateCollisionWorld(this.world, this.doc, [id], { openDoors: this.design.openDoorIds(), detail: this.design.detailLevel() });
-    this.requestRender();
+    this.setDoorsOpen([id], open);
     return open;
+  }
+  /** Open or shut several doors (and cargo doors) at once; returns how many changed. */
+  setDoorsOpen(ids: Iterable<string>, open: boolean): number {
+    const doc = this.doc;
+    const changed: string[] = [];
+    for (const id of ids) {
+      if (this.design.isDoorOpen(id) === open) continue;
+      const cargo = doc?.entities[id]?.kind === 'container';
+      this.design.setDoorOpen(id, open, this.reducedMotion ? 0 : cargo ? CARGO_SWING_MS : DOOR_SWING_MS);
+      changed.push(id);
+    }
+    if (changed.length && this.world && doc) updateCollisionWorld(this.world, doc, changed, { openDoors: this.design.openDoorIds(), detail: this.design.detailLevel() });
+    this.requestRender();
+    return changed.length;
+  }
+  /** Ids of the hinged and sliding doors hosted in walls and containers. */
+  hostedDoorIds(): string[] {
+    return [...this.doorIds()].filter((id) => {
+      const e = this.doc?.entities[id];
+      return e?.kind === 'opening' && !!e.hostId;
+    });
+  }
+  /** Containers whose cargo doors are drawn (door end not cut by openings or joins). */
+  cargoDoorIds(): string[] {
+    const doc = this.doc;
+    if (!doc) return [];
+    const ctx = partsContext(doc);
+    const out: string[] = [];
+    for (const id in doc.entities) {
+      const e = doc.entities[id]!;
+      if (e.kind !== 'container') continue;
+      // a container's shell does not depend on the level height
+      const parts = entityParts(doc, e, 2896, ctx);
+      if (hasCargoDoors(e, parts.filter((p): p is Part => p.bucket !== 'gable'))) out.push(id);
+    }
+    return out;
   }
   /** The door in front of the walker within reach, toggled; returns its id or null. */
   toggleDoorAhead(): string | null {
@@ -938,6 +984,17 @@ export class Viewport3D {
     const hit = this.pickAt(this.ray(px, py));
     if (!hit || hit.point.distanceTo(this.camera.position) > 3) return null;
     const e = doc.entities[hit.id];
+    // a click on a container's cargo-door end opens or shuts its cargo doors
+    if (e?.kind === 'container') {
+      const R = containerRect(e);
+      const face = doorFace(e);
+      const x = hit.point.x / M;
+      const y = hit.point.z / M;
+      const dist = face === 'minX' ? Math.abs(x - R.minX) : face === 'maxX' ? Math.abs(x - R.maxX) : face === 'minY' ? Math.abs(y - R.minY) : Math.abs(y - R.maxY);
+      if (dist > 300 || !this.cargoDoorIds().includes(e.id)) return null;
+      this.toggleDoor(e.id);
+      return e.id;
+    }
     if (e?.kind !== 'opening' || !e.hostId) return null;
     const isDoor = ['door', 'doubleDoor', 'slidingDoor'].includes(e.type);
     if (!isDoor) return null;

@@ -905,6 +905,13 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
           camera={{
             preset: (p) => v3.current?.vp.viewPreset(p),
             fitSelection: () => v3.current?.vp.fitSelection([...ed.store.selection]),
+            doors: (which, open) => {
+              const vp = v3.current?.vp;
+              if (!vp) return;
+              const n = vp.setDoorsOpen(which === 'cargo' ? vp.cargoDoorIds() : vp.hostedDoorIds(), open);
+              const what = which === 'cargo' ? 'cargo doors' : 'doors';
+              ed.toast(n ? `${open ? 'Opened' : 'Shut'} ${n} ${which === 'cargo' ? `container${n === 1 ? "'s" : "s'"} ${what}` : n === 1 ? 'door' : what} (view only)` : `No ${what} to ${open ? 'open' : 'shut'}`);
+            },
             screenshot: (scale) => {
               const vp = v3.current?.vp;
               if (!vp) return;

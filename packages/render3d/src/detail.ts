@@ -20,7 +20,7 @@
 import { OPENING_DEFS, type ContainerEntity, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
 import { containerRect, rotateQ, type OpeningPlacement, type Rect } from '@contain3r/geometry';
 import { BOTTOM_RAIL_MM, CASTING, POST_MM, TOP_RAIL_MM, faceOfNormal, shellDims, type Face } from './shell.js';
-import { COLORS, GLASS_MM, LEAF_MM, framePart, openingLayout, type Part, type PartsContext } from './parts.js';
+import { COLORS, GLASS_MM, LEAF_MM, framePart, openingLayout, planAngle, slidingPanelAt, swingLeafPart, turnPart, type Part, type PartsContext } from './parts.js';
 
 /** Built-in shapes, plus `model:<type>:<part>` for vendored furniture models (models.ts). */
 export type Shape = 'box' | 'corrugated' | 'corrugatedRoof' | 'post' | 'casting' | 'bar' | `model:${string}`;
@@ -107,10 +107,11 @@ function onFace(f: FaceFrame, shape: Shape, bucket: Part['bucket'], color: numbe
       ? { bucket, shape, color, cx: along, cz: across, y0, sx: len, sy: y1 - y0, sz: dep, rotY: 0 }
       : { bucket, shape, color, cx: across, cz: along, y0, sx: dep, sy: y1 - y0, sz: len, rotY: 0 };
   }
-  // local x along the face: rotY 0 for faces along plan x, π/2 for faces along plan y
+  // local x along the face and local +z (the sheet's outer, drawn side) out of the container:
+  // maxY 0, minY π, maxX π/2, minX −π/2 (a turned period is the same trapezoid)
   return f.along === 'x'
-    ? { bucket, shape, color, cx: along, cz: across, y0, sx: len, sy: y1 - y0, sz: dep, rotY: 0 }
-    : { bucket, shape, color, cx: across, cz: along, y0, sx: len, sy: y1 - y0, sz: dep, rotY: Math.PI / 2 };
+    ? { bucket, shape, color, cx: along, cz: across, y0, sx: len, sy: y1 - y0, sz: dep, rotY: f.inward === -1 ? 0 : Math.PI }
+    : { bucket, shape, color, cx: across, cz: along, y0, sx: len, sy: y1 - y0, sz: dep, rotY: f.inward === -1 ? Math.PI / 2 : -Math.PI / 2 };
 }
 
 /**
@@ -159,8 +160,18 @@ function steelFace(p: Part, R: Rect, I: Rect): Face {
   return 'maxX';
 }
 
-/** Cargo doors over the end opening between the posts and rails (pieces in the face frame). */
-function cargoDoors(f: FaceFrame, color: number, a: number, b: number, y0: number, y1: number, endDepth: number): VisualPart[] {
+/** Cargo doors open this far (degrees), folded back against the side walls as on a real container. */
+export const CARGO_OPEN_DEG = 270;
+/** Hinge axis of a cargo leaf: this far outside the side face and the end face (drawing values). */
+export const CARGO_HINGE_OUT_MM = { side: 20, end: 40 } as const;
+
+/**
+ * Cargo doors over the end opening between the posts and rails (pieces in the face frame).
+ * `corner0`/`corner1` are the container's outer edges along the face (where the hinges are);
+ * `t` (0 … 1) opens both leaves outwards about their hinges, up to CARGO_OPEN_DEG: a view
+ * state only. Leaf pieces are decor while open (left out of the bounds and of collision).
+ */
+function cargoDoors(f: FaceFrame, color: number, a: number, b: number, y0: number, y1: number, endDepth: number, corner0 = a, corner1 = b, t = 0): VisualPart[] {
   const out: VisualPart[] = [];
   const midA = (a + b) / 2;
   // leaves: a frame of hollow sections, a corrugated panel inside, recessed into the end
@@ -168,57 +179,92 @@ function cargoDoors(f: FaceFrame, color: number, a: number, b: number, y0: numbe
   const leafU1 = Math.min(endDepth, leafU0 + 35);
   const FR = 55; // leaf frame member width
   const gap = 6; // between the leaves and at the edges
-  const bars: number[] = [];
+  const R = LOCK_BAR_MM;
+  const barU = Math.max(R / 2 + 2, Math.min(leafU0 - R / 2 - 4, 26));
   for (const [l0, l1] of [
     [a + gap, midA - gap / 2],
     [midA + gap / 2, b - gap],
   ] as const) {
     const ly0 = y0 + gap;
     const ly1 = y1 - gap;
-    // gasket: a dark rim just behind and around the leaf
-    out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.gasket, l0 - gap / 2, l1 + gap / 2, leafU1 - 4, leafU1, ly0 - gap / 2, ly1 + gap / 2));
+    const left = l0 < midA - 1;
+    // gasket: a dark rim on the door frame, just behind and around the leaf's edges (a rim, not a
+    // plate: with the doors open the end wall behind shows)
+    const G = 25;
+    const [g0, g1, gy0, gy1] = [l0 - gap / 2, l1 + gap / 2, ly0 - gap / 2, ly1 + gap / 2];
+    out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.gasket, g0, g1, leafU1 - 4, leafU1, gy0, gy0 + G));
+    out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.gasket, g0, g1, leafU1 - 4, leafU1, gy1 - G, gy1));
+    out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.gasket, g0, g0 + G, leafU1 - 4, leafU1, gy0 + G, gy1 - G));
+    out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.gasket, g1 - G, g1, leafU1 - 4, leafU1, gy0 + G, gy1 - G));
+    const leaf: VisualPart[] = [];
     // leaf frame
-    out.push(onFace(f, 'box', 'container', color, l0, l1, leafU0, leafU1 - 4, ly1 - FR, ly1));
-    out.push(onFace(f, 'box', 'container', color, l0, l1, leafU0, leafU1 - 4, ly0, ly0 + FR * 1.6));
-    out.push(onFace(f, 'box', 'container', color, l0, l0 + FR, leafU0, leafU1 - 4, ly0 + FR * 1.6, ly1 - FR));
-    out.push(onFace(f, 'box', 'container', color, l1 - FR, l1, leafU0, leafU1 - 4, ly0 + FR * 1.6, ly1 - FR));
+    leaf.push(onFace(f, 'box', 'container', color, l0, l1, leafU0, leafU1 - 4, ly1 - FR, ly1));
+    leaf.push(onFace(f, 'box', 'container', color, l0, l1, leafU0, leafU1 - 4, ly0, ly0 + FR * 1.6));
+    leaf.push(onFace(f, 'box', 'container', color, l0, l0 + FR, leafU0, leafU1 - 4, ly0 + FR * 1.6, ly1 - FR));
+    leaf.push(onFace(f, 'box', 'container', color, l1 - FR, l1, leafU0, leafU1 - 4, ly0 + FR * 1.6, ly1 - FR));
     // corrugated panel inside the frame, slightly behind its face
-    out.push(...corrugate(f, 'container', color, l0 + FR, l1 - FR, leafU0 + 4, DOOR_CORRUGATION.depthMm - 10, ly0 + FR * 1.6, ly1 - FR, DOOR_CORRUGATION));
+    leaf.push(...corrugate(f, 'container', color, l0 + FR, l1 - FR, leafU0 + 4, DOOR_CORRUGATION.depthMm - 10, ly0 + FR * 1.6, ly1 - FR, DOOR_CORRUGATION));
     // hinges on the outer edge of each leaf (four per leaf)
-    const hingeAt = l0 < midA - 1 ? l0 : l1;
+    const hingeAt = left ? l0 : l1;
     for (const k of [0.12, 0.38, 0.62, 0.88]) {
       const hy = ly0 + (ly1 - ly0) * k;
-      out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.hinge, hingeAt - 30, hingeAt + 30, leafU0 - 18, leafU0 + 2, hy - 45, hy + 45));
+      leaf.push(onFace(f, 'box', 'frame', DETAIL_COLORS.hinge, hingeAt - 30, hingeAt + 30, leafU0 - 18, leafU0 + 2, hy - 45, hy + 45));
     }
     // two locking bars per leaf, at about a quarter and three quarters of its width
-    bars.push(l0 + (l1 - l0) * 0.27, l0 + (l1 - l0) * 0.73);
-  }
-  const R = LOCK_BAR_MM;
-  const barU = Math.max(R / 2 + 2, Math.min(leafU0 - R / 2 - 4, 26));
-  for (const x of bars) {
-    out.push(onFace(f, 'bar', 'frame', DETAIL_COLORS.bar, x - R / 2, x + R / 2, barU - R / 2, barU + R / 2, y0 - 40, y1 + 40));
-    // cam keepers top and bottom, guides on the leaf
-    for (const ky of [y0 - 40, y1 - 50])
-      out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.keeper, x - 40, x + 40, barU - R / 2 - 6, leafU0 + 2, ky, ky + 90));
-    for (const gy of [0.3, 0.7]) {
-      const yy = y0 + (y1 - y0) * gy;
-      out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.keeper, x - 30, x + 30, barU - 4, leafU0 + 2, yy - 20, yy + 20));
+    for (const x of [l0 + (l1 - l0) * 0.27, l0 + (l1 - l0) * 0.73]) {
+      leaf.push(onFace(f, 'bar', 'frame', DETAIL_COLORS.bar, x - R / 2, x + R / 2, barU - R / 2, barU + R / 2, y0 - 40, y1 + 40));
+      // cam keepers top and bottom stay on the door frame; guides go with the leaf
+      for (const ky of [y0 - 40, y1 - 50]) out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.keeper, x - 40, x + 40, barU - R / 2 - 6, leafU0 + 2, ky, ky + 90));
+      for (const gy of [0.3, 0.7]) {
+        const yy = y0 + (y1 - y0) * gy;
+        leaf.push(onFace(f, 'box', 'frame', DETAIL_COLORS.keeper, x - 30, x + 30, barU - 4, leafU0 + 2, yy - 20, yy + 20));
+      }
+      // handle: a horizontal lever from the bar at about 1.1 m, turned towards the leaf centre
+      const hy = y0 + 1100;
+      const dir = x < midA ? (x - a < (midA - a) / 2 ? 1 : -1) : x - midA < (b - midA) / 2 ? 1 : -1;
+      const h0 = dir > 0 ? x : x - 360;
+      leaf.push(onFace(f, 'box', 'frame', DETAIL_COLORS.handle, h0, h0 + 360, Math.max(2, barU - 18), Math.max(14, barU - 4), hy - 16, hy + 16));
+      leaf.push(onFace(f, 'box', 'frame', DETAIL_COLORS.keeper, x - 22, x + 22, barU - 12, leafU0 + 2, hy - 40, hy + 40));
     }
-    // handle: a horizontal lever from the bar at about 1.1 m, turned towards the leaf centre
-    const hy = y0 + 1100;
-    const dir = x < midA ? (x - a < (midA - a) / 2 ? 1 : -1) : x - midA < (b - midA) / 2 ? 1 : -1;
-    const h0 = dir > 0 ? x : x - 360;
-    out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.handle, h0, h0 + 360, Math.max(2, barU - 18), Math.max(14, barU - 4), hy - 16, hy + 16));
-    out.push(onFace(f, 'box', 'frame', DETAIL_COLORS.keeper, x - 22, x + 22, barU - 12, leafU0 + 2, hy - 40, hy + 40));
+    if (t > 0) {
+      // turn about the hinge axis outside the corner: first outwards, then back along the side
+      const pa = left ? corner0 - CARGO_HINGE_OUT_MM.side : corner1 + CARGO_HINGE_OUT_MM.side;
+      const pc = f.outer - f.inward * CARGO_HINGE_OUT_MM.end;
+      const [px, pz] = f.along === 'x' ? [pa, pc] : [pc, pa];
+      const s = left ? 1 : -1;
+      const [ux, uy] = f.along === 'x' ? [s, 0] : [0, s];
+      const [vx, vy] = f.along === 'x' ? [0, -f.inward] : [-f.inward, 0];
+      const phi = Math.sign(planAngle(ux, uy, vx, vy)) * ((CARGO_OPEN_DEG * Math.PI) / 180) * Math.min(1, t);
+      for (const q of leaf) out.push({ ...turnPart(q, px, pz, phi), decor: true });
+    } else out.push(...leaf);
   }
   return out;
 }
 
 /**
- * Visual parts of a container at full detail, from its shell parts (entityParts output).
- * At simple detail every part is drawn as a box.
+ * Whether a container's cargo-door end is whole (no openings or joins cut into it), so that its
+ * cargo doors are drawn (at full detail). `parts`: the container's shell parts (entityParts).
  */
-export function containerVisualParts(c: ContainerEntity, parts: readonly Part[], detail: 'full' | 'simple'): VisualPart[] {
+export function hasCargoDoors(c: ContainerEntity, parts: readonly Part[]): boolean {
+  const R = containerRect(c);
+  const s = shellDims(c);
+  const I = s.interior;
+  const P = Math.min(POST_MM, (R.maxX - R.minX) / 4, (R.maxY - R.minY) / 4);
+  const dFace = doorFace(c);
+  const doorEnd = parts.filter((p) => p.bucket === 'container' && steelFace(p, R, I) === dFace);
+  if (doorEnd.length !== 1) return false;
+  const p = doorEnd[0]!;
+  const ff = faceFrame(dFace, R);
+  const len = ff.along === 'x' ? p.sx : p.sz;
+  const full = ff.along === 'x' ? R.maxX - R.minX - 2 * P : R.maxY - R.minY - 2 * P;
+  return near(len, full) && near(p.y0, BOTTOM_RAIL_MM) && near(p.y0 + p.sy, s.heightMm - TOP_RAIL_MM);
+}
+
+/**
+ * Visual parts of a container at full detail, from its shell parts (entityParts output).
+ * At simple detail every part is drawn as a box. `cargoOpen` (0 … 1) swings the cargo doors open.
+ */
+export function containerVisualParts(c: ContainerEntity, parts: readonly Part[], detail: 'full' | 'simple', cargoOpen = 0): VisualPart[] {
   if (detail !== 'full') return parts.map((p) => ({ ...p, shape: 'box' as const }));
   const R = containerRect(c);
   const s = shellDims(c);
@@ -229,19 +275,7 @@ export function containerVisualParts(c: ContainerEntity, parts: readonly Part[],
   const dFace = doorFace(c);
   const out: VisualPart[] = [];
 
-  // steel boxes per face, to tell whether the door end is whole (no openings or joins)
-  const steelBy: Record<Face, Part[]> = { minY: [], maxY: [], minX: [], maxX: [] };
-  for (const p of parts) if (p.bucket === 'container') steelBy[steelFace(p, R, I)].push(p);
-  const doorEnd = steelBy[dFace];
-  const endWhole =
-    doorEnd.length === 1 &&
-    (() => {
-      const p = doorEnd[0]!;
-      const ff = faceFrame(dFace, R);
-      const len = ff.along === 'x' ? p.sx : p.sz;
-      const full = ff.along === 'x' ? R.maxX - R.minX - 2 * P : R.maxY - R.minY - 2 * P;
-      return near(len, full) && near(p.y0, BOTTOM_RAIL_MM) && near(p.y0 + p.sy, H - TOP_RAIL_MM);
-    })();
+  const endWhole = hasCargoDoors(c, parts);
 
   for (const p of parts) {
     switch (p.bucket) {
@@ -255,8 +289,10 @@ export function containerVisualParts(c: ContainerEntity, parts: readonly Part[],
         const u0 = Math.abs(outerOfBox - f.outer);
         if (face === dFace && endWhole) {
           const endDepth = Math.abs((f.along === 'x' ? (f.inward === 1 ? I.minY : I.maxY) : f.inward === 1 ? I.minX : I.maxX) - f.outer);
-          out.push(...cargoDoors(f, p.color, minA, maxA, p.y0, p.y0 + p.sy, endDepth));
-          break;
+          const [c0, c1] = f.along === 'x' ? [R.minX, R.maxX] : [R.minY, R.maxY];
+          out.push(...cargoDoors(f, p.color, minA, maxA, p.y0, p.y0 + p.sy, endDepth, c0, c1, cargoOpen));
+          // shut: the leaves cover the end; open: the end wall of the home shows behind them
+          if (cargoOpen <= 0) break;
         }
         // full profile depth where the recess allows: the crests come forward into the recess,
         // never past the external face (u ≥ 0); the valleys stay on the shell box's inner face
@@ -399,7 +435,7 @@ export function openingVisualParts(o: OpeningEntity, p: OpeningPlacement, host: 
     const S = D.sashMm;
     for (const [x0, off] of [
       [a + J, -30],
-      [L.open ? a + J : b - J - half, 30],
+      [slidingPanelAt(L, half), 30],
     ] as const) {
       const pn0 = mid + off - S / 2;
       const pn1 = mid + off + S / 2;
@@ -418,45 +454,33 @@ export function openingVisualParts(o: OpeningEntity, p: OpeningPlacement, host: 
   for (const l of L.leaves) {
     const hy = y0 + D.handleHeightMm;
     const h = (leafTop - y0) as number;
-    if (!L.open) {
-      const lo = l.towards === 1 ? l.hingeA : l.hingeA - l.width;
-      const hi = lo + l.width;
-      const latch = l.towards === 1 ? hi : lo; // the free edge
-      for (const sgn of [-1, 1] as const) {
-        const f0 = mid + (sgn * LEAF_MM) / 2;
-        // two raised panels
-        for (const [p0, p1] of [
-          [y0 + 150, y0 + h * 0.42],
-          [y0 + h * 0.5, leafTop - 150],
-        ] as const)
-          add('door', COLORS.door, lo + 110, hi - 110, f0, f0 + sgn * 6, p0, p1);
-        // lever handle: a rose and a lever pointing towards the hinge
-        const ax = latch - l.towards * 75;
-        add('trim', DETAIL_COLORS.hardware, ax - 28, ax + 28, f0, f0 + sgn * 10, hy - 28, hy + 28);
-        const lv0 = l.towards === 1 ? ax - 130 : ax;
-        add('trim', DETAIL_COLORS.hardware, lv0, lv0 + 130, f0 + sgn * 30, f0 + sgn * 52, hy - 11, hy + 11);
-        add('trim', DETAIL_COLORS.hardware, ax - 9, ax + 9, f0, f0 + sgn * 40, hy - 9, hy + 9);
-      }
+    // the leaf's own pieces are built shut, then turned with the leaf (swingLeafPart)
+    const onLeaf = out.length;
+    const lo = l.towards === 1 ? l.hingeA : l.hingeA - l.width;
+    const hi = lo + l.width;
+    const latch = l.towards === 1 ? hi : lo; // the free edge
+    for (const sgn of [-1, 1] as const) {
+      const f0 = mid + (sgn * LEAF_MM) / 2;
+      // two raised panels
+      for (const [p0, p1] of [
+        [y0 + 150, y0 + h * 0.42],
+        [y0 + h * 0.5, leafTop - 150],
+      ] as const)
+        add('door', COLORS.door, lo + 110, hi - 110, f0, f0 + sgn * 6, p0, p1);
+      // lever handle: a rose and a lever pointing towards the hinge
+      const ax = latch - l.towards * 75;
+      add('trim', DETAIL_COLORS.hardware, ax - 28, ax + 28, f0, f0 + sgn * 10, hy - 28, hy + 28);
+      const lv0 = l.towards === 1 ? ax - 130 : ax;
+      add('trim', DETAIL_COLORS.hardware, lv0, lv0 + 130, f0 + sgn * 30, f0 + sgn * 52, hy - 11, hy + 11);
+      add('trim', DETAIL_COLORS.hardware, ax - 9, ax + 9, f0, f0 + sgn * 40, hy - 9, hy + 9);
+    }
+    if (L.amount > 0) for (let i = onLeaf; i < out.length; i++) out[i] = swingLeafPart(out[i]!, p, L, l, L.amount);
+    // hinges stay on the jamb (drawn while the leaf is not fully open, as before)
+    if (!L.open)
       for (const k of [0.1, 0.5, 0.9]) {
         const yy = y0 + h * k;
         add('trim', DETAIL_COLORS.hardware, l.hingeA - 6 * l.towards - 6, l.hingeA - 6 * l.towards + 6, mid - LEAF_MM / 2 - 2, mid + LEAF_MM / 2 + 2, yy - 50, yy + 50);
       }
-    } else {
-      // open 90°: the leaf stands across the wall at the hinge; its faces look along the wall
-      const l0 = l.towards === 1 ? l.hingeA : l.hingeA - LEAF_MM;
-      const nFar = L.face + L.swing * l.width;
-      const nLatch = nFar - L.swing * 75;
-      for (const sgn of [-1, 1] as const) {
-        const fa = sgn < 0 ? l0 : l0 + LEAF_MM;
-        for (const [p0, p1] of [
-          [y0 + 150, y0 + h * 0.42],
-          [y0 + h * 0.5, leafTop - 150],
-        ] as const)
-          add('door', COLORS.door, Math.min(fa, fa + sgn * 6), Math.max(fa, fa + sgn * 6), L.face + L.swing * 110, nFar - L.swing * 110, p0, p1);
-        add('trim', DETAIL_COLORS.hardware, Math.min(fa, fa + sgn * 10), Math.max(fa, fa + sgn * 10), nLatch - 28, nLatch + 28, hy - 28, hy + 28);
-        add('trim', DETAIL_COLORS.hardware, Math.min(fa + sgn * 30, fa + sgn * 52), Math.max(fa + sgn * 30, fa + sgn * 52), nLatch, nLatch - L.swing * 130, hy - 11, hy + 11);
-      }
-    }
   }
   void GLASS_MM;
   return out;

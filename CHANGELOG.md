@@ -4,6 +4,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Fixed
+- Realistic 3D: two of each container's four walls showed the inside lining instead of the
+  corrugated steel from outside (the steel sheet faced inwards on the north- and west-facing
+  walls in plan).
+
 ### Added
 - **Realistic 3D** (in progress on `feature/realistic-threejs-renderer`): containers drawn with
   real corrugated sides, ends and roofs, folded corner posts, ISO corner castings and cargo doors
@@ -22,7 +27,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
   **Cameras** (3D → *View*): 3D, top, front, back, left and right views with smooth moves,
   *Fit selection*, and *Save image* at up to 4× the screen size. **Site ground** (inspector,
   nothing selected): grass, gravel, soil, paving, asphalt or concrete around the design. Quality
-  presets also set how many containers are drawn in full detail.
+  presets also set how many containers are drawn in full detail. **Doors swing** open and shut
+  (none with *Reduced motion*), and **cargo doors open**: 3D → *View* → *Open cargo doors* folds
+  every container's cargo doors back against its sides (or click a container's door end while
+  walking); *Open doors* opens every room door. View only: the design does not change.
 - Smaller editor script: zod's unused translated error messages are no longer bundled
   (1,850 KiB, was 2,107 with the realistic renderer).
 - **3D viewing modes** (3D → *View*): show everything, *No roof* or *Dollhouse* (no roof or

@@ -169,3 +169,35 @@ test('cameras: preset views animate and frame the design, fit selection, high-re
   expect(png.readUInt32BE(16)).toBe(size[0]! * 2);
   expect(await page.evaluate(() => (window as any).__contain3r3d.gizmo.visible)).toBe(gizmo0);
 });
+
+test('doors: cargo doors and room doors swing open and shut from the View panel; view only, the design never changes', async ({ page }) => {
+  await openDemo(page);
+  const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  const st = () =>
+    page.evaluate(() => {
+      const vp = (window as any).__contain3r3d;
+      const cargo: string[] = vp.cargoDoorIds();
+      const rooms: string[] = vp.hostedDoorIds();
+      return { cargo: cargo.length, cargoOpen: cargo.filter((id) => vp.design.isDoorOpen(id)).length, rooms: rooms.length, roomsOpen: rooms.filter((id) => vp.design.isDoorOpen(id)).length, moving: vp.design.doorsMoving };
+    });
+  const s0 = await st();
+  expect(s0.cargo).toBeGreaterThan(0);
+  expect(s0.cargoOpen).toBe(0);
+  await page.click('#btn-view');
+  // clicked and read in one tick (software WebGL frames are slow): the leaves start to swing
+  expect(await page.evaluate(() => ((document.getElementById('doors-cargo-open') as HTMLButtonElement).click(), (window as any).__contain3r3d.design.doorsMoving))).toBe(true);
+  let s = await st();
+  expect(s.cargoOpen).toBe(s.cargo);
+  await expect.poll(async () => (await st()).moving, { timeout: 60_000 }).toBe(false);
+  if (s0.rooms) {
+    await page.click('#doors-all-open');
+    await expect.poll(async () => (await st()).roomsOpen).toBe(s0.rooms);
+    await page.click('#doors-all-shut');
+    await expect.poll(async () => (await st()).roomsOpen).toBe(0);
+  }
+  await page.click('#doors-cargo-shut');
+  s = await st();
+  expect(s.cargoOpen).toBe(0);
+  await expect.poll(async () => (await st()).moving, { timeout: 60_000 }).toBe(false);
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
+});

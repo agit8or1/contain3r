@@ -136,8 +136,9 @@ describe('container detail from the shell', () => {
   it("20' standard: 20 corrugation periods and two 99 mm fillers on each long side", () => {
     const d = design(box('a', '20std'));
     const v = visualOf(d, 'a');
-    // long sides run along plan x at rot 0: modules turned 0, length = pitch
-    const sideModules = v.filter((p) => p.shape === 'corrugated' && p.rotY === 0);
+    // long sides run along plan x at rot 0: modules turned 0 (maxY) or π (minY, facing out), length = pitch
+    const sideModules = v.filter((p) => p.shape === 'corrugated' && Math.abs(Math.sin(p.rotY)) < 1e-9);
+    expect(sideModules.filter((p) => p.rotY === 0).length).toBe(20);
     expect(sideModules.length).toBe(2 * 20);
     for (const m of sideModules) expect(m.sx).toBeCloseTo(WALL_CORRUGATION.pitchMm, 6);
     const R = containerRect(d.entities.a as ContainerEntity);
@@ -228,9 +229,12 @@ describe('container detail from the shell', () => {
     const raw = partsOf(d, 'a').filter((p) => p.bucket === 'container');
     const c = d.entities.a as ContainerEntity;
     const R = containerRect(c);
-    const steel = visualOf(d, 'a').filter((p) => p.bucket === 'container' && p.shape === 'corrugated' && p.rotY === 0);
+    // sheets along plan x (the long sides): rotY 0 (maxY) or π (minY)
+    const steel = visualOf(d, 'a').filter((p) => p.bucket === 'container' && p.shape === 'corrugated' && Math.abs(Math.sin(p.rotY)) < 1e-9);
     const innerMin = Math.max(...raw.filter((p) => p.cz < (R.minY + R.maxY) / 2 && p.rotY === 0).map((p) => p.cz + p.sz / 2));
-    for (const m of steel.filter((p) => p.cz < (R.minY + R.maxY) / 2)) expect(m.cz + m.sz / 2).toBeCloseTo(innerMin, 6);
+    const minSide = steel.filter((p) => p.cz < (R.minY + R.maxY) / 2);
+    expect(minSide.length).toBeGreaterThan(30);
+    for (const m of minSide) expect(m.cz + m.sz / 2).toBeCloseTo(innerMin, 6);
     for (const m of steel) for (const y of yr(m)) expect(y).toBeGreaterThan(0);
   });
 });
@@ -268,6 +272,27 @@ describe('scene with detail', () => {
     expect(selected).toBeGreaterThan(100);
     s.dispose();
   });
+
+  for (const rot of [0, 90, 180, 270] as const)
+    it(`at ${rot}°: from outside, every face shows its steel first (single-sided sheets face out), never the lining`, () => {
+      const c = box('a', '20std', rot, { cx: 0, cy: 0 });
+      const s = new DesignScene();
+      s.sync(design(c));
+      const R = containerRect(c);
+      const M = 0.001;
+      // a ray at each face, off the centre line (clear of the door-end locking bars and handles)
+      for (const [o, dir] of [
+        [[0.31 * (R.maxX - R.minX) * M, 0.6, 6], [0, 0, -1]],
+        [[0.31 * (R.maxX - R.minX) * M, 0.6, -6], [0, 0, 1]],
+        [[8, 0.6, 0.31 * (R.maxY - R.minY) * M], [-1, 0, 0]],
+        [[-8, 0.6, 0.31 * (R.maxY - R.minY) * M], [1, 0, 0]],
+      ] as const) {
+        const hits = new THREE.Raycaster(new THREE.Vector3(...o), new THREE.Vector3(...dir)).intersectObject(s.root, true);
+        expect(hits.length).toBeGreaterThan(0);
+        expect(hits[0]!.object.userData.key as string).toMatch(/^(container\|corrugated|frame\|)/);
+      }
+      s.dispose();
+    });
 
   it('above the detail limit the shells fall back to boxes (no corrugation instances)', () => {
     const es: Entity[] = [];

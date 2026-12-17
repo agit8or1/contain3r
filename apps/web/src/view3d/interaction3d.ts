@@ -210,7 +210,10 @@ export class Interaction3D {
       if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < DRAG_THRESHOLD_PX && this.vp.nav === 'walk') {
         const p = this.local(e);
         const id = this.vp.clickInWalk(p.x, p.y);
-        if (id) this.editor.toast(this.vp.design.isDoorOpen(id) ? 'Door opened' : 'Door closed');
+        if (id) {
+          const cargo = this.editor.store.doc.entities[id]?.kind === 'container';
+          this.editor.toast(`${cargo ? 'Cargo doors' : 'Door'} ${this.vp.design.isDoorOpen(id) ? 'opened' : 'closed'}`);
+        }
       }
       return;
     }

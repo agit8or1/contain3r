@@ -107,13 +107,27 @@ export interface PartsContext {
   /** floor top and ceiling (above the level floor) of the container interior at a point, or null */
   floorAt(levelId: string, x: number, y: number): { floor: number; ceiling: number } | null;
   openDoors: ReadonlySet<string>;
+  /**
+   * How far a door (or a container's cargo doors) is open, 0 shut … 1 open: a view state for the
+   * opening animation. Absent: 1 for the ids in `openDoors`, else 0 (collision always uses that).
+   */
+  doorAmount?(id: string): number;
   detail: 'full' | 'simple';
+}
+
+/** How far a door is open in this context (0 … 1). */
+export function doorAmountOf(ctx: PartsContext, id: string): number {
+  const t = ctx.doorAmount ? ctx.doorAmount(id) : ctx.openDoors.has(id) ? 1 : 0;
+  return t <= 0 ? 0 : t >= 1 ? 1 : t;
 }
 
 export const isInteriorStair = (e: Entity): e is OutdoorEntity => e.kind === 'outdoor' && e.type === 'stairsInterior';
 
 /** Indices for parts, built lazily from the design (one pass per index). */
-export function partsContext(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels'>>, opts: { openDoors?: ReadonlySet<string>; detail?: 'full' | 'simple' } = {}): PartsContext {
+export function partsContext(
+  doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels'>>,
+  opts: { openDoors?: ReadonlySet<string>; doorAmount?: (id: string) => number; detail?: 'full' | 'simple' } = {},
+): PartsContext {
   let hosted: Map<string, HostedOpening[]> | null = null;
   let joins: Map<string, ContainerEntity[]> | null = null;
   let stairs: Map<string, Rect[]> | null = null;
@@ -175,6 +189,7 @@ export function partsContext(doc: Pick<Design, 'entities'> & Partial<Pick<Design
       return null;
     },
     openDoors: opts.openDoors ?? new Set(),
+    ...(opts.doorAmount ? { doorAmount: opts.doorAmount } : {}),
     detail: opts.detail ?? 'full',
   };
 }
@@ -254,7 +269,10 @@ export interface OpeningLayout {
   /** the face door leaves swing out of, and towards which side (+1 = +normal) */
   face: number;
   swing: 1 | -1;
+  /** fully open (the collision state) */
   open: boolean;
+  /** how far open, 0 … 1 (animation; `open` ⇔ amount 1) */
+  amount: number;
   /** hinged leaves: hinge position along the wall, which way the leaf runs from it, width */
   leaves: { hingeA: number; towards: 1 | -1; width: number }[];
   /** host is a container (exterior wall) */
@@ -300,14 +318,52 @@ export function openingLayout(o: OpeningEntity, p: OpeningPlacement, host: Conta
             { hingeA: b - J, towards: -1, width: clear / 2 },
           ]
         : [{ hingeA: a + J, towards: 1, width: clear }];
-  return { n0, n1, y0, y1, J, a, b, mid: (n0 + n1) / 2, leafTop: y1 - J, face: swing === 1 ? n1 : n0, swing, open: ctx.openDoors.has(o.id), leaves, exterior: host.kind === 'container' };
+  const amount = doorAmountOf(ctx, o.id);
+  return { n0, n1, y0, y1, J, a, b, mid: (n0 + n1) / 2, leafTop: y1 - J, face: swing === 1 ? n1 : n0, swing, open: amount >= 1, amount, leaves, exterior: host.kind === 'container' };
+}
+
+/** A part turned about the vertical axis through plan point (px, pz) by φ (counter-clockwise in plan x, y). */
+export function turnPart<T extends Part>(p: T, px: number, pz: number, phi: number): T {
+  if (!phi) return p;
+  const c = Math.cos(phi);
+  const s = Math.sin(phi);
+  const dx = p.cx - px;
+  const dz = p.cz - pz;
+  return { ...p, cx: px + dx * c - dz * s, cz: pz + dx * s + dz * c, rotY: p.rotY - phi };
+}
+
+/** Signed plan angle (±π/2 for perpendicular vectors) that turns direction u onto direction v. */
+export function planAngle(ux: number, uy: number, vx: number, vy: number): number {
+  return Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+}
+
+/**
+ * Where a piece of a shut hinged leaf is when the leaf is `t` open (0 … 1): the leaf moves from
+ * the middle of the wall to its swing face while it turns about the hinge (on that face) by up to
+ * 90°, so at t = 1 it stands where the open leaf does. Pieces are given in their shut position.
+ */
+export function swingLeafPart<T extends Part>(part: T, p: OpeningPlacement, L: Pick<OpeningLayout, 'face' | 'swing' | 'mid'>, leaf: OpeningLayout['leaves'][number], t: number): T {
+  if (t <= 0) return part;
+  const dn = t * (L.face - (L.swing * LEAF_MM) / 2 - L.mid);
+  const moved = { ...part, cx: part.cx + p.normal.x * dn, cz: part.cz + p.normal.y * dn };
+  const px = p.center.x + p.dir.x * leaf.hingeA + p.normal.x * L.face;
+  const pz = p.center.y + p.dir.y * leaf.hingeA + p.normal.y * L.face;
+  const phi = planAngle(p.dir.x * leaf.towards, p.dir.y * leaf.towards, p.normal.x * L.swing, p.normal.y * L.swing) * Math.min(1, t);
+  return turnPart(moved, px, pz, phi);
+}
+
+/** Start (along the wall) of a sliding door's moving panel: shut at the far jamb, open over the fixed one. */
+export function slidingPanelAt(L: Pick<OpeningLayout, 'a' | 'b' | 'J' | 'amount'>, half: number): number {
+  const shut = L.b - L.J - half;
+  const open = L.a + L.J;
+  return L.amount >= 1 ? open : shut + (open - shut) * L.amount;
 }
 
 /** Frame, leaves and glass of a hosted opening. */
 function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEntity | WallEntity, levelHeightMm: number, ctx: PartsContext): Part[] {
   const def = OPENING_DEFS[o.type];
   const L = openingLayout(o, p, host, levelHeightMm, ctx);
-  const { n0, n1, y0, y1, J, a, b, mid, leafTop, face, swing, open } = L;
+  const { n0, n1, y0, y1, J, a, b, mid, leafTop, face, swing, open, amount } = L;
   const out: Part[] = [
     framePart(p, 'trim', COLORS.trim, a, a + J, n0, n1, y0, y1),
     framePart(p, 'trim', COLORS.trim, b - J, b, n0, n1, y0, y1),
@@ -318,10 +374,12 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
     out.push(framePart(p, 'window', COLORS.window, a + J, b - J, mid - GLASS_MM / 2, mid + GLASS_MM / 2, y0 + J, leafTop));
     return out;
   }
-  const leaf = (hingeAt: number, towards: 1 | -1, width: number) => {
+  const leaf = (l: OpeningLayout['leaves'][number]) => {
+    const { hingeA: hingeAt, towards, width } = l;
     if (!open) {
       const l0 = towards === 1 ? hingeAt : hingeAt - width;
-      return framePart(p, 'door', COLORS.door, l0, l0 + width, mid - LEAF_MM / 2, mid + LEAF_MM / 2, y0, leafTop);
+      // part way open (animation): the shut leaf turned about its hinge
+      return swingLeafPart(framePart(p, 'door', COLORS.door, l0, l0 + width, mid - LEAF_MM / 2, mid + LEAF_MM / 2, y0, leafTop), p, L, l, amount);
     }
     // open 90°: the leaf stands across the wall at its hinge, out of the swing face
     const l0 = towards === 1 ? hingeAt : hingeAt - LEAF_MM;
@@ -332,11 +390,11 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
     // two glazed panels overlapping by 50 mm; open: the second slides behind the first
     const half = (clear + 50) / 2;
     const g = (x0: number, off: number) => framePart(p, 'window', COLORS.window, x0, x0 + half, mid + off - GLASS_MM / 2, mid + off + GLASS_MM / 2, y0, leafTop);
-    out.push(g(a + J, -30), g(open ? a + J : b - J - half, 30));
+    out.push(g(a + J, -30), g(slidingPanelAt(L, half), 30));
     out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0, n1, y0, y0 + 15));
     return out;
   }
-  for (const l of L.leaves) out.push(leaf(l.hingeA, l.towards, l.width));
+  for (const l of L.leaves) out.push(leaf(l));
   return out;
 }
 

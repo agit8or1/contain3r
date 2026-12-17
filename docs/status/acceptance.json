@@ -332,9 +332,11 @@
           "evidence": [
             "docs/screenshots/renderer/after/",
             "packages/render3d/test/detail.test.ts",
-            "packages/render3d/test/shell.test.ts"
+            "packages/render3d/test/shell.test.ts",
+            "packages/render3d/test/doors.test.ts",
+            "docs/screenshots/renderer/doors/"
           ],
-          "note": "Corrugated sides, ends and roof (ISO trapezoid profile), folded corner posts, corner castings with apertures, cargo doors with locking bars and hinges; every size and rotation inside the envelope."
+          "note": "Corrugated sides, ends and roof (ISO trapezoid profile), folded corner posts, corner castings with apertures, cargo doors with locking bars and hinges; every size and rotation inside the envelope. Cargo doors swing open to 270° (view state) and doors animate (packages/render3d/test/doors.test.ts)."
         },
         {
           "id": "3d-5",

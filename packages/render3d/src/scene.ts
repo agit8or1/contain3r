@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
 import { containerRect, entityRect, interiorRect, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { WALL_BUCKETS } from './viewmodes.js';
-import { BUCKETS, COLORS, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
+import { BUCKETS, COLORS, doorAmountOf, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
 import { containerVisualParts, openingVisualParts, type Shape, type VisualPart } from './detail.js';
 import { ShapeLibrary } from './shapes.js';
 import { disposeModel, furnitureModelParts, isModelShape, modelShape, type FurnitureModel } from './models.js';
@@ -184,6 +184,9 @@ export class DesignScene {
   private doc: Design | null = null;
   private ctx: PartsContext | null = null;
   private openDoors = new Set<string>();
+  /** doors part way through opening or closing: how far open now (0 … 1) and the tween */
+  private doorAnims = new Map<string, { from: number; to: number; t0: number; ms: number; now: number }>();
+  private readonly doorAmount = (id: string) => this.doorAnims.get(id)?.now ?? (this.openDoors.has(id) ? 1 : 0);
   /** 'auto': full detail up to DETAIL_CONTAINER_LIMIT containers */
   detailMode: 'auto' | 'full' | 'simple' = 'auto';
   /** 'auto' detail: full up to this many containers (the quality preset sets it) */
@@ -324,7 +327,7 @@ export class DesignScene {
     const detail = this.detailMode === 'auto' ? (boxes > this.detailLimit ? 'simple' : 'full') : this.detailMode;
     const detailChanged = detail !== this.detail;
     this.detail = detail;
-    this.ctx = partsContext(doc, { openDoors: this.openDoors, detail });
+    this.ctx = partsContext(doc, { openDoors: this.openDoors, doorAmount: this.doorAmount, detail });
     const levelsChanged = !prev || prev.levels.length !== doc.levels.length || prev.levels.some((l, i) => l.id !== doc.levels[i]!.id);
     const oldFlags = this.flags;
     this.flags = { ...this.flags, ...flags };
@@ -429,12 +432,42 @@ export class DesignScene {
     return out;
   }
 
-  /** Open or close a door (a view state: the design does not change). */
-  setDoorOpen(id: string, open: boolean) {
+  /**
+   * Open or close a door, or a container's cargo doors (a view state: the design does not
+   * change). The open state (and collision) changes at once; with `animateMs` the leaves swing
+   * there over that time, advanced by stepDoors() on each frame.
+   */
+  setDoorOpen(id: string, open: boolean, animateMs = 0) {
     if (open === this.openDoors.has(id)) return;
+    const from = this.doorAmount(id);
     if (open) this.openDoors.add(id);
     else this.openDoors.delete(id);
+    const to = open ? 1 : 0;
+    // a reversal part way swings back from where the leaf is, in proportion of the time
+    if (animateMs > 0 && this.doc) this.doorAnims.set(id, { from, to, t0: performance.now(), ms: animateMs * Math.abs(to - from), now: from });
+    else this.doorAnims.delete(id);
     if (this.doc) this.sync(this.doc, [id]);
+  }
+  /** True while a door swings. */
+  get doorsMoving(): boolean {
+    return this.doorAnims.size > 0;
+  }
+  /** Advance swinging doors to time `now` (ms, performance.now()); true while any still moves. */
+  stepDoors(now: number): boolean {
+    if (!this.doorAnims.size) return false;
+    const doc = this.doc;
+    const ids: string[] = [];
+    for (const [id, a] of this.doorAnims) {
+      const k = a.ms > 0 ? Math.min(1, Math.max(0, (now - a.t0) / a.ms)) : 1;
+      // ease in and out: a leaf starts and stops gently
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      a.now = a.from + (a.to - a.from) * e;
+      if (k >= 1 || !doc?.entities[id]) this.doorAnims.delete(id);
+      ids.push(id);
+    }
+    // only the moving entity redraws (an opening's host and neighbours are unchanged)
+    if (doc) for (const id of ids) if (doc.entities[id]) this.rebuildEntity(doc, id);
+    return this.doorAnims.size > 0;
   }
   isDoorOpen(id: string) {
     return this.openDoors.has(id);
@@ -525,7 +558,7 @@ export class DesignScene {
     const model = e.kind === 'furniture' && this.detail === 'full' && this.modelsOn ? this.models.get(e.type) : undefined;
     const parts: (VisualPart | GablePart)[] =
       e.kind === 'container'
-        ? containerVisualParts(e, raw as Part[], this.detail)
+        ? containerVisualParts(e, raw as Part[], this.detail, this.ctx ? doorAmountOf(this.ctx, e.id) : 0)
         : model && e.kind === 'furniture'
           ? furnitureModelParts(e, model, (raw[0] as Part).y0)
           : raw.map((p) => (p.bucket === 'gable' ? p : { ...p, shape: 'box' as const }));
