@@ -2,11 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import { WALKTHROUGH_LIMITS, formatLength, newId, type Viewpoint } from '@contain3r/model/v4';
 import { deleteTour, deleteViewpoint, renameViewpoint, saveTour, saveViewpoint } from '@contain3r/editor-core';
 import { supportCheck } from '@contain3r/geometry';
-import { DEFAULT_WALK_SETTINGS, WALK_LIMITS, resolve, stickInput, type StructureSummary, type Tristate, type WalkSettings } from '@contain3r/render3d';
+import {
+  DEFAULT_WALK_SETTINGS,
+  WALK_LIMITS,
+  resolve,
+  stickInput,
+  type StructureSummary,
+  type Tristate,
+  type WalkSettings,
+} from '@contain3r/render3d';
 import { Interaction3D } from '../view3d/interaction3d';
-import { Viewport3D, webglAvailable, type AutoWalkInfo, type LevelMode, type NavMode, type SectionState } from '../view3d/Viewport3D';
+import {
+  Viewport3D,
+  webglAvailable,
+  type AutoWalkInfo,
+  type LevelMode,
+  type NavMode,
+  type SectionState,
+} from '../view3d/Viewport3D';
 import { Icon } from './Icons';
-import { Minimap, ViewPanel } from './ViewModes';
+import { download } from '../export';
+import { LightingPanel, Minimap, RenderModeSwitch, ViewPanel } from './ViewModes';
 import { useEditor, useStore, useUi, useView3D } from './hooks';
 
 function useResize(el: React.RefObject<HTMLElement | null>, fn: (w: number, h: number) => void) {
@@ -24,7 +40,8 @@ function useResize(el: React.RefObject<HTMLElement | null>, fn: (w: number, h: n
 
 /** A media query's current answer, kept up to date. */
 function useMedia(query: string): boolean {
-  const mq = () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query) : null);
+  const mq = () =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query) : null;
   const [on, setOn] = useState(() => mq()?.matches ?? false);
   useEffect(() => {
     const m = mq();
@@ -85,7 +102,17 @@ function Joystick({ onMove }: { onMove: (forward: number, strafe: number) => voi
 }
 
 /** Walk settings: eye height, speed, field of view, look sensitivity, invert, reduced motion, touch controls. */
-function WalkSettingsPanel({ value, units, onChange, onClose }: { value: WalkSettings; units: 'imperial' | 'metric'; onChange: (w: WalkSettings) => void; onClose: () => void }) {
+function WalkSettingsPanel({
+  value,
+  units,
+  onChange,
+  onClose,
+}: {
+  value: WalkSettings;
+  units: 'imperial' | 'metric';
+  onChange: (w: WalkSettings) => void;
+  onClose: () => void;
+}) {
   const set = (p: Partial<WalkSettings>) => onChange({ ...value, ...p });
   const tri = (id: string, label: string, v: Tristate, k: 'reducedMotion' | 'touch', auto: string) => (
     <label className="mini">
@@ -102,24 +129,62 @@ function WalkSettingsPanel({ value, units, onChange, onClose }: { value: WalkSet
       <b>Walk settings</b>
       <label className="mini">
         <span>Eye height {formatLength(value.eyeMm, units)}</span>
-        <input id="walk-eye" type="range" min={WALK_LIMITS.eyeMm[0]} max={WALK_LIMITS.eyeMm[1]} step={10} value={value.eyeMm} onChange={(e) => set({ eyeMm: Number(e.target.value) })} />
+        <input
+          id="walk-eye"
+          type="range"
+          min={WALK_LIMITS.eyeMm[0]}
+          max={WALK_LIMITS.eyeMm[1]}
+          step={10}
+          value={value.eyeMm}
+          onChange={(e) => set({ eyeMm: Number(e.target.value) })}
+        />
       </label>
       <label className="mini">
         <span>
           Walking speed {value.speedMps.toFixed(1)} m/s ({(value.speedMps * 2.23694).toFixed(1)} mph)
         </span>
-        <input id="walk-speed" type="range" min={WALK_LIMITS.speedMps[0]} max={WALK_LIMITS.speedMps[1]} step={0.1} value={value.speedMps} onChange={(e) => set({ speedMps: Number(e.target.value) })} />
+        <input
+          id="walk-speed"
+          type="range"
+          min={WALK_LIMITS.speedMps[0]}
+          max={WALK_LIMITS.speedMps[1]}
+          step={0.1}
+          value={value.speedMps}
+          onChange={(e) => set({ speedMps: Number(e.target.value) })}
+        />
       </label>
       <label className="mini">
         <span>Field of view {Math.round(value.fovDeg)}°</span>
-        <input id="walk-fov" type="range" min={WALK_LIMITS.fovDeg[0]} max={WALK_LIMITS.fovDeg[1]} step={1} value={value.fovDeg} onChange={(e) => set({ fovDeg: Number(e.target.value) })} />
+        <input
+          id="walk-fov"
+          type="range"
+          min={WALK_LIMITS.fovDeg[0]}
+          max={WALK_LIMITS.fovDeg[1]}
+          step={1}
+          value={value.fovDeg}
+          onChange={(e) => set({ fovDeg: Number(e.target.value) })}
+        />
       </label>
       <label className="mini">
         <span>Look sensitivity ×{value.lookSensitivity.toFixed(1)}</span>
-        <input id="walk-look" type="range" min={WALK_LIMITS.lookSensitivity[0]} max={WALK_LIMITS.lookSensitivity[1]} step={0.1} value={value.lookSensitivity} onChange={(e) => set({ lookSensitivity: Number(e.target.value) })} />
+        <input
+          id="walk-look"
+          type="range"
+          min={WALK_LIMITS.lookSensitivity[0]}
+          max={WALK_LIMITS.lookSensitivity[1]}
+          step={0.1}
+          value={value.lookSensitivity}
+          onChange={(e) => set({ lookSensitivity: Number(e.target.value) })}
+        />
       </label>
       <label className="check">
-        <input id="walk-invert" type="checkbox" checked={value.invertY} onChange={(e) => set({ invertY: e.target.checked })} /> Invert up and down
+        <input
+          id="walk-invert"
+          type="checkbox"
+          checked={value.invertY}
+          onChange={(e) => set({ invertY: e.target.checked })}
+        />{' '}
+        Invert up and down
       </label>
       {tri('walk-reduced', 'Reduced motion', value.reducedMotion, 'reducedMotion', 'As the system')}
       {tri('walk-touch', 'Touch joystick', value.touch, 'touch', 'On touch screens')}
@@ -166,13 +231,28 @@ function ToursPanel({ vp, onClose }: { vp: () => Viewport3D | undefined; onClose
     <div className="walk-settings tours-panel" id="tours-panel" role="dialog" aria-label="Viewpoints and tours">
       <b>Viewpoints</b>
       <div className="row">
-        <input id="viewpoint-name" placeholder={`View ${wt.viewpoints.length + 1}`} value={name} maxLength={WALKTHROUGH_LIMITS.maxNameLength} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveView()} aria-label="Name of the new viewpoint" />
-        <button className="btn small primary" id="btn-save-viewpoint" onClick={saveView} title="Save where you stand and look">
+        <input
+          id="viewpoint-name"
+          placeholder={`View ${wt.viewpoints.length + 1}`}
+          value={name}
+          maxLength={WALKTHROUGH_LIMITS.maxNameLength}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && saveView()}
+          aria-label="Name of the new viewpoint"
+        />
+        <button
+          className="btn small primary"
+          id="btn-save-viewpoint"
+          onClick={saveView}
+          title="Save where you stand and look"
+        >
           Save view
         </button>
       </div>
       {wt.viewpoints.length === 0 ? (
-        <p className="fine">Walk somewhere, look at what matters and save the view. Double-click a floor (or press G) to walk to it.</p>
+        <p className="fine">
+          Walk somewhere, look at what matters and save the view. Double-click a floor (or press G) to walk to it.
+        </p>
       ) : (
         <ul className="viewpoints" id="viewpoint-list">
           {wt.viewpoints.map((v) => {
@@ -180,7 +260,12 @@ function ToursPanel({ vp, onClose }: { vp: () => Viewport3D | undefined; onClose
             return (
               <li key={v.id} data-viewpoint={v.id}>
                 <label className="check" title="Add to the new tour (in the order picked)">
-                  <input type="checkbox" checked={n >= 0} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, v.id] : p.filter((x) => x !== v.id)))} aria-label={`Add ${v.name} to the tour`} />
+                  <input
+                    type="checkbox"
+                    checked={n >= 0}
+                    onChange={(e) => setPicked((p) => (e.target.checked ? [...p, v.id] : p.filter((x) => x !== v.id)))}
+                    aria-label={`Add ${v.name} to the tour`}
+                  />
                   {n >= 0 ? <span className="order">{n + 1}</span> : null}
                 </label>
                 <input
@@ -189,13 +274,26 @@ function ToursPanel({ vp, onClose }: { vp: () => Viewport3D | undefined; onClose
                   key={v.name}
                   maxLength={WALKTHROUGH_LIMITS.maxNameLength}
                   aria-label="Viewpoint name"
-                  onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== v.name && ed.run(renameViewpoint(v.id, e.target.value))}
+                  onBlur={(e) =>
+                    e.target.value.trim() &&
+                    e.target.value.trim() !== v.name &&
+                    ed.run(renameViewpoint(v.id, e.target.value))
+                  }
                   onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                 />
-                <button className="btn small" onClick={() => say(vp()?.goToViewpoint(v) ?? null)} title="Walk there and look">
+                <button
+                  className="btn small"
+                  onClick={() => say(vp()?.goToViewpoint(v) ?? null)}
+                  title="Walk there and look"
+                >
                   Go
                 </button>
-                <button className="btn small" onClick={() => ed.run(deleteViewpoint(v.id))} aria-label={`Delete ${v.name}`} title="Delete (its tour stops go too)">
+                <button
+                  className="btn small"
+                  onClick={() => ed.run(deleteViewpoint(v.id))}
+                  aria-label={`Delete ${v.name}`}
+                  title="Delete (its tour stops go too)"
+                >
                   ×
                 </button>
               </li>
@@ -207,10 +305,27 @@ function ToursPanel({ vp, onClose }: { vp: () => Viewport3D | undefined; onClose
         <>
           <b>New tour</b>
           <div className="row">
-            <input id="tour-name" placeholder={`Tour ${wt.tours.length + 1}`} value={tourName} maxLength={WALKTHROUGH_LIMITS.maxNameLength} onChange={(e) => setTourName(e.target.value)} aria-label="Tour name" />
+            <input
+              id="tour-name"
+              placeholder={`Tour ${wt.tours.length + 1}`}
+              value={tourName}
+              maxLength={WALKTHROUGH_LIMITS.maxNameLength}
+              onChange={(e) => setTourName(e.target.value)}
+              aria-label="Tour name"
+            />
             <label className="mini inline">
               <span>Wait s</span>
-              <input id="tour-dwell" type="number" min={0} max={WALKTHROUGH_LIMITS.maxDwellS} step={1} value={dwell} onChange={(e) => setDwell(Math.max(0, Math.min(WALKTHROUGH_LIMITS.maxDwellS, Number(e.target.value) || 0)))} />
+              <input
+                id="tour-dwell"
+                type="number"
+                min={0}
+                max={WALKTHROUGH_LIMITS.maxDwellS}
+                step={1}
+                value={dwell}
+                onChange={(e) =>
+                  setDwell(Math.max(0, Math.min(WALKTHROUGH_LIMITS.maxDwellS, Number(e.target.value) || 0)))
+                }
+              />
             </label>
           </div>
           <button
@@ -218,7 +333,13 @@ function ToursPanel({ vp, onClose }: { vp: () => Viewport3D | undefined; onClose
             id="btn-save-tour"
             disabled={!inTour.length}
             onClick={() => {
-              const r = ed.run(saveTour({ id: newId(), name: tourName.trim() || `Tour ${wt.tours.length + 1}`, stops: inTour.map((id) => ({ viewpointId: id, dwellS: dwell })) }));
+              const r = ed.run(
+                saveTour({
+                  id: newId(),
+                  name: tourName.trim() || `Tour ${wt.tours.length + 1}`,
+                  stops: inTour.map((id) => ({ viewpointId: id, dwellS: dwell })),
+                }),
+              );
               if (r.ok) {
                 setPicked([]);
                 setTourName('');
@@ -236,9 +357,20 @@ function ToursPanel({ vp, onClose }: { vp: () => Viewport3D | undefined; onClose
             {wt.tours.map((t) => (
               <li key={t.id} data-tour={t.id}>
                 <span className="vp-name">
-                  {t.name} <span className="fine">· {t.stops.length} stop{t.stops.length === 1 ? '' : 's'}</span>
+                  {t.name}{' '}
+                  <span className="fine">
+                    · {t.stops.length} stop{t.stops.length === 1 ? '' : 's'}
+                  </span>
                 </span>
-                <button className="btn small primary" onClick={() => play(t.stops.map((st) => ({ viewpoint: byId.get(st.viewpointId)!, dwellS: st.dwellS })), t.name)}>
+                <button
+                  className="btn small primary"
+                  onClick={() =>
+                    play(
+                      t.stops.map((st) => ({ viewpoint: byId.get(st.viewpointId)!, dwellS: st.dwellS })),
+                      t.name,
+                    )
+                  }
+                >
                   Play
                 </button>
                 <button className="btn small" onClick={() => ed.run(deleteTour(t.id))} aria-label={`Delete ${t.name}`}>
@@ -249,7 +381,10 @@ function ToursPanel({ vp, onClose }: { vp: () => Viewport3D | undefined; onClose
           </ul>
         </>
       )}
-      <p className="fine">Routes are planned through the walk&apos;s own collision world; doors on the way open. A stop that cannot be reached stops the tour before it starts. Moving or looking pauses a walk.</p>
+      <p className="fine">
+        Routes are planned through the walk&apos;s own collision world; doors on the way open. A stop that cannot be
+        reached stops the tour before it starts. Moving or looking pauses a walk.
+      </p>
       <div className="actions">
         <button className="btn small primary" onClick={onClose}>
           Done
@@ -260,9 +395,26 @@ function ToursPanel({ vp, onClose }: { vp: () => Viewport3D | undefined; onClose
 }
 
 /** The automatic walk in progress: where it is going, pause or resume, stop, speed. */
-function AutoWalkBar({ info, speed, onSpeed, vp }: { info: AutoWalkInfo; speed: number; onSpeed: (v: number) => void; vp: () => Viewport3D | undefined }) {
+function AutoWalkBar({
+  info,
+  speed,
+  onSpeed,
+  vp,
+}: {
+  info: AutoWalkInfo;
+  speed: number;
+  onSpeed: (v: number) => void;
+  vp: () => Viewport3D | undefined;
+}) {
   const ed = useEditor();
-  const doing = info.status === 'paused' ? 'Paused' : info.phase === 'dwell' ? 'At' : info.phase === 'turn' ? 'Looking at' : 'Walking';
+  const doing =
+    info.status === 'paused'
+      ? 'Paused'
+      : info.phase === 'dwell'
+        ? 'At'
+        : info.phase === 'turn'
+          ? 'Looking at'
+          : 'Walking';
   return (
     <div className="autowalk-bar" id="autowalk-bar" role="status" aria-live="polite">
       <span id="autowalk-label">
@@ -270,7 +422,15 @@ function AutoWalkBar({ info, speed, onSpeed, vp }: { info: AutoWalkInfo; speed: 
         {info.stops > 1 ? ` (${info.stop} of ${info.stops})` : ''}
       </span>
       {info.status === 'paused' ? (
-        <button className="btn small primary" id="autowalk-resume" onClick={() => { const m = vp()?.resumeTour(); if (m) ed.toast(m); vp()?.canvas.focus(); }}>
+        <button
+          className="btn small primary"
+          id="autowalk-resume"
+          onClick={() => {
+            const m = vp()?.resumeTour();
+            if (m) ed.toast(m);
+            vp()?.canvas.focus();
+          }}
+        >
           Resume
         </button>
       ) : (
@@ -293,7 +453,8 @@ function AutoWalkBar({ info, speed, onSpeed, vp }: { info: AutoWalkInfo; speed: 
   );
 }
 
-const NO_WEBGL = 'WebGL is not available in this browser, so the 3D view cannot be shown. The 2D plan and all other features still work.';
+const NO_WEBGL =
+  'WebGL is not available in this browser, so the 3D view cannot be shown. The 2D plan and all other features still work.';
 
 /** Interactive 3D view: select, move, rotate and place items; section box; levels; walk; structure. */
 export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasElement | null> }) {
@@ -311,6 +472,8 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   const [showWalkSettings, setShowWalkSettings] = useState(false);
   const [showTours, setShowTours] = useState(false);
   const [showView, setShowView] = useState(false);
+  const [showLight, setShowLight] = useState(false);
+  const [texStatus, setTexStatus] = useState({ requested: 0, loaded: 0, failed: 0 });
   const [auto, setAuto] = useState<AutoWalkInfo | null>(null);
   const [tourSpeed, setTourSpeed] = useState(1);
   const vpOf = () => v3.current?.vp;
@@ -339,6 +502,8 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
       ed.toast(`Level: ${ed.store.doc.levels.find((l) => l.id === lid)?.name ?? ''}`);
     };
     vp.setViewSettings(ed.ui.settings.view3d);
+    vp.onTextureStatus = setTexStatus;
+    vp.setRenderSettings(ed.ui.settings.render);
     const ia = new Interaction3D(vp, ed);
     v3.current = { vp, ia };
     const w = window as unknown as { __contain3r3d?: unknown; __contain3r3di?: unknown };
@@ -351,7 +516,13 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
     setHeightM(total());
     const structure = () => {
       if (!ed.ui.settings.structure3d) return;
-      setSummary(vp.setStructure({ doc: ed.store.doc, support: supportCheck(ed.store.doc, ed.index), elevationsMm: ed.derived.elevationsMm }));
+      setSummary(
+        vp.setStructure({
+          doc: ed.store.doc,
+          support: supportCheck(ed.store.doc, ed.index),
+          elevationsMm: ed.derived.elevationsMm,
+        }),
+      );
     };
     structure();
     const gizmo = () => vp.setGizmo(ed.store.inTransaction ? null : ia.selectionCenter());
@@ -394,6 +565,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   useEffect(() => v3.current?.vp.setTheme(ui.settings.theme === 'dark'), [ui.settings.theme, v3]);
   useEffect(() => v3.current?.vp.setWalkSettings(ws, reduced), [ws, reduced, v3, error]);
   useEffect(() => v3.current?.vp.setViewSettings(ui.settings.view3d), [ui.settings.view3d, v3, error]);
+  useEffect(() => v3.current?.vp.setRenderSettings(ui.settings.render), [ui.settings.render, v3, error]);
   // a walk start picked in the plan (walk-start tool)
   useEffect(() => {
     const c = v3.current;
@@ -411,11 +583,21 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
     if (nav !== 'walk') setShowTours(false);
   }, [nav]);
   useEffect(() => v3.current?.vp.setTourSpeed(tourSpeed), [tourSpeed, v3]);
-  useEffect(() => v3.current?.vp.setLevels(ui.settings.levels3d, ed.store.activeLevelId), [ui.settings.levels3d, ed, v3]);
+  useEffect(
+    () => v3.current?.vp.setLevels(ui.settings.levels3d, ed.store.activeLevelId),
+    [ui.settings.levels3d, ed, v3],
+  );
   useEffect(() => {
     const c = v3.current;
     if (!c) return;
-    if (ui.settings.structure3d) setSummary(c.vp.setStructure({ doc: ed.store.doc, support: supportCheck(ed.store.doc, ed.index), elevationsMm: ed.derived.elevationsMm }));
+    if (ui.settings.structure3d)
+      setSummary(
+        c.vp.setStructure({
+          doc: ed.store.doc,
+          support: supportCheck(ed.store.doc, ed.index),
+          elevationsMm: ed.derived.elevationsMm,
+        }),
+      );
     else {
       c.vp.setStructure(null);
       setSummary(null);
@@ -425,7 +607,10 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   useEffect(() => {
     const c = v3.current;
     if (!c) return;
-    c.vp.setNav(nav, ed.derived.elevationsMm[ed.store.doc.levels.findIndex((l) => l.id === ed.store.activeLevelId)] ?? 0);
+    c.vp.setNav(
+      nav,
+      ed.derived.elevationsMm[ed.store.doc.levels.findIndex((l) => l.id === ed.store.activeLevelId)] ?? 0,
+    );
     c.vp.setGizmo(nav !== 'orbit' ? null : c.ia.selectionCenter());
     if (nav !== 'orbit') c.vp.canvas.focus();
   }, [nav, ed, v3]);
@@ -447,9 +632,9 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
         : 'Walk: W A S D or arrows to move, drag to look (or Mouse look), Shift faster, E or click to open and close doors, double-click a floor (or G) to walk there. Walls, closed doors, windows and furniture stop you; stairs take you up. Esc leaves.'
       : nav === 'fly'
         ? 'Fly: W A S D or arrows to move, drag to look, Q / E down / up, Shift faster. No collisions. Esc leaves.'
-    : placing
-      ? 'Click to place on the active level · Shift+click to place several · Esc to cancel'
-      : 'Click to select · drag an item to move it (snaps like the plan) · arrows: move along x / y · ring: rotate 90° · drag empty space to orbit, right-drag to pan, wheel to zoom';
+        : placing
+          ? 'Click to place on the active level · Shift+click to place several · Esc to cancel'
+          : 'Click to select · drag an item to move it (snaps like the plan) · arrows: move along x / y · ring: rotate 90° · drag empty space to orbit, right-drag to pan, wheel to zoom';
   const b = v3.current?.vp.designBounds;
   return (
     <div className="view3d" ref={wrap}>
@@ -458,40 +643,112 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
           {error}
         </div>
       ) : (
-        <canvas ref={canvasRef} aria-label="3D view of the design. Click to select, drag to move, drag empty space to orbit." id="view3d-canvas" tabIndex={0} />
+        <canvas
+          ref={canvasRef}
+          aria-label="3D view of the design. Click to select, drag to move, drag empty space to orbit."
+          id="view3d-canvas"
+          tabIndex={0}
+        />
       )}
       {!error && (
         <div className="view3d-toolbar" role="toolbar" aria-label="3D view tools">
           <label className="mini">
             <span>Levels</span>
-            <select id="levels3d" value={ui.settings.levels3d} onChange={(e) => ed.setSettings({ levels3d: e.target.value as LevelMode })}>
+            <select
+              id="levels3d"
+              value={ui.settings.levels3d}
+              onChange={(e) => ed.setSettings({ levels3d: e.target.value as LevelMode })}
+            >
               <option value="all">All levels</option>
               <option value="upToActive">Up to active</option>
               <option value="activeOnly">Active only</option>
             </select>
           </label>
-          <button className="btn" aria-pressed={section.enabled} id="btn-section" onClick={() => setSection((x) => ({ ...x, enabled: !x.enabled, topM: x.enabled ? x.topM : Math.min(x.topM, heightM) }))} title="Section box: cut the model to look inside">
+          <button
+            className="btn"
+            aria-pressed={section.enabled}
+            id="btn-section"
+            onClick={() =>
+              setSection((x) => ({ ...x, enabled: !x.enabled, topM: x.enabled ? x.topM : Math.min(x.topM, heightM) }))
+            }
+            title="Section box: cut the model to look inside"
+          >
             Section
           </button>
           {section.enabled && (
             <>
               <label className="mini">
                 <span>Cut height {formatLength(Math.min(section.topM, heightM) * 1000, u)}</span>
-                <input id="section-top" type="range" min={0.2} max={heightM} step={0.05} value={Math.min(section.topM, heightM)} onChange={(e) => setSection((x) => ({ ...x, topM: Number(e.target.value) }))} />
+                <input
+                  id="section-top"
+                  type="range"
+                  min={0.2}
+                  max={heightM}
+                  step={0.05}
+                  value={Math.min(section.topM, heightM)}
+                  onChange={(e) => setSection((x) => ({ ...x, topM: Number(e.target.value) }))}
+                />
               </label>
               {b && (
                 <>
                   <label className="mini">
                     <span>Cut x</span>
-                    <input id="section-x" type="range" min={b.min.x} max={b.max.x + 0.01} step={0.05} value={section.maxXM ?? b.max.x + 0.01} onChange={(e) => setSection((x) => ({ ...x, maxXM: Number(e.target.value) >= b.max.x ? null : Number(e.target.value) }))} />
+                    <input
+                      id="section-x"
+                      type="range"
+                      min={b.min.x}
+                      max={b.max.x + 0.01}
+                      step={0.05}
+                      value={section.maxXM ?? b.max.x + 0.01}
+                      onChange={(e) =>
+                        setSection((x) => ({
+                          ...x,
+                          maxXM: Number(e.target.value) >= b.max.x ? null : Number(e.target.value),
+                        }))
+                      }
+                    />
                   </label>
                   <label className="mini">
                     <span>Cut y</span>
-                    <input id="section-z" type="range" min={b.min.z} max={b.max.z + 0.01} step={0.05} value={section.maxZM ?? b.max.z + 0.01} onChange={(e) => setSection((x) => ({ ...x, maxZM: Number(e.target.value) >= b.max.z ? null : Number(e.target.value) }))} />
+                    <input
+                      id="section-z"
+                      type="range"
+                      min={b.min.z}
+                      max={b.max.z + 0.01}
+                      step={0.05}
+                      value={section.maxZM ?? b.max.z + 0.01}
+                      onChange={(e) =>
+                        setSection((x) => ({
+                          ...x,
+                          maxZM: Number(e.target.value) >= b.max.z ? null : Number(e.target.value),
+                        }))
+                      }
+                    />
                   </label>
                 </>
               )}
             </>
+          )}
+          {/* orbit only: the walk toolbar stays on one row beside the mini-map; the mode carries over */}
+          {nav === 'orbit' && (
+            <RenderModeSwitch value={ui.settings.render} onChange={(r) => ed.setSettings({ render: r })} />
+          )}
+          {nav === 'orbit' && (
+            <button
+              className="btn"
+              id="btn-lighting"
+              aria-pressed={showLight}
+              aria-expanded={showLight}
+              onClick={() => {
+                setShowLight((x) => !x);
+                setShowView(false);
+                setShowWalkSettings(false);
+                setShowTours(false);
+              }}
+              title="Quality, time of day, sun, sky and exposure"
+            >
+              Lighting
+            </button>
           )}
           <button
             className="btn"
@@ -500,6 +757,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
             aria-expanded={showView}
             onClick={() => {
               setShowView((x) => !x);
+              setShowLight(false);
               setShowWalkSettings(false);
               setShowTours(false);
             }}
@@ -507,13 +765,31 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
           >
             View
           </button>
-          <button className="btn" aria-pressed={ui.settings.structure3d} id="btn-structure" onClick={() => ed.setSettings({ structure3d: !ui.settings.structure3d })} title="Structural overlay: castings, load paths, supports, wall removals (preliminary screen)">
+          <button
+            className="btn"
+            aria-pressed={ui.settings.structure3d}
+            id="btn-structure"
+            onClick={() => ed.setSettings({ structure3d: !ui.settings.structure3d })}
+            title="Structural overlay: castings, load paths, supports, wall removals (preliminary screen)"
+          >
             Structure
           </button>
-          <button className="btn" aria-pressed={nav === 'walk'} id="btn-walk" onClick={() => setNav((x) => (x === 'walk' ? 'orbit' : 'walk'))} title="Walk through the house at eye height: walls, doors and furniture stop you, stairs take you up">
+          <button
+            className="btn"
+            aria-pressed={nav === 'walk'}
+            id="btn-walk"
+            onClick={() => setNav((x) => (x === 'walk' ? 'orbit' : 'walk'))}
+            title="Walk through the house at eye height: walls, doors and furniture stop you, stairs take you up"
+          >
             Walk
           </button>
-          <button className="btn" aria-pressed={nav === 'fly'} id="btn-fly" onClick={() => setNav((x) => (x === 'fly' ? 'orbit' : 'fly'))} title="Fly freely through the model (no collisions)">
+          <button
+            className="btn"
+            aria-pressed={nav === 'fly'}
+            id="btn-fly"
+            onClick={() => setNav((x) => (x === 'fly' ? 'orbit' : 'fly'))}
+            title="Fly freely through the model (no collisions)"
+          >
             Fly
           </button>
           {nav === 'orbit' && (
@@ -531,20 +807,53 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
           )}
           {nav === 'walk' && (
             <>
-              <button className="btn" id="btn-walk-outside" onClick={() => v3.current?.vp.returnOutside()} title="Go back outside to the entrance">
+              <button
+                className="btn"
+                id="btn-walk-outside"
+                onClick={() => v3.current?.vp.returnOutside()}
+                title="Go back outside to the entrance"
+              >
                 Outside
               </button>
-              <button className="btn" id="btn-tours" aria-pressed={showTours} aria-expanded={showTours} onClick={() => { setShowTours((x) => !x); setShowWalkSettings(false); setShowView(false); }} title="Saved viewpoints and guided tours">
+              <button
+                className="btn"
+                id="btn-tours"
+                aria-pressed={showTours}
+                aria-expanded={showTours}
+                onClick={() => {
+                  setShowTours((x) => !x);
+                  setShowWalkSettings(false);
+                  setShowView(false);
+                }}
+                title="Saved viewpoints and guided tours"
+              >
                 Tours
               </button>
             </>
           )}
           {nav !== 'orbit' && (
             <>
-              <button className="btn" id="btn-mouse-look" aria-pressed={locked} onClick={() => (locked ? v3.current?.vp.unlockPointer() : v3.current?.vp.lockPointer())} title="Capture the mouse to look around; Esc releases it">
+              <button
+                className="btn"
+                id="btn-mouse-look"
+                aria-pressed={locked}
+                onClick={() => (locked ? v3.current?.vp.unlockPointer() : v3.current?.vp.lockPointer())}
+                title="Capture the mouse to look around; Esc releases it"
+              >
                 Mouse look
               </button>
-              <button className="btn" id="btn-walk-settings" aria-pressed={showWalkSettings} aria-expanded={showWalkSettings} onClick={() => { setShowWalkSettings((x) => !x); setShowTours(false); setShowView(false); }} title="Eye height, speed, field of view, look and motion">
+              <button
+                className="btn"
+                id="btn-walk-settings"
+                aria-pressed={showWalkSettings}
+                aria-expanded={showWalkSettings}
+                onClick={() => {
+                  setShowWalkSettings((x) => !x);
+                  setShowTours(false);
+                  setShowView(false);
+                }}
+                title="Eye height, speed, field of view, look and motion"
+              >
                 Settings
               </button>
             </>
@@ -565,28 +874,81 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
               <i style={{ background: '#dc2626' }} /> Nothing below: {summary.castings.none}
             </li>
             <li>
-              <i style={{ background: '#3b82f6' }} /> Ground level: {summary.castings.ground} castings, {summary.supportPoints} support points
+              <i style={{ background: '#3b82f6' }} /> Ground level: {summary.castings.ground} castings,{' '}
+              {summary.supportPoints} support points
             </li>
             <li>
               <i style={{ background: '#ef4444', opacity: 0.6 }} /> Wall removals: {summary.joins}
             </li>
           </ul>
           <p className="fine">
-            Geometric screen of corner castings, not a structural analysis. Support symbols are not footing sizes. {summary.engineeringItems} item{summary.engineeringItems === 1 ? '' : 's'} need a licensed engineer.
+            Geometric screen of corner castings, not a structural analysis. Support symbols are not footing sizes.{' '}
+            {summary.engineeringItems} item{summary.engineeringItems === 1 ? '' : 's'} need a licensed engineer.
           </p>
         </div>
       )}
-      {showView && <ViewPanel value={ui.settings.view3d} onChange={(v) => ed.setSettings({ view3d: v })} onClose={() => setShowView(false)} />}
+      {showLight && nav === 'orbit' && (
+        <LightingPanel
+          value={ui.settings.render}
+          effective={v3.current?.vp.quality ?? 'medium'}
+          gpu={v3.current?.vp.gpu.renderer ?? ''}
+          textures={texStatus}
+          onChange={(r) => ed.setSettings({ render: r })}
+          onClose={() => setShowLight(false)}
+        />
+      )}
+      {showView && (
+        <ViewPanel
+          value={ui.settings.view3d}
+          onChange={(v) => ed.setSettings({ view3d: v })}
+          onClose={() => setShowView(false)}
+          camera={{
+            preset: (p) => v3.current?.vp.viewPreset(p),
+            fitSelection: () => v3.current?.vp.fitSelection([...ed.store.selection]),
+            screenshot: (scale) => {
+              const vp = v3.current?.vp;
+              if (!vp) return;
+              vp.captureImage(scale)
+                .then(({ blob, width, height }) => {
+                  const name = `${(ed.store.doc.name || 'design').replace(/[^\w.-]+/g, '-').slice(0, 60)}-3d-${width}x${height}.png`;
+                  download(name, blob);
+                  ed.toast(`Saved ${name}`);
+                })
+                .catch((e: Error) => ed.toast(e.message));
+            },
+          }}
+        />
+      )}
       {nav === 'walk' && ui.settings.view3d.minimap && !error && <Minimap vp={vpOf} onMessage={(m) => ed.toast(m)} />}
-      {showWalkSettings && nav !== 'orbit' && <WalkSettingsPanel value={ws} units={u} onChange={(w) => ed.setSettings({ walk: w })} onClose={() => setShowWalkSettings(false)} />}
-      {showTours && nav === 'walk' && <ToursPanel vp={vpOf} onClose={() => { setShowTours(false); v3.current?.vp.canvas.focus(); }} />}
+      {showWalkSettings && nav !== 'orbit' && (
+        <WalkSettingsPanel
+          value={ws}
+          units={u}
+          onChange={(w) => ed.setSettings({ walk: w })}
+          onClose={() => setShowWalkSettings(false)}
+        />
+      )}
+      {showTours && nav === 'walk' && (
+        <ToursPanel
+          vp={vpOf}
+          onClose={() => {
+            setShowTours(false);
+            v3.current?.vp.canvas.focus();
+          }}
+        />
+      )}
       {auto && nav === 'walk' && <AutoWalkBar info={auto} speed={tourSpeed} onSpeed={setTourSpeed} vp={vpOf} />}
       {locked && <div className="walk-crosshair" id="walk-crosshair" aria-hidden="true" />}
       {joystick && !error && <Joystick onMove={(f, st) => v3.current?.vp.setStick(f, st)} />}
       <div className="canvas-hint view3d-hint">{hint}</div>
       {!error && (
         <div className="canvas-tools">
-          <button className="btn icon" aria-label="Frame the whole design" onClick={() => v3.current?.vp.fit()} id="btn-fit-3d">
+          <button
+            className="btn icon"
+            aria-label="Frame the whole design"
+            onClick={() => v3.current?.vp.fit()}
+            id="btn-fit-3d"
+          >
             <Icon name="fit" />
           </button>
         </div>

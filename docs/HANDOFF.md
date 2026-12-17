@@ -78,11 +78,14 @@ Keep this current at each milestone. Read it first in a new session.
 0. **Realistic renderer directive** (2026-12-17,
    [requirements/REALISTIC-RENDERER-DIRECTIVE-2026-12-17.md](requirements/REALISTIC-RENDERER-DIRECTIVE-2026-12-17.md),
    progress in [REALISTIC-RENDERER-CHECKLIST.md](REALISTIC-RENDERER-CHECKLIST.md)) on branch
-   `feature/realistic-threejs-renderer` (cut from `feature/3d-walkthrough`, not merged). Phases 1–2
-   (baseline, corrugated containers, castings, posts, cargo doors, opening detail) are done; next
-   Phase 3 (PBR material library, vendored CC0 textures with a manifest), then 4 lighting, 5
-   interiors, 6 site, 7 modes and cameras, 8 LOD, performance and validation. Then the 3D
-   walkthrough checklist leftovers (§9 furniture/GLB, §11 exports, §12) fold into those phases.
+   `feature/realistic-threejs-renderer` (cut from `feature/3d-walkthrough`, not merged). Done:
+   corrugated containers and opening detail (1–2), finish catalog + PBR materials + vendored CC0
+   textures and skies (3), tone mapping, HDR environment, sun, quality presets (4), room finishes
+   and 10 CC0 furniture models (5), site ground (6), Design/Realistic/Presentation, camera
+   presets, fit selection and image export (7), detail level by quality and benchmarks (8).
+   Open (checklist): ambient occlusion, distance LOD, door animation, finish schedule in reports,
+   models for beds/kitchen/bath, terrain and planting, a GPU benchmark (software WebGL could not
+   measure Realistic + High above 50 containers).
    Do not merge into `main` without the owner; deploy to the dev server only after validation.
 
 1. Data sources, continued: layout-aware sheet-size optimisation (needs wall and ceiling

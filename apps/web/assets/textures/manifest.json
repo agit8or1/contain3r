@@ -1,0 +1,1155 @@
+{
+  "$comment": "CC0 texture sets vendored by scripts/assets/fetch-textures.mjs. Each entry: source, asset id, licence, retrieval date, files with SHA-256. Resized to 512 px JPEG; tint = colour stored as neutral greyscale.",
+  "textures": {
+    "asphalt": {
+      "source": "ambientCG",
+      "assetId": "Asphalt031",
+      "url": "https://ambientcg.com/view?id=Asphalt031",
+      "download": "https://ambientcg.com/get?file=Asphalt031_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "asphalt/color.jpg",
+          "bytes": 79457,
+          "sha256": "f8a2e7b499b0a6f9d4cd4ad84965943f0c4bf397c832bec90709124c3acd5ab7",
+          "from": "Asphalt031_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "asphalt/normal.jpg",
+          "bytes": 71371,
+          "sha256": "3f78b25c2b700c1a16c560dd4f95295a7d091572727947bb2df38b41c9537517",
+          "from": "Asphalt031_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "asphalt/roughness.jpg",
+          "bytes": 74979,
+          "sha256": "90d1b301d1aec698b155da3149b98a772ca7fefe1619fd8d97cf839ecc74ceb5",
+          "from": "Asphalt031_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "brick": {
+      "source": "ambientCG",
+      "assetId": "Bricks105",
+      "url": "https://ambientcg.com/view?id=Bricks105",
+      "download": "https://ambientcg.com/get?file=Bricks105_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "brick/color.jpg",
+          "bytes": 44907,
+          "sha256": "d24664cebb389da06cc2f6e48184b7982f538a3ba18bf05dbabc22b8627c36fc",
+          "from": "Bricks105_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "brick/normal.jpg",
+          "bytes": 58054,
+          "sha256": "f49b0336e3e2da5488b9e71c28afbae2c35bdfc37eb003b3225d46fd8ef23479",
+          "from": "Bricks105_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "brick/roughness.jpg",
+          "bytes": 48182,
+          "sha256": "08c572451e670d2d036960047a813a69cffea48d39eaddbb1957219b84956282",
+          "from": "Bricks105_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "carpet": {
+      "source": "ambientCG",
+      "assetId": "Carpet016",
+      "url": "https://ambientcg.com/view?id=Carpet016",
+      "download": "https://ambientcg.com/get?file=Carpet016_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "carpet/color.jpg",
+          "bytes": 40709,
+          "sha256": "19c7f2c4dc56781026674821d8d7750286476e95c44b9160611aa8590e4ffc00",
+          "from": "Carpet016_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "carpet/normal.jpg",
+          "bytes": 107458,
+          "sha256": "61fb7f7bd22a39d14a9b803ca03d1064a757794f43423de098e65158e30e82df",
+          "from": "Carpet016_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "carpet/roughness.jpg",
+          "bytes": 50358,
+          "sha256": "f5ed3c0718c7d027019cd31623cb5c8ab8325a7d9541189b431592f06a290c65",
+          "from": "Carpet016_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "ceiling-acoustic": {
+      "source": "ambientCG",
+      "assetId": "OfficeCeiling001",
+      "url": "https://ambientcg.com/view?id=OfficeCeiling001",
+      "download": "https://ambientcg.com/get?file=OfficeCeiling001_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "ceiling-acoustic/color.jpg",
+          "bytes": 12205,
+          "sha256": "021c6469b4c0b73ae8acec4f1f2c235525927a77307208f52772e977c697355f",
+          "from": "OfficeCeiling001_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "ceiling-acoustic/normal.jpg",
+          "bytes": 51403,
+          "sha256": "01af1e0291b51ff8c1a3f9011ea46de4311f8a8b0ed2f261cce2b5980d8892d1",
+          "from": "OfficeCeiling001_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "ceiling-acoustic/roughness.jpg",
+          "bytes": 27790,
+          "sha256": "408484cc13863b412c2f9bb70aedc7932df8068743681d8c3235b3e87dfc7fec",
+          "from": "OfficeCeiling001_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "concrete": {
+      "source": "ambientCG",
+      "assetId": "Concrete046",
+      "url": "https://ambientcg.com/view?id=Concrete046",
+      "download": "https://ambientcg.com/get?file=Concrete046_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "concrete/color.jpg",
+          "bytes": 34590,
+          "sha256": "4ad1436c24921fa116ebab1024b50c87924934da476b4bb79c96411e1f6fe682",
+          "from": "Concrete046_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "concrete/normal.jpg",
+          "bytes": 7838,
+          "sha256": "e6d1b9423d8dbf9eccfb54492842f4c3575ece02877cc9cfd2be890a46d87247",
+          "from": "Concrete046_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "concrete/roughness.jpg",
+          "bytes": 40055,
+          "sha256": "dbd0a1117c1b8fc34dcf91c7b04238ed0031c714a67a5f8975f2f35d40874ac9",
+          "from": "Concrete046_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "concrete-floor": {
+      "source": "ambientCG",
+      "assetId": "Concrete048",
+      "url": "https://ambientcg.com/view?id=Concrete048",
+      "download": "https://ambientcg.com/get?file=Concrete048_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "concrete-floor/color.jpg",
+          "bytes": 36296,
+          "sha256": "3c5e4dc17a92bd34fb9a426255082584f4092ca0620ff8f8a0326fbda08c3892",
+          "from": "Concrete048_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "concrete-floor/normal.jpg",
+          "bytes": 35862,
+          "sha256": "37a028c619247b2948b6fdc5c9331d9e26446a7455cd1b582869655aceb84968",
+          "from": "Concrete048_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "concrete-floor/roughness.jpg",
+          "bytes": 41006,
+          "sha256": "a524d6d28d8316f63f66d752cb9a938b670324d26985bfff5f1ae9026c467a6b",
+          "from": "Concrete048_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "corten": {
+      "source": "ambientCG",
+      "assetId": "Rust009",
+      "url": "https://ambientcg.com/view?id=Rust009",
+      "download": "https://ambientcg.com/get?file=Rust009_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "corten/color.jpg",
+          "bytes": 43123,
+          "sha256": "6b582d457179575df71defe03a52cae560f4ea6368ce6a4c973bf960d10a3c40",
+          "from": "Rust009_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "corten/normal.jpg",
+          "bytes": 36170,
+          "sha256": "ad2b15b877b5f4de312308e955ef8f604dd007d33c22f9fb723d8af07fa4df2d",
+          "from": "Rust009_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "corten/roughness.jpg",
+          "bytes": 46499,
+          "sha256": "0ad29d2dd8eb4ba133fda3a5ea2a39936e8e510277f3e4548bb5d02736ba0e6f",
+          "from": "Rust009_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "drywall": {
+      "source": "ambientCG",
+      "assetId": "PaintedPlaster017",
+      "url": "https://ambientcg.com/view?id=PaintedPlaster017",
+      "download": "https://ambientcg.com/get?file=PaintedPlaster017_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "painted drywall: fine texture only; the paint colour comes from the design",
+      "files": {
+        "normal": {
+          "file": "drywall/normal.jpg",
+          "bytes": 112855,
+          "sha256": "92b433938fc065e171247643c00732e89be81fa44bed155d844c76250bc41f60",
+          "from": "PaintedPlaster017_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "drywall/roughness.jpg",
+          "bytes": 14417,
+          "sha256": "1ce42fccb10216b84366150127e891525159e244830f3d0998cb3bf4322b67fc",
+          "from": "PaintedPlaster017_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "galvanized": {
+      "source": "ambientCG",
+      "assetId": "Metal032",
+      "url": "https://ambientcg.com/view?id=Metal032",
+      "download": "https://ambientcg.com/get?file=Metal032_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": true,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "galvanized/color.jpg",
+          "bytes": 9955,
+          "sha256": "a7648ea34c700ca603a0145a5791f8ba6311938cc77787314057dbe061f497e4",
+          "from": "Metal032_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "galvanized/normal.jpg",
+          "bytes": 2987,
+          "sha256": "12fb0b521e494f361aee444cd550973a8c49c9429c0ab40d16e17462de1152e3",
+          "from": "Metal032_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "galvanized/roughness.jpg",
+          "bytes": 7562,
+          "sha256": "d3df5e2305f1174ddc277b224e7eb2acb4cbc370a23e5de833abba2aa5856c2c",
+          "from": "Metal032_1K-JPG_Roughness.jpg"
+        },
+        "metalness": {
+          "file": "galvanized/metalness.jpg",
+          "bytes": 2294,
+          "sha256": "963b1428621909f770494eb1ee4cd7a3dfd3fd1d5e2409859d68dcebec288ea4",
+          "from": "Metal032_1K-JPG_Metalness.jpg"
+        }
+      }
+    },
+    "grass": {
+      "source": "ambientCG",
+      "assetId": "Grass004",
+      "url": "https://ambientcg.com/view?id=Grass004",
+      "download": "https://ambientcg.com/get?file=Grass004_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "grass/color.jpg",
+          "bytes": 88965,
+          "sha256": "5e05037dde8058467dd53b6eaef264b477dd29b6a08746fbb2e369e0f0e64fd7",
+          "from": "Grass004_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "grass/normal.jpg",
+          "bytes": 122155,
+          "sha256": "f9967c574813e9da5f08d6625e0c0343d21abde145767814d0a9c48de60312d7",
+          "from": "Grass004_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "grass/roughness.jpg",
+          "bytes": 84290,
+          "sha256": "628102455aaf43d2572a5212aa87992ebc677b1c837340e49712f7083b110382",
+          "from": "Grass004_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "gravel": {
+      "source": "ambientCG",
+      "assetId": "Gravel043",
+      "url": "https://ambientcg.com/view?id=Gravel043",
+      "download": "https://ambientcg.com/get?file=Gravel043_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "gravel/color.jpg",
+          "bytes": 82741,
+          "sha256": "1ff761e06e8a9481b548c2470dfd958ff0f2128222ffdbaf0e01d5410e747037",
+          "from": "Gravel043_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "gravel/normal.jpg",
+          "bytes": 106606,
+          "sha256": "747d6213502efe0ad7149bf37020538da1b6308f046dcae081e0c1b368128b74",
+          "from": "Gravel043_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "gravel/roughness.jpg",
+          "bytes": 72185,
+          "sha256": "b0fb9f55bb5e5f0ac1f635beeef5d3c96917219a8f85f6bcb56fb063214c3428",
+          "from": "Gravel043_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "hardwood": {
+      "source": "ambientCG",
+      "assetId": "WoodFloor051",
+      "url": "https://ambientcg.com/view?id=WoodFloor051",
+      "download": "https://ambientcg.com/get?file=WoodFloor051_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "hardwood/color.jpg",
+          "bytes": 36454,
+          "sha256": "f288da02ec63611f71778c8e455026654a9c7e36fa5111f9bdd01b8196931808",
+          "from": "WoodFloor051_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "hardwood/normal.jpg",
+          "bytes": 14640,
+          "sha256": "8f3f36929126729606ac910e77f5538ec1d044486434afa918a1f8cbe3b31951",
+          "from": "WoodFloor051_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "hardwood/roughness.jpg",
+          "bytes": 30877,
+          "sha256": "be8ec69cbc6d71a2341e916436bddd99a6d7ca6e54ff1642323c2ef87d23900e",
+          "from": "WoodFloor051_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "insulation": {
+      "source": "ambientCG",
+      "assetId": "Styrofoam004",
+      "url": "https://ambientcg.com/view?id=Styrofoam004",
+      "download": "https://ambientcg.com/get?file=Styrofoam004_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": true,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "insulation/color.jpg",
+          "bytes": 6660,
+          "sha256": "79c5d3afe527880f1150fb5c4d982ff25353d2f9a2b7800f65f02396967b642f",
+          "from": "Styrofoam004_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "insulation/normal.jpg",
+          "bytes": 44454,
+          "sha256": "8e0f11ef48fe5050d56288ae4a7378ca203865d6ea6e24e492bad1d8205fef5e",
+          "from": "Styrofoam004_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "insulation/roughness.jpg",
+          "bytes": 81315,
+          "sha256": "ded17566f00e4352d254dbea6327a6223a055a67e9bdf09384cc657edd59470d",
+          "from": "Styrofoam004_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "laminate": {
+      "source": "Poly Haven",
+      "assetId": "laminate_floor_03",
+      "url": "https://polyhaven.com/a/laminate_floor_03",
+      "download": {
+        "color": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/laminate_floor_03/laminate_floor_03_diff_1k.jpg",
+        "normal": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/laminate_floor_03/laminate_floor_03_nor_gl_1k.jpg",
+        "roughness": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/laminate_floor_03/laminate_floor_03_rough_1k.jpg"
+      },
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "laminate/color.jpg",
+          "bytes": 35269,
+          "sha256": "0eaf8bb3a91074e60564341977723b226483291c7636369fe9f7135570274475",
+          "from": "laminate_floor_03_color.jpg"
+        },
+        "normal": {
+          "file": "laminate/normal.jpg",
+          "bytes": 10714,
+          "sha256": "5ee589e813214661af86f04d4c245dba02de7635869214abe244b3336dcad0f4",
+          "from": "laminate_floor_03_normal.jpg"
+        },
+        "roughness": {
+          "file": "laminate/roughness.jpg",
+          "bytes": 8530,
+          "sha256": "a9de95e54629f0fc4a3dcbc434f5b302a041755d8f98a3fe9da009b6b591a252",
+          "from": "laminate_floor_03_roughness.jpg"
+        }
+      }
+    },
+    "lap-siding": {
+      "source": "ambientCG",
+      "assetId": "WoodSiding008",
+      "url": "https://ambientcg.com/view?id=WoodSiding008",
+      "download": "https://ambientcg.com/get?file=WoodSiding008_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": true,
+      "note": "lap siding pattern for fibre cement and vinyl siding (painted)",
+      "files": {
+        "color": {
+          "file": "lap-siding/color.jpg",
+          "bytes": 44947,
+          "sha256": "4800b3a29d340da2226496a4bd3cf4e2dee0c3139396cfa577ec4303cede2881",
+          "from": "WoodSiding008_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "lap-siding/normal.jpg",
+          "bytes": 91260,
+          "sha256": "846ea0775bcb6e58c8b156392f084d49ec38ec881c98eb5289791131219221cc",
+          "from": "WoodSiding008_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "lap-siding/roughness.jpg",
+          "bytes": 36836,
+          "sha256": "2ea87c4598930520566b08aaa17f8aba527a77ed53c1aed9c069100eeacebcc1",
+          "from": "WoodSiding008_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "metal-brushed": {
+      "source": "ambientCG",
+      "assetId": "Metal009",
+      "url": "https://ambientcg.com/view?id=Metal009",
+      "download": "https://ambientcg.com/get?file=Metal009_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": true,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "metal-brushed/color.jpg",
+          "bytes": 28249,
+          "sha256": "866874b41e60622309809795ed3bfed7b3d81b0477bb5444746b8cf9f6e18b01",
+          "from": "Metal009_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "metal-brushed/normal.jpg",
+          "bytes": 13626,
+          "sha256": "53f6f33e9646645b258be2c1474d38a8c895ebd7bb1c7d2f76c468233ec5aa59",
+          "from": "Metal009_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "metal-brushed/roughness.jpg",
+          "bytes": 36367,
+          "sha256": "2f9c980e4f2a83ea0bf9635f29da4d59f87f9851127e6669d8aa244fa66df320",
+          "from": "Metal009_1K-JPG_Roughness.jpg"
+        },
+        "metalness": {
+          "file": "metal-brushed/metalness.jpg",
+          "bytes": 2294,
+          "sha256": "963b1428621909f770494eb1ee4cd7a3dfd3fd1d5e2409859d68dcebec288ea4",
+          "from": "Metal009_1K-JPG_Metalness.jpg"
+        }
+      }
+    },
+    "osb": {
+      "source": "ambientCG",
+      "assetId": "Chipboard004",
+      "url": "https://ambientcg.com/view?id=Chipboard004",
+      "download": "https://ambientcg.com/get?file=Chipboard004_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "chipboard texture standing in for OSB",
+      "files": {
+        "color": {
+          "file": "osb/color.jpg",
+          "bytes": 61820,
+          "sha256": "760be0cf6f711f5a62e19b6d3015937ff034a2f82e7fde69a3f1eaa26020872b",
+          "from": "Chipboard004_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "osb/normal.jpg",
+          "bytes": 51311,
+          "sha256": "ad81c4ca1835eaf14aa891086876b909fdb3073bff4aaf5a5ebdea2ad5f88d3a",
+          "from": "Chipboard004_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "osb/roughness.jpg",
+          "bytes": 61529,
+          "sha256": "e0ef8ec469157ccd478acb369d58b4066100a01180a0349c3f535c4f05994de0",
+          "from": "Chipboard004_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "paving": {
+      "source": "ambientCG",
+      "assetId": "PavingStones138",
+      "url": "https://ambientcg.com/view?id=PavingStones138",
+      "download": "https://ambientcg.com/get?file=PavingStones138_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "paving/color.jpg",
+          "bytes": 75750,
+          "sha256": "602ada7e1ecad205cacb98d1d940c9f8a58bb00c4068ee7761e09f31d00f835b",
+          "from": "PavingStones138_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "paving/normal.jpg",
+          "bytes": 62737,
+          "sha256": "6e3ade4602896188d49077ca8cd9e035e99bc886ba9cfc48731e68edf9086c6b",
+          "from": "PavingStones138_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "paving/roughness.jpg",
+          "bytes": 31995,
+          "sha256": "9f16581a3d783545ed2a149ea491bcaa77a482071d25ed531433c4763ea3c812",
+          "from": "PavingStones138_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "plywood": {
+      "source": "ambientCG",
+      "assetId": "Wood096",
+      "url": "https://ambientcg.com/view?id=Wood096",
+      "download": "https://ambientcg.com/get?file=Wood096_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "light softwood face standing in for plywood",
+      "files": {
+        "color": {
+          "file": "plywood/color.jpg",
+          "bytes": 25061,
+          "sha256": "cbc7d1a1c8d6fa7e2c74abd888e7d1243e7c949adc780b21ea9c0b7d9ffb3613",
+          "from": "Wood096_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "plywood/normal.jpg",
+          "bytes": 7167,
+          "sha256": "8b21973d9a76181713b5816c9e4c3fb6e0de1b274f4986cf7f97a5eb28235e89",
+          "from": "Wood096_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "plywood/roughness.jpg",
+          "bytes": 28320,
+          "sha256": "228f100c1259d7bbe7b3f79db8987e15fd8e47e7f291026e184005331aef5fbf",
+          "from": "Wood096_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "roof-clay-tiles": {
+      "source": "Poly Haven",
+      "assetId": "clay_roof_tiles_02",
+      "url": "https://polyhaven.com/a/clay_roof_tiles_02",
+      "download": {
+        "color": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+        "normal": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+        "roughness": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_rough_1k.jpg"
+      },
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "roof-clay-tiles/color.jpg",
+          "bytes": 63977,
+          "sha256": "7e0e60f63e072044a536876be23962f95b2db6d572a47c06db58fa857f26c645",
+          "from": "clay_roof_tiles_02_color.jpg"
+        },
+        "normal": {
+          "file": "roof-clay-tiles/normal.jpg",
+          "bytes": 100004,
+          "sha256": "5f6f8fb0d6ea748c2f38a2d49c8b50f0e285eae294a302f202b4e7bd9b69d063",
+          "from": "clay_roof_tiles_02_normal.jpg"
+        },
+        "roughness": {
+          "file": "roof-clay-tiles/roughness.jpg",
+          "bytes": 18623,
+          "sha256": "a95d2b8d6a274a7afff74bfd8d35454348f56b69739f826a607cd89698ccd523",
+          "from": "clay_roof_tiles_02_roughness.jpg"
+        }
+      }
+    },
+    "roof-corrugated": {
+      "source": "ambientCG",
+      "assetId": "CorrugatedSteel005",
+      "url": "https://ambientcg.com/view?id=CorrugatedSteel005",
+      "download": "https://ambientcg.com/get?file=CorrugatedSteel005_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": true,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "roof-corrugated/color.jpg",
+          "bytes": 43351,
+          "sha256": "98c3f7a0b46eae643eed19c0c5b875f8e1789e5fe4d7ebca017d636a801b5825",
+          "from": "CorrugatedSteel005_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "roof-corrugated/normal.jpg",
+          "bytes": 36574,
+          "sha256": "d763081c727a81cebf95ebef40839f3b96a28aa334286d79285e2d97505a39ec",
+          "from": "CorrugatedSteel005_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "roof-corrugated/roughness.jpg",
+          "bytes": 50219,
+          "sha256": "fd2a4723c37f7fb29f6dd28de3252b3ec71174539ff643f569ba2e9d0d839421",
+          "from": "CorrugatedSteel005_1K-JPG_Roughness.jpg"
+        },
+        "metalness": {
+          "file": "roof-corrugated/metalness.jpg",
+          "bytes": 26379,
+          "sha256": "9d01e366e3eadcb16d3c7cb1348c034fb7896a754b8cf61d21911f30f1f5162e",
+          "from": "CorrugatedSteel005_1K-JPG_Metalness.jpg"
+        }
+      }
+    },
+    "roof-membrane": {
+      "source": "Poly Haven",
+      "assetId": "bitumen",
+      "url": "https://polyhaven.com/a/bitumen",
+      "download": {
+        "color": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bitumen/bitumen_diff_1k.jpg",
+        "normal": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bitumen/bitumen_nor_gl_1k.jpg",
+        "roughness": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bitumen/bitumen_rough_1k.jpg"
+      },
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "bitumen roofing standing in for membrane roofing",
+      "files": {
+        "color": {
+          "file": "roof-membrane/color.jpg",
+          "bytes": 16359,
+          "sha256": "56333abc80bb54a921f783ccf6bd61b555ea8add6942392bfcbd1722661bcc0d",
+          "from": "bitumen_color.jpg"
+        },
+        "normal": {
+          "file": "roof-membrane/normal.jpg",
+          "bytes": 30673,
+          "sha256": "ec7495d0b94cccd0015b0570cdac548f7501476251b9d577b3f4486d55f4a14f",
+          "from": "bitumen_normal.jpg"
+        },
+        "roughness": {
+          "file": "roof-membrane/roughness.jpg",
+          "bytes": 7991,
+          "sha256": "ee7b9eaea442efc243b6a23ae4c058bff9adf808d0c1322c046c026f05607d28",
+          "from": "bitumen_roughness.jpg"
+        }
+      }
+    },
+    "rubber": {
+      "source": "ambientCG",
+      "assetId": "Rubber001",
+      "url": "https://ambientcg.com/view?id=Rubber001",
+      "download": "https://ambientcg.com/get?file=Rubber001_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "rubber/color.jpg",
+          "bytes": 72374,
+          "sha256": "47f0160d08343d3cb2ea8bf622994a95a9331b4f7f39bd248cb3366dbbbb7108",
+          "from": "Rubber001_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "rubber/normal.jpg",
+          "bytes": 72050,
+          "sha256": "5187a77ce1b37c32b3e61c1a76efe0be4d8d0d2fa0b1e04e805152edc9a8bd07",
+          "from": "Rubber001_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "rubber/roughness.jpg",
+          "bytes": 48540,
+          "sha256": "8d5beac08c8afdb90a513c93fc7a94d1553bf35056f01859bd423f157c5bc53c",
+          "from": "Rubber001_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "soil": {
+      "source": "ambientCG",
+      "assetId": "Ground037",
+      "url": "https://ambientcg.com/view?id=Ground037",
+      "download": "https://ambientcg.com/get?file=Ground037_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "soil/color.jpg",
+          "bytes": 95192,
+          "sha256": "f2589f30a2db2fc3c84748c5f6ea9c2219fd08474171595b6fea00946e5685da",
+          "from": "Ground037_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "soil/normal.jpg",
+          "bytes": 118854,
+          "sha256": "01eaadad2f38c688f9dda478c522c41ead388611ee8229af68e9a8ebea3aae15",
+          "from": "Ground037_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "soil/roughness.jpg",
+          "bytes": 51000,
+          "sha256": "4714d62592227d2d03c90fb8f511fb19264fd30d5682ce71327c87acb0081721",
+          "from": "Ground037_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "steel-rusted": {
+      "source": "ambientCG",
+      "assetId": "Metal064",
+      "url": "https://ambientcg.com/view?id=Metal064",
+      "download": "https://ambientcg.com/get?file=Metal064_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "steel-rusted/color.jpg",
+          "bytes": 34735,
+          "sha256": "3a748f16053b67939e671769b2dd0e93e535432b0dd34dcbcde5dfca30c3e74f",
+          "from": "Metal064_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "steel-rusted/normal.jpg",
+          "bytes": 4059,
+          "sha256": "c2d1ebaabb6587316009ab9cb4acd1dbadb46527f1d08b11eae908e081977d3b",
+          "from": "Metal064_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "steel-rusted/roughness.jpg",
+          "bytes": 86428,
+          "sha256": "d0e6c256ea530dbe76ae900275d489529b1e4792f3be69923c1ab662b685f247",
+          "from": "Metal064_1K-JPG_Roughness.jpg"
+        },
+        "metalness": {
+          "file": "steel-rusted/metalness.jpg",
+          "bytes": 100153,
+          "sha256": "c7b30403c45418ab063c3f850d359d00c7dc78f19ff6d5ff1d6b56a6d52b9b41",
+          "from": "Metal064_1K-JPG_Metalness.jpg"
+        }
+      }
+    },
+    "steel-scratched": {
+      "source": "ambientCG",
+      "assetId": "Metal038",
+      "url": "https://ambientcg.com/view?id=Metal038",
+      "download": "https://ambientcg.com/get?file=Metal038_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "painted container steel: wear in normal and roughness only; the paint colour comes from the design",
+      "files": {
+        "normal": {
+          "file": "steel-scratched/normal.jpg",
+          "bytes": 20216,
+          "sha256": "528892a5672a926d733a6585bffb5b9978126ecf1ebb8fdff0dc74bab500f8fd",
+          "from": "Metal038_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "steel-scratched/roughness.jpg",
+          "bytes": 20596,
+          "sha256": "0b9d169448fcc1e995e0b382574ffb09eb5a5cb67c3039d326ed0b2d7f42ec30",
+          "from": "Metal038_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "steel-weathered": {
+      "source": "ambientCG",
+      "assetId": "Metal063",
+      "url": "https://ambientcg.com/view?id=Metal063",
+      "download": "https://ambientcg.com/get?file=Metal063_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "steel-weathered/color.jpg",
+          "bytes": 31496,
+          "sha256": "d9bc8e0a44d2c2b2cb99a5760b95526fc547c9284650d5d791767c89d2752acc",
+          "from": "Metal063_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "steel-weathered/normal.jpg",
+          "bytes": 2929,
+          "sha256": "6577c4ca6e9b7b8a75dea557f0b1dca9c542310b7779ce8595ee04999fee6cc0",
+          "from": "Metal063_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "steel-weathered/roughness.jpg",
+          "bytes": 46270,
+          "sha256": "8b711f231783c7ac59dccf375c98c846ec85819906228cb06d6c6c6d420583c3",
+          "from": "Metal063_1K-JPG_Roughness.jpg"
+        },
+        "metalness": {
+          "file": "steel-weathered/metalness.jpg",
+          "bytes": 65373,
+          "sha256": "46714f1df98b2138b037e19d10d2265d8141a58e6eb9baabfa17c3334d443fdb",
+          "from": "Metal063_1K-JPG_Metalness.jpg"
+        }
+      }
+    },
+    "stone": {
+      "source": "ambientCG",
+      "assetId": "Bricks113A",
+      "url": "https://ambientcg.com/view?id=Bricks113A",
+      "download": "https://ambientcg.com/get?file=Bricks113A_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "stone/color.jpg",
+          "bytes": 47383,
+          "sha256": "250e02be0f1562c363067069a97a8bb332e84d88c276e53a307649786637017f",
+          "from": "Bricks113A_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "stone/normal.jpg",
+          "bytes": 65698,
+          "sha256": "42fef79866a0bbf120ad4988f223517f131929220b93c7b350a4f8dd4c8aa765",
+          "from": "Bricks113A_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "stone/roughness.jpg",
+          "bytes": 47315,
+          "sha256": "b6e17e37a0dd12c421b4cf3477b797e58e681eee79ab5769468489ae7fe886df",
+          "from": "Bricks113A_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "stucco": {
+      "source": "ambientCG",
+      "assetId": "Plaster001",
+      "url": "https://ambientcg.com/view?id=Plaster001",
+      "download": "https://ambientcg.com/get?file=Plaster001_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": true,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "stucco/color.jpg",
+          "bytes": 18982,
+          "sha256": "26a3319aa4a70e56b5a326cfbe767c35657fe5ac53f9f7255cccc3afeb44c3bc",
+          "from": "Plaster001_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "stucco/normal.jpg",
+          "bytes": 74312,
+          "sha256": "e323a71217f770f5511a482040edefba6aa205268879bee990a76eef118cc031",
+          "from": "Plaster001_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "stucco/roughness.jpg",
+          "bytes": 19307,
+          "sha256": "fdf4ea5b34c97456908a922304bb8ce2b958e277a777ee25a431431268a5c4c8",
+          "from": "Plaster001_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "tile-ceramic": {
+      "source": "ambientCG",
+      "assetId": "Tiles107",
+      "url": "https://ambientcg.com/view?id=Tiles107",
+      "download": "https://ambientcg.com/get?file=Tiles107_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "tile-ceramic/color.jpg",
+          "bytes": 21066,
+          "sha256": "9e4e413375e1063c1672508dc6289336190b6a5313ca9d8df928fb40d0acd29b",
+          "from": "Tiles107_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "tile-ceramic/normal.jpg",
+          "bytes": 33052,
+          "sha256": "2aa9f64a25a12339cf723c7c2e7df00635168a44923283449daf207bcb78f70f",
+          "from": "Tiles107_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "tile-ceramic/roughness.jpg",
+          "bytes": 27245,
+          "sha256": "e4670658efc7a716d9239aa0e0cea94a423bf58b1f8d404e721b3d5a3a72be9e",
+          "from": "Tiles107_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "tile-porcelain": {
+      "source": "ambientCG",
+      "assetId": "Tiles142",
+      "url": "https://ambientcg.com/view?id=Tiles142",
+      "download": "https://ambientcg.com/get?file=Tiles142_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "tile-porcelain/color.jpg",
+          "bytes": 46196,
+          "sha256": "b3c24c776fc9f368e3aae41bc95bc9e2f6434217bbe632c51588aac11a887d29",
+          "from": "Tiles142_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "tile-porcelain/normal.jpg",
+          "bytes": 4578,
+          "sha256": "47a2bb31e06086c7582bb7d9f929e0acea346f1ed390098557b9b64139d9a22f",
+          "from": "Tiles142_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "tile-porcelain/roughness.jpg",
+          "bytes": 29638,
+          "sha256": "6348bfa0222d44c24d0cef9bb9eb63822625c89f58f64f82f2798d2276f03b57",
+          "from": "Tiles142_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "timber": {
+      "source": "ambientCG",
+      "assetId": "Wood095",
+      "url": "https://ambientcg.com/view?id=Wood095",
+      "download": "https://ambientcg.com/get?file=Wood095_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "timber/color.jpg",
+          "bytes": 30002,
+          "sha256": "bd9079d17426868a4391ecabc3b62831d0cf59fd151408ecd6f6333457050aee",
+          "from": "Wood095_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "timber/normal.jpg",
+          "bytes": 38198,
+          "sha256": "caf97495fa47578c079a87621e064a209b2e851cc050fb280e57925bc66a566d",
+          "from": "Wood095_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "timber/roughness.jpg",
+          "bytes": 24800,
+          "sha256": "863d8abf89b048c8a9fe1465df38d083b0f280c35840faf0a0bc64e6706ec781",
+          "from": "Wood095_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "timber-cladding": {
+      "source": "ambientCG",
+      "assetId": "WoodSiding005",
+      "url": "https://ambientcg.com/view?id=WoodSiding005",
+      "download": "https://ambientcg.com/get?file=WoodSiding005_1K-JPG.zip",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://docs.ambientcg.com/license/",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "",
+      "files": {
+        "color": {
+          "file": "timber-cladding/color.jpg",
+          "bytes": 25836,
+          "sha256": "6541f8039361292ef6551e8476d0ccb999570158c3ba6257dd376fc07d285cdd",
+          "from": "WoodSiding005_1K-JPG_Color.jpg"
+        },
+        "normal": {
+          "file": "timber-cladding/normal.jpg",
+          "bytes": 78356,
+          "sha256": "469c0fb9443d812d85dd7239e3c15883aae8e9ff3d4c0d189c05d91c9c77f346",
+          "from": "WoodSiding005_1K-JPG_NormalGL.jpg"
+        },
+        "roughness": {
+          "file": "timber-cladding/roughness.jpg",
+          "bytes": 30320,
+          "sha256": "b86bf7c0aee0f3cd664e72e9df5d292d22c586ce9859c8be597240590e41ae54",
+          "from": "WoodSiding005_1K-JPG_Roughness.jpg"
+        }
+      }
+    },
+    "vinyl-plank": {
+      "source": "Poly Haven",
+      "assetId": "plank_flooring_04",
+      "url": "https://polyhaven.com/a/plank_flooring_04",
+      "download": {
+        "color": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plank_flooring_04/plank_flooring_04_diff_1k.jpg",
+        "normal": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plank_flooring_04/plank_flooring_04_nor_gl_1k.jpg",
+        "roughness": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plank_flooring_04/plank_flooring_04_rough_1k.jpg"
+      },
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "sizePx": 512,
+      "tint": false,
+      "note": "varnished plank pattern standing in for vinyl plank",
+      "files": {
+        "color": {
+          "file": "vinyl-plank/color.jpg",
+          "bytes": 25645,
+          "sha256": "cf50d1188cb716c451d59966389abb66f6bd2e11734a9466d26b34d876e11e6b",
+          "from": "plank_flooring_04_color.jpg"
+        },
+        "normal": {
+          "file": "vinyl-plank/normal.jpg",
+          "bytes": 7604,
+          "sha256": "f3bd3a0d12cf739c679b875de2bb96345ee9094a7c5c5064ad0c9e73b63fc6dd",
+          "from": "plank_flooring_04_normal.jpg"
+        },
+        "roughness": {
+          "file": "vinyl-plank/roughness.jpg",
+          "bytes": 45346,
+          "sha256": "2a6886a463a073ac96924606962839046337e7b5281f28d0235ca1d9fea130e8",
+          "from": "plank_flooring_04_roughness.jpg"
+        }
+      }
+    }
+  },
+  "hdri": {
+    "day": {
+      "source": "Poly Haven",
+      "assetId": "kloofendal_48d_partly_cloudy_puresky",
+      "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "download": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "note": "partly cloudy sky, sun high",
+      "file": "../hdri/day.hdr",
+      "bytes": 1435119,
+      "sha256": "fd94c84997b8a3c353b62c2125a9b44e19509956986a126e472684432a02d798"
+    },
+    "dusk": {
+      "source": "Poly Haven",
+      "assetId": "qwantani_dusk_2_puresky",
+      "url": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+      "download": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/qwantani_dusk_2_puresky_1k.hdr",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "note": "clear sky at dusk, sun low",
+      "file": "../hdri/dusk.hdr",
+      "bytes": 1166018,
+      "sha256": "56dc9cb681f2641c08377e20e83fa5e4865fd900bcce26a15a1883580139b5e2"
+    }
+  }
+}

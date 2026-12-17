@@ -1,0 +1,121 @@
+/**
+ * Finish catalog (realistic-renderer directive §4, §9): the surface materials a design can name.
+ * The design stores a choice per surface (`Finishes`); the renderer draws it (render3d
+ * materials.ts) and reports list it. A finish is a SELECTION, not a product: no price, brand or
+ * performance data is implied, and finishes do not change any takeoff quantity by themselves.
+ */
+
+export type FinishCategory = 'exterior' | 'interior' | 'flooring' | 'ceiling' | 'roofing' | 'other' | 'site';
+
+/** Surfaces a finish can be chosen for. */
+export type FinishSurface = 'exterior' | 'interiorWalls' | 'floor' | 'ceiling' | 'roof' | 'trim';
+export const FINISH_SURFACES: readonly FinishSurface[] = ['exterior', 'interiorWalls', 'floor', 'ceiling', 'roof', 'trim'];
+export const FINISH_SURFACE_LABELS: Readonly<Record<FinishSurface, string>> = {
+  exterior: 'Exterior walls',
+  interiorWalls: 'Interior walls',
+  floor: 'Floor',
+  ceiling: 'Ceiling',
+  roof: 'Roof',
+  trim: 'Trim',
+};
+
+export interface FinishDef {
+  label: string;
+  category: FinishCategory;
+  /** surfaces it is offered for */
+  surfaces: readonly FinishSurface[];
+  /** can be painted: the chosen colour tints it */
+  paintable: boolean;
+  /** default colour (#rrggbb) for paintable finishes */
+  color?: string;
+}
+
+const f = (label: string, category: FinishCategory, surfaces: FinishSurface[], paintable = false, color?: string): FinishDef => ({ label, category, surfaces, paintable, ...(color ? { color } : {}) });
+
+export const FINISHES = {
+  // exterior
+  'painted-steel': f('Painted container steel', 'exterior', ['exterior', 'roof', 'trim'], true, '#8fa8c8'),
+  galvanized: f('Galvanized steel', 'exterior', ['exterior', 'roof', 'trim']),
+  'weathered-steel': f('Weathered steel', 'exterior', ['exterior', 'roof']),
+  'rusted-steel': f('Rusted steel', 'exterior', ['exterior', 'roof']),
+  corten: f('Corten (weathering) steel', 'exterior', ['exterior', 'roof']),
+  aluminium: f('Aluminium', 'exterior', ['exterior', 'roof', 'trim']),
+  'fibre-cement': f('Fibre cement lap siding', 'exterior', ['exterior'], true, '#b9bcb6'),
+  'vinyl-siding': f('Vinyl lap siding', 'exterior', ['exterior'], true, '#e7e5df'),
+  'timber-cladding': f('Timber cladding', 'exterior', ['exterior', 'interiorWalls']),
+  brick: f('Brick', 'exterior', ['exterior']),
+  stone: f('Stone', 'exterior', ['exterior']),
+  stucco: f('Stucco', 'exterior', ['exterior'], true, '#e8e2d6'),
+  'concrete-exterior': f('Exterior concrete', 'exterior', ['exterior']),
+  // interior walls
+  'drywall-painted': f('Painted drywall', 'interior', ['interiorWalls', 'ceiling'], true, '#f1efe9'),
+  plywood: f('Plywood', 'interior', ['interiorWalls', 'floor', 'ceiling']),
+  osb: f('OSB', 'interior', ['interiorWalls', 'floor', 'ceiling']),
+  'timber-interior': f('Interior timber', 'interior', ['interiorWalls', 'ceiling', 'trim']),
+  // flooring
+  hardwood: f('Hardwood', 'flooring', ['floor']),
+  laminate: f('Laminate', 'flooring', ['floor']),
+  'vinyl-plank': f('Vinyl plank', 'flooring', ['floor']),
+  'tile-ceramic': f('Ceramic tile', 'flooring', ['floor', 'interiorWalls']),
+  'tile-porcelain': f('Porcelain tile', 'flooring', ['floor', 'interiorWalls']),
+  carpet: f('Carpet', 'flooring', ['floor']),
+  'concrete-floor': f('Concrete floor', 'flooring', ['floor']),
+  // ceilings
+  'ceiling-acoustic': f('Acoustic ceiling tiles', 'ceiling', ['ceiling']),
+  // roofing
+  'roof-corrugated': f('Corrugated metal roofing', 'roofing', ['roof'], true, '#9aa3ad'),
+  'standing-seam': f('Standing seam metal', 'roofing', ['roof'], true, '#4b5563'),
+  'asphalt-shingles': f('Asphalt shingles', 'roofing', ['roof']),
+  membrane: f('Membrane roofing', 'roofing', ['roof']),
+  'clay-tiles': f('Clay roof tiles', 'roofing', ['roof']),
+  flashing: f('Metal flashing', 'roofing', ['trim']),
+  // other
+  glass: f('Glass', 'other', []),
+  stainless: f('Stainless steel', 'other', ['trim']),
+  'brushed-aluminium': f('Brushed aluminium', 'other', ['trim']),
+  plastic: f('Plastic', 'other', ['trim'], true, '#f8fafc'),
+  rubber: f('Rubber', 'other', ['floor']),
+  insulation: f('Insulation', 'other', ['interiorWalls'], true, '#f4c2c2'),
+  concrete: f('Concrete', 'other', ['floor', 'interiorWalls']),
+  'paint-white': f('White paint', 'other', ['trim', 'interiorWalls', 'ceiling'], true, '#f8fafc'),
+  // site
+  grass: f('Grass', 'site', []),
+  gravel: f('Gravel', 'site', ['floor']),
+  soil: f('Soil', 'site', []),
+  asphalt: f('Asphalt', 'site', ['floor']),
+  paving: f('Paving stones', 'site', ['floor']),
+} as const satisfies Record<string, FinishDef>;
+
+export type FinishId = keyof typeof FINISHES;
+export const FINISH_IDS = Object.keys(FINISHES) as FinishId[];
+export const isFinishId = (s: unknown): s is FinishId => typeof s === 'string' && s in FINISHES;
+
+/** Ground finishes for the site around the design (drawn in 3D; never a quantity). */
+export const SITE_GROUND_FINISHES = ['grass', 'gravel', 'soil', 'paving', 'asphalt', 'concrete'] as const satisfies readonly FinishId[];
+export type SiteGroundFinish = (typeof SITE_GROUND_FINISHES)[number];
+export const isSiteGround = (s: unknown): s is SiteGroundFinish => (SITE_GROUND_FINISHES as readonly unknown[]).includes(s);
+/** The site around the design (realistic-renderer directive §8). */
+export interface SiteSettings {
+  /** ground surface; grass when not set */
+  ground?: SiteGroundFinish;
+}
+
+/** The finish chosen for a surface: a catalog id and, for paintable finishes, a colour. */
+export interface FinishChoice {
+  id: FinishId;
+  /** #rrggbb, paintable finishes only */
+  color?: string;
+}
+export type Finishes = Partial<Record<FinishSurface, FinishChoice>>;
+
+/** Finishes offered for a surface, in catalog order. */
+export function finishesFor(surface: FinishSurface): FinishId[] {
+  return FINISH_IDS.filter((id) => (FINISHES[id].surfaces as readonly FinishSurface[]).includes(surface));
+}
+
+/** The colour a choice is drawn in: its own, else the finish default (paintable only). */
+export function finishColor(c: FinishChoice | undefined): string | undefined {
+  if (!c) return undefined;
+  const d = FINISHES[c.id];
+  return d.paintable ? (c.color ?? d.color) : undefined;
+}

@@ -52,14 +52,110 @@ Cost (headless, `docs/perf/render-phase2.json` vs baseline): triangles per 20' c
 inside) and coarser casting apertures, and by keeping detail shapes out of the shadow pass.
 Frame time in software WebGL is higher with detail; distance-based LOD is Phase 8.
 
-## Phase 3 — Materials and assets: [ ]
-## Phase 4 — Lighting: [ ]
-## Phase 5 — Interiors and furniture: [ ]
-## Phase 6 — Site: [ ]
-## Phase 7 — Presentation and cameras: [~] orthographic, section, level isolation, walkthrough and
-tours exist (3D walkthrough branch); [ ] rendering modes, view presets, smooth transitions,
-high-resolution screenshots.
-## Phase 8 — Optimisation and validation: [ ]
+## Phase 3 — Materials and assets
+
+- [x] Finish catalog in the model (`model/src/v4/finishes.ts`): about 45 finishes by category
+  (exterior, interior, flooring, roofing, site, other), the surfaces each is offered for, and
+  which are paintable. Containers, interior walls and outdoor items carry optional `finishes`
+  per surface (`exterior`, `interiorWalls`, `floor`, `ceiling`, `roof`); a bad choice in a file is
+  dropped with a warning, never the item.
+- [x] PBR material library (`render3d/src/materials.ts`): one spec per finish (roughness,
+  metalness, texture set, real-world tile size); world-projected UVs compiled into the standard
+  shader, so instanced boxes of any size tile at true scale without per-instance UVs; paintable
+  finishes use neutral-grey maps tinted by the instance colour (selection highlight unchanged);
+  glass is a physical material (IOR 1.5, environment reflections). One material per finish ×
+  bucket, cached; switching modes swaps them in place and disposes the old ones.
+- [x] Vendored CC0 assets: 32 texture sets from ambientCG and Poly Haven (colour, normal,
+  roughness; 512 px JPEG) and 2 Poly Haven HDR skies (day, dusk): 7.3 MB in `apps/web/assets/`,
+  served beside the app, never fetched from the internet at runtime. Manifest with source,
+  asset id, URL, retrieval date and SHA-256 for every file, checked by
+  `render3d/test/materials.test.ts`. Asphalt shingles and standing seam drawn by code.
+  Each finish's mean texture colour is measured and used when textures are off.
+- [x] Finishes in the inspector (§13): one dropdown per surface plus a colour for paintable
+  finishes, one undo step each (`editor-core` `setFinish`, validated); the 3D view redraws only
+  that item. Finishes never change a takeoff quantity (`editor-core/test/finishes.test.ts`).
+- [ ] Finish schedule in reports (finish per surface listed beside quantities, no prices).
+- [ ] Material browser with swatches; GLB furniture models (Phase 5).
+
+## Phase 4 — Lighting
+
+- [x] Physically based output: ACES filmic tone mapping, sRGB output, exposure setting.
+- [x] HDR environment lighting (PMREM from the vendored sky) and sky background in Realistic
+  and Presentation; hemisphere fill reduced when it is on; falls back to the hemisphere light
+  if the sky cannot load.
+- [x] Sun from the time of day and site north (equinox path at 32° latitude: an impression,
+  not a solar study), warmer and dimmer when low; Day or Dusk sky chosen by the time of day.
+- [x] Shadows: map size and softness by quality (Low 1024 hard … Ultra 4096 soft; Presentation
+  doubles), bias tuned for the corrugation; off by setting.
+- [x] Lighting panel in the 3D toolbar: quality (Auto from the GPU: software renderers Low,
+  integrated GPUs Medium, others High), time of day, north, sun, sky light, fill, exposure, sky,
+  shadows; kept in the browser, never in the design.
+- [ ] Ambient occlusion (Presentation, High+): flag in the presets, pass not built yet.
+
+## Phase 10 of the directive — rendering modes: [x] Design (flat colours, grid, no environment,
+fast), Realistic (textures, sky, environment, grass ground), Presentation (largest soft shadows,
+no editing handles); switch in the 3D toolbar (`tests/e2e/realistic.spec.ts`).
+## Phase 5 — Interiors and furniture
+
+- [x] Room finishes: interior walls, floor and ceiling per container, interior wall finish
+  (Phase 3 inspector).
+- [x] Furniture models: 10 CC0 Poly Haven models (sofa, loveseat, armchair, coffee table,
+  nightstand, dresser, bookshelf, dining chair, desk, TV stand), 4.0 MB, packed into GLB by
+  `scripts/assets/fetch-models.mjs`, manifest checked by `render3d/test/models.test.ts`. Loaded
+  on demand for the types in the design, in Realistic and Presentation; baked into the unit box
+  and drawn in the same instanced meshes (picking, selection colour, categories, bounds
+  unchanged); footprint from the design, long side along the long side, height in the model's
+  proportions; Design mode and types without a model keep the box. Collision still uses the box.
+- [x] Pipeline documented ([ASSET-PIPELINE.md](ASSET-PIPELINE.md)), including the optional
+  Blender / glTF Transform steps. [ ] Blender and glTF Transform are not installed here: no
+  model has been made or optimised with them.
+- [ ] Models for beds, kitchen and bathroom items, office chair (Poly Haven has no close CC0
+  match for most; they stay procedural boxes). [ ] Interior lights.
+
+## Phase 6 — Site
+
+- [x] Site ground in the design (`site.ground`: grass, gravel, soil, paving, asphalt, concrete),
+  validated on load, undoable (`setSiteGround`), chosen under Design in the inspector, drawn with
+  its texture in Realistic and Presentation; never a quantity.
+- [x] HDR sky background (day, dusk) and textured grass by default.
+- [ ] Terrain, slopes, driveways, planting and fences (no catalog items yet).
+
+## Phase 7 — Presentation and cameras
+
+- [x] Rendering modes (Design, Realistic, Presentation) — see Phase 10 below.
+- [x] Camera presets (3D, top with north up, front/south, back/north, left/west, right/east)
+  framing the design for the field of view (`render3d/src/cameras.ts`, `cameras.test.ts`);
+  smooth eased transitions that orbit around the target (none with reduced motion; the user's
+  drag takes over); *Fit selection*; in the View panel.
+- [x] High-resolution image: *Save image* at screen size, 2× or 4× (as the GPU allows), PNG,
+  without editing handles (`tests/e2e/realistic.spec.ts` checks the PNG's size).
+- [x] Orthographic, section, level isolation, exploded levels, walkthrough and tours (3D
+  walkthrough branch).
+- [ ] Ambient occlusion pass. [ ] Keyboard shortcuts for camera views.
+
+## Phase 8 — Optimisation and validation
+
+- [x] Detail level by quality: containers above Low 60 / Medium 150 / High 250 / Ultra 600 are
+  drawn as plain boxes (no corrugation or castings); the scene's default stays 200.
+- [x] Low quality: no textures, no image-based light or sky (hemisphere and sun only), pixel
+  ratio 1 — the Auto choice for software renderers.
+- [x] Benchmarks re-run, headless Chromium with software WebGL (SwiftShader), 1600×900 —
+  relative numbers only, not what a GPU does:
+
+  | Containers | 2 | 10 | 50 | 100 | 250 | 500 |
+  |---|---|---|---|---|---|---|
+  | Baseline (boxes), frame ms | 568 | 657 | 1,281 | 2,365 | 2,810 | 3,398 |
+  | Phase 3, app default (Auto → Low), frame ms | 749 | 1,069 | 2,781 | 1,952 | 2,433 | 3,076 |
+  | Phase 3, Realistic + High, frame ms | 2,969 | 4,033 | 9,517 | not measured | not measured | not measured |
+  | Draw calls (default / High) | 50 / 50 | 50 / 94 | 96 / 184 | 76 / – | 76 / – | 76 / – |
+
+  `render-phase3-default.json`, `render-phase3-realistic-high.json`. At Realistic + High the
+  100-container run exceeded the 5-minute test limit in software rendering (frames of 15 s and
+  more), so 100–500 containers at High have **not** been measured; a GPU measurement is still
+  needed before any performance target can be claimed. Low draws above 60 containers as boxes,
+  which is why 100 containers are faster than the baseline.
+- [ ] Distance-based level of detail (would rebuild instances as the camera moves; not built).
+- [x] Full validation: typecheck, lint, unit tests, E2E, audit (results in the milestone report).
 
 ## Integrity (§14)
 

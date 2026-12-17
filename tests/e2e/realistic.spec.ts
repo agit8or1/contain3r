@@ -1,0 +1,171 @@
+/**
+ * Realistic renderer (realistic-renderer directive §4, §5, §7, §10, §13): the Design / Realistic /
+ * Presentation switch, the lighting panel, vendored textures and sky served from the app (never
+ * the internet), and finishes chosen in the inspector, drawn at once and undoable. Offline.
+ */
+import { expect as baseExpect, test, type Page } from '@playwright/test';
+
+const expect = baseExpect.configure({ timeout: 30_000 });
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const URL = '/apps/web/dist/index.html';
+test.describe.configure({ timeout: 240_000 });
+
+test.beforeEach(async ({ page }) => {
+  const external: string[] = [];
+  const errors: string[] = [];
+  (page as any)._external = external;
+  (page as any)._errors = errors;
+  await page.route('**/*', (r) => {
+    const u = r.request().url();
+    if (/^(http:\/\/127\.0\.0\.1|file:|data:|blob:)/.test(u)) return r.continue();
+    external.push(u);
+    return r.abort();
+  });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+});
+test.afterEach(async ({ page }) => {
+  expect((page as any)._external, 'no requests may leave the machine').toEqual([]);
+  expect((page as any)._errors, 'no page errors').toEqual([]);
+});
+
+async function openDemo(page: Page) {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.click('#btn-file-menu');
+  await page.click('#menu-samples');
+  await page.click('#sample-demonstration-home');
+  await page.click('#view-3d');
+  await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
+}
+const vpState = (page: Page) =>
+  page.evaluate(() => {
+    const vp = (window as any).__contain3r3d;
+    return { cfg: vp.modeCfg, quality: vp.quality, env: !!vp.scene.environment, tex: { ...vp.textures.status }, exposure: vp.renderer.toneMappingExposure, sunY: vp.sun.position.y - vp.sun.target.position.y };
+  });
+const meshKeys = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    (window as any).__contain3r3d.design.root.traverse((o: any) => o.isInstancedMesh && o.count && out.push(o.userData.key));
+    return out;
+  });
+
+test('modes, lighting and vendored assets: textures and the sky load from the app; the design never changes', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => /\/assets\//.test(r.url()) && asked.push(r.url()));
+  await openDemo(page);
+  const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  // software WebGL: Auto picks Low (no textures); High turns them on
+  expect((await vpState(page)).quality).toBe('low');
+  await page.click('#btn-lighting');
+  await page.selectOption('#render-quality', 'high');
+  await expect.poll(async () => (await vpState(page)).env).toBe(true);
+  await expect.poll(async () => {
+    const t = (await vpState(page)).tex;
+    return t.requested > 5 && t.loaded === t.requested && t.failed === 0;
+  }).toBe(true);
+  expect(asked.every((u) => u.startsWith('http://127.0.0.1') && /\/apps\/web\/assets\/(textures|hdri|models)\//.test(u))).toBe(true);
+  expect(asked.some((u) => u.endsWith('.hdr'))).toBe(true);
+  // furniture models for the types in the design, from the app's own server
+  await expect.poll(async () => page.evaluate(() => (window as any).__contain3r3d.design.modelTypes.length)).toBeGreaterThan(3);
+  expect(asked.some((u) => u.endsWith('.glb'))).toBe(true);
+  let s = await vpState(page);
+  expect(s.cfg.textures && s.cfg.environmentMap && s.cfg.gizmos).toBe(true);
+
+  // lighting: evening sun is lower; exposure follows the slider
+  const noonY = s.sunY;
+  await page.locator('#render-time').fill('18');
+  await expect.poll(async () => (await vpState(page)).sunY).toBeLessThan(noonY);
+  await page.locator('#render-exposure').fill('1.5');
+  await expect.poll(async () => (await vpState(page)).exposure).toBeCloseTo(1.5, 5);
+
+  // Design: flat, no environment; Presentation: no gizmos
+  await page.click('#render-mode-design');
+  s = await vpState(page);
+  expect(s.cfg.textures || s.env).toBe(false);
+  await page.click('#render-mode-presentation');
+  s = await vpState(page);
+  expect(s.cfg.gizmos).toBe(false);
+  await page.evaluate(() => {
+    const st = (window as any).__contain3r.editor.store;
+    st.setSelection([(Object.values(st.doc.entities) as any[]).find((e) => e.kind === 'container').id]);
+  });
+  expect(await page.evaluate(() => (window as any).__contain3r3d.gizmo.visible)).toBe(false);
+
+  // kept after a reload; the design itself never changed
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.click('#view-3d');
+  await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
+  await expect(page.locator('#render-mode-presentation')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.ui.settings.render.timeOfDay)).toBe(18);
+});
+
+test('finishes: chosen in the inspector, drawn at once, saved in the design, undoable (quantities: editor-core finishes.test)', async ({ page }) => {
+  await openDemo(page);
+  const id = await page.evaluate(() => {
+    const ed = (window as any).__contain3r.editor;
+    const c = Object.values(ed.store.doc.entities).find((e: any) => e.kind === 'container') as any;
+    ed.store.setSelection([c.id]);
+    return c.id as string;
+  });
+  await expect(page.locator('#finishes')).toBeVisible();
+  await page.selectOption('#finish-exterior', 'brick');
+  await expect.poll(() => meshKeys(page)).toContain('container|corrugated@brick');
+  expect(await page.evaluate((i) => (window as any).__contain3r.editor.store.doc.entities[i].finishes, id)).toEqual({ exterior: { id: 'brick' } });
+  // a paintable finish shows a colour picker
+  await expect(page.locator('#finish-ceiling-color')).toHaveCount(0);
+  await page.selectOption('#finish-ceiling', 'drywall-painted');
+  await expect(page.locator('#finish-ceiling-color')).toBeVisible();
+  await page.locator('#finish-ceiling-color').fill('#336699');
+  expect(await page.evaluate((i) => (window as any).__contain3r.editor.store.doc.entities[i].finishes.ceiling, id)).toEqual({ id: 'drywall-painted', color: '#336699' });
+  // undo three times: back to the default finishes and plain meshes
+  for (let i = 0; i < 3; i++) await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  expect(await page.evaluate((i) => (window as any).__contain3r.editor.store.doc.entities[i].finishes, id)).toBeUndefined();
+  await expect.poll(async () => (await meshKeys(page)).some((k) => k.includes('@'))).toBe(false);
+});
+
+test('cameras: preset views animate and frame the design, fit selection, high-resolution image without handles', async ({ page }) => {
+  await openDemo(page);
+  const cam = () =>
+    page.evaluate(() => {
+      const vp = (window as any).__contain3r3d;
+      const p = vp.camera.position;
+      const t = vp.controls.target;
+      return { moving: vp.cameraMoving, p: [p.x, p.y, p.z], t: [t.x, t.y, t.z] };
+    });
+  await page.click('#btn-view');
+  await page.click('#camera-top');
+  await expect.poll(async () => (await cam()).moving).toBe(false);
+  let c = await cam();
+  expect(c.p[1] - c.t[1]).toBeGreaterThan(10); // above
+  expect(Math.abs(c.p[0] - c.t[0])).toBeLessThan(0.5);
+  await page.click('#camera-front');
+  await expect.poll(async () => (await cam()).moving).toBe(false);
+  c = await cam();
+  expect(c.p[2] - c.t[2]).toBeGreaterThan(10); // from the south (+z)
+  const far = Math.hypot(c.p[0] - c.t[0], c.p[1] - c.t[1], c.p[2] - c.t[2]);
+  // fit one container: closer than the whole design
+  await page.evaluate(() => {
+    const st = (window as any).__contain3r.editor.store;
+    st.setSelection([(Object.values(st.doc.entities) as any[]).find((e) => e.kind === 'container').id]);
+  });
+  await page.click('#camera-fit-selection');
+  await expect.poll(async () => (await cam()).moving).toBe(false);
+  c = await cam();
+  expect(Math.hypot(c.p[0] - c.t[0], c.p[1] - c.t[1], c.p[2] - c.t[2])).toBeLessThan(far);
+  // 2× image: a PNG twice the canvas size; the move handles are back afterwards
+  const size = await page.evaluate(() => {
+    const cv = (window as any).__contain3r3d.renderer.domElement as HTMLCanvasElement;
+    return [cv.clientWidth, cv.clientHeight];
+  });
+  const gizmo0 = await page.evaluate(() => (window as any).__contain3r3d.gizmo.visible);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#camera-shot')]);
+  expect(dl.suggestedFilename()).toMatch(new RegExp(`-3d-${size[0]! * 2}x${size[1]! * 2}\\.png$`));
+  const buf = await (await dl.createReadStream()).toArray();
+  const png = Buffer.concat(buf);
+  expect(png.subarray(1, 4).toString()).toBe('PNG');
+  expect(png.readUInt32BE(16)).toBe(size[0]! * 2);
+  expect(await page.evaluate(() => (window as any).__contain3r3d.gizmo.visible)).toBe(gizmo0);
+});

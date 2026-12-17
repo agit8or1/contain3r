@@ -74,7 +74,7 @@ Status legend: **Available** (built and tested) · **In development** (partly bu
 | Area | What you get | Status |
 |---|---|---|
 | 2D plan editor | ISO 668 sizes and custom containers, snapping to faces and castings, multi-select, groups, align, combine and stack, levels with underlay, exact feet-inch or metric input, undo for every change | **Available** |
-| 3D model | Synchronised with the plan, direct manipulation with a gizmo, walkthrough, section box, structure overlay, 1,000-container designs | **Available** · realistic corrugation, textures and roofs **in development** |
+| 3D model | Synchronised with the plan, direct manipulation with a gizmo, walkthrough, section box, structure overlay, 1,000-container designs; Design, Realistic and Presentation modes with corrugated containers, CC0 materials, sky and sunlight, furniture models, finishes, camera views and image export | **Available** · roof editing, ambient occlusion **in development** |
 | Architecture | Doors and windows hosted on walls, interior walls, stairs with riser checks, rooms with net areas, furniture, kitchen and bath fixtures | **Available** · elevations and sections **planned** |
 | Material takeoff | 32 versioned assemblies (container finish, walls, openings, wall removals, decks, patios, porches, roofs, bathrooms, kitchens): drywall, insulation, framing, paint and primer, tile, grout, thin-set, waterproofing, trim, sealants, fasteners, anchors, cabinets, countertops, gutters. Formula, inputs, waste and source for every number | **Available** |
 | Takeoff settings | Edit waste factors, ratios and specifications per project, reset any setting, choose assemblies per project or per item, build and reuse custom assemblies | **Available** |

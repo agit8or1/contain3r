@@ -5,16 +5,41 @@
  * the design or its quantities.
  */
 import { useEffect, useRef } from 'react';
-import { VIEW_CATEGORIES, VIEW_PRESETS, WALL_OPACITY_MIN, minimapProject, minimapUnproject, presetOf, type MinimapKind, type View3DSettings, type ViewPreset } from '@contain3r/render3d';
+import { CAMERA_PRESETS, CAMERA_PRESET_LABELS, DEFAULT_RENDER, RENDER_LIMITS, type CameraPreset, VIEW_CATEGORIES, VIEW_PRESETS, WALL_OPACITY_MIN, minimapProject, minimapUnproject, presetOf, type MinimapKind, type RenderMode, type RenderSettings, type View3DSettings, type ViewPreset } from '@contain3r/render3d';
 import type { Viewport3D } from '../view3d/Viewport3D';
 
 const PRESET_TEXT: Record<ViewPreset, string> = { full: 'Everything', roofOff: 'No roof', dollhouse: 'Dollhouse (no roof or ceilings)' };
 
-export function ViewPanel({ value, onChange, onClose }: { value: View3DSettings; onChange: (v: View3DSettings) => void; onClose: () => void }) {
+export function ViewPanel({ value, onChange, onClose, camera }: { value: View3DSettings; onChange: (v: View3DSettings) => void; onClose: () => void; camera?: CameraControls }) {
   const set = (p: Partial<View3DSettings>) => onChange({ ...value, ...p });
   const preset = presetOf(value.hidden);
   return (
     <div className="walk-settings view-panel" id="view-panel" role="dialog" aria-label="View options">
+      {camera && (
+        <>
+          <b>Camera</b>
+          <div className="row" role="group" aria-label="Camera views" style={{ flexWrap: 'wrap' }}>
+            {CAMERA_PRESETS.map((k) => (
+              <button key={k} className="btn small" id={`camera-${k}`} title={`${CAMERA_PRESET_LABELS[k]} view of the whole design`} onClick={() => camera.preset(k)}>
+                {CAMERA_PRESET_LABELS[k].replace(/ \(.*\)$/, '')}
+              </button>
+            ))}
+            <button className="btn small" id="camera-fit-selection" title="Frame the selected items (all when nothing is selected)" onClick={camera.fitSelection}>
+              Fit selection
+            </button>
+          </div>
+          <div className="row">
+            <select id="camera-shot-scale" aria-label="Image size" defaultValue="2">
+              <option value="1">Screen size</option>
+              <option value="2">2× (sharp)</option>
+              <option value="4">4× (print)</option>
+            </select>
+            <button className="btn small" id="camera-shot" title="Save the current view as a PNG image, without editing handles" onClick={() => camera.screenshot(Number((document.getElementById('camera-shot-scale') as HTMLSelectElement).value))}>
+              Save image
+            </button>
+          </div>
+        </>
+      )}
       <b>Show</b>
       <div className="row" role="group" aria-label="View presets">
         {(Object.keys(VIEW_PRESETS) as ViewPreset[]).map((k) => (
@@ -173,5 +198,92 @@ export function Minimap({ vp, onMessage }: { vp: () => Viewport3D | undefined; o
         if (msg) onMessage(msg);
       }}
     />
+  );
+}
+
+/** Camera actions the View panel offers (the 3D pane supplies them). */
+export interface CameraControls {
+  preset: (p: CameraPreset) => void;
+  fitSelection: () => void;
+  screenshot: (scale: number) => void;
+}
+
+const MODE_TEXT: Record<RenderMode, string> = { design: 'Design', realistic: 'Realistic', presentation: 'Presentation' };
+const MODE_TITLE: Record<RenderMode, string> = {
+  design: 'Design: fast flat colours for editing, no environment lighting',
+  realistic: 'Realistic: materials, sky and environment lighting, shadows',
+  presentation: 'Presentation: best shadows, no editing handles, for screenshots',
+};
+
+/** Design / Realistic / Presentation switch for the 3D toolbar. View only: the design never changes. */
+export function RenderModeSwitch({ value, onChange }: { value: RenderSettings; onChange: (v: RenderSettings) => void }) {
+  return (
+    <div className="seg" role="group" aria-label="Rendering mode" id="render-mode">
+      {(Object.keys(MODE_TEXT) as RenderMode[]).map((m) => (
+        <button key={m} className="btn small" id={`render-mode-${m}`} aria-pressed={value.mode === m} title={MODE_TITLE[m]} onClick={() => onChange({ ...value, mode: m })}>
+          {MODE_TEXT[m]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const hhmm = (t: number) => `${Math.floor(t)}:${String(Math.round((t % 1) * 60)).padStart(2, '0')}`;
+
+/** Quality, sun, environment and exposure. Kept in the browser; rendering only. */
+export function LightingPanel({ value, effective, gpu, textures, onChange, onClose }: { value: RenderSettings; effective: string; gpu: string; textures: { requested: number; loaded: number; failed: number }; onChange: (v: RenderSettings) => void; onClose: () => void }) {
+  const set = (p: Partial<RenderSettings>) => onChange({ ...value, ...p });
+  const L = RENDER_LIMITS;
+  const range = (id: string, label: string, k: keyof typeof RENDER_LIMITS, step: number, fmt: (v: number) => string) => (
+    <label className="mini">
+      <span>
+        {label} {fmt(value[k])}
+      </span>
+      <input id={id} type="range" min={L[k][0]} max={L[k][1]} step={step} value={value[k]} onChange={(e) => set({ [k]: Number(e.target.value) })} />
+    </label>
+  );
+  return (
+    <div className="walk-settings view-panel" id="lighting-panel" role="dialog" aria-label="Lighting and quality">
+      <b>Lighting and quality</b>
+      <label className="mini">
+        <span>Quality</span>
+        <select id="render-quality" value={value.quality} onChange={(e) => set({ quality: e.target.value as RenderSettings['quality'] })}>
+          <option value="auto">Auto ({effective})</option>
+          <option value="low">Low: no textures, hard shadows</option>
+          <option value="medium">Medium</option>
+          <option value="high">High: soft shadows</option>
+          <option value="ultra">Ultra: largest shadow maps</option>
+        </select>
+      </label>
+      {range('render-time', 'Time of day', 'timeOfDay', 0.25, hhmm)}
+      {range('render-north', 'North', 'northDeg', 5, (v) => `${Math.round(v)}°`)}
+      {range('render-sun', 'Sun', 'sunIntensity', 0.05, (v) => `×${v.toFixed(2)}`)}
+      {range('render-env', 'Sky light', 'envIntensity', 0.05, (v) => `×${v.toFixed(2)}`)}
+      {range('render-ambient', 'Fill light', 'ambient', 0.05, (v) => `×${v.toFixed(2)}`)}
+      {range('render-exposure', 'Exposure', 'exposure', 0.05, (v) => `×${v.toFixed(2)}`)}
+      <label className="mini">
+        <span>Sky</span>
+        <select id="render-environment" value={value.environment} onChange={(e) => set({ environment: e.target.value as RenderSettings['environment'] })}>
+          <option value="auto">From the time of day</option>
+          <option value="day">Day</option>
+          <option value="dusk">Dusk</option>
+        </select>
+      </label>
+      <label className="row">
+        <input type="checkbox" id="render-shadows" checked={value.shadows} onChange={(e) => set({ shadows: e.target.checked })} /> Shadows
+      </label>
+      <p className="fine">
+        The sun follows an equinox path at a mid latitude: an impression of daylight, not a solar study. Textures {textures.loaded}/{textures.requested}
+        {textures.failed ? `, ${textures.failed} missing (drawn plain)` : ''}. GPU: {gpu || 'unknown'}.
+      </p>
+      <div className="row">
+        <button className="btn small" id="render-reset" onClick={() => onChange({ ...DEFAULT_RENDER, mode: value.mode })}>
+          Reset
+        </button>
+        <button className="btn small" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
   );
 }

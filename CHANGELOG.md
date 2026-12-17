@@ -5,6 +5,24 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
 ### Added
+- **Realistic 3D** (in progress on `feature/realistic-threejs-renderer`): containers drawn with
+  real corrugated sides, ends and roofs, folded corner posts, ISO corner castings and cargo doors
+  with locking bars and hinges; doors and windows with frames, sashes, sills, casings, handles and
+  hinges. The 3D toolbar switches between **Design** (fast flat colours), **Realistic**
+  (materials, sky and sunlight) and **Presentation** (best shadows, no editing handles);
+  *Lighting* sets quality, time of day, north, sun, sky, exposure and shadows. **Finishes**
+  (inspector): choose the exterior, interior walls, floor, ceiling and roof of a container, the
+  finish of an interior wall, deck or roof, from about 45 materials (painted steel, brick, timber
+  cladding, hardwood, tile, carpet, standing seam…), with a colour for paintable ones; undoable
+  and saved in the design. Finishes are drawn, not estimated: quantities and prices do not change.
+  Textures and skies are free CC0 assets from ambientCG and Poly Haven, shipped with the app
+  (7.3 MB); nothing is fetched from the internet. **Furniture models** (sofa, loveseat, armchair,
+  coffee table, nightstand, dresser, bookshelf, chair, desk, TV stand; CC0 from Poly Haven, 4 MB)
+  replace the plain boxes in Realistic and Presentation, fitted to each item's footprint.
+  **Cameras** (3D → *View*): 3D, top, front, back, left and right views with smooth moves,
+  *Fit selection*, and *Save image* at up to 4× the screen size. **Site ground** (inspector,
+  nothing selected): grass, gravel, soil, paving, asphalt or concrete around the design. Quality
+  presets also set how many containers are drawn in full detail.
 - **3D viewing modes** (3D → *View*): show everything, *No roof* or *Dollhouse* (no roof or
   ceilings), or pick element categories (roofs, ceilings, walls, floors and decks, doors and
   windows, furniture, stairs); a *Walls see-through* slider (up to 85%; when mostly transparent,

@@ -11,6 +11,7 @@ import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
 import { RISER_LIMITS } from './stairs.js';
+import { FINISHES, FINISH_SURFACES, isSiteGround } from './finishes.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -112,6 +113,9 @@ const frozenEstimateSchema = z.object({
   lines: z.record(z.string().check(z.regex(MATERIAL_ITEM_KEY)), frozenLineSchema),
 });
 
+const finishChoice = z.object({ id: z.enum(keys(FINISHES)), color: z.optional(z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/))) });
+const finishes = z.optional(z.partialRecord(z.enum(FINISH_SURFACES as unknown as [string, ...string[]]), finishChoice));
+
 const SCHEMAS = {
   container: z.object({
     ...base,
@@ -128,6 +132,7 @@ const SCHEMAS = {
     cy: coord,
     rot,
     label: z.optional(name),
+    finishes,
   }),
   hostedOpening: z.object({
     ...base,
@@ -161,6 +166,7 @@ const SCHEMAS = {
     x2: coord,
     y2: coord,
     thicknessMm: size,
+    finishes,
   }),
   furniture: z.object({
     ...base,
@@ -180,6 +186,7 @@ const SCHEMAS = {
     widthMm: size,
     depthMm: size,
     risers: z.optional(z.int().check(z.gte(RISER_LIMITS[0]), z.lte(RISER_LIMITS[1]))),
+    finishes,
   }),
   join: z.object({
     ...base,
@@ -307,7 +314,14 @@ export function validateDesign(input: unknown): ValidateResult {
       warn(path, 'removed: unknown entity kind');
       continue;
     }
-    const parsed = schema.safeParse(raw);
+    // a bad finish choice loses the finishes, never the item (finishes are drawing choices)
+    let input = raw as Record<string, unknown>;
+    if ('finishes' in input && !finishes.safeParse(input.finishes).success) {
+      warn(`${path}.finishes`, 'removed: unknown finish, surface or colour (default finishes are drawn)');
+      input = { ...input };
+      delete input.finishes;
+    }
+    const parsed = schema.safeParse(input);
     if (!parsed.success) {
       warn(path, `removed: ${parsed.error.issues.map(describeZodIssue).join('; ')}`);
       continue;
@@ -478,6 +492,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;
+  if (root.site !== undefined) {
+    const g = root.site && typeof root.site === 'object' ? (root.site as Record<string, unknown>).ground : undefined;
+    if (isSiteGround(g)) design.site = { ground: g };
+    else if (g !== undefined || !root.site || typeof root.site !== 'object') warn('site', 'ignored: unknown ground surface');
+  }
   if (prov) {
     design.provenance = {};
     if (typeof prov.importedFrom === 'string') design.provenance.importedFrom = prov.importedFrom.slice(0, 120);

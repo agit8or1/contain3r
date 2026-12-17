@@ -328,11 +328,13 @@
           "id": "3d-4",
           "text": "Realistic corrugated container geometry",
           "source": "Phase 3 list #4",
-          "status": "partial",
+          "status": "met",
           "evidence": [
+            "docs/screenshots/renderer/after/",
+            "packages/render3d/test/detail.test.ts",
             "packages/render3d/test/shell.test.ts"
           ],
-          "note": "Hollow shells with posts, rails, castings, recessed steel walls, lining, floor and ceiling; corrugation is drawn as flat recessed panels, no profile yet"
+          "note": "Corrugated sides, ends and roof (ISO trapezoid profile), folded corner posts, corner castings with apertures, cargo doors with locking bars and hinges; every size and rotation inside the envelope."
         },
         {
           "id": "3d-5",
@@ -425,8 +427,13 @@
           "id": "3d-12",
           "text": "Realistic materials, textures, lighting and shadows",
           "source": "Phase 3 list #15",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "docs/screenshots/renderer/after/",
+            "packages/render3d/test/materials.test.ts",
+            "tests/e2e/realistic.spec.ts"
+          ],
+          "note": "PBR finish library with vendored CC0 textures, HDR sky and image-based light, sun from the time of day, tone mapping, shadows by quality; Design / Realistic / Presentation. Ambient occlusion is not built."
         },
         {
           "id": "3d-13",
@@ -442,8 +449,13 @@
           "id": "3d-14",
           "text": "Large 3D libraries load on demand",
           "source": "Phase 2 follow-up",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "apps/web/src/view3d/models.ts",
+            "apps/web/src/view3d/textures.ts",
+            "packages/render3d/test/models.test.ts"
+          ],
+          "note": "Textures, skies and furniture models load on demand, only for what the design uses, from the app server. No user-imported libraries yet."
         },
         {
           "id": "3d-15",
@@ -618,7 +630,12 @@
           "id": "int-3",
           "text": "Interior finishes per room (floor, wall, ceiling) driving takeoff",
           "source": "Master directive 2026-12-14 §18/§21",
-          "status": "open"
+          "status": "partial",
+          "note": "Finishes per container surface (interior walls, floor, ceiling) and per interior wall are chosen, saved and drawn; they deliberately do not drive the takeoff yet (no finish schedule).",
+          "evidence": [
+            "packages/editor-core/test/finishes.test.ts",
+            "tests/e2e/realistic.spec.ts"
+          ]
         },
         {
           "id": "int-4",
@@ -653,7 +670,13 @@
           "id": "int-92",
           "text": "Material and finish library with realistic rendering modes and image export",
           "source": "Docs/interior/access directive 2026-12-14 §13",
-          "status": "open"
+          "status": "met",
+          "note": "About 45 finishes with colours for paintable ones, rendering modes, quality presets, high-resolution PNG export.",
+          "evidence": [
+            "packages/render3d/test/cameras.test.ts",
+            "packages/render3d/test/materials.test.ts",
+            "tests/e2e/realistic.spec.ts"
+          ]
         },
         {
           "id": "int-93",
@@ -2095,7 +2118,7 @@
     }
   ],
   "limitations": [
-    "3D geometry is plain boxes: no corrugation, door leaves or glazing; flat colours.",
+    "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. No ambient occlusion or distance-based level of detail; beds, kitchen and bath items are still boxes.",
     "Openings are not cut into walls in 3D.",
     "No elevations, sections or DXF export.",
     "Level heights follow the tallest container below; no custom floor-to-floor heights.",

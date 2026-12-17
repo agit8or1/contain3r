@@ -190,9 +190,18 @@ export function barGeometry(): THREE.BufferGeometry {
 /** Builds and caches one geometry per shape; dispose() frees them all. */
 export class ShapeLibrary {
   private geos = new Map<Shape, THREE.BufferGeometry>();
+  /** model part geometries: owned by their model, not disposed here */
+  private models = new Map<Shape, THREE.BufferGeometry>();
   constructor(readonly box: THREE.BufferGeometry) {}
+  register(shape: `model:${string}`, geo: THREE.BufferGeometry | null) {
+    if (geo) this.models.set(shape, geo);
+    else this.models.delete(shape);
+  }
   get(shape: Shape): THREE.BufferGeometry {
     if (shape === 'box') return this.box;
+    const m = this.models.get(shape);
+    if (m) return m;
+    if (shape.startsWith('model:')) return this.box; // model not loaded (yet)
     let g = this.geos.get(shape);
     if (!g) {
       g =

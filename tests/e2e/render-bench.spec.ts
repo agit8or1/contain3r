@@ -86,6 +86,14 @@ test.describe('render benchmark', () => {
       await open3d(page);
       await page.click('#view-3d');
       await page.waitForFunction(() => (window as any).__contain3r3d);
+      // RENDER_MODE / RENDER_QUALITY: measure a mode and quality (default: the app's own choice)
+      await page.evaluate(
+        ([m, q]) => {
+          const ed = (window as any).__contain3r.editor;
+          ed.setSettings({ render: { ...ed.ui.settings.render, ...(m ? { mode: m } : {}), ...(q ? { quality: q } : {}) } });
+        },
+        [process.env.RENDER_MODE ?? '', process.env.RENDER_QUALITY ?? ''] as [string, string],
+      );
       const json = JSON.stringify(largeHome(n));
       const load = await page.evaluate(async (j) => {
         const { editor } = (window as any).__contain3r;
@@ -118,8 +126,23 @@ test.describe('render benchmark', () => {
         xs.sort((a, b) => a - b);
         return { fullMs, oneEntityMedianMs: xs[5]! };
       });
+      // textures, sky and models load asynchronously: measure frames once they are in
+      await page.waitForFunction(
+        () => {
+          const vp = (window as any).__contain3r3d;
+          const a = vp.textures.status;
+          const b = vp.models.status;
+          return (!vp.modeCfg.environmentMap || !!vp.scene.environment) && a.loaded + a.failed >= a.requested && b.loaded + b.failed >= b.requested;
+        },
+        null,
+        { timeout: 120_000 },
+      );
       const frame = await frameTimes(page);
       const info = await sceneInfo(page);
+      const rendering = await page.evaluate(() => {
+        const vp = (window as any).__contain3r3d;
+        return { mode: vp.renderSettings.mode, quality: vp.quality, textures: vp.modeCfg.textures, environment: vp.modeCfg.environmentMap, shadowMap: vp.modeCfg.shadows ? vp.modeCfg.shadowMapSize : 0 };
+      });
       const row = {
         containers: n,
         loadMs: r(load.loadMs),
@@ -137,6 +160,7 @@ test.describe('render benchmark', () => {
         instances: info.instances,
         meshes: info.meshes,
         detail: await page.evaluate(() => (window as any).__contain3r3d.design.detailLevel()),
+        rendering,
       };
       results.push(row);
       console.log(JSON.stringify(row));
@@ -230,6 +254,27 @@ test.describe('renderer screenshots', () => {
     await page.click('#view-3d');
     await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
     await page.evaluate(() => (window as any).__contain3r.editor.setUi({ notice: null, toast: null }));
+    // the mode and quality to show (software WebGL would pick Low): RENDER_MODE, RENDER_QUALITY
+    const mode = process.env.RENDER_MODE ?? 'realistic';
+    const quality = process.env.RENDER_QUALITY ?? 'high';
+    await page.evaluate(
+      ([m, q]) => {
+        const ed = (window as any).__contain3r.editor;
+        ed.setSettings({ render: { ...ed.ui.settings.render, mode: m, quality: q } });
+      },
+      [mode, quality] as [string, string],
+    );
+    // textures and the sky load asynchronously
+    await page.waitForFunction(
+      (m) => {
+        const vp = (window as any).__contain3r3d;
+        const st = vp.textures.status;
+        const ms = vp.models.status;
+        return (m === 'design' || !!vp.scene.environment) && st.loaded + st.failed >= st.requested && ms.loaded + ms.failed >= ms.requested;
+      },
+      mode,
+      { timeout: 60_000 },
+    );
     const dir = resolve('docs/screenshots/renderer', SHOTS!);
     mkdirSync(dir, { recursive: true });
     const canvas = page.locator('#view3d-canvas, canvas.view3d').first();

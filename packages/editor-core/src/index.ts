@@ -2,3 +2,4 @@
 export * from './store.js';
 export * from './commands.js';
 export * from './persist.js';
+export * from './finishes.js';

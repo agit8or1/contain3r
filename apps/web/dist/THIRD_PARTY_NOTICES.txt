@@ -42,6 +42,23 @@ independently maintained and is not affiliated with or endorsed by Oasis Enginee
 | jsPDF 2.5.1 and its embedded components | MIT, © James Hall, yWorks GmbH and contributors | header of `jspdf.umd.min.js` |
 | Inter 4.1 font | SIL Open Font License 1.1, © The Inter Project Authors | `fonts/Inter-LICENSE.txt` next to the font |
 
+## 3D textures and environments (CC0)
+
+Texture sets in `apps/web/assets/textures/` and sky environments in `apps/web/assets/hdri/`
+come from [ambientCG](https://ambientcg.com/) and [Poly Haven](https://polyhaven.com/), both
+published under **CC0 1.0** (public domain dedication; no attribution required, credited here
+anyway). They were resized to 512 px; some colour maps were converted to neutral grey so the
+chosen paint colour tints them. Every set's asset id, page, download, retrieval date and SHA-256
+is in [apps/web/assets/textures/manifest.json](apps/web/assets/textures/manifest.json); licence
+evidence in [docs/legal/assets/README.md](docs/legal/assets/README.md). The asphalt-shingle and
+standing-seam relief is drawn by code. No paid, trial or "editorial-only" assets are used.
+
+Furniture models in `apps/web/assets/models/` (sofa, loveseat, armchair, coffee table, nightstand,
+dresser, bookshelf, dining chair, desk, TV stand) come from [Poly Haven](https://polyhaven.com/)
+under **CC0 1.0**; each model's page, authors, retrieval date and SHA-256 are in
+[apps/web/assets/models/manifest.json](apps/web/assets/models/manifest.json). They were repacked
+as single GLB files with textures at 512 px. Pipeline: [docs/ASSET-PIPELINE.md](docs/ASSET-PIPELINE.md).
+
 ## Server components
 
 Fastify, node-postgres and @node-rs/argon2 with their dependencies (MIT, ISC, BSD-2-Clause,

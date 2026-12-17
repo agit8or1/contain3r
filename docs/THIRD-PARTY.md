@@ -13,10 +13,13 @@ Every file is vendored, so the app makes no CDN or font-service requests.
 | React, React DOM | 19.3.1 | MIT, © Meta Platforms, Inc. and affiliates | bundled in `apps/web/dist/app.<hash>.js` | UI of the Phase 2 editor. Includes `scheduler` 0.28.0 (MIT). |
 | Immer | 11.2.14 | MIT, © Michel Weststrate | bundled in `apps/web/dist/app.<hash>.js` | Patches for undo/redo and change tracking (ADR 0007). |
 | RBush | 4.0.1 | MIT, © Vladimir Agafonkin | bundled in `apps/web/dist/app.<hash>.js` | R-tree spatial index. Includes `quickselect` 3.0.0 (ISC, © Vladimir Agafonkin). |
-| three.js | 0.187.0 | MIT, © three.js authors | bundled in `apps/web/dist/app.<hash>.js` | 3D preview of the Phase 2 editor (the classic studio keeps r128). Includes `OrbitControls` from its examples. |
+| three.js | 0.187.0 | MIT, © three.js authors | bundled in `apps/web/dist/app.<hash>.js` | 3D preview of the Phase 2 editor (the classic studio keeps r128). Includes `OrbitControls`, `HDRLoader` and `BufferGeometryUtils` from its examples. |
 | fflate | 0.8.4 | MIT, © Arjun Barrett | bundled in `apps/web/dist/app.<hash>.js` | ZIP packaging of the Word (DOCX) and Excel (XLSX) reports. |
 | qrcode-generator | 2.0.4 | MIT, © 2009 Kazuhiko Arase | bundled in `apps/web/dist/app.<hash>.js` | QR codes in shopping-list PDFs. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED. |
 | jsPDF, Inter | as above | as above | copied into `apps/web/dist/vendor/` and `apps/web/dist/fonts/` by `npm run build:web` | Same files as the classic studio. |
+
+| ambientCG and Poly Haven texture sets, 2 Poly Haven HDR skies | retrieved 2026-12-17 | CC0 1.0 | `apps/web/assets/textures/`, `apps/web/assets/hdri/` (served beside `dist/`) | Material library of the realistic renderer. Per-file source, id, date and SHA-256 in `apps/web/assets/textures/manifest.json`; fetched by `scripts/assets/fetch-textures.mjs`; licence evidence in `docs/legal/assets/README.md`. 7.3 MB. |
+| Poly Haven furniture models (10) | retrieved 2026-12-17 | CC0 1.0 | `apps/web/assets/models/*.glb` | Drawn in place of furniture boxes in Realistic and Presentation. Authors, pages and SHA-256 in `apps/web/assets/models/manifest.json`; fetched and repacked by `scripts/assets/fetch-models.mjs` (no extra tools). 4.0 MB. `GLTFLoader` from three.js examples (MIT) loads them. |
 
 Removed in Phase 1: **html2canvas 1.4.1** (MIT). The original app loaded it but never used it.
 

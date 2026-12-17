@@ -98,6 +98,8 @@ if (config.mode === 'www') {
   await rm(stage, { recursive: true, force: true });
   await mkdir(join(stage, 'apps/web'), { recursive: true });
   await cp(join(ROOT, 'apps/web/dist'), join(stage, 'apps/web/dist'), { recursive: true });
+  // vendored 3D textures and environments (served beside dist: ../assets/ from index.html)
+  await cp(join(ROOT, 'apps/web/assets'), join(stage, 'apps/web/assets'), { recursive: true });
   await cp(join(ROOT, 'legacy'), join(stage, 'legacy'), { recursive: true });
   await cp(join(ROOT, 'index.html'), join(stage, 'index.html'));
   await cp(join(ROOT, 'LICENSE'), join(stage, 'LICENSE.txt'));

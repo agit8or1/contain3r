@@ -12,7 +12,7 @@ import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, parseDesignFil
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
-import { DEFAULT_WALK_SETTINGS, normaliseView3D, normaliseWalkSettings, type View3DSettings, type WalkSettings } from '@contain3r/render3d';
+import { DEFAULT_WALK_SETTINGS, normaliseRenderSettings, normaliseView3D, normaliseWalkSettings, type RenderSettings, type View3DSettings, type WalkSettings } from '@contain3r/render3d';
 import { TakeoffEngine, TakeoffV2Engine, designWarnings, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
 
 export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'walk-start' };
@@ -35,6 +35,8 @@ export interface Settings {
   walk: WalkSettings;
   /** 3D viewing modes: hidden categories, wall opacity, projection, exploded, mini-map */
   view3d: View3DSettings;
+  /** 3D rendering: mode (design, realistic, presentation), quality, sun, environment, exposure */
+  render: RenderSettings;
 }
 
 export interface Notice {
@@ -97,7 +99,7 @@ export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates
 const SETTINGS_KEY = 'contain3r.settings';
 
 function loadSettings(): Settings {
-  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null) };
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null) };
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
     if (raw) {
@@ -106,6 +108,7 @@ function loadSettings(): Settings {
       if (!['all', 'upToActive', 'activeOnly'].includes(d.levels3d)) d.levels3d = 'all';
       d.walk = normaliseWalkSettings(s.walk);
       d.view3d = normaliseView3D(s.view3d);
+      d.render = normaliseRenderSettings(s.render);
     }
   } catch {
     /* settings are optional */

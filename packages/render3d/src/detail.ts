@@ -22,7 +22,8 @@ import { containerRect, rotateQ, type OpeningPlacement, type Rect } from '@conta
 import { BOTTOM_RAIL_MM, CASTING, POST_MM, TOP_RAIL_MM, faceOfNormal, shellDims, type Face } from './shell.js';
 import { COLORS, GLASS_MM, LEAF_MM, framePart, openingLayout, type Part, type PartsContext } from './parts.js';
 
-export type Shape = 'box' | 'corrugated' | 'corrugatedRoof' | 'post' | 'casting' | 'bar';
+/** Built-in shapes, plus `model:<type>:<part>` for vendored furniture models (models.ts). */
+export type Shape = 'box' | 'corrugated' | 'corrugatedRoof' | 'post' | 'casting' | 'bar' | `model:${string}`;
 export const SHAPES: readonly Shape[] = ['box', 'corrugated', 'corrugatedRoof', 'post', 'casting', 'bar'];
 
 export interface VisualPart extends Part {

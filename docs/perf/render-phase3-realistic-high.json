@@ -1,0 +1,82 @@
+{
+  "label": "phase3-realistic-high",
+  "measuredAt": "2026-12-17T03:22:53.197Z",
+  "environment": "headless Chromium, software WebGL (SwiftShader), 1600×900; frame times are comparable with each other only",
+  "results": [
+    {
+      "containers": 2,
+      "loadMs": 11837,
+      "untilSceneMs": 11789.7,
+      "syncFullMs": 7.6,
+      "syncOneEntityMs": 1.9,
+      "frameAvgMs": 2969.32,
+      "frameP95Ms": 3038.4,
+      "fpsEquivalentSoftware": 0.34,
+      "drawCalls": 50,
+      "triangles": 15538,
+      "geometries": 8,
+      "textures": 20,
+      "textureMiB": 17.33,
+      "instances": 615,
+      "meshes": 29,
+      "detail": "full",
+      "rendering": {
+        "mode": "realistic",
+        "quality": "high",
+        "textures": true,
+        "environment": true,
+        "shadowMap": 2048
+      }
+    },
+    {
+      "containers": 10,
+      "loadMs": 15554,
+      "untilSceneMs": 15551.8,
+      "syncFullMs": 20.4,
+      "syncOneEntityMs": 2.7,
+      "frameAvgMs": 4033.11,
+      "frameP95Ms": 4222.1,
+      "fpsEquivalentSoftware": 0.25,
+      "drawCalls": 94,
+      "triangles": 98066,
+      "geometries": 19,
+      "textures": 20,
+      "textureMiB": 17.33,
+      "instances": 2015,
+      "meshes": 51,
+      "detail": "full",
+      "rendering": {
+        "mode": "realistic",
+        "quality": "high",
+        "textures": true,
+        "environment": true,
+        "shadowMap": 2048
+      }
+    },
+    {
+      "containers": 50,
+      "loadMs": 22374.9,
+      "untilSceneMs": 22369.7,
+      "syncFullMs": 89,
+      "syncOneEntityMs": 2.6,
+      "frameAvgMs": 9516.51,
+      "frameP95Ms": 9745,
+      "fpsEquivalentSoftware": 0.11,
+      "drawCalls": 184,
+      "triangles": 510886,
+      "geometries": 19,
+      "textures": 20,
+      "textureMiB": 17.33,
+      "instances": 9028,
+      "meshes": 101,
+      "detail": "full",
+      "rendering": {
+        "mode": "realistic",
+        "quality": "high",
+        "textures": true,
+        "environment": true,
+        "shadowMap": 2048
+      }
+    }
+  ]
+}

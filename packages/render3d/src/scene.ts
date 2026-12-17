@@ -18,6 +18,9 @@ import { WALL_BUCKETS } from './viewmodes.js';
 import { BUCKETS, COLORS, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
 import { containerVisualParts, openingVisualParts, type Shape, type VisualPart } from './detail.js';
 import { ShapeLibrary } from './shapes.js';
+import { disposeModel, furnitureModelParts, isModelShape, modelShape, type FurnitureModel } from './models.js';
+import { DEFAULT_BUCKET_FINISH, createFinishMaterial, finishForBucket, finishInstanceColor, type MaterialOptions } from './materials.js';
+import type { FinishId, Finishes } from '@contain3r/model/v4';
 
 /** Above this many containers the shells leave out rails and castings (level of detail). */
 export const DETAIL_CONTAINER_LIMIT = 200;
@@ -33,8 +36,12 @@ interface Slot {
   /** drawn only, not part of the entity's bounds */
   decor?: true;
 }
-/** One instanced mesh per bucket and shape on each level. */
-export const meshKey = (bucket: Bucket, shape: Shape) => (shape === 'box' ? bucket : `${bucket}|${shape}`);
+/**
+ * One instanced mesh per bucket, shape and finish on each level. Default finishes leave the key
+ * as bucket[|shape], so a design without chosen finishes keeps the same meshes.
+ */
+export const meshKey = (bucket: Bucket, shape: Shape, finish?: FinishId) =>
+  (shape === 'box' ? bucket : `${bucket}|${shape}`) + (finish && finish !== DEFAULT_BUCKET_FINISH[bucket] ? `@${finish}` : '');
 
 class BucketMesh {
   mesh: THREE.InstancedMesh;
@@ -45,6 +52,7 @@ class BucketMesh {
   constructor(
     readonly bucket: Bucket,
     readonly shape: Shape,
+    readonly finish: FinishId,
     private geo: THREE.BufferGeometry,
     private mat: THREE.Material,
     private parent: THREE.Group,
@@ -56,13 +64,14 @@ class BucketMesh {
     const m = new THREE.InstancedMesh(this.geo, this.mat, capacity);
     m.count = 0;
     m.visible = this.visible;
-    m.name = `bucket:${meshKey(this.bucket, this.shape)}`;
+    m.name = `bucket:${meshKey(this.bucket, this.shape, this.finish)}`;
     m.userData.bucket = this.bucket;
-    m.userData.key = meshKey(this.bucket, this.shape);
+    m.userData.key = meshKey(this.bucket, this.shape, this.finish);
     m.userData.shape = this.shape;
+    m.userData.finish = this.finish;
     // detail shapes (corrugation, castings, bars) stay out of the shadow pass: the boxes and posts
     // behind them already cast the container's shadow, and thin sheets would only add acne
-    m.castShadow = this.bucket !== 'window' && this.bucket !== 'ceiling' && (this.shape === 'box' || this.shape === 'post');
+    m.castShadow = this.bucket !== 'window' && this.bucket !== 'ceiling' && (this.shape === 'box' || this.shape === 'post' || this.shape.startsWith('model:'));
     m.receiveShadow = this.bucket !== 'window';
     m.frustumCulled = false; // a few meshes per level: culling them buys nothing
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -72,6 +81,11 @@ class BucketMesh {
   }
   get count() {
     return this.mesh.count;
+  }
+  /** Swap the material (finish options changed); the old one is disposed by the scene. */
+  setMaterial(m: THREE.Material) {
+    this.mat = m;
+    this.mesh.material = m;
   }
   private grow() {
     const old = this.mesh;
@@ -172,45 +186,104 @@ export class DesignScene {
   private openDoors = new Set<string>();
   /** 'auto': full detail up to DETAIL_CONTAINER_LIMIT containers */
   detailMode: 'auto' | 'full' | 'simple' = 'auto';
+  /** 'auto' detail: full up to this many containers (the quality preset sets it) */
+  detailLimit = DETAIL_CONTAINER_LIMIT;
   private detail: 'full' | 'simple' = 'full';
   private flags: SceneFlags = { selection: new Set(), errorIds: new Set(), hover: null };
   readonly box = new THREE.BoxGeometry(1, 1, 1);
   /** shared geometries of the visual shapes (corrugation, posts, castings, bars) */
   readonly shapes = new ShapeLibrary(this.box);
-  private mats = new Map<string, THREE.Material>();
+  /** cached materials by finish:bucket (gables: finish:gable:colour) */
+  private mats = new Map<string, { m: THREE.Material; bucket: Bucket | 'gable' }>();
+  private matOpts: MaterialOptions = { textures: null, procedural: null, useTextures: true, envIntensity: 1, onTextureLoad: () => {} };
   lastSyncMs = 0;
 
   constructor() {
     this.root.name = 'design';
   }
 
-  private material(bucket: Bucket | 'gable'): THREE.Material {
-    let m = this.mats.get(bucket);
-    if (m) return m;
-    switch (bucket) {
-      case 'container':
-        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, metalness: 0.25 });
-        break;
-      case 'window':
-        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.35, depthWrite: false });
-        break;
-      case 'frame':
-        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.35 });
-        break;
-      case 'floor':
-        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 });
-        break;
-      case 'gable':
-        m = new THREE.MeshStandardMaterial({ color: COLORS.roof, roughness: 0.9, side: THREE.DoubleSide });
-        break;
-      default:
-        m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: bucket === 'door' ? 0.7 : 0.85 });
+  /** The shared material of a finish in a bucket (gables: per colour, they have no instance colours). */
+  private material(bucket: Bucket | 'gable', finish: FinishId = DEFAULT_BUCKET_FINISH[bucket], gableColor = 0xffffff): THREE.Material {
+    const key = bucket === 'gable' ? `${finish}:gable:${gableColor}` : `${finish}:${bucket}`;
+    const hit = this.mats.get(key);
+    if (hit) return hit.m;
+    const m = createFinishMaterial(finish, bucket, this.matOpts);
+    if (bucket === 'gable') {
+      m.side = THREE.DoubleSide;
+      m.color.multiply(tmpColor.setHex(gableColor));
+    } else {
+      if (this.doubleSided) m.side = THREE.DoubleSide;
+      if (WALL_BUCKETS.has(bucket)) applyOpacity(m, this.wallOpacity);
     }
-    if (this.doubleSided && bucket !== 'gable') m.side = THREE.DoubleSide;
-    if (bucket !== 'gable' && WALL_BUCKETS.has(bucket)) applyOpacity(m, this.wallOpacity);
-    m.name = `mat:${bucket}`;
-    this.mats.set(bucket, m);
+    this.mats.set(key, { m, bucket });
     return m;
+  }
+
+  /**
+   * Material options: the texture provider (the browser's loader; none in Node), procedural maps,
+   * whether textures are used at all (Design mode, low quality) and the environment strength.
+   * Rebuilds the shared materials in place; geometry and instances are untouched.
+   */
+  setMaterialOptions(o: Partial<MaterialOptions>) {
+    this.matOpts = { ...this.matOpts, ...o };
+    const old = [...this.mats.values()];
+    this.mats.clear();
+    for (const n of this.levels.values()) for (const bm of n.buckets.values()) if (!isModelShape(bm.shape)) bm.setMaterial(this.material(bm.bucket, bm.finish));
+    for (const [id, ms] of this.own) for (const m of ms) m.material = this.flags.selection.has(id) ? this.selectedGable() : this.material('gable', m.userData.finish as FinishId, m.userData.color as number);
+    for (const o2 of old) if (o2.m !== this.selected) o2.m.dispose();
+    // models are drawn with textures only (Design mode keeps the plain boxes)
+    const models = this.matOpts.useTextures !== false;
+    if (models !== this.modelsOn) {
+      this.modelsOn = models;
+      if (this.models.size) this.rebuildFurniture(new Set(this.models.keys()));
+    }
+  }
+
+  /* ---------------------------------------------------------- furniture models (§6, §9) */
+
+  private models = new Map<string, FurnitureModel>();
+  private modelsOn = true;
+  /**
+   * Draw a furniture type with a model (null: back to the box). The scene owns the model from
+   * here and disposes it when replaced or on dispose. Only that type's items are rebuilt.
+   */
+  setFurnitureModel(type: string, model: FurnitureModel | null) {
+    const old = this.models.get(type);
+    if (old === model) return;
+    const ids = this.doc ? Object.values(this.doc.entities).filter((e) => e.kind === 'furniture' && e.type === type).map((e) => e.id) : [];
+    if (old) {
+      // take the items out, drop the old part meshes and free the model
+      for (const id of ids) this.removeEntity(id);
+      for (const n of this.levels.values())
+        for (const [key, bm] of n.buckets)
+          if (bm.shape.startsWith(`model:${type}:`)) {
+            bm.dispose();
+            n.buckets.delete(key);
+          }
+      old.parts.forEach((_, i) => this.shapes.register(modelShape(type, i), null));
+      disposeModel(old);
+    }
+    if (model) {
+      this.models.set(type, model);
+      model.parts.forEach((p, i) => this.shapes.register(modelShape(type, i), p.geometry));
+    } else this.models.delete(type);
+    if (this.doc) for (const id of ids) this.rebuildEntity(this.doc, id);
+  }
+  /** Furniture types drawn with a model now. */
+  get modelTypes(): string[] {
+    return [...this.models.keys()];
+  }
+  private rebuildFurniture(types: ReadonlySet<string>) {
+    const doc = this.doc;
+    if (!doc) return;
+    const ids = Object.values(doc.entities)
+      .filter((e) => e.kind === 'furniture' && types.has(e.type))
+      .map((e) => e.id);
+    for (const id of ids) this.rebuildEntity(doc, id);
+  }
+  /** Number of cached materials (tests: no growth under edits). */
+  get materialCount() {
+    return this.mats.size;
   }
 
   private level(levelId: string): LevelNode {
@@ -225,12 +298,13 @@ export class DesignScene {
     }
     return n;
   }
-  private bucket(levelId: string, b: Bucket, shape: Shape = 'box'): BucketMesh {
+  private bucket(levelId: string, b: Bucket, shape: Shape = 'box', finish: FinishId = DEFAULT_BUCKET_FINISH[b]): BucketMesh {
     const n = this.level(levelId);
-    const key = meshKey(b, shape);
+    const key = meshKey(b, shape, finish);
     let bm = n.buckets.get(key);
     if (!bm) {
-      n.buckets.set(key, (bm = new BucketMesh(b, shape, this.shapes.get(shape), this.material(b), n.group)));
+      const model = isModelShape(shape) ? this.models.get(shape.split(':')[1]!)?.parts[Number(shape.split(':')[2])] : undefined;
+      n.buckets.set(key, (bm = new BucketMesh(b, shape, finish, this.shapes.get(shape), model?.material ?? this.material(b, finish), n.group)));
       bm.visible = bm.mesh.visible = !this.hidden.has(b);
     }
     return bm;
@@ -247,7 +321,7 @@ export class DesignScene {
     this.doc = doc;
     let boxes = 0;
     for (const id in doc.entities) if (doc.entities[id]!.kind === 'container') boxes++;
-    const detail = this.detailMode === 'auto' ? (boxes > DETAIL_CONTAINER_LIMIT ? 'simple' : 'full') : this.detailMode;
+    const detail = this.detailMode === 'auto' ? (boxes > this.detailLimit ? 'simple' : 'full') : this.detailMode;
     const detailChanged = detail !== this.detail;
     this.detail = detail;
     this.ctx = partsContext(doc, { openDoors: this.openDoors, detail });
@@ -394,13 +468,12 @@ export class DesignScene {
     }
     for (const m of this.own.get(id) ?? []) {
       const sel = this.flags.selection.has(id);
-      m.material = sel ? this.selectedGable() : this.material('gable');
+      m.material = sel ? this.selectedGable() : this.material('gable', m.userData.finish as FinishId, m.userData.color as number);
     }
   }
+  private selected: THREE.Material | null = null;
   private selectedGable() {
-    let m = this.mats.get('gable:sel');
-    if (!m) this.mats.set('gable:sel', (m = new THREE.MeshStandardMaterial({ color: COLORS.selected, roughness: 0.9, side: THREE.DoubleSide })));
-    return m;
+    return (this.selected ??= new THREE.MeshStandardMaterial({ color: COLORS.selected, roughness: 0.9, side: THREE.DoubleSide }));
   }
 
   private removeEntity(id: string) {
@@ -449,8 +522,13 @@ export class DesignScene {
     const raw = entityParts(doc, e, this.heights.get(e.levelId) ?? 2896, this.ctx ?? partsContext(doc));
     if (!raw.length) return;
     // how the parts are drawn: container shells get corrugation, posts, castings and doors
+    const model = e.kind === 'furniture' && this.detail === 'full' && this.modelsOn ? this.models.get(e.type) : undefined;
     const parts: (VisualPart | GablePart)[] =
-      e.kind === 'container' ? containerVisualParts(e, raw as Part[], this.detail) : raw.map((p) => (p.bucket === 'gable' ? p : { ...p, shape: 'box' as const }));
+      e.kind === 'container'
+        ? containerVisualParts(e, raw as Part[], this.detail)
+        : model && e.kind === 'furniture'
+          ? furnitureModelParts(e, model, (raw[0] as Part).y0)
+          : raw.map((p) => (p.bucket === 'gable' ? p : { ...p, shape: 'box' as const }));
     // doors and windows: sashes, sills, casings, flashing, panels, handles, hinges, thresholds
     if (e.kind === 'opening' && e.hostId && this.detail === 'full') {
       const host = openingHost(doc, e);
@@ -459,9 +537,11 @@ export class DesignScene {
     }
     this.entityLevel.set(id, e.levelId);
     const slots: Slot[] = [];
+    const finishes = 'finishes' in e ? (e.finishes as Finishes | undefined) : undefined;
     for (const p of parts) {
       if (p.bucket === 'gable') {
-        const m = this.gableMesh(p);
+        const choice = finishForBucket('gable', finishes, e.kind);
+        const m = this.gableMesh(p, choice.id, finishInstanceColor(choice, p.color));
         m.name = id;
         m.userData.entityId = id;
         if (this.flags.selection.has(id)) m.material = this.selectedGable();
@@ -471,20 +551,25 @@ export class DesignScene {
         this.own.set(id, arr);
         continue;
       }
-      const bm = this.bucket(e.levelId, p.bucket, p.shape);
-      const index = bm.add(id, partMatrix(p, tmpMat), p.color, this.shownColor(id, p.color));
-      slots.push(p.decor ? { levelId: e.levelId, key: meshKey(p.bucket, p.shape), index, decor: true } : { levelId: e.levelId, key: meshKey(p.bucket, p.shape), index });
+      const choice = finishForBucket(p.bucket, finishes, e.kind);
+      const color = finishInstanceColor(choice, p.color);
+      const bm = this.bucket(e.levelId, p.bucket, p.shape, choice.id);
+      const index = bm.add(id, partMatrix(p, tmpMat), color, this.shownColor(id, color));
+      const key = meshKey(p.bucket, p.shape, choice.id);
+      slots.push(p.decor ? { levelId: e.levelId, key, index, decor: true } : { levelId: e.levelId, key, index });
     }
     if (slots.length) this.slots.set(id, slots);
   }
 
-  private gableMesh(p: GablePart): THREE.Mesh {
+  private gableMesh(p: GablePart, finish: FinishId, color: number): THREE.Mesh {
     const L = p.length * M;
     const S = p.span * M;
     const shape = new THREE.Shape([new THREE.Vector2(-S / 2, 0), new THREE.Vector2(S / 2, 0), new THREE.Vector2(0, p.rise * M)]);
     const geo = new THREE.ExtrudeGeometry(shape, { depth: L, bevelEnabled: false });
     geo.translate(0, 0, -L / 2);
-    const m = new THREE.Mesh(geo, this.material('gable'));
+    const m = new THREE.Mesh(geo, this.material('gable', finish, color));
+    m.userData.finish = finish;
+    m.userData.color = color;
     m.visible = !this.hidden.has('gable');
     if (p.alongX) m.rotation.y = Math.PI / 2;
     m.position.set(p.cx * M, p.y0 * M, p.cz * M);
@@ -497,10 +582,11 @@ export class DesignScene {
    * and a click on a cut box's floor still selects it.
    */
   setDoubleSided(on: boolean) {
-    for (const [k, m] of this.mats) if (k !== 'gable' && k !== 'gable:sel') {
-      m.side = on ? THREE.DoubleSide : THREE.FrontSide;
-      m.needsUpdate = true;
-    }
+    for (const { m, bucket } of this.mats.values())
+      if (bucket !== 'gable') {
+        m.side = on ? THREE.DoubleSide : THREE.FrontSide;
+        m.needsUpdate = true;
+      }
     this.doubleSided = on;
   }
   private doubleSided = false;
@@ -523,7 +609,7 @@ export class DesignScene {
   /** Wall see-through: opacity of the container steel, frame, lining and interior walls (0.15…1). */
   setWallOpacity(op: number) {
     this.wallOpacity = Math.min(1, Math.max(0.15, op));
-    for (const [k, m] of this.mats) if (WALL_BUCKETS.has(k as Bucket)) applyOpacity(m, this.wallOpacity);
+    for (const { m, bucket } of this.mats.values()) if (bucket !== 'gable' && WALL_BUCKETS.has(bucket)) applyOpacity(m, this.wallOpacity);
   }
   /** Exploded levels: level i is drawn i × gap higher (0 = assembled). Picking and bounds follow. */
   setExplode(gapMm: number) {
@@ -651,12 +737,15 @@ export class DesignScene {
   }
 
   dispose() {
+    for (const m of this.models.values()) disposeModel(m);
+    this.models.clear();
     for (const n of this.levels.values()) for (const b of n.buckets.values()) b.dispose();
     for (const a of this.own.values()) for (const m of a) m.geometry.dispose();
     this.levels.clear();
     this.slots.clear();
     this.own.clear();
-    for (const m of this.mats.values()) m.dispose();
+    for (const { m } of this.mats.values()) m.dispose();
+    this.selected?.dispose();
     this.shapes.dispose();
     this.box.dispose();
   }

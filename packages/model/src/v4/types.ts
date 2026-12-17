@@ -17,6 +17,7 @@
 import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
 import type { SpecId } from './specs.js';
+import type { Finishes, SiteSettings } from './finishes.js';
 import type { TakeoffSettings } from './takeoff.js';
 import type { WalkthroughData } from './walkthrough.js';
 
@@ -49,6 +50,8 @@ export interface ContainerEntity extends EntityBase {
   cy: number;
   rot: Rotation;
   label?: string;
+  /** Surface finishes (exterior, interior walls, floor, ceiling, roof, trim); defaults when absent. */
+  finishes?: Finishes;
 }
 
 /**
@@ -88,6 +91,8 @@ export interface WallEntity extends EntityBase {
   x2: number;
   y2: number;
   thicknessMm: number;
+  /** Finish of both wall faces (interiorWalls) and trim. */
+  finishes?: Finishes;
 }
 
 export interface FurnitureEntity extends EntityBase {
@@ -108,6 +113,8 @@ export interface OutdoorEntity extends EntityBase {
   depthMm: number;
   /** Stairs only: number of risers in the flight (default: see stairs.ts). */
   risers?: number;
+  /** Decks and stairs: floor; roofs: roof. */
+  finishes?: Finishes;
 }
 
 /**
@@ -268,6 +275,8 @@ export interface Design {
   takeoff?: TakeoffSettings;
   /** Saved walkthrough viewpoints and tours (3D directive §8); never change quantities. */
   walkthrough?: WalkthroughData;
+  /** The site around the design: ground surface (realistic-renderer §8); never changes quantities. */
+  site?: SiteSettings;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }

@@ -55,7 +55,26 @@ import {
   type Bucket,
   type PickHit,
   type View3DSettings,
+  DEFAULT_RENDER,
+  createFinishMaterial,
+  effectiveQuality,
+  environmentFor,
+  modeConfig,
+  sunLight,
+  sunPosition,
+  type GpuInfo,
+  type ModeConfig,
+  type Quality,
+  type RenderSettings,
+  presetView,
+  lerpView,
+  transitionMs,
+  screenshotScale,
+  type CameraPreset,
+  type CameraView,
 } from '@contain3r/render3d';
+import { TextureLibrary } from './textures';
+import { ModelLibrary } from './models';
 
 export type NavMode = 'orbit' | 'walk' | 'fly';
 
@@ -121,6 +140,24 @@ export class Viewport3D {
   private ground: THREE.Mesh;
   private grid: THREE.GridHelper | null = null;
   private sun: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
+  /** vendored textures, procedural maps and HDR environments */
+  readonly textures = new TextureLibrary();
+  /** vendored CC0 furniture models (Realistic and Presentation) */
+  readonly models = new ModelLibrary();
+  private pmrem: THREE.PMREMGenerator;
+  private envTargets = new Map<string, THREE.WebGLRenderTarget>();
+  private envRequest = '';
+  /** rendering mode, quality and lighting (§7, §10, §12) */
+  renderSettings: RenderSettings = { ...DEFAULT_RENDER };
+  readonly gpu: GpuInfo;
+  quality: Quality = 'medium';
+  modeCfg: ModeConfig;
+  private dark = true;
+  private size = { w: 1, h: 1, dpr: 1 };
+  private groundPlain: THREE.Material;
+  private groundMats = new Map<string, THREE.Material>();
+  onTextureStatus: (s: { requested: number; loaded: number; failed: number }) => void = () => {};
   private raf = 0;
   private fitted = false;
   private boundsKey = '';
@@ -183,13 +220,29 @@ export class Viewport3D {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.setTheme(dark);
-    this.scene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.1));
+    // physically based output: ACES filmic tone mapping into sRGB, exposure from the settings
+    this.renderer.toneMapping = THREE.NoToneMapping; // set by setRenderSettings
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    const gl = this.renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    this.gpu = {
+      renderer: String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) ?? ''),
+      maxTextureSize: Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096,
+      dpr: typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+    };
+    this.modeCfg = modeConfig(this.renderSettings, this.quality);
+    this.dark = dark;
+    this.hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.1);
+    this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 1.6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x5f7f4a, roughness: 1 }));
+    this.groundPlain = new THREE.MeshStandardMaterial({ color: 0x5f7f4a, roughness: 1 });
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.groundPlain);
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.y = -0.02;
     this.ground.receiveShadow = true;
@@ -202,6 +255,8 @@ export class Viewport3D {
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
     this.controls.screenSpacePanning = false;
     this.controls.addEventListener('change', () => this.requestRender());
+    // the user takes over: a camera transition stops where it is
+    this.controls.addEventListener('start', () => (this.camAnim = null));
     const onKey = (e: KeyboardEvent, down: boolean) => {
       if (!this.walking) return;
       // typing in a field (a viewpoint name, a slider) is not walking
@@ -295,12 +350,154 @@ export class Viewport3D {
   }
 
   setTheme(dark: boolean) {
-    this.scene.background = new THREE.Color(dark ? 0x0b1220 : 0xe2e8f0);
+    this.dark = dark;
+    this.applyBackground();
     this.requestRender();
   }
+  private applyBackground() {
+    const env = this.modeCfg.skyBackground ? this.envTargets.get(environmentFor(this.renderSettings)) : undefined;
+    if (env && this.envSource) {
+      this.scene.background = this.envSource;
+      this.scene.backgroundIntensity = Math.min(1.2, 0.6 + 0.4 * this.renderSettings.envIntensity);
+      this.scene.backgroundBlurriness = 0;
+    } else this.scene.background = new THREE.Color(this.dark ? 0x0b1220 : 0xe2e8f0);
+  }
+  private envSource: THREE.Texture | null = null;
+
+  /**
+   * Rendering mode, quality and lighting. Design: flat colours, no environment; Realistic: PBR
+   * textures, HDR environment and sky, shadows; Presentation: larger soft shadows, no gizmos.
+   * Changes how the view is drawn only.
+   */
+  setRenderSettings(rs: RenderSettings) {
+    this.renderSettings = { ...rs };
+    this.quality = effectiveQuality(rs, this.gpu);
+    const cfg = (this.modeCfg = modeConfig(rs, this.quality));
+    const r = this.renderer;
+    // filmic tone mapping with physically based light; Design and Low keep the plain colours
+    const tm = cfg.environmentMap ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    if (r.toneMapping !== tm) {
+      r.toneMapping = tm;
+      this.groundPlain.needsUpdate = true;
+      for (const m of this.groundMats.values()) m.needsUpdate = true;
+    }
+    r.toneMappingExposure = rs.exposure;
+    r.shadowMap.enabled = cfg.shadows;
+    // three r187 filters PCF shadows itself (PCFSoftShadowMap is gone): softness is the radius
+    this.sun.shadow.radius = cfg.softShadows ? 4 : 1;
+    if (this.sun.shadow.mapSize.x !== cfg.shadowMapSize) {
+      this.sun.shadow.mapSize.set(cfg.shadowMapSize, cfg.shadowMapSize);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+      r.shadowMap.needsUpdate = true;
+    }
+    this.sun.castShadow = cfg.shadows;
+    this.placeSun();
+    // detail level by quality: above the limit containers are drawn as boxes (a full rebuild)
+    if (this.design.detailLimit !== cfg.detailLimit) {
+      this.design.detailLimit = cfg.detailLimit;
+      if (this.doc) this.design.sync(this.doc);
+    }
+    // environment light replaces most of the hemisphere fill when it is on
+    this.hemi.intensity = (cfg.environmentMap ? 0.35 : 1.1) * rs.ambient;
+    this.scene.environmentIntensity = rs.envIntensity;
+    this.textures.setAnisotropy(Math.min(cfg.anisotropy, r.capabilities.getMaxAnisotropy()));
+    this.textures.onStatus = (st) => this.onTextureStatus({ ...st });
+    // materials are rebuilt (shaders recompiled) only when textures turn on or off, never while a
+    // lighting slider moves
+    if (this.materialTextures !== cfg.textures) {
+      this.materialTextures = cfg.textures;
+      this.design.setMaterialOptions({
+        textures: this.textures.get,
+        procedural: this.textures.procedural,
+        useTextures: cfg.textures,
+        envIntensity: 1,
+        onTextureLoad: () => this.requestRender(),
+      });
+    }
+    // ground: grass in Realistic and Presentation, the plain green in Design
+    this.applyGround();
+    if (this.grid) this.grid.visible = !cfg.textures;
+    this.requestModels();
+    if (cfg.environmentMap) this.loadEnvironment(environmentFor(rs));
+    else {
+      this.scene.environment = null;
+      this.envRequest = '';
+    }
+    this.applyBackground();
+    this.resize(this.size.w, this.size.h, this.size.dpr);
+    if (!cfg.gizmos) this.gizmo.visible = false;
+    this.requestRender();
+  }
+  /** Load the furniture models of the types in the design (textured modes, full detail only). */
+  private requestModels() {
+    if (!this.modeCfg.textures || !this.doc) return;
+    const types = new Set<string>();
+    for (const id in this.doc.entities) {
+      const e = this.doc.entities[id]!;
+      if (e.kind === 'furniture') types.add(e.type);
+    }
+    void this.models.request(types, (type, model) => {
+      this.design.setFurnitureModel(type, model);
+      this.requestRender();
+    }, Math.min(this.modeCfg.anisotropy, this.renderer.capabilities.getMaxAnisotropy()));
+  }
+  /** Ground: the design's site surface (grass by default) in Realistic and Presentation; plain green in Design. */
+  private applyGround() {
+    if (!this.modeCfg.textures) {
+      this.ground.material = this.groundPlain;
+      return this.requestRender();
+    }
+    const id = this.doc?.site?.ground ?? 'grass';
+    let m = this.groundMats.get(id);
+    if (!m) {
+      m = createFinishMaterial(id, 'floor', { textures: this.textures.get, procedural: null, useTextures: true, envIntensity: 1, onTextureLoad: () => this.requestRender() });
+      this.groundMats.set(id, m);
+    }
+    this.ground.material = m;
+    this.requestRender();
+  }
+  private loadEnvironment(id: 'day' | 'dusk') {
+    this.envRequest = id;
+    const have = this.envTargets.get(id);
+    if (have) {
+      this.scene.environment = have.texture;
+      return;
+    }
+    this.textures
+      .environment(id)
+      .then((hdr) => {
+        if (!this.envTargets.has(id)) this.envTargets.set(id, this.pmrem.fromEquirectangular(hdr));
+        if (this.envRequest !== id) return;
+        this.scene.environment = this.envTargets.get(id)!.texture;
+        this.envSource = hdr;
+        this.applyBackground();
+        this.requestRender();
+      })
+      .catch(() => {
+        /* no environment: the hemisphere light still lights the scene */
+        this.hemi.intensity = 1.1 * this.renderSettings.ambient;
+        this.requestRender();
+      });
+  }
+  /** Sun from the time of day and site orientation, around the design's bounds. */
+  private placeSun() {
+    const sp = sunPosition(this.renderSettings.timeOfDay, this.renderSettings.northDeg);
+    const sl = sunLight(sp.elevationDeg);
+    this.sun.color.setHex(sl.color);
+    this.sun.intensity = (this.modeCfg.environmentMap ? sl.intensity : 1.6) * this.renderSettings.sunIntensity;
+    const c = this.sun.target.position;
+    const reach = this.sunReach;
+    this.sun.position.set(c.x + sp.dir[0] * reach * 2.5, Math.max(0.5, sp.dir[1] * reach * 2.5), c.z + sp.dir[2] * reach * 2.5);
+    this.sun.shadow.camera.far = reach * 6;
+    this.sun.shadow.camera.updateProjectionMatrix();
+  }
+  private sunReach = 20;
+  private materialTextures: boolean | null = null;
 
   resize(w: number, h: number, dpr: number) {
-    this.renderer.setPixelRatio(dpr);
+    this.size = { w, h, dpr };
+    this.renderer.setPixelRatio(Math.min(dpr, this.modeCfg.pixelRatioCap));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
@@ -317,10 +514,11 @@ export class Viewport3D {
     if (this.raf) return;
     this.raf = requestAnimationFrame((t) => {
       this.raf = 0;
+      if (this.camAnim) this.camStep(t);
       if (this.nav === 'fly') this.flyStep(t);
       else if (this.nav === 'walk') this.physicsFrame(t);
       this.renderNow();
-      if ((this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
+      if (this.camAnim || (this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
     });
   }
   renderNow() {
@@ -342,7 +540,10 @@ export class Viewport3D {
    */
   sync(doc: Design, dirty?: Iterable<string>, flags: Partial<SceneFlags> = {}, committed = true) {
     const t0 = performance.now();
+    const ground = this.doc?.site?.ground;
     this.doc = doc;
+    if (doc.site?.ground !== ground) this.applyGround();
+    this.requestModels();
     this.design.sync(doc, dirty, flags);
     if (this.world && committed) {
       this.world = buildCollisionWorld(doc, { openDoors: this.design.openDoorIds(), detail: this.design.detailLevel() });
@@ -476,6 +677,7 @@ export class Viewport3D {
     (this.grid.material as THREE.Material).transparent = true;
     (this.grid.material as THREE.Material).opacity = 0.25;
     this.grid.position.set(cx, -0.01, cz);
+    this.grid.visible = !this.modeCfg.textures; // the 10 ft grid is for Design mode; grass elsewhere
     this.scene.add(this.grid);
     const s = this.sun.shadow.camera;
     const reach = Math.max(size, b.max.y) * 0.75 + 5;
@@ -484,8 +686,9 @@ export class Viewport3D {
     s.near = 0.5;
     s.far = reach * 6;
     s.updateProjectionMatrix();
-    this.sun.position.set(cx + reach, reach * 2, cz + reach * 0.6);
+    this.sunReach = reach;
     this.sun.target.position.set(cx, 0, cz);
+    this.placeSun();
     this.camera.far = Math.max(2000, size * 20);
     this.camera.updateProjectionMatrix();
     this.ortho.far = this.camera.far;
@@ -513,6 +716,108 @@ export class Viewport3D {
     } else this.controls.update();
     this.fitted = true;
     this.requestRender();
+  }
+
+  /* ------------------------------------------------------------ camera presets (§11) */
+
+  private camAnim: { from: CameraView; to: CameraView; t0: number; ms: number } | null = null;
+  lastPreset: CameraPreset = 'iso';
+  private get orbitCam(): THREE.PerspectiveCamera | THREE.OrthographicCamera {
+    return this.orthoActive ? this.ortho : this.camera;
+  }
+  /** Move the orbit camera to a preset view of the design, or of a box in metres. Animated. */
+  viewPreset(preset: CameraPreset, box?: THREE.Box3) {
+    if (this.nav !== 'orbit') this.setWalk(false);
+    const b = box ?? this.bounds;
+    this.lastPreset = preset;
+    this.animateTo(presetView(preset, { min: b.min.toArray(), max: b.max.toArray() }, ORBIT_FOV_DEG, this.camera.aspect));
+  }
+  /** Frame the given items from the current direction (the whole design when none). */
+  fitSelection(ids: readonly string[]) {
+    if (this.nav !== 'orbit') this.setWalk(false);
+    const box = new THREE.Box3();
+    for (const id of ids) {
+      const b = this.design.entityBoxMm(id);
+      if (b) box.union(b);
+    }
+    const b = box.isEmpty() ? this.bounds : new THREE.Box3(box.min.clone().multiplyScalar(M), box.max.clone().multiplyScalar(M));
+    const v = presetView('iso', { min: b.min.toArray(), max: b.max.toArray() }, ORBIT_FOV_DEG, this.camera.aspect, box.isEmpty() ? 1.12 : 1.35);
+    const dir = new THREE.Vector3().subVectors(this.orbitCam.position, this.controls.target).normalize();
+    if (dir.lengthSq() < 0.5) dir.set(0.55, 0.62, 0.9).normalize();
+    this.animateTo({ target: v.target, up: [0, 1, 0], position: [v.target[0] + dir.x * v.distance, v.target[1] + dir.y * v.distance, v.target[2] + dir.z * v.distance] });
+  }
+  private orbitView(): CameraView {
+    return { position: this.orbitCam.position.toArray(), target: this.controls.target.toArray(), up: [0, 1, 0] };
+  }
+  private animateTo(to: CameraView) {
+    const from = this.orbitView();
+    const ms = transitionMs(from, to, this.reducedMotion);
+    if (!ms) {
+      this.camAnim = null;
+      this.applyView(to);
+      return;
+    }
+    this.camAnim = { from, to, t0: performance.now(), ms };
+    this.requestRender();
+  }
+  private camStep(now: number) {
+    const a = this.camAnim!;
+    const t = Math.min(1, (now - a.t0) / a.ms);
+    this.applyView(t >= 1 ? a.to : lerpView(a.from, a.to, t));
+    if (t >= 1) this.camAnim = null;
+  }
+  /** True while a camera transition runs. */
+  get cameraMoving() {
+    return !!this.camAnim;
+  }
+  private applyView(v: CameraView) {
+    const cam = this.orbitCam;
+    const dist = Math.hypot(v.position[0] - v.target[0], v.position[1] - v.target[1], v.position[2] - v.target[2]);
+    // straight down: a hair to the south so north stays up (OrbitControls keeps y up)
+    const south = v.up[2] < 0 ? dist * 1e-3 : 0;
+    cam.position.set(v.position[0], v.position[1], v.position[2] + south);
+    this.controls.target.set(v.target[0], v.target[1], v.target[2]);
+    this.controls.maxDistance = Math.max(this.controls.maxDistance, dist * 2);
+    cam.lookAt(this.controls.target);
+    if (this.orthoActive) {
+      const { halfW, halfH } = orthoHalfSize(dist, ORBIT_FOV_DEG, this.camera.aspect);
+      this.ortho.zoom = 1;
+      this.ortho.left = -halfW;
+      this.ortho.right = halfW;
+      this.ortho.top = halfH;
+      this.ortho.bottom = -halfH;
+      this.ortho.updateProjectionMatrix();
+    }
+    this.controls.update();
+    this.fitted = true;
+  }
+
+  /**
+   * High-resolution image of the current view (§11): rendered at up to 4× the canvas size (as the
+   * GPU allows), without editing handles, as a PNG.
+   */
+  async captureImage(want = 2): Promise<{ blob: Blob; width: number; height: number; scale: number }> {
+    const gl = this.renderer.getContext();
+    const max = Math.min(Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || 4096, Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096, 8192);
+    const { w, h, dpr } = this.size;
+    const scale = screenshotScale(want, w, h, max);
+    const gizmo = this.gizmo.visible;
+    const guides = this.guides?.visible ?? false;
+    this.gizmo.visible = false;
+    if (this.guides) this.guides.visible = false;
+    try {
+      this.renderer.setPixelRatio(scale);
+      this.renderer.setSize(w, h, false);
+      this.renderNow();
+      const blob = await new Promise<Blob | null>((res) => this.renderer.domElement.toBlob(res, 'image/png'));
+      if (!blob) throw new Error('The browser could not make the image.');
+      return { blob, width: w * scale, height: h * scale, scale };
+    } finally {
+      this.gizmo.visible = gizmo;
+      if (this.guides) this.guides.visible = guides;
+      this.resize(w, h, dpr);
+      this.renderNow();
+    }
   }
 
   /* ------------------------------------------------------------ walk mode */
@@ -1028,7 +1333,7 @@ export class Viewport3D {
   }
   /** Show the gizmo at a plan point (mm) on a level, or hide it. */
   setGizmo(at: { x: number; y: number; elevationMm: number } | null) {
-    this.gizmo.visible = !!at && !this.walking && !this.exploded;
+    this.gizmo.visible = !!at && !this.walking && !this.exploded && this.modeCfg.gizmos;
     if (at) this.gizmoBase.set(at.x * M, at.elevationMm * M + 0.05, at.y * M);
     this.requestRender();
   }
@@ -1080,6 +1385,11 @@ export class Viewport3D {
     this.setStructure(null);
     this.setGuides([], 0);
     this.design.dispose();
+    for (const m of this.groundMats.values()) m.dispose();
+    this.textures.dispose();
+    this.models.dispose();
+    for (const t of this.envTargets.values()) t.dispose();
+    this.pmrem.dispose();
     this.ghostMat.dispose();
     for (const m of this.gizmoMats) m.dispose();
     for (const g of this.gizmoGeos) g.dispose();

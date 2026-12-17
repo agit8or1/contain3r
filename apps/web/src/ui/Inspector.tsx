@@ -20,14 +20,14 @@ import {
   type Side,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, openingHost, supportCheck, wallLength } from '@contain3r/geometry';
-import { clearProductSelection, expandGroups, moveEntities, moveToLevel, selectProduct, setProps, setUnits } from '@contain3r/editor-core';
+import { clearProductSelection, expandGroups, finishSurfacesOf, moveEntities, moveToLevel, selectProduct, setFinish, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
 import { selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
 import { CatalogPicker } from './CatalogPicker';
 import { ItemAssemblies } from './TakeoffSettings';
 import { slotsForEntity as slotsFor } from '@contain3r/engine';
 import { useApi } from './Server';
-import { newId } from '@contain3r/model/v4';
+import { FINISHES, FINISH_SURFACE_LABELS, SITE_GROUND_FINISHES, type SiteGroundFinish, finishColor, finishesFor, newId, type FinishChoice, type FinishId, type FinishSurface, type Finishes } from '@contain3r/model/v4';
 import {
   alignSelection,
   combineSelection,
@@ -226,6 +226,54 @@ function LevelSelect({ e, doc }: { e: Entity; doc: Design }) {
         }
       }}
     />
+  );
+}
+
+/**
+ * Finishes of an item's surfaces (realistic-renderer directive §4, §9): pick a material per
+ * surface and, for paintable ones, a colour. The 3D view updates at once; undoable. A finish is a
+ * selection for drawing and schedules, not a product or price.
+ */
+function FinishFields({ e }: { e: Entity }) {
+  const ed = useEditor();
+  const surfaces = finishSurfacesOf(e);
+  if (!surfaces.length) return null;
+  const fin = ('finishes' in e ? e.finishes : undefined) as Finishes | undefined;
+  const run = (surface: FinishSurface, choice: FinishChoice | null) => ed.run(setFinish(e.id, surface, choice)).ok;
+  return (
+    <div className="section" id="finishes">
+      <h2>Finishes</h2>
+      {surfaces.map((sf) => {
+        const cur = fin?.[sf];
+        const def = cur ? FINISHES[cur.id] : null;
+        return (
+          <div className="field" key={sf}>
+            <label htmlFor={`finish-${sf}`}>{FINISH_SURFACE_LABELS[sf]}</label>
+            <div className="row" style={{ gap: 4 }}>
+              <select id={`finish-${sf}`} value={cur?.id ?? ''} onChange={(ev) => run(sf, ev.target.value ? { id: ev.target.value as FinishId } : null)}>
+                <option value="">Default</option>
+                {finishesFor(sf).map((id) => (
+                  <option key={id} value={id}>
+                    {FINISHES[id].label}
+                  </option>
+                ))}
+              </select>
+              {cur && def?.paintable && (
+                <input
+                  type="color"
+                  id={`finish-${sf}-color`}
+                  aria-label={`${FINISH_SURFACE_LABELS[sf]} colour`}
+                  value={finishColor(cur) ?? '#ffffff'}
+                  onChange={(ev) => run(sf, { id: cur.id, color: ev.target.value })}
+                  style={{ width: 36, padding: 0 }}
+                />
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <p className="fine">Finishes change how the design is drawn and listed; they do not change quantities or prices.</p>
+    </div>
   );
 }
 
@@ -654,6 +702,7 @@ export function PropertiesPanel() {
         <div className="section">
           <h2>Design</h2>
           <Select id="prop-units" label="Units" value={doc.units} options={[['imperial', 'Feet and inches'], ['metric', 'Metric (mm, m)']]} onChange={(v) => ed.run(setUnits(v))} />
+          <Select id="prop-site-ground" label="Site ground (3D)" value={doc.site?.ground ?? 'grass'} options={SITE_GROUND_FINISHES.map((g) => [g, FINISHES[g].label] as [string, string])} onChange={(v) => ed.run(setSiteGround(v === 'grass' ? null : (v as SiteGroundFinish)))} />
           <div className="kv">
             <span>Containers</span>
             <b id="tot-containers">{t.containers}</b>
@@ -693,6 +742,7 @@ export function PropertiesPanel() {
   return (
     <div id="props-pane">
       {e.kind === 'container' && <ContainerProps c={e} doc={doc} />}
+      {(e.kind === 'container' || e.kind === 'wall' || e.kind === 'outdoor') && <FinishFields e={e} />}
       {e.kind === 'opening' && <OpeningProps e={e} doc={doc} />}
       {e.kind === 'opening' && <ProductSection e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}

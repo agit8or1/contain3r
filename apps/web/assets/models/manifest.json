@@ -1,0 +1,235 @@
+{
+  "models": {
+    "armchair": {
+      "source": "Poly Haven",
+      "assetId": "modern_arm_chair_01",
+      "name": "Modern Arm Chair 01",
+      "authors": [
+        "Vibrant Nordic"
+      ],
+      "url": "https://polyhaven.com/a/modern_arm_chair_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 8916,
+      "sizeMm": [
+        820,
+        987,
+        1023
+      ],
+      "file": "armchair.glb",
+      "bytes": 426872,
+      "sha256": "01ea7820152a44082d36f6bcde0f8f871c12f0cf390557386279e163d318f88b"
+    },
+    "bookshelf": {
+      "source": "Poly Haven",
+      "assetId": "wooden_display_shelves_01",
+      "name": "Wooden Display Shelves 01",
+      "authors": [
+        "James Ray Cock"
+      ],
+      "url": "https://polyhaven.com/a/wooden_display_shelves_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_display_shelves_01/wooden_display_shelves_01_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 3174,
+      "sizeMm": [
+        1078,
+        372,
+        1556
+      ],
+      "file": "bookshelf.glb",
+      "bytes": 209024,
+      "sha256": "6d4c4a317d9092381c1686c5839e261a7a1227a10873e92f48874b0b8e99e868"
+    },
+    "coffeeTable": {
+      "source": "Poly Haven",
+      "assetId": "modern_coffee_table_01",
+      "name": "Modern Coffee Table 01",
+      "authors": [
+        "Amin"
+      ],
+      "url": "https://polyhaven.com/a/modern_coffee_table_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_coffee_table_01/modern_coffee_table_01_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 4504,
+      "sizeMm": [
+        1202,
+        600,
+        390
+      ],
+      "file": "coffeeTable.glb",
+      "bytes": 231420,
+      "sha256": "7d5bc049902fa4e6624f7ed0bac799a5a47ad28523a3bf3f664f16356db57ad4"
+    },
+    "desk": {
+      "source": "Poly Haven",
+      "assetId": "metal_office_desk",
+      "name": "Metal Office Desk",
+      "authors": [
+        "Ulan Cabanilla"
+      ],
+      "url": "https://polyhaven.com/a/metal_office_desk",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_office_desk/metal_office_desk_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 6898,
+      "sizeMm": [
+        2000,
+        947,
+        788
+      ],
+      "file": "desk.glb",
+      "bytes": 348040,
+      "sha256": "91e42daab4c874a30077f951a89c8ffbe925c82fa9cb21dab4886b799d58a516"
+    },
+    "diningChair": {
+      "source": "Poly Haven",
+      "assetId": "dining_chair_02",
+      "name": "Dining Chair 02",
+      "authors": [
+        "James Ray Cock"
+      ],
+      "url": "https://polyhaven.com/a/dining_chair_02",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dining_chair_02/dining_chair_02_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 22013,
+      "sizeMm": [
+        434,
+        576,
+        973
+      ],
+      "file": "diningChair.glb",
+      "bytes": 657752,
+      "sha256": "4fc3826c552d06bf740f1d4dca697f656a413d20a4e080bcbd06021454dd8785"
+    },
+    "dresser": {
+      "source": "Poly Haven",
+      "assetId": "painted_wooden_cabinet",
+      "name": "Painted Wooden Cabinet",
+      "authors": [
+        "Kirill Sannikov"
+      ],
+      "url": "https://polyhaven.com/a/painted_wooden_cabinet",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_cabinet/painted_wooden_cabinet_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 2227,
+      "sizeMm": [
+        1195,
+        617,
+        1182
+      ],
+      "file": "dresser.glb",
+      "bytes": 226200,
+      "sha256": "2731ede276158c0c43cc7e990849b2bdc5005e6cd8c4b76e43f8b75b1cbcf649"
+    },
+    "loveseat": {
+      "source": "Poly Haven",
+      "assetId": "Sofa_01",
+      "name": "Sofa 01",
+      "authors": [
+        "Kirill Sannikov"
+      ],
+      "url": "https://polyhaven.com/a/Sofa_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Sofa_01/Sofa_01_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 4101,
+      "sizeMm": [
+        1571,
+        658,
+        797
+      ],
+      "file": "loveseat.glb",
+      "bytes": 222064,
+      "sha256": "edc52c468d280c515c2fd7c639e870b8b784d7867e89dd38260998070edfde63"
+    },
+    "nightstand": {
+      "source": "Poly Haven",
+      "assetId": "painted_wooden_nightstand",
+      "name": "Painted Wooden Nightstand",
+      "authors": [
+        "Kirill Sannikov"
+      ],
+      "url": "https://polyhaven.com/a/painted_wooden_nightstand",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_nightstand/painted_wooden_nightstand_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 470,
+      "sizeMm": [
+        505,
+        509,
+        616
+      ],
+      "file": "nightstand.glb",
+      "bytes": 168048,
+      "sha256": "2c1359d8b69af4cbb7f17036512d0a57503bfb5c9cab45b8d1d2f507094c1172"
+    },
+    "sofa": {
+      "source": "Poly Haven",
+      "assetId": "sofa_02",
+      "name": "Sofa 02",
+      "authors": [
+        "Kirill Sannikov"
+      ],
+      "url": "https://polyhaven.com/a/sofa_02",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/sofa_02/sofa_02_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 2728,
+      "sizeMm": [
+        1807,
+        818,
+        709
+      ],
+      "file": "sofa.glb",
+      "bytes": 187148,
+      "sha256": "db28afb78e4e56ec671aa798dc73b9be0e22b20b08a685fe81d2d9fc0a753430"
+    },
+    "tvStand": {
+      "source": "Poly Haven",
+      "assetId": "modern_wooden_cabinet",
+      "name": "Modern Wooden Cabinet",
+      "authors": [
+        "Patrik Pangerl"
+      ],
+      "url": "https://polyhaven.com/a/modern_wooden_cabinet",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_wooden_cabinet/modern_wooden_cabinet_1k.gltf",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "retrieved": "2026-12-17",
+      "yawDeg": 0,
+      "triangles": 24976,
+      "sizeMm": [
+        2440,
+        520,
+        680
+      ],
+      "file": "tvStand.glb",
+      "bytes": 1279656,
+      "sha256": "e19b2b9947bcf12af04c9b0fa25774435c0e6f5a97aa961e32fb419185461a01"
+    }
+  },
+  "$comment": "CC0 furniture models vendored by scripts/assets/fetch-models.mjs from Poly Haven: glTF with 1k textures, re-encoded at 512 px and packed into one GLB each. Drawn in place of the plain furniture boxes in Realistic and Presentation; the design footprint always wins."
+}
