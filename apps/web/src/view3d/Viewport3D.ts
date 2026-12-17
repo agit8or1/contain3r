@@ -407,6 +407,8 @@ export class Viewport3D {
       this.design.detailLimit = cfg.detailLimit;
       if (this.doc) this.design.sync(this.doc);
     }
+    // distance level of detail: applied on the next frame (updateLod)
+    this.design.lodDistanceM = cfg.lodDistanceM;
     // environment light replaces most of the hemisphere fill when it is on
     this.hemi.intensity = (cfg.environmentMap ? 0.35 : 1.1) * rs.ambient;
     this.scene.environmentIntensity = rs.envIntensity;
@@ -529,9 +531,20 @@ export class Viewport3D {
       if (this.design.doorsMoving) this.design.stepDoors(t);
       if (this.nav === 'fly') this.flyStep(t);
       else if (this.nav === 'walk') this.physicsFrame(t);
+      const lodLeft = this.updateLod();
       this.renderNow();
-      if (this.camAnim || this.design.doorsMoving || (this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
+      if (lodLeft || this.camAnim || this.design.doorsMoving || (this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
     });
+  }
+  /** Distance level of detail from where the view is; true while redraws are left over. */
+  private updateLod(): boolean {
+    if (this.orthoActive) {
+      // an orthographic view draws everything at one scale: the distance at which a perspective
+      // view would show the same width
+      const halfH = this.ortho.top / this.ortho.zoom;
+      return this.design.updateLod(this.ortho.position, 60, halfH / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+    }
+    return this.design.updateLod(this.camera.position);
   }
   renderNow() {
     this.scaleGizmo();

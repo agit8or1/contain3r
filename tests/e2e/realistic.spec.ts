@@ -254,3 +254,29 @@ test('ambient occlusion: Presentation at High draws through the occlusion pass; 
   await expect.poll(ao).toBe(false);
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
 });
+
+test('distance level of detail: far containers turn to boxes as the camera leaves and come back as it returns; view only', async ({ page }) => {
+  await openDemo(page);
+  const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  const st = () => page.evaluate(() => (window as any).__contain3r3d.stats() as { far: number; instances: number; objects: number });
+  const moveTo = (k: number) =>
+    page.evaluate((k) => {
+      const vp = (window as any).__contain3r3d;
+      const t = vp.controls.target;
+      const dir = vp.camera.position.clone().sub(t).normalize();
+      vp.camera.position.copy(t).addScaledVector(dir, k);
+      vp.controls.update();
+      vp.requestRender();
+    }, k);
+  await expect.poll(async () => (await st()).objects).toBeGreaterThan(0);
+  const near = await st();
+  await moveTo(2000);
+  await expect.poll(async () => (await st()).far, { timeout: 60_000 }).toBeGreaterThan(0);
+  const far = await st();
+  // corrugation, castings, bars and opening hardware are gone: far fewer instances
+  expect(far.instances).toBeLessThan(near.instances / 2);
+  expect(far.objects).toBe(near.objects);
+  await moveTo(5);
+  await expect.poll(async () => (await st()).far, { timeout: 60_000 }).toBeLessThan(far.far);
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
+});

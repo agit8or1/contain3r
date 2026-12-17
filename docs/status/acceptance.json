@@ -434,9 +434,10 @@
             "docs/screenshots/renderer/after/",
             "docs/screenshots/renderer/ao/",
             "packages/render3d/test/materials.test.ts",
+            "packages/render3d/test/lod.test.ts",
             "tests/e2e/realistic.spec.ts"
           ],
-          "note": "PBR finish library with vendored CC0 textures, HDR sky and image-based light, sun from the time of day, tone mapping, shadows by quality; Design / Realistic / Presentation; screen-space ambient occlusion (GTAO) in Presentation at High+ and Realistic at Ultra (docs/screenshots/renderer/ao/)."
+          "note": "PBR finish library with vendored CC0 textures, HDR sky and image-based light, sun from the time of day, tone mapping, shadows by quality; Design / Realistic / Presentation; screen-space ambient occlusion (GTAO) in Presentation at High+ and Realistic at Ultra (docs/screenshots/renderer/ao/); distance level of detail draws far containers as boxes (packages/render3d/test/lod.test.ts)."
         },
         {
           "id": "3d-13",
@@ -2124,7 +2125,7 @@
     }
   ],
   "limitations": [
-    "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. No distance-based level of detail; beds, kitchen and bath items are still boxes.",
+    "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. Distance level of detail is not measured on a GPU; beds, kitchen and bath items are still boxes.",
     "Openings are not cut into walls in 3D.",
     "No elevations, sections or DXF export.",
     "Level heights follow the tallest container below; no custom floor-to-floor heights.",

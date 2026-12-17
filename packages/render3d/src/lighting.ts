@@ -95,12 +95,18 @@ export interface QualityPreset {
   ao: boolean;
   /** containers above which every container is drawn as plain boxes (no corrugation, castings) */
   detailLimit: number;
+  /**
+   * Distance level of detail (metres from the eye): farther containers, doors, windows and
+   * furniture models are drawn as plain boxes. Corrugation (278 mm pitch) is about 4 px wide at
+   * 90 m in a 1600 px wide view with a 50° field of view.
+   */
+  lodDistanceM: number;
 }
 export const QUALITY_PRESETS: Readonly<Record<Quality, QualityPreset>> = {
-  low: { shadowMapSize: 1024, softShadows: false, pixelRatioCap: 1, anisotropy: 1, textures: false, ao: false, detailLimit: 60 },
-  medium: { shadowMapSize: 2048, softShadows: false, pixelRatioCap: 1.5, anisotropy: 4, textures: true, ao: false, detailLimit: 150 },
-  high: { shadowMapSize: 2048, softShadows: true, pixelRatioCap: 2, anisotropy: 8, textures: true, ao: true, detailLimit: 250 },
-  ultra: { shadowMapSize: 4096, softShadows: true, pixelRatioCap: 2, anisotropy: 16, textures: true, ao: true, detailLimit: 600 },
+  low: { shadowMapSize: 1024, softShadows: false, pixelRatioCap: 1, anisotropy: 1, textures: false, ao: false, detailLimit: 60, lodDistanceM: 40 },
+  medium: { shadowMapSize: 2048, softShadows: false, pixelRatioCap: 1.5, anisotropy: 4, textures: true, ao: false, detailLimit: 150, lodDistanceM: 60 },
+  high: { shadowMapSize: 2048, softShadows: true, pixelRatioCap: 2, anisotropy: 8, textures: true, ao: true, detailLimit: 250, lodDistanceM: 90 },
+  ultra: { shadowMapSize: 4096, softShadows: true, pixelRatioCap: 2, anisotropy: 16, textures: true, ao: true, detailLimit: 600, lodDistanceM: 150 },
 };
 
 /** What the GPU looks like (from WebGL; tests pass their own). */
@@ -137,11 +143,13 @@ export interface ModeConfig {
   anisotropy: number;
   /** see QualityPreset.detailLimit */
   detailLimit: number;
+  /** see QualityPreset.lodDistanceM (Presentation: 1.5 times) */
+  lodDistanceM: number;
 }
 export function modeConfig(s: Pick<RenderSettings, 'mode' | 'shadows'> & { ambientOcclusion?: boolean }, q: Quality): ModeConfig {
   const p = QUALITY_PRESETS[q];
   if (s.mode === 'design')
-    return { textures: false, environmentMap: false, skyBackground: false, shadows: s.shadows && (q === 'high' || q === 'ultra'), shadowMapSize: 1024, softShadows: false, ao: false, gizmos: true, pixelRatioCap: Math.min(1.5, p.pixelRatioCap), anisotropy: 1, detailLimit: p.detailLimit };
+    return { textures: false, environmentMap: false, skyBackground: false, shadows: s.shadows && (q === 'high' || q === 'ultra'), shadowMapSize: 1024, softShadows: false, ao: false, gizmos: true, pixelRatioCap: Math.min(1.5, p.pixelRatioCap), anisotropy: 1, detailLimit: p.detailLimit, lodDistanceM: p.lodDistanceM };
   const pres = s.mode === 'presentation';
   return {
     textures: p.textures || pres,
@@ -158,6 +166,7 @@ export function modeConfig(s: Pick<RenderSettings, 'mode' | 'shadows'> & { ambie
     pixelRatioCap: p.pixelRatioCap,
     anisotropy: p.anisotropy,
     detailLimit: p.detailLimit,
+    lodDistanceM: pres ? p.lodDistanceM * 1.5 : p.lodDistanceM,
   };
 }
 

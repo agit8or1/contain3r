@@ -36,6 +36,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   can be left out; no prices or quantities. **Ambient occlusion**: soft shading where surfaces
   meet (corrugation, steps, under decks) in Presentation at High and Ultra quality and in
   Realistic at Ultra; *Lighting* → *Ambient occlusion* turns it off.
+  **Distance level of detail**: containers far from the camera (40 m at Low up to 150 m at
+  Ultra) are drawn as plain boxes and get their corrugation and hardware back as the camera
+  comes near; drawing only, nothing else changes.
 - Smaller editor script: zod's unused translated error messages are no longer bundled
   (1,850 KiB, was 2,107 with the realistic renderer).
 - **3D viewing modes** (3D → *View*): show everything, *No roof* or *Dollhouse* (no roof or

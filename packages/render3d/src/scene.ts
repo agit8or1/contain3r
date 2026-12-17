@@ -192,6 +192,14 @@ export class DesignScene {
   /** 'auto' detail: full up to this many containers (the quality preset sets it) */
   detailLimit = DETAIL_CONTAINER_LIMIT;
   private detail: 'full' | 'simple' = 'full';
+  /**
+   * Distance level of detail: beyond this many metres from the eye, containers (with their doors
+   * and windows), doors and windows in walls, and furniture models are drawn as their plain boxes.
+   * null: off. Drawing only: shell boxes, collision, bounds and picking are the same at either level.
+   */
+  lodDistanceM: number | null = null;
+  /** entities drawn coarse now (distance LOD) */
+  private far = new Set<string>();
   private flags: SceneFlags = { selection: new Set(), errorIds: new Set(), hover: null };
   readonly box = new THREE.BoxGeometry(1, 1, 1);
   /** shared geometries of the visual shapes (corrugation, posts, castings, bars) */
@@ -476,6 +484,67 @@ export class DesignScene {
   openDoorIds(): ReadonlySet<string> {
     return this.openDoors;
   }
+  /* ------------------------------------------------------------ distance level of detail */
+
+  /** Drawn coarse: a container's openings follow the container. */
+  private isFar(doc: Design, e: Entity): boolean {
+    if (e.kind === 'opening' && e.hostId && doc.entities[e.hostId]?.kind === 'container') return this.far.has(e.hostId);
+    return this.far.has(e.id);
+  }
+  /** Items distance LOD can change, with their centre in the scene (metres), or null. */
+  private lodCenter(doc: Design, e: Entity, out: THREE.Vector3): THREE.Vector3 | null {
+    let r: Rect | null = null;
+    if (e.kind === 'container') r = containerRect(e);
+    else if (e.kind === 'furniture') r = this.models.has(e.type) && this.modelsOn ? entityRect(doc, e) : null;
+    else if (e.kind === 'opening' && e.hostId && doc.entities[e.hostId]?.kind === 'wall') r = entityRect(doc, e);
+    if (!r) return null;
+    const y = this.levels.get(e.levelId)?.group.position.y ?? 0;
+    return out.set(((r.minX + r.maxX) / 2) * M, y + 1.4, ((r.minY + r.maxY) / 2) * M);
+  }
+  /**
+   * Choose near or far for each item from the eye (metres, scene axes) and redraw those that
+   * changed, nearest first, at most `budget` per call (the rest on the next call). A band of ±10 %
+   * around lodDistanceM keeps items from flickering between levels. `uniformM` (orthographic
+   * views): every item is that far. True while changes are left over.
+   */
+  updateLod(eye: { x: number; y: number; z: number }, budget = 60, uniformM?: number): boolean {
+    const doc = this.doc;
+    if (!doc) return false;
+    const D = this.lodDistanceM;
+    const changes: { id: string; d: number }[] = [];
+    for (const id of this.far) if (!doc.entities[id]) this.far.delete(id);
+    const c = tmpP;
+    for (const id in doc.entities) {
+      const e = doc.entities[id]!;
+      const wasFar = this.far.has(id);
+      let isFar = false;
+      let d = 0;
+      if (D !== null && this.detail === 'full' && this.lodCenter(doc, e, c)) {
+        d = uniformM ?? Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z);
+        isFar = d > D * (wasFar ? 0.9 : 1.1);
+      } else if (!wasFar) continue;
+      if (isFar !== wasFar) changes.push({ id, d });
+    }
+    if (!changes.length) return false;
+    changes.sort((a, b) => a.d - b.d);
+    const t0 = performance.now();
+    for (const { id } of changes.slice(0, budget)) {
+      if (this.far.has(id)) this.far.delete(id);
+      else this.far.add(id);
+      this.rebuildEntity(doc, id);
+      // a copy: a rebuild takes the opening out of the set and puts it back
+      for (const o of [...(this.hostedBy.get(id) ?? [])]) this.rebuildEntity(doc, o);
+    }
+    this.lastLodMs = performance.now() - t0;
+    return changes.length > budget;
+  }
+  /** Time of the last distance-LOD redraw (ms). */
+  lastLodMs = 0;
+  /** Ids drawn coarse by distance now (tests, stats). */
+  farIds(): ReadonlySet<string> {
+    return this.far;
+  }
+
   /** Shell level of detail in use. */
   detailLevel() {
     return this.detail;
@@ -554,16 +623,18 @@ export class DesignScene {
     }
     const raw = entityParts(doc, e, this.heights.get(e.levelId) ?? 2896, this.ctx ?? partsContext(doc));
     if (!raw.length) return;
-    // how the parts are drawn: container shells get corrugation, posts, castings and doors
-    const model = e.kind === 'furniture' && this.detail === 'full' && this.modelsOn ? this.models.get(e.type) : undefined;
+    // how the parts are drawn: container shells get corrugation, posts, castings and doors (near
+    // the eye; far ones are drawn as their boxes)
+    const vis = this.detail === 'full' && !this.isFar(doc, e) ? 'full' : 'simple';
+    const model = e.kind === 'furniture' && vis === 'full' && this.modelsOn ? this.models.get(e.type) : undefined;
     const parts: (VisualPart | GablePart)[] =
       e.kind === 'container'
-        ? containerVisualParts(e, raw as Part[], this.detail, this.ctx ? doorAmountOf(this.ctx, e.id) : 0)
+        ? containerVisualParts(e, raw as Part[], vis, this.ctx ? doorAmountOf(this.ctx, e.id) : 0)
         : model && e.kind === 'furniture'
           ? furnitureModelParts(e, model, (raw[0] as Part).y0)
           : raw.map((p) => (p.bucket === 'gable' ? p : { ...p, shape: 'box' as const }));
     // doors and windows: sashes, sills, casings, flashing, panels, handles, hinges, thresholds
-    if (e.kind === 'opening' && e.hostId && this.detail === 'full') {
+    if (e.kind === 'opening' && e.hostId && vis === 'full') {
       const host = openingHost(doc, e);
       const pl = host ? openingPlacement(e, host) : null;
       if (host && pl) parts.push(...openingVisualParts(e, pl, host, this.heights.get(e.levelId) ?? 2896, this.ctx ?? partsContext(doc)));
@@ -766,7 +837,7 @@ export class DesignScene {
         }
     let own = 0;
     for (const a of this.own.values()) own += a.length;
-    return { meshes: meshes + own, instances, entities: this.slots.size + this.own.size, levels: this.levels.size };
+    return { meshes: meshes + own, instances, entities: this.slots.size + this.own.size, levels: this.levels.size, far: this.far.size };
   }
 
   dispose() {

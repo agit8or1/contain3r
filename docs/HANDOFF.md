@@ -84,7 +84,7 @@ Keep this current at each milestone. Read it first in a new session.
    and 10 CC0 furniture models (5), site ground (6), Design/Realistic/Presentation, camera
    presets, fit selection and image export (7), detail level by quality and benchmarks (8),
    door swing animation and opening cargo doors (2), finish schedule in the project report (3),
-   ambient occlusion (4, 7). Open (checklist): distance LOD,
+   ambient occlusion (4, 7), distance level of detail (8). Open (checklist):
    models for beds/kitchen/bath, terrain and planting, a GPU benchmark (software WebGL could not
    measure Realistic + High above 50 containers).
    Do not merge into `main` without the owner; deploy to the dev server only after validation.

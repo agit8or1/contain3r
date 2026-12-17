@@ -181,7 +181,16 @@ no editing handles); switch in the 3D toolbar (`tests/e2e/realistic.spec.ts`).
   more), so 100–500 containers at High have **not** been measured; a GPU measurement is still
   needed before any performance target can be claimed. Low draws above 60 containers as boxes,
   which is why 100 containers are faster than the baseline.
-- [ ] Distance-based level of detail (would rebuild instances as the camera moves; not built).
+- [x] Distance-based level of detail (`DesignScene.updateLod`, called before each frame): past
+  a distance from the eye (Low 40 m, Medium 60 m, High 90 m, Ultra 150 m; Presentation 1.5×)
+  containers are drawn as their shell boxes, without their doors' and windows' hardware, and
+  furniture models and doors and windows in walls as boxes. A ±10 % band keeps items from
+  switching back and forth at the threshold; at most 60 items are redrawn per frame, nearest
+  first, and the next frame continues. Orthographic views use one distance for everything (the
+  perspective distance that shows the same width). Drawing only: the shell boxes, collision,
+  bounds, picking and quantities are the same at either level, and coming back near draws
+  exactly what a fresh build draws (`render3d/test/lod.test.ts`, `tests/e2e/realistic.spec.ts`).
+  Not measured on a GPU.
 - [x] Full validation: typecheck, lint, unit tests, E2E, audit (results in the milestone report).
 
 ## Integrity (§14)
