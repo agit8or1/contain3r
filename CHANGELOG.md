@@ -23,6 +23,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
   *Fit selection*, and *Save image* at up to 4× the screen size. **Site ground** (inspector,
   nothing selected): grass, gravel, soil, paving, asphalt or concrete around the design. Quality
   presets also set how many containers are drawn in full detail.
+- Smaller editor script: zod's unused translated error messages are no longer bundled
+  (1,850 KiB, was 2,107 with the realistic renderer).
 - **3D viewing modes** (3D → *View*): show everything, *No roof* or *Dollhouse* (no roof or
   ceilings), or pick element categories (roofs, ceilings, walls, floors and decks, doors and
   windows, furniture, stairs); a *Walls see-through* slider (up to 85%; when mostly transparent,

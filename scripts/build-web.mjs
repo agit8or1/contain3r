@@ -51,6 +51,18 @@ const options = {
         }));
       },
     },
+    {
+      // zod (used by packages/catalog) re-exports ~60 translated error-message locales as
+      // `z.locales`, which the bundler cannot drop (~250 KiB). Contain3r never uses them; zod's
+      // English default is imported directly from locales/en.js and is unaffected.
+      name: 'zod-english-only',
+      setup(b) {
+        b.onResolve({ filter: /^\.\.\/locales\/index\.js$/ }, (args) =>
+          /[\\/]node_modules[\\/]zod[\\/]/.test(args.importer) ? { path: join(dirname(args.importer), '../locales/en.js'), namespace: 'zod-locales' } : undefined,
+        );
+        b.onLoad({ filter: /.*/, namespace: 'zod-locales' }, (args) => ({ contents: `export { default as en } from ${JSON.stringify(args.path)};`, loader: 'js', resolveDir: dirname(args.path) }));
+      },
+    },
   ],
   jsx: 'automatic',
   minify: !dev,
