@@ -28,6 +28,12 @@ export interface Need {
   candidates: Candidate[];
   /** the offer currently chosen, for "potential savings" */
   selectedOfferId?: string;
+  /**
+   * A quantity for one candidate other than `required` (e.g. sheets from the sheet layout for
+   * that product's size), with the offer as the purchase step should read it; null keeps
+   * `required`. The note is added to the purchase steps either way.
+   */
+  requiredFor?: (c: Candidate) => { required?: Quantity; offer?: Offer; note: string } | null;
 }
 
 export interface OfferOption {
@@ -53,7 +59,10 @@ export function compareOffers(need: Need, prices: readonly PriceObservation[], n
     .map(({ product, offer }) => {
       const requirement = checkRequirement(product, need.requirement, now);
       const price = currentPrice(offer.id, prices, now, priceOpts);
-      const purchase = calculatePurchase({ required: need.required, offer, price, now, ...(need.waste ? { waste: need.waste } : {}) });
+      const alt = need.requiredFor?.({ product, offer }) ?? null;
+      const required = alt?.required ?? need.required;
+      const purchase = calculatePurchase({ required, offer: alt?.offer ?? offer, price, now, ...(need.waste && !alt?.required ? { waste: need.waste } : {}) });
+      if (alt) purchase.steps.unshift(alt.note);
       return { product, offer, requirement, eligible: requirement.result === 'meets', purchase, availability: price?.availability ?? null };
     });
   const order = (o: OfferOption) => (o.eligible ? (o.purchase.extendedCents === null ? 1 : 0) : 2);

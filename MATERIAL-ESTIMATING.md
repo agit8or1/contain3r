@@ -410,4 +410,14 @@ takeoff table (*Sheet sizes (gypsum board)*, Quantities tab).
   joints, then the shorter sheet. Board only: no prices.
 - Hand-checked cases: `packages/engine/test/sheets.test.ts` (a 20 ft standard interior: 19 sheets
   of 4 × 8 against a bound of 18; 16 of 4 × 10, which buys more board). Not yet: cutting
-  diagrams, linear stock (studs, trim), and feeding the chosen size into the purchase step.
+  diagrams, linear stock (studs, trim).
+- **Purchase by sheet count** (2026-12-18, `packages/catalog/src/sheet-purchase.ts`): material
+  matching sends the sheet count of every stock size with the gypsum item
+  (`purchaseSheetCounts`; only when every boarded subject has a known size, otherwise the whole
+  item stays on area). Each offer is bought by the count for its product's own size (`width` and
+  `length`/`height` specs, either way round, ±3 mm): per sheet (ea, sheet, piece, board), per
+  bundle/carton/pallet only with a stated sheet count, or by area (sf) as the sheets' area. A
+  product without a recorded size, with conflicting size claims, or of a size not laid out is
+  bought by area as before, and the first purchase step says why. The layout's offcuts replace
+  the flat waste allowance. So the cheapest offer now reflects the size: 30 sheets of 4 × 12 can
+  beat 45 of 4 × 8. Hand-checked: `packages/catalog/test/sheet-purchase.test.ts`.

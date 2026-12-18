@@ -248,3 +248,26 @@ export function boardSurfaces(doc: Design, takeoff: Pick<TakeoffV2, 'records'>):
   }
   return { surfaces, skipped };
 }
+
+/** Sheet counts per stock size for the purchase step (the catalog's `sheetLayout` input). */
+export interface PurchaseSheetCounts {
+  sizes: { label: string; widthMm: number; lengthMm: number; sheets: number; proven: boolean }[];
+  recommended?: string;
+}
+
+/**
+ * The sheet layout to buy gypsum board by, or null when it cannot stand in for the takeoff's
+ * area: nothing is boarded, or some boarded subject has no known size (then the whole item is
+ * bought by area, so no surface is left out). Every stock size is laid out: the product chosen
+ * decides which count applies.
+ */
+export function purchaseSheetCounts(doc: Design, takeoff: Pick<TakeoffV2, 'records'>): PurchaseSheetCounts | null {
+  const { surfaces, skipped } = boardSurfaces(doc, takeoff);
+  if (!surfaces.length || skipped.length) return null;
+  const plan = planSheets(surfaces);
+  const best = plan.results.find((r) => r.size.id === plan.recommended);
+  return {
+    sizes: plan.results.map((r) => ({ label: r.size.label, widthMm: r.size.widthMm, lengthMm: r.size.lengthMm, sheets: r.sheets, proven: r.proven })),
+    ...(best ? { recommended: best.size.label } : {}),
+  };
+}

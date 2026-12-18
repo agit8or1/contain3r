@@ -5,6 +5,7 @@
  * in the total; suggestions are never counted, and a missing price is "No price", never zero.
  */
 import { useEffect, useRef, useState } from 'react';
+import { GYPSUM_ITEM, purchaseSheetCounts } from '@contain3r/engine';
 import {
   approveMaterial,
   clearFrozenEstimate,
@@ -89,7 +90,13 @@ function OptionText({ o, unit }: { o: Row; unit: string }) {
       </span>
       <div className="fine">
         {o.packs !== null
-          ? `${o.packs} × ${o.sellUnit}${o.purchased !== null && o.sellUnit !== unit ? ` = ${fmtQty(o.purchased, unit)} ${unit}${o.overage ? `, ${fmtQty(o.overage, unit)} ${unit} over` : ''}` : ''}`
+          ? `${o.packs} × ${o.sellUnit}${
+              o.sheetLayout
+                ? `${o.sheetLayout.perPack > 1 ? ` = ${o.packs * o.sheetLayout.perPack} sheets` : ''} (${o.sheetLayout.label}, sheet layout: ${o.sheetLayout.sheets} sheets, ${o.sheetLayout.proven ? 'proven' : 'heuristic'})`
+                : o.purchased !== null && o.sellUnit !== unit
+                  ? ` = ${fmtQty(o.purchased, unit)} ${unit}${o.overage ? `, ${fmtQty(o.overage, unit)} ${unit} over` : ''}`
+                  : ''
+            }`
           : `cannot convert ${unit} into ${o.sellUnit}`}
         {' · '}
         {o.extendedCents !== null ? (
@@ -170,6 +177,10 @@ export function MaterialMatchingSection() {
     setInfo(null);
     if (!keepNote) setSyncNote(null);
     cancelled.current = false;
+    // gypsum board is bought by the sheet layout for each product's size (MATERIAL-ESTIMATING.md §10)
+    const sheetLayout = checkable.some((i) => i.itemKey === GYPSUM_ITEM && (!want || want.has(i.itemKey)))
+      ? purchaseSheetCounts(ed.store.doc, t)
+      : null;
     const items = checkable
       .filter((i) => !want || want.has(i.itemKey))
       .map((i) => ({
@@ -178,6 +189,7 @@ export function MaterialMatchingSection() {
         ...(ed.store.doc.materialRequirements?.[i.itemKey]
           ? { requirement: ed.store.doc.materialRequirements[i.itemKey] }
           : {}),
+        ...(i.itemKey === GYPSUM_ITEM && sheetLayout ? { sheetLayout } : {}),
       }));
     const ids = Object.fromEntries(
       Object.entries(approved).map(([k, v]) => [k, { productId: v.productId, offerId: v.offerId }]),

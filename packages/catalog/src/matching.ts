@@ -19,6 +19,7 @@ import type { CategoryPath } from './categories.js';
 import { selectPrice, type PriceObservation, type PriceSelectionOptions, type PriceSource } from './price.js';
 import type { Unit } from './units.js';
 import type { Check, Requirement } from './requirements.js';
+import { sheetRequirement, type SheetLayoutInput, type SheetUse } from './sheet-purchase.js';
 import { emptyAvailabilityCounts, lineAvailability, type AvailabilityCounts, type LineAvailability } from './availability.js';
 
 /** Why an item has no product category. */
@@ -181,6 +182,11 @@ export interface MatchItem {
   confidence?: string;
   /** what the product must meet (from the design); unknown data never meets it */
   requirement?: Requirement;
+  /**
+   * Sheet goods: the design's sheet count per stock size, sent only when every boarded surface
+   * has a known size. Offers whose product records a laid-out size are bought by that count.
+   */
+  sheetLayout?: SheetLayoutInput;
 }
 
 export interface ApprovedMatch {
@@ -215,6 +221,8 @@ export interface MatchOption {
   steps: string[];
   /** the supplier's latest stock report against the packs needed (absent in older snapshots) */
   availability?: LineAvailability;
+  /** bought by the sheet layout for this product's size (absent: bought by area) */
+  sheetLayout?: SheetUse;
 }
 
 export type MatchStatus =
@@ -283,7 +291,10 @@ export interface MatchContext {
   availabilityStaleDays?: number;
 }
 
-function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
+function toOption(o: OfferOption, ctx: MatchContext, item: MatchItem, sheets?: SheetUse): MatchOption {
+  // bought in sheets: what the packs provide is shown in sheets (sheetLayout), not in the item's
+  // unit, and there is no "over" against the takeoff's area (its flat allowance does not apply)
+  const inItemUnit = o.purchase.required.unit === item.unit;
   const sel = o.purchase.price ? selectPrice(o.offer.id, ctx.prices, ctx.now, ctx.priceOpts ?? {}) : null;
   return {
     productId: o.product.id,
@@ -300,8 +311,8 @@ function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
     checks: o.requirement.checks,
     sellUnit: o.offer.sellUnit.unit,
     packs: o.purchase.packs,
-    purchased: o.purchase.purchased?.value ?? null,
-    overage: o.purchase.overage?.value ?? null,
+    purchased: inItemUnit ? (o.purchase.purchased?.value ?? null) : null,
+    overage: inItemUnit && !sheets ? (o.purchase.overage?.value ?? null) : null,
     packPriceCents: o.purchase.packPriceCents,
     extendedCents: o.purchase.extendedCents,
     price:
@@ -320,6 +331,7 @@ function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
     gaps: o.purchase.gaps.map((g) => g.message),
     steps: o.purchase.steps,
     availability: lineAvailability(o.offer.id, ctx.prices, o.purchase.packs, ctx.now, ctx.availabilityStaleDays),
+    ...(sheets ? { sheetLayout: sheets } : {}),
   };
 }
 
@@ -360,6 +372,8 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
     const x = ctx.offerCandidate?.(approvedRef.offerId);
     if (x) cands.push(x);
   }
+  const sheetUse = new Map<string, SheetUse>();
+  const layout = item.sheetLayout;
   const cmp = compareOffers(
     {
       id: item.itemKey,
@@ -367,12 +381,22 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
       requirement: item.requirement ?? { ranges: [], certifications: [], minLevel: 'unverified' },
       required: { value: item.quantity, unit: item.unit },
       candidates: cands,
+      ...(layout?.sizes.length
+        ? {
+            requiredFor: (c: Candidate) => {
+              const r = sheetRequirement(layout, c);
+              if (!('use' in r)) return { note: r.note };
+              sheetUse.set(c.offer.id, r.use);
+              return { required: r.required, offer: r.offer, note: r.note };
+            },
+          }
+        : {}),
     },
     ctx.prices,
     ctx.now,
     ctx.priceOpts ?? {},
   );
-  const options = cmp.options.map((o) => toOption(o, ctx));
+  const options = cmp.options.map((o) => toOption(o, ctx, item, sheetUse.get(o.offer.id)));
   // preferred suppliers first among equally eligible priced options, then cheapest
   const priced = options.filter((o) => o.eligible && o.extendedCents !== null);
   const recommended = priced.find((o) => o.preferred) ?? priced[0] ?? null;

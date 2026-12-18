@@ -21,6 +21,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Added
+- **Gypsum board bought by the sheet layout**: material matching buys each board offer by the
+  layout's sheet count for that product's size (from its width and length specs), per sheet, per
+  counted bundle or by area, instead of area ÷ coverage; products without a recorded size stay on
+  area with the reason in the purchase steps. Shown per option as "(4 × 12 ft, sheet layout: 30
+  sheets, proven)". MATERIAL-ESTIMATING.md §10.
 - **Sheet sizes for gypsum board** (data-sources directive §7): under the material takeoff, every
   boarded wall and ceiling is laid out with each stock size (4 × 8 to 4 × 12 ft, or 1200 mm
   metric sheets), comparing sheets, board bought, waste and butt joints, with the size that buys
