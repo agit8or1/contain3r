@@ -22,7 +22,28 @@ All notable changes to Contain3r. Dates are ISO 8601.
   corrugated steel from outside (the steel sheet faced inwards on the north- and west-facing
   walls in plan).
 
+### Changed
+- **Allowance prices are now published average US prices** (owner request 2026-12-18), not the
+  original tool's unsourced figures: the middle of the typical range in cost guides and dealer
+  price lists, researched 2026-12-18. Examples: a one-trip 40′ high cube $5,000 (was $6,500), an
+  installed entry door $1,350 (was $800), interior finish $40/sf (was $80). *Edit allowances…*
+  shows each line's range, what it includes and its sources. Files saved earlier get the new
+  rates when opened; rates you edited yourself are kept (ADR 0023, MATERIAL-ESTIMATING.md §14).
+
 ### Added
+- **AI price check** (owner request 2026-12-18; optional, off by default; ADR 0024): Quantities →
+  *AI price check* asks a connected AI model to point out prices that look odd or out of date,
+  units or packs to check, lines without a price, and supplier pages to look at. Every point is
+  labelled *AI-suggested — not verified*; nothing is priced, recorded or approved, and you agree
+  to what is sent before each check. Suggested pages are read by Contain3r itself and can be
+  opened in the product-page import. Data Sources now has working AI connectors: Anthropic
+  Claude API, OpenAI and Ollama (or any OpenAI-compatible server), with your own key, model,
+  limits and budget (MATERIAL-ESTIMATING.md §16).
+- **Contractor pricing** (owner request 2026-12-18): Quantities → *Contractors* lists the trades
+  you will hire (electrical, plumbing, HVAC and 17 others) with the contractor's quote or your own
+  estimate, quote dates and expiry, and a switch for each line to count it in the project total.
+  A line that includes materials warns when the same materials are also approved as products.
+  The project report's cost summary lists them (MATERIAL-ESTIMATING.md §15).
 - **Door and window units matched by type and size** (MATERIAL-ESTIMATING.md §13): the takeoff
   now has one unit line per type, place and size (*Door, exterior, 36 × 80 in*; *Window,
   36 × 48 in*) instead of one line for every door of a type, and Products and Prices matches

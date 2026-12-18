@@ -264,7 +264,7 @@ test.describe('2D editing', () => {
     await page.click('.tabs button[data-tab=walls]');
     await dragFromPalette(page, '#pal-walls .palette-row >> nth=0', await screenOf(page, 0, 20));
     await expect(page.locator('#props-pane')).toContainText("Length: 8'");
-    await expect(page.locator('#bom-list')).toContainText('$440'); // 8 lf × $55 placeholder
+    await expect(page.locator('#bom-list')).toContainText('$280'); // 8 lf × $35 published average
   });
 
   test('furniture: place and rotate from the properties panel', async ({ page }) => {
@@ -282,8 +282,8 @@ test.describe('2D editing', () => {
   test('deck resize updates the allowance total live', async ({ page }) => {
     await open(page);
     await clickItem(page, 'i15');
-    await page.fill('#prop-w', '10'); // 10 × 8 = 80 sf × $35 = $2,800 instead of $10,640
-    await expect(page.locator('#tot-cost')).toHaveText('$56,000');
+    await page.fill('#prop-w', '10'); // 10 × 8 = 80 sf × $42 = $3,360 instead of $12,768
+    await expect(page.locator('#tot-cost')).toHaveText('$36,185');
   });
 
   test('overlapping containers are flagged and counted once', async ({ page }) => {
@@ -369,24 +369,24 @@ test.describe('Floors and 3D', () => {
 
 /* ------------------------------------------------------------------ Allowances & totals */
 test.describe('Allowances and totals', () => {
-  test('placeholder allowances are labelled, editable, persisted and resettable', async ({ page }) => {
+  test('allowances (published averages) are labelled, editable, persisted and resettable', async ({ page }) => {
     await open(page);
     await expect(page.locator('#allowance-notice')).toContainText('Not an estimate or a quote');
-    await expect(page.locator('#tot-cost')).toHaveText('$63,840');
+    await expect(page.locator('#tot-cost')).toHaveText('$45,593');
     await page.click('#btn-edit-allowances');
     await expect(page.locator('#allowances-disclaimer')).toContainText('NOT an estimate');
     const input = page.locator('#allowances-table input[data-key="container.40hc"]');
     await input.fill('7000');
     await input.press('Enter');
     await expect(page.locator('#allowances-table tr', { hasText: "40' High Cube" })).toContainText('user-entered');
-    await expect(page.locator('#tot-cost')).toHaveText('$64,340');
+    await expect(page.locator('#tot-cost')).toHaveText('$47,593');
     await page.click('#allowances-modal [data-close]');
     await page.reload();
-    await expect(page.locator('#tot-cost')).toHaveText('$64,340');
+    await expect(page.locator('#tot-cost')).toHaveText('$47,593');
     page.once('dialog', (d) => d.accept());
     await page.click('#btn-edit-allowances');
     await page.click('#allowances-reset');
-    await expect(page.locator('#tot-cost')).toHaveText('$63,840');
+    await expect(page.locator('#tot-cost')).toHaveText('$45,593');
   });
 
   test('negative or empty allowance input is rejected', async ({ page }) => {
@@ -396,7 +396,7 @@ test.describe('Allowances and totals', () => {
     await input.fill('-5');
     await input.press('Enter');
     await expect(input).toHaveClass(/invalid/);
-    await expect(page.locator('#tot-cost')).toHaveText('$63,840');
+    await expect(page.locator('#tot-cost')).toHaveText('$45,593');
   });
 
   test('footprint is the union of container footprints', async ({ page }) => {
@@ -424,8 +424,8 @@ test.describe('Persistence', () => {
     const saved = JSON.parse(readFileSync(file!, 'utf8'));
     expect(saved.version).toBe(3);
     expect(saved.allowances['container.40hc']).toMatchObject({
-      rateCents: 650000,
-      source: 'legacy-placeholder',
+      rateCents: 500000,
+      source: 'market-average',
     });
     const before = await g(page).state();
     await page.evaluate(() => localStorage.clear());
@@ -510,7 +510,7 @@ test.describe('Export', () => {
     expect(raw.match(/\/Type \/Page[^s]/g)).toHaveLength(4);
     expect(buf.length).toBeLessThan(3 * 1024 * 1024);
     const text = pdfContentText(buf);
-    expect(text).toContain('$63,840.00');
+    expect(text).toContain('$45,593.00');
     expect(text).toContain('Oasis Engineering \\(MIT License\\)'); // PDF strings escape parentheses
     await page.waitForTimeout(100);
     expect(

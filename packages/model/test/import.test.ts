@@ -42,8 +42,8 @@ describe('importDesign — accepts valid files', () => {
     expect(r.design.version).toBe(3);
     expect(r.design.floors[0]!.items).toHaveLength(2);
     expect(r.design.allowances['container.40hc']).toMatchObject({
-      rateCents: 650_000,
-      source: 'legacy-placeholder',
+      rateCents: 500_000,
+      source: 'market-average',
     });
   });
   it('treats a missing version as v2', () => expect(ok({ floors: [{ name: 'G', items: [] }] }).design.version).toBe(3));
@@ -243,7 +243,7 @@ describe('allowances in files', () => {
       rateCents: 712_345,
       source: 'user',
     });
-    expect(r.design.allowances['opening.door']!.rateCents).toBe(80_000);
+    expect(r.design.allowances['opening.door']!.rateCents).toBe(135_000);
     expect(r.issues).toHaveLength(2);
   });
 });

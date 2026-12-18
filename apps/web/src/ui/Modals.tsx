@@ -1,6 +1,6 @@
 import { DataSourcesContent, ProductSearchContent } from './DataSources';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, SAMPLE_DESIGNS } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, SAMPLE_DESIGNS, allowanceSourceText } from '@contain3r/model/v4';
 import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { download, money } from '../export';
 import { AboutContent } from './About';
@@ -286,7 +286,7 @@ function AllowancesDialog() {
   const s = useStore();
   const [bad, setBad] = useState<string | null>(null);
   return (
-    <Dialog title="Placeholder allowances" onClose={() => ed.setUi({ modal: null })} wide id="allowances-modal">
+    <Dialog title="Allowances: published average prices" onClose={() => ed.setUi({ modal: null })} wide id="allowances-modal">
       <div className="note warn" id="allowances-disclaimer">
         <b>NOT an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER}
       </div>
@@ -297,6 +297,7 @@ function AllowancesDialog() {
             <th>Unit</th>
             <th className="n">Rate ($)</th>
             <th>Source</th>
+            <th>Typical range and sources</th>
           </tr>
         </thead>
         <tbody>
@@ -328,22 +329,49 @@ function AllowancesDialog() {
                     }}
                   />
                 </td>
-                <td>{a.source === 'user' ? <span className="tag user">user-entered {a.updatedAt?.slice(0, 10)}</span> : <span className="tag">unsourced placeholder</span>}</td>
+                <td>
+                  <span className={`tag${a.source === 'user' ? ' user' : ''}`} data-role="source">
+                    {allowanceSourceText(a)}
+                  </span>
+                </td>
+                <td className="fine" data-role="market">
+                  {MARKET_AVERAGES[k] && (
+                    <details>
+                      <summary>
+                        ${MARKET_AVERAGES[k]!.low.toLocaleString('en-US')}–${MARKET_AVERAGES[k]!.high.toLocaleString('en-US')} per {a.unit}, middle $
+                        {MARKET_AVERAGES[k]!.mid.toLocaleString('en-US')}
+                        {MARKET_AVERAGES[k]!.weak ? ` (${MARKET_AVERAGES[k]!.weak})` : ''}
+                      </summary>
+                      <div>{MARKET_AVERAGES[k]!.includes}</div>
+                      <div>{MARKET_AVERAGES[k]!.method}</div>
+                      <ul>
+                        {MARKET_AVERAGES[k]!.sources.map((src) => (
+                          <li key={src.url + src.title}>
+                            <a href={src.url} target="_blank" rel="noopener noreferrer">
+                              {src.title}
+                            </a>{' '}
+                            ({src.date})
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="fine">10&apos; and 45&apos; containers, custom sizes and wall removals have no placeholder and are shown as &quot;No price&quot;. Rates: {money(0)} or more.</p>
+      <p className="fine">10&apos; and 45&apos; containers, custom sizes and wall removals have no allowance and are shown as &quot;No price&quot;. Rates: {money(0)} or more.</p>
       <div className="actions">
         <button
           className="btn"
           id="allowances-reset"
           onClick={() => {
-            if (window.confirm('Reset every allowance to the original placeholder rates?')) ed.run(resetAllowances());
+            if (window.confirm('Reset every allowance to the published average prices? Your own rates are replaced.')) ed.run(resetAllowances());
           }}
         >
-          Reset to placeholders
+          Reset to published averages
         </button>
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Done

@@ -103,7 +103,7 @@ test('first start: the administrator is created with the setup token and signed 
   await page.keyboard.press('Escape');
   await page.click('#app-version');
   await expect(page.locator('#about-backend')).toContainText('(ok)');
-  await expect(page.locator('#about-schema')).toContainText('migration 6');
+  await expect(page.locator('#about-schema')).toContainText('migration 7');
 });
 
 // the administrator's session is reused across tests: sign-in is rate limited per address (10 a minute)
@@ -407,6 +407,20 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   const { settings } = await call(page, 'GET', 'datasources/settings');
   await call(page, 'PUT', 'datasources/settings', { ...settings, tax: { ratePercent: 7.5, note: 'synthetic test rate' } });
   await page.keyboard.press('Escape');
+  // AI price check (ADR 0024): the provider is SYNTHETIC (stubbed here; the API side is covered by
+  // apps/api/test/ai-pricing.test.ts). No AI service is contacted.
+  const aiSent: any[] = [];
+  await page.route('**/api/ai/status', (r) => r.fulfill({ json: { available: true, reason: null, freeOnly: false, providers: [{ key: 'ollama', name: 'Ollama (synthetic)', paid: false, model: 'synthetic-local', local: true }] } }));
+  await page.route('**/api/ai/price-review', async (r) => {
+    aiSent.push(r.request().postDataJSON());
+    await r.fulfill({
+      json: {
+        ok: true, provider: { key: 'ollama', name: 'Ollama (synthetic)' }, model: 'synthetic-local', at: '2026-12-18T12:00:00Z', lines: 1, dropped: 1,
+        notice: 'AI-suggested, not verified.',
+        findings: [{ itemKey: 'drywall.gypsum-board', kind: 'stale-price', note: 'Synthetic: board prices move; this one is a few days old.', checkWhat: 'The current shelf price.', url: 'https://board.example.test/p/sg-e2e-1', level: 'ai-suggested', source: { kind: 'ai', ref: 'synthetic' }, page: { ok: false, message: 'The page could not be read.' } }],
+      },
+    });
+  });
 
   // one 20 ft container: 632 sf of gypsum board after waste (golden G01)
   await page.locator('#pal-20std').focus();
@@ -456,6 +470,30 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await expect(page.locator('#matching-info')).toContainText('Cancelled');
   await expect(page.locator('#matching-summary')).toContainText('Approved products: $280.00');
   await page.unroute('**/api/matching');
+
+  // AI price check: nothing is sent before consent; findings are labelled AI-suggested and change nothing
+  const matBefore = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.materials));
+  await expect(page.locator('#btn-ai-check')).toBeDisabled();
+  await expect(page.locator('#ai-consent-label')).toContainText('Ollama (synthetic)');
+  await expect(page.locator('#ai-consent-label')).toContainText('It runs on your own server.');
+  await page.check('#ai-consent');
+  await page.click('#btn-ai-check');
+  await expect(page.locator('#ai-notice')).toContainText('AI-suggested — not verified.');
+  const f = page.locator('#ai-findings tr[data-item="drywall.gypsum-board"]');
+  await expect(f).toContainText('Price may be out of date');
+  await expect(f).toContainText('AI-suggested');
+  await expect(f.locator('[data-role=page]')).toContainText('not read: The page could not be read.');
+  await expect(page.locator('#ai-dropped')).toContainText('1 suggestion was left out');
+  expect(aiSent).toHaveLength(1);
+  expect(aiSent[0].consent).toBe(true);
+  const sentBoard = aiSent[0].lines.find((l: any) => l.itemKey === 'drywall.gypsum-board');
+  expect(sentBoard).toMatchObject({ supplier: 'Synthetic Board Supply (test)', packPriceCents: 1400 });
+  expect(JSON.stringify(aiSent[0])).not.toContain('admin@example.test');
+  await expect(page.locator('#ai-consent')).not.toBeChecked(); // consent is asked again for the next check
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.materials))).toBe(matBefore);
+  await f.locator('[data-role=import]').click();
+  await expect(f.locator('#url-import-url')).toHaveValue('https://board.example.test/p/sg-e2e-1');
+  await f.locator('[data-role=import]').click();
 
   // reports from the same snapshot: every format downloads, the approved line is priced, nothing unpriced becomes $0
   const report = async (id: string) => {

@@ -79,8 +79,8 @@ const resetToDemo = () => { state.floors = JSON.parse(undoStack[0].key).floors; 
 
   /* ---------- 2. Default totals math ---------- */
   const tot = await page.evaluate(() => ({ sqft: $('#tot-sqft').textContent, cost: $('#tot-cost').textContent, bom: [...document.querySelectorAll('#bom-list .bom-row')].map(r => r.innerText.replace(/\s+/g, ' ')), notice: $('#allowance-notice').innerText }));
-  // expected: 40hc 6500 + 20hc 4200; openings 1900+900+500+800; deck 38*8*35; finish 480*80
-  const expected = 6500 + 4200 + (1900 + 900 + 500 + 800) + 38 * 8 * 35 + 480 * 80;
+  // expected (published averages, ADR 0023): 40hc 5000 + 20hc 3850; openings 1950+900+575+1350; deck 38*8*42; finish 480*40
+  const expected = 5000 + 3850 + (1950 + 900 + 575 + 1350) + 38 * 8 * 42 + 480 * 40;
   rec('calc.default-total', tot.cost === '$' + expected.toLocaleString() && /not an estimate/i.test(tot.notice), { got: tot.cost, expected, bom: tot.bom, sqft: tot.sqft });
 
   /* ---------- 3. Palette drag & drop ---------- */

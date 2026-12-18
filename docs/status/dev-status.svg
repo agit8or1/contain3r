@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="716" viewBox="0 0 900 716" role="img" aria-labelledby="t d">
 <title id="t">Contain3r development status</title>
-<desc id="d">Development 57%, testing 55%, release readiness 45%. Core platform 94%, Backend and database 95%, 2D design 70%, 3D design 76%, Architectural components 56%, Structural design tools 40%, Interior design 45%, Electrical 0%, Plumbing 33%, HVAC 17%, Product catalog 75%, Product intelligence (optional AI) 25%, Supplier integrations 50%, Material takeoffs 71%, Cost estimation 19%, Procurement 43%, Construction scheduling 0%, Building code screening 8%, Reporting and exports 75%, Security 63%, Testing and quality assurance 81%, Installation and administration 40%, Data sources and product discovery 71%, Provider management 50%, Credential security 33%, Provider permissions 63%, API usage monitoring and spending limits 75%, Document generation 60%, PDF exports 50%, DOCX exports 100%, Excel exports 50%, Furniture and fixture library 25%, Real product 3D models 0%.</desc>
+<desc id="d">Development 58%, testing 56%, release readiness 45%. Core platform 94%, Backend and database 95%, 2D design 70%, 3D design 76%, Architectural components 56%, Structural design tools 40%, Interior design 45%, Electrical 0%, Plumbing 33%, HVAC 17%, Product catalog 75%, Product intelligence (optional AI) 60%, Supplier integrations 50%, Material takeoffs 71%, Cost estimation 35%, Procurement 43%, Construction scheduling 0%, Building code screening 8%, Reporting and exports 75%, Security 63%, Testing and quality assurance 81%, Installation and administration 40%, Data sources and product discovery 71%, Provider management 50%, Credential security 33%, Provider permissions 63%, API usage monitoring and spending limits 75%, Document generation 60%, PDF exports 50%, DOCX exports 100%, Excel exports 50%, Furniture and fixture library 25%, Real product 3D models 0%.</desc>
 <rect x="0.5" y="0.5" width="899" height="715" rx="12" fill="#ffffff" stroke="#d8dee8"/>
 <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
 <text x="28" y="38" font-size="18" font-weight="700" fill="#0f172a">Development status</text>
-<text x="872" y="38" font-size="12" fill="#475569" text-anchor="end">v0.10.0-dev · 211 acceptance criteria · updated 2026-12-17</text>
+<text x="872" y="38" font-size="12" fill="#475569" text-anchor="end">v0.10.0-dev · 214 acceptance criteria · updated 2026-12-18</text>
 <rect x="28" y="54" width="273.3333333333333" height="74" rx="10" fill="#f6f8fb" stroke="#d8dee8"/>
 <text x="44" y="78" font-size="12" fill="#475569">Development</text>
-<text x="44" y="108" font-size="28" font-weight="700" fill="#2563eb">57%</text>
-<text x="285.3333333333333" y="108" font-size="11" fill="#475569" text-anchor="end">97 met · 48 partial · 66 open</text>
+<text x="44" y="108" font-size="28" font-weight="700" fill="#2563eb">58%</text>
+<text x="285.3333333333333" y="108" font-size="11" fill="#475569" text-anchor="end">100 met · 50 partial · 64 open</text>
 <rect x="44" y="116" width="241.33333333333331" height="5" rx="2.5" fill="#e2e8f0"/>
-<rect x="44" y="116" width="137.55999999999997" height="5" rx="2.5" fill="#2563eb"/>
+<rect x="44" y="116" width="139.97333333333333" height="5" rx="2.5" fill="#2563eb"/>
 <rect x="313.3333333333333" y="54" width="273.3333333333333" height="74" rx="10" fill="#f6f8fb" stroke="#d8dee8"/>
 <text x="329.3333333333333" y="78" font-size="12" fill="#475569">Testing</text>
-<text x="329.3333333333333" y="108" font-size="28" font-weight="700" fill="#0d9488">55%</text>
+<text x="329.3333333333333" y="108" font-size="28" font-weight="700" fill="#0d9488">56%</text>
 <text x="570.6666666666666" y="108" font-size="11" fill="#475569" text-anchor="end">proven by automated tests</text>
 <rect x="329.3333333333333" y="116" width="241.33333333333331" height="5" rx="2.5" fill="#e2e8f0"/>
-<rect x="329.3333333333333" y="116" width="132.73333333333332" height="5" rx="2.5" fill="#0d9488"/>
+<rect x="329.3333333333333" y="116" width="135.14666666666665" height="5" rx="2.5" fill="#0d9488"/>
 <rect x="598.6666666666666" y="54" width="273.3333333333333" height="74" rx="10" fill="#f6f8fb" stroke="#d8dee8"/>
 <text x="614.6666666666666" y="78" font-size="12" fill="#475569">Release readiness</text>
 <text x="614.6666666666666" y="108" font-size="28" font-weight="700" fill="#7c3aed">45%</text>
@@ -78,9 +78,9 @@
 <text x="438" y="463" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">75%</text>
 <text x="28" y="493" font-size="12.5" fill="#0f172a">Product intelligence (AI)</text>
 <rect x="228" y="483" width="164" height="12" rx="6" fill="#e2e8f0"/>
-<rect x="228" y="483" width="41" height="12" rx="6" fill="#2563eb"/>
-<rect x="228" y="492" width="41" height="3" rx="1.5" fill="#0d9488"/>
-<text x="438" y="493" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">25%</text>
+<rect x="228" y="483" width="98.4" height="12" rx="6" fill="#2563eb"/>
+<rect x="228" y="492" width="98.4" height="3" rx="1.5" fill="#0d9488"/>
+<text x="438" y="493" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">60%</text>
 <text x="28" y="523" font-size="12.5" fill="#0f172a">Supplier integrations</text>
 <rect x="228" y="513" width="164" height="12" rx="6" fill="#e2e8f0"/>
 <rect x="228" y="513" width="82" height="12" rx="6" fill="#2563eb"/>
@@ -93,9 +93,9 @@
 <text x="438" y="553" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">71%</text>
 <text x="28" y="583" font-size="12.5" fill="#0f172a">Cost estimation</text>
 <rect x="228" y="573" width="164" height="12" rx="6" fill="#e2e8f0"/>
-<rect x="228" y="573" width="31.16" height="12" rx="6" fill="#2563eb"/>
-<rect x="228" y="582" width="31.16" height="3" rx="1.5" fill="#0d9488"/>
-<text x="438" y="583" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">19%</text>
+<rect x="228" y="573" width="57.4" height="12" rx="6" fill="#2563eb"/>
+<rect x="228" y="582" width="57.4" height="3" rx="1.5" fill="#0d9488"/>
+<text x="438" y="583" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">35%</text>
 <text x="28" y="613" font-size="12.5" fill="#0f172a">Procurement</text>
 <rect x="228" y="603" width="164" height="12" rx="6" fill="#e2e8f0"/>
 <rect x="228" y="603" width="70.52" height="12" rx="6" fill="#2563eb"/>

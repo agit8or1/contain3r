@@ -321,7 +321,7 @@ describe('commands', () => {
     expect(store.execute(setAllowanceRate('container.40hc', -1)).ok).toBe(false);
     expect(store.execute(setAllowanceRate('nope', 1)).ok).toBe(false);
     store.execute(resetAllowances());
-    expect(store.doc.allowances['container.40hc']!.source).toBe('legacy-placeholder');
+    expect(store.doc.allowances['container.40hc']!.source).toBe('market-average');
     store.execute(setSpaceTag('a+b', null));
     expect(store.doc.spaces).toEqual({});
   });

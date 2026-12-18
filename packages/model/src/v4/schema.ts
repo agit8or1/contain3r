@@ -3,7 +3,7 @@
  * Never throws. A malformed root is rejected; malformed entities are dropped one by one and reported.
  */
 import * as z from 'zod/mini';
-import { ALLOWANCE_KEYS, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
+import { ALLOWANCE_KEYS, MARKET_RESEARCHED, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, WALL_DEFS } from './catalog.js';
 import { takeoffSettingsSchema } from './takeoff.js';
 import { WALKTHROUGH_LIMITS, normaliseYawDeg, type Tour, type Viewpoint, type WalkthroughData } from './walkthrough.js';
@@ -13,6 +13,7 @@ import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
 import { RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS } from './doors.js';
+import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -211,7 +212,7 @@ const SCHEMAS = {
 
 const allowanceSchema = z.object({
   rateCents: z.int().check(z.gte(0), z.lte(1e11)),
-  source: z.enum(['legacy-placeholder', 'user']),
+  source: z.enum(['market-average', 'legacy-placeholder', 'user']),
   updatedAt: z.optional(z.string().check(z.maxLength(40))),
 });
 
@@ -411,13 +412,17 @@ export function validateDesign(input: unknown): ValidateResult {
 
   // allowances
   const allowances: AllowanceTable = defaultAllowances();
+  let replaced = 0;
   if (root.allowances && typeof root.allowances === 'object') {
     for (const [k, v] of Object.entries(root.allowances as Record<string, unknown>)) {
       if (!ALLOWANCE_KEYS.includes(k)) continue;
       const p = allowanceSchema.safeParse(v);
       if (!p.success) warn(`allowances.${k}`, 'ignored: invalid allowance');
+      // the original tool's unsourced placeholders give way to the published averages (ADR 0023); edited rates are kept
+      else if (p.data.source === 'legacy-placeholder') replaced++;
       else Object.assign(allowances[k]!, p.data);
     }
+    if (replaced) warn('allowances', `${replaced} unsourced placeholder rate${replaced === 1 ? '' : 's'} from the original tool replaced by published average prices (${MARKET_RESEARCHED}); your own edited rates are kept.`);
   }
 
   // product selections (C2): invalid ones are dropped with a warning; orphans (entity gone) are kept
@@ -478,6 +483,18 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // contractor prices: invalid lines are dropped with a warning
+  let contractors: Design['contractors'];
+  if (root.contractors && typeof root.contractors === 'object') {
+    contractors = {};
+    for (const [k, v] of Object.entries(root.contractors as Record<string, unknown>).slice(0, CONTRACTOR_LIMITS.maxLines)) {
+      const p = contractorPriceSchema.safeParse(v);
+      if (!p.success) warn(`contractors.${k}`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else if (p.data.id !== k) warn(`contractors.${k}`, 'removed: id does not match its key');
+      else contractors[k] = p.data as NonNullable<Design['contractors']>[string];
+    }
+  }
+
   // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
   let frozenEstimate: Design['frozenEstimate'];
   if (root.frozenEstimate !== undefined) {
@@ -512,6 +529,7 @@ export function validateDesign(input: unknown): ValidateResult {
   if (selections && Object.keys(selections).length) design.selections = selections;
   if (materials && Object.keys(materials).length) design.materials = materials;
   if (materialRequirements && Object.keys(materialRequirements).length) design.materialRequirements = materialRequirements;
+  if (contractors && Object.keys(contractors).length) design.contractors = contractors;
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;

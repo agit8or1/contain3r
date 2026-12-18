@@ -24,8 +24,9 @@ import { upsertProduct } from '../suppliers/store.js';
 import { insertObservation } from './suppliers.js';
 import { isCategoryPath, isValidGtin, SELL_UNITS } from '@contain3r/catalog';
 import { loadCredentials } from '../suppliers/sync.js';
+import { testAi } from './ai.js';
 
-interface IntegrationRow {
+export interface IntegrationRow {
   id: string;
   supplier_id: string;
   adapter: string;
@@ -48,10 +49,10 @@ interface IntegrationRow {
   owner_user_id: string | null;
 }
 
-const INTEGRATION_COLS = `i.id, i.supplier_id, i.adapter, i.provider, i.enabled, i.paid, i.settings, i.terms_version, i.terms_accepted_at, i.refresh_interval_hours,
+export const INTEGRATION_COLS = `i.id, i.supplier_id, i.adapter, i.provider, i.enabled, i.paid, i.settings, i.terms_version, i.terms_accepted_at, i.refresh_interval_hours,
   i.daily_request_limit, i.monthly_request_limit, i.monthly_budget_cents, i.cost_per_request_micro, i.last_test_at, i.last_test_ok, i.last_test_message, i.categories, i.access_class, i.owner_user_id`;
 
-async function integrationFor(q: Queryable, p: Provider): Promise<IntegrationRow | null> {
+export async function integrationFor(q: Queryable, p: Provider): Promise<IntegrationRow | null> {
   return one<IntegrationRow>(q, `SELECT ${INTEGRATION_COLS} FROM integration i WHERE i.provider = $1 AND i.access_class <> 'personal' ORDER BY i.created_at LIMIT 1`, [p.key]);
 }
 
@@ -90,10 +91,33 @@ async function testConnection(q: Db, vault: Parameters<typeof loadCredentials>[1
       });
       return { ok: true, message: `Connected: SearchAPI answered with ${(r.data as { count: number }).count} Home Depot results for a test search near ${s.zip}.` };
     }
+    if (p.group === 'ai' && p.adapter) return await testAi(q, vault as never, p, i, userId);
     return { ok: false, message: 'This provider has no connection test because Contain3r has no connector for it yet.' };
   } catch (e) {
     return { ok: false, message: e instanceof LimitReached ? e.message : `The connection failed: ${(e as Error).message.slice(0, 300)}` };
   }
+}
+
+/**
+ * Reads one public product page: robots.txt first (a disallowed path is not fetched), then the page
+ * (SSRF-protected, metered as url-import), and returns what it publishes as a draft for review.
+ * Throws FetchRefused or LimitReached. Used by the URL import and by AI-suggested pages.
+ */
+export async function readProductPage(db: Db, s: Awaited<ReturnType<typeof getDsSettings>>, userId: string, target: URL) {
+  const t: MeterTarget = { integrationId: null, provider: 'url-import', paid: false, enabled: true, dailyLimit: 500, monthlyLimit: null, monthlyBudgetCents: null, costPerRequestMicro: 0 };
+  let robots = '';
+  try {
+    robots = (await safeFetch(`${target.protocol}//${target.host}/robots.txt`, { accept: ['text/plain'], maxBytes: 512 * 1024, timeoutMs: 6000 })).body.toString('utf8');
+  } catch (e) {
+    if (!(e instanceof FetchRefused) || e.code === 'address' || e.code === 'scheme' || e.code === 'port' || e.code === 'credentials') throw e;
+    // no robots.txt (404, or not plain text): nothing is disallowed
+  }
+  if (robots && !robotsAllows(robots, target.pathname + target.search)) throw new FetchRefused('The site’s robots.txt does not allow automated access to this page. Enter the details by hand from the page instead.', 'robots');
+  const r = await metered(db, t, s, { purpose: 'import-url', userId }, async () => {
+    const page = await safeFetch(target.toString(), { accept: ['text/html', 'application/xhtml+xml'], maxBytes: 3 * 1024 * 1024, timeoutMs: 12_000 });
+    return { data: { finalUrl: page.finalUrl, fetchedAt: page.fetchedAt, sha256: page.sha256, bytes: page.bytes, draft: extractProduct(page.body.toString('utf8'), page.finalUrl) }, status: page.status };
+  });
+  return r.data;
 }
 
 export const datasourceRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -587,23 +611,10 @@ export const datasourceRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @
       } catch {
         throw new HttpError(400, 'That is not a valid web address.');
       }
-      const t: MeterTarget = { integrationId: null, provider: 'url-import', paid: false, enabled: true, dailyLimit: 500, monthlyLimit: null, monthlyBudgetCents: null, costPerRequestMicro: 0 };
       try {
-        // robots.txt first: a site that disallows this path is not fetched
-        let robots = '';
-        try {
-          robots = (await safeFetch(`${target.protocol}//${target.host}/robots.txt`, { accept: ['text/plain'], maxBytes: 512 * 1024, timeoutMs: 6000 })).body.toString('utf8');
-        } catch (e) {
-          if (!(e instanceof FetchRefused) || e.code === 'address' || e.code === 'scheme' || e.code === 'port' || e.code === 'credentials') throw e;
-          // no robots.txt (404, or not plain text): nothing is disallowed
-        }
-        if (robots && !robotsAllows(robots, target.pathname + target.search)) throw new FetchRefused('The site’s robots.txt does not allow automated access to this page. Enter the details by hand from the page instead.', 'robots');
-        const r = await metered(ctx.deps.db, t, s, { purpose: 'import-url', userId: ctx.user.id }, async () => {
-          const page = await safeFetch(target.toString(), { accept: ['text/html', 'application/xhtml+xml'], maxBytes: 3 * 1024 * 1024, timeoutMs: 12_000 });
-          return { data: { finalUrl: page.finalUrl, fetchedAt: page.fetchedAt, sha256: page.sha256, bytes: page.bytes, draft: extractProduct(page.body.toString('utf8'), page.finalUrl) }, status: page.status };
-        });
+        const r = await readProductPage(ctx.deps.db, s, ctx.user.id, target);
         await audit(ctx.deps.db, { userId: ctx.user.id, ip: ctx.ip, action: 'catalog.import-url', subject: `url:${target.host}`, detail: { url: target.toString().slice(0, 300) } });
-        return { ok: true, ...r.data };
+        return { ok: true, ...r };
       } catch (e) {
         if (e instanceof FetchRefused || e instanceof LimitReached) return { ok: false, reason: e instanceof FetchRefused ? e.code : e.reason, message: e.message };
         throw e;

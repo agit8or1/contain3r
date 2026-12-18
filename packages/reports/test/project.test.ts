@@ -299,3 +299,38 @@ describe('project report writers', () => {
     expect(summary).toContain('Notice');
   });
 });
+
+describe('project report: contractors (owner request 2026-12-18)', () => {
+  const contractors = {
+    rows: [
+      { trade: 'Electrical', contractor: 'Synthetic Electric', basis: 'quote' as const, amountCents: 1_850_000, date: '2026-12-01', expires: '2027-01-31', expired: false, included: true, includesMaterials: false, overlapCents: 0 },
+      { trade: 'Plumbing', scope: 'Rough-in and fixtures', basis: 'estimate' as const, amountCents: 900_000, expired: false, included: true, includesMaterials: true, overlapCents: 28_000 },
+      { trade: 'Roofing', basis: 'quote' as const, amountCents: null, expired: false, included: true, includesMaterials: false, overlapCents: 0 },
+    ],
+    includedCents: 2_750_000,
+    quotedCents: 1_850_000,
+    estimatedCents: 900_000,
+    includedUnpriced: 1,
+    materialsCents: 1_000_000,
+  };
+  it('a Contractors subsection under the cost summary: totals, the project total and the double count', () => {
+    const doc = projectReport({ ...base, contractors }, { group: 'trade', prices: true });
+    const s = section(doc, 'contractors')!;
+    expect(s.level).toBe(2);
+    // $18,500 + $9,000 = $27,500; + approved products $10,000 = $37,500
+    expect(s.paragraphs![0]).toContain('$27,500.00');
+    expect(s.paragraphs![0]).toContain('1 line not priced');
+    expect(s.paragraphs![1]).toContain('= $37,500.00');
+    expect(s.paragraphs![1]).toContain('counted twice');
+    expect(s.table!.rows[1]).toEqual(['Plumbing', '', 'Rough-in and fixtures; includes materials', 'owner estimate', '', 900_000, 'yes', 28_000]);
+    expect(s.table!.rows[2]![5]).toBeNull();
+    // after the other cost parts, before the drawings
+    const keys = doc.sections.map((x) => x.key);
+    expect(keys.indexOf('contractors')).toBeGreaterThan(keys.indexOf('costs'));
+    expect(keys.indexOf('contractors')).toBeLessThan(keys.indexOf('drawings'));
+  });
+  it('left out without contractors or without prices', () => {
+    expect(section(projectReport(base, { group: 'trade', prices: true }), 'contractors')).toBeUndefined();
+    expect(section(projectReport({ ...base, contractors }, { group: 'trade', prices: false }), 'contractors')).toBeUndefined();
+  });
+});

@@ -3,7 +3,7 @@
  * Bundled as the `Contain3rModel` global for the legacy app (legacy/vendor/contain3r-model.js).
  */
 export * as catalog from './legacy/catalog.js';
-export { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, defaultAllowances } from './legacy/allowances.js';
+export { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, MARKET_REGION, MARKET_RESEARCHED, LEGACY_PLACEHOLDER_DOLLARS, allowanceSourceText, defaultAllowances } from './legacy/allowances.js';
 export type { Allowance, AllowanceTable } from './legacy/allowances.js';
 export * from './legacy/geometry.js';
 export * from './legacy/derived.js';

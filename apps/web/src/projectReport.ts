@@ -3,8 +3,8 @@
  * areas), the design checks, and the drawings (a vector plan sheet per level and a 3D view) in the
  * forms each writer takes: vector sheets and a JPEG for the PDF, PNG/JPEG bytes for Word.
  */
-import { containerLabel, formatArea, formatLength, type ContainerEntity, type Design } from '@contain3r/model/v4';
-import type { DocxImage, Figure, ProjectCheck, ProjectFacts } from '@contain3r/reports';
+import { CONTRACTOR_TRADES, containerLabel, contractorSummary, formatArea, formatLength, type ContainerEntity, type Design } from '@contain3r/model/v4';
+import type { DocxImage, Figure, ProjectCheck, ProjectContractors, ProjectFacts } from '@contain3r/reports';
 import { sheetToSvg, type Sheet } from '@contain3r/render2d';
 import type { Derived } from './editor';
 import { planSheets, render3DImage } from './export';
@@ -124,4 +124,46 @@ export async function docxImages(dr: ProjectDrawings): Promise<Map<string, DocxI
   if (dr.view3d)
     out.set('view-3d', { data: dataUrlBytes(dr.view3d), type: 'jpeg', widthPx: VIEW3D_W, heightPx: VIEW3D_H });
   return out;
+}
+
+/**
+ * Contractor lines for the project report (contractors.ts in the model). The approved products of
+ * the last Products and prices check give the materials total and the overlap with prices that
+ * include materials.
+ */
+export function projectContractors(
+  doc: Design,
+  derived: { takeoff2: { items: readonly { itemKey: string; trade: string }[] } },
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  match: { results: Record<string, any>[]; summary: Record<string, any> } | null | undefined,
+): ProjectContractors {
+  const tradeOf = new Map(derived.takeoff2.items.map((i) => [i.itemKey, i.trade]));
+  const approved = (match?.results ?? [])
+    .filter((r) => r.status === 'approved' && r.approved)
+    .map((r) => ({ itemKey: String(r.itemKey), trade: tradeOf.get(String(r.itemKey)) ?? '', extendedCents: (r.approved.extendedCents as number | null) ?? null }));
+  const sum = contractorSummary(doc.contractors, new Date(), approved);
+  const st = new Map(sum.lines.map((l) => [l.id, l]));
+  return {
+    rows: sum.lines.map((l) => {
+      const p = doc.contractors![l.id]!;
+      return {
+        trade: CONTRACTOR_TRADES[p.trade].label,
+        ...(p.contractor ? { contractor: p.contractor } : {}),
+        ...(p.scope ? { scope: p.scope } : {}),
+        basis: p.basis,
+        amountCents: p.amountCents ?? null,
+        ...(p.date ? { date: p.date } : {}),
+        ...(p.expires ? { expires: p.expires } : {}),
+        expired: st.get(l.id)!.expired,
+        included: p.include,
+        includesMaterials: p.includesMaterials,
+        overlapCents: st.get(l.id)!.overlapCents,
+      };
+    }),
+    includedCents: sum.includedCents,
+    quotedCents: sum.quotedCents,
+    estimatedCents: sum.estimatedCents,
+    includedUnpriced: sum.includedUnpriced,
+    materialsCents: (match?.summary?.approvedTotalCents as number | null | undefined) ?? null,
+  };
 }

@@ -7,6 +7,8 @@ import { money } from '../export';
 import { Icon } from './Icons';
 import { MaterialTakeoffSection } from './Takeoff';
 import { MaterialMatchingSection } from './Matching';
+import { ContractorsSection } from './Contractors';
+import { AiPriceCheckSection } from './AiPriceCheck';
 import { ReportsSection } from './Reports';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
 
@@ -236,10 +238,12 @@ export function QuantitiesPanel() {
       </div>
       <MaterialTakeoffSection />
       <MaterialMatchingSection />
+      <AiPriceCheckSection />
+      <ContractorsSection />
       <ReportsSection />
       <ScheduleSection />
       <div className="section">
-        <h2>Placeholder allowances</h2>
+        <h2>Allowances (published averages)</h2>
         <div className="note warn" id="allowance-notice">
           <b>Not an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER}
         </div>
@@ -256,7 +260,7 @@ export function QuantitiesPanel() {
           </tbody>
           <tfoot>
             <tr>
-              <td>Allowance total (unsourced)</td>
+              <td>Allowance total (published averages, not a quote)</td>
               <td className="n" id="allowance-total">
                 {money(t.allowances.totalCents)}
               </td>
@@ -265,7 +269,7 @@ export function QuantitiesPanel() {
         </table>
         {t.allowances.unpriced.length > 0 && (
           <div className="note" style={{ marginTop: 8 }} id="unpriced">
-            <b>No price</b> (no placeholder exists — get quotes): {t.allowances.unpriced.map((u) => `${u.label} × ${fmt(u.quantity, u.unit)}`).join('; ')}
+            <b>No price</b> (no allowance exists — get quotes): {t.allowances.unpriced.map((u) => `${u.label} × ${fmt(u.quantity, u.unit)}`).join('; ')}
           </div>
         )}
         <div className="row" style={{ marginTop: 8 }}>

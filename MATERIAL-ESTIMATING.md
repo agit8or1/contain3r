@@ -526,3 +526,67 @@ such as `opening.doubleDoor` would also have failed the matching API's lower-cas
   chosen product), incremental (widening a window moves it from the 36 × 48 to the 48 × 48 line),
   API (`apps/api/test/matching.test.ts`).
 
+## 14. Allowances: published average prices (2026-12-18)
+
+Owner request 2026-12-18. The allowance rates are now the middle of the typical US price in cost
+guides and dealer price lists (ADR 0023; table and sources in `MARKET_AVERAGES`,
+`packages/model/src/legacy/allowances.ts`; shown in *Edit allowances…* per line).
+
+| Line | Rate | Typical range | Includes |
+|---|---|---|---|
+| 20′ / 20′ HC / 40′ / 40′ HC container | $3,500 / $3,850 / $4,950 / $5,000 | $2,800–6,500 | one-trip, before delivery |
+| Door / double door / sliding door | $1,350 / $2,400 / $1,950 | $950–4,000 | installed |
+| Window / large / picture | $575 / $900 / $1,300 | $450–2,500 | installed |
+| Interior wall / partition, per lf | $35 / $28 | $15–60 | framed, drywall both sides, finished |
+| Deck / concrete patio, per sf | $42 / $8 | $5–75 | installed |
+| Exterior stairs, per flight | $4,750 | $2,500–8,000 | with railing |
+| Flat / pitched roof, per sf | $8 / $8.50 | $4–30 | covering only, no framing |
+| Interior finish, per sf of floor | $40 | $20–65 | no kitchen or bath fixtures |
+
+Weak lines (one source, or interpolated to this size): 20′ high cube, large window, picture
+window, stairs. Check: the classic demo (40′ HC, 20′ HC, sliding door, large window, window,
+door, 38 × 8 ft deck, 480 sf) = 5,000 + 3,850 + 1,950 + 900 + 575 + 1,350 + 304 × 42 + 480 × 40
+= $45,593 (`tests/audit/audit.js`, `tests/e2e/features.spec.ts`).
+
+## 15. Contractor pricing (2026-12-18)
+
+Owner request 2026-12-18 ("option to include contractor(s) pricing for electrical, plumbing,
+etc."). `Design.contractors` (`packages/model/src/v4/contractors.ts`): per line a trade (20:
+general, electrical, plumbing, HVAC, container modification, foundations, framing, insulation,
+drywall, roofing, door and window installation, flooring, tile, painting, cabinets, decks,
+exterior, site work, engineering, other), contractor, scope, amount, basis (*contractor's
+quote* or *your estimate*, which is not a quote), date and expiry, *includes materials*, and *in
+total*. Quantities → Contractors edits them (one undo step each); the project report's cost
+summary lists them.
+
+- No rates are filled in: a line without an amount is *not priced* and makes the total
+  incomplete, never $0. A quote past its expiry date is marked expired.
+- Total = included priced lines (quotes and estimates shown apart). With a Products and prices
+  check: approved products + contractors = project total ("an estimate unless every line is a
+  quote").
+- Counted twice: a line that includes materials lists the approved products of the takeoff
+  trades it covers (plumbing → plumbing; drywall → drywall; foundations → concrete, foundations;
+  …) with their total. Nothing is removed automatically.
+- Tests: `packages/editor-core/test/contractors.test.ts` ($18,500 + $12,000 + $9,000 = $39,500;
+  overlap $250 + $30 = $280), `packages/reports/test/project.test.ts`,
+  `tests/e2e/contractors.spec.ts`.
+
+
+## 16. AI price check: suggestions only (2026-12-18)
+
+Owner request 2026-12-18 ("AI for more accurate pricing"; ADR 0024). Quantities → *AI price
+check*, after *Find products and prices*: the checked lines (item, quantity, unit, the chosen
+product and supplier, pack price and its date, the ZIP) go to an AI provider an administrator
+connected, once the person agrees for that check. The model may point out a price that looks
+odd or out of date, a unit or pack that looks wrong, a line with no price, or a supplier page to
+look at.
+
+- Every finding is *AI-suggested — not verified*, with the provider and model. Nothing is
+  changed: no price is recorded, approved or added to a total.
+- A suggested page is read by Contain3r's own page reader (robots.txt honoured); its price is
+  shown as *not recorded*. *Review and import this page…* opens the product-page import, where
+  a person checks and records it like any other observed price.
+- Off by default (AI assistance setting, a connected provider, the `use-ai` grant, and for paid
+  providers a budget). Everything else works without it.
+- Tests: `apps/api/test/ai-pricing.test.ts` (recorded synthetic answers: 5 findings in, 3 kept;
+  budget stop; Ollama), `tests/e2e/server.spec.ts` (products and prices).

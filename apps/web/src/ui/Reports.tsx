@@ -26,7 +26,7 @@ import {
 import { finishSchedule } from '@contain3r/render3d';
 import { download, safeFileName } from '../export';
 import { reportPdf } from '../reportPdf';
-import { docxImages, projectChecks, projectDrawings, projectFacts, type ProjectDrawings } from '../projectReport';
+import { docxImages, projectChecks, projectContractors, projectDrawings, projectFacts, type ProjectDrawings } from '../projectReport';
 import { useMatching } from '../matchingStore';
 import { RELEASE, fetchDeployment } from '../version';
 import { useStore, useUi } from './hooks';
@@ -129,6 +129,7 @@ export function ReportsSection() {
           checks: projectChecks(s.doc, derived),
           drawings: drawings?.figures ?? [],
           finishes: finishSchedule(s.doc),
+          ...(s.doc.contractors ? { contractors: projectContractors(s.doc, derived, usable) } : {}),
         },
         { group, prices, sections: parts },
       );

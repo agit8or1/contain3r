@@ -1,6 +1,6 @@
 {
   "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "areas": [
     {
       "id": "core",
@@ -911,7 +911,13 @@
           "id": "ai-1",
           "text": "AI provider settings: OpenAI, Anthropic, Ollama, OpenAI-compatible; keys encrypted; limits; per-feature switches",
           "source": "Master directive 2026-12-14 §10/§13",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/ai-pricing.test.ts",
+            "tests/e2e/server.spec.ts",
+            "docs/adr/0024-ai-price-suggestions.md"
+          ],
+          "note": "Anthropic (official SDK), OpenAI and Ollama/OpenAI-compatible connectors; keys write-only and encrypted; request limits, budgets, free-data-only mode; administrator-only until use-ai is granted. One switch (AI assistance) so far, not one per feature. No live test: needs the owner's key."
         },
         {
           "id": "ai-2",
@@ -923,7 +929,13 @@
           "id": "ai-3",
           "text": "Untrusted content cannot drive actions (prompt-injection isolation); no project data sent without consent",
           "source": "Master directive 2026-12-14 §10/§13",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/ai-pricing.test.ts",
+            "tests/e2e/server.spec.ts",
+            "docs/adr/0024-ai-price-suggestions.md"
+          ],
+          "note": "Price check: lines sent as data with consent per check (what and to whom shown first); findings re-checked (sent lines only, plain text, public https links), never actions; suggested pages read by Contain3r's own reader. Document extraction (ai-2) not built yet."
         },
         {
           "id": "ai-4",
@@ -934,6 +946,18 @@
             "packages/catalog/test/units-source.test.ts",
             "tests/e2e/products.spec.ts"
           ]
+        },
+        {
+          "id": "ai-5",
+          "text": "AI price check: suggestions only (odd, stale or missing prices, units, supplier pages), labelled ai-suggested with provider and model; never sets, records or approves a price",
+          "source": "Owner request 2026-12-18 (HANDOFF 0b)",
+          "status": "met",
+          "evidence": [
+            "apps/api/test/ai-pricing.test.ts",
+            "tests/e2e/server.spec.ts",
+            "docs/adr/0024-ai-price-suggestions.md"
+          ],
+          "note": "ADR 0024. A suggested page is read with the product-page import, where a person records a price."
         }
       ]
     },
@@ -1270,6 +1294,31 @@
           "text": "Charts with drill-down; actuals, remaining budget and variance",
           "source": "Master directive 2026-12-14 §17/§20",
           "status": "open"
+        },
+        {
+          "id": "cost-9",
+          "text": "Allowance rates are cited published average prices (middle of the typical range), with range, inclusions and sources per line",
+          "source": "Owner request 2026-12-18 (\"search online and update pricing for containers, etc. average pricing, not low, not high\")",
+          "status": "met",
+          "evidence": [
+            "packages/model/test/calculations.test.ts",
+            "packages/model/test/v4.test.ts",
+            "tests/e2e/features.spec.ts",
+            "tests/audit/audit.js"
+          ],
+          "note": "18 lines researched 2026-12-18 (US national; ADR 0023). Four lines are weak (one source or interpolated size): 20 ft high cube, large and picture windows, stairs. Older files' placeholder rates are replaced on opening; edited rates kept."
+        },
+        {
+          "id": "cost-10",
+          "text": "Contractor pricing: trade contractors' quotes or owner estimates, each optionally included in the project total, with expiry and double-count warnings",
+          "source": "Owner request 2026-12-18 (\"option to include contractor(s) pricing for electrical, plumbing, etc.\")",
+          "status": "met",
+          "evidence": [
+            "packages/editor-core/test/contractors.test.ts",
+            "packages/reports/test/project.test.ts",
+            "tests/e2e/contractors.spec.ts"
+          ],
+          "note": "20 trades; no default rates (unpriced lines make the total incomplete, never $0). MATERIAL-ESTIMATING.md §15."
         }
       ]
     },

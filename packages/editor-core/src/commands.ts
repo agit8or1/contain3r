@@ -5,6 +5,9 @@
  */
 import type { Draft } from 'immer';
 import {
+  CONTRACTOR_LIMITS,
+  contractorPriceSchema,
+  type ContractorPrice,
   CONTAINER_SPECS,
   DOOR_FINISHES,
   DOOR_STYLES,
@@ -827,6 +830,39 @@ export function clearMaterial(itemKey: string): Mutation {
       if (!d.materials?.[itemKey]) throw new CommandError('no product is approved for this item');
       delete d.materials[itemKey];
       if (!Object.keys(d.materials).length) delete d.materials;
+    },
+  };
+}
+
+/**
+ * Add or change a contractor's price (one undo step). Without an id a new line is made. The line
+ * is checked against the file schema, so what is saved always opens again.
+ */
+export function setContractorPrice(p: Omit<ContractorPrice, 'id'> & { id?: string }): Mutation {
+  return {
+    label: p.id ? 'Change contractor price' : 'Add contractor price',
+    recipe: (d) => {
+      const id = p.id ?? newId();
+      if (!p.id && Object.keys(d.contractors ?? {}).length >= CONTRACTOR_LIMITS.maxLines) throw new CommandError(`at most ${CONTRACTOR_LIMITS.maxLines} contractor lines`);
+      if (p.id && !d.contractors?.[p.id]) throw new CommandError('no such contractor line');
+      const line: ContractorPrice = { ...p, id };
+      for (const k of ['contractor', 'scope', 'notes', 'date', 'expires'] as const) if (line[k] !== undefined && !String(line[k]).trim()) delete line[k];
+      if (line.amountCents === undefined || line.amountCents === null) delete line.amountCents;
+      const r = contractorPriceSchema.safeParse(line);
+      if (!r.success) throw new CommandError(`contractor price: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+      if (line.expires && line.date && line.expires < line.date) throw new CommandError('the quote expires before its date');
+      (d.contractors ??= {})[id] = r.data as ContractorPrice;
+    },
+  };
+}
+
+export function removeContractorPrice(id: string): Mutation {
+  return {
+    label: 'Remove contractor price',
+    recipe: (d) => {
+      if (!d.contractors?.[id]) throw new CommandError('no such contractor line');
+      delete d.contractors[id];
+      if (!Object.keys(d.contractors).length) delete d.contractors;
     },
   };
 }

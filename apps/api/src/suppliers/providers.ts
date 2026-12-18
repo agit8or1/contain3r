@@ -84,7 +84,7 @@ export const KEY_NEED: Readonly<Record<string, readonly [KeyNeed, string]>> = {
   'cec-maedbs': ['none', 'Public search site (look-up only).'],
   'doe-ccms': ['none', 'Free public data: no account, sign-in or key (connector not built yet).'],
   upcitemdb: ['none', 'Free trial endpoint without a key (about 100 requests a day); paid plans use a key (connector not built yet).'],
-  ollama: ['none', 'Runs on your own machine; a key only for Ollama cloud (connector not built yet).'],
+  ollama: ['none', 'Runs on your own server; a key only for Ollama cloud.'],
   'searchapi-home-depot': ['self-serve-key', 'SearchAPI.io account and API key (paid plans).'],
   'serpapi-home-depot': ['self-serve-key', 'SerpApi account and API key (free plan of 250 searches a month).'],
   'openai-api': ['self-serve-key', 'OpenAI platform account and API key (paid usage).'],
@@ -108,6 +108,130 @@ export const KEY_NEED: Readonly<Record<string, readonly [KeyNeed, string]>> = {
 import { RESEARCHED } from './providers-researched.js';
 
 const CHECKED = '2026-12-14';
+
+/**
+ * AI connectors (ADR 0024): what the researched entries (generated, not edited by hand) say about
+ * the AI providers is replaced by the implemented connectors' facts and setup steps.
+ */
+const AI_CONNECTORS: Record<string, Partial<Provider>> = {
+  'openai-api': {
+      name: 'OpenAI API (Chat Completions, or any OpenAI-compatible server)',
+      group: 'ai',
+      description:
+        'Optional AI suggestions through an OpenAI-compatible Chat Completions endpoint: OpenAI itself, or another server that speaks the same protocol (set its base URL). Used for the AI price check: suggestions only, never prices.',
+      productsSupported: 'AI suggestions for the price check (odd or stale prices, units, supplier pages).',
+      dataAvailable: ['AI suggestions (ai-suggested, not verified)'],
+      prices: 'no',
+      availability: 'no',
+      account: 'OpenAI platform account plus API key (paid usage)',
+      cost: 'paid',
+      costDetail: 'Usage-based per token (see the provider’s pricing page). Set the cost per request from your plan; one price check is one request.',
+      registrationUrl: 'https://platform.openai.com/api-keys',
+      docsUrl: 'https://developers.openai.com/api/reference/resources/chat',
+      termsUrl: 'https://openai.com/policies/terms-of-use',
+      steps: [
+        'Create an API key on the OpenAI platform (Contain3r never does this for you; usage is billed to your account).',
+        'Here: “Connect”, accept the terms, paste the key and save; under AI settings enter the model your account offers (and a different base URL for another OpenAI-compatible server).',
+        'Set the cost per request and a monthly budget, turn free-data-only mode off only if you accept paid requests, then “Test connection” (one request) and enable it.',
+        'Turn on AI assistance under Settings. Only administrators may use it until you grant “use-ai” to others under Access.',
+      ],
+      credentials: [{ name: 'apiKey', label: 'API key', whereToGet: 'platform.openai.com → API keys → Create new secret key.', secret: true, required: true }],
+      geographic: 'n/a',
+      storage: 'The listed takeoff lines and prices are sent to the provider for each check (never the design); the provider’s data terms apply.',
+      attribution: 'Suggestions are labelled “AI-suggested — not verified” with the provider and model.',
+      implementation: 'awaiting-credentials',
+      implementationNote: 'Connector implemented and tested against recorded responses; needs the owner’s API key, model and budget for a live test.',
+      adapter: 'ai-openai-compatible',
+      paid: true,
+      defaultCostMicro: 0,
+      complexity: 'low',
+      searchable: false,
+      troubleshooting: [
+        '“The API key was refused”: copy the key again; check it belongs to the account with credit.',
+        '“Model … was not found”: check the model name under AI settings against the provider’s model list.',
+        '“Free-data-only mode is on” or “No monthly budget”: paid providers need both settings before any request.',
+        '“AI assistance is off”: turn it on under Settings (Data Sources); it is off by default.',
+      ],
+      checkedOn: '2026-12-18',
+  },
+  'anthropic-api': {
+      name: 'Anthropic Claude API',
+      group: 'ai',
+      description:
+        'Optional AI suggestions from Claude models through the Anthropic API (official SDK, structured JSON answers). Used for the AI price check: suggestions only, never prices.',
+      productsSupported: 'AI suggestions for the price check (odd or stale prices, units, supplier pages).',
+      dataAvailable: ['AI suggestions (ai-suggested, not verified)'],
+      prices: 'no',
+      availability: 'no',
+      account: 'Claude Console account plus an API key (paid usage)',
+      cost: 'paid',
+      costDetail: 'Usage-based per token (see the Claude pricing page). Set the cost per request from your plan; one price check is one request.',
+      registrationUrl: 'https://platform.claude.com/keys/api-keys',
+      docsUrl: 'https://platform.claude.com/docs/en/api/messages',
+      termsUrl: 'https://www.anthropic.com/legal/commercial-terms',
+      steps: [
+        'Create an API key in the Claude Console (Contain3r never does this for you; usage is billed to your account).',
+        'Here: “Connect”, accept the terms, paste the key and save; the model is claude-opus-5-5 unless you choose another under AI settings.',
+        'Set the cost per request and a monthly budget, turn free-data-only mode off only if you accept paid requests, then “Test connection” (one request) and enable it.',
+        'Turn on AI assistance under Settings. Only administrators may use it until you grant “use-ai” to others under Access.',
+      ],
+      credentials: [{ name: 'apiKey', label: 'Anthropic API key', whereToGet: 'platform.claude.com → API keys → Create key.', secret: true, required: true }],
+      geographic: 'n/a',
+      storage: 'The listed takeoff lines and prices are sent to Anthropic for each check (never the design); Anthropic’s commercial terms apply.',
+      attribution: 'Suggestions are labelled “AI-suggested — not verified” with the provider and model.',
+      implementation: 'awaiting-credentials',
+      implementationNote: 'Connector implemented with the official SDK and tested against recorded responses; needs the owner’s API key and budget for a live test.',
+      adapter: 'ai-anthropic',
+      paid: true,
+      defaultCostMicro: 0,
+      complexity: 'low',
+      searchable: false,
+      troubleshooting: [
+        '“The API key was refused”: copy the key again; check it belongs to the account with credit.',
+        '“Model … was not found”: check the model name under AI settings against the provider’s model list.',
+        '“Free-data-only mode is on” or “No monthly budget”: paid providers need both settings before any request.',
+        '“AI assistance is off”: turn it on under Settings (Data Sources); it is off by default.',
+      ],
+      checkedOn: '2026-12-18',
+  },
+  'ollama': {
+      name: 'Ollama (local models, OpenAI-compatible)',
+      group: 'ai',
+      description:
+        'Optional AI suggestions from a model running on your own Ollama server, through its OpenAI-compatible endpoint: nothing leaves your network. Used for the AI price check: suggestions only, never prices.',
+      productsSupported: 'AI suggestions for the price check (odd or stale prices, units, supplier pages).',
+      dataAvailable: ['AI suggestions (ai-suggested, not verified)'],
+      prices: 'no',
+      availability: 'no',
+      account: 'None for local use; an API key only for Ollama’s cloud.',
+      cost: 'free',
+      costDetail: 'Free locally (your own hardware).',
+      registrationUrl: 'https://ollama.com/download',
+      docsUrl: 'https://docs.ollama.com/api/openai-compatibility',
+      steps: [
+        'Install Ollama on this server or one it can reach, and pull a model (for example “ollama pull <model>”).',
+        'Here: “Connect”, accept the terms; under AI settings enter the model name and the server address (default http://localhost:11434/v1; from Docker often http://host.docker.internal:11434/v1).',
+        '“Test connection”, then turn on AI assistance under Settings. Only administrators may use it until you grant “use-ai” to others under Access.',
+      ],
+      credentials: [{ name: 'apiKey', label: 'API key (only for Ollama cloud)', whereToGet: 'ollama.com → account → API keys (not needed for a local server).', secret: true, required: false }],
+      geographic: 'n/a (self-hosted)',
+      storage: 'Stays on your Ollama server. Model licences vary by model.',
+      attribution: 'Suggestions are labelled “AI-suggested — not verified” with the model.',
+      implementation: 'awaiting-credentials',
+      implementationNote: 'Connector implemented (OpenAI-compatible) and tested against recorded responses; needs a running Ollama server for a live test.',
+      adapter: 'ai-openai-compatible',
+      paid: false,
+      complexity: 'low',
+      searchable: false,
+      troubleshooting: [
+        '“The API key was refused”: copy the key again; check it belongs to the account with credit.',
+        '“Model … was not found”: check the model name under AI settings against the provider’s model list.',
+        '“Free-data-only mode is on” or “No monthly budget”: paid providers need both settings before any request.',
+        '“AI assistance is off”: turn it on under Settings (Data Sources); it is off by default.',
+      ],
+      checkedOn: '2026-12-18',
+  },
+};
 
 export const PROVIDERS: Provider[] = [
   {
@@ -233,6 +357,7 @@ export const PROVIDERS: Provider[] = [
   },
 ];
 PROVIDERS.push(...RESEARCHED);
+for (const p of PROVIDERS) if (AI_CONNECTORS[p.key]) Object.assign(p, AI_CONNECTORS[p.key]);
 for (const p of PROVIDERS) {
   const k = KEY_NEED[p.key];
   if (!k) throw new Error(`KEY_NEED has no entry for provider ${p.key}`);

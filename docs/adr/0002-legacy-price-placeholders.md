@@ -1,6 +1,6 @@
 # ADR 0002 — Legacy prices become "unsourced placeholder allowances"
 
-- Status: Accepted (owner, 2026-12-12)
+- Status: Accepted (owner, 2026-12-12). Rates superseded by [ADR 0023](0023-allowances-published-averages.md) (2026-12-18): published averages; the labelling rules stand.
 - Context: The original tool hardcoded dollar rates (for example $6,500 per 40′ high cube and
   $80/sq ft interior finish) with no source, date or location. Project rules say never to invent
   prices and to tell estimates apart from quotes. Removing the figures would take away a feature people use.

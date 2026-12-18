@@ -23,6 +23,13 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | GET | `/api/admin/backups` | admin | Backups with their restore-test status |
 | POST | `/api/admin/backups` | admin | Queue a backup now (followed by a restore test) |
 
+## ai
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/ai/status` | user | Whether AI suggestions are available to the signed-in user, and from which provider and model (never keys) |
+| POST | `/api/ai/price-review` | user | AI price check: send the listed takeoff lines and their chosen prices to the AI provider; returns ai-suggested findings (never prices), with suggested pages read by the product-page reader |
+
 ## auth
 
 | Method | Path | Access | Purpose |

@@ -6,7 +6,7 @@
  * and reported, so one bad item never makes a whole design (or the autosave) unusable.
  */
 import * as z from 'zod/mini';
-import { ALLOWANCE_KEYS, defaultAllowances, type AllowanceTable } from './allowances.js';
+import { ALLOWANCE_KEYS, MARKET_RESEARCHED, defaultAllowances, type AllowanceTable } from './allowances.js';
 import { CONTAINERS, FURN, OPENINGS, OUTDOOR, WALLS } from './catalog.js';
 import { computeFloorElevations } from './derived.js';
 import { clampOpeningPosition, sideLength, snapRotation } from './geometry.js';
@@ -93,7 +93,7 @@ const ITEM_SCHEMAS = {
 
 const allowanceSchema = z.object({
   rateCents: z.int().check(z.gte(0), z.lte(1e11)),
-  source: z.enum(['legacy-placeholder', 'user']),
+  source: z.enum(['market-average', 'legacy-placeholder', 'user']),
   updatedAt: z.optional(z.string().check(z.maxLength(40))),
 });
 
@@ -239,6 +239,7 @@ export function importDesign(input: unknown): ImportResult {
   floors.forEach((f, i) => (f.elevation = elevations[i]!));
 
   const allowances: AllowanceTable = defaultAllowances();
+  let replaced = 0;
   if (root.allowances && typeof root.allowances === 'object') {
     for (const [k, v] of Object.entries(root.allowances as Record<string, unknown>)) {
       if (!ALLOWANCE_KEYS.includes(k)) {
@@ -247,8 +248,11 @@ export function importDesign(input: unknown): ImportResult {
       }
       const p = allowanceSchema.safeParse(v);
       if (!p.success) warn(`allowances.${k}`, `ignored: ${fmtZod(p.error)}`);
+      // the original tool's unsourced placeholders give way to the published averages (ADR 0023); edited rates are kept
+      else if (p.data.source === 'legacy-placeholder') replaced++;
       else Object.assign(allowances[k]!, p.data);
     }
+    if (replaced) warn('allowances', `${replaced} unsourced placeholder rate${replaced === 1 ? '' : 's'} from the original tool replaced by published average prices (${MARKET_RESEARCHED}); your own edited rates are kept.`);
   }
 
   return {

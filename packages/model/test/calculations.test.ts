@@ -9,6 +9,8 @@ import {
   computeFloorElevations,
   containerRect,
   defaultAllowances,
+  LEGACY_PLACEHOLDER_DOLLARS,
+  MARKET_AVERAGES,
   floorFootprintSqFt,
   ftStr,
   intersectionArea,
@@ -79,6 +81,12 @@ export const DEMO: Floor = floor([
     lengthFt: 8,
   },
 ]);
+
+
+/** The original tool's rates: the arithmetic below was hand-checked with them. */
+const LEGACY = Object.fromEntries(
+  Object.entries(defaultAllowances()).map(([k, a]) => [k, { ...a, rateCents: LEGACY_PLACEHOLDER_DOLLARS[k]! * 100, source: 'legacy-placeholder' as const }]),
+);
 
 describe('containerRect', () => {
   it('unrotated 40ft box spans its length along x', () => {
@@ -174,7 +182,7 @@ describe('computeAllowances (placeholder allowances, integer cents)', () => {
   it('reproduces the original demo total of $63,840', () => {
     // containers 6,500 + 4,200; openings 1,900 + 900 + 500 + 800; deck 38×8 = 304 sf × $35 = 10,640;
     // finish 480 sf × $80 = 38,400 → 10,700 + 4,100 + 10,640 + 38,400 = 63,840
-    const s = computeAllowances([DEMO]);
+    const s = computeAllowances([DEMO], LEGACY);
     expect(s.totalCents).toBe(6_384_000);
     expect(s.categories.map((c) => [c.key, c.amountCents])).toEqual([
       ['containers', 1_070_000],
@@ -185,12 +193,12 @@ describe('computeAllowances (placeholder allowances, integer cents)', () => {
     ]);
   });
   it('lines always sum to the total', () => {
-    const s = computeAllowances([DEMO]);
+    const s = computeAllowances([DEMO], LEGACY);
     expect(s.lines.reduce((a, l) => a + l.amountCents, 0)).toBe(s.totalCents);
     expect(s.categories.reduce((a, c) => a + c.amountCents, 0)).toBe(s.totalCents);
   });
   it('walls are priced per linear foot: 3-4-5 interior wall = 5 lf × $55 = $275', () => {
-    const s = computeAllowances([floor([{ id: 'w', kind: 'wall', type: 'interior', x1: 0, y1: 0, x2: 3, y2: 4 }])]);
+    const s = computeAllowances([floor([{ id: 'w', kind: 'wall', type: 'interior', x1: 0, y1: 0, x2: 3, y2: 4 }])], LEGACY);
     expect(s.lines).toEqual([
       expect.objectContaining({
         key: 'wall.interior',
@@ -213,7 +221,7 @@ describe('computeAllowances (placeholder allowances, integer cents)', () => {
           y2: 1,
         },
       ]),
-    ]);
+    ], LEGACY);
     expect(s.totalCents).toBe(4_950);
   });
   it('stairs are per each; roofs per plan sf', () => {
@@ -240,13 +248,13 @@ describe('computeAllowances (placeholder allowances, integer cents)', () => {
           lengthFt: 40,
         },
       ]),
-    ]);
+    ], LEGACY);
     // stairs 1 × $1,200; roof 400 sf × $18 = $7,200
     expect(s.totalCents).toBe(120_000 + 720_000);
   });
   it('overlapping containers: finish counted on the union footprint', () => {
     // 2 × $6,500 containers + 320 sf × $80 = 13,000 + 25,600
-    expect(computeAllowances([floor([C('a', '40hc', 0, 0), C('b', '40hc', 0, 0)])]).totalCents).toBe(3_860_000);
+    expect(computeAllowances([floor([C('a', '40hc', 0, 0), C('b', '40hc', 0, 0)])], LEGACY).totalCents).toBe(3_860_000);
   });
   it('uses user-edited rates and reports their source', () => {
     const t = defaultAllowances();
@@ -261,6 +269,24 @@ describe('computeAllowances (placeholder allowances, integer cents)', () => {
       amountCents: 700_000,
       source: 'user',
     });
+  });
+  it('the default rates are the published averages: middle of each range, every line sourced (ADR 0023)', () => {
+    const t = defaultAllowances();
+    // 40' high cube one-trip: mean of the dealers' averages ≈ $5,000; door $1,350; interior finish $40/sf
+    expect(t['container.40hc']).toMatchObject({ rateCents: 500_000, source: 'market-average' });
+    expect(t['opening.door']!.rateCents).toBe(135_000);
+    expect(t['finish.interior']!.rateCents).toBe(4_000);
+    for (const [k, a] of Object.entries(t)) {
+      const m = MARKET_AVERAGES[k]!;
+      expect(a.source).toBe('market-average');
+      expect(a.rateCents).toBe(Math.round(m.mid * 100));
+      // not the low, not the high
+      expect(m.mid).toBeGreaterThan(m.low);
+      expect(m.mid).toBeLessThan(m.high);
+      expect(m.sources.length).toBeGreaterThan(0);
+      if (m.sources.length < 2) expect(m.weak).toBeTruthy();
+      for (const src of m.sources) expect(src.url).toMatch(/^https:\/\//);
+    }
   });
   it('an empty design costs nothing and has no lines', () => {
     const s = computeAllowances([floor([])]);

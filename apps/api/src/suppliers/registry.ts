@@ -200,4 +200,33 @@ ADAPTERS.push({
   schedulable: false,
 });
 
+// AI providers (ADR 0024): suggestions only, never prices; configured with the owner's own key.
+ADAPTERS.push(
+  {
+    key: 'ai-anthropic',
+    name: 'AI: Anthropic Claude API',
+    description: 'Claude models through the Anthropic API (official SDK, structured JSON answers). Used only for AI suggestions, which stay ai-suggested.',
+    access: 'partner-api',
+    capabilities: [],
+    credentialFields: [{ name: 'apiKey', label: 'Anthropic API key', secret: true, required: true }],
+    settingFields: [{ name: 'model', label: 'Model', secret: false, required: true }],
+    requirements: 'A Claude Console account and API key (paid usage); a monthly budget and cost per request.',
+    schedulable: false,
+  },
+  {
+    key: 'ai-openai-compatible',
+    name: 'AI: OpenAI-compatible Chat Completions',
+    description: 'OpenAI, Ollama or any server with an OpenAI-compatible /chat/completions endpoint (JSON mode). Used only for AI suggestions, which stay ai-suggested.',
+    access: 'partner-api',
+    capabilities: [],
+    credentialFields: [{ name: 'apiKey', label: 'API key', secret: true, required: false }],
+    settingFields: [
+      { name: 'model', label: 'Model', secret: false, required: true },
+      { name: 'baseUrl', label: 'Server address (base URL, before /chat/completions)', secret: false, required: true },
+    ],
+    requirements: 'A model server address and model; an API key where the server needs one.',
+    schedulable: false,
+  },
+);
+
 export const adapterByKey = (k: string) => ADAPTERS.find((a) => a.key === k);

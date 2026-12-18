@@ -97,12 +97,14 @@ Keep this current at each milestone. Read it first in a new session.
    finishing by type, MATERIAL-ESTIMATING.md §12). Courtyard samples done (6, 8, 10 and 16 containers,
    up to about 5,100 sf). Door and window units matched by type and size done (§13).
 
-0b. Owner requests 2026-12-18 (next, before item 1):
-   - **Contractor pricing** as an option: include trade contractors (electrical, plumbing, HVAC,
+0b. Owner requests 2026-12-18 (done): allowances are cited published averages
+   (ADR 0023, MATERIAL-ESTIMATING.md §14), contractor pricing (§15), AI price check (ADR 0024,
+   §16; AI connectors for Anthropic, OpenAI, Ollama: not tested live, needs the owner's key).
+   - **Contractor pricing** (done) as an option: include trade contractors (electrical, plumbing, HVAC,
      and others such as concrete, framing, drywall) in the budget, beside materials: per trade a
      quote or a bid (amount, scope, contractor, date, expiry) entered by the owner, or labour left
      out. Verified quotes stay distinct from estimates; nothing invented (no default labour rates).
-   - **AI for more accurate pricing**: depends on item 3 (AI providers, off by default). AI may
+   - **AI for more accurate pricing** (done, ADR 0024): depends on item 3 (AI providers, off by default). AI may
      only *suggest* (find a supplier page, read a price the owner can check, spot a stale or odd
      price); every result is `ai-suggested`, cites its source, never becomes a verified price and
      never prices an estimate without approval. Paid API calls need the owner's own key and
@@ -121,6 +123,8 @@ Keep this current at each milestone. Read it first in a new session.
    order, preview and revision history; cost workbooks; shopping lists by construction phase;
    purchase orders; elevations and sections as drawing sheets.
 3. AI providers (OpenAI, Anthropic, Ollama, OpenAI-compatible), off by default, evidence-bound.
+   Connectors and the price check done (ADR 0024); left: one switch per AI feature, document and
+   page extraction with evidence and review (acceptance ai-2), a live test with the owner's key.
 4. Interior design studio (see the documentation/interior/access directive).
 5. Procurement: shopping lists, exports (CSV, Excel, PDF), purchase conversion from takeoff.
 6. Budget and Estimating workspace.

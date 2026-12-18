@@ -184,7 +184,17 @@ describe('validateDesign', () => {
     if (!r.ok) return;
     expect(r.design.spaces).toEqual({ c1: { use: 'kitchen', name: 'Kitchen' } });
     expect(r.design.allowances['container.40hc']).toMatchObject({ rateCents: 1, source: 'user' });
-    expect(r.design.allowances['container.40std']!.source).toBe('legacy-placeholder');
+    expect(r.design.allowances['container.40std']!.source).toBe('market-average');
+  });
+  it('a file from before 2026-12-18: unsourced placeholder rates give way to the published averages, edited rates are kept', () => {
+    const d = { ...sample(), allowances: { 'container.40hc': { rateCents: 650_000, source: 'legacy-placeholder' }, 'opening.door': { rateCents: 80_000, source: 'legacy-placeholder' }, 'container.20std': { rateCents: 300_000, source: 'user', updatedAt: '2026-12-01T00:00:00Z' } } };
+    const r = validateDesign(d);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.design.allowances['container.40hc']).toMatchObject({ rateCents: 500_000, source: 'market-average' });
+    expect(r.design.allowances['opening.door']).toMatchObject({ rateCents: 135_000, source: 'market-average' });
+    expect(r.design.allowances['container.20std']).toMatchObject({ rateCents: 300_000, source: 'user' });
+    expect(r.issues.find((i) => i.path === 'allowances')?.message).toMatch(/^2 unsourced placeholder rates .* replaced by published average prices/);
   });
   it('level elevations stack the tallest container of each level', () => {
     const d = sample();

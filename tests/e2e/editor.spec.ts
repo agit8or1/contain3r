@@ -466,7 +466,7 @@ test.describe('persistence and projects', () => {
 });
 
 test.describe('quantities, allowances and export', () => {
-  test('quantities update on change; allowances are labelled placeholders; unpriced items say No price', async ({ page }) => {
+  test('quantities update on change; allowances are labelled published averages; unpriced items say No price', async ({ page }) => {
     await open(page);
     await page.locator('#pal-40hc').focus();
     await page.keyboard.press('Enter');
@@ -505,7 +505,7 @@ test.describe('quantities, allowances and export', () => {
     expect(text).toContain('Plan');
     expect(text).toContain('Ground');
     expect(text).toContain('Level 2');
-    expect(text).toContain('unsourced placeholder');
+    expect(text).toContain('published average');
     expect(text).toContain('Oasis Engineering');
     expect(text).toContain('not a permit approval');
     // plan sheets are vector, to a standard scale, on ANSI B (17 × 11 in = 1224 × 792 pt)

@@ -278,6 +278,8 @@ export interface Design {
   materials?: Record<string, MaterialApproval>;
   /** Product requirements per takeoff item (material matching). */
   materialRequirements?: Record<string, MaterialRequirement>;
+  /** Trade contractors' prices (quotes or the owner's estimates), keyed by id (contractors.ts). */
+  contractors?: Record<string, import('./contractors.js').ContractorPrice>;
   /** The frozen estimate of approved products (pricing update controls). */
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */

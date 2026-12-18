@@ -9,6 +9,7 @@
  */
 import { bomReport, REPORT_PLANNING_NOTE, type BomGroup, type BomInput } from './bom.js';
 import type { Figure, ReportDoc, Section } from './doc.js';
+import { formatMoney } from './doc.js';
 
 export const CHECKS_NOT_APPROVAL =
   'The automated design checks are a screening aid. They are not a building code review, a structural review or a permit approval.';
@@ -65,6 +66,32 @@ export interface ProjectFinishRow {
 export const FINISHES_NOT_PRODUCTS =
   'Finishes are selections for the drawings and the 3D view, not products: they carry no brand, price or performance data and do not change any quantity in the bill of materials.';
 
+/** A contractor line (contractors.ts in the model): a quote or the owner's estimate. */
+export interface ProjectContractorRow {
+  trade: string;
+  contractor?: string;
+  scope?: string;
+  basis: 'quote' | 'estimate';
+  /** null: not priced */
+  amountCents: number | null;
+  date?: string;
+  expires?: string;
+  expired: boolean;
+  included: boolean;
+  includesMaterials: boolean;
+  /** approved products of the same trade also counted (cents), when the price includes materials */
+  overlapCents: number;
+}
+export interface ProjectContractors {
+  rows: readonly ProjectContractorRow[];
+  includedCents: number;
+  quotedCents: number;
+  estimatedCents: number;
+  includedUnpriced: number;
+  /** approved products total (null: none priced), for the project total */
+  materialsCents: number | null;
+}
+
 export interface ProjectReportInput extends BomInput {
   facts: ProjectFacts;
   checks: readonly ProjectCheck[];
@@ -72,6 +99,8 @@ export interface ProjectReportInput extends BomInput {
   drawings: readonly Figure[];
   /** finish schedule rows; the section is left out when absent */
   finishes?: readonly ProjectFinishRow[];
+  /** contractor prices; the subsection is left out when there are none */
+  contractors?: ProjectContractors;
 }
 
 export const PROJECT_SECTIONS = ['summary', 'checks', 'costs', 'drawings', 'finishes', 'bom', 'method'] as const;
@@ -235,6 +264,47 @@ export function projectReport(input: ProjectReportInput, opts: ProjectReportOpti
     for (const key of ['subtotals', 'delivered']) {
       const s = part(key);
       if (s) sections.push({ ...s, level: 2 });
+    }
+    const c = input.contractors;
+    if (c && c.rows.length) {
+      const twice = c.rows.some((r) => r.included && r.overlapCents > 0);
+      sections.push({
+        key: 'contractors',
+        heading: 'Contractors',
+        level: 2,
+        paragraphs: [
+          `Contractors in the total: ${formatMoney(c.includedCents)} (contractors' quotes ${formatMoney(c.quotedCents)}; the owner's estimates ${formatMoney(c.estimatedCents)}, which are not quotes).` +
+            (c.includedUnpriced ? ` ${plural(c.includedUnpriced, 'line')} not priced yet, so the total is incomplete.` : ''),
+          ...(c.materialsCents !== null
+            ? [
+                `Approved products ${formatMoney(c.materialsCents)} + contractors ${formatMoney(c.includedCents)} = ${formatMoney(c.materialsCents + c.includedCents)}.` +
+                  (twice ? ' Some contractor prices include materials that are also approved as products (column “Also in products”): those are counted twice.' : ''),
+              ]
+            : []),
+        ],
+        table: {
+          columns: [
+            { key: 't', label: 'Trade', kind: 'text', width: 18 },
+            { key: 'c', label: 'Contractor', kind: 'text', width: 16 },
+            { key: 's', label: 'Scope', kind: 'text', width: 24 },
+            { key: 'b', label: 'Basis', kind: 'text', width: 12 },
+            { key: 'd', label: 'Date / expires', kind: 'text', width: 14 },
+            { key: 'a', label: 'Price', kind: 'money', width: 12, empty: 'not priced' },
+            { key: 'i', label: 'In total', kind: 'text', width: 7 },
+            { key: 'o', label: 'Also in products', kind: 'money', width: 10, empty: '' },
+          ],
+          rows: c.rows.map((r) => [
+            r.trade,
+            r.contractor ?? '',
+            [r.scope, r.includesMaterials ? 'includes materials' : ''].filter(Boolean).join('; '),
+            r.basis === 'quote' ? 'quote' : 'owner estimate',
+            [r.date, r.expires ? (r.expired ? 'EXPIRED ' : '') + r.expires : ''].filter(Boolean).join(' / '),
+            r.amountCents,
+            r.included ? 'yes' : 'no',
+            r.overlapCents || null,
+          ]),
+        },
+      });
     }
   }
 

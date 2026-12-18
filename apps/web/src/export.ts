@@ -3,7 +3,7 @@
  * plan sheet per level at a standard scale, a 3D view, quantities and the placeholder allowance
  * schedule). jsPDF is the vendored UMD build, loaded on demand.
  */
-import { ALLOWANCE_DISCLAIMER, formatArea, formatFtIn, type Design } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, allowanceSourceText, formatArea, formatFtIn, type Design } from '@contain3r/model/v4';
 import type { Room, SpatialIndex } from '@contain3r/geometry';
 import type { Takeoff } from '@contain3r/engine';
 import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, type RenderState, type Sheet } from '@contain3r/render2d';
@@ -170,7 +170,7 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
   }
   // quantities + allowances
   pdf.addPage('letter', 'landscape');
-  header('Quantities and placeholder allowances');
+  header('Quantities and allowances');
   let y = 62;
   const row = (cols: string[], xs: number[], bold = false, align: ('left' | 'right')[] = []) => {
     pdf.setFont('helvetica', bold ? 'bold' : 'normal');
@@ -178,7 +178,7 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
     y += 14;
     if (y > H - 60) {
       pdf.addPage('letter', 'landscape');
-      header('Quantities and placeholder allowances (continued)');
+      header('Quantities and allowances (continued)');
       y = 62;
     }
   };
@@ -191,11 +191,11 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
   for (const l of takeoff.lines) row([l.label, fmtQ(l.quantity, l.unit), l.unit, l.class], [30, 360, 420, 470], false, ['left', 'right']);
   y += 10;
   pdf.setTextColor(146, 64, 14);
-  for (const line of pdf.splitTextToSize(`PLACEHOLDER ALLOWANCES — ${ALLOWANCE_DISCLAIMER}`, W - 60)) row([line], [30], true);
+  for (const line of pdf.splitTextToSize(`ALLOWANCES — ${ALLOWANCE_DISCLAIMER}`, W - 60)) row([line], [30], true);
   pdf.setTextColor(15, 23, 42);
   row(['Allowance', 'Quantity', 'Rate', 'Amount', 'Source'], [30, 360, 450, 560, 580], true, ['left', 'right', 'right', 'right']);
-  for (const a of takeoff.allowances.lines) row([a.label, `${fmtQ(a.quantity, a.unit)} ${a.unit}`, money(a.rateCents), money(a.amountCents), a.source === 'user' ? 'user-entered' : 'unsourced placeholder'], [30, 360, 450, 560, 580], false, ['left', 'right', 'right', 'right']);
-  row(['Allowance total (unsourced placeholders, not an estimate)', '', '', money(takeoff.allowances.totalCents)], [30, 360, 450, 560], true, ['left', 'right', 'right', 'right']);
+  for (const a of takeoff.allowances.lines) row([a.label, `${fmtQ(a.quantity, a.unit)} ${a.unit}`, money(a.rateCents), money(a.amountCents), allowanceSourceText(a)], [30, 360, 450, 560, 580], false, ['left', 'right', 'right', 'right']);
+  row(['Allowance total (published averages, not a quote)', '', '', money(takeoff.allowances.totalCents)], [30, 360, 450, 560], true, ['left', 'right', 'right', 'right']);
   if (takeoff.allowances.unpriced.length) {
     y += 6;
     row(['No price (no placeholder exists — obtain quotes):'], [30], true);

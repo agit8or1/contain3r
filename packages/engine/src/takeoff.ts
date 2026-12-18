@@ -53,7 +53,7 @@ export interface AllowanceLine {
   unit: QuantityUnit;
   rateCents: number;
   amountCents: number;
-  source: 'legacy-placeholder' | 'user';
+  source: 'market-average' | 'legacy-placeholder' | 'user';
 }
 
 export interface LevelSummary {
