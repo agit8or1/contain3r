@@ -266,4 +266,18 @@ d('material matching', () => {
     );
     expect((await new Client(env.app).req('POST', '/api/matching', { items })).statusCode).toBe(401);
   });
+
+  it('door and window units by type and size are matchable item keys (MATERIAL-ESTIMATING.md §13)', async () => {
+    const r = await m.req('POST', '/api/matching', {
+      items: [
+        { itemKey: 'opening.double-door.interior.72x80', label: 'Double Door, interior, 72 × 80 in', unit: 'ea', quantity: 2 },
+        { itemKey: 'opening.window.36x48.p-w-b', label: 'Window, 36 × 48 in: W-B', unit: 'ea', quantity: 1 },
+      ],
+    });
+    expect(r.statusCode).toBe(200);
+    const [dd, w] = r.json().results;
+    expect(dd.categories).toEqual(['doors/interior-prehung', 'doors/french']);
+    expect(dd.status).not.toBe('not-matchable');
+    expect(w.categories).toContain('windows/double-hung');
+  });
 });

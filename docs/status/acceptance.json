@@ -570,9 +570,11 @@
             "packages/editor-core/test/doors.test.ts",
             "packages/render3d/test/door-options.test.ts",
             "packages/engine/test/takeoff-v2.doors.test.ts",
-            "tests/e2e/doors.spec.ts"
+            "tests/e2e/doors.spec.ts",
+            "packages/catalog/test/opening-units.test.ts",
+            "apps/api/test/matching.test.ts"
           ],
-          "note": "Four new door types (French pair, pocket, barn, bifold; v4 editor only) and per-door options (8 styles, painted / stained / factory finish, colour, hinge or slide side) drawn in plan, drawing sheets and 3D (realistic: stained leaves timber, painted leaves the colour). Hardware by type (pocket frame kit, barn track 2 × leaf width, bifold sets per pair, exterior weatherstrip and threshold) and on-site leaf finishing (primer + paint or stain + clear coat) in the takeoff, each item matched to a catalog category (MATERIAL-ESTIMATING.md §12; D01–D10 independently checked). Not yet: matching door UNITS to priced products by type and size (doors are still chosen one opening at a time), glass deducted from the finished area."
+          "note": "Four new door types (French pair, pocket, barn, bifold; v4 editor only) and per-door options (8 styles, painted / stained / factory finish, colour, hinge or slide side) drawn in plan, drawing sheets and 3D (realistic: stained leaves timber, painted leaves the colour). Hardware by type (pocket frame kit, barn track 2 × leaf width, bifold sets per pair, exterior weatherstrip and threshold) and on-site leaf finishing (primer + paint or stain + clear coat) in the takeoff, each item matched to a catalog category (MATERIAL-ESTIMATING.md §12; D01–D10 independently checked). Door and window UNITS are matched to products by type, place and size, with an automatic ±1 in unit-size requirement (MATERIAL-ESTIMATING.md §13). Not yet: glass deducted from the finished area."
         }
       ]
     },

@@ -14,6 +14,7 @@ import {
   setMaterialRequirement,
 } from '@contain3r/editor-core';
 import { RequirementEditor, requirementText } from './MatchRequirements';
+import { openingUnitRequirement } from '@contain3r/catalog';
 import {
   deliveredCost,
   type SupplierTerms,
@@ -623,6 +624,14 @@ export function MaterialMatchingSection() {
                       {reqs[r.itemKey] && (
                         <div className="fine" data-role="requirement">
                           Must meet: {requirementText(reqs[r.itemKey]!)}
+                        </div>
+                      )}
+                      {openingUnitRequirement(r.itemKey) && (
+                        <div className="fine" data-role="unit-size">
+                          Size: {openingUnitRequirement(r.itemKey)!.why}
+                          {reqs[r.itemKey]?.ranges?.some((x) => x.key === 'width' || x.key === 'height')
+                            ? ' Your own width or height requirement replaces it.'
+                            : ''}
                         </div>
                       )}
                       <div className="fine">

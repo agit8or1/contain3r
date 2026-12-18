@@ -16,6 +16,7 @@
  * Units in formulas are feet, square feet and inches as the parameter names say (…_in, …_ft).
  * Interior container sizes are typical published figures (unverified), as in the space panel.
  */
+import { openingUnitKey, openingUnitLabel } from '@contain3r/catalog';
 import {
   CONTAINER_SPECS,
   FURNITURE_DEFS,
@@ -553,7 +554,17 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             stained: fv(door?.finish === 'stained' ? 1 : 0, 'yes = 1', fin),
           },
           sources: [{ entityId: o.id }, ...(o.hostId ? [{ entityId: o.hostId, facet: 'host' }] : [])],
-          names: { type: o.type, typeLabel: sel ? `${def.label}: ${sel.product.manufacturer} ${sel.product.model ?? sel.product.name}` : def.label },
+          names: (() => {
+            // one line per type, place and size (MATERIAL-ESTIMATING.md §13); a chosen product has its own line
+            const chosen = sel ? `${sel.product.manufacturer} ${sel.product.model ?? sel.product.name}` : undefined;
+            const u = { type: o.type, ...(hostKind === 'none' ? {} : { place: hostKind === 'container' ? ('exterior' as const) : ('interior' as const) }), widthMm: o.widthMm, heightMm: o.heightMm };
+            return {
+              type: o.type,
+              typeLabel: chosen ? `${def.label}: ${chosen}` : def.label,
+              unit: openingUnitKey({ ...u, ...(sel ? { productId: sel.product.productId } : {}) }).slice('opening.'.length),
+              unitLabel: openingUnitLabel(def.label, u, chosen),
+            };
+          })(),
           assumptions: hostKind === 'none' ? ['Not placed in a wall: installation items are not taken off.'] : [],
         };
       },

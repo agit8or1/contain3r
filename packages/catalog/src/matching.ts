@@ -20,6 +20,7 @@ import { selectPrice, type PriceObservation, type PriceSelectionOptions, type Pr
 import type { Unit } from './units.js';
 import type { Check, Requirement } from './requirements.js';
 import { sheetRequirement, type SheetLayoutInput, type SheetUse } from './sheet-purchase.js';
+import { openingUnitCategories, withOpeningRequirement } from './opening-units.js';
 import { emptyAvailabilityCounts, lineAvailability, type AvailabilityCounts, type LineAvailability } from './availability.js';
 
 /** Why an item has no product category. */
@@ -173,12 +174,12 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'appliance.refrigerator': ['appliances/kitchen'],
 };
 
-/** Items whose key is completed per design ('container.{spec}', 'opening.{type}'). */
+/** Items whose key is completed per design ('container.{spec}'; door and window units are by type and size). */
 const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string }][] = [
   [
     'opening.',
     {
-      none: 'Doors and windows are chosen one opening at a time: select the product in the opening (Inspector → Product).',
+      none: 'This door or window line has no type and size (a file from an earlier version): take off the design again, or choose the product in the opening (Inspector → Product).',
     },
   ],
   ['container.', ['containers/iso', 'containers/modified']],
@@ -186,6 +187,8 @@ const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string 
 
 /** Categories to search for an item, or why there are none. Unknown (custom) items: none. */
 export function categoriesFor(itemKey: string): { categories: readonly CategoryPath[] } | { none: string } {
+  const unit = openingUnitCategories(itemKey);
+  if (unit) return { categories: unit };
   const m = ITEM_CATEGORIES[itemKey] ?? ITEM_PREFIXES.find(([p]) => itemKey.startsWith(p))?.[1];
   if (!m)
     return {
@@ -403,7 +406,7 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
     {
       id: item.itemKey,
       label: item.label,
-      requirement: item.requirement ?? { ranges: [], certifications: [], minLevel: 'unverified' },
+      requirement: withOpeningRequirement(item.itemKey, item.requirement) ?? { ranges: [], certifications: [], minLevel: 'unverified' },
       required: { value: item.quantity, unit: item.unit },
       candidates: cands,
       ...(layout?.sizes.length

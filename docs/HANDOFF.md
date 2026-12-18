@@ -95,8 +95,19 @@ Keep this current at each milestone. Read it first in a new session.
 0a. Owner requests 2026-12-18 (before item 1): floors (done, §11), door types and options
    (done: French, pocket, barn, bifold; style, finish, colour, hinge side; hardware and
    finishing by type, MATERIAL-ESTIMATING.md §12). Courtyard samples done (6, 8, 10 and 16 containers,
-   up to about 5,100 sf). Next: door-unit matching by type and size (door units are still chosen
-   one opening at a time), then item 1.
+   up to about 5,100 sf). Door and window units matched by type and size done (§13).
+
+0b. Owner requests 2026-12-18 (next, before item 1):
+   - **Contractor pricing** as an option: include trade contractors (electrical, plumbing, HVAC,
+     and others such as concrete, framing, drywall) in the budget, beside materials: per trade a
+     quote or a bid (amount, scope, contractor, date, expiry) entered by the owner, or labour left
+     out. Verified quotes stay distinct from estimates; nothing invented (no default labour rates).
+   - **AI for more accurate pricing**: depends on item 3 (AI providers, off by default). AI may
+     only *suggest* (find a supplier page, read a price the owner can check, spot a stale or odd
+     price); every result is `ai-suggested`, cites its source, never becomes a verified price and
+     never prices an estimate without approval. Paid API calls need the owner's own key and
+     consent (CLAUDE.md: no API charges are authorised).
+   Then item 1.
 
 1. Data sources, continued (on the renderer branch, owner's choice 2026-12-17): sheet sizes
    for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); floors by floor finish and room floors done (§11); next:

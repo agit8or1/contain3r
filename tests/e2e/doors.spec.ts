@@ -83,6 +83,8 @@ test('barn door: style, finish, colour and side from the Inspector; schedule and
   await expect(page.locator('#takeoff2-table tr[data-item="hardware.barn-track"]')).toContainText('7');
   await expect(page.locator('#takeoff2-table tr[data-item="paint.door"]')).toBeVisible();
   await expect(page.locator('#takeoff2-table tr[data-item="hardware.hinge"]')).toHaveCount(0);
+  // the unit line by type, place and size (MATERIAL-ESTIMATING.md §13)
+  await expect(page.locator('#takeoff2-table tr[data-item="opening.barn-door.interior.36x80"]')).toContainText('Barn Door, interior, 36 × 80 in');
 
   // 3D: the leaf in the chosen colour
   await page.click('#view-3d');

@@ -489,6 +489,40 @@ bifold. Options are selections, not products: no price or performance is implied
 - Hinge side and colour change no quantity (D10).
 - Every new item is mapped to a catalog category (`doors/hardware`, `doors/weatherstripping`,
   `doors/frames`, `finishes/paint`), so it gets matched and priced like any other line.
-- Not yet: door UNITS (`opening.<type>`) are still chosen one opening at a time in the Inspector
-  rather than matched by type and size.
+- Door UNITS are matched by type and size: see §13.
 - Hand-checked: `packages/engine/test/takeoff-v2.doors.test.ts` (D01–D10).
+
+## 13. Door and window units matched by type and size (2026-12-18)
+
+Until now every door or window unit was one takeoff line per type (`opening.door`, quantity =
+all doors of every size) that matching refused ("chosen one opening at a time"); camelCase types
+such as `opening.doubleDoor` would also have failed the matching API's lower-case item-key check.
+
+- **Item key** (`packages/catalog/src/opening-units.ts`, line `opening.{unit}` of
+  `opening.unit`): type (kebab case), for doors where it sits (`exterior` = in a container wall,
+  `interior` = in a framed wall, nothing when not placed), and the opening's width × height in
+  whole inches (nearest inch of the design's opening size, not the rough opening of a chosen
+  product): `opening.door.exterior.36x80`, `opening.double-door.interior.72x80`,
+  `opening.window.36x48`. Label: "Door, exterior, 36 × 80 in". Openings with the same key are one
+  line, bought and priced together; resizing an opening moves it to another line.
+- An opening with a product chosen in its own properties (Inspector → Product) gets its own line,
+  `….p-{product id}`, labelled with the product, so two chosen products are never one line.
+- **Categories by type**: door → exterior entry (exterior) or interior prehung (interior); double
+  door → the same plus French doors; French → `doors/french`; sliding → `doors/sliding-patio`;
+  pocket → `doors/pocket`; barn → `doors/barn` (new leaf: barn door slabs); bifold →
+  `doors/bifold`; window and large window → single-hung, double-hung, casement, sliding (window
+  also awning); picture window → `windows/picture`. An unplaced door searches both exterior and
+  interior.
+- **Size requirement, added automatically**: the product's unit `width` and `height` must be
+  within ±1 in of the line's size (a 36 in line accepts 35–37 in; 35.75 × 79.5 in meets 36 × 80;
+  a 30 in door fails). A product that does not state its size is "needs verification" and never
+  eligible. The owner's own requirement for the line is kept, and a width or height range of
+  their own replaces the automatic one for that specification. Products and Prices shows the
+  size under the line.
+- Older keys without a size (`opening.door`) stay not matchable, with the reason.
+- The classic studio's allowance table (takeoff v1, `opening.door` etc.) is unchanged.
+- Tests: `packages/catalog/test/opening-units.test.ts` (keys, requirement, matching by size, with
+  hand-checked totals: 3 × $120 = $360, 2 × $90 = $180), golden G31 (the unit line carries the
+  chosen product), incremental (widening a window moves it from the 36 × 48 to the 48 × 48 line),
+  API (`apps/api/test/matching.test.ts`).
+

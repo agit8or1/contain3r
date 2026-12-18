@@ -15,6 +15,7 @@ export * from './csv.js';
 export * from './sources/energystar.js';
 export * from './availability.js';
 export * from './sheet-purchase.js';
+export * from './opening-units.js';
 export * from './matching.js';
 export * from './estimate-compare.js';
 export * from './delivered.js';

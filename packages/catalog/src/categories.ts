@@ -21,6 +21,7 @@ export const CATEGORIES: Record<string, Top> = {
       french: { label: 'French doors', keys: DOOR },
       pocket: { label: 'Pocket doors', keys: DOOR },
       bifold: { label: 'Bifold doors', keys: DOOR },
+      barn: { label: 'Barn doors (slab)', keys: DOOR },
       garage: { label: 'Garage doors', keys: DOOR },
       'fire-rated': { label: 'Fire-rated doors', keys: DOOR },
       commercial: { label: 'Commercial doors', keys: DOOR },

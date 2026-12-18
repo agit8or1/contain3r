@@ -71,9 +71,13 @@ describe('material matching', () => {
     expect(categoriesFor('custom.thing')).toMatchObject({ none: expect.stringMatching(/No product category/) });
     expect(categoriesFor('container.40hc')).toEqual({ categories: ['containers/iso', 'containers/modified'] });
     expect(categoriesFor('container.skin-walls')).toMatchObject({ none: expect.stringMatching(/measurement/) });
-    expect(categoriesFor('opening.door-exterior')).toMatchObject({
-      none: expect.stringMatching(/one opening at a time/),
-    });
+    // door and window units by type, place and size (MATERIAL-ESTIMATING.md §13); older keys have no size
+    expect(categoriesFor('opening.door-exterior')).toMatchObject({ none: expect.stringMatching(/no type and size/) });
+    expect(categoriesFor('opening.door')).toMatchObject({ none: expect.stringMatching(/no type and size/) });
+    expect(categoriesFor('opening.door.exterior.36x80')).toEqual({ categories: ['doors/exterior-entry'] });
+    expect(categoriesFor('opening.door.interior.30x80')).toEqual({ categories: ['doors/interior-prehung'] });
+    expect(categoriesFor('opening.barn-door.interior.36x80')).toEqual({ categories: ['doors/barn'] });
+    expect(categoriesFor('opening.window.36x48')).toMatchObject({ categories: expect.arrayContaining(['windows/single-hung']) });
   });
 
   it('1,500 sf of drywall: 47 sheets, cheapest eligible priced offer recommended, nothing approved', () => {

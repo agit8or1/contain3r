@@ -23,6 +23,13 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Added
+- **Door and window units matched by type and size** (MATERIAL-ESTIMATING.md §13): the takeoff
+  now has one unit line per type, place and size (*Door, exterior, 36 × 80 in*; *Window,
+  36 × 48 in*) instead of one line for every door of a type, and Products and Prices matches
+  them to door and window products of that type. Each line requires the product's width and
+  height to be within 1 in of the opening (products that do not state a size are never offered).
+  An opening with its own chosen product keeps its own line. Barn door slabs are a new catalog
+  category.
 - **Courtyard sample designs** (owner request 2026-12-18): four homes built round a courtyard,
   from 6 to 16 containers: *Courtyard home* (six 40′ high cubes, about 1,900 sf, a 24 × 40 ft
   deck), *Pinwheel courtyard home* (eight, about 2,600 sf, each arm two boxes deep round a

@@ -76,12 +76,17 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
       `container.exterior|${c}|container.skin-walls`,
       ...['container.panel-removed', 'steel.cut-perimeter', 'steel.opening-frame'].map((i) => `opening.container-cut|${o}|${i}`),
       ...['flashing.tape', 'sealant.exterior', 'sealant.interior-air-seal', 'trim.casing', 'trim.exterior'].map((i) => `opening.window.install|${o}|${i}`),
+      // the unit line is by size: the 36 × 48 in line goes, a 48 × 48 in line comes
+      `opening.unit|${o}|opening.window.36x48`,
+      `opening.unit|${o}|opening.window.48x48`,
     ].sort();
     expect(t.changed).toEqual(expected);
     // unchanged records keep their identity and revision
     const same = t.records.filter((r) => !expected.includes(r.id));
     for (const r of same) expect(before.records.find((x) => x.id === r.id)).toBe(r);
-    for (const id of expected) expect(t.records.find((r) => r.id === id)!.revision).toBe(t.designRevision);
+    const gone = `opening.unit|${o}|opening.window.36x48`;
+    expect(t.records.some((r) => r.id === gone)).toBe(false);
+    for (const id of expected.filter((x) => x !== gone)) expect(t.records.find((r) => r.id === id)!.revision).toBe(t.designRevision);
   });
   it('lengthening an interior wall changes only that wall’s records', () => {
     const { s, wall, run } = scene();

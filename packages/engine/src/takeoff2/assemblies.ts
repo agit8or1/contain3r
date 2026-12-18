@@ -421,7 +421,7 @@ const wallPartition = studWall('wall.partition.steel-stud-24oc', 'wall.partition
 
 /* ------------------------------------------------------------------ openings */
 
-const openingUnit = A('opening.unit', 'opening.unit', 'opening', 'Door or window unit', {}, [L('opening.{type}', '{typeLabel}', 'ea', '1', 'openings', '08 00 00', { rounding: 'none' })]);
+const openingUnit = A('opening.unit', 'opening.unit', 'opening', 'Door or window unit', {}, [L('opening.{unit}', '{unitLabel}', 'ea', '1', 'openings', '08 00 00', { rounding: 'none' })]);
 
 const openingCut = A('opening.container-cut', 'opening.cut', 'opening', 'Opening cut in a container wall', {}, [
   L('container.panel-removed', 'Corrugated panel removed', 'sf', 'w*h', 'steel', '05 50 00', { rounding: 'none' }),
