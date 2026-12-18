@@ -424,11 +424,14 @@ const wallPartition = studWall('wall.partition.steel-stud-24oc', 'wall.partition
 const openingUnit = A('opening.unit', 'opening.unit', 'opening', 'Door or window unit', {}, [L('opening.{unit}', '{unitLabel}', 'ea', '1', 'openings', '08 00 00', { rounding: 'none' })]);
 
 const openingCut = A('opening.container-cut', 'opening.cut', 'opening', 'Opening cut in a container wall', {}, [
-  L('container.panel-removed', 'Corrugated panel removed', 'sf', 'w*h*panels', 'steel', '05 50 00', {
+  L('container.panel-removed', 'Corrugated panel removed', 'sf', 'cutArea', 'steel', '05 50 00', {
     rounding: 'none',
-    assumptions: ['In a wall shared with a touching container both steel walls are cut (panels = 2).'],
+    assumptions: ['In a wall shared with a touching container both steel walls are cut (panels = 2).', 'Steel a wall removal or an earlier overlapping opening already removed is not counted again.'],
   }),
-  L('steel.cut-perimeter', 'Cut perimeter (cutting and labour basis)', 'lf', '2*(w + h)*panels', 'steel', '05 50 00', { rounding: 'none', assumptions: ['All four edges of each panel are cut. Cut length is not weld length: welds come from the connection details.'] }),
+  L('steel.cut-perimeter', 'Cut perimeter (cutting and labour basis)', 'lf', 'cutLen', 'steel', '05 50 00', {
+    rounding: 'none',
+    assumptions: ['All four edges of each panel are cut, less any edge an overlapping cut already made. Cut length is not weld length: welds come from the connection details.'],
+  }),
   L('steel.opening-frame', 'Steel opening frame', 'lf', '2*(w + h)*panels', 'steel', '05 50 00', {
     rounding: 'none',
     confidence: 'preliminary-engineering',
@@ -542,6 +545,126 @@ const wallRemoval = A('join.wall-removal', 'join.removal', 'join', 'Shared wall 
   L('steel.removal-beam', 'Beam over the removed wall', 'lf', 'Lr + 2*bearing_in/12', 'steel', '05 12 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_REMOVAL }),
   L('steel.removal-post', 'Posts at the ends of the removal', 'lf', '2*Hr', 'steel', '05 12 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_REMOVAL }),
 ]);
+
+/* ------------------------------------------------------------------ cutting and fabrication (directive 2026-12-18 §3) */
+
+/*
+ * One assembly per cutting method, filling the 'cut.method' slot of every steel cut (an opening
+ * in a container wall or a wall removal). Facts are net of overlaps (packages/geometry
+ * steel-cuts.ts), so steel cut once is never charged twice. Production rates, consumable lives
+ * and panel weight have NO default: no published source covers them for container steel, so they
+ * are missing specifications (gaps) until the project enters them from the crew's, the
+ * fabricator's or the manufacturer's figures. Hours are crew-hours of cutting (equipment runs
+ * while the crew cuts) and labour-hours (crew-hours × crew size). Costs come from the rate entered
+ * for each item at pricing: nothing here has a price.
+ */
+const EN_SHORING: Engineering = {
+  reason: 'Temporary support while a container wall is cut depends on the opening, the loads above and the sequence of cutting.',
+  checklistItem: 'Engineer’s temporary support and cutting sequence',
+};
+const CUT_COMMON = {
+  crewSize: p(1, 'people', 'Crew size cutting (labour-hours = crew-hours × crew size)'),
+  handling_hr: p(null, 'hr/panel', 'Labour-hours to handle and remove each cut-out panel'),
+  panelWeight_psf: p(null, 'lb/sf', 'Weight of the corrugated wall panel per square foot of wall (from the container maker’s drawing, or weigh an offcut)'),
+  scrapRecovery: p(0, 'yes = 1', 'Take the removed steel to a scrap recycler for credit (1) instead of disposal (0)'),
+};
+const GRIND = {
+  grindEdges: p(1, 'yes = 1', 'Grind and prepare the cut edges (deburr, clean to bright metal for framing and coating)'),
+  grind_lfph: p(null, 'lf/hr', 'Edge grinding and preparation rate, linear feet per crew-hour'),
+  discLife_lf: p(null, 'lf/disc', 'Linear feet of edge prepared per grinding or flap disc'),
+};
+const cutCommonLines = (disposalWhen = '1'): Line[] => [
+  L('fabrication.panel-handling', 'Cut-out panels to handle and remove', 'ea', 'panels', 'fabrication', '05 05 00', { rounding: 'none' }),
+  L('labor.panel-handling', 'Panel handling (labour-hours)', 'hr', 'panels*handling_hr', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
+  L('fabrication.temporary-support', 'Temporary support while cutting (one set per opening)', 'ea', 'openings', 'fabrication', '05 05 00', {
+    rounding: 'none',
+    confidence: 'preliminary-engineering',
+    engineering: EN_SHORING,
+    assumptions: ['One temporary support set per opening, as a count to price: its type and size come from the engineer.'],
+  }),
+  L('disposal.steel-scrap', 'Removed steel to dispose of', 'lb', 'area*panelWeight_psf', 'fabrication', '02 41 19', {
+    rounding: 'none',
+    confidence: 'derived',
+    when: `(1 - scrapRecovery)*${disposalWhen}`,
+    assumptions: ['Net steel removed (overlapping cuts counted once) × the panel weight per square foot of wall.'],
+  }),
+  L('credit.steel-scrap', 'Removed steel taken for scrap credit (a credit when priced)', 'lb', 'area*panelWeight_psf', 'fabrication', '02 41 19', {
+    rounding: 'none',
+    confidence: 'derived',
+    when: `scrapRecovery*${disposalWhen}`,
+    assumptions: ['Optional scrap recovery: the quantity is the weight; the credit comes from the recycler’s rate, entered at pricing.'],
+  }),
+];
+const grindLines: Line[] = [
+  L('labor.edge-grinding', 'Edge grinding and preparation (crew-hours)', 'hr', 'cutLen*grindEdges/grind_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived', when: 'grindEdges' }),
+  L('consumable.grinding-disc', 'Grinding or flap discs', 'ea', 'cutLen*grindEdges/discLife_lf', 'fabrication', '05 05 00', { confidence: 'derived', when: 'grindEdges' }),
+];
+const cutHours = (equipment: string, equipmentLabel: string, consumable: string, consumableLabel: string, lifeParam: string): Line[] => [
+  L('crew.steel-cutting', 'Steel cutting (crew-hours)', 'hr', 'cutLen/cut_lfph', 'fabrication', '05 05 00', {
+    rounding: 'none',
+    confidence: 'derived',
+    assumptions: ['Actual cut length (edges already cut by an overlapping cut are not cut again) ÷ the production rate.'],
+  }),
+  L('labor.steel-cutting', 'Steel cutting (labour-hours)', 'hr', 'cutLen/cut_lfph*crewSize', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
+  L(equipment, equipmentLabel, 'hr', 'cutLen/cut_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived', assumptions: ['Equipment time = cutting crew-hours. Daily or weekly hire is chosen at pricing.'] }),
+  L(consumable, consumableLabel, 'ea', `cutLen/${lifeParam}`, 'fabrication', '05 05 00', { confidence: 'derived' }),
+];
+const cutRate = (what: string) => p(null, 'lf/hr', `${what} production rate, linear feet of cut per crew-hour`);
+
+const cutNotChosen = A('cut.not-chosen', 'cut.method', 'cut', 'Cutting method not chosen', { ...CUT_COMMON }, [
+  G('fabrication.cutting-method', 'Cutting and fabrication labour, equipment and consumables', 'lf', 'Choose the cutting method (plasma, mechanical, abrasive, contractor or custom) in Takeoff settings → Steel cuts, or for this cut in its properties.', 'fabrication', '05 05 00'),
+  ...cutCommonLines(),
+]);
+const cutPlasma = A('cut.plasma', 'cut.method', 'cut', 'Plasma cutting', { cut_lfph: cutRate('Plasma cutting'), tipLife_lf: p(null, 'lf/set', 'Linear feet cut per set of plasma consumables (electrode and nozzle)'), ...GRIND, ...CUT_COMMON }, [
+  ...cutHours('equipment.plasma-cutter', 'Plasma cutter and air compressor (equipment hours)', 'consumable.plasma-tips', 'Plasma electrode and nozzle sets', 'tipLife_lf'),
+  ...grindLines,
+  ...cutCommonLines(),
+]);
+const cutMechanical = A('cut.mechanical', 'cut.method', 'cut', 'Mechanical metal cutting (nibbler, shear or metal-cutting saw)', { cut_lfph: cutRate('Mechanical cutting'), bladeLife_lf: p(null, 'lf/blade', 'Linear feet cut per blade or punch set') , ...GRIND, ...CUT_COMMON }, [
+  ...cutHours('equipment.metal-cutter', 'Nibbler, shear or metal-cutting saw (equipment hours)', 'consumable.cutting-blade', 'Saw blades or nibbler punch and die sets', 'bladeLife_lf'),
+  ...grindLines,
+  ...cutCommonLines(),
+]);
+const cutAbrasive = A('cut.abrasive', 'cut.method', 'cut', 'Abrasive cutting (cut-off wheel)', { cut_lfph: cutRate('Abrasive cutting'), wheelLife_lf: p(null, 'lf/wheel', 'Linear feet cut per cut-off wheel'), ...GRIND, ...CUT_COMMON }, [
+  ...cutHours('equipment.angle-grinder', 'Angle grinder or cut-off saw (equipment hours)', 'consumable.cutoff-wheel', 'Abrasive cut-off wheels', 'wheelLife_lf'),
+  ...grindLines,
+  ...cutCommonLines(),
+]);
+const cutContractor = A(
+  'cut.contractor',
+  'cut.method',
+  'cut',
+  'Contractor fabrication (cut by a fabricator, priced from their quote)',
+  { quoteIncludesDisposal: p(1, 'yes = 1', 'The fabricator’s quote includes handling and disposal of the removed steel'), ...CUT_COMMON },
+  [
+    L('subcontract.steel-cutting', 'Openings cut by the fabricator (priced from the quote)', 'ea', 'openings', 'fabrication', '05 05 00', {
+      rounding: 'none',
+      assumptions: ['The quote covers cutting labour, equipment, consumables and edge preparation: those are not taken off separately, so nothing is charged twice.', 'Cut length and steel removed are listed in the opening and wall-removal lines for comparing quotes.'],
+    }),
+    L('fabrication.temporary-support', 'Temporary support while cutting (one set per opening)', 'ea', 'openings', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_SHORING }),
+    ...cutCommonLines('(1 - quoteIncludesDisposal)').filter((l) => l.item.startsWith('disposal.') || l.item.startsWith('credit.')),
+  ],
+);
+const cutCustom = A(
+  'cut.custom',
+  'cut.method',
+  'cut',
+  'Custom fabrication method (enter its rates)',
+  {
+    cut_lfph: cutRate('Cutting'),
+    consumable_per_lf: p(null, 'ea/lf', 'Consumable units per linear foot of cut'),
+    ...GRIND,
+    ...CUT_COMMON,
+  },
+  [
+    L('crew.steel-cutting', 'Steel cutting (crew-hours)', 'hr', 'cutLen/cut_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
+    L('labor.steel-cutting', 'Steel cutting (labour-hours)', 'hr', 'cutLen/cut_lfph*crewSize', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
+    L('equipment.cutting-custom', 'Cutting equipment, custom method (equipment hours)', 'hr', 'cutLen/cut_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
+    L('consumable.cutting-custom', 'Cutting consumables, custom method', 'ea', 'cutLen*consumable_per_lf', 'fabrication', '05 05 00', { confidence: 'derived' }),
+    ...grindLines,
+    ...cutCommonLines(),
+  ],
+);
 
 /* ------------------------------------------------------------------ outdoor and floor areas */
 
@@ -800,6 +923,12 @@ export const ASSEMBLIES = {
   doorHardware,
   doorFinish,
   wallRemoval,
+  cutNotChosen,
+  cutPlasma,
+  cutMechanical,
+  cutAbrasive,
+  cutContractor,
+  cutCustom,
   deck,
   patio,
   porch,
@@ -846,6 +975,7 @@ export const SLOTS: SlotDef[] = [
   { slot: 'opening.hardware', label: 'Door hardware', subject: 'opening', default: 'opening.door.hardware' },
   { slot: 'opening.door-finish', label: 'Door finishing on site', subject: 'opening', default: 'opening.door.finish' },
   { slot: 'join.removal', label: 'Wall removals', subject: 'join', default: 'join.wall-removal' },
+  { slot: 'cut.method', label: 'Steel cuts: cutting and fabrication method', subject: 'cut', default: 'cut.not-chosen' },
   { slot: 'outdoor.deck', label: 'Decks', subject: 'outdoor', default: 'outdoor.deck' },
   { slot: 'outdoor.patio', label: 'Patios', subject: 'outdoor', default: 'outdoor.patio' },
   { slot: 'outdoor.porch', label: 'Covered porches', subject: 'outdoor', default: 'outdoor.porch' },
@@ -902,6 +1032,8 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     h: 'height, ft',
     exterior: '1 in a container wall facing outdoors; 0 in an interior wall or a wall shared with a touching container',
     panels: 'steel walls cut: 2 in a wall shared with a touching container, else 1',
+    cutArea: 'steel removed, every wall cut (w × h × panels), less steel a wall removal or an earlier overlapping opening already removed, sf',
+    cutLen: 'cut length, every wall cut (2 × (w + h) × panels), less edges an overlapping cut already made, ft',
     casingSides: 'faces with casing',
     leaves: 'hinged door leaves (0 for windows, sliding, pocket, barn and bifold doors)',
     pocket: '1 for a pocket door',
@@ -911,6 +1043,12 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     leafArea: 'door leaf area, both faces, sf (barn: the leaf past the jambs and the head)',
     painted: '1 when the door is painted on site',
     stained: '1 when the door is stained on site',
+  },
+  cut: {
+    area: 'steel removed by this cut, every wall it goes through, net of earlier overlapping cuts, sf',
+    cutLen: 'length of cut, every wall, edges already cut by an overlapping cut left out, ft',
+    openings: '1 for an opening or wall removal that removes steel, 0 when an earlier cut already removed all of it',
+    panels: 'steel walls (panels) this cut removes steel from: 2 through a shared wall, else 1',
   },
   join: { Lr: 'removed length along the shared wall (external length for a whole wall), ft', La: 'removed length inside the first container, ft', Lb: 'removed length inside the second container, ft', Hc: 'lower interior height, ft', Hr: 'removal height (Hc for a whole wall), ft' },
   outdoor: { A: 'plan area, sf', long: 'longer side, ft', short: 'shorter side, ft' },

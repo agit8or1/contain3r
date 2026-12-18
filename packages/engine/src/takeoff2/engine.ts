@@ -41,7 +41,7 @@ import {
   type TakeoffUnit,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, joinCut, openingNeighbour, overlappedBy, removedFromContainer, retainedSections, removalGroup, sharedFace, type JoinCut, type Rect, type Room } from '@contain3r/geometry';
+import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, type JoinCut, type Rect, type Room, type SteelCut } from '@contain3r/geometry';
 import { ASSEMBLY_LIST, SLOTS, floorAssemblyFor, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
 import { compile, evaluate, parse, variables } from './expr.js';
 
@@ -132,6 +132,8 @@ interface Subject {
 const ft = (mm: number) => mmToFt(mm);
 const sf = (mm2: number) => sqMmToSqFt(mm2);
 const fv = (value: number, unit: string, from: string): FactValue => ({ value, unit, from });
+/** mm → ft conversions of exact inch sizes land a hair off (15.999999999999995 sf): round to 1e-9 */
+const r9 = (x: number) => Math.round(x * 1e9) / 1e9;
 const CONF_RANK: Record<Confidence, number> = { measured: 0, 'engineer-specified': 1, derived: 2, allowance: 3, 'preliminary-engineering': 4 };
 
 /** A barn door leaf runs 2 in (50.8 mm) past each jamb and the head (a drawing and takeoff value). */
@@ -224,7 +226,7 @@ export function slotsForEntity(e: Design['entities'][string], doc: Design): stri
     case 'wall':
       return [e.type === 'partition' ? 'wall.partition' : 'wall.interior'];
     case 'join':
-      return ['join.removal'];
+      return ['join.removal', 'cut.method'];
     case 'outdoor':
       return OUTDOOR_SLOT[e.type] ? [OUTDOOR_SLOT[e.type]!] : [];
     case 'furniture':
@@ -233,7 +235,7 @@ export function slotsForEntity(e: Design['entities'][string], doc: Design): stri
       const h = e.hostId === null ? undefined : doc.entities[e.hostId];
       const door = OPENING_DEFS[e.type].kind === 'door';
       const s = ['opening.unit'];
-      if (h?.kind === 'container') s.push('opening.cut');
+      if (h?.kind === 'container') s.push('opening.cut', 'cut.method');
       if (h?.kind === 'container' || h?.kind === 'wall') s.push(door ? 'opening.door' : 'opening.window', ...(door ? ['opening.hardware', 'opening.door-finish'] : []));
       return s;
     }
@@ -521,17 +523,37 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     });
   }
 
+  /* ---------------------------------------------------------------- steel cuts (directive 2026-12-18 §3)
+     every opening in a container wall and every wall removal, net of overlaps (removals first,
+     then openings by id), worked out up front: the net numbers are deps of the subjects that use
+     them, so a cut that changes another cut's net steel recomputes both */
+  const heightOf = (c: ContainerEntity) => interiorSize(c).H;
+  const nbOf = new Map<OpeningEntity, ContainerEntity | null>();
+  const steelCuts: SteelCut[] = [];
+  for (const o of openings) {
+    const hostE = o.hostId === null ? undefined : doc.entities[o.hostId];
+    if (hostE?.kind !== 'container') continue;
+    const hr = rect.get(hostE)!;
+    const nb = openingNeighbour(o, hostE, grids.get(hostE.levelId)?.near({ minX: hr.minX - TOUCH_TOL, minY: hr.minY - TOUCH_TOL, maxX: hr.maxX + TOUCH_TOL, maxY: hr.maxY + TOUCH_TOL }) ?? []);
+    nbOf.set(o, nb);
+    const ro = selOf.get(o.id)?.product.roughOpening;
+    steelCuts.push({ ownerId: o.id, kind: 'opening', pieces: openingPieces(o, hostE, nb, ro ? ro.widthMm : o.widthMm, ro ? ro.heightMm : o.heightMm, heightOf) });
+  }
+  for (const j of joins) {
+    const a = doc.entities[j.a];
+    const b = doc.entities[j.b];
+    if (a?.kind === 'container' && b?.kind === 'container') steelCuts.push({ ownerId: j.id, kind: 'removal', pieces: removalPieces(a, b, j, heightOf) });
+  }
+  const net = netCuts(steelCuts);
+
   /* ---------------------------------------------------------------- openings */
   for (const o of openings) {
     const def = OPENING_DEFS[o.type];
     const hostE = o.hostId === null ? undefined : doc.entities[o.hostId];
     const hostKind = hostE?.kind === 'container' ? 'container' : hostE?.kind === 'wall' ? 'wall' : 'none';
     // in a wall shared with a touching container: an interior passage through both walls
-    let nb: ContainerEntity | null = null;
-    if (hostE?.kind === 'container') {
-      const hr = rect.get(hostE)!;
-      nb = openingNeighbour(o, hostE, grids.get(hostE.levelId)?.near({ minX: hr.minX - TOUCH_TOL, minY: hr.minY - TOUCH_TOL, maxX: hr.maxX + TOUCH_TOL, maxY: hr.maxY + TOUCH_TOL }) ?? []);
-    }
+    const nb = nbOf.get(o) ?? null;
+    const nc = net.get(o.id);
     const outside = hostKind === 'container' && !nb;
     const sel = selOf.get(o.id);
     const slots = ['opening.unit'];
@@ -545,7 +567,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       id: o.id,
       label: def.label,
       levelId: o.levelId,
-      deps: [o, hostKind, hostE, nb, sel, ...deps],
+      deps: [o, hostKind, hostE, nb, sel, nc?.areaMm2, nc?.cutLenMm, ...deps],
       slots: rs,
       facts: () => {
         const ro = sel?.product.roughOpening;
@@ -567,6 +589,12 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             exterior: fv(outside ? 1 : 0, 'yes = 1', outside ? 'in a container wall facing outdoors (exterior)' : nb ? `in the wall shared with ${name(nb)} (interior passage)` : 'in an interior wall'),
             casingSides: fv(outside ? 1 : 2, 'ea', outside ? 'inside face only' : 'both faces'),
             panels: fv(nb ? 2 : 1, 'ea', nb ? `both steel walls: this container and ${name(nb)}` : 'one steel wall'),
+            ...(nc
+              ? {
+                  cutArea: fv(r9(sf(nc.areaMm2)), 'sf', nc.overlaps.length ? `w × h × panels less steel already removed by ${nc.overlaps.length} overlapping cut(s)` : 'w × h × panels'),
+                  cutLen: fv(r9(ft(nc.cutLenMm)), 'ft', nc.overlaps.length ? `2 × (w + h) × panels less edges already cut by ${nc.overlaps.length} overlapping cut(s)` : '2 × (w + h) × panels'),
+                }
+              : {}),
             leaves: fv(leaves, 'ea', def.kind === 'door' ? `${def.label}: ${leaves} hinged leaf/leaves` : 'window'),
             pocket: fv(op === 'pocket' ? 1 : 0, 'yes = 1', op ? DOOR_OPERATION_LABELS[op] : 'window'),
             barn: fv(op === 'barn' ? 1 : 0, 'yes = 1', op ? DOOR_OPERATION_LABELS[op] : 'window'),
@@ -653,6 +681,45 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
           ],
           sources: [{ entityId: j.id }, { entityId: a.id, facet: 'side wall' }, { entityId: b.id, facet: 'side wall' }],
           names: {},
+        };
+      },
+    });
+  }
+
+  /* ---------------------------------------------------------------- steel cuts: cutting and fabrication */
+  for (const c of steelCuts) {
+    const n = net.get(c.ownerId)!;
+    const e = doc.entities[c.ownerId]!;
+    const { rs, deps } = use(c.ownerId, ['cut.method']);
+    let dup: JoinEntity | null = null;
+    if (e.kind === 'join') dup = overlappedBy(removalGroup(doc, [e, ...siblings(e)]), e.id);
+    const removal = c.kind === 'removal';
+    const label = removal ? 'wall removal cut' : `${OPENING_DEFS[(e as OpeningEntity).type].label} cut`;
+    out.push({
+      key: `cut:${c.ownerId}`,
+      kind: 'cut',
+      id: c.ownerId,
+      label,
+      levelId: e.levelId,
+      deps: [n.areaMm2, n.cutLenMm, n.panels, n.overlaps.join(','), dup?.id, c.pieces.length, ...deps],
+      slots: rs,
+      facts: (): Facts => {
+        const sources = [{ entityId: c.ownerId }, ...[...new Set(c.pieces.map((p) => p.containerId))].map((id) => ({ entityId: id, facet: 'steel wall' }))];
+        if (dup) return { values: {}, sources, names: {}, assumptions: [], gap: 'This removal overlaps another removal in the same shared wall: its cutting is left out so nothing is charged twice. Move or resize one of them, or delete one.' };
+        if (!c.pieces.length)
+          return { values: {}, sources, names: {}, assumptions: [], gap: removal ? 'The wall removal no longer lies on a shared wall: nothing to cut.' : 'The opening no longer lies in a container wall: nothing to cut.' };
+        const walls = c.pieces.length === 2 ? 'both steel walls' : 'one steel wall';
+        const less = n.overlaps.length ? `, less what ${n.overlaps.length} earlier overlapping cut(s) already removed or cut` : '';
+        return {
+          values: {
+            area: fv(r9(sf(n.areaMm2)), 'sf', `steel removed, ${walls}${less}`),
+            cutLen: fv(r9(ft(n.cutLenMm)), 'ft', `edges cut, ${walls}${less}`),
+            openings: fv(n.areaMm2 > 1 ? 1 : 0, 'ea', n.areaMm2 > 1 ? (removal ? 'one wall removal (one logical opening)' : 'one opening') : 'every bit of this cut was already removed by an earlier cut'),
+            panels: fv(n.panels, 'ea', `${n.panels} steel wall(s) with steel removed by this cut`),
+          },
+          sources,
+          names: {},
+          assumptions: n.overlaps.length ? ['Overlaps an earlier cut: only the steel and edges that cut did not already remove are charged here.'] : [],
         };
       },
     });

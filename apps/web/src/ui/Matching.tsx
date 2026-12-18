@@ -14,7 +14,7 @@ import {
   setMaterialRequirement,
 } from '@contain3r/editor-core';
 import { RequirementEditor, requirementText } from './MatchRequirements';
-import { openingUnitRequirement } from '@contain3r/catalog';
+import { TAKEOFF_MATCH_UNITS, openingUnitRequirement } from '@contain3r/catalog';
 import {
   deliveredCost,
   type SupplierTerms,
@@ -161,7 +161,8 @@ export function MaterialMatchingSection() {
 
   const t = derived.takeoff2;
   const checkable = t.items
-    .filter((i) => i.withWaste > 0)
+    // labour and equipment hours are not products: they are priced from rates, not matched
+    .filter((i) => i.withWaste > 0 && (TAKEOFF_MATCH_UNITS as readonly string[]).includes(i.unit))
     .map((i) => ({ itemKey: i.itemKey, label: i.label, unit: i.unit, quantity: i.withWaste, confidence: i.confidence }));
   /** a partial check is merged only into a check whose other quantities are still those of the takeoff */
   const current = mergeable(res as MatchingSnapshot | null, checkable);

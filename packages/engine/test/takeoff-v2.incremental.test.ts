@@ -57,7 +57,8 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
     const before = run();
     s.execute(setProps(win.id, { widthMm: 1219.2 }));
     const t = run();
-    expect(t.recomputed.sort()).toEqual([`container:${a.id}`, `opening:${win.id}`].sort());
+    // the window's steel cut is its own subject (cutting and fabrication, directive 2026-12-18 §3)
+    expect(t.recomputed.sort()).toEqual([`container:${a.id}`, `cut:${win.id}`, `opening:${win.id}`].sort());
     const c = `container:${a.id}`;
     const o = `opening:${win.id}`;
     const expected = [
@@ -79,6 +80,8 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
       // the unit line is by size: the 36 × 48 in line goes, a 48 × 48 in line comes
       `opening.unit|${o}|opening.window.36x48`,
       `opening.unit|${o}|opening.window.48x48`,
+      // the steel cut is recomputed, but with no method or panel weight its records are gaps and
+      // counts (one panel, one opening) that do not change
     ].sort();
     expect(t.changed).toEqual(expected);
     // unchanged records keep their identity and revision
@@ -114,9 +117,10 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
     run();
     s.execute(replaceProduct('S1', ref('B', 1000)));
     const t = run();
-    expect(t.recomputed).toEqual([`opening:${win.id}`]);
+    // a new rough opening changes the steel cut too
+    expect(t.recomputed.sort()).toEqual([`cut:${win.id}`, `opening:${win.id}`]);
     expect(t.changed.length).toBeGreaterThan(0);
-    expect(t.changed.every((id) => id.includes(`|opening:${win.id}|`))).toBe(true);
+    expect(t.changed.every((id) => id.includes(`|opening:${win.id}|`) || id.includes(`|cut:${win.id}|`))).toBe(true);
   });
   it('changing one assembly parameter recomputes only the subjects using that assembly', () => {
     const { s, wall, run, eng } = scene();

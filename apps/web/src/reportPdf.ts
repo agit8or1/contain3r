@@ -6,10 +6,34 @@
  * paper size, or images fitted to a Letter page. Letter landscape, jsPDF core fonts (WinAnsi),
  * so characters outside it are replaced with plain equivalents.
  */
-import qrcode from 'qrcode-generator';
+import type qrcodeFactory from 'qrcode-generator';
 import { cellText, contentsEntries, isNumericKind, type Cell, type ReportDoc, type Table } from '@contain3r/reports';
 import type { Sheet } from '@contain3r/render2d';
 import { ATTRIBUTION, drawSheet, loadJsPdf, pagePt } from './export';
+
+type QrFactory = typeof qrcodeFactory;
+let qrPromise: Promise<QrFactory> | null = null;
+/**
+ * qrcode-generator is served beside the bundle (vendor/qrcode.js, a classic script that defines
+ * `qrcode`) and loaded with the first PDF, like jsPDF: only reports use it, and it kept the editor
+ * bundle over its size budget.
+ */
+function loadQr(): Promise<QrFactory> {
+  const g = globalThis as { qrcode?: QrFactory };
+  if (g.qrcode) return Promise.resolve(g.qrcode);
+  if (!qrPromise)
+    qrPromise = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'vendor/qrcode.js';
+      s.onload = () => (g.qrcode ? res(g.qrcode) : rej(new Error('the QR code generator did not load')));
+      s.onerror = () => {
+        qrPromise = null;
+        rej(new Error('the QR code generator could not be loaded'));
+      };
+      document.head.appendChild(s);
+    });
+  return qrPromise;
+}
 
 /** What a figure ref resolves to in the PDF. */
 export type PdfFigure =
@@ -62,7 +86,7 @@ type Pdf = {
 };
 
 export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, PdfFigure> = new Map()): Promise<Blob> {
-  const JsPDF = await loadJsPdf();
+  const [JsPDF, qrcode] = await Promise.all([loadJsPdf(), loadQr()]);
   const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter', compress: true }) as unknown as Pdf;
   pdf.setProperties?.({ title: pdfSafe(doc.title), subject: pdfSafe(doc.subtitle ?? ''), creator: 'Contain3r' });
   const W = pdf.internal.pageSize.getWidth();

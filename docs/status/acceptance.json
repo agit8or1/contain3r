@@ -2269,7 +2269,14 @@
           "id": "con-7",
           "text": "Cutting methods, editable production and equipment rates, consumables, disposal, scrap credit",
           "source": "Construction estimating directive 2026-12-18 §3",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/cutting.test.ts",
+            "packages/geometry/test/steel-cuts.test.ts",
+            "tests/e2e/construction.spec.ts",
+            "docs/status/takeoff-golden-check.md"
+          ],
+          "note": "Methods, net-of-overlap steel and cut length, editable production rates and consumable lives, equipment hours, grinding, handling, temporary support, disposal and scrap-credit quantities done. Equipment and labour cost rates (per hour, per day) and the scrap credit price come with the rate library (con-17)."
         },
         {
           "id": "con-8",

@@ -87,6 +87,32 @@ or a document that proves it.
   user-entered specifications).
 - [ ] Selecting a container wall in 3D to choose its modification (today: the inspector).
 
-## 3–10
+## 3. Cutting and fabrication
+
+- [x] Selectable cutting methods: plasma, mechanical, abrasive, contractor fabrication, custom;
+  "not chosen" by default (a gap, nothing assumed). Project-wide in *Takeoff settings → Steel
+  cuts*, per opening (its construction assemblies) and per wall removal (*Cutting*)
+  (`packages/engine/src/takeoff2/assemblies.ts`, slot `cut.method`, subject kind `cut`).
+- [x] Square feet of removed steel, linear feet of actual cuts, openings, panels removed, from
+  the design; both steel walls of a passage (MATERIAL-ESTIMATING.md §19).
+- [x] Overlaps counted once: a cut is charged only steel and edges no earlier cut removed or
+  cut (removals first, then openings by id, edit-order independent); a door inside a removal
+  adds nothing; deleting the removal gives it back its full cut; incremental recompute equals a
+  full one (`packages/geometry/src/steel-cuts.ts`, `test/steel-cuts.test.ts`,
+  `packages/engine/test/cutting.test.ts`, independently recomputed).
+- [x] Editable production rates (cutting, grinding, handling), consumable lives (tips, blades,
+  wheels, discs, custom per foot), crew size: assembly parameters, editable per project; shipped
+  as missing specifications (no invented rates).
+- [x] Cutting consumables, grinding and preparation, equipment hours per method, fabrication
+  labour (crew-hours and labour-hours), panel handling, temporary support (preliminary
+  engineering), disposal weight, optional scrap recovery credit.
+- [x] Contractor fabrication: openings on the quote, no own labour, equipment or consumables;
+  disposal only when the quote leaves it out.
+- [x] Browser test (`tests/e2e/construction.spec.ts`: method, rate, hours, per-removal
+  contractor, undo).
+- [~] Equipment and labour **cost** rates (per hour, per day, hire minimums, mobilization) and
+  the price of the scrap credit: milestone 4 (rate library). Hour quantities are ready for it.
+
+## 4–10
 
 Open. Items are added here as each milestone starts, with evidence as they finish.

@@ -4,6 +4,25 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-18, construction estimating milestone 3: cutting and fabrication)
+- **Cutting methods** for every opening cut in a container and every wall removal: plasma,
+  mechanical, abrasive, contractor fabrication or a custom method, for the whole project
+  (*Takeoff settings → Steel cuts*) or per cut. Each takes off cutting crew-hours and
+  labour-hours, equipment hours, consumables (tips, blades, wheels), edge grinding and discs,
+  panel handling, temporary support (preliminary engineering) and the removed steel's weight for
+  disposal or an optional scrap credit. A contractor cut is one opening on the fabricator's quote,
+  with no labour or equipment of its own, so nothing is charged twice.
+- **No invented rates**: production rates, consumable lives and panel weight are missing
+  specifications until you enter them. Until a method is chosen, a gap says so.
+- **Overlapping cuts are counted once**: a door inside a wall removal, or two overlapping
+  openings, are charged only the steel and the cut edges not already cut (removed steel and cut
+  perimeter lines included).
+- Catalog categories: cutting and grinding consumables; waste disposal and scrap recycling.
+
+### Changed
+- The QR code generator for PDF reports is loaded with the first PDF (`vendor/qrcode.js`), like
+  jsPDF, instead of being bundled: the editor bundle is 2,029 KiB (budget 2,048 KiB).
+
 ### Added (2026-12-18, construction estimating milestone 2 completed)
 - **Several openings in one shared wall**: *Add another opening in this wall* cuts a second
   removal through both walls in the wall's largest free part; the wall between them is kept (a

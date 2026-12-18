@@ -436,6 +436,7 @@ function JoinRemovalEditor({ j, c, doc }: { j: JoinEntity; c: ContainerEntity; d
         </div>
       )}
       {!cut && <div className="fine" data-role="removal-problem">The removal does not lie on the shared wall: check its position, or move the containers back together.</div>}
+      <ItemAssemblies entityId={j.id} slots={['cut.method']} id={`cut-method-${j.id}`} title="Cutting" />
     </div>
   );
 }

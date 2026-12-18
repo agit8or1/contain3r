@@ -678,3 +678,52 @@ Owner directive 2026-12-18 §2–3, §19 (`docs/requirements/CONSTRUCTION-ESTIMA
 exposed wall (outer + courtyard walls × height, openings not deducted), with the wall runs per
 container face. The §19 validation project `validationCourtyardSix()` checks it in exact mm
 (independent recompute: `docs/status/takeoff-golden-check.md`).
+
+## 19. Cutting and fabrication (2026-12-18)
+
+Construction estimating directive §3 (milestone 3). Every opening in a container wall and every
+wall removal is a **steel cut** (subject kind `cut`, one per opening or join), taken off by the
+assembly in the slot `cut.method`: project-wide in *Takeoff settings → Steel cuts*, or per item
+(an opening's *Construction assemblies*, a wall removal's *Cutting* choice in the container's
+properties).
+
+**Net steel and net cut length** (`packages/geometry/src/steel-cuts.ts`). Each cut is a rectangle
+on each steel wall it goes through: a wall removal and an opening in a shared wall go through both
+containers' walls (two panels). Cuts are charged in a fixed order, wall removals first, then
+openings by id, so the result never depends on edit order. A cut is charged only the steel no
+earlier cut on the same wall removed (union area) and only the length of its edges lying outside
+every earlier cut's closed rectangle (an edge on an earlier cut's edge is already cut). The
+opening's `container.panel-removed` and `steel.cut-perimeter` lines use these net facts
+(`cutArea`, `cutLen`), so a door inside a removal adds no steel; with no overlap they equal
+`w × h × panels` and `2 × (w + h) × panels` as before.
+
+Facts of a cut: `area` (sf), `cutLen` (ft), `openings` (1, or 0 when an earlier cut already
+removed all its steel), `panels` (walls it removes steel from).
+
+| Assembly | Lines |
+| --- | --- |
+| `cut.not-chosen` (default) | gap *choose the cutting method*; panels to handle; temporary support; disposal or scrap credit |
+| `cut.plasma` | crew-hours `cutLen / cut_lfph`, labour-hours × `crewSize`, plasma cutter hours, electrode and nozzle sets `cutLen / tipLife_lf`; grinding; common lines |
+| `cut.mechanical` | the same with a nibbler, shear or metal-cutting saw, blades `cutLen / bladeLife_lf` |
+| `cut.abrasive` | the same with an angle grinder or cut-off saw, wheels `cutLen / wheelLife_lf` |
+| `cut.contractor` | openings on the fabricator's quote (ea); temporary support; disposal only when the quote leaves it out. No own labour, equipment or consumables (no double charge) |
+| `cut.custom` | its own rate, equipment hours and consumables per foot |
+
+Common lines: cut-out panels to handle (ea) and their handling labour-hours (`handling_hr`);
+temporary support, one set per opening (**preliminary engineering**: *Engineer's temporary
+support and cutting sequence*); removed steel `area × panelWeight_psf` (lb) as disposal, or as a
+scrap credit when `scrapRecovery = 1`. Grinding: edge preparation crew-hours `cutLen / grind_lfph`
+and discs `cutLen / discLife_lf`, when `grindEdges = 1`.
+
+**No rates are invented.** Production rates, consumable lives, handling time and panel weight
+have no published source for container steel: they ship as missing specifications, so their
+lines are gaps until the project enters its own (from its crew, fabricator or the product data).
+The only defaults are switches (crew size 1, grind edges, no scrap recovery, quote includes
+disposal). Hours are a new takeoff unit (`hr`); hour lines are not sent to product matching and
+are priced from rates (milestone 4: labour and equipment rate library). A cut assumes no weld:
+welds come from connection details (milestone 6).
+
+New catalog categories: *Tools and equipment → Cutting and grinding consumables*, *Site →
+Waste disposal and scrap recycling*. Tests: `packages/geometry/test/steel-cuts.test.ts`,
+`packages/engine/test/cutting.test.ts` (recomputed independently:
+docs/status/takeoff-golden-check.md), browser test in `tests/e2e/construction.spec.ts`.

@@ -93,6 +93,8 @@ async function copyStatic() {
   await mkdir(join(OUT, 'fonts'), { recursive: true });
   // jsPDF and the Inter font are shared with the classic studio (single vendored copy in legacy/vendor)
   await copyFile(join(ROOT, 'legacy/vendor/jspdf.umd.min.js'), join(OUT, 'vendor/jspdf.umd.min.js'));
+  // loaded with the first PDF report (apps/web/src/reportPdf.ts), not bundled: keeps the editor under its size budget
+  await copyFile(join(ROOT, 'node_modules/qrcode-generator/dist/qrcode.js'), join(OUT, 'vendor/qrcode.js'));
   await copyFile(join(ROOT, 'legacy/vendor/fonts/InterVariable.woff2'), join(OUT, 'fonts/InterVariable.woff2'));
   await copyFile(join(ROOT, 'legacy/vendor/fonts/Inter-LICENSE.txt'), join(OUT, 'fonts/Inter-LICENSE.txt'));
   await copyFile(join(ROOT, 'LICENSE'), join(OUT, 'LICENSE.txt'));

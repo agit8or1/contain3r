@@ -76,3 +76,14 @@ sticks (8–16 ft) for the baseboard, 12 ft above its bound of 5.
 Point the check raised: with zero kerf, five 5 ft pieces buy least as 10 ft sticks (3); with the
 1/8 in kerf Contain3r uses, two 5 ft pieces no longer fit a 10 ft stick and 16 ft wins. The kerf
 is stated in the cut list's assumptions.
+
+## Cutting and fabrication (2026-12-18)
+
+The cut quantities of `packages/engine/test/cutting.test.ts` and `packages/geometry/test/steel-cuts.test.ts`
+were recomputed by hand by an independent worker from a written brief (the charging rules, the
+test rates and the geometry), with no access to the code or the expected values. **Every
+recomputed value agrees**: the §19 passage with plasma at 10 lf/hr, crew 2: 192 sf, 80 lf,
+8 crew-hours, 16 labour-hours, 2 tip sets, 2 discs (1.6 rounded up), 4 grinding hours,
+1 handling hour, 384 lb; a 3 ft × 80 in door 20 sf, 19.3333 lf; the same door half inside a
+removal through both walls 20 sf, 19.3333 lf, 1.9333 crew-hours; a second overlapping door
+10 sf, 9.6667 lf; the two-earlier-cuts case 2,000,000 mm², 5,000 mm.

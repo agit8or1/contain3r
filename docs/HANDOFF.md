@@ -119,8 +119,11 @@ Keep this current at each milestone. Read it first in a new session.
    preview, scenarios, construction layers, checklist, exports. Ten milestones; 1 (cut lists,
    validation project) and 2 (partial and multiple wall removals, conflict flags) done, except
    selecting a wall in 3D (open) and utility penetrations / independent frame (moved to 7 and 6).
-   Next: milestone 3 (cutting methods, production and equipment rates, consumables, disposal,
-   scrap credit). Works ahead of item 1.
+   Milestone 3 (cutting methods, net-of-overlap steel cuts, production rates, consumables,
+   grinding, temporary support, disposal and scrap credit; MATERIAL-ESTIMATING.md §19) done;
+   cost rates for labour and equipment go with milestone 4.
+   Next: milestone 4 (labour and equipment rate library: rate units, crew-hours vs labour-hours,
+   DIY, installed totals, no invented rates). Works ahead of item 1.
 1. Data sources, continued (on the renderer branch, owner's choice 2026-12-17): sheet sizes
    for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); floors by floor finish and room floors done (§11); cutting diagrams and
    linear stock done (§17)); delivered-cost comparison with the frozen estimate;

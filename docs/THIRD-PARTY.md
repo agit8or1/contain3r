@@ -15,7 +15,7 @@ Every file is vendored, so the app makes no CDN or font-service requests.
 | RBush | 4.0.1 | MIT, © Vladimir Agafonkin | bundled in `apps/web/dist/app.<hash>.js` | R-tree spatial index. Includes `quickselect` 3.0.0 (ISC, © Vladimir Agafonkin). |
 | three.js | 0.187.0 | MIT, © three.js authors | bundled in `apps/web/dist/app.<hash>.js` | 3D preview of the Phase 2 editor (the classic studio keeps r128). Includes `OrbitControls`, `HDRLoader` and `BufferGeometryUtils` from its examples. |
 | fflate | 0.8.4 | MIT, © Arjun Barrett | bundled in `apps/web/dist/app.<hash>.js` | ZIP packaging of the Word (DOCX) and Excel (XLSX) reports. |
-| qrcode-generator | 2.0.4 | MIT, © 2009 Kazuhiko Arase | bundled in `apps/web/dist/app.<hash>.js` | QR codes in shopping-list PDFs. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED. |
+| qrcode-generator | 2.0.4 | MIT, © 2009 Kazuhiko Arase | served as `apps/web/dist/vendor/qrcode.js` (unmodified `dist/qrcode.js`, licence header kept), loaded with the first PDF | QR codes in shopping-list PDFs. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED. |
 | jsPDF, Inter | as above | as above | copied into `apps/web/dist/vendor/` and `apps/web/dist/fonts/` by `npm run build:web` | Same files as the classic studio. |
 
 | ambientCG and Poly Haven texture sets, 2 Poly Haven HDR skies | retrieved 2026-12-17 | CC0 1.0 | `apps/web/assets/textures/`, `apps/web/assets/hdri/` (served beside `dist/`) | Material library of the realistic renderer. Per-file source, id, date and SHA-256 in `apps/web/assets/textures/manifest.json`; fetched by `scripts/assets/fetch-textures.mjs`; licence evidence in `docs/legal/assets/README.md`. 7.3 MB. |

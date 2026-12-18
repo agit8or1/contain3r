@@ -48,6 +48,13 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'concrete.slab': ['foundations/concrete'],
   'concrete.vapor-retarder': ['foundations/vapor-drainage'],
   'container.panel-removed': { none: MEASURE },
+  // cutting and fabrication (directive 2026-12-18 §3)
+  'fabrication.cutting-method': { none: LABOUR },
+  'fabrication.panel-handling': { none: MEASURE },
+  'fabrication.temporary-support': { none: ENGINEER },
+  'disposal.steel-scrap': ['site/disposal'],
+  'credit.steel-scrap': { none: 'A credit from the scrap recycler: enter their rate at pricing (nothing to buy).' },
+  'subcontract.steel-cutting': { none: 'Priced from the fabricator’s quote (Contractors), not a product.' },
   'container.skin-roof': { none: MEASURE },
   'container.skin-walls': { none: MEASURE },
   'countertop.area': ['finishes/countertops'],
@@ -183,6 +190,10 @@ const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string 
     },
   ],
   ['container.', ['containers/iso', 'containers/modified']],
+  ['labor.', { none: LABOUR }],
+  ['crew.', { none: LABOUR }],
+  ['equipment.', ['tools/rental', 'tools/tools']],
+  ['consumable.', ['tools/cutting-consumables']],
 ];
 
 /** Categories to search for an item, or why there are none. Unknown (custom) items: none. */

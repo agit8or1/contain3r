@@ -101,3 +101,37 @@ test('a second opening in the same shared wall: added beside the first, both cut
   await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
   await expect(page.locator('[data-join]')).toHaveCount(1);
 });
+
+test('cutting and fabrication: choose plasma, enter a production rate, hours in the takeoff; a per-removal method; undo', async ({ page }) => {
+  // the §19 passage (12 × 8 ft through both walls: 80 lf of cutting); 10 lf/hr is a TEST input, not a published rate
+  await openPair(page);
+  await page.evaluate(() => {
+    const ed = (window as any).__contain3r.editor;
+    ed.store.execute({ label: 'passage', recipe: (d: any) => void (d.entities.j.removal = { offsetMm: 3048, widthMm: 3657.6, sillMm: 0, headMm: 2438.4 }) });
+  });
+  await page.click('#rtab-qty');
+  // no method chosen yet: a gap, never invented hours
+  await expect(page.locator('#takeoff2-table tr[data-item="fabrication.cutting-method"]')).toContainText('missing quantity');
+  await expect(page.locator('#takeoff2-table tr[data-item="fabrication.panel-handling"] td.n')).toHaveText(/^2$/);
+
+  await page.locator('#btn-takeoff2-settings').click();
+  await page.locator('#takeoff-settings [data-slot="cut.method"]').click();
+  await page.locator('#ts-assembly').selectOption('cut.plasma');
+  await expect(page.locator('#ts-params tr[data-param="cut_lfph"]')).toContainText('Missing specification');
+  const rate = page.locator('#ts-params tr[data-param="cut_lfph"] input');
+  await rate.fill('10');
+  await rate.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#takeoff2-table tr[data-item="crew.steel-cutting"] td.n')).toHaveText(/^8$/);
+  await expect(page.locator('#takeoff2-table tr[data-item="equipment.plasma-cutter"] td.n')).toHaveText(/^8$/);
+  await expect(page.locator('#takeoff2-table tr[data-item="fabrication.cutting-method"]')).toHaveCount(0);
+
+  // this removal by a fabricator instead: no own cutting hours, one opening on the quote
+  await page.click('#rtab-props');
+  await page.locator('#cut-method-j select[data-slot="cut.method"]').selectOption('cut.contractor');
+  await page.click('#rtab-qty');
+  await expect(page.locator('#takeoff2-table tr[data-item="subcontract.steel-cutting"] td.n')).toHaveText(/^1$/);
+  await expect(page.locator('#takeoff2-table tr[data-item="crew.steel-cutting"]')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#takeoff2-table tr[data-item="crew.steel-cutting"] td.n')).toHaveText(/^8$/);
+});

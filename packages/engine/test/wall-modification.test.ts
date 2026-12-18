@@ -108,7 +108,7 @@ describe('openings in a wall shared with a touching container (no join)', () => 
   it('is an interior passage: both steel walls cut, no exterior trim or flashing, the skin not reduced', () => {
     const d = door(pair(false));
     const removed = items(d, 'container.panel-removed')[0]!;
-    expect(removed.inputs.panels!.value).toBe(2);
+    expect(sum(d, 'fabrication.panel-handling')).toBe(2);
     expect(removed.required).toBeCloseTo(2 * 3 * (2032 / FT), 6);
     expect(items(d, 'trim.exterior')).toEqual([]);
     expect(items(d, 'flashing.tape')).toEqual([]);
@@ -118,7 +118,7 @@ describe('openings in a wall shared with a touching container (no join)', () => 
   it('the same door on an outside wall is exterior: one wall, exterior trim, skin reduced by its area', () => {
     const d = pair(false);
     d.entities.o = { id: 'o', kind: 'opening', levelId: 'ground', type: 'door', hostId: 'a', side: 'N', offsetMm: 6000, widthMm: 3 * FT, heightMm: 2032, sillMm: 0 };
-    expect(items(d, 'container.panel-removed')[0]!.inputs.panels!.value).toBe(1);
+    expect(sum(d, 'fabrication.panel-handling')).toBe(1);
     expect(items(d, 'trim.exterior')).toHaveLength(1);
     expect(sum(pair(false), 'container.skin-walls') - sum(d, 'container.skin-walls')).toBeCloseTo((3 * 2032) / FT, 6);
   });
@@ -127,6 +127,6 @@ describe('openings in a wall shared with a touching container (no join)', () => 
     const d = door(pair(false));
     const b = d.entities.b!;
     if (b.kind === 'container') b.cy += 3000;
-    expect(items(d, 'container.panel-removed')[0]!.inputs.panels!.value).toBe(1);
+    expect(sum(d, 'fabrication.panel-handling')).toBe(1);
   });
 });
