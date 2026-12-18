@@ -74,10 +74,17 @@ or a document that proves it.
   walls (the "all container openings are exterior" assumption corrected).
 - [x] Inspector editing with undo; browser test (`tests/e2e/construction.spec.ts`); 3D shell test
   (`packages/render3d/test/partial-join.test.ts`).
-- [ ] Several removals in one shared wall (one per join today), retained intermediate sections,
-  utility penetrations, independent structural frame option.
-- [ ] Flags: conflicting openings (an opening inside a removal), overlapping removals, removed
-  corner posts and rails, unsupported upper containers over a removal (milestone 6).
+- [x] Several removals in one shared wall (one join each, *Add another opening in this wall*),
+  retained intermediate sections listed per removal; the interior walls lose the union, overlapping
+  removals never count twice (`packages/geometry/src/wall-removals.ts`,
+  `packages/engine/test/wall-removals.test.ts`, 3D two holes in `partial-join.test.ts`, browser
+  test in `tests/e2e/construction.spec.ts`).
+- [x] Flags: overlapping removals, an opening inside a removal, a removal cut into a corner post,
+  a container above a removal (engineering); an opening in a shared wall is an interior passage
+  (info), no longer "blocked". Rails cannot be cut (a removal stays within the interior height).
+- [ ] Utility penetrations: moved to milestone 7 (penetration boots and sealing).
+- [ ] Independent structural frame option: moved to milestone 6 (member schedules from
+  user-entered specifications).
 - [ ] Selecting a container wall in 3D to choose its modification (today: the inspector).
 
 ## 3–10

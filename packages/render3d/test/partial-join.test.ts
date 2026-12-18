@@ -10,7 +10,7 @@ import { containerShell, shellDims } from '../src/shell.js';
 const a: ContainerEntity = { id: 'a', kind: 'container', levelId: 'ground', spec: '40hc', cx: 0, cy: 0, rot: 0 };
 const b: ContainerEntity = { id: 'b', kind: 'container', levelId: 'ground', spec: '40hc', cx: 0, cy: 2438, rot: 0 };
 const shell = (c: ContainerEntity, p: ContainerEntity, removal?: JoinRemoval) =>
-  containerShell(c, { openingHoles: {}, partners: [p], removalWith: () => removal, stairsUp: [], stairsFromBelow: [], detail: 'simple' });
+  containerShell(c, { openingHoles: {}, partners: [p], removalsWith: () => [removal], stairsUp: [], stairsFromBelow: [], detail: 'simple' });
 // a's shared face is its maxY face (y = 1,219); its steel there lies between the interior and y = 1,219
 const sharedSteel = (c: ContainerEntity, boxes: ReturnType<typeof shell>) => {
   const I = shellDims(c).interior;
@@ -48,5 +48,18 @@ describe('3D shell with a partial removal', () => {
     const floor = shellDims(a).floorTopMm;
     expect(covers(steel, -2500, floor + 400)).toBe(true);
     expect(covers(steel, -2500, floor + 1200)).toBe(false);
+  });
+
+  it('two removals in one wall cut two holes and keep the steel between them (a retained section)', () => {
+    // x −5,096 … −4,182 and −96 … 1,123.2
+    const two = [
+      { offsetMm: 1000, widthMm: 914.4, sillMm: 0, headMm: 2133.6 },
+      { offsetMm: 6000, widthMm: 1219.2, sillMm: 0, headMm: 2133.6 },
+    ];
+    const steel = sharedSteel(a, containerShell(a, { openingHoles: {}, partners: [b], removalsWith: () => two, stairsUp: [], stairsFromBelow: [], detail: 'simple' }));
+    const floor = shellDims(a).floorTopMm;
+    expect(covers(steel, -4600, floor + 1000)).toBe(false);
+    expect(covers(steel, 500, floor + 1000)).toBe(false);
+    expect(covers(steel, -2000, floor + 1000)).toBe(true);
   });
 });

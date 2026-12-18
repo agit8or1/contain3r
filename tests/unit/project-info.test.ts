@@ -106,6 +106,7 @@ describe('development status', () => {
       'Excel exports',
       'Furniture and fixture library',
       'Real product 3D models',
+      'Construction estimating (directive 2026-12-18)',
     ]);
     expect(info.status.release.total).toBeGreaterThan(0);
     expect(info.status.overall.testedPercent).toBeLessThanOrEqual(info.status.overall.percent);

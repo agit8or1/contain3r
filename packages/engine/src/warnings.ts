@@ -2,12 +2,25 @@
  * Design checks shown to the user. Geometric screening only: none of these is an engineering
  * or code approval, and "no warnings" means only that these checks found nothing.
  */
-import { TOUCH_TOL, brokenJoins, collisions, openingHost, openingPlacement, supportCheck, type SpatialIndex } from '@contain3r/geometry';
+import { TOUCH_TOL, brokenJoins, collisions, openingHost, openingNeighbour, openingPlacement, removalConflicts, supportCheck, type SpatialIndex } from '@contain3r/geometry';
 import { OPENING_DEFS, containerLabel, type Design } from '@contain3r/model/v4';
 import { selectionStatuses } from './products.js';
 
 export interface DesignWarning {
-  code: 'overlap' | 'unsupported' | 'bearing' | 'join-broken' | 'wall-removal' | 'opening-blocked' | 'product-fit' | 'product-orphaned';
+  code:
+    | 'overlap'
+    | 'unsupported'
+    | 'bearing'
+    | 'join-broken'
+    | 'wall-removal'
+    | 'removal-overlap'
+    | 'opening-in-removal'
+    | 'removal-corner-post'
+    | 'removal-load-above'
+    | 'opening-shared-wall'
+    | 'opening-blocked'
+    | 'product-fit'
+    | 'product-orphaned';
   severity: 'error' | 'warning' | 'info';
   levelId: string;
   ids: string[];
@@ -39,6 +52,19 @@ export function designWarnings(d: Design, index: SpatialIndex): DesignWarning[] 
     if (j.kind === 'join' && j.status === 'preliminary-engineering')
       out.push({ code: 'wall-removal', severity: 'info', levelId: j.levelId, ids: [j.id, j.a, j.b], message: `Wall removal between ${name(j.a)} and ${name(j.b)} — preliminary. A licensed engineer must design the opening.`, engineering: true });
   }
+  for (const k of removalConflicts(d)) {
+    const lvl = lvlName.get(k.levelId);
+    if (k.kind === 'overlap') {
+      const [p, q] = k.joins;
+      out.push({ code: 'removal-overlap', severity: 'warning', levelId: k.levelId, ids: [p.id, q.id, p.a, p.b], message: `Two wall removals between ${name(p.a)} and ${name(p.b)} (${lvl}) overlap. The takeoff leaves the later one out so no steel is counted twice; move or resize one of them, or delete one.`, engineering: false });
+    } else if (k.kind === 'opening-in-removal') {
+      const o = k.opening;
+      out.push({ code: 'opening-in-removal', severity: 'warning', levelId: k.levelId, ids: [o.id, k.join.id, k.join.a, k.join.b], message: `A ${OPENING_DEFS[o.type].kind} on ${name(o.hostId!)} (${lvl}) lies in the wall removed between ${name(k.join.a)} and ${name(k.join.b)}. Move the opening out of the removal or delete it: the same steel cannot be both.`, engineering: false });
+    } else if (k.kind === 'corner-post')
+      out.push({ code: 'removal-corner-post', severity: 'warning', levelId: k.levelId, ids: [k.join.id, k.container.id], message: `The wall removal between ${name(k.join.a)} and ${name(k.join.b)} (${lvl}) reaches into a corner post or end frame of ${name(k.container.id)}. The corner posts carry the container: needs structural engineering.`, engineering: true });
+    else
+      out.push({ code: 'removal-load-above', severity: 'warning', levelId: k.levelId, ids: [k.join.id, k.above.id], message: `${name(k.above.id)} on the level above stands over the wall removed between ${name(k.join.a)} and ${name(k.join.b)} (${lvl}). Its load needs a designed beam and posts: structural engineering.`, engineering: true });
+  }
   out.push(...blockedOpenings(d, index, name, lvlName));
   return out;
 }
@@ -63,6 +89,12 @@ function blockedOpenings(d: Design, index: SpatialIndex, name: (id: string) => s
     for (const it of index.search(o.levelId, q)) {
       if (it.kind !== 'container' || it.id === host.id) continue;
       if (!pts.some((x) => x.x > it.minX && x.x < it.maxX && x.y > it.minY && x.y < it.maxY)) continue;
+      // in a wall shared with a touching container: the takeoff cuts both walls (an interior passage)
+      const nb = d.entities[it.id];
+      if (nb?.kind === 'container' && openingNeighbour(o, host, [nb])) {
+        out.push({ code: 'opening-shared-wall', severity: 'info', levelId: o.levelId, ids: [id, host.id, it.id], message: `A ${OPENING_DEFS[o.type].kind} on ${name(host.id)} (${lvlName.get(o.levelId)}) is in the wall it shares with ${name(it.id)}: counted as an interior passage cut through both steel walls. Preliminary: a licensed engineer must design the opening.`, engineering: true });
+        break;
+      }
       out.push({ code: 'opening-blocked', severity: 'warning', levelId: o.levelId, ids: [id, host.id, it.id], message: `A ${OPENING_DEFS[o.type].kind} on ${name(host.id)} (${lvlName.get(o.levelId)}) faces ${name(it.id)}, which touches that wall. Move the opening or the container.`, engineering: false });
       break;
     }

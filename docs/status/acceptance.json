@@ -2227,7 +2227,13 @@
           "id": "con-3",
           "text": "Wall options: multiple openings per wall, retained sections, utility penetrations, independent frame; conflict and overlap flags",
           "source": "Construction estimating directive 2026-12-18 §2",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/wall-removals.test.ts",
+            "packages/render3d/test/partial-join.test.ts",
+            "tests/e2e/construction.spec.ts"
+          ],
+          "note": "Multiple openings per wall, retained sections, conflict and overlap flags done; utility penetrations (milestone 7) and the independent frame option (milestone 6) are open. Selecting a wall in 3D is open."
         },
         {
           "id": "con-4",

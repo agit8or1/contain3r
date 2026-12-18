@@ -41,7 +41,7 @@ import {
   type TakeoffUnit,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, joinCut, openingNeighbour, sharedFace, type JoinCut, type Rect, type Room } from '@contain3r/geometry';
+import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, joinCut, openingNeighbour, overlappedBy, removedFromContainer, retainedSections, removalGroup, sharedFace, type JoinCut, type Rect, type Room } from '@contain3r/geometry';
 import { ASSEMBLY_LIST, SLOTS, floorAssemblyFor, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
 import { compile, evaluate, parse, variables } from './expr.js';
 
@@ -420,21 +420,25 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       facts: () => {
         const i = interiorSize(c);
         const ext = containerDims(c);
-        const ir = interiorRect(c);
         const openArea = myOpenings.reduce((s, o) => s + o.widthMm * Math.min(o.heightMm, i.H), 0);
         let removed = 0;
         let removedLen = 0;
+        // per shared wall, the union of its removals: overlapping removals never count twice
+        // (a removal that starts above the floor leaves the wall, and its trim, along the floor)
+        const perWall = new Map<string, JoinCut[]>();
         for (const j of myJoins) {
           const p = doc.entities[j.a === c.id ? j.b : j.a];
           if (p?.kind !== 'container') continue;
           const f = joinCut(c, p, j);
           if (!f) continue;
-          const [lo, hi] = f.axis === 'x' ? [ir.minY, ir.maxY] : [ir.minX, ir.maxX];
-          const len = Math.max(0, Math.min(f.to, hi) - Math.max(f.from, lo));
-          const [h0, h1] = removalHeights(f, i.H);
-          // a removal that starts above the floor leaves the wall (and its trim) along the floor
-          if (h0 <= TOUCH_TOL) removedLen += len;
-          removed += len * (h1 - h0);
+          const l = perWall.get(p.id);
+          if (l) l.push(f);
+          else perWall.set(p.id, [f]);
+        }
+        for (const cuts of perWall.values()) {
+          const u = removedFromContainer(c, cuts, i.H);
+          removed += u.areaMm2;
+          removedLen += u.floorLenMm;
         }
         const shared = neighbours.reduce((s, o) => s + sharedFace(r, rect.get(o)!)!.length, 0);
         const covered = above.reduce((s, o) => s + intersectionArea(r, rect.get(o)!), 0);
@@ -591,6 +595,8 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   }
 
   /* ---------------------------------------------------------------- joins */
+  // other joins between the same two containers (several removals in one shared wall)
+  const siblings = (j: JoinEntity) => (joinsOf.get(j.a) ?? []).filter((x) => x.id !== j.id && ((x.a === j.a && x.b === j.b) || (x.a === j.b && x.b === j.a)));
   for (const j of joins) {
     const a = doc.entities[j.a];
     const b = doc.entities[j.b];
@@ -601,10 +607,20 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       id: j.id,
       label: 'wall removal',
       levelId: j.levelId,
-      deps: [j, a, b, ...deps],
+      deps: [j, a, b, '|', ...siblings(j), '|', ...deps],
       slots: rs,
       facts: (): Facts => {
         const f = a?.kind === 'container' && b?.kind === 'container' ? joinCut(a, b, j) : null;
+        const group = f ? removalGroup(doc, [j, ...siblings(j)]) : [];
+        const dup = f ? overlappedBy(group, j.id) : null;
+        if (dup)
+          return {
+            values: {},
+            sources: [{ entityId: j.id }, { entityId: dup.id, facet: 'wall removal' }],
+            names: {},
+            assumptions: [],
+            gap: 'This removal overlaps another removal in the same shared wall: its quantities are left out so no steel is counted twice (the interior walls lose the union of the two). Move or resize one of them so they no longer overlap, or delete one.',
+          };
         if (!f || a?.kind !== 'container' || b?.kind !== 'container')
           return {
             values: {},
@@ -629,7 +645,12 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             Hc: fv(ft(hc), 'ft', 'lower of the two interior heights (typical published, unverified)'),
             Hr: fv(ft(h1 - h0), 'ft', f.full ? 'removal height: floor to ceiling (Hc)' : `removal height: ${ft(h0).toFixed(2)} to ${ft(h1).toFixed(2)} ft above the floor`),
           },
-          assumptions: [`Removes ${span} in both containers’ walls.`],
+          assumptions: [
+            `Removes ${span} in both containers’ walls.`,
+            ...retainedSections(group)
+              .filter((r) => r.between.includes(j.id) && r.between[0] === j.id)
+              .map((r) => `Keeps ${ft(r.to - r.from).toFixed(2)} ft of the shared wall between this removal and the next one (a retained intermediate section).`),
+          ],
           sources: [{ entityId: j.id }, { entityId: a.id, facet: 'side wall' }, { entityId: b.id, facet: 'side wall' }],
           names: {},
         };

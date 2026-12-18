@@ -4,6 +4,14 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-18, construction estimating milestone 2 completed)
+- **Several openings in one shared wall**: *Add another opening in this wall* cuts a second
+  removal through both walls in the wall's largest free part; the wall between them is kept (a
+  retained intermediate section, listed in the takeoff). Each opening has its own quantities.
+- **Wall removal flags**: overlapping removals (counted once: the later one is a gap until fixed),
+  a door or window inside a removal, a removal cut into a corner post, and a container on the level
+  above standing over a removal (the last two need structural engineering).
+
 ### Fixed
 - **Bathroom floors were counted twice**: a bathroom's floor tile was taken off on top of the
   container's finish flooring. The bathroom's area now comes off the container floor.
@@ -23,6 +31,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Changed
+- **A door or window in a shared wall is no longer reported as "blocked"**: it is an interior
+  passage cut through both walls (info). A new partial removal starts centred on the wall, clear of
+  the corner posts (it started at the wall's end, cutting into the posts).
 - **An opening in a wall shared with a touching container is interior**: both steel walls are cut,
   it takes casing on both faces and no exterior trim or flashing, and the exterior wall area is
   not reduced (before, every opening in a container wall counted as exterior).

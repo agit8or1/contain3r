@@ -52,7 +52,7 @@ import {
   type Viewpoint,
   type JoinRemoval,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
+import { containerRect, entityRect, freeSpanForRemoval, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
 import { CommandError, type Mutation } from './store.js';
 
 type D = Draft<Design>;
@@ -318,8 +318,14 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           e.status = v;
         } else if (k === 'removal') {
           if (e.kind !== 'join') throw new CommandError('removal applies to wall removals');
-          if (v === null || v === undefined) delete e.removal;
-          else e.removal = checkRemoval(v);
+          if (v === null || v === undefined) {
+            for (const oid in d.entities) {
+              const o = d.entities[oid]!;
+              if (oid !== id && o.kind === 'join' && ((o.a === e.a && o.b === e.b) || (o.a === e.b && o.b === e.a)))
+                throw new CommandError('this wall has other removals: delete them before removing the whole wall');
+            }
+            delete e.removal;
+          } else e.removal = checkRemoval(v);
         } else throw new CommandError(`unknown property ${k}`);
       }
       reclampOpenings(d, id);
@@ -583,6 +589,42 @@ export function combineContainers(a: string, b: string): Mutation {
       }
       const id = newId();
       d.entities[id] = { id, levelId: A.levelId, kind: 'join', a, b, status: 'preliminary-engineering' };
+    },
+  };
+}
+
+/**
+ * Another partial removal in a shared wall that already has one (directive 2026-12-18 §2:
+ * multiple openings, retained intermediate sections). The new removal takes the largest free
+ * span of the wall between the existing removals, clear of both containers' corner posts, at
+ * most `widthMm` wide, with the sill and head of `like` (the removal it is added beside). Refused
+ * when the whole wall is removed or no span is free. Returns through `out.id` the new join's id.
+ */
+export function addWallRemoval(like: string, widthMm = 914, out: { id?: string } = {}): Mutation {
+  return {
+    label: 'Add a wall removal',
+    recipe: (d) => {
+      const j = get(d, like);
+      if (j.kind !== 'join') throw new CommandError('select a wall removal');
+      if (!j.removal) throw new CommandError('the whole shared wall is removed: make it an opening first');
+      const A = get(d, j.a);
+      const B = get(d, j.b);
+      if (A.kind !== 'container' || B.kind !== 'container') throw new CommandError('the wall removal has lost a container');
+      if (!(widthMm > 0)) throw new CommandError('width must be more than 0');
+      const span = freeSpanForRemoval(d as Design, A, B);
+      if (!span) throw new CommandError('no free part of the shared wall is left for another removal');
+      const w = Math.min(widthMm, span.widthMm);
+      const id = newId();
+      d.entities[id] = {
+        id,
+        levelId: j.levelId,
+        kind: 'join',
+        a: j.a,
+        b: j.b,
+        status: 'preliminary-engineering',
+        removal: { offsetMm: span.offsetMm + (span.widthMm - w) / 2, widthMm: w, sillMm: j.removal.sillMm, headMm: j.removal.headMm },
+      };
+      out.id = id;
     },
   };
 }

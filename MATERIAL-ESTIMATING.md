@@ -652,6 +652,27 @@ Owner directive 2026-12-18 §2–3, §19 (`docs/requirements/CONSTRUCTION-ESTIMA
   `tests/e2e/construction.spec.ts`); a 4 × 4 ft exterior window = 16 sf, 16 lf
   (`packages/engine/test/directive-19.test.ts`); 3D shell (`packages/render3d/test/partial-join.test.ts`).
 
+- **Several removals in one wall.** Two containers may have more than one join, each a partial
+  removal of their shared wall (*Add another opening in this wall* in the inspector: the new one
+  takes the largest free part of the wall, clear of both containers' corner posts, with the same
+  sill and head). Each join is its own subject with its own panel, cut, beam and post lines; the
+  wall left between neighbouring removals is a **retained intermediate section**, listed in the
+  record's assumptions. A whole-wall removal cannot share its wall with another removal (refused).
+  Helpers: `packages/geometry/src/wall-removals.ts`.
+- **No double counting.** The container's interior wall, board and baseboard lose the **union** of
+  its removals per shared wall (`removedFromContainer`). Where two removals overlap, the later one
+  (by id) gets a gap instead of quantities, so the same steel is never priced twice, and the
+  design is flagged until the overlap is fixed.
+- **Flags** (design warnings, screening only, never engineering approval): `removal-overlap`
+  (two removals cut some of the same steel), `opening-in-removal` (a door or window in either
+  container's shared wall lies in a removal), `removal-corner-post` (a partial removal reaches past
+  a container's interior into its corner post or end frame; engineering; a whole-wall removal is
+  taken as between the posts), `removal-load-above` (a container on the level above stands over
+  the removed span; engineering). Rails are not flagged: a removal is limited to the interior
+  height, so the top and bottom side rails stay. An opening in a shared wall is no longer
+  reported as "blocked" but as `opening-shared-wall` (info, engineering): an interior passage cut
+  through both walls, as the takeoff counts it. Tests: `packages/engine/test/wall-removals.test.ts`.
+
 **Envelope** (`packages/geometry/src/envelope.ts`): per level, outer perimeter, open courtyards
 (open ground enclosed by containers; 2 mm touch tolerance), courtyard perimeter, shared joints and
 exposed wall (outer + courtyard walls × height, openings not deducted), with the wall runs per

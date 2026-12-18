@@ -28,7 +28,7 @@ import {
   type Side,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, joinCut, openingHost, sharedFace, supportCheck, wallLength } from '@contain3r/geometry';
-import { clearProductSelection, expandGroups, finishSurfacesOf, moveEntities, moveToLevel, selectProduct, setFinish, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
+import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, moveEntities, moveToLevel, selectProduct, setFinish, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
 import { selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
 import { CatalogPicker } from './CatalogPicker';
@@ -409,7 +409,9 @@ function JoinRemovalEditor({ j, c, doc }: { j: JoinEntity; c: ContainerEntity; d
   const H = Math.min(...[a, b].map((x) => (x?.kind === 'container' ? containerDims(x).heightMm - 300 : 2400)));
   const set = (removal: JoinRemoval | null, label: string) => ed.run(setProps(j.id, { removal }, label)).ok;
   const r = j.removal;
-  const patch = (p: Partial<JoinRemoval>) => set({ ...(r ?? { offsetMm: 0, widthMm: Math.min(faceLen, 3658), sillMm: 0, headMm: Math.min(H, 2438) }), ...p }, 'Edit wall removal');
+  // a new opening is centred on the shared wall, clear of the corner posts (a cut into them is flagged)
+  const w0 = Math.min(Math.max(0, faceLen - 400), 3658);
+  const patch = (p: Partial<JoinRemoval>) => set({ ...(r ?? { offsetMm: Math.round((faceLen - w0) / 2), widthMm: w0, sillMm: 0, headMm: Math.min(H, 2438) }), ...p }, 'Edit wall removal');
   return (
     <div className={`note ${cut ? 'warn' : 'bad'}`} data-join={j.id} style={{ marginTop: 6 }}>
       Combined with {other?.kind === 'container' ? containerLabel(other) : 'a container'}: {r ? 'part of the shared wall removed' : 'shared wall removed'}. <span className="tag eng">preliminary-engineering</span>
@@ -428,6 +430,9 @@ function JoinRemovalEditor({ j, c, doc }: { j: JoinEntity; c: ContainerEntity; d
           <LengthInput id={`rm-sill-${j.id}`} label="Bottom above the floor" mm={r.sillMm} units={u} min={0} onCommit={(v) => patch({ sillMm: v })} />
           <LengthInput id={`rm-head-${j.id}`} label="Top above the floor" mm={r.headMm} units={u} min={1} onCommit={(v) => patch({ headMm: v })} />
           <div className="fine">Shared wall: {formatLength(faceLen, u)} long. The same opening is cut through both steel walls.</div>
+          <button className="btn" data-role="removal-add" title="Cut another opening through the same shared wall, in its largest free part (the wall between the openings is kept)" onClick={() => ed.run(addWallRemoval(j.id))}>
+            Add another opening in this wall
+          </button>
         </div>
       )}
       {!cut && <div className="fine" data-role="removal-problem">The removal does not lie on the shared wall: check its position, or move the containers back together.</div>}

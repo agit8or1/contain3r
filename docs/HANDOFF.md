@@ -116,8 +116,11 @@ Keep this current at each milestone. Read it first in a new session.
    progress and milestones in [CONSTRUCTION-ESTIMATING-CHECKLIST.md](CONSTRUCTION-ESTIMATING-CHECKLIST.md)):
    wall modification, cutting, reinforcement, welding, sealing, corrosion, insulation, finished
    interior sizes, roofing, foundations, labour and equipment rates, cost dashboard, live change
-   preview, scenarios, construction layers, checklist, exports. Ten milestones; milestone 1
-   (cut lists, validation project) in progress. Works ahead of item 1.
+   preview, scenarios, construction layers, checklist, exports. Ten milestones; 1 (cut lists,
+   validation project) and 2 (partial and multiple wall removals, conflict flags) done, except
+   selecting a wall in 3D (open) and utility penetrations / independent frame (moved to 7 and 6).
+   Next: milestone 3 (cutting methods, production and equipment rates, consumables, disposal,
+   scrap credit). Works ahead of item 1.
 1. Data sources, continued (on the renderer branch, owner's choice 2026-12-17): sheet sizes
    for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); floors by floor finish and room floors done (§11); cutting diagrams and
    linear stock done (§17)); delivered-cost comparison with the frozen estimate;

@@ -68,3 +68,36 @@ test('a 12 × 8 ft opening through both walls: edited in the inspector, 192 sf a
   expect(await removal(page)).toBeNull();
   await expect(box).toContainText('shared wall removed');
 });
+
+test('a second opening in the same shared wall: added beside the first, both cut in the takeoff, the wall between kept, nothing in conflict', async ({ page }) => {
+  await openPair(page);
+  await page.click('#rtab-props');
+  const box = page.locator('[data-join="j"]');
+  await box.locator('[data-role=removal-partial]').check();
+  // the default opening is 3,658 mm wide, centred on the wall; add a 914 mm one in the largest free part
+  await box.locator('[data-role=removal-add]').click();
+  const joins = await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).filter((e: any) => e.kind === 'join') as any[]);
+  expect(joins).toHaveLength(2);
+  await expect(page.locator('[data-join]')).toHaveCount(2);
+  const p = joins.find((j) => j.id === 'j').removal;
+  const q = joins.find((j) => j.id !== 'j').removal;
+  const [lo, hi] = [p, q].sort((x: any, y: any) => x.offsetMm - y.offsetMm);
+  expect(hi.offsetMm - (lo.offsetMm + lo.widthMm), 'retained wall between the two').toBeGreaterThan(0);
+  expect(q.widthMm).toBe(914);
+  expect(q.sillMm).toBe(p.sillMm);
+  expect(q.headMm).toBe(p.headMm);
+  const d = await page.evaluate(() => {
+    const der = (window as any).__contain3r.editor.derived;
+    return {
+      removed: der.takeoff2.records.filter((r: any) => r.itemKey === 'container.panel-removed').map((r: any) => r.required),
+      codes: der.warnings.map((w: any) => w.code),
+    };
+  });
+  // two walls × width × head for each opening, no gap
+  const sf = (w: number, h: number) => (2 * w * h) / 304.8 ** 2;
+  expect(d.removed.sort((x: number, y: number) => x - y)).toEqual([sf(q.widthMm, q.headMm), sf(p.widthMm, p.headMm)].sort((x, y) => x - y).map((v) => expect.closeTo(v, 6)));
+  for (const c of ['removal-overlap', 'opening-in-removal', 'removal-corner-post']) expect(d.codes).not.toContain(c);
+  // one undo takes the second opening away
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  await expect(page.locator('[data-join]')).toHaveCount(1);
+});

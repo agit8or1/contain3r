@@ -152,8 +152,8 @@ export interface ShellInput {
   openingHoles: Partial<Record<Face, FaceHole[]>>;
   /** valid join partners (containers sharing a face with this one, joined) */
   partners: readonly ContainerEntity[];
-  /** the partial removal of the join with a partner, if any (absent: the whole shared wall) */
-  removalWith?: (partnerId: string) => JoinRemoval | undefined;
+  /** the removals of the joins with a partner (undefined: the whole shared wall); several partial removals can share one wall. Absent: one whole-wall removal per partner */
+  removalsWith?: (partnerId: string) => readonly (JoinRemoval | undefined)[];
   /** interior stairs on this level (cut roof and ceiling) and on the level below (cut floor) */
   stairsUp: readonly Rect[];
   stairsFromBelow: readonly Rect[];
@@ -168,11 +168,12 @@ export function faceOfNormal(n: { x: number; y: number }): Face {
 }
 
 /** Join holes per face of container c (both containers of a join call this). */
-export function joinHoles(c: ContainerEntity, partners: readonly ContainerEntity[], dims: ShellDims, removalWith?: (partnerId: string) => JoinRemoval | undefined): { face: Face; hole: FaceHole; partnerFloorTop: number }[] {
+export function joinHoles(c: ContainerEntity, partners: readonly ContainerEntity[], dims: ShellDims, removalsWith?: (partnerId: string) => readonly (JoinRemoval | undefined)[]): { face: Face; hole: FaceHole; partnerFloorTop: number }[] {
   const out: { face: Face; hole: FaceHole; partnerFloorTop: number }[] = [];
   const R = dims.external;
-  for (const p of partners) {
-    const cut = joinCut(c, p, { removal: removalWith?.(p.id) });
+  for (const p of partners)
+    for (const removal of removalsWith?.(p.id) ?? [undefined]) {
+    const cut = joinCut(c, p, { removal });
     if (!cut) continue;
     const f = cut;
     const pd = shellDims(p);
@@ -248,7 +249,7 @@ export function containerShell(c: ContainerEntity, input: ShellInput): ShellBox[
   // holes per face: openings and joins
   const holes: Record<Face, FaceHole[]> = { minY: [], maxY: [], minX: [], maxX: [] };
   for (const f of ['minY', 'maxY', 'minX', 'maxX'] as const) holes[f].push(...(input.openingHoles[f] ?? []));
-  const joins = joinHoles(c, input.partners, s, input.removalWith);
+  const joins = joinHoles(c, input.partners, s, input.removalsWith);
   for (const j of joins) holes[j.face].push(j.hole);
 
   // steel walls (recessed) and lining; the long faces run between the posts, the end faces too

@@ -178,8 +178,10 @@ describe('design warnings (preliminary screening)', () => {
     s.execute(combineContainers(a.id, b.id));
     const w = warn(s.doc);
     const codes = w.map((x) => x.code).sort();
-    expect(codes).toEqual(['bearing', 'overlap', 'overlap', 'unsupported', 'wall-removal']);
-    expect(w.filter((x) => x.engineering).map((x) => x.code).sort()).toEqual(['bearing', 'unsupported', 'wall-removal']);
+    // `top` and `over` stand on the upper level over the removed shared wall (directive 2026-12-18 §4)
+    expect(codes).toEqual(['bearing', 'overlap', 'overlap', 'removal-load-above', 'removal-load-above', 'unsupported', 'wall-removal']);
+    expect(w.filter((x) => x.code === 'removal-load-above').map((x) => x.ids[1]).sort()).toEqual([top.id, over.id].sort());
+    expect(w.filter((x) => x.engineering).map((x) => x.code).sort()).toEqual(['bearing', 'removal-load-above', 'removal-load-above', 'unsupported', 'wall-removal']);
     expect(w.find((x) => x.code === 'wall-removal')!.message).toMatch(/licensed engineer/);
   });
   it('a clean stacked design has no warnings; moving a joined box apart reports the broken join', () => {

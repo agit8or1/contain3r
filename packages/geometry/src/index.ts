@@ -5,3 +5,4 @@ export * from './snap.js';
 export * from './analysis.js';
 export * from './rooms.js';
 export * from './envelope.js';
+export * from './wall-removals.js';
