@@ -13,7 +13,7 @@
  * - Glass is MeshPhysicalMaterial (Fresnel reflection of the environment, no transmission pass).
  */
 import * as THREE from 'three';
-import { FINISHES, finishColor, type FinishChoice, type FinishId, type FinishSurface } from '@contain3r/model/v4';
+import { FINISHES, finishColor, resolveDoor, type DoorOptions, type FinishChoice, type FinishId, type FinishSurface, type OpeningType } from '@contain3r/model/v4';
 import type { Bucket } from './parts.js';
 
 export type TextureMap = 'color' | 'normal' | 'roughness' | 'metalness';
@@ -153,6 +153,17 @@ export function finishForBucket(bucket: Bucket | 'gable', finishes: Partial<Reco
   const surface: FinishSurface | undefined = bucket === 'gable' || (bucket === 'roof' && entityKind === 'outdoor') ? 'roof' : bucket === 'frame' ? undefined : BUCKET_SURFACE[bucket];
   const chosen = surface ? finishes?.[surface] : undefined;
   return chosen ?? { id: fallback ?? DEFAULT_BUCKET_FINISH[bucket] };
+}
+
+/**
+ * The finish a door leaf is drawn with (door options): stained leaves show timber, painted and
+ * factory-finished leaves the chosen colour. Undefined for anything that is not a door.
+ */
+export function doorLeafFinish(e: { kind: string; type?: string; door?: DoorOptions }): FinishChoice | undefined {
+  if (e.kind !== 'opening') return undefined;
+  const d = resolveDoor(e as { type: OpeningType; door?: DoorOptions });
+  if (!d) return undefined;
+  return d.finish === 'stained' ? { id: 'timber-interior' } : { id: 'paint-white', color: d.color };
 }
 
 /**

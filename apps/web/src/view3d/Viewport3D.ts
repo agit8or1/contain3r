@@ -1045,7 +1045,7 @@ export class Viewport3D {
       return e.id;
     }
     if (e?.kind !== 'opening' || !e.hostId) return null;
-    const isDoor = ['door', 'doubleDoor', 'slidingDoor'].includes(e.type);
+    const isDoor = OPENING_DEFS[e.type].kind === 'door';
     if (!isDoor) return null;
     this.toggleDoor(e.id);
     return e.id;

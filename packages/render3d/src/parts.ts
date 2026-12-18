@@ -13,6 +13,10 @@
  */
 import { siteParts } from './site.js';
 import {
+  bifoldPanelCount,
+  resolveDoor,
+  DOOR_STYLES,
+  type ResolvedDoor,
   CONTAINER_SPECS,
   FURNITURE_DEFS,
   OPENING_DEFS,
@@ -278,6 +282,10 @@ export interface OpeningLayout {
   leaves: { hingeA: number; towards: 1 | -1; width: number }[];
   /** host is a container (exterior wall) */
   exterior: boolean;
+  /** the door's options with type defaults (null for windows) */
+  door: ResolvedDoor | null;
+  /** leaf colour (door options), as a number */
+  leafColor: number;
 }
 
 /** Layout of a hosted opening (shared by its parts and its drawn hardware, detail.ts). */
@@ -310,17 +318,19 @@ export function openingLayout(o: OpeningEntity, p: OpeningPlacement, host: Conta
   const b = w / 2;
   const J = Math.min(JAMB_MM, w / 6);
   const clear = w - 2 * J;
+  const door = resolveDoor(o);
   const leaves: OpeningLayout['leaves'] =
-    OPENING_DEFS[o.type].kind !== 'door' || o.type === 'slidingDoor'
-      ? []
-      : o.type === 'doubleDoor'
-        ? [
-            { hingeA: a + J, towards: 1, width: clear / 2 },
-            { hingeA: b - J, towards: -1, width: clear / 2 },
-          ]
-        : [{ hingeA: a + J, towards: 1, width: clear }];
+    door?.operation === 'double-swing'
+      ? [
+          { hingeA: a + J, towards: 1, width: clear / 2 },
+          { hingeA: b - J, towards: -1, width: clear / 2 },
+        ]
+      : door?.operation === 'swing'
+        ? [door.hinge === 'end' ? { hingeA: b - J, towards: -1, width: clear } : { hingeA: a + J, towards: 1, width: clear }]
+        : [];
   const amount = doorAmountOf(ctx, o.id);
-  return { n0, n1, y0, y1, J, a, b, mid: (n0 + n1) / 2, leafTop: y1 - J, face: swing === 1 ? n1 : n0, swing, open: amount >= 1, amount, leaves, exterior: host.kind === 'container' };
+  const leafColor = door ? parseInt(door.color.slice(1), 16) : COLORS.door;
+  return { n0, n1, y0, y1, J, a, b, mid: (n0 + n1) / 2, leafTop: y1 - J, face: swing === 1 ? n1 : n0, swing, open: amount >= 1, amount, leaves, exterior: host.kind === 'container', door, leafColor };
 }
 
 /** A part turned about the vertical axis through plan point (px, pz) by φ (counter-clockwise in plan x, y). */
@@ -360,6 +370,74 @@ export function slidingPanelAt(L: Pick<OpeningLayout, 'a' | 'b' | 'J' | 'amount'
   return L.amount >= 1 ? open : shut + (open - shut) * L.amount;
 }
 
+/** Barn door: panel overlap past each jamb, and its stand-off from the wall face (drawing values). */
+export const BARN_OVERLAP_MM = 50.8;
+export const BARN_STANDOFF_MM = 25;
+/** Pocket door: how much of the leaf stays out of the pocket when open (the pull edge). */
+export const POCKET_EXPOSED_MM = 60;
+/** Bifold panels fold out to this angle when fully open. */
+export const BIFOLD_OPEN_RAD = (80 * Math.PI) / 180;
+
+/** Along-wall shift of a pocket or barn leaf at `amount` open (negative: towards the start). */
+export function slideShift(L: Pick<OpeningLayout, 'a' | 'b' | 'J' | 'amount' | 'door'>): number {
+  const clear = L.b - L.a - 2 * L.J;
+  const full = L.door?.operation === 'barn' ? clear + BARN_OVERLAP_MM : clear - POCKET_EXPOSED_MM;
+  const t = Math.min(1, Math.max(0, L.amount));
+  return (L.door?.hinge === 'end' ? 1 : -1) * full * t;
+}
+
+/** A box in the opening's frame: `d` is its length direction in (along, across) and (ca, cn) its centre. */
+export function orientedPart(p: OpeningPlacement, bucket: Bucket, color: number, ca: number, cn: number, d: { a: number; n: number }, length: number, thick: number, y0: number, y1: number): Part {
+  const dx = p.dir.x * d.a + p.normal.x * d.n;
+  const dy = p.dir.y * d.a + p.normal.y * d.n;
+  return { bucket, cx: p.center.x + p.dir.x * ca + p.normal.x * cn, cz: p.center.y + p.dir.y * ca + p.normal.y * cn, y0, sx: length, sy: y1 - y0, sz: thick, rotY: -Math.atan2(dy, dx), color };
+}
+
+/**
+ * Bifold panels: pairs hinged at a jamb (one pair from the hinge side, or a pair from each jamb
+ * when there are four), each pair folding out of the swing face as the door opens. Returns each
+ * panel's centre (along, across), length direction and width.
+ */
+export function bifoldPanels(L: Pick<OpeningLayout, 'a' | 'b' | 'J' | 'mid' | 'swing' | 'amount' | 'door'>): { ca: number; cn: number; d: { a: number; n: number }; width: number }[] {
+  const clear = L.b - L.a - 2 * L.J;
+  const n = bifoldPanelCount(L.b - L.a);
+  const pw = clear / n;
+  const th = BIFOLD_OPEN_RAD * Math.min(1, Math.max(0, L.amount));
+  const pairs: { s: number; t: 1 | -1 }[] = n === 4 ? [{ s: L.a + L.J, t: 1 }, { s: L.b - L.J, t: -1 }] : [L.door?.hinge === 'end' ? { s: L.b - L.J, t: -1 } : { s: L.a + L.J, t: 1 }];
+  const out: ReturnType<typeof bifoldPanels> = [];
+  for (const { s, t } of pairs) {
+    const d1 = { a: t * Math.cos(th), n: L.swing * Math.sin(th) };
+    const d2 = { a: t * Math.cos(th), n: -L.swing * Math.sin(th) };
+    out.push({ ca: s + (d1.a * pw) / 2, cn: L.mid + (d1.n * pw) / 2, d: d1, width: pw });
+    out.push({ ca: s + d1.a * pw + (d2.a * pw) / 2, cn: L.mid + d1.n * pw + (d2.n * pw) / 2, d: d2, width: pw });
+  }
+  return out;
+}
+
+/** Stile and rail width round the glass of a glazed leaf (drawing value). */
+export const GLAZED_STILE_MM = 110;
+
+/**
+ * Pieces of a leaf in its shut position, spanning l0 … l1 along the wall and lo … hi high: one
+ * solid slab, or for glazed styles stiles, rails (and a lower panel) round a pane.
+ */
+export function leafPieces(p: OpeningPlacement, L: Pick<OpeningLayout, 'mid' | 'door' | 'leafColor'>, l0: number, l1: number, lo: number, hi: number, nc = L.mid, thick = LEAF_MM): Part[] {
+  const glass = L.door ? DOOR_STYLES[L.door.style].glass : 'none';
+  const n0 = nc - thick / 2;
+  const n1 = nc + thick / 2;
+  const slab = (a0: number, a1: number, y0: number, y1: number) => framePart(p, 'door', L.leafColor, a0, a1, n0, n1, y0, y1);
+  const S = Math.min(GLAZED_STILE_MM, (l1 - l0) / 4);
+  if (glass === 'none' || l1 - l0 < 4 * S) return [slab(l0, l1, lo, hi)];
+  const g0 = glass === 'half' ? lo + (hi - lo) * 0.5 : lo + S * 2;
+  return [
+    slab(l0, l0 + S, lo, hi),
+    slab(l1 - S, l1, lo, hi),
+    slab(l0 + S, l1 - S, hi - S, hi),
+    slab(l0 + S, l1 - S, lo, g0),
+    framePart(p, 'window', COLORS.window, l0 + S, l1 - S, nc - GLASS_MM / 2, nc + GLASS_MM / 2, g0, hi - S),
+  ];
+}
+
 /** Frame, leaves and glass of a hosted opening. */
 function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEntity | WallEntity, levelHeightMm: number, ctx: PartsContext): Part[] {
   const def = OPENING_DEFS[o.type];
@@ -375,16 +453,19 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
     out.push(framePart(p, 'window', COLORS.window, a + J, b - J, mid - GLASS_MM / 2, mid + GLASS_MM / 2, y0 + J, leafTop));
     return out;
   }
-  const leaf = (l: OpeningLayout['leaves'][number]) => {
+  const glazed = L.door ? DOOR_STYLES[L.door.style].glass !== 'none' : false;
+  const leaf = (l: OpeningLayout['leaves'][number]): Part[] => {
     const { hingeA: hingeAt, towards, width } = l;
+    const s0 = towards === 1 ? hingeAt : hingeAt - width;
+    // glazed leaves: every piece turned with the leaf (at t = 1 it stands where the open leaf does)
+    if (glazed) return leafPieces(p, L, s0, s0 + width, y0, leafTop).map((q) => swingLeafPart(q, p, L, l, open ? 1 : amount));
     if (!open) {
-      const l0 = towards === 1 ? hingeAt : hingeAt - width;
       // part way open (animation): the shut leaf turned about its hinge
-      return swingLeafPart(framePart(p, 'door', COLORS.door, l0, l0 + width, mid - LEAF_MM / 2, mid + LEAF_MM / 2, y0, leafTop), p, L, l, amount);
+      return [swingLeafPart(framePart(p, 'door', L.leafColor, s0, s0 + width, mid - LEAF_MM / 2, mid + LEAF_MM / 2, y0, leafTop), p, L, l, amount)];
     }
     // open 90°: the leaf stands across the wall at its hinge, out of the swing face
     const l0 = towards === 1 ? hingeAt : hingeAt - LEAF_MM;
-    return framePart(p, 'door', COLORS.door, l0, l0 + LEAF_MM, face, face + swing * width, y0, leafTop);
+    return [framePart(p, 'door', L.leafColor, l0, l0 + LEAF_MM, face, face + swing * width, y0, leafTop)];
   };
   const clear = o.widthMm - 2 * J;
   if (o.type === 'slidingDoor') {
@@ -395,7 +476,25 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
     out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0, n1, y0, y0 + 15));
     return out;
   }
-  for (const l of L.leaves) out.push(leaf(l));
+  const op = L.door?.operation;
+  if (op === 'pocket') {
+    // one leaf in the wall's middle, sliding into the pocket on the hinge side
+    const dx = slideShift(L);
+    out.push(...leafPieces(p, L, a + J + dx, b - J + dx, y0, leafTop));
+    return out;
+  }
+  if (op === 'barn') {
+    // a leaf hung on the swing face, past both jambs, sliding along the face on a track
+    const dx = slideShift(L);
+    const nc = face + swing * (BARN_STANDOFF_MM + LEAF_MM / 2);
+    out.push(...leafPieces(p, L, a + J - BARN_OVERLAP_MM + dx, b - J + BARN_OVERLAP_MM + dx, y0 + 10, y1 + BARN_OVERLAP_MM, nc));
+    return out;
+  }
+  if (op === 'bifold') {
+    for (const q of bifoldPanels(L)) out.push(orientedPart(p, 'door', L.leafColor, q.ca, q.cn, q.d, q.width - 4, LEAF_MM * 0.7, y0 + 10, leafTop));
+    return out;
+  }
+  for (const l of L.leaves) out.push(...leaf(l));
   return out;
 }
 

@@ -6,6 +6,9 @@
 import type { Draft } from 'immer';
 import {
   CONTAINER_SPECS,
+  DOOR_FINISHES,
+  DOOR_STYLES,
+  type DoorOptions,
   FINISHES,
   isFinishId,
   CUSTOM_LIMITS,
@@ -283,6 +286,7 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
             e.widthMm = def.widthMm;
             e.heightMm = def.heightMm;
             e.sillMm = def.sillMm;
+            if (def.kind !== 'door') delete e.door;
           } else if (e.kind === 'wall') e.thicknessMm = WALL_DEFS[v as WallType].thicknessMm;
           else if (e.kind === 'outdoor') {
             e.widthMm = OUTDOOR_DEFS[v as OutdoorType].widthMm;
@@ -298,6 +302,10 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           if (v === null || v === undefined) delete e.risers;
           else if (typeof v !== 'number' || !Number.isInteger(v) || v < RISER_LIMITS[0] || v > RISER_LIMITS[1]) throw new CommandError(`risers must be a whole number from ${RISER_LIMITS[0]} to ${RISER_LIMITS[1]}`);
           else e.risers = v;
+        } else if (k === 'door') {
+          if (e.kind !== 'opening' || OPENING_DEFS[e.type].kind !== 'door') throw new CommandError('door options apply to doors');
+          e.door = patchDoorOptions(e.door, v);
+          if (!e.door) delete e.door;
         } else if (k === 'locked') {
           if (v) e.locked = true;
           else delete e.locked;
@@ -309,6 +317,29 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
       reclampOpenings(d, id);
     },
   };
+}
+
+/**
+ * Merge a patch of door options (style, finish, colour, hinge side). A field set to null is
+ * cleared (back to the type's default). Returns undefined when nothing is left.
+ */
+export function patchDoorOptions(cur: DoorOptions | undefined, patch: unknown): DoorOptions | undefined {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new CommandError('door options must be an object');
+  const out: Record<string, string> = { ...(cur ?? {}) };
+  const allowed: Record<string, (x: string) => boolean> = {
+    style: (x) => x in DOOR_STYLES,
+    finish: (x) => x in DOOR_FINISHES,
+    color: (x) => /^#[0-9a-fA-F]{6}$/.test(x),
+    hinge: (x) => x === 'start' || x === 'end',
+  };
+  for (const [f, x] of Object.entries(patch as Record<string, unknown>)) {
+    const ok = allowed[f];
+    if (!ok) throw new CommandError(`unknown door option ${f}`);
+    if (x === null || x === undefined) delete out[f];
+    else if (typeof x !== 'string' || !ok(x)) throw new CommandError(`invalid door ${f}`);
+    else out[f] = f === 'color' ? x.toLowerCase() : x;
+  }
+  return Object.keys(out).length ? (out as DoorOptions) : undefined;
 }
 
 /** Keep openings on their walls after a host or opening change. */

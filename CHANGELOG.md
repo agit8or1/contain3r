@@ -23,6 +23,21 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Added
+- **Courtyard sample designs** (owner request 2026-12-18): four homes built round a courtyard,
+  from 6 to 16 containers: *Courtyard home* (six 40′ high cubes, about 1,900 sf, a 24 × 40 ft
+  deck), *Pinwheel courtyard home* (eight, about 2,600 sf, each arm two boxes deep round a
+  24 × 24 ft patio), and two-storey versions with interior stairs: *ten* (about 3,200 sf) and
+  *sixteen* (about 5,100 sf). They use the new door types (French doors to the courtyard, pocket
+  doors on the pinwheel baths). The sample builder now places containers turned 90°.
+- **Door types and options** (owner request 2026-12-18): French pairs, pocket, barn and bifold
+  doors join the hinged, double and sliding doors. Every door has a style (flush, two-panel,
+  shaker, six-panel, louvered, plank, half or full glass), a finish (painted, stained, factory
+  finished), a colour and a hinge side (or the side it slides or folds to), in the Inspector →
+  *Door style and finish*. The plan, the drawing sheets and the 3D view draw them: pocket doors
+  slide into the wall, barn doors hang on the face and slide on a track, bifolds fold out, and
+  glazed styles show glass. The takeoff picks the hardware for each type (pocket frame kit, barn
+  track, bifold sets, weatherstripping and threshold on exterior doors) and the on-site
+  painting or staining of the leaf. The door schedule lists the options. MATERIAL-ESTIMATING.md §12.
 - **Floor choices drive quantities and pricing**: the floor finish of a container (vinyl plank,
   laminate, hardwood, ceramic or porcelain tile, carpet, rubber, concrete, sealed plywood) now
   chooses its own takeoff: tile adds thin-set, grout and backer board; carpet adds pad and tack

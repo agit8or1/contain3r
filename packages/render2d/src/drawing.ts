@@ -14,6 +14,7 @@ import {
   OPENING_DEFS,
   OUTDOOR_DEFS,
   escapeHtml,
+  resolveDoor,
   formatArea,
   formatLength,
   stairRisers,
@@ -22,6 +23,7 @@ import {
   type Entity,
   type OpeningEntity,
 } from '@contain3r/model/v4';
+import { doorSymbol } from './doorsymbol.js';
 import { containerRect, entityRect, furnitureRect, interiorRect, openingHost, openingPlacement, sharedFace, unionRect, type Pt, type Rect, type Room } from '@contain3r/geometry';
 
 export const DRAWING_ATTRIBUTION = 'Contain3r · originated from the Container Home Layout Tool by Oasis Engineering · © 2025 Oasis Engineering, © 2026 Dewey Straughn (MIT License)';
@@ -345,6 +347,15 @@ function drawOpening(d: Design, o: OpeningEntity, P: (x: number, y: number) => P
   // doors swing into the container, or towards the chosen face of an interior wall
   const n = host?.kind === 'wall' ? p.normal : { x: -p.normal.x, y: -p.normal.y };
   const base = host?.kind === 'wall' ? 0 : -inn;
+  const door = resolveDoor(o);
+  // a container door's symbol sits in the middle of the wall's depth
+  const mid = (q: Pt): Pt => (host?.kind === 'wall' ? q : { x: q.x + (n.x * inn) / 2, y: q.y + (n.y * inn) / 2 });
+  const sym = door && host ? doorSymbol(door.operation, mid(a), mid(b), n, door.hinge, host.kind === 'wall' ? host.thicknessMm / 2 : inn / 2) : null;
+  if (sym) {
+    for (const line of sym.solid) prims.push({ t: 'poly', pts: line.map((q) => P(q.x, q.y)), closed: false, w: W_LIGHT, stroke: '#000' });
+    for (const line of sym.dashed) prims.push({ t: 'poly', pts: line.map((q) => P(q.x, q.y)), closed: false, w: W_FINE, stroke: '#000', dash: [0.8, 0.6] });
+    return;
+  }
   if (o.type === 'slidingDoor') {
     const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const s1 = base * 0.5;
@@ -352,7 +363,7 @@ function drawOpening(d: Design, o: OpeningEntity, P: (x: number, y: number) => P
     prims.push({ t: 'line', ...xy(P(m.x - (b.x - a.x) * 0.08 + n.x * 30, m.y - (b.y - a.y) * 0.08 + n.y * 30), P(b.x + n.x * 30, b.y + n.y * 30)), w: W_LIGHT });
     return;
   }
-  const leaves: [Pt, Pt][] = o.type === 'doubleDoor' ? [[a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }], [b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]] : [[a, b]];
+  const leaves: [Pt, Pt][] = door?.operation === 'double-swing' ? [[a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }], [b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]] : door?.hinge === 'end' ? [[b, a]] : [[a, b]];
   for (const [h0, t0] of leaves) {
     const h = { x: h0.x + n.x * -base, y: h0.y + n.y * -base };
     const t = { x: t0.x + n.x * -base, y: t0.y + n.y * -base };

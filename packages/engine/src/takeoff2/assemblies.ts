@@ -461,12 +461,67 @@ const doorHardware = A(
   'opening.hardware',
   'opening',
   'Door hardware',
-  { hingesPerLeaf: p(3, 'ea', 'Hinges per door leaf') },
+  {
+    hingesPerLeaf: p(3, 'ea', 'Hinges per door leaf'),
+    weatherstrip: p(1, 'yes = 1', 'Weatherstripping and threshold on exterior doors'),
+  },
   [
     L('hardware.hinge', 'Door hinges', 'ea', 'leaves*hingesPerLeaf', 'openings', '08 71 00', { when: 'leaves', confidence: 'derived', assumptions: ['Not needed when the door is supplied pre-hung with hinges.'] }),
     L('hardware.lockset', 'Lockset or passage set', 'ea', '1', 'openings', '08 71 00', { when: 'leaves', rounding: 'none' }),
     L('hardware.flush-bolt', 'Flush bolts (inactive leaf)', 'ea', 'leaves - 1', 'openings', '08 71 00', { when: 'leaves - 1', rounding: 'none' }),
     L('hardware.door-stop', 'Door stop', 'ea', 'leaves', 'openings', '08 71 00', { when: 'leaves', rounding: 'none' }),
+    // pocket doors (door options, 2026-12-18)
+    L('hardware.pocket-frame', 'Pocket door frame kit (split studs, header track, hangers)', 'ea', '1', 'openings', '08 71 00', {
+      when: 'pocket',
+      rounding: 'none',
+      assumptions: ['The pocket needs a wall at least twice the door width with no services in it: check the wall.'],
+    }),
+    L('hardware.pocket-pull', 'Pocket door edge pull and flush pulls (set)', 'ea', '1', 'openings', '08 71 00', { when: 'pocket', rounding: 'none' }),
+    // barn doors
+    L('hardware.barn-track', 'Barn door track (over the opening and the slide-off side)', 'lf', '2*leafW', 'openings', '08 71 00', {
+      when: 'barn',
+      confidence: 'derived',
+      assumptions: ['Track length twice the leaf width (leaf = opening width plus 2 in past each jamb), so the leaf clears the opening.', 'The wall above and beside the opening needs blocking for the track fixings.'],
+    }),
+    L('hardware.barn-hangers', 'Barn door hangers, stops and floor guide (set)', 'ea', '1', 'openings', '08 71 00', { when: 'barn', rounding: 'none' }),
+    L('hardware.barn-pull', 'Barn door pull and flush pull (set)', 'ea', '1', 'openings', '08 71 00', { when: 'barn', rounding: 'none' }),
+    // bifold doors: hardware per pair of panels
+    L('hardware.bifold-track', 'Bifold track, pivots and guides (per pair of panels)', 'ea', 'bifoldPairs', 'openings', '08 71 00', { when: 'bifoldPairs', rounding: 'none' }),
+    L('hardware.bifold-knob', 'Bifold knob (per pair of panels)', 'ea', 'bifoldPairs', 'openings', '08 71 00', { when: 'bifoldPairs', rounding: 'none' }),
+    // exterior doors
+    L('hardware.weatherstrip', 'Door weatherstripping (jambs and head)', 'lf', 'w + 2*h', 'openings', '08 71 00', {
+      when: 'weatherstrip*exterior',
+      confidence: 'derived',
+      assumptions: ['Not needed when the unit comes with integral weatherstripping (most prehung exterior and patio units).'],
+    }),
+    L('hardware.threshold', 'Exterior door threshold', 'lf', 'w', 'openings', '08 71 00', {
+      when: 'weatherstrip*exterior',
+      rounding: 'none',
+      assumptions: ['Not needed when the unit comes with its own sill and threshold.'],
+    }),
+  ],
+);
+
+const doorFinish = A(
+  'opening.door.finish',
+  'opening.door-finish',
+  'opening',
+  'Door leaf finishing on site',
+  { ...PAINT, stainCoats: p(1, 'coats', 'Stain coats'), clearCoats: p(2, 'coats', 'Clear coats over stain') },
+  [
+    L('paint.primer-door', 'Door primer (coverage area: sf × coats)', 'sf', 'leafArea*primerCoats', 'painting', '09 91 23', {
+      when: 'painted',
+      assumptions: ['Both faces of every leaf, glass not deducted (on the side of buying enough).', 'Gallons come from the chosen primer’s spread rate at purchase.'],
+    }),
+    L('paint.door', 'Door paint (coverage area: sf × coats)', 'sf', 'leafArea*paintCoats', 'painting', '09 91 23', {
+      when: 'painted',
+      assumptions: ['Both faces of every leaf, glass not deducted.'],
+    }),
+    L('stain.wood', 'Wood stain (coverage area: sf × coats)', 'sf', 'leafArea*stainCoats', 'painting', '09 93 00', {
+      when: 'stained',
+      assumptions: ['Both faces of every leaf, glass not deducted.'],
+    }),
+    L('finish.clear-coat', 'Clear coat over stain (coverage area: sf × coats)', 'sf', 'leafArea*clearCoats', 'painting', '09 93 00', { when: 'stained' }),
   ],
 );
 
@@ -736,6 +791,7 @@ export const ASSEMBLIES = {
   windowInstall,
   doorInstall,
   doorHardware,
+  doorFinish,
   wallRemoval,
   deck,
   patio,
@@ -781,6 +837,7 @@ export const SLOTS: SlotDef[] = [
   { slot: 'opening.window', label: 'Window installation', subject: 'opening', default: 'opening.window.install' },
   { slot: 'opening.door', label: 'Door installation', subject: 'opening', default: 'opening.door.install' },
   { slot: 'opening.hardware', label: 'Door hardware', subject: 'opening', default: 'opening.door.hardware' },
+  { slot: 'opening.door-finish', label: 'Door finishing on site', subject: 'opening', default: 'opening.door.finish' },
   { slot: 'join.removal', label: 'Wall removals', subject: 'join', default: 'join.wall-removal' },
   { slot: 'outdoor.deck', label: 'Decks', subject: 'outdoor', default: 'outdoor.deck' },
   { slot: 'outdoor.patio', label: 'Patios', subject: 'outdoor', default: 'outdoor.patio' },
@@ -833,7 +890,20 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     openingArea: 'total opening area, sf',
     doorWidth: 'total door width, ft',
   },
-  opening: { w: 'width (rough opening when a product gives one), ft', h: 'height, ft', exterior: '1 in a container wall', casingSides: 'faces with casing', leaves: 'door leaves (0 for windows and sliding doors)' },
+  opening: {
+    w: 'width (rough opening when a product gives one), ft',
+    h: 'height, ft',
+    exterior: '1 in a container wall',
+    casingSides: 'faces with casing',
+    leaves: 'hinged door leaves (0 for windows, sliding, pocket, barn and bifold doors)',
+    pocket: '1 for a pocket door',
+    barn: '1 for a barn door',
+    bifoldPairs: 'pairs of bifold panels (0 when not bifold)',
+    leafW: 'door leaf width, ft (barn: the opening width plus 2 in past each jamb)',
+    leafArea: 'door leaf area, both faces, sf (barn: the leaf past the jambs and the head)',
+    painted: '1 when the door is painted on site',
+    stained: '1 when the door is stained on site',
+  },
   join: { Lr: 'shared external length, ft', La: 'removed length inside the first container, ft', Lb: 'removed length inside the second container, ft', Hc: 'lower interior height, ft' },
   outdoor: { A: 'plan area, sf', long: 'longer side, ft', short: 'shorter side, ft' },
   room: { A: 'net floor area, sf', P: 'perimeter, ft', doorWidth: 'total width of doors in the room’s walls, ft', tileFloor: '1 when a bathroom floor is tiled (no other floor chosen), else 0' },

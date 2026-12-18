@@ -146,7 +146,7 @@ export function Library() {
       <div className="section">
         <h2>Doors and windows</h2>
         <div className="palette list">
-          {(Object.keys(OPENING_DEFS) as OpeningType[]).map((t) => {
+          {(Object.keys(OPENING_DEFS) as OpeningType[]).sort((x, y) => (OPENING_DEFS[x].kind === OPENING_DEFS[y].kind ? 0 : OPENING_DEFS[x].kind === 'door' ? -1 : 1)).map((t) => {
             const d = OPENING_DEFS[t];
             return <PaletteItem key={t} id={`pal-${t}`} make={() => makeFreeOpening(t, { levelId: L, cx: 0, cy: 0 })} label={d.label} color={d.kind === 'door' ? '#f59e0b' : '#22d3ee'} sub={`${len(d.widthMm)} wide × ${len(d.heightMm)} high${d.sillMm ? `, sill ${len(d.sillMm)}` : ''}`} />;
           })}

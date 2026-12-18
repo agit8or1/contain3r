@@ -12,6 +12,7 @@ import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
 import { RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
+import { DOOR_FINISH_IDS, DOOR_STYLE_IDS } from './doors.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -116,6 +117,15 @@ const frozenEstimateSchema = z.object({
 const finishChoice = z.object({ id: z.enum(keys(FINISHES)), color: z.optional(z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/))) });
 const finishes = z.optional(z.partialRecord(z.enum(FINISH_SURFACES as unknown as [string, ...string[]]), finishChoice));
 
+const doorOptions = z.optional(
+  z.object({
+    style: z.optional(z.enum(DOOR_STYLE_IDS as [string, ...string[]])),
+    finish: z.optional(z.enum(DOOR_FINISH_IDS as [string, ...string[]])),
+    color: z.optional(z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/))),
+    hinge: z.optional(z.enum(['start', 'end'])),
+  }),
+);
+
 const SCHEMAS = {
   container: z.object({
     ...base,
@@ -144,6 +154,7 @@ const SCHEMAS = {
     widthMm: size,
     heightMm: size,
     sillMm: nonNeg,
+    door: doorOptions,
   }),
   freeOpening: z.object({
     ...base,
@@ -156,6 +167,7 @@ const SCHEMAS = {
     widthMm: size,
     heightMm: size,
     sillMm: nonNeg,
+    door: doorOptions,
   }),
   wall: z.object({
     ...base,
@@ -320,6 +332,12 @@ export function validateDesign(input: unknown): ValidateResult {
       warn(`${path}.finishes`, 'removed: unknown finish, surface or colour (default finishes are drawn)');
       input = { ...input };
       delete input.finishes;
+    }
+    // likewise bad door options lose the options (the type's defaults apply), never the door
+    if ('door' in input && (input.kind !== 'opening' || !doorOptions.safeParse(input.door).success || OPENING_DEFS[input.type as keyof typeof OPENING_DEFS]?.kind !== 'door')) {
+      warn(`${path}.door`, 'removed: door options that are unknown or not on a door (the type’s defaults are used)');
+      input = { ...input };
+      delete input.door;
     }
     const parsed = schema.safeParse(input);
     if (!parsed.success) {

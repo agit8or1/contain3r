@@ -459,3 +459,36 @@ on top of the container's flooring.
 - Not yet: the 3D view draws the container's floor finish, not a room's own floor; transitions
   at a boundary between two floor types without a door are not counted.
 - Hand-checked: `packages/engine/test/takeoff-v2.floors.test.ts` (F01–F12).
+
+## 12. Door types and options: hardware and finishing by type (2026-12-18)
+
+Owner request 2026-12-18 ("door colors, types, etc"). A door opening now carries options
+(`OpeningEntity.door`, `packages/model/src/v4/doors.ts`): style (flush, two-panel, shaker,
+six-panel, louvered, plank, half glass, full glass), finish (painted on site, stained and
+clear-coated on site, factory finished), colour, and hinge side (or, for pocket, barn and bifold
+doors, the side it opens towards). Unset fields use the type's defaults, and the takeoff says when
+a finish is a default. Four door types were added to the v4 editor: French pair, pocket, barn and
+bifold. Options are selections, not products: no price or performance is implied.
+
+- **Opening facts** (subject `opening`): `leaves` (hinged leaves: 1 single, 2 double or French,
+  0 otherwise), `pocket`, `barn`, `bifoldPairs` (2 panels up to 920 mm wide, else 4), `leafW`
+  (barn: the opening width + 2 in past each jamb), `leafArea` (both faces: width × height; barn:
+  (width + 2 × 2 in) × (height + 2 in)), `painted`, `stained`.
+- **Door hardware** (`opening.door.hardware`, slot `opening.hardware`), added lines:
+  `hardware.pocket-frame` and `hardware.pocket-pull` (1 each, pocket), `hardware.barn-track`
+  (lf = 2 × leafW, so the leaf slides clear), `hardware.barn-hangers`, `hardware.barn-pull`
+  (1 each, barn), `hardware.bifold-track` and `hardware.bifold-knob` (per pair), and on exterior
+  doors (`weatherstrip` parameter, on by default) `hardware.weatherstrip` (lf = w + 2h) and
+  `hardware.threshold` (lf = w, not rounded). Both state that units supplied with their own
+  weatherstripping and sill do not need them. Hinges, lockset, flush bolts and stops are as before
+  and follow the hinged leaves.
+- **Door finishing on site** (`opening.door.finish`, new slot `opening.door-finish`): painted:
+  `paint.primer-door` = leafArea × primer coats (1) and `paint.door` = leafArea × paint coats (2);
+  stained: `stain.wood` = leafArea × 1 and `finish.clear-coat` = leafArea × 2. Factory finished:
+  none. Glass is not deducted (on the side of buying enough).
+- Hinge side and colour change no quantity (D10).
+- Every new item is mapped to a catalog category (`doors/hardware`, `doors/weatherstripping`,
+  `doors/frames`, `finishes/paint`), so it gets matched and priced like any other line.
+- Not yet: door UNITS (`opening.<type>`) are still chosen one opening at a time in the Inspector
+  rather than matched by type and size.
+- Hand-checked: `packages/engine/test/takeoff-v2.doors.test.ts` (D01–D10).

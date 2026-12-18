@@ -19,6 +19,7 @@ import {
   formatFtIn,
   formatLength,
   furnitureDims,
+  resolveDoor,
   type ContainerEntity,
   type Design,
   type Entity,
@@ -42,6 +43,7 @@ import {
   type SpatialIndex,
 } from '@contain3r/geometry';
 import type { PlanTheme } from './theme.js';
+import { doorSymbol } from './doorsymbol.js';
 import { toScreen, visibleWorld, type View } from './view.js';
 
 export interface RenderState {
@@ -625,7 +627,18 @@ export class PlanRenderer {
       // into the container; on an interior wall, towards the face the user chose
       const n = openingHost(s.doc, o)?.kind === 'wall' ? p.normal : { x: -p.normal.x, y: -p.normal.y };
       ctx.beginPath();
-      if (o.type === 'slidingDoor') {
+      const door = resolveDoor(o);
+      const sym = door && openingHost(s.doc, o) ? doorSymbol(door.operation, p.a, p.b, n, door.hinge, openingHost(s.doc, o)?.kind === 'wall' ? 60 : 150) : null;
+      if (sym) {
+        // pocket, barn and bifold doors: the leaf solid, the pocket or track dashed
+        for (const line of sym.solid) line.forEach((q, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, toScreen(this.view, q.x, q.y).x, toScreen(this.view, q.x, q.y).y));
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = sel ? this.theme.selection : this.theme.door;
+        ctx.stroke();
+        ctx.beginPath();
+        for (const line of sym.dashed) line.forEach((q, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, toScreen(this.view, q.x, q.y).x, toScreen(this.view, q.x, q.y).y));
+        ctx.setLineDash([3, 3]);
+      } else if (o.type === 'slidingDoor') {
         // two overlapping panels just inside the wall
         const off = Math.max(3, band * 0.6);
         const mx = (a.x + b.x) / 2;
@@ -639,7 +652,7 @@ export class PlanRenderer {
         ctx.setLineDash([]);
       } else {
         // swing arc(s), inward; double doors swing from both jambs
-        const leaves: [Pt, Pt][] = o.type === 'doubleDoor' ? [[a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }], [b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]] : [[a, b]];
+        const leaves: [Pt, Pt][] = door?.operation === 'double-swing' ? [[a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }], [b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]] : door?.hinge === 'end' ? [[b, a]] : [[a, b]];
         for (const [h, t] of leaves) {
           const w = Math.hypot(t.x - h.x, t.y - h.y);
           ctx.moveTo(h.x, h.y);

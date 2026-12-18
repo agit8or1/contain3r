@@ -92,6 +92,12 @@ Keep this current at each milestone. Read it first in a new session.
    above 50 containers).
    Do not merge into `main` without the owner; deploy to the dev server only after validation.
 
+0a. Owner requests 2026-12-18 (before item 1): floors (done, §11), door types and options
+   (done: French, pocket, barn, bifold; style, finish, colour, hinge side; hardware and
+   finishing by type, MATERIAL-ESTIMATING.md §12). Courtyard samples done (6, 8, 10 and 16 containers,
+   up to about 5,100 sf). Next: door-unit matching by type and size (door units are still chosen
+   one opening at a time), then item 1.
+
 1. Data sources, continued (on the renderer branch, owner's choice 2026-12-17): sheet sizes
    for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); floors by floor finish and room floors done (§11); next:
    cutting diagrams, linear stock); delivered-cost comparison with the frozen estimate;

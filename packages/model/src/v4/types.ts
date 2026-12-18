@@ -16,6 +16,7 @@
  */
 import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
+import type { DoorOptions } from './doors.js';
 import type { SpecId } from './specs.js';
 import type { FinishChoice, Finishes, SiteSettings } from './finishes.js';
 import type { TakeoffSettings } from './takeoff.js';
@@ -68,6 +69,8 @@ export interface HostedOpening extends EntityBase {
   widthMm: number;
   heightMm: number;
   sillMm: number;
+  /** Door style, finish, colour and hinge side (doors only; unset fields use the type's defaults). */
+  door?: DoorOptions;
 }
 /** An opening not attached to a container wall (legacy "free" openings). */
 export interface FreeOpening extends EntityBase {
@@ -80,6 +83,7 @@ export interface FreeOpening extends EntityBase {
   widthMm: number;
   heightMm: number;
   sillMm: number;
+  door?: DoorOptions;
 }
 export type OpeningEntity = HostedOpening | FreeOpening;
 

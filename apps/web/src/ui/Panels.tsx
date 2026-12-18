@@ -334,6 +334,7 @@ function ScheduleSection() {
               <td>{r.mark}</td>
               <td>
                 {r.typeLabel}
+                {r.doorSpec && <div className="fine">{r.doorSpec}</div>}
                 <div className="fine">
                   {formatLength(r.widthMm, units)} × {formatLength(r.heightMm, units)} · {r.levelName}
                 </div>

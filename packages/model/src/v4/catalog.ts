@@ -6,7 +6,15 @@
 import { FURN, OPENINGS, OUTDOOR, WALLS } from '../legacy/catalog.js';
 import { ftToMm } from './units.js';
 
-export type OpeningType = keyof typeof OPENINGS;
+/** Door types offered by the v4 editor only (the classic studio does not know them). */
+const DOOR_H_FT = 80 / 12;
+const V4_OPENINGS = {
+  frenchDoor: { label: 'French Door (pair)', widthFt: 5, heightFt: DOOR_H_FT, sillFt: 0, color: '#f59e0b', kind: 'door' },
+  pocketDoor: { label: 'Pocket Door', widthFt: 2.5, heightFt: DOOR_H_FT, sillFt: 0, color: '#f59e0b', kind: 'door' },
+  barnDoor: { label: 'Barn Door', widthFt: 3, heightFt: DOOR_H_FT, sillFt: 0, color: '#f59e0b', kind: 'door' },
+  bifoldDoor: { label: 'Bifold Door', widthFt: 4, heightFt: DOOR_H_FT, sillFt: 0, color: '#f59e0b', kind: 'door' },
+} as const;
+export type OpeningType = keyof typeof OPENINGS | keyof typeof V4_OPENINGS;
 export type WallType = keyof typeof WALLS;
 export type FurnitureType = keyof typeof FURN;
 /** Floor areas outside containers, available in the v4 editor only (the classic studio does not know them). */
@@ -74,7 +82,7 @@ const map = <K extends string, A, B>(o: Record<K, A>, f: (a: A) => B): Record<K,
 /** Round to 0.1 mm so derived sizes are stable in files and tests. */
 const r = (ft: number) => Math.round(ftToMm(ft) * 10) / 10;
 
-export const OPENING_DEFS: Record<OpeningType, OpeningDef> = map(OPENINGS, (o) => ({
+export const OPENING_DEFS: Record<OpeningType, OpeningDef> = map({ ...OPENINGS, ...V4_OPENINGS } as Record<OpeningType, (typeof OPENINGS)[keyof typeof OPENINGS] | (typeof V4_OPENINGS)[keyof typeof V4_OPENINGS]>, (o) => ({
   label: o.label,
   kind: o.kind,
   widthMm: r(o.widthFt),

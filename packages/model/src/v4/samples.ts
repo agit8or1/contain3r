@@ -66,7 +66,7 @@ export function furnitureFront(type: FurnitureType, rot: Rotation): { x: number;
 export class SampleBuilder {
   readonly d: Design;
   private n = 0;
-  private readonly boxes = new Map<string, { level: string; spec: SpecId; cx: number; cy: number }>();
+  private readonly boxes = new Map<string, { level: string; spec: SpecId; cx: number; cy: number; rot: 0 | 90 }>();
 
   constructor(name: string, levelNames: readonly string[] = ['Ground'], now = new Date()) {
     this.d = emptyDesign(name, now);
@@ -85,8 +85,8 @@ export class SampleBuilder {
     return `${p}-${++this.n}`;
   }
 
-  box(id: string, level: number, spec: SpecId, cx: number, cy: number, label?: string): string {
-    this.boxes.set(id, { level: this.lvl(level), spec, cx, cy });
+  box(id: string, level: number, spec: SpecId, cx: number, cy: number, label?: string, rot: 0 | 90 = 0): string {
+    this.boxes.set(id, { level: this.lvl(level), spec, cx, cy, rot });
     return this.add({
       id,
       levelId: this.lvl(level),
@@ -94,9 +94,13 @@ export class SampleBuilder {
       spec,
       cx,
       cy,
-      rot: 0,
+      rot,
       ...(label ? { label } : {}),
     });
+  }
+  /** A container turned 90° (length along y). Openings still name WORLD faces (see `opening`). */
+  boxNS(id: string, level: number, spec: SpecId, cx: number, cy: number, label?: string): string {
+    return this.box(id, level, spec, cx, cy, label, 90);
   }
   join(a: string, b: string): string {
     return this.add({
@@ -114,26 +118,29 @@ export class SampleBuilder {
   ext(box: string): Rect {
     const b = this.boxes.get(box)!;
     const s = CONTAINER_SPECS[b.spec].external;
-    return {
-      minX: b.cx - s.lengthMm / 2,
-      maxX: b.cx + s.lengthMm / 2,
-      minY: b.cy - s.widthMm / 2,
-      maxY: b.cy + s.widthMm / 2,
-    };
+    const [hx, hy] = b.rot === 90 ? [s.widthMm / 2, s.lengthMm / 2] : [s.lengthMm / 2, s.widthMm / 2];
+    return { minX: b.cx - hx, maxX: b.cx + hx, minY: b.cy - hy, maxY: b.cy + hy };
   }
   /** The clear room inside the lining. */
   room(box: string): Rect {
     const b = this.boxes.get(box)!;
     const s = CONTAINER_SPECS[b.spec].interior;
-    const hx = s.lengthMm / 2 - LINING_MM;
-    const hy = s.widthMm / 2 - LINING_MM;
+    const hl = s.lengthMm / 2 - LINING_MM;
+    const hw = s.widthMm / 2 - LINING_MM;
+    const [hx, hy] = b.rot === 90 ? [hw, hl] : [hl, hw];
     return { minX: b.cx - hx, maxX: b.cx + hx, minY: b.cy - hy, maxY: b.cy + hy };
   }
 
-  /** An opening on a container side, centred at the world coordinate `at` along that side. */
+  /**
+   * An opening on a container's WORLD face `side` (N = min y, E = max x, S = max y, W = min x),
+   * centred at the world coordinate `at` along that face. On a box turned 90° the face is stored
+   * as the container's own side (its N side faces east, E south, S west, W north); the offset
+   * runs the same way along the face either way.
+   */
   opening(box: string, side: Side, at: number, type: OpeningType = 'door', widthMm?: number): string {
     const r = this.ext(box);
     const offsetMm = side === 'N' ? at - r.minX : side === 'E' ? at - r.minY : side === 'S' ? r.maxX - at : r.maxY - at;
+    if (this.boxes.get(box)!.rot === 90) side = ({ E: 'N', S: 'E', W: 'S', N: 'W' } as const)[side];
     const def = OPENING_DEFS[type];
     return this.add({
       id: this.next(def.kind),
@@ -287,11 +294,11 @@ export class SampleBuilder {
    * room on the `into` side. `close` adds a wall along that long side of the container (towards
    * a joined neighbour) from the cross wall to the container's end. Returns the room's length.
    */
-  private partition(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S', doorAt = 0.5): number {
+  private partition(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S', doorAt = 0.5, doorType: OpeningType = 'door'): number {
     const e = this.ext(box);
     const lv = this.levelOf(box);
     const w = this.wall(lv, wallX, e.minY, wallX, e.maxY);
-    this.wallDoor(w, (e.maxY - e.minY) * doorAt, into === 'E' ? 'N' : 'S');
+    this.wallDoor(w, (e.maxY - e.minY) * doorAt, into === 'E' ? 'N' : 'S', 864, doorType);
     if (close) {
       const y = close === 'N' ? e.minY : e.maxY;
       this.wall(lv, wallX, y, into === 'E' ? e.maxX : e.minX, y);
@@ -300,9 +307,9 @@ export class SampleBuilder {
     return into === 'E' ? r.maxX - wallX - 51 : wallX - 51 - r.minX;
   }
 
-  /** Bathroom at one end of a container: toilet, shower and (when it fits) a vanity. */
-  bathroom(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S') {
-    const len = this.partition(box, wallX, into, close);
+  /** Bathroom at one end of a container: toilet, shower and (when it fits) a vanity; `door` 'pocketDoor' frees the floor a swing would take. */
+  bathroom(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S', door: OpeningType = 'door') {
+    const len = this.partition(box, wallX, into, close, 0.5, door);
     const far = (n: number): At => (into === 'E' ? [n] : n);
     this.furn(box, 'toilet', 0, far(GAP), GAP);
     this.furn(box, 'shower', 0, far(GAP), [GAP]);
@@ -1317,6 +1324,246 @@ function terraceTower(): Design {
   return b.d;
 }
 
+// ---- courtyard homes (owner request 2026-12-18: 6, 8 and 10 containers round a courtyard, up to ~6,000 sf)
+
+/**
+ * Six 40′ high cubes round a 24 × 40 ft courtyard: a two-deep north wing (kitchen, dining and
+ * living), a two-deep south wing (bedrooms, bath, family room, laundry) and single east and west
+ * wings turned 90° (main bedroom; study and guest room). The wings open off the living room.
+ */
+function courtyardSixGround(b: SampleBuilder, front = true) {
+  const g = b.lvl(0);
+  b.box('n1', 0, '40hc', 0, -9753, 'Kitchen and living');
+  b.box('n2', 0, '40hc', 0, -7315, 'Dining and living');
+  b.boxNS('w', 0, '40hc', -4877, 0, 'Main bedroom wing');
+  b.boxNS('e', 0, '40hc', 4877, 0, 'Study and guest wing');
+  b.box('s2', 0, '40hc', 0, 7315, 'Family room and bedroom');
+  b.box('s1', 0, '40hc', 0, 9753, 'Bedroom, laundry and bath');
+  b.join('n1', 'n2');
+  b.join('n2', 'w');
+  b.join('n2', 'e');
+  b.join('s1', 's2');
+  b.outdoor(g, 'deck', { minX: -3658, maxX: 3658, minY: -6096, maxY: 6096 });
+  // north wing: front door, kitchen, sofa; dining in n2
+  if (front) b.opening('n1', 'N', 500, 'door');
+  b.opening('n1', 'N', -3800, 'window');
+  b.opening('n1', 'N', 4500, 'window');
+  b.opening('n1', 'E', -9753, 'window');
+  b.opening('n2', 'S', 0, 'slidingDoor');
+  b.kitchen('n1', GAP, 'N');
+  b.furn('n1', 'sofa', 0, 7452, GAP);
+  b.furn('n1', 'armchair', 0, 9886, GAP);
+  b.furn('n2', 'tvStand', 0, 7952, [GAP]);
+  b.dining('n2', 1500, 579);
+  // west wing: main bedroom at the south end, closet and dresser, a door to the courtyard
+  b.opening('w', 'W', -2000, 'window');
+  b.opening('w', 'W', 3500, 'window');
+  b.opening('w', 'E', -3000, 'frenchDoor');
+  b.furn('w', 'bedKing', 0, GAP + 140, [GAP]);
+  b.furn('w', 'closet', 0, GAP, [GAP + 2042 + 900]);
+  b.furn('w', 'dresser', 0, [GAP], [GAP + 2042 + 900]);
+  b.furn('w', 'armchair', 0, GAP, 2400);
+  // east wing: study at the north end, guest bed at the south end
+  b.opening('e', 'E', -1500, 'window');
+  b.opening('e', 'E', 3500, 'window');
+  b.opening('e', 'W', -3000, 'frenchDoor');
+  b.furn('e', 'desk', 0, [GAP], 2600);
+  b.furn('e', 'bookshelf', 90, GAP, 2700);
+  b.furn('e', 'bedQueen', 0, GAP, [GAP]);
+  b.furn('e', 'nightstand', 0, [GAP], [GAP]);
+  // south wing: two bedrooms at the west end, bath at the east end, family room and laundry between
+  b.opening('s2', 'N', 0, 'slidingDoor');
+  b.opening('s2', 'N', -4200, 'window');
+  b.opening('s1', 'S', -4200, 'window');
+  b.opening('s1', 'S', 0, 'window');
+  b.bedroom('s2', -2400, 'W', 'bedQueen', 'S');
+  b.bedroom('s1', -2400, 'W', 'bedTwin');
+  b.bathroom('s1', 3600, 'E', 'N');
+  b.furn('s2', 'sofa', 0, 7252, GAP);
+  b.furn('s1', 'washer', 0, 4100, [GAP]);
+  b.furn('s1', 'dryer', 0, 4811, [GAP]);
+  b.tag(['n1', 'n2'], 'living', 'Kitchen, dining and living');
+  b.tag(['w'], 'bedroom', 'Main bedroom');
+  b.tag(['e'], 'office', 'Study and guest room');
+  b.tag(['s1', 's2'], 'bedroom', 'South wing');
+}
+
+function courtyardSix(): Design {
+  const b = new SampleBuilder('Courtyard home (six 40′ high cubes)');
+  courtyardSixGround(b);
+  b.finishAll({ exterior: { id: 'stucco', color: '#efe6d8' }, floor: { id: 'tile-porcelain' }, roof: { id: 'membrane' } });
+  b.finish(['w', 'e'], { exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
+  b.ground('grass');
+  return b.d;
+}
+
+/** The six-box courtyard with four more upstairs over the north and south wings, each reached by an interior stair. */
+function courtyardTen(): Design {
+  const b = new SampleBuilder('Two-storey courtyard home (ten 40′ high cubes)', ['Ground', 'Upper']);
+  courtyardSixGround(b);
+  const g = b.lvl(0);
+  b.box('nu1', 1, '40hc', 0, -9753, 'Upper north: bedrooms');
+  b.box('nu2', 1, '40hc', 0, -7315, 'Upper north: lounge and bath');
+  b.box('su2', 1, '40hc', 0, 7315, 'Upper south: hall and bath');
+  b.box('su1', 1, '40hc', 0, 9753, 'Upper south: main suite');
+  b.join('nu1', 'nu2');
+  b.join('su1', 'su2');
+  // stairs: north up from the living room (n2, along its north side), south up from the family room (s2)
+  b.stair(g, true, { minX: -1300, maxX: 2358, minY: -8417, maxY: -7503 }, 'E');
+  b.stair(g, true, { minX: -1700, maxX: 1958, minY: 7127, maxY: 8041 }, 'W');
+  // upper north: two bedrooms in nu1 behind walls, a lounge and bath in nu2
+  b.opening('nu1', 'N', -3800, 'window');
+  b.opening('nu1', 'N', 3800, 'window');
+  b.opening('nu2', 'S', 0, 'window');
+  b.opening('nu2', 'S', -4000, 'window');
+  b.bedroom('nu1', -2400, 'W', 'bedQueen', 'S');
+  b.bedroom('nu1', 2400, 'E', 'bedQueen', 'S');
+  b.bathroom('nu2', -2400, 'W', 'N');
+  b.furn('nu2', 'sofa', 0, 9000, [GAP]);
+  // upper south: main suite (bed in su1, bath at the east end), study corner in su2
+  b.opening('su1', 'S', -3800, 'window');
+  b.opening('su1', 'S', 3800, 'window');
+  b.opening('su2', 'N', -4000, 'window');
+  b.opening('su2', 'N', 4000, 'window');
+  b.bedroom('su1', -2400, 'W', 'bedKing', 'N');
+  b.bathroom('su1', 3600, 'E', 'N');
+  b.furn('su2', 'desk', 0, 9200, GAP);
+  b.tag(['nu1', 'nu2'], 'bedroom', 'Upper north');
+  b.tag(['su1', 'su2'], 'bedroom', 'Upper south');
+  b.finishAll({ exterior: { id: 'fibre-cement', color: '#d9d3c7' }, floor: { id: 'vinyl-plank' }, roof: { id: 'membrane' } });
+  b.finish(['w', 'e'], { exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
+  b.finish(['nu1', 'su1'], { floor: { id: 'carpet' } });
+  b.ground('grass');
+  return b.d;
+}
+
+/**
+ * Eight 40′ high cubes as a pinwheel square round a 24 × 24 ft courtyard: four arms, each two
+ * boxes deep, every arm's inner box joined to the next. North: kitchen and dining; east (turned):
+ * great room; south: main suite; west (turned): two bedrooms and a bath.
+ */
+function pinwheelGround(b: SampleBuilder, level: number, upper = false) {
+  const L = b.lvl(level);
+  const k = (id: string) => (upper ? `${id}u` : id);
+  b.box(k('na'), level, '40hc', -2438, -7315, upper ? 'Upper north' : 'Kitchen');
+  b.box(k('nb'), level, '40hc', -2438, -4877, upper ? 'Upper north, inner' : 'Dining');
+  b.boxNS(k('ea'), level, '40hc', 7315, -2438, upper ? 'Upper east' : 'Great room');
+  b.boxNS(k('eb'), level, '40hc', 4877, -2438, upper ? 'Upper east, inner' : 'Great room, courtyard side');
+  b.box(k('sa'), level, '40hc', 2438, 7315, upper ? 'Upper south' : 'Main suite');
+  b.box(k('sb'), level, '40hc', 2438, 4877, upper ? 'Upper south, inner' : 'Main suite, courtyard side');
+  b.boxNS(k('wa'), level, '40hc', -7315, 2438, upper ? 'Upper west' : 'Bedrooms');
+  b.boxNS(k('wb'), level, '40hc', -4877, 2438, upper ? 'Upper west, inner' : 'Hall and bath');
+  for (const [a, c] of [
+    ['na', 'nb'],
+    ['ea', 'eb'],
+    ['sa', 'sb'],
+    ['wa', 'wb'],
+    ['nb', 'eb'],
+    ['eb', 'sb'],
+    ['sb', 'wb'],
+    ['wb', 'nb'],
+  ] as const)
+    b.join(k(a), k(c));
+  void L;
+}
+
+function pinwheelFurnishGround(b: SampleBuilder, front = true) {
+  const g = b.lvl(0);
+  b.outdoor(g, 'patio', { minX: -3658, maxX: 3658, minY: -3658, maxY: 3658 });
+  // north: front door, kitchen along the north wall, dining in nb
+  if (front) b.opening('na', 'N', 1500, 'door');
+  b.opening('na', 'N', -4500, 'window');
+  b.opening('nb', 'S', 0, 'slidingDoor');
+  b.kitchen('na', GAP, 'N');
+  b.dining('nb', 3200, 579);
+  // east (turned): great room
+  b.opening('ea', 'E', -5500, 'window');
+  b.opening('ea', 'E', 0, 'picWindow');
+  b.opening('ea', 'N', 7315, 'window');
+  b.opening('eb', 'W', 0, 'slidingDoor');
+  b.furn('ea', 'sofa', 90, [GAP], 1500);
+  b.furn('ea', 'armchair', 0, [GAP], 4100);
+  b.furn('eb', 'tvStand', 90, GAP, 300);
+  // south: main suite, bed in sa, bath at the east end
+  b.opening('sa', 'S', 0, 'window');
+  b.opening('sa', 'S', 6500, 'window');
+  b.opening('sa', 'E', 7315, 'window');
+  b.opening('sb', 'N', 0, 'slidingDoor');
+  b.bedroom('sa', 2400, 'W', 'bedKing', 'N');
+  b.bathroom('sb', 6300, 'E', 'S', 'pocketDoor');
+  b.furn('sa', 'dresser', 0, 6900, [GAP]);
+  // west (turned): two bedrooms in wa behind a wall, the hall and laundry in wb
+  b.opening('wa', 'W', 0, 'window');
+  b.opening('wa', 'W', 6000, 'window');
+  b.opening('wa', 'S', -7315, 'window');
+  b.opening('wb', 'E', 0, 'slidingDoor');
+  const ww = b.wall(g, -8534, 2438, -6096, 2438);
+  b.wallDoor(ww, 1219, 'N', 864, 'pocketDoor');
+  // the wall between the bedrooms and the hall: two doors
+  const wh = b.wall(g, -6096, -3658, -6096, 8534);
+  b.wallDoor(wh, 2600, 'S');
+  b.wallDoor(wh, 9000, 'S');
+  b.furn('wa', 'bedQueen', 0, 350, GAP);
+  b.furn('wa', 'bedQueen', 0, 350, [GAP]);
+  b.furn('wb', 'washer', 0, [GAP], [GAP]);
+  b.furn('wb', 'dryer', 0, [GAP], [GAP + 762 + GAP]);
+  b.tag(['na', 'nb'], 'living', 'Kitchen and dining');
+  b.tag(['ea', 'eb'], 'living', 'Great room');
+  b.tag(['sa', 'sb'], 'bedroom', 'Main suite');
+  b.tag(['wa', 'wb'], 'bedroom', 'Bedrooms');
+}
+
+function pinwheelEight(): Design {
+  const b = new SampleBuilder('Pinwheel courtyard home (eight 40′ high cubes)');
+  pinwheelGround(b, 0);
+  pinwheelFurnishGround(b);
+  b.finishAll({ exterior: { id: 'painted-steel', color: '#3c4a3e' }, floor: { id: 'hardwood' }, roof: { id: 'standing-seam', color: '#2b2f33' } });
+  b.ground('grass');
+  return b.d;
+}
+
+/** The pinwheel on two storeys: sixteen 40′ high cubes (about 5,100 sf), two interior stairs. */
+function pinwheelSixteen(): Design {
+  const b = new SampleBuilder('Two-storey pinwheel courtyard home (sixteen 40′ high cubes)', ['Ground', 'Upper']);
+  pinwheelGround(b, 0);
+  pinwheelFurnishGround(b);
+  pinwheelGround(b, 1, true);
+  const g = b.lvl(0);
+  const u = b.lvl(1);
+  // stairs: in the dining room (nb) rising west, and in the great room (eb) rising south
+  b.stair(g, true, { minX: -1500, maxX: 2158, minY: -5935, maxY: -5021 }, 'W');
+  b.stair(g, true, { minX: 3801, maxX: 4715, minY: -6500, maxY: -2842 }, 'S');
+  // upper north: family room and two bedrooms
+  b.opening('nau', 'N', -4500, 'window');
+  b.opening('nau', 'N', 1500, 'window');
+  b.opening('nbu', 'S', 0, 'window');
+  b.furn('nau', 'sofa', 0, 6000, GAP);
+  b.furn('nau', 'armchair', 0, 8400, GAP);
+  // upper east: two bedrooms side by side across the arm
+  b.opening('eau', 'E', -5500, 'window');
+  b.opening('eau', 'E', 1500, 'window');
+  b.opening('ebu', 'W', 0, 'window');
+  b.furn('eau', 'bedQueen', 0, 350, [GAP]);
+  b.furn('ebu', 'bedTwin', 0, 600, GAP);
+  // upper south: main bedroom and bath
+  b.opening('sau', 'S', 0, 'window');
+  b.opening('sau', 'S', 6000, 'window');
+  b.opening('sbu', 'N', 0, 'window');
+  b.bedroom('sau', 2400, 'W', 'bedKing', 'N');
+  b.bathroom('sbu', 6300, 'E', 'S', 'pocketDoor');
+  // upper west: study and a guest room
+  b.opening('wau', 'W', 0, 'window');
+  b.opening('wau', 'W', 6000, 'window');
+  b.opening('wbu', 'E', 0, 'window');
+  b.furn('wau', 'desk', 0, [GAP], 3000);
+  b.furn('wau', 'bedQueen', 0, 350, [GAP]);
+  void u;
+  b.tag(['nau', 'nbu', 'eau', 'ebu', 'sau', 'sbu', 'wau', 'wbu'], 'bedroom', 'Upper floor');
+  b.finishAll({ exterior: { id: 'painted-steel', color: '#e8e4dc' }, floor: { id: 'laminate' }, roof: { id: 'membrane' } });
+  b.ground('grass');
+  return b.d;
+}
+
 export interface SampleDesign {
   id: string;
   name: string;
@@ -1507,6 +1754,34 @@ export const SAMPLE_DESIGNS: readonly SampleDesign[] = [
     description:
       'Five 40′ high cubes on three floors: office, laundry and guest suite; kitchen and living; main bedroom opening onto a terrace.',
     build: terraceTower,
+  },
+  {
+    id: 'courtyard-six',
+    name: 'Courtyard home (6 containers)',
+    description:
+      'Six 40′ high cubes (about 1,900 sf) round a 24 × 40 ft courtyard deck: kitchen, dining and living to the north, bedroom wings east and west, two bedrooms, family room and bath to the south.',
+    build: courtyardSix,
+  },
+  {
+    id: 'pinwheel-eight',
+    name: 'Pinwheel courtyard home (8 containers)',
+    description:
+      'Eight 40′ high cubes (about 2,600 sf) as a pinwheel square, each arm two boxes deep, round a 24 × 24 ft courtyard: kitchen and dining, great room, main suite, two bedrooms.',
+    build: pinwheelEight,
+  },
+  {
+    id: 'courtyard-ten',
+    name: 'Two-storey courtyard home (10 containers)',
+    description:
+      'The six-box courtyard home with four more upstairs over the north and south wings (about 3,200 sf), reached by two interior stairs: four more bedrooms, a lounge and two baths.',
+    build: courtyardTen,
+  },
+  {
+    id: 'pinwheel-sixteen',
+    name: 'Two-storey pinwheel courtyard home (16 containers)',
+    description:
+      'The pinwheel home on two storeys: sixteen 40′ high cubes, about 5,100 sf, with two interior stairs. Large spans and stacked joins need an engineer.',
+    build: pinwheelSixteen,
   },
 ];
 

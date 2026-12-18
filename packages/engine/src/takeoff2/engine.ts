@@ -20,6 +20,11 @@ import {
   CONTAINER_SPECS,
   FURNITURE_DEFS,
   OPENING_DEFS,
+  DOOR_FINISHES,
+  DOOR_OPERATION_LABELS,
+  bifoldPanelCount,
+  hingedLeaves,
+  resolveDoor,
   assemblySchema,
   containerDims,
   mmToFt,
@@ -127,7 +132,9 @@ const ft = (mm: number) => mmToFt(mm);
 const sf = (mm2: number) => sqMmToSqFt(mm2);
 const fv = (value: number, unit: string, from: string): FactValue => ({ value, unit, from });
 const CONF_RANK: Record<Confidence, number> = { measured: 0, 'engineer-specified': 1, derived: 2, allowance: 3, 'preliminary-engineering': 4 };
-const DOOR_LEAVES: Record<string, number> = { door: 1, doubleDoor: 2, slidingDoor: 0 };
+
+/** A barn door leaf runs 2 in (50.8 mm) past each jamb and the head (a drawing and takeoff value). */
+export const BARN_LEAF_OVERLAP_MM = 50.8;
 
 export function interiorSize(c: ContainerEntity): { L: number; W: number; H: number; status: string } {
   if (c.spec === 'custom') {
@@ -219,7 +226,7 @@ export function slotsForEntity(e: Design['entities'][string], doc: Design): stri
       const door = OPENING_DEFS[e.type].kind === 'door';
       const s = ['opening.unit'];
       if (h?.kind === 'container') s.push('opening.cut');
-      if (h?.kind === 'container' || h?.kind === 'wall') s.push(door ? 'opening.door' : 'opening.window', ...(door ? ['opening.hardware'] : []));
+      if (h?.kind === 'container' || h?.kind === 'wall') s.push(door ? 'opening.door' : 'opening.window', ...(door ? ['opening.hardware', 'opening.door-finish'] : []));
       return s;
     }
     default:
@@ -507,7 +514,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const slots = ['opening.unit'];
     if (hostKind === 'container') slots.push('opening.cut');
     if (hostKind !== 'none') slots.push(def.kind === 'door' ? 'opening.door' : 'opening.window');
-    if (hostKind !== 'none' && def.kind === 'door') slots.push('opening.hardware');
+    if (hostKind !== 'none' && def.kind === 'door') slots.push('opening.hardware', 'opening.door-finish');
     const { rs, deps } = use(o.id, slots);
     out.push({
       key: `opening:${o.id}`,
@@ -522,7 +529,14 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         const w = ro ? ro.widthMm : o.widthMm;
         const h = ro ? ro.heightMm : o.heightMm;
         const from = ro ? `rough opening of ${sel!.product.manufacturer} ${sel!.product.model ?? sel!.product.name} (${ro.source})` : 'opening size in the design (no product with a rough opening selected)';
-        const leaves = DOOR_LEAVES[o.type] ?? 0;
+        const leaves = hingedLeaves(o.type);
+        const door = resolveDoor(o);
+        const op = door?.operation;
+        const pairs = op === 'bifold' ? bifoldPanelCount(o.widthMm) / 2 : 0;
+        // leaf area, both faces: the opening's width × height; a barn leaf runs past both jambs and the head
+        const overlapMm = op === 'barn' ? BARN_LEAF_OVERLAP_MM : 0;
+        const leafMm2 = door ? 2 * (w + 2 * overlapMm) * (h + overlapMm) : 0;
+        const fin = door ? `${DOOR_FINISHES[door.finish].label}${door.defaulted.includes('finish') ? ' (the type’s default: choose it in the door’s properties)' : ''}` : 'window';
         return {
           values: {
             w: fv(ft(w), 'ft', `width: ${from}`),
@@ -530,6 +544,13 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             exterior: fv(hostKind === 'container' ? 1 : 0, 'yes = 1', hostKind === 'container' ? 'in a container wall (exterior)' : 'in an interior wall'),
             casingSides: fv(hostKind === 'container' ? 1 : 2, 'ea', hostKind === 'container' ? 'inside face only' : 'both faces'),
             leaves: fv(leaves, 'ea', def.kind === 'door' ? `${def.label}: ${leaves} hinged leaf/leaves` : 'window'),
+            pocket: fv(op === 'pocket' ? 1 : 0, 'yes = 1', op ? DOOR_OPERATION_LABELS[op] : 'window'),
+            barn: fv(op === 'barn' ? 1 : 0, 'yes = 1', op ? DOOR_OPERATION_LABELS[op] : 'window'),
+            bifoldPairs: fv(pairs, 'ea', op === 'bifold' ? `${pairs * 2} panels: 2 up to 36 in wide, else 4 (opening ${ft(o.widthMm).toFixed(2)} ft)` : 'not a bifold door'),
+            leafW: fv(ft(door ? w + 2 * overlapMm : 0), 'ft', op === 'barn' ? 'opening width + 2 × 2 in past the jambs' : door ? 'opening width' : 'window'),
+            leafArea: fv(sf(leafMm2), 'sf', door ? (op === 'barn' ? `2 faces × (width + 2 × 2 in overlap) × (height + 2 in)` : '2 faces × width × height') : 'window'),
+            painted: fv(door?.finish === 'painted' ? 1 : 0, 'yes = 1', fin),
+            stained: fv(door?.finish === 'stained' ? 1 : 0, 'yes = 1', fin),
           },
           sources: [{ entityId: o.id }, ...(o.hostId ? [{ entityId: o.hostId, facet: 'host' }] : [])],
           names: { type: o.type, typeLabel: sel ? `${def.label}: ${sel.product.manufacturer} ${sel.product.model ?? sel.product.name}` : def.label },

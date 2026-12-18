@@ -20,7 +20,7 @@ import { containerVisualParts, openingVisualParts, type Shape, type VisualPart }
 import { ShapeLibrary } from './shapes.js';
 import { interiorLightSpots, type LightSpot } from './fixtures.js';
 import { disposeModel, furnitureModelParts, isModelShape, modelShape, siteModelParts, type FurnitureModel } from './models.js';
-import { DEFAULT_BUCKET_FINISH, createFinishMaterial, finishForBucket, finishInstanceColor, siteDefaultFinish, type MaterialOptions } from './materials.js';
+import { DEFAULT_BUCKET_FINISH, createFinishMaterial, doorLeafFinish, finishForBucket, finishInstanceColor, siteDefaultFinish, type MaterialOptions } from './materials.js';
 import { hasSiteModel } from './landscape.js';
 import { SITE_BUCKETS, siteFarParts } from './site.js';
 import type { FinishId, Finishes } from '@contain3r/model/v4';
@@ -744,7 +744,7 @@ export class DesignScene {
         this.own.set(id, arr);
         continue;
       }
-      const choice = finishForBucket(p.bucket, finishes, e.kind, siteDefaultFinish(e));
+      const choice = (p.bucket === 'door' && doorLeafFinish(e)) || finishForBucket(p.bucket, finishes, e.kind, siteDefaultFinish(e));
       const color = finishInstanceColor(choice, p.color);
       const bm = this.bucket(e.levelId, p.bucket, p.shape, choice.id);
       const index = bm.add(id, partMatrix(p, tmpMat), color, this.shownColor(id, color));

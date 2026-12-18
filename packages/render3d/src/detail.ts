@@ -20,7 +20,7 @@
 import { OPENING_DEFS, type ContainerEntity, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
 import { containerRect, rotateQ, type OpeningPlacement, type Rect } from '@contain3r/geometry';
 import { BOTTOM_RAIL_MM, CASTING, POST_MM, TOP_RAIL_MM, faceOfNormal, shellDims, type Face } from './shell.js';
-import { COLORS, GLASS_MM, LEAF_MM, framePart, openingLayout, planAngle, slidingPanelAt, swingLeafPart, turnPart, type Part, type PartsContext } from './parts.js';
+import { BARN_OVERLAP_MM, BARN_STANDOFF_MM, GLASS_MM, LEAF_MM, bifoldPanels, framePart, openingLayout, orientedPart, planAngle, slideShift, slidingPanelAt, swingLeafPart, turnPart, type Part, type PartsContext } from './parts.js';
 
 /** Built-in shapes, plus `model:<type>:<part>` for vendored furniture models (models.ts). */
 export type Shape = 'box' | 'corrugated' | 'corrugatedRoof' | 'post' | 'casting' | 'bar' | `model:${string}`;
@@ -351,6 +351,9 @@ export function containerVisualParts(c: ContainerEntity, parts: readonly Part[],
 
 /* ------------------------------------------------------------------ doors and windows */
 
+/** A colour scaled towards black by k (0 … 1), per channel. */
+export const darken = (c: number, k: number): number => (Math.round(((c >> 16) & 255) * k) << 16) | (Math.round(((c >> 8) & 255) * k) << 8) | Math.round((c & 255) * k);
+
 /** Opening trim and hardware sizes (drawing values). */
 export const OPENING_DETAIL = {
   /** sash member around glass, mullion and transom */
@@ -449,24 +452,118 @@ export function openingVisualParts(o: OpeningEntity, p: OpeningPlacement, host: 
     return out;
   }
 
-  // hinged doors: threshold, then per leaf panels, hinges and handles on both faces
+  // threshold, then the leaf faces (panels by style), handles or pulls, hinges and tracks
   add('trim', DETAIL_COLORS.threshold, a + J, b - J, n0, n1, y0, y0 + D.thresholdMm);
+  const style = L.door?.style ?? 'two-panel';
+  const leafColor = L.leafColor;
+  /** Panel mouldings, louvres or board grooves on both faces of a shut leaf spanning lo … hi. */
+  const leafFaces = (lo: number, hi: number, nc: number, bottom: number, top: number) => {
+    const h = top - bottom;
+    const groove = darken(leafColor, 0.7);
+    for (const sgn of [-1, 1] as const) {
+      const f0 = nc + (sgn * LEAF_MM) / 2;
+      const panel = (x0: number, x1: number, p0: number, p1: number) => add('door', leafColor, x0, x1, f0, f0 + sgn * 6, p0, p1);
+      const w = hi - lo;
+      switch (style) {
+        case 'two-panel':
+          panel(lo + 110, hi - 110, bottom + 150, bottom + h * 0.42);
+          panel(lo + 110, hi - 110, bottom + h * 0.5, top - 150);
+          break;
+        case 'shaker':
+          panel(lo + 120, hi - 120, bottom + 220, top - 160);
+          break;
+        case 'six-panel':
+          for (const [p0, p1] of [
+            [bottom + 150, bottom + h * 0.36],
+            [bottom + h * 0.42, bottom + h * 0.62],
+            [bottom + h * 0.7, top - 120],
+          ] as const) {
+            panel(lo + 100, lo + w / 2 - 40, p0, p1);
+            panel(lo + w / 2 + 40, hi - 100, p0, p1);
+          }
+          break;
+        case 'louvered':
+          for (let yy = bottom + 160; yy < top - 160; yy += 70) panel(lo + 90, hi - 90, yy, yy + 30);
+          break;
+        case 'plank':
+          for (let x = lo + 150; x < hi - 60; x += 150) add('door', groove, x - 4, x + 4, f0, f0 + sgn * 2, bottom + 20, top - 20);
+          // rails at top and bottom (a framed plank door)
+          panel(lo + 30, hi - 30, top - 180, top - 60);
+          panel(lo + 30, hi - 30, bottom + 60, bottom + 180);
+          break;
+        case 'half-glass':
+          panel(lo + 140, hi - 140, bottom + 150, bottom + h * 0.42);
+          break;
+        default:
+          break; // flush, full glass
+      }
+    }
+  };
+  const op = L.door?.operation ?? 'swing';
+  const hy = y0 + D.handleHeightMm;
+  if (op === 'pocket' || op === 'barn') {
+    // a sliding leaf: its faces and pulls move with it (slideShift), hung or pocketed
+    const dx = slideShift(L);
+    const barn = op === 'barn';
+    const nc = barn ? L.face + L.swing * (BARN_STANDOFF_MM + LEAF_MM / 2) : mid;
+    const lo = a + J - (barn ? BARN_OVERLAP_MM : 0) + dx;
+    const hi = b - J + (barn ? BARN_OVERLAP_MM : 0) + dx;
+    const top = barn ? y1 + BARN_OVERLAP_MM : leafTop;
+    leafFaces(lo, hi, nc, y0 + (barn ? 10 : 0), top);
+    // the pull is at the leaf's leading edge (away from the side it opens towards)
+    const lead = L.door?.hinge === 'end' ? lo : hi;
+    const inward = L.door?.hinge === 'end' ? 1 : -1;
+    for (const sgn of [-1, 1] as const) {
+      const f0 = nc + (sgn * LEAF_MM) / 2;
+      const px = lead + inward * (barn ? 90 : 50);
+      if (barn) {
+        // a bar pull stood off the face
+        add('trim', DETAIL_COLORS.hardware, px - 12, px + 12, f0 + sgn * 35, f0 + sgn * 55, hy - 220, hy + 220);
+        for (const e of [-200, 200]) add('trim', DETAIL_COLORS.hardware, px - 10, px + 10, f0, f0 + sgn * 55, hy + e - 10, hy + e + 10);
+      } else add('trim', DETAIL_COLORS.hardware, px - 18, px + 18, f0, f0 + sgn * 3, hy - 60, hy + 60); // flush pull
+    }
+    if (barn) {
+      // the track over the opening and the slide-off side, and two hangers on the leaf
+      const tn0 = nc - LEAF_MM / 2;
+      const tn1 = L.face + L.swing * 4;
+      const reach = b - a + BARN_OVERLAP_MM;
+      const t0 = L.door?.hinge === 'end' ? a - BARN_OVERLAP_MM : a - reach;
+      const t1 = L.door?.hinge === 'end' ? b + reach : b + BARN_OVERLAP_MM;
+      add('trim', DETAIL_COLORS.hardware, t0, t1, Math.min(tn0, tn1), Math.max(tn0, tn1), top + 40, top + 80);
+      for (const k of [0.15, 0.85]) {
+        const hx = lo + (hi - lo) * k;
+        add('trim', DETAIL_COLORS.hardware, hx - 20, hx + 20, nc - LEAF_MM / 2 - 4, nc + LEAF_MM / 2 + 4, top - 120, top + 90);
+      }
+    }
+    void GLASS_MM;
+    return out;
+  }
+  if (op === 'bifold') {
+    // a knob near the folding edge of each pair's second panel (it travels with the panel)
+    const ps = bifoldPanels(L);
+    for (let i = 1; i < ps.length; i += 2) {
+      const q = ps[i]!;
+      const ca = q.ca + q.d.a * (q.width / 2 - 60);
+      const cn = q.cn + q.d.n * (q.width / 2 - 60);
+      for (const sgn of [-1, 1] as const) {
+        const nx = -q.d.n * sgn;
+        const na = q.d.a * sgn;
+        out.push({ ...orientedPart(p, 'trim', DETAIL_COLORS.hardware, ca + nx * 30, cn + na * 30, q.d, 30, 30, hy - 15, hy + 15), shape: 'box', decor: true });
+      }
+    }
+    void GLASS_MM;
+    return out;
+  }
   for (const l of L.leaves) {
-    const hy = y0 + D.handleHeightMm;
     const h = (leafTop - y0) as number;
     // the leaf's own pieces are built shut, then turned with the leaf (swingLeafPart)
     const onLeaf = out.length;
     const lo = l.towards === 1 ? l.hingeA : l.hingeA - l.width;
     const hi = lo + l.width;
     const latch = l.towards === 1 ? hi : lo; // the free edge
+    leafFaces(lo, hi, mid, y0, leafTop);
     for (const sgn of [-1, 1] as const) {
       const f0 = mid + (sgn * LEAF_MM) / 2;
-      // two raised panels
-      for (const [p0, p1] of [
-        [y0 + 150, y0 + h * 0.42],
-        [y0 + h * 0.5, leafTop - 150],
-      ] as const)
-        add('door', COLORS.door, lo + 110, hi - 110, f0, f0 + sgn * 6, p0, p1);
       // lever handle: a rose and a lever pointing towards the hinge
       const ax = latch - l.towards * 75;
       add('trim', DETAIL_COLORS.hardware, ax - 28, ax + 28, f0, f0 + sgn * 10, hy - 28, hy + 28);

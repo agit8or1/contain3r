@@ -38,3 +38,22 @@ Points the check raised, kept as documented behaviour:
   small overcount on the side of buying enough.
 - Tack strip runs on the room's whole perimeter, including along interior walls.
 - Lines without waste still round up (thin-set and grout 149.32 → 150 sf).
+
+## Door types and options (D01–D10, 2026-12-18)
+
+`packages/engine/test/takeoff-v2.doors.test.ts` was worked by hand from millimetres, then
+recomputed by an independent worker from a written brief (door sizes, facts, parameters, line
+formulas, default finishes and seven scenarios) with no access to the code or the expected values.
+**Every recomputed value agrees** to 4 decimal places, and every rounded quantity is identical
+(e.g. barn track 2 × (3 + 4/12) = 6.6667 → 7 lf; barn leaf 45.5556 sf → stain 46, clear coat 92;
+French pair weatherstrip 18.3333 → 19 lf, threshold 5 lf unrounded).
+
+Points the check raised:
+- The barn overlap was stated twice: a fixed 50.8 mm in the leaf area and an editable parameter in
+  the track. **Fixed**: one value (2 in, `BARN_LEAF_OVERLAP_MM`) gives a `leafW` fact that both
+  the track and the leaf area use; the parameter is gone.
+- The single door's leaf area is 40.00000000000001 sf in floating point; the engine's rounding
+  tolerance gives 40, not 41 (D09 pins it).
+- Pocket, barn and bifold doors in a container wall also get weatherstrip and threshold
+  (documented: "not needed when the unit comes with its own").
+- Door stops and the lockset follow hinged leaves only (one lockset per opening), as intended.

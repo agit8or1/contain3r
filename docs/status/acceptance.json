@@ -482,7 +482,7 @@
             "packages/render3d/test/samples.test.ts",
             "tests/e2e/samples.spec.ts"
           ],
-          "note": "28 samples (9 two-storey, 2 three-storey; File → Sample designs, filter by storeys), each checked for valid data, furniture clear of walls, stairs, door leaves and other furniture, and every container and furniture item reachable on foot from the front door, and furniture facing away from the wall behind it. Open: lighting and finishes in the demonstration home (needs PBR materials, §10), the 22-step journey, screenshots and a recording"
+          "note": "32 samples (11 two-storey, 2 three-storey; courtyard homes of 6, 8, 10 and 16 containers up to about 5,100 sf, 2026-12-18; File → Sample designs, filter by storeys), each checked for valid data, furniture clear of walls, stairs, door leaves and other furniture, and every container and furniture item reachable on foot from the front door, and furniture facing away from the wall behind it. Open: lighting and finishes in the demonstration home (needs PBR materials, §10), the 22-step journey, screenshots and a recording"
         }
       ]
     },
@@ -556,9 +556,23 @@
           "source": "S2",
           "status": "partial",
           "evidence": [
-            "packages/editor-core/test/products.test.ts"
+            "packages/editor-core/test/products.test.ts",
+            "packages/editor-core/test/doors.test.ts"
           ],
-          "note": "Door and window schedule only"
+          "note": "Door and window schedule only; doors list their style, finish, colour and side (2026-12-18)"
+        },
+        {
+          "id": "arch-8",
+          "text": "Door types and options: hinged, double and French, sliding, pocket, barn and bifold doors; style, finish, colour and hinge side; hardware and finishing by type in the takeoff",
+          "source": "Owner request 2026-12-18 (\"door colors, types, etc\")",
+          "status": "partial",
+          "evidence": [
+            "packages/editor-core/test/doors.test.ts",
+            "packages/render3d/test/door-options.test.ts",
+            "packages/engine/test/takeoff-v2.doors.test.ts",
+            "tests/e2e/doors.spec.ts"
+          ],
+          "note": "Four new door types (French pair, pocket, barn, bifold; v4 editor only) and per-door options (8 styles, painted / stained / factory finish, colour, hinge or slide side) drawn in plan, drawing sheets and 3D (realistic: stained leaves timber, painted leaves the colour). Hardware by type (pocket frame kit, barn track 2 × leaf width, bifold sets per pair, exterior weatherstrip and threshold) and on-site leaf finishing (primer + paint or stain + clear coat) in the takeoff, each item matched to a catalog category (MATERIAL-ESTIMATING.md §12; D01–D10 independently checked). Not yet: matching door UNITS to priced products by type and size (doors are still chosen one opening at a time), glass deducted from the finished area."
         }
       ]
     },

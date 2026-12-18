@@ -14,6 +14,12 @@ import {
   parseLength,
   sideLengthMm,
   stairRisers,
+  DOOR_COLORS,
+  DOOR_FINISHES,
+  DOOR_OPERATION_LABELS,
+  DOOR_STYLES,
+  bifoldPanelCount,
+  resolveDoor,
   type ContainerEntity,
   type Design,
   type Entity,
@@ -552,6 +558,57 @@ function ProductSection({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; d
   );
 }
 
+/** Door options (2026-12-18): style, finish, colour, hinge or slide side. Unset fields show the type's default. */
+function DoorOptionsSection({ e }: { e: Extract<Entity, { kind: 'opening' }> }) {
+  const ed = useEditor();
+  const d = resolveDoor(e);
+  if (!d) return null;
+  const set = (patch: Record<string, string | null>, label: string) => ed.run(setProps(e.id, { door: patch }, label)).ok;
+  const dflt = (k: 'style' | 'finish' | 'color' | 'hinge') => (d.defaulted.includes(k) ? ' (default)' : '');
+  const sliding = d.operation === 'pocket' || d.operation === 'barn';
+  const handed = d.operation === 'swing' || sliding || (d.operation === 'bifold' && bifoldPanelCount(e.widthMm) === 2);
+  const preset = DOOR_COLORS.find(([c]) => c === d.color);
+  return (
+    <div className="section" id="door-options">
+      <h2>Door style and finish</h2>
+      <div className="kv">
+        <span>Opens</span>
+        <b>{DOOR_OPERATION_LABELS[d.operation]}</b>
+      </div>
+      <Select id="prop-door-style" label={`Style${dflt('style')}`} value={d.style} options={Object.entries(DOOR_STYLES).map(([k, v]) => [k, v.label] as [string, string])} onChange={(v) => set({ style: v }, 'Change door style')} />
+      <Select id="prop-door-finish" label={`Finish${dflt('finish')}`} value={d.finish} options={Object.entries(DOOR_FINISHES).map(([k, v]) => [k, v.label] as [string, string])} onChange={(v) => set({ finish: v }, 'Change door finish')} />
+      <div className="field">
+        <label htmlFor="prop-door-color">{`Colour${dflt('color')}`}</label>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <select id="prop-door-color" value={preset ? d.color : 'custom'} onChange={(ev) => ev.target.value !== 'custom' && set({ color: ev.target.value }, 'Change door colour')}>
+            {DOOR_COLORS.map(([c, l]) => (
+              <option key={c} value={c}>
+                {l}
+              </option>
+            ))}
+            {!preset && <option value="custom">Custom ({d.color})</option>}
+          </select>
+          <input type="color" id="prop-door-color-custom" aria-label="Door colour (custom)" value={d.color} onChange={(ev) => set({ color: ev.target.value }, 'Change door colour')} style={{ width: 36, padding: 0 }} />
+        </div>
+      </div>
+      {handed && (
+        <Select
+          id="prop-door-hinge"
+          label={`${sliding ? 'Slides towards' : d.operation === 'bifold' ? 'Folds towards' : 'Hinge side'}${dflt('hinge')}`}
+          value={d.hinge}
+          options={[
+            ['start', e.hostId !== null ? 'Start of the wall (left as drawn start → end)' : 'Start'],
+            ['end', e.hostId !== null ? 'End of the wall' : 'End'],
+          ]}
+          onChange={(v) => set({ hinge: v }, 'Change door handing')}
+        />
+      )}
+      {d.finish === 'stained' && <p className="fine">Stained leaves show timber grain in the realistic view; the colour shows in the standard view.</p>}
+      <p className="fine">A selection, not a product: hardware and on-site finishing are taken off from it (Takeoff → Openings).</p>
+    </div>
+  );
+}
+
 function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc: Design }) {
   const ed = useEditor();
   const u = doc.units;
@@ -782,6 +839,7 @@ export function PropertiesPanel() {
       {e.kind === 'container' && <ContainerProps c={e} doc={doc} />}
       {(e.kind === 'container' || e.kind === 'wall' || e.kind === 'outdoor') && <FinishFields e={e} />}
       {e.kind === 'opening' && <OpeningProps e={e} doc={doc} />}
+      {e.kind === 'opening' && <DoorOptionsSection e={e} />}
       {e.kind === 'opening' && <ProductSection e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}

@@ -4,7 +4,7 @@
  * leave a stale "fits". Nothing here edits the design.
  */
 import { checkFit, type FitResult, type SpecClaim } from '@contain3r/catalog';
-import { OPENING_DEFS, type Design, type ProductRef, type ProductSelection } from '@contain3r/model/v4';
+import { DOOR_COLORS, DOOR_FINISHES, DOOR_STYLES, OPENING_DEFS, resolveDoor, type Design, type ProductRef, type ProductSelection } from '@contain3r/model/v4';
 
 export type SelectionStatus = { selection: ProductSelection; state: 'orphaned' } | { selection: ProductSelection; state: 'checked'; fit: FitResult };
 
@@ -38,6 +38,8 @@ export interface ScheduleRow {
   entityId: string;
   kind: 'door' | 'window';
   typeLabel: string;
+  /** doors: style · finish · colour (· hinge side), from the door options and type defaults */
+  doorSpec?: string;
   levelName: string;
   widthMm: number;
   heightMm: number;
@@ -47,6 +49,17 @@ export interface ScheduleRow {
   fitMessage: string | null;
   /** Prices are never carried in the design file: the schedule shows "No price" until P1. */
   price: null;
+}
+
+/** A door's options in words for schedules: "Shaker · Painted on site · #f5f5f0 · hinged at the end". */
+export function doorSpecOf(o: Extract<Design['entities'][string], { kind: 'opening' }>): string | null {
+  const d = resolveDoor(o);
+  if (!d) return null;
+  const colour = DOOR_COLORS.find(([c]) => c === d.color)?.[1] ?? d.color;
+  const parts = [DOOR_STYLES[d.style].label, DOOR_FINISHES[d.finish].label, colour];
+  if (d.operation === 'swing') parts.push(d.hinge === 'end' ? 'hinged at the end' : 'hinged at the start');
+  else if (d.operation === 'pocket' || d.operation === 'barn') parts.push(d.hinge === 'end' ? 'opens to the end' : 'opens to the start');
+  return parts.join(' · ');
 }
 
 /** Door and window schedule: every opening, with its selected product (or none) and fit. */
@@ -68,6 +81,7 @@ export function openingSchedule(d: Design): ScheduleRow[] {
       entityId: o.id,
       kind: def.kind,
       typeLabel: def.label,
+      ...(doorSpecOf(o) ? { doorSpec: doorSpecOf(o)! } : {}),
       levelName: levelName.get(o.levelId) ?? '',
       widthMm: o.widthMm,
       heightMm: o.heightMm,
