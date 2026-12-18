@@ -21,6 +21,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Added
+- **Sheet sizes for gypsum board** (data-sources directive §7): under the material takeoff, every
+  boarded wall and ceiling is laid out with each stock size (4 × 8 to 4 × 12 ft, or 1200 mm
+  metric sheets), comparing sheets, board bought, waste and butt joints, with the size that buys
+  least board marked and a layout per surface. Counts that reach the area lower bound are
+  labelled proven; the rest heuristic. Board only, no prices (MATERIAL-ESTIMATING.md §10).
 - **Material browser with swatches** (realistic-renderer directive §13): the swatch button beside
   each finish in the inspector opens the materials for that surface as picture tiles, grouped by
   category and searchable, showing the same texture and colour the 3D view draws.

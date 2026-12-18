@@ -3,12 +3,12 @@
  * behind it with formula, inputs, waste, rounding, confidence and source geometry. Quantities
  * only: prices come from the purchase step, never from here.
  */
-import { useState } from 'react';
-import type { ItemTotal, QuantityRecord, TakeoffV2 } from '@contain3r/engine';
+import { useMemo, useState } from 'react';
+import { GYPSUM_ITEM, SHEET_SIZES, boardSurfaces, planSheets, type ItemTotal, type QuantityRecord, type TakeoffV2 } from '@contain3r/engine';
 import { directorySearchUrl, suppliersForTrade } from '@contain3r/catalog';
 import { focusItem } from '../actions';
 import { download } from '../export';
-import { useEditor, usePlan, useUi } from './hooks';
+import { useEditor, usePlan, useStore, useUi } from './hooks';
 
 const CONF_LABEL: Record<QuantityRecord['confidence'], string> = {
   measured: 'measured',
@@ -206,6 +206,7 @@ export function MaterialTakeoffSection() {
           </tbody>
         </table>
       )}
+      <SheetSizeSection t={t} />
       {t.changed.length > 0 && t.designRevision > 1 && (
         <p className="fine" id="takeoff2-changed">
           Last edit changed {t.changed.length} record{t.changed.length === 1 ? '' : 's'} (highlighted).
@@ -222,6 +223,111 @@ export function MaterialTakeoffSection() {
           <b>{gaps.length} items cannot be quantified from the design yet</b> (for example {gaps[0]!.label.toLowerCase()}: {gaps[0]!.gap})
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Sheet sizes for the gypsum board (data-sources directive §7): every boarded surface laid out
+ * with each stock size; board bought, waste and butt joints; proven optimal where the layout
+ * reaches the area lower bound, heuristic otherwise. Board only, never prices.
+ */
+function SheetSizeSection({ t }: { t: TakeoffV2 }) {
+  const { doc } = useStore();
+  const [all, setAll] = useState(false);
+  const [detail, setDetail] = useState(false);
+  const metric = doc.units === 'metric';
+  const { plan, skipped } = useMemo(() => {
+    const { surfaces, skipped } = boardSurfaces(doc, t);
+    return { plan: planSheets(surfaces, all ? SHEET_SIZES : SHEET_SIZES.filter((z) => z.system === (metric ? 'metric' : 'imperial'))), skipped };
+  }, [doc, t, all, metric]);
+  if (!plan.surfaces.length) return null;
+  const area = (m2: number) => (metric ? `${m2.toFixed(1)} m²` : `${Math.round(m2 * 10.7639)} sf`);
+  const takeoffSf = t.items.find((i) => i.itemKey === GYPSUM_ITEM)?.withWaste ?? null;
+  const best = plan.results.find((r) => r.size.id === plan.recommended) ?? null;
+  const surf = new Map(plan.surfaces.map((x) => [x.id, x]));
+  return (
+    <div id="sheet-sizes" style={{ marginTop: 10 }}>
+      <h3>Sheet sizes (gypsum board)</h3>
+      <p className="fine">
+        {plan.surfaces.length} boarded surfaces laid out with each stock size. The takeoff counts board as an area{takeoffSf !== null ? ` (${fmtQty(takeoffSf, 'sf')} sf with waste)` : ''}; this shows which length to buy for these walls and ceilings.
+      </p>
+      <table className="qty" id="sheet-sizes-table">
+        <thead>
+          <tr>
+            <th>Size</th>
+            <th className="n">Sheets</th>
+            <th className="n">Board</th>
+            <th className="n">Waste</th>
+            <th className="n" title="Butt joints: where two sheet ends meet inside a run">
+              Joints
+            </th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {plan.results.map((r) => (
+            <tr key={r.size.id} data-size={r.size.id} className={r.size.id === plan.recommended ? 'sheet-best' : undefined}>
+              <td>
+                {r.size.label.replace(/ × /, '×')}
+                {r.size.id === plan.recommended && <span className="tag ok">least board</span>}
+              </td>
+              <td className="n">{r.sheets}</td>
+              <td className="n">{area(r.boardAreaM2)}</td>
+              <td className="n">{Math.round(r.waste * 100)}%</td>
+              <td className="n">{r.buttJoints}</td>
+              <td title={r.proven ? `Reaches the area lower bound (${r.lowerBound} sheets): no layout uses fewer` : `Heuristic: the area lower bound is ${r.lowerBound} sheets; a better layout may exist`}>{r.proven ? 'proven' : 'heuristic'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="fine">
+        <i>Proven</i>: the count equals the area lower bound, so no layout uses fewer sheets. <i>Heuristic</i>: a good layout, not shown to be the best (hover for the bound).
+      </p>
+      <div className="row">
+        <label className="fine">
+          <input type="checkbox" id="sheet-sizes-all" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show imperial and metric sizes
+        </label>
+        {best && (
+          <button className="linklike" id="sheet-sizes-detail" aria-expanded={detail} onClick={() => setDetail(!detail)}>
+            {detail ? '▾' : '▸'} Layout per surface ({best.size.label})
+          </button>
+        )}
+      </div>
+      {detail && best && (
+        <table className="qty" id="sheet-sizes-layout">
+          <thead>
+            <tr>
+              <th>Surface</th>
+              <th className="n">Size</th>
+              <th>Hung</th>
+              <th className="n">Sheets</th>
+            </tr>
+          </thead>
+          <tbody>
+            {best.layouts.map((l) => {
+              const x = surf.get(l.surfaceId)!;
+              const len = (mm: number) => (metric ? `${Math.round(mm)}` : `${(mm / 304.8).toFixed(2)}′`);
+              return (
+                <tr key={l.surfaceId}>
+                  <td title={x.from}>{x.label}</td>
+                  <td className="n">
+                    {len(x.runMm)} × {len(x.acrossMm)}
+                  </td>
+                  <td>{l.orientation === 'vertical' ? (x.kind === 'ceiling' ? 'across' : 'vertical') : x.kind === 'ceiling' ? 'lengthwise' : 'horizontal'}</td>
+                  <td className="n">{l.sheets}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {skipped.length > 0 && <p className="fine">Not laid out (sizes unknown): {skipped.join(', ')}.</p>}
+      <ul className="fine">
+        {plan.assumptions.map((a) => (
+          <li key={a}>{a}</li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1178,7 +1178,13 @@
           "id": "to-12",
           "text": "Cutting optimisation (sheet and linear stock) with diagrams; heuristic and proven-optimal results labelled",
           "source": "Master directive 2026-12-14 §14/§17",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/sheets.test.ts",
+            "tests/e2e/takeoff.spec.ts",
+            "docs/screenshots/sheet-sizes/"
+          ],
+          "note": "Gypsum board: sheet layout per surface for each stock size, proven optimal where the count reaches the area lower bound, heuristic otherwise (MATERIAL-ESTIMATING.md §10). Not yet: cutting diagrams, linear stock, other sheet goods."
         }
       ]
     },
@@ -1746,7 +1752,7 @@
             "packages/engine/test/takeoff-matching-map.test.ts",
             "tests/e2e/server.spec.ts"
           ],
-          "note": "Takeoff items map to catalog categories; candidates are compared on purchase quantity (coverage, content, minimums; waste already in the takeoff quantity) and price by the price-source priority; preferred suppliers first; only approved products are priced, replacements are recorded approvals in the design; delivered cost per supplier order (delivery terms, free-over, minimum order, pickup, settings tax rate; unknown parts keep the total open). Item requirements (specification ranges, certifications, weakest accepted data source) are stored in the design and checked with evidence; missing or weakly sourced data never meets them. Not yet: sheet-size optimisation, a delivered-cost basket optimiser across suppliers."
+          "note": "Takeoff items map to catalog categories; candidates are compared on purchase quantity (coverage, content, minimums; waste already in the takeoff quantity) and price by the price-source priority; preferred suppliers first; only approved products are priced, replacements are recorded approvals in the design; delivered cost per supplier order (delivery terms, free-over, minimum order, pickup, settings tax rate; unknown parts keep the total open). Item requirements (specification ranges, certifications, weakest accepted data source) are stored in the design and checked with evidence; missing or weakly sourced data never meets them. Sheet sizes for gypsum board: each boarded surface laid out with each stock size, least board recommended, proven or heuristic labelled (packages/engine/test/sheets.test.ts). Not yet: the chosen sheet size in the purchase step, a delivered-cost basket optimiser across suppliers."
         },
         {
           "id": "ds-8",

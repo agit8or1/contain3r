@@ -385,3 +385,29 @@ Code: `packages/engine/src/takeoff2/` (`expr.ts` formula language, `assemblies.t
   - ceilings and floors outside containers;
   - MEP (T2);
   - the purchase step (sheets, tubes and kits from product coverage) and estimates (P2).
+
+## 10. Sheet sizes for gypsum board (2026-12-17)
+
+The takeoff counts gypsum board as an area plus a flat waste allowance. Which stock length to buy
+depends on the surfaces: a high-cube container's 2,698 mm (8′10″) walls take a 9 ft sheet
+standing up with little waste, while 8 ft sheets need a second piece in every strip.
+`packages/engine/src/sheets.ts` lays sheets out on every boarded surface and compares the stock
+sizes (4 × 8, 4 × 9, 4 × 10, 4 × 12 ft; 1200 × 2400, 2700, 3000 mm). The result is shown under the
+takeoff table (*Sheet sizes (gypsum board)*, Quantities tab).
+
+- **Surfaces** (`boardSurfaces`): every subject whose takeoff has `drywall.gypsum-board`.
+  Containers: two side walls, two end walls and the ceiling at the interior size; the length of
+  removed walls (2 × (L + W) − the takeoff's `perimeterNet`) is taken off the side walls first.
+  Interior walls: length × height on each boarded face (`drywallSides`). Framed rooms: the
+  ceiling, long × short side. Subjects without sizes are listed as skipped, never guessed.
+- **Layout** (`layoutSurface`, heuristic): vertical or horizontal strips, whichever needs fewer
+  sheets, then fewer butt joints; long strips take whole sheets and one cut piece; cut pieces come
+  from offcuts of the same surface (≥ 12 in) before a new sheet; the last strip is ripped and the
+  rip is scrap; openings are boarded over and cut out.
+- **Result** per size: sheets, board bought, waste (1 − surface ÷ board), butt joints and the area
+  lower bound ⌈surface ÷ sheet⌉. A count equal to the bound is labelled *proven* (no layout uses
+  fewer); otherwise *heuristic*. The recommendation is the least board bought, then fewer butt
+  joints, then the shorter sheet. Board only: no prices.
+- Hand-checked cases: `packages/engine/test/sheets.test.ts` (a 20 ft standard interior: 19 sheets
+  of 4 × 8 against a bound of 18; 16 of 4 × 10, which buys more board). Not yet: cutting
+  diagrams, linear stock (studs, trim), and feeding the chosen size into the purchase step.

@@ -36,6 +36,34 @@ async function add(page: Page, palette: string) {
   await page.keyboard.press('Enter');
 }
 
+test('sheet sizes: gypsum board laid out per surface for each stock size; least board recommended; imperial and metric', async ({ page }) => {
+  await open(page);
+  await add(page, 'pal-20std');
+  await page.click('#rtab-qty');
+  const table = page.locator('#sheet-sizes-table');
+  // one 20 ft standard container (engine sheets.test): 4 × 8 → 19 sheets, 4 × 10 → 16 sheets; 4 × 8 buys least board
+  await expect(table.locator('tr[data-size]')).toHaveCount(4);
+  await expect(table.locator('tr[data-size="4x8"]')).toContainText('19');
+  await expect(table.locator('tr[data-size="4x8"]')).toContainText('least board');
+  await expect(table.locator('tr[data-size="4x10"] td').nth(1)).toHaveText('16');
+  await expect(table.locator('tr[data-size="4x8"]')).toContainText('heuristic');
+  // per-surface layout: two side walls, two end walls and the ceiling
+  await page.click('#sheet-sizes-detail');
+  await expect(page.locator('#sheet-sizes-layout tbody tr')).toHaveCount(5);
+  // both systems on request; a metric design shows metric sizes
+  await page.check('#sheet-sizes-all');
+  await expect(table.locator('tr[data-size]')).toHaveCount(7);
+  await page.uncheck('#sheet-sizes-all');
+  await page.evaluate(() => (window as any).__contain3r.editor.store.setSelection([]));
+  await page.click('#rtab-props');
+  await page.selectOption('#prop-units', 'metric');
+  await page.click('#rtab-qty');
+  await expect(table.locator('tr[data-size]')).toHaveCount(3);
+  await expect(table.locator('tr[data-size="1200x2400"]')).toBeVisible();
+  // no prices: board only
+  await expect(page.locator('#sheet-sizes')).not.toContainText('$');
+});
+
 test('material takeoff: totals with formula and sources, updates on change, engineering and gaps, CSV without prices', async ({ page }) => {
   await open(page);
   await add(page, 'pal-20std');

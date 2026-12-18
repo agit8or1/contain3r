@@ -92,8 +92,9 @@ Keep this current at each milestone. Read it first in a new session.
    above 50 containers).
    Do not merge into `main` without the owner; deploy to the dev server only after validation.
 
-1. Data sources, continued: layout-aware sheet-size optimisation (needs wall and ceiling
-   dimensions per surface, not just areas); delivered-cost comparison with the frozen estimate;
+1. Data sources, continued (on the renderer branch, owner's choice 2026-12-17): sheet sizes
+   for gypsum board done (MATERIAL-ESTIMATING.md §10; next: feed the chosen size into purchase,
+   cutting diagrams, linear stock); delivered-cost comparison with the frozen estimate;
    DOE CCMS CSV import, more ENERGY STAR datasets, barcode lookup; local supplier
    details (contacts, service area, discounts, accounts) and saved import mappings; personal
    (bring-your-own-key) integrations; per-user limits.

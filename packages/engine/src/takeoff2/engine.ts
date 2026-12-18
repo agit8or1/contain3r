@@ -129,7 +129,7 @@ const fv = (value: number, unit: string, from: string): FactValue => ({ value, u
 const CONF_RANK: Record<Confidence, number> = { measured: 0, 'engineer-specified': 1, derived: 2, allowance: 3, 'preliminary-engineering': 4 };
 const DOOR_LEAVES: Record<string, number> = { door: 1, doubleDoor: 2, slidingDoor: 0 };
 
-function interiorSize(c: ContainerEntity): { L: number; W: number; H: number; status: string } {
+export function interiorSize(c: ContainerEntity): { L: number; W: number; H: number; status: string } {
   if (c.spec === 'custom') {
     const d = containerDims(c);
     return { L: Math.max(0, d.lengthMm - 160), W: Math.max(0, d.widthMm - 86), H: Math.max(0, d.heightMm - 198), status: 'custom size less typical wall allowances (assumed)' };
