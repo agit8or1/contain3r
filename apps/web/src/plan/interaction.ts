@@ -80,6 +80,18 @@ export class PlanInteraction {
     });
     on(canvas, 'wheel', (e) => this.wheel(e), { passive: false });
     on(canvas, 'contextmenu', (e) => e.preventDefault());
+    // a lost and restored 2D context comes back blank: forget the drag layer and paint again;
+    // the browser may also drop canvas contents while the tab is hidden
+    const repaint = () => {
+      this.renderer.invalidate();
+      this.schedule();
+    };
+    on(canvas, 'contextrestored' as keyof HTMLElementEventMap, repaint);
+    on(canvas, 'contextlost' as keyof HTMLElementEventMap, repaint);
+    on(window, 'pageshow' as keyof HTMLElementEventMap, repaint);
+    const onVisible = () => document.visibilityState === 'visible' && repaint();
+    document.addEventListener('visibilitychange', onVisible);
+    this.disposers.push(() => document.removeEventListener('visibilitychange', onVisible));
     on(window, 'keydown', (e) => {
       if (e.key === ' ' && e.target === canvas) e.preventDefault();
       if (e.key === ' ') this.spaceDown = true;

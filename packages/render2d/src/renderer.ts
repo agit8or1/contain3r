@@ -84,6 +84,12 @@ export interface FrameStats {
   cached: boolean;
 }
 
+/** a canvas whose 2D context was lost reads as blank until it is restored */
+function lost(c: HTMLCanvasElement | OffscreenCanvas): boolean {
+  const ctx = c.getContext('2d') as (CanvasRenderingContext2D & { isContextLost?: () => boolean }) | null;
+  return !ctx || (typeof ctx.isContextLost === 'function' && ctx.isContextLost());
+}
+
 export class PlanRenderer {
   readonly ctx: CanvasRenderingContext2D;
   view: View = { scale: 0.05, panX: 0, panY: 0, width: 300, height: 150 };
@@ -91,6 +97,8 @@ export class PlanRenderer {
   theme: PlanTheme;
   stats: FrameStats = { drawn: 0, culled: 0, ms: 0, cached: false };
   private layer: { canvas: HTMLCanvasElement | OffscreenCanvas; key: string } | null = null;
+  /** the drag layer's bitmap, kept between drags (one allocation per canvas size, not per drag) */
+  private layerCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -108,6 +116,13 @@ export class PlanRenderer {
     this.canvas.height = Math.max(1, Math.round(height * dpr));
     this.view = { ...this.view, width, height };
     this.layer = null;
+    this.layerCanvas = null;
+  }
+
+  /** Forget the drag layer (its bitmap may have been lost with the GPU context). */
+  invalidate() {
+    this.layer = null;
+    this.layerCanvas = null;
   }
 
   render(s: RenderState): FrameStats {
@@ -116,18 +131,31 @@ export class PlanRenderer {
     const v = this.view;
     let cached = false;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // Drag layer: everything but the moving items, drawn once per drag. If the bitmap cannot be
+    // made or its context was lost (GPU memory pressure, a GPU reset: it then reads as blank,
+    // which blanked the whole plan for the rest of the drag), every frame is painted in full.
+    let layered = false;
     if (s.dragIds && s.dragIds.size) {
-      const key = this.layerKey(s);
-      if (!this.layer || this.layer.key !== key) this.layer = { canvas: this.paintStatic(s, s.dragIds), key };
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(this.layer.canvas as CanvasImageSource, 0, 0);
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      this.drawEntities(ctx, s, this.collectDragged(s));
-      cached = true;
-    } else {
-      this.layer = null;
-      this.paintAll(ctx, s, null);
-    }
+      try {
+        const key = this.layerKey(s);
+        if (!this.layer || this.layer.key !== key || lost(this.layer.canvas)) {
+          const c = this.paintStatic(s, s.dragIds);
+          this.layer = c ? { canvas: c, key } : null;
+        }
+        if (this.layer) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(this.layer.canvas as CanvasImageSource, 0, 0);
+          ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+          this.drawEntities(ctx, s, this.collectDragged(s));
+          layered = cached = true;
+        }
+      } catch (e) {
+        this.invalidate();
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        console.error('Plan drag layer failed, drawing in full:', e);
+      }
+    } else this.layer = null;
+    if (!layered) this.paintAll(ctx, s, null);
     this.drawOverlay(ctx, s);
     const ms = performance.now() - t0;
     this.stats = { ...this.stats, ms, cached };
@@ -149,11 +177,22 @@ export class PlanRenderer {
     else if (s.spaces) this.drawSpaceLabels(ctx, s);
   }
 
-  private paintStatic(s: RenderState, exclude: ReadonlySet<string>) {
+  /** The static part of a drag frame, or null when no bitmap can be had (then frames paint in full). */
+  private paintStatic(s: RenderState, exclude: ReadonlySet<string>): HTMLCanvasElement | OffscreenCanvas | null {
     const w = this.canvas.width;
     const h = this.canvas.height;
-    const c: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    let c = this.layerCanvas;
+    if (!c || c.width !== w || c.height !== h || lost(c)) {
+      c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+      this.layerCanvas = c;
+    }
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D | null;
+    if (!ctx || lost(c)) {
+      this.layerCanvas = null;
+      return null;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.paintAll(ctx, s, exclude);
     return c;

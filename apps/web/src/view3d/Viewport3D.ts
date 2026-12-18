@@ -243,6 +243,17 @@ export class Viewport3D {
     };
     this.modeCfg = modeConfig(this.renderSettings, this.quality);
     this.dark = dark;
+    // A lost WebGL context (GPU reset or memory pressure) leaves the canvas blank; three.js
+    // restores its state, but this view draws on demand, so draw again, and remake the
+    // prefiltered environment maps (render targets lose their contents with the context).
+    const restored = () => {
+      for (const t of this.envTargets.values()) t.dispose();
+      this.envTargets.clear();
+      if (this.envRequest) this.loadEnvironment(this.envRequest as 'day' | 'dusk');
+      this.requestRender();
+    };
+    canvas.addEventListener('webglcontextrestored', restored);
+    this.disposers.push(() => canvas.removeEventListener('webglcontextrestored', restored));
     this.hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.1);
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 1.6);
