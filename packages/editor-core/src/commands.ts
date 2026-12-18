@@ -50,6 +50,7 @@ import {
   normaliseYawDeg,
   type Tour,
   type Viewpoint,
+  type JoinRemoval,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
 import { CommandError, type Mutation } from './store.js';
@@ -315,11 +316,36 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
         } else if (k === 'status') {
           if (e.kind !== 'join' || (v !== 'preliminary-engineering' && v !== 'engineer-specified')) throw new CommandError('invalid status');
           e.status = v;
+        } else if (k === 'removal') {
+          if (e.kind !== 'join') throw new CommandError('removal applies to wall removals');
+          if (v === null || v === undefined) delete e.removal;
+          else e.removal = checkRemoval(v);
         } else throw new CommandError(`unknown property ${k}`);
       }
       reclampOpenings(d, id);
     },
   };
+}
+
+/**
+ * A partial wall removal (directive 2026-12-18 §2): offset and width along the shared wall, sill
+ * and head above the floor, all mm. Whether it lies on the shared wall is checked by the takeoff
+ * and the structure screen (a removal off the wall is reported, not silently moved).
+ */
+export function checkRemoval(v: unknown): JoinRemoval {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new CommandError('removal must be an object');
+  const r = v as Record<string, unknown>;
+  const n = (k: string) => {
+    const x = r[k];
+    if (typeof x !== 'number' || !Number.isFinite(x)) throw new CommandError(`removal ${k} must be a number`);
+    return x;
+  };
+  const out = { offsetMm: n('offsetMm'), widthMm: n('widthMm'), sillMm: n('sillMm'), headMm: n('headMm') };
+  if (out.offsetMm < 0 || out.offsetMm > 100_000) throw new CommandError('removal offset must be 0 to 100 m');
+  if (out.widthMm <= 0 || out.widthMm > 100_000) throw new CommandError('removal width must be more than 0');
+  if (out.sillMm < 0 || out.headMm > 10_000) throw new CommandError('removal sill and head must be 0 to 10 m');
+  if (out.headMm <= out.sillMm) throw new CommandError('removal head must be above the sill');
+  return out;
 }
 
 /**

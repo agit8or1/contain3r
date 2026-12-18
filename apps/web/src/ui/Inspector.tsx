@@ -23,9 +23,11 @@ import {
   type ContainerEntity,
   type Design,
   type Entity,
+  type JoinEntity,
+  type JoinRemoval,
   type Side,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, openingHost, supportCheck, wallLength } from '@contain3r/geometry';
+import { containerRect, entityRect, joinCut, openingHost, sharedFace, supportCheck, wallLength } from '@contain3r/geometry';
 import { clearProductSelection, expandGroups, finishSurfacesOf, moveEntities, moveToLevel, selectProduct, setFinish, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
 import { selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
@@ -383,15 +385,53 @@ function ContainerProps({ c, doc }: { c: ContainerEntity; doc: Design }) {
             {support.status === 'unsupported' && 'Some corners have nothing below them (cantilever). Needs structural engineering.'}
           </div>
         )}
-        {joins.map((j) => (
-          <div className="note warn" key={j.id} style={{ marginTop: 6 }}>
-            Combined with {containerLabel(doc.entities[j.kind === 'join' && j.a === c.id ? j.b : (j as { a: string }).a] as ContainerEntity)} (shared wall removed).{' '}
-            <span className="tag eng">preliminary-engineering</span>
-          </div>
-        ))}
+        {joins.map((j) => (j.kind === 'join' ? <JoinRemovalEditor key={j.id} j={j} c={c} doc={doc} /> : null))}
         {derived.errorIds.has(c.id) && <div className="note bad" style={{ marginTop: 6 }}>Overlaps another container.</div>}
       </div>
     </>
+  );
+}
+
+/**
+ * A wall removal between two combined containers (construction estimating directive 2026-12-18
+ * §2): the whole shared wall, or a partial opening through both walls with its offset along the
+ * shared wall, width, sill and head. One undoable edit each; the takeoff, 3D, plan, rooms and
+ * walkthrough follow. Always preliminary engineering.
+ */
+function JoinRemovalEditor({ j, c, doc }: { j: JoinEntity; c: ContainerEntity; doc: Design }) {
+  const ed = useEditor();
+  const u = doc.units;
+  const other = doc.entities[j.a === c.id ? j.b : j.a];
+  const a = doc.entities[j.a];
+  const b = doc.entities[j.b];
+  const cut = a?.kind === 'container' && b?.kind === 'container' ? joinCut(a, b, j) : null;
+  const faceLen = a?.kind === 'container' && b?.kind === 'container' ? (sharedFace(containerRect(a), containerRect(b))?.length ?? 0) : 0;
+  const H = Math.min(...[a, b].map((x) => (x?.kind === 'container' ? containerDims(x).heightMm - 300 : 2400)));
+  const set = (removal: JoinRemoval | null, label: string) => ed.run(setProps(j.id, { removal }, label)).ok;
+  const r = j.removal;
+  const patch = (p: Partial<JoinRemoval>) => set({ ...(r ?? { offsetMm: 0, widthMm: Math.min(faceLen, 3658), sillMm: 0, headMm: Math.min(H, 2438) }), ...p }, 'Edit wall removal');
+  return (
+    <div className={`note ${cut ? 'warn' : 'bad'}`} data-join={j.id} style={{ marginTop: 6 }}>
+      Combined with {other?.kind === 'container' ? containerLabel(other) : 'a container'}: {r ? 'part of the shared wall removed' : 'shared wall removed'}. <span className="tag eng">preliminary-engineering</span>
+      <div className="row" style={{ marginTop: 4 }} role="radiogroup" aria-label="Wall removal">
+        <label className="check">
+          <input type="radio" name={`rm-${j.id}`} data-role="removal-full" checked={!r} onChange={() => set(null, 'Remove the whole shared wall')} /> Whole shared wall
+        </label>
+        <label className="check">
+          <input type="radio" name={`rm-${j.id}`} data-role="removal-partial" checked={!!r} onChange={() => patch({})} /> Opening through both walls
+        </label>
+      </div>
+      {r && (
+        <div data-role="removal-fields">
+          <LengthInput id={`rm-offset-${j.id}`} label="From the start of the shared wall" mm={r.offsetMm} units={u} min={0} onCommit={(v) => patch({ offsetMm: v })} />
+          <LengthInput id={`rm-width-${j.id}`} label="Width" mm={r.widthMm} units={u} min={1} onCommit={(v) => patch({ widthMm: v })} />
+          <LengthInput id={`rm-sill-${j.id}`} label="Bottom above the floor" mm={r.sillMm} units={u} min={0} onCommit={(v) => patch({ sillMm: v })} />
+          <LengthInput id={`rm-head-${j.id}`} label="Top above the floor" mm={r.headMm} units={u} min={1} onCommit={(v) => patch({ headMm: v })} />
+          <div className="fine">Shared wall: {formatLength(faceLen, u)} long. The same opening is cut through both steel walls.</div>
+        </div>
+      )}
+      {!cut && <div className="fine" data-role="removal-problem">The removal does not lie on the shared wall: check its position, or move the containers back together.</div>}
+    </div>
   );
 }
 

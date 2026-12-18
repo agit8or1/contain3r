@@ -2198,6 +2198,185 @@
           "status": "open"
         }
       ]
+    },
+    {
+      "id": "construction",
+      "name": "Construction estimating (directive 2026-12-18)",
+      "criteria": [
+        {
+          "id": "con-1",
+          "text": "Partial shared-wall removal (offset, width, sill, head) through both walls; whole-wall joins kept",
+          "source": "Construction estimating directive 2026-12-18 §2",
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/wall-modification.test.ts",
+            "packages/render3d/test/partial-join.test.ts",
+            "tests/e2e/construction.spec.ts"
+          ]
+        },
+        {
+          "id": "con-2",
+          "text": "Openings in shared walls are interior passages (both walls cut, not exterior)",
+          "source": "Construction estimating directive 2026-12-18 §2",
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/wall-modification.test.ts"
+          ]
+        },
+        {
+          "id": "con-3",
+          "text": "Wall options: multiple openings per wall, retained sections, utility penetrations, independent frame; conflict and overlap flags",
+          "source": "Construction estimating directive 2026-12-18 §2",
+          "status": "open"
+        },
+        {
+          "id": "con-4",
+          "text": "Courtyard detection, outer/courtyard perimeter, shared joints, exposed wall per level",
+          "source": "Construction estimating directive 2026-12-18 §2, 10, 19",
+          "status": "met",
+          "evidence": [
+            "packages/geometry/test/envelope.test.ts"
+          ]
+        },
+        {
+          "id": "con-5",
+          "text": "Validation project (six 40hc courtyard) checked in exact mm, independently recomputed",
+          "source": "Construction estimating directive 2026-12-18 §19",
+          "status": "met",
+          "evidence": [
+            "packages/geometry/test/envelope.test.ts",
+            "docs/status/takeoff-golden-check.md"
+          ]
+        },
+        {
+          "id": "con-6",
+          "text": "§19 calculation tests: passage 192 sf / 80 lf, window 16 sf / 16 lf, foam 2,750 bf / 6 kits, board 35 sheets and bundles",
+          "source": "Construction estimating directive 2026-12-18 §19",
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/directive-19.test.ts",
+            "packages/engine/test/wall-modification.test.ts"
+          ],
+          "note": "Window flashing is one tape line; individual sill, jamb and head components are open."
+        },
+        {
+          "id": "con-7",
+          "text": "Cutting methods, editable production and equipment rates, consumables, disposal, scrap credit",
+          "source": "Construction estimating directive 2026-12-18 §3",
+          "status": "open"
+        },
+        {
+          "id": "con-8",
+          "text": "Steel stock cutting optimisation without splicing; steel schedule and cut list",
+          "source": "Construction estimating directive 2026-12-18 §4",
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/linear.test.ts"
+          ],
+          "note": "The cutter has a no-splice mode; member schedules from engineer-entered specifications are open."
+        },
+        {
+          "id": "con-9",
+          "text": "Structural reinforcement assemblies from user-entered specifications only; engineering documents per element; invalidation on change",
+          "source": "Construction estimating directive 2026-12-18 §4",
+          "status": "open"
+        },
+        {
+          "id": "con-10",
+          "text": "Welding and connections from connection details or explicit allowances; hot-work checklist",
+          "source": "Construction estimating directive 2026-12-18 §5",
+          "status": "open"
+        },
+        {
+          "id": "con-11",
+          "text": "Waterproofing and sealing assemblies with joint and penetration quantities and warnings",
+          "source": "Construction estimating directive 2026-12-18 §6",
+          "status": "open"
+        },
+        {
+          "id": "con-12",
+          "text": "Corrosion protection: preparation, coatings, coverage, localized or full",
+          "source": "Construction estimating directive 2026-12-18 §7",
+          "status": "open"
+        },
+        {
+          "id": "con-13",
+          "text": "Insulation design system: layered presets A and B, R-value vs assembly, warnings, shared-wall rule",
+          "source": "Construction estimating directive 2026-12-18 §8",
+          "status": "open"
+        },
+        {
+          "id": "con-14",
+          "text": "Finished interior dimensions and usable area from the layers",
+          "source": "Construction estimating directive 2026-12-18 §9",
+          "status": "open"
+        },
+        {
+          "id": "con-15",
+          "text": "Roofing and drainage; courtyards excluded from roof and floor unless covered",
+          "source": "Construction estimating directive 2026-12-18 §10",
+          "status": "open"
+        },
+        {
+          "id": "con-16",
+          "text": "Foundations and floor connections",
+          "source": "Construction estimating directive 2026-12-18 §11",
+          "status": "open"
+        },
+        {
+          "id": "con-17",
+          "text": "Labour and equipment rate library; installed totals per record; no invented rates",
+          "source": "Construction estimating directive 2026-12-18 §12",
+          "status": "open"
+        },
+        {
+          "id": "con-18",
+          "text": "Price classes (verified, quote, observation, user estimate, allowance, historical, missing); rate-entry template",
+          "source": "Construction estimating directive 2026-12-18 §13",
+          "status": "open"
+        },
+        {
+          "id": "con-19",
+          "text": "Cost dashboard with known, allowance and unpriced totals; cost per finished sf",
+          "source": "Construction estimating directive 2026-12-18 §14",
+          "status": "open"
+        },
+        {
+          "id": "con-20",
+          "text": "Scenario comparison and live change cost preview (apply, cancel, save as alternative)",
+          "source": "Construction estimating directive 2026-12-18 §15",
+          "status": "open"
+        },
+        {
+          "id": "con-21",
+          "text": "Construction layers and inspector in 2D and 3D; BOM item highlights its component",
+          "source": "Construction estimating directive 2026-12-18 §16",
+          "status": "open"
+        },
+        {
+          "id": "con-22",
+          "text": "Project construction checklist with dependencies",
+          "source": "Construction estimating directive 2026-12-18 §17",
+          "status": "open"
+        },
+        {
+          "id": "con-23",
+          "text": "Contractor documents and schedules in PDF, DOCX, XLSX, CSV; priced and unpriced",
+          "source": "Construction estimating directive 2026-12-18 §18",
+          "status": "open"
+        },
+        {
+          "id": "con-24",
+          "text": "Linear stock cut lists and gypsum cutting diagrams",
+          "source": "Construction estimating directive 2026-12-18 §4, 17",
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/linear.test.ts",
+            "packages/engine/test/sheets.test.ts",
+            "tests/e2e/takeoff.spec.ts"
+          ]
+        }
+      ]
     }
   ],
   "limitations": [

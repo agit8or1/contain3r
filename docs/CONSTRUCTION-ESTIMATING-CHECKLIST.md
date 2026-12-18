@@ -50,11 +50,36 @@ or a document that proves it.
 - [x] No-splice mode for structural members: a piece longer than the stock is reported, never
   spliced (`cutStock(…, { splice: false })`, `test/linear.test.ts`).
 - [x] Gypsum board cutting diagrams per surface (`cutSurface`, `test/sheets.test.ts`).
-- [ ] Six-container courtyard validation project with exact geometry tests (§19).
-- [ ] Courtyard detection (open area enclosed by containers) in `packages/geometry`.
-- [ ] §19 formulas: spray foam board feet and kits; rigid sheets and bundles; 12 × 8 passage
-  through two panels; 4 × 4 exterior window.
+- [x] Six-container courtyard validation project with exact geometry tests (§19):
+  `validationCourtyardSix()`, `packages/geometry/test/envelope.test.ts`; independently recomputed
+  (`docs/status/takeoff-golden-check.md`). Not one of the Samples (no doors or furniture).
+- [x] Courtyard detection, outer and courtyard perimeter, shared joints, exposed wall
+  (`packages/geometry/src/envelope.ts`). Not yet used by roof or floor quantities (milestone 8).
+- [x] §19 formulas through the existing assembly formulas and purchase step: spray foam 2,500 /
+  2,750 bf, 6 kits; rigid board 35 sheets, bundles; 4 × 4 window 16 sf, 16 lf
+  (`packages/engine/test/directive-19.test.ts`).
+- [~] 4 × 4 window "correct individual flashing components": one flashing-tape line today
+  (perimeter + laps); separate sill, jamb and head pieces come with milestone 7.
 
-## 2–10
+## 2. Partial wall removal
+
+- [x] `JoinEntity.removal` (offset, width, sill, head); absent = whole wall (backward compatible,
+  no file migration needed); validated in the schema and the edit command.
+- [x] One resolver (`joinCut`) for takeoff, plan, print drawing, 3D shell and structure overlay,
+  rooms, spaces, broken-join check; walkthrough collision uses the 3D parts.
+- [x] Both walls: panel removed `(La + Lb) × Hr`, cut perimeter of both walls, beam and posts from
+  the removal (preliminary engineering); no weld assumed. §19 passage: 192 sf, 80 lf, one space,
+  skin unchanged (`packages/engine/test/wall-modification.test.ts`).
+- [x] Openings in a wall shared with a touching container are interior passages through both
+  walls (the "all container openings are exterior" assumption corrected).
+- [x] Inspector editing with undo; browser test (`tests/e2e/construction.spec.ts`); 3D shell test
+  (`packages/render3d/test/partial-join.test.ts`).
+- [ ] Several removals in one shared wall (one per join today), retained intermediate sections,
+  utility penetrations, independent structural frame option.
+- [ ] Flags: conflicting openings (an opening inside a removal), overlapping removals, removed
+  corner posts and rails, unsupported upper containers over a removal (milestone 6).
+- [ ] Selecting a container wall in 3D to choose its modification (today: the inspector).
+
+## 3–10
 
 Open. Items are added here as each milestone starts, with evidence as they finish.

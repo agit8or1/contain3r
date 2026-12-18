@@ -126,11 +126,26 @@ export interface OutdoorEntity extends EntityBase {
  * Always engineering-dependent: the status stays 'preliminary-engineering' until an engineer's
  * design replaces it.
  */
+/**
+ * The part of a shared wall a join removes (construction estimating directive 2026-12-18 §2). All
+ * in mm: `offsetMm` along the shared face from its start (its lower x or y end), `widthMm` along
+ * it; `sillMm` and `headMm` above the interior floor. Both containers' wall panels are cut the
+ * same. A join without it removes the whole shared length, floor to ceiling (files before 0.10).
+ */
+export interface JoinRemoval {
+  offsetMm: number;
+  widthMm: number;
+  sillMm: number;
+  headMm: number;
+}
+
 export interface JoinEntity extends EntityBase {
   kind: 'join';
   a: string;
   b: string;
   status: 'preliminary-engineering' | 'engineer-specified';
+  /** a partial removal (an opening through both walls); absent: the whole shared wall */
+  removal?: JoinRemoval;
 }
 
 export type Entity = ContainerEntity | OpeningEntity | WallEntity | FurnitureEntity | OutdoorEntity | JoinEntity;

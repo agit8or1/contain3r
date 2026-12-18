@@ -207,6 +207,14 @@ const SCHEMAS = {
     a: id,
     b: id,
     status: z.enum(['preliminary-engineering', 'engineer-specified']),
+    removal: z.optional(
+      z.object({
+        offsetMm: z.number().check(z.gte(0), z.lte(100_000)),
+        widthMm: z.number().check(z.gt(0), z.lte(100_000)),
+        sillMm: z.number().check(z.gte(0), z.lte(10_000)),
+        headMm: z.number().check(z.gt(0), z.lte(10_000)),
+      }),
+    ),
   }),
 } as const;
 

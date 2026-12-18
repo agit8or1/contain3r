@@ -4,3 +4,4 @@ export * from './spatial.js';
 export * from './snap.js';
 export * from './analysis.js';
 export * from './rooms.js';
+export * from './envelope.js';

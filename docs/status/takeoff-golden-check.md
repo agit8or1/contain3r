@@ -57,3 +57,22 @@ Points the check raised:
 - Pocket, barn and bifold doors in a container wall also get weatherstrip and threshold
   (documented: "not needed when the unit comes with its own").
 - Door stops and the lockset follow hinged leaves only (one lockset per opening), as intended.
+
+## Construction estimating directive §19 and cut lists (2026-12-18)
+
+The validation project (`validationCourtyardSix()`: six 40hc round a courtyard), the §19 spray
+foam, rigid board and window cases, and the linear stock cut lists were recomputed by an
+independent worker by hand from a written brief (positions, sizes, the 2 mm touch tolerance,
+the cutting rule and kerf), with no access to the code or the expected values. **Every
+recomputed value agrees** with `packages/geometry/test/envelope.test.ts`,
+`packages/engine/test/directive-19.test.ts` and `packages/engine/test/linear.test.ts`:
+gross 178,344,576 mm² (1,919.69 sf); courtyard 12,192 × 7,316 mm, 89,196,672 mm² (960.10 sf),
+perimeter 39,016 mm; outer perimeter 68,272 mm; shared 34,136 mm; exposed wall 310,706,048 mm²
+(3,344.41 sf); courtyard open at a 10 mm gap, closed at 1 mm; with a 20 ft box in the middle
+74,427,268 mm² and 56,008 mm; foam 2,500 / 2,750 bf, 6 kits; board 35 sheets, 9 bundles of 4,
+4 of 10, 69 for two layers; window 16 sf, 16 lf, tape 19 lf; cut lists 2, 3, and 7/6/6/4/4
+sticks (8–16 ft) for the baseboard, 12 ft above its bound of 5.
+
+Point the check raised: with zero kerf, five 5 ft pieces buy least as 10 ft sticks (3); with the
+1/8 in kerf Contain3r uses, two 5 ft pieces no longer fit a 10 ft stick and 16 ft wins. The kerf
+is stated in the cut list's assumptions.

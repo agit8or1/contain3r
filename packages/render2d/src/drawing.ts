@@ -24,7 +24,7 @@ import {
   type OpeningEntity,
 } from '@contain3r/model/v4';
 import { doorSymbol } from './doorsymbol.js';
-import { containerRect, entityRect, furnitureRect, interiorRect, openingHost, openingPlacement, sharedFace, unionRect, type Pt, type Rect, type Room } from '@contain3r/geometry';
+import { containerRect, entityRect, furnitureRect, interiorRect, openingHost, openingPlacement, joinCut, unionRect, type Pt, type Rect, type Room } from '@contain3r/geometry';
 
 export const DRAWING_ATTRIBUTION = 'Contain3r · originated from the Container Home Layout Tool by Oasis Engineering · © 2025 Oasis Engineering, © 2026 Dewey Straughn (MIT License)';
 export const DRAWING_NOTICE = 'PRELIMINARY — planning information only. Not for construction, not engineering, not a permit approval. Verify all dimensions on site; container interiors are typical published sizes.';
@@ -202,12 +202,14 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     const a = d.entities[j.a];
     const b = d.entities[j.b];
     if (a?.kind !== 'container' || b?.kind !== 'container') continue;
-    const f = sharedFace(containerRect(a), containerRect(b));
+    const f = joinCut(a, b, j);
     if (!f) continue;
     const pad = 86; // between the interiors (typical): blank out the doubled walls
-    const r = f.axis === 'x' ? { minX: f.at - pad, maxX: f.at + pad, minY: f.from + 80, maxY: f.to - 80 } : { minX: f.from + 80, maxX: f.to - 80, minY: f.at - pad, maxY: f.at + pad };
-    prims.push({ t: 'poly', pts: [P(r.minX, r.minY), P(r.maxX, r.minY), P(r.maxX, r.maxY), P(r.minX, r.maxY)], closed: true, w: 0, fill: '#ffffff' });
-    const s = f.axis === 'x' ? [P(f.at, f.from + 80), P(f.at, f.to - 80)] : [P(f.from + 80, f.at), P(f.to - 80, f.at)];
+    const e = f.full ? 80 : 0; // a whole-wall removal stops at the corner posts
+    const r = f.axis === 'x' ? { minX: f.at - pad, maxX: f.at + pad, minY: f.from + e, maxY: f.to - e } : { minX: f.from + e, maxX: f.to - e, minY: f.at - pad, maxY: f.at + pad };
+    // a pass-through above the floor stays a wall in plan: only its line is drawn
+    if ((f.sillMm ?? 0) <= 2) prims.push({ t: 'poly', pts: [P(r.minX, r.minY), P(r.maxX, r.minY), P(r.maxX, r.maxY), P(r.minX, r.maxY)], closed: true, w: 0, fill: '#ffffff' });
+    const s = f.axis === 'x' ? [P(f.at, f.from + e), P(f.at, f.to - e)] : [P(f.from + e, f.at), P(f.to - e, f.at)];
     line(s[0]!, s[1]!, W_LIGHT, [2, 1.2]);
   }
   // interior walls: filled

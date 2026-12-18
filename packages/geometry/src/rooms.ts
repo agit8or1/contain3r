@@ -23,7 +23,7 @@ import {
   type WallEntity,
 } from '@contain3r/model/v4';
 import { containerRect, unionRect, type Pt, type Rect } from './footprint.js';
-import { sharedFace, unionArea, type Space } from './analysis.js';
+import { TOUCH_TOL, joinCut, unionArea, type Space } from './analysis.js';
 
 /** Gaps shorter than this between a wall end and another boundary are treated as closed (drawing tolerance). */
 export const WALL_CLOSE_MM = 100;
@@ -132,20 +132,21 @@ function spaceFloorOwned(
     if (!members.has(j.a) || !members.has(j.b)) continue;
     const a = d.entities[j.a] as ContainerEntity;
     const b = d.entities[j.b] as ContainerEntity;
-    const f = sharedFace(containerRect(a), containerRect(b));
+    const f = joinCut(a, b, j);
     const ia = inner.get(j.a);
     const ib = inner.get(j.b);
-    if (!f || !ia || !ib) continue;
+    // only a removal down to the floor joins the floors (a pass-through above the floor does not)
+    if (!f || !ia || !ib || (f.sillMm ?? 0) > TOUCH_TOL) continue;
     if (f.axis === 'x') {
-      const lo = Math.max(ia.minY, ib.minY);
-      const hi = Math.min(ia.maxY, ib.maxY);
+      const lo = Math.max(ia.minY, ib.minY, f.from);
+      const hi = Math.min(ia.maxY, ib.maxY, f.to);
       if (hi > lo) {
         rects.push({ minX: Math.min(ia.maxX, ib.maxX), maxX: Math.max(ia.minX, ib.minX), minY: lo, maxY: hi });
         owners.push(null);
       }
     } else {
-      const lo = Math.max(ia.minX, ib.minX);
-      const hi = Math.min(ia.maxX, ib.maxX);
+      const lo = Math.max(ia.minX, ib.minX, f.from);
+      const hi = Math.min(ia.maxX, ib.maxX, f.to);
       if (hi > lo) {
         rects.push({ minY: Math.min(ia.maxY, ib.maxY), maxY: Math.max(ia.minY, ib.minY), minX: lo, maxX: hi });
         owners.push(null);

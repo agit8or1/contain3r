@@ -424,9 +424,12 @@ const wallPartition = studWall('wall.partition.steel-stud-24oc', 'wall.partition
 const openingUnit = A('opening.unit', 'opening.unit', 'opening', 'Door or window unit', {}, [L('opening.{unit}', '{unitLabel}', 'ea', '1', 'openings', '08 00 00', { rounding: 'none' })]);
 
 const openingCut = A('opening.container-cut', 'opening.cut', 'opening', 'Opening cut in a container wall', {}, [
-  L('container.panel-removed', 'Corrugated panel removed', 'sf', 'w*h', 'steel', '05 50 00', { rounding: 'none' }),
-  L('steel.cut-perimeter', 'Cut perimeter (cutting and labour basis)', 'lf', '2*(w + h)', 'steel', '05 50 00', { rounding: 'none' }),
-  L('steel.opening-frame', 'Steel opening frame', 'lf', '2*(w + h)', 'steel', '05 50 00', {
+  L('container.panel-removed', 'Corrugated panel removed', 'sf', 'w*h*panels', 'steel', '05 50 00', {
+    rounding: 'none',
+    assumptions: ['In a wall shared with a touching container both steel walls are cut (panels = 2).'],
+  }),
+  L('steel.cut-perimeter', 'Cut perimeter (cutting and labour basis)', 'lf', '2*(w + h)*panels', 'steel', '05 50 00', { rounding: 'none', assumptions: ['All four edges of each panel are cut. Cut length is not weld length: welds come from the connection details.'] }),
+  L('steel.opening-frame', 'Steel opening frame', 'lf', '2*(w + h)*panels', 'steel', '05 50 00', {
     rounding: 'none',
     confidence: 'preliminary-engineering',
     engineering: { reason: 'The frame section, welds and any lintel are sized by a licensed engineer.', checklistItem: 'Engineer’s opening reinforcement detail' },
@@ -528,12 +531,16 @@ const doorFinish = A(
 /* ------------------------------------------------------------------ joins */
 
 const wallRemoval = A('join.wall-removal', 'join.removal', 'join', 'Shared wall removal between combined containers', { bearing_in: p(6, 'in', 'Beam bearing at each end (placeholder until engineered)') }, [
-  L('container.panel-removed', 'Side wall panels removed (both containers)', 'sf', '(La + Lb)*Hc', 'steel', '05 50 00', {
+  L('container.panel-removed', 'Side wall panels removed (both containers)', 'sf', '(La + Lb)*Hr', 'steel', '05 50 00', {
     rounding: 'none',
-    assumptions: ['Corner posts stay: the panel length is the shared length inside each container.'],
+    assumptions: ['Corner posts stay: the panel length is the removed length inside each container.', 'A partial removal cuts the same opening through both walls.'],
+  }),
+  L('steel.cut-perimeter', 'Cut perimeter, both walls (cutting and labour basis)', 'lf', '2*(La + Hr) + 2*(Lb + Hr)', 'steel', '05 50 00', {
+    rounding: 'none',
+    assumptions: ['All four edges of each wall’s cut-out are cut. Cut length is not weld length: welds come from the connection details.'],
   }),
   L('steel.removal-beam', 'Beam over the removed wall', 'lf', 'Lr + 2*bearing_in/12', 'steel', '05 12 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_REMOVAL }),
-  L('steel.removal-post', 'Posts at the ends of the removal', 'lf', '2*Hc', 'steel', '05 12 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_REMOVAL }),
+  L('steel.removal-post', 'Posts at the ends of the removal', 'lf', '2*Hr', 'steel', '05 12 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_REMOVAL }),
 ]);
 
 /* ------------------------------------------------------------------ outdoor and floor areas */
@@ -893,7 +900,8 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
   opening: {
     w: 'width (rough opening when a product gives one), ft',
     h: 'height, ft',
-    exterior: '1 in a container wall',
+    exterior: '1 in a container wall facing outdoors; 0 in an interior wall or a wall shared with a touching container',
+    panels: 'steel walls cut: 2 in a wall shared with a touching container, else 1',
     casingSides: 'faces with casing',
     leaves: 'hinged door leaves (0 for windows, sliding, pocket, barn and bifold doors)',
     pocket: '1 for a pocket door',
@@ -904,7 +912,7 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     painted: '1 when the door is painted on site',
     stained: '1 when the door is stained on site',
   },
-  join: { Lr: 'shared external length, ft', La: 'removed length inside the first container, ft', Lb: 'removed length inside the second container, ft', Hc: 'lower interior height, ft' },
+  join: { Lr: 'removed length along the shared wall (external length for a whole wall), ft', La: 'removed length inside the first container, ft', Lb: 'removed length inside the second container, ft', Hc: 'lower interior height, ft', Hr: 'removal height (Hc for a whole wall), ft' },
   outdoor: { A: 'plan area, sf', long: 'longer side, ft', short: 'shorter side, ft' },
   room: { A: 'net floor area, sf', P: 'perimeter, ft', doorWidth: 'total width of doors in the room’s walls, ft', tileFloor: '1 when a bathroom floor is tiled (no other floor chosen), else 0' },
   furniture: { long: 'longer side of the footprint, ft', short: 'shorter side, ft', A: 'footprint area, sf' },

@@ -23,6 +23,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Changed
+- **An opening in a wall shared with a touching container is interior**: both steel walls are cut,
+  it takes casing on both faces and no exterior trim or flashing, and the exterior wall area is
+  not reduced (before, every opening in a container wall counted as exterior).
+- **Wall removals now list the cut length** of both walls (cutting and labour basis; not weld
+  length).
 - **Allowance prices are now published average US prices** (owner request 2026-12-18), not the
   original tool's unsourced figures: the middle of the typical range in cost guides and dealer
   price lists, researched 2026-12-18. Examples: a one-trip 40′ high cube $5,000 (was $6,500), an
@@ -31,6 +36,13 @@ All notable changes to Contain3r. Dates are ISO 8601.
   rates when opened; rates you edited yourself are kept (ADR 0023, MATERIAL-ESTIMATING.md §14).
 
 ### Added
+- **Partial wall removals** (construction estimating directive 2026-12-18): a wall removal between
+  two combined containers can now be an opening through both walls, with its position, width,
+  bottom and top (container inspector → *Structure*). The takeoff (removed steel, cut length for
+  both walls), the plan, 3D, rooms and the walkthrough follow it; undo restores it. Files from
+  earlier versions keep their whole-wall removals.
+- **Container envelope and courtyards**: outer perimeter, open courtyards, shared joints and
+  exposed wall per level (validated on the directive's six-container courtyard project).
 - **Cutting diagrams and linear stock** (MATERIAL-ESTIMATING.md §17): Quantities → *Sheet sizes*
   draws where each piece of gypsum board goes and which sheet it is cut from; the new *Linear
   stock* section cuts baseboard, crown, casing, exterior trim and wall plates from each stock

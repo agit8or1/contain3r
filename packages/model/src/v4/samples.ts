@@ -1785,6 +1785,25 @@ export const SAMPLE_DESIGNS: readonly SampleDesign[] = [
   },
 ];
 
+/**
+ * Validation project of the construction estimating directive (owner, 2026-12-18 §19): six 40′
+ * high cubes round an open courtyard, before openings. Two parallel containers on the left, two on
+ * the right (length north–south), one across the front (south) and one across the rear (north).
+ * Exact 40hc sizes (12,192 × 2,438 × 2,896 mm). The courtyard is x −6,096…6,096,
+ * y −3,658…3,658 (40 × 24 ft); overall 21,944 × 12,192 mm (about 72 × 40 ft). Not one of the
+ * Samples: it has no doors or furniture, only the shell the directive's figures describe.
+ */
+export function validationCourtyardSix(now = new Date()): Design {
+  const b = new SampleBuilder('Validation: courtyard of six 40′ high cubes', ['Ground'], now);
+  b.boxNS('left-outer', 0, '40hc', -9753, 0, 'Left, outer');
+  b.boxNS('left-inner', 0, '40hc', -7315, 0, 'Left, inner');
+  b.boxNS('right-inner', 0, '40hc', 7315, 0, 'Right, inner');
+  b.boxNS('right-outer', 0, '40hc', 9753, 0, 'Right, outer');
+  b.box('front', 0, '40hc', 0, 4877, 'Front');
+  b.box('rear', 0, '40hc', 0, -4877, 'Rear');
+  return b.d;
+}
+
 /** A fresh copy of a sample (new design id and dates). */
 export function sampleDesign(id: string, now = new Date()): Design | null {
   const s = SAMPLE_DESIGNS.find((x) => x.id === id);

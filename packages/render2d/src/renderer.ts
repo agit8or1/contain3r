@@ -33,7 +33,7 @@ import {
   containerRect,
   openingHost,
   openingPlacement,
-  sharedFace,
+  joinCut,
   type IndexItem,
   type Pt,
   type Rect,
@@ -369,10 +369,12 @@ export class PlanRenderer {
       const a = s.doc.entities[j.a];
       const b = s.doc.entities[j.b];
       if (a?.kind !== 'container' || b?.kind !== 'container') continue;
-      const f = sharedFace(containerRect(a), containerRect(b));
+      const f = joinCut(a, b, j);
       if (!f) continue;
-      const p = f.axis === 'x' ? toScreen(this.view, f.at, f.from + 150) : toScreen(this.view, f.from + 150, f.at);
-      const q = f.axis === 'x' ? toScreen(this.view, f.at, f.to - 150) : toScreen(this.view, f.to - 150, f.at);
+      // a whole-wall removal stops short of the corner posts; a partial one is drawn as cut
+      const inset = f.full ? 150 : 0;
+      const p = f.axis === 'x' ? toScreen(this.view, f.at, f.from + inset) : toScreen(this.view, f.from + inset, f.at);
+      const q = f.axis === 'x' ? toScreen(this.view, f.at, f.to - inset) : toScreen(this.view, f.to - inset, f.at);
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(q.x, q.y);

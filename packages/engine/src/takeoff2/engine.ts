@@ -41,7 +41,7 @@ import {
   type TakeoffUnit,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, sharedFace, type Rect, type Room } from '@contain3r/geometry';
+import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, joinCut, openingNeighbour, sharedFace, type JoinCut, type Rect, type Room } from '@contain3r/geometry';
 import { ASSEMBLY_LIST, SLOTS, floorAssemblyFor, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
 import { compile, evaluate, parse, variables } from './expr.js';
 
@@ -136,6 +136,13 @@ const CONF_RANK: Record<Confidence, number> = { measured: 0, 'engineer-specified
 
 /** A barn door leaf runs 2 in (50.8 mm) past each jamb and the head (a drawing and takeoff value). */
 export const BARN_LEAF_OVERLAP_MM = 50.8;
+
+/** Heights of a join's removal above the interior floor, within an interior height H (mm). */
+export function removalHeights(f: Pick<JoinCut, 'sillMm' | 'headMm'>, H: number): [number, number] {
+  const h0 = Math.min(H, Math.max(0, f.sillMm ?? 0));
+  const h1 = Math.min(H, Math.max(h0, f.headMm ?? H));
+  return [h0, h1];
+}
 
 export function interiorSize(c: ContainerEntity): { L: number; W: number; H: number; status: string } {
   if (c.spec === 'custom') {
@@ -395,6 +402,8 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const up = levelAbove(c.levelId);
     const above = up ? (grids.get(up)?.near(r) ?? []).filter((o) => intersectionArea(r, rect.get(o)!) > 0) : [];
     const myOpenings = hosted.get(c.id) ?? [];
+    // openings in a wall shared with a touching container are interior passages, not in the skin
+    const outerOpenings = myOpenings.filter((o) => !openingNeighbour(o, c, neighbours));
     const myJoins = joinsOf.get(c.id) ?? [];
     const partners = myJoins.map((j) => doc.entities[j.a === c.id ? j.b : j.a]);
     const onGround = levelIdx.get(c.levelId) === 0 ? 1 : 0;
@@ -417,13 +426,15 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         let removedLen = 0;
         for (const j of myJoins) {
           const p = doc.entities[j.a === c.id ? j.b : j.a];
-          if (p?.kind !== 'container' || p.levelId !== c.levelId) continue;
-          const f = sharedFace(r, rect.get(p)!);
+          if (p?.kind !== 'container') continue;
+          const f = joinCut(c, p, j);
           if (!f) continue;
           const [lo, hi] = f.axis === 'x' ? [ir.minY, ir.maxY] : [ir.minX, ir.maxX];
           const len = Math.max(0, Math.min(f.to, hi) - Math.max(f.from, lo));
-          removedLen += len;
-          removed += len * i.H;
+          const [h0, h1] = removalHeights(f, i.H);
+          // a removal that starts above the floor leaves the wall (and its trim) along the floor
+          if (h0 <= TOUCH_TOL) removedLen += len;
+          removed += len * (h1 - h0);
         }
         const shared = neighbours.reduce((s, o) => s + sharedFace(r, rect.get(o)!)!.length, 0);
         const covered = above.reduce((s, o) => s + intersectionArea(r, rect.get(o)!), 0);
@@ -447,9 +458,9 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             perimeterNet: fv(ft(Math.max(0, 2 * (i.L + i.W) - removedLen)), 'ft', `interior perimeter ${ft(2 * (i.L + i.W)).toFixed(2)} − removed walls ${ft(removedLen).toFixed(2)} ft`),
             doorWidth: fv(ft(doors.reduce((s, o) => s + o.widthMm, 0)), 'ft', `${doors.length} door(s) in this container`),
             skinWalls: fv(
-              sf(Math.max(0, (2 * (ext.lengthMm + ext.widthMm) - shared) * ext.heightMm - myOpenings.reduce((s, o) => s + o.widthMm * o.heightMm, 0))),
+              sf(Math.max(0, (2 * (ext.lengthMm + ext.widthMm) - shared) * ext.heightMm - outerOpenings.reduce((s, o) => s + o.widthMm * o.heightMm, 0))),
               'sf',
-              `${name(c)} external size (ISO 668): (perimeter − ${ft(shared).toFixed(2)} ft shared with neighbours) × height − openings`,
+              `${name(c)} external size (ISO 668): (perimeter − ${ft(shared).toFixed(2)} ft shared with neighbours) × height − exterior openings${outerOpenings.length < myOpenings.length ? ` (${myOpenings.length - outerOpenings.length} in a shared wall left out)` : ''}`,
             ),
             skinRoof: fv(sf(skinRoof), 'sf', `${name(c)} external footprint − ${sf(covered).toFixed(1)} sf under containers above`),
             roofSeam: fv(skinRoof > 0 ? ft(shared) / 2 : 0, 'ft', 'half of the edges shared with neighbouring containers (when the roof is exposed)'),
@@ -511,6 +522,13 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const def = OPENING_DEFS[o.type];
     const hostE = o.hostId === null ? undefined : doc.entities[o.hostId];
     const hostKind = hostE?.kind === 'container' ? 'container' : hostE?.kind === 'wall' ? 'wall' : 'none';
+    // in a wall shared with a touching container: an interior passage through both walls
+    let nb: ContainerEntity | null = null;
+    if (hostE?.kind === 'container') {
+      const hr = rect.get(hostE)!;
+      nb = openingNeighbour(o, hostE, grids.get(hostE.levelId)?.near({ minX: hr.minX - TOUCH_TOL, minY: hr.minY - TOUCH_TOL, maxX: hr.maxX + TOUCH_TOL, maxY: hr.maxY + TOUCH_TOL }) ?? []);
+    }
+    const outside = hostKind === 'container' && !nb;
     const sel = selOf.get(o.id);
     const slots = ['opening.unit'];
     if (hostKind === 'container') slots.push('opening.cut');
@@ -523,7 +541,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       id: o.id,
       label: def.label,
       levelId: o.levelId,
-      deps: [o, hostKind, sel, ...deps],
+      deps: [o, hostKind, hostE, nb, sel, ...deps],
       slots: rs,
       facts: () => {
         const ro = sel?.product.roughOpening;
@@ -542,8 +560,9 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
           values: {
             w: fv(ft(w), 'ft', `width: ${from}`),
             h: fv(ft(h), 'ft', `height: ${from}`),
-            exterior: fv(hostKind === 'container' ? 1 : 0, 'yes = 1', hostKind === 'container' ? 'in a container wall (exterior)' : 'in an interior wall'),
-            casingSides: fv(hostKind === 'container' ? 1 : 2, 'ea', hostKind === 'container' ? 'inside face only' : 'both faces'),
+            exterior: fv(outside ? 1 : 0, 'yes = 1', outside ? 'in a container wall facing outdoors (exterior)' : nb ? `in the wall shared with ${name(nb)} (interior passage)` : 'in an interior wall'),
+            casingSides: fv(outside ? 1 : 2, 'ea', outside ? 'inside face only' : 'both faces'),
+            panels: fv(nb ? 2 : 1, 'ea', nb ? `both steel walls: this container and ${name(nb)}` : 'one steel wall'),
             leaves: fv(leaves, 'ea', def.kind === 'door' ? `${def.label}: ${leaves} hinged leaf/leaves` : 'window'),
             pocket: fv(op === 'pocket' ? 1 : 0, 'yes = 1', op ? DOOR_OPERATION_LABELS[op] : 'window'),
             barn: fv(op === 'barn' ? 1 : 0, 'yes = 1', op ? DOOR_OPERATION_LABELS[op] : 'window'),
@@ -557,7 +576,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
           names: (() => {
             // one line per type, place and size (MATERIAL-ESTIMATING.md §13); a chosen product has its own line
             const chosen = sel ? `${sel.product.manufacturer} ${sel.product.model ?? sel.product.name}` : undefined;
-            const u = { type: o.type, ...(hostKind === 'none' ? {} : { place: hostKind === 'container' ? ('exterior' as const) : ('interior' as const) }), widthMm: o.widthMm, heightMm: o.heightMm };
+            const u = { type: o.type, ...(hostKind === 'none' ? {} : { place: outside ? ('exterior' as const) : ('interior' as const) }), widthMm: o.widthMm, heightMm: o.heightMm };
             return {
               type: o.type,
               typeLabel: chosen ? `${def.label}: ${chosen}` : def.label,
@@ -585,25 +604,34 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       deps: [j, a, b, ...deps],
       slots: rs,
       facts: (): Facts => {
-        const f = a?.kind === 'container' && b?.kind === 'container' && a.levelId === b.levelId ? sharedFace(rect.get(a)!, rect.get(b)!) : null;
+        const f = a?.kind === 'container' && b?.kind === 'container' ? joinCut(a, b, j) : null;
         if (!f || a?.kind !== 'container' || b?.kind !== 'container')
-          return { values: {}, sources: [{ entityId: j.id }], names: {}, assumptions: [], gap: 'The two containers no longer share a wall: move them back together or delete the wall removal.' };
+          return {
+            values: {},
+            sources: [{ entityId: j.id }],
+            names: {},
+            assumptions: [],
+            gap: j.removal ? 'The removal no longer lies on the shared wall: check its offset and width, move the containers back together, or delete the wall removal.' : 'The two containers no longer share a wall: move them back together or delete the wall removal.',
+          };
         const hc = Math.min(interiorSize(a).H, interiorSize(b).H);
+        const [h0, h1] = removalHeights(f, hc);
         const inner = (c: ContainerEntity) => {
           const ir = interiorRect(c);
           const [lo, hi] = f.axis === 'x' ? [ir.minY, ir.maxY] : [ir.minX, ir.maxX];
           return Math.max(0, Math.min(f.to, hi) - Math.max(f.from, lo));
         };
+        const span = f.full ? 'the whole shared wall' : `a ${ft(f.to - f.from).toFixed(2)} × ${ft(h1 - h0).toFixed(2)} ft opening`;
         return {
           values: {
-            Lr: fv(ft(f.length), 'ft', `shared wall length of ${name(a)} and ${name(b)} (external)`),
-            La: fv(ft(inner(a)), 'ft', `removed panel length inside ${name(a)} (between its corner posts)`),
-            Lb: fv(ft(inner(b)), 'ft', `removed panel length inside ${name(b)} (between its corner posts)`),
+            Lr: fv(ft(f.to - f.from), 'ft', f.full ? `shared wall length of ${name(a)} and ${name(b)} (external)` : `removal width (offset ${ft(f.from - f.face.from).toFixed(2)} ft along the shared wall)`),
+            La: fv(ft(inner(a)), 'ft', `removed panel length inside ${name(a)}${f.full ? ' (between its corner posts)' : ''}`),
+            Lb: fv(ft(inner(b)), 'ft', `removed panel length inside ${name(b)}${f.full ? ' (between its corner posts)' : ''}`),
             Hc: fv(ft(hc), 'ft', 'lower of the two interior heights (typical published, unverified)'),
+            Hr: fv(ft(h1 - h0), 'ft', f.full ? 'removal height: floor to ceiling (Hc)' : `removal height: ${ft(h0).toFixed(2)} to ${ft(h1).toFixed(2)} ft above the floor`),
           },
+          assumptions: [`Removes ${span} in both containers’ walls.`],
           sources: [{ entityId: j.id }, { entityId: a.id, facet: 'side wall' }, { entityId: b.id, facet: 'side wall' }],
           names: {},
-          assumptions: [],
         };
       },
     });

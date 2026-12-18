@@ -24,6 +24,7 @@ import {
   furnitureDims,
   stairRisers,
   type ContainerEntity,
+  type JoinRemoval,
   type Design,
   type Entity,
   type HostedOpening,
@@ -31,7 +32,7 @@ import {
   type OutdoorEntity,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, interiorRect, openingHost, openingPlacement, sharedFace, type OpeningPlacement, type Rect } from '@contain3r/geometry';
+import { entityRect, interiorRect, joinCut, openingHost, openingPlacement, type OpeningPlacement, type Rect } from '@contain3r/geometry';
 import { LINING_MM, containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
 export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair' | 'site' | 'paving' | 'fence';
@@ -106,6 +107,8 @@ export const COLORS = {
 export interface PartsContext {
   hosted(hostId: string): readonly HostedOpening[];
   partners(containerId: string): readonly ContainerEntity[];
+  /** the partial removal of the join between two containers (absent: the whole shared wall) */
+  removalBetween?(aId: string, bId: string): JoinRemoval | undefined;
   /** plan rects of the interior stairs on a level */
   stairsOn(levelId: string): readonly Rect[];
   levelBelow(levelId: string): string | null;
@@ -135,12 +138,14 @@ export function partsContext(
 ): PartsContext {
   let hosted: Map<string, HostedOpening[]> | null = null;
   let joins: Map<string, ContainerEntity[]> | null = null;
+  const removals = new Map<string, JoinRemoval>();
   let stairs: Map<string, Rect[]> | null = null;
   let boxes: Map<string, ContainerEntity[]> | null = null;
   const order = (doc.levels ?? []).map((l) => l.id);
   const build = () => {
     hosted = new Map();
     joins = new Map();
+    removals.clear();
     stairs = new Map();
     boxes = new Map();
     for (const id in doc.entities) {
@@ -152,8 +157,11 @@ export function partsContext(
       } else if (e.kind === 'join') {
         const a = doc.entities[e.a];
         const b = doc.entities[e.b];
-        if (a?.kind !== 'container' || b?.kind !== 'container' || a.levelId !== b.levelId) continue;
-        if (!sharedFace(containerRect(a), containerRect(b))) continue;
+        if (a?.kind !== 'container' || b?.kind !== 'container' || !joinCut(a, b, e)) continue;
+        if (e.removal) {
+          removals.set(`${a.id}|${b.id}`, e.removal);
+          removals.set(`${b.id}|${a.id}`, e.removal);
+        }
         for (const [x, y] of [
           [a, b],
           [b, a],
@@ -178,6 +186,7 @@ export function partsContext(
   return {
     hosted: (id) => (hosted ?? (build(), hosted!)).get(id) ?? [],
     partners: (id) => (joins ?? (build(), joins!)).get(id) ?? [],
+    removalBetween: (a, b) => (joins ?? build(), removals.get(`${a}|${b}`)),
     stairsOn: (lid) => (stairs ?? (build(), stairs!)).get(lid) ?? [],
     levelBelow: (lid) => {
       const i = order.indexOf(lid);
@@ -507,6 +516,7 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       const boxes = containerShell(e, {
         openingHoles: containerOpeningHoles(doc, e, ctx),
         partners: ctx.partners(e.id),
+        removalWith: (p) => ctx.removalBetween?.(e.id, p),
         stairsUp: ctx.stairsOn(e.levelId),
         stairsFromBelow: below ? ctx.stairsOn(below) : [],
         detail: ctx.detail,

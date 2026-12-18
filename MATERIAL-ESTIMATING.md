@@ -625,3 +625,35 @@ prices.
 - Hand-checked: `packages/engine/test/linear.test.ts` (10 + 6 + 5 + 3 ft from 16 ft: 2 sticks;
   a 40 ft run from 16 ft: 3 sticks, 2 splices; one 20 ft standard container's baseboard:
   4 sticks of 14 ft, proven), `tests/e2e/takeoff.spec.ts`.
+
+## 18. Wall modification: partial removals, openings in shared walls (2026-12-18)
+
+Owner directive 2026-12-18 §2–3, §19 (`docs/requirements/CONSTRUCTION-ESTIMATING-DIRECTIVE-2026-12-18.md`).
+
+- **Partial removal.** A join may carry `removal` (offset along the shared wall from its start,
+  width, sill and head above the floor, mm). Without it the whole shared wall is removed, as in
+  every earlier file. `joinCut` (`packages/geometry/src/analysis.ts`) resolves it for the takeoff,
+  the plan, the print drawing, the 3D shell and structure overlay, rooms and the walk; a removal
+  off the shared wall makes the join broken (a gap in the takeoff, a problem in the inspector),
+  never silently moved. Container inspector → *Structure* → *Opening through both walls*.
+- **Join quantities.** `La`, `Lb` (removed length inside each container), `Lr` (along the wall),
+  `Hr` (removal height; `Hc` for a whole wall). Panel removed `(La + Lb) × Hr`; new **cut
+  perimeter, both walls** `2 × (La + Hr) + 2 × (Lb + Hr)`; beam `Lr + 2 × bearing`; posts `2 × Hr`
+  (both preliminary engineering). Cut length is never weld length: no weld line exists until a
+  connection detail gives one. A removal above the floor keeps the wall below it: the container's
+  baseboard run and the floor bridge stay.
+- **Openings in a shared wall.** An opening in a container wall that touches another container
+  over at least half its width (`openingNeighbour`) is an **interior passage through both
+  walls**: `exterior = 0`, `panels = 2` (panel removed, cut perimeter and frame × 2), casing on
+  both faces, no exterior trim or flashing, and the exterior skin is not reduced. Previously every
+  container-wall opening counted as exterior.
+- §19 checks: a 12 × 8 ft passage through two walls = 192 sf removed, 80 lf cut, one space, skin
+  unchanged, no weld (`packages/engine/test/wall-modification.test.ts`,
+  `tests/e2e/construction.spec.ts`); a 4 × 4 ft exterior window = 16 sf, 16 lf
+  (`packages/engine/test/directive-19.test.ts`); 3D shell (`packages/render3d/test/partial-join.test.ts`).
+
+**Envelope** (`packages/geometry/src/envelope.ts`): per level, outer perimeter, open courtyards
+(open ground enclosed by containers; 2 mm touch tolerance), courtyard perimeter, shared joints and
+exposed wall (outer + courtyard walls × height, openings not deducted), with the wall runs per
+container face. The §19 validation project `validationCourtyardSix()` checks it in exact mm
+(independent recompute: `docs/status/takeoff-golden-check.md`).
