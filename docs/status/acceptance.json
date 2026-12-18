@@ -2269,14 +2269,14 @@
           "id": "con-7",
           "text": "Cutting methods, editable production and equipment rates, consumables, disposal, scrap credit",
           "source": "Construction estimating directive 2026-12-18 §3",
-          "status": "partial",
+          "status": "met",
           "evidence": [
             "packages/engine/test/cutting.test.ts",
             "packages/geometry/test/steel-cuts.test.ts",
             "tests/e2e/construction.spec.ts",
-            "docs/status/takeoff-golden-check.md"
-          ],
-          "note": "Methods, net-of-overlap steel and cut length, editable production rates and consumable lives, equipment hours, grinding, handling, temporary support, disposal and scrap-credit quantities done. Equipment and labour cost rates (per hour, per day) and the scrap credit price come with the rate library (con-17)."
+            "docs/status/takeoff-golden-check.md",
+            "packages/editor-core/test/rates.test.ts"
+          ]
         },
         {
           "id": "con-8",
@@ -2340,13 +2340,24 @@
           "id": "con-17",
           "text": "Labour and equipment rate library; installed totals per record; no invented rates",
           "source": "Construction estimating directive 2026-12-18 §12",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/editor-core/test/rates.test.ts",
+            "packages/engine/test/rates-takeoff.test.ts",
+            "tests/e2e/rates.spec.ts"
+          ],
+          "note": "Rate library with every directive unit, crew- vs labour-hours, minimums, DIY, owner-supplied, percentages, double-charge rules, installed totals per item and trade, no shipped rates. Open: labour, equipment and installed columns on each Products and prices line (milestone 9)."
         },
         {
           "id": "con-18",
           "text": "Price classes (verified, quote, observation, user estimate, allowance, historical, missing); rate-entry template",
           "source": "Construction estimating directive 2026-12-18 §13",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/editor-core/test/rates.test.ts",
+            "tests/e2e/rates.spec.ts"
+          ],
+          "note": "Rate lines carry the directive price classes; rate-entry CSV template with empty rates, export and import. Open: catalog price observations keep reference/listed/quoted/invoiced (mapping in milestone 9)."
         },
         {
           "id": "con-19",

@@ -44,3 +44,12 @@ declare module 'contain3r:project-info' {
   };
   export default info;
 }
+
+declare module 'contain3r:samples' {
+  /** sample names and facts; the designs are in `file`, loaded on demand (scripts/build-web.mjs) */
+  const samples: {
+    index: { id: string; name: string; description: string; storeys: number; boxes: number }[];
+    file: string;
+  };
+  export default samples;
+}

@@ -295,6 +295,8 @@ export interface Design {
   materialRequirements?: Record<string, MaterialRequirement>;
   /** Trade contractors' prices (quotes or the owner's estimates), keyed by id (contractors.ts). */
   contractors?: Record<string, import('./contractors.js').ContractorPrice>;
+  /** Labour, equipment, fee and percentage rates of the project, keyed by id (rates.ts). */
+  rates?: Record<string, import('./rates.js').RateLine>;
   /** The frozen estimate of approved products (pricing update controls). */
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */

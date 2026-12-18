@@ -8,6 +8,10 @@ import {
   CONTRACTOR_LIMITS,
   contractorPriceSchema,
   type ContractorPrice,
+  RATE_LIMITS,
+  rateLineProblem,
+  rateLineSchema,
+  type RateLine,
   CONTAINER_SPECS,
   DOOR_FINISHES,
   DOOR_STYLES,
@@ -931,6 +935,70 @@ export function removeContractorPrice(id: string): Mutation {
       if (!d.contractors?.[id]) throw new CommandError('no such contractor line');
       delete d.contractors[id];
       if (!Object.keys(d.contractors).length) delete d.contractors;
+    },
+  };
+}
+
+const RATE_TEXT = ['label', 'source', 'location', 'notes', 'date', 'coveredBy', 'replaces'] as const;
+function checkedRate(line: RateLine): RateLine {
+  for (const k of RATE_TEXT) if (line[k] !== undefined && !String(line[k]).trim()) delete line[k];
+  for (const k of Object.keys(line) as (keyof RateLine)[]) if (line[k] === undefined || line[k] === null) delete line[k];
+  if (line.items && !line.items.length) delete line.items;
+  const r = rateLineSchema.safeParse(line);
+  if (!r.success) throw new CommandError(`rate: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = rateLineProblem(r.data as RateLine);
+  if (problem) throw new CommandError(problem);
+  return r.data as RateLine;
+}
+
+/**
+ * Add or change a line of the labour and equipment rate library (one undo step). Without an id
+ * a new line is made. Checked against the file schema and the rate rules (rates.ts).
+ */
+export function setRateLine(p: Omit<RateLine, 'id'> & { id?: string }): Mutation {
+  return {
+    label: p.id ? 'Change rate' : 'Add rate',
+    recipe: (d) => {
+      const id = p.id ?? newId();
+      if (!p.id && Object.keys(d.rates ?? {}).length >= RATE_LIMITS.maxLines) throw new CommandError(`at most ${RATE_LIMITS.maxLines} rate lines`);
+      if (p.id && !d.rates?.[p.id]) throw new CommandError('no such rate line');
+      const line = checkedRate({ ...p, id } as RateLine);
+      if (line.replaces && !d.rates?.[line.replaces]) throw new CommandError('the line it replaces does not exist');
+      if (line.coveredBy && !d.contractors?.[line.coveredBy]) throw new CommandError('no such contractor line');
+      (d.rates ??= {})[id] = line;
+    },
+  };
+}
+
+export function removeRateLine(id: string): Mutation {
+  return {
+    label: 'Remove rate',
+    recipe: (d) => {
+      if (!d.rates?.[id]) throw new CommandError('no such rate line');
+      delete d.rates[id];
+      for (const r of Object.values(d.rates)) if (r.replaces === id) delete r.replaces;
+      if (!Object.keys(d.rates).length) delete d.rates;
+    },
+  };
+}
+
+/**
+ * Import rate lines (from the rate-entry CSV): a line with an existing id replaces it, others are
+ * added. One undo step; nothing changes if any line is invalid.
+ */
+export function importRateLines(lines: readonly RateLine[]): Mutation {
+  return {
+    label: `Import ${lines.length} rate${lines.length === 1 ? '' : 's'}`,
+    recipe: (d) => {
+      if (!lines.length) throw new CommandError('no rate lines to import');
+      const next = { ...(d.rates ?? {}) } as Record<string, RateLine>;
+      for (const l of lines) next[l.id] = checkedRate({ ...l, items: l.items ? [...l.items] : undefined } as RateLine);
+      if (Object.keys(next).length > RATE_LIMITS.maxLines) throw new CommandError(`at most ${RATE_LIMITS.maxLines} rate lines`);
+      for (const l of Object.values(next)) {
+        if (l.replaces && !next[l.replaces]) delete l.replaces;
+        if (l.coveredBy && !d.contractors?.[l.coveredBy]) delete l.coveredBy;
+      }
+      d.rates = next;
     },
   };
 }

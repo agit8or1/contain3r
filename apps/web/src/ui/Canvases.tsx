@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SAMPLE_DESIGNS } from '@contain3r/model/v4';
+import { SAMPLES, preloadSamples } from '../samples';
 import { PlanInteraction } from '../plan/interaction';
 import { Icon } from './Icons';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
@@ -31,8 +31,11 @@ function StartCard() {
   const { ui } = useUi();
   const [closedFor, setClosedFor] = useState<string | null>(null);
   const empty = Object.keys(s.doc.entities).length === 0;
+  useEffect(() => {
+    if (empty) preloadSamples();
+  }, [empty]);
   if (!empty || ui.tool.kind !== 'select' || closedFor === s.doc.id) return null;
-  const quick = QUICK_SAMPLES.map((id) => SAMPLE_DESIGNS.find((x) => x.id === id)).filter((x) => x !== undefined);
+  const quick = QUICK_SAMPLES.map((id) => SAMPLES.find((x) => x.id === id)).filter((x) => x !== undefined);
   return (
     <section className="start-card" id="start-card" aria-label="Start from a sample">
       <button className="btn ghost icon start-close" aria-label="Close: start from scratch" title="Start from scratch" onClick={() => setClosedFor(s.doc.id)} id="start-card-close">

@@ -596,7 +596,8 @@ const cutCommonLines = (disposalWhen = '1'): Line[] => [
   }),
 ];
 const grindLines: Line[] = [
-  L('labor.edge-grinding', 'Edge grinding and preparation (crew-hours)', 'hr', 'cutLen*grindEdges/grind_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived', when: 'grindEdges' }),
+  L('crew.edge-grinding', 'Edge grinding and preparation (crew-hours)', 'hr', 'cutLen*grindEdges/grind_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived', when: 'grindEdges' }),
+  L('labor.edge-grinding', 'Edge grinding and preparation (labour-hours)', 'hr', 'cutLen*grindEdges/grind_lfph*crewSize', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived', when: 'grindEdges' }),
   L('consumable.grinding-disc', 'Grinding or flap discs', 'ea', 'cutLen*grindEdges/discLife_lf', 'fabrication', '05 05 00', { confidence: 'derived', when: 'grindEdges' }),
 ];
 const cutHours = (equipment: string, equipmentLabel: string, consumable: string, consumableLabel: string, lifeParam: string): Line[] => [

@@ -22,6 +22,41 @@ function projectDetails() {
   return { release: info.release, file: `project-info.${hash}.js`, text };
 }
 let details = projectDetails();
+
+// Sample designs (≈ 50 KiB of builder code) are built here and written to a separate script loaded
+// when a sample is opened; the bundle carries only their names, descriptions and storeys. Each
+// design gets a fixed id and dates so the build stays deterministic (opening one gives it a new id).
+async function sampleData() {
+  const r = await build({
+    stdin: { contents: `export { SAMPLE_DESIGNS } from './packages/model/src/v4/samples.ts';`, resolveDir: ROOT, loader: 'ts' },
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    write: false,
+    logLevel: 'silent',
+  });
+  const mod = await import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`);
+  const designs = {};
+  const index = [];
+  for (const x of mod.SAMPLE_DESIGNS) {
+    const d = x.build();
+    d.id = `sample-${x.id}`;
+    d.createdAt = d.updatedAt = '2026-01-01T00:00:00.000Z';
+    designs[x.id] = d;
+    const levels = new Set();
+    let boxes = 0;
+    for (const e of Object.values(d.entities))
+      if (e.kind === 'container') {
+        boxes++;
+        levels.add(e.levelId);
+      }
+    index.push({ id: x.id, name: x.name, description: x.description, storeys: levels.size, boxes });
+  }
+  const text = `window.__contain3rSamples=${JSON.stringify(designs)};\n`;
+  const hash = createHash('sha256').update(text).digest('hex').slice(0, 8).toUpperCase();
+  return { index, file: `samples.${hash}.js`, text };
+}
+let samples = await sampleData();
 const dev = process.argv.includes('--dev') || watch;
 
 const banner =
@@ -44,11 +79,16 @@ const options = {
       name: 'project-info',
       setup(b) {
         b.onResolve({ filter: /^contain3r:project-info$/ }, () => ({ path: 'project-info', namespace: 'contain3r' }));
-        b.onLoad({ filter: /.*/, namespace: 'contain3r' }, () => ({
+        b.onResolve({ filter: /^contain3r:samples$/ }, () => ({ path: 'samples', namespace: 'contain3r' }));
+        b.onLoad({ filter: /^project-info$/, namespace: 'contain3r' }, () => ({
           contents: JSON.stringify({ release: (details = projectDetails()).release, detailsFile: details.file }),
           loader: 'json',
           watchFiles: [join(ROOT, 'release.json'), join(ROOT, 'docs/status/acceptance.json'), join(ROOT, 'CHANGELOG.md')],
         }));
+        b.onLoad({ filter: /^samples$/, namespace: 'contain3r' }, async () => {
+          if (watch) samples = await sampleData();
+          return { contents: JSON.stringify({ index: samples.index, file: samples.file }), loader: 'json', watchFiles: [join(ROOT, 'packages/model/src/v4/samples.ts')] };
+        });
       },
     },
     {
@@ -86,6 +126,7 @@ async function writeIndex(js, css) {
 
 async function writeDetails() {
   await writeFile(join(OUT, details.file), details.text);
+  await writeFile(join(OUT, samples.file), samples.text);
 }
 
 async function copyStatic() {

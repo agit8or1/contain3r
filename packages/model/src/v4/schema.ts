@@ -14,6 +14,7 @@ import { RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
+import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './rates.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -503,6 +504,20 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // rate library: invalid lines are dropped with a warning
+  let rates: Design['rates'];
+  if (root.rates && typeof root.rates === 'object') {
+    rates = {};
+    for (const [k, v] of Object.entries(root.rates as Record<string, unknown>).slice(0, RATE_LIMITS.maxLines)) {
+      const p = rateLineSchema.safeParse(v);
+      const problem = p.success ? rateLineProblem(p.data as RateLine) : null;
+      if (!p.success) warn(`rates.${k}`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else if (p.data.id !== k) warn(`rates.${k}`, 'removed: id does not match its key');
+      else if (problem) warn(`rates.${k}`, `removed: ${problem}`);
+      else rates[k] = p.data as RateLine;
+    }
+  }
+
   // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
   let frozenEstimate: Design['frozenEstimate'];
   if (root.frozenEstimate !== undefined) {
@@ -538,6 +553,7 @@ export function validateDesign(input: unknown): ValidateResult {
   if (materials && Object.keys(materials).length) design.materials = materials;
   if (materialRequirements && Object.keys(materialRequirements).length) design.materialRequirements = materialRequirements;
   if (contractors && Object.keys(contractors).length) design.contractors = contractors;
+  if (rates && Object.keys(rates).length) design.rates = rates;
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;

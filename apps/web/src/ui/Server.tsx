@@ -5,7 +5,7 @@
  * Prices appear only with their basis, source and date; otherwise "No price".
  */
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import type { Design } from '@contain3r/model/v4';
+import { newId, type Design } from '@contain3r/model/v4';
 import { SPEC_KEYS, SUPPLIER_DIRECTORY, SUPPLIER_DIRECTORY_CHECKED, UNITS, categoryPaths, directoryByWebsite, directorySearchUrl } from '@contain3r/catalog';
 import { ServerApi, apiBase, bytes, canonical, getLink, saveToServer, setLink, sha256, when, type Me } from '../server';
 import { useEditor, useStore, useUi } from './hooks';
@@ -236,7 +236,6 @@ function Projects({ api, meId }: { api: ServerApi; meId: string }) {
     const localCopy = await ed.repo.load(doc.id).catch(() => null);
     let kept = '';
     if (localCopy?.ok && (await sha256(canonical(localCopy.design))) !== serverSha) {
-      const { newId } = await import('@contain3r/model/v4');
       const copy = structuredClone(localCopy.design);
       copy.id = newId();
       copy.name = `${copy.name} (local copy ${new Date().toLocaleDateString()})`.slice(0, 120);

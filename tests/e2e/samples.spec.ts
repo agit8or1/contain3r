@@ -131,7 +131,7 @@ test('samples are offered on an empty plan and from the Samples button', async (
   // a fresh browser starts with an empty design: the start card offers samples
   await expect(page.locator('#start-card')).toBeVisible();
   await page.click('#start-sample-garden-studio');
-  expect((await doc(page)).name).toMatch(/^Garden studio/);
+  await expect.poll(async () => (await doc(page)).name).toMatch(/^Garden studio/);
   await expect(page.locator('#start-card')).toHaveCount(0);
   // the top-bar button opens the full list
   await page.click('#btn-samples');

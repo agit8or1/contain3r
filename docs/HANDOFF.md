@@ -122,8 +122,12 @@ Keep this current at each milestone. Read it first in a new session.
    Milestone 3 (cutting methods, net-of-overlap steel cuts, production rates, consumables,
    grinding, temporary support, disposal and scrap credit; MATERIAL-ESTIMATING.md §19) done;
    cost rates for labour and equipment go with milestone 4.
-   Next: milestone 4 (labour and equipment rate library: rate units, crew-hours vs labour-hours,
-   DIY, installed totals, no invented rates). Works ahead of item 1.
+   Milestone 4 (labour and equipment rate library, `Design.rates`, MATERIAL-ESTIMATING.md §20:
+   units, crew vs labour hours, minimums, DIY, owner-supplied, percentages, double-charge rules,
+   installed totals by item and trade, rate-entry CSV template) done; per-record labour columns in
+   Products and prices go with milestone 9.
+   Next: milestone 5 (insulation design system: layered assemblies, presets A and B, R-value vs
+   assembly performance, shared-wall rule, finished interior dimensions). Works ahead of item 1.
 1. Data sources, continued (on the renderer branch, owner's choice 2026-12-17): sheet sizes
    for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); floors by floor finish and room floors done (§11); cutting diagrams and
    linear stock done (§17)); delivered-cost comparison with the frozen estimate;

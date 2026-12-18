@@ -4,6 +4,43 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-18, construction estimating milestone 4: labour and equipment rate library)
+- **Labour and equipment rates** (*Quantities → Labour and equipment rates*): your own rates per
+  square foot, linear foot, board foot, pound, item, opening, weld joint, hour, day, complete
+  assembly, fixed price or percentage, priced on the takeoff quantities. Mobilization, deliveries,
+  crane, lifts, welding equipment, contractor minimums, engineering, inspections, permit, disposal,
+  scrap credit, sales tax, overhead, markup and contingency. Minimum charges; day rates by the
+  hours in your hire day.
+- **Crew-hours and labour-hours kept apart**: a rate per crew-hour prices crew-hours only, a rate
+  per labour-hour labour-hours only. Hours no rate prices are listed.
+- **DIY and owner-supplied materials**: your own work has no cash cost (its value is shown
+  apart); owner-supplied items come off the materials.
+- **No double charging**: a rate can be marked as already in a contractor's price; labour or
+  equipment on a trade an included contractor covers is flagged; a quote that replaces an
+  allowance replaces it in the total.
+- **Price classes** on every rate (verified, quote, catalog observation, your estimate,
+  allowance, historical; no amount = not priced, never $0), installed totals by trade, and the
+  project total marked complete or incomplete. Each line shows how it was worked out.
+- **Rate-entry template**: download a CSV of this takeoff's hours and the usual fees with the
+  rates left empty; export and import the rate library.
+- No rate is filled in for you.
+
+### Fixed
+- **The plan could go blank while items were dragged** (owner report 2026-12-18). A drag draws
+  the still part of the plan once into an offscreen bitmap; when the browser lost that bitmap's
+  graphics context (GPU reset or memory pressure, more likely with the 3D view open), it stayed
+  blank for the rest of the drag. The plan now notices a lost or missing layer and draws each frame
+  in full, reuses one layer bitmap instead of making one per drag, and redraws when the graphics
+  context comes back or the tab is shown again. The 3D view now redraws, and remakes its lighting
+  environment, after a lost WebGL context.
+- Edge grinding counted crew-hours under a labour-hours key: it is now crew-hours plus
+  labour-hours (× crew size).
+
+### Changed
+- Sample designs are built into a separate script loaded when a sample is opened; the editor
+  bundle carries only their names. With the module namespace no longer kept whole by dynamic
+  imports, the editor bundle is 2,018 KiB (budget 2,048 KiB) with the rate library added.
+
 ### Added (2026-12-18, construction estimating milestone 3: cutting and fabrication)
 - **Cutting methods** for every opening cut in a container and every wall removal: plasma,
   mechanical, abrasive, contractor fabrication or a custom method, for the whole project

@@ -60,8 +60,10 @@ describe('§19 passage with plasma cutting: both steel walls, every line from th
     expect(cut('consumable.grinding-disc').map((x) => x.withWaste)).toEqual([2]);
   });
 
-  it('edge grinding 80 ÷ 20 = 4 crew-hours; panel handling 2 × 0.5 = 1 labour-hour', () => {
-    expect(cut('labor.edge-grinding').map((x) => x.required)).toEqual([4]);
+  it('edge grinding 80 ÷ 20 = 4 crew-hours (8 labour-hours with 2 people); panel handling 2 × 0.5 = 1 labour-hour', () => {
+    expect(cut('crew.edge-grinding').map((x) => x.required)).toEqual([4]);
+    // labour-hours = 4 crew-hours × crew size 2 = 8
+    expect(cut('labor.edge-grinding').map((x) => x.required)).toEqual([8]);
     expect(cut('labor.panel-handling').map((x) => x.required)).toEqual([1]);
   });
 
@@ -98,7 +100,7 @@ describe('methods', () => {
 
   it('a chosen method with no rates entered: hours and consumables are gaps, not zero', () => {
     const d = withMethod(pair(PASSAGE), 'cut.abrasive', {});
-    for (const k of ['crew.steel-cutting', 'labor.steel-cutting', 'equipment.angle-grinder', 'consumable.cutoff-wheel', 'labor.edge-grinding']) {
+    for (const k of ['crew.steel-cutting', 'labor.steel-cutting', 'equipment.angle-grinder', 'consumable.cutoff-wheel', 'crew.edge-grinding', 'labor.edge-grinding']) {
       const r = of(d, k);
       expect(r, k).toHaveLength(1);
       expect(r[0]!.required, k).toBeNull();

@@ -18,7 +18,7 @@ export const CONTRACTOR_TRADES = {
   electrical: { label: 'Electrical', takeoff: [] },
   plumbing: { label: 'Plumbing', takeoff: ['plumbing'] },
   hvac: { label: 'HVAC (heating and cooling)', takeoff: [] },
-  steel: { label: 'Container modification and welding', takeoff: ['steel'] },
+  steel: { label: 'Container modification and welding', takeoff: ['steel', 'fabrication'] },
   foundations: { label: 'Foundations and concrete', takeoff: ['concrete', 'foundations'] },
   framing: { label: 'Framing and carpentry', takeoff: ['framing'] },
   insulation: { label: 'Insulation', takeoff: ['insulation'] },

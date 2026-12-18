@@ -1,6 +1,7 @@
 import { DataSourcesContent, ProductSearchContent } from './DataSources';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, SAMPLE_DESIGNS, allowanceSourceText } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, allowanceSourceText } from '@contain3r/model/v4';
+import { SAMPLES, preloadSamples } from '../samples';
 import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { download, money } from '../export';
 import { AboutContent } from './About';
@@ -106,36 +107,18 @@ function ProjectsDialog() {
   );
 }
 
-/** Storeys and containers of each sample (built once, on first opening of the list). */
-let sampleFacts: Map<string, { storeys: number; boxes: number }> | null = null;
-function factsOfSamples() {
-  if (sampleFacts) return sampleFacts;
-  sampleFacts = new Map();
-  for (const x of SAMPLE_DESIGNS) {
-    const d = x.build();
-    const lv = new Set<string>();
-    let boxes = 0;
-    for (const e of Object.values(d.entities))
-      if (e.kind === 'container') {
-        boxes++;
-        lv.add(e.levelId);
-      }
-    sampleFacts.set(x.id, { storeys: lv.size, boxes });
-  }
-  return sampleFacts;
-}
 type SampleFilter = 'all' | 'one' | 'multi';
 
 function SamplesDialog() {
   const ed = useEditor();
   const close = () => ed.setUi({ modal: null });
   const [filter, setFilter] = useState<SampleFilter>('all');
-  const facts = factsOfSamples();
-  const shown = SAMPLE_DESIGNS.filter((x) => {
-    const n = facts.get(x.id)?.storeys ?? 1;
+  useEffect(preloadSamples, []);
+  const shown = SAMPLES.filter((x) => {
+    const n = x.storeys;
     return filter === 'all' || (filter === 'one' ? n <= 1 : n >= 2);
   });
-  const label: Record<SampleFilter, string> = { all: `All (${SAMPLE_DESIGNS.length})`, one: 'One storey', multi: 'Two storeys or more' };
+  const label: Record<SampleFilter, string> = { all: `All (${SAMPLES.length})`, one: 'One storey', multi: 'Two storeys or more' };
   return (
     <Dialog title="Sample designs" onClose={close} wide id="samples-modal">
       <p className="fine">
@@ -156,7 +139,7 @@ function SamplesDialog() {
               <strong>{x.name}</strong>
               <div className="fine">{x.description}</div>
               <div className="fine sample-facts">
-                {facts.get(x.id)!.storeys === 1 ? 'One storey' : `${facts.get(x.id)!.storeys} storeys`} · {facts.get(x.id)!.boxes} container{facts.get(x.id)!.boxes === 1 ? '' : 's'}
+                {x.storeys === 1 ? 'One storey' : `${x.storeys} storeys`} · {x.boxes} container{x.boxes === 1 ? '' : 's'}
               </div>
             </div>
             <button className="btn small" onClick={() => void ed.openSample(x.id)} id={`sample-${x.id}`} aria-label={`Open sample: ${x.name}`}>

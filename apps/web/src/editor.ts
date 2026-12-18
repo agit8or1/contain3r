@@ -8,7 +8,8 @@
  *               → Autosaver (committed changes; debounced)
  *               → UI snapshot + canvas redraw
  */
-import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, parseDesignFile, sampleDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, newId, parseDesignFile, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import { loadSample } from './samples';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
@@ -320,7 +321,13 @@ export class Editor {
 
   /** Open a fresh copy of a sample design as a new project (the sample itself never changes). */
   async openSample(id: string) {
-    const d = sampleDesign(id);
+    let d: Design | null;
+    try {
+      d = await loadSample(id);
+    } catch (e) {
+      this.toast(e instanceof Error ? e.message : 'The sample did not open.');
+      return;
+    }
     if (!d) return;
     await this.saver.flush();
     this.store.load(d);
@@ -340,7 +347,6 @@ export class Editor {
   async duplicateProject() {
     await this.saver.flush();
     const d = structuredClone(this.store.doc);
-    const { newId } = await import('@contain3r/model/v4');
     d.id = newId();
     d.name = `${d.name} (copy)`.slice(0, 120);
     d.createdAt = d.updatedAt = new Date().toISOString();
@@ -361,7 +367,6 @@ export class Editor {
     await this.saver.flush();
     const existing = await this.repo.load(r.design.id).catch(() => null);
     if (existing?.ok) {
-      const { newId } = await import('@contain3r/model/v4');
       r.design.id = newId(); // never overwrite a stored project with a file of the same id
     }
     this.store.load(r.design);

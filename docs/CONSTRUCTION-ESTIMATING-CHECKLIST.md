@@ -110,9 +110,36 @@ or a document that proves it.
   disposal only when the quote leaves it out.
 - [x] Browser test (`tests/e2e/construction.spec.ts`: method, rate, hours, per-removal
   contractor, undo).
-- [~] Equipment and labour **cost** rates (per hour, per day, hire minimums, mobilization) and
-  the price of the scrap credit: milestone 4 (rate library). Hour quantities are ready for it.
+- [x] Equipment and labour **cost** rates (per hour, per day, hire minimums, mobilization) and
+  the price of the scrap credit: the rate library (milestone 4).
 
-## 4–10
+## 4. Labour and equipment rate library
+
+- [x] Rate library in the design (`Design.rates`, `packages/model/src/v4/rates.ts`), edited in
+  *Quantities → Labour and equipment rates* with undo; saved and opened again; invalid lines dropped
+  with a warning (`packages/editor-core/test/rates.test.ts`).
+- [x] Units: sf, lf, bf, lb, item, opening, weld joint, hour, day, assembly, fixed price,
+  percentage; mismatched units are not counted, never converted.
+- [x] Crew-hours vs labour-hours: rates per crew-hour or per labour-hour price only their kind;
+  edge grinding split into `crew.` and `labor.` lines; unpriced hours listed.
+- [x] Mobilization, equipment and material delivery, crane, welding equipment, lifts, contractor
+  minimum (and a minimum charge per line), engineering, inspections, permit allowance, disposal,
+  scrap credit, sales tax, overhead, markup, contingency (percentages never compounded),
+  owner-supplied materials, owner labour (DIY).
+- [x] No double charging: *already in* a contractor's price, *charged twice?* flag by trade,
+  *replaces* (allowance → quote).
+- [x] Installed totals per takeoff item and per trade; project total with complete/incomplete;
+  each line's formula (*how*).
+- [x] Price classes per rate (directive §13 list); totals by class.
+- [x] Rate-entry template (CSV, rates empty), export and import with row errors.
+- [x] No invented rates: nothing ships; a line without an amount is *not priced*.
+- [x] Browser test (`tests/e2e/rates.spec.ts`), takeoff integration (`packages/engine/test/rates-takeoff.test.ts`).
+- [ ] Labour, equipment and installed columns on each line of *Products and prices* (the
+  per-record view of directive §12); today the installed totals are per item and trade in the rate
+  section. Goes with the cost dashboard (milestone 9).
+- [ ] Price classes on catalog price observations mapped to the directive's list (they keep
+  reference / listed / quoted / invoiced): milestone 9.
+
+## 5–10
 
 Open. Items are added here as each milestone starts, with evidence as they finish.

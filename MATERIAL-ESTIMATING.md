@@ -279,6 +279,7 @@ visible and editable.
 
 ### 4.17 Labour
 - `hours = Σ quantity × production_rate(item, crew)`. Production rates come from a **user-maintained or licensed** labour library, *never* shipped as authoritative constants.
+- As built: the project's rate library (§20) prices hours, quantities and fees; crew-hours and labour-hours are kept apart.
 - Labour cost = hours × the crew rate from a quote or a user-entered rate. It carries the same verification status as material prices.
 
 ## 5. Recompute and invalidation
@@ -727,3 +728,65 @@ New catalog categories: *Tools and equipment → Cutting and grinding consumable
 Waste disposal and scrap recycling*. Tests: `packages/geometry/test/steel-cuts.test.ts`,
 `packages/engine/test/cutting.test.ts` (recomputed independently:
 docs/status/takeoff-golden-check.md), browser test in `tests/e2e/construction.spec.ts`.
+
+## 20. Labour and equipment rate library (2026-12-18)
+
+Construction estimating directive §12 (milestone 4). `Design.rates` (`packages/model/src/v4/rates.ts`)
+holds the project's own rates; *Quantities → Labour and equipment rates* edits them (one undo step
+each). `rateSummary` prices them on the takeoff items (quantities after waste). This replaces §4.17's
+"labour library" note: no production or cost rate ships with Contain3r.
+
+**Units**: per sf, lf, bf, lb, item, opening, weld joint, hour, day, complete assembly, fixed price
+(lump sum) and percentage. A rate prices takeoff items of the matching unit (opening, joint and
+assembly price `ea` items; day prices hours) or a quantity entered by hand. A unit that does not
+match the items is *not counted*, never converted.
+
+**Hours**: a takeoff hour item is crew-hours (`crew.*`), labour-hours (`labor.*`) or equipment hours
+(`equipment.*`). A labour rate states *per crew-hour* or *per labour-hour* and prices only that kind
+(a crew rate on labour-hours would charge each person the crew rate). Equipment rates price
+equipment hours (or crew-hours). A day rate needs the hours in a hire day (entered, no default):
+days = ⌈hours ÷ hours per day⌉. Hours no rate prices are listed (a task once, as its labour-hours,
+unless its crew-hours are priced). Edge grinding is now `crew.edge-grinding` plus
+`labor.edge-grinding` = crew-hours × crew size (it was one `labor.` line counting crew-hours).
+
+**Costs**: cost = quantity × rate, raised to the line's minimum charge. Categories: labour, owner
+labour (DIY), equipment hire, welding equipment, lifts, crane rental, mobilization, equipment and
+material delivery, contractor minimum, contractor fixed-price quote, engineering fees, inspections,
+permit allowance, waste disposal, scrap credit (subtracted), other, owner-supplied materials, sales
+tax, overhead, markup, contingency.
+
+- **DIY**: the work's hours are kept as your own; no cash cost; a rate, if entered, says what the
+  work is worth (shown apart, never in the total).
+- **Owner-supplied materials**: the approved products of the chosen items come off the materials
+  (an item named twice comes off once) and show no material cost in the installed totals.
+- **Percentages** (hundredths of a percent) are each on their base before any percentage, never
+  compounded: approved materials, labour, equipment, or all costs (materials + contractors + labour +
+  equipment + other). A base that is not fully priced makes the percentage, and the total,
+  incomplete.
+
+**No double charging**: a rate marked *already in* an included contractor's price is not counted
+(counted again when that contractor is left out); a labour or equipment rate on items of a trade an
+included contractor covers is flagged *charged twice?*, never removed (the container modification
+and welding trade now covers fabrication items); a line that *replaces* another (a quote replacing
+an allowance) means the replaced one is not counted.
+
+**Price classes** per line: verified supplier price, current written quote, catalog observation,
+your estimate, preliminary allowance, historical price; a missing price is a line without an amount
+(*not priced*, never $0). Totals are reported by class.
+
+**Totals**: labour, equipment, other, percentages, owner-supplied deduction, hours (crew, labour,
+equipment, owner), and installed totals per takeoff item and per trade (materials + labour +
+equipment + other; a rate over several items is shared by quantity, the last item taking the
+rounding). Project total = materials (approved, less owner-supplied) + contractors + rates;
+*complete* only with a products check, every included line counted, every hour priced and every
+contractor priced. Each line's *how* shows its formula and the items it priced.
+
+**Rate-entry template** (directive §13): *Download rate template* gives a CSV of the takeoff's
+labour and equipment hours and the usual fees and percentages, every rate EMPTY. *Export rates*
+and *Import rates…* round-trip the library (one undo step; bad rows reported by row number and
+skipped; a cell that could run as a spreadsheet formula is written with a leading `'`).
+
+Tests: `packages/editor-core/test/rates.test.ts` (hand-checked total $9,390.24; crew vs labour
+hours; minimum; day rounding; DIY; owner-supplied; no compounding; double charge; CSV),
+`packages/engine/test/rates-takeoff.test.ts` (the §19 passage: 25 labour-hours × $60, 8 hr × $25,
+384 lb × $0.10 = $1,738.40), browser test `tests/e2e/rates.spec.ts`. All rates in tests are synthetic.

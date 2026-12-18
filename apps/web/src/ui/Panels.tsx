@@ -8,6 +8,7 @@ import { Icon } from './Icons';
 import { MaterialTakeoffSection } from './Takeoff';
 import { MaterialMatchingSection } from './Matching';
 import { ContractorsSection } from './Contractors';
+import { RatesSection } from './Rates';
 import { AiPriceCheckSection } from './AiPriceCheck';
 import { ReportsSection } from './Reports';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
@@ -240,6 +241,7 @@ export function QuantitiesPanel() {
       <MaterialMatchingSection />
       <AiPriceCheckSection />
       <ContractorsSection />
+      <RatesSection />
       <ReportsSection />
       <ScheduleSection />
       <div className="section">
