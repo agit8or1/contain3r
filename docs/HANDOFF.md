@@ -111,9 +111,16 @@ Keep this current at each milestone. Read it first in a new session.
      consent (CLAUDE.md: no API charges are authorised).
    Then item 1.
 
+0c. **Construction estimating directive** (owner, 2026-12-18,
+   [requirements/CONSTRUCTION-ESTIMATING-DIRECTIVE-2026-12-18.md](requirements/CONSTRUCTION-ESTIMATING-DIRECTIVE-2026-12-18.md),
+   progress and milestones in [CONSTRUCTION-ESTIMATING-CHECKLIST.md](CONSTRUCTION-ESTIMATING-CHECKLIST.md)):
+   wall modification, cutting, reinforcement, welding, sealing, corrosion, insulation, finished
+   interior sizes, roofing, foundations, labour and equipment rates, cost dashboard, live change
+   preview, scenarios, construction layers, checklist, exports. Ten milestones; milestone 1
+   (cut lists, validation project) in progress. Works ahead of item 1.
 1. Data sources, continued (on the renderer branch, owner's choice 2026-12-17): sheet sizes
-   for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); floors by floor finish and room floors done (§11); next:
-   cutting diagrams, linear stock); delivered-cost comparison with the frozen estimate;
+   for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); floors by floor finish and room floors done (§11); cutting diagrams and
+   linear stock done (§17)); delivered-cost comparison with the frozen estimate;
    DOE CCMS CSV import, more ENERGY STAR datasets, barcode lookup; local supplier
    details (contacts, service area, discounts, accounts) and saved import mappings; personal
    (bring-your-own-key) integrations; per-user limits.

@@ -5,4 +5,5 @@ export * from './products.js';
 export * from './takeoff2/engine.js';
 export * from './takeoff2/assemblies.js';
 export * from './sheets.js';
+export * from './linear.js';
 export { parse as parseFormula, evaluate as evaluateFormula, variables as formulaVariables, ExprError } from './takeoff2/expr.js';

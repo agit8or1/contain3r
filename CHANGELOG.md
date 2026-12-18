@@ -31,6 +31,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
   rates when opened; rates you edited yourself are kept (ADR 0023, MATERIAL-ESTIMATING.md §14).
 
 ### Added
+- **Cutting diagrams and linear stock** (MATERIAL-ESTIMATING.md §17): Quantities → *Sheet sizes*
+  draws where each piece of gypsum board goes and which sheet it is cut from; the new *Linear
+  stock* section cuts baseboard, crown, casing, exterior trim and wall plates from each stock
+  length (8–16 ft) and shows which length buys least, with a cut list per stick. Structural
+  steel members are never spliced from short stock.
 - **AI price check** (owner request 2026-12-18; optional, off by default; ADR 0024): Quantities →
   *AI price check* asks a connected AI model to point out prices that look odd or out of date,
   units or packs to check, lines without a price, and supplier pages to look at. Every point is

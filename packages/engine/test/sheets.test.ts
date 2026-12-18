@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CONTAINER_SPECS, sampleDesign } from '@contain3r/model/v4';
-import { SHEET_SIZES, bestLayout, boardSurfaces, computeTakeoffV2, layoutSurface, planSheets, type BoardSurface, type SheetSize } from '../src/index.js';
+import { SHEET_SIZES, bestCuts, bestLayout, boardSurfaces, computeTakeoffV2, cutSurface, layoutSurface, planSheets, type BoardSurface, type SheetSize } from '../src/index.js';
 
 const size = (id: string) => SHEET_SIZES.find((s) => s.id === id)! as SheetSize;
 const wall = (runMm: number, acrossMm: number, id = 'w'): BoardSurface => ({ id, label: id, kind: 'wall', runMm, acrossMm, from: 'test' });
@@ -111,5 +111,45 @@ describe('surfaces from a design', () => {
     expect(area).toBeGreaterThanOrEqual(board - 0.01);
     expect(area - board).toBeLessThanOrEqual(openings + 0.01);
     expect(area - board).toBeGreaterThan(0);
+  });
+});
+
+describe('cutting diagram', () => {
+  it('a 20 ft side wall in 4 × 10 ft, horizontal: per strip one whole sheet and a 2,850 mm cut; the 198 mm offcut is scrap, so the second strip takes new sheets', () => {
+    const c = cutSurface(wall(5898, 2393), size('4x10'), 'horizontal');
+    // strip 0 at the floor (y 0, 1,219.2 high), strip 1 above it ripped to 2,393 − 1,219.2 = 1,173.8
+    expect(c.pieces.map((p) => [p.strip, p.sheet, p.cut, Math.round(p.x), Math.round(p.w), Math.round(p.y), Math.round(p.h), p.ripped])).toEqual([
+      [0, 1, 'whole', 0, 3048, 0, 1219, false],
+      [0, 2, 'new', 3048, 2850, 0, 1219, false],
+      [1, 3, 'whole', 0, 3048, 1219, 1174, true],
+      [1, 4, 'new', 3048, 2850, 1219, 1174, true],
+    ]);
+    expect(c.offcutsMm).toEqual([]);
+  });
+
+  it('an offcut is reused: 2 strips of 3,000 mm from 4 × 8 vertical; strip 2 takes its 561.6 mm piece from sheet 2', () => {
+    const c = cutSurface(wall(2438.4, 3000), size('4x8'), 'vertical');
+    expect(c.pieces.map((p) => [p.strip, p.sheet, p.cut])).toEqual([
+      [0, 1, 'whole'],
+      [0, 2, 'new'],
+      [1, 3, 'whole'],
+      [1, 2, 'offcut'],
+    ]);
+  });
+
+  it('the pieces of every surface of the demonstration home tile it exactly, and number the sheets the count reports', () => {
+    const doc = sampleDesign('demonstration-home')!;
+    const { surfaces } = boardSurfaces(doc, computeTakeoffV2(doc));
+    for (const s of surfaces)
+      for (const z of [size('4x8'), size('4x12'), size('1200x2700')]) {
+        const c = bestCuts(s, z);
+        expect(c.sheets).toBe(bestLayout(s, z).sheets);
+        expect(new Set(c.pieces.map((p) => p.sheet)).size).toBe(c.sheets);
+        expect(c.pieces.reduce((a, p) => a + p.w * p.h, 0)).toBeCloseTo(s.runMm * s.acrossMm, 0);
+        for (const p of c.pieces) {
+          expect(p.x + p.w).toBeLessThanOrEqual(s.runMm + 1e-6);
+          expect(p.y + p.h).toBeLessThanOrEqual(s.acrossMm + 1e-6);
+        }
+      }
   });
 });

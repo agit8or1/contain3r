@@ -1,0 +1,60 @@
+# Construction estimating checklist
+
+Progress on [requirements/CONSTRUCTION-ESTIMATING-DIRECTIVE-2026-12-18.md](requirements/CONSTRUCTION-ESTIMATING-DIRECTIVE-2026-12-18.md)
+(owner, 2026-12-18). Branch `feature/realistic-threejs-renderer` (owner's stacking decision,
+2026-12-17). `[x]` done with evidence, `[~]` partly, `[ ]` open. Nothing is ticked without a test
+or a document that proves it.
+
+## What already existed (2026-12-18, before this directive)
+
+- Takeoff v2 (`packages/engine/src/takeoff2/`): assemblies per subject, formulas with sources,
+  waste, rounding, engineering flags, gaps; incremental recompute (property-tested against a full
+  recompute).
+- `join.wall-removal`: a join removes the **whole** shared length of both side walls; beam and
+  posts as preliminary-engineering lines.
+- `opening.container-cut`: panel removed (w × h), cut perimeter, steel frame
+  (preliminary-engineering). Openings in a container wall are treated as exterior (`exterior = 1`).
+- Interior insulation by spray foam or rigid board per container (`container.interior-*`).
+- Flat and gable roofs over framed areas; anchors at four corners per container on the ground.
+- Products, offers, prices, purchase by pack and sheet layout, delivered cost, frozen estimate
+  comparison, contractor pricing (quotes/estimates, double-count warning), allowances as cited
+  published averages, AI price check (suggestions only).
+
+## Milestones (in order)
+
+1. **Cut lists and validation geometry**: linear stock cut lists with a no-splice mode for
+   structural steel; the six-container courtyard validation project with exact-geometry tests;
+   courtyard detection; the §19 insulation and opening formulas as tested functions.
+2. **Partial wall removal**: `JoinEntity` removal extents (offset, length, sill, head) with
+   migration; both panels' cut perimeter and removed area; interior passage not counted as
+   exterior; 2D, 3D, collision and rooms follow the extents.
+3. **Cutting and fabrication**: cutting methods, editable production and equipment rates,
+   consumables, disposal and scrap credit; overlap handling.
+4. **Labour and equipment rate library**: rate units (sf, lf, bf, lb, ea, opening, joint, hour,
+   day, assembly), crew-hours vs labour-hours, DIY; installed totals per record; no invented rates.
+5. **Insulation design system**: layered assemblies, presets A and B, R-value vs assembly
+   performance, warnings, shared-wall rule, finished interior dimensions.
+6. **Structural reinforcement and welding**: member schedules from user-entered specifications
+   only, steel cut list without splicing, weld quantities from connection details or explicit
+   allowances, flags, engineering documents per element and invalidation on change.
+7. **Waterproofing, sealing and corrosion protection.**
+8. **Roofing and drainage, foundations and floor connections.**
+9. **Cost dashboard, live change preview, scenarios.**
+10. **Construction layers and inspector, checklist, exports.**
+
+## 1. Cut lists and validation geometry
+
+- [x] Linear stock cut lists (trim, plates, track): first-fit decreasing, kerf, offcuts shared,
+  proven at the length bound (`packages/engine/src/linear.ts`, `test/linear.test.ts`,
+  `tests/e2e/takeoff.spec.ts`).
+- [x] No-splice mode for structural members: a piece longer than the stock is reported, never
+  spliced (`cutStock(…, { splice: false })`, `test/linear.test.ts`).
+- [x] Gypsum board cutting diagrams per surface (`cutSurface`, `test/sheets.test.ts`).
+- [ ] Six-container courtyard validation project with exact geometry tests (§19).
+- [ ] Courtyard detection (open area enclosed by containers) in `packages/geometry`.
+- [ ] §19 formulas: spray foam board feet and kits; rigid sheets and bundles; 12 × 8 passage
+  through two panels; 4 × 4 exterior window.
+
+## 2–10
+
+Open. Items are added here as each milestone starts, with evidence as they finish.

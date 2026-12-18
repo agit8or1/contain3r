@@ -590,3 +590,38 @@ look at.
   providers a budget). Everything else works without it.
 - Tests: `apps/api/test/ai-pricing.test.ts` (recorded synthetic answers: 5 findings in, 3 kept;
   budget stop; Ollama), `tests/e2e/server.spec.ts` (products and prices).
+
+## 17. Cutting diagrams and linear stock (2026-12-18)
+
+**Gypsum board cutting diagrams.** `cutSurface` / `bestCuts` (`packages/engine/src/sheets.ts`)
+return every piece of the sheet layout of §10: its place on the surface, its strip, the sheet it
+is cut from (numbered per surface), and whether it is a whole length, a cut from a new sheet or a
+cut from an offcut of an earlier strip. The sheet count and the diagram come from the same
+function, so they cannot disagree. Quantities → *Sheet sizes* → *Layout per surface* → *Show*
+draws it to scale.
+
+**Linear stock** (`packages/engine/src/linear.ts`). For baseboard, crown, casing, exterior trim,
+2×4 plates and steel track, each takeoff line's pieces come from its own inputs:
+
+- baseboard and crown: a run per container wall (removed walls and doors taken off the side walls
+  first), per boarded face of an interior wall (length − door widths), four sides of a framed room;
+- casing and exterior trim: windows four mitred pieces (2 × width, 2 × height), doors a head and
+  two legs per cased face; each mitred end is cut one casing face (2¼ in) long;
+- plates and track: `plates` pieces of the wall length.
+
+The pieces' net total must equal the line's quantity; otherwise (a custom formula, a missing size)
+the line is listed as skipped with the reason, never guessed. `cutStock` cuts them from one stock
+length: a piece longer than the stock is spliced (whole sticks + one piece for the rest); the
+others go longest first into the stick whose leftover fits most tightly (kerf 1/8 in per cut).
+The result: sticks, length bought, waste, splices and the bound ⌈pieces ÷ stock⌉ (*proven* when
+reached). Lengths compared: 8–16 ft and 2.4–4.8 m (wood), 10 and 12 ft, 3.0 and 3.6 m (steel
+track); recommended = least length bought, then fewer splices, then the shorter stick.
+Quantities → *Linear stock* shows the comparison and the cut list per stick. Material only, no
+prices.
+
+- Structural members are never spliced (owner directive 2026-12-18 §4): `cutStock(…, { splice:
+  false })` lists a piece longer than the stock as too long for it and never marks the result
+  proven.
+- Hand-checked: `packages/engine/test/linear.test.ts` (10 + 6 + 5 + 3 ft from 16 ft: 2 sticks;
+  a 40 ft run from 16 ft: 3 sticks, 2 splices; one 20 ft standard container's baseboard:
+  4 sticks of 14 ft, proven), `tests/e2e/takeoff.spec.ts`.

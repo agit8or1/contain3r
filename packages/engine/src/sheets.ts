@@ -98,47 +98,114 @@ export interface SheetPlan {
   assumptions: string[];
 }
 
-/** Sheets and butt joints to fill `strips` strips of `need` mm from stock of `stock` mm. */
-function fillStrips(strips: number, need: number, stock: number): { sheets: number; joints: number } {
+/** One piece of board on a surface, for the cutting diagram (mm, from the surface's corner). */
+export interface BoardPiece {
+  /** strip number, from 0 */
+  strip: number;
+  /** position across the strips and along the strip, surface coordinates */
+  x: number;
+  y: number;
+  /** size on the surface: across the strip × along it */
+  w: number;
+  h: number;
+  /** the sheet it is cut from, numbered from 1 within the surface */
+  sheet: number;
+  /** a whole sheet length, a cut from a new sheet, or a cut from an offcut of an earlier strip */
+  cut: 'whole' | 'new' | 'offcut';
+  /** the strip is narrower than the sheet: ripped lengthwise */
+  ripped: boolean;
+}
+
+interface StripCut {
+  strip: number;
+  /** along the strip */
+  at: number;
+  length: number;
+  sheet: number;
+  cut: BoardPiece['cut'];
+}
+
+/**
+ * Fills `strips` strips of `need` mm from stock of `stock` mm: whole sheets first, then one cut
+ * piece per strip, from the shortest offcut that is long enough (≥ MIN_OFFCUT_MM kept), else
+ * from a new sheet. The one place sheets are counted: the counts and the cutting diagram agree.
+ */
+function fillStrips(strips: number, need: number, stock: number): { sheets: number; joints: number; cuts: StripCut[]; offcutsMm: number[] } {
   let sheets = 0;
   let joints = 0;
-  const offcuts: number[] = [];
+  const offcuts: { len: number; sheet: number }[] = [];
+  const cuts: StripCut[] = [];
   for (let s = 0; s < strips; s++) {
     let left = need;
+    let at = 0;
     let pieces = 0;
     while (left > stock + TOL_MM) {
       sheets++;
       pieces++;
+      cuts.push({ strip: s, at, length: stock, sheet: sheets, cut: 'whole' });
+      at += stock;
       left -= stock;
     }
     if (left > TOL_MM) {
       pieces++;
       // best fit: the shortest offcut that is long enough
       let best = -1;
-      for (let i = 0; i < offcuts.length; i++) if (offcuts[i]! + TOL_MM >= left && (best < 0 || offcuts[i]! < offcuts[best]!)) best = i;
+      for (let i = 0; i < offcuts.length; i++) if (offcuts[i]!.len + TOL_MM >= left && (best < 0 || offcuts[i]!.len < offcuts[best]!.len)) best = i;
       if (best >= 0) {
-        const rest = offcuts[best]! - left;
-        if (rest >= MIN_OFFCUT_MM) offcuts[best] = rest;
+        const o = offcuts[best]!;
+        cuts.push({ strip: s, at, length: left, sheet: o.sheet, cut: 'offcut' });
+        const rest = o.len - left;
+        if (rest >= MIN_OFFCUT_MM) o.len = rest;
         else offcuts.splice(best, 1);
       } else {
         sheets++;
+        cuts.push({ strip: s, at, length: left, sheet: sheets, cut: Math.abs(left - stock) <= TOL_MM ? 'whole' : 'new' });
         const rest = stock - left;
-        if (rest >= MIN_OFFCUT_MM) offcuts.push(rest);
+        if (rest >= MIN_OFFCUT_MM) offcuts.push({ len: rest, sheet: sheets });
       }
     }
     joints += Math.max(0, pieces - 1);
   }
-  return { sheets, joints };
+  return { sheets, joints, cuts, offcutsMm: offcuts.map((o) => o.len) };
 }
 
 /** Sheets for one surface in one orientation. */
 export function layoutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation): SurfaceLayout {
-  if (!(s.runMm > TOL_MM) || !(s.acrossMm > TOL_MM)) return { surfaceId: s.id, orientation, sheets: 0, buttJoints: 0, strips: 0 };
+  const c = cutSurface(s, size, orientation);
+  return { surfaceId: c.surfaceId, orientation: c.orientation, sheets: c.sheets, buttJoints: c.buttJoints, strips: c.strips };
+}
+
+export interface SurfaceCuts extends SurfaceLayout {
+  /** every piece, in hanging order */
+  pieces: BoardPiece[];
+  /** offcuts left over that are long enough to keep (≥ MIN_OFFCUT_MM), mm */
+  offcutsMm: number[];
+}
+
+/**
+ * The cutting diagram of one surface: where each piece goes and which sheet it is cut from.
+ * Surface coordinates: x along the run (walls) or length (ceilings), y up the wall or across.
+ */
+export function cutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation): SurfaceCuts {
+  if (!(s.runMm > TOL_MM) || !(s.acrossMm > TOL_MM)) return { surfaceId: s.id, orientation, sheets: 0, buttJoints: 0, strips: 0, pieces: [], offcutsMm: [] };
   // vertical: strips across the run, each as long as the surface is high (or wide, for ceilings)
   const [span, need] = orientation === 'vertical' ? [s.runMm, s.acrossMm] : [s.acrossMm, s.runMm];
   const strips = Math.ceil((span - TOL_MM) / size.widthMm);
   const f = fillStrips(strips, need, size.lengthMm);
-  return { surfaceId: s.id, orientation, sheets: f.sheets, buttJoints: f.joints, strips };
+  const pieces = f.cuts.map((c): BoardPiece => {
+    const across = Math.min(size.widthMm, span - c.strip * size.widthMm);
+    const a = c.strip * size.widthMm;
+    const ripped = across < size.widthMm - TOL_MM;
+    return orientation === 'vertical'
+      ? { strip: c.strip, x: a, y: c.at, w: across, h: c.length, sheet: c.sheet, cut: c.cut, ripped }
+      : { strip: c.strip, x: c.at, y: a, w: c.length, h: across, sheet: c.sheet, cut: c.cut, ripped };
+  });
+  return { surfaceId: s.id, orientation, sheets: f.sheets, buttJoints: f.joints, strips, pieces, offcutsMm: f.offcutsMm };
+}
+
+/** The cutting diagram in the orientation `bestLayout` chooses. */
+export function bestCuts(s: BoardSurface, size: SheetSize): SurfaceCuts {
+  return cutSurface(s, size, bestLayout(s, size).orientation);
 }
 
 /** The better orientation for a surface: fewer sheets, then fewer butt joints, then vertical. */
