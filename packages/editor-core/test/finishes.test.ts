@@ -76,20 +76,27 @@ describe('setFinish', () => {
     expect(v.issues.length).toBeGreaterThan(0);
   });
 
-  it('finishes never change a takeoff quantity (they are drawn, not estimated)', () => {
+  it('finishes other than the floor never change a takeoff quantity (they are drawn, not estimated)', () => {
     const s = store();
     const t1 = JSON.stringify(computeTakeoff(s.doc));
     const v1 = JSON.stringify(computeTakeoffV2(s.doc));
     for (const [surface, id] of [
       ['exterior', 'brick'],
       ['interiorWalls', 'plywood'],
-      ['floor', 'carpet'],
       ['ceiling', 'ceiling-acoustic'],
       ['roof', 'galvanized'],
     ] as const)
       expect(s.execute(setFinish('c1', surface, { id })).ok).toBe(true);
     expect(JSON.stringify(computeTakeoff(s.doc))).toBe(t1);
     expect(JSON.stringify(computeTakeoffV2(s.doc))).toBe(v1);
+  });
+
+  it('the floor finish chooses the floor takeoff (carpet: carpet, pad and tack strip)', () => {
+    const s = store();
+    expect(s.execute(setFinish('c1', 'floor', { id: 'carpet' })).ok).toBe(true);
+    const keys = new Set(computeTakeoffV2(s.doc).records.filter((r) => r.subject.id === 'c1').map((r) => r.itemKey));
+    expect(keys.has('flooring.carpet') && keys.has('flooring.carpet-pad') && keys.has('flooring.tack-strip')).toBe(true);
+    expect(keys.has('flooring.finish')).toBe(false);
   });
 });
 

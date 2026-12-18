@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
 ### Fixed
+- **Bathroom floors were counted twice**: a bathroom's floor tile was taken off on top of the
+  container's finish flooring. The bathroom's area now comes off the container floor.
 - **3D: the room next to the one you stood in was still filtered red** (owner report 2026-12-17,
   after the point lights were removed). The cause was the *Structure* overlay (a setting kept in
   the browser): it marked each removed wall between joined containers with a translucent red
@@ -21,6 +23,12 @@ All notable changes to Contain3r. Dates are ISO 8601.
   walls in plan).
 
 ### Added
+- **Floor choices drive quantities and pricing**: the floor finish of a container (vinyl plank,
+  laminate, hardwood, ceramic or porcelain tile, carpet, rubber, concrete, sealed plywood) now
+  chooses its own takeoff: tile adds thin-set, grout and backer board; carpet adds pad and tack
+  strip; laminate and hardwood their underlayment. Each floor type is its own line, so each gets
+  its own product and price in material matching. A room can have its own floor (Rooms panel →
+  Floor); its area comes off the container's floor. MATERIAL-ESTIMATING.md §11.
 - **Gypsum board bought by the sheet layout**: material matching buys each board offer by the
   layout's sheet count for that product's size (from its width and length specs), per sheet, per
   counted bundle or by area, instead of area ÷ coverage; products without a recorded size stay on

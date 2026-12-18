@@ -93,7 +93,7 @@ Keep this current at each milestone. Read it first in a new session.
    Do not merge into `main` without the owner; deploy to the dev server only after validation.
 
 1. Data sources, continued (on the renderer branch, owner's choice 2026-12-17): sheet sizes
-   for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); next:
+   for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); floors by floor finish and room floors done (§11); next:
    cutting diagrams, linear stock); delivered-cost comparison with the frozen estimate;
    DOE CCMS CSV import, more ENERGY STAR datasets, barcode lookup; local supplier
    details (contacts, service area, discounts, accounts) and saved import mappings; personal

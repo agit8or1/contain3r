@@ -36,7 +36,7 @@ import {
   type WallEntity,
 } from '@contain3r/model/v4';
 import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, sharedFace, type Rect, type Room } from '@contain3r/geometry';
-import { ASSEMBLY_LIST, SLOTS, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
+import { ASSEMBLY_LIST, SLOTS, floorAssemblyFor, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
 import { compile, evaluate, parse, variables } from './expr.js';
 
 export interface FactValue {
@@ -244,7 +244,9 @@ function resolver(settings: TakeoffSettings | undefined) {
     cache.set(k, r);
     return r;
   };
-  return (slot: string, entityId: string): Resolved | null => resolve(slot, settings?.entities?.[entityId]?.[slot] ?? settings?.slots?.[slot] ?? slotDef(slot)!.default);
+  /** the item's own setting, else the default its finish implies (`dflt`), else the project's, else the slot default */
+  return (slot: string, entityId: string, dflt?: string | null): Resolved | null =>
+    resolve(slot, settings?.entities?.[entityId]?.[slot] ?? dflt ?? settings?.slots?.[slot] ?? slotDef(slot)!.default);
 }
 
 /* ------------------------------------------------------------------ neighbour grid */
@@ -293,11 +295,11 @@ const FURNITURE_SLOTS = new Set(SLOTS.filter((s) => s.subject === 'furniture').m
 function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: readonly Room[] | undefined): Subject[] {
   const pick = resolver(doc.takeoff);
   /** resolve slots for an item; deps get the resolved assemblies and their overrides */
-  const use = (entityId: string, slots: string[]) => {
+  const use = (entityId: string, slots: string[], defaults?: Readonly<Record<string, string | null>>) => {
     const rs: Resolved[] = [];
     const deps: unknown[] = [];
     for (const s of slots) {
-      const r = pick(s, entityId);
+      const r = pick(s, entityId, defaults?.[s]);
       deps.push(r?.assembly ?? NONE, r ? overrides?.[r.assembly.id] : undefined);
       if (r) rs.push(r);
     }
@@ -360,6 +362,20 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   for (const s of Object.values(doc.selections ?? {})) if (s.slot === 'main') selOf.set(s.entityId, s);
   const isDoor = (o: OpeningEntity) => OPENING_DEFS[o.type].kind === 'door';
 
+  /* rooms with their own floor (a room floor chosen, or a bathroom, which is tiled): their floor
+     is taken off in the room, and that area comes off the containers' floors (no double count) */
+  const needRooms = Object.values(doc.spaces).some((t) => t.use === 'bathroom' || t.floor);
+  const rmList = needRooms ? (rooms ?? detectRooms(doc, detectSpaces(doc)).rooms) : [];
+  const ownFloor = rmList.filter((rm) => rm.tag.floor || (rm.tag.use === 'bathroom' && pick('room.bathroom', rm.key) !== null));
+  const floorTaken = new Map<string, { mm2: number; rooms: string[] }>();
+  for (const rm of ownFloor)
+    for (const [cid, a] of Object.entries(rm.floorByContainer)) {
+      const t = floorTaken.get(cid) ?? { mm2: 0, rooms: [] };
+      t.mm2 += a;
+      t.rooms.push(rm.tag.name || rm.tag.use);
+      floorTaken.set(cid, t);
+    }
+
   const out: Subject[] = [];
 
   /* ---------------------------------------------------------------- containers */
@@ -374,14 +390,15 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const myJoins = joinsOf.get(c.id) ?? [];
     const partners = myJoins.map((j) => doc.entities[j.a === c.id ? j.b : j.a]);
     const onGround = levelIdx.get(c.levelId) === 0 ? 1 : 0;
-    const { rs, deps } = use(c.id, C_SLOTS);
+    const { rs, deps } = use(c.id, C_SLOTS, { 'container.floor': floorAssemblyFor('container', c.finishes?.floor?.id) });
+    const taken = floorTaken.get(c.id);
     out.push({
       key: `container:${c.id}`,
       kind: 'container',
       id: c.id,
       label: name(c),
       levelId: c.levelId,
-      deps: [c, up, onGround, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, '|', ...deps],
+      deps: [c, up, onGround, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, '|', ...deps, taken?.mm2, taken?.rooms.join('+')],
       slots: rs,
       facts: () => {
         const i = interiorSize(c);
@@ -416,7 +433,9 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             removedArea: fv(sf(removed), 'sf', `${myJoins.length} wall removal(s): shared length inside the container × H`),
             wallNet: fv(sf(Math.max(0, gross - openArea - removed)), 'sf', `wall area ${sf(gross).toFixed(2)} − openings ${sf(openArea).toFixed(2)} − removed walls ${sf(removed).toFixed(2)} sf`),
             ceiling: fv(sf(i.L * i.W), 'sf', `${src}: L × W`),
-            floor: fv(sf(i.L * i.W), 'sf', `${src}: L × W`),
+            floor: taken
+              ? fv(sf(Math.max(0, i.L * i.W - taken.mm2)), 'sf', `${src}: L × W ${sf(i.L * i.W).toFixed(2)} − ${sf(taken.mm2).toFixed(2)} sf with its own floor (${taken.rooms.join(', ')})`)
+              : fv(sf(i.L * i.W), 'sf', `${src}: L × W`),
             perimeterNet: fv(ft(Math.max(0, 2 * (i.L + i.W) - removedLen)), 'ft', `interior perimeter ${ft(2 * (i.L + i.W)).toFixed(2)} − removed walls ${ft(removedLen).toFixed(2)} ft`),
             doorWidth: fv(ft(doors.reduce((s, o) => s + o.widthMm, 0)), 'ft', `${doors.length} door(s) in this container`),
             skinWalls: fv(
@@ -611,32 +630,35 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     });
   }
 
-  /* ---------------------------------------------------------------- bathrooms */
-  const anyBath = Object.values(doc.spaces).some((t) => t.use === 'bathroom');
-  if (anyBath) {
-    const rmList = rooms ?? detectRooms(doc, detectSpaces(doc)).rooms;
-    for (const rm of rmList) {
-      if (rm.tag.use !== 'bathroom') continue;
-      const { rs, deps } = use(rm.key, ['room.bathroom']);
-      out.push({
-        key: `room:${rm.key}`,
-        kind: 'room',
-        id: rm.key,
-        label: rm.tag.name || 'bathroom',
-        levelId: rm.levelId,
-        deps: [rm.areaMm2, rm.widthMm, rm.depthMm, rm.rectangular, rm.tag.name, rm.containerIds.join('+'), rm.wallIds.join('+'), ...deps],
-        slots: rs,
-        facts: () => ({
-          values: {
-            A: fv(sf(rm.areaMm2), 'sf', 'room net floor area (typical interior sizes, unverified)'),
-            P: fv(ft(2 * (rm.widthMm + rm.depthMm)), 'ft', rm.rectangular ? 'room perimeter 2 × (width + depth)' : 'bounding-box perimeter (the room is not rectangular)'),
-          },
-          sources: [...rm.containerIds.map((id) => ({ entityId: id, facet: 'room' })), ...rm.wallIds.map((id) => ({ entityId: id, facet: 'room boundary' }))],
-          names: {},
-          assumptions: rm.rectangular ? [] : ['Perimeter from the bounding box: the room is not rectangular.'],
-        }),
-      });
-    }
+  /* ---------------------------------------------------------------- rooms with their own floor */
+  const wallDoors = new Map<string, OpeningEntity[]>();
+  for (const o of openings) if (o.hostId && isDoor(o) && doc.entities[o.hostId]?.kind === 'wall') wallDoors.set(o.hostId, [...(wallDoors.get(o.hostId) ?? []), o]);
+  for (const rm of ownFloor) {
+    const bath = rm.tag.use === 'bathroom';
+    const floor = rm.tag.floor;
+    const slotsOf = [...(bath ? ['room.bathroom'] : []), ...(floor ? ['room.floor'] : [])];
+    const { rs, deps } = use(rm.key, slotsOf, { 'room.floor': floorAssemblyFor('room', floor?.id) });
+    const doors = rm.wallIds.flatMap((w) => wallDoors.get(w) ?? []);
+    out.push({
+      key: `room:${rm.key}`,
+      kind: 'room',
+      id: rm.key,
+      label: rm.tag.name || (bath ? 'bathroom' : `${rm.tag.use === 'unassigned' ? 'room' : rm.tag.use}`),
+      levelId: rm.levelId,
+      deps: [rm.areaMm2, rm.widthMm, rm.depthMm, rm.rectangular, rm.tag.name, rm.tag.use, floor?.id, rm.containerIds.join('+'), rm.wallIds.join('+'), ...doors, ...deps],
+      slots: rs,
+      facts: () => ({
+        values: {
+          A: fv(sf(rm.areaMm2), 'sf', 'room net floor area (typical interior sizes, unverified)'),
+          P: fv(ft(2 * (rm.widthMm + rm.depthMm)), 'ft', rm.rectangular ? 'room perimeter 2 × (width + depth)' : 'bounding-box perimeter (the room is not rectangular)'),
+          doorWidth: fv(ft(doors.reduce((t, o) => t + o.widthMm, 0)), 'ft', `${doors.length} door(s) in the room’s interior walls`),
+          tileFloor: fv(bath && !floor ? 1 : 0, 'yes = 1', bath && !floor ? 'bathroom floor tiled (no other floor chosen)' : floor ? `own floor chosen: ${floor.id}` : 'not a bathroom'),
+        },
+        sources: [...rm.containerIds.map((id) => ({ entityId: id, facet: 'room' })), ...rm.wallIds.map((id) => ({ entityId: id, facet: 'room boundary' }))],
+        names: {},
+        assumptions: rm.rectangular ? [] : ['Perimeter from the bounding box: the room is not rectangular.'],
+      }),
+    });
   }
   return out;
 }

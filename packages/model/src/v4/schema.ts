@@ -11,7 +11,7 @@ import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
 import { RISER_LIMITS } from './stairs.js';
-import { FINISHES, FINISH_SURFACES, isSiteGround } from './finishes.js';
+import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -383,6 +383,11 @@ export function validateDesign(input: unknown): ValidateResult {
       if (k.length > 4096 || !SPACE_USES.includes(vo.use as never)) continue;
       spaces[k] = { use: vo.use as Design['spaces'][string]['use'] };
       if (typeof vo.name === 'string' && vo.name.trim()) spaces[k].name = vo.name.trim().slice(0, V4_LIMITS.maxNameLength);
+      if (vo.floor !== undefined) {
+        const f = finishChoice.safeParse(vo.floor);
+        if (f.success && (FINISHES[f.data.id as keyof typeof FINISHES].surfaces as readonly string[]).includes('floor')) spaces[k].floor = f.data as FinishChoice;
+        else warn(`spaces.${k}.floor`, 'ignored: not a floor finish');
+      }
     }
   }
 

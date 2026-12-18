@@ -17,7 +17,7 @@
 import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
 import type { SpecId } from './specs.js';
-import type { Finishes, SiteSettings } from './finishes.js';
+import type { FinishChoice, Finishes, SiteSettings } from './finishes.js';
 import type { TakeoffSettings } from './takeoff.js';
 import type { WalkthroughData } from './walkthrough.js';
 
@@ -153,6 +153,11 @@ export type SpaceUse =
 export interface SpaceTag {
   use: SpaceUse;
   name?: string;
+  /**
+   * The room's own floor finish, instead of its containers' floor: the takeoff lays this floor
+   * on the room's area and takes that area off the containers' floors.
+   */
+  floor?: FinishChoice;
 }
 
 /**

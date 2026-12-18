@@ -637,8 +637,10 @@
           "text": "Interior finishes per room (floor, wall, ceiling) driving takeoff",
           "source": "Master directive 2026-12-14 §18/§21",
           "status": "partial",
-          "note": "Finishes per container surface (interior walls, floor, ceiling) and per interior wall are chosen, saved and drawn, and listed in the project report's finish schedule (per level, surface and finish, chosen or default); they deliberately do not drive the takeoff yet.",
+          "note": "Finishes per container surface (interior walls, floor, ceiling) and per interior wall are chosen, saved and drawn, and listed in the project report's finish schedule. The FLOOR finish drives the takeoff (2026-12-18): one floor system per finish (vinyl plank, laminate, hardwood, ceramic/porcelain tile, carpet, rubber, concrete, sealed plywood) with its own item keys, so each floor type is priced separately; a room can have its own floor, taken off the containers' floors; bathrooms no longer double-count (MATERIAL-ESTIMATING.md §11; F01–F12 independently checked). Not yet: wall and ceiling finishes driving the takeoff, a room's own floor drawn in 3D.",
           "evidence": [
+            "packages/engine/test/takeoff-v2.floors.test.ts",
+            "tests/e2e/architecture.spec.ts",
             "packages/editor-core/test/finishes.test.ts",
             "packages/render3d/test/finishSchedule.test.ts",
             "packages/reports/test/project.test.ts",
@@ -1752,7 +1754,7 @@
             "packages/engine/test/takeoff-matching-map.test.ts",
             "tests/e2e/server.spec.ts"
           ],
-          "note": "Takeoff items map to catalog categories; candidates are compared on purchase quantity (coverage, content, minimums; waste already in the takeoff quantity) and price by the price-source priority; preferred suppliers first; only approved products are priced, replacements are recorded approvals in the design; delivered cost per supplier order (delivery terms, free-over, minimum order, pickup, settings tax rate; unknown parts keep the total open). Item requirements (specification ranges, certifications, weakest accepted data source) are stored in the design and checked with evidence; missing or weakly sourced data never meets them. Sheet sizes for gypsum board: each boarded surface laid out with each stock size, least board recommended, proven or heuristic labelled (packages/engine/test/sheets.test.ts). Not yet: the chosen sheet size in the purchase step, a delivered-cost basket optimiser across suppliers."
+          "note": "Takeoff items map to catalog categories; candidates are compared on purchase quantity (coverage, content, minimums; waste already in the takeoff quantity) and price by the price-source priority; preferred suppliers first; only approved products are priced, replacements are recorded approvals in the design; delivered cost per supplier order (delivery terms, free-over, minimum order, pickup, settings tax rate; unknown parts keep the total open). Item requirements (specification ranges, certifications, weakest accepted data source) are stored in the design and checked with evidence; missing or weakly sourced data never meets them. Sheet sizes for gypsum board: each boarded surface laid out with each stock size, least board recommended, proven or heuristic labelled (packages/engine/test/sheets.test.ts). The chosen size feeds purchase: each board offer is bought by the layout's sheet count for its product's size (packages/catalog/test/sheet-purchase.test.ts). Not yet: a delivered-cost basket optimiser across suppliers."
         },
         {
           "id": "ds-8",

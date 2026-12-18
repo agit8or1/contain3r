@@ -162,6 +162,159 @@ const containerFloor = A(
   ],
 );
 
+/**
+ * Floor systems by floor finish (the finish chosen for a container's floor or a room's floor).
+ * Each system has its own item keys, so each floor type gets its own product and price. Areas
+ * and lengths only: cartons, rolls and bags come from the chosen product's coverage at purchase.
+ * Waste allowances are contain3r defaults — set them from the product and the layout.
+ */
+export interface FloorSystem {
+  id: string;
+  label: string;
+}
+export const FLOOR_SYSTEMS: readonly FloorSystem[] = [
+  { id: 'vinyl-plank', label: 'Vinyl plank' },
+  { id: 'laminate', label: 'Laminate' },
+  { id: 'hardwood', label: 'Hardwood' },
+  { id: 'tile-ceramic', label: 'Ceramic tile' },
+  { id: 'tile-porcelain', label: 'Porcelain tile' },
+  { id: 'carpet', label: 'Carpet' },
+  { id: 'rubber', label: 'Rubber' },
+  { id: 'concrete-floor', label: 'Concrete topping' },
+  { id: 'sealed-plywood', label: 'Sealed plywood (factory floor)' },
+];
+/** Floor finish id (finish catalog) → floor system; finishes not listed use the generic floor. */
+export const FLOOR_SYSTEM_OF: Readonly<Record<string, string>> = {
+  'vinyl-plank': 'vinyl-plank',
+  laminate: 'laminate',
+  hardwood: 'hardwood',
+  'tile-ceramic': 'tile-ceramic',
+  'tile-porcelain': 'tile-porcelain',
+  carpet: 'carpet',
+  rubber: 'rubber',
+  'concrete-floor': 'concrete-floor',
+  concrete: 'concrete-floor',
+  plywood: 'sealed-plywood',
+  osb: 'sealed-plywood',
+};
+
+const transition = (doors: string): Line =>
+  L('flooring.transition', 'Floor transition strips at doors', 'lf', doors, 'flooring', '09 60 00', { when: doors });
+
+/** The lines of one floor system over an area, a perimeter and a door width (fact names). */
+function floorSystemLines(sys: string, area: string, perim: string, doors: string): { params: Record<string, ParamDef>; lines: Line[] } {
+  const under = (label: string, assumption: string): Line =>
+    L('flooring.underlayment', label, 'sf', area, 'flooring', '09 60 00', { waste: 'waste_underlayment', when: 'underlayment', assumptions: [assumption] });
+  const uParams = (on: number) => ({ underlayment: p(on, 'yes = 1', 'Separate underlayment'), waste_underlayment: waste(0.05, 'underlayment') });
+  switch (sys) {
+    case 'vinyl-plank':
+      return {
+        params: { waste_flooring: waste(0.1, 'vinyl plank'), ...uParams(0) },
+        lines: [
+          L('flooring.vinyl-plank', 'Vinyl plank flooring', 'sf', area, 'flooring', '09 65 00', { waste: 'waste_flooring', assumptions: ['Floating click plank over the factory plywood; cartons from the chosen plank’s coverage at purchase.'] }),
+          under('Underlayment under vinyl plank', 'Off by default: many planks have an attached pad. Turn it on when the product requires one.'),
+          transition(doors),
+        ],
+      };
+    case 'laminate':
+      return {
+        params: { waste_flooring: waste(0.1, 'laminate'), ...uParams(1) },
+        lines: [
+          L('flooring.laminate', 'Laminate flooring', 'sf', area, 'flooring', '09 62 00', { waste: 'waste_flooring', assumptions: ['Floating floor; leave the expansion gap the manufacturer states at walls.'] }),
+          under('Foam underlayment under laminate', 'Foam or combination underlayment as the laminate maker specifies.'),
+          transition(doors),
+        ],
+      };
+    case 'hardwood':
+      return {
+        params: { waste_flooring: waste(0.1, 'hardwood'), ...uParams(1) },
+        lines: [
+          L('flooring.hardwood', 'Hardwood flooring', 'sf', area, 'flooring', '09 64 00', { waste: 'waste_flooring', assumptions: ['Acclimatise the wood before installation; waste depends on board lengths and the pattern.'] }),
+          under('Underlayment under hardwood (felt or paper)', 'Moisture-retarder underlayment as the flooring maker specifies.'),
+          G('fastener.flooring', 'Flooring cleats, staples or adhesive', 'ea', FASTENER_GAP, 'flooring', '09 64 00'),
+          transition(doors),
+        ],
+      };
+    case 'tile-ceramic':
+    case 'tile-porcelain': {
+      const porcelain = sys === 'tile-porcelain';
+      return {
+        params: { waste_tile: waste(0.1, 'tile'), backer: p(1, 'yes = 1', 'Cement backer board or uncoupling membrane over the plywood'), waste_backer: waste(0.1, 'backer board') },
+        lines: [
+          L(porcelain ? 'tile.floor-porcelain' : 'tile.floor', porcelain ? 'Porcelain floor tile' : 'Ceramic floor tile', 'sf', area, 'tile', '09 30 00', { waste: 'waste_tile', assumptions: ['Boxes from the chosen tile’s coverage at purchase; large formats and diagonal layouts need more waste.'] }),
+          ...tileLines(area, ', floor'),
+          L('tile.backer-board', 'Cement backer board (tiled floor)', 'sf', area, 'tile', '09 28 13', { waste: 'waste_backer', when: 'backer', assumptions: ['Tile over a container’s plywood floor needs a backer or uncoupling layer; check the tile maker’s requirements and floor deflection.'] }),
+          transition(doors),
+        ],
+      };
+    }
+    case 'carpet':
+      return {
+        params: { waste_flooring: waste(0.1, 'carpet'), waste_pad: waste(0.05, 'carpet pad') },
+        lines: [
+          L('flooring.carpet', 'Carpet', 'sf', area, 'flooring', '09 68 00', { waste: 'waste_flooring', assumptions: ['Roll width and seam placement decide the real waste: check with a seam plan.'] }),
+          L('flooring.carpet-pad', 'Carpet pad', 'sf', area, 'flooring', '09 68 00', { waste: 'waste_pad' }),
+          L('flooring.tack-strip', 'Carpet tack strip (room perimeter)', 'lf', perim, 'flooring', '09 68 00', { assumptions: ['Along the walls; not across doorways (those take transitions).'] }),
+          transition(doors),
+        ],
+      };
+    case 'rubber':
+      return {
+        params: { waste_flooring: waste(0.1, 'rubber flooring') },
+        lines: [
+          L('flooring.rubber', 'Rubber flooring', 'sf', area, 'flooring', '09 65 00', { waste: 'waste_flooring' }),
+          L('adhesive.flooring', 'Flooring adhesive (glued area)', 'sf', area, 'flooring', '09 65 00'),
+          transition(doors),
+        ],
+      };
+    case 'concrete-floor':
+      return {
+        params: { waste_flooring: waste(0.05, 'topping') },
+        lines: [
+          L('flooring.concrete-topping', 'Cementitious floor topping (area)', 'sf', area, 'flooring', '03 54 00', {
+            waste: 'waste_flooring',
+            assumptions: ['A thin cementitious topping or overlay; bags from its coverage at the chosen thickness at purchase.', 'Adds weight to the container floor: check the floor and cross members can carry it.'],
+          }),
+          L('coating.floor-sealer', 'Concrete floor sealer (coverage area)', 'sf', `${area}*coats`, 'flooring', '09 67 00', { assumptions: ['Gallons from the sealer’s coverage at purchase.'] }),
+        ],
+      };
+    case 'sealed-plywood':
+      return {
+        params: {},
+        lines: [L('coating.floor-sealer', 'Floor sealer on the plywood (coverage area)', 'sf', `${area}*coats`, 'flooring', '09 67 00', { assumptions: ['The factory floor is kept; its treatment must be sealed or covered (MATERIAL-ESTIMATING §4.8). Gallons from the sealer’s coverage at purchase.'] })],
+      };
+    default:
+      throw new Error(`unknown floor system ${sys}`);
+  }
+}
+
+const floorAssembly = (subject: 'container' | 'room', sys: FloorSystem): Assembly => {
+  const [slot, area, perim, doors] = subject === 'container' ? ['container.floor', 'floor', 'perimeterNet', 'doorWidth'] : ['room.floor', 'A', 'P', 'doorWidth'];
+  const { params, lines } = floorSystemLines(sys.id, area, perim, doors);
+  const coats: Record<string, ParamDef> = lines.some((l) => l.formula?.includes('coats')) ? { coats: p(2, 'coats', 'Coats of sealer') } : {};
+  return A(`${slot}.${sys.id}`, slot, subject, `${subject === 'container' ? 'Container' : 'Room'} floor: ${sys.label.toLowerCase()}`, { ...params, ...coats }, lines);
+};
+const FLOOR_ASSEMBLIES: Assembly[] = FLOOR_SYSTEMS.flatMap((sys) => [floorAssembly('container', sys), floorAssembly('room', sys)]);
+
+/** The floor assembly for a finish (null: the slot's default, the generic floor). */
+export function floorAssemblyFor(subject: 'container' | 'room', finishId: string | undefined): string | null {
+  const sys = finishId ? FLOOR_SYSTEM_OF[finishId] : undefined;
+  return sys ? `${subject === 'container' ? 'container.floor' : 'room.floor'}.${sys}` : null;
+}
+
+const roomFloor = A(
+  'room.floor',
+  'room.floor',
+  'room',
+  'Room floor: underlayment and finish flooring',
+  { waste_underlayment: waste(0.05, 'underlayment'), waste_flooring: waste(0.1, 'flooring') },
+  [
+    L('flooring.underlayment', 'Floor underlayment', 'sf', 'A', 'flooring', '09 60 00', { waste: 'waste_underlayment' }),
+    L('flooring.finish', 'Finish flooring', 'sf', 'A', 'flooring', '09 60 00', { waste: 'waste_flooring' }),
+    transition('doorWidth'),
+  ],
+);
+
 const containerExterior = A(
   'container.exterior',
   'container.exterior',
@@ -471,10 +624,10 @@ const bathroom = A(
     waste_membrane: waste(0.1, 'waterproofing'),
   },
   [
-    L('tile.floor', 'Floor tile', 'sf', 'A', 'tile', '09 30 00', { waste: 'waste_tile' }),
+    L('tile.floor', 'Floor tile', 'sf', 'A', 'tile', '09 30 00', { waste: 'waste_tile', when: 'tileFloor', assumptions: ['Not when the bathroom has its own floor finish chosen (then that floor is taken off instead).'] }),
     L('tile.wall', 'Wall tile', 'sf', 'P*wallTileHeight_in/12', 'tile', '09 30 00', { waste: 'waste_tile', assumptions: ['Tiled to the set height all round; door openings are not deducted.'] }),
-    ...tileLines('A + P*wallTileHeight_in/12', ', floor and walls'),
-    L('tile.backer-board', 'Cement backer board (floor and tiled walls)', 'sf', 'A + P*wallTileHeight_in/12', 'tile', '09 28 13', { waste: 'waste_backer' }),
+    ...tileLines('A*tileFloor + P*wallTileHeight_in/12', ', floor and walls'),
+    L('tile.backer-board', 'Cement backer board (floor and tiled walls)', 'sf', 'A*tileFloor + P*wallTileHeight_in/12', 'tile', '09 28 13', { waste: 'waste_backer' }),
     L('waterproofing.membrane', 'Waterproofing membrane (floor and tiled walls)', 'sf', 'A + P*wallTileHeight_in/12', 'tile', '09 30 00', { waste: 'waste_membrane' }),
     L('sealant.silicone', 'Silicone at tile-to-fixture and change-of-plane joints', 'lf', 'P', 'tile', '07 92 00', { confidence: 'derived', assumptions: ['One bead along the floor-to-wall joint all round.'] }),
   ],
@@ -572,6 +725,7 @@ export const ASSEMBLIES = {
   containerInteriorFoam,
   containerInteriorBoard,
   containerFloor,
+  roomFloor,
   containerExterior,
   containerAnchors,
   wallInterior,
@@ -604,7 +758,7 @@ export const ASSEMBLIES = {
   bathtub,
 } satisfies Record<string, Assembly>;
 
-export const ASSEMBLY_LIST: Assembly[] = Object.values(ASSEMBLIES);
+export const ASSEMBLY_LIST: Assembly[] = [...Object.values(ASSEMBLIES), ...FLOOR_ASSEMBLIES];
 export const assemblyById = (id: string): Assembly | undefined => ASSEMBLY_LIST.find((a) => a.id === id);
 
 /** Slots: where an assembly applies, and the built-in default for it. */
@@ -637,6 +791,7 @@ export const SLOTS: SlotDef[] = [
   { slot: 'outdoor.roof-flat', label: 'Low-slope roofs', subject: 'outdoor', default: 'outdoor.roof-flat' },
   { slot: 'outdoor.roof-gable', label: 'Pitched roofs', subject: 'outdoor', default: 'outdoor.roof-gable' },
   { slot: 'room.bathroom', label: 'Bathrooms', subject: 'room', default: 'room.bathroom' },
+  { slot: 'room.floor', label: 'Room floors (rooms with their own floor)', subject: 'room', default: 'room.floor' },
   { slot: 'furniture.counter', label: 'Kitchen counters', subject: 'furniture', default: 'furniture.counter' },
   { slot: 'furniture.island', label: 'Kitchen islands', subject: 'furniture', default: 'furniture.island' },
   { slot: 'furniture.sink', label: 'Kitchen sinks', subject: 'furniture', default: 'furniture.sink' },
@@ -681,6 +836,6 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
   opening: { w: 'width (rough opening when a product gives one), ft', h: 'height, ft', exterior: '1 in a container wall', casingSides: 'faces with casing', leaves: 'door leaves (0 for windows and sliding doors)' },
   join: { Lr: 'shared external length, ft', La: 'removed length inside the first container, ft', Lb: 'removed length inside the second container, ft', Hc: 'lower interior height, ft' },
   outdoor: { A: 'plan area, sf', long: 'longer side, ft', short: 'shorter side, ft' },
-  room: { A: 'net floor area, sf', P: 'perimeter, ft' },
+  room: { A: 'net floor area, sf', P: 'perimeter, ft', doorWidth: 'total width of doors in the room’s walls, ft', tileFloor: '1 when a bathroom floor is tiled (no other floor chosen), else 0' },
   furniture: { long: 'longer side of the footprint, ft', short: 'shorter side, ft', A: 'footprint area, sf' },
 };

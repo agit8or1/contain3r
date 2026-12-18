@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ALLOWANCE_DISCLAIMER, SPACE_USES, formatArea, formatLength, type SpaceUse } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, finishesFor, formatArea, formatLength, isFinishId, type SpaceUse } from '@contain3r/model/v4';
 import { addLevel, deleteLevel, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
 import { openingSchedule } from '@contain3r/engine';
 import { focusItem } from '../actions';
@@ -103,6 +103,7 @@ export function SpacesPanel() {
   const spaces = derived.spaces.filter((sp) => sp.levelId === s.activeLevelId);
   const diagonal = derived.diagonalWallIds.filter((id) => doc.entities[id]?.levelId === s.activeLevelId).length;
   const total = rooms.reduce((a, r) => a + r.areaMm2, 0);
+  const floorChoices = finishesFor('floor').filter((id) => FINISHES[id].category !== 'site');
   return (
     <div className="section" id="spaces-pane">
       <h2>Rooms on {doc.levels.find((l) => l.id === s.activeLevelId)?.name}</h2>
@@ -112,6 +113,7 @@ export function SpacesPanel() {
           <tr>
             <th>Room</th>
             <th>Use</th>
+            <th title="A room's own floor replaces its containers' floor on the room's area (takeoff and pricing)">Floor</th>
             <th className="n">Net area* / size*</th>
           </tr>
         </thead>
@@ -132,6 +134,25 @@ export function SpacesPanel() {
                   ))}
                 </select>
               </td>
+              <td>
+                <select
+                  aria-label={`Floor of room ${i + 1}`}
+                  value={r.tag.floor?.id ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    const rest = { use: r.tag.use, ...(r.tag.name ? { name: r.tag.name } : {}) };
+                    ed.run(setSpaceTag(r.key, isFinishId(v) ? { ...rest, floor: { id: v } } : rest));
+                  }}
+                  className="input room-floor"
+                >
+                  <option value="">{r.tag.use === 'bathroom' ? 'Tile (bathroom)' : 'As the container'}</option>
+                  {floorChoices.map((id) => (
+                    <option key={id} value={id}>
+                      {FINISHES[id].label}
+                    </option>
+                  ))}
+                </select>
+              </td>
               <td className="n">
                 <div>{formatArea(r.areaMm2, u)}</div>
                 <div className="room-size" title={r.rectangular ? 'Rectangular room: width × depth' : 'Irregular room: bounding width × depth'}>
@@ -145,7 +166,7 @@ export function SpacesPanel() {
         {rooms.length > 1 && (
           <tfoot>
             <tr>
-              <td colSpan={2}>Total net</td>
+              <td colSpan={3}>Total net</td>
               <td className="n">{formatArea(total, u)}</td>
             </tr>
           </tfoot>

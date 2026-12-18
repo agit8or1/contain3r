@@ -38,6 +38,11 @@ export interface Room {
   containerIds: string[];
   /** net interior floor area (typical interior sizes — unverified), mm² */
   areaMm2: number;
+  /**
+   * The part of the room's floor inside each container's interior, mm² (strips through removed
+   * walls belong to no container). Sums to areaMm2 less those strips.
+   */
+  floorByContainer: Record<string, number>;
   bounds: Rect;
   /** true when the room is a plain rectangle (then width × depth = area) */
   rectangular: boolean;
@@ -98,8 +103,18 @@ export function spaceFloor(
   sp: Pick<Space, 'containerIds'>,
   joinsOf?: ReadonlyMap<string, readonly JoinEntity[]>,
 ): Rect[] {
+  return spaceFloorOwned(d, sp, joinsOf).rects;
+}
+
+/** spaceFloor with the container each rectangle is the interior of (null for strips). */
+function spaceFloorOwned(
+  d: Design,
+  sp: Pick<Space, 'containerIds'>,
+  joinsOf?: ReadonlyMap<string, readonly JoinEntity[]>,
+): { rects: Rect[]; owners: (string | null)[] } {
   const members = new Set(sp.containerIds);
   const rects: Rect[] = [];
+  const owners: (string | null)[] = [];
   const inner = new Map<string, Rect>();
   for (const id of sp.containerIds) {
     const c = d.entities[id];
@@ -107,6 +122,7 @@ export function spaceFloor(
     const r = interiorRect(c);
     inner.set(id, r);
     rects.push(r);
+    owners.push(id);
   }
   const joins: JoinEntity[] = [];
   if (joinsOf) {
@@ -123,16 +139,30 @@ export function spaceFloor(
     if (f.axis === 'x') {
       const lo = Math.max(ia.minY, ib.minY);
       const hi = Math.min(ia.maxY, ib.maxY);
-      if (hi > lo)
+      if (hi > lo) {
         rects.push({ minX: Math.min(ia.maxX, ib.maxX), maxX: Math.max(ia.minX, ib.minX), minY: lo, maxY: hi });
+        owners.push(null);
+      }
     } else {
       const lo = Math.max(ia.minX, ib.minX);
       const hi = Math.min(ia.maxX, ib.maxX);
-      if (hi > lo)
+      if (hi > lo) {
         rects.push({ minY: Math.min(ia.maxY, ib.maxY), maxY: Math.max(ia.minY, ib.minY), minX: lo, maxX: hi });
+        owners.push(null);
+      }
     }
   }
-  return rects.filter((r) => r.maxX > r.minX && r.maxY > r.minY);
+  const keep = rects.map((r) => r.maxX > r.minX && r.maxY > r.minY);
+  return { rects: rects.filter((_, i) => keep[i]), owners: owners.filter((_, i) => keep[i]) };
+}
+
+/** Floor area per container from areas per floor rectangle. */
+function byOwner(owners: readonly (string | null)[], areas: readonly number[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  owners.forEach((o, i) => {
+    if (o && areas[i]) out[o] = (out[o] ?? 0) + areas[i]!;
+  });
+  return out;
 }
 
 /**
@@ -170,7 +200,7 @@ export function detectRooms(d: Design, spaces: readonly Space[]): RoomsResult {
     );
   const rooms: Room[] = [];
   for (const sp of spaces) {
-    const floor = spaceFloor(d, sp, joinsOf);
+    const { rects: floor, owners } = spaceFloorOwned(d, sp, joinsOf);
     const bb = unionRect(floor);
     if (!bb) continue;
     const walls = (obstaclesByLevel.get(sp.levelId) ?? []).filter(
@@ -179,7 +209,9 @@ export function detectRooms(d: Design, spaces: readonly Space[]): RoomsResult {
     if (!walls.length) {
       const area = unionArea(floor);
       const rect = Math.abs(area - (bb.maxX - bb.minX) * (bb.maxY - bb.minY)) < 1;
-      rooms.push(makeRoom(d, sp, sp.key, area, bb, rect, [], { x: sp.labelAt.x, y: sp.labelAt.y }));
+      // container interiors do not overlap: each one is wholly in the room
+      const per = byOwner(owners, floor.map((r) => (r.maxX - r.minX) * (r.maxY - r.minY)));
+      rooms.push(makeRoom(d, sp, sp.key, area, bb, rect, [], { x: sp.labelAt.x, y: sp.labelAt.y }, per));
       continue;
     }
     const sig = signature(floor, walls);
@@ -200,7 +232,7 @@ export function detectRooms(d: Design, spaces: readonly Space[]): RoomsResult {
       used.add(key);
       const bw = c.bounds.maxX - c.bounds.minX;
       const bh = c.bounds.maxY - c.bounds.minY;
-      rooms.push(makeRoom(d, sp, key, c.area, c.bounds, Math.abs(c.area - bw * bh) < 1, wallIds, c.labelAt));
+      rooms.push(makeRoom(d, sp, key, c.area, c.bounds, Math.abs(c.area - bw * bh) < 1, wallIds, c.labelAt, byOwner(owners, c.byRect)));
     }
   }
   return { rooms, diagonalWallIds: diagonal };
@@ -212,6 +244,8 @@ interface Component {
   /** indexes into the space's wall list */
   walls: number[];
   labelAt: Pt;
+  /** area per floor rectangle (index into the floor list), by the rectangle holding each cell */
+  byRect: number[];
 }
 
 /**
@@ -263,7 +297,7 @@ function splitFloor(floor: readonly Rect[], bb: Rect, walls: readonly { r: Rect 
       } else cell[i * ny + j] = 0;
     }
   let comp = 0;
-  const comps: { area: number; bounds: Rect; walls: Set<number>; best: { a: number; p: Pt } }[] = [];
+  const comps: { area: number; bounds: Rect; walls: Set<number>; best: { a: number; p: Pt }; byRect: number[] }[] = [];
   const stack: number[] = [];
   const label = new Int32Array(nx * ny).fill(-1);
   for (let s = 0; s < nx * ny; s++) {
@@ -273,6 +307,7 @@ function splitFloor(floor: readonly Rect[], bb: Rect, walls: readonly { r: Rect 
       bounds: { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
       walls: new Set<number>(),
       best: { a: -1, p: { x: 0, y: 0 } },
+      byRect: new Array<number>(floor.length).fill(0),
     };
     label[s] = comp;
     stack.push(s);
@@ -283,6 +318,10 @@ function splitFloor(floor: readonly Rect[], bb: Rect, walls: readonly { r: Rect 
       const w = xs[i + 1]! - xs[i]!;
       const h = ys[j + 1]! - ys[j]!;
       info.area += w * h;
+      const cx = (xs[i]! + xs[i + 1]!) / 2;
+      const cy = (ys[j]! + ys[j + 1]!) / 2;
+      const fr = floor.findIndex((r) => inside(r, cx, cy));
+      if (fr >= 0) info.byRect[fr]! += w * h;
       info.bounds.minX = Math.min(info.bounds.minX, xs[i]!);
       info.bounds.maxX = Math.max(info.bounds.maxX, xs[i + 1]!);
       info.bounds.minY = Math.min(info.bounds.minY, ys[j]!);
@@ -313,6 +352,7 @@ function splitFloor(floor: readonly Rect[], bb: Rect, walls: readonly { r: Rect 
     bounds: c.bounds,
     walls: [...c.walls].sort((a, b) => a - b),
     labelAt: c.best.p,
+    byRect: c.byRect,
   }));
 }
 
@@ -325,6 +365,7 @@ function makeRoom(
   rectangular: boolean,
   wallIds: string[],
   labelAt: Pt,
+  floorByContainer: Record<string, number>,
 ): Room {
   return {
     key,
@@ -332,6 +373,7 @@ function makeRoom(
     levelId: sp.levelId,
     containerIds: sp.containerIds,
     areaMm2: area,
+    floorByContainer,
     bounds: b,
     rectangular,
     widthMm: b.maxX - b.minX,

@@ -421,3 +421,41 @@ takeoff table (*Sheet sizes (gypsum board)*, Quantities tab).
   bought by area as before, and the first purchase step says why. The layout's offcuts replace
   the flat waste allowance. So the cheapest offer now reflects the size: 30 sheets of 4 × 12 can
   beat 45 of 4 × 8. Hand-checked: `packages/catalog/test/sheet-purchase.test.ts`.
+
+## 11. Floors by floor finish, room floors (2026-12-18)
+
+The floor finish chosen for a container (Inspector → Finishes → Floor) now chooses the floor
+takeoff, and a room can have its own floor (Rooms panel → Floor). Before this, every floor was
+one generic *Finish flooring* line, whatever the finish, and a bathroom's floor tile was counted
+on top of the container's flooring.
+
+- **Floor systems** (`FLOOR_SYSTEMS`, `packages/engine/src/takeoff2/assemblies.ts`), one assembly
+  per system for containers (`container.floor.<system>`, slot `container.floor`) and rooms
+  (`room.floor.<system>`, slot `room.floor`). Each type has its own item key, so each gets its own
+  product, requirement and price in material matching:
+
+  | Finish | Lines (area unless stated; waste) |
+  |---|---|
+  | Vinyl plank | `flooring.vinyl-plank` 10%; underlayment off by default (many planks have a pad) |
+  | Laminate | `flooring.laminate` 10%; `flooring.underlayment` 5% |
+  | Hardwood | `flooring.hardwood` 10%; underlayment 5%; `fastener.flooring` (gap: from the product) |
+  | Ceramic / porcelain tile | `tile.floor` / `tile.floor-porcelain` 10%; thin-set and grout over the tiled area; `tile.backer-board` 10% (on by default over plywood) |
+  | Carpet | `flooring.carpet` 10%; `flooring.carpet-pad` 5%; `flooring.tack-strip` lf = perimeter |
+  | Rubber | `flooring.rubber` 10%; `adhesive.flooring` |
+  | Concrete (floor or plain) | `flooring.concrete-topping` 5% (weight noted); `coating.floor-sealer` × coats |
+  | Plywood / OSB | `coating.floor-sealer` × 2 coats (factory floor kept and sealed) |
+
+  Every system adds `flooring.transition` over the door width (containers: doors in the
+  container; rooms: doors in the room's interior walls). Finishes with no system (gravel,
+  asphalt, paving) and no finish keep the generic `container.floor`. All waste values are
+  contain3r defaults — verify. Precedence: an item's own takeoff setting for the slot, then the
+  finish, then the project-wide setting, then the default.
+- **Room floors** (`SpaceTag.floor`): a room with its own floor, and every bathroom (tiled
+  unless it has its own floor), is taken off on the room's area; that area is taken off the
+  floor of each container it lies in (`Room.floorByContainer`, from the room split; strips
+  through removed walls belong to no container, and the strip under an interior wall stays with
+  the container). The container's `floor` fact states what was taken off. A bathroom with its
+  own floor drops the floor tile; its wall tile, thin-set and backer cover the walls only.
+- Not yet: the 3D view draws the container's floor finish, not a room's own floor; transitions
+  at a boundary between two floor types without a door are not counted.
+- Hand-checked: `packages/engine/test/takeoff-v2.floors.test.ts` (F01–F12).

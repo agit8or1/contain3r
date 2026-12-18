@@ -298,7 +298,10 @@ function FinishFields({ e }: { e: Entity }) {
           </div>
         );
       })}
-      <p className="fine">Finishes change how the design is drawn and listed; they do not change quantities or prices.</p>
+      <p className="fine">
+        Finishes change how the design is drawn and listed. The floor finish also chooses the floor takeoff (vinyl plank, laminate, hardwood, tile, carpet…), each type its own priced line;
+        a room can have its own floor (Rooms panel). Other finishes do not change quantities or prices.
+      </p>
     </div>
   );
 }

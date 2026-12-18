@@ -6,6 +6,8 @@
 import type { Draft } from 'immer';
 import {
   CONTAINER_SPECS,
+  FINISHES,
+  isFinishId,
   CUSTOM_LIMITS,
   FURNITURE_DEFS,
   OPENING_DEFS,
@@ -651,8 +653,15 @@ export function setSpaceTag(key: string, tag: SpaceTag | null): Mutation {
     label: 'Edit space',
     recipe: (d) => {
       if (key.length > 4096) throw new CommandError('invalid space');
-      if (!tag || (tag.use === 'unassigned' && !tag.name)) delete d.spaces[key];
-      else d.spaces[key] = { use: tag.use, ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}) };
+      if (tag?.floor && (!isFinishId(tag.floor.id) || !(FINISHES[tag.floor.id].surfaces as readonly string[]).includes('floor'))) throw new CommandError('not a floor finish');
+      if (tag?.floor?.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(tag.floor.color)) throw new CommandError('invalid colour');
+      if (!tag || (tag.use === 'unassigned' && !tag.name && !tag.floor)) delete d.spaces[key];
+      else
+        d.spaces[key] = {
+          use: tag.use,
+          ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}),
+          ...(tag.floor ? { floor: { id: tag.floor.id, ...(tag.floor.color ? { color: tag.floor.color } : {}) } } : {}),
+        };
     },
   };
 }
