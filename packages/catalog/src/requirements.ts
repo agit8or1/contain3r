@@ -4,25 +4,25 @@
  * level. Missing, conflicting or weakly verified data gives UNKNOWN ("needs verification"),
  * never a pass. Failing and unknown products are never eligible substitutes.
  */
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { inCategory } from './categories.js';
 import { numericSpec, type CertScheme, type Product, CERT_SCHEMES } from './product.js';
 import { LEVEL_RANK, VERIFICATION_LEVELS, type VerificationLevel } from './source.js';
 import { UNIT_KEYS, type Unit } from './units.js';
 import { normalise } from './identity.js';
 
-const rangeSchema = z.object({ key: z.string(), min: z.number().optional(), max: z.number().optional(), unit: z.enum(UNIT_KEYS).optional() });
+const rangeSchema = z.object({ key: z.string(), min: z.optional(z.number()), max: z.optional(z.number()), unit: z.optional(z.enum(UNIT_KEYS)) });
 
 export const requirementSchema = z.object({
-  label: z.string().optional(),
-  category: z.string().optional(),
-  ranges: z.array(rangeSchema).default([]),
-  equals: z.array(z.object({ key: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) })).default([]),
-  certifications: z.array(z.object({ scheme: z.enum(CERT_SCHEMES), ranges: z.array(rangeSchema).default([]) })).default([]),
+  label: z.optional(z.string()),
+  category: z.optional(z.string()),
+  ranges: z._default(z.array(rangeSchema), []),
+  equals: z._default(z.array(z.object({ key: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) })), []),
+  certifications: z._default(z.array(z.object({ scheme: z.enum(CERT_SCHEMES), ranges: z._default(z.array(rangeSchema), []) })), []),
   /** weakest verification level accepted for the claims this requirement uses */
-  minLevel: z.enum(VERIFICATION_LEVELS).default('user'),
+  minLevel: z._default(z.enum(VERIFICATION_LEVELS), 'user'),
   /** the reason, shown to the user (e.g. "FBC wind-borne debris region: impact protection") */
-  why: z.string().optional(),
+  why: z.optional(z.string()),
 });
 export type Requirement = z.input<typeof requirementSchema>;
 

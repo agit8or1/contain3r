@@ -13,6 +13,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   above standing over a removal (the last two need structural engineering).
 
 ### Fixed
+- **CI bundle budget** (editor JavaScript under 2,048 KiB) was exceeded since `053353a`
+  (2,064 KiB). The catalog schemas now use `zod/mini` like the design model, which drops zod's
+  classic API from the editor bundle: 2,036 KiB. Validation and its messages are unchanged.
 - **Bathroom floors were counted twice**: a bathroom's floor tile was taken off on top of the
   container's finish flooring. The bathroom's area now comes off the container floor.
 - **3D: the room next to the one you stood in was still filtered red** (owner report 2026-12-17,

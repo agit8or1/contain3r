@@ -2,7 +2,7 @@
  * Product records. Every specification, certification and coverage value is a CLAIM with its own
  * verification (source + level). Names and descriptions are display text only (ADR 0017).
  */
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { isCategoryPath } from './categories.js';
 import { SPEC_KEYS, isSpecKey } from './spec-keys.js';
 import { verificationSchema } from './source.js';
@@ -23,13 +23,14 @@ export const gtin14 = (code: string): string => code.padStart(14, '0');
 
 export const specClaimSchema = z
   .object({
-    key: z.string().min(1).max(64),
-    value: z.union([z.number().finite(), z.string().max(500), z.boolean()]),
-    unit: unitSchema.optional(),
-    note: z.string().max(500).optional(),
+    key: z.string().check(z.minLength(1), z.maxLength(64)),
+    value: z.union([z.number(), z.string().check(z.maxLength(500)), z.boolean()]),
+    unit: z.optional(unitSchema),
+    note: z.optional(z.string().check(z.maxLength(500))),
     verification: verificationSchema,
   })
-  .superRefine((c, ctx) => {
+  .check(
+    z.superRefine((c, ctx) => {
     if (!isSpecKey(c.key)) return; // free-form keys: kept as text, never used for decisions
     const def = SPEC_KEYS[c.key];
     if (typeof c.value !== def.type) ctx.addIssue({ code: 'custom', message: `spec '${c.key}' must be a ${def.type}` });
@@ -37,7 +38,8 @@ export const specClaimSchema = z
       if (!c.unit) ctx.addIssue({ code: 'custom', message: `spec '${c.key}' needs a unit` });
       else if (UNITS[c.unit].dimension !== def.dimension) ctx.addIssue({ code: 'custom', message: `spec '${c.key}' needs a ${def.dimension} unit, not '${c.unit}'` });
     } else if (c.unit) ctx.addIssue({ code: 'custom', message: `spec '${c.key}' takes no unit` });
-  });
+  }),
+  );
 export type SpecClaim = z.infer<typeof specClaimSchema>;
 
 export const CERT_SCHEMES = ['fl-product-approval', 'miami-dade-noa', 'astm-e1996-impact', 'tdi-windstorm', 'nfrc', 'energy-star', 'ahri-certified', 'ul-listing', 'fire-rating', 'watersense', 'other'] as const;
@@ -45,10 +47,10 @@ export type CertScheme = (typeof CERT_SCHEMES)[number];
 
 export const certificationSchema = z.object({
   scheme: z.enum(CERT_SCHEMES),
-  identifier: z.string().min(1).max(100).optional(),
-  attributes: z.array(specClaimSchema).default([]),
-  validFrom: z.iso.date().optional(),
-  validTo: z.iso.date().optional(),
+  identifier: z.optional(z.string().check(z.minLength(1), z.maxLength(100))),
+  attributes: z._default(z.array(specClaimSchema), []),
+  validFrom: z.optional(z.iso.date()),
+  validTo: z.optional(z.iso.date()),
   verification: verificationSchema,
 });
 export type CertificationClaim = z.infer<typeof certificationSchema>;
@@ -58,44 +60,48 @@ export const sellUnitSchema = z
   .object({
     unit: z.enum(SELL_UNITS),
     /** count content, e.g. a box contains 1,000 ea */
-    contains: quantitySchema.optional(),
+    contains: z.optional(quantitySchema),
     /** what one sell unit covers or yields, e.g. a 4×8 sheet covers 32 sf, a bag yields 0.6 cf */
-    coverage: quantitySchema.optional(),
-    verification: verificationSchema.optional(),
+    coverage: z.optional(quantitySchema),
+    verification: z.optional(verificationSchema),
   })
-  .superRefine((s, ctx) => {
+  .check(
+    z.superRefine((s, ctx) => {
     if ((s.contains || s.coverage) && !s.verification) ctx.addIssue({ code: 'custom', message: 'content and coverage need a source' });
     for (const q of [s.contains, s.coverage]) if (q && !(q.value > 0)) ctx.addIssue({ code: 'custom', message: 'content and coverage must be positive' });
-  });
+  }),
+  );
 export type SellUnit = z.infer<typeof sellUnitSchema>;
 
-const imageSchema = z.object({ url: z.url({ protocol: /^https?$/ }).optional(), fileId: z.string().optional(), verification: verificationSchema, license: z.string().optional() });
-const docSchema = z.object({ title: z.string().min(1), url: z.url({ protocol: /^https?$/ }).optional(), fileId: z.string().optional(), kind: z.enum(['datasheet', 'installation', 'approval', 'warranty', 'sds', 'other']) });
-const sourcedText = z.object({ text: z.string().min(1).max(5000), verification: verificationSchema });
+const imageSchema = z.object({ url: z.optional(z.url({ protocol: /^https?$/ })), fileId: z.optional(z.string()), verification: verificationSchema, license: z.optional(z.string()) });
+const docSchema = z.object({ title: z.string().check(z.minLength(1)), url: z.optional(z.url({ protocol: /^https?$/ })), fileId: z.optional(z.string()), kind: z.enum(['datasheet', 'installation', 'approval', 'warranty', 'sds', 'other']) });
+const sourcedText = z.object({ text: z.string().check(z.minLength(1), z.maxLength(5000)), verification: verificationSchema });
 
 export const productSchema = z
   .object({
-    id: z.string().min(1).max(64),
-    category: z.string().refine(isCategoryPath, 'unknown category path'),
-    manufacturer: z.string().min(1).max(200),
-    brand: z.string().max(200).optional(),
-    name: z.string().min(1).max(300),
-    model: z.string().max(120).optional(),
-    gtins: z.array(z.string().refine(isValidGtin, 'invalid GTIN (length or check digit)')).default([]),
-    description: z.string().max(5000).optional(),
-    images: z.array(imageSchema).default([]),
-    specs: z.array(specClaimSchema).default([]),
-    certifications: z.array(certificationSchema).default([]),
-    documents: z.array(docSchema).default([]),
-    warranty: sourcedText.optional(),
-    installation: sourcedText.optional(),
-    status: z.enum(['active', 'discontinued', 'unverified']).default('unverified'),
+    id: z.string().check(z.minLength(1), z.maxLength(64)),
+    category: z.string().check(z.refine(isCategoryPath, 'unknown category path')),
+    manufacturer: z.string().check(z.minLength(1), z.maxLength(200)),
+    brand: z.optional(z.string().check(z.maxLength(200))),
+    name: z.string().check(z.minLength(1), z.maxLength(300)),
+    model: z.optional(z.string().check(z.maxLength(120))),
+    gtins: z._default(z.array(z.string().check(z.refine(isValidGtin, 'invalid GTIN (length or check digit)'))), []),
+    description: z.optional(z.string().check(z.maxLength(5000))),
+    images: z._default(z.array(imageSchema), []),
+    specs: z._default(z.array(specClaimSchema), []),
+    certifications: z._default(z.array(certificationSchema), []),
+    documents: z._default(z.array(docSchema), []),
+    warranty: z.optional(sourcedText),
+    installation: z.optional(sourcedText),
+    status: z._default(z.enum(['active', 'discontinued', 'unverified']), 'unverified'),
     verification: verificationSchema,
-    synthetic: z.literal(true).optional(),
+    synthetic: z.optional(z.literal(true)),
   })
-  .superRefine((p, ctx) => {
+  .check(
+    z.superRefine((p, ctx) => {
     if (new Set(p.gtins.map(gtin14)).size !== p.gtins.length) ctx.addIssue({ code: 'custom', message: 'duplicate GTIN' });
-  });
+  }),
+  );
 export type Product = z.infer<typeof productSchema>;
 export type ProductInput = z.input<typeof productSchema>;
 

@@ -5,21 +5,21 @@
  * expired, or superseded by a newer observation of the same offer and basis. Allowances are
  * never prices. Money is integer cents for ONE sell unit (pack).
  */
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { sellUnitSchema } from './product.js';
 import { sourceRefSchema, type SourceKind } from './source.js';
 
 export const offerSchema = z.object({
-  id: z.string().min(1).max(64),
-  productId: z.string().min(1),
-  supplierId: z.string().min(1),
-  supplierSku: z.string().max(100).optional(),
-  url: z.url({ protocol: /^https?$/ }).optional(),
+  id: z.string().check(z.minLength(1), z.maxLength(64)),
+  productId: z.string().check(z.minLength(1)),
+  supplierId: z.string().check(z.minLength(1)),
+  supplierSku: z.optional(z.string().check(z.maxLength(100))),
+  url: z.optional(z.url({ protocol: /^https?$/ })),
   sellUnit: sellUnitSchema,
-  minOrderPacks: z.int().positive().optional(),
-  orderIncrementPacks: z.int().positive().optional(),
-  deliveryRestrictions: z.string().max(500).optional(),
-  synthetic: z.literal(true).optional(),
+  minOrderPacks: z.optional(z.int().check(z.positive())),
+  orderIncrementPacks: z.optional(z.int().check(z.positive())),
+  deliveryRestrictions: z.optional(z.string().check(z.maxLength(500))),
+  synthetic: z.optional(z.literal(true)),
 });
 export type Offer = z.infer<typeof offerSchema>;
 
@@ -49,8 +49,8 @@ const BASIS_SOURCES: Record<PriceBasis, readonly SourceKind[]> = {
 
 const availabilitySchema = z.object({
   status: z.enum(['in-stock', 'limited', 'out-of-stock', 'special-order', 'unknown']),
-  qty: z.number().nonnegative().optional(),
-  leadTimeDays: z.int().nonnegative().optional(),
+  qty: z.optional(z.number().check(z.nonnegative())),
+  leadTimeDays: z.optional(z.int().check(z.nonnegative())),
   observedAt: z.iso.datetime({ offset: true }),
 });
 
@@ -58,24 +58,25 @@ const iso = z.iso.datetime({ offset: true });
 
 export const priceObservationSchema = z
   .object({
-    id: z.string().min(1).max(64),
-    offerId: z.string().min(1),
+    id: z.string().check(z.minLength(1), z.maxLength(64)),
+    offerId: z.string().check(z.minLength(1)),
     basis: z.enum(PRICE_BASES),
-    packPriceCents: z.int().nonnegative(),
-    currency: z.literal('USD').default('USD'),
-    breaks: z.array(z.object({ minPacks: z.int().min(2), packPriceCents: z.int().nonnegative() })).default([]),
-    zip: z.string().regex(/^\d{5}$/).optional(),
-    locationId: z.string().optional(),
+    packPriceCents: z.int().check(z.nonnegative()),
+    currency: z._default(z.literal('USD'), 'USD'),
+    breaks: z._default(z.array(z.object({ minPacks: z.int().check(z.gte(2)), packPriceCents: z.int().check(z.nonnegative()) })), []),
+    zip: z.optional(z.string().check(z.regex(/^\d{5}$/))),
+    locationId: z.optional(z.string()),
     observedAt: iso,
-    expiresAt: iso.optional(),
+    expiresAt: z.optional(iso),
     source: sourceRefSchema,
     /** adapter key for live prices (must be an authorised, configured adapter) */
-    adapter: z.string().min(1).optional(),
-    availability: availabilitySchema.optional(),
-    enteredBy: z.string().optional(),
-    synthetic: z.literal(true).optional(),
+    adapter: z.optional(z.string().check(z.minLength(1))),
+    availability: z.optional(availabilitySchema),
+    enteredBy: z.optional(z.string()),
+    synthetic: z.optional(z.literal(true)),
   })
-  .superRefine((o, ctx) => {
+  .check(
+    z.superRefine((o, ctx) => {
     const need = (cond: unknown, msg: string) => {
       if (!cond) ctx.addIssue({ code: 'custom', message: msg });
     };
@@ -109,7 +110,8 @@ export const priceObservationSchema = z
       case 'allowance':
         break;
     }
-  });
+  }),
+  );
 export type PriceObservation = z.infer<typeof priceObservationSchema>;
 export type PriceObservationInput = z.input<typeof priceObservationSchema>;
 
@@ -282,31 +284,31 @@ export function priceChange(offerId: string, observations: readonly PriceObserva
 }
 
 export const taxRateSchema = z.object({
-  id: z.string().min(1),
-  jurisdiction: z.string().min(1),
-  zip: z.string().regex(/^\d{5}$/).optional(),
-  rateBasisPoints: z.int().min(0).max(5000),
+  id: z.string().check(z.minLength(1)),
+  jurisdiction: z.string().check(z.minLength(1)),
+  zip: z.optional(z.string().check(z.regex(/^\d{5}$/))),
+  rateBasisPoints: z.int().check(z.gte(0), z.lte(5000)),
   effectiveFrom: z.iso.date(),
-  effectiveTo: z.iso.date().optional(),
+  effectiveTo: z.optional(z.iso.date()),
   source: sourceRefSchema,
-  notes: z.string().optional(),
-  synthetic: z.literal(true).optional(),
+  notes: z.optional(z.string()),
+  synthetic: z.optional(z.literal(true)),
 });
 export type TaxRate = z.infer<typeof taxRateSchema>;
 
 export const deliveryQuoteSchema = z.object({
-  id: z.string().min(1),
-  supplierId: z.string().min(1),
-  zip: z.string().regex(/^\d{5}$/).optional(),
-  feeCents: z.int().nonnegative(),
-  freeOverCents: z.int().nonnegative().optional(),
-  minOrderCents: z.int().nonnegative().optional(),
-  leadTimeDays: z.int().nonnegative().optional(),
+  id: z.string().check(z.minLength(1)),
+  supplierId: z.string().check(z.minLength(1)),
+  zip: z.optional(z.string().check(z.regex(/^\d{5}$/))),
+  feeCents: z.int().check(z.nonnegative()),
+  freeOverCents: z.optional(z.int().check(z.nonnegative())),
+  minOrderCents: z.optional(z.int().check(z.nonnegative())),
+  leadTimeDays: z.optional(z.int().check(z.nonnegative())),
   basis: z.enum(['quote', 'catalog', 'user', 'live']),
   observedAt: iso,
-  expiresAt: iso.optional(),
+  expiresAt: z.optional(iso),
   source: sourceRefSchema,
-  synthetic: z.literal(true).optional(),
+  synthetic: z.optional(z.literal(true)),
 });
 export type DeliveryQuote = z.infer<typeof deliveryQuoteSchema>;
 
