@@ -297,6 +297,8 @@ export interface Design {
   contractors?: Record<string, import('./contractors.js').ContractorPrice>;
   /** Labour, equipment, fee and percentage rates of the project, keyed by id (rates.ts). */
   rates?: Record<string, import('./rates.js').RateLine>;
+  /** Insulation design: layered systems per surface class (insulation.ts). */
+  insulation?: import('./insulation.js').InsulationDesign;
   /** The frozen estimate of approved products (pricing update controls). */
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */

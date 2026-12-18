@@ -7,3 +7,4 @@ export * from './rooms.js';
 export * from './envelope.js';
 export * from './wall-removals.js';
 export * from './steel-cuts.js';
+export * from './surfaces.js';

@@ -55,13 +55,13 @@ const A = (id: string, slot: string, subject: SubjectKind, label: string, params
 
 /* ------------------------------------------------------------------ shared pieces */
 
-const DRYWALL_RATIOS = {
+export const DRYWALL_RATIOS = {
   screwsPerSf: p(1, 'ea/sf', 'Drywall screws per square foot of board'),
   tapePerSf: p(0.37, 'lf/sf', 'Joint tape per square foot of board'),
   compoundPerSf: p(0.01, 'gal/sf', 'Joint compound per square foot of board'),
 };
-const PAINT = { primerCoats: p(1, 'coats', 'Primer coats'), paintCoats: p(2, 'coats', 'Finish paint coats') };
-const finishLines = (area: string): Line[] => [
+export const PAINT = { primerCoats: p(1, 'coats', 'Primer coats'), paintCoats: p(2, 'coats', 'Finish paint coats') };
+export const finishLines = (area: string): Line[] => [
   L('fastener.drywall-screw', 'Drywall screws', 'ea', `${area}*screwsPerSf`, 'drywall', '09 29 00', { confidence: 'derived' }),
   L('drywall.joint-tape', 'Drywall joint tape', 'lf', `${area}*tapePerSf`, 'drywall', '09 29 00', { confidence: 'derived' }),
   L('drywall.joint-compound', 'Drywall joint compound', 'gal', `${area}*compoundPerSf`, 'drywall', '09 29 00', { confidence: 'derived' }),
@@ -72,12 +72,12 @@ const finishLines = (area: string): Line[] => [
     assumptions: ['Gallons come from the chosen paint’s spread rate at purchase.'],
   }),
 ];
-const trimLines = (run: string): Line[] => [
+export const trimLines = (run: string): Line[] => [
   L('trim.baseboard', 'Baseboard', 'lf', run, 'finish carpentry', '06 22 00', { waste: 'waste_trim', when: 'baseboard' }),
   L('trim.crown', 'Crown moulding', 'lf', run, 'finish carpentry', '06 22 00', { waste: 'waste_trim', when: 'crown' }),
   L('sealant.caulk-interior', 'Paintable caulk at trim', 'lf', `${run}*(baseboard + crown)`, 'painting', '07 92 00', { when: 'baseboard + crown', confidence: 'derived' }),
 ];
-const TRIM = { baseboard: p(1, 'yes = 1', 'Baseboard'), crown: p(0, 'yes = 1', 'Crown moulding'), waste_trim: waste(0.1, 'trim') };
+export const TRIM = { baseboard: p(1, 'yes = 1', 'Baseboard'), crown: p(0, 'yes = 1', 'Crown moulding'), waste_trim: waste(0.1, 'trim') };
 
 const tileLines = (area: string, where: string): Line[] => [
   L('tile.grout', `Grout (tiled area${where})`, 'sf', area, 'tile', '09 30 00', { assumptions: ['Pounds come from the grout chart for the chosen tile size and joint width at purchase.'] }),
@@ -90,7 +90,7 @@ const EN_REMOVAL: Engineering = {
   reason: 'Removing container wall panels interrupts the structure; beam, posts, connections and welds are sized by a licensed engineer.',
   checklistItem: 'Engineer’s wall-removal reinforcement detail',
 };
-const FASTENER_GAP = 'Missing specification: fastener type, size and spacing come from the product approval or installation instructions of the chosen product.';
+export const FASTENER_GAP = 'Missing specification: fastener type, size and spacing come from the product approval or installation instructions of the chosen product.';
 
 /* ------------------------------------------------------------------ containers */
 
@@ -1056,3 +1056,6 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
   room: { A: 'net floor area, sf', P: 'perimeter, ft', doorWidth: 'total width of doors in the room’s walls, ft', tileFloor: '1 when a bathroom floor is tiled (no other floor chosen), else 0' },
   furniture: { long: 'longer side of the footprint, ft', short: 'shorter side, ft', A: 'footprint area, sf' },
 };
+
+/** Line and parameter builders, for assemblies compiled elsewhere (the insulation design). */
+export const assemblyBuilders = { param: p, waste, line: L, gapLine: G } as const;

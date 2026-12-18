@@ -15,6 +15,7 @@ import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './fi
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
 import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './rates.js';
+import { insulationDesignSchema, insulationProblem, type InsulationDesign } from './insulation.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -518,6 +519,16 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // insulation design: dropped as a whole when invalid (a partial build-up would mislead)
+  let insulation: InsulationDesign | undefined;
+  if (root.insulation !== undefined) {
+    const p = insulationDesignSchema.safeParse(root.insulation);
+    const problem = p.success ? insulationProblem(p.data as InsulationDesign) : null;
+    if (!p.success) warn('insulation', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('insulation', `removed: ${problem}`);
+    else insulation = p.data as InsulationDesign;
+  }
+
   // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
   let frozenEstimate: Design['frozenEstimate'];
   if (root.frozenEstimate !== undefined) {
@@ -554,6 +565,7 @@ export function validateDesign(input: unknown): ValidateResult {
   if (materialRequirements && Object.keys(materialRequirements).length) design.materialRequirements = materialRequirements;
   if (contractors && Object.keys(contractors).length) design.contractors = contractors;
   if (rates && Object.keys(rates).length) design.rates = rates;
+  if (insulation) design.insulation = insulation;
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;
