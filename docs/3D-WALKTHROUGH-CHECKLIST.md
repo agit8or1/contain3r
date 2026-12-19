@@ -25,7 +25,11 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
       3 m (view state only, the design is unchanged) (`walk.test.ts`, `tests/e2e/view3d.spec.ts`).
 - [x] Walk start: a picked plan point when the body fits there, else outside the first ground
       floor exterior door; *Outside* returns there (`walk.test.ts`, `view3d.spec.ts`).
-- [x] Fly mode kept separately (no collisions) (`view3d.spec.ts`).
+- [x] Fly mode kept separately (no collisions) (`view3d.spec.ts`); eased starts and stops, forward
+  follows the view (pitch included), straight-down look, Space / C up and down, wheel speed
+  (owner request 2026-12-18; `fly.test.ts`, `view3d.spec.ts`).
+- [x] Lock button: navigation only in 3D (no drags, gizmo, placing or keyboard edits); Roof off
+  and Ceilings off on the toolbar (owner request 2026-12-18; `view3d.spec.ts`).
 - [x] Furnished demonstration home: kitchen with island and dining, living, office in a separate
       unjoined box, two bedrooms and two bathrooms, interior stair, porch, roof deck and outdoor
       stair (`packages/model/src/v4/samples.ts`; `samples.test.ts`, `tests/e2e/samples.spec.ts`).

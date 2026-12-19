@@ -190,6 +190,7 @@ export const FLOOR_SYSTEM_OF: Readonly<Record<string, string>> = {
   hardwood: 'hardwood',
   'tile-ceramic': 'tile-ceramic',
   'tile-porcelain': 'tile-porcelain',
+  'tile-square': 'tile-ceramic',
   carpet: 'carpet',
   rubber: 'rubber',
   'concrete-floor': 'concrete-floor',

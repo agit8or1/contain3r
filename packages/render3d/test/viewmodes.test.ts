@@ -41,8 +41,11 @@ describe('view settings', () => {
       projection: 'perspective',
       explode: false,
       minimap: false,
+      lockEdits: false,
     });
-    expect(normaliseView3D(null)).toEqual({ hidden: [], wallOpacity: 1, projection: 'perspective', explode: false, minimap: true });
+    expect(normaliseView3D(null)).toEqual({ hidden: [], wallOpacity: 1, projection: 'perspective', explode: false, minimap: true, lockEdits: false });
+    expect(normaliseView3D({ lockEdits: true }).lockEdits).toBe(true);
+    expect(normaliseView3D({ lockEdits: 'yes' }).lockEdits).toBe(false);
   });
   it('every scene bucket belongs to exactly one category; presets are recognised', () => {
     const seen = VIEW_CATEGORIES.flatMap((c) => c.buckets);

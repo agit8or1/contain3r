@@ -92,10 +92,56 @@ export function applyLook(
   dxPx: number,
   dyPx: number,
   s: Pick<WalkSettings, 'lookSensitivity' | 'invertY'>,
+  limit = PITCH_LIMIT_RAD,
 ): { yaw: number; pitch: number } {
   const k = LOOK_RAD_PER_PX * s.lookSensitivity;
   const dy = s.invertY ? -dyPx : dyPx;
-  return { yaw: yaw - dxPx * k, pitch: Math.max(-PITCH_LIMIT_RAD, Math.min(PITCH_LIMIT_RAD, pitch - dy * k)) };
+  return { yaw: yaw - dxPx * k, pitch: Math.max(-limit, Math.min(limit, pitch - dy * k)) };
+}
+
+/** Fly mode may look straight down (overhead views) or up; walking keeps the 80° limit. */
+export const FLY_PITCH_LIMIT_RAD = Math.PI / 2 - 0.01;
+/** Fly easing rate (1/s): the speed reaches 63 % of the keys' target in 1/rate seconds. */
+export const FLY_EASE_RATE = 8;
+export const FLY_EASE_RATE_REDUCED = 3;
+/** Fly speed multiplier set with the mouse wheel. */
+export const FLY_SPEED_MUL = Object.freeze({ min: 0.1, max: 10, step: 1.25 });
+export type Vec3 = readonly [number, number, number];
+
+/**
+ * Smoothed flight: the velocity eases toward the target velocity (from the keys) instead of
+ * jumping to it, so starts and stops glide. Below 1 mm/s a component is zero (the loop can stop).
+ */
+export function flyEase(v: Vec3, target: Vec3, dt: number, rate = FLY_EASE_RATE): [number, number, number] {
+  const a = 1 - Math.exp(-rate * Math.max(0, dt));
+  const out = v.map((x, i) => {
+    const n = x + (target[i]! - x) * a;
+    return Math.abs(n) < 1e-3 && target[i] === 0 ? 0 : n;
+  });
+  return [out[0]!, out[1]!, out[2]!];
+}
+
+/**
+ * The fly target velocity (m/s, world x y z) from movement input: forward follows the view,
+ * pitch included (look down and fly forward to descend), strafe stays level, up is world up.
+ */
+export function flyTarget(input: { forward: number; strafe: number; up: number }, yaw: number, pitch: number, speed: number): [number, number, number] {
+  const cp = Math.cos(pitch);
+  const fx = -Math.sin(yaw) * cp;
+  const fy = Math.sin(pitch);
+  const fz = -Math.cos(yaw) * cp;
+  const rx = Math.cos(yaw);
+  const rz = -Math.sin(yaw);
+  let x = fx * input.forward + rx * input.strafe;
+  let y = fy * input.forward + input.up;
+  let z = fz * input.forward + rz * input.strafe;
+  const n = Math.hypot(x, y, z);
+  if (n > 1) {
+    x /= n;
+    y /= n;
+    z /= n;
+  }
+  return [x * speed, y * speed, z * speed];
 }
 
 /**

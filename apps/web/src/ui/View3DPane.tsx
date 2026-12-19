@@ -565,6 +565,17 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   useEffect(() => v3.current?.vp.setTheme(ui.settings.theme === 'dark'), [ui.settings.theme, v3]);
   useEffect(() => v3.current?.vp.setWalkSettings(ws, reduced), [ws, reduced, v3, error]);
   useEffect(() => v3.current?.vp.setViewSettings(ui.settings.view3d), [ui.settings.view3d, v3, error]);
+  // panels open below the toolbar, however many rows it wraps to in a narrow pane
+  useEffect(() => {
+    const w = wrap.current;
+    const tb = w?.querySelector<HTMLElement>('.view3d-toolbar');
+    if (!w || !tb || typeof ResizeObserver === 'undefined') return;
+    const set = () => w.style.setProperty('--tb-bottom', `${tb.offsetTop + tb.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(tb);
+    return () => ro.disconnect();
+  }, [error]);
   useEffect(() => v3.current?.vp.setRenderSettings(ui.settings.render), [ui.settings.render, v3, error]);
   // a walk start picked in the plan (walk-start tool)
   useEffect(() => {
@@ -631,8 +642,10 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
         ? 'Mouse look: move the mouse to look, W A S D to walk, click or E to open and close the door ahead, G to walk to the point in the middle. Esc releases the mouse.'
         : 'Walk: W A S D or arrows to move, drag to look (or Mouse look), Shift faster, E or click to open and close doors, double-click a floor (or G) to walk there. Walls, closed doors, windows and furniture stop you; stairs take you up. Esc leaves.'
       : nav === 'fly'
-        ? 'Fly: W A S D or arrows to move, drag to look, Q / E down / up, Shift faster. No collisions. Esc leaves.'
-        : placing
+        ? 'Fly: W A S D or arrows to move where you look (look down to descend), drag to look, E or Space up, Q or C down, wheel sets the speed, Shift faster. No collisions. Esc leaves.'
+        : ui.settings.view3d.lockEdits && !placing
+          ? 'Locked: click to select, drag to orbit, right-drag to pan, wheel to zoom. Nothing can be moved here until you unlock.'
+          : placing
           ? 'Click to place on the active level · Shift+click to place several · Esc to cancel'
           : 'Click to select · drag an item to move it (snaps like the plan) · arrows: move along x / y · ring: rotate 90° · drag empty space to orbit, right-drag to pan, wheel to zoom';
   const b = v3.current?.vp.designBounds;
@@ -765,6 +778,45 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
           >
             View
           </button>
+          {/* navigation never edits while walking or flying: Lock is for orbit */}
+          {nav === 'orbit' && (
+            <>
+          <button
+            className="btn"
+            id="btn-lock3d"
+            aria-pressed={ui.settings.view3d.lockEdits}
+            onClick={() => {
+              const on = !ui.settings.view3d.lockEdits;
+              ed.setSettings({ view3d: { ...ui.settings.view3d, lockEdits: on } });
+              ed.toast(on ? '3D editing locked: drag to look around, nothing moves' : '3D editing unlocked');
+            }}
+            title="Lock 3D editing: drags only navigate, nothing can be moved, rotated, placed or deleted here; clicks still select"
+          >
+            {ui.settings.view3d.lockEdits ? 'Locked' : 'Lock'}
+          </button>
+            </>
+          )}
+          {/* overhead views (orbit and fly); the walk toolbar stays on one row beside the mini-map */}
+          {nav !== 'walk' &&
+            (['roofs', 'ceilings'] as const).map((c) => {
+            const off = ui.settings.view3d.hidden.includes(c);
+            return (
+              <button
+                key={c}
+                className="btn"
+                id={c === 'roofs' ? 'btn-roof-off' : 'btn-ceiling-off'}
+                aria-pressed={off}
+                onClick={() => {
+                  const h = ui.settings.view3d.hidden;
+                  ed.setSettings({ view3d: { ...ui.settings.view3d, hidden: off ? h.filter((x) => x !== c) : [...h, c] } });
+                }}
+                title={c === 'roofs' ? 'Hide every roof (container roofs and framed roofs) to look in from above' : 'Hide the ceilings too (with the roof off: a dollhouse view)'}
+              >
+                {c === 'roofs' ? 'Roof off' : 'Ceilings off'}
+              </button>
+            );
+          })
+          }
           <button
             className="btn"
             aria-pressed={ui.settings.structure3d}

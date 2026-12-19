@@ -36,7 +36,7 @@ import { MaterialBrowser, swatchStyle } from './MaterialBrowser';
 import { ItemAssemblies } from './TakeoffSettings';
 import { slotsForEntity as slotsFor } from '@contain3r/engine';
 import { useApi } from './Server';
-import { FINISHES, FINISH_SURFACE_LABELS, SITE_GROUND_FINISHES, type SiteGroundFinish, finishColor, finishesFor, newId, type FinishChoice, type FinishId, type FinishSurface, type Finishes } from '@contain3r/model/v4';
+import { FINISHES, FINISH_SURFACE_LABELS, PAINT_COLORS, SITE_GROUND_FINISHES, type SiteGroundFinish, finishColor, finishesFor, newId, type FinishChoice, type FinishId, type FinishSurface, type Finishes } from '@contain3r/model/v4';
 import {
   alignSelection,
   combineSelection,
@@ -292,6 +292,22 @@ function FinishFields({ e }: { e: Entity }) {
                 />
               )}
             </div>
+            {cur && def?.paintable && (
+              <div className="paint-palette" role="group" aria-label={`${FINISH_SURFACE_LABELS[sf]}: quick colours`}>
+                {PAINT_COLORS.map(([c, name]) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`paint-chip${finishColor(cur)?.toLowerCase() === c ? ' on' : ''}`}
+                    style={{ background: c }}
+                    title={name}
+                    aria-label={name}
+                    aria-pressed={finishColor(cur)?.toLowerCase() === c}
+                    onClick={() => run(sf, { id: cur.id, color: c })}
+                  />
+                ))}
+              </div>
+            )}
             {browse === sf && (
               <MaterialBrowser
                 surface={sf}

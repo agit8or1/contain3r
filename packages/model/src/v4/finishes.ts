@@ -64,12 +64,17 @@ export const FINISHES = {
   plywood: f('Plywood', 'interior', ['interiorWalls', 'floor', 'ceiling']),
   osb: f('OSB', 'interior', ['interiorWalls', 'floor', 'ceiling']),
   'timber-interior': f('Interior timber', 'interior', ['interiorWalls', 'ceiling', 'trim']),
+  shiplap: f('Shiplap boards (painted)', 'interior', ['interiorWalls', 'ceiling'], true, '#f4f2ec'),
+  beadboard: f('Beadboard panelling (painted)', 'interior', ['interiorWalls', 'ceiling'], true, '#f4f2ec'),
+  'board-and-batten': f('Board and batten (painted)', 'interior', ['interiorWalls', 'exterior'], true, '#e9e6df'),
+  'tile-subway': f('Subway tile, 3 × 6 in (ceramic)', 'interior', ['interiorWalls'], true, '#f7f7f4'),
   // flooring
   hardwood: f('Hardwood', 'flooring', ['floor']),
   laminate: f('Laminate', 'flooring', ['floor']),
   'vinyl-plank': f('Vinyl plank', 'flooring', ['floor']),
   'tile-ceramic': f('Ceramic tile', 'flooring', ['floor', 'interiorWalls']),
   'tile-porcelain': f('Porcelain tile', 'flooring', ['floor', 'interiorWalls']),
+  'tile-square': f('Square tile, 12 × 12 in (ceramic)', 'flooring', ['floor', 'interiorWalls'], true, '#d9d6cf'),
   carpet: f('Carpet', 'flooring', ['floor']),
   'concrete-floor': f('Concrete floor', 'flooring', ['floor']),
   // ceilings
@@ -111,6 +116,27 @@ export interface SiteSettings {
   /** ground surface; grass when not set */
   ground?: SiteGroundFinish;
 }
+
+/**
+ * Quick paint colours for paintable finishes (plain descriptive names: not a manufacturer's
+ * colours). Any other colour can still be picked.
+ */
+export const PAINT_COLORS: readonly (readonly [string, string])[] = [
+  ['#f8fafc', 'White'],
+  ['#f1efe9', 'Warm white'],
+  ['#e7e1d6', 'Cream'],
+  ['#d6d0c4', 'Greige'],
+  ['#c9ccce', 'Light grey'],
+  ['#8d9296', 'Mid grey'],
+  ['#3f4448', 'Charcoal'],
+  ['#1f2124', 'Black'],
+  ['#b7c4ae', 'Sage'],
+  ['#5f7a61', 'Forest green'],
+  ['#b9cbd8', 'Soft blue'],
+  ['#2f4a66', 'Navy'],
+  ['#c58b6b', 'Terracotta'],
+  ['#e2c27a', 'Ochre'],
+];
 
 /** The finish chosen for a surface: a catalog id and, for paintable finishes, a colour. */
 export interface FinishChoice {

@@ -126,8 +126,21 @@ Keep this current at each milestone. Read it first in a new session.
    units, crew vs labour hours, minimums, DIY, owner-supplied, percentages, double-charge rules,
    installed totals by item and trade, rate-entry CSV template) done; per-record labour columns in
    Products and prices go with milestone 9.
-   Next: milestone 5 (insulation design system: layered assemblies, presets A and B, R-value vs
-   assembly performance, shared-wall rule, finished interior dimensions). Works ahead of item 1.
+   Milestone 5 IN PROGRESS (insulation design system). Done and committed (e453d6b), not yet
+   wired: model `packages/model/src/v4/insulation.ts` (`Design.insulation`, layers outside → in,
+   presets A, A-roof, B, finish-only, surface classes), surfaces per container
+   `packages/geometry/src/surfaces.ts` (outside vs inside face, shared / unconditioned walls,
+   roof / ceiling under a container, open floor), engine `packages/engine/src/insulation.ts`
+   (compileInsulation → assembly for slot `container.interior`, nominal R vs effective "not
+   calculated", warnings, finished interior, survey). Left: engine facts (extOut, extIn, yardOut,
+   yardIn, sharedIn, unconIn, roofOut, roofIn, ceilShIn, floorOut, floorIn, floorShIn, extLen,
+   yardLen) in the container subject + SUBJECT_FACTS, use the compiled assembly as the
+   `container.interior` default (NONE for unconditioned), editor commands with undo, the
+   Insulation panel (presets, layers, warnings, finished sizes, A vs B comparison), unit tests
+   (§19 1,000 sf × 2.5 in; courtyard-six shared walls; warnings) and a browser test.
+   Note: the old default interior assembly insulates shared conditioned walls on both sides (the
+   double count the directive forbids); the insulation design fixes it when used. Works ahead of
+   item 1.
 1. Data sources, continued (on the renderer branch, owner's choice 2026-12-17): sheet sizes
    for gypsum board done (MATERIAL-ESTIMATING.md §10; the chosen size now feeds purchase (sheet count per product size); floors by floor finish and room floors done (§11); cutting diagrams and
    linear stock done (§17)); delivered-cost comparison with the frozen estimate;

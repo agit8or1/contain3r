@@ -314,3 +314,93 @@ test.describe('3D view tools', () => {
     await expect(page.locator('#btn-fly')).toHaveAttribute('aria-pressed', 'false');
   });
 });
+
+test.describe('navigation lock, roof and ceiling toggles, fly (owner request 2026-12-18)', () => {
+  test('Lock: drags only orbit, keys cannot move, rotate or delete, no gizmo; clicks still select; kept until unlocked', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    await page.click('#btn-lock3d');
+    await expect(page.locator('#btn-lock3d')).toHaveAttribute('aria-pressed', 'true');
+    const b = await screenOf(page, 'B');
+    const a = await screenOf(page, 'A');
+    await page.mouse.move(b.x, b.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x + (a.x - b.x) * 0.5, b.y + (a.y - b.y) * 0.5, { steps: 8 });
+    await page.mouse.up();
+    expect((await ent(page, 'B')).cy).toBe(6000);
+    // the camera moved instead (the drag orbited)
+    // a click selects
+    await page.evaluate(() => {
+      const vp = (window as any).__contain3r3d;
+      vp.camera.position.set(14, 30, 26);
+      vp.controls.target.set(0, 0, 3);
+      vp.controls.update();
+      vp.renderNow();
+    });
+    const b2 = await screenOf(page, 'B');
+    await page.mouse.click(b2.x, b2.y);
+    expect(await selection(page)).toEqual(['B']);
+    expect(await page.evaluate(() => (window as any).__contain3r3d.gizmo.visible)).toBe(false);
+    await page.focus('#view3d-canvas');
+    for (const k of ['ArrowLeft', 'r', 'Delete', 'Control+d']) await page.keyboard.press(k);
+    const B = await ent(page, 'B');
+    expect([B.cx, B.cy, B.rot]).toEqual([0, 6000, 0]);
+    expect(Object.keys((await doc(page)).entities).sort()).toEqual(['A', 'B']);
+    // unlock: the gizmo is back and the keyboard moves again
+    await page.click('#btn-lock3d');
+    await expect(page.locator('#btn-lock3d')).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.evaluate(() => (window as any).__contain3r3d.gizmo.visible)).toBe(true);
+    await page.focus('#view3d-canvas');
+    await page.keyboard.press('ArrowLeft');
+    expect((await ent(page, 'B')).cx).toBeLessThan(0);
+  });
+
+  test('Roof off and Ceilings off on the toolbar, in orbit and while flying; walking keys never edit', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    const shown = (bucket: string) =>
+      page.evaluate((bk) => {
+        const out: boolean[] = [];
+        (window as any).__contain3r3d.design.root.traverse((o: any) => o.userData.bucket === bk && o.count !== 0 && out.push(o.visible));
+        return out;
+      }, bucket);
+    expect((await shown('roof')).every(Boolean)).toBe(true);
+    await page.click('#btn-roof-off');
+    await expect(page.locator('#btn-roof-off')).toHaveAttribute('aria-pressed', 'true');
+    expect((await shown('roof')).some(Boolean)).toBe(false);
+    expect((await shown('ceiling')).every(Boolean)).toBe(true);
+    await page.click('#btn-fly');
+    await page.click('#btn-ceiling-off');
+    expect((await shown('ceiling')).some(Boolean)).toBe(false);
+    // fly: look straight down and fly forward = descend; the wheel sets the speed
+    const y = await page.evaluate(() => {
+      const vp = (window as any).__contain3r3d;
+      vp.camera.position.set(0, 20, 3);
+      vp.look(0, 1e6);
+      const pitch = vp.pitch;
+      vp.walkKeys.add('w');
+      let t = performance.now();
+      vp.walkLast = t;
+      for (let i = 0; i < 60; i++) vp.flyStep((t += 1000 / 60));
+      vp.walkKeys.clear();
+      // let go: it glides to a stop
+      for (let i = 0; i < 240; i++) {
+        vp.walkLast ||= t;
+        vp.flyStep((t += 1000 / 60));
+      }
+      return { pitch, y: vp.camera.position.y, x: vp.camera.position.x, stopped: vp.flyVel.every((v: number) => v === 0) };
+    });
+    expect(y.pitch).toBeLessThan(-1.55);
+    expect(y.y).toBeLessThan(19);
+    expect(Math.abs(y.x)).toBeLessThan(0.05);
+    expect(y.stopped).toBe(true);
+    const c = (await page.locator('#view3d-canvas').boundingBox())!;
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+    await page.mouse.wheel(0, -100);
+    expect(await page.evaluate(() => (window as any).__contain3r3d.flySpeedMul)).toBeCloseTo(1.25, 6);
+    // while flying, R and Delete do nothing to the selection
+    await page.evaluate(() => (window as any).__contain3r.editor.store.setSelection(['A']));
+    await page.keyboard.press('r');
+    await page.keyboard.press('Delete');
+    expect((await ent(page, 'A')).rot).toBe(0);
+    expect(Object.keys((await doc(page)).entities).sort()).toEqual(['A', 'B']);
+  });
+});

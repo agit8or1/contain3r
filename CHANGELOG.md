@@ -4,6 +4,29 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-18, owner request: navigation, lock, roof off, finishes)
+- **Lock** button on the 3D toolbar: navigation only. Dragging an item orbits instead of moving
+  it, the move/rotate gizmo is hidden, nothing can be placed, and the keyboard cannot move,
+  rotate, duplicate or delete while the 3D view has the focus. Clicks still select. Kept in the
+  browser until you unlock. While walking or flying, R, Delete and Ctrl+D no longer reach the
+  editor at all (they could rotate, delete or duplicate the selection during a walk).
+- **Roof off** and **Ceilings off** buttons on the 3D toolbar, in orbit, walk and fly (the same
+  settings as *View → No roof / Dollhouse*), for looking in from above.
+- **Fly mode**: starts and stops smoothly; forward follows where you look (look down and fly
+  forward to descend), you can look straight down for overhead views, Space rises and C sinks (as
+  well as E and Q), and the mouse wheel sets the fly speed (×0.1 to ×10).
+- **Wall coverings and tiles**: shiplap, beadboard, board and batten, subway tile (3 × 6 in) and
+  square tile (12 × 12 in), drawn at their real size with grout and board gaps, in any colour.
+  Square tile on a floor takes off as ceramic tile.
+- **Quick paint colours** under every paintable finish in the inspector (plain colour names, not a
+  manufacturer's colours); any other colour can still be picked.
+
+### Changed (2026-12-18, construction estimating milestone 5, in progress)
+- The insulation design model (layered systems per surface class, presets A and B), the
+  insulation surfaces of each container (exterior, courtyard and shared walls, roof, floors) and
+  the compiler that turns a layered system into takeoff lines are in place; they are not yet used
+  by the takeoff or shown in the editor.
+
 ### Added (2026-12-18, construction estimating milestone 4: labour and equipment rate library)
 - **Labour and equipment rates** (*Quantities → Labour and equipment rates*): your own rates per
   square foot, linear foot, board foot, pound, item, opening, weld joint, hour, day, complete

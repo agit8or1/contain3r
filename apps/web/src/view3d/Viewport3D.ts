@@ -13,6 +13,13 @@ import type { SnapGuide, SupportResult } from '@contain3r/geometry';
 import {
   DEFAULT_WALK,
   DEFAULT_WALK_SETTINGS,
+  FLY_EASE_RATE,
+  FLY_EASE_RATE_REDUCED,
+  FLY_PITCH_LIMIT_RAD,
+  FLY_SPEED_MUL,
+  PITCH_LIMIT_RAD,
+  flyEase,
+  flyTarget,
   DesignScene,
   applyLook,
   M,
@@ -299,7 +306,9 @@ export class Viewport3D {
         }
         return;
       }
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'q', 'e'].includes(k)) {
+      // fly also rises with Space and sinks with C (as well as E and Q)
+      const flyKey = this.nav === 'fly' && (k === ' ' || k === 'c');
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'q', 'e'].includes(k) || flyKey) {
         if (down && k !== 'shift') this.interruptTour();
         if (down) this.walkKeys.add(k);
         else this.walkKeys.delete(k);
@@ -315,6 +324,15 @@ export class Viewport3D {
     window.addEventListener('keydown', kd, true);
     window.addEventListener('keyup', ku, true);
     this.disposers.push(() => window.removeEventListener('keydown', kd, true), () => window.removeEventListener('keyup', ku, true));
+    // fly: the wheel sets the speed (orbit keeps its zoom; walking ignores the wheel)
+    const wheel = (e: WheelEvent) => {
+      if (this.nav !== 'fly' || !e.deltaY) return;
+      e.preventDefault();
+      const m = this.flySpeedBy(e.deltaY < 0 ? 1 : -1);
+      this.onWalkMessage(`Fly speed ×${m}`);
+    };
+    canvas.addEventListener('wheel', wheel, { passive: false });
+    this.disposers.push(() => canvas.removeEventListener('wheel', wheel));
     const lockChange = () => {
       const locked = document.pointerLockElement === canvas;
       if (locked === this.pointerLocked) return;
@@ -548,7 +566,7 @@ export class Viewport3D {
       else if (this.nav === 'walk') this.physicsFrame(t);
       const lodLeft = this.updateLod();
       this.renderNow();
-      if (lodLeft || this.camAnim || this.design.doorsMoving || (this.nav === 'fly' && (this.walkKeys.size || this.stickActive())) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
+      if (lodLeft || this.camAnim || this.design.doorsMoving || (this.nav === 'fly' && this.flyMoving()) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
     });
   }
   /** Distance level of detail from where the view is; true while redraws are left over. */
@@ -649,7 +667,12 @@ export class Viewport3D {
     this.updateAo();
     if (was.explode !== v.explode) this.applyExplode();
     if (was.projection !== v.projection && this.nav === 'orbit') this.useProjection();
+    if (was.lockEdits !== v.lockEdits) this.setGizmo(this.gizmoAt);
     this.requestRender();
+  }
+  /** 3D editing locked (view setting): navigation only */
+  get editLocked() {
+    return this.viewSettings.lockEdits;
   }
   /**
    * Ambient occlusion on or off (render3d modeConfig). Off while walls are see-through: the pass
@@ -909,7 +932,10 @@ export class Viewport3D {
     this.controls.enabled = mode === 'orbit';
     this.walkKeys.clear();
     this.walkLast = 0;
+    this.flyVel = [0, 0, 0];
     this.stick = { forward: 0, strafe: 0 };
+    // walking keeps the 80° look limit
+    if (mode === 'walk') this.pitch = Math.max(-PITCH_LIMIT_RAD, Math.min(PITCH_LIMIT_RAD, this.pitch));
     this.applyFov();
     this.stopTour();
     this.planner = null;
@@ -1261,7 +1287,7 @@ export class Viewport3D {
 
   look(dxPx: number, dyPx: number) {
     this.interruptTour();
-    const l = applyLook(this.yaw, this.pitch, dxPx, dyPx, this.walkSettings);
+    const l = applyLook(this.yaw, this.pitch, dxPx, dyPx, this.walkSettings, this.nav === 'fly' ? FLY_PITCH_LIMIT_RAD : PITCH_LIMIT_RAD);
     this.yaw = l.yaw;
     this.pitch = l.pitch;
     this.applyLook();
@@ -1328,24 +1354,38 @@ export class Viewport3D {
     this.walker = physicsStep(this.world, this.walker, { forward, strafe, run: k.has('shift'), yaw: this.yaw }, dt, this.walkParams);
     this.placeEye();
   }
-  /** Free flight (no collisions): the former walk mode. */
+  /** Fly speed multiplier (mouse wheel while flying). */
+  flySpeedMul = 1;
+  private flyVel: [number, number, number] = [0, 0, 0];
+  private flyMoving() {
+    return this.walkKeys.size > 0 || this.stickActive() || this.flyVel.some((v) => v !== 0);
+  }
+  /** Free flight (no collisions): eases in and out; forward follows the view, pitch included. */
   private flyStep(t: number) {
     const dt = this.walkLast ? Math.min(0.25, (t - this.walkLast) / 1000) : 0;
-    this.walkLast = this.walkKeys.size || this.stickActive() ? t : 0;
+    this.walkLast = this.flyMoving() ? t : 0;
     if (!dt) return;
     const k = this.walkKeys;
     const base = (WALK_SPEED * this.walkSettings.speedMps) / DEFAULT_WALK_SETTINGS.speedMps;
-    const v = base * (k.has('shift') && !this.reducedMotion ? 3 : 1) * dt;
-    const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const speed = base * this.flySpeedMul * (k.has('shift') && !this.reducedMotion ? 3 : 1);
+    const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
+    const input = {
+      forward: clamp1((k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0) + this.stick.forward),
+      strafe: clamp1((k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0) + this.stick.strafe),
+      up: (k.has('e') || k.has(' ') ? 1 : 0) - (k.has('q') || k.has('c') ? 1 : 0),
+    };
+    const target = flyTarget(input, this.yaw, this.pitch, speed);
+    this.flyVel = flyEase(this.flyVel, target, dt, this.reducedMotion ? FLY_EASE_RATE_REDUCED : FLY_EASE_RATE);
     const p = this.camera.position;
-    if (k.has('w') || k.has('arrowup')) p.addScaledVector(fwd, v);
-    if (k.has('s') || k.has('arrowdown')) p.addScaledVector(fwd, -v);
-    if (k.has('d') || k.has('arrowright')) p.addScaledVector(right, v);
-    if (k.has('a') || k.has('arrowleft')) p.addScaledVector(right, -v);
-    p.addScaledVector(fwd, v * this.stick.forward).addScaledVector(right, v * this.stick.strafe);
-    if (k.has('e')) p.y += v;
-    if (k.has('q')) p.y = Math.max(0.3, p.y - v);
+    p.x += this.flyVel[0] * dt;
+    p.y = Math.max(0.3, p.y + this.flyVel[1] * dt);
+    p.z += this.flyVel[2] * dt;
+  }
+  /** Mouse wheel while flying: faster (up) or slower (down); returns the new multiplier. */
+  flySpeedBy(steps: number): number {
+    const m = this.flySpeedMul * Math.pow(FLY_SPEED_MUL.step, steps);
+    this.flySpeedMul = Math.round(Math.max(FLY_SPEED_MUL.min, Math.min(FLY_SPEED_MUL.max, m)) * 100) / 100;
+    return this.flySpeedMul;
   }
 
   /* ------------------------------------------------------------ picking helpers */
@@ -1449,8 +1489,10 @@ export class Viewport3D {
     this.gizmo.add(r);
   }
   /** Show the gizmo at a plan point (mm) on a level, or hide it. */
+  private gizmoAt: { x: number; y: number; elevationMm: number } | null = null;
   setGizmo(at: { x: number; y: number; elevationMm: number } | null) {
-    this.gizmo.visible = !!at && !this.walking && !this.exploded && this.modeCfg.gizmos;
+    this.gizmoAt = at;
+    this.gizmo.visible = !!at && !this.walking && !this.exploded && !this.viewSettings.lockEdits && this.modeCfg.gizmos;
     if (at) this.gizmoBase.set(at.x * M, at.elevationMm * M + 0.05, at.y * M);
     this.requestRender();
   }

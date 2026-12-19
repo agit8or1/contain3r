@@ -99,7 +99,7 @@ export function ViewPanel({ value, onChange, onClose, camera }: { value: View3DS
       </label>
       <p className="fine">Walking still collides with hidden walls, roofs and furniture: hiding changes the view, not the house.</p>
       <div className="row">
-        <button className="btn small" onClick={() => onChange({ hidden: [], wallOpacity: 1, projection: 'perspective', explode: false, minimap: value.minimap })}>
+        <button className="btn small" onClick={() => onChange({ hidden: [], wallOpacity: 1, projection: 'perspective', explode: false, minimap: value.minimap, lockEdits: value.lockEdits })}>
           Reset view
         </button>
         <button className="btn small" onClick={onClose}>

@@ -19,7 +19,9 @@ import type { Bucket } from './parts.js';
 export type TextureMap = 'color' | 'normal' | 'roughness' | 'metalness';
 /** Returns a texture (it may still be loading: call onLoad when it arrives) or null. */
 export type TextureProvider = (key: string, map: TextureMap, onLoad: () => void) => THREE.Texture | null;
-export type ProceduralTexture = 'shingles' | 'standingSeam';
+export type ProceduralTexture = 'shingles' | 'standingSeam' | 'subway' | 'squareTile' | 'shiplap' | 'beadboard' | 'boardBatten';
+/** procedural kinds that also draw a colour map (grout, board gaps): neutral, painted by the instance colour */
+export const PROCEDURAL_COLOR: ReadonlySet<ProceduralTexture> = new Set<ProceduralTexture>(['subway', 'squareTile', 'shiplap', 'beadboard', 'boardBatten']);
 
 export interface MaterialSpec {
   /** base colour when there is no colour map, or the tint of a paintable map */
@@ -70,6 +72,12 @@ export const MATERIAL_SPECS: Readonly<Record<FinishId, MaterialSpec>> = {
   plywood: S(0xffffff, 0.7, 0, 'plywood', CNR, 1.22),
   osb: S(0xffffff, 0.75, 0, 'osb', CNR, 1.22),
   'timber-interior': S(0xffffff, 0.6, 0, 'timber', CNR, 1.5),
+  // procedural (original work): one texture tile is one pattern period, in metres
+  shiplap: S(0xffffff, 0.7, 0, undefined, [], 0.6096, { procedural: 'shiplap', normalScale: 1 }),
+  beadboard: S(0xffffff, 0.65, 0, undefined, [], 0.3048, { procedural: 'beadboard', normalScale: 0.8 }),
+  'board-and-batten': S(0xffffff, 0.7, 0, undefined, [], 0.8128, { procedural: 'boardBatten', normalScale: 1 }),
+  'tile-subway': S(0xffffff, 0.18, 0, undefined, [], 0.3048, { procedural: 'subway', normalScale: 0.9, envIntensity: 1.1 }),
+  'tile-square': S(0xffffff, 0.3, 0, undefined, [], 0.6096, { procedural: 'squareTile', normalScale: 0.8, envIntensity: 1.0 }),
   hardwood: S(0xffffff, 0.45, 0, 'hardwood', CNR, 1.6, { envIntensity: 0.8 }),
   laminate: S(0xffffff, 0.4, 0, 'laminate', CNR, 1.8, { envIntensity: 0.8 }),
   'vinyl-plank': S(0xffffff, 0.5, 0, 'vinyl-plank', CNR, 1.8),
@@ -188,6 +196,8 @@ export function finishInstanceColor(choice: FinishChoice, partColor: number): nu
   const spec = MATERIAL_SPECS[choice.id];
   if (def.paintable) {
     const c = finishColor(choice);
+    // patterned finishes (tile, boards) start in their own colour, not the part's (plywood tan)
+    if (!choice.color && spec.procedural && PROCEDURAL_COLOR.has(spec.procedural)) return parseInt(c!.slice(1), 16);
     return choice.color ? parseInt(c!.slice(1), 16) : partColor;
   }
   return spec.texture && spec.maps?.includes('color') ? 0xffffff : spec.color;
@@ -252,7 +262,7 @@ function worldUv(m: THREE.Material, mapsUsed: readonly string[]) {
 export interface MaterialOptions {
   textures: TextureProvider | null;
   /** procedural maps (browser only); null in Node */
-  procedural: ((kind: ProceduralTexture) => THREE.Texture | null) | null;
+  procedural: ((kind: ProceduralTexture, map?: 'normal' | 'color') => THREE.Texture | null) | null;
   /** draw textures at all (Design mode and low quality: off) */
   useTextures: boolean;
   envIntensity: number;
@@ -289,6 +299,7 @@ export function createFinishMaterial(id: FinishId, bucket: Bucket | 'gable', opt
       if (m.metalnessMap) m.metalness = 1;
     } else if (sp.procedural && opts.procedural) {
       setTex(opts.procedural(sp.procedural), 'normalMap');
+      if (PROCEDURAL_COLOR.has(sp.procedural)) setTex(opts.procedural(sp.procedural, 'color'), 'map');
     }
     if (m.normalMap) m.normalScale.setScalar(sp.normalScale ?? 1);
   }

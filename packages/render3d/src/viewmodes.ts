@@ -44,9 +44,11 @@ export interface View3DSettings {
   explode: boolean;
   /** the plan mini-map while walking */
   minimap: boolean;
+  /** 3D editing locked: drags only navigate, no gizmo, no placing; clicks still select */
+  lockEdits: boolean;
 }
 
-export const DEFAULT_VIEW3D: Readonly<View3DSettings> = Object.freeze({ hidden: [], wallOpacity: 1, projection: 'perspective', explode: false, minimap: true });
+export const DEFAULT_VIEW3D: Readonly<View3DSettings> = Object.freeze({ hidden: [], wallOpacity: 1, projection: 'perspective', explode: false, minimap: true, lockEdits: false });
 export const WALL_OPACITY_MIN = 0.15;
 /** Below this wall opacity, clicks pass through walls to what is behind them. */
 export const PICK_THROUGH_OPACITY = 0.5;
@@ -65,6 +67,7 @@ export function normaliseView3D(raw: unknown): View3DSettings {
     projection: r.projection === 'orthographic' ? 'orthographic' : 'perspective',
     explode: typeof r.explode === 'boolean' ? r.explode : d.explode,
     minimap: typeof r.minimap === 'boolean' ? r.minimap : d.minimap,
+    lockEdits: typeof r.lockEdits === 'boolean' ? r.lockEdits : d.lockEdits,
   };
 }
 

@@ -8,7 +8,10 @@
  * - gizmo: the red/blue arrows move along plan x / plan y only; the yellow ring rotates 90°;
  * - place tool / library drag: a ghost follows the pointer on the active level, click places;
  * - walk mode: drag to look (movement keys are handled by the viewport); with the mouse captured
- *   (pointer lock) the mouse looks and a click acts on the door at the centre of the view.
+ *   (pointer lock) the mouse looks and a click acts on the door at the centre of the view;
+ * - Lock (view setting `lockEdits`): navigation only. A click still selects, but a drag on an item
+ *   orbits, the gizmo is hidden, nothing is placed, and the keyboard cannot move, rotate,
+ *   duplicate or delete while the 3D view has the focus (App.tsx).
  */
 import { Vector3 as THREE_V } from 'three';
 import type { Entity } from '@contain3r/model/v4';
@@ -113,7 +116,8 @@ export class Interaction3D {
     const handle = this.vp.pickGizmo(rc);
     const hit = handle ? null : this.vp.pickAt(rc);
     // exploded levels: a click selects, a drag orbits (items are not where they are drawn)
-    const editable = !this.vp.exploded && (handle || (hit && !ed.store.doc.entities[hit.id]?.locked));
+    // locked: a click selects, a drag always navigates
+    const editable = !this.vp.exploded && !this.vp.editLocked && (handle || (hit && !ed.store.doc.entities[hit.id]?.locked));
     if (editable) {
       // keep OrbitControls out of it
       e.stopImmediatePropagation();
@@ -140,7 +144,7 @@ export class Interaction3D {
     }
     if (g.t === 'press' && g.id === e.pointerId) {
       if (Math.hypot(p.x - g.sx, p.y - g.sy) < DRAG_THRESHOLD_PX) return;
-      if ((!g.hit && !g.handle) || this.vp.exploded) {
+      if ((!g.hit && !g.handle) || this.vp.exploded || this.vp.editLocked) {
         this.gesture = { t: 'orbit', id: g.id };
         return;
       }
@@ -260,7 +264,7 @@ export class Interaction3D {
       const rc = this.vp.ray(p.x, p.y);
       const handle = this.vp.pickGizmo(rc);
       const hit = handle ? null : this.vp.pickAt(rc);
-      this.vp.canvas.style.cursor = handle ? (handle === 'rotate' ? 'pointer' : 'move') : hit && !this.vp.exploded ? 'move' : hit ? 'pointer' : 'grab';
+      this.vp.canvas.style.cursor = handle ? (handle === 'rotate' ? 'pointer' : 'move') : hit && !this.vp.exploded && !this.vp.editLocked ? 'move' : hit ? 'pointer' : 'grab';
       this.setHover(hit?.id ?? null);
     });
   }
@@ -301,6 +305,10 @@ export class Interaction3D {
   }
 
   private placeAt(p: Pt, keep: boolean): boolean {
+    if (this.vp.editLocked) {
+      this.editor.toast('3D editing is locked: unlock it (Lock button) to place items here');
+      return false;
+    }
     if (this.vp.exploded) {
       this.editor.toast('Levels are pulled apart: turn off Exploded to place items');
       return false;

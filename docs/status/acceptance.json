@@ -376,7 +376,7 @@
             "packages/render3d/test/controls.test.ts",
             "tests/e2e/walkcontrols.spec.ts"
           ],
-          "note": "Grounded walk with collisions (walls, closed doors, windows, furniture), stairs between levels and doors that open; fly mode kept separately; pointer lock, touch joystick, walk settings (eye height, speed, field of view, look, reduced motion) and a start point picked in the plan. Automatic walks and tours are item 3d-17; a mini-map while walking (click to walk there) and the active level following the walker are in; gamepad is open (docs/3D-WALKTHROUGH-CHECKLIST.md)"
+          "note": "Grounded walk with collisions (walls, closed doors, windows, furniture), stairs between levels and doors that open; fly mode kept separately (eased, view-following, straight-down look, wheel speed; packages/render3d/test/fly.test.ts); a Lock button for navigation without editing and Roof off / Ceilings off on the toolbar (tests/e2e/view3d.spec.ts); pointer lock, touch joystick, walk settings (eye height, speed, field of view, look, reduced motion) and a start point picked in the plan. Automatic walks and tours are item 3d-17; a mini-map while walking (click to walk there) and the active level following the walker are in; gamepad is open (docs/3D-WALKTHROUGH-CHECKLIST.md)"
         },
         {
           "id": "3d-17",
