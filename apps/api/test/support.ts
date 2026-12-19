@@ -54,7 +54,7 @@ export async function createEnv(opts: { migrate?: boolean } = {}): Promise<Env> 
   const db = createPool(cfg);
   if (opts.migrate !== false) await migrateUp(db);
   const vault = new CredentialVault(cfg.secretsDir);
-  const app = await buildApp({ db, config: cfg, vault, version: '0.0.0-test', startedAt: new Date() });
+  const app = await buildApp({ db, config: cfg, vault, version: '0.0.0-test', startedAt: new Date() }, { requestsPerMinute: 100_000 });
   return {
     cfg,
     db,

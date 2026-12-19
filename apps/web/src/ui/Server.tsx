@@ -4,11 +4,12 @@
  * administrator's health and backup view. Talks to apps/api through the same-origin /api/ proxy.
  * Prices appear only with their basis, source and date; otherwise "No price".
  */
-import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { newId, type Design } from '@contain3r/model/v4';
 import { SPEC_KEYS, SUPPLIER_DIRECTORY, SUPPLIER_DIRECTORY_CHECKED, UNITS, categoryPaths, directoryByWebsite, directorySearchUrl } from '@contain3r/catalog';
-import { ServerApi, apiBase, bytes, canonical, getLink, saveToServer, setLink, sha256, when, type Me } from '../server';
-import { useEditor, useStore, useUi } from './hooks';
+import { ServerApi, bytes, canonical, getLink, saveToServer, setLink, sha256, when, type Me } from '../server';
+import { useEditor, useStore } from './hooks';
+import { useApi } from './api';
 import { PasswordChange, Sharing, Users } from './Accounts';
 import { Compare, DeliveryTerms, ImportHistory, LinkOffer, OfferPrices, PriceFileImport, PriceText, SupplierOffers } from './Pricing';
 
@@ -16,16 +17,6 @@ type Tab = 'account' | 'projects' | 'users' | 'suppliers' | 'catalog' | 'status'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
 
-let shared: ServerApi | null = null;
-export function useApi(): ServerApi | null {
-  const { ui } = useUi();
-  const base = apiBase(ui.deployment);
-  return useMemo(() => {
-    if (!base) return null;
-    if (!shared || shared.base !== base) shared = new ServerApi(base);
-    return shared;
-  }, [base]);
-}
 
 function Field({ label, children, id }: { label: string; id: string; children: ReactNode }) {
   return (

@@ -1612,3 +1612,50 @@ tr.ts-missing td {
   width: 100%;
   margin-top: 2px;
 }
+
+/* structure: reinforcement and welding (ui/Structure.tsx): stacked rows that fit the side panel */
+#structure select {
+  max-width: 100%;
+}
+#structure .st-item {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+#structure .st-sub {
+  margin: 4px 0 4px 8px;
+  padding-left: 6px;
+  border-left: 2px solid var(--border);
+}
+#structure .st-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+#structure .st-head > :first-child {
+  flex: 1;
+}
+#structure .st-head .n {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#structure .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin: 2px 0;
+}
+#structure .st-f {
+  font-size: 11px;
+  white-space: nowrap;
+}
+#structure .st-check {
+  display: block;
+  font-size: 12px;
+}
+#structure .st-flags {
+  margin: 2px 0;
+  padding-left: 16px;
+}

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { categoryPaths } from '@contain3r/catalog';
 import type { Me, ServerApi } from '../server';
 import { when } from '../server';
-import { useApi } from './Server';
+import { useApi } from './api';
 import { useEditor } from './hooks';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

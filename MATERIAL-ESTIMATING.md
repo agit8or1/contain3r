@@ -861,3 +861,90 @@ a lone 40′ high cube; the courtyard of six: shared walls, courtyard walls, unc
 containers, a wall removal, a stacked container; incremental recompute; R-values; warnings; survey),
 `packages/editor-core/test/insulation.test.ts` (commands, undo, checks, file round trip),
 `tests/e2e/insulation.spec.ts`.
+
+## 22. Structural reinforcement, welding and engineering documents (2026-12-19)
+
+Construction estimating directive §4 and §5 (milestone 6). `Design.structure`
+(`packages/model/src/v4/structure.ts`) holds steel SECTIONS, structural MEMBERS, CONNECTIONS,
+ENGINEERING DOCUMENTS and the hot-work safety checklist. *Quantities → Structure: reinforcement
+and welding* edits it (one undo step each; `packages/editor-core/src/commands.ts`). Without a
+structure nothing changes in the takeoff.
+
+**Nothing is sized here.** A section (designation such as "HSS 4×4×1/4", weight per foot or per
+square foot with its source, stock lengths) is copied by the user from the engineer's design or the
+steel supplier. A member without a section is a missing specification: its line is a gap, never a
+default size. Bearing lengths, weld sizes, bolt specifications, capacities and foundation needs
+are never chosen or computed.
+
+**Elements**: every steel cut can carry reinforcement: each wall removal (join id) and each opening
+in a container wall (opening id), with the span, height and steel walls of its cut (the steel-cut
+geometry of §19, so a passage cuts two walls); plus one PROJECT element for anchorage and container
+connections. Members and connections belong to one element.
+
+**Members**: role (header, jamb, sill, beam, column, intermediate support, independent frame
+member, reinforcement plate, gusset, floor reinforcement, floor transition plate, foundation
+connection plate, container anchorage, horizontal and vertical container connections, other), the
+section, count (optionally one set in each steel wall), shop or site fabrication, and a LENGTH RULE
+that only says how the length follows the element: span; span plus the entered bearing at each end;
+height; or a fixed length from the drawing. Plates take an entered width and length.
+Lines (`member.steel`): `steel.member.{section}` lf = n × L (no splices), `steel.plate.{section}` sf
+= n × plate sf, `steel.structural-weight` lb = n × L × lb/ft or n × sf × lb/sf, and
+`fabrication.member-{shop|site}` ea.
+
+**Steel schedule and cut list** (`packages/engine/src/structure-plan.ts`): the member records grouped
+by section (pieces, total feet, weight), then each section's pieces cut from each stock length
+entered for it with the no-splice cutter of §17 (`cutStock(..., { splice: false })`): a piece longer
+than every stock length is listed as not supplied, never made from two pieces. The recommended
+stock length is the one that buys the least steel while supplying every piece.
+
+**Connections**: method (MIG/GMAW, flux-core/FCAW, stick/SMAW, bolted, welded connection plate,
+mechanical container connector, mixed, custom engineered), category (structural welding, opening
+reinforcement welding, container joining, floor transition, attachment), shop or site, and a BASIS:
+*detail* (joints × segments per joint × segment length, weld size as text) or *allowance* (an
+explicit estimating weld length, labelled as such). A cut length is never a weld length: without
+the detail or the allowance the weld line is a gap. Bolted and mixed take bolts per joint and a
+bolt specification. Lines (`connection.{method}`): `weld.{category}.{shop|site}` lf (weld length,
+tracked separately per category and place), weld joints and segments, filler (wire, flux-cored
+wire, electrodes or filler metal, lb = weld lf × the entered lb/lf), shielding gas (cf), grinding
+discs (weld lf ÷ entered life), welding crew-hours and labour-hours (weld lf ÷ entered lf per
+crew-hour × crew size), welder equipment hours, preparation labour per joint, weld joints to
+inspect, coating repair (sf per joint), temporary support (preliminary engineering), structural
+bolts and bolting labour, connectors and their installation. Consumption and production rates have
+no default (no published source covers every process, size and position): missing specifications
+until entered from the welding procedure, the filler maker's data or the crew. Equipment rental,
+inspection and labour are priced by the rate library (§20).
+
+**Engineering documents**: title, kind (drawing, calculations, engineer's letter, specification,
+inspection report, other), engineer, licence, date, reference, the elements it covers and an
+optional file (name, type, size, sha256; stored with a server project by
+`POST /api/projects/:id/files`, content-addressed under `filesDir`, 10 MB, document and image types
+only, downloaded always as an attachment with a sandboxing CSP). APPROVING a document records a
+fingerprint of each covered element: its geometry and host containers, its members, connections and
+their sections (labels, notes and document links left out). Any later change to one of them
+INVALIDATES the approval (flag `approval-invalidated`, naming how many elements changed) until it is
+approved again. While an approved, current document covers an element, its preliminary-engineering
+lines become *engineer-specified* with the document named; otherwise they stay preliminary
+engineering and the budget lines remain available.
+
+**Flags** (`structureChecks`): missing reinforcement (a cut with no members: keep a budget
+allowance), member without a section, reinforcement without a connection detail, large opening
+(span at or over 6 ft, a Contain3r default to verify, editable), opening reaching the top rail,
+opening reaching a corner post or its castings, container above bearing on the cut wall
+(unsupported upper container), concentrated loads from posts and columns to the foundation (ground
+level) or potential floor deflection (upper level), no engineering document, approval invalidated.
+Removed corner posts, removals with load above and the rails of wall removals keep their flags from
+§18. **Hot work** (directive §5): a checklist of existing coatings, ventilation, fire prevention,
+weld inspection and finishing hot work before foam insulation; open items are listed and a design
+with spray foam and any cutting or welding is flagged until "hot work before foam" is ticked.
+
+**Scheme comparison** (directive §4, per wall removal): partial removal, full clear-span opening,
+intermediate support columns (count editable) and independent steel framing, by geometry only:
+clear width, steel removed and cut length (both walls) and the members each needs with their
+lengths where geometry gives them; beam sizes, weights and costs are left to the engineer and the
+rate library.
+
+Tests: `packages/engine/test/structure.test.ts` (lengths by rule, plates, weld by detail and by
+allowance, no weld from cut length, no-splice cut list, flags, approval and invalidation,
+engineer-specified records, schemes), `packages/editor-core/test/structure.test.ts` (commands, undo,
+file round trip, invalid entries), `apps/api/test/files.test.ts` (upload, de-duplication, types,
+size, access, download headers), `tests/e2e/structure.spec.ts`.

@@ -4,6 +4,10 @@
  * equal to an old one, so history is never lost. Browser (IndexedDB) projects and design files
  * are imported through the same validation the editor uses (packages/model).
  */
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { parseDesignFile, validateDesign, type Design } from '@contain3r/model/v4';
 import { z } from 'zod';
 import { audit } from '../audit.js';
@@ -13,6 +17,19 @@ import { HttpError, USER, project, type RouteDef } from '../http.js';
 import { newId, sha256 } from '../secrets.js';
 
 const MAX_DOC_BYTES = 12 * 1024 * 1024;
+/** supporting files (engineering documents): 10 MB, document and image types only (never HTML or SVG) */
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const FILE_TYPES = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'text/plain',
+  'text/csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/octet-stream',
+] as const;
 
 /** Canonical JSON (sorted keys) so equal designs hash equally. */
 export function canonical(v: unknown): string {
@@ -261,6 +278,61 @@ export const projectRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typ
         await audit(c, { userId: ctx.user.id, ip: ctx.ip, action: 'project.member-removed', subject: `project:${params.id}`, projectId: params.id, detail: { user: params.userId } });
       });
       return undefined;
+    },
+  },
+  {
+    method: 'POST',
+    url: '/api/projects/:id/files',
+    access: project('design'),
+    summary: 'Store a supporting file with the project (engineering drawings, calculations, letters), base64; kept by its sha256',
+    body: z.object({ name: z.string().trim().min(1).max(200), mediaType: z.enum(FILE_TYPES), dataBase64: z.string().max(Math.ceil((MAX_FILE_BYTES * 4) / 3) + 8) }),
+    handler: async (ctx) => {
+      const { deps, body, params } = ctx;
+      if (!/^[A-Za-z0-9+/]*={0,2}$/.test(body.dataBase64)) throw new HttpError(400, 'The file is not valid base64.');
+      const buf = Buffer.from(body.dataBase64, 'base64');
+      if (!buf.length) throw new HttpError(400, 'The file is empty.');
+      if (buf.length > MAX_FILE_BYTES) throw new HttpError(413, `The file is larger than ${MAX_FILE_BYTES / 1048576} MB.`);
+      const hash = createHash('sha256').update(buf).digest('hex');
+      const dir = join(deps.config.filesDir, hash.slice(0, 2));
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      const path = join(dir, hash);
+      // content-addressed: an existing copy with the same hash is the same file
+      if (!existsSync(path)) await writeFile(path, buf, { mode: 0o600, flag: 'wx' }).catch((e: NodeJS.ErrnoException) => { if (e.code !== 'EEXIST') throw e; });
+      // no path separators or control characters in the stored name
+      const name = [...body.name].map((ch) => (ch === '/' || ch === '\\' || ch.charCodeAt(0) < 32 ? '_' : ch)).join('');
+      const id = newId('fil');
+      await tx(deps.db, async (c) => {
+        await c.query('INSERT INTO stored_file(id, project_id, name, media_type, sha256, bytes, uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, params.id, name, body.mediaType, hash, buf.length, ctx.user.id]);
+        await audit(c, { userId: ctx.user.id, ip: ctx.ip, action: 'project.file-stored', subject: `project:${params.id}`, projectId: params.id, detail: { file: id, sha256: hash, bytes: buf.length } });
+      });
+      return { id, name, mediaType: body.mediaType, bytes: buf.length, sha256: hash };
+    },
+  },
+  {
+    method: 'GET',
+    url: '/api/projects/:id/files',
+    access: project('read'),
+    summary: 'Files stored with the project',
+    handler: async ({ deps, params }) =>
+      all(deps.db, 'SELECT f.id, f.name, f.media_type, f.sha256, f.bytes, f.uploaded_at, u.display_name AS uploaded_by FROM stored_file f JOIN app_user u ON u.id = f.uploaded_by WHERE f.project_id = $1 ORDER BY f.uploaded_at DESC', [params.id]),
+  },
+  {
+    method: 'GET',
+    url: '/api/projects/:id/files/:fileId',
+    access: project('read'),
+    summary: 'Download a stored file (always as an attachment)',
+    handler: async ({ deps, params, reply }) => {
+      const f = await one<{ name: string; media_type: string; sha256: string }>(deps.db, 'SELECT name, media_type, sha256 FROM stored_file WHERE id = $1 AND project_id = $2', [params.fileId, params.id]);
+      if (!f) throw new HttpError(404, 'File not found.');
+      const buf = await readFile(join(deps.config.filesDir, f.sha256.slice(0, 2), f.sha256)).catch(() => null);
+      if (!buf || createHash('sha256').update(buf).digest('hex') !== f.sha256) throw new HttpError(410, 'The stored copy is missing or damaged: restore it from a backup.');
+      const ascii = f.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+      return reply
+        .type(f.media_type)
+        .header('content-disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`)
+        .header('x-content-type-options', 'nosniff')
+        .header('content-security-policy', "default-src 'none'; sandbox")
+        .send(buf);
     },
   },
 ];

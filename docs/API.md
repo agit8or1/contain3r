@@ -124,6 +124,9 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | GET | `/api/projects/:id/members` | project: read | Project members and roles |
 | PUT | `/api/projects/:id/members` | project: manage | Add a member or change a role (by email) |
 | DELETE | `/api/projects/:id/members/:userId` | project: manage | Remove a member |
+| POST | `/api/projects/:id/files` | project: design | Store a supporting file with the project (engineering drawings, calculations, letters), base64; kept by its sha256 |
+| GET | `/api/projects/:id/files` | project: read | Files stored with the project |
+| GET | `/api/projects/:id/files/:fileId` | project: read | Download a stored file (always as an attachment) |
 
 ## search
 

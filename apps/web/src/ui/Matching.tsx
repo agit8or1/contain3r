@@ -28,7 +28,7 @@ import {
 } from '@contain3r/catalog';
 import { money } from '../server';
 import { fmtQty } from './Takeoff';
-import { useApi } from './Server';
+import { useApi } from './api';
 import { mergeable, mergeMatching, setMatching, suppliersOf, useMatching, type MatchingSnapshot } from '../matchingStore';
 import type { SupplierContact } from '@contain3r/reports';
 import { useEditor, useStore, useUi } from './hooks';

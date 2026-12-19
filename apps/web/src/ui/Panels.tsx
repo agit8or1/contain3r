@@ -10,6 +10,7 @@ import { MaterialMatchingSection } from './Matching';
 import { ContractorsSection } from './Contractors';
 import { RatesSection } from './Rates';
 import { InsulationSection } from './Insulation';
+import { StructureSection } from './Structure';
 import { AiPriceCheckSection } from './AiPriceCheck';
 import { ReportsSection } from './Reports';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
@@ -239,6 +240,7 @@ export function QuantitiesPanel() {
         </p>
       </div>
       <InsulationSection />
+      <StructureSection />
       <MaterialTakeoffSection />
       <MaterialMatchingSection />
       <AiPriceCheckSection />

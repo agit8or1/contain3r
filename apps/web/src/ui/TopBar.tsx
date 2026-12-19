@@ -3,7 +3,7 @@ import { renameDesign } from '@contain3r/editor-core';
 import { exportPdfAction, exportPng, exportSvgAction, openFile, saveFile } from '../actions';
 import { Icon } from './Icons';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
-import { useApi } from './Server';
+import { useApi } from './api';
 
 /**
  * Always-visible account button when a server is connected: "Set up server" before the first

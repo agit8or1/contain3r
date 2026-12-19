@@ -16,6 +16,7 @@ import { DOOR_FINISH_IDS, DOOR_STYLE_IDS } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
 import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './rates.js';
 import { insulationDesignSchema, insulationProblem, type InsulationDesign } from './insulation.js';
+import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -529,6 +530,16 @@ export function validateDesign(input: unknown): ValidateResult {
     else insulation = p.data as InsulationDesign;
   }
 
+  // structure: dropped as a whole when invalid (members without their sections would mislead)
+  let structure: StructureDesign | undefined;
+  if (root.structure !== undefined) {
+    const p = structureDesignSchema.safeParse(root.structure);
+    const problem = p.success ? structureProblem(p.data as StructureDesign) : null;
+    if (!p.success) warn('structure', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('structure', `removed: ${problem}`);
+    else structure = p.data as StructureDesign;
+  }
+
   // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
   let frozenEstimate: Design['frozenEstimate'];
   if (root.frozenEstimate !== undefined) {
@@ -566,6 +577,7 @@ export function validateDesign(input: unknown): ValidateResult {
   if (contractors && Object.keys(contractors).length) design.contractors = contractors;
   if (rates && Object.keys(rates).length) design.rates = rates;
   if (insulation) design.insulation = insulation;
+  if (structure) design.structure = structure;
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;

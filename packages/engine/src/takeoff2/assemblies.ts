@@ -907,6 +907,123 @@ const bathtub = fixture('bathtub', 'Bathtub installation', {}, [
   L('sealant.silicone', 'Silicone at tub', 'lf', 'long + 2*short', 'plumbing', '07 92 00', { confidence: 'derived', assumptions: ['Alcove: the long side and both ends against walls.'] }),
 ]);
 
+/* ------------------------------------------------------------------ structural members and connections (directive 2026-12-18 §4, §5) */
+
+/*
+ * Members and connections are entered by the user from the engineer's design (Design.structure,
+ * packages/model/src/v4/structure.ts); their facts come from packages/engine/src/structure.ts.
+ * Every line is preliminary engineering until an approved, current engineering document covers
+ * the element: the engine then marks the records engineer-specified. Weld quantities come only
+ * from the connection detail or an estimating allowance; consumption and production rates have no
+ * default (no published source covers every weld size, position and process): missing
+ * specifications until entered from the welding procedure or the manufacturer's data.
+ */
+const EN_MEMBER: Engineering = {
+  reason: 'Reinforcement members, their sizes, bearing and connections are designed by a licensed engineer.',
+  checklistItem: 'Engineer’s reinforcement design (members and connections)',
+};
+const EN_WELD: Engineering = {
+  reason: 'Weld type, size, length and inspection come from the engineer’s connection detail.',
+  checklistItem: 'Engineer’s connection details and weld inspection',
+};
+const memberSteel = A('member.steel', 'member.steel', 'member', 'Structural member (from the engineer’s design)', {}, [
+  L('steel.member.{section}', '{sectionLabel} (structural steel, no splices)', 'lf', 'n*L', 'steel', '05 12 00', {
+    when: 'bar',
+    rounding: 'none',
+    confidence: 'preliminary-engineering',
+    engineering: EN_MEMBER,
+    assumptions: ['Bought by the stock lengths entered for the section; a member longer than the stock is never spliced from shorter pieces.'],
+  }),
+  L('steel.plate.{section}', '{sectionLabel} (steel plate)', 'sf', 'n*plateSf', 'steel', '05 12 00', { when: 'plate', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_MEMBER }),
+  L('steel.structural-weight', 'Structural steel weight', 'lb', 'n*L*plf', 'steel', '05 12 00', { when: 'bar', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_MEMBER }),
+  L('steel.structural-weight', 'Structural steel weight', 'lb', 'n*plateSf*psf', 'steel', '05 12 00', { when: 'plate', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_MEMBER }),
+  L('fabrication.member-{loc}', 'Members to fabricate ({locLabel})', 'ea', 'n', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_MEMBER }),
+]);
+
+const WELD_COMMON = {
+  weld_lfph: p(null, 'lf/hr', 'Weld deposited per crew-hour, linear feet (from the crew or the fabricator, for this weld size and position)'),
+  crewSize: p(1, 'people', 'Welding crew size (labour-hours = crew-hours × crew size)'),
+  prep_hr: p(null, 'hr/joint', 'Preparation labour per joint (fit-up, cleaning to bright metal), labour-hours'),
+  discLife_lf: p(null, 'lf/disc', 'Linear feet of weld prepared and finished per grinding disc'),
+  repair_sf: p(null, 'sf/joint', 'Coating repair area per joint (both faces of the heat-affected zone)'),
+  inspect: p(1, 'yes = 1', 'Weld inspection (count of joints to inspect)'),
+  tempSupport: p(0, 'yes = 1', 'Temporary support while connecting (one set per connection)'),
+};
+const weldCore = (): Line[] => [
+  L('weld.{category}.{loc}', '{categoryLabel}, {locLabel} (weld length)', 'lf', 'weldLf', 'welding', '05 05 23', {
+    when: 'welded',
+    rounding: 'none',
+    confidence: 'preliminary-engineering',
+    engineering: EN_WELD,
+    assumptions: ['From the connection detail (joints × segments × segment length) or an explicit allowance: never the cut length.'],
+  }),
+  L('weld.joints', 'Weld joints', 'ea', 'joints', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
+  L('weld.segments', 'Weld segments', 'ea', 'segments', 'welding', '05 05 23', { when: 'welded*(1 - allowance)', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
+  L('consumable.grinding-disc', 'Grinding discs (weld preparation and finishing)', 'ea', 'weldLf/discLife_lf', 'welding', '05 05 23', { when: 'welded', confidence: 'derived' }),
+  L('crew.welding', 'Welding (crew-hours)', 'hr', 'weldLf/weld_lfph', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
+  L('labor.welding', 'Welding (labour-hours)', 'hr', 'weldLf/weld_lfph*crewSize', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
+  L('equipment.welder', 'Welding machine (equipment hours, while welding)', 'hr', 'weldLf/weld_lfph', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
+  L('labor.weld-prep', 'Weld preparation and fit-up (labour-hours)', 'hr', 'joints*prep_hr', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
+  L('inspection.weld', 'Weld joints to inspect', 'ea', 'joints*inspect', 'welding', '01 45 00', { when: 'welded*inspect', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD, assumptions: ['Priced per joint or per visit in the rate library; the extent of inspection comes from the engineer.'] }),
+  L('coating.weld-repair', 'Protective coating repair at welds', 'sf', 'joints*repair_sf', 'welding', '09 96 00', { when: 'welded', rounding: 'none', confidence: 'derived' }),
+  L('fabrication.temporary-support', 'Temporary support while connecting (one set per connection)', 'ea', '1', 'fabrication', '05 05 00', { when: 'tempSupport', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_SHORING }),
+];
+const boltLines = (): Line[] => [
+  L('fastener.structural-bolt', 'Structural bolts (as the connection detail specifies)', 'ea', 'bolts', 'steel', '05 05 23', { when: 'bolted', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
+  L('labor.bolting', 'Bolting (labour-hours)', 'hr', 'joints*bolt_hr', 'steel', '05 05 23', { when: 'bolted', rounding: 'none', confidence: 'derived' }),
+];
+const BOLT = { bolt_hr: p(null, 'hr/joint', 'Labour-hours per bolted joint (drilling, fit-up, tightening)') };
+const filler = (item: string, label: string, paramLabel: string) => L(item, label, 'lb', 'weldLf*filler_lb', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived', assumptions: [`${paramLabel}: from the weld size and the filler maker’s deposition data.`] });
+const gasLine = L('welding.shielding-gas', 'Shielding gas', 'cf', 'weldLf*gas_cf', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' });
+const connGmaw = A('connection.gmaw', 'connection.method', 'connection', 'MIG welding (GMAW)', { filler_lb: p(null, 'lb/lf', 'Welding wire per linear foot of weld'), gas_cf: p(null, 'cf/lf', 'Shielding gas per linear foot of weld'), ...WELD_COMMON }, [
+  ...weldCore(),
+  filler('welding.wire', 'MIG welding wire', 'Wire per foot'),
+  gasLine,
+]);
+const connFcaw = A('connection.fcaw', 'connection.method', 'connection', 'Flux-core welding (FCAW)', { filler_lb: p(null, 'lb/lf', 'Flux-cored wire per linear foot of weld'), gas_cf: p(null, 'cf/lf', 'Shielding gas per linear foot of weld (0 for self-shielded wire)'), ...WELD_COMMON }, [
+  ...weldCore(),
+  filler('welding.wire-flux-core', 'Flux-cored welding wire', 'Wire per foot'),
+  gasLine,
+]);
+const connSmaw = A('connection.smaw', 'connection.method', 'connection', 'Stick welding (SMAW)', { filler_lb: p(null, 'lb/lf', 'Electrodes per linear foot of weld (stub loss included)'), ...WELD_COMMON }, [
+  ...weldCore(),
+  filler('welding.electrode', 'Welding electrodes', 'Electrodes per foot'),
+]);
+const connPlate = A('connection.welded-plate', 'connection.method', 'connection', 'Welded connection plate', { filler_lb: p(null, 'lb/lf', 'Welding wire or electrodes per linear foot of weld'), ...WELD_COMMON }, [
+  ...weldCore(),
+  filler('welding.filler', 'Welding filler metal', 'Filler per foot'),
+  G('steel.connection-plate', 'Connection plates', 'ea', 'Enter the plates as members of the element (role: reinforcement plate or gusset) from the engineer’s detail.', 'steel', '05 12 00', { confidence: 'preliminary-engineering', engineering: EN_WELD }),
+]);
+const connBolted = A('connection.bolted', 'connection.method', 'connection', 'Bolted connection', { ...BOLT, tempSupport: WELD_COMMON.tempSupport }, [
+  ...boltLines(),
+  L('fabrication.temporary-support', 'Temporary support while connecting (one set per connection)', 'ea', '1', 'fabrication', '05 05 00', { when: 'tempSupport', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_SHORING }),
+]);
+const connMixed = A('connection.mixed', 'connection.method', 'connection', 'Mixed: welded and bolted', { filler_lb: p(null, 'lb/lf', 'Welding wire or electrodes per linear foot of weld'), ...WELD_COMMON, ...BOLT }, [
+  ...weldCore(),
+  filler('welding.filler', 'Welding filler metal', 'Filler per foot'),
+  ...boltLines(),
+]);
+const connMechanical = A('connection.mechanical', 'connection.method', 'connection', 'Mechanical container connector', { install_hr: p(null, 'hr/ea', 'Labour-hours to install each connector') }, [
+  L('connector.container', 'Container connectors (as the detail specifies)', 'ea', 'joints', 'steel', '05 05 23', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
+  L('labor.connector', 'Connector installation (labour-hours)', 'hr', 'joints*install_hr', 'steel', '05 05 23', { rounding: 'none', confidence: 'derived' }),
+]);
+const connCustom = A('connection.custom', 'connection.method', 'connection', 'Custom engineered connection', {}, [
+  L('weld.{category}.{loc}', '{categoryLabel}, {locLabel} (weld length)', 'lf', 'weldLf', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
+  L('weld.joints', 'Weld joints', 'ea', 'joints', 'welding', '05 05 23', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
+  G('connection.custom-materials', 'Connection materials, labour and consumables', 'ea', 'Custom connection: its materials, consumables and labour come from the engineer’s detail; add them as takeoff items or price the connection as a quote.', 'steel', '05 05 23', { confidence: 'preliminary-engineering', engineering: EN_WELD }),
+]);
+/** the connection assembly a method starts with */
+export const CONNECTION_ASSEMBLY: Readonly<Record<string, string>> = {
+  gmaw: 'connection.gmaw',
+  fcaw: 'connection.fcaw',
+  smaw: 'connection.smaw',
+  'welded-plate': 'connection.welded-plate',
+  bolted: 'connection.bolted',
+  mixed: 'connection.mixed',
+  mechanical: 'connection.mechanical',
+  custom: 'connection.custom',
+};
+
 export const ASSEMBLIES = {
   containerBox,
   containerInteriorFoam,
@@ -931,6 +1048,15 @@ export const ASSEMBLIES = {
   cutAbrasive,
   cutContractor,
   cutCustom,
+  memberSteel,
+  connGmaw,
+  connFcaw,
+  connSmaw,
+  connPlate,
+  connBolted,
+  connMixed,
+  connMechanical,
+  connCustom,
   deck,
   patio,
   porch,
@@ -978,6 +1104,8 @@ export const SLOTS: SlotDef[] = [
   { slot: 'opening.door-finish', label: 'Door finishing on site', subject: 'opening', default: 'opening.door.finish' },
   { slot: 'join.removal', label: 'Wall removals', subject: 'join', default: 'join.wall-removal' },
   { slot: 'cut.method', label: 'Steel cuts: cutting and fabrication method', subject: 'cut', default: 'cut.not-chosen' },
+  { slot: 'member.steel', label: 'Structural members', subject: 'member', default: 'member.steel' },
+  { slot: 'connection.method', label: 'Structural connections and welding', subject: 'connection', default: 'connection.custom' },
   { slot: 'outdoor.deck', label: 'Decks', subject: 'outdoor', default: 'outdoor.deck' },
   { slot: 'outdoor.patio', label: 'Patios', subject: 'outdoor', default: 'outdoor.patio' },
   { slot: 'outdoor.porch', label: 'Covered porches', subject: 'outdoor', default: 'outdoor.porch' },
@@ -1065,6 +1193,24 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     cutLen: 'length of cut, every wall, edges already cut by an overlapping cut left out, ft',
     openings: '1 for an opening or wall removal that removes steel, 0 when an earlier cut already removed all of it',
     panels: 'steel walls (panels) this cut removes steel from: 2 through a shared wall, else 1',
+  },
+  member: {
+    n: 'pieces: the count entered (× steel walls when one set goes in each wall)',
+    L: 'length of each bar, ft: by its length rule from the element (span, span + entered bearing, height) or entered',
+    plf: 'weight per foot of the section, lb/ft (entered)',
+    plateSf: 'area of each plate, sf (entered width × length)',
+    psf: 'weight per square foot of the plate, lb/sf (entered)',
+    bar: '1 for a bar (tube, channel, beam, angle)',
+    plate: '1 for a plate',
+  },
+  connection: {
+    weldLf: 'weld length, ft: joints × segments × segment length from the detail, or the entered allowance',
+    joints: 'joints (from the detail)',
+    segments: 'weld segments (joints × segments per joint)',
+    bolts: 'bolts (joints × bolts per joint)',
+    welded: '1 for a welded connection',
+    bolted: '1 for a bolted connection',
+    allowance: '1 when the weld length is an estimating allowance',
   },
   join: { Lr: 'removed length along the shared wall (external length for a whole wall), ft', La: 'removed length inside the first container, ft', Lb: 'removed length inside the second container, ft', Hc: 'lower interior height, ft', Hr: 'removal height (Hc for a whole wall), ft' },
   outdoor: { A: 'plan area, sf', long: 'longer side, ft', short: 'shorter side, ft' },

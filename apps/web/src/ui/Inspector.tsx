@@ -35,7 +35,7 @@ import { CatalogPicker } from './CatalogPicker';
 import { MaterialBrowser, swatchStyle } from './MaterialBrowser';
 import { ItemAssemblies } from './TakeoffSettings';
 import { slotsForEntity as slotsFor } from '@contain3r/engine';
-import { useApi } from './Server';
+import { useApi } from './api';
 import { FINISHES, FINISH_SURFACE_LABELS, PAINT_COLORS, SITE_GROUND_FINISHES, type SiteGroundFinish, finishColor, finishesFor, newId, type FinishChoice, type FinishId, type FinishSurface, type Finishes } from '@contain3r/model/v4';
 import {
   alignSelection,

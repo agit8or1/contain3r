@@ -21,6 +21,36 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Quick paint colours** under every paintable finish in the inspector (plain colour names, not a
   manufacturer's colours); any other colour can still be picked.
 
+### Added (2026-12-19, construction estimating milestone 6: structural reinforcement and welding)
+- **Structure** (*Quantities → Structure: reinforcement and welding*): for each wall removal, each
+  opening in a container wall and the project as a whole, enter the reinforcement of the licensed
+  engineer's design: headers, jambs, sills, beams, columns, intermediate supports, frame members,
+  plates, gussets, floor and foundation plates, anchorage and container connections. Steel sections
+  (designation, weight and its source, stock lengths) are what you enter: Contain3r never picks a
+  size. Member lengths follow the opening (span, span plus the bearing you enter, height) or the
+  drawing.
+- **Steel schedule and cut list** per section, cut from the stock lengths you enter without ever
+  splicing short pieces into a longer member; pieces longer than the stock are listed.
+- **Welding and connections**: MIG, flux-core, stick, bolted, welded plates, mechanical connectors,
+  mixed and custom connections, tracked by kind (structural, opening reinforcement, container
+  joining, floor transition, attachment) and shop or site. Weld length comes only from the
+  connection detail (joints × segments × length) or an allowance you enter, never from the cut
+  length; wire, electrodes, gas, discs, welding hours, preparation, inspection, coating repair,
+  temporary support and bolts follow from the rates you enter.
+- **Engineering documents** per element, with an optional file stored with a server project.
+  Approving one records the design as it is; any later change to the element, its containers,
+  members or connections invalidates the approval until it is approved again. Approved elements'
+  lines show as engineer-specified; everything else stays preliminary engineering, and budget
+  allowances stay available meanwhile.
+- **Flags**: missing reinforcement, sections or connection details, large openings, modified upper
+  rails, corner posts and castings, containers above, concentrated foundation loads, potential floor
+  deflection, missing documents, invalidated approvals; a **hot-work safety checklist** (coatings,
+  ventilation, fire prevention, inspection, hot work before foam).
+- **Scheme comparison** per wall removal: partial removal, clear span, intermediate columns and an
+  independent frame, by the steel each removes and the members each needs.
+- The server, supplier, catalog and data-source dialogs now load on first use (a separate script),
+  keeping the editor within its size budget.
+
 ### Added (2026-12-19, construction estimating milestone 5: insulation design system)
 - **Insulation design** (*Quantities → Insulation design*): start from preset A (exterior
   continuous insulation) or preset B (exposed container, interior spray foam), then choose a

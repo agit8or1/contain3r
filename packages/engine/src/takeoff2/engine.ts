@@ -21,6 +21,10 @@ import {
   CONTAINER_SPECS,
   FURNITURE_DEFS,
   OPENING_DEFS,
+  MEMBER_ROLE_LABELS,
+  PROJECT_ELEMENT,
+  engineeredElements,
+  CONNECTION_METHOD_LABELS,
   DOOR_FINISHES,
   DOOR_OPERATION_LABELS,
   bifoldPanelCount,
@@ -43,7 +47,8 @@ import {
 } from '@contain3r/model/v4';
 import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces, envelope, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, type JoinCut, type Rect, type Room, type SteelCut, type WallRun } from '@contain3r/geometry';
 import { insulationAssemblyFor } from '../insulation.js';
-import { ASSEMBLY_LIST, SLOTS, floorAssemblyFor, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
+import { connectionFacts, cutGeometry, memberFacts } from '../structure.js';
+import { ASSEMBLY_LIST, CONNECTION_ASSEMBLY, SLOTS, floorAssemblyFor, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
 import { compile, evaluate, parse, variables } from './expr.js';
 
 export interface FactValue {
@@ -113,7 +118,15 @@ export interface TakeoffV2 {
 /** Per-design parameter overrides: assembly id → parameter → value. */
 export type ParamOverrides = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
-type Facts = { values: Record<string, FactValue>; sources: QuantityRecord['sources']; names: Record<string, string>; assumptions: string[]; gap?: string };
+type Facts = {
+  values: Record<string, FactValue>;
+  sources: QuantityRecord['sources'];
+  names: Record<string, string>;
+  assumptions: string[];
+  gap?: string;
+  /** absent facts a line may need, with what to enter (structure: entered by the user) */
+  missing?: Record<string, string>;
+};
 interface Resolved {
   slot: string;
   assembly: Assembly;
@@ -128,6 +141,8 @@ interface Subject {
   deps: unknown[];
   slots: Resolved[];
   facts: () => Facts;
+  /** the approved, current engineering document covering it: its preliminary-engineering lines are engineer-specified */
+  engineered?: string;
 }
 
 const ft = (mm: number) => mmToFt(mm);
@@ -773,6 +788,60 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     });
   }
 
+  /* ---------------------------------------------------------------- structural members and connections (directive §4, §5) */
+  const st = doc.structure;
+  if (st && (Object.keys(st.members).length || Object.keys(st.connections).length)) {
+    const cutOf = new Map(steelCuts.map((c) => [c.ownerId, c]));
+    const engineered = engineeredElements(doc);
+    const elementLabel = (id: string | null) => {
+      if (id === null) return 'project';
+      const e = doc.entities[id];
+      return e?.kind === 'join' ? 'wall removal' : e?.kind === 'opening' ? OPENING_DEFS[e.type].label.toLowerCase() : 'element';
+    };
+    const geomOf = (id: string | null) => (id === null ? null : cutGeometry(cutOf.get(id)));
+    const cutDeps = (id: string | null) => {
+      const c = id === null ? undefined : cutOf.get(id);
+      return c ? c.pieces.map((p) => `${p.containerId}:${p.rect.from},${p.rect.to},${p.rect.h0},${p.rect.h1}`).join(';') : null;
+    };
+    for (const m of Object.values(st.members)) {
+      const sec = m.sectionId ? st.sections[m.sectionId] : undefined;
+      const { rs, deps } = use(m.id, ['member.steel']);
+      const eng = engineered.get(m.elementId ?? PROJECT_ELEMENT);
+      out.push({
+        key: `member:${m.id}`,
+        kind: 'member',
+        id: m.id,
+        label: `${MEMBER_ROLE_LABELS[m.role].toLowerCase()} (${elementLabel(m.elementId)})`,
+        levelId: m.elementId ? (doc.entities[m.elementId]?.levelId ?? null) : null,
+        deps: [m, sec, cutDeps(m.elementId), eng?.title, ...deps],
+        slots: rs,
+        ...(eng ? { engineered: eng.title } : {}),
+        facts: (): Facts => {
+          const f = memberFacts(m, sec, geomOf(m.elementId), elementLabel(m.elementId));
+          return { ...f, sources: [{ entityId: m.id }, ...(m.elementId ? [{ entityId: m.elementId, facet: 'reinforced element' }] : [])] };
+        },
+      });
+    }
+    for (const c of Object.values(st.connections)) {
+      const { rs, deps } = use(c.id, ['connection.method'], { 'connection.method': CONNECTION_ASSEMBLY[c.method] ?? null });
+      const eng = engineered.get(c.elementId ?? PROJECT_ELEMENT);
+      out.push({
+        key: `connection:${c.id}`,
+        kind: 'connection',
+        id: c.id,
+        label: `${CONNECTION_METHOD_LABELS[c.method]} (${elementLabel(c.elementId)})`,
+        levelId: c.elementId ? (doc.entities[c.elementId]?.levelId ?? null) : null,
+        deps: [c, cutDeps(c.elementId), eng?.title, ...deps],
+        slots: rs,
+        ...(eng ? { engineered: eng.title } : {}),
+        facts: (): Facts => {
+          const f = connectionFacts(c, geomOf(c.elementId), elementLabel(c.elementId));
+          return { ...f, sources: [{ entityId: c.id }, ...(c.elementId ? [{ entityId: c.elementId, facet: 'connected element' }] : [])] };
+        },
+      });
+    }
+  }
+
   /* ---------------------------------------------------------------- outdoor items and floor areas */
   for (const e of outdoor) {
     const slot = OUTDOOR_SLOT[e.type];
@@ -873,6 +942,7 @@ function formulaVars(src: string): string[] {
 function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subject, facts: Facts, params: Record<string, EffectiveParam>, revision: number): QuantityRecord | null {
   const vars: Record<string, number> = {};
   const missing: string[] = [];
+  const entered: string[] = [];
   for (const [k, v] of Object.entries(facts.values)) vars[k] = v.value;
   for (const [k, v] of Object.entries(params)) if (v.value !== null) vars[k] = v.value;
   const need = (src: string | undefined) => {
@@ -883,6 +953,8 @@ function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subjec
         ok = false;
         const p = params[v];
         if (p && !missing.includes(p.label)) missing.push(p.label);
+        const m = facts.missing?.[v];
+        if (m && !entered.includes(m)) entered.push(m);
       }
     return ok;
   };
@@ -897,7 +969,8 @@ function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subjec
     const okW = !line.waste || line.waste in vars;
     const wp = line.waste ? params[line.waste] : undefined;
     if (!okW && wp && !missing.includes(wp.label)) missing.push(wp.label);
-    if (!okF || !okW || missing.length) gap = `Missing specification: ${missing.join('; ') || 'a parameter'} (Takeoff settings → ${a.label}).`;
+    if (entered.length) gap = `Missing specification: ${entered.join('; ')} (Quantities → Structure).${missing.length ? ` Also: ${missing.join('; ')} (Takeoff settings → ${a.label}).` : ''}`;
+    else if (!okF || !okW || missing.length) gap = `Missing specification: ${missing.join('; ') || 'a parameter'} (Takeoff settings → ${a.label}).`;
     else {
       const ast = compile(line.formula);
       required = evaluate(ast, vars);
@@ -914,6 +987,7 @@ function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subjec
     }
   }
   const itemKey = fill(line.item, facts.names);
+  const eng = sub.engineered !== undefined && line.confidence === 'preliminary-engineering';
   // one literal with every key in a fixed order: all records share one object shape (fast loops)
   return {
     id: `${a.id}|${sub.key}|${itemKey}`,
@@ -928,11 +1002,11 @@ function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subjec
     formula: line.formula ?? null,
     inputs,
     sources: facts.sources,
-    confidence: line.confidence,
+    confidence: eng ? 'engineer-specified' : line.confidence,
     assembly: { id: a.id, version: a.version, custom: !!a.custom },
     slot,
-    engineering: line.engineering,
-    assumptions: [...facts.assumptions, ...(line.assumptions ?? [])],
+    engineering: eng ? undefined : line.engineering,
+    assumptions: eng ? [...facts.assumptions, ...(line.assumptions ?? []), `From the approved engineering document “${sub.engineered}”.`] : [...facts.assumptions, ...(line.assumptions ?? [])],
     subject: { kind: sub.kind, id: sub.id, label: sub.label },
     levelId: sub.levelId,
     trade: line.trade,

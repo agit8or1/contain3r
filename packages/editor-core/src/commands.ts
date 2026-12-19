@@ -5,6 +5,22 @@
  */
 import type { Draft } from 'immer';
 import {
+  CONNECTION_METHOD_LABELS,
+  MEMBER_ROLE_LABELS,
+  ROLE_LENGTH,
+  approvalFingerprints,
+  emptyStructure,
+  structureDesignSchema,
+  structureProblem,
+  type Connection,
+  type ConnectionCategory,
+  type ConnectionMethod,
+  type EngineeringDocument,
+  type MemberRole,
+  type SafetyItem,
+  type SteelSection,
+  type StructuralMember,
+  type StructureDesign,
   INSULATION_LIMITS,
   insulationDesignSchema,
   insulationProblem,
@@ -1379,6 +1395,180 @@ export function setInsulationOptions(o: { climate?: InsulationDesign['climate'] 
     if (o.corrugationFillIn !== undefined) {
       if (o.corrugationFillIn === null) delete ins.corrugationFillIn;
       else ins.corrugationFillIn = o.corrugationFillIn;
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ structure: reinforcement, connections, engineering documents (milestone 6) */
+
+/** Validate the whole structure section (file schema and the rules the schema cannot state). */
+function checkedStructure(st: StructureDesign): StructureDesign {
+  const r = structureDesignSchema.safeParse(st);
+  if (!r.success) throw new CommandError(`structure: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = structureProblem(r.data as StructureDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as StructureDesign;
+}
+
+/** one undo step over a copy of the structure section (created when absent, removed when empty) */
+function structureEdit(label: string, fn: (st: StructureDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      const st = d.structure ? (JSON.parse(JSON.stringify(d.structure)) as StructureDesign) : emptyStructure();
+      fn(st, d);
+      const empty = !Object.keys(st.sections).length && !Object.keys(st.members).length && !Object.keys(st.connections).length && !Object.keys(st.documents).length && !st.safety && st.largeOpeningFt === undefined && st.compareSupports === undefined;
+      if (empty) delete d.structure;
+      else d.structure = checkedStructure(st) as D['structure'];
+    },
+  };
+}
+
+const elementOk = (d: D, elementId: string | null) => {
+  if (elementId === null) return;
+  const e = d.entities[elementId];
+  if (e?.kind === 'join') return;
+  if (e?.kind === 'opening' && e.hostId && d.entities[e.hostId]?.kind === 'container') return;
+  throw new CommandError('reinforcement goes on a wall removal or an opening in a container wall');
+};
+
+/** Add or replace a steel section (as the engineer or supplier names it). */
+export function setSteelSection(s: SteelSection): Mutation {
+  return structureEdit(`Structure: section ${s.designation}`, (st) => {
+    st.sections[s.id] = JSON.parse(JSON.stringify(s)) as SteelSection;
+  });
+}
+export function addSteelSection(s: Omit<SteelSection, 'id'>): { id: string; mutation: Mutation } {
+  const id = newId();
+  return { id, mutation: setSteelSection({ ...s, id }) };
+}
+/** Remove a section: its members keep their place without a section (a missing specification again). */
+export function removeSteelSection(id: string): Mutation {
+  return structureEdit('Structure: remove section', (st) => {
+    if (!st.sections[id]) throw new CommandError('no such section');
+    delete st.sections[id];
+    for (const m of Object.values(st.members)) if (m.sectionId === id) m.sectionId = null;
+  });
+}
+
+/** Add a member to an element; its length follows the role's rule, no size is implied. */
+export function addMember(elementId: string | null, role: MemberRole, more: Partial<Omit<StructuralMember, 'id' | 'elementId' | 'role'>> = {}): { id: string; mutation: Mutation } {
+  const id = newId();
+  const m: StructuralMember = { id, elementId, role, sectionId: null, length: ROLE_LENGTH[role], count: 1, location: 'shop', ...more };
+  return {
+    id,
+    mutation: structureEdit(`Structure: add ${MEMBER_ROLE_LABELS[role].toLowerCase()}`, (st, d) => {
+      elementOk(d, elementId);
+      st.members[id] = m;
+    }),
+  };
+}
+export function setMember(m: StructuralMember): Mutation {
+  return structureEdit(`Structure: ${MEMBER_ROLE_LABELS[m.role].toLowerCase()}`, (st, d) => {
+    if (!st.members[m.id]) throw new CommandError('no such member');
+    elementOk(d, m.elementId);
+    st.members[m.id] = JSON.parse(JSON.stringify(m)) as StructuralMember;
+  });
+}
+export function removeMember(id: string): Mutation {
+  return structureEdit('Structure: remove member', (st) => {
+    if (!st.members[id]) throw new CommandError('no such member');
+    delete st.members[id];
+  });
+}
+
+/** Add a connection to an element (its weld quantities come from its detail or an allowance). */
+export function addConnection(elementId: string | null, method: ConnectionMethod, category: ConnectionCategory, more: Partial<Omit<Connection, 'id' | 'elementId' | 'method' | 'category'>> = {}): { id: string; mutation: Mutation } {
+  const id = newId();
+  const c: Connection = { id, elementId, method, category, location: 'site', basis: 'detail', ...more };
+  return {
+    id,
+    mutation: structureEdit(`Structure: add ${CONNECTION_METHOD_LABELS[method]}`, (st, d) => {
+      elementOk(d, elementId);
+      st.connections[id] = c;
+    }),
+  };
+}
+export function setConnection(c: Connection): Mutation {
+  return structureEdit(`Structure: ${CONNECTION_METHOD_LABELS[c.method]}`, (st, d) => {
+    if (!st.connections[c.id]) throw new CommandError('no such connection');
+    elementOk(d, c.elementId);
+    st.connections[c.id] = JSON.parse(JSON.stringify(c)) as Connection;
+  });
+}
+export function removeConnection(id: string): Mutation {
+  return structureEdit('Structure: remove connection', (st) => {
+    if (!st.connections[id]) throw new CommandError('no such connection');
+    delete st.connections[id];
+  });
+}
+
+/** Add or replace an engineering document (its approval is kept only by approveDocument). */
+export function setEngineeringDocument(doc: Omit<EngineeringDocument, 'approval'>): Mutation {
+  return structureEdit(`Structure: document “${doc.title}”`, (st) => {
+    const old = st.documents[doc.id];
+    const next = JSON.parse(JSON.stringify(doc)) as EngineeringDocument;
+    // an approval is only ever recorded by approveDocument; a change to what the document covers needs a new one
+    delete next.approval;
+    if (old?.approval && JSON.stringify([...old.elements].sort()) === JSON.stringify([...next.elements].sort())) next.approval = old.approval;
+    st.documents[doc.id] = next;
+  });
+}
+export function addEngineeringDocument(doc: Omit<EngineeringDocument, 'id' | 'approval'>): { id: string; mutation: Mutation } {
+  const id = newId();
+  return { id, mutation: setEngineeringDocument({ ...doc, id }) };
+}
+/** Remove a document; members and connections that cite it no longer do. */
+export function removeEngineeringDocument(id: string): Mutation {
+  return structureEdit('Structure: remove document', (st) => {
+    if (!st.documents[id]) throw new CommandError('no such document');
+    delete st.documents[id];
+    for (const m of Object.values(st.members)) if (m.documentId === id) delete m.documentId;
+    for (const c of Object.values(st.connections)) if (c.documentId === id) delete c.documentId;
+  });
+}
+/**
+ * Record that the licensed engineer's referenced design applies to the document's elements as
+ * they are now (their fingerprints); any later change to them invalidates it.
+ */
+export function approveDocument(id: string, at: Date = new Date(), by?: string): Mutation {
+  return structureEdit('Structure: approve engineering document', (st, d) => {
+    const doc = st.documents[id];
+    if (!doc) throw new CommandError('no such document');
+    if (!doc.elements.length) throw new CommandError('the document covers no element');
+    if (!doc.reference && !doc.file) throw new CommandError('record the drawing reference or attach the file before approving');
+    if (!doc.engineer) throw new CommandError('record the licensed engineer before approving');
+    // fingerprints of the design with this structure (what is being approved)
+    const view = { ...(d as Design), structure: st } as Design;
+    doc.approval = { at: at.toISOString(), ...(by ? { by } : {}), fingerprints: approvalFingerprints(view, doc) };
+  });
+}
+export function revokeApproval(id: string): Mutation {
+  return structureEdit('Structure: withdraw approval', (st) => {
+    const doc = st.documents[id];
+    if (!doc) throw new CommandError('no such document');
+    delete doc.approval;
+  });
+}
+
+/** Tick or clear a hot-work safety item. */
+export function setSafetyItem(item: SafetyItem, done: boolean): Mutation {
+  return structureEdit(done ? 'Safety: item done' : 'Safety: item open', (st) => {
+    const s = { ...(st.safety ?? {}) };
+    if (done) s[item] = true;
+    else delete s[item];
+    if (Object.keys(s).length) st.safety = s;
+    else delete st.safety;
+  });
+}
+/** The large-opening threshold and the intermediate supports compared; null restores the default. */
+export function setStructureOptions(o: { largeOpeningFt?: number | null; compareSupports?: number | null }): Mutation {
+  return structureEdit('Structure: options', (st) => {
+    for (const k of ['largeOpeningFt', 'compareSupports'] as const) {
+      const v = o[k];
+      if (v === undefined) continue;
+      if (v === null) delete st[k];
+      else st[k] = v;
     }
   });
 }

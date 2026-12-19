@@ -1,11 +1,10 @@
-import { DataSourcesContent, ProductSearchContent } from './DataSources';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, allowanceSourceText } from '@contain3r/model/v4';
 import { SAMPLES, preloadSamples } from '../samples';
 import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { download, money } from '../export';
 import { AboutContent } from './About';
-import { ServerContent } from './Server';
+import { ServerPanel } from '../serverPanelsLoader';
 import { TakeoffSettingsContent } from './TakeoffSettings';
 import { useEditor, useStore, useUi } from './hooks';
 
@@ -226,7 +225,7 @@ function ServerDialog() {
   const ed = useEditor();
   return (
     <Dialog title="Server, suppliers and catalog" onClose={() => ed.setUi({ modal: null })} wide id="server-modal">
-      <ServerContent />
+      <ServerPanel name="ServerContent" />
       <div className="actions">
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Close
@@ -240,7 +239,7 @@ function DataSourcesDialog() {
   const ed = useEditor();
   return (
     <Dialog title="Data Sources & Integrations" onClose={() => ed.setUi({ modal: null })} wide id="data-sources-modal">
-      <DataSourcesContent />
+      <ServerPanel name="DataSourcesContent" />
       <div className="actions">
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Close
@@ -254,7 +253,7 @@ function ProductSearchDialog() {
   const ed = useEditor();
   return (
     <Dialog title="Product search" onClose={() => ed.setUi({ modal: null })} wide id="product-search-modal">
-      <ProductSearchContent />
+      <ServerPanel name="ProductSearchContent" />
       <div className="actions">
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Close

@@ -299,6 +299,8 @@ export interface Design {
   rates?: Record<string, import('./rates.js').RateLine>;
   /** Insulation design: layered systems per surface class (insulation.ts). */
   insulation?: import('./insulation.js').InsulationDesign;
+  /** Structural reinforcement, connections and engineering documents (structure.ts). */
+  structure?: import('./structure.js').StructureDesign;
   /** The frozen estimate of approved products (pricing update controls). */
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */

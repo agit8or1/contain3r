@@ -130,9 +130,15 @@ Keep this current at each milestone. Read it first in a new session.
    surface class, presets A and B, compiled assembly as each container's `container.interior`
    default, warnings, nominal R only, finished interior and preset A vs B. Left for later
    milestones: clearances, finished floor elevations and the 3D model at the finished faces (9,
-   10), cost comparison of presets (9). Next open milestone: 6 (structural reinforcement and welding).
+   10), cost comparison of presets (9). Milestone 6 (structural reinforcement and welding,
+   MATERIAL-ESTIMATING.md §22) done: `Design.structure` sections, members, connections and
+   engineering documents (approval fingerprints, invalidation), no-splice steel schedule and cut
+   list, welds only from details or allowances, flags, hot-work checklist, scheme comparison,
+   project file storage (`/api/projects/:id/files`). Left: members drawn in 2D/3D (10).
+   Server dialogs now load on demand (`server-panels.<hash>.js`, `apps/web/src/serverPanelsLoader.tsx`).
+   Next open milestone: 7 (waterproofing, sealing and corrosion protection).
    Bundle: report writers are now a separate on-demand script (`reports.<hash>.js`,
-   `apps/web/src/reportsLoader.ts`); editor at 2,032 KiB of 2,048.
+   `apps/web/src/reportsLoader.ts`); editor at 1,976 KiB of 2,048 after milestone 6.
    Note: the old default interior assembly insulates shared conditioned walls on both sides (the
    double count the directive forbids); the insulation design fixes it when used. Works ahead of
    item 1.

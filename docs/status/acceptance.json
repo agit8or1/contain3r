@@ -1,6 +1,6 @@
 {
   "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "areas": [
     {
       "id": "core",
@@ -2233,7 +2233,7 @@
             "packages/render3d/test/partial-join.test.ts",
             "tests/e2e/construction.spec.ts"
           ],
-          "note": "Multiple openings per wall, retained sections, conflict and overlap flags done; utility penetrations (milestone 7) and the independent frame option (milestone 6) are open. Selecting a wall in 3D is open."
+          "note": "Multiple openings per wall, retained sections, conflict and overlap flags done; the independent frame is compared and its members entered in milestone 6; utility penetrations (milestone 7) are open. Selecting a wall in 3D is open."
         },
         {
           "id": "con-4",
@@ -2282,23 +2282,37 @@
           "id": "con-8",
           "text": "Steel stock cutting optimisation without splicing; steel schedule and cut list",
           "source": "Construction estimating directive 2026-12-18 §4",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "packages/engine/test/linear.test.ts"
+            "packages/engine/test/linear.test.ts",
+            "packages/engine/test/structure.test.ts",
+            "tests/e2e/structure.spec.ts"
           ],
-          "note": "The cutter has a no-splice mode; member schedules from engineer-entered specifications are open."
+          "note": "Steel schedule per section from engineer-entered members; cut list from the entered stock lengths without splices, over-long pieces listed. MATERIAL-ESTIMATING.md §22."
         },
         {
           "id": "con-9",
           "text": "Structural reinforcement assemblies from user-entered specifications only; engineering documents per element; invalidation on change",
           "source": "Construction estimating directive 2026-12-18 §4",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/structure.test.ts",
+            "packages/editor-core/test/structure.test.ts",
+            "apps/api/test/files.test.ts",
+            "tests/e2e/structure.spec.ts"
+          ],
+          "note": "Sections, members and bearing entered by the user, never sized; documents per element with stored files; approval fingerprints invalidated by any change; flags; scheme comparison. Members are not drawn in 2D/3D yet (milestone 10)."
         },
         {
           "id": "con-10",
           "text": "Welding and connections from connection details or explicit allowances; hot-work checklist",
           "source": "Construction estimating directive 2026-12-18 §5",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/structure.test.ts",
+            "tests/e2e/structure.spec.ts"
+          ],
+          "note": "Weld length from the connection detail or an explicit allowance only; categories and shop/site tracked separately; consumables and hours from entered rates; hot-work checklist flagged against foam."
         },
         {
           "id": "con-11",

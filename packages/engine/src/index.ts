@@ -8,3 +8,5 @@ export * from './sheets.js';
 export * from './linear.js';
 export { parse as parseFormula, evaluate as evaluateFormula, variables as formulaVariables, ExprError } from './takeoff2/expr.js';
 export * from './insulation.js';
+export * from './structure.js';
+export * from './structure-plan.js';

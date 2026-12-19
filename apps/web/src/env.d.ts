@@ -59,3 +59,9 @@ declare module 'contain3r:reports' {
   const reports: { file: string };
   export default reports;
 }
+
+declare module 'contain3r:server-panels' {
+  /** the server dialogs script, loaded on demand (scripts/build-web.mjs) */
+  const panels: { file: string };
+  export default panels;
+}

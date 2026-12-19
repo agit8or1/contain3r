@@ -98,6 +98,45 @@ async function reportsData() {
 
 let reports = await reportsData();
 
+// The server, supplier, catalog and data-source dialogs (≈ 120 KiB) open only on request: built
+// into a separate script loaded with the first one (apps/web/src/serverPanelsLoader.tsx), which
+// keeps the editor under its size budget. React, the editor hooks and the server client are the
+// editor's own (globalThis.__contain3rShared), so both use one React, one context, one session.
+const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api' };
+const fromEditor = {
+  name: 'from-editor',
+  setup(b) {
+    b.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, (args) => ({ path: SHARED[args.path], namespace: 'c3shared' }));
+    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api)$/ }, (args) => {
+      const key = SHARED[join(args.resolveDir, args.path)];
+      return key ? { path: key, namespace: 'c3shared' } : undefined;
+    });
+    b.onLoad({ filter: /.*/, namespace: 'c3shared' }, (args) => ({ contents: `module.exports = globalThis.__contain3rShared[${JSON.stringify(args.path)}];`, loader: 'js' }));
+  },
+};
+async function serverPanelsData() {
+  const r = await build({
+    entryPoints: [join(WEB, 'src/serverPanels.ts')],
+    bundle: true,
+    format: 'iife',
+    globalName: '__contain3rServerPanels',
+    target: ['es2022', 'chrome110', 'firefox115', 'safari16'],
+    jsx: 'automatic',
+    minify: !dev,
+    legalComments: 'eof',
+    banner: { js: '/*! Contain3r server dialogs | MIT License | See docs/THIRD-PARTY.md. */' },
+    define: { 'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production') },
+    plugins: [fromEditor, zodEnglishOnly],
+    write: false,
+    logLevel: 'silent',
+  });
+  const text = r.outputFiles[0].text;
+  const hash = createHash('sha256').update(text).digest('hex').slice(0, 8).toUpperCase();
+  return { file: `server-panels.${hash}.js`, text };
+}
+
+let serverPanels = await serverPanelsData();
+
 const banner =
   '/*! Contain3r editor | MIT License | Copyright (c) 2025 Oasis Engineering and Contain3r contributors.\n' +
   ' * Based on Oasis Container Home Studio (https://github.com/oasiseng/container_home_layout_tool).\n' +
@@ -120,6 +159,11 @@ const options = {
         b.onResolve({ filter: /^contain3r:project-info$/ }, () => ({ path: 'project-info', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:samples$/ }, () => ({ path: 'samples', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:reports$/ }, () => ({ path: 'reports', namespace: 'contain3r' }));
+        b.onResolve({ filter: /^contain3r:server-panels$/ }, () => ({ path: 'server-panels', namespace: 'contain3r' }));
+        b.onLoad({ filter: /^server-panels$/, namespace: 'contain3r' }, async () => {
+          if (watch) serverPanels = await serverPanelsData();
+          return { contents: JSON.stringify({ file: serverPanels.file }), loader: 'json' };
+        });
         b.onLoad({ filter: /^reports$/, namespace: 'contain3r' }, async () => {
           if (watch) reports = await reportsData();
           return { contents: JSON.stringify({ file: reports.file }), loader: 'json', watchFiles: [join(ROOT, 'packages/reports/src/index.ts')] };
@@ -159,6 +203,7 @@ async function writeDetails() {
   await writeFile(join(OUT, details.file), details.text);
   await writeFile(join(OUT, samples.file), samples.text);
   await writeFile(join(OUT, reports.file), reports.text);
+  await writeFile(join(OUT, serverPanels.file), serverPanels.text);
 }
 
 async function copyStatic() {
@@ -191,6 +236,8 @@ if (watch) {
   const jsName = outs.find((f) => /^app(\.[A-Z0-9]+)?\.js$/.test(f));
   const cssName = outs.find((f) => /^app(\.[A-Z0-9]+)?\.css$/.test(f));
   await writeIndex(jsName, cssName);
+  // BUNDLE_META=<file>: write esbuild's metafile there (what takes the space in the editor bundle)
+  if (process.env.BUNDLE_META) await writeFile(process.env.BUNDLE_META, JSON.stringify(r.metafile));
   // styles.css imports the font by URL (fonts/…), which is left as-is for the copied file
   const js = await readFile(join(OUT, jsName));
   const css = await readFile(join(OUT, cssName));

@@ -55,6 +55,21 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'disposal.steel-scrap': ['site/disposal'],
   'credit.steel-scrap': { none: 'A credit from the scrap recycler: enter their rate at pricing (nothing to buy).' },
   'subcontract.steel-cutting': { none: 'Priced from the fabricator’s quote (Contractors), not a product.' },
+  // structural members and connections (directive 2026-12-18 §4, §5; sections entered by the user)
+  'steel.structural-weight': { none: MEASURE },
+  'steel.connection-plate': ['structural/plate'],
+  'weld.joints': { none: MEASURE },
+  'weld.segments': { none: MEASURE },
+  'welding.wire': ['structural/welding'],
+  'welding.wire-flux-core': ['structural/welding'],
+  'welding.electrode': ['structural/welding'],
+  'welding.filler': ['structural/welding'],
+  'welding.shielding-gas': ['structural/welding'],
+  'inspection.weld': { none: 'Inspection, priced from the inspector’s rate (rate library), not a product.' },
+  'coating.weld-repair': ['finishes/paint'],
+  'fastener.structural-bolt': ['structural/connectors'],
+  'connector.container': ['structural/connectors'],
+  'connection.custom-materials': { none: ENGINEER },
   'container.skin-roof': { none: MEASURE },
   'container.skin-walls': { none: MEASURE },
   'countertop.area': ['finishes/countertops'],
@@ -194,6 +209,12 @@ const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string 
   ['crew.', { none: LABOUR }],
   ['equipment.', ['tools/rental', 'tools/tools']],
   ['consumable.', ['tools/cutting-consumables']],
+  // structural members by the section entered ('steel.member.hss-4x4x1-4', 'steel.plate.pl-1-2')
+  ['steel.member.', ['structural/tube', 'structural/beams', 'structural/channel', 'structural/angle']],
+  ['steel.plate.', ['structural/plate']],
+  ['fabrication.member-', { none: LABOUR }],
+  // weld length by category and place ('weld.container-joining.site')
+  ['weld.', { none: 'Weld length: priced per foot of weld in the rate library or by the fabricator’s quote, not a product.' }],
 ];
 
 /** Categories to search for an item, or why there are none. Unknown (custom) items: none. */

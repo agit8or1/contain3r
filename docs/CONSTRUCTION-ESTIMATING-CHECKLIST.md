@@ -168,6 +168,43 @@ or a document that proves it.
   the 3D model at the finished faces (directive §9): with the cost dashboard / layers (9, 10).
 - [ ] Preset comparison by material and installed cost: with scenarios (milestone 9).
 
-## 6–10
+## 6. Structural reinforcement and welding
+
+- [x] Steel sections entered by the user (designation, weight with its source, stock lengths); a
+  member without one is a missing specification, never a default size (`Design.structure`,
+  `packages/model/src/v4/structure.ts`; *Quantities → Structure*, undo,
+  `packages/editor-core/test/structure.test.ts`).
+- [x] Members per element (wall removal, opening, project-wide) for every role the directive lists
+  (tubing, channels, wide-flange beams, columns, headers, jambs, sills, plates, gussets, floor
+  reinforcement, floor transition and foundation plates, independent frame members, intermediate
+  supports, anchorage, horizontal and vertical container connections); lengths from the opening
+  geometry by length rule, entered bearing, per steel wall; lf, sf, weight, shop or site.
+- [x] Steel material schedule and preliminary cut list from the stock lengths entered, no splicing;
+  over-long pieces listed as not supplied; the least-steel stock length recommended
+  (`packages/engine/src/structure-plan.ts`).
+- [x] Connections: MIG, flux-core, stick, bolted, welded plate, mechanical connectors, mixed, custom;
+  tracked by category (structural, opening reinforcement, container joining, floor transition,
+  attachment) and shop or site. Weld length only from the detail (joints × segments × length) or an
+  explicit allowance; never the cut length. Filler, gas, discs, crew and labour hours, welder hours,
+  preparation, inspection, coating repair, temporary support, bolts; rates with no default.
+- [x] Flags: missing reinforcement, missing section, missing connection detail, large opening,
+  modified upper rail, corner post or castings, unsupported upper container, concentrated
+  foundation loads, potential floor deflection, no document, approval invalidated (with §18's
+  removed corner posts and load above).
+- [x] Engineering documents per element, with an optional stored file (`/api/projects/:id/files`,
+  `apps/api/test/files.test.ts`); approval fingerprints; any change to the element, its containers,
+  members, connections or sections invalidates it; approved elements' lines engineer-specified.
+  Budget lines stay available while engineering is outstanding.
+- [x] Scheme comparison per wall removal: partial removal, clear span, intermediate supports,
+  independent frame (geometry only).
+- [x] Hot-work safety checklist (coatings, ventilation, fire prevention, inspection, hot work before
+  foam), flagged against spray foam.
+- [x] Browser test (`tests/e2e/structure.spec.ts`: section, members, weld detail, schedule without
+  splices, approval invalidated by a change; the server dialogs load on demand).
+- [ ] Members drawn in 2D and 3D, and weld locations as a construction layer: milestone 10.
+- [ ] Steel prices per pound or per piece from suppliers: matched like other items in *Products and
+  prices*; no steel supplier feed yet.
+
+## 7–10
 
 Open. Items are added here as each milestone starts, with evidence as they finish.
