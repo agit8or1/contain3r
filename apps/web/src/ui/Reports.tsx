@@ -10,13 +10,8 @@ import { deliveredCost, type MatchResult } from '@contain3r/catalog';
 import {
   PROJECT_SECTIONS,
   PROJECT_SECTION_LABEL,
-  bomReport,
-  projectReport,
-  shoppingReport,
   shoppingSuppliers,
   toCsv,
-  toDocx,
-  toXlsx,
   type BomGroup,
   type BomInput,
   type ProjectSection,
@@ -26,6 +21,7 @@ import {
 import { finishSchedule } from '@contain3r/render3d';
 import { download, safeFileName } from '../export';
 import { reportPdf } from '../reportPdf';
+import { loadReports } from '../reportsLoader';
 import { docxImages, projectChecks, projectContractors, projectDrawings, projectFacts, type ProjectDrawings } from '../projectReport';
 import { useMatching } from '../matchingStore';
 import { RELEASE, fetchDeployment } from '../version';
@@ -70,7 +66,7 @@ export function ReportsSection() {
   const pickedSupplier = suppliers.some((x) => x.supplierId === supplier) ? supplier : '';
 
   const build = async (): Promise<{ doc: ReportDoc; drawings: ProjectDrawings | null }> => {
-    const dep = await fetchDeployment();
+    const [dep, { bomReport, projectReport, shoppingReport }] = await Promise.all([fetchDeployment(), loadReports()]);
     const at = new Date();
     const project = {
       name: s.doc.name || 'Untitled design',
@@ -154,9 +150,9 @@ export function ReportsSection() {
         f === 'pdf'
           ? await reportPdf(doc, drawings?.pdf)
           : f === 'docx'
-            ? toDocx(doc, new Date(), drawings ? await docxImages(drawings) : undefined)
+            ? (await loadReports()).toDocx(doc, new Date(), drawings ? await docxImages(drawings) : undefined)
             : f === 'xlsx'
-              ? toXlsx(doc)
+              ? (await loadReports()).toXlsx(doc)
               : csv();
       // the supplier choice belongs to shopping lists and RFQs only
       const who =

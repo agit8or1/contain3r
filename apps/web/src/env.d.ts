@@ -53,3 +53,9 @@ declare module 'contain3r:samples' {
   };
   export default samples;
 }
+
+declare module 'contain3r:reports' {
+  /** the report builders and writers script, loaded on demand (scripts/build-web.mjs) */
+  const reports: { file: string };
+  export default reports;
+}

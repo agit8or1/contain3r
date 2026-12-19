@@ -59,6 +59,45 @@ async function sampleData() {
 let samples = await sampleData();
 const dev = process.argv.includes('--dev') || watch;
 
+const zodEnglishOnly = {
+  // zod (used by packages/catalog) re-exports ~60 translated error-message locales as
+  // `z.locales`, which the bundler cannot drop (~250 KiB). Contain3r never uses them; zod's
+  // English default is imported directly from locales/en.js and is unaffected.
+  name: 'zod-english-only',
+  setup(b) {
+    // a stable id (not an absolute path): esbuild's content hash includes module paths, and
+    // the build must not depend on where the repository is checked out
+    b.onResolve({ filter: /^\.\.\/locales\/index\.js$/ }, (args) =>
+      /[\\/]node_modules[\\/]zod[\\/]/.test(args.importer) ? { path: 'zod-locales-en-only', namespace: 'zod-locales', pluginData: { dir: join(dirname(args.importer), '../locales') } } : undefined,
+    );
+    b.onLoad({ filter: /.*/, namespace: 'zod-locales' }, (args) => ({ contents: `export { default as en } from './en.js';`, loader: 'js', resolveDir: args.pluginData.dir }));
+  },
+};
+
+// Report builders and writers (bill of materials, shopping lists, project report, DOCX, XLSX and
+// fflate, ≈ 45 KiB) run only when a report is made: built into a separate script loaded with the
+// first report (apps/web/src/reportsLoader.ts), which keeps the editor under its size budget.
+async function reportsData() {
+  const r = await build({
+    stdin: { contents: `export { bomReport, projectReport, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    bundle: true,
+    format: 'iife',
+    globalName: '__contain3rReports',
+    target: ['es2022', 'chrome110', 'firefox115', 'safari16'],
+    minify: !dev,
+    legalComments: 'eof',
+    banner: { js: '/*! Contain3r report writers | MIT License | bundles fflate (MIT, Arjun Barrett). See docs/THIRD-PARTY.md. */' },
+    plugins: [zodEnglishOnly],
+    write: false,
+    logLevel: 'silent',
+  });
+  const text = r.outputFiles[0].text;
+  const hash = createHash('sha256').update(text).digest('hex').slice(0, 8).toUpperCase();
+  return { file: `reports.${hash}.js`, text };
+}
+
+let reports = await reportsData();
+
 const banner =
   '/*! Contain3r editor | MIT License | Copyright (c) 2025 Oasis Engineering and Contain3r contributors.\n' +
   ' * Based on Oasis Container Home Studio (https://github.com/oasiseng/container_home_layout_tool).\n' +
@@ -80,6 +119,11 @@ const options = {
       setup(b) {
         b.onResolve({ filter: /^contain3r:project-info$/ }, () => ({ path: 'project-info', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:samples$/ }, () => ({ path: 'samples', namespace: 'contain3r' }));
+        b.onResolve({ filter: /^contain3r:reports$/ }, () => ({ path: 'reports', namespace: 'contain3r' }));
+        b.onLoad({ filter: /^reports$/, namespace: 'contain3r' }, async () => {
+          if (watch) reports = await reportsData();
+          return { contents: JSON.stringify({ file: reports.file }), loader: 'json', watchFiles: [join(ROOT, 'packages/reports/src/index.ts')] };
+        });
         b.onLoad({ filter: /^project-info$/, namespace: 'contain3r' }, () => ({
           contents: JSON.stringify({ release: (details = projectDetails()).release, detailsFile: details.file }),
           loader: 'json',
@@ -91,20 +135,7 @@ const options = {
         });
       },
     },
-    {
-      // zod (used by packages/catalog) re-exports ~60 translated error-message locales as
-      // `z.locales`, which the bundler cannot drop (~250 KiB). Contain3r never uses them; zod's
-      // English default is imported directly from locales/en.js and is unaffected.
-      name: 'zod-english-only',
-      setup(b) {
-        // a stable id (not an absolute path): esbuild's content hash includes module paths, and
-        // the build must not depend on where the repository is checked out
-        b.onResolve({ filter: /^\.\.\/locales\/index\.js$/ }, (args) =>
-          /[\\/]node_modules[\\/]zod[\\/]/.test(args.importer) ? { path: 'zod-locales-en-only', namespace: 'zod-locales', pluginData: { dir: join(dirname(args.importer), '../locales') } } : undefined,
-        );
-        b.onLoad({ filter: /.*/, namespace: 'zod-locales' }, (args) => ({ contents: `export { default as en } from './en.js';`, loader: 'js', resolveDir: args.pluginData.dir }));
-      },
-    },
+    zodEnglishOnly,
   ],
   jsx: 'automatic',
   minify: !dev,
@@ -127,6 +158,7 @@ async function writeIndex(js, css) {
 async function writeDetails() {
   await writeFile(join(OUT, details.file), details.text);
   await writeFile(join(OUT, samples.file), samples.text);
+  await writeFile(join(OUT, reports.file), reports.text);
 }
 
 async function copyStatic() {

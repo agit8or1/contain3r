@@ -5,6 +5,16 @@
  */
 import type { Draft } from 'immer';
 import {
+  INSULATION_LIMITS,
+  insulationDesignSchema,
+  insulationProblem,
+  presetDesign,
+  presetLayers,
+  PRESET_LABELS,
+  type InsulationDesign,
+  type InsulationSystem,
+  type PresetId,
+  type SurfaceClass,
   CONTRACTOR_LIMITS,
   contractorPriceSchema,
   type ContractorPrice,
@@ -1247,4 +1257,128 @@ export function deleteCustomAssembly(id: string): Mutation {
       tidyTakeoff(d);
     },
   };
+}
+
+/* ------------------------------------------------------------------ insulation design (milestone 5) */
+
+/** Validate a whole insulation design (file schema and the rules the schema cannot state). */
+function checkedInsulation(ins: InsulationDesign): InsulationDesign {
+  const r = insulationDesignSchema.safeParse(ins);
+  if (!r.success) throw new CommandError(`insulation: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = insulationProblem(r.data as InsulationDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as InsulationDesign;
+}
+
+/** one undo step over a copy of the insulation design; the result is checked before it is kept */
+function insulationEdit(label: string, fn: (ins: InsulationDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      if (!d.insulation) throw new CommandError('no insulation design: start one from preset A or B');
+      const ins = JSON.parse(JSON.stringify(d.insulation)) as InsulationDesign;
+      fn(ins, d);
+      d.insulation = checkedInsulation(ins) as D['insulation'];
+    },
+  };
+}
+
+/** Start the insulation design from preset A or B (replaces any design there is). */
+export function startInsulation(main: 'A' | 'B'): Mutation {
+  return {
+    label: `Insulation: start from preset ${main}`,
+    recipe: (d) => {
+      const keep = d.insulation ? { climate: d.insulation.climate, unconditioned: d.insulation.unconditioned, corrugationFillIn: d.insulation.corrugationFillIn } : {};
+      const next = presetDesign(main);
+      for (const [k, v] of Object.entries(keep)) if (v !== undefined) (next as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(v));
+      d.insulation = checkedInsulation(next) as D['insulation'];
+    },
+  };
+}
+
+/** Remove the insulation design: containers go back to the interior assembly of the takeoff settings. */
+export function clearInsulation(): Mutation {
+  return {
+    label: 'Remove the insulation design',
+    recipe: (d) => {
+      if (!d.insulation) throw new CommandError('no insulation design');
+      delete d.insulation;
+    },
+  };
+}
+
+/** Add or replace a system (whole: its layers in order, outside → in). */
+export function setInsulationSystem(sys: InsulationSystem): Mutation {
+  return insulationEdit(`Insulation: ${sys.name}`, (ins) => {
+    if (!ins.systems[sys.id] && Object.keys(ins.systems).length >= INSULATION_LIMITS.systems) throw new CommandError(`at most ${INSULATION_LIMITS.systems} systems`);
+    ins.systems[sys.id] = JSON.parse(JSON.stringify(sys)) as InsulationSystem;
+  });
+}
+
+/** A new system from a preset; returns the mutation and the id it will get. */
+export function addInsulationSystem(preset: PresetId, name?: string): { mutation: Mutation; id: string } {
+  const id = newId();
+  return { id, mutation: setInsulationSystem({ id, name: name ?? PRESET_LABELS[preset], preset, layers: presetLayers(preset) }) };
+}
+
+/** Remove a system; surfaces that used it are left uninsulated (null). */
+export function removeInsulationSystem(id: string): Mutation {
+  return insulationEdit('Insulation: remove system', (ins) => {
+    if (!ins.systems[id]) throw new CommandError('no such system');
+    delete ins.systems[id];
+    const clear = (m: Partial<Record<SurfaceClass, string | null>>) => {
+      for (const k of Object.keys(m) as SurfaceClass[]) if (m[k] === id) m[k] = null;
+    };
+    clear(ins.surfaces);
+    for (const m of Object.values(ins.containers ?? {})) clear(m);
+  });
+}
+
+/**
+ * The system for a surface class: project-wide, or with `containerId` for one container
+ * (`undefined` as the system removes that container's own choice: it follows the project again).
+ */
+export function setInsulationSurface(surface: SurfaceClass, systemId: string | null | undefined, containerId?: string): Mutation {
+  return insulationEdit('Insulation: surface system', (ins, d) => {
+    if (systemId && !ins.systems[systemId]) throw new CommandError('no such system');
+    if (!containerId) {
+      if (systemId === undefined) throw new CommandError('a project surface needs a system or none');
+      ins.surfaces[surface] = systemId;
+      return;
+    }
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    const own = { ...(ins.containers?.[containerId] ?? {}) };
+    if (systemId === undefined) delete own[surface];
+    else own[surface] = systemId;
+    ins.containers ??= {};
+    if (Object.keys(own).length) ins.containers[containerId] = own;
+    else delete ins.containers[containerId];
+    if (!Object.keys(ins.containers).length) delete ins.containers;
+  });
+}
+
+/** Mark a container conditioned (insulated) or unconditioned (storage, utility: no interior). */
+export function setContainerConditioned(containerId: string, conditioned: boolean): Mutation {
+  return insulationEdit(conditioned ? 'Insulation: conditioned' : 'Insulation: unconditioned', (ins, d) => {
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    const set = new Set(ins.unconditioned ?? []);
+    if (conditioned) set.delete(containerId);
+    else set.add(containerId);
+    if (set.size) ins.unconditioned = [...set];
+    else delete ins.unconditioned;
+  });
+}
+
+/** Climate (for the moisture checks) and the corrugation fill depth; null removes a value. */
+export function setInsulationOptions(o: { climate?: InsulationDesign['climate'] | null; corrugationFillIn?: number | null }): Mutation {
+  return insulationEdit('Insulation: options', (ins) => {
+    if (o.climate !== undefined) {
+      if (o.climate === null) delete ins.climate;
+      else ins.climate = o.climate;
+    }
+    if (o.corrugationFillIn !== undefined) {
+      if (o.corrugationFillIn === null) delete ins.corrugationFillIn;
+      else ins.corrugationFillIn = o.corrugationFillIn;
+    }
+  });
 }

@@ -41,7 +41,8 @@ import {
   type TakeoffUnit,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { TOUCH_TOL, containerRect, detectRooms, detectSpaces, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, type JoinCut, type Rect, type Room, type SteelCut } from '@contain3r/geometry';
+import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces, envelope, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, type JoinCut, type Rect, type Room, type SteelCut, type WallRun } from '@contain3r/geometry';
+import { insulationAssemblyFor } from '../insulation.js';
 import { ASSEMBLY_LIST, SLOTS, floorAssemblyFor, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
 import { compile, evaluate, parse, variables } from './expr.js';
 
@@ -247,14 +248,14 @@ export function slotsForEntity(e: Design['entities'][string], doc: Design): stri
 /** 'none' switches a slot off (e.g. no floor finish in a storage container). */
 export const NONE = 'none';
 
-function resolver(settings: TakeoffSettings | undefined) {
+function resolver(settings: TakeoffSettings | undefined, extra?: ReadonlyMap<string, Assembly>) {
   const cache = new Map<string, Resolved | null>();
   const resolve = (slot: string, id: string): Resolved | null => {
     const k = `${slot}\n${id}`;
     if (cache.has(k)) return cache.get(k)!;
     let r: Resolved | null = null;
     if (id !== NONE) {
-      const a = findAssembly(id, settings);
+      const a = extra?.get(id) ?? findAssembly(id, settings);
       if (a && a.slot === slot) r = { slot, assembly: a, errors: a.custom ? validateAssembly(a) : [] };
       else r = { slot, assembly: BUILTIN.get(slotDef(slot)!.default)!, errors: [] };
     }
@@ -310,7 +311,17 @@ const FURNITURE_SLOTS = new Set(SLOTS.filter((s) => s.subject === 'furniture').m
 /* ------------------------------------------------------------------ subjects */
 
 function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: readonly Room[] | undefined): Subject[] {
-  const pick = resolver(doc.takeoff);
+  /* insulation design (milestone 5): its compiled assembly is each container's default interior */
+  const ins = doc.insulation;
+  const insulated = new Map<string, Assembly>();
+  const interiorDefault = (c: ContainerEntity): string | null => {
+    if (!ins) return null;
+    const a = insulationAssemblyFor(ins, c.id);
+    if (!a) return NONE;
+    insulated.set(a.id, a);
+    return a.id;
+  };
+  const pick = resolver(doc.takeoff, insulated);
   /** resolve slots for an item; deps get the resolved assemblies and their overrides */
   const use = (entityId: string, slots: string[], defaults?: Readonly<Record<string, string | null>>) => {
     const rs: Resolved[] = [];
@@ -375,6 +386,12 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   }
   const levelIdx = new Map(doc.levels.map((l, i) => [l.id, i]));
   const levelAbove = (id: string) => doc.levels[(levelIdx.get(id) ?? -2) + 1]?.id ?? null;
+  const levelBelow = (id: string) => ((levelIdx.get(id) ?? 0) > 0 ? doc.levels[levelIdx.get(id)! - 1]!.id : null);
+  const yardRuns = new Map<string, WallRun[]>();
+  if (ins)
+    for (const l of doc.levels)
+      if (grids.has(l.id)) for (const w of envelope(doc, l.id).walls) if (w.faces === 'courtyard') (yardRuns.get(w.containerId) ?? yardRuns.set(w.containerId, []).get(w.containerId)!).push(w);
+  const uncon = new Set(ins?.unconditioned ?? []);
   const selOf = new Map<string, ProductSelection>();
   for (const s of Object.values(doc.selections ?? {})) if (s.slot === 'main') selOf.set(s.entityId, s);
   const isDoor = (o: OpeningEntity) => OPENING_DEFS[o.type].kind === 'door';
@@ -409,7 +426,11 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const myJoins = joinsOf.get(c.id) ?? [];
     const partners = myJoins.map((j) => doc.entities[j.a === c.id ? j.b : j.a]);
     const onGround = levelIdx.get(c.levelId) === 0 ? 1 : 0;
-    const { rs, deps } = use(c.id, C_SLOTS, { 'container.floor': floorAssemblyFor('container', c.finishes?.floor?.id) });
+    const down = levelBelow(c.levelId);
+    const below = down ? (grids.get(down)?.near(r) ?? []).filter((o) => intersectionArea(r, rect.get(o)!) > 0) : [];
+    const yards = yardRuns.get(c.id);
+    const yardKey = yards?.map((w) => `${w.axis}${w.at}:${w.from}-${w.to}`).join(',');
+    const { rs, deps } = use(c.id, C_SLOTS, { 'container.floor': floorAssemblyFor('container', c.finishes?.floor?.id), 'container.interior': interiorDefault(c) });
     const taken = floorTaken.get(c.id);
     out.push({
       key: `container:${c.id}`,
@@ -417,7 +438,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       id: c.id,
       label: name(c),
       levelId: c.levelId,
-      deps: [c, up, onGround, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, '|', ...deps, taken?.mm2, taken?.rooms.join('+')],
+      deps: [c, up, onGround, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, '|', ...below, '|', ...deps, taken?.mm2, taken?.rooms.join('+'), yardKey, ins?.unconditioned?.join(',')],
       slots: rs,
       facts: () => {
         const i = interiorSize(c);
@@ -448,8 +469,35 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         const skinRoof = Math.max(0, ext.lengthMm * ext.widthMm - covered);
         const src = `${name(c)} interior (${i.status})`;
         const doors = myOpenings.filter(isDoor);
+        // insulation surfaces (packages/geometry/src/surfaces.ts): outside and inside faces per class
+        const sfc = containerSurfaces({
+          c,
+          interior: i,
+          heightMm: ext.heightMm,
+          neighbours: neighbours.map((o) => ({ c: o, conditioned: !uncon.has(o.id) })),
+          removedMm2: new Map([...perWall].map(([k, cuts]) => [k, removedFromContainer(c, cuts, i.H).areaMm2])),
+          openings: myOpenings,
+          coveredAboveMm2: covered,
+          onBelowMm2: below.reduce((s, o) => s + intersectionArea(r, rect.get(o)!), 0),
+          ...(yards ? { courtyardRuns: yards } : {}),
+        });
+        const yardNote = ins ? '' : ' (courtyards are told apart only with an insulation design)';
         return {
           values: {
+            extOut: fv(sf(sfc.exteriorOut), 'sf', `exterior walls not facing a courtyard, outside face (external size) less openings${yardNote}`),
+            extIn: fv(sf(sfc.exteriorIn), 'sf', `exterior walls not facing a courtyard, inside face (interior size) less openings${yardNote}`),
+            extLen: fv(ft(sfc.exteriorLenMm), 'ft', 'length of exterior walls not facing a courtyard (external)'),
+            yardOut: fv(sf(sfc.courtyardOut), 'sf', 'walls facing a courtyard, outside face less openings'),
+            yardIn: fv(sf(sfc.courtyardIn), 'sf', 'walls facing a courtyard, inside face less openings'),
+            yardLen: fv(ft(sfc.courtyardLenMm), 'ft', 'length of walls facing a courtyard (external)'),
+            sharedIn: fv(sf(sfc.sharedIn), 'sf', 'walls against a conditioned container, inside face less passages and removals'),
+            unconIn: fv(sf(sfc.unconditionedIn), 'sf', 'walls against an unconditioned container, inside face less passages and removals'),
+            roofOut: fv(sf(sfc.roofOut), 'sf', 'roof not under a container above, external footprint'),
+            roofIn: fv(sf(sfc.roofIn), 'sf', 'ceiling below the exposed roof, interior'),
+            ceilShIn: fv(sf(sfc.ceilingSharedIn), 'sf', 'ceiling under a container above, interior'),
+            floorOut: fv(sf(sfc.floorOut), 'sf', 'floor with its underside open, external footprint'),
+            floorIn: fv(sf(sfc.floorIn), 'sf', 'floor with its underside open, interior'),
+            floorShIn: fv(sf(sfc.floorSharedIn), 'sf', 'floor resting on a container below, interior'),
             L: fv(ft(i.L), 'ft', `${src}: length`),
             W: fv(ft(i.W), 'ft', `${src}: width`),
             H: fv(ft(i.H), 'ft', `${src}: height`),

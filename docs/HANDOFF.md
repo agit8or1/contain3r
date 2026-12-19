@@ -126,18 +126,13 @@ Keep this current at each milestone. Read it first in a new session.
    units, crew vs labour hours, minimums, DIY, owner-supplied, percentages, double-charge rules,
    installed totals by item and trade, rate-entry CSV template) done; per-record labour columns in
    Products and prices go with milestone 9.
-   Milestone 5 IN PROGRESS (insulation design system). Done and committed (e453d6b), not yet
-   wired: model `packages/model/src/v4/insulation.ts` (`Design.insulation`, layers outside → in,
-   presets A, A-roof, B, finish-only, surface classes), surfaces per container
-   `packages/geometry/src/surfaces.ts` (outside vs inside face, shared / unconditioned walls,
-   roof / ceiling under a container, open floor), engine `packages/engine/src/insulation.ts`
-   (compileInsulation → assembly for slot `container.interior`, nominal R vs effective "not
-   calculated", warnings, finished interior, survey). Left: engine facts (extOut, extIn, yardOut,
-   yardIn, sharedIn, unconIn, roofOut, roofIn, ceilShIn, floorOut, floorIn, floorShIn, extLen,
-   yardLen) in the container subject + SUBJECT_FACTS, use the compiled assembly as the
-   `container.interior` default (NONE for unconditioned), editor commands with undo, the
-   Insulation panel (presets, layers, warnings, finished sizes, A vs B comparison), unit tests
-   (§19 1,000 sf × 2.5 in; courtyard-six shared walls; warnings) and a browser test.
+   Milestone 5 (insulation design system, MATERIAL-ESTIMATING.md §21) done: layered systems per
+   surface class, presets A and B, compiled assembly as each container's `container.interior`
+   default, warnings, nominal R only, finished interior and preset A vs B. Left for later
+   milestones: clearances, finished floor elevations and the 3D model at the finished faces (9,
+   10), cost comparison of presets (9). Next open milestone: 6 (structural reinforcement and welding).
+   Bundle: report writers are now a separate on-demand script (`reports.<hash>.js`,
+   `apps/web/src/reportsLoader.ts`); editor at 2,032 KiB of 2,048.
    Note: the old default interior assembly insulates shared conditioned walls on both sides (the
    double count the directive forbids); the insulation design fixes it when used. Works ahead of
    item 1.

@@ -140,6 +140,34 @@ or a document that proves it.
 - [ ] Price classes on catalog price observations mapped to the directive's list (they keep
   reference / listed / quoted / invoiced): milestone 9.
 
-## 5–10
+## 5. Insulation design system
+
+- [x] Layered systems (outside → in, one container-steel layer), chosen per surface class
+  project-wide and per container (`Design.insulation`, `packages/model/src/v4/insulation.ts`); edited
+  in *Quantities → Insulation design* with undo (`packages/editor-core/test/insulation.test.ts`).
+- [x] Independent selection for exterior walls, courtyard walls, shared conditioned walls, walls to
+  unconditioned containers, roofs, ceilings under a container, exposed floors, floors on a
+  container; unconditioned containers (`packages/geometry/src/surfaces.ts`, engine facts).
+- [x] Materials: closed- and open-cell foam, polyiso, XPS, EPS, mineral wool board and batts,
+  fiberglass, continuous exterior and interior insulation, custom layers (takeoff item per sf).
+- [x] Presets A and B as the directive lists them; layers customized, reordered, enabled or disabled.
+- [x] Quantities through the takeoff (compiled assembly as the `container.interior` default):
+  net area, thickness, board feet (corrugation fill where entered), kits and sheets at purchase,
+  batts, tape, fasteners, adhesive, furring, thermal breaks, vapor retarders, drywall, paint; §19
+  foam and board tests through the compiled lines (`packages/engine/test/insulation.test.ts`).
+- [x] Shared conditioned walls never insulated twice (finish only by default; courtyard-of-six test).
+- [x] Nominal R (rated values entered, with source) vs effective whole-assembly (not calculated).
+- [x] Warnings: thermal bridging, condensation, trapped moisture, exposed foam, missing thermal
+  barrier, corrosion, incompatible vapor control, uninsulated surfaces, incomplete air barrier;
+  climate (hot-humid for Jacksonville); no energy target without a verified code source.
+- [x] Finished interior: original and finished width, length and ceiling height, usable floor and
+  floor lost; preset A vs B (usable floor, wall area, warnings) (`tests/e2e/insulation.spec.ts`).
+- [ ] Installation labour and installed price per layer: priced by the rate library (milestone 4)
+  on the takeoff items; no per-layer labour items yet.
+- [ ] Furniture, door and walkway clearance against the finished faces; finished floor elevations;
+  the 3D model at the finished faces (directive §9): with the cost dashboard / layers (9, 10).
+- [ ] Preset comparison by material and installed cost: with scenarios (milestone 9).
+
+## 6–10
 
 Open. Items are added here as each milestone starts, with evidence as they finish.

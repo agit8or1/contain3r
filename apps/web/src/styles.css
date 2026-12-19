@@ -1582,3 +1582,33 @@ tr.ts-missing td {
 .paint-chip { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--border); cursor: pointer; }
 .paint-chip.on { outline: 2px solid var(--accent, #3b82f6); outline-offset: 1px; }
 .field > .material-browser { grid-column: 1 / -1; }
+
+/* insulation design (ui/Insulation.tsx): stacked rows that fit the side panel */
+#insulation select {
+  max-width: 100%;
+}
+#insulation .ins-item {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+#insulation .ins-item.muted {
+  opacity: 0.6;
+}
+#insulation .ins-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+#insulation .ins-head > :first-child {
+  flex: 1;
+}
+#insulation .ins-head .n {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#insulation-surfaces select {
+  width: 100%;
+  margin-top: 2px;
+}

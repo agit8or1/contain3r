@@ -790,3 +790,74 @@ Tests: `packages/editor-core/test/rates.test.ts` (hand-checked total $9,390.24; 
 hours; minimum; day rounding; DIY; owner-supplied; no compounding; double charge; CSV),
 `packages/engine/test/rates-takeoff.test.ts` (the §19 passage: 25 labour-hours × $60, 8 hr × $25,
 384 lb × $0.10 = $1,738.40), browser test `tests/e2e/rates.spec.ts`. All rates in tests are synthetic.
+
+## 21. Insulation design system and finished interior (2026-12-19)
+
+Construction estimating directive §8 and §9 (milestone 5). `Design.insulation`
+(`packages/model/src/v4/insulation.ts`) holds layered SYSTEMS (layers from the outside in, exactly
+one container-steel layer) and the system chosen for each SURFACE CLASS, project-wide and optionally
+per container. *Quantities → Insulation design* edits it (one undo step each). Without an insulation
+design nothing changes: containers keep the interior assembly of the takeoff settings.
+
+**Surface classes** (`packages/geometry/src/surfaces.ts`, per container, net of openings and wall
+removals): exterior walls, courtyard walls (from the level envelope, §18), walls shared with a
+conditioned container, walls against an unconditioned container, the exposed roof, a ceiling under
+a container above, the exposed floor, a floor on a container below. Each has an OUTSIDE face
+(external size) and an INSIDE face (interior size). A side partly shared is split by length. New
+container facts: `extOut`, `extIn`, `extLen`, `yardOut`, `yardIn`, `yardLen`, `sharedIn`, `unconIn`,
+`roofOut`, `roofIn`, `ceilShIn`, `floorOut`, `floorIn`, `floorShIn` (sf, ft). Without an insulation
+design courtyards are not told apart (counted as exterior walls); the envelope is computed per level
+only when a design exists.
+
+**Compiled assembly** (`packages/engine/src/insulation.ts`): the systems a container uses become one
+assembly for the `container.interior` slot (`insulation.design`, or `insulation.design.vN` for a
+container with its own choices), the default for every conditioned container; an unconditioned
+container gets none. A container's own slot choice still wins. Layers outside the steel use the
+outside face and apply only where it is exposed (left out of shared walls, ceilings under a
+container and floors on one, with a note); layers inside use the inside face. Each enabled layer
+becomes lines: siding and cladding attachment (gap: from the manufacturers or an engineer), cavity
+battens and insect screen, air and water control layer, rigid board per material and thickness
+(seam tape, fasteners as a gap), spray foam, batts, service-cavity framing (furring, channel or
+studs at the entered spacing; screws, adhesive, thermal-break strip, plates or track), vapor
+retarder, thermal barrier (gypsum is drywall), drywall with screws, tape and compound, primer and
+paint, trim. A second layer of the same item on a surface counts again (two layers of board).
+
+**Formulas** (directive §8, §19): spray foam board feet = net sf × (thickness in + corrugation fill
+in, on the layer against the steel; the fill depth is entered from the profile drawing, 0 when not
+known, and says so); kits = ⌈bf × (1 + waste) ÷ the kit's documented usable yield⌉ and sheets =
+⌈sf × layers × (1 + waste) ÷ sheet coverage⌉ at purchase. 1,000 sf × 2.5 in = 2,500 bf, 2,750 with
+10 % waste, 6 kits of 500 bf; 1,000 sf of 4 × 8 board with 10 % waste = 35 sheets (two layers: 69).
+
+**Shared walls**: a wall between two conditioned containers takes the system of its own class,
+by default *finish only* in both presets, so it is never insulated twice; a passage or removal
+comes off it.
+
+**Presets**: A (siding, drained ventilation cavity, air and water control layer, 51 mm polyiso,
+prepared steel, 38 mm furring cavity, 13 mm drywall, finish; the roof gets A-roof without siding)
+and B (exterior coating, steel, 51 mm closed-cell foam, 38 mm furring cavity, 13 mm gypsum thermal
+barrier, finish). Thicknesses are starting values; R-values are empty.
+
+**Performance**: the nominal R-value is the sum of the manufacturer-rated values entered (per inch ×
+thickness, or the layer's rated value, with its source); unknown when one is missing. The effective
+whole-assembly value is never computed (steel bridging needs a thermal analysis); the panel says
+which bridges remain. No energy target is checked: targets come only from the code pack.
+
+**Warnings**: missing thermal barrier (foam plastic without ½ in gypsum or a listed barrier between
+it and the room; IRC R316.4, edition per code pack), exposed foam, thermal bridging (steel framing
+without a break; insulation inside the steel), condensation and corrosion (air-permeable insulation
+against the steel of an exposed surface), trapped moisture and incompatible vapor control (class I
+or II retarder inside the steel; in a humid climate; two retarders), uninsulated exposed surfaces,
+incomplete air barrier, steel not marked prepared, climate not chosen (hot-humid for Jacksonville).
+
+**Finished interior** (directive §9): per container, the thickness inside the steel on each face
+(the thickest build-up on any part of a face sets it) gives the finished width, length and ceiling
+height, and the usable floor; the panel totals the floor lost to construction and compares presets A
+and B (usable floor, exposed wall area, warnings). Material and installed cost of each preset come
+with the cost scenarios (milestone 9). Not yet: furniture, door and walkway clearances against the
+finished faces, finished floor elevations, and the 3D model drawn at the finished faces.
+
+Tests: `packages/engine/test/insulation.test.ts` (§19 foam and board through the compiled lines;
+a lone 40′ high cube; the courtyard of six: shared walls, courtyard walls, unconditioned
+containers, a wall removal, a stacked container; incremental recompute; R-values; warnings; survey),
+`packages/editor-core/test/insulation.test.ts` (commands, undo, checks, file round trip),
+`tests/e2e/insulation.spec.ts`.

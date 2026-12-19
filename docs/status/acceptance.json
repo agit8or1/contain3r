@@ -2316,13 +2316,24 @@
           "id": "con-13",
           "text": "Insulation design system: layered presets A and B, R-value vs assembly, warnings, shared-wall rule",
           "source": "Construction estimating directive 2026-12-18 §8",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/insulation.test.ts",
+            "packages/editor-core/test/insulation.test.ts",
+            "tests/e2e/insulation.spec.ts"
+          ],
+          "note": "Layered systems per surface class compiled into each container's interior; §19 foam and board through the compiled lines; shared conditioned walls finished only; nominal R from entered rated values, effective not calculated; warnings. MATERIAL-ESTIMATING.md §21. Per-layer installation labour is priced by the rate library on the takeoff items."
         },
         {
           "id": "con-14",
           "text": "Finished interior dimensions and usable area from the layers",
           "source": "Construction estimating directive 2026-12-18 §9",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/insulation.test.ts",
+            "tests/e2e/insulation.spec.ts"
+          ],
+          "note": "Finished width, length, ceiling height, usable floor and floor lost per container; preset A vs B by usable floor. Open: furniture, door and walkway clearances, finished floor elevations, the 3D model at the finished faces, cost comparison (milestones 9 and 10)."
         },
         {
           "id": "con-15",

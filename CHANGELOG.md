@@ -21,11 +21,30 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Quick paint colours** under every paintable finish in the inspector (plain colour names, not a
   manufacturer's colours); any other colour can still be picked.
 
-### Changed (2026-12-18, construction estimating milestone 5, in progress)
-- The insulation design model (layered systems per surface class, presets A and B), the
-  insulation surfaces of each container (exterior, courtyard and shared walls, roof, floors) and
-  the compiler that turns a layered system into takeoff lines are in place; they are not yet used
-  by the takeoff or shown in the editor.
+### Added (2026-12-19, construction estimating milestone 5: insulation design system)
+- **Insulation design** (*Quantities → Insulation design*): start from preset A (exterior
+  continuous insulation) or preset B (exposed container, interior spray foam), then choose a
+  build-up for each surface: exterior walls, courtyard walls, walls shared with another container,
+  walls next to an unconditioned container, the roof, ceilings under a container, exposed floors.
+  Layers can be switched on and off, reordered, added and removed, with their thickness, material
+  and the manufacturer-rated R-value you enter.
+- The chosen build-up is each container's interior in the takeoff: spray foam board feet
+  (with the corrugation fill you enter), board by material and thickness, batts, furring and
+  fasteners, membranes, drywall, paint. Walls shared by two conditioned containers are only
+  finished, never insulated twice. Containers can be marked unconditioned (no interior).
+- **Warnings** for missing thermal barriers, exposed foam, thermal bridging, condensation,
+  trapped moisture, corrosion behind insulation, vapor retarders that cannot dry, uninsulated
+  surfaces and incomplete air barriers; a climate choice (hot-humid for Jacksonville). The
+  nominal R-value is the sum of the values you enter; the effective value is not calculated.
+- **Finished interior**: finished width, length and ceiling height of each container and the
+  floor area lost to the build-up, and preset A against preset B.
+
+### Fixed (2026-12-19)
+- Two layers of the same insulation board on one surface were counted once.
+
+### Changed (2026-12-19)
+- Report writers (bill of materials, shopping lists, project report, Word and Excel) load with the
+  first report instead of with the editor, which keeps the editor under its size budget.
 
 ### Added (2026-12-18, construction estimating milestone 4: labour and equipment rate library)
 - **Labour and equipment rates** (*Quantities → Labour and equipment rates*): your own rates per

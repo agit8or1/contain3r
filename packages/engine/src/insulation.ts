@@ -39,7 +39,7 @@ import {
   type ParamDef,
   type SurfaceClass,
 } from '@contain3r/model/v4';
-import { containerRect, containerSurfaces, interiorRect, intersectionArea, removedFromContainer, joinCut, sharedFace, type ContainerSurfaces, type JoinCut } from '@contain3r/geometry';
+import { containerRect, containerSurfaces, envelope, interiorRect, intersectionArea, removedFromContainer, joinCut, sharedFace, type ContainerSurfaces, type JoinCut } from '@contain3r/geometry';
 import { DRYWALL_RATIOS, FASTENER_GAP, PAINT, TRIM, assemblyBuilders, trimLines } from './takeoff2/assemblies.js';
 
 const { param: p, waste, line: L, gapLine: G } = assemblyBuilders;
@@ -126,7 +126,8 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
   const add = (item: string, label: string, unit: AssemblyLine['unit'], term: string, when: string, surface: SurfaceClass, trade: string, csi: string, more: Partial<Pick<Acc, 'waste' | 'gap' | 'confidence'>> & { assumption?: string } = {}) => {
     let a = acc.get(item);
     if (!a) acc.set(item, (a = { label, unit, terms: [], when: new Set(), surfaces: new Set(), trade, csi, assumptions: new Set(), ...more }));
-    if (term && !a.terms.includes(term)) a.terms.push(term);
+    // a second layer of the same item on the same surface counts again (two layers of board)
+    if (term) a.terms.push(term);
     a.when.add(when);
     a.surfaces.add(surface);
     if (more.assumption) a.assumptions.add(more.assumption);
@@ -219,13 +220,13 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
         case 'thermal-barrier':
           if (l.barrier === 'gypsum' || l.barrier === undefined) {
             add('drywall.gypsum-board', 'Gypsum board', 'sf', A, A, surface, 'drywall', '09 29 00', { waste: 'waste_drywall' });
-            if (!boardArea.includes(A)) boardArea.push(A);
+            boardArea.push(A);
             boardWhen.add(A);
           } else add(l.barrier === 'intumescent' ? 'coating.thermal-barrier' : 'insulation.thermal-barrier', l.barrier === 'intumescent' ? 'Thermal-barrier coating (coverage area)' : layerName(l), 'sf', A, A, surface, 'insulation', '07 81 00', { assumption: 'Thickness and coverage come from the product’s listing as a thermal barrier.' });
           break;
         case 'drywall':
           add('drywall.gypsum-board', 'Gypsum board', 'sf', A, A, surface, 'drywall', '09 29 00', { waste: 'waste_drywall' });
-          if (!boardArea.includes(A)) boardArea.push(A);
+          boardArea.push(A);
           boardWhen.add(A);
           break;
         case 'interior-finish':
@@ -262,7 +263,7 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
   }
   if (finished) lines.push(...trimLines('(perimeterNet - doorWidth)'));
   if (notes.size && lines[0]) lines[0] = { ...lines[0], assumptions: [...(lines[0].assumptions ?? []), ...notes] };
-  return { id, version: 1, slot: 'container.interior', subject: 'container', label: 'Container insulation and interior: from the insulation design', params, lines, custom: { createdAt: '', basedOn: 'insulation design' } };
+  return { id, version: 1, slot: 'container.interior', subject: 'container', label: 'Container insulation and interior: from the insulation design', params, lines, custom: { createdAt: '2026-12-18T00:00:00.000Z', basedOn: 'insulation design' } };
 }
 
 /** Compiled assemblies of a design (memoised on the design object). */
@@ -478,9 +479,9 @@ export function finishedInterior(d: InsulationDesign | undefined, c: ContainerEn
 
 const survey = new WeakMap<Design, InsulationSurvey>();
 /** Surfaces and finished interior of every container (memoised on the design object). */
-export function insulationSurvey(doc: Design, courtyardRuns?: (levelId: string) => import('@contain3r/geometry').WallRun[]): InsulationSurvey {
+export function insulationSurvey(doc: Design): InsulationSurvey {
   const hit = survey.get(doc);
-  if (hit && !courtyardRuns) return hit;
+  if (hit) return hit;
   const d = doc.insulation;
   const uncon = new Set(d?.unconditioned ?? []);
   const cs: ContainerEntity[] = [];
@@ -494,7 +495,7 @@ export function insulationSurvey(doc: Design, courtyardRuns?: (levelId: string) 
   const idx = new Map(doc.levels.map((l, k) => [l.id, k]));
   const rect = new Map(cs.map((c) => [c.id, containerRect(c)]));
   const runs = new Map<string, import('@contain3r/geometry').WallRun[]>();
-  if (courtyardRuns) for (const l of doc.levels) for (const r of courtyardRuns(l.id)) (runs.get(r.containerId) ?? runs.set(r.containerId, []).get(r.containerId)!).push(r);
+  for (const l of doc.levels) for (const r of envelope(doc, l.id).walls) if (r.faces === 'courtyard') (runs.get(r.containerId) ?? runs.set(r.containerId, []).get(r.containerId)!).push(r);
   const present = new Set<SurfaceClass>();
   const areaIn = Object.fromEntries(SURFACE_CLASSES.map((s) => [s, 0])) as Record<SurfaceClass, number>;
   const out: ContainerInsulation[] = [];
@@ -551,7 +552,7 @@ export function insulationSurvey(doc: Design, courtyardRuns?: (levelId: string) 
     out.push({ id: c.id, label: c.label || (c.spec === 'custom' ? 'custom container' : CONTAINER_SPECS[c.spec].shortLabel), conditioned, surfaces: sfc, finished: fin });
   }
   const res = { containers: out, present, areaIn, originalMm2: o, finishedMm2: f };
-  if (!courtyardRuns) survey.set(doc, res);
+  survey.set(doc, res);
   return res;
 }
 

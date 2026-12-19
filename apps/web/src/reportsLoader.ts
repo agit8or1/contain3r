@@ -1,0 +1,33 @@
+/**
+ * Report builders and writers, loaded with the first report (scripts/build-web.mjs builds them
+ * into a separate script). A script tag, not fetch or import(), so it works from file://.
+ */
+import reports from 'contain3r:reports';
+import type { bomReport, projectReport, shoppingReport, toDocx, toXlsx } from '@contain3r/reports';
+import { scriptUrl } from './version';
+
+export interface ReportWriters {
+  bomReport: typeof bomReport;
+  projectReport: typeof projectReport;
+  shoppingReport: typeof shoppingReport;
+  toDocx: typeof toDocx;
+  toXlsx: typeof toXlsx;
+}
+
+let loading: Promise<ReportWriters> | null = null;
+export function loadReports(): Promise<ReportWriters> {
+  const w = window as unknown as { __contain3rReports?: ReportWriters };
+  if (w.__contain3rReports) return Promise.resolve(w.__contain3rReports);
+  loading ??= new Promise<ReportWriters>((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = scriptUrl(reports.file);
+    s.onload = () => (w.__contain3rReports ? resolve(w.__contain3rReports) : reject(new Error('empty')));
+    s.onerror = () => {
+      loading = null;
+      s.remove();
+      reject(new Error('The report writers of this build are no longer on the server; reload the page.'));
+    };
+    document.head.appendChild(s);
+  });
+  return loading;
+}
