@@ -8,7 +8,7 @@
  *               → Autosaver (committed changes; debounced)
  *               → UI snapshot + canvas redraw
  */
-import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, newId, parseDesignFile, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, newId, parseDesignFile, validateDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
 import { loadSample } from './samples';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
@@ -78,7 +78,7 @@ export interface UiState {
   zoomPct: number;
   guides: readonly SnapGuide[];
   notice: Notice | null;
-  modal: null | 'projects' | 'samples' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search';
+  modal: null | 'projects' | 'samples' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search';
   /** tab to show when the About dialog opens */
   aboutTab: AboutTab;
   projects: ProjectMeta[];
@@ -328,14 +328,25 @@ export class Editor {
       this.toast(e instanceof Error ? e.message : 'The sample did not open.');
       return;
     }
-    if (!d) return;
+    if (d) await this.openNewDesign(d, `Opened sample: ${d.name}`);
+  }
+
+  /** Open a design built in the browser (sample, design wizard) as a new project, after validating it. */
+  async openNewDesign(design: Design, message: string) {
+    const v = validateDesign(JSON.parse(JSON.stringify(design)));
+    if (!v.ok) {
+      this.toast(`The design did not open: ${v.issues.map((i) => i.message).join('; ')}`);
+      return;
+    }
+    const d = v.design;
+    d.id = newId();
     await this.saver.flush();
     this.store.load(d);
     this.saver.markDirty();
     await this.saver.flush();
     await this.repo.setSetting('lastProject', d.id).catch(() => {});
     this.setUi({ modal: null, tool: { kind: 'select' } });
-    this.toast(`Opened sample: ${d.name}`);
+    this.toast(message);
   }
 
   async deleteProject(id: string) {

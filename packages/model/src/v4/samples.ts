@@ -350,6 +350,70 @@ export class SampleBuilder {
     this.furn(box, 'armchair', 0, ax + 2134 + 300, ay(GAP));
   }
 
+  /**
+   * A full bathroom at one end of a container (needs about 2.1 m of length): a bathtub across the
+   * end wall, a vanity on the N wall facing a toilet on the S wall, a pocket door by default so the
+   * floor by the door stays clear.
+   */
+  fullBath(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S', door: OpeningType = 'pocketDoor') {
+    this.partition(box, wallX, into, close, 0.5, door);
+    const far = (n: number): At => (into === 'E' ? [n] : n);
+    this.furn(box, 'bathtub', 0, far(GAP), GAP);
+    this.furn(box, 'vanity', 90, far(2 * GAP + 762), GAP);
+    this.furn(box, 'toilet', 0, far(2 * GAP + 762 + 250), [GAP]);
+  }
+
+  /**
+   * A spa bathroom at one end of a container (needs about 4 m of length): a bathtub across the end
+   * wall beside a separate shower, two vanities on the N wall facing a toilet, a pocket door.
+   */
+  spaBath(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S') {
+    this.partition(box, wallX, into, close, 0.5, 'pocketDoor');
+    const far = (n: number): At => (into === 'E' ? [n] : n);
+    this.furn(box, 'bathtub', 90, far(GAP), GAP);
+    this.furn(box, 'shower', 0, far(GAP), [GAP]);
+    this.furn(box, 'vanity', 90, far(2 * GAP + 1524), GAP);
+    this.furn(box, 'vanity', 90, far(3 * GAP + 1524 + 1219), GAP);
+    this.furn(box, 'toilet', 0, far(2 * GAP + 914 + 400), [GAP]);
+  }
+
+  /** A study at one end of a container: filing cabinet and desk against the end wall, chair, bookshelf on the N wall. */
+  study(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S') {
+    this.partition(box, wallX, into, close);
+    const far = (n: number): At => (into === 'E' ? [n] : n);
+    this.furn(box, 'filingCab', 0, far(GAP), GAP);
+    this.furn(box, 'desk', 0, far(GAP), 640);
+    this.furn(box, 'officeChair', 0, far(GAP + 762 + 150), 1100);
+    this.furn(box, 'bookshelf', 0, far(GAP + 762 + 150 + 610 + 100), GAP);
+  }
+
+  /** A laundry and mechanical room at one end of a container: washer, dryer and water heater on the end wall. */
+  laundryRoom(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S') {
+    this.partition(box, wallX, into, close);
+    const far = (n: number): At => (into === 'E' ? [n] : n);
+    this.furn(box, 'washer', 90, far(GAP), GAP);
+    this.furn(box, 'dryer', 90, far(GAP), GAP + 701 + GAP);
+    this.furn(box, 'waterHeater', 0, far(GAP), [GAP]);
+  }
+
+  /**
+   * A living room at the `end` of a container: a TV stand on the end wall, a loveseat facing it
+   * across a coffee table, against the N wall so a walkway stays open along the S side.
+   */
+  livingEnd(box: string, end: 'E' | 'W') {
+    const at = (n: number): At => (end === 'E' ? [n] : n);
+    this.furn(box, 'tvStand', 90, at(GAP), GAP);
+    this.furn(box, 'coffeeTable', 90, at(GAP + 457 + 900), GAP + 150);
+    this.furn(box, 'loveseat', end === 'E' ? 90 : 270, at(GAP + 457 + 900 + 610 + 450), GAP, true);
+  }
+
+  /** A wall along a container's long side `side`, from x1 to x2 (closes rooms towards a joined neighbour). */
+  sideWall(box: string, side: 'N' | 'S', x1: number, x2: number): string {
+    const e = this.ext(box);
+    const y = side === 'N' ? e.minY : e.maxY;
+    return this.wall(this.levelOf(box), x1, y, x2, y);
+  }
+
   /** Dining table for four (long side along x) with a chair on each long side. */
   dining(box: string, ax: number, ay: number) {
     this.furn(box, 'diningTable4', 90, ax, ay);
@@ -1564,6 +1628,52 @@ function pinwheelSixteen(): Design {
   return b.d;
 }
 
+/**
+ * A great room two containers wide (owner request 2026-12-21: better living rooms and bathrooms):
+ * sofa and TV facing across 3 m with armchairs either side, a spa bath with tub, shower and two
+ * vanities beside the main bedroom.
+ */
+function greatRoomSpa(): Design {
+  const b = new SampleBuilder('Great-room home with spa bath (three joined 40′ high cubes)');
+  b.box('a', 0, '40hc', 0, 0, 'Main suite');
+  b.box('b', 0, '40hc', 0, 2438, 'Kitchen and great room');
+  b.box('c', 0, '40hc', 0, 4876, 'Dining, great room and bedroom');
+  b.join('a', 'b');
+  b.join('b', 'c');
+  b.opening('a', 'N', -300, 'door');
+  b.opening('a', 'N', -4300, 'window');
+  b.opening('a', 'W', 0, 'window');
+  b.opening('b', 'E', 2438, 'window');
+  b.opening('c', 'E', 5400, 'window');
+  b.opening('c', 'S', 1000, 'slidingDoor');
+  b.opening('c', 'S', -4300, 'window');
+  b.opening('c', 'W', 4876, 'window');
+  // main suite: bedroom west, spa bath east, the entry hall between
+  b.bedroom('a', -2400, 'W', 'bedKing', 'S');
+  b.spaBath('a', 1800, 'E', 'S');
+  // kitchen along b's north side from the west end; dining in c's middle
+  b.kitchen('b', GAP, 'N');
+  b.dining('c', 3800, 579);
+  b.bedroom('c', -2400, 'W', 'bedQueen', 'N');
+  // great room across b and c, east: TV on the suite's wall, sofa on the south wall facing it
+  b.furn('b', 'tvStand', 0, [1390], GAP);
+  b.furn('c', 'sofa', 0, [1085], [GAP]);
+  b.furn('c', 'coffeeTable', 0, [1542], [GAP + 914 + 450]);
+  b.furn('c', 'armchair', 90, [5952 - 1700 - 914], [1174], true);
+  b.furn('c', 'armchair', 270, [GAP], [1174], true);
+  b.furn('c', 'bookshelf', 0, [138], [GAP]);
+  b.outdoor(b.lvl(0), 'deck', { minX: -1000, maxX: 4000, minY: 6095, maxY: 9143 });
+  b.tag(['a', 'b', 'c'], 'living', 'Home');
+  b.finishAll({
+    exterior: { id: 'painted-steel', color: '#2f3e46' },
+    floor: { id: 'hardwood' },
+    interiorWalls: { id: 'drywall-painted', color: '#f4f1ea' },
+    roof: { id: 'standing-seam', color: '#3f4238' },
+  });
+  b.ground('grass');
+  return b.d;
+}
+
 export interface SampleDesign {
   id: string;
   name: string;
@@ -1782,6 +1892,13 @@ export const SAMPLE_DESIGNS: readonly SampleDesign[] = [
     description:
       'The pinwheel home on two storeys: sixteen 40′ high cubes, about 5,100 sf, with two interior stairs. Large spans and stacked joins need an engineer.',
     build: pinwheelSixteen,
+  },
+  {
+    id: 'great-room-spa',
+    name: 'Great-room home with spa bath',
+    description:
+      'Three joined 40′ high cubes: a great room two containers wide (sofa, TV, armchairs), kitchen and dining, a main suite with a spa bath (tub, shower, two vanities) and a second bedroom.',
+    build: greatRoomSpa,
   },
 ];
 

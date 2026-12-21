@@ -277,17 +277,38 @@ export class Interaction3D {
 
   /* ------------------------------------------------------------ placement */
 
-  private floorPoint(p: Pt): Pt | null {
-    return this.vp.planPoint(this.vp.ray(p.x, p.y), this.elevationOf(this.editor.store.activeLevelId));
+  /**
+   * The floor a new item lands on and the plan point under the pointer there: the highest shown
+   * level whose containers the pointer looks into (so an item goes where it is pointed at, also
+   * when the active level is another one), else the active level, else the lowest shown level.
+   */
+  private floorPoint(p: Pt): { w: Pt; levelId: string } | null {
+    const st = this.editor.store;
+    const ray = this.vp.ray(p.x, p.y);
+    const shown = st.doc.levels.map((l) => l.id).filter((id) => this.vp.design.isLevelVisible(id));
+    for (const lid of [...shown].reverse()) {
+      const w = this.vp.planPoint(ray, this.elevationOf(lid));
+      if (!w) continue;
+      for (const id in st.doc.entities) {
+        const e = st.doc.entities[id]!;
+        if (e.kind !== 'container' || e.levelId !== lid) continue;
+        const r = entityRect(st.doc, e);
+        if (r && w.x >= r.minX && w.x <= r.maxX && w.y >= r.minY && w.y <= r.maxY) return { w, levelId: lid };
+      }
+    }
+    const lid = shown.includes(st.activeLevelId) ? st.activeLevelId : (shown[0] ?? st.activeLevelId);
+    const w = this.vp.planPoint(ray, this.elevationOf(lid));
+    return w ? { w, levelId: lid } : null;
   }
 
   private positioned(p: Pt): Entity | null {
     const tool = this.editor.ui.tool;
     if (tool.kind !== 'place') return null;
-    const w = this.floorPoint(p);
-    if (!w) return null;
-    const r = positionTemplate(this.editor, tool.template, w, this.snapOpts(w, this.elevationOf(this.editor.store.activeLevelId)));
-    this.vp.setGuides(r.guides, this.elevationOf(this.editor.store.activeLevelId));
+    const f = this.floorPoint(p);
+    if (!f) return null;
+    const elev = this.elevationOf(f.levelId);
+    const r = positionTemplate(this.editor, tool.template, f.w, this.snapOpts(f.w, elev), f.levelId);
+    this.vp.setGuides(r.guides, elev);
     return r.entity;
   }
 
@@ -295,7 +316,8 @@ export class Interaction3D {
     const e = this.positioned(p);
     this.ghost = e;
     const st = this.editor.store;
-    this.vp.setGhost(e ? st.doc : null, e, this.vp.design.levelHeightMm(st.activeLevelId), this.elevationOf(st.activeLevelId));
+    const lid = e?.levelId ?? st.activeLevelId;
+    this.vp.setGhost(e ? st.doc : null, e, this.vp.design.levelHeightMm(lid), this.elevationOf(lid));
   }
 
   clearGhost() {

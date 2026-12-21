@@ -4,6 +4,38 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-21, owner requests: design wizard, better bathrooms and living rooms, floors in 3D)
+- **Design wizard** (*Wizard* on the top bar, *File → Design wizard…*, the empty-plan start card,
+  or the Samples dialog): choose 1–3 storeys, 20′, 40′ or 45′ containers (20′ ones in pairs end to
+  end), standard or high cube, 1–8 bedrooms, 1–5 bathrooms, a study, a laundry room, a front porch
+  deck, a rear deck, landscaping (front walk with post lights, planting, trees, driveway, back
+  fence) and a style (modern, coastal, natural, industrial). The wizard shows the containers, storeys,
+  floor area and rooms, then builds a furnished home and opens it as a new project: kitchen and
+  living room at the front door, a room at each end of every further row off a hall through their
+  middles, dining in the hall; on two or three storeys interior stairs, with the bedrooms and
+  bathrooms upstairs and the study, laundry and a guest shower room downstairs. Every bedroom and
+  bathroom count, and every storey count, length and height with several room mixes (228
+  designs), is checked like the samples (valid, furniture clear of walls and door swings, all of it
+  reachable on foot, nothing facing a wall). The wizard loads on demand (`wizard.<hash>.js`).
+- **Floors menu in the 3D view** (replaces *Levels*): *All floors*, *Ground and below*, *Upper
+  only*, … Hiding the floors above also lifts the roof and ceilings off the top floor shown, so its
+  rooms and furniture can be seen, picked and edited from above.
+- **Better bathrooms and living rooms** for samples and the wizard: a full bathroom (bathtub,
+  vanity, toilet, pocket door), a spa bathroom (bathtub, separate shower, two vanities, toilet), a
+  living room with a TV wall, loveseat and coffee table, a study and a laundry room.
+- **New sample: Great-room home with spa bath** — three joined 40′ high cubes with a great room two
+  containers wide (sofa and TV facing across 3 m, two armchairs, bookshelf), kitchen, dining, a main
+  suite with the spa bathroom and a second bedroom (33 samples).
+
+### Fixed (2026-12-21, owner reports)
+- **File menu** too tall for the window: smaller items, and the menu scrolls inside the window.
+- **Furniture placed in odd spots in 3D**: an item dropped in the 3D view went to the active
+  level's floor plane under the pointer, which is elsewhere when another floor is active (after
+  working upstairs, a click on the ground floor landed upstairs, offset). It now lands on the floor
+  the pointer looks into (the highest floor shown whose container is under the pointer).
+- **3D view going white**: a lost graphics context (GPU reset, out of GPU memory) now says so in a
+  message while the view restores itself, instead of leaving a blank canvas without a word.
+
 ### Added (2026-12-18, owner request: navigation, lock, roof off, finishes)
 - **Lock** button on the 3D toolbar: navigation only. Dragging an item orbits instead of moving
   it, the move/rotate gizmo is hidden, nothing can be placed, and the keyboard cannot move,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { WALKTHROUGH_LIMITS, formatLength, newId, type Viewpoint } from '@contain3r/model/v4';
 import { deleteTour, deleteViewpoint, renameViewpoint, saveTour, saveViewpoint } from '@contain3r/editor-core';
 import { supportCheck } from '@contain3r/geometry';
@@ -457,6 +457,12 @@ function AutoWalkBar({
 const NO_WEBGL =
   'WebGL is not available in this browser, so the 3D view cannot be shown. The 2D plan and all other features still work.';
 
+/** The Floors menu's value: "all" also when "and below" names the top floor or there is one floor. */
+function floorsValue(mode: LevelMode, active: string, levels: readonly { id: string }[]): string {
+  if (mode === 'all' || levels.length < 2 || (mode === 'upToActive' && levels.at(-1)!.id === active)) return 'all';
+  return `${mode}:${active}`;
+}
+
 /** Interactive 3D view: select, move, rotate and place items; section box; levels; walk; structure. */
 export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasElement | null> }) {
   const ed = useEditor();
@@ -677,16 +683,24 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
       )}
       {!error && (
         <div className="view3d-toolbar" role="toolbar" aria-label="3D view tools">
-          <label className="mini">
-            <span>Levels</span>
+          <label className="mini" title="Hide the floors above to see and edit a lower floor: its roof and ceilings come off too">
+            <span>Floors</span>
             <select
               id="levels3d"
-              value={ui.settings.levels3d}
-              onChange={(e) => ed.setSettings({ levels3d: e.target.value as LevelMode })}
+              value={floorsValue(ui.settings.levels3d, s.activeLevelId, s.doc.levels)}
+              onChange={(e) => {
+                const [mode, lid] = e.target.value.split(':') as [LevelMode, string | undefined];
+                if (lid && lid !== ed.store.activeLevelId) ed.store.setActiveLevel(lid);
+                ed.setSettings({ levels3d: mode });
+              }}
             >
-              <option value="all">All levels</option>
-              <option value="upToActive">Up to active</option>
-              <option value="activeOnly">Active only</option>
+              <option value="all">All floors</option>
+              {s.doc.levels.map((l, i) => (
+                <Fragment key={l.id}>
+                  {i < s.doc.levels.length - 1 && <option value={`upToActive:${l.id}`}>{l.name} and below</option>}
+                  {s.doc.levels.length > 1 && <option value={`activeOnly:${l.id}`}>{l.name} only</option>}
+                </Fragment>
+              ))}
             </select>
           </label>
           <button

@@ -70,3 +70,8 @@ declare module 'contain3r:construction-panels' {
   const panels: { file: string };
   export default panels;
 }
+declare module 'contain3r:wizard' {
+  /** the design wizard script, loaded on demand (scripts/build-web.mjs) */
+  const wizard: { file: string };
+  export default wizard;
+}

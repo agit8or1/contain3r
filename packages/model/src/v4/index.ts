@@ -24,3 +24,4 @@ export { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, MARKET_REGION, M
 export type { Allowance, AllowanceTable, MarketAverage, MarketSource } from '../legacy/allowances.js';
 export { escapeHtml } from '../html.js';
 export * from './samples.js';
+export * from './wizard.js';

@@ -263,6 +263,13 @@ export class Viewport3D {
     };
     canvas.addEventListener('webglcontextrestored', restored);
     this.disposers.push(() => canvas.removeEventListener('webglcontextrestored', restored));
+    // say so when it happens (the canvas otherwise just goes blank or white until restored)
+    const lostCtx = () => {
+      console.warn('3D view: WebGL context lost');
+      this.onWalkMessage('The 3D view lost its graphics context (GPU reset or out of GPU memory); restoring it. A lower Quality setting helps if this repeats.');
+    };
+    canvas.addEventListener('webglcontextlost', lostCtx);
+    this.disposers.push(() => canvas.removeEventListener('webglcontextlost', lostCtx));
     this.hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.1);
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -638,6 +645,9 @@ export class Viewport3D {
   private applyLevelMode() {
     const ai = this.activeLevel ? this.levelOrder.indexOf(this.activeLevel) : 0;
     this.design.setLevelVisible((lid, i) => this.levelMode === 'all' || (this.levelMode === 'upToActive' ? i <= ai : lid === this.activeLevel));
+    // floors above hidden: lift the roof and ceilings off the top floor shown, to see into it and edit it
+    const above = this.levelMode !== 'all' && ai >= 0 && ai < this.levelOrder.length - 1;
+    this.design.setOpenLevel(above ? this.activeLevel : null);
     if (this.structure) this.structure.group.visible = true;
   }
 

@@ -139,9 +139,12 @@ const serverPanelsData = () => sideScript('src/serverPanels.ts', '__contain3rSer
 // The construction panels of the Quantities tab (insulation, structure, weatherproofing) load with
 // the tab (apps/web/src/constructionPanelsLoader.tsx): the editor keeps the engine, they bring the UI.
 const constructionPanelsData = () => sideScript('src/constructionPanels.ts', '__contain3rConstructionPanels', 'construction-panels', 'construction panels');
+// The design wizard (form and layout builder) loads when it is first opened (apps/web/src/wizardLoader.tsx).
+const wizardData = () => sideScript('src/wizard.ts', '__contain3rWizard', 'wizard', 'design wizard');
 
 let serverPanels = await serverPanelsData();
 let constructionPanels = await constructionPanelsData();
+let wizard = await wizardData();
 
 const banner =
   '/*! Contain3r editor | MIT License | Copyright (c) 2025 Oasis Engineering and Contain3r contributors.\n' +
@@ -167,6 +170,11 @@ const options = {
         b.onResolve({ filter: /^contain3r:reports$/ }, () => ({ path: 'reports', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:server-panels$/ }, () => ({ path: 'server-panels', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:construction-panels$/ }, () => ({ path: 'construction-panels', namespace: 'contain3r' }));
+        b.onResolve({ filter: /^contain3r:wizard$/ }, () => ({ path: 'wizard', namespace: 'contain3r' }));
+        b.onLoad({ filter: /^wizard$/, namespace: 'contain3r' }, async () => {
+          if (watch) wizard = await wizardData();
+          return { contents: JSON.stringify({ file: wizard.file }), loader: 'json' };
+        });
         b.onLoad({ filter: /^construction-panels$/, namespace: 'contain3r' }, async () => {
           if (watch) constructionPanels = await constructionPanelsData();
           return { contents: JSON.stringify({ file: constructionPanels.file }), loader: 'json' };
@@ -216,6 +224,7 @@ async function writeDetails() {
   await writeFile(join(OUT, reports.file), reports.text);
   await writeFile(join(OUT, serverPanels.file), serverPanels.text);
   await writeFile(join(OUT, constructionPanels.file), constructionPanels.text);
+  await writeFile(join(OUT, wizard.file), wizard.text);
 }
 
 async function copyStatic() {

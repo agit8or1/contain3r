@@ -191,10 +191,10 @@ test.describe('2D/3D synchronisation', () => {
 });
 
 test.describe('3D view tools', () => {
-  test('level isolation: "Active only" hides the other levels from view and picking', async ({ page }) => {
+  test('level isolation: "Ground only" hides the other levels from view and picking', async ({ page }) => {
     await open3d(page, twoBoxes({ U: { id: 'U', levelId: 'L2', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 } }));
     const u = await screenOf(page, 'U');
-    await page.selectOption('#levels3d', 'activeOnly'); // active level is Ground
+    await page.selectOption('#levels3d', `activeOnly:${await page.evaluate(() => (window as any).__contain3r.editor.store.activeLevelId)}`); // Ground only
     expect(await page.evaluate(() => (window as any).__contain3r3d.design.isLevelVisible('L2'))).toBe(false);
     await page.mouse.click(u.x, u.y + 40); // now hits A on the ground
     expect(await selection(page)).toEqual(['A']);

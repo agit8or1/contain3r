@@ -128,6 +128,7 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
           <div className="menu-list" role="menu" aria-label="File">
             {item('New design', 'plus', () => void ed.newProject(), undefined, 'menu-new')}
             {item('Sample designs…', 'folder', () => ed.setUi({ modal: 'samples' }), undefined, 'menu-samples')}
+            {item('Design wizard…', 'wand', () => ed.setUi({ modal: 'wizard' }), undefined, 'menu-wizard')}
             {item('Projects…', 'folder', () => {
               void ed.refreshProjects();
               ed.setUi({ modal: 'projects' });
@@ -155,6 +156,10 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
       <button className="btn" id="btn-samples" title="Open a furnished sample design as a new project" onClick={() => ed.setUi({ modal: 'samples' })}>
         <Icon name="grid" />
         <span className="lbl">Samples</span>
+      </button>
+      <button className="btn desktop-only" id="btn-wizard" title="Design wizard: build a furnished home from the rooms you need" onClick={() => ed.setUi({ modal: 'wizard' })}>
+        <Icon name="wand" />
+        <span className="lbl">Wizard</span>
       </button>
       <input
         ref={fileRef}

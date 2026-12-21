@@ -26,6 +26,7 @@ const P: Record<string, ReactElement> = {
   wall: <path d="M4 18 20 6" />,
   cube: <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zm0 9 8-4.5M12 12v9m0-9L4 7.5" />,
   grid: <path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18" />,
+  wand: <path d="M4 20 15 9M14 4v2M14 10v2M10 8h2M16 8h2M19 3l1 1M19 13l1 1" />,
   lock: <path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4" />,
   up: <path d="m6 15 6-6 6 6" />,
   down: <path d="m6 9 6 6 6-6" />,

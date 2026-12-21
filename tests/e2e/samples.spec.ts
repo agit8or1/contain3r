@@ -160,3 +160,116 @@ test('samples are offered on an empty plan and from the Samples button', async (
   await page.click('#start-card-close');
   await expect(page.locator('#start-card')).toHaveCount(0);
 });
+
+test('design wizard: from the start card, three bedrooms and two baths open as a new furnished project', async ({ page }) => {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  const scripts: string[] = [];
+  page.on('request', (r) => r.url().includes('/wizard.') && scripts.push(r.url()));
+  const before = (await doc(page)).id;
+  await page.click('#start-wizard');
+  await expect(page.locator('#wizard-modal')).toBeVisible();
+  await expect(page.locator('#wizard-bedrooms')).toBeVisible();
+  expect(scripts.length, 'the wizard loads on demand').toBe(1);
+  await page.fill('#wizard-name', 'Wizard test home');
+  await page.selectOption('#wizard-bedrooms', '3');
+  await page.selectOption('#wizard-bathrooms', '2');
+  await page.check('#wizard-study');
+  await page.selectOption('#wizard-style', 'natural');
+  // 3 bedrooms + 2 baths + study + laundry: 7 end rooms in 4 boxes, plus the front box
+  await expect(page.locator('#wizard-plan')).toContainText('5 containers (one storey)');
+  await expect(page.locator('#wizard-plan')).toContainText('1,600 sf');
+  await page.click('#btn-wizard-create');
+  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  const d = await doc(page);
+  expect(d.id).not.toBe(before);
+  expect(d.name).toBe('Wizard test home');
+  const es = Object.values(d.entities) as any[];
+  expect(es.filter((e) => e.kind === 'container').length).toBe(5);
+  expect(es.filter((e) => e.kind === 'furniture' && /^bed/.test(e.type)).length).toBe(3);
+  expect(es.filter((e) => e.kind === 'furniture' && e.type === 'toilet').length).toBe(2);
+  expect(es.some((e) => e.kind === 'furniture' && e.type === 'desk')).toBe(true);
+  expect(es.find((e) => e.kind === 'container').finishes.exterior.id).toBe('timber-cladding');
+  // kept as a project in this browser
+  await page.click('#btn-file-menu');
+  await page.click('#menu-projects');
+  await expect(page.locator('.projects-table')).toContainText('Wizard test home');
+});
+
+test('design wizard: two storeys of 20′ standard containers, from the top bar, with landscaping', async ({ page }) => {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.click('#btn-wizard');
+  await expect(page.locator('#wizard-storeys')).toBeVisible();
+  await page.selectOption('#wizard-storeys', '2');
+  await page.selectOption('#wizard-length', '20');
+  await page.uncheck('#wizard-highCube');
+  await page.check('#wizard-landscaping');
+  await page.selectOption('#wizard-bedrooms', '4');
+  await expect(page.locator('#wizard-plan')).toContainText('(2 storeys)');
+  await page.click('#btn-wizard-create');
+  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  const d = await doc(page);
+  const es = Object.values(d.entities) as any[];
+  expect(d.levels.length).toBe(2);
+  expect(es.filter((e) => e.kind === 'container').every((e) => e.spec === '20std')).toBe(true);
+  expect(es.filter((e) => e.kind === 'outdoor' && e.type === 'stairsInterior').length).toBe(1);
+  expect(es.some((e) => e.kind === 'outdoor' && e.type === 'walkway')).toBe(true);
+  expect(es.filter((e) => e.kind === 'furniture' && /^bed/.test(e.type) && e.levelId === d.levels[1].id).length).toBe(4);
+});
+
+test('the File menu fits in a short window: it scrolls instead of running off the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.click('#btn-file-menu');
+  const box = await page.locator('.menu-list').boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(520);
+  await page.locator('#menu-classic').scrollIntoViewIfNeeded();
+  await expect(page.locator('#menu-classic')).toBeInViewport();
+  await expect(page.locator('#menu-wizard')).toBeVisible();
+});
+
+test('3D Floors menu: "Ground and below" hides the upper floor and lifts the ground roof, so ground furniture can be picked and items land on the floor pointed at', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await openSample(page, 'townhouse');
+  await page.click('#view-3d');
+  await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
+  const lv = await page.evaluate(() => (window as any).__contain3r.editor.store.doc.levels.map((l: any) => l.id));
+  // the upper floor active, as after working upstairs
+  await page.evaluate((id) => (window as any).__contain3r.editor.store.setActiveLevel(id), lv[1]);
+  await page.evaluate(() => {
+    const vp = (window as any).__contain3r3d;
+    vp.camera.position.set(0.5, 22, 6);
+    vp.controls.target.set(0, 0, 0);
+    vp.controls.update();
+    vp.renderNow();
+  });
+  const sofa = await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).find((e: any) => e.type === 'sofa').id as string);
+  const pickAt = (id: string) =>
+    page.evaluate((id) => {
+      const ia = (window as any).__contain3r3di;
+      const vp = (window as any).__contain3r3d;
+      const p = ia.screenOf(id);
+      const r = vp.canvas.getBoundingClientRect();
+      return vp.pickAt(vp.ray(p.x - r.left, p.y - r.top))?.id ?? null;
+    }, id);
+  expect(await pickAt(sofa)).not.toBe(sofa); // the upper floor is in the way
+  await page.selectOption('#levels3d', `upToActive:${lv[0]}`);
+  expect(await page.evaluate((id) => (window as any).__contain3r3d.design.isLevelVisible(id), lv[1])).toBe(false);
+  expect(await pickAt(sofa)).toBe(sofa); // ground roof and ceiling lifted
+  // a library item dropped there lands on the ground floor, under the pointer
+  const p = await page.evaluate((id) => (window as any).__contain3r3di.screenOf(id), sofa);
+  const before = await page.evaluate(() => Object.keys((window as any).__contain3r.editor.store.doc.entities).length);
+  await page.click('#tab-furniture');
+  await page.click('#pal-armchair');
+  await page.mouse.click(p.x + 40, p.y);
+  const d = await doc(page);
+  expect(Object.keys(d.entities).length).toBe(before + 1);
+  const chair = (Object.values(d.entities) as any[]).find((e) => e.type === 'armchair');
+  expect(chair.levelId).toBe(lv[0]);
+  await page.selectOption('#levels3d', 'all');
+  expect(await page.evaluate((id) => (window as any).__contain3r3d.design.isLevelVisible(id), lv[1])).toBe(true);
+});

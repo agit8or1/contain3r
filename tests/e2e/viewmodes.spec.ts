@@ -94,7 +94,7 @@ test('no roof, dollhouse and categories hide parts of the view (and from clicks)
   await expect(page.locator('#view-cat-roofs')).not.toBeChecked();
   await expect(page.locator('#view-cat-ceilings')).not.toBeChecked();
   // looking straight down into the ground floor (upper level hidden): the kitchen floor area shows furniture or floor, never a roof
-  await page.selectOption('#levels3d', 'activeOnly');
+  await page.selectOption('#levels3d', `activeOnly:${await page.evaluate(() => (window as any).__contain3r.editor.store.activeLevelId)}`);
   const kind = await pickDown(page, 300, 2400);
   expect(['container', 'furniture']).toContain(kind);
   // hide furniture: it is neither drawn nor picked
@@ -114,6 +114,9 @@ test('no roof, dollhouse and categories hide parts of the view (and from clicks)
   expect((await shown(page, 'furniture')).some(Boolean)).toBe(false);
   await page.click('#btn-view');
   await page.click('#view-preset-full');
+  // the Floors filter (still on the ground floor only) keeps that floor's roof lifted; all floors puts it back
+  expect((await shown(page, 'roof')).every(Boolean)).toBe(false);
+  await page.selectOption('#levels3d', 'all');
   expect((await shown(page, 'roof')).every(Boolean)).toBe(true);
 });
 

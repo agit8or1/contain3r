@@ -16,9 +16,9 @@ export function snapLevels(ed: Editor): string[] {
   return below ? [ed.store.activeLevelId, below] : [ed.store.activeLevelId];
 }
 
-export function positionTemplate(ed: Editor, template: Entity, w: Pt, o: SnapOptions): { entity: Entity; guides: SnapGuide[] } {
+export function positionTemplate(ed: Editor, template: Entity, w: Pt, o: SnapOptions, onLevel?: string): { entity: Entity; guides: SnapGuide[] } {
   const st = ed.store;
-  const levelId = st.activeLevelId;
+  const levelId = onLevel ?? st.activeLevelId;
   if (template.kind === 'opening') {
     const att = nearestWall(w, st.doc, ed.index, levelId, template.widthMm, OPENING_ATTACH_MM, o.grid);
     const def = OPENING_DEFS[template.type];

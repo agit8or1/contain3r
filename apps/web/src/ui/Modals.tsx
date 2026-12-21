@@ -5,6 +5,7 @@ import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { download, money } from '../export';
 import { AboutContent } from './About';
 import { ServerPanel } from '../serverPanelsLoader';
+import { WizardPanel } from '../wizardLoader';
 import { TakeoffSettingsContent } from './TakeoffSettings';
 import { useEditor, useStore, useUi } from './hooks';
 
@@ -123,6 +124,13 @@ function SamplesDialog() {
       <p className="fine">
         Furnished layouts to explore the editor, quantities and the 3D walkthrough. Opening one creates a new project with a copy of it; your current project stays saved. Joins,
         cantilevers, stairs and decks in the samples are drawings, not engineered designs.
+      </p>
+      <p className="fine">
+        Or{' '}
+        <button className="btn small" id="samples-wizard" onClick={() => ed.setUi({ modal: 'wizard' })}>
+          Design wizard…
+        </button>{' '}
+        to build a furnished home from the rooms you need.
       </p>
       <div className="seg" role="group" aria-label="Show samples" id="samples-filter">
         {(['all', 'one', 'multi'] as const).map((f) => (
@@ -402,10 +410,16 @@ function TakeoffSettingsDialog() {
 
 export function Modals() {
   const { ui } = useUi();
+  const ed = useEditor();
   return (
     <>
       {ui.modal === 'projects' && <ProjectsDialog />}
       {ui.modal === 'samples' && <SamplesDialog />}
+      {ui.modal === 'wizard' && (
+        <Dialog title="Design wizard" onClose={() => ed.setUi({ modal: null })} id="wizard-modal">
+          <WizardPanel />
+        </Dialog>
+      )}
       {ui.modal === 'help' && <HelpDialog />}
       {ui.modal === 'about' && <AboutDialog />}
       {ui.modal === 'server' && <ServerDialog />}

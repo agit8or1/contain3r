@@ -42,15 +42,18 @@ function StartCard() {
         <Icon name="x" />
       </button>
       <strong>Start from a sample</strong>
-      <p className="fine">Open a furnished layout as a new project, or drag containers from the library to start your own.</p>
+      <p className="fine">Open a furnished layout as a new project, let the design wizard build one from the rooms you need, or drag containers from the library to start your own.</p>
       <div className="start-samples">
         {quick.map((x) => (
           <button key={x.id} className="btn small" title={x.description} onClick={() => void ed.openSample(x.id)} id={`start-sample-${x.id}`}>
             {x.name}
           </button>
         ))}
-        <button className="btn small primary" onClick={() => ed.setUi({ modal: 'samples' })} id="start-all-samples">
+        <button className="btn small" onClick={() => ed.setUi({ modal: 'samples' })} id="start-all-samples">
           All samples…
+        </button>
+        <button className="btn small primary" onClick={() => ed.setUi({ modal: 'wizard' })} id="start-wizard" title="Build a furnished home from the rooms you need">
+          Design wizard…
         </button>
       </div>
     </section>

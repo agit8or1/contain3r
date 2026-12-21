@@ -111,6 +111,19 @@ Keep this current at each milestone. Read it first in a new session.
      consent (CLAUDE.md: no API charges are authorised).
    Then item 1.
 
+0d. Owner requests 2026-12-21 (done before milestone 9): **design wizard** covering storeys 1–3, 20′/40′/45′
+   standard or high cube, 1–8 bedrooms, 1–5 baths, study, laundry, decks, landscaping, styles
+   (`packages/model/src/v4/wizard.ts`; form `apps/web/src/ui/Wizard.tsx` in the on-demand `wizard.<hash>.js`,
+   loader `apps/web/src/wizardLoader.tsx`, editor `openNewDesign`; 228 combinations checked in
+   `packages/render3d/test/wizard.test.ts`, checks shared with the samples in `packages/render3d/test/design-checks.ts`);
+   **more and better designs** (kits `fullBath`, `spaBath`, `livingEnd`, `study`, `laundryRoom`, `sideWall`;
+   sample `great-room-spa`); **3D Floors menu** (`#levels3d` values `all`, `upToActive:<level>`,
+   `activeOnly:<level>`; the top floor shown gets its roof lifted: render3d `setOpenLevel`); 3D drops land on
+   the floor under the pointer (`interaction3d.floorPoint`); compact scrolling File menu; WebGL context-loss
+   message. Open: owner's "area goes white when objects collide" not reproduced here (2D, 3D Design,
+   Realistic, light theme all fine under SwiftShader); asked which view and mode. Not yet: the older samples'
+   small bathrooms (their nav and tour tests pin positions), 10′ containers in the wizard.
+
 0c. **Construction estimating directive** (owner, 2026-12-18,
    [requirements/CONSTRUCTION-ESTIMATING-DIRECTIVE-2026-12-18.md](requirements/CONSTRUCTION-ESTIMATING-DIRECTIVE-2026-12-18.md),
    progress and milestones in [CONSTRUCTION-ESTIMATING-CHECKLIST.md](CONSTRUCTION-ESTIMATING-CHECKLIST.md)):

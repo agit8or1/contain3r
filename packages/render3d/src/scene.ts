@@ -319,7 +319,7 @@ export class DesignScene {
     if (!bm) {
       const model = isModelShape(shape) ? this.models.get(shape.split(':')[1]!)?.parts[Number(shape.split(':')[2])] : undefined;
       n.buckets.set(key, (bm = new BucketMesh(b, shape, finish, this.shapes.get(shape), model?.material ?? this.material(b, finish), n.group)));
-      bm.visible = bm.mesh.visible = !this.hidden.has(b);
+      bm.visible = bm.mesh.visible = this.shown(b, levelId);
     }
     return bm;
   }
@@ -456,8 +456,8 @@ export class DesignScene {
       if (a) a.push(sp);
       else byLevel.set(sp.levelId, [sp]);
     }
-    const hide = this.hidden.has('ceiling');
     for (const [lid, spots] of byLevel) {
+      const hide = !this.shown('ceiling', lid);
       const n = this.level(lid);
       const ms = this.fixtureGeo.map((g, k) => {
         const m = new THREE.InstancedMesh(g, this.fixtureMats![k]!, spots.length);
@@ -738,6 +738,7 @@ export class DesignScene {
         m.name = id;
         m.userData.entityId = id;
         if (this.flags.selection.has(id)) m.material = this.selectedGable();
+        m.visible = this.shown('gable', e.levelId);
         this.level(e.levelId).group.add(m);
         const arr = this.own.get(id) ?? [];
         arr.push(m);
@@ -763,7 +764,6 @@ export class DesignScene {
     const m = new THREE.Mesh(geo, this.material('gable', finish, color));
     m.userData.finish = finish;
     m.userData.color = color;
-    m.visible = !this.hidden.has('gable');
     if (p.alongX) m.rotation.y = Math.PI / 2;
     m.position.set(p.cx * M, p.y0 * M, p.cz * M);
     m.castShadow = true;
@@ -793,9 +793,27 @@ export class DesignScene {
   /** Hide element buckets (view categories); hidden buckets are not picked either. */
   setHiddenBuckets(hidden: ReadonlySet<Bucket | 'gable'>) {
     this.hidden = new Set(hidden);
-    for (const n of this.levels.values()) for (const bm of n.buckets.values()) bm.visible = bm.mesh.visible = !this.hidden.has(bm.bucket);
-    for (const ms of this.own.values()) for (const m of ms) m.visible = !this.hidden.has('gable');
-    for (const ms of this.fixtureLevels.values()) for (const m of ms) m.visible = !this.hidden.has('ceiling');
+    this.applyBucketVisibility();
+  }
+  /**
+   * Lift the roof off one level (its roofs, gables and ceilings are not drawn or picked), for a
+   * cutaway that shows the rooms of the top visible floor when the floors above are hidden; null
+   * puts it back.
+   */
+  setOpenLevel(levelId: string | null) {
+    if (this.openLevel === levelId) return;
+    this.openLevel = levelId;
+    this.applyBucketVisibility();
+  }
+  private openLevel: string | null = null;
+  /** whether a bucket on a level is drawn: not hidden, and not a roof or ceiling of the open level */
+  private shown(b: Bucket | 'gable', levelId: string): boolean {
+    return !this.hidden.has(b) && !(levelId === this.openLevel && (b === 'roof' || b === 'gable' || b === 'ceiling'));
+  }
+  private applyBucketVisibility() {
+    for (const [lid, n] of this.levels) for (const bm of n.buckets.values()) bm.visible = bm.mesh.visible = this.shown(bm.bucket, lid);
+    for (const [id, ms] of this.own) for (const m of ms) m.visible = this.shown('gable', this.entityLevel.get(id) ?? '');
+    for (const [lid, ms] of this.fixtureLevels) for (const m of ms) m.visible = this.shown('ceiling', lid);
   }
   isBucketHidden(b: Bucket | 'gable') {
     return this.hidden.has(b);
