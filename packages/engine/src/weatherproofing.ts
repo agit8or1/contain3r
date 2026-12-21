@@ -413,7 +413,7 @@ export function weatherproofingWarnings(doc: Design): WeatherproofingWarning[] {
     if (!j.flashing && !j.membrane) w('missing-flashing', 'warning', `Missing flashing: ${JOINT_SHORT[k]} have no flashing or membrane.`, k);
     if (k === 'door' && !j.sillPan) w('missing-flashing', 'warning', 'Missing flashing: exterior doors have no sill pan.', k);
   }
-  if (s.roofMm2 > 0 && !wp.drainage?.roof)
+  if (s.roofMm2 > 0 && !wp.drainage?.roof && !doc.roofing)
     w('roof-drainage', 'warning', `Potential water accumulation: ${(s.roofMm2 / SF).toFixed(0)} sf of container roof is nearly flat and no roof drainage is recorded (slope, drains or a roof over it; milestone 8).`);
   if (s.courtyards > 0 && !wp.drainage?.courtyards) w('courtyard-drainage', 'warning', `Missing courtyard drainage: ${s.courtyards} courtyard(s) enclosed by containers need a drainage provision.`);
   if (wp.preserveWeeps === false) w('weeps', 'warning', 'Drainage paths sealed: window sills are sealed all round, which can trap water behind the sealant. Keep weep and drainage paths open.');

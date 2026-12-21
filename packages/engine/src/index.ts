@@ -11,3 +11,5 @@ export * from './insulation.js';
 export * from './structure.js';
 export * from './structure-plan.js';
 export * from './weatherproofing.js';
+export * from './roofing.js';
+export * from './foundation.js';

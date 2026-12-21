@@ -336,15 +336,15 @@ const containerExterior = A(
     L('coating.exterior', 'Exterior coating, walls (coverage area: sf × coats)', 'sf', 'skinWalls*corrugationFactor*coats', 'exterior', '09 96 00', { when: 'coatWalls' }),
     L('coating.roof', 'Roof coating (coverage area)', 'sf', 'skinRoof*roofFactor', 'roofing', '07 56 00', { when: 'skinRoof*coatRoof' }),
     L('sealant.roof-seam', 'Roof seam sealing between adjacent containers', 'lf', 'roofSeam', 'roofing', '07 92 00', { when: 'roofSeam', assumptions: ['Half of each shared roof edge is counted on each container.'] }),
-    G('roofing.container-drainage', 'Container roof slope and drainage', 'ea', 'Missing design: container roofs are nearly flat; slope, drainage and any covering need a design and code screening.', 'roofing', '07 71 00', {
-      when: 'skinRoof',
+    G('roofing.container-drainage', 'Container roof slope and drainage', 'ea', 'Missing design: container roofs are nearly flat; slope, drainage and any covering need a design and code screening (Quantities → Roofing and drainage).', 'roofing', '07 71 00', {
+      when: 'skinRoof*(1 - roofDesign)',
     }),
   ],
 );
 
 const containerAnchors = A('container.anchors', 'container.anchors', 'container', 'Container foundation anchors', {}, [
   L('structure.container-anchor', 'Foundation anchor points (corner castings bearing on the foundation)', 'ea', '4*onGround', 'foundations', '03 15 19', {
-    when: 'onGround',
+    when: 'onGround*(1 - foundationDesign)',
     rounding: 'none',
     confidence: 'preliminary-engineering',
     engineering: { reason: 'The anchor type, embedment and the foundation itself depend on soil, wind and flood loads.', checklistItem: 'Foundation and anchorage design' },
@@ -1088,7 +1088,20 @@ export const WEATHERPROOFING_DEFAULTS: Assembly[] = [
   A('protection.not-designed', 'protection.surface', 'protection', 'Corrosion protection: not designed', {}, [G('seal.not-designed', 'Corrosion protection', 'ea', NOT_DESIGNED, 'coatings', '09 96 00')]),
 ];
 
-export const ASSEMBLY_LIST: Assembly[] = [...Object.values(ASSEMBLIES), ...FLOOR_ASSEMBLIES, ...WEATHERPROOFING_DEFAULTS];
+/* ------------------------------------------------------------------ roofing and foundation (milestone 8): compiled from the design */
+const NO_ROOFING = 'No roofing design: start one in Quantities → Roofing and drainage.';
+const NO_FOUNDATION = 'No foundation design: start one in Quantities → Foundation and floors.';
+export const DESIGN8_DEFAULTS: Assembly[] = [
+  A('roof.not-designed', 'roof.surface', 'roof', 'Roof: not designed', {}, [G('roof.not-designed', 'Roof covering', 'ea', NO_ROOFING, 'roofing', '07 50 00')]),
+  A('roof.gutters.not-designed', 'roof.gutters', 'roof', 'Gutters: not designed', {}, [G('roof.not-designed', 'Gutters and downspouts', 'ea', NO_ROOFING, 'roofing', '07 71 23')]),
+  A('roof.drains.not-designed', 'roof.drains', 'roof', 'Roof drains: not designed', {}, [G('roof.not-designed', 'Roof drains', 'ea', NO_ROOFING, 'roofing', '22 14 26')]),
+  A('foundation.not-designed', 'foundation.system', 'foundation', 'Foundation: not designed', {}, [G('foundation.not-designed', 'Foundation', 'ea', NO_FOUNDATION, 'foundations', '03 30 00')]),
+  // no design: nothing (the container floor assembly keeps the factory floor; no bridge is taken off)
+  A('subfloor.not-designed', 'container.subfloor', 'container', 'Factory floor: kept (no foundation design)', {}, []),
+  A('bridge.not-designed', 'join.bridge', 'join', 'Floor bridge: none (no foundation design)', {}, []),
+];
+
+export const ASSEMBLY_LIST: Assembly[] = [...Object.values(ASSEMBLIES), ...FLOOR_ASSEMBLIES, ...WEATHERPROOFING_DEFAULTS, ...DESIGN8_DEFAULTS];
 export const assemblyById = (id: string): Assembly | undefined => ASSEMBLY_LIST.find((a) => a.id === id);
 
 /** Slots: where an assembly applies, and the built-in default for it. */
@@ -1104,6 +1117,7 @@ export const SLOTS: SlotDef[] = [
   { slot: 'container.floor', label: 'Container floor', subject: 'container', default: 'container.floor' },
   { slot: 'container.exterior', label: 'Container exterior', subject: 'container', default: 'container.exterior' },
   { slot: 'container.anchors', label: 'Container anchorage', subject: 'container', default: 'container.anchors' },
+  { slot: 'container.subfloor', label: 'Container factory floor (foundation design)', subject: 'container', default: 'subfloor.not-designed' },
   { slot: 'wall.interior', label: 'Interior walls (4 in)', subject: 'wall', default: 'wall.interior.wood-2x4-16oc' },
   { slot: 'wall.partition', label: 'Partitions (2 in)', subject: 'wall', default: 'wall.partition.steel-stud-24oc' },
   { slot: 'opening.unit', label: 'Door and window units', subject: 'opening', default: 'opening.unit' },
@@ -1113,6 +1127,7 @@ export const SLOTS: SlotDef[] = [
   { slot: 'opening.hardware', label: 'Door hardware', subject: 'opening', default: 'opening.door.hardware' },
   { slot: 'opening.door-finish', label: 'Door finishing on site', subject: 'opening', default: 'opening.door.finish' },
   { slot: 'join.removal', label: 'Wall removals', subject: 'join', default: 'join.wall-removal' },
+  { slot: 'join.bridge', label: 'Floor bridges across wall removals (foundation design)', subject: 'join', default: 'bridge.not-designed' },
   { slot: 'cut.method', label: 'Steel cuts: cutting and fabrication method', subject: 'cut', default: 'cut.not-chosen' },
   { slot: 'member.steel', label: 'Structural members', subject: 'member', default: 'member.steel' },
   { slot: 'connection.method', label: 'Structural connections and welding', subject: 'connection', default: 'connection.custom' },
@@ -1120,6 +1135,10 @@ export const SLOTS: SlotDef[] = [
   { slot: 'seal.joint', label: 'Joint sealing (weatherproofing design)', subject: 'seal', default: 'seal.not-designed' },
   { slot: 'seal.penetration', label: 'Penetration sealing (weatherproofing design)', subject: 'seal', default: 'seal.penetration.not-designed' },
   { slot: 'protection.surface', label: 'Corrosion protection (weatherproofing design)', subject: 'protection', default: 'protection.not-designed' },
+  { slot: 'roof.surface', label: 'Roofs (roofing design)', subject: 'roof', default: 'roof.not-designed' },
+  { slot: 'roof.gutters', label: 'Gutters and downspouts (roofing design)', subject: 'roof', default: 'roof.gutters.not-designed' },
+  { slot: 'roof.drains', label: 'Roof drains and overflow (roofing design)', subject: 'roof', default: 'roof.drains.not-designed' },
+  { slot: 'foundation.system', label: 'Foundation (foundation design)', subject: 'foundation', default: 'foundation.not-designed' },
   { slot: 'outdoor.deck', label: 'Decks', subject: 'outdoor', default: 'outdoor.deck' },
   { slot: 'outdoor.patio', label: 'Patios', subject: 'outdoor', default: 'outdoor.patio' },
   { slot: 'outdoor.porch', label: 'Covered porches', subject: 'outdoor', default: 'outdoor.porch' },
@@ -1161,7 +1180,9 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     skinRoof: 'exposed roof (flat), sf',
     roofSeam: 'half the roof edges shared with neighbours, ft (0 with a weatherproofing design: its joint sealing measures each seam once)',
     coatWalls: '1 unless the weatherproofing design protects the exterior walls',
-    coatRoof: '1 unless the weatherproofing design protects the roofs',
+    coatRoof: '1 unless the weatherproofing design protects the roofs or a roofing design covers them',
+    roofDesign: '1 with a roofing design (it takes off the roof, slope and drainage)',
+    foundationDesign: '1 with a foundation design (it takes off supports and anchorage)',
     onGround: '1 on the lowest level, else 0',
     extOut: 'exterior walls not facing a courtyard, outside face (external size) less openings, sf',
     extIn: 'exterior walls not facing a courtyard, inside face (interior size) less openings, sf',
@@ -1241,6 +1262,40 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
   protection: {
     flat: 'flat (projected) area of the surface, sf',
     edgeLen: 'cut length of openings and wall removals (net of overlaps), ft',
+  },
+  roof: {
+    plan: 'roof plan area open to the sky, sf',
+    openEdge: 'edges open to outdoors or an open courtyard, ft',
+    cornerNet: 'outward less inward corners between open edges',
+    eave: 'eave edges, ft',
+    eaveEnds: 'eave ends at outward less inward corners',
+    rake: 'rake edges (plan length), ft',
+    rakeEnds: 'rake ends at outward less inward corners',
+    high: 'high edges of a flat or shed roof, ft',
+    highEnds: 'high-edge ends at outward less inward corners',
+    ridge: 'ridge of a gable, ft',
+    ridgeEnds: 'ridge ends over an open rake',
+    wallEdge: 'edges against a wall, ft',
+    across: 'length along the eaves, ft',
+    opens: 'roof openings',
+    openArea: 'roof openings, sf',
+    openPerim: 'roof openings, perimeter, ft',
+    toYard: 'eave draining into an open courtyard, ft',
+    gutter: 'gutter length (eaves, collinear eaves joined), ft',
+    gutterEnds: 'gutter ends at outward less inward corners',
+    runs: 'gutter runs',
+    downspouts: 'downspouts (each run ÷ the longest run per downspout, rounded up)',
+    downspoutLen: 'downspout pipe, roof to the lowest floor, ft',
+    drains: 'roof drains (entered)',
+    overflows: 'overflow scuppers or drains (entered)',
+  },
+  foundation: {
+    supports: 'support points (corners, intermediate, extra)',
+    corners: 'corner supports',
+    outline: 'outer and courtyard perimeter of the ground level, ft',
+    underWalls: 'outline plus shared faces once, ft',
+    foot: 'footprint of the ground containers, sf',
+    slabArea: 'slab area (footprint, plus covered conditioned courtyards when included), sf',
   },
 };
 

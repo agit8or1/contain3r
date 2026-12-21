@@ -303,6 +303,10 @@ export interface Design {
   structure?: import('./structure.js').StructureDesign;
   /** Waterproofing, sealing and corrosion protection (weatherproofing.ts). */
   weatherproofing?: import('./weatherproofing.js').WeatherproofingDesign;
+  /** Roofing and drainage of the container roofs (roofing.ts). */
+  roofing?: import('./roofing.js').RoofingDesign;
+  /** Foundations and floor connections (foundation.ts). */
+  foundation?: import('./foundation.js').FoundationDesign;
   /** The frozen estimate of approved products (pricing update controls). */
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */

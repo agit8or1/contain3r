@@ -18,6 +18,8 @@ import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './r
 import { insulationDesignSchema, insulationProblem, type InsulationDesign } from './insulation.js';
 import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
+import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
+import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -551,6 +553,24 @@ export function validateDesign(input: unknown): ValidateResult {
     else weatherproofing = p.data as WeatherproofingDesign;
   }
 
+  // roofing and foundation (milestone 8): dropped as a whole when invalid
+  let roofing: RoofingDesign | undefined;
+  if (root.roofing !== undefined) {
+    const p = roofingDesignSchema.safeParse(root.roofing);
+    const problem = p.success ? roofingProblem(p.data as RoofingDesign) : null;
+    if (!p.success) warn('roofing', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('roofing', `removed: ${problem}`);
+    else roofing = p.data as RoofingDesign;
+  }
+  let foundation: FoundationDesign | undefined;
+  if (root.foundation !== undefined) {
+    const p = foundationDesignSchema.safeParse(root.foundation);
+    const problem = p.success ? foundationProblem(p.data as FoundationDesign) : null;
+    if (!p.success) warn('foundation', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('foundation', `removed: ${problem}`);
+    else foundation = p.data as FoundationDesign;
+  }
+
   // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
   let frozenEstimate: Design['frozenEstimate'];
   if (root.frozenEstimate !== undefined) {
@@ -590,6 +610,8 @@ export function validateDesign(input: unknown): ValidateResult {
   if (insulation) design.insulation = insulation;
   if (structure) design.structure = structure;
   if (weatherproofing) design.weatherproofing = weatherproofing;
+  if (roofing) design.roofing = roofing;
+  if (foundation) design.foundation = foundation;
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;

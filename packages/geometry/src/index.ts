@@ -9,3 +9,4 @@ export * from './wall-removals.js';
 export * from './steel-cuts.js';
 export * from './surfaces.js';
 export * from './joints.js';
+export * from './roofs.js';

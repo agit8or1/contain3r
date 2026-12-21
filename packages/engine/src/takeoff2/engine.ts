@@ -51,6 +51,8 @@ import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces,
 import { insulationAssemblyFor } from '../insulation.js';
 import { connectionFacts, cutGeometry, memberFacts } from '../structure.js';
 import { WEATHERPROOFING_BASIS, jointAssembly, penetrationAssembly, protectionAssembly, sealLabel, weatherproofingSurvey } from '../weatherproofing.js';
+import { ROOFING_BASIS, drainsAssembly, guttersAssembly, roofAssembly, roofingSurvey, type RoofFacts } from '../roofing.js';
+import { FOUNDATION_BASIS, bridgeAssembly, floorTreatmentOf, foundationAssembly, foundationSurvey, subfloorAssembly } from '../foundation.js';
 import { ASSEMBLY_LIST, CONNECTION_ASSEMBLY, SLOTS, floorAssemblyFor, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
 import { compile, evaluate, parse, variables } from './expr.js';
 
@@ -153,6 +155,32 @@ const sf = (mm2: number) => sqMmToSqFt(mm2);
 const fv = (value: number, unit: string, from: string): FactValue => ({ value, unit, from });
 /** mm → ft conversions of exact inch sizes land a hair off (15.999999999999995 sf): round to 1e-9 */
 const r9 = (x: number) => Math.round(x * 1e9) / 1e9;
+/** where a compiled assembly's missing specifications are entered */
+const DESIGN_PANEL: Record<string, string> = {
+  [WEATHERPROOFING_BASIS]: 'Quantities → Weatherproofing',
+  [ROOFING_BASIS]: 'Quantities → Roofing and drainage',
+  [FOUNDATION_BASIS]: 'Quantities → Foundation and floors',
+};
+const ROOF_FACT_NOTES: Record<keyof RoofFacts, [string, string]> = {
+  plan: ['sf', 'roof plan area open to the sky (external footprint less containers above)'],
+  openEdge: ['ft', 'edges open to outdoors or an open courtyard (they get the overhang)'],
+  cornerNet: ['ea', 'outward less inward corners between open edges'],
+  eave: ['ft', 'eave edges open to outdoors or an open courtyard'],
+  eaveEnds: ['ea', 'eave ends at outward less inward corners'],
+  rake: ['ft', 'rake edges (plan length)'],
+  rakeEnds: ['ea', 'rake ends at outward less inward corners'],
+  high: ['ft', 'high edges of a flat or shed roof'],
+  highEnds: ['ea', 'high-edge ends at outward less inward corners'],
+  ridge: ['ft', 'ridge of a gable'],
+  ridgeEnds: ['ea', 'ridge ends over an open rake'],
+  wallEdge: ['ft', 'edges against a wall (a container above or a taller one; a covered courtyard’s edges)'],
+  across: ['ft', 'length along the eaves (panel count)'],
+  opens: ['ea', 'roof openings'],
+  openArea: ['sf', 'roof openings, area'],
+  openPerim: ['ft', 'roof openings, perimeter'],
+  toYard: ['ft', 'eave draining into an open courtyard'],
+};
+const ROOF_ZERO: Record<string, number> = { gutter: 0, gutterEnds: 0, runs: 0, downspouts: 0, downspoutLen: 0, drains: 0, overflows: 0 };
 const CONF_RANK: Record<Confidence, number> = { measured: 0, 'engineer-specified': 1, derived: 2, allowance: 3, 'preliminary-engineering': 4 };
 
 /** A barn door leaf runs 2 in (50.8 mm) past each jamb and the head (a drawing and takeoff value). */
@@ -241,11 +269,11 @@ export function findAssembly(id: string, settings?: TakeoffSettings): Assembly |
 export function slotsForEntity(e: Design['entities'][string], doc: Design): string[] {
   switch (e.kind) {
     case 'container':
-      return ['container.box', 'container.interior', 'container.floor', 'container.exterior', 'container.anchors'];
+      return ['container.box', 'container.interior', 'container.floor', 'container.exterior', 'container.anchors', 'container.subfloor'];
     case 'wall':
       return [e.type === 'partition' ? 'wall.partition' : 'wall.interior'];
     case 'join':
-      return ['join.removal', 'cut.method'];
+      return ['join.removal', 'cut.method', 'join.bridge'];
     case 'outdoor':
       return OUTDOOR_SLOT[e.type] ? [OUTDOOR_SLOT[e.type]!] : [];
     case 'furniture':
@@ -345,6 +373,9 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     insulated.set(a.id, a);
     return a.id;
   };
+  /* roofing and foundation designs (milestone 8) */
+  const rf = doc.roofing;
+  const fd = doc.foundation;
   const pick = resolver(doc.takeoff, insulated);
   /** resolve slots for an item; deps get the resolved assemblies and their overrides */
   const use = (entityId: string, slots: string[], defaults?: Readonly<Record<string, string | null>>) => {
@@ -437,7 +468,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   const out: Subject[] = [];
 
   /* ---------------------------------------------------------------- containers */
-  const C_SLOTS = ['container.box', 'container.interior', 'container.floor', 'container.exterior', 'container.anchors'];
+  const C_SLOTS = ['container.box', 'container.interior', 'container.floor', 'container.exterior', 'container.anchors', 'container.subfloor'];
   for (const c of containers) {
     const r = rect.get(c)!;
     const g = grids.get(c.levelId)!;
@@ -454,7 +485,11 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const below = down ? (grids.get(down)?.near(r) ?? []).filter((o) => intersectionArea(r, rect.get(o)!) > 0) : [];
     const yards = yardRuns.get(c.id);
     const yardKey = yards?.map((w) => `${w.axis}${w.at}:${w.from}-${w.to}`).join(',');
-    const { rs, deps } = use(c.id, C_SLOTS, { 'container.floor': floorAssemblyFor('container', c.finishes?.floor?.id), 'container.interior': interiorDefault(c) });
+    const { rs, deps } = use(c.id, C_SLOTS, {
+      'container.floor': floorAssemblyFor('container', c.finishes?.floor?.id),
+      'container.interior': interiorDefault(c),
+      'container.subfloor': fd ? compiledWp(subfloorAssembly(fd, floorTreatmentOf(fd, c.id))) : null,
+    });
     const taken = floorTaken.get(c.id);
     out.push({
       key: `container:${c.id}`,
@@ -462,7 +497,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       id: c.id,
       label: name(c),
       levelId: c.levelId,
-      deps: [c, up, onGround, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, '|', ...below, '|', ...deps, taken?.mm2, taken?.rooms.join('+'), yardKey, ins?.unconditioned?.join(','), !!wp, !!wp?.protection['exterior-walls'], !!wp?.protection.roof],
+      deps: [c, up, onGround, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, '|', ...below, '|', ...deps, taken?.mm2, taken?.rooms.join('+'), yardKey, ins?.unconditioned?.join(','), !!wp, !!wp?.protection['exterior-walls'], !!wp?.protection.roof, !!rf, !!fd],
       slots: rs,
       facts: () => {
         const i = interiorSize(c);
@@ -545,7 +580,13 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
               ? fv(0, 'ft', 'measured once per seam by the weatherproofing design (joint sealing)')
               : fv(skinRoof > 0 ? ft(shared) / 2 : 0, 'ft', 'half of the edges shared with neighbouring containers (when the roof is exposed)'),
             coatWalls: fv(wp?.protection['exterior-walls'] ? 0 : 1, 'yes = 1', wp?.protection['exterior-walls'] ? 'protected by the weatherproofing design' : 'no protection system in a weatherproofing design'),
-            coatRoof: fv(wp?.protection.roof ? 0 : 1, 'yes = 1', wp?.protection.roof ? 'protected by the weatherproofing design' : 'no protection system in a weatherproofing design'),
+            coatRoof: fv(
+              wp?.protection.roof || rf ? 0 : 1,
+              'yes = 1',
+              wp?.protection.roof ? 'protected by the weatherproofing design' : rf ? 'covered or coated by the roofing design' : 'no protection system in a weatherproofing design',
+            ),
+            roofDesign: fv(rf ? 1 : 0, 'yes = 1', rf ? 'the roofing design takes off the roof, its slope and drainage' : 'no roofing design'),
+            foundationDesign: fv(fd ? 1 : 0, 'yes = 1', fd ? 'the foundation design takes off supports and anchorage' : 'no foundation design'),
             onGround: fv(onGround, 'yes = 1', onGround ? 'on the lowest level' : 'on an upper level'),
           },
           sources: [{ entityId: c.id }, ...myOpenings.map((o) => ({ entityId: o.id, facet: 'opening' })), ...myJoins.map((j) => ({ entityId: j.id, facet: 'wall removal' }))],
@@ -707,7 +748,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   for (const j of joins) {
     const a = doc.entities[j.a];
     const b = doc.entities[j.b];
-    const { rs, deps } = use(j.id, ['join.removal']);
+    const { rs, deps } = use(j.id, ['join.removal', 'join.bridge'], { 'join.bridge': fd?.bridges?.enabled ? compiledWp(bridgeAssembly(fd)) : null });
     out.push({
       key: `join:${j.id}`,
       kind: 'join',
@@ -949,6 +990,93 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     }
   }
 
+  /* ---------------------------------------------------------------- roofing and drainage (directive §10, milestone 8) */
+  if (rf) {
+    const sv = roofingSurvey(doc)!;
+    const roofSubject = (key: string, id: string, label: string, levelId: string | null, slot: string, asm: Assembly, values: Record<string, FactValue>, sources: Facts['sources'], extra: unknown[]) => {
+      const { rs, deps } = use(id, [slot], { [slot]: compiledWp(asm) });
+      const all: Record<string, FactValue> = {};
+      for (const k of Object.keys(ROOF_FACT_NOTES)) all[k] = fv(0, ROOF_FACT_NOTES[k as keyof RoofFacts][0], 'not part of this roof subject');
+      for (const k of Object.keys(ROOF_ZERO)) all[k] = fv(0, 'ea', 'not part of this roof subject');
+      Object.assign(all, values);
+      out.push({ key, kind: 'roof', id, label, levelId, deps: [...extra, ...deps], slots: rs, facts: (): Facts => ({ values: all, sources, names: {}, assumptions: [] }) });
+    };
+    const levelName = new Map(doc.levels.map((l) => [l.id, l.name]));
+    for (const pl of sv.plans) {
+      const cid = pl.part.containerId;
+      const f = sv.facts.get(cid)!;
+      const c = doc.entities[cid];
+      const values: Record<string, FactValue> = {};
+      for (const [k, [unit, note]] of Object.entries(ROOF_FACT_NOTES)) values[k] = fv(r9(f[k as keyof RoofFacts]), unit, `${note}${k === 'eave' && pl.low ? `: drains ${pl.auto ? 'by default ' : ''}to the ${pl.low} side` : ''}`);
+      roofSubject(`roof:${cid}`, cid, `roof of ${c?.kind === 'container' ? name(c) : cid}`, pl.part.levelId, 'roof.surface', roofAssembly(rf, doc, pl.config, pl.pitchIn12), values, [{ entityId: cid, facet: 'roof' }], [pl.config, pl.pitchIn12, pl.low, ...Object.values(f)]);
+    }
+    if (rf.courtyards?.covered)
+      for (const y of sv.courtyards) {
+        const open = y.areaMm2 - y.coveredAboveMm2;
+        if (open <= 1) continue;
+        roofSubject(
+          `roof:${y.id}`,
+          y.id,
+          `roof over the courtyard (${levelName.get(y.levelId) ?? y.levelId})`,
+          y.levelId,
+          'roof.surface',
+          roofAssembly(rf, doc, 'flat', rf.pitchIn12, true),
+          { plan: fv(r9(sf(open)), 'sf', 'courtyard open to the sky (Roofing: courtyards covered)'), wallEdge: fv(r9(ft(y.perimeterMm)), 'ft', 'courtyard perimeter: where the courtyard roof meets the containers') },
+          y.containerIds.map((id) => ({ entityId: id, facet: 'courtyard' })),
+          [open, y.perimeterMm],
+        );
+      }
+    for (const g of sv.gutters)
+      roofSubject(
+        `roof:gutters:${g.levelId}`,
+        `gutters:${g.levelId}`,
+        `gutters (${levelName.get(g.levelId) ?? g.levelId})`,
+        g.levelId,
+        'roof.gutters',
+        guttersAssembly(rf),
+        {
+          gutter: fv(r9(g.gutter), 'ft', 'eaves open to outdoors or an open courtyard, collinear eaves joined'),
+          gutterEnds: fv(g.gutterEnds, 'ea', 'gutter ends at outward less inward corners (overhang)'),
+          runs: fv(g.runs, 'ea', 'separate gutter runs'),
+          downspouts: fv(g.downspouts, 'ea', rf.gutters?.maxRunPerDownspoutFt ? `each run ÷ ${rf.gutters.maxRunPerDownspoutFt} ft, rounded up` : 'needs the longest run per downspout'),
+          downspoutLen: fv(g.downspoutLen, 'ft', 'downspouts × the height of their roof above the lowest floor'),
+        },
+        g.containerIds.map((id) => ({ entityId: id, facet: 'gutter' })),
+        [g.gutter, g.gutterEnds, g.runs, g.downspouts, g.downspoutLen],
+      );
+    const dr = rf.drainage;
+    if (dr && (dr.drains > 0 || (dr.overflowCount ?? 0) > 0))
+      roofSubject('roof:drains', 'drains', 'roof drains', null, 'roof.drains', drainsAssembly(rf), { drains: fv(dr.drains, 'ea', 'entered in the roofing design'), overflows: fv(dr.overflowCount ?? 0, 'ea', 'entered in the roofing design') }, [], [dr.drains, dr.overflowCount, dr.overflow]);
+  }
+
+  /* ---------------------------------------------------------------- foundation (directive §11, milestone 8) */
+  if (fd) {
+    const fs = foundationSurvey(doc)!;
+    const { rs, deps } = use('foundation', ['foundation.system'], { 'foundation.system': compiledWp(foundationAssembly(fd)) });
+    out.push({
+      key: 'foundation:system',
+      kind: 'foundation',
+      id: 'foundation',
+      label: 'foundation',
+      levelId: doc.levels[0]?.id ?? null,
+      deps: [fs.supports, fs.corners, fs.outlineFt, fs.underWallsFt, fs.footSf, fs.slabSf, ...deps],
+      slots: rs,
+      facts: (): Facts => ({
+        values: {
+          supports: fv(fs.supports, 'ea', `${fs.corners} corner, ${fs.intermediate} intermediate, ${fs.extra} extra support(s) under ${fs.ground.length} ground container(s)`),
+          corners: fv(fs.corners, 'ea', fd.shareCorners ? 'corner castings, once where they meet' : 'four corner castings per ground container'),
+          outline: fv(r9(fs.outlineFt), 'ft', 'outer perimeter and courtyard perimeter of the ground level'),
+          underWalls: fv(r9(fs.underWallsFt), 'ft', 'outline plus faces shared between containers, once'),
+          foot: fv(r9(fs.footSf), 'sf', 'footprint of the ground containers'),
+          slabArea: fv(r9(fs.slabSf), 'sf', fs.slabSf > fs.footSf ? 'footprint plus covered, conditioned courtyards' : 'footprint of the ground containers'),
+        },
+        sources: fs.ground.map((c) => ({ entityId: c.id, facet: 'foundation' })),
+        names: {},
+        assumptions: [],
+      }),
+    });
+  }
+
   /* ---------------------------------------------------------------- outdoor items and floor areas */
   for (const e of outdoor) {
     const slot = OUTDOOR_SLOT[e.type];
@@ -1077,7 +1205,7 @@ function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subjec
     const wp = line.waste ? params[line.waste] : undefined;
     if (!okW && wp && !missing.includes(wp.label)) missing.push(wp.label);
     if (entered.length) gap = `Missing specification: ${entered.join('; ')} (Quantities → Structure).${missing.length ? ` Also: ${missing.join('; ')} (Takeoff settings → ${a.label}).` : ''}`;
-    else if (!okF || !okW || missing.length) gap = `Missing specification: ${missing.join('; ') || 'a parameter'} (${a.custom?.basedOn === WEATHERPROOFING_BASIS ? 'Quantities → Weatherproofing' : `Takeoff settings → ${a.label}`}).`;
+    else if (!okF || !okW || missing.length) gap = `Missing specification: ${missing.join('; ') || 'a parameter'} (${DESIGN_PANEL[a.custom?.basedOn ?? ''] ?? `Takeoff settings → ${a.label}`}).`;
     else {
       const ast = compile(line.formula);
       required = evaluate(ast, vars);

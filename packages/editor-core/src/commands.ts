@@ -24,6 +24,13 @@ import {
   PROTECTION_TEMPLATES,
   WEATHERPROOFING_LIMITS,
   starterWeatherproofing,
+  starterRoofing,
+  roofingDesignSchema,
+  roofingProblem,
+  ROOFING_LIMITS,
+  starterFoundation,
+  foundationDesignSchema,
+  foundationProblem,
   weatherproofingDesignSchema,
   weatherproofingProblem,
   type CorrugationProfile,
@@ -38,6 +45,10 @@ import {
   type Sealant,
   type SealantProduct,
   type WeatherproofingDesign,
+  type RoofingDesign,
+  type RoofOverride,
+  type RoofOpening,
+  type FoundationDesign,
   INSULATION_LIMITS,
   insulationDesignSchema,
   insulationProblem,
@@ -1712,5 +1723,144 @@ export function setWeatherproofingOptions(o: {
       if (v === null) delete wp[k];
       else wp[k] = { ...v };
     }
+  });
+}
+
+/* ------------------------------------------------------------------ roofing and drainage (milestone 8) */
+
+function checkedRoofing(rf: RoofingDesign): RoofingDesign {
+  const r = roofingDesignSchema.safeParse(rf);
+  if (!r.success) throw new CommandError(`roofing: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = roofingProblem(r.data as RoofingDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as RoofingDesign;
+}
+function roofingEdit(label: string, fn: (rf: RoofingDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      if (!d.roofing) throw new CommandError('no roofing design: start one first');
+      const rf = JSON.parse(JSON.stringify(d.roofing)) as RoofingDesign;
+      fn(rf, d);
+      d.roofing = checkedRoofing(rf) as D['roofing'];
+    },
+  };
+}
+/** Start the roofing design from the starting choices. */
+export function startRoofing(): Mutation {
+  return {
+    label: 'Roofing: start',
+    recipe: (d) => {
+      if (d.roofing) throw new CommandError('there is a roofing design already');
+      d.roofing = checkedRoofing(starterRoofing()) as D['roofing'];
+    },
+  };
+}
+/** Remove the roofing design: the container assembly's drainage gap and roof coating return. */
+export function clearRoofing(): Mutation {
+  return {
+    label: 'Remove the roofing design',
+    recipe: (d) => {
+      if (!d.roofing) throw new CommandError('no roofing design');
+      delete d.roofing;
+    },
+  };
+}
+/** Change top-level fields of the roofing design (a sub-object given replaces the old one; null removes it). */
+export function setRoofing(patch: { [K in keyof RoofingDesign]?: RoofingDesign[K] | null }): Mutation {
+  return roofingEdit('Roofing: change', (rf) => {
+    const r = rf as unknown as Record<string, unknown>;
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'roofs' || k === 'openings') continue;
+      if (v === null || v === undefined) delete r[k];
+      else r[k] = JSON.parse(JSON.stringify(v));
+    }
+  });
+}
+/** One container's roof changes (configuration, low side, pitch, custom area); null clears them. */
+export function setRoofOverride(containerId: string, o: RoofOverride | null): Mutation {
+  return roofingEdit('Roofing: roof of a container', (rf, d) => {
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    if (!o || !Object.keys(o).length) delete rf.roofs[containerId];
+    else rf.roofs[containerId] = JSON.parse(JSON.stringify(o)) as RoofOverride;
+  });
+}
+/** Add or replace a group of roof openings. */
+export function setRoofOpening(o: RoofOpening): Mutation {
+  return roofingEdit('Roofing: roof opening', (rf, d) => {
+    if (d.entities[o.containerId]?.kind !== 'container') throw new CommandError('no such container');
+    if (!rf.openings[o.id] && Object.keys(rf.openings).length >= ROOFING_LIMITS.openings) throw new CommandError(`at most ${ROOFING_LIMITS.openings} roof openings`);
+    rf.openings[o.id] = { ...o };
+  });
+}
+export function addRoofOpening(containerId: string, more: Partial<Omit<RoofOpening, 'id' | 'containerId'>> = {}): { mutation: Mutation; id: string } {
+  const id = newId();
+  return { id, mutation: setRoofOpening({ id, containerId, kind: 'skylight', count: 1, widthIn: 24, lengthIn: 48, ...more }) };
+}
+export function removeRoofOpening(id: string): Mutation {
+  return roofingEdit('Roofing: remove roof opening', (rf) => {
+    if (!rf.openings[id]) throw new CommandError('no such roof opening');
+    delete rf.openings[id];
+  });
+}
+
+/* ------------------------------------------------------------------ foundation and floors (milestone 8) */
+
+function checkedFoundation(fd: FoundationDesign): FoundationDesign {
+  const r = foundationDesignSchema.safeParse(fd);
+  if (!r.success) throw new CommandError(`foundation: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = foundationProblem(r.data as FoundationDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as FoundationDesign;
+}
+function foundationEdit(label: string, fn: (fd: FoundationDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      if (!d.foundation) throw new CommandError('no foundation design: start one first');
+      const fd = JSON.parse(JSON.stringify(d.foundation)) as FoundationDesign;
+      fn(fd, d);
+      d.foundation = checkedFoundation(fd) as D['foundation'];
+    },
+  };
+}
+export function startFoundation(): Mutation {
+  return {
+    label: 'Foundation: start',
+    recipe: (d) => {
+      if (d.foundation) throw new CommandError('there is a foundation design already');
+      d.foundation = checkedFoundation(starterFoundation()) as D['foundation'];
+    },
+  };
+}
+/** Remove the foundation design: the container assembly's four anchor points return. */
+export function clearFoundation(): Mutation {
+  return {
+    label: 'Remove the foundation design',
+    recipe: (d) => {
+      if (!d.foundation) throw new CommandError('no foundation design');
+      delete d.foundation;
+    },
+  };
+}
+/** Change top-level fields of the foundation design (a sub-object given replaces the old one; null removes it). */
+export function setFoundation(patch: { [K in keyof FoundationDesign]?: FoundationDesign[K] | null }): Mutation {
+  return foundationEdit('Foundation: change', (fd) => {
+    const r = fd as unknown as Record<string, unknown>;
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'containers') continue;
+      if (v === null || v === undefined) {
+        if (k === 'floor' || k === 'system') throw new CommandError(`foundation: ${k} cannot be removed`);
+        delete r[k];
+      } else r[k] = JSON.parse(JSON.stringify(v));
+    }
+  });
+}
+/** One container's intermediate supports or floor treatment; null clears its changes. */
+export function setFoundationContainer(containerId: string, o: FoundationDesign['containers'][string] | null): Mutation {
+  return foundationEdit('Foundation: container', (fd, d) => {
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    if (!o || !Object.keys(o).length) delete fd.containers[containerId];
+    else fd.containers[containerId] = { ...o };
   });
 }
