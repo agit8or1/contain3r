@@ -7,6 +7,6 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
-    "immer": "^11.2.14"
+    "immer": "^11.2.15"
   }
 }
