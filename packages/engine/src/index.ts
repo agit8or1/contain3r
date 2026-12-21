@@ -10,3 +10,4 @@ export { parse as parseFormula, evaluate as evaluateFormula, variables as formul
 export * from './insulation.js';
 export * from './structure.js';
 export * from './structure-plan.js';
+export * from './weatherproofing.js';

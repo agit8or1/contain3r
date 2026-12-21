@@ -301,6 +301,8 @@ export interface Design {
   insulation?: import('./insulation.js').InsulationDesign;
   /** Structural reinforcement, connections and engineering documents (structure.ts). */
   structure?: import('./structure.js').StructureDesign;
+  /** Waterproofing, sealing and corrosion protection (weatherproofing.ts). */
+  weatherproofing?: import('./weatherproofing.js').WeatherproofingDesign;
   /** The frozen estimate of approved products (pricing update controls). */
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */

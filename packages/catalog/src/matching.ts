@@ -172,6 +172,16 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'trim.crown': ['finishes/trim'],
   'trim.exterior': ['finishes/trim', 'envelope/siding'],
   'waterproofing.membrane': ['waterproofing/membranes'],
+  // weatherproofing design (directive 2026-12-18 §6, §7): fixed keys; the rest by prefix below
+  'sealant.backer-rod': ['waterproofing/sealants'],
+  'tape.butyl': ['waterproofing/sealants', 'waterproofing/membranes'],
+  'gasket.epdm': ['waterproofing/sealants'],
+  'fastener.flashing': ['hardware/fasteners'],
+  'membrane.self-adhered': ['waterproofing/membranes'],
+  'membrane.self-adhered-area': { none: MEASURE },
+  'membrane.liquid': ['waterproofing/membranes'],
+  'membrane.liquid-area': { none: MEASURE },
+  'abrasive.blast-media': ['tools/cutting-consumables'],
   'framing.stud-2x4': ['framing/dimensional'],
   'framing.plate-2x4': ['framing/dimensional'],
   'framing.stud-steel': ['framing/metal-studs'],
@@ -215,6 +225,16 @@ const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string 
   ['fabrication.member-', { none: LABOUR }],
   // weld length by category and place ('weld.container-joining.site')
   ['weld.', { none: 'Weld length: priced per foot of weld in the rate library or by the fabricator’s quote, not a product.' }],
+  // weatherproofing design: joint lengths and areas are measures; sealant is bought by the cartridge
+  ['seal.', { none: MEASURE }],
+  ['sealant.joint-', { none: `${MEASURE} Sealant is bought by the cartridge line.` }],
+  ['sealant.cartridge-', ['waterproofing/sealants']],
+  ['flashing.metal-', ['roofing/flashing']],
+  ['flashing.flexible', ['windows/flashing-install', 'waterproofing/membranes']],
+  ['penetration.boot-', ['roofing/flashing', 'waterproofing/membranes']],
+  ['protection.area-', { none: MEASURE }],
+  ['prep.', { none: 'Surface preparation: labour and equipment, priced per square foot in the rate library or by the coating contractor’s quote.' }],
+  ['coating.', ['finishes/paint']],
 ];
 
 /** Categories to search for an item, or why there are none. Unknown (custom) items: none. */

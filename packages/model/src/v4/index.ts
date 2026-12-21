@@ -17,6 +17,7 @@ export * from './contractors.js';
 export * from './rates.js';
 export * from './insulation.js';
 export * from './structure.js';
+export * from './weatherproofing.js';
 export { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, MARKET_REGION, MARKET_RESEARCHED, allowanceSourceText, defaultAllowances } from '../legacy/allowances.js';
 export type { Allowance, AllowanceTable, MarketAverage, MarketSource } from '../legacy/allowances.js';
 export { escapeHtml } from '../html.js';

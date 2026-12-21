@@ -332,9 +332,9 @@ const containerExterior = A(
       assumptions: ['Faces against another container on the same level are not exposed.'],
     }),
     L('container.skin-roof', 'Exposed container roof (flat projected area)', 'sf', 'skinRoof', 'roofing', '07 50 00', { rounding: 'none', when: 'skinRoof', assumptions: ['Roof area under a container on the level above is not exposed.'] }),
-    L('coating.exterior-primer', 'Exterior primer, walls (coverage area)', 'sf', 'skinWalls*corrugationFactor', 'exterior', '09 96 00'),
-    L('coating.exterior', 'Exterior coating, walls (coverage area: sf × coats)', 'sf', 'skinWalls*corrugationFactor*coats', 'exterior', '09 96 00'),
-    L('coating.roof', 'Roof coating (coverage area)', 'sf', 'skinRoof*roofFactor', 'roofing', '07 56 00', { when: 'skinRoof' }),
+    L('coating.exterior-primer', 'Exterior primer, walls (coverage area)', 'sf', 'skinWalls*corrugationFactor', 'exterior', '09 96 00', { when: 'coatWalls' }),
+    L('coating.exterior', 'Exterior coating, walls (coverage area: sf × coats)', 'sf', 'skinWalls*corrugationFactor*coats', 'exterior', '09 96 00', { when: 'coatWalls' }),
+    L('coating.roof', 'Roof coating (coverage area)', 'sf', 'skinRoof*roofFactor', 'roofing', '07 56 00', { when: 'skinRoof*coatRoof' }),
     L('sealant.roof-seam', 'Roof seam sealing between adjacent containers', 'lf', 'roofSeam', 'roofing', '07 92 00', { when: 'roofSeam', assumptions: ['Half of each shared roof edge is counted on each container.'] }),
     G('roofing.container-drainage', 'Container roof slope and drainage', 'ea', 'Missing design: container roofs are nearly flat; slope, drainage and any covering need a design and code screening.', 'roofing', '07 71 00', {
       when: 'skinRoof',
@@ -443,18 +443,18 @@ const openingCut = A('opening.container-cut', 'opening.cut', 'opening', 'Opening
 const OPENING_TRIM = { flashingLap_in: p(9, 'in', 'Flashing tape lap at each corner'), exteriorTrim: p(1, 'yes = 1', 'Exterior trim around the opening'), waste_trim: waste(0.1, 'trim') };
 
 const windowInstall = A('opening.window.install', 'opening.window', 'opening', 'Window installation', OPENING_TRIM, [
-  L('flashing.tape', 'Flashing tape', 'lf', '2*(w + h) + 4*flashingLap_in/12', 'openings', '07 65 00', { confidence: 'derived', assumptions: ['Sill, both jambs and head, lapped at four corners.'] }),
-  L('sealant.exterior', 'Exterior sealant joint', 'lf', '2*(w + h)', 'openings', '07 92 00'),
-  L('sealant.interior-air-seal', 'Interior air seal (low-expansion foam)', 'lf', '2*(w + h)', 'openings', '07 92 00'),
+  L('flashing.tape', 'Flashing tape', 'lf', '2*(w + h) + 4*flashingLap_in/12', 'openings', '07 65 00', { confidence: 'derived', when: '1 - sealDesign', assumptions: ['Sill, both jambs and head, lapped at four corners.'] }),
+  L('sealant.exterior', 'Exterior sealant joint', 'lf', '2*(w + h)', 'openings', '07 92 00', { when: '1 - sealDesign' }),
+  L('sealant.interior-air-seal', 'Interior air seal (low-expansion foam)', 'lf', '2*(w + h)', 'openings', '07 92 00', { when: '1 - sealDesign' }),
   L('trim.casing', 'Interior casing', 'lf', '2*(w + h)', 'finish carpentry', '06 20 00', { waste: 'waste_trim' }),
   L('trim.exterior', 'Exterior trim', 'lf', '2*(w + h)', 'exterior', '06 20 00', { waste: 'waste_trim', when: 'exteriorTrim*exterior' }),
   G('fastener.window-install', 'Window installation fasteners', 'ea', FASTENER_GAP, 'openings', '08 50 00'),
 ]);
 
 const doorInstall = A('opening.door.install', 'opening.door', 'opening', 'Door installation', OPENING_TRIM, [
-  L('flashing.tape', 'Flashing tape (jambs and head)', 'lf', 'w + 2*h + 2*flashingLap_in/12', 'openings', '07 65 00', { when: 'exterior', confidence: 'derived' }),
-  L('flashing.sill-pan', 'Door sill pan', 'lf', 'w', 'openings', '07 65 00', { when: 'exterior', rounding: 'none' }),
-  L('sealant.exterior', 'Exterior sealant joint', 'lf', 'w + 2*h', 'openings', '07 92 00', { when: 'exterior' }),
+  L('flashing.tape', 'Flashing tape (jambs and head)', 'lf', 'w + 2*h + 2*flashingLap_in/12', 'openings', '07 65 00', { when: 'exterior*(1 - sealDesign)', confidence: 'derived' }),
+  L('flashing.sill-pan', 'Door sill pan', 'lf', 'w', 'openings', '07 65 00', { when: 'exterior*(1 - sealDesign)', rounding: 'none' }),
+  L('sealant.exterior', 'Exterior sealant joint', 'lf', 'w + 2*h', 'openings', '07 92 00', { when: 'exterior*(1 - sealDesign)' }),
   L('trim.casing', 'Door casing', 'lf', 'casingSides*(w + 2*h)', 'finish carpentry', '06 20 00', {
     waste: 'waste_trim',
     assumptions: ['Casing on the inside face of a container door, on both faces of an interior-wall door.'],
@@ -1078,7 +1078,17 @@ export const ASSEMBLIES = {
   bathtub,
 } satisfies Record<string, Assembly>;
 
-export const ASSEMBLY_LIST: Assembly[] = [...Object.values(ASSEMBLIES), ...FLOOR_ASSEMBLIES];
+/* ------------------------------------------------------------------ weatherproofing (milestone 7): compiled from the design */
+
+const NOT_DESIGNED = 'No weatherproofing design: start one in Quantities → Weatherproofing.';
+export const WEATHERPROOFING_DEFAULTS: Assembly[] = [
+  A('seal.not-designed', 'seal.joint', 'seal', 'Joint sealing: not designed', {}, [G('seal.not-designed', 'Joint sealing', 'ea', NOT_DESIGNED, 'sealing', '07 92 00')]),
+  A('seal.penetration.not-designed', 'seal.penetration', 'seal', 'Penetration sealing: not designed', {}, [G('seal.not-designed', 'Penetration sealing', 'ea', NOT_DESIGNED, 'sealing', '07 92 00')]),
+  A('opening.seal.not-designed', 'opening.seal', 'opening', 'Opening flashing and sealing: not designed', {}, [G('seal.not-designed', 'Opening flashing and sealing', 'ea', NOT_DESIGNED, 'sealing', '07 65 00')]),
+  A('protection.not-designed', 'protection.surface', 'protection', 'Corrosion protection: not designed', {}, [G('seal.not-designed', 'Corrosion protection', 'ea', NOT_DESIGNED, 'coatings', '09 96 00')]),
+];
+
+export const ASSEMBLY_LIST: Assembly[] = [...Object.values(ASSEMBLIES), ...FLOOR_ASSEMBLIES, ...WEATHERPROOFING_DEFAULTS];
 export const assemblyById = (id: string): Assembly | undefined => ASSEMBLY_LIST.find((a) => a.id === id);
 
 /** Slots: where an assembly applies, and the built-in default for it. */
@@ -1106,6 +1116,10 @@ export const SLOTS: SlotDef[] = [
   { slot: 'cut.method', label: 'Steel cuts: cutting and fabrication method', subject: 'cut', default: 'cut.not-chosen' },
   { slot: 'member.steel', label: 'Structural members', subject: 'member', default: 'member.steel' },
   { slot: 'connection.method', label: 'Structural connections and welding', subject: 'connection', default: 'connection.custom' },
+  { slot: 'opening.seal', label: 'Exterior opening flashing and sealing (weatherproofing design)', subject: 'opening', default: 'opening.seal.not-designed' },
+  { slot: 'seal.joint', label: 'Joint sealing (weatherproofing design)', subject: 'seal', default: 'seal.not-designed' },
+  { slot: 'seal.penetration', label: 'Penetration sealing (weatherproofing design)', subject: 'seal', default: 'seal.penetration.not-designed' },
+  { slot: 'protection.surface', label: 'Corrosion protection (weatherproofing design)', subject: 'protection', default: 'protection.not-designed' },
   { slot: 'outdoor.deck', label: 'Decks', subject: 'outdoor', default: 'outdoor.deck' },
   { slot: 'outdoor.patio', label: 'Patios', subject: 'outdoor', default: 'outdoor.patio' },
   { slot: 'outdoor.porch', label: 'Covered porches', subject: 'outdoor', default: 'outdoor.porch' },
@@ -1145,7 +1159,9 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     doorWidth: 'total width of doors in the container walls, ft',
     skinWalls: 'exposed exterior wall skin (flat), sf',
     skinRoof: 'exposed roof (flat), sf',
-    roofSeam: 'half the roof edges shared with neighbours, ft',
+    roofSeam: 'half the roof edges shared with neighbours, ft (0 with a weatherproofing design: its joint sealing measures each seam once)',
+    coatWalls: '1 unless the weatherproofing design protects the exterior walls',
+    coatRoof: '1 unless the weatherproofing design protects the roofs',
     onGround: '1 on the lowest level, else 0',
     extOut: 'exterior walls not facing a courtyard, outside face (external size) less openings, sf',
     extIn: 'exterior walls not facing a courtyard, inside face (interior size) less openings, sf',
@@ -1187,6 +1203,7 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     leafArea: 'door leaf area, both faces, sf (barn: the leaf past the jambs and the head)',
     painted: '1 when the door is painted on site',
     stained: '1 when the door is stained on site',
+    sealDesign: '1 when the weatherproofing design flashes and seals this exterior opening',
   },
   cut: {
     area: 'steel removed by this cut, every wall it goes through, net of earlier overlapping cuts, sf',
@@ -1216,6 +1233,15 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
   outdoor: { A: 'plan area, sf', long: 'longer side, ft', short: 'shorter side, ft' },
   room: { A: 'net floor area, sf', P: 'perimeter, ft', doorWidth: 'total width of doors in the room’s walls, ft', tileFloor: '1 when a bathroom floor is tiled (no other floor chosen), else 0' },
   furniture: { long: 'longer side of the footprint, ft', short: 'shorter side, ft', A: 'footprint area, sf' },
+  seal: {
+    len: 'joint length, ft: each joint once (corners: the corner height)',
+    runs: 'separate runs (seams, corners)',
+    count: 'penetrations in the group',
+  },
+  protection: {
+    flat: 'flat (projected) area of the surface, sf',
+    edgeLen: 'cut length of openings and wall removals (net of overlaps), ft',
+  },
 };
 
 /** Line and parameter builders, for assemblies compiled elsewhere (the insulation design). */

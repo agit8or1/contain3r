@@ -21,6 +21,23 @@ import {
   type SteelSection,
   type StructuralMember,
   type StructureDesign,
+  PROTECTION_TEMPLATES,
+  WEATHERPROOFING_LIMITS,
+  starterWeatherproofing,
+  weatherproofingDesignSchema,
+  weatherproofingProblem,
+  type CorrugationProfile,
+  type Exposure,
+  type JointKind,
+  type JointSeal,
+  type Penetration,
+  type PenetrationKind,
+  type ProtectedSurface,
+  type ProtectionSystem,
+  type ProtectionTemplate,
+  type Sealant,
+  type SealantProduct,
+  type WeatherproofingDesign,
   INSULATION_LIMITS,
   insulationDesignSchema,
   insulationProblem,
@@ -1569,6 +1586,131 @@ export function setStructureOptions(o: { largeOpeningFt?: number | null; compare
       if (v === undefined) continue;
       if (v === null) delete st[k];
       else st[k] = v;
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ weatherproofing (milestone 7) */
+
+function checkedWeatherproofing(wp: WeatherproofingDesign): WeatherproofingDesign {
+  const r = weatherproofingDesignSchema.safeParse(wp);
+  if (!r.success) throw new CommandError(`weatherproofing: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = weatherproofingProblem(r.data as WeatherproofingDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as WeatherproofingDesign;
+}
+
+/** one undo step over a copy of the weatherproofing design; the result is checked before it is kept */
+function weatherproofingEdit(label: string, fn: (wp: WeatherproofingDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      if (!d.weatherproofing) throw new CommandError('no weatherproofing design: start one first');
+      const wp = JSON.parse(JSON.stringify(d.weatherproofing)) as WeatherproofingDesign;
+      fn(wp, d);
+      d.weatherproofing = checkedWeatherproofing(wp) as D['weatherproofing'];
+    },
+  };
+}
+
+/** Start the weatherproofing design from the starting choices (a design already there is kept). */
+export function startWeatherproofing(): Mutation {
+  return {
+    label: 'Weatherproofing: start',
+    recipe: (d) => {
+      if (d.weatherproofing) throw new CommandError('there is a weatherproofing design already');
+      d.weatherproofing = checkedWeatherproofing(starterWeatherproofing()) as D['weatherproofing'];
+    },
+  };
+}
+
+/** Remove the weatherproofing design: the takeoff goes back to the assemblies’ own sealing and coating lines. */
+export function clearWeatherproofing(): Mutation {
+  return {
+    label: 'Remove the weatherproofing design',
+    recipe: (d) => {
+      if (!d.weatherproofing) throw new CommandError('no weatherproofing design');
+      delete d.weatherproofing;
+    },
+  };
+}
+
+/** How one kind of joint is sealed (whole specification). */
+export function setJointSeal(kind: JointKind, seal: JointSeal): Mutation {
+  return weatherproofingEdit('Weatherproofing: joint sealing', (wp) => {
+    wp.joints[kind] = JSON.parse(JSON.stringify(seal)) as JointSeal;
+  });
+}
+
+/** A sealant's cartridge volume from its data sheet; null removes it. */
+export function setSealantProduct(sealant: Sealant, product: SealantProduct | null): Mutation {
+  return weatherproofingEdit('Weatherproofing: sealant product', (wp) => {
+    const m = { ...(wp.sealants ?? {}) };
+    if (product && (product.cartridgeFlOz !== undefined || product.source)) m[sealant] = { ...product };
+    else delete m[sealant];
+    if (Object.keys(m).length) wp.sealants = m;
+    else delete wp.sealants;
+  });
+}
+
+/** Add or replace a penetration group. */
+export function setPenetration(p: Penetration): Mutation {
+  return weatherproofingEdit('Weatherproofing: penetration', (wp, d) => {
+    if (!wp.penetrations[p.id] && Object.keys(wp.penetrations).length >= WEATHERPROOFING_LIMITS.penetrations) throw new CommandError(`at most ${WEATHERPROOFING_LIMITS.penetrations} penetrations`);
+    if (p.containerId && d.entities[p.containerId]?.kind !== 'container') throw new CommandError('no such container');
+    wp.penetrations[p.id] = JSON.parse(JSON.stringify(p)) as Penetration;
+  });
+}
+/** A new penetration group (boot on, no sealant yet); returns the mutation and its id. */
+export function addPenetration(kind: PenetrationKind, more: Partial<Omit<Penetration, 'id' | 'kind'>> = {}): { mutation: Mutation; id: string } {
+  const id = newId();
+  return { id, mutation: setPenetration({ id, kind, count: 1, boot: true, ...more }) };
+}
+export function removePenetration(id: string): Mutation {
+  return weatherproofingEdit('Weatherproofing: remove penetration', (wp) => {
+    if (!wp.penetrations[id]) throw new CommandError('no such penetration');
+    delete wp.penetrations[id];
+  });
+}
+
+/** The protection system of a surface; null removes it (the container assembly's own coating lines return). */
+export function setProtection(surface: ProtectedSurface, system: ProtectionSystem | null): Mutation {
+  return weatherproofingEdit(system ? 'Corrosion protection: system' : 'Corrosion protection: remove system', (wp) => {
+    if (system) wp.protection[surface] = JSON.parse(JSON.stringify(system)) as ProtectionSystem;
+    else delete wp.protection[surface];
+  });
+}
+/** Start a surface's system from a template (products and coats only: coverage stays to be entered). */
+export function applyProtectionTemplate(surface: ProtectedSurface, template: ProtectionTemplate): Mutation {
+  return setProtection(surface, PROTECTION_TEMPLATES[template].system());
+}
+
+/** Exposure, weeps, drainage provisions and corrugation profiles; null removes a value. */
+export function setWeatherproofingOptions(o: {
+  exposure?: Exposure | null;
+  preserveWeeps?: boolean;
+  roofDrainage?: boolean;
+  courtyardDrainage?: boolean;
+  wallProfile?: CorrugationProfile | null;
+  roofProfile?: CorrugationProfile | null;
+}): Mutation {
+  return weatherproofingEdit('Weatherproofing: options', (wp) => {
+    if (o.exposure !== undefined) {
+      if (o.exposure === null) delete wp.exposure;
+      else wp.exposure = o.exposure;
+    }
+    if (o.preserveWeeps !== undefined) wp.preserveWeeps = o.preserveWeeps;
+    if (o.roofDrainage !== undefined || o.courtyardDrainage !== undefined) {
+      const dr = { ...(wp.drainage ?? {}) };
+      if (o.roofDrainage !== undefined) dr.roof = o.roofDrainage;
+      if (o.courtyardDrainage !== undefined) dr.courtyards = o.courtyardDrainage;
+      wp.drainage = dr;
+    }
+    for (const k of ['wallProfile', 'roofProfile'] as const) {
+      const v = o[k];
+      if (v === undefined) continue;
+      if (v === null) delete wp[k];
+      else wp[k] = { ...v };
     }
   });
 }

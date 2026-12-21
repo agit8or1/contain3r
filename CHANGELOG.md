@@ -21,6 +21,31 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Quick paint colours** under every paintable finish in the inspector (plain colour names, not a
   manufacturer's colours); any other colour can still be picked.
 
+### Added (2026-12-21, construction estimating milestone 7: waterproofing, sealing and corrosion protection)
+- **Weatherproofing** (*Quantities → Weatherproofing*): choose how each kind of joint is sealed:
+  the vertical and horizontal joints between containers, roof seams, stacked seams, roof and floor
+  intersections, exterior corners, windows, doors and movement joints. Sealants (polyurethane,
+  hybrid, silicone), backer rod, butyl tape, EPDM gaskets, metal or flexible flashing, self-adhered
+  or liquid membranes, sill pans and interior air seals.
+- **Each joint is measured once**: a seam between two containers is no longer counted on both.
+  The six-container courtyard has 12 vertical seams, 112 ft of roof seams and 352 ft of floor
+  intersection.
+- **Quantities**: sealant cartridges from the joint size you specify and the cartridge volume on
+  the data sheet, backer rod, flashing pieces with laps and fasteners, membrane area and rolls,
+  window flashing as separate sill, jamb and head pieces. Anything not entered shows as a missing
+  specification, never as zero.
+- **Penetrations**: plumbing, electrical, HVAC and roof penetrations with boots and sealant.
+- **Drainage**: window sills stay unsealed so water can drain; warnings for container roofs and
+  courtyards with no drainage recorded.
+- **Corrosion protection** for exterior walls, roofs, the underbody and cut edges: cleaning, rust
+  removal, blasting, rust treatment and coats of primer and topcoat, as a complete recoat or a
+  localized repair. Gallons come from the coverage on the data sheet, or from its volume solids and
+  film thickness; the corrugated area from the profile on the container maker's drawing. Standard,
+  high-humidity and coastal exposure.
+- **Warnings**: unsealed joints, missing flashing or sill pans, water on flat roofs, courtyard
+  drainage, incompatible materials (silicone painted over, copper on steel, alkyd over zinc),
+  unprotected penetrations, bare cut edges.
+
 ### Added (2026-12-19, construction estimating milestone 6: structural reinforcement and welding)
 - **Structure** (*Quantities → Structure: reinforcement and welding*): for each wall removal, each
   opening in a container wall and the project as a whole, enter the reinforcement of the licensed

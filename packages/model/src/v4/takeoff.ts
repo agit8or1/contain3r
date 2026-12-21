@@ -11,7 +11,7 @@ export const TAKEOFF_UNITS = ['ea', 'lf', 'sf', 'bf', 'cy', 'cf', 'gal', 'lb', '
 export type TakeoffUnit = (typeof TAKEOFF_UNITS)[number];
 export const CONFIDENCES = ['measured', 'derived', 'preliminary-engineering', 'engineer-specified', 'allowance'] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
-export const SUBJECT_KINDS = ['container', 'wall', 'opening', 'join', 'outdoor', 'room', 'furniture', 'cut', 'member', 'connection'] as const;
+export const SUBJECT_KINDS = ['container', 'wall', 'opening', 'join', 'outdoor', 'room', 'furniture', 'cut', 'member', 'connection', 'seal', 'protection'] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
 export interface ParamDef {

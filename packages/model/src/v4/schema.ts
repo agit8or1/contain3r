@@ -17,6 +17,7 @@ import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
 import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './rates.js';
 import { insulationDesignSchema, insulationProblem, type InsulationDesign } from './insulation.js';
 import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
+import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -540,6 +541,16 @@ export function validateDesign(input: unknown): ValidateResult {
     else structure = p.data as StructureDesign;
   }
 
+  // weatherproofing: dropped as a whole when invalid
+  let weatherproofing: WeatherproofingDesign | undefined;
+  if (root.weatherproofing !== undefined) {
+    const p = weatherproofingDesignSchema.safeParse(root.weatherproofing);
+    const problem = p.success ? weatherproofingProblem(p.data as WeatherproofingDesign) : null;
+    if (!p.success) warn('weatherproofing', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('weatherproofing', `removed: ${problem}`);
+    else weatherproofing = p.data as WeatherproofingDesign;
+  }
+
   // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
   let frozenEstimate: Design['frozenEstimate'];
   if (root.frozenEstimate !== undefined) {
@@ -578,6 +589,7 @@ export function validateDesign(input: unknown): ValidateResult {
   if (rates && Object.keys(rates).length) design.rates = rates;
   if (insulation) design.insulation = insulation;
   if (structure) design.structure = structure;
+  if (weatherproofing) design.weatherproofing = weatherproofing;
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;

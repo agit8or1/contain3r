@@ -1,6 +1,6 @@
 {
   "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
-  "updated": "2026-12-19",
+  "updated": "2026-12-21",
   "areas": [
     {
       "id": "core",
@@ -2230,10 +2230,11 @@
           "status": "partial",
           "evidence": [
             "packages/engine/test/wall-removals.test.ts",
+            "packages/engine/test/weatherproofing.test.ts",
             "packages/render3d/test/partial-join.test.ts",
             "tests/e2e/construction.spec.ts"
           ],
-          "note": "Multiple openings per wall, retained sections, conflict and overlap flags done; the independent frame is compared and its members entered in milestone 6; utility penetrations (milestone 7) are open. Selecting a wall in 3D is open."
+          "note": "Multiple openings per wall, retained sections, conflict and overlap flags done; the independent frame is compared and its members entered in milestone 6; utility penetrations are entered as groups in the weatherproofing design (milestone 7: boots, sealant, warnings). Selecting a wall in 3D is open."
         },
         {
           "id": "con-4",
@@ -2258,12 +2259,13 @@
           "id": "con-6",
           "text": "§19 calculation tests: passage 192 sf / 80 lf, window 16 sf / 16 lf, foam 2,750 bf / 6 kits, board 35 sheets and bundles",
           "source": "Construction estimating directive 2026-12-18 §19",
-          "status": "partial",
+          "status": "met",
           "evidence": [
             "packages/engine/test/directive-19.test.ts",
-            "packages/engine/test/wall-modification.test.ts"
+            "packages/engine/test/wall-modification.test.ts",
+            "packages/engine/test/weatherproofing.test.ts"
           ],
-          "note": "Window flashing is one tape line; individual sill, jamb and head components are open."
+          "note": "Window flashing as individual sill, jamb and head components with the weatherproofing design (MATERIAL-ESTIMATING.md §23); 16 lf nominal perimeter, 16 sf removed."
         },
         {
           "id": "con-7",
@@ -2318,13 +2320,25 @@
           "id": "con-11",
           "text": "Waterproofing and sealing assemblies with joint and penetration quantities and warnings",
           "source": "Construction estimating directive 2026-12-18 §6",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/geometry/test/joints.test.ts",
+            "packages/engine/test/weatherproofing.test.ts",
+            "packages/editor-core/test/weatherproofing.test.ts",
+            "tests/e2e/weatherproofing.spec.ts"
+          ],
+          "note": "Joints measured once each (vertical, roof seam, stacked, roof and floor intersections, corners), openings, movement joints and penetration groups; sealant, cartridges from joint size and cartridge volume, backer rod, tape, gaskets, metal and flexible flashing with laps and fasteners, membranes in sf and rolls, sill pans, boots; weeps preserved; warnings for unsealed joints, missing flashing, drainage, courtyards, incompatible materials, unprotected penetrations. MATERIAL-ESTIMATING.md §23."
         },
         {
           "id": "con-12",
           "text": "Corrosion protection: preparation, coatings, coverage, localized or full",
           "source": "Construction estimating directive 2026-12-18 §7",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/weatherproofing.test.ts",
+            "tests/e2e/weatherproofing.spec.ts"
+          ],
+          "note": "Per surface (walls, roofs, underbody, cut edges): cleaning, mechanical, blasting with media, rust treatment; coats with the maker’s coverage or theoretical coverage from volume solids and film; corrugated area from the entered profile; full or localized; standard, high-humidity and coastal exposure warnings. Weld-area coating repair stays with the connections (milestone 6). MATERIAL-ESTIMATING.md §23."
         },
         {
           "id": "con-13",

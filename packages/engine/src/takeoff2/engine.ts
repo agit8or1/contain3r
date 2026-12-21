@@ -38,6 +38,8 @@ import {
   type Design,
   type FurnitureEntity,
   type JoinEntity,
+  type JointKind,
+  type ProtectedSurface,
   type OpeningEntity,
   type OutdoorEntity,
   type ProductSelection,
@@ -48,6 +50,7 @@ import {
 import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces, envelope, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, type JoinCut, type Rect, type Room, type SteelCut, type WallRun } from '@contain3r/geometry';
 import { insulationAssemblyFor } from '../insulation.js';
 import { connectionFacts, cutGeometry, memberFacts } from '../structure.js';
+import { WEATHERPROOFING_BASIS, jointAssembly, penetrationAssembly, protectionAssembly, sealLabel, weatherproofingSurvey } from '../weatherproofing.js';
 import { ASSEMBLY_LIST, CONNECTION_ASSEMBLY, SLOTS, floorAssemblyFor, SUBJECT_FACTS, slotDef, type Assembly, type AssemblyLine, type Confidence, type Engineering, type ParamDef } from './assemblies.js';
 import { compile, evaluate, parse, variables } from './expr.js';
 
@@ -336,6 +339,12 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     insulated.set(a.id, a);
     return a.id;
   };
+  /* weatherproofing design (milestone 7): compiled assemblies for joints, openings, penetrations, surfaces */
+  const wp = doc.weatherproofing;
+  const compiledWp = (a: Assembly): string => {
+    insulated.set(a.id, a);
+    return a.id;
+  };
   const pick = resolver(doc.takeoff, insulated);
   /** resolve slots for an item; deps get the resolved assemblies and their overrides */
   const use = (entityId: string, slots: string[], defaults?: Readonly<Record<string, string | null>>) => {
@@ -453,7 +462,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       id: c.id,
       label: name(c),
       levelId: c.levelId,
-      deps: [c, up, onGround, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, '|', ...below, '|', ...deps, taken?.mm2, taken?.rooms.join('+'), yardKey, ins?.unconditioned?.join(',')],
+      deps: [c, up, onGround, ...myOpenings, '|', ...myJoins, '|', ...partners, '|', ...neighbours, '|', ...above, '|', ...below, '|', ...deps, taken?.mm2, taken?.rooms.join('+'), yardKey, ins?.unconditioned?.join(','), !!wp, !!wp?.protection['exterior-walls'], !!wp?.protection.roof],
       slots: rs,
       facts: () => {
         const i = interiorSize(c);
@@ -532,7 +541,11 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
               `${name(c)} external size (ISO 668): (perimeter − ${ft(shared).toFixed(2)} ft shared with neighbours) × height − exterior openings${outerOpenings.length < myOpenings.length ? ` (${myOpenings.length - outerOpenings.length} in a shared wall left out)` : ''}`,
             ),
             skinRoof: fv(sf(skinRoof), 'sf', `${name(c)} external footprint − ${sf(covered).toFixed(1)} sf under containers above`),
-            roofSeam: fv(skinRoof > 0 ? ft(shared) / 2 : 0, 'ft', 'half of the edges shared with neighbouring containers (when the roof is exposed)'),
+            roofSeam: wp
+              ? fv(0, 'ft', 'measured once per seam by the weatherproofing design (joint sealing)')
+              : fv(skinRoof > 0 ? ft(shared) / 2 : 0, 'ft', 'half of the edges shared with neighbouring containers (when the roof is exposed)'),
+            coatWalls: fv(wp?.protection['exterior-walls'] ? 0 : 1, 'yes = 1', wp?.protection['exterior-walls'] ? 'protected by the weatherproofing design' : 'no protection system in a weatherproofing design'),
+            coatRoof: fv(wp?.protection.roof ? 0 : 1, 'yes = 1', wp?.protection.roof ? 'protected by the weatherproofing design' : 'no protection system in a weatherproofing design'),
             onGround: fv(onGround, 'yes = 1', onGround ? 'on the lowest level' : 'on an upper level'),
           },
           sources: [{ entityId: c.id }, ...myOpenings.map((o) => ({ entityId: o.id, facet: 'opening' })), ...myJoins.map((j) => ({ entityId: j.id, facet: 'wall removal' }))],
@@ -623,14 +636,16 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     if (hostKind === 'container') slots.push('opening.cut');
     if (hostKind !== 'none') slots.push(def.kind === 'door' ? 'opening.door' : 'opening.window');
     if (hostKind !== 'none' && def.kind === 'door') slots.push('opening.hardware', 'opening.door-finish');
-    const { rs, deps } = use(o.id, slots);
+    const sealed = !!wp && outside;
+    if (sealed) slots.push('opening.seal');
+    const { rs, deps } = use(o.id, slots, sealed ? { 'opening.seal': compiledWp(jointAssembly(wp, def.kind === 'door' ? 'door' : 'window')) } : undefined);
     out.push({
       key: `opening:${o.id}`,
       kind: 'opening',
       id: o.id,
       label: def.label,
       levelId: o.levelId,
-      deps: [o, hostKind, hostE, nb, sel, nc?.areaMm2, nc?.cutLenMm, ...deps],
+      deps: [o, hostKind, hostE, nb, sel, nc?.areaMm2, nc?.cutLenMm, sealed, ...deps],
       slots: rs,
       facts: () => {
         const ro = sel?.product.roughOpening;
@@ -666,6 +681,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             leafArea: fv(sf(leafMm2), 'sf', door ? (op === 'barn' ? `2 faces × (width + 2 × 2 in overlap) × (height + 2 in)` : '2 faces × width × height') : 'window'),
             painted: fv(door?.finish === 'painted' ? 1 : 0, 'yes = 1', fin),
             stained: fv(door?.finish === 'stained' ? 1 : 0, 'yes = 1', fin),
+            sealDesign: fv(sealed ? 1 : 0, 'yes = 1', sealed ? 'flashed and sealed by the weatherproofing design' : outside ? 'no weatherproofing design' : 'not an exterior opening'),
           },
           sources: [{ entityId: o.id }, ...(o.hostId ? [{ entityId: o.hostId, facet: 'host' }] : [])],
           names: (() => {
@@ -842,6 +858,97 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     }
   }
 
+  /* ---------------------------------------------------------------- weatherproofing: joints, penetrations, protected surfaces (directive §6, §7) */
+  if (wp) {
+    const sv = weatherproofingSurvey(doc);
+    const levelName = new Map(doc.levels.map((l) => [l.id, l.name]));
+    for (const [k, t] of sv.joints.byKindLevel) {
+      const [kind, levelId] = k.split('|') as [JointKind, string];
+      const id = `${kind}:${levelId}`;
+      const { rs, deps } = use(id, ['seal.joint'], { 'seal.joint': compiledWp(jointAssembly(wp, kind)) });
+      out.push({
+        key: `seal:${id}`,
+        kind: 'seal',
+        id,
+        label: sealLabel(kind, levelName.get(levelId)),
+        levelId,
+        deps: [t.lengthMm, t.runs, t.containerIds.join(','), ...deps],
+        slots: rs,
+        facts: (): Facts => ({
+          values: {
+            len: fv(r9(ft(t.lengthMm)), 'ft', `${t.runs} run(s) on ${levelName.get(levelId) ?? levelId}, each joint once (packages/geometry/src/joints.ts)`),
+            runs: fv(t.runs, 'ea', kind === 'exterior-corner' ? 'corners' : 'separate seams'),
+            count: fv(0, 'ea', 'not a penetration'),
+          },
+          sources: t.containerIds.map((c) => ({ entityId: c, facet: 'joint' })),
+          names: {},
+          assumptions: [],
+        }),
+      });
+    }
+    if (wp.joints.movement?.enabled) {
+      const { rs, deps } = use('movement', ['seal.joint'], { 'seal.joint': compiledWp(jointAssembly(wp, 'movement')) });
+      out.push({
+        key: 'seal:movement',
+        kind: 'seal',
+        id: 'movement',
+        label: sealLabel('movement'),
+        levelId: null,
+        deps,
+        slots: rs,
+        facts: (): Facts => ({ values: { len: fv(0, 'ft', 'entered as the movement joint length'), runs: fv(1, 'ea', 'one'), count: fv(0, 'ea', 'not a penetration') }, sources: [], names: {}, assumptions: [] }),
+      });
+    }
+    for (const p of Object.values(wp.penetrations)) {
+      const { rs, deps } = use(p.id, ['seal.penetration'], { 'seal.penetration': compiledWp(penetrationAssembly(wp, p)) });
+      const host = p.containerId ? doc.entities[p.containerId] : undefined;
+      out.push({
+        key: `seal:pen:${p.id}`,
+        kind: 'seal',
+        id: p.id,
+        label: `${p.kind} penetrations${p.label ? ` (${p.label})` : ''}`,
+        levelId: host?.levelId ?? null,
+        deps: [p, ...deps],
+        slots: rs,
+        facts: (): Facts => ({
+          values: { count: fv(p.count, 'ea', 'entered in the weatherproofing design'), len: fv(0, 'ft', 'not a joint'), runs: fv(p.count, 'ea', 'one per penetration') },
+          sources: host ? [{ entityId: host.id, facet: 'penetrated container' }] : [],
+          names: {},
+          assumptions: [],
+        }),
+      });
+    }
+    let edgeMm = 0;
+    for (const n of net.values()) edgeMm += n.cutLenMm;
+    for (const surface of Object.keys(wp.protection) as ProtectedSurface[]) {
+      const { rs, deps } = use(surface, ['protection.surface'], { 'protection.surface': compiledWp(protectionAssembly(wp, surface)) });
+      const flatMm2 = surface === 'exterior-walls' ? sv.wallsMm2 : surface === 'roof' ? sv.roofMm2 : surface === 'underbody' ? sv.underbodyMm2 : 0;
+      const what =
+        surface === 'exterior-walls'
+          ? 'exterior wall runs (outside and courtyards) × container height, less exterior openings'
+          : surface === 'roof'
+            ? 'container roofs not under a container above'
+            : surface === 'underbody'
+              ? 'container undersides not resting on a container below'
+              : 'no flat area (cut edges)';
+      out.push({
+        key: `protection:${surface}`,
+        kind: 'protection',
+        id: surface,
+        label: `${surface.replace('-', ' ')} protection`,
+        levelId: null,
+        deps: [flatMm2, edgeMm, ...deps],
+        slots: rs,
+        facts: (): Facts => ({
+          values: { flat: fv(r9(sf(flatMm2)), 'sf', what), edgeLen: fv(r9(ft(edgeMm)), 'ft', `${net.size} cut(s) in container walls, edges net of overlaps`) },
+          sources: [],
+          names: {},
+          assumptions: [],
+        }),
+      });
+    }
+  }
+
   /* ---------------------------------------------------------------- outdoor items and floor areas */
   for (const e of outdoor) {
     const slot = OUTDOOR_SLOT[e.type];
@@ -970,7 +1077,7 @@ function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subjec
     const wp = line.waste ? params[line.waste] : undefined;
     if (!okW && wp && !missing.includes(wp.label)) missing.push(wp.label);
     if (entered.length) gap = `Missing specification: ${entered.join('; ')} (Quantities → Structure).${missing.length ? ` Also: ${missing.join('; ')} (Takeoff settings → ${a.label}).` : ''}`;
-    else if (!okF || !okW || missing.length) gap = `Missing specification: ${missing.join('; ') || 'a parameter'} (Takeoff settings → ${a.label}).`;
+    else if (!okF || !okW || missing.length) gap = `Missing specification: ${missing.join('; ') || 'a parameter'} (${a.custom?.basedOn === WEATHERPROOFING_BASIS ? 'Quantities → Weatherproofing' : `Takeoff settings → ${a.label}`}).`;
     else {
       const ast = compile(line.formula);
       required = evaluate(ast, vars);

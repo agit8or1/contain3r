@@ -136,9 +136,17 @@ Keep this current at each milestone. Read it first in a new session.
    list, welds only from details or allowances, flags, hot-work checklist, scheme comparison,
    project file storage (`/api/projects/:id/files`). Left: members drawn in 2D/3D (10).
    Server dialogs now load on demand (`server-panels.<hash>.js`, `apps/web/src/serverPanelsLoader.tsx`).
-   Next open milestone: 7 (waterproofing, sealing and corrosion protection).
+   Milestone 7 (waterproofing, sealing and corrosion protection, MATERIAL-ESTIMATING.md §23) done:
+   `Design.weatherproofing`, joints measured once (`packages/geometry/src/joints.ts`), compiled
+   assemblies (`packages/engine/src/weatherproofing.ts`: slots `seal.joint`, `opening.seal`,
+   `seal.penetration`, `protection.surface`), penetrations, drainage and weep warnings, protection
+   per surface with coverage from the data sheet or volume solids and film. Left: joints drawn as
+   a construction layer (10), roof drainage design (8).
+   Next open milestone: 8 (roofing and drainage, foundations and floor connections).
    Bundle: report writers are now a separate on-demand script (`reports.<hash>.js`,
-   `apps/web/src/reportsLoader.ts`); editor at 1,976 KiB of 2,048 after milestone 6.
+   `apps/web/src/reportsLoader.ts`); editor at 2,028 KiB of 2,048 after milestone 7: the next
+   panel needs code splitting (the Quantities panels could load on demand like the server dialogs)
+   or the owner's OK to raise the budget.
    Note: the old default interior assembly insulates shared conditioned walls on both sides (the
    double count the directive forbids); the insulation design fixes it when used. Works ahead of
    item 1.

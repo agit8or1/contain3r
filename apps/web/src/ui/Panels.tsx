@@ -11,6 +11,7 @@ import { ContractorsSection } from './Contractors';
 import { RatesSection } from './Rates';
 import { InsulationSection } from './Insulation';
 import { StructureSection } from './Structure';
+import { WeatherproofingSection } from './Weatherproofing';
 import { AiPriceCheckSection } from './AiPriceCheck';
 import { ReportsSection } from './Reports';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
@@ -241,6 +242,7 @@ export function QuantitiesPanel() {
       </div>
       <InsulationSection />
       <StructureSection />
+      <WeatherproofingSection />
       <MaterialTakeoffSection />
       <MaterialMatchingSection />
       <AiPriceCheckSection />

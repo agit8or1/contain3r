@@ -948,3 +948,96 @@ allowance, no weld from cut length, no-splice cut list, flags, approval and inva
 engineer-specified records, schemes), `packages/editor-core/test/structure.test.ts` (commands, undo,
 file round trip, invalid entries), `apps/api/test/files.test.ts` (upload, de-duplication, types,
 size, access, download headers), `tests/e2e/structure.spec.ts`.
+
+## 23. Waterproofing, sealing and corrosion protection (2026-12-21)
+
+Construction estimating directive §6 and §7 (milestone 7). `Design.weatherproofing`
+(`packages/model/src/v4/weatherproofing.ts`) holds a sealing SPECIFICATION per joint kind, the
+utility PENETRATIONS, drainage provisions, the exposure and a PROTECTION SYSTEM per surface.
+*Quantities → Weatherproofing* edits it (one undo step each). Without it nothing changes in the
+takeoff. The engine compiles it into assemblies (`packages/engine/src/weatherproofing.ts`): slots
+`seal.joint`, `opening.seal`, `seal.penetration` and `protection.surface`; their parameters can be
+overridden in Takeoff settings like any other.
+
+**Nothing is invented.** Joint width and depth come from the specification or drawings; cartridge
+volume, roll width and length, liquid-membrane coverage and coating coverage from the product data;
+the corrugation profile from the container maker's drawing; piece length, laps and fastener spacing
+from the product or the drawings. A value not entered is a missing specification: the lines that
+need it are gaps that point to *Quantities → Weatherproofing*, never zero. The starting choices
+(polyurethane at container joints, a self-adhered strip on roof seams, metal flashing at roof
+intersections, flexible flashing and hybrid sealant at openings) are a starting point to review.
+The only built-in figure is the flashing extension past each opening corner, 9 in, labelled
+"contain3r default — verify" as before.
+
+**Joints measured once** (`packages/geometry/src/joints.ts`, `containerJoints`). Each physical
+joint is one record, never one per container:
+
+| Kind | What is measured |
+|---|---|
+| Vertical container joints | Each end of a shared face between two side-by-side containers that is open to the outside or a courtyard on at least one side; length = the lower container height |
+| Roof seams (horizontal) | The shared face along the roofs, less the parts under a container on the level above |
+| Stacked seams (horizontal) | An upper container's exterior wall flush with the wall of a container below |
+| Roof intersections | An upper container's exterior wall standing on a roof below (not flush) |
+| Floor intersections | The lowest level's exterior walls (outside and courtyard) at their base |
+| Exterior corners | Outline corners per level, outside and inside, × height (for cladding trim; a bare corner post needs no seal, so this kind starts switched off) |
+| Windows, exterior doors | Each opening in a container wall facing outdoors |
+| Movement joints | Length entered from the drawings |
+
+The six-container courtyard: 12 vertical seams of 2,896 mm, roof seams 34,136 mm (the envelope's
+shared length), floor intersection 107,288 mm, 4 outside and 4 inside corners
+(`packages/geometry/test/joints.test.ts`). With a weatherproofing design the container exterior
+assembly's own roof-seam line (half of each shared edge per container) is set to 0, and the opening
+installation assemblies' flashing tape, sill pan, sealant and air-seal lines step aside
+(`sealDesign` = 1) for the opening's `opening.seal` assembly.
+
+**Lines per joint kind** (length L ft, runs R; openings use w and h):
+
+- `seal.{kind}` lf: the joint length (openings: the nominal perimeter 2 (w + h)).
+- Sealant: `sealant.joint-{type}` lf = L × beads (a measure); `sealant.cartridge-{type}` ea =
+  L × beads × 12 × width × depth ÷ (cartridge fl oz × 1.8047 in³) + waste (1 fl oz = 231/128 in³);
+  `sealant.backer-rod` lf = L × beads (rod diameter per the sealant maker). Windows seal the head
+  and jambs only, w + 2h, leaving the sill open to drain while *Keep weep and drainage paths open*
+  is on (2 (w + h) otherwise, with a warning); doors w + 2h over the sill pan.
+- `tape.butyl`, `gasket.epdm` lf = L.
+- Metal flashing on joints: `flashing.metal-{metal}` ea = L ÷ (piece − lap); `fastener.flashing`
+  ea = L × 12 ÷ spacing + R. Flexible flashing on joints: `flashing.flexible` lf = L + 2 R × lap.
+- Openings, shingle-lapped (sill, jambs, head; the sequence ASTM E2112 describes):
+  `flashing.{kind}.sill` = w + 2e (windows), `.jamb` = 2 (h + e), `.head` = w + 2e, e = the
+  extension past each corner. The §19 4 × 4 ft window with e = 0: 4 + 8 + 4 = 16 lf.
+  `flashing.sill-pan` lf = w; `sealant.interior-air-seal` lf = 2 (w + h).
+- Membranes: `membrane.{kind}-area` sf = L × strip width; self-adhered rolls
+  `membrane.self-adhered` ea = (L + R × lap) × ceil(strip ÷ roll width) ÷ max(1, floor(roll width
+  ÷ strip)) ÷ roll length; liquid `membrane.liquid` gal = area × coats ÷ coverage.
+- Penetration groups: `seal.penetration-{kind}` ea = count, `penetration.boot-{kind}` ea = count,
+  sealant along the circumference count × π × d.
+
+**Corrosion protection** per surface. Flat areas: exterior walls = the exposed wall runs (outside
+and courtyards) × container height less exterior openings; roofs = footprints not under a
+container above; underbody = footprints not resting on a container below; cut edges = the net cut
+length of openings and wall removals (§19). Area = flat × surface factor × share treated (cut
+edges: length × 2 × band each side). The wall and roof factors come from the corrugation profile
+entered (trapezoid: (outer flat + inner flat + 2 √(run² + depth²)) ÷ pitch, run = (pitch − flats) ÷
+2); the underbody factor is entered; none is assumed. Share: 1 for a complete recoat, the entered
+percentage for localized repair. Lines: `protection.area-{surface}` sf, `prep.cleaning`,
+`prep.mechanical-rust-removal`, `prep.abrasive-blast`, `prep.rust-treatment` sf,
+`abrasive.blast-media` lb = area × lb/sf entered, and per product `coating.{product}` gal = area ×
+coats ÷ coverage + waste (15 % default, labelled as such). Coverage per coat is the maker's figure,
+or theoretical from the data sheet: 1,604.17 sf/gal × volume solids ÷ dry film thickness in mils
+(231 in³ spread 0.001 in thick). Templates (localized repair, complete recoat, coastal) choose
+products and coats only. With a wall or roof system the container exterior assembly's own coating
+lines step aside (`coatWalls`, `coatRoof`). Weld-area coating repair stays with the connections
+(§22) so it is not counted twice.
+
+**Labour and equipment** are priced from these quantities by the rate library (§20): per linear
+foot of sealant or flashing, per square foot prepared or coated, per item. No rate is built in.
+
+**Warnings** (`weatherproofingWarnings`): unsealed exterior joints (a kind present with no
+material); missing flashing at windows, doors and roof intersections, and doors without a sill pan;
+potential water accumulation on container roofs with no roof drainage recorded; missing courtyard
+drainage; weeps sealed, or a drained cavity in the insulation design whose base is sealed;
+incompatible materials (silicone painted over, copper flashing on steel, aluminium flashing on
+steel in coastal exposure, alkyd over zinc-rich primer); unprotected penetrations (no boot and no
+sealant, or a roof penetration without a boot); coastal or high-humidity exposure without a wall
+system (the coating maker chooses the system for the corrosivity category, ISO 12944-2: Contain3r
+does not); cut steel with no cut-edge protection; a complete recoat whose first coat is not a
+primer (information).

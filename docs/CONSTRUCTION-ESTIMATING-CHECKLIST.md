@@ -82,7 +82,7 @@ or a document that proves it.
 - [x] Flags: overlapping removals, an opening inside a removal, a removal cut into a corner post,
   a container above a removal (engineering); an opening in a shared wall is an interior passage
   (info), no longer "blocked". Rails cannot be cut (a removal stays within the interior height).
-- [ ] Utility penetrations: moved to milestone 7 (penetration boots and sealing).
+- [x] Utility penetrations: in milestone 7 (penetration groups: boots, sealant, warnings).
 - [ ] Independent structural frame option: moved to milestone 6 (member schedules from
   user-entered specifications).
 - [ ] Selecting a container wall in 3D to choose its modification (today: the inspector).
@@ -205,6 +205,41 @@ or a document that proves it.
 - [ ] Steel prices per pound or per piece from suppliers: matched like other items in *Products and
   prices*; no steel supplier feed yet.
 
-## 7–10
+## 7. Waterproofing, sealing and corrosion protection
+
+- [x] Sealing assemblies per joint kind: vertical and horizontal container joints (roof seams,
+  stacked seams), roof and floor intersections, exterior corners, windows, doors, movement joints
+  (`Design.weatherproofing`, *Quantities → Weatherproofing*; `packages/engine/src/weatherproofing.ts`;
+  MATERIAL-ESTIMATING.md §23).
+- [x] Each physical joint measured once, never once per container; the container assembly's half
+  roof seams step aside (`packages/geometry/src/joints.ts`, `packages/geometry/test/joints.test.ts`:
+  the six-container courtyard by hand).
+- [x] Materials: polyurethane, hybrid and silicone sealants, butyl tape, EPDM gaskets, backer rod,
+  metal (five metals) and flexible flashing, self-adhered and liquid membranes, sill pans,
+  penetration boots, interior air seal.
+- [x] Quantities: joint length, cartridges from the specified joint size and the product's volume,
+  backer rod, flashing pieces with laps and fasteners, membrane sf and rolls with laps, corners,
+  waste; missing data are gaps (`packages/engine/test/weatherproofing.test.ts`).
+- [x] Window flashing as individual sill, jamb and head components; the §19 window 16 lf, 16 sf.
+- [x] Weeps preserved: window sills left unsealed; warnings when sealed or when a drained cavity's
+  base is sealed.
+- [x] Utility penetrations (plumbing, electrical, HVAC, roof) as entered groups: boots, sealant
+  along the circumference, warnings (also closes the item moved here from milestone 2).
+- [x] Warnings: unsealed joints, missing flashing and sill pans, roof drainage (water
+  accumulation), courtyard drainage, incompatible materials, unprotected penetrations.
+- [x] Corrosion protection per surface (walls, roofs, underbody, cut edges): cleaning, mechanical
+  rust removal, blasting with media, rust treatment; zinc-rich, epoxy and rust-inhibitive primers,
+  intermediate, topcoats, marine, exterior paint, roof and underbody coatings; coats, coverage from
+  the maker or volume solids and film thickness; gallons with loss; full or localized.
+- [x] Corrugated area from the profile the user enters (exact trapezoid), never an assumed factor.
+- [x] Standard, high-humidity and coastal exposure, with warnings (the coating maker chooses the
+  system).
+- [x] Browser test (`tests/e2e/weatherproofing.spec.ts`).
+- [~] Weld-area protection: the connections' coating repair (milestone 6), not repeated here.
+- [ ] Joints and flashing drawn as a construction layer in 2D and 3D: milestone 10.
+- [ ] Roof drainage design itself (slope, drains, gutters): milestone 8; here only recorded as
+  provided or not.
+
+## 8–10
 
 Open. Items are added here as each milestone starts, with evidence as they finish.
