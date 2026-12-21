@@ -21,6 +21,26 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Quick paint colours** under every paintable finish in the inspector (plain colour names, not a
   manufacturer's colours); any other colour can still be picked.
 
+### Added (2026-12-21, construction estimating milestone 8: roofing and drainage, foundations and floors)
+- **Roofing and drainage** (*Quantities → Roofing and drainage*): an upgraded container roof, a
+  TPO, EPDM or PVC membrane, a standing-seam metal roof or a separate over-roof; flat, shed, gable
+  or custom, roof by roof, with the side each roof drains to. Roof area with the pitch and overhang,
+  less skylights, hatches and curbs; insulation boards, cover boards, deck, underlayment, membrane
+  rolls with laps (and the membrane turned up walls), panels and clips, edge metal, flashing,
+  fasteners, gutters, downspouts, roof drains and overflow, and installation hours from the
+  roofer's rate. Anything you have not entered shows as a missing specification, never zero.
+- **Drainage arrows** on the plan and in 3D: blue where water leaves the roof, red where it runs
+  into a courtyard, against a wall or into a valley between two roofs. Warnings for ponding, too
+  little slope, missing overflow routes and missing wind-uplift engineering.
+- **Open courtyards** are left out of the roof and the conditioned floor unless you cover them.
+- **Foundation and floors** (*Quantities → Foundation and floors*): piers, continuous footings, a
+  slab, grade beams or piles; support points at the corners, along the long sides and where the
+  engineer adds them; anchor plates and bolts; floor bridges across removed walls; keep,
+  encapsulate or replace the factory floor, leveling; ground cover and pest protection. Until the
+  engineer's sizes are entered the support points are an engineering allowance. A container with
+  removed walls, large openings or a container on top is flagged when it rests on its four corners
+  only.
+
 ### Changed (2026-12-21, after milestone 7)
 - The insulation, structure and weatherproofing panels load with the Quantities tab, in a separate
   script, instead of with the editor: the editor is 1,960 KiB again (of a 2,048 KiB budget).

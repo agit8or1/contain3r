@@ -73,7 +73,13 @@ export interface RenderState {
   units: 'imperial' | 'metric';
   /** wall drawing preview (world points) */
   wallPreview?: { x1: number; y1: number; x2: number; y2: number } | null;
+  /** roof drainage arrows (roofing design): from each roof's middle toward the sides it drains to */
+  drainage?: readonly { levelId: string; x: number; y: number; side: 'minX' | 'maxX' | 'minY' | 'maxY'; bad: boolean }[] | null;
 }
+
+const DRAIN_DIR = { minX: [-1, 0], maxX: [1, 0], minY: [0, -1], maxY: [0, 1] } as const;
+/** drainage arrow length on the plan, mm (a drawing symbol) */
+const DRAIN_LEN_MM = 900;
 
 const KIND_ORDER: Record<string, number> = { outdoor: 0, container: 1, join: 2, wall: 3, furniture: 4, opening: 5 };
 
@@ -755,8 +761,38 @@ export class PlanRenderer {
 
   /* ------------------------------------------------------------------ overlay */
 
+  /** roof drainage arrows of the active level: blue, red where the water goes somewhere it should not */
+  private drawDrainage(ctx: CanvasRenderingContext2D, s: RenderState) {
+    ctx.save();
+    ctx.lineWidth = 2;
+    for (const a of s.drainage!) {
+      if (a.levelId !== s.levelId) continue;
+      const [dx, dy] = DRAIN_DIR[a.side];
+      const p = toScreen(this.view, a.x, a.y);
+      const q = toScreen(this.view, a.x + dx * DRAIN_LEN_MM, a.y + dy * DRAIN_LEN_MM);
+      const len = Math.hypot(q.x - p.x, q.y - p.y);
+      if (len < 6) continue;
+      const ux = (q.x - p.x) / len;
+      const uy = (q.y - p.y) / len;
+      const head = Math.min(10, len / 2.5);
+      ctx.strokeStyle = ctx.fillStyle = a.bad ? '#dc2626' : '#2563eb';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x - ux * head, q.y - uy * head);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(q.x, q.y);
+      ctx.lineTo(q.x - ux * head - uy * head * 0.5, q.y - uy * head + ux * head * 0.5);
+      ctx.lineTo(q.x - ux * head + uy * head * 0.5, q.y - uy * head - ux * head * 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private drawOverlay(ctx: CanvasRenderingContext2D, s: RenderState) {
     const t = this.theme;
+    if (s.drainage?.length) this.drawDrainage(ctx, s);
     if (s.ghost?.length) {
       ctx.globalAlpha = 0.6;
       this.drawEntitiesDirect(ctx, s, s.ghost);

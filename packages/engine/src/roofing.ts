@@ -107,6 +107,8 @@ export interface RoofFacts {
   openPerim: number;
   /** eave length draining to an open (uncovered) courtyard, ft */
   toYard: number;
+  /** 1 when no edge meets a wall */
+  noWalls: number;
 }
 
 /** an edge is open (gets trim, overhang, a gutter) when outdoors or an uncovered courtyard is beyond it */
@@ -129,7 +131,7 @@ export function roofFacts(plan: RoofPlan, rf: RoofingDesign): RoofFacts {
   if (plan.config === 'custom') {
     const o = rf.roofs[p.containerId] ?? {};
     const eave = o.customEaveFt ?? 0;
-    return { plan: o.customAreaSf ?? p.planMm2 / MM2_SF, openEdge: 0, cornerNet: 0, eave, eaveEnds: 0, rake: o.customRakeFt ?? 0, rakeEnds: 0, high: 0, highEnds: 0, ridge: 0, ridgeEnds: 0, wallEdge: ft(sum(['minX', 'maxX', 'minY', 'maxY'], p.edges.filter((e) => e.against === 'wall'))), across: eave, opens: openings.reduce((s, x) => s + x.count, 0), openArea, openPerim, toYard: 0 };
+    return { plan: o.customAreaSf ?? p.planMm2 / MM2_SF, openEdge: 0, cornerNet: 0, eave, eaveEnds: 0, rake: o.customRakeFt ?? 0, rakeEnds: 0, high: 0, highEnds: 0, ridge: 0, ridgeEnds: 0, wallEdge: ft(sum(['minX', 'maxX', 'minY', 'maxY'], p.edges.filter((e) => e.against === 'wall'))), across: eave, opens: openings.reduce((s, x) => s + x.count, 0), openArea, openPerim, toYard: 0, noWalls: p.edges.some((e) => e.against === 'wall') ? 0 : 1 };
   }
   const ridge = plan.config === 'gable' ? ext(plan.eaveSides.slice(0, 1)) : 0;
   return {
@@ -150,6 +152,7 @@ export function roofFacts(plan: RoofPlan, rf: RoofingDesign): RoofFacts {
     openArea,
     openPerim,
     toYard: ft(p.edges.filter((e) => e.against === 'courtyard' && !covered && plan.eaveSides.includes(e.side)).reduce((s, e) => s + e.lengthMm, 0)),
+    noWalls: p.edges.some((e) => e.against === 'wall') ? 0 : 1,
   };
 }
 
@@ -187,14 +190,14 @@ function coveringLines(system: RoofSystem, rf: RoofingDesign, doc: Design, param
     params.roll_l_ft = spec(m.rollLengthFt, 'ft', 'Membrane roll length (product data)');
     params.side_lap_in = spec(m.sideLapIn, 'in', 'Side lap between sheets (maker’s instructions)');
     params.end_lap_in = spec(m.endLapIn, 'in', 'End lap between sheets (maker’s instructions)');
-    const SHEET = `(${AREA} + wallEdge*wall_fl_in/12)`;
+    // the membrane turned up walls needs the flashing height only where the roof meets a wall
+    const ROLL = '((roll_w_ft - side_lap_in/12)*(roll_l_ft - end_lap_in/12))';
+    const rollNote = { waste: 'waste_roof', confidence: 'derived' as const, assumptions: ['Each roll covers its width less a side lap by its length less an end lap; cut-offs serve flashing.'] };
     lines.push(
-      L(`roof.membrane-${kind}`, `${name}: field and wall flashing (area)`, 'sf', SHEET, 'roofing', '07 54 00', { rounding: 'none', confidence: 'derived', assumptions: ['Roof area with slope and overhang, less roof openings, plus the membrane turned up walls.'] }),
-      L(`roof.membrane-roll-${kind}`, `${name} rolls`, 'ea', `${SHEET}/((roll_w_ft - side_lap_in/12)*(roll_l_ft - end_lap_in/12))`, 'roofing', '07 54 00', {
-        waste: 'waste_roof',
-        confidence: 'derived',
-        assumptions: ['Each roll covers its width less a side lap by its length less an end lap; cut-offs serve flashing.'],
-      }),
+      L(`roof.membrane-${kind}`, `${name}: field (area)`, 'sf', AREA, 'roofing', '07 54 00', { rounding: 'none', confidence: 'derived', assumptions: ['Roof area with slope and overhang, less roof openings.'] }),
+      L(`roof.membrane-${kind}`, `${name}: turned up walls (area)`, 'sf', 'wallEdge*wall_fl_in/12', 'roofing', '07 54 00', { rounding: 'none', confidence: 'derived', when: 'wallEdge' }),
+      L(`roof.membrane-roll-${kind}`, `${name} rolls`, 'ea', `${AREA}/${ROLL}`, 'roofing', '07 54 00', { ...rollNote, when: 'noWalls' }),
+      L(`roof.membrane-roll-${kind}`, `${name} rolls (field and wall flashing)`, 'ea', `(${AREA} + wallEdge*wall_fl_in/12)/${ROLL}`, 'roofing', '07 54 00', { ...rollNote, when: 'wallEdge' }),
     );
     const att = m.attachment ?? 'mechanical';
     if (att === 'mechanical') {
@@ -315,6 +318,13 @@ export function compileRoof(rf: RoofingDesign, doc: Design, config: RoofConfig, 
   lines.push(
     L('roof.opening', 'Roof openings (skylights, hatches, curbs: units chosen with their products)', 'ea', 'opens', 'roofing', '07 72 00', { rounding: 'none', when: 'opens' }),
     L('roof.opening-flashing', 'Curb flashing at roof openings', 'lf', 'openPerim', 'roofing', '07 72 00', { waste: 'waste_roof', when: 'opens' }),
+  );
+  // installation labour from the roofer's production rate (none ships: a gap until entered, MATERIAL-ESTIMATING §4.17, §20)
+  params.roof_sfph = spec(rf.labor?.sfPerCrewHour, 'sf per crew-hour', 'Roofing production rate (contractor or own records)', rf.labor?.source ? `${SOURCE}; ${rf.labor.source}` : SOURCE);
+  params.roof_crew = spec(rf.labor?.crewSize, 'people', 'Roofing crew size');
+  lines.push(
+    L('crew.roofing', 'Roofing installation (crew-hours)', 'hr', `${AREA}/roof_sfph`, 'roofing', '07 50 00', { rounding: 'none', confidence: 'derived', assumptions: ['Roof area with slope and overhang, less roof openings, at the production rate entered for the whole roof system (layers, covering, edges and flashing).'] }),
+    L('labor.roofing', 'Roofing installation (labour-hours)', 'hr', `${AREA}/roof_sfph*roof_crew`, 'roofing', '07 50 00', { rounding: 'none', confidence: 'derived' }),
   );
   if (!rf.uplift?.documented)
     lines.push(

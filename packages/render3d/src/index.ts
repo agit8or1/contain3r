@@ -3,6 +3,7 @@ export * from './parts.js';
 export * from './shell.js';
 export * from './scene.js';
 export * from './structure.js';
+export * from './drainage.js';
 export * from './walk.js';
 export * from './controls.js';
 export * from './nav.js';

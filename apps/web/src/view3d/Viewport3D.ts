@@ -42,6 +42,8 @@ import {
   minimapShapes,
   type MinimapShape,
   buildStructureOverlay,
+  buildDrainageArrows,
+  type DrainageArrowInput,
   doorInReach,
   entityParts,
   findStart,
@@ -637,6 +639,25 @@ export class Viewport3D {
     const ai = this.activeLevel ? this.levelOrder.indexOf(this.activeLevel) : 0;
     this.design.setLevelVisible((lid, i) => this.levelMode === 'all' || (this.levelMode === 'upToActive' ? i <= ai : lid === this.activeLevel));
     if (this.structure) this.structure.group.visible = true;
+  }
+
+  /** Roof drainage arrows (roofing design). Pass null or an empty list to hide. */
+  setDrainage(arrows: readonly DrainageArrowInput[] | null) {
+    if (this.drainage) {
+      this.scene.remove(this.drainage.group);
+      this.drainage.dispose();
+      this.drainage = null;
+    }
+    if (arrows?.length) {
+      this.drainage = buildDrainageArrows(arrows);
+      this.scene.add(this.drainage.group);
+    }
+    this.requestRender();
+  }
+  private drainage: { group: THREE.Group; dispose: () => void } | null = null;
+  /** drainage arrows drawn (tests) */
+  get drainageArrowCount() {
+    return this.drainage?.group.children.length ?? 0;
   }
 
   /** Structural overlay (preliminary screen). Pass null to hide. */

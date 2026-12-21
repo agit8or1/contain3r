@@ -171,6 +171,35 @@ describe('valleys, walls and overflow', () => {
     expect(codes.filter((c) => c === 'valley')).toHaveLength(1);
     expect(codes).toContain('overflow');
   });
+  it('membrane turned up a wall only where a roof meets one: a 20′ on top of a 40′ at one end', () => {
+    const d = design('stack');
+    d.levels = [{ id: 'ground', name: 'Ground' }, { id: 'up', name: 'Upper' }];
+    d.entities.a = { id: 'a', kind: 'container', levelId: 'ground', spec: '40hc', cx: 0, cy: 0, rot: 0 };
+    d.entities.u = { id: 'u', kind: 'container', levelId: 'up', spec: '20std', cx: -(12192 - 6058) / 2, cy: 0, rot: 0 };
+    d.roofing = tpo();
+    const rs = recs(d);
+    const lower = rs.filter((r) => r.subject.id === 'a');
+    const upper = rs.filter((r) => r.subject.id === 'u');
+    // lower roof: wall edge 2,438 mm, 12 in turned up → 7.99869… sf of wall flashing
+    const field = of(lower, 'roof.membrane-tpo').find((r) => /field/.test(r.label))!.required!;
+    expect(of(lower, 'roof.membrane-tpo').find((r) => /walls/.test(r.label))!.required).toBeCloseTo(Wf, 6);
+    expect(sum(lower, 'roof.membrane-tpo')).toBeCloseTo(field + Wf, 6);
+    expect(of(lower, 'roof.membrane-roll-tpo')).toHaveLength(1);
+    expect(sum(lower, 'roof.membrane-roll-tpo')).toBeCloseTo((field + Wf) / 945.25, 6);
+    // upper roof meets no wall: field only, one roll line
+    expect(of(upper, 'roof.membrane-tpo')).toHaveLength(1);
+    expect(sum(upper, 'roof.membrane-roll-tpo')).toBeCloseTo(sum(upper, 'roof.membrane-tpo') / 945.25, 6);
+  });
+  it('installation labour: a gap until the production rate is entered; then area ÷ rate, × crew', () => {
+    const area = sum(recs(one(tpo())), 'roof.area-tpo');
+    expect(of(recs(one(tpo())), 'crew.roofing')[0]!.gap).toMatch(/Missing specification/);
+    // synthetic: 200 sf per crew-hour, crew of 3
+    const rs = recs(one(tpo({ labor: { sfPerCrewHour: 200, crewSize: 3 } })));
+    expect(sum(rs, 'crew.roofing')).toBeCloseTo(area / 200, 6);
+    expect(sum(rs, 'labor.roofing')).toBeCloseTo((area / 200) * 3, 6);
+    const v = validateDesign(JSON.parse(JSON.stringify(one(tpo({ labor: { sfPerCrewHour: 200, crewSize: 3 } })))));
+    expect(v.ok && v.design.roofing?.labor).toEqual({ sfPerCrewHour: 200, crewSize: 3 });
+  });
   it('drains without overflow are flagged', () => {
     expect(roofingWarnings(one(tpo({ drainage: { drains: 2, overflow: 'none' } }))).map((w) => w.code)).toContain('overflow');
     expect(sum(recs(one(tpo({ drainage: { drains: 2, overflow: 'scuppers', overflowCount: 2 } }))), 'roof.overflow-scupper')).toBe(2);

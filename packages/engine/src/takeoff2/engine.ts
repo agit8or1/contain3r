@@ -179,6 +179,7 @@ const ROOF_FACT_NOTES: Record<keyof RoofFacts, [string, string]> = {
   openArea: ['sf', 'roof openings, area'],
   openPerim: ['ft', 'roof openings, perimeter'],
   toYard: ['ft', 'eave draining into an open courtyard'],
+  noWalls: ['yes = 1', 'no edge of this roof meets a wall'],
 };
 const ROOF_ZERO: Record<string, number> = { gutter: 0, gutterEnds: 0, runs: 0, downspouts: 0, downspoutLen: 0, drains: 0, overflows: 0 };
 const CONF_RANK: Record<Confidence, number> = { measured: 0, 'engineer-specified': 1, derived: 2, allowance: 3, 'preliminary-engineering': 4 };

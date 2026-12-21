@@ -142,7 +142,15 @@ Keep this current at each milestone. Read it first in a new session.
    `seal.penetration`, `protection.surface`), penetrations, drainage and weep warnings, protection
    per surface with coverage from the data sheet or volume solids and film. Left: joints drawn as
    a construction layer (10), roof drainage design (8).
-   Next open milestone: 8 (roofing and drainage, foundations and floor connections).
+   Milestone 8 (roofing and drainage, foundations and floor connections, MATERIAL-ESTIMATING.md
+   §24, §25) done: `Design.roofing` (`packages/model/src/v4/roofing.ts`, engine
+   `packages/engine/src/roofing.ts`, subject kind `roof`, slots `roof.surface`, `roof.gutters`,
+   `roof.drains`), roof survey (`packages/geometry/src/roofs.ts`), drainage arrows in 2D (render2d
+   `drainage`) and 3D (`packages/render3d/src/drainage.ts`), installation labour from an entered
+   rate; `Design.foundation` (`packages/engine/src/foundation.ts`, subject `foundation`, slots
+   `foundation.system`, `container.subfloor`, `join.bridge`). Panels `ui/Roofing.tsx`,
+   `ui/Foundation.tsx` in the construction-panels script. Left: drawn as a construction layer (10).
+   Next open milestone: 9 (cost dashboard, live change preview, scenarios).
    Bundle: report writers are now a separate on-demand script (`reports.<hash>.js`,
    `apps/web/src/reportsLoader.ts`). The insulation, structure and weatherproofing panels are a
    separate script loaded with the Quantities tab (`construction-panels.<hash>.js`,

@@ -1281,6 +1281,7 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     openArea: 'roof openings, sf',
     openPerim: 'roof openings, perimeter, ft',
     toYard: 'eave draining into an open courtyard, ft',
+    noWalls: '1 when no edge of the roof meets a wall',
     gutter: 'gutter length (eaves, collinear eaves joined), ft',
     gutterEnds: 'gutter ends at outward less inward corners',
     runs: 'gutter runs',

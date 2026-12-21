@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { WALKTHROUGH_LIMITS, formatLength, newId, type Viewpoint } from '@contain3r/model/v4';
 import { deleteTour, deleteViewpoint, renameViewpoint, saveTour, saveViewpoint } from '@contain3r/editor-core';
 import { supportCheck } from '@contain3r/geometry';
+import { drainageArrows } from '@contain3r/engine';
 import {
   DEFAULT_WALK_SETTINGS,
   WALK_LIMITS,
@@ -525,6 +526,16 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
       );
     };
     structure();
+    // roof drainage arrows whenever there is a roofing design (directive §10)
+    let drainDoc: unknown = null;
+    const drainage = () => {
+      const d = ed.store.doc;
+      const key = d.roofing ? d : null;
+      if (key === drainDoc) return;
+      drainDoc = key;
+      vp.setDrainage(d.roofing ? drainageArrows(d) : null);
+    };
+    drainage();
     const gizmo = () => vp.setGizmo(ed.store.inTransaction ? null : ia.selectionCenter());
     gizmo();
     // follow every change, drag previews included (2D drags show live in 3D in split view)
@@ -533,6 +544,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
       vp.sync(e.doc, e.source === 'load' ? undefined : e.dirty, flags(), committed);
       if (committed) {
         structure();
+        drainage();
         setHeightM(total());
       }
       if (e.source === 'load') vp.fit();

@@ -11,7 +11,7 @@ import * as api from './ui/api';
 import * as hooks from './ui/hooks';
 import { scriptUrl } from './version';
 
-export type ConstructionPanelName = 'InsulationSection' | 'StructureSection' | 'WeatherproofingSection';
+export type ConstructionPanelName = 'InsulationSection' | 'StructureSection' | 'WeatherproofingSection' | 'RoofingSection' | 'FoundationSection';
 type Panels = Record<ConstructionPanelName, ComponentType>;
 type Global = { __contain3rConstructionPanels?: Panels; __contain3rShared?: Record<string, unknown> };
 

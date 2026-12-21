@@ -14,6 +14,7 @@ import { OPENING_DEFS, newId, type Design, type Entity, type OpeningEntity } fro
 import { entityRect, nearestWall, ortho, polar, snapMove, snapTargets, snapWallPoint, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
 import { addEntities, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings } from '@contain3r/editor-core';
 import { DARK, LIGHT, PlanRenderer, fitRect, hitTest, itemsInRect, toScreen, toWorld, wallEndAt, zoomAt, type View } from '@contain3r/render2d';
+import { drainageArrows } from '@contain3r/engine';
 import type { Draft } from 'immer';
 import type { Editor } from '../editor';
 import { gridStepMm, positionTemplate, snapLevels } from '../placement';
@@ -179,12 +180,20 @@ export class PlanInteraction {
       showDimensions: s.showDimensions,
       units: st.doc.units,
       wallPreview: this.wallPreview,
+      drainage: st.doc.roofing ? this.drainageOf(st.doc) : null,
     });
     this.live.frameMs = stats.ms;
     this.live.drawn = stats.drawn;
   }
 
   /* ------------------------------------------------------------ helpers */
+
+  private drainCache: { doc: Design; arrows: ReturnType<typeof drainageArrows> } | null = null;
+  /** the roofing design's drainage arrows, once per design state */
+  private drainageOf(doc: Design) {
+    if (this.drainCache?.doc !== doc) this.drainCache = { doc, arrows: drainageArrows(doc) };
+    return this.drainCache.arrows;
+  }
 
   private local(e: PointerEvent | WheelEvent): Pt {
     const r = this.canvas.getBoundingClientRect();

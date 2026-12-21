@@ -1041,3 +1041,121 @@ sealant, or a roof penetration without a boot); coastal or high-humidity exposur
 system (the coating maker chooses the system for the corrosivity category, ISO 12944-2: Contain3r
 does not); cut steel with no cut-edge protection; a complete recoat whose first coat is not a
 primer (information).
+
+## 24. Roofing and drainage (2026-12-21)
+
+Construction estimating directive §10 (milestone 8). `Design.roofing`
+(`packages/model/src/v4/roofing.ts`) holds one roof SYSTEM for the project (an existing container
+roof with a coating upgrade; a TPO, EPDM or PVC membrane; a standing-seam metal roof; a separate
+engineered over-roof with a membrane or metal covering), a CONFIGURATION (flat, shed, gable, custom)
+with per-roof changes (the side it drains to, pitch, custom area and edges), the layers' product data,
+gutters, drains and overflow, roof openings, covered courtyards, the wind-uplift documentation and
+the roofer's production rate. *Quantities → Roofing and drainage* edits it (one undo step each).
+Without it nothing changes: the container assembly keeps its "roof drainage" gap.
+
+**Nothing is invented.** Pitch, overhang, board, sheet, roll and panel sizes, laps, clip spacing,
+fastening patterns, coverage, the run one downspout serves and the production rate come from the
+drawings, the product data or the roofer. Anything not entered is a missing specification and its
+lines are gaps pointing to the panel. A flat roof with no pitch entered is measured flat and warned
+about (ponding). The only built-in figure is the 10 % roofing waste default, labelled as such.
+
+**Geometry** (`packages/geometry/src/roofs.ts`, `roofSurvey`): each container's roof open to the
+sky (less any container above it), every edge classified as outside, courtyard, wall (a container
+above or a taller one) or roof (a neighbour's roof), and convex and concave corner ends for the
+overhang. Open courtyards are found automatically (the envelope, §19) and are neither roof nor
+conditioned floor unless *Cover the courtyards* is on; a covered courtyard is a roof of its own
+with framing to engineer and wall flashing round it, and optionally conditioned floor.
+
+**Lines per roof** (slot `roof.surface`, subject kind `roof`; S = √(1 + (pitch/12)²), oh = the
+overhang in ft):
+
+- Area `roof.area-{system}` sf = (plan + open edges × oh + net corners × oh² − openings) × S.
+- Rigid insulation above the deck (boards, layers, fasteners per board), cover board, deck sheets
+  (over-roof), underlayment rolls: area ÷ the unit's coverage + waste.
+- Membranes: `roof.membrane-{kind}` sf, the field and, as a separate line, the membrane turned up
+  walls = wall edge × flashing height; rolls `roof.membrane-roll-{kind}` = (field + turned-up) ÷
+  ((roll width − side lap) × (roll length − end lap)) + waste. Attachment: mechanical (fasteners and
+  plates per square), adhered (gallons at the adhesive's coverage) or ballasted (lb at the entered
+  psf, preliminary engineering); termination bar at walls.
+- Standing seam: panels = run across ÷ coverage width, panel length along the slope; clips and clip
+  fasteners at the entered spacing; ridge cap on gables.
+- Container-roof upgrade: coated area and `coating.elastomeric-roof` gal = area × coats ÷ coverage.
+- Edge metal (eaves, rakes, high edges with their overhang ends): pieces = length ÷ (piece − lap),
+  fasteners at the spacing; `roof.wall-flashing` lf along wall edges; roof openings (ea) and curb
+  flashing (their perimeter).
+- Wind uplift: until documented, `roof.uplift-design` (1, preliminary engineering).
+- Installation labour: `crew.roofing` hr = area ÷ the entered sf per crew-hour; `labor.roofing` hr =
+  crew-hours × crew size. A gap until entered; priced by the rate library (§20).
+
+**Gutters, downspouts, drains** (per level, `roof.gutters`; `roof.drains`): gutters along every eave
+open to outdoors or an open courtyard, collinear eaves of neighbouring containers joined into one
+run; pieces, hangers (length × 12 ÷ spacing + one per run), two end caps per run; downspouts per run
+= ⌈run ÷ the longest run one downspout serves⌉; downspout pipe from each roof to the lowest floor.
+Drains and overflow scuppers or secondary drains as entered counts.
+
+**Drainage arrows** (`drainageArrows` in `packages/engine/src/roofing.ts`): from the middle of each
+roof toward each side it drains to, in the plan (render2d `drainage`) and the 3D view
+(`packages/render3d/src/drainage.ts`): blue where water leaves the roof, red where it runs into an
+open courtyard, against a wall or into a valley with a neighbouring roof. Flat and shed roofs drain
+away from neighbours by default (the side with the most open edge).
+
+**Warnings** (`roofingWarnings`): potential ponding (flat with no slope), slope below ¼ in 12
+(IBC 2021 §1507: check the covering's approval), drainage into an open courtyard, toward a wall, or
+into a valley between two roofs; missing overflow route (drains without scuppers or secondary
+drains, or valleys and wall drainage with neither); missing wind-uplift engineering; a gable on a
+roof that is not a rectangle; a covered courtyard (framing to engineer; drains required); no gutters
+(information); roof insulated in both this and the insulation design, or coated in both this and
+the weatherproofing design; a custom roof with no area entered.
+
+With a roofing design the container exterior assembly's roof skin and drainage lines step aside
+(`roofDesign` = 1) and the roof is taken off here only.
+
+## 25. Foundations and floor connections (2026-12-21)
+
+Construction estimating directive §11 (milestone 8). `Design.foundation`
+(`packages/model/src/v4/foundation.ts`) holds the SYSTEM for the lowest level's containers
+(concrete piers, continuous footings, a slab, grade beams on piers, piles), the SUPPORT POINTS, anchor
+plates and bolts, floor bridges across wall removals, each container's factory floor (kept,
+encapsulated or replaced; leveling), moisture and pest protection, and whether the foundation is
+engineered. *Quantities → Foundation and floors* edits it.
+
+**Allowance until specified.** Sizes, depths, bars, plates and bolts come from the engineer's
+drawings. Without them the concrete and steel lines are gaps and the support count stands as an
+engineering allowance. Until the foundation is documented as engineered every foundation line is
+preliminary engineering: soil, wind, flood and frost depth are site facts Contain3r does not have.
+
+**Support points** (`foundationSurvey`): four corner castings per ground container (one where
+castings meet, with *Share corners*), plus intermediate supports along each long side (per project
+or per container), plus extra supports entered. The six-container courtyard: 24, or 16 shared.
+**Four corner supports are never assumed sufficient after structural modifications**: a container
+with a wall removal, a large opening or a container stacked on it and no intermediate supports is
+flagged (`corner-supports`); columns and intermediate supports in the structure design (§22) bring
+concentrated loads that need extra supports (`concentrated-load`).
+
+**Lines** (slot `foundation.system`, subject kind `foundation`):
+
+- Piers: concrete cy = supports × (π r² or side²) × depth ÷ 46,656 + waste; form tubes (round);
+  rebar lf = supports × bars × bar length.
+- Continuous footings and grade beams, under the outline (outer and courtyard perimeter) or under
+  every container wall (shared walls once): length, concrete = run × width × depth, continuous bars
+  with stock length and laps.
+- Slab: area (the containers' footprint; covered conditioned courtyards optionally), concrete, base
+  course, thickened edge, vapour retarder rolls, mesh sheets or rebar at the spacing.
+- Piles: count = supports, length per pile.
+- Anchors: plates per support, plate steel lb = area × lb/sf, bolts; corner-casting clamps when the
+  connection is a clamp.
+- Moisture: ground cover sf and rolls. Pest: termiticide (area and perimeter), a physical barrier,
+  or bait stations.
+
+**Floors** (`container.subfloor`, every container): keep, encapsulate (gal = floor × coats ÷
+coverage) or replace (removal sf, sheets = floor ÷ sheet area + waste, fasteners per sheet); leveling
+compound bags from thickness and bag yield. **Floor bridges** (`join.bridge`, each wall removal):
+length of the removal, steel plate lb = length × width × lb/sf, or a threshold or custom bridge.
+
+With a foundation design the container assembly's four-corner anchor line steps aside.
+
+**Warnings** (`foundationWarnings`): not engineered; corner supports only after modifications;
+concentrated loads; stacked containers (loads at the castings, information); a kept factory floor
+(check the insecticide treatment on the data plate, information); no ground vapour cover under
+piers, piles or grade beams (information); no pest protection (information); a covered,
+conditioned courtyard with no floor in the foundation.

@@ -2367,13 +2367,27 @@
           "id": "con-15",
           "text": "Roofing and drainage; courtyards excluded from roof and floor unless covered",
           "source": "Construction estimating directive 2026-12-18 §10",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/geometry/test/roofs.test.ts",
+            "packages/engine/test/roofing.test.ts",
+            "packages/render3d/test/drainage.test.ts",
+            "tests/e2e/roofing.spec.ts",
+            "MATERIAL-ESTIMATING.md"
+          ],
+          "note": "TPO, EPDM, PVC, standing seam, container-roof upgrade, over-roof; flat, shed, gable, custom; area with pitch and overhang, layers, edges, flashing, gutters, downspouts, drains and overflow, installation labour from an entered rate; drainage arrows in 2D and 3D; ponding, courtyard, valley, wall, overflow and uplift warnings."
         },
         {
           "id": "con-16",
           "text": "Foundations and floor connections",
           "source": "Construction estimating directive 2026-12-18 §11",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/roofing.test.ts",
+            "tests/e2e/roofing.spec.ts",
+            "MATERIAL-ESTIMATING.md"
+          ],
+          "note": "Piers, footings, slab, grade beams, piles, anchors, support points (corner, intermediate, extra), floor bridges, subfloor keep/encapsulate/replace and leveling, moisture and pest protection; gaps and an engineering allowance until specified; corner supports flagged after modifications."
         },
         {
           "id": "con-17",

@@ -237,9 +237,43 @@ or a document that proves it.
 - [x] Browser test (`tests/e2e/weatherproofing.spec.ts`).
 - [~] Weld-area protection: the connections' coating repair (milestone 6), not repeated here.
 - [ ] Joints and flashing drawn as a construction layer in 2D and 3D: milestone 10.
-- [ ] Roof drainage design itself (slope, drains, gutters): milestone 8; here only recorded as
-  provided or not.
+- [x] Roof drainage design itself (slope, drains, gutters): milestone 8 (below).
 
-## 8–10
+## 8. Roofing and drainage, foundations and floor connections
+
+- [x] Roof systems: existing container roof with a coating upgrade, TPO, EPDM, PVC, standing-seam
+  metal, separate engineered over-roof; flat, shed, gable and custom configurations, per roof
+  (`Design.roofing`, *Quantities → Roofing and drainage*; MATERIAL-ESTIMATING.md §24).
+- [x] Exposed roof per container and edge classes (outside, courtyard, wall, roof), overhang corners
+  (`packages/geometry/src/roofs.ts`, `packages/geometry/test/roofs.test.ts`).
+- [x] Roof area with pitch and overhang, less openings; insulation, cover board, deck, underlayment,
+  membranes (field and turned up walls, rolls with laps), panels and clips, coating, edge metal,
+  wall flashing, termination bar, ridge cap, opening curbs, fasteners
+  (`packages/engine/test/roofing.test.ts`).
+- [x] Gutters (collinear eaves joined), hangers, end caps, downspouts per run, downspout pipe;
+  drains and overflow scuppers or secondary drains.
+- [x] Installation labour: crew- and labour-hours from the roofer's entered production rate and crew
+  (a gap until entered), priced by the rate library.
+- [x] Open courtyards detected and excluded from roof and conditioned floor unless covered; a
+  covered courtyard is a roof with framing to engineer, optionally conditioned.
+- [x] Drainage arrows in 2D and 3D, red where water goes into a courtyard, against a wall or into a
+  valley (`packages/render3d/src/drainage.ts`, `packages/render3d/test/drainage.test.ts`,
+  `tests/e2e/roofing.spec.ts`).
+- [x] Warnings: ponding, slope below ¼ in 12, courtyard, wall and valley drainage, missing overflow,
+  missing wind-uplift engineering, gable shape, covered courtyard, double insulation or coating.
+- [x] Foundations: piers, continuous footings, slab, grade beams, piles, anchor plates and bolts,
+  casting clamps, support points (corners shared or not, intermediate, extra), moisture and pest
+  protection (`Design.foundation`, *Quantities → Foundation and floors*; MATERIAL-ESTIMATING.md §25).
+- [x] Actual quantities when specified, gaps and an engineering allowance otherwise; preliminary
+  engineering until documented.
+- [x] Four corner supports not assumed sufficient after modifications (wall removals, large
+  openings, stacking); concentrated loads from the structure design's columns.
+- [x] Floors: keep, encapsulate or replace the factory floor, leveling, underfloor from the insulation
+  design; floor bridges across wall removals.
+- [x] Browser test (`tests/e2e/roofing.spec.ts`: rolls, valley, arrows in 2D and 3D, gutters,
+  labour, foundation supports and piers, undo).
+- [ ] Roof and foundation drawn as a construction layer: milestone 10.
+
+## 9–10
 
 Open. Items are added here as each milestone starts, with evidence as they finish.

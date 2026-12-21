@@ -104,6 +104,8 @@ export interface RoofingDesign {
   courtyards?: { covered: boolean; conditioned?: boolean };
   /** the wind-uplift attachment is engineered (fastening pattern, edge securement) */
   uplift?: { documented: boolean; reference?: string };
+  /** installation labour: the roofer's production rate (roof sf per crew-hour) and crew size, from the contractor or the user's own records */
+  labor?: { sfPerCrewHour?: number; crewSize?: number; source?: string };
   waste?: number;
 }
 
@@ -192,6 +194,7 @@ export const roofingDesignSchema = z.object({
   openings: z.record(id, openingSchema),
   courtyards: z.optional(z.object({ covered: z.boolean(), conditioned: z.optional(z.boolean()) })),
   uplift: z.optional(z.object({ documented: z.boolean(), reference: z.optional(txt(300)) })),
+  labor: z.optional(z.object({ sfPerCrewHour: z.optional(pos(100000)), crewSize: z.optional(int(1, 50)), source: z.optional(txt(300)) })),
   waste: z.optional(nonneg(1)),
 });
 
