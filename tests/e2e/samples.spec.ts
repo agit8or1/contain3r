@@ -247,7 +247,7 @@ test('3D Floors menu: "Ground and below" hides the upper floor and lifts the gro
     vp.controls.update();
     vp.renderNow();
   });
-  const sofa = await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).find((e: any) => e.type === 'sofa').id as string);
+  const sofa = await page.evaluate(() => (Object.values((window as any).__contain3r.editor.store.doc.entities) as any[]).find((e) => e.type === 'sofa').id as string);
   const pickAt = (id: string) =>
     page.evaluate((id) => {
       const ia = (window as any).__contain3r3di;
