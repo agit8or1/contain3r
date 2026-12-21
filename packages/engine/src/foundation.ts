@@ -76,7 +76,7 @@ export function foundationSurvey(doc: Design): FoundationSurvey | null {
   const level = doc.levels[0];
   const ground = level ? containersOnLevel(doc, level.id) : [];
   // corners: each container's four corner castings, or one support where castings meet
-  let corners = 0;
+  let corners: number;
   if (fd.shareCorners) {
     const pts: { x: number; y: number }[] = [];
     for (const c of ground) for (const p of containerCorners(c)) if (!pts.some((q) => Math.abs(q.x - p.x) <= CASTING_TOL && Math.abs(q.y - p.y) <= CASTING_TOL)) pts.push(p);
