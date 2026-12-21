@@ -9,9 +9,7 @@ import { MaterialTakeoffSection } from './Takeoff';
 import { MaterialMatchingSection } from './Matching';
 import { ContractorsSection } from './Contractors';
 import { RatesSection } from './Rates';
-import { InsulationSection } from './Insulation';
-import { StructureSection } from './Structure';
-import { WeatherproofingSection } from './Weatherproofing';
+import { ConstructionPanel } from '../constructionPanelsLoader';
 import { AiPriceCheckSection } from './AiPriceCheck';
 import { ReportsSection } from './Reports';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
@@ -240,9 +238,9 @@ export function QuantitiesPanel() {
           Recalculated on every change ({derived.recalcMs.toFixed(1)} ms). Interior wall total {formatLength(t.totals.wallLengthMm, units)}.
         </p>
       </div>
-      <InsulationSection />
-      <StructureSection />
-      <WeatherproofingSection />
+      <ConstructionPanel name="InsulationSection" />
+      <ConstructionPanel name="StructureSection" />
+      <ConstructionPanel name="WeatherproofingSection" />
       <MaterialTakeoffSection />
       <MaterialMatchingSection />
       <AiPriceCheckSection />

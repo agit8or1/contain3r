@@ -69,3 +69,22 @@ describe('weatherproofing commands', () => {
     expect(s.doc.weatherproofing).toBeDefined();
   });
 });
+
+describe('commands from another copy of editor-core (the on-demand panel scripts)', () => {
+  it('a CommandError of another copy (same name, different class) is a rejected change, not a crash', () => {
+    class ForeignCommandError extends Error {
+      constructor(m: string) {
+        super(m);
+        this.name = 'CommandError';
+      }
+    }
+    const s = new EditorStore(one());
+    const r = s.execute({
+      label: 'foreign',
+      recipe: () => {
+        throw new ForeignCommandError('no weatherproofing design');
+      },
+    });
+    expect(r).toMatchObject({ ok: false, error: 'no weatherproofing design' });
+  });
+});

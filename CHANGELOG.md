@@ -21,6 +21,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Quick paint colours** under every paintable finish in the inspector (plain colour names, not a
   manufacturer's colours); any other colour can still be picked.
 
+### Changed (2026-12-21, after milestone 7)
+- The insulation, structure and weatherproofing panels load with the Quantities tab, in a separate
+  script, instead of with the editor: the editor is 1,960 KiB again (of a 2,048 KiB budget).
+- Fixed: a change refused by one of those panels now shows its reason instead of failing silently.
+
 ### Added (2026-12-21, construction estimating milestone 7: waterproofing, sealing and corrosion protection)
 - **Weatherproofing** (*Quantities → Weatherproofing*): choose how each kind of joint is sealed:
   the vertical and horizontal joints between containers, roof seams, stacked seams, roof and floor

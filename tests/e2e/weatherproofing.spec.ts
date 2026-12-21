@@ -28,13 +28,19 @@ async function openPair(page: Page) {
   await page.click('#rtab-qty');
 }
 
-const records = (page: Page, item: string) =>
+type Rec = { required: number | null; gap: string | undefined; subject: string };
+const records = (page: Page, item: string): Promise<Rec[]> =>
   page.evaluate((item) => (window as any).__contain3r.editor.getSnapshot().derived.takeoff2.records.filter((r: any) => r.itemKey === item).map((r: any) => ({ required: r.required, gap: r.gap, subject: r.subject.kind })), item);
 
 test('weatherproofing: joints once, opening flashing, cartridges, penetrations, protection, undo', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  const scripts: string[] = [];
+  page.on('request', (r) => r.url().includes('construction-panels.') && scripts.push(r.url()));
   await openPair(page);
+  // the construction panels are a separate script, loaded with the Quantities tab
+  await expect(page.locator('#weatherproofing')).toBeVisible();
+  expect(scripts).toHaveLength(1);
   const sec = page.locator('#weatherproofing');
   await expect(sec).toContainText('measured once');
   // before: the container assembly counts half the roof seam on each container

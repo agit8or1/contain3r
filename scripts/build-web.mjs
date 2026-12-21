@@ -114,17 +114,18 @@ const fromEditor = {
     b.onLoad({ filter: /.*/, namespace: 'c3shared' }, (args) => ({ contents: `module.exports = globalThis.__contain3rShared[${JSON.stringify(args.path)}];`, loader: 'js' }));
   },
 };
-async function serverPanelsData() {
+/** an on-demand script of panels that take React, hooks and the server client from the editor */
+async function sideScript(entry, globalName, prefix, title) {
   const r = await build({
-    entryPoints: [join(WEB, 'src/serverPanels.ts')],
+    entryPoints: [join(WEB, entry)],
     bundle: true,
     format: 'iife',
-    globalName: '__contain3rServerPanels',
+    globalName,
     target: ['es2022', 'chrome110', 'firefox115', 'safari16'],
     jsx: 'automatic',
     minify: !dev,
     legalComments: 'eof',
-    banner: { js: '/*! Contain3r server dialogs | MIT License | See docs/THIRD-PARTY.md. */' },
+    banner: { js: `/*! Contain3r ${title} | MIT License | See docs/THIRD-PARTY.md. */` },
     define: { 'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production') },
     plugins: [fromEditor, zodEnglishOnly],
     write: false,
@@ -132,10 +133,15 @@ async function serverPanelsData() {
   });
   const text = r.outputFiles[0].text;
   const hash = createHash('sha256').update(text).digest('hex').slice(0, 8).toUpperCase();
-  return { file: `server-panels.${hash}.js`, text };
+  return { file: `${prefix}.${hash}.js`, text };
 }
+const serverPanelsData = () => sideScript('src/serverPanels.ts', '__contain3rServerPanels', 'server-panels', 'server dialogs');
+// The construction panels of the Quantities tab (insulation, structure, weatherproofing) load with
+// the tab (apps/web/src/constructionPanelsLoader.tsx): the editor keeps the engine, they bring the UI.
+const constructionPanelsData = () => sideScript('src/constructionPanels.ts', '__contain3rConstructionPanels', 'construction-panels', 'construction panels');
 
 let serverPanels = await serverPanelsData();
+let constructionPanels = await constructionPanelsData();
 
 const banner =
   '/*! Contain3r editor | MIT License | Copyright (c) 2025 Oasis Engineering and Contain3r contributors.\n' +
@@ -160,6 +166,11 @@ const options = {
         b.onResolve({ filter: /^contain3r:samples$/ }, () => ({ path: 'samples', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:reports$/ }, () => ({ path: 'reports', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:server-panels$/ }, () => ({ path: 'server-panels', namespace: 'contain3r' }));
+        b.onResolve({ filter: /^contain3r:construction-panels$/ }, () => ({ path: 'construction-panels', namespace: 'contain3r' }));
+        b.onLoad({ filter: /^construction-panels$/, namespace: 'contain3r' }, async () => {
+          if (watch) constructionPanels = await constructionPanelsData();
+          return { contents: JSON.stringify({ file: constructionPanels.file }), loader: 'json' };
+        });
         b.onLoad({ filter: /^server-panels$/, namespace: 'contain3r' }, async () => {
           if (watch) serverPanels = await serverPanelsData();
           return { contents: JSON.stringify({ file: serverPanels.file }), loader: 'json' };
@@ -204,6 +215,7 @@ async function writeDetails() {
   await writeFile(join(OUT, samples.file), samples.text);
   await writeFile(join(OUT, reports.file), reports.text);
   await writeFile(join(OUT, serverPanels.file), serverPanels.text);
+  await writeFile(join(OUT, constructionPanels.file), constructionPanels.text);
 }
 
 async function copyStatic() {

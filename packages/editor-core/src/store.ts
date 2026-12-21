@@ -15,6 +15,9 @@ import type { Design } from '@contain3r/model/v4';
 
 enablePatches();
 
+/** a command error from this module or from another copy of it (the on-demand panel scripts bundle their own) */
+export const isCommandError = (e: unknown): e is Error => e instanceof CommandError || (e instanceof Error && e.name === 'CommandError');
+
 export class CommandError extends Error {
   constructor(message: string) {
     super(message);
@@ -174,7 +177,7 @@ export class EditorStore {
     try {
       [next, patches, inverse] = this.produce(m.recipe, true);
     } catch (e) {
-      if (e instanceof CommandError) return { ok: false, error: e.message };
+      if (isCommandError(e)) return { ok: false, error: e.message };
       throw e;
     }
     if (patches.length <= 1 && patches.every((p) => p.path[0] === 'updatedAt')) {
@@ -213,7 +216,7 @@ export class EditorStore {
     try {
       [next, patches, inverse] = this.produce(recipe, false);
     } catch (e) {
-      if (e instanceof CommandError) return { ok: false, error: e.message };
+      if (isCommandError(e)) return { ok: false, error: e.message };
       throw e;
     }
     if (!patches.length) return { ok: true };

@@ -144,9 +144,12 @@ Keep this current at each milestone. Read it first in a new session.
    a construction layer (10), roof drainage design (8).
    Next open milestone: 8 (roofing and drainage, foundations and floor connections).
    Bundle: report writers are now a separate on-demand script (`reports.<hash>.js`,
-   `apps/web/src/reportsLoader.ts`); editor at 2,028 KiB of 2,048 after milestone 7: the next
-   panel needs code splitting (the Quantities panels could load on demand like the server dialogs)
-   or the owner's OK to raise the budget.
+   `apps/web/src/reportsLoader.ts`). The insulation, structure and weatherproofing panels are a
+   separate script loaded with the Quantities tab (`construction-panels.<hash>.js`,
+   `apps/web/src/constructionPanels.ts`, `constructionPanelsLoader.tsx`); it bundles its own copy
+   of model, engine and editor-core (pure code), so the store recognises a `CommandError` by name
+   (`isCommandError`). Editor at 1,960 KiB of 2,048 after milestone 7. New Quantities panels go
+   into that script.
    Note: the old default interior assembly insulates shared conditioned walls on both sides (the
    double count the directive forbids); the insulation design fixes it when used. Works ahead of
    item 1.

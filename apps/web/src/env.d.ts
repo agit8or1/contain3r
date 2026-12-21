@@ -65,3 +65,8 @@ declare module 'contain3r:server-panels' {
   const panels: { file: string };
   export default panels;
 }
+declare module 'contain3r:construction-panels' {
+  /** the insulation, structure and weatherproofing panels script, loaded on demand (scripts/build-web.mjs) */
+  const panels: { file: string };
+  export default panels;
+}
