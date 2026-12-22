@@ -220,12 +220,13 @@ test.describe('3D view tools', () => {
     await open3d(page, largeHome(16));
     await page.click('#btn-structure');
     const legend = page.locator('#structure-legend');
-    await expect(legend).toContainText('preliminary screen');
+    // the 16-container frame is drawn first: seconds in software WebGL, more under parallel load
+    await expect(legend).toContainText('preliminary screen', { timeout: 30_000 });
     await expect(legend).toContainText('not a structural analysis');
     await expect(legend).toContainText('On castings below: 32'); // 8 upper boxes × 4 castings on castings
     await expect(legend).toContainText('need a licensed engineer');
     await page.click('#btn-structure');
-    await expect(legend).toHaveCount(0);
+    await expect(legend).toHaveCount(0, { timeout: 30_000 });
   });
 
   test('walk mode: keys move the camera at eye height; Esc leaves walk mode', async ({ page }) => {

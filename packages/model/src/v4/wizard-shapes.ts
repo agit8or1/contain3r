@@ -360,7 +360,7 @@ function turn(b: SampleBuilder, before: ReadonlySet<string>, w: Wing) {
   }
 }
 
-function rectOf(b: SampleBuilder, id: string) {
+export function rectOf(b: SampleBuilder, id: string) {
   const e = b.d.entities[id]!;
   if (e.kind !== 'container') throw new Error(`${id} is not a container`);
   const s = CONTAINER_SPECS[e.spec as SpecId].external;
@@ -376,13 +376,6 @@ function touching(b: SampleBuilder, p: string, q: string): boolean {
   const x = Math.min(a.maxX, c.maxX) - Math.max(a.minX, c.minX);
   const y = Math.min(a.maxY, c.maxY) - Math.max(a.minY, c.minY);
   return (Math.abs(x) < 1 && y > 1000) || (Math.abs(y) < 1 && x > 1000);
-}
-
-/** Where a deck fits behind the first wing: clear of the other wings. */
-export function gardenDeck(shape: ShapeId): { minX: number; maxX: number } {
-  if (shape === 't' || shape === 'h') return { minX: -7000, maxX: STEM_X - W / 2 - 40 };
-  if (shape === 'e') return { minX: STEM_X + W * 1.5 + 40, maxX: 3600 };
-  return { minX: -3600, maxX: 3600 };
 }
 
 /** Outside edges of all the containers. */

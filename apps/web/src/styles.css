@@ -1907,10 +1907,12 @@ tr.ts-missing td {
   display: block;
   margin: 4px 0;
 }
+#wizard-outdoor .line,
 #wizard-open-spaces .line {
   display: block;
   margin: 4px 0;
 }
+#wizard-outdoor select,
 #wizard-open-spaces select {
   max-width: 100%;
 }

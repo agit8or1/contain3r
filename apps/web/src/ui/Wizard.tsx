@@ -12,6 +12,19 @@ import {
   WIZARD_LAYOUTS,
   WIZARD_LENGTHS,
   WIZARD_LIMITS,
+  DECK_DEPTHS,
+  DECK_KINDS,
+  DECK_WIDTHS,
+  FENCES,
+  ROOF_KINDS,
+  SIDE_DECKS,
+  YARD_ITEMS,
+  builtDecks,
+  type DeckKind,
+  type Fence,
+  type RoofKind,
+  type SideDeck,
+  type YardItem,
   WIZARD_STYLES,
   wizardContainerCounts,
   wizardDesign,
@@ -28,6 +41,7 @@ import {
 import { useEditor, useStore } from './hooks';
 import { FloorSketch, LayoutDiagram } from './WizardSketch';
 
+const YARD = Object.keys(YARD_ITEMS) as YardItem[];
 const range = ([lo, hi]: readonly [number, number]) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 
 export function WizardContent() {
@@ -59,7 +73,48 @@ export function WizardContent() {
     const [w, l] = [8 * n, whole ? o.length : Math.round(o.length === 20 ? 14 : (o.length - 12) / 2)];
     return metric ? `${n} containers wide, ${(w * 0.3048).toFixed(1)} × ${(l * 0.3048).toFixed(1)} m` : `${n} containers wide, ${w}′ × ${l}′`;
   };
-  const check = (k: 'study' | 'laundry' | 'roofTerrace' | 'porch' | 'rearDeck' | 'landscaping' | 'highCube', text: string) => (
+  const ft = (n: number) => (metric ? `${(n * 0.3048).toFixed(1)} m` : `${n}′`);
+  /** what stands at a wall of the home, and its size */
+  const place = (id: string, text: string, value: DeckKind | 'none', choose: (k: DeckKind | 'none') => void, w: 'porchWidth' | 'rearWidth' | 'sideWidth', d: 'porchDepth' | 'rearDepth' | 'sideDepth') => (
+    <div className="line">
+      <label>
+        {text}{' '}
+        <select id={`wizard-${id}`} value={value} onChange={(e) => choose(e.target.value as DeckKind | 'none')}>
+          <option value="none">Nothing</option>
+          {(Object.keys(DECK_KINDS) as DeckKind[]).map((k) => (
+            <option key={k} value={k}>
+              {DECK_KINDS[k].label}
+            </option>
+          ))}
+        </select>
+      </label>{' '}
+      {value !== 'none' && (
+        <>
+          <label>
+            {id === 'side' ? 'length' : 'width'}{' '}
+            <select id={`wizard-${id}-width`} value={o[w]} onChange={(e) => set({ [w]: Number(e.target.value) })}>
+              {DECK_WIDTHS.map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? 'Whole wall' : ft(n)}
+                </option>
+              ))}
+            </select>
+          </label>{' '}
+          <label>
+            depth{' '}
+            <select id={`wizard-${id}-depth`} value={o[d]} onChange={(e) => set({ [d]: Number(e.target.value) })}>
+              {DECK_DEPTHS.map((n) => (
+                <option key={n} value={n}>
+                  {ft(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+    </div>
+  );
+  const check = (k: 'study' | 'laundry' | 'roofTerrace' | 'highCube', text: string) => (
     <label>
       <input type="checkbox" id={`wizard-${k}`} checked={o[k]} onChange={(e) => set({ [k]: e.target.checked })} /> {text}
     </label>
@@ -226,8 +281,70 @@ export function WizardContent() {
         </fieldset>
       )}
       <div className="row wrap">
-        {!tiny && check('study', 'Study')} {!tiny && check('laundry', 'Laundry room')} {check('porch', 'Front porch deck')} {check('rearDeck', o.layout === 'side' || o.layout === 'line' ? 'Rear deck' : 'Courtyard deck')} {!tiny && o.layout === 'side' && o.storeys > 1 && check('roofTerrace', 'Roof terrace')} {check('landscaping', 'Landscaping')}
+        {!tiny && check('study', 'Study')} {!tiny && check('laundry', 'Laundry room')}
       </div>
+      <fieldset id="wizard-outdoor">
+        <legend>Outside</legend>
+        {place('porch', 'At the front door', o.porch ? o.porchKind : 'none', (k) => set(k === 'none' ? { porch: false } : { porch: true, porchKind: k }), 'porchWidth', 'porchDepth')}
+        {place('rear', !tiny && !side && o.layout !== 'line' ? 'In the courtyard' : 'At the back door', o.rearDeck ? o.rearKind : 'none', (k) => set(k === 'none' ? { rearDeck: false } : { rearDeck: true, rearKind: k }), 'rearWidth', 'rearDepth')}
+        <label className="line">
+          Along the ends of the home{' '}
+          <select id="wizard-sideDeck" value={o.sideDeck} onChange={(e) => set({ sideDeck: e.target.value as SideDeck })}>
+            {(Object.keys(SIDE_DECKS) as SideDeck[]).map((k) => (
+              <option key={k} value={k}>
+                {SIDE_DECKS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {o.sideDeck !== 'none' && place('side', 'Side deck', o.sideKind, (k) => set(k === 'none' ? { sideDeck: 'none' } : { sideKind: k }), 'sideWidth', 'sideDepth')}
+        {o.sideDeck !== 'none' && <p className="fine">With a front porch over the whole front, it wraps round the corner. There is no door in the end wall; add one on the plan if you want it.</p>}
+        {!tiny && side && o.storeys > 1 && <div className="line">{check('roofTerrace', 'Roof terrace on the floor below, with the upper floors set back')}</div>}
+        <label className="line">
+          Roof{' '}
+          <select id="wizard-roof" value={o.roof} onChange={(e) => set({ roof: e.target.value as RoofKind })}>
+            {(Object.keys(ROOF_KINDS) as RoofKind[])
+              .filter((k) => k !== 'pitched' || side || tiny)
+              .map((k) => (
+                <option key={k} value={k}>
+                  {ROOF_KINDS[k].label}
+                </option>
+              ))}
+          </select>
+        </label>
+        <div className="row wrap" id="wizard-yard">
+          <label>
+            <input
+              type="checkbox"
+              id="wizard-landscaping"
+              checked={o.yard.length === YARD.length}
+              onChange={(e) => set({ landscaping: false, yard: e.target.checked ? YARD : [], fence: e.target.checked ? 'privacy' : 'none' })}
+            />{' '}
+            All landscaping
+          </label>{' '}
+          {YARD.map((k) => (
+            <label key={k}>
+              <input
+                type="checkbox"
+                id={`wizard-yard-${k}`}
+                checked={o.yard.includes(k)}
+                onChange={(e) => set({ landscaping: false, yard: e.target.checked ? [...o.yard, k] : o.yard.filter((y) => y !== k) })}
+              />{' '}
+              {YARD_ITEMS[k]}
+            </label>
+          ))}{' '}
+          <label>
+            Back fence{' '}
+            <select id="wizard-fence" value={o.fence} onChange={(e) => set({ landscaping: false, fence: e.target.value as Fence })}>
+              {(Object.keys(FENCES) as Fence[]).map((k) => (
+                <option key={k} value={k}>
+                  {FENCES[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </fieldset>
       <div className="row wrap">
         <label>
           Style{' '}
@@ -262,7 +379,16 @@ export function WizardContent() {
         <strong>
           {plan.containers} container{plan.containers === 1 ? '' : 's'} ({o.storeys === 1 || tiny ? 'one storey' : `${o.storeys} storeys`}), about {metric ? `${plan.areaM2} m²` : `${plan.areaSf.toLocaleString('en-US')} sf`}
         </strong>{' '}
-        <span className="fine">(outside dimensions): {plan.rooms.join(', ')}.</span>
+        <span className="fine">(outside dimensions): {plan.rooms.join(', ')}.</span>{' '}
+        {design && builtDecks(design).length > 0 && (
+          <span className="fine" id="wizard-decks">
+            Outside, as built:{' '}
+            {builtDecks(design)
+              .map((x) => `${DECK_KINDS[x.kind].label.toLowerCase()} ${metric ? `${(x.widthMm / 1000).toFixed(1)} × ${(x.depthMm / 1000).toFixed(1)} m` : `${Math.round(x.widthMm / 304.8)}′ × ${Math.round(x.depthMm / 304.8)}′`}`)
+              .join(', ')}
+            .
+          </span>
+        )}
       </p>
       {design && <FloorSketch design={design} />}
       <div className="actions">

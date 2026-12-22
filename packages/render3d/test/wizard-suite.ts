@@ -17,7 +17,7 @@ import { bedsWithoutWindow, facingWalls, furnitureClashes, inTheWay, modelSizes,
 export const WIZARD_PARTS = 6;
 const NOW = new Date('2026-12-21T00:00:00Z');
 const label = (o: ReturnType<typeof wizardCombinations>[number]) =>
-  `${o.type === 'home' ? '' : `${o.type}, `}${o.roofTerrace ? 'roof terrace, ' : ''}${o.layout === 'side' ? '' : `${WIZARD_LAYOUTS[o.layout].label}, `}${o.storeys} storey ${o.length}${o.highCube ? 'hc' : 'std'}: ${o.bedrooms} bed, ${o.bathrooms} bath${o.study ? ', study' : ''}${o.laundry ? ', laundry' : ''}${o.bedroomTypes.length ? ', every kind of room' : ''}${o.living > 1 ? `, living room ${o.living} wide` : ''}${o.theater ? `, theater ${o.theater} wide` : ''}${o.openRoom ? `, open room ${o.openRoom} wide` : ''}${o.containers === null ? '' : `, ${o.containers} containers`}`;
+  `${o.type === 'home' ? '' : `${o.type}, `}${o.roofTerrace ? 'roof terrace, ' : ''}${o.layout === 'side' ? '' : `${WIZARD_LAYOUTS[o.layout].label}, `}${o.storeys} storey ${o.length}${o.highCube ? 'hc' : 'std'}: ${o.bedrooms} bed, ${o.bathrooms} bath${o.study ? ', study' : ''}${o.laundry ? ', laundry' : ''}${o.bedroomTypes.length ? ', every kind of room' : ''}${o.living > 1 ? `, living room ${o.living} wide` : ''}${o.theater ? `, theater ${o.theater} wide` : ''}${o.openRoom ? `, open room ${o.openRoom} wide` : ''}, front ${o.porchKind} ${o.porchWidth}×${o.porchDepth}, side ${o.sideDeck}${o.containers === null ? '' : `, ${o.containers} containers`}`;
 
 export function wizardPart(part: number) {
   describe(`design wizard, part ${part + 1}`, () => {
@@ -57,7 +57,7 @@ export function wizardPart(part: number) {
         for (const t of tiny ? (['stove', 'sink'] as const) : (['fridge', 'stove', 'sink', 'diningTable4', 'loveseat', 'tvStand'] as const))
           expect(furn).toContain(t);
         expect(es.filter((e) => e.kind === 'container').length).toBe(o.containers ?? wizardPlan(o).containers);
-        expect(es.filter((e) => e.kind === 'outdoor' && e.type === 'deck').length).toBe(2 * homes + (o.roofTerrace ? 1 : 0));
+        expect(es.filter((e) => e.kind === 'outdoor' && ['deck', 'patio', 'porch'].includes(e.type)).length).toBe(2 * homes + (o.roofTerrace ? 1 : 0) + (o.sideDeck === 'none' ? 0 : o.sideDeck === 'both' ? 2 : 1));
         expect(d.levels.length).toBe(o.storeys);
         expect(es.filter((e) => e.kind === 'outdoor' && e.type === 'stairsInterior').length).toBe(homes * (o.storeys - 1));
         const spec = `${o.length}${o.highCube ? 'hc' : 'std'}`;

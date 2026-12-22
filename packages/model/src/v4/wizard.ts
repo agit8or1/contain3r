@@ -31,6 +31,7 @@
  * Like the samples, the result is a drawing to start from: joins, stacking and stair openings are
  * `preliminary-engineering`; no products or prices are attached.
  */
+import { OUTDOOR_DEFAULTS, decks, normaliseOutdoor, roofOver, sideDecks, yard, type OutdoorOptions } from './wizard-outdoor.js';
 import { clearWindows } from './clearances.js';
 import { SampleBuilder } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
@@ -38,7 +39,7 @@ import type { Finishes } from './finishes.js';
 import type { Design, SpaceUse } from './types.js';
 import { BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, endRoom, livingRow, theaterRow, type BigRoom, isBedroom, roomName, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 import { DESIGN_TYPES, mergeBuilding, smallBuilding, smallRooms, type DesignType, type SmallBuilding, type SmallInput } from './wizard-buildings.js';
-import { FRONT_DOOR_X, buildShape, gardenDeck, shapeBounds, shapeLayouts, shapeRooms, type ShapeId, type ShapeInput, type ShapeLayout } from './wizard-shapes.js';
+import { FRONT_DOOR_X, buildShape, shapeBounds, shapeLayouts, shapeRooms, type ShapeId, type ShapeInput, type ShapeLayout } from './wizard-shapes.js';
 
 export type WizardLayout = 'side' | ShapeId;
 export const WIZARD_LAYOUTS: Readonly<Record<WizardLayout, { label: string; about: string }>> = {
@@ -57,7 +58,7 @@ export const WIZARD_LAYOUTS: Readonly<Record<WizardLayout, { label: string; abou
 export type WizardStyle = 'modern' | 'coastal' | 'natural' | 'industrial';
 export type WizardLength = 20 | 40 | 45;
 
-export interface WizardOptions {
+export interface WizardOptions extends OutdoorOptions {
   /** what is built: one home, a tiny home, two homes, or a home with a separate building */
   type: DesignType;
   /** how the containers are arranged */
@@ -95,14 +96,8 @@ export interface WizardOptions {
   theater: number;
   /** a large room left empty, of this many containers side by side, 0 for none */
   openRoom: number;
-  /** a deck at the front door */
-  porch: boolean;
-  /** a deck at the back door */
-  rearDeck: boolean;
   /** side by side on two or three storeys: the upper floors set back, with a deck on the roof in front of them */
   roofTerrace: boolean;
-  /** a front walk with post lights, planting beds, trees, a driveway and a back fence (drawn only) */
-  landscaping: boolean;
   style: WizardStyle;
 }
 
@@ -128,10 +123,8 @@ export const WIZARD_DEFAULTS: WizardOptions = {
   living: 1,
   theater: 0,
   openRoom: 0,
-  porch: true,
-  rearDeck: false,
+  ...OUTDOOR_DEFAULTS,
   roofTerrace: false,
-  landscaping: false,
   style: 'modern',
 };
 
@@ -199,6 +192,7 @@ export function normaliseWizardOptions(options: Partial<WizardOptions>): WizardO
   const bigSize = (v: number, lim: readonly [number, number]) => (m.type === 'tiny' || !(v > 0) ? 0 : shaped ? 2 : clampInt(v, lim));
   const o: WizardOptions = {
     ...m,
+    ...normaliseOutdoor(options, !shaped || m.type === 'tiny'),
     type: m.type in DESIGN_TYPES ? m.type : 'home',
     layout: m.layout in WIZARD_LAYOUTS ? m.layout : 'side',
     bedroomTypes: Array.from({ length: bedrooms }, (_, i) => (m.bedroomTypes[i]! in BEDROOM_TYPES ? m.bedroomTypes[i]! : 'auto')),
@@ -511,14 +505,16 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
   const name = o.name?.trim() || defaultName(o);
   const finish = (b: SampleBuilder, doors: readonly number[]) => {
     clearWindows(b.d);
-    if (o.landscaping) landscape(b, o, shapeBounds(b), doors);
+    sideDecks(b, o);
+    if (o.landscaping) yard(b, o, shapeBounds(b), doors);
     b.finishAll(WIZARD_STYLES[o.style].finishes);
     b.ground('grass');
     return b.d;
   };
   if (o.type === 'tiny') {
     const { b, doorX } = smallBuilding(smallInput(o, 'tiny'), name, now);
-    decks(b, o, -ROW_W / 2, { minX: -2400, maxX: 2400, minY: ROW_W / 2 }, doorX);
+    decks(b, o, -ROW_W / 2, ROW_W / 2, doorX);
+    roofOver(b, o);
     if (o.rearDeck) b.opening('unit', 'S', b.room('unit').maxX - (o.length === 20 ? 2800 : BACK_WINDOW), 'window');
     return finish(b, [doorX]);
   }
@@ -537,6 +533,7 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
   const s = CONTAINER_SPECS[specOf(o)].external;
   const small = smallBuilding(smallInput(o, o.type), '', now);
   const dx = Math.round(at.maxX + PASSAGE_MM + s.lengthMm / 2);
+  roofOver(small.b, o);
   mergeBuilding(b, small.b, 'b-', dx, at.minY + ROW_W / 2);
   return finish(b, [FRONT_DOOR_X, small.doorX + dx]);
 }
@@ -666,7 +663,8 @@ function sideHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
   }
 
   // decks and site
-  decks(b, o, -ROW_W / 2, { minX: -2700, maxX: 5300, minY: backY });
+  decks(b, o, -ROW_W / 2, backY, FRONT_DOOR_X);
+  roofOver(b, o);
   if (o.roofTerrace && first[1]! > 0) {
     // the roof in front of the upper floor, reached from its hall
     b.outdoor(b.lvl(1), 'deck', { minX: -rowHalf, maxX: rowHalf, minY: -ROW_W / 2, maxY: -ROW_W / 2 + first[1]! * ROW_W });
@@ -687,31 +685,6 @@ const PASSAGE_MM = 3048;
 /** a tiny home's back window, from its east end: beyond the bedroom */
 const BACK_WINDOW = 4300;
 
-/** The decks at the front door and the garden side. */
-function decks(b: SampleBuilder, o: WizardOptions, frontY: number, deck: { minX: number; maxX: number; minY: number }, doorX = FRONT_DOOR_X) {
-  const g = b.lvl(0);
-  if (o.porch) b.outdoor(g, 'deck', { minX: doorX - 1800, maxX: doorX + 1800, minY: frontY - 1829, maxY: frontY });
-  if (o.rearDeck) b.outdoor(g, 'deck', { ...deck, maxY: deck.minY + 3048 });
-}
-
-/** Landscaping round all the buildings: a walk with post lights and planting to each front door (`doors`: their x on the front wall). */
-function landscape(b: SampleBuilder, o: WizardOptions, home: { minX: number; maxX: number; minY: number; maxY: number }, doors: readonly number[]) {
-  const g = b.lvl(0);
-  const front = home.minY;
-  const back = home.maxY;
-  for (const x of doors) {
-    b.outdoor(g, 'walkway', { minX: x - 533, maxX: x + 533, minY: front - 7781, maxY: o.porch ? front - 1829 : front });
-    for (const dx of [-1050, 745]) b.outdoor(g, 'postLight', { minX: x + dx, maxX: x + dx + 305, minY: front - 4981, maxY: front - 4676 });
-    b.outdoor(g, 'gardenBed', { minX: x + 2300, maxX: x + 5348, minY: front - 2420, maxY: front - 1200 });
-  }
-  b.outdoor(g, 'gardenBed', { minX: doors[0]! - 5900, maxX: doors[0]! - 2852, minY: front - 2420, maxY: front - 1200 });
-  b.outdoor(g, 'shrub', { minX: doors[0]! - 2600, maxX: doors[0]! - 1381, minY: front - 3181, maxY: front - 1962 });
-  b.outdoor(g, 'treeShade', { minX: home.minX - 7500, maxX: home.minX - 1404, minY: front - 8281, maxY: front - 2185 });
-  b.outdoor(g, 'treeConifer', { minX: home.maxX + 1500, maxX: home.maxX + 4548, minY: back - 3000, maxY: back + 48 });
-  b.outdoor(g, 'driveway', { minX: home.maxX + 1200, maxX: home.maxX + 4858, minY: front - 10781, maxY: front - 781 });
-  b.outdoor(g, 'fencePrivacy', { minX: home.minX - 8000, maxX: home.maxX + 8000, minY: back + 6000, maxY: back + 6152 });
-}
-
 /** A home in one of the shaped layouts. */
 function shapeHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
   const input = shapeInput(o);
@@ -720,7 +693,8 @@ function shapeHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
   const b = new SampleBuilder(name, LEVEL_NAMES.slice(0, o.storeys), now);
   buildShape(b, input, l, Math.round(CONTAINER_SPECS[input.spec].external.heightMm / 181));
   // the deck lies in the courtyard, or behind the first wing
-  decks(b, o, shapeBounds(b).minY, { ...gardenDeck(input.shape), minY: ROW_W / 2 });
+  decks(b, o, shapeBounds(b).minY, ROW_W / 2, FRONT_DOOR_X);
+  roofOver(b, o);
   for (let f = 0; f < o.storeys; f++) {
     const ids = Object.values(b.d.entities).flatMap((e) => (e.kind === 'container' && e.levelId === b.lvl(f) ? [e.id] : []));
     b.tag(ids, f === 0 ? 'living' : 'bedroom', o.storeys === 1 ? 'Home' : `${LEVEL_NAMES[f]} floor`);
@@ -790,6 +764,18 @@ export function wizardCombinations(): WizardOptions[] {
           if (wizardContainerCounts(o).length) out.push(o);
         }
       });
+  // the outdoor options, in every layout and design type
+  const outside: Partial<WizardOptions>[] = [
+    { porchKind: 'porch', porchWidth: 0, porchDepth: 8, rearKind: 'patio', rearWidth: 0, rearDepth: 20, sideDeck: 'both', roof: 'pitched' },
+    { porchKind: 'patio', porchWidth: 24, porchDepth: 12, rearKind: 'porch', rearWidth: 16, rearDepth: 12, sideDeck: 'W', sideKind: 'patio', sideWidth: 12, sideDepth: 10, roof: 'flat' },
+    { porchWidth: 8, porchDepth: 4, rearWidth: 40, rearDepth: 16, sideDeck: 'E', sideKind: 'porch', sideWidth: 8, sideDepth: 12, fence: 'picket', yard: ['trees', 'driveway'] },
+  ];
+  for (const layout of layouts) for (const x of outside) for (const length of [20, 40] as const) {
+    const o = { ...all, ...usual, ...x, layout, length };
+    if (wizardContainerCounts(o).length) out.push(o);
+  }
+  for (const type of ['tiny', 'duplex', 'guest', 'office', 'workshop'] as const) for (const x of outside) out.push(normaliseWizardOptions({ ...all, ...usual, ...x, type, ...(type === 'tiny' ? { bedrooms: 1 } : {}) }));
+  for (const x of outside) out.push(normaliseWizardOptions({ ...all, ...usual, ...x, storeys: 2, roofTerrace: true }));
   // the other design types, and a roof terrace, in every container length
   for (const length of WIZARD_LENGTHS) {
     for (const type of Object.keys(DESIGN_TYPES) as DesignType[]) {

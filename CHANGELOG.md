@@ -4,6 +4,15 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-22, owner request: decks, sizes, porch and all outdoor options in the design wizard)
+- **At the front door, at the back door or in the courtyard, and along the ends of the home**: an open deck,
+  a covered porch with its roof, or a patio, each with a width (8′ to 40′ or the whole wall) and a depth
+  (4′ to 20′). A porch over the whole front wraps round the corner into a side deck.
+- **Roof**: the containers' own, a flat roof over them, or a pitched roof where the home is one rectangle.
+- **Yard**: front walk, post lights, planting beds, trees, driveway and a privacy or picket fence, one by one.
+- Decks stand at a door and stop at other wings; the wizard shows the sizes as built. The yard keeps clear
+  of them.
+
 ### Fixed (2026-12-22, owner report: the screen area goes white when moved items collide)
 - **Cause:** every time the 3D panel refreshed, the app made one more graphics context only to check that 3D
   works. Browsers allow about 16 and then drop the oldest: the 3D view on screen, which went white. Moving

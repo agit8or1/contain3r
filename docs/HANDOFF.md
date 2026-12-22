@@ -143,7 +143,7 @@ Keep this current at each milestone. Read it first in a new session.
    **cause found 2026-12-22**: `webglAvailable()` ran on every render of `View3D` and made a WebGL context each time; past
    about 16 the browser drops the oldest, the visible one. Now asked once (`tests/e2e/white-screen.spec.ts` counts contexts).
    Also: error guards (`apps/web/src/ui/Guard.tsx`), full plan painting during drags, *Low* quality after a lost context, and
-   `apps/web/src/problems.ts` (About → Known limitations: problems seen in this browser). Large open rooms: `BIG_ROOMS`, `living`, `theater`, `openRoom`. Not yet: the older samples'
+   `apps/web/src/problems.ts` (About → Known limitations: problems seen in this browser). Outdoor options: `wizard-outdoor.ts` (decks attach to a door, `atDoor`). Large open rooms: `BIG_ROOMS`, `living`, `theater`, `openRoom`. Not yet: the older samples'
    small bathrooms (their nav and tour tests pin positions), 10′ containers, cantilevers and stacked duplexes in the wizard.
 
 0c. **Construction estimating directive** (owner, 2026-12-18,
