@@ -4,10 +4,11 @@
  * house, office or workshop. The one-container buildings are furnished here; `mergeBuilding` puts a
  * building beside another in the same design.
  */
+import { FURNITURE_DEFS } from './catalog.js';
 import { SampleBuilder } from './samples.js';
 import type { SpecId } from './specs.js';
 import type { Entity } from './types.js';
-import { BATHROOM_TYPES, BEDROOM_TYPES, endRoom, roomName, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
+import { BATHROOM_TYPES, BEDROOM_TYPES, SAUNA_DOOR, endRoom, roomName, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 
 export const DESIGN_TYPES = {
   home: { label: 'Family home', about: 'One home with the rooms chosen below.' },
@@ -23,7 +24,7 @@ export type SmallBuilding = 'tiny' | 'guest' | 'office' | 'workshop';
 const GAP = 10;
 const WALL_T = 102;
 /** clear length of the bathroom at the west end */
-const BATH_LEN: Readonly<Record<BathroomType, number>> = { full: 2250, shower: 2000, spa: 2950, half: 2000 };
+const BATH_LEN: Readonly<Record<BathroomType, number>> = { full: 2250, shower: 2000, spa: 2950, walkIn: 3400, wet: 3150, family: 3100, sauna: 3450, openFloor: 3200, half: 2000 };
 const BED_LEN = 3500;
 
 export interface SmallInput {
@@ -82,7 +83,7 @@ export function smallBuilding(i: SmallInput, name: string, now: Date): { b: Samp
   const bathLen = i.short ? 1960 : BATH_LEN[bath];
   const main = bathLen + WALL_T; // where the main room starts, from the west end
   endRoom(b, box, r.minX + bathLen + WALL_T / 2, 'W', { type: bath });
-  shiftDoor(b, 0.47, 813); // between the vanity and the fridge
+  shiftDoor(b, bath === 'sauna' ? SAUNA_DOOR : 0.47, 813); // between the vanity and the fridge
   const doorX = Math.round(r.minX + main + 750);
   b.opening(box, 'N', doorX, 'door');
 
@@ -117,8 +118,11 @@ export function smallBuilding(i: SmallInput, name: string, now: Date): { b: Samp
   b.opening(box, 'E', 0, 'window');
   b.opening(box, 'N', r.maxX - 800, 'window');
   const run = b.kitchen(box, main + 150, 'S', ['fridge', 'stove', 'sink', 'dishwasher']);
-  b.furn(box, 'loveseat', 0, run + 100, [GAP]);
   const middle = len - BED_LEN - WALL_T - main;
+  // a chair where a long bathroom leaves no room for the loveseat
+  const left = main + middle - (run + 100) - GAP;
+  if (left >= FURNITURE_DEFS.loveseat.widthMm) b.furn(box, 'loveseat', 0, run + 100, [GAP]);
+  else if (left >= FURNITURE_DEFS.armchair.widthMm) b.furn(box, 'armchair', 0, run + 100, [GAP]);
   b.opening(box, 'N', r.minX + main + middle - 1000, 'window');
   return { b, doorX };
 }

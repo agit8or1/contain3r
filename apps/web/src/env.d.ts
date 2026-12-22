@@ -48,7 +48,7 @@ declare module 'contain3r:project-info' {
 declare module 'contain3r:samples' {
   /** sample names and facts; the designs are in `file`, loaded on demand (scripts/build-web.mjs) */
   const samples: {
-    index: { id: string; name: string; description: string; storeys: number; boxes: number }[];
+    index: { id: string; name: string; description: string; storeys: number; boxes: number; beds: number; baths: number; areaSf: number }[];
     file: string;
   };
   export default samples;
@@ -69,6 +69,11 @@ declare module 'contain3r:construction-panels' {
   /** the insulation, structure and weatherproofing panels script, loaded on demand (scripts/build-web.mjs) */
   const panels: { file: string };
   export default panels;
+}
+declare module 'contain3r:dialogs' {
+  /** the samples, build plans, allowances and help dialogs script, loaded on demand (scripts/build-web.mjs) */
+  const dialogs: { file: string };
+  export default dialogs;
 }
 declare module 'contain3r:wizard' {
   /** the design wizard script, loaded on demand (scripts/build-web.mjs) */

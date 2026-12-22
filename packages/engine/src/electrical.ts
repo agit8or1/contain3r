@@ -9,7 +9,7 @@
  * electrician designs, sizes and approves the installation.
  */
 import { DEVICE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type FurnitureType, type Rotation } from '@contain3r/model/v4';
-import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, openingHost, openingPlacement, runPoint, wallObstacle, wallRuns, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
+import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, openingHost, openingPlacement, runPoint, wallObstacle, wallRuns, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
 
 export const ELECTRICAL_NOTICE =
   'Preliminary electrical plan. Placement, circuits, breakers and wire sizes follow common planning practice, not a code edition; no load calculation was made. A licensed electrician must design, size and approve the work.';
@@ -69,13 +69,13 @@ export function electricalLayout(d: Design): DeviceEntity[] {
   };
   // numbered circuits that fill up to a count of devices
   const fill = new Map<string, { i: number; n: number }>();
-  const shared = (name: string, max: number) => {
+  const shared = (name: string, max: number, add = 1) => {
     const c = fill.get(name) ?? { i: 1, n: 0 };
-    if (c.n >= max) {
+    if (c.n && c.n + add > max) {
       c.i++;
       c.n = 0;
     }
-    c.n++;
+    c.n += add;
     fill.set(name, c);
     return `${name} ${c.i}`;
   };
@@ -201,7 +201,6 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       }
 
       /* ceiling lights: a grid over the room, off walls, stairs and the wet places' glass */
-      const lights = shared('Lights', P.lightsPerCircuit);
       const b = room.bounds;
       const pitch = kind === 'bedroom' || kind === 'other' ? 3400 : P.lightSpacing;
       const nx = Math.max(1, Math.round((b.maxX - b.minX) / pitch));
@@ -223,6 +222,8 @@ export function electricalLayout(d: Design): DeviceEntity[] {
         }
       if (!spots.length && containsPt(b, room.labelAt)) spots.push({ x: room.labelAt.x, y: room.labelAt.y });
       const island = fs.find((f) => f.type === 'island');
+      // a room's lights stay on one circuit, also when it has more of them than the limit
+      const lights = shared('Lights', P.lightsPerCircuit, spots.length + (island ? 2 : 0));
       const fan = kind === 'bedroom' && room.areaMm2 > 9e6;
       const middle = fan ? [...spots].sort((p, q) => dist(p, room.labelAt) - dist(q, room.labelAt))[0] : undefined;
       for (const p of spots) {

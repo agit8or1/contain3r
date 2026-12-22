@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, deviceDef, validateDesign, type DeviceEntity, type Entity } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces, facing, openingHost, openingPlacement, wallRuns } from '@contain3r/geometry';
-import { breakerSpaces, circuits, electricalMaterials, roomOf, withElectrical } from '../src/index.js';
+import { ELECTRICAL_PLAN, breakerSpaces, circuits, electricalMaterials, roomOf, withElectrical } from '../src/index.js';
 
 const devicesOf = (d: { entities: Record<string, unknown> }) => Object.values(d.entities).filter((e): e is DeviceEntity => (e as DeviceEntity).kind === 'device');
 
@@ -76,4 +76,14 @@ it('keeps devices placed or edited by hand', () => {
   const again = withElectrical({ ...d, entities });
   expect(again.entities.mine).toEqual(mine);
   expect(devicesOf(again).filter((x) => x.type === 'outlet' && x.cx === e.cx && x.cy === e.cy).length).toBe(1);
+});
+
+describe('lighting circuits', () => {
+  it('fills a lighting circuit by its lights, not its rooms', () => {
+    const lit = (e: { type: string }) => ['light', 'recessed', 'pendant', 'ceilingFan', 'wallLight', 'lightOutdoor'].includes(e.type);
+    const cs = circuits(withElectrical(SAMPLE_DESIGNS.find((s) => s.id === 'kitchen-theater-six')!.build())).filter((c) => c.name.startsWith('Lights'));
+    expect(cs.length).toBeGreaterThan(1);
+    // only a circuit of one large room may pass the limit
+    expect(cs.filter((c) => c.devices.filter(lit).length > ELECTRICAL_PLAN.lightsPerCircuit).length).toBeLessThanOrEqual(1);
+  });
 });

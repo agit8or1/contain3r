@@ -17,7 +17,7 @@ import { bedsWithoutWindow, facingWalls, furnitureClashes, inTheWay, modelSizes,
 export const WIZARD_PARTS = 6;
 const NOW = new Date('2026-12-21T00:00:00Z');
 const label = (o: ReturnType<typeof wizardCombinations>[number]) =>
-  `${o.type === 'home' ? '' : `${o.type}, `}${o.roofTerrace ? 'roof terrace, ' : ''}${o.layout === 'side' ? '' : `${WIZARD_LAYOUTS[o.layout].label}, `}${o.storeys} storey ${o.length}${o.highCube ? 'hc' : 'std'}: ${o.bedrooms} bed, ${o.bathrooms} bath${o.study ? ', study' : ''}${o.laundry ? ', laundry' : ''}${o.bedroomTypes.length ? ', every kind of room' : ''}${o.living > 1 ? `, living room ${o.living} wide` : ''}${o.theater ? `, theater ${o.theater} wide` : ''}${o.openRoom ? `, open room ${o.openRoom} wide` : ''}, front ${o.porchKind} ${o.porchWidth}×${o.porchDepth}, side ${o.sideDeck}${o.containers === null ? '' : `, ${o.containers} containers`}`;
+  `${o.type === 'home' ? '' : `${o.type}, `}${o.roofTerrace ? 'roof terrace, ' : ''}${o.layout === 'side' ? '' : `${WIZARD_LAYOUTS[o.layout].label}, `}${o.storeys} storey ${o.length}${o.highCube ? 'hc' : 'std'}: ${o.bedrooms} bed, ${o.bathrooms} bath${o.study ? ', study' : ''}${o.laundry ? ', laundry' : ''}${o.bedroomTypes.length ? ', every kind of room' : ''}${o.living > 1 ? `, living room ${o.living} wide` : ''}${o.theater ? `, theater ${o.theater} wide` : ''}${o.openRoom ? `, open room ${o.openRoom} wide` : ''}${o.kitchen === 'large' ? ', large kitchen' : ''}${o.bathroomSizes.length ? `, baths ${o.bathroomTypes.join('+')} ${o.bathroomSizes.join('+')}` : ''}, front ${o.porchKind} ${o.porchWidth}×${o.porchDepth}, side ${o.sideDeck}${o.containers === null ? '' : `, ${o.containers} containers`}`;
 
 export function wizardPart(part: number) {
   describe(`design wizard, part ${part + 1}`, () => {
@@ -46,10 +46,14 @@ export function wizardPart(part: number) {
         expect(beds).toBe(homes * (o.bedrooms + kinds.bedrooms.filter((t) => t === 'twoTwins').length) + guest);
         expect(n('bedKing')).toBe(homes * kinds.bedrooms.filter((t) => t === 'king').length);
         expect(n('toilet')).toBe(homes * o.bathrooms + guest + (o.type === 'office' ? 1 : 0));
-        if (!(tiny && o.length === 20)) {
-          expect(n('bathtub')).toBe(homes * kinds.bathrooms.filter((t) => t === 'full' || t === 'spa').length);
-          expect(n('shower')).toBe(homes * kinds.bathrooms.filter((t) => t === 'shower' || t === 'spa').length + guest);
+        if (!tiny) {
+          // the main fixtures of every bathroom, by its kind and size
+          const FIX: Record<string, string[]> = { full: ['bathtub'], shower: ['shower'], spa: ['bathtub', 'shower'], half: [], walkIn: ['showerLarge'], wet: ['tubFreestanding', 'showerWalkIn'], family: ['bathtub', 'shower'], sauna: ['sauna', 'showerWalkIn'], openFloor: ['showerLarge'] };
+          const LARGE: Record<string, string[]> = { ...FIX, full: ['tubFreestanding'], shower: ['showerLarge'], spa: ['tubFreestanding', 'showerLarge'], wet: ['tubFreestanding', 'showerLarge'], family: ['bathtub', 'showerLarge'], sauna: ['sauna', 'showerLarge'] };
+          const want = kinds.bathrooms.flatMap((t, i) => (kinds.sizes[i] === 'large' ? LARGE : t === 'walkIn' && kinds.sizes[i] === 'small' && o.layout === 'side' ? { walkIn: ['showerWalkIn'] } : FIX)[t]!);
+          for (const t of ['bathtub', 'shower', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna']) expect(n(t), t).toBe(homes * want.filter((x) => x === t).length + (t === 'shower' ? guest : 0));
         }
+        expect(n('island')).toBe(o.kitchen === 'large' ? homes : 0);
         expect(Object.keys(BATHROOM_TYPES)).toEqual(expect.arrayContaining(kinds.bathrooms));
         const desks = homes * ((o.study && !tiny ? 1 : 0) + kinds.bedrooms.filter((t) => t === 'queenDesk').length);
         if (o.type === 'home' || o.type === 'duplex' || guest) expect(n('desk')).toBe(desks);

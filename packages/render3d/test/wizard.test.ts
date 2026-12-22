@@ -46,10 +46,10 @@ describe('design wizard', () => {
   it('arranges the containers in the layout chosen', () => {
     const mix = { bedrooms: 2, bathrooms: 1, study: false, laundry: false, length: 40 as const };
     const boxes = (o: object) => Object.values(wizardDesign({ ...mix, ...o }, NOW).entities).flatMap((e) => (e.kind === 'container' ? [e] : []));
-    // halls of every wing, the great room and one container of rooms
-    expect(wizardContainerCounts({ ...mix, layout: 'l' })).toEqual([4]);
-    expect(wizardContainerCounts({ ...mix, layout: 'square' })).toEqual([6, 7, 8]);
-    expect(wizardContainerCounts({ ...mix, layout: 'pinwheel' })).toEqual([6, 7, 8]);
+    // from the halls of every wing, the great room and one container of rooms, up to wings two containers long
+    expect(wizardContainerCounts({ ...mix, layout: 'l' })).toEqual([4, 5, 6, 7, 8]);
+    expect(wizardContainerCounts({ ...mix, layout: 'square' })).toEqual([6, 7, 8, 9, 10]);
+    expect(wizardContainerCounts({ ...mix, layout: 'pinwheel' })).toEqual([6, 7, 8, 9, 10]);
     expect(new Set(boxes({ layout: 'line' }).map((c) => c.rot))).toEqual(new Set([0]));
     expect(new Set(boxes({ layout: 'pinwheel' }).map((c) => c.rot))).toEqual(new Set([0, 90, 180, 270]));
     // rooms that do not fit a shape: no numbers, no containers, and no design

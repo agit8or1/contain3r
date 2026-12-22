@@ -22,6 +22,7 @@ import {
 } from '@contain3r/model/v4';
 import { makeDevice, makeContainer, makeFreeOpening, makeFurniture, makeOutdoor, makeWall } from '@contain3r/editor-core';
 import { Icon } from './Icons';
+import { layOutElectrical } from '../buildPlans';
 import { useEditor, usePlan, useStore, useUi, useView3D } from './hooks';
 
 type Tab = 'containers' | 'openings' | 'walls' | 'furniture' | 'electrical' | 'outdoor';
@@ -195,7 +196,7 @@ export function Library() {
       </div>
     ));
   } else if (tab === 'electrical') {
-    body = (Object.keys(DEVICE_GROUPS) as DeviceGroup[]).map((g) => (
+    const groups = (Object.keys(DEVICE_GROUPS) as DeviceGroup[]).map((g) => (
       <div className="section" key={g}>
         <h2>{DEVICE_GROUPS[g]}</h2>
         <div className="palette list">
@@ -205,6 +206,17 @@ export function Library() {
         </div>
       </div>
     ));
+    body = (
+      <>
+        <div className="section">
+          <button className="btn" id="btn-electrical-layout" onClick={() => void layOutElectrical(ed).then((n) => ed.toast(`${n} electrical devices placed`), (e: Error) => ed.toast(e.message))}>
+            Lay out the whole home
+          </button>
+          <p className="fine">Places outlets, switches, lights, smoke alarms and a panel in every room, as a planning layout for an electrician to check. Devices you placed or changed stay.</p>
+        </div>
+        {groups}
+      </>
+    );
   } else {
     body = (
       <div className="section">

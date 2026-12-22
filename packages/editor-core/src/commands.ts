@@ -113,6 +113,7 @@ import {
   type JoinRemoval,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, freeSpanForRemoval, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
+import type { DeviceEntity } from '@contain3r/model/v4';
 import { CommandError, type Mutation } from './store.js';
 
 type D = Draft<Design>;
@@ -218,6 +219,25 @@ export function addEntities(entities: Entity[], label = entities.length === 1 ? 
         const o = d.entities[e.id] as Draft<Entity> & { offsetMm: number; side: Side; widthMm: number };
         if (host.kind === 'wall' && (o.side === 'E' || o.side === 'W')) o.side = o.side === 'E' ? 'N' : 'S';
         o.offsetMm = clampOffset(o.offsetMm, hostSideLengthMm(host, o.side), o.widthMm);
+      }
+    },
+  };
+}
+
+/** Replace the devices an automatic electrical layout placed; those placed or edited by hand stay. */
+export function setAutoDevices(devices: readonly DeviceEntity[]): Mutation {
+  return {
+    label: 'Lay out electrical',
+    recipe: (d) => {
+      for (const id in d.entities) {
+        const e = d.entities[id]!;
+        if (e.kind === 'device' && e.auto) delete d.entities[id];
+      }
+      for (const e of devices) {
+        if (d.entities[e.id]) throw new CommandError('duplicate id');
+        assertLevel(d, e.levelId);
+        assertCoord(e.cx, e.cy);
+        d.entities[e.id] = { ...e, auto: true } as Draft<Entity>;
       }
     },
   };

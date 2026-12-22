@@ -748,19 +748,33 @@
           "id": "el-1",
           "text": "Electrical devices placed in the design (outlets, switches, lights, panel)",
           "source": "Master directive 2026-12-14 §13 (T2)",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/electrical.test.ts",
+            "tests/e2e/build-plans.spec.ts"
+          ],
+          "note": "Placed by hand or laid out for every room; on the plan, in 3D, in the samples and in wizard homes."
         },
         {
           "id": "el-2",
           "text": "Circuits and panel schedule (preliminary, engineering flagged)",
           "source": "Master directive 2026-12-14 §13 (T2)",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/electrical.test.ts",
+            "packages/reports/test/buildplans.test.ts"
+          ],
+          "note": "Preliminary circuits, breakers and usual cable sizes; no load calculation. An electrician must design and approve them."
         },
         {
           "id": "el-3",
           "text": "Wire, conduit and box quantities from routed geometry",
           "source": "Master directive 2026-12-14 §13 (T2)",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/electrical.test.ts"
+          ],
+          "note": "Boxes, plates, breakers and cable counted in the build plans; cable is measured by a rule (along walls and over the ceiling), not routed. No conduit."
         }
       ]
     },
@@ -781,13 +795,22 @@
           "id": "pl-2",
           "text": "Supply and drain routing in the design",
           "source": "Master directive 2026-12-14 §13 (T2)",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/buildplans.test.ts",
+            "tests/e2e/build-plans.spec.ts"
+          ],
+          "note": "Schematic hot, cold and drain runs on the plumbing plan; they cannot be edited, and vents and slopes are not designed."
         },
         {
           "id": "pl-3",
           "text": "Pipe, fitting and valve quantities from routed geometry",
           "source": "Master directive 2026-12-14 §13 (T2)",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/buildplans.test.ts"
+          ],
+          "note": "Pipe lengths by system and usual size; no fittings or valves."
         }
       ]
     },
@@ -1532,8 +1555,11 @@
           "id": "rep-3",
           "text": "Elevation and section drawings",
           "source": "Phase 3 remaining",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/buildplans.test.ts"
+          ],
+          "note": "Elevations of every container side and of interior wall framing in the build plans; no building elevations or sections."
         },
         {
           "id": "rep-4",
@@ -2511,14 +2537,15 @@
   "limitations": [
     "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. Distance level of detail and landscaping models are not measured on a GPU; there are no interior point lights; beds, kitchen, bath and laundry items are procedural models built in code, not scanned products.",
     "Openings are not cut into walls in 3D.",
-    "No elevations, sections or DXF export.",
+    "No building elevations, sections or DXF export; the build plans show the sides of each container.",
     "Level heights follow the tallest container below; no custom floor-to-floor heights.",
     "Rooms ignore diagonal walls; net areas use typical, unverified container interior sizes.",
     "The structural overlay is geometric screening only, not engineering.",
     "Panels are fixed; they cannot be moved or resized.",
     "The server (accounts, projects, suppliers, catalog) runs on the development host; the browser reaches it once deploy/install-root.sh has connected nginx to it. Saving to the server is manual.",
     "The catalog has no live supplier prices: only quotes and price files you enter, and certified specifications from ENERGY STAR (no open dataset exists for primary windows and doors; those come from data sheets). Anything without a price record shows \"No price\".",
-    "No building code rules yet. Nothing in Contain3r is a permit approval or an engineering approval."
+    "No building code rules yet. Nothing in Contain3r is a permit approval or an engineering approval.",
+    "Electrical and plumbing plans are planning layouts: no load calculation, pipe sizing, vents or code check."
   ],
   "release": {
     "$comment": "Release readiness: what must be true before a formal release. Not part of the development percentage.",

@@ -15,7 +15,7 @@
 import { SampleBuilder } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import type { Rotation } from './types.js';
-import { CELL_MIN, hallRoom, isBedroom, roomName, type RoomSpec } from './wizard-rooms.js';
+import { cellMin, hallRoom, isBedroom, roomName, type RoomSpec } from './wizard-rooms.js';
 
 export type ShapeId = 'line' | 'l' | 't' | 'z' | 'u' | 'h' | 'e' | 'square' | 'pinwheel';
 
@@ -41,8 +41,36 @@ interface Wing {
   noSeat?: true;
 }
 
-/** The wings of each version of a shape, smallest first, and the pairs of halls that meet. */
-function variants(shape: ShapeId, L: number): { wings: Wing[]; links: [number, number][] }[] {
+interface Variant {
+  wings: Wing[];
+  links: [number, number][];
+}
+/**
+ * The wings of each version of a shape, smallest first, and the pairs of halls that meet. After a
+ * shape itself come versions with longer wings (owner request 2026-12-22: "some layouts wont work
+ * with xx amount of containers"): a further wing end to end with one of its legs, or with the front.
+ */
+function variants(shape: ShapeId, L: number): Variant[] {
+  const base = shapes(shape, L);
+  if (shape === 'line') return base;
+  const down = (L + W) / 2 + L;
+  const side = (L - W) / 2;
+  const leg = (cx: number, rot: 90 | 270): Wing => ({ cx, cy: down, rot, free: [rot === 90 ? 'E' : 'W'] });
+  // [the wing made longer, the new one]
+  const legs: [number, Wing][] =
+    shape === 'l' ? [[1, leg(side, 90)]] : shape === 't' ? [[1, leg(STEM_X, 90)]] : shape === 'u' ? [[1, leg(side, 90)], [2, leg(-side, 270)]] : shape === 'e' ? [[2, leg(STEM_X, 90)]] : [];
+  const more: [number, Wing][] = [...legs, [0, { cx: -L, cy: 0, rot: 0, free: ['W'] }]];
+  const out = [...base];
+  for (const [from, wing] of more) {
+    const v = out.at(-1)!;
+    out.push({
+      wings: [...v.wings.map((w, i) => (i === from ? { ...w, free: w.free.filter((f) => f !== wing.free[0]) } : w)), wing],
+      links: [...v.links, [from, v.wings.length]],
+    });
+  }
+  return out;
+}
+function shapes(shape: ShapeId, L: number): Variant[] {
   const a: Wing = { cx: 0, cy: 0, rot: 0, free: ['W', 'E'] };
   const side = (L - W) / 2;
   const down = (L + W) / 2;
@@ -122,7 +150,7 @@ const clearLength = (spec: SpecId) => {
   const r = b.room('x');
   return r.maxX - r.minX;
 };
-const used = (rooms: readonly RoomSpec[]) => rooms.reduce((n, r) => n + CELL_MIN[r.type], 0) + WALL_T * Math.max(0, rooms.length - 1);
+const used = (rooms: readonly RoomSpec[]) => rooms.reduce((n, r) => n + cellMin(r), 0) + WALL_T * Math.max(0, rooms.length - 1);
 
 /** Every floor plan with its first containers, in the order they are added. */
 function floorsFrom(order: readonly ({ hall: number } | { wing: number; part: number })[], least: number): Floor[] {
@@ -205,11 +233,11 @@ const openName = (floor: number) => (floor === 0 ? 'Family room' : 'Lounge');
 
 /** The clear stretches of a room container: rooms with the spare length shared out, and an open end. */
 function stretches(rooms: readonly RoomSpec[], len: number): { lengths: number[]; open: number } {
-  const lengths = rooms.map((r) => CELL_MIN[r.type]);
+  const lengths = rooms.map(cellMin);
   let spare = len - used(rooms);
   const beds = rooms.flatMap((r, k) => (isBedroom(r.type) ? [k] : []));
   // a large room takes what the bedrooms beside it do not need
-  const big = rooms.flatMap((r, k) => (r.type === 'theater' || r.type === 'studio' || r.type === 'family' ? [k] : []));
+  const big = rooms.flatMap((r, k) => (r.type === 'theater' || r.type === 'studio' || r.type === 'familyRoom' || r.type === 'kitchen' ? [k] : []));
   if (!rooms.length) return { lengths, open: len };
   // bedrooms grow by up to 900 mm each; what is still left is open to the hall, unless it is a sliver
   const grow = (ks: readonly number[], cap: number) => {
@@ -283,8 +311,14 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
           b.join(roomId(0, 0, p), hallId(0, 0, p));
         }
         if (i.pair) b.join(west, east);
-        const run = b.kitchen(west, 10, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
-        b.dining(west, run + 150, 579);
+        // a large kitchen has its own container beside a hall: this end is for dining
+        if (i.ground.some((r) => r.type === 'kitchen')) {
+          b.furn(west, 'bookshelf', 90, 10, 100);
+          b.dining(west, 1800, 579);
+        } else {
+          const run = b.kitchen(west, 10, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
+          b.dining(west, run + 150, 579);
+        }
         b.livingEnd(east, 'E');
         b.opening(east, 'N', FRONT_DOOR_X, 'door');
         b.opening(west, 'N', -L / 2 + 3100, 'window');

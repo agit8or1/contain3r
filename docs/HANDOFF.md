@@ -127,6 +127,15 @@ Keep this current at each milestone. Read it first in a new session.
    too, locked ones included; delete still acts on the selection only. Floor buttons
    on the 2D plan: `FloorButtons` in `ui/Canvases.tsx` (`#floor-buttons`).
 
+0e. Owner requests 2026-12-22 (**build plans, electrical, wizard counts and bathrooms, sorted samples**):
+   `packages/reports/src/buildplans.ts` builds the set (sheets from render2d `planSheet`/`blankSheet`), `apps/web/src/buildPlans.ts`
+   makes the PDF; `packages/engine/src/electrical.ts` (`withElectrical`, `circuits`), `plumbing.ts` (`plumbingPlan`); devices in
+   `model/src/v4/devices.ts`, wall runs in `geometry/src/wallruns.ts`. Samples = `DRAWN_SAMPLES` + wizard homes in `sample-list.ts`.
+   Samples, build plans, help, allowances and takeoff settings dialogs are in the on-demand `dialogs.<hash>.js`
+   (`dialogsLoader.tsx`). Keep the calls in `sample-list.ts` marked pure, or every script carries the wizard.
+   Bathroom arrangements: `BATH_PLANS` in `wizard-rooms.ts` (`end` = door in the cross wall). Open: editable pipe
+   runs, conduit, fittings, building elevations.
+
 0d. Owner requests 2026-12-21 (done before milestone 9): **design wizard** covering storeys 1–3, 20′/40′/45′
    standard or high cube, 1–8 bedrooms, 1–5 baths, study, laundry, decks, landscaping, styles
    (`packages/model/src/v4/wizard.ts`; form `apps/web/src/ui/Wizard.tsx` in the on-demand `wizard.<hash>.js`,

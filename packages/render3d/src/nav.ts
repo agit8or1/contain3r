@@ -15,7 +15,7 @@
  * doors open; doorsOnPath names the closed doors in the walker's real world that the route goes
  * through, so the view can open them (view state only) before walking.
  */
-import { DEFAULT_WALK, blockedAt, groundAt, walkStep, type CollisionWorld, type WalkInput, type WalkParams, type WalkState } from './walk.js';
+import { DEFAULT_WALK, blockedAt, footOf, groundAt, walkStep, type CollisionWorld, type WalkInput, type WalkParams, type WalkState } from './walk.js';
 
 export interface NavPoint {
   x: number;
@@ -84,7 +84,7 @@ export const PATH_FAILURE_TEXT: Record<PathFailure, string> = {
 
 /** The floor a goal point stands on: the highest surface at or below `maxFeet`, if the body fits there. */
 export function goalPoint(w: CollisionWorld, x: number, z: number, maxFeet: number, p: WalkParams = DEFAULT_WALK): NavPoint | null {
-  const feet = groundAt(w, x, z, maxFeet, p.radiusMm * 0.6);
+  const feet = groundAt(w, x, z, maxFeet, footOf(p));
   return blockedAt(w, x, z, feet, p) ? null : { x, z, feet };
 }
 
@@ -182,7 +182,7 @@ export class NavGraph {
     readonly maxNodes = 400_000,
   ) {
     this.g = gridMm;
-    this.foot = p.radiusMm * 0.6;
+    this.foot = footOf(p);
     this.centre = p.radiusMm * 0.25;
   }
   get size() {
@@ -311,7 +311,7 @@ function search(G: NavGraph, from: NavPoint, goal: NavPoint, o: typeof DEFAULTS,
   const { world: w, p } = G;
   if (blockedAt(w, from.x, from.z, from.feet, p)) return { ok: false, reason: 'start-blocked' };
   if (blockedAt(w, goal.x, goal.z, goal.feet, p)) return { ok: false, reason: 'goal-blocked' };
-  const foot = p.radiusMm * 0.6;
+  const foot = footOf(p);
   // close enough to walk straight there
   if (Math.hypot(goal.x - from.x, goal.z - from.z) <= G.g * 1.5 && walkableMove(w, from.x, from.z, from.feet, goal.x, goal.z, goal.feet, p, foot)) {
     const pts = [{ ...from }, { ...goal }];
@@ -398,7 +398,7 @@ export class NavPlanner {
   ) {
     this.o = { ...DEFAULTS, ...opts };
     const margins = this.o.marginMm > 0 ? [this.o.marginMm, 0] : [0];
-    this.graphs = margins.map((m) => new NavGraph(world, m ? { ...p, radiusMm: p.radiusMm + m } : p, this.o.gridMm));
+    this.graphs = margins.map((m) => new NavGraph(world, m ? { ...p, radiusMm: p.radiusMm + m, footMm: footOf(p) } : p, this.o.gridMm));
   }
   /**
    * A walkable path from `from` to `goal` (both standing points), smoothed. Tries with the
@@ -460,7 +460,7 @@ export function clearSegment(w: CollisionWorld, a: NavPoint, b: NavPoint, p: Wal
   if (Math.abs(a.feet - b.feet) > 1) return false;
   const d = Math.hypot(b.x - a.x, b.z - a.z);
   const n = Math.max(1, Math.ceil(d / sampleMm));
-  const foot = p.radiusMm * 0.6;
+  const foot = footOf(p);
   for (let i = 1; i < n; i++) {
     const t = i / n;
     const x = a.x + (b.x - a.x) * t;

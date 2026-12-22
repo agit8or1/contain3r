@@ -11,7 +11,6 @@
  * are engineering-dependent and stay `preliminary-engineering`. Sizes come from the catalog
  * (packages/model/src/v4/catalog.ts); no products or prices are attached.
  */
-import { clearDoorways, clearWindows } from './clearances.js';
 import {
   FURNITURE_DEFS,
   OPENING_DEFS,
@@ -1682,7 +1681,7 @@ export interface SampleDesign {
   build: () => Design;
 }
 
-export const SAMPLE_DESIGNS: readonly SampleDesign[] = [
+export const DRAWN_SAMPLES: readonly SampleDesign[] = [
   {
     id: 'demonstration-home',
     name: 'Demonstration home',
@@ -1920,15 +1919,4 @@ export function validationCourtyardSix(now = new Date()): Design {
   b.box('front', 0, '40hc', 0, 4877, 'Front');
   b.box('rear', 0, '40hc', 0, -4877, 'Rear');
   return b.d;
-}
-
-/** A fresh copy of a sample (new design id and dates). */
-export function sampleDesign(id: string, now = new Date()): Design | null {
-  const s = SAMPLE_DESIGNS.find((x) => x.id === id);
-  if (!s) return null;
-  const d = s.build();
-  clearDoorways(d);
-  clearWindows(d);
-  d.createdAt = d.updatedAt = now.toISOString();
-  return d;
 }

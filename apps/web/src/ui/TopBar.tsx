@@ -141,6 +141,7 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
             {item('Open file (Contain3r or classic)…', 'upload', () => fileRef.current?.click(), undefined, 'menu-open-file')}
             {item('Save to file', 'save', () => saveFile(ed), 'Ctrl+S', 'menu-save-file')}
             <hr />
+            {item('Build plans (PDF)…', 'file', () => ed.setUi({ modal: 'build-plans' }), undefined, 'menu-build-plans')}
             {item('Export image (PNG)', 'image', () => void exportPng(ed, plan.current, canvas3d()), undefined, 'menu-export-png')}
             {item('Export plan sheet (SVG, to scale)', 'image', () => exportSvgAction(ed), undefined, 'menu-export-svg')}
             {item('Export drawing set (PDF, to scale)', 'file', () => void exportPdfAction(ed), undefined, 'menu-export-pdf')}
@@ -158,6 +159,10 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
       <button className="btn desktop-only" id="btn-wizard" title="Design wizard: build a furnished home from the rooms you need" onClick={() => ed.setUi({ modal: 'wizard' })}>
         <Icon name="wand" />
         <span className="lbl">Wizard</span>
+      </button>
+      <button className="btn desktop-only" id="btn-build-plans-open" title="Build plans: drawings, cut lists, electrical, plumbing and materials in one PDF" onClick={() => ed.setUi({ modal: 'build-plans' })}>
+        <Icon name="file" />
+        <span className="lbl">Build plans</span>
       </button>
       <input
         ref={fileRef}

@@ -37,7 +37,7 @@ import { SampleBuilder } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import type { Finishes } from './finishes.js';
 import type { Design, SpaceUse } from './types.js';
-import { BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, endRoom, livingRow, theaterRow, type BigRoom, isBedroom, roomName, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
+import { BATHROOM_SIZES, BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, bathroomSizes, endRoom, isLargeBath, kitchenRow, largeBathRow, livingRow, smallLength, theaterRow, type BigRoom, isBedroom, isBathroom, roomName, type BathroomSize, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 import { DESIGN_TYPES, mergeBuilding, smallBuilding, smallRooms, type DesignType, type SmallBuilding, type SmallInput } from './wizard-buildings.js';
 import { FRONT_DOOR_X, buildShape, shapeBounds, shapeLayouts, shapeRooms, type ShapeId, type ShapeInput, type ShapeLayout } from './wizard-shapes.js';
 
@@ -66,6 +66,8 @@ export interface WizardOptions extends OutdoorOptions {
   /** the kind of each bedroom and bathroom in turn; 'auto' or missing: the wizard's choice */
   bedroomTypes: readonly (BedroomType | 'auto')[];
   bathroomTypes: readonly (BathroomType | 'auto')[];
+  /** the size of each bathroom in turn; missing: standard. A size its kind does not come in is changed to standard. */
+  bathroomSizes: readonly BathroomSize[];
   /** project name; a descriptive default when empty */
   name?: string;
   /** 1–3 */
@@ -92,6 +94,8 @@ export interface WizardOptions extends OutdoorOptions {
    * usual. In the shaped layouts 2 or more adds a large open family room.
    */
   living: number;
+  /** 'large': two containers of kitchen, open to the living room, with an island, stools and pantries; in the shaped layouts a kitchen of its own beside the hall */
+  kitchen: 'standard' | 'large';
   /** a home theater of this many containers side by side (at the end of the rows), 0 for none */
   theater: number;
   /** a large room left empty, of this many containers side by side, 0 for none */
@@ -112,6 +116,7 @@ export const WIZARD_DEFAULTS: WizardOptions = {
   layout: 'side',
   bedroomTypes: [],
   bathroomTypes: [],
+  bathroomSizes: [],
   storeys: 1,
   length: 40,
   containers: null,
@@ -121,6 +126,7 @@ export const WIZARD_DEFAULTS: WizardOptions = {
   study: false,
   laundry: true,
   living: 1,
+  kitchen: 'standard',
   theater: 0,
   openRoom: 0,
   ...OUTDOOR_DEFAULTS,
@@ -197,6 +203,12 @@ export function normaliseWizardOptions(options: Partial<WizardOptions>): WizardO
     layout: m.layout in WIZARD_LAYOUTS ? m.layout : 'side',
     bedroomTypes: Array.from({ length: bedrooms }, (_, i) => (m.bedroomTypes[i]! in BEDROOM_TYPES ? m.bedroomTypes[i]! : 'auto')),
     bathroomTypes: Array.from({ length: bathrooms }, (_, i) => (m.bathroomTypes[i]! in BATHROOM_TYPES ? m.bathroomTypes[i]! : 'auto')),
+    bathroomSizes: Array.from({ length: bathrooms }, (_, i) => {
+      const s = m.bathroomSizes[i]!;
+      const t = m.bathroomTypes[i]! in BATHROOM_TYPES ? (m.bathroomTypes[i] as BathroomType) : i === 0 ? 'full' : 'shower';
+      return m.type !== 'tiny' && s in BATHROOM_SIZES && bathroomSizes(t).includes(s) ? s : 'standard';
+    }),
+    kitchen: m.kitchen === 'large' && m.type !== 'tiny' ? 'large' : 'standard',
     containers: null,
     storeys: m.type === 'tiny' ? 1 : clampInt(m.storeys, WIZARD_LIMITS.storeys),
     length: WIZARD_LENGTHS.includes(m.length) ? m.length : 40,
@@ -227,13 +239,15 @@ interface Slot {
 
 /** A large room across the ends of `rows` containers side by side, from row `row`. */
 interface Block {
-  type: BigRoom;
+  /** a large bathroom, or one of the big rooms */
+  room: RoomSpec;
+  floor: number;
   row: number;
   rows: number;
   end: 'W' | 'E';
 }
-const inBlock = (b: Block, f: number, r: number, end: 'W' | 'E') => f === 0 && b.end === end && r >= b.row && r < b.row + b.rows;
-const hasBig = (o: WizardOptions) => o.living > 1 || o.theater > 0 || o.openRoom > 0;
+const inBlock = (b: Block, f: number, r: number, end: 'W' | 'E') => f === b.floor && b.end === end && r >= b.row && r < b.row + b.rows;
+const hasBig = (o: WizardOptions) => o.living > 1 || o.kitchen === 'large' || o.bathroomSizes.includes('large') || o.theater > 0 || o.openRoom > 0;
 
 interface Layout {
   /** rows of the ground floor, the longest */
@@ -299,11 +313,12 @@ function placeIn(o: WizardOptions, containers: number): Layout | null {
 }
 
 /** The bedrooms and bathrooms asked for, with the wizard's choice where none was made. */
-export function wizardRoomTypes(options: Partial<WizardOptions>): { bedrooms: BedroomType[]; bathrooms: BathroomType[] } {
+export function wizardRoomTypes(options: Partial<WizardOptions>): { bedrooms: BedroomType[]; bathrooms: BathroomType[]; sizes: BathroomSize[] } {
   const o = normaliseWizardOptions({ ...options, containers: null });
   return {
     bedrooms: o.bedroomTypes.map((t, i) => (t !== 'auto' ? t : i === 0 ? (o.bedrooms > 1 ? 'king' : 'queen') : i === 1 ? 'queen' : 'twin')),
     bathrooms: o.bathroomTypes.map((t, i) => (t !== 'auto' ? t : i === 0 ? 'full' : 'shower')),
+    sizes: [...o.bathroomSizes],
   };
 }
 
@@ -311,7 +326,7 @@ export function wizardRoomTypes(options: Partial<WizardOptions>): { bedrooms: Be
 function roomLists(o: WizardOptions): { upper: RoomSpec[]; ground: RoomSpec[] } {
   const t = wizardRoomTypes(o);
   const beds = t.bedrooms.map((type, i): RoomSpec => (i === 0 ? { type, main: true } : { type }));
-  const baths = t.bathrooms.map((type): RoomSpec => ({ type }));
+  const baths = t.bathrooms.map((type, i): RoomSpec => (t.sizes[i] === 'standard' ? { type } : { type, size: t.sizes[i]! }));
   const extras: RoomSpec[] = [...(o.study ? [{ type: 'study' } as const] : []), ...(o.laundry ? [{ type: 'laundry' } as const] : [])];
   // one storey: everything on the ground floor, the main bath next to the main bedroom
   if (o.storeys === 1) return { upper: [], ground: [beds[0]!, baths[0]!, ...beds.slice(1), ...baths.slice(1), ...extras] };
@@ -324,7 +339,7 @@ function roomLists(o: WizardOptions): { upper: RoomSpec[]; ground: RoomSpec[] } 
 /** What the shaped layouts need to know. */
 function shapeInput(o: WizardOptions): ShapeInput {
   const l = roomLists(o);
-  const big: RoomSpec[] = [...(o.living > 1 ? [{ type: 'family' } as const] : []), ...(o.theater ? [{ type: 'theater' } as const] : []), ...(o.openRoom ? [{ type: 'studio' } as const] : [])];
+  const big: RoomSpec[] = [...(o.kitchen === 'large' ? [{ type: 'kitchen' } as const] : []), ...(o.living > 1 ? [{ type: 'familyRoom' } as const] : []), ...(o.theater ? [{ type: 'theater' } as const] : []), ...(o.openRoom ? [{ type: 'studio' } as const] : [])];
   return { shape: o.layout as ShapeId, storeys: o.storeys, spec: specOf(o), pair: o.length === 20, upper: l.upper, ground: [...big, ...l.ground] };
 }
 /** The shaped layout for the options; null when the rooms do not fit that shape. */
@@ -335,18 +350,20 @@ function shapeLayout(o: WizardOptions): ShapeLayout | null {
 
 /** The rooms placed on floors of the given rows, or null when they do not fit. */
 function place(o: WizardOptions, floors: readonly number[]): Layout | null {
-  const { upper, ground } = roomLists(o);
+  const lists = roomLists(o);
+  const upper = lists.upper.filter((r) => !isLargeBath(r));
+  const ground = lists.ground.filter((r) => !isLargeBath(r));
   const rows = floors[0]!;
   const first = floors.map((n) => rows - n);
-  const up = floors.slice(1).flatMap((_, i) => slots(o, i + 1, rows, first[i + 1]));
+  let up = floors.slice(1).flatMap((_, i) => slots(o, i + 1, rows, first[i + 1]));
   // the large living room keeps its rows open; with floors above, the stair row is behind it
   if (o.living > rows - (o.storeys > 1 ? 1 : 0)) return null;
-  let down = slots(o, 0, rows).filter((s) => s.row >= o.living);
+  let down = slots(o, 0, rows).filter((s) => s.row >= o.living && !(o.kitchen === 'large' && s.row === 1 && s.end === 'W'));
   const blocks: Block[] = [];
   for (const [type, n] of [['theater', o.theater], ['studio', o.openRoom]] as const) {
     if (!n) continue;
     const spots = (['W', 'E'] as const).flatMap((end) =>
-      Array.from({ length: Math.max(0, rows - n + 1) }, (_, row): Block => ({ type, row, rows: n, end })).filter((b) => Array.from({ length: n }, (_, k) => b.row + k).every((r) => down.some((s) => s.row === r && s.end === end))),
+      Array.from({ length: Math.max(0, rows - n + 1) }, (_, row): Block => ({ room: { type }, floor: 0, row, rows: n, end })).filter((b) => Array.from({ length: n }, (_, k) => b.row + k).every((r) => down.some((s) => s.row === r && s.end === end))),
     );
     // a theater needs no outside wall: leave the back row to rooms with windows; an open room likes it
     const back = (b: Block) => Number(b.row + b.rows === rows);
@@ -354,6 +371,16 @@ function place(o: WizardOptions, floors: readonly number[]): Layout | null {
     if (!spots[0]) return null;
     blocks.push(spots[0]);
     down = down.filter((s) => !inBlock(spots[0]!, 0, s.row, s.end));
+  }
+  // large bathrooms: two rows at one end, upstairs with the bedrooms where there is room
+  for (const room of [...lists.upper, ...lists.ground].filter(isLargeBath)) {
+    const from = (free: readonly Slot[]) => free.find((s) => free.some((x) => x.floor === s.floor && x.end === s.end && x.row === s.row + 1));
+    const s = (lists.upper.includes(room) ? from(up) : undefined) ?? from(down);
+    if (!s) return null;
+    const b: Block = { room, floor: s.floor, row: s.row, rows: 2, end: s.end };
+    blocks.push(b);
+    up = up.filter((x) => !inBlock(b, x.floor, x.row, x.end));
+    down = down.filter((x) => !inBlock(b, x.floor, x.row, x.end));
   }
   // upper rooms that do not fit upstairs overflow to the ground floor
   const over = upper.slice(up.length);
@@ -465,7 +492,8 @@ export function wizardPlan(options: Partial<WizardOptions>): WizardPlan {
   }
   const o = given;
   const wide = (n: number) => `${8 * n}′ × ${o.length}′`;
-  const common = [...(o.living > 1 && o.layout === 'side' ? [`Kitchen, dining and large living room, one open space (${wide(o.living)})`] : ['Kitchen', 'Living room', 'Dining']), ...(o.storeys > 1 ? [o.storeys === 2 ? 'Stair' : 'Stairs'] : [])];
+  const bigKitchen = o.kitchen === 'large' && o.layout === 'side';
+  const common = [...(o.living > 1 && o.layout === 'side' ? [`${bigKitchen ? 'Large kitchen' : 'Kitchen'}, dining and large living room, one open space (${wide(o.living)})`] : [...(o.kitchen === 'large' && !bigKitchen ? [] : [bigKitchen ? 'Large open kitchen (2 containers wide)' : 'Kitchen']), 'Living room', 'Dining']), ...(o.storeys > 1 ? [o.storeys === 2 ? 'Stair' : 'Stairs'] : [])];
   if (o.layout !== 'side') {
     const sl = shapeLayout(o);
     const n = sl?.containers ?? 0;
@@ -487,7 +515,7 @@ export function wizardPlan(options: Partial<WizardOptions>): WizardPlan {
 function blockName(o: WizardOptions, b: Block): string {
   const s = CONTAINER_SPECS[specOf(o)].interior;
   const long = ((o.length === 20 ? 2 * s.lengthMm : s.lengthMm) / 2 - WALL_X) / 304.8;
-  return `${BIG_ROOMS[b.type].label} (about ${Math.floor(b.rows * 8 - 0.5)}′ × ${Math.floor(long)}′)`;
+  return `${b.room.type in BIG_ROOMS ? BIG_ROOMS[b.room.type as BigRoom].label : roomName(b.room)} (about ${Math.floor(b.rows * 8 - 0.5)}′ × ${Math.floor(long)}′)`;
 }
 
 function defaultName(o: WizardOptions): string {
@@ -558,13 +586,15 @@ function sideHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
       const names = (['W', 'E'] as const).flatMap((e) => {
         const k = room(f, r, e);
         const big = blockAt(f, r, e);
-        return big ? [roomName({ type: big.type })] : k ? [roomName(k)] : lounges.filter((x) => x.floor === f && x.row === r && x.end === e).map(loungeName);
+        return big ? [roomName(big.room)] : k ? [roomName(k)] : lounges.filter((x) => x.floor === f && x.row === r && x.end === e).map(loungeName);
       });
       const label =
         f === 0 && r === 0
           ? 'Kitchen and living'
           : f === 0 && r < o.living
           ? 'Large living room'
+          : f === 0 && r === 1 && o.kitchen === 'large'
+          ? 'Kitchen island and dining'
           : [...names, ...(f === 0 && r === 1 ? ['dining'] : []), ...(o.storeys > 1 && r === rows - 1 && f < o.storeys - 1 ? ['stair'] : [])].join(', ') || 'Hall';
       const y = r * ROW_W;
       if (pair) {
@@ -588,38 +618,50 @@ function sideHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
   b.opening(boxW(0, 0), 'N', -3000, 'window');
   b.opening(boxE(0, 0), 'N', b.room(boxE(0, 0)).maxX - 1670, 'largeWindow'); // over the coffee table
 
+  if (o.kitchen === 'large') {
+    kitchenRow(b, boxW(0, 1));
+    if (last === 1 && o.living < 2) b.opening(boxW(0, 1), 'S', 2600 - rowHalf, 'window');
+  }
   // a large living room: the next rows open too, with windows at both ends
   for (let r = 1; r < o.living; r++) {
-    livingRow(b, boxE(0, r), boxW(0, r), r);
+    livingRow(b, boxE(0, r), boxW(0, r), r, o.kitchen === 'large');
     for (const end of ['W', 'E'] as const) {
-      b.opening(end === 'W' ? boxW(0, r) : boxE(0, r), end, r * ROW_W, 'window');
+      // the pantries stand at the west end of a large kitchen
+      if (!(o.kitchen === 'large' && r === 1 && end === 'W')) b.opening(end === 'W' ? boxW(0, r) : boxE(0, r), end, r * ROW_W, 'window');
       if (r === last) b.opening(end === 'W' ? boxW(0, r) : boxE(0, r), 'S', end === 'W' ? 1100 - rowHalf : rowHalf - 1100, 'window');
     }
   }
   // a theater or an open room: one door, no walls between its rows
   for (const x of blocks)
     for (let r = x.row; r < x.row + x.rows; r++) {
-      const box = x.end === 'W' ? boxW(0, r) : boxE(0, r);
+      const box = x.end === 'W' ? boxW(x.floor, r) : boxE(x.floor, r);
       const at = x.end === 'W' ? -WALL_X : WALL_X;
       if (r === x.row) b.partition(box, at, x.end, undefined, 0.5, 'pocketDoor');
       else b.wall(b.levelOf(box), at, b.ext(box).minY, at, b.ext(box).maxY);
-      if (x.type === 'theater') theaterRow(b, box, x.end, r - x.row, x.rows);
+      if (isBathroom(x.room.type)) largeBathRow(b, box, x.end, x.room, r - x.row);
+      else if (x.room.type === 'theater') theaterRow(b, box, x.end, r - x.row, x.rows);
       else {
         b.opening(box, x.end, r * ROW_W, 'window');
         if (r === last) b.opening(box, 'S', x.end === 'W' ? 1100 - rowHalf : rowHalf - 1100, 'window');
       }
     }
 
+  /** the cross wall of a room at a row's end: a small bathroom's stands nearer the end */
+  const roomX = (box: string, end: 'W' | 'E', k: RoomSpec | undefined) => {
+    const len = k ? smallLength(k) : null;
+    if (len === null) return end === 'W' ? -WALL_X : WALL_X;
+    return Math.round(end === 'W' ? b.room(box).minX + len + 51 : b.room(box).maxX - len - 51);
+  };
   // end rooms: a cross wall with a door onto the hall, windows in the outside walls
   for (const [key, kind] of rooms) {
     const [fs, rs, end] = key.split(':') as [string, string, 'W' | 'E'];
     const f = Number(fs);
     const r = Number(rs);
     const box = end === 'W' ? boxW(f, r) : boxE(f, r);
-    const x = end === 'W' ? -WALL_X : WALL_X;
+    const x = roomX(box, end, kind);
     endRoom(b, box, x, end, kind, r !== first[f] && r !== last);
     // no end window behind a shower, a toilet or the laundry machines
-    if (isBedroom(kind.type) || kind.type === 'study' || kind.type === 'full') b.opening(box, end, r * ROW_W, 'window');
+    if (isBedroom(kind.type) || kind.type === 'study' || (kind.type === 'full' && kind.size !== 'small')) b.opening(box, end, r * ROW_W, 'window');
     // a side window near the outer end of front and back bedrooms and studies (clear of closets and shelves)
     const side = r === first[f] ? 'N' : r === last ? 'S' : null;
     const sx = rowHalf - 1100;
@@ -642,7 +684,11 @@ function sideHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
         const here = blockAt(f, r, end);
         if (here && here === blockAt(f, r - 1, end)) continue;
         if (!here && !blockAt(f, r - 1, end) && room(f, r, end) === undefined && room(f, r - 1, end) === undefined) continue;
-        b.sideWall(end === 'W' ? boxW(f, r) : boxE(f, r), 'N', end === 'W' ? -WALL_X : WALL_X, end === 'W' ? -rowHalf : rowHalf);
+        // from the longer of the two rooms' cross walls
+        const box = end === 'W' ? boxW(f, r) : boxE(f, r);
+        const at = [r - 1, r].flatMap((q) => (blockAt(f, q, end) ? [WALL_X] : room(f, q, end) ? [Math.abs(roomX(box, end, room(f, q, end)))] : []));
+        const from = Math.min(...at);
+        b.sideWall(box, 'N', end === 'W' ? -from : from, end === 'W' ? -rowHalf : rowHalf);
       }
 
   // dining in the ground floor's second row; the back door in the last row
@@ -736,11 +782,21 @@ export function wizardCombinations(): WizardOptions[] {
         const pick = new Set([0, 1, 2, 3, Math.floor(counts.length / 2), counts.length - 1].map((i) => counts[Math.min(i, counts.length - 1)]!));
         for (const containers of pick) out.push({ ...o, containers });
       }
-  // every kind of bedroom and bathroom, side by side, in each container length
+  // every kind of bedroom and bathroom, side by side, in each container length; the bathrooms in two lots
   const beds = Object.keys(BEDROOM_TYPES) as BedroomType[];
   const baths = Object.keys(BATHROOM_TYPES) as BathroomType[];
-  const kinds = { bedrooms: beds.length, bathrooms: baths.length, bedroomTypes: beds, bathroomTypes: baths };
-  for (const length of WIZARD_LENGTHS) for (const storeys of [1, 2]) out.push({ ...all, ...kinds, length, storeys });
+  const lot = (types: BathroomType[]) => ({ bedrooms: beds.length, bathrooms: types.length, bedroomTypes: beds, bathroomTypes: types });
+  const kinds = lot(['full', 'shower', 'spa', 'half']);
+  for (const length of WIZARD_LENGTHS) for (const storeys of [1, 2]) for (const k of [kinds, lot(['walkIn', 'wet', 'family', 'sauna', 'openFloor'])]) out.push({ ...all, ...k, length, storeys });
+  // every kind and size of bathroom, side by side and beside a hall
+  for (const t of baths)
+    for (const size of bathroomSizes(t))
+      for (const layout of ['side', 'l'] as const)
+        for (const storeys of [1, 2]) out.push({ ...all, bedrooms: 2, bathrooms: 2, study: false, laundry: true, layout, storeys, bathroomTypes: ['shower', t], bathroomSizes: ['small', size], length: storeys === 2 ? 20 : 40 });
+  // a large kitchen, alone and with the other large rooms (6 containers with a theater: the owner's request)
+  for (const x of [{}, { theater: 2, containers: 6 }, { theater: 3 }, { living: 2 }, { living: 3, theater: 2, openRoom: 2 }] as Partial<WizardOptions>[])
+    for (const length of WIZARD_LENGTHS)
+      for (const storeys of [1, 2]) out.push({ ...all, bedrooms: 2, bathrooms: 1, study: false, laundry: true, kitchen: 'large', length, storeys, ...x, ...(x.containers && (length !== 40 || storeys > 1) ? { containers: null } : {}) });
   // every shape, length and storey count with a few room mixes and every kind of room: the fewest and the most containers
   const usual = { bedrooms: WIZARD_DEFAULTS.bedrooms, bathrooms: WIZARD_DEFAULTS.bathrooms, study: WIZARD_DEFAULTS.study, laundry: WIZARD_DEFAULTS.laundry };
   const layouts = (Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).filter((x) => x !== 'side');
@@ -752,6 +808,14 @@ export function wizardCombinations(): WizardOptions[] {
           const counts = wizardContainerCounts(o);
           for (const containers of new Set([counts[0], m === mixes[0] || m === usual ? counts[0] : counts.at(-1)])) if (containers !== undefined) out.push({ ...o, containers });
         }
+  // longer wings: every number of containers of the shapes that have them, and a large kitchen in every shape
+  for (const layout of layouts) {
+    for (const containers of wizardContainerCounts({ ...all, ...usual, layout })) out.push({ ...all, ...usual, layout, containers });
+    for (const length of [20, 40] as const) {
+      const o = { ...all, ...usual, layout, length, kitchen: 'large' as const, theater: 2 };
+      if (wizardContainerCounts(o).length) out.push(o);
+    }
+  }
   // large open rooms in every container length and storey count, side by side and in the shapes
   const big = [{ living: 2 }, { living: 3, theater: 2 }, { theater: 2 }, { theater: 3, openRoom: 2 }, { living: 4 }, { openRoom: 3 }, { living: 2, theater: 3, openRoom: 4 }];
   for (const length of WIZARD_LENGTHS)

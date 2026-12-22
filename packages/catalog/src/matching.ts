@@ -32,6 +32,7 @@ const MEASURE = 'A measurement used by other lines, not a product.';
 export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | { none: string }>> = {
   'adhesive.construction': ['hardware/general'],
   'adhesive.flooring': ['hardware/general', 'finishes/flooring'],
+  'appliance.sauna-connection': { none: 'Depends on the heater chosen; done by the electrician.' },
   'appliance.range-connection': {
     none: 'Depends on fuel and the range chosen; priced with the appliance and its connection.',
   },
@@ -241,6 +242,14 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'fixture.faucet-lavatory': ['plumbing/fixtures'],
   'fixture.toilet': ['plumbing/fixtures'],
   'fixture.vanity': ['finishes/cabinets', 'plumbing/fixtures'],
+  'fixture.vanity-double': ['finishes/cabinets', 'plumbing/fixtures'],
+  'fixture.shower-tile-kit': ['plumbing/fixtures'],
+  'fixture.shower-glass': ['plumbing/fixtures'],
+  'fixture.tub-freestanding': ['plumbing/fixtures'],
+  'shower.waterproofing': ['waterproofing/membranes'],
+  'tile.shower': ['finishes/flooring'],
+  'cabinet.tall': ['finishes/cabinets'],
+  'appliance.sauna': { none: 'Sauna cabins are sold as kits by specialist makers: get a quote for the one chosen.' },
   'fixture.shower': ['plumbing/fixtures'],
   'fixture.bathtub': ['plumbing/fixtures'],
   'plumbing.sink-drain-kit': ['plumbing/drain-vent-septic', 'plumbing/valves-fittings'],

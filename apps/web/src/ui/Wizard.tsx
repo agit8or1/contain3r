@@ -5,7 +5,9 @@
  */
 import { useMemo, useState } from 'react';
 import {
+  BATHROOM_SIZES,
   BATHROOM_TYPES,
+  bathroomSizes,
   BEDROOM_TYPES,
   DESIGN_TYPES,
   WIZARD_DEFAULTS,
@@ -38,6 +40,7 @@ import {
   type WizardOptions,
   type WizardStyle,
 } from '@contain3r/model/v4';
+import { withElectrical } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 import { FloorSketch, LayoutDiagram } from './WizardSketch';
 
@@ -52,6 +55,10 @@ export function WizardContent() {
   const plan = wizardPlan(o);
   const auto = wizardPlan({ ...o, containers: null }).containers;
   const counts = useMemo(() => wizardContainerCounts(o), [o]);
+  // what every layout can be built with for these rooms
+  const fitsOf = useMemo(() => new Map((Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).map((k) => [k, wizardContainerCounts({ ...o, layout: k, containers: null })])), [o]);
+  const span = (c: readonly number[]) => (!c.length ? 'does not fit' : c.length === 1 ? `${c[0]}` : `${c[0]} to ${c.at(-1)}`);
+  const [electrical, setElectrical] = useState(true);
   const kinds = wizardRoomTypes(o);
   // no number of containers holds these rooms in this layout
   const none = counts.length === 0;
@@ -60,9 +67,21 @@ export function WizardContent() {
   const fits = !none && (chosen === null || counts.includes(chosen));
   const instead = counts.find((n) => chosen !== null && n >= chosen) ?? counts.at(-1)!;
   const design = useMemo(() => (fits ? wizardDesign(o) : null), [o, fits]);
-  const setKind = (k: 'bedroomTypes' | 'bathroomTypes', i: number, v: string) => {
+  /** other layouts for these rooms, those that take the chosen number of containers */
+  const others = (Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).filter((k) => k !== o.layout && (chosen === null ? fitsOf.get(k)!.length > 0 : fitsOf.get(k)!.includes(chosen)));
+  const elsewhere = others.length > 0 && (
+    <span className="wizard-elsewhere">
+      {chosen === null ? 'Layouts that hold these rooms: ' : `Layouts that take ${chosen}: `}
+      {others.map((k) => (
+        <button key={k} className="btn small" id={`btn-wizard-layout-${k}`} onClick={() => set({ layout: k })}>
+          {WIZARD_LAYOUTS[k].label}
+        </button>
+      ))}
+    </span>
+  );
+  const setKind = (k: 'bedroomTypes' | 'bathroomTypes' | 'bathroomSizes', i: number, v: string) => {
     const next = [...(o[k] as string[])];
-    while (next.length <= i) next.push('auto');
+    while (next.length <= i) next.push(k === 'bathroomSizes' ? 'standard' : 'auto');
     next[i] = v;
     set({ [k]: next } as Partial<WizardOptions>);
   };
@@ -147,14 +166,17 @@ export function WizardContent() {
       <fieldset className="wizard-layouts" id="wizard-layouts" hidden={tiny}>
         <legend>Layout</legend>
         {(Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).map((k) => (
-          <label key={k} title={WIZARD_LAYOUTS[k].about} className={o.layout === k ? 'on' : ''}>
+          <label key={k} title={WIZARD_LAYOUTS[k].about} className={`${o.layout === k ? 'on' : ''}${(chosen === null ? fitsOf.get(k)!.length : fitsOf.get(k)!.includes(chosen)) ? '' : ' misfit'}`}>
             <input type="radio" name="wizard-layout" value={k} checked={o.layout === k} onChange={() => set({ layout: k })} />
             <LayoutDiagram layout={k} />
             {WIZARD_LAYOUTS[k].label}
+            <span className="fine" id={`wizard-fits-${k}`}>
+              {span(fitsOf.get(k)!)}
+            </span>
           </label>
         ))}
       </fieldset>
-      {!tiny && <p className="fine">{WIZARD_LAYOUTS[o.layout].about}</p>}
+      {!tiny && <p className="fine">{WIZARD_LAYOUTS[o.layout].about} The numbers are the containers each layout can have with the rooms and storeys chosen below.</p>}
       <div className="row wrap">
         <label hidden={tiny}>
           Storeys{' '}
@@ -221,7 +243,8 @@ export function WizardContent() {
           </label>
         ))}
         {kinds.bathrooms.slice(0, tiny ? 1 : undefined).map((now, i) => (
-          <label key={`bath${i}`}>
+          <div key={`bath${i}`}>
+          <label>
             Bathroom {i + 1}{' '}
             <select id={`wizard-bathroom-${i + 1}`} value={o.bathroomTypes[i] ?? 'auto'} onChange={(e) => setKind('bathroomTypes', i, e.target.value)}>
               <option value="auto">Automatic{(o.bathroomTypes[i] ?? 'auto') === 'auto' ? `: ${BATHROOM_TYPES[now].label.toLowerCase()}` : ''}</option>
@@ -232,6 +255,16 @@ export function WizardContent() {
               ))}
             </select>
           </label>
+          {!tiny && bathroomSizes(now).length > 1 && (
+            <select id={`wizard-bathroom-${i + 1}-size`} aria-label={`Size of bathroom ${i + 1}`} value={kinds.sizes[i]} onChange={(e) => setKind('bathroomSizes', i, e.target.value)}>
+              {bathroomSizes(now).map((z) => (
+                <option key={z} value={z}>
+                  {BATHROOM_SIZES[z].label}
+                </option>
+              ))}
+            </select>
+          )}
+          </div>
         ))}
       </div>
       {tiny && o.length === 20 && (
@@ -245,6 +278,13 @@ export function WizardContent() {
       {!tiny && (
         <fieldset id="wizard-open-spaces">
           <legend>Large open spaces</legend>
+          <label className="line">
+            Kitchen{' '}
+            <select id="wizard-kitchen" value={o.kitchen} onChange={(e) => set({ kitchen: e.target.value as 'standard' | 'large' })}>
+              <option value="standard">Standard, along one wall</option>
+              <option value="large">{side ? 'Large and open, 2 containers wide, with an island and pantries' : 'Large, with an island and pantries, in its own part of a container'}</option>
+            </select>
+          </label>
           <label className="line">
             Living room{' '}
             <select id="wizard-living" value={o.living} onChange={(e) => set({ living: Number(e.target.value) })}>
@@ -281,7 +321,10 @@ export function WizardContent() {
         </fieldset>
       )}
       <div className="row wrap">
-        {!tiny && check('study', 'Study')} {!tiny && check('laundry', 'Laundry room')}
+        {!tiny && check('study', 'Study')} {!tiny && check('laundry', 'Laundry room')}{' '}
+        <label title="A planning layout for an electrician to check">
+          <input type="checkbox" id="wizard-electrical" checked={electrical} onChange={(e) => setElectrical(e.target.checked)} /> Outlets, switches and lights
+        </label>
       </div>
       <fieldset id="wizard-outdoor">
         <legend>Outside</legend>
@@ -363,7 +406,8 @@ export function WizardContent() {
           {o.length === 45 ? '' : 'longer containers, '}another layout, or{' '}
           <button className="btn" id="btn-wizard-side" onClick={() => set({ layout: 'side', containers: null })}>
             Build it side by side
-          </button>
+          </button>{' '}
+          {elsewhere}
         </p>
       )}
       {!none && !fits && (
@@ -372,7 +416,8 @@ export function WizardContent() {
           {o.length === 20 && o.layout === 'side' && o.type === 'home' ? ', in pairs' : ''}. Change the rooms or storeys, or{' '}
           <button className="btn" id="btn-wizard-use-count" onClick={() => set({ containers: instead })}>
             Use {instead} containers
-          </button>
+          </button>{' '}
+          {elsewhere}
         </p>
       )}
       <p id="wizard-plan" hidden={!fits}>
@@ -395,7 +440,7 @@ export function WizardContent() {
         <button className="btn" onClick={() => ed.setUi({ modal: null })}>
           Cancel
         </button>
-        <button className="btn primary" id="btn-wizard-create" disabled={!design} onClick={() => design && void ed.openNewDesign(wizardDesign(o), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`)}>
+        <button className="btn primary" id="btn-wizard-create" disabled={!design} onClick={() => design && void ed.openNewDesign(electrical ? withElectrical(wizardDesign(o)) : wizardDesign(o), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`)}>
           Create design
         </button>
       </div>

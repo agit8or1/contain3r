@@ -4,6 +4,34 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-22, owner request: build plans, electrical, more layouts and bathrooms, sorted designs)
+- **Build plans** (*File → Build plans*, and the top bar): one PDF of everything a design needs. Dimensioned floor
+  plans and container layout, the four sides of every container with each cut, interior wall framing, electrical
+  plans with a panel schedule, plumbing plans with a fixture schedule, door, window and room schedules, cut lists
+  for lumber, trim, gypsum board and steel, bill of materials, outstanding engineering and the checklist. Parts can
+  be left out. It is a planning set: structure, electrical and plumbing must be designed by licensed professionals.
+- **Outlets, switches, lights and more**: 22 kinds of device to place by hand (*Electrical* tab; they snap to
+  walls), or *Lay out the whole home*. Shown on the plan and in 3D. Wizard homes and samples come wired.
+  Placement, circuits and cable sizes follow common planning practice, not a code edition.
+- **Design wizard**: every layout card shows the numbers of containers it can have with your rooms, and most
+  layouts take more (an L-shape 4 to 8, a U-shape 5 to 12). When a number does not fit, it lists the layouts that take it.
+- **Large open kitchen** two containers wide with an island and pantries, together with a large home theater;
+  six containers hold both.
+- **Bathrooms**: walk-in shower with double vanity, wet room with a freestanding tub, family bath, sauna bath and
+  an open-floor shower room, in small, standard and large where the kind allows it.
+- **Five new designs**, among them a 6-container home with a chef's kitchen and a home theater.
+- **Sample designs sorted** by containers, storeys, beds, floor area or name, grouped, filtered and searched.
+- **Walls**: drag to draw them; drag an end to resize one.
+
+### Changed
+- The structure overlay's legend sits bottom left and can be dragged; double-click its title to put it back.
+- The link to the classic studio is no longer in the File menu.
+
+### Fixed
+- Guided walks could stop on the stairs of a two-storey home: the route planner stepped on edges the walker's
+  foot does not reach.
+- Plan sheets left out stairs that stand inside a container.
+
 ### Added (2026-12-22, owner request: decks, sizes, porch and all outdoor options in the design wizard)
 - **At the front door, at the back door or in the courtyard, and along the ends of the home**: an open deck,
   a covered porch with its roof, or a patio, each with a width (8′ to 40′ or the whole wall) and a depth

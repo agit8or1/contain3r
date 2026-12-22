@@ -44,6 +44,7 @@ test('every sample design opens from the File menu as its own new project', asyn
   await expect(page.locator('#samples-modal')).toHaveCount(0);
   await page.click('#btn-file-menu');
   await page.click('#menu-samples');
+  await expect(page.locator('#samples-sort')).toBeVisible(); // the list loads on demand
   const buttons = await page
     .locator('#samples-modal button[id^="sample-"]')
     .evaluateAll((bs) => bs.map((b) => b.id.slice('sample-'.length)));
@@ -138,6 +139,7 @@ test('samples are offered on an empty plan and from the Samples button', async (
   await expect(page.locator('#samples-modal')).toBeVisible();
   // filter by storeys: one storey and two-or-more split the list between them
   const count = () => page.locator('#samples-modal button[id^="sample-"]').count();
+  await expect(page.locator('#samples-sort')).toBeVisible(); // the list loads on demand
   const all = await count();
   await page.click('#samples-filter-one');
   const one = await count();

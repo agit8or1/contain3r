@@ -22,11 +22,11 @@ describe('wizard: large open spaces', () => {
     expect(wizardPlan({ living }).rooms.join()).toContain(`${8 * living}′ × 40′`);
   });
 
-  it.each([2, 3])('a theater %i containers wide: one door, no window, the sofas face the screen', (theater) => {
+  it.each([2, 3])('a theater %i containers wide: one door, no window, the seats face the screen', (theater) => {
     const d = wizardDesign({ theater });
-    const tv = all(d, 'furniture').filter((f) => f.type === 'tvStand' && furnitureFront(f.type, f.rot).y === 1);
+    const tv = all(d, 'furniture').filter((f) => f.type === 'theaterScreen' && furnitureFront(f.type, f.rot).y === 1);
     expect(tv).toHaveLength(1);
-    const seats = all(d, 'furniture').filter((f) => f.type === 'sofa' && furnitureFront(f.type, f.rot).y === -1 && f.cy > tv[0]!.cy);
+    const seats = all(d, 'furniture').filter((f) => f.type === 'theaterSeats' && furnitureFront(f.type, f.rot).y === -1 && f.cy > tv[0]!.cy);
     expect(seats).toHaveLength(theater - 1);
     expect(wizardPlan({ theater }).rooms.join()).toMatch(/Home theater \(about \d+′ × \d+′\)/);
   });

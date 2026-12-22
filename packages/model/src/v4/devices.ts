@@ -46,7 +46,7 @@ export const DEVICE_DEFS = {
   connection240: d('Wired connection, 240 V (water heater, HVAC, sauna)', 'equipment', 48, [115, 180, 60], 30, 2, 'J', '#94a3b8'),
   switch: d('Switch', 'switch', 46, PLATE, 15, 1, 'S'),
   switch3: d('Three-way switch', 'switch', 46, PLATE, 15, 1, 'S3'),
-  dimmer: d('Dimmer', 'switch', 46, PLATE, 15, 1, 'SD'),
+  dimmer: d('Dimmer', 'switch', 46, PLATE, 15, 1, 'DIM'),
   light: d('Ceiling light', 'light', -1, [330, 90, 330], 15, 1),
   recessed: d('Recessed light', 'light', -1, [150, 15, 150], 15, 1, 'R'),
   pendant: d('Pendant light', 'light', -1, [260, 700, 260], 15, 1, 'P', '#fde68a'),

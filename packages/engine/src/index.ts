@@ -17,3 +17,4 @@ export * from './estimate.js';
 export * from './checklist.js';
 export * from './layers.js';
 export * from './electrical.js';
+export * from './plumbing.js';

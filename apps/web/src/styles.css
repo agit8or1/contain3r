@@ -1403,6 +1403,17 @@ tr.ts-missing td {
   margin: 8px 0 12px;
   padding: 0;
 }
+#build-plans-parts label {
+  display: block;
+  padding: 2px 0;
+}
+.sample-group {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+.sample-tools {
+  gap: 8px 14px;
+}
 #samples-filter {
   margin-top: 8px;
 }
@@ -1787,6 +1798,12 @@ tr.ts-missing td {
   border-radius: 8px;
   cursor: pointer;
   position: relative;
+}
+.wizard-layouts label.misfit {
+  opacity: 0.55;
+}
+.wizard-elsewhere .btn {
+  margin: 2px 4px 2px 0;
 }
 .wizard-layouts label.on {
   border-color: var(--accent);

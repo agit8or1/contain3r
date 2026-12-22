@@ -1,0 +1,535 @@
+/**
+ * Build plans (owner request 2026-12-22: "a full pdf of what all is needed, technical diagrams, cut
+ * lists, sizes, electrical, plumbing … full build plans"): every drawing, schedule and list of one
+ * design in one set. Drawings are vector sheets to scale; the rest are tables. No prices.
+ *
+ * All of it is preliminary and says so: engineering, electrical and plumbing design and the permit
+ * are for licensed professionals.
+ */
+import {
+  ELECTRICAL_NOTICE,
+  ELECTRICAL_PLAN,
+  LINEAR_ASSUMPTIONS,
+  PLUMBING_NOTICE,
+  SHEET_SIZES,
+  bestCuts,
+  boardSurfaces,
+  breakerSpaces,
+  circuits,
+  designSteelCuts,
+  electricalMaterials,
+  interiorSize,
+  planLinear,
+  planSheets,
+  plumbingPlan,
+  type PlumbingPlan,
+  type StockResult,
+} from '@contain3r/engine';
+import { DEVICE_DEFS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
+import { containerRect, openingHost, openingPlacement, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
+import { DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, blankSheet, designExtents, deviceSymbol, dimensionString, planSheet, type DrawingScale, type Prim, type Sheet } from '@contain3r/render2d';
+import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
+import type { Column, Figure, ReportDoc, Section } from './doc.js';
+
+export const BUILD_PLAN_PARTS = {
+  plans: 'Floor plans and container layout',
+  containers: 'Container elevations with every cut',
+  framing: 'Interior wall framing',
+  electrical: 'Electrical plans and panel schedule',
+  plumbing: 'Plumbing plans and fixture schedule',
+  schedules: 'Door, window and room schedules',
+  cuts: 'Cut lists: lumber, trim, board and steel',
+  materials: 'Bill of materials',
+  systems: 'Structure, waterproofing, insulation and roofing',
+  steps: 'Outstanding engineering and construction checklist',
+} as const;
+export type BuildPlanPart = keyof typeof BUILD_PLAN_PARTS;
+
+export interface BuildPlans {
+  doc: ReportDoc;
+  /** drawings by figure ref */
+  sheets: Map<string, Sheet>;
+}
+export interface BuildPlansInput extends Omit<ConstructionInput, 'prices' | 'alternatives'> {
+  rooms: readonly Room[];
+  parts?: readonly BuildPlanPart[];
+}
+
+const INK = '#000';
+const STEEL = '#e5e7eb';
+const CUT = '#ffffff';
+const COLD = '#1d4ed8';
+const HOT = '#b91c1c';
+const WASTE = '#166534';
+const PIPE = { cold: COLD, hot: HOT, drain: WASTE } as const;
+const SYSTEM = { cold: 'Cold water', hot: 'Hot water', drain: 'Drain' } as const;
+const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text', empty?: string): Column => ({ key, label, kind, width, ...(empty ? { empty } : {}) });
+const line = (x1: number, y1: number, x2: number, y2: number, w = 0.18, color?: string, dash?: number[]): Prim => ({ t: 'line', x1, y1, x2, y2, w, ...(color ? { color } : {}), ...(dash ? { dash } : {}) });
+const box = (x0: number, y0: number, x1: number, y1: number, w = 0.18, fill?: string, dash?: number[]): Prim => ({ t: 'poly', pts: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], closed: true, w, stroke: INK, ...(fill ? { fill } : {}), ...(dash ? { dash } : {}) });
+const text = (x: number, y: number, s: string, size = 2, anchor: 'start' | 'middle' | 'end' = 'middle', bold = false, color?: string): Prim => ({ t: 'text', x, y, text: s, size, anchor, ...(bold ? { bold } : {}), ...(color ? { color } : {}) });
+
+const inches = (n: number) => {
+  const w = Math.floor(n);
+  const f = { 0: '', 25: '1/4', 5: '1/2', 75: '3/4' }[String(n - w).slice(2) || '0'] ?? '';
+  return `${w || !f ? w : ''}${w && f ? '-' : ''}${f} in`;
+};
+
+/** Doors D1…, windows W1…: by floor, then left to right and front to back. */
+export function openingMarks(d: Design): Map<string, string> {
+  const at = (o: OpeningEntity) => openingPlacement(o, openingHost(d, o))?.center ?? { x: 0, y: 0 };
+  const level = new Map(d.levels.map((l, i) => [l.id, i]));
+  const all = Object.values(d.entities)
+    .filter((e): e is OpeningEntity => e.kind === 'opening')
+    .sort((a, b) => (level.get(a.levelId) ?? 0) - (level.get(b.levelId) ?? 0) || at(a).y - at(b).y || at(a).x - at(b).x);
+  const n = { D: 0, W: 0 };
+  return new Map(all.map((o) => {
+    const k = OPENING_DEFS[o.type].kind === 'door' ? 'D' : 'W';
+    return [o.id, `${k}${++n[k]}`];
+  }));
+}
+/** Containers C1…, interior walls IW1…, in the order they were placed. */
+const numbered = <T extends { id: string }>(es: readonly T[], p: string) => new Map(es.map((e, i) => [e.id, `${p}${i + 1}`]));
+
+const pickScale = (d: Design, w: number, h: number, availW: number, availH: number): DrawingScale => {
+  const list = d.units === 'metric' ? METRIC_SCALES : IMPERIAL_SCALES;
+  return list.find((s) => w / s.ratio <= availW && h / s.ratio <= availH) ?? list.at(-1)!;
+};
+
+/** The four sides of a container as seen from outside, with every opening and wall removal dimensioned. */
+export function containerElevation(d: Design, c: ContainerEntity, mark: string, marks: ReadonlyMap<string, string>, names: ReadonlyMap<string, string>, number: string, date: string): Sheet {
+  const dims = containerDims(c);
+  const r = containerRect(c);
+  const H = dims.heightMm;
+  const inner = interiorSize(c).H;
+  // the floor stands on its cross members; what is left of the height is split as for a standard container
+  const floor = Math.max(0, Math.min(H - inner, 170));
+  const alongX = r.maxX - r.minX >= r.maxY - r.minY;
+  const L = dims.lengthMm;
+  const Wd = dims.widthMm;
+  const cuts = designSteelCuts(d);
+  const sides = [
+    { name: 'North side', axis: 'y' as const, at: r.minY, from: r.minX, to: r.maxX, flip: true },
+    { name: 'South side', axis: 'y' as const, at: r.maxY, from: r.minX, to: r.maxX, flip: false },
+    { name: 'East side', axis: 'x' as const, at: r.maxX, from: r.minY, to: r.maxY, flip: true },
+    { name: 'West side', axis: 'x' as const, at: r.minX, from: r.minY, to: r.maxY, flip: false },
+  ];
+  const long = sides.filter((s) => (s.axis === 'y') === alongX);
+  const ends = sides.filter((s) => (s.axis === 'y') !== alongX);
+  const probe = blankSheet(d, { title: '', scale: '', number, date, ratio: 1 });
+  const A = probe.area;
+  const scale = pickScale(d, Math.max(L, 2 * Wd), 3 * H, A.maxX - A.minX - 30, A.maxY - A.minY - 78);
+  const k = 1 / scale.ratio;
+  const title = `Container ${mark}: ${containerLabel(c)} — sides from outside`;
+  const s = blankSheet(d, { title, scale: scale.label, number, date, ratio: scale.ratio });
+  const p = s.prims;
+  const rowH = (A.maxY - A.minY) / 3;
+  const draw = (side: (typeof sides)[number], cx: number, baseY: number) => {
+    const w = side.to - side.from;
+    const X = (v: number) => cx + (side.flip ? (side.from + side.to) / 2 - v : v - (side.from + side.to) / 2) * k;
+    const Y = (h: number) => baseY - h * k;
+    p.push(box(X(side.from), Y(0), X(side.to), Y(H), 0.5, STEEL));
+    p.push(line(X(side.from), Y(floor), X(side.to), Y(floor), 0.13, undefined, [1.5, 1]));
+    const stops = [side.from, side.to];
+    const key = wallKey(c, side.axis, side.at);
+    for (const cut of cuts)
+      for (const piece of cut.pieces) {
+        if (piece.wall !== key) continue;
+        const q = piece.rect;
+        const [x0, x1] = [X(q.from), X(q.to)].sort((a, b) => a - b) as [number, number];
+        p.push(box(x0, Y(floor + q.h0), x1, Y(floor + q.h1), 0.35, CUT, cut.kind === 'removal' ? [2, 1] : undefined));
+        const m = { x: (x0 + x1) / 2, y: (Y(floor + q.h0) + Y(floor + q.h1)) / 2 };
+        const e = d.entities[cut.ownerId];
+        const other = e?.kind === 'join' ? names.get(e.a === c.id ? e.b : e.a) : null;
+        const label = e?.kind === 'join' ? `Open to ${other ?? 'next container'}` : (marks.get(cut.ownerId) ?? '');
+        p.push(text(m.x, m.y - 0.6, label, 2.2, 'middle', true));
+        if (x1 - x0 > 14) p.push(text(m.x, m.y + 2, `${formatLength(q.to - q.from, d.units)} × ${formatLength(q.h1 - q.h0, d.units)}`, 1.7));
+        if (q.h0 > 1 && x1 - x0 > 14) p.push(text(m.x, m.y + 4.2, `sill ${formatLength(q.h0, d.units)}`, 1.5));
+        stops.push(q.from, q.to);
+      }
+    const xs = [...new Set(stops.map((v) => Math.round(v)))].sort((a, b) => a - b);
+    dimensionString(p, xs, X, baseY + 5, 'x', d.units);
+    if (xs.length > 2) dimensionString(p, [side.from, side.to], X, baseY + 10, 'x', d.units);
+    dimensionString(p, [0, H], Y, cx - (w * k) / 2 - 5, 'y', d.units);
+    p.push(text(cx, Y(H) - 2, side.name, 2.4, 'middle', true));
+  };
+  const mid = (A.minX + A.maxX) / 2;
+  draw(long[0]!, mid, A.minY + rowH - 14);
+  draw(long[1]!, mid, A.minY + 2 * rowH - 14);
+  draw(ends[0]!, mid - (Wd * k) / 2 - 18, A.minY + 3 * rowH - 14);
+  draw(ends[1]!, mid + (Wd * k) / 2 + 18, A.minY + 3 * rowH - 14);
+  return s;
+}
+
+interface Framing {
+  wall: WallEntity;
+  mark: string;
+  lengthMm: number;
+  heightMm: number;
+  spacingMm: number;
+  wood: boolean;
+  /** full-height studs, short studs over openings, and the studs beside openings */
+  studs: number;
+  cripples: number;
+  jacks: number;
+}
+const STUD_MM = 38.1;
+/** The typical framing of an interior wall: studs at the spacing of its assembly, plates, and a framed opening at each door. */
+export function wallFraming(d: Design, wall: WallEntity, mark: string): Framing & { draw: (X: (v: number) => number, Y: (h: number) => number, marks: ReadonlyMap<string, string>) => Prim[]; stops: number[] } {
+  const len = wallLength(wall);
+  const host = Object.values(d.entities).find((e): e is ContainerEntity => {
+    if (e.kind !== 'container' || e.levelId !== wall.levelId) return false;
+    const r = containerRect(e);
+    const x = (wall.x1 + wall.x2) / 2;
+    const y = (wall.y1 + wall.y2) / 2;
+    return x >= r.minX - 1 && x <= r.maxX + 1 && y >= r.minY - 1 && y <= r.maxY + 1;
+  });
+  const H = host ? interiorSize(host).H : 2400;
+  const wood = wall.type === 'interior';
+  const spacingMm = (wood ? 16 : 24) * 25.4;
+  const top = wood ? 2 * STUD_MM : STUD_MM;
+  const holes = Object.values(d.entities)
+    .flatMap((e) => (e.kind === 'opening' && e.hostId !== null && e.hostId === wall.id ? [e] : []))
+    .map((o) => ({ o, a: Math.max(0, o.offsetMm - o.widthMm / 2), b: Math.min(len, o.offsetMm + o.widthMm / 2), low: o.sillMm, high: Math.min(H - top, o.sillMm + o.heightMm) }));
+  const full: number[] = [];
+  const short: { x: number; h0: number; h1: number }[] = [];
+  for (let x = 0; x < len - STUD_MM; x += spacingMm) {
+    const h = holes.find((q) => x + STUD_MM > q.a - 2 * STUD_MM && x < q.b + 2 * STUD_MM);
+    if (!h) full.push(x);
+    else if (x >= h.a && x + STUD_MM <= h.b) {
+      if (H - top - h.high > 200) short.push({ x, h0: h.high + 90, h1: H - top });
+      if (h.low > 100) short.push({ x, h0: STUD_MM, h1: h.low - STUD_MM });
+    }
+  }
+  full.push(len - STUD_MM);
+  const kings = holes.flatMap((h) => [h.a - 2 * STUD_MM, h.b + STUD_MM]).filter((x) => x >= 0 && x <= len - STUD_MM);
+  const jacks = holes.flatMap((h) => [{ x: h.a - STUD_MM, h: h.high }, { x: h.b, h: h.high }]).filter((j) => j.x >= 0 && j.x <= len - STUD_MM);
+  const draw = (X: (v: number) => number, Y: (h: number) => number, marks: ReadonlyMap<string, string>): Prim[] => {
+    const out: Prim[] = [box(X(0), Y(0), X(len), Y(H), 0.13)];
+    out.push(box(X(0), Y(0), X(len), Y(STUD_MM), 0.18), box(X(0), Y(H - STUD_MM), X(len), Y(H), 0.18));
+    if (wood) out.push(box(X(0), Y(H - 2 * STUD_MM), X(len), Y(H - STUD_MM), 0.18));
+    for (const x of [...full, ...kings]) out.push(box(X(x), Y(STUD_MM), X(x + STUD_MM), Y(H - top), 0.18));
+    for (const j of jacks) out.push(box(X(j.x), Y(STUD_MM), X(j.x + STUD_MM), Y(j.h), 0.18));
+    for (const q of short) out.push(box(X(q.x), Y(q.h0), X(q.x + STUD_MM), Y(q.h1), 0.18));
+    for (const h of holes) {
+      if (h.low < 100) out.push(box(X(h.a), Y(0) + 0.2, X(h.b), Y(STUD_MM), 0, CUT)); // the plate is cut out at the door
+      if (H - top - h.high > 60) out.push(box(X(h.a - STUD_MM), Y(h.high), X(h.b + STUD_MM), Y(h.high + 90), 0.25, STEEL));
+      out.push(text((X(h.a) + X(h.b)) / 2, (Y(h.low) + Y(h.high)) / 2, marks.get(h.o.id) ?? '', 2, 'middle', true));
+    }
+    return out;
+  };
+  return { wall, mark, lengthMm: len, heightMm: H, spacingMm, wood, studs: full.length + kings.length, cripples: short.length, jacks: jacks.length, draw, stops: [0, ...holes.flatMap((h) => [h.a, h.b]), len] };
+}
+
+/** Elevations of the interior walls, six to a sheet. */
+function framingSheets(d: Design, walls: readonly ReturnType<typeof wallFraming>[], marks: ReadonlyMap<string, string>, date: string): Sheet[] {
+  const out: Sheet[] = [];
+  const cols = 3;
+  const per = 6;
+  for (let i = 0; i < walls.length; i += per) {
+    const list = walls.slice(i, i + per);
+    const number = `A-${401 + out.length}`;
+    const A = blankSheet(d, { title: '', scale: '', number, date, ratio: 1 }).area;
+    const cw = (A.maxX - A.minX) / cols;
+    const ch = (A.maxY - A.minY) / 2;
+    const scale = pickScale(d, Math.max(...list.map((w) => w.lengthMm)), Math.max(...list.map((w) => w.heightMm)), cw - 22, ch - 28);
+    const k = 1 / scale.ratio;
+    const s = blankSheet(d, { title: `Interior wall framing, ${list[0]!.mark} to ${list.at(-1)!.mark}`, scale: scale.label, number, date, ratio: scale.ratio });
+    list.forEach((w, n) => {
+      const cx = A.minX + cw * ((n % cols) + 0.5) + 4;
+      const base = A.minY + ch * (Math.floor(n / cols) + 1) - 13;
+      const X = (v: number) => cx + (v - w.lengthMm / 2) * k;
+      const Y = (h: number) => base - h * k;
+      s.prims.push(...w.draw(X, Y, marks));
+      dimensionString(s.prims, w.stops, X, base + 5, 'x', d.units);
+      dimensionString(s.prims, [0, w.heightMm], Y, X(0) - 4, 'y', d.units);
+      s.prims.push(text(cx, Y(w.heightMm) - 5, `${w.mark}: ${WALL_DEFS[w.wall.type].label}`, 2.3, 'middle', true));
+      s.prims.push(text(cx, Y(w.heightMm) - 2, `${w.wood ? '2×4 wood studs' : 'Steel studs'} at ${formatLength(w.spacingMm, d.units)} on centre`, 1.7));
+    });
+    out.push(s);
+  }
+  return out;
+}
+
+/** lettering on the large plan sheets, so it still reads on a print at half size */
+const LETTERS = 1.6;
+const large = (s: Sheet): Sheet => ({ ...s, prims: s.prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * LETTERS } : p)) });
+const badge = (p: Pt, s: string, color: string): Prim[] => {
+  const r = 3.3;
+  return [{ t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: p.x + Math.cos((i / 8) * Math.PI) * r, y: p.y + Math.sin((i / 8) * Math.PI) * r })), closed: true, w: 0.18, stroke: color, fill: '#ffffff' }, text(p.x, p.y + 0.9, s, s.length > 3 ? 1.3 : 1.6, 'middle', true, color)];
+};
+
+/** One symbol of each device used, with its name, as a sheet of its own. */
+function electricalLegend(d: Design, types: readonly DeviceType[], date: string): Sheet {
+  const s = blankSheet(d, { title: 'Electrical symbols', scale: 'Not to scale', number: 'E-001', date, ratio: 1, notice: ELECTRICAL_NOTICE });
+  const { minX, minY } = s.area;
+  s.prims.push(text(minX, minY + 6, 'Electrical symbols used on these plans', 4, 'start', true));
+  types.forEach((t, i) => {
+    const x = minX + 12 + Math.floor(i / 11) * 190;
+    const y = minY + 24 + (i % 11) * 17;
+    const k = 0.028;
+    for (const q of deviceSymbol({ type: t, cx: 0, cy: 0, rot: 0 })) {
+      const at = (p: Pt) => ({ x: x + p.x * k, y: y + p.y * k });
+      if (q.t === 'line') s.prims.push(line(at(q.a).x, at(q.a).y, at(q.b).x, at(q.b).y, 0.3, '#b91c1c'));
+      else if (q.t === 'text') s.prims.push(text(at(q.p).x, at(q.p).y + 0.9, q.s, 2.6, 'middle', true, '#b91c1c'));
+      else s.prims.push({ t: 'poly', pts: Array.from({ length: 20 }, (_, n) => ({ x: at(q.c).x + Math.cos((n / 10) * Math.PI) * q.r * k, y: at(q.c).y + Math.sin((n / 10) * Math.PI) * q.r * k })), closed: true, w: 0.3, stroke: '#b91c1c' });
+    }
+    const def = deviceDef(t);
+    s.prims.push(text(x + 14, y - 0.5, def.label, 3, 'start', true), text(x + 14, y + 3.5, def.mount === 'ceiling' ? 'On the ceiling' : `Middle ${formatLength(def.heightMm, d.units)} above the floor unless noted`, 2.2, 'start'));
+  });
+  return s;
+}
+
+const cutTable = (d: Design, r: StockResult) => ({
+  columns: [col('n', 'Piece', 7), col('c', 'Cut from it, in order', 88), col('l', 'Left over', 12)],
+  // equal sticks on one line
+  rows: [...r.cutList.reduce((m, s) => {
+    const k = s.cuts.map((c) => `${formatLength(c.lengthMm, d.units)} (${c.label}${c.part ? `, part ${c.part[0]} of ${c.part[1]}` : ''})`).join(' + ');
+    m.set(k, { n: (m.get(k)?.n ?? 0) + 1, left: s.leftoverMm });
+    return m;
+  }, new Map<string, { n: number; left: number }>())].map(([k, v]) => [`${v.n} ×`, k, formatLength(v.left, d.units)]),
+});
+
+/** The whole set for a design. */
+export function buildPlans(i: BuildPlansInput): BuildPlans {
+  const d = i.doc;
+  const date = i.at.toISOString().slice(0, 10);
+  const parts = new Set<BuildPlanPart>(i.parts ?? (Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[]));
+  const sheets = new Map<string, Sheet>();
+  const sections: Section[] = [];
+  const len = (mm: number) => formatLength(mm, d.units);
+  const es = Object.values(d.entities);
+  const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');
+  const walls = es.filter((e): e is WallEntity => e.kind === 'wall');
+  const levelName = new Map(d.levels.map((l) => [l.id, l.name]));
+  const marks = openingMarks(d);
+  const cNo = numbered(containers, 'C');
+  const wNo = numbered(walls, 'IW');
+  const extents = designExtents(d);
+  // plans on a sheet twice the size of the others, so symbols and pipes stay apart; it prints at half size on theirs
+  const paper = d.units === 'metric' ? PAPER.a1! : PAPER.ansiD!;
+  const figure = (ref: string, s: Sheet): Figure => {
+    sheets.set(ref, s);
+    return { ref, caption: `${s.title}${s.scale.ratio > 1 ? `, scale ${s.scale.label}` : ''}` };
+  };
+  const levels = d.levels.map((l, n) => ({ ...l, n })).filter((l) => containers.some((c) => c.levelId === l.id));
+
+  if (parts.has('plans')) {
+    const tags = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => [
+      ...es.flatMap((o) => {
+        const p = o.kind === 'opening' && o.levelId === levelId ? openingPlacement(o, openingHost(d, o)) : null;
+        return p ? badge(P(p.center.x + p.normal.x * 330, p.center.y + p.normal.y * 330), marks.get(o.id)!, INK) : [];
+      }),
+    ];
+    const layout = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] =>
+      containers.filter((c) => c.levelId === levelId).flatMap((c) => {
+        const r = containerRect(c);
+        const m = P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2);
+        return [text(m.x, m.y - 0.4, cNo.get(c.id)!, 3.2, 'middle', true), text(m.x, m.y + 3.6, containerLabel(c), 1.6)];
+      });
+    // the container layout: the boxes and the walls removed between them, without the rooms
+    const bare: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => e.kind === 'container' || e.kind === 'join')) };
+    sections.push({
+      heading: BUILD_PLAN_PARTS.plans,
+      pageBreak: true,
+      paragraphs: ['Marks: C containers, D doors, W windows, IW interior walls, P plumbing fixtures. The same marks are used on every sheet and in every schedule.', `The plans are ${paper.label}. Printed on ${d.units === 'metric' ? 'A3' : '17 × 11 in'} paper they are at exactly half their scale; the other drawings are to scale on that paper at 100%.`],
+      figures: levels.flatMap((l) => [
+        figure(`plan-${l.n}`, large(planSheet(d, l.id, { paper, rooms: i.rooms, extents, date, sheetNumber: `A-${101 + l.n}`, overlay: tags(l.id) }))),
+        figure(`layout-${l.n}`, large(planSheet(bare, l.id, { paper, extents, date, sheetNumber: `S-${101 + l.n}`, title: 'Container layout and walls removed', overlay: layout(l.id) }))),
+      ]),
+    });
+  }
+  if (parts.has('containers') && containers.length)
+    sections.push({
+      heading: BUILD_PLAN_PARTS.containers,
+      pageBreak: true,
+      paragraphs: [
+        'Each container seen from outside. White: steel cut away. Sill: the height of its bottom edge above the floor. Dashed outline: a wall removed between two containers. Heights are from the container floor (dashed line). Cuts and removed walls weaken a container: an engineer must design the framing before any steel is cut.',
+        'Sizes are of the design’s openings. Take the rough opening from the door or window ordered before cutting.',
+      ],
+      figures: containers.map((c, n) => figure(`container-${n}`, containerElevation(d, c, cNo.get(c.id)!, marks, cNo, `A-${301 + n}`, date))),
+      table: {
+        columns: [col('m', 'Mark', 6), col('t', 'Container', 30), col('l', 'Floor', 12), col('s', 'Outside size (length × width × height)', 40), col('n', 'Openings cut', 10, 'number')],
+        rows: containers.map((c) => {
+          const s = containerDims(c);
+          return [cNo.get(c.id)!, containerLabel(c), levelName.get(c.levelId) ?? '', `${len(s.lengthMm)} × ${len(s.widthMm)} × ${len(s.heightMm)}`, es.filter((o) => o.kind === 'opening' && o.hostId === c.id).length];
+        }),
+      },
+    });
+  if (parts.has('framing') && walls.length) {
+    const framed = walls.map((w) => wallFraming(d, w, wNo.get(w.id)!));
+    sections.push({
+      heading: BUILD_PLAN_PARTS.framing,
+      pageBreak: true,
+      paragraphs: ['Typical framing of walls that carry no load. Header and fixing sizes are not designed here. The takeoff counts studs by its own assembly, so its total can differ from these drawings.'],
+      table: {
+        columns: [col('m', 'Wall', 7), col('l', 'Floor', 12), col('t', 'Type', 24), col('len', 'Length', 12), col('h', 'Height', 12), col('s', 'Full studs', 9, 'number'), col('j', 'Studs beside openings', 11, 'number'), col('c', 'Short studs', 9, 'number')],
+        rows: framed.map((f) => [f.mark, levelName.get(f.wall.levelId) ?? '', WALL_DEFS[f.wall.type].label, len(f.lengthMm), len(f.heightMm), f.studs, f.jacks, f.cripples]),
+      },
+      figures: framingSheets(d, framed, marks, date).map((s, n) => figure(`framing-${n}`, s)),
+    });
+  }
+  if (parts.has('electrical')) electrical();
+  let water: PlumbingPlan | null = null;
+  if (parts.has('plumbing')) plumbing();
+
+  if (parts.has('schedules')) {
+    const openings = es.filter((e): e is OpeningEntity => e.kind === 'opening').sort((a, b) => marks.get(a.id)!.localeCompare(marks.get(b.id)!, 'en', { numeric: true }));
+    const where = (o: OpeningEntity) => (o.hostId ? (cNo.get(o.hostId) ?? wNo.get(o.hostId) ?? '') : 'not on a wall');
+    sections.push({
+      heading: BUILD_PLAN_PARTS.schedules,
+      pageBreak: true,
+      table: {
+        columns: [col('m', 'Mark', 6), col('t', 'Door or window', 30), col('l', 'Floor', 12), col('w', 'In', 8), col('s', 'Width × height', 24), col('h', 'Bottom above floor', 14)],
+        rows: openings.map((o) => [marks.get(o.id)!, OPENING_DEFS[o.type].label, levelName.get(o.levelId) ?? '', where(o), `${len(o.widthMm)} × ${len(o.heightMm)}`, len(o.sillMm)]),
+      },
+    });
+    if (i.rooms.length)
+      sections.push({
+        heading: 'Rooms',
+        level: 2,
+        table: {
+          columns: [col('r', 'Room', 30), col('l', 'Floor', 12), col('a', 'Floor area', 14), col('s', 'Width × depth', 26)],
+          rows: i.rooms.map((r) => [r.tag.name || (r.tag.use === 'unassigned' ? 'Room' : r.tag.use), levelName.get(r.levelId) ?? '', formatArea(r.areaMm2, d.units), `${len(r.widthMm)} × ${len(r.depthMm)}${r.rectangular ? '' : ' (not a rectangle)'}`]),
+        },
+      });
+    const counts = new Map<string, number>();
+    for (const e of es) if (e.kind === 'furniture') counts.set(FURNITURE_DEFS[e.type].label, (counts.get(FURNITURE_DEFS[e.type].label) ?? 0) + 1);
+    if (counts.size) sections.push({ heading: 'Fixtures, appliances and furniture', level: 2, table: { columns: [col('i', 'Item', 40), col('n', 'Number', 10, 'number')], rows: [...counts].sort((a, b) => a[0].localeCompare(b[0])) } });
+  }
+
+  const report = (s: readonly ConstructionSection[]) => constructionReport({ project: i.project, at: i.at, doc: d, takeoff: i.takeoff, prices: null }, { prices: false, sections: s }).sections;
+  if (parts.has('cuts')) {
+    const system = d.units === 'metric' ? 'metric' : 'imperial';
+    sections.push({ heading: BUILD_PLAN_PARTS.cuts, pageBreak: true, paragraphs: ['Cut the longest pieces first and measure on site before cutting. The number before each line is how many pieces of stock are cut that way.', ...LINEAR_ASSUMPTIONS] });
+    for (const item of planLinear(d, i.takeoff, system).items) {
+      const r = item.results.find((x) => x.stock.id === item.recommended);
+      if (r) sections.push({ heading: `${item.label}: ${r.sticks} pieces of ${r.stock.label}`, level: 2, table: cutTable(d, r) });
+    }
+    const { surfaces } = boardSurfaces(d, i.takeoff);
+    if (surfaces.length) {
+      const plan = planSheets(surfaces, SHEET_SIZES.filter((z) => z.system === system));
+      const best = plan.results.find((r) => r.size.id === plan.recommended);
+      if (best)
+        sections.push({
+          heading: `Gypsum board: ${best.sheets} sheets of ${best.size.label}`,
+          level: 2,
+          paragraphs: plan.assumptions,
+          table: {
+            columns: [col('s', 'Surface', 34), col('z', 'Size', 20), col('n', 'Sheets', 8, 'number'), col('o', 'Hang', 12), col('c', 'Pieces to cut (width × length)', 60)],
+            rows: surfaces.map((x) => {
+              const c = bestCuts(x, best.size);
+              const by = new Map<string, number>();
+              for (const q of c.pieces) if (q.cut !== 'whole' || q.ripped) {
+                const k = `${len(Math.min(q.w, q.h))} × ${len(Math.max(q.w, q.h))}`;
+                by.set(k, (by.get(k) ?? 0) + 1);
+              }
+              return [x.label, `${len(x.runMm)} × ${len(x.acrossMm)}`, c.sheets, c.orientation, [...by].map(([k, n]) => `${n} of ${k}`).join('; ') || 'whole sheets only'];
+            }),
+          },
+        });
+    }
+    sections.push(...report(['openings', 'steel']).map((s): Section => ({ ...s, level: 2 })));
+  }
+  if (parts.has('materials')) {
+    sections.push({ heading: BUILD_PLAN_PARTS.materials, pageBreak: true }, ...report(['takeoff', 'equipment']).map((s): Section => ({ ...s, level: 2 })));
+    const wires = electricalMaterials(d);
+    if (wires.length) sections.push({ heading: 'Electrical material', level: 2, paragraphs: ['Counted from the electrical plan. Cable is measured along the walls and over the ceiling, with 15% added.'], table: { columns: [col('i', 'Item', 50), col('q', 'Quantity', 10, 'quantity'), col('u', 'Unit', 8)], rows: wires.map((m) => [m.label, m.qty, m.unit]) } });
+    const pipe = (water ?? plumbingPlan(d)).pipe;
+    if (pipe.length) sections.push({ heading: 'Pipe', level: 2, paragraphs: ['Measured on the schematic runs, with a drop at each supply. Fittings, vents and valves are not counted.'], table: pipeTable(pipe) });
+  }
+  if (parts.has('systems')) sections.push({ heading: BUILD_PLAN_PARTS.systems, pageBreak: true }, ...report(['structure', 'welding', 'waterproofing', 'insulation', 'roofing']).map((s): Section => ({ ...s, level: 2 })));
+  if (parts.has('steps')) sections.push({ heading: BUILD_PLAN_PARTS.steps, pageBreak: true }, ...report(['engineering', 'checklist']).map((s): Section => ({ ...s, level: 2 })));
+
+  function pipeTable(pipe: PlumbingPlan['pipe']) {
+    return { columns: [col('s', 'System', 20), col('d', 'Usual size', 14), col('l', 'Length', 16)], rows: pipe.map((p) => [SYSTEM[p.system], inches(p.sizeIn), len(p.lengthMm)]) };
+  }
+  function electrical() {
+    const devices = es.flatMap((e) => (e.kind === 'device' ? [e] : []));
+    if (!devices.length) {
+      sections.push({ heading: BUILD_PLAN_PARTS.electrical, pageBreak: true, paragraphs: ['This design has no outlets, switches or lights. Lay them out (File → Build plans → Lay out electrical), then make the plans again.'] });
+      return;
+    }
+    const cs = circuits(d);
+    const no = new Map(cs.map((c, n) => [c.name, n + 1]));
+    const wiring = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => devices.filter((e) => e.levelId === levelId && e.circuit && no.has(e.circuit)).map((e) => {
+      const f = e.rot === 0 ? [0, 1] : e.rot === 90 ? [-1, 0] : e.rot === 180 ? [0, -1] : [1, 0];
+      const p = P(e.cx, e.cy);
+      const out = deviceDef(e.type).mount === 'ceiling' ? { x: p.x + 3, y: p.y + 2.6 } : { x: p.x + f[0]! * 2.4, y: p.y + f[1]! * 2.4 + 0.6 };
+      return text(out.x, out.y, String(no.get(e.circuit!)), 1.5, 'middle', false, COLD);
+    });
+    sections.push({
+      heading: BUILD_PLAN_PARTS.electrical,
+      pageBreak: true,
+      paragraphs: [ELECTRICAL_NOTICE, `Planning layout: outlets at most ${len(ELECTRICAL_PLAN.outletSpacing)} apart along a wall. The small number beside a device is its circuit in the panel schedule.`],
+      figures: [figure('electrical-key', electricalLegend(d, (Object.keys(DEVICE_DEFS) as DeviceType[]).filter((t) => devices.some((e) => e.type === t)), date)), ...levels.map((l) => figure(`electrical-${l.n}`, large(planSheet(d, l.id, { paper, extents, date, sheetNumber: `E-${101 + l.n}`, title: 'Electrical plan', notice: ELECTRICAL_NOTICE, furniture: 'outline', devices: true, overlay: wiring(l.id) }))))],
+    });
+    sections.push({
+      heading: 'Panel schedule',
+      level: 2,
+      paragraphs: [`${cs.length} circuits, ${breakerSpaces(cs)} breaker spaces. The electrician sizes the panel and the service from a load calculation, and decides where ground-fault and arc-fault protection is needed.`],
+      table: {
+        columns: [col('n', 'No.', 5, 'number'), col('c', 'Circuit', 28), col('b', 'Breaker', 14), col('w', 'Usual cable (copper)', 16), col('d', 'Devices', 46), col('l', 'Cable', 12)],
+        rows: cs.map((c, n) => {
+          const by = new Map<string, number>();
+          for (const e of c.devices) by.set(deviceDef(e.type).label, (by.get(deviceDef(e.type).label) ?? 0) + 1);
+          return [n + 1, c.name, `${c.amps} A, ${c.poles === 2 ? '240 V' : '120 V'}`, c.cable, [...by].map(([k, q]) => `${q} ${k.toLowerCase()}`).join(', '), len(c.cableMm)];
+        }),
+      },
+    });
+  }
+  function plumbing() {
+    const w = (water = plumbingPlan(d));
+    if (!w.fixtures.length) {
+      sections.push({ heading: BUILD_PLAN_PARTS.plumbing, pageBreak: true, paragraphs: ['This design has no fixtures that need water or a drain.'] });
+      return;
+    }
+    const ground = w.fixtures[0]!.levelId;
+    const pipes = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => {
+      const out: Prim[] = [];
+      for (const r of w.runs) if (r.levelId === levelId) out.push({ t: 'poly', pts: r.pts.map((q) => P(q.x, q.y)), closed: false, w: r.system === 'drain' ? 0.5 : 0.35, stroke: PIPE[r.system], ...(r.system === 'hot' ? { dash: [2, 1] } : {}) });
+      for (const f of w.fixtures) if (f.levelId === levelId) out.push(...badge(P(f.at.x, f.at.y), f.mark, INK));
+      if (w.service && levelId === ground) {
+        const p = P(w.service.x, w.service.y);
+        out.push(...badge(p, 'IN', COLD));
+      }
+      return out;
+    };
+    const legend = (s: Sheet): Sheet => {
+      const y = s.heightMm - 44;
+      (['cold', 'hot', 'drain'] as const).forEach((k, n) => s.prims.push(line(110 + n * 45, y, 124 + n * 45, y, k === 'drain' ? 0.5 : 0.35, PIPE[k], k === 'hot' ? [2, 1] : undefined), text(126 + n * 45, y + 0.8, SYSTEM[k], 2, 'start')));
+      s.prims.push(text(110 + 3 * 45, y + 0.8, 'IN: water in and drain out, place to be confirmed', 2, 'start'));
+      return s;
+    };
+    sections.push({
+      heading: BUILD_PLAN_PARTS.plumbing,
+      pageBreak: true,
+      paragraphs: [PLUMBING_NOTICE, ...(w.noHeater ? ['No water heater is drawn in this design: add one so the hot water runs start at it.'] : [])],
+      table: {
+        columns: [col('m', 'Mark', 6), col('f', 'Fixture', 26), col('l', 'Floor', 12), col('c', 'Cold', 7), col('h', 'Hot', 7), col('d', 'Usual drain', 12), col('n', 'Note', 40)],
+        rows: w.fixtures.map((f) => [f.mark, f.label, levelName.get(f.levelId) ?? '', f.cold ? 'yes' : '—', f.hot ? 'yes' : '—', f.drainIn ? inches(f.drainIn) : '—', f.note ?? '']),
+      },
+      figures: levels.filter((l) => w.fixtures.some((f) => f.levelId === l.id)).map((l) => figure(`plumbing-${l.n}`, large(legend(planSheet(d, l.id, { paper, extents, date, sheetNumber: `P-${101 + l.n}`, title: 'Plumbing plan', notice: PLUMBING_NOTICE, furniture: 'outline', overlay: pipes(l.id) }))))),
+    });
+    sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
+  }
+
+  return {
+    sheets,
+    doc: {
+      title: 'Build plans',
+      subtitle: i.project.name,
+      meta: [
+        ['Design', i.project.name],
+        ['Revision', String(i.project.revision)],
+        ['Date', date],
+        ['Containers', `${containers.length} on ${levels.length} floor${levels.length === 1 ? '' : 's'}`],
+        ['Drawings', `${sheets.size} sheets`],
+        ['Made with', `Contain3r ${i.project.appVersion}${i.project.build ? ` (${i.project.build})` : ''}`],
+      ],
+      cover: { notice: `${DRAWING_NOTICE} The structural, electrical and plumbing work must be designed and approved by licensed professionals, and permits obtained, before anything is built or cut.` },
+      contents: true,
+      sections,
+      footer: 'Preliminary build plans from Contain3r. Not engineering, not a permit approval.',
+    },
+  };
+}

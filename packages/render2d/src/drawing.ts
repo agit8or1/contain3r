@@ -19,10 +19,12 @@ import {
   formatLength,
   stairRisers,
   type ContainerEntity,
+  type DeviceEntity,
   type Design,
   type Entity,
   type OpeningEntity,
 } from '@contain3r/model/v4';
+import { DEVICE_R_MM, deviceSymbol } from './devices.js';
 import { doorSymbol } from './doorsymbol.js';
 import { containerRect, entityRect, furnitureRect, interiorRect, openingHost, openingPlacement, joinCut, unionRect, type Pt, type Rect, type Room } from '@contain3r/geometry';
 
@@ -43,6 +45,8 @@ export interface PaperSize {
 /** Landscape sheet sizes (ANSI/ARCH: ASME Y14.1; ISO 216). */
 export const PAPER: Record<string, PaperSize> = {
   ansiB: { id: 'ansiB', label: 'ANSI B (17 × 11 in)', widthMm: 431.8, heightMm: 279.4 },
+  // twice 17 × 11 in: printed at half size on that, its drawings are to half their scale
+  ansiD: { id: 'ansiD', label: 'ANSI D (34 × 22 in)', widthMm: 863.6, heightMm: 558.8 },
   archD: { id: 'archD', label: 'ARCH D (36 × 24 in)', widthMm: 914.4, heightMm: 609.6 },
   a3: { id: 'a3', label: 'A3 (420 × 297 mm)', widthMm: 420, heightMm: 297 },
   a1: { id: 'a1', label: 'A1 (841 × 594 mm)', widthMm: 841, heightMm: 594 },
@@ -73,6 +77,15 @@ export interface SheetOptions {
   date?: string;
   /** plan extents to fit (default: every level, so all sheets share one scale and position) */
   extents?: Rect | null;
+  /** name of the drawing (default “Floor plan”) and its planning notice */
+  title?: string;
+  notice?: string;
+  /** leave the furniture out, or draw it without its names */
+  furniture?: 'none' | 'outline';
+  /** electrical devices of the level are drawn */
+  devices?: boolean;
+  /** anything else to draw over the plan: P puts a plan point on the paper, k is paper mm per plan mm */
+  overlay?: (P: (x: number, y: number) => Pt, k: number) => Prim[];
 }
 
 export interface Sheet {
@@ -144,9 +157,10 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   const by = (kind: Entity['kind']) => ents.filter((x) => x.kind === kind);
   // the level below, as a light dashed underlay
   if (li > 0) for (const c of Object.values(d.entities)) if (c.kind === 'container' && c.levelId === d.levels[li - 1]!.id) rect(containerRect(c), W_FINE, undefined, '#9ca3af', [1.2, 1]);
-  // outdoor (decks, stairs, roofs) first
-  for (const x of by('outdoor')) {
-    if (x.kind !== 'outdoor') continue;
+  // outdoor items (decks, stairs, roofs) first; stairs inside a container after it, or its floor would hide them
+  const indoors = (x: Entity) => x.kind === 'outdoor' && x.type === 'stairsInterior';
+  const outdoor = (x: Entity) => {
+    if (x.kind !== 'outdoor') return;
     const r = entityRect(d, x)!;
     const def = OUTDOOR_DEFS[x.type];
     if (def.kind === 'site') {
@@ -165,12 +179,12 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
         rect(r, W_FINE, undefined, '#000', def.site === 'paving' ? [2, 1] : undefined);
         if (def.site !== 'fence') text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2), def.label, 1.8);
       }
-      continue;
+      return;
     }
     if (def.kind === 'roof') {
       rect(r, W_LIGHT, undefined, '#000', [3, 1.5]);
       text(P((r.minX + r.maxX) / 2, r.minY), `${def.label} (overhead)`, 2, 'middle');
-      continue;
+      return;
     }
     rect(r, W_LIGHT, def.kind === 'deck' ? '#f5f0e6' : undefined);
     if (def.kind === 'stairs') {
@@ -190,12 +204,14 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
       line(a, b, W_LIGHT);
       text(a, 'UP', 2, 'middle', true);
     } else text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2), def.label, 2.2);
-  }
+  };
+  for (const x of by('outdoor')) if (!indoors(x)) outdoor(x);
   // containers: outer face heavy, inner face light (typical interior)
   for (const c of by('container') as ContainerEntity[]) {
     rect(containerRect(c), W_HEAVY, '#ffffff');
     rect(interiorRect(c), W_LIGHT);
   }
+  for (const x of by('outdoor')) if (indoors(x)) outdoor(x);
   // wall removals: the shared face drawn dashed (preliminary-engineering)
   for (const j of by('join')) {
     if (j.kind !== 'join') continue;
@@ -221,13 +237,15 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   }
   // furniture: fine outlines with names
   for (const f of by('furniture')) {
-    if (f.kind !== 'furniture') continue;
+    if (f.kind !== 'furniture' || o.furniture === 'none') continue;
     const r = furnitureRect(f);
     rect(r, W_FINE, undefined, '#555');
-    if ((r.maxX - r.minX) * k > 8) text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2 + 300), FURNITURE_DEFS[f.type].label, 1.6, 'middle', false);
+    if (!o.furniture && (r.maxX - r.minX) * k > 8) text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2 + 300), FURNITURE_DEFS[f.type].label, 1.6, 'middle', false);
   }
   // openings
   for (const op of by('opening')) drawOpening(d, op as OpeningEntity, P, prims);
+  if (o.devices) for (const e of by('device')) if (e.kind === 'device') prims.push(...devicePrims(e, P, k));
+  if (o.overlay) prims.push(...o.overlay(P, k));
   // room labels
   for (const r of o.rooms ?? []) {
     if (r.levelId !== levelId || r.widthMm * k < 14 || r.depthMm * k < 8) continue;
@@ -268,28 +286,73 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   text({ x: sbx + segs * unit * k, y: sby - 1.5 }, formatLength(segs * unit, d.units), 1.8, 'middle');
   text({ x: sbx + (segs * unit * k) / 2, y: sby + 5 }, `Scale ${scale.label}`, 2, 'middle');
 
-  // title block
+  const title = `${o.title ?? 'Floor plan'} — ${level?.name ?? ''}`;
+  titleBlock(prims, d, paper, { title, scale: scale.label, number: o.sheetNumber ?? `A-${101 + Math.max(0, li)}`, date: o.date, notice: o.notice });
+  return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, prims };
+}
+
+/** The symbol of a device on paper, never smaller than can be read. */
+export function devicePrims(e: DeviceEntity, P: (x: number, y: number) => Pt, k: number, color = '#b91c1c'): Prim[] {
+  const grow = Math.max(1, 1.5 / (DEVICE_R_MM * k));
+  // enlarged about the point on the wall
+  const at = (p: Pt) => P(e.cx + (p.x - e.cx) * grow, e.cy + (p.y - e.cy) * grow);
+  return deviceSymbol(e).map((p): Prim => {
+    if (p.t === 'line') return { t: 'line', ...xy(at(p.a), at(p.b)), w: W_LIGHT, color };
+    if (p.t === 'text') {
+      const c = at(p.p);
+      const size = Math.max(1.5, p.h * k * grow * 0.9);
+      return { t: 'text', x: c.x, y: c.y + size * 0.35, text: p.s, size, anchor: 'middle', bold: true, color };
+    }
+    const c = at(p.c);
+    const r = p.r * k * grow;
+    return { t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: c.x + Math.cos((i / 8) * Math.PI) * r, y: c.y + Math.sin((i / 8) * Math.PI) * r })), closed: true, w: W_LIGHT, stroke: color };
+  });
+}
+
+export interface TitleBlock {
+  title: string;
+  /** scale label, or a note such as “not to scale” */
+  scale: string;
+  number: string;
+  date?: string | undefined;
+  /** planning notice of a trade's sheet, in place of the general one */
+  notice?: string | undefined;
+}
+/** The border and title block of a sheet. */
+export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, paper: PaperSize, t: TitleBlock) {
+  const W = paper.widthMm;
+  const H = paper.heightMm;
+  const line = (a: Pt, b: Pt, w: number) => prims.push({ t: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, w });
+  const text = (p: Pt, s: string, size: number, anchor: 'start' | 'middle' | 'end' = 'middle', bold = false) => prims.push({ t: 'text', x: p.x, y: p.y, text: s, size, anchor, ...(bold ? { bold } : {}) });
   const tbY = H - MARGIN - TITLE_H;
   line({ x: MARGIN, y: tbY }, { x: W - MARGIN, y: tbY }, W_HEAVY);
   const c1 = W - MARGIN - 150;
   const c2 = W - MARGIN - 60;
   line({ x: c1, y: tbY }, { x: c1, y: H - MARGIN }, W_LIGHT);
   line({ x: c2, y: tbY }, { x: c2, y: H - MARGIN }, W_LIGHT);
-  const title = `Floor plan — ${level?.name ?? ''}`;
   text({ x: MARGIN + 4, y: tbY + 7 }, d.name, 4, 'start', true);
-  text({ x: MARGIN + 4, y: tbY + 13 }, title, 3, 'start');
-  for (const [i, s] of wrap(DRAWING_NOTICE, Math.floor((c1 - MARGIN - 8) / 1.05)).entries()) text({ x: MARGIN + 4, y: tbY + 19 + i * 2.6 }, s, 1.9, 'start', i === 0);
+  text({ x: MARGIN + 4, y: tbY + 13 }, t.title, 3, 'start');
+  for (const [i, s] of wrap(t.notice ?? DRAWING_NOTICE, Math.floor((c1 - MARGIN - 8) / 1.13)).entries()) text({ x: MARGIN + 4, y: tbY + 19 + i * 2.6 }, s, 1.9, 'start', i === 0);
   text({ x: MARGIN + 4, y: H - MARGIN - 2.5 }, DRAWING_ATTRIBUTION, 1.7, 'start');
-  text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${scale.label}`, 2.4, 'start');
+  text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${t.scale}`, 2.4, 'start');
   text({ x: c1 + 3, y: tbY + 11 }, `Sheet size  ${paper.label}`, 2, 'start');
   text({ x: c1 + 3, y: tbY + 16 }, `Units  ${d.units === 'metric' ? 'millimetres' : 'feet and inches'}`, 2, 'start');
-  text({ x: c1 + 3, y: tbY + 21 }, `Date  ${o.date ?? new Date().toISOString().slice(0, 10)}`, 2, 'start');
+  text({ x: c1 + 3, y: tbY + 21 }, `Date  ${t.date ?? new Date().toISOString().slice(0, 10)}`, 2, 'start');
   text({ x: c1 + 3, y: tbY + 26 }, 'Containers: ISO 668 external sizes', 1.8, 'start');
   text({ x: c2 + 30, y: tbY + 9 }, 'SHEET', 2, 'middle');
-  text({ x: c2 + 30, y: tbY + 20 }, o.sheetNumber ?? `A-${101 + Math.max(0, li)}`, 7, 'middle', true);
+  text({ x: c2 + 30, y: tbY + 20 }, t.number, 7, 'middle', true);
   text({ x: c2 + 30, y: tbY + 26 }, 'Contain3r', 1.8, 'middle');
-  return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, prims };
 }
+/** An empty sheet with its border and title block, and the area left for drawing (paper mm). */
+export function blankSheet(d: Pick<Design, 'name' | 'units'>, t: TitleBlock & { ratio: number }): Sheet & { area: Rect } {
+  const paper = d.units === 'metric' ? PAPER.a3! : PAPER.ansiB!;
+  const [W, H] = [paper.widthMm, paper.heightMm];
+  const prims: Prim[] = [{ t: 'poly', pts: [{ x: MARGIN, y: MARGIN }, { x: W - MARGIN, y: MARGIN }, { x: W - MARGIN, y: H - MARGIN }, { x: MARGIN, y: H - MARGIN }], closed: true, w: W_HEAVY, stroke: '#000' }];
+  titleBlock(prims, d, paper, t);
+  return { widthMm: W, heightMm: H, scale: { ratio: t.ratio, label: t.scale }, origin: { x: 0, y: 0 }, title: t.title, prims, area: { minX: MARGIN + 6, minY: MARGIN + 6, maxX: W - MARGIN - 6, maxY: H - MARGIN - TITLE_H - 4 } };
+}
+/** Dimension string on a sheet: ticks at `vals` (plan or height mm), placed on paper by `toPaper`. */
+export { dimChain as dimensionString };
 
 function uniqueSorted(v: number[]): number[] {
   const s = [...v].sort((a, b) => a - b);

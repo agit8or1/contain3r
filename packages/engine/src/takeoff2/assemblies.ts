@@ -1108,6 +1108,12 @@ export const ASSEMBLIES = {
   vanity,
   shower,
   bathtub,
+  vanityDouble,
+  showerWalkIn,
+  showerLarge,
+  tubFreestanding,
+  sauna,
+  pantry,
 } satisfies Record<string, Assembly>;
 
 /* ------------------------------------------------------------------ weatherproofing (milestone 7): compiled from the design */

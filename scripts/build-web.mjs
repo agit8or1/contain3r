@@ -23,40 +23,6 @@ function projectDetails() {
 }
 let details = projectDetails();
 
-// Sample designs (≈ 50 KiB of builder code) are built here and written to a separate script loaded
-// when a sample is opened; the bundle carries only their names, descriptions and storeys. Each
-// design gets a fixed id and dates so the build stays deterministic (opening one gives it a new id).
-async function sampleData() {
-  const r = await build({
-    stdin: { contents: `export { SAMPLE_DESIGNS } from './packages/model/src/v4/samples.ts';`, resolveDir: ROOT, loader: 'ts' },
-    bundle: true,
-    format: 'esm',
-    platform: 'neutral',
-    write: false,
-    logLevel: 'silent',
-  });
-  const mod = await import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`);
-  const designs = {};
-  const index = [];
-  for (const x of mod.SAMPLE_DESIGNS) {
-    const d = x.build();
-    d.id = `sample-${x.id}`;
-    d.createdAt = d.updatedAt = '2026-01-01T00:00:00.000Z';
-    designs[x.id] = d;
-    const levels = new Set();
-    let boxes = 0;
-    for (const e of Object.values(d.entities))
-      if (e.kind === 'container') {
-        boxes++;
-        levels.add(e.levelId);
-      }
-    index.push({ id: x.id, name: x.name, description: x.description, storeys: levels.size, boxes });
-  }
-  const text = `window.__contain3rSamples=${JSON.stringify(designs)};\n`;
-  const hash = createHash('sha256').update(text).digest('hex').slice(0, 8).toUpperCase();
-  return { index, file: `samples.${hash}.js`, text };
-}
-let samples = await sampleData();
 const dev = process.argv.includes('--dev') || watch;
 
 const zodEnglishOnly = {
@@ -74,12 +40,55 @@ const zodEnglishOnly = {
   },
 };
 
+// Sample designs (≈ 50 KiB of builder code) are built here and written to a separate script loaded
+// when a sample is opened; the bundle carries only their names, descriptions and storeys. Each
+// design gets a fixed id and dates so the build stays deterministic (opening one gives it a new id).
+async function sampleData() {
+  const r = await build({
+    stdin: { contents: `export { SAMPLE_DESIGNS, containerDims } from './packages/model/src/v4/index.ts'; export { withElectrical } from './packages/engine/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    mainFields: ['module', 'main'],
+    plugins: [zodEnglishOnly],
+    write: false,
+    logLevel: 'silent',
+  });
+  const mod = await import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`);
+  const designs = {};
+  const index = [];
+  for (const x of mod.SAMPLE_DESIGNS) {
+    const d = mod.withElectrical(x.build());
+    d.id = `sample-${x.id}`;
+    d.createdAt = d.updatedAt = '2026-01-01T00:00:00.000Z';
+    designs[x.id] = d;
+    const levels = new Set();
+    let [boxes, beds, baths, area] = [0, 0, 0, 0];
+    for (const e of Object.values(d.entities))
+      if (e.kind === 'container') {
+        boxes++;
+        levels.add(e.levelId);
+        const s = mod.containerDims(e);
+        area += s.lengthMm * s.widthMm;
+      } else if (e.kind === 'furniture') {
+        if (/^bed/.test(e.type)) beds++;
+        if (e.type === 'toilet') baths++;
+      }
+    index.push({ id: x.id, name: x.name, description: x.description, storeys: levels.size, boxes, beds, baths, areaSf: Math.round((area / 1e6) * 10.7639) });
+  }
+  const text = `window.__contain3rSamples=${JSON.stringify(designs)};\n`;
+  const hash = createHash('sha256').update(text).digest('hex').slice(0, 8).toUpperCase();
+  return { index, file: `samples.${hash}.js`, text };
+}
+let samples = await sampleData();
+
+
 // Report builders and writers (bill of materials, shopping lists, project report, DOCX, XLSX and
 // fflate, ≈ 45 KiB) run only when a report is made: built into a separate script loaded with the
 // first report (apps/web/src/reportsLoader.ts), which keeps the editor under its size budget.
 async function reportsData() {
   const r = await build({
-    stdin: { contents: `export { bomReport, constructionReport, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { withElectrical } from './packages/engine/src/index.ts'; export { bomReport, buildPlans, constructionReport, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
     bundle: true,
     format: 'iife',
     globalName: '__contain3rReports',
@@ -102,12 +111,12 @@ let reports = await reportsData();
 // into a separate script loaded with the first one (apps/web/src/serverPanelsLoader.tsx), which
 // keeps the editor under its size budget. React, the editor hooks and the server client are the
 // editor's own (globalThis.__contain3rShared), so both use one React, one context, one session.
-const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api', [join(WEB, 'src/matchingStore')]: 'matching' };
+const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api', [join(WEB, 'src/matchingStore')]: 'matching', [join(WEB, 'src/samples')]: 'samples' };
 const fromEditor = {
   name: 'from-editor',
   setup(b) {
     b.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, (args) => ({ path: SHARED[args.path], namespace: 'c3shared' }));
-    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api|matchingStore)$/ }, (args) => {
+    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api|matchingStore|samples)$/ }, (args) => {
       const key = SHARED[join(args.resolveDir, args.path)];
       return key ? { path: key, namespace: 'c3shared' } : undefined;
     });
@@ -142,9 +151,13 @@ const constructionPanelsData = () => sideScript('src/constructionPanels.ts', '__
 // The design wizard (form and layout builder) loads when it is first opened (apps/web/src/wizardLoader.tsx).
 const wizardData = () => sideScript('src/wizard.ts', '__contain3rWizard', 'wizard', 'design wizard');
 
+// Samples, build plans, allowances and help load with the first of these dialogs (apps/web/src/dialogsLoader.tsx).
+const dialogsData = () => sideScript('src/dialogs.ts', '__contain3rDialogs', 'dialogs', 'dialogs');
+
 let serverPanels = await serverPanelsData();
 let constructionPanels = await constructionPanelsData();
 let wizard = await wizardData();
+let dialogs = await dialogsData();
 
 const banner =
   '/*! Contain3r editor | MIT License | Copyright (c) 2025 Oasis Engineering and Contain3r contributors.\n' +
@@ -171,6 +184,11 @@ const options = {
         b.onResolve({ filter: /^contain3r:server-panels$/ }, () => ({ path: 'server-panels', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:construction-panels$/ }, () => ({ path: 'construction-panels', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:wizard$/ }, () => ({ path: 'wizard', namespace: 'contain3r' }));
+        b.onResolve({ filter: /^contain3r:dialogs$/ }, () => ({ path: 'dialogs', namespace: 'contain3r' }));
+        b.onLoad({ filter: /^dialogs$/, namespace: 'contain3r' }, async () => {
+          if (watch) dialogs = await dialogsData();
+          return { contents: JSON.stringify({ file: dialogs.file }), loader: 'json' };
+        });
         b.onLoad({ filter: /^wizard$/, namespace: 'contain3r' }, async () => {
           if (watch) wizard = await wizardData();
           return { contents: JSON.stringify({ file: wizard.file }), loader: 'json' };
@@ -225,6 +243,7 @@ async function writeDetails() {
   await writeFile(join(OUT, serverPanels.file), serverPanels.text);
   await writeFile(join(OUT, constructionPanels.file), constructionPanels.text);
   await writeFile(join(OUT, wizard.file), wizard.text);
+  await writeFile(join(OUT, dialogs.file), dialogs.text);
 }
 
 async function copyStatic() {
