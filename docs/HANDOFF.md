@@ -146,7 +146,7 @@ Keep this current at each milestone. Read it first in a new session.
    `apps/web/src/problems.ts` (About → Known limitations: problems seen in this browser). Outdoor options: `wizard-outdoor.ts` (decks attach to a door, `atDoor`). Large open rooms: `BIG_ROOMS`, `living`, `theater`, `openRoom`. Not yet: the older samples'
    small bathrooms (their nav and tour tests pin positions), 10′ containers, cantilevers and stacked duplexes in the wizard.
 
-0c. **Construction estimating directive** (owner, 2026-12-18,
+0c. **Construction estimating directive** (completion report: [CONSTRUCTION-ESTIMATING-REPORT.md](CONSTRUCTION-ESTIMATING-REPORT.md); owner, 2026-12-18,
    [requirements/CONSTRUCTION-ESTIMATING-DIRECTIVE-2026-12-18.md](requirements/CONSTRUCTION-ESTIMATING-DIRECTIVE-2026-12-18.md),
    progress and milestones in [CONSTRUCTION-ESTIMATING-CHECKLIST.md](CONSTRUCTION-ESTIMATING-CHECKLIST.md)):
    wall modification, cutting, reinforcement, welding, sealing, corrosion, insulation, finished
