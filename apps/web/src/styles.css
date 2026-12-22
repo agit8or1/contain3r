@@ -1755,3 +1755,114 @@ tr.ts-missing td {
 .cost-strip ~ .toast {
   bottom: 120px;
 }
+
+/* design wizard: layout choice, kinds of room, floor sketch */
+.wizard-layouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 8px 0 4px;
+}
+.wizard-layouts label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 92px;
+  padding: 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  position: relative;
+}
+.wizard-layouts label.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.wizard-layouts input {
+  position: absolute;
+  opacity: 0;
+}
+.wizard-layouts label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.wizard-diagram {
+  width: 64px;
+  height: 48px;
+}
+.wizard-diagram rect {
+  fill: var(--accent);
+  fill-opacity: 0.25;
+  stroke: currentColor;
+  stroke-width: 0.6;
+}
+.wizard-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px 12px;
+  margin: 6px 0;
+}
+.wizard-kinds select {
+  width: 100%;
+}
+.wizard-sketch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.wizard-sketch figure {
+  flex: 1 1 180px;
+  margin: 0;
+  max-width: 380px;
+}
+.wizard-sketch svg {
+  width: 100%;
+  max-height: 240px;
+}
+.wizard-sketch .box {
+  fill: var(--accent);
+  fill-opacity: 0.12;
+  stroke: currentColor;
+  stroke-width: 60;
+}
+.wizard-sketch .wall {
+  stroke: currentColor;
+  stroke-width: 110;
+}
+.wizard-sketch .stair {
+  fill: currentColor;
+  fill-opacity: 0.35;
+}
+
+/* a button per floor on the 2D plan */
+.floor-buttons {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  z-index: 3;
+}
+.floor-buttons .btn {
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.floor-buttons .btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.wizard-layouts[hidden],
+.row[hidden] {
+  display: none;
+}

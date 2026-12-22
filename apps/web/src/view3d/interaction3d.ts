@@ -16,7 +16,7 @@
 import { Vector3 as THREE_V } from 'three';
 import type { Entity } from '@contain3r/model/v4';
 import { entityRect, ortho, snapMove, snapTargets, unionRect, type Pt, type Rect } from '@contain3r/geometry';
-import { addEntities, expandGroups, moveRecipe } from '@contain3r/editor-core';
+import { addEntities, expandGroups, moveRecipe, withContents } from '@contain3r/editor-core';
 import { newId } from '@contain3r/model/v4';
 import type { Editor } from '../editor';
 import { rotateSelection } from '../actions';
@@ -29,7 +29,7 @@ const SNAP_PX = 10;
 type Gesture =
   | { t: 'none' }
   | { t: 'press'; id: number; sx: number; sy: number; hit: string | null; level: string | null; shift: boolean; handle: GizmoHandle | null }
-  | { t: 'move'; id: number; ids: string[]; rects: Rect[]; elevationMm: number; start: Pt; applied: Pt; axis: 'x' | 'z' | null }
+  | { t: 'move'; id: number; ids: string[]; carried: string[]; rects: Rect[]; elevationMm: number; start: Pt; applied: Pt; axis: 'x' | 'z' | null }
   | { t: 'look'; id: number; x: number; y: number; sx: number; sy: number }
   | { t: 'orbit'; id: number };
 
@@ -177,7 +177,7 @@ export class Interaction3D {
         return;
       }
       st.begin(ids.length > 1 ? `Move ${ids.length} items` : 'Move');
-      this.gesture = { t: 'move', id: g.id, ids, rects, elevationMm, start, applied: { x: 0, y: 0 }, axis: g.handle === 'x' || g.handle === 'z' ? g.handle : null };
+      this.gesture = { t: 'move', id: g.id, ids, carried: withContents(st.doc, ids), rects, elevationMm, start, applied: { x: 0, y: 0 }, axis: g.handle === 'x' || g.handle === 'z' ? g.handle : null };
     }
     const g2 = this.gesture;
     if (g2.t === 'move' && g2.id === e.pointerId) {
@@ -189,14 +189,14 @@ export class Interaction3D {
       else if (g2.axis === 'z') dx = 0;
       else if (e.shiftKey) ({ x: dx, y: dy } = ortho(dx, dy));
       const o = this.snapOpts(w, g2.elevationMm);
-      const targets = snapTargets(ed.index, snapLevels(ed), g2.rects, new Set(g2.ids), dx, dy, o.tolerance);
+      const targets = snapTargets(ed.index, snapLevels(ed), g2.rects, new Set(g2.carried), dx, dy, o.tolerance);
       const res = snapMove(g2.rects, dx, dy, targets, o);
       if (g2.axis === 'x') res.dy = 0;
       if (g2.axis === 'z') res.dx = 0;
       const ddx = res.dx - g2.applied.x;
       const ddy = res.dy - g2.applied.y;
       if (ddx || ddy) {
-        st.preview(moveRecipe(g2.ids, ddx, ddy));
+        st.preview(moveRecipe(g2.carried, ddx, ddy));
         g2.applied = { x: res.dx, y: res.dy };
       }
       this.vp.setGuides(res.guides.filter((gd) => (g2.axis === 'x' ? gd.axis === 'x' : g2.axis === 'z' ? gd.axis === 'y' : true)), g2.elevationMm);

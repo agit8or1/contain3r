@@ -26,3 +26,5 @@ export type { Allowance, AllowanceTable, MarketAverage, MarketSource } from '../
 export { escapeHtml } from '../html.js';
 export * from './samples.js';
 export * from './wizard.js';
+export { DESIGN_TYPES, type DesignType } from './wizard-buildings.js';
+export { BATHROOM_TYPES, BEDROOM_TYPES, type BathroomType, type BedroomType } from './wizard-rooms.js';

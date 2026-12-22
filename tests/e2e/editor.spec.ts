@@ -590,3 +590,40 @@ test.describe('settings, mobile and accessibility', () => {
     expect(await scan()).toEqual([]);
   });
 });
+
+test('dragging a container takes the furniture and inner walls in it along, as one undo step', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const ed = (window as any).__contain3r.editor;
+    const d = JSON.parse(JSON.stringify(ed.store.doc));
+    const levelId = d.levels[0].id;
+    d.entities = {
+      box: { id: 'box', levelId, kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 },
+      next: { id: 'next', levelId, kind: 'container', spec: '40hc', cx: 0, cy: 8000, rot: 0 },
+      stove: { id: 'stove', levelId, kind: 'furniture', type: 'stove', cx: 4000, cy: -600, rot: 0 },
+      sofa: { id: 'sofa', levelId, kind: 'furniture', type: 'sofa', cx: 0, cy: 8000, rot: 0 },
+      wall: { id: 'wall', levelId, kind: 'wall', type: 'interior', x1: 2000, y1: -1219, x2: 2000, y2: 1219, thicknessMm: 102 },
+    };
+    await ed.openNewDesign(d, 'test');
+    (window as any).__contain3r.plan.fit?.();
+  });
+  const before = (await doc(page)).entities as any;
+  const p = await screenOf(page, 'box');
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 40, p.y - 30, { steps: 4 });
+  await page.mouse.move(p.x + 80, p.y - 60, { steps: 4 });
+  await page.mouse.up();
+  const after = (await doc(page)).entities as any;
+  const dx = after.box.cx - before.box.cx;
+  const dy = after.box.cy - before.box.cy;
+  expect(Math.hypot(dx, dy)).toBeGreaterThan(500);
+  expect(after.stove.cx - before.stove.cx).toBeCloseTo(dx, 3);
+  expect(after.stove.cy - before.stove.cy).toBeCloseTo(dy, 3);
+  expect(after.wall.x1 - before.wall.x1).toBeCloseTo(dx, 3);
+  expect(after.wall.y2 - before.wall.y2).toBeCloseTo(dy, 3);
+  expect(after.sofa).toEqual(before.sofa);
+  expect(await page.evaluate(() => [...(window as any).__contain3r.editor.store.selection])).toEqual(['box']);
+  await page.click('#btn-undo');
+  expect((await doc(page)).entities).toEqual(before);
+});

@@ -60,6 +60,25 @@ function StartCard() {
   );
 }
 
+/** On a design of several floors: a button for each, the highest at the top as they stand. */
+function FloorButtons() {
+  const ed = useEditor();
+  const s = useStore();
+  const levels = s.doc.levels;
+  if (levels.length < 2) return null;
+  return (
+    <div className="floor-buttons" id="floor-buttons" role="group" aria-label="Floor shown in the plan">
+      {levels
+        .map((l, i) => (
+          <button key={l.id} className={`btn small${l.id === s.activeLevelId ? ' on' : ''}`} aria-pressed={l.id === s.activeLevelId} title={`Show and edit ${l.name}`} data-level={i + 1} onClick={() => ed.store.setActiveLevel(l.id)}>
+            {l.name}
+          </button>
+        ))
+        .reverse()}
+    </div>
+  );
+}
+
 export function PlanCanvas() {
   const ed = useEditor();
   const plan = usePlan();
@@ -109,6 +128,7 @@ export function PlanCanvas() {
       </span>
       {hint && <div className="canvas-hint">{hint}</div>}
       <StartCard />
+      <FloorButtons />
       <div className="canvas-tools">
         <button className="btn icon" aria-label="Zoom in" onClick={() => plan.current?.zoomBy(1.25)} id="btn-zoom-in">
           <Icon name="plus" />

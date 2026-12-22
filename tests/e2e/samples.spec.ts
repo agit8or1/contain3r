@@ -208,6 +208,58 @@ test('design wizard: from the start card, three bedrooms and two baths open as a
   await expect(page.locator('.projects-table')).toContainText('Wizard test home');
 });
 
+test('design wizard: design types, from a tiny home to a home with a workshop', async ({ page }) => {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.click('#btn-wizard');
+  await page.selectOption('#wizard-type', 'tiny');
+  await expect(page.locator('#wizard-layouts')).toBeHidden();
+  await expect(page.locator('#wizard-bedrooms')).toBeHidden();
+  await expect(page.locator('#wizard-plan')).toContainText('1 container (one storey)');
+  await page.selectOption('#wizard-type', 'duplex');
+  await expect(page.locator('#wizard-plan')).toContainText('6 containers');
+  await page.selectOption('#wizard-type', 'workshop');
+  await expect(page.locator('#wizard-plan')).toContainText('4 containers');
+  await expect(page.locator('#wizard-plan')).toContainText('Workshop');
+  await page.click('#btn-wizard-create');
+  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  const es = Object.values((await doc(page)).entities) as any[];
+  expect(es.filter((e) => e.kind === 'container').length).toBe(4);
+  expect(es.some((e) => e.type === 'doubleDoor')).toBe(true);
+  // one floor: no floor buttons
+  await expect(page.locator('#floor-buttons')).toHaveCount(0);
+});
+
+test('design wizard: a pinwheel with chosen kinds of rooms, and a layout too small for the rooms', async ({ page }) => {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.click('#btn-wizard');
+  await page.check('#wizard-layouts input[value="pinwheel"]', { force: true });
+  await page.selectOption('#wizard-bedrooms', '2');
+  await page.selectOption('#wizard-bathrooms', '2');
+  await page.selectOption('#wizard-bedroom-2', 'twoTwins');
+  await page.selectOption('#wizard-bathroom-1', 'spa');
+  await page.selectOption('#wizard-bathroom-2', 'half');
+  await expect(page.locator('#wizard-plan')).toContainText('Bedroom (two twins)');
+  await expect(page.locator('#wizard-plan')).toContainText('Spa bathroom');
+  // four halls, the great room and two containers of rooms (the spa leaves no place for the laundry in one)
+  await expect(page.locator('#wizard-sketch svg rect.box')).toHaveCount(7);
+  // rooms that do not fit an L on one storey: said, with a way out
+  await page.check('#wizard-layouts input[value="l"]', { force: true });
+  await page.selectOption('#wizard-bedrooms', '8');
+  await expect(page.locator('#wizard-layout-misfit')).toBeVisible();
+  await expect(page.locator('#btn-wizard-create')).toBeDisabled();
+  await page.selectOption('#wizard-bedrooms', '2');
+  await page.check('#wizard-layouts input[value="pinwheel"]', { force: true });
+  await page.click('#btn-wizard-create');
+  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  const es = Object.values((await doc(page)).entities) as any[];
+  expect(new Set(es.filter((e) => e.kind === 'container').map((e) => e.rot))).toEqual(new Set([0, 90, 180, 270]));
+  expect(es.filter((e) => e.type === 'bedTwin').length).toBe(2);
+  expect(es.filter((e) => e.type === 'shower').length).toBe(1);
+  expect(es.filter((e) => e.type === 'toilet').length).toBe(2);
+});
+
 test('design wizard: two storeys of 20′ standard containers, from the top bar, with landscaping', async ({ page }) => {
   await page.goto(URL);
   await page.waitForFunction(() => (window as any).__contain3r?.plan);
@@ -224,6 +276,13 @@ test('design wizard: two storeys of 20′ standard containers, from the top bar,
   const d = await doc(page);
   const es = Object.values(d.entities) as any[];
   expect(d.levels.length).toBe(2);
+  // a button for each floor on the plan, the upper one on top
+  const floors = page.locator('#floor-buttons button');
+  await expect(floors).toHaveText(['Upper', 'Ground']);
+  await expect(floors.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await floors.nth(0).click();
+  await expect(floors.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.activeLevelId)).toBe(d.levels[1].id);
   expect(es.filter((e) => e.kind === 'container').every((e) => e.spec === '20std')).toBe(true);
   expect(es.filter((e) => e.kind === 'outdoor' && e.type === 'stairsInterior').length).toBe(1);
   expect(es.some((e) => e.kind === 'outdoor' && e.type === 'walkway')).toBe(true);

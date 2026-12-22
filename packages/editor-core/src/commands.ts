@@ -229,6 +229,64 @@ export function deleteEntities(ids: string[]): Mutation {
   };
 }
 
+/** within this of a container's edge, a wall stands on the edge */
+const ON_EDGE_MM = 80;
+
+/**
+ * What stands inside the containers among `ids`, to move with them (owner request 2026-12-22):
+ * furniture and appliances, free doors and windows, interior stairs and interior walls. Not in it:
+ * the ids themselves, locked items (they stay where they are locked) and what stands outside.
+ * A wall on the line between two containers goes with both, or with the one whose inner walls meet
+ * it; when that does not tell, with the container moved.
+ */
+export function containerContents(d: Design | D, ids: readonly string[]): string[] {
+  const given = new Set(ids);
+  const moving: { id: string; levelId: string; r: Rect }[] = [];
+  const levels = new Set<string>();
+  for (const id of given) {
+    const e = d.entities[id];
+    if (e?.kind !== 'container' || e.locked) continue;
+    moving.push({ id, levelId: e.levelId, r: containerRect(e as ContainerEntity) });
+    levels.add(e.levelId);
+  }
+  if (!moving.length) return [];
+  const all = Object.values(d.entities).filter((e) => levels.has(e.levelId));
+  const holds = (r: Rect, x: number, y: number, m = 0) => x >= r.minX - m && x <= r.maxX + m && y >= r.minY - m && y <= r.maxY + m;
+  const out: string[] = [];
+  const edgeWalls: Extract<Entity, { kind: 'wall' }>[] = [];
+  for (const e of all) {
+    if (given.has(e.id) || e.locked) continue;
+    const on = moving.filter((m) => m.levelId === e.levelId);
+    if (e.kind === 'furniture' || (e.kind === 'outdoor' && e.type === 'stairsInterior') || (e.kind === 'opening' && e.hostId === null)) {
+      if (on.some((m) => holds(m.r, e.cx, e.cy))) out.push(e.id);
+    } else if (e.kind === 'wall') {
+      const x = (e.x1 + e.x2) / 2;
+      const y = (e.y1 + e.y2) / 2;
+      const m = on.find((c) => holds(c.r, e.x1, e.y1, ON_EDGE_MM) && holds(c.r, e.x2, e.y2, ON_EDGE_MM));
+      if (!m) continue;
+      if (holds(m.r, x, y, -ON_EDGE_MM)) out.push(e.id);
+      else edgeWalls.push(e as Extract<Entity, { kind: 'wall' }>);
+    }
+  }
+  if (edgeWalls.length) {
+    const boxes = all.flatMap((e) => (e.kind === 'container' ? [{ id: e.id, levelId: e.levelId, r: containerRect(e as ContainerEntity) }] : []));
+    const walls = all.flatMap((e) => (e.kind === 'wall' ? [e as Extract<Entity, { kind: 'wall' }>] : []));
+    const goes = new Set(moving.map((m) => m.id));
+    for (const w of edgeWalls) {
+      const beside = boxes.filter((c) => c.levelId === w.levelId && holds(c.r, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2, ON_EDGE_MM));
+      // containers with an inner wall that ends on this one
+      const line: Rect = { minX: Math.min(w.x1, w.x2), maxX: Math.max(w.x1, w.x2), minY: Math.min(w.y1, w.y2), maxY: Math.max(w.y1, w.y2) };
+      const own = beside.filter((c) =>
+        walls.some((v) => v.levelId === w.levelId && holds(c.r, (v.x1 + v.x2) / 2, (v.y1 + v.y2) / 2, -ON_EDGE_MM) && (holds(line, v.x1, v.y1, ON_EDGE_MM) || holds(line, v.x2, v.y2, ON_EDGE_MM))),
+      );
+      if (own.length === 1 ? goes.has(own[0]!.id) : true) out.push(w.id);
+    }
+  }
+  return out;
+}
+/** The ids with what stands inside the containers among them. */
+export const withContents = (d: Design | D, ids: readonly string[]): string[] => [...ids, ...containerContents(d, ids)];
+
 /** Move entities by (dx, dy). Hosted openings move with their host; walls move both ends. */
 export function moveRecipe(ids: readonly string[], dx: number, dy: number) {
   return (d: D) => {
@@ -250,8 +308,9 @@ export function moveRecipe(ids: readonly string[], dx: number, dy: number) {
   };
 }
 
+/** Move entities, and what stands inside the containers among them, by (dx, dy). */
 export function moveEntities(ids: string[], dx: number, dy: number, label = 'Move'): Mutation {
-  return { label, recipe: moveRecipe(ids, dx, dy) };
+  return { label, recipe: (d) => moveRecipe(withContents(d, ids), dx, dy)(d) };
 }
 
 /** Slide a hosted opening along its wall (or onto another wall/host). */
@@ -464,7 +523,7 @@ function boundsOf(d: Design | D, ids: readonly string[]): Map<string, Rect> {
 
 /**
  * Rotate 90° clockwise (or counter-clockwise) about the centre of the selection. A single item
- * rotates in place. Hosted openings follow their containers.
+ * rotates in place. Hosted openings follow their containers, and so does what stands inside them.
  */
 export function rotateEntities(ids: string[], ccw = false): Mutation {
   return {
@@ -483,7 +542,7 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
         const p = rotateQ(x - px, y - py, turn);
         return { x: px + p.x, y: py + p.y };
       };
-      for (const id of movable) {
+      for (const id of withContents(d, movable)) {
         const e = d.entities[id]!;
         if (e.kind === 'wall') {
           const a = rp(e.x1, e.y1);
@@ -556,6 +615,7 @@ export function alignEntities(d0: Design, ids: string[], mode: AlignMode): Mutat
       const b = boundsOf(d0, ids.filter((id) => moveable(d0, id)));
       if (b.size < 2) throw new CommandError('select at least two items to align');
       const all = unionRect(b.values())!;
+      const inside = contentsApart(d0, [...b.keys()]);
       for (const [id, r] of b) {
         let dx = 0;
         let dy = 0;
@@ -565,7 +625,7 @@ export function alignEntities(d0: Design, ids: string[], mode: AlignMode): Mutat
         if (mode === 'bottom') dy = all.maxY - r.maxY;
         if (mode === 'hcenter') dx = (all.minX + all.maxX) / 2 - (r.minX + r.maxX) / 2;
         if (mode === 'vcenter') dy = (all.minY + all.maxY) / 2 - (r.minY + r.maxY) / 2;
-        moveRecipe([id], dx, dy)(d);
+        moveRecipe([id, ...inside(id)], dx, dy)(d);
       }
     },
   };
@@ -585,13 +645,26 @@ export function distributeEntities(d0: Design, ids: string[], axis: 'h' | 'v'): 
       const end = Math.max(...b.map(([, r]) => lo(r) + size(r)));
       const gap = (end - start - b.reduce((s, [, r]) => s + size(r), 0)) / (b.length - 1);
       let at = start;
+      const inside = contentsApart(d0, b.map(([id]) => id));
       for (const [id, r] of b) {
         const delta = at - lo(r);
-        moveRecipe([id], axis === 'h' ? delta : 0, axis === 'v' ? delta : 0)(d);
+        moveRecipe([id, ...inside(id)], axis === 'h' ? delta : 0, axis === 'v' ? delta : 0)(d);
         at += size(r) + gap;
       }
     },
   };
+}
+
+/** What each of several containers carries when they move by different amounts: nothing twice, and nothing that is itself arranged. */
+function contentsApart(d: Design, ids: readonly string[]): (id: string) => string[] {
+  const taken = new Set(ids);
+  const by = new Map<string, string[]>();
+  for (const id of ids) {
+    const own = containerContents(d, [id]).filter((x) => !taken.has(x));
+    for (const x of own) taken.add(x);
+    by.set(id, own);
+  }
+  return (id) => by.get(id) ?? [];
 }
 
 function moveable(d: Design, id: string): boolean {
@@ -735,7 +808,7 @@ export function moveToLevel(ids: string[], levelId: string): Mutation {
     select: ids,
     recipe: (d) => {
       assertLevel(d, levelId);
-      const all = dependents(d, ids);
+      const all = dependents(d, withContents(d, ids));
       for (const id of all) {
         const e = d.entities[id];
         if (!e) continue;

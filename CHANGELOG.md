@@ -4,6 +4,22 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-22, owner requests: a more detailed design wizard; contents move with their container)
+- **Design types in the design wizard**: a family home, a tiny home or studio in one container, two homes,
+  and a home with a separate guest house, office or workshop.
+- **Layouts in the design wizard**: side by side, in a line, L, T, Z, U, H and E shapes, a square round a
+  courtyard and a pinwheel, on 1–3 storeys and in every container size. The shaped ones have a hall container in each
+  wing with the rooms along its outer side and windows onto the courtyard. When the rooms do not fit a
+  layout, the wizard says so.
+- **Kind of each bedroom** (king, queen, twin, two twins, queen and desk) **and bathroom** (full, shower
+  room, spa, half bath), or the wizard's choice; and a **floor sketch** of the home before it is built.
+- **Roof terrace** for side-by-side homes of two or three storeys: the upper floors set back, with a deck in
+  front of them.
+- **A button for each floor on the 2D plan** when the design has more than one.
+- **Furniture, appliances, inner walls and interior stairs move with their container**: dragged in 2D or
+  3D, moved with the arrow keys or typed positions, rotated, aligned, distributed or put on another
+  level, in one undo step. Locked items stay where they are.
+
 ### Added (2026-12-22, owner request: number of containers in the design wizard)
 - **How many containers** in the design wizard: *Automatic* (the fewest it needs with floors of equal
   size) or a number you choose, up to 24 in all and 12 rows a floor. The design then has exactly that

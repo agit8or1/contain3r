@@ -15,6 +15,7 @@ import {
   makeOutdoor,
   makeWall,
   moveEntities,
+  containerContents,
   moveRecipe,
   setAllowanceRate,
   setProps,
@@ -92,9 +93,11 @@ describe('takeoff: incremental recalculation', () => {
     eng.update(s.doc);
     expect(eng.lastRecomputed).toBe(1);
     expect(eng.lastLevelsRecomputed).toBe(0);
-    s.execute(moveEntities(['i1'], 0, -5000)); // a container: its level's footprint is recomputed
+    // a container with the sofa and the inner wall in it: its level's footprint is recomputed
+    expect(containerContents(s.doc, ['i1']).map((id) => s.doc.entities[id]!.kind).sort()).toEqual(['furniture', 'wall']);
+    s.execute(moveEntities(['i1'], 0, -5000));
     eng.update(s.doc);
-    expect(eng.lastRecomputed).toBe(1);
+    expect(eng.lastRecomputed).toBe(3);
     expect(eng.lastLevelsRecomputed).toBe(1);
   });
   it('after any sequence of edits, incremental results equal a full recomputation', () => {

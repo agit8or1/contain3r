@@ -121,7 +121,8 @@ export function unreachable(d: Design): string[] {
     const onFloor = (f: number) => f >= base && f < base + 600;
     if (e.kind === 'container') {
       const s = CONTAINER_SPECS[e.spec as keyof typeof CONTAINER_SPECS].external;
-      const hit = pts.some((q) => onFloor(q.feet) && Math.abs(q.x - e.cx) < s.lengthMm / 2 - 300 && Math.abs(q.z - e.cy) < s.widthMm / 2 - 300);
+      const [sx, sy] = e.rot === 90 || e.rot === 270 ? [s.widthMm, s.lengthMm] : [s.lengthMm, s.widthMm];
+      const hit = pts.some((q) => onFloor(q.feet) && Math.abs(q.x - e.cx) < sx / 2 - 300 && Math.abs(q.z - e.cy) < sy / 2 - 300);
       if (!hit) missing.push(e.id);
     }
     if (e.kind === 'furniture') {

@@ -1,0 +1,138 @@
+/**
+ * Design types of the wizard beyond one family home (owner request 2026-12-22: "wizard should have
+ * all design types"): a tiny home in one container, two homes, and a home with a separate guest
+ * house, office or workshop. The one-container buildings are furnished here; `mergeBuilding` puts a
+ * building beside another in the same design.
+ */
+import { SampleBuilder } from './samples.js';
+import type { SpecId } from './specs.js';
+import type { Entity } from './types.js';
+import { BATHROOM_TYPES, BEDROOM_TYPES, endRoom, roomName, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
+
+export const DESIGN_TYPES = {
+  home: { label: 'Family home', about: 'One home with the rooms chosen below.' },
+  tiny: { label: 'Tiny home or studio', about: 'One container: kitchen, bed, bathroom and, from 40′, a separate bedroom and a sitting corner.' },
+  duplex: { label: 'Two homes', about: 'Two homes of the rooms chosen below, side by side with a passage between them.' },
+  guest: { label: 'Home and guest house', about: 'A home, and a one-container guest house with its own kitchen and bathroom.' },
+  office: { label: 'Home and separate office', about: 'A home, and a one-container office with its own half bath.' },
+  workshop: { label: 'Home and workshop', about: 'A home, and a one-container workshop with double doors and workbenches.' },
+} as const;
+export type DesignType = keyof typeof DESIGN_TYPES;
+export type SmallBuilding = 'tiny' | 'guest' | 'office' | 'workshop';
+
+const GAP = 10;
+const WALL_T = 102;
+/** clear length of the bathroom at the west end */
+const BATH_LEN: Readonly<Record<BathroomType, number>> = { full: 2250, shower: 2000, spa: 2950, half: 2000 };
+const BED_LEN = 3500;
+
+export interface SmallInput {
+  kind: SmallBuilding;
+  spec: SpecId;
+  /** a 20′ container: one room and a shower room */
+  short: boolean;
+  bed: BedroomType;
+  bath: BathroomType;
+}
+
+const bathOf = (i: SmallInput): BathroomType => (i.kind === 'office' ? 'half' : i.short && i.bath !== 'half' ? 'shower' : i.bath);
+const bedOf = (i: SmallInput): BedroomType => (i.short && i.bed === 'queenDesk' ? 'queen' : i.bed);
+
+export function smallRooms(i: SmallInput): string[] {
+  if (i.kind === 'workshop') return ['Workshop'];
+  const bath = BATHROOM_TYPES[bathOf(i)].name;
+  if (i.kind === 'office') return ['Office', bath];
+  return i.short ? ['Kitchen', `Bed (${BEDROOM_TYPES[bedOf(i)].name})`, bath] : ['Kitchen', 'Sitting corner', roomName({ type: bedOf(i) }), bath];
+}
+
+/** A furnished one-container building centred on the origin, its door on the north side at `doorX`. */
+export function smallBuilding(i: SmallInput, name: string, now: Date): { b: SampleBuilder; doorX: number } {
+  const b = new SampleBuilder(name, ['Ground'], now);
+  const box = 'unit';
+  b.box(box, 0, i.spec, 0, 0, { tiny: 'Tiny home', guest: 'Guest house', office: 'Office', workshop: 'Workshop' }[i.kind]);
+  const r = b.room(box);
+  const len = r.maxX - r.minX;
+  b.tag([box], i.kind === 'workshop' ? 'utility' : i.kind === 'office' ? 'office' : 'living', { tiny: 'Tiny home', guest: 'Guest house', office: 'Office', workshop: 'Workshop' }[i.kind]);
+
+  if (i.kind === 'workshop') {
+    b.opening(box, 'N', 0, 'doubleDoor');
+    b.opening(box, 'E', 0, 'window');
+    b.furn(box, 'counter', 0, GAP, [GAP]);
+    b.furn(box, 'counter', 0, 2 * GAP + 2439, [GAP]);
+    if (!i.short) {
+      b.furn(box, 'bookshelf', 0, 5000, [GAP]);
+      b.furn(box, 'filingCab', 0, 6000, [GAP]);
+      b.furn(box, 'desk', 0, [GAP], 300);
+      b.opening(box, 'N', 3800, 'window');
+      b.opening(box, 'N', -3800, 'window');
+    }
+    return { b, doorX: 0 };
+  }
+
+  const bath = bathOf(i);
+  const bathLen = i.short ? 1960 : BATH_LEN[bath];
+  const main = bathLen + WALL_T; // where the main room starts, from the west end
+  endRoom(b, box, r.minX + bathLen + WALL_T / 2, 'W', { type: bath });
+  const doorX = Math.round(r.minX + main + 750);
+  b.opening(box, 'N', doorX, 'door');
+
+  if (i.kind === 'office') {
+    b.opening(box, 'E', 0, 'window');
+    b.furn(box, 'filingCab', 0, [GAP], GAP);
+    b.furn(box, 'desk', 0, [GAP], 640);
+    b.furn(box, 'officeChair', 0, [GAP + 762 + 150], 1100);
+    b.furn(box, 'bookshelf', 0, main + 150, [GAP]);
+    if (!i.short) {
+      b.furn(box, 'loveseat', 0, main + 1400, [GAP]);
+      b.furn(box, 'desk', 90, main + 4300, [GAP]);
+      b.furn(box, 'officeChair', 0, main + 4750, [GAP + 762 + 50]);
+      b.opening(box, 'N', 2200, 'largeWindow');
+    }
+    return { b, doorX };
+  }
+
+  if (i.short) {
+    const bed = bedOf(i);
+    b.kitchen(box, main + 50, 'S', ['sink', 'stove']);
+    b.opening(box, 'E', 0, 'window');
+    if (bed === 'twoTwins') {
+      b.furn(box, 'bedTwin', 90, [GAP], GAP);
+      b.furn(box, 'bedTwin', 90, [GAP], [GAP]);
+    } else b.furn(box, bed === 'king' ? 'bedKing' : bed === 'twin' ? 'bedTwin' : 'bedQueen', 90, [GAP], [GAP]);
+    return { b, doorX };
+  }
+  const bedroom: RoomSpec = { type: bedOf(i) };
+  endRoom(b, box, r.maxX - BED_LEN - WALL_T / 2, 'E', bedroom);
+  b.opening(box, 'E', 0, 'window');
+  const run = b.kitchen(box, main + 150, 'S', ['fridge', 'stove', 'sink', 'dishwasher']);
+  b.furn(box, 'loveseat', 0, run + 100, [GAP]);
+  const middle = len - BED_LEN - WALL_T - main;
+  b.opening(box, 'N', r.minX + main + middle - 1000, 'window');
+  return { b, doorX };
+}
+
+/** Put the buildings of `from` into `into`, moved by (dx, dy); its ids get the prefix. Levels are matched by position. */
+export function mergeBuilding(into: SampleBuilder, from: SampleBuilder, prefix: string, dx: number, dy: number) {
+  const id = (x: string) => `${prefix}${x}`;
+  const level = new Map(from.d.levels.map((l, i) => [l.id, into.d.levels[i]!.id]));
+  for (const src of Object.values(from.d.entities)) {
+    const e = structuredClone(src) as Entity;
+    e.id = id(e.id);
+    e.levelId = level.get(e.levelId)!;
+    if (e.kind === 'opening' && e.hostId !== null) e.hostId = id(e.hostId);
+    else if (e.kind === 'join') {
+      e.a = id(e.a);
+      e.b = id(e.b);
+    } else if (e.kind === 'wall') {
+      e.x1 += dx;
+      e.x2 += dx;
+      e.y1 += dy;
+      e.y2 += dy;
+    } else if ('cx' in e) {
+      e.cx += dx;
+      e.cy += dy;
+    }
+    into.d.entities[e.id] = e;
+  }
+  for (const [k, v] of Object.entries(from.d.spaces)) into.d.spaces[k.split('+').map(id).sort().join('+')] = v;
+}

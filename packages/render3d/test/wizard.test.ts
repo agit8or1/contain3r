@@ -1,7 +1,6 @@
 /**
- * Design wizard (packages/model/src/v4/wizard.ts): every combination of rooms it offers builds a
- * design checked like the samples (samples.test.ts): valid, furniture clear of walls, stairs, door
- * leaves and other furniture, everything reachable on foot, nothing facing into a wall.
+ * Design wizard (packages/model/src/v4/wizard.ts): plans, container counts, names and styles. Every
+ * combination of rooms and layouts is built and checked in wizard-part*.test.ts (wizard-suite.ts).
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -13,55 +12,9 @@ import {
   wizardPlan,
   type WizardStyle,
 } from '@contain3r/model/v4';
-import { facingWalls, furnitureClashes, modelSizes, unreachable } from './design-checks.js';
 
 const NOW = new Date('2026-12-21T00:00:00Z');
-const label = (o: ReturnType<typeof wizardCombinations>[number]) =>
-  `${o.storeys} storey ${o.length}${o.highCube ? 'hc' : 'std'}: ${o.bedrooms} bed, ${o.bathrooms} bath${o.study ? ', study' : ''}${o.laundry ? ', laundry' : ''}${o.containers === null ? '' : `, ${o.containers} containers`}`;
-
 describe('design wizard', () => {
-  const sizes = modelSizes();
-
-  describe.each(wizardCombinations().map((o) => [label(o), o] as const))('%s', (_l, o) => {
-    const d = wizardDesign(o, NOW);
-    const es = Object.values(d.entities);
-
-    it('validates without repairs and has the rooms asked for', () => {
-      const r = validateDesign(JSON.parse(JSON.stringify(d)));
-      expect(r.issues).toEqual([]);
-      expect(r.ok).toBe(true);
-      const furn = es.flatMap((e) => (e.kind === 'furniture' ? [e.type] : []));
-      const beds = furn.filter((t) => t === 'bedKing' || t === 'bedQueen' || t === 'bedTwin').length;
-      expect(beds).toBe(o.bedrooms);
-      expect(furn.filter((t) => t === 'toilet').length).toBe(o.bathrooms);
-      expect(furn.filter((t) => t === 'bathtub').length).toBe(1);
-      expect(furn.includes('desk')).toBe(o.study);
-      expect(furn.includes('washer')).toBe(o.laundry);
-      for (const t of ['fridge', 'stove', 'sink', 'diningTable4', 'loveseat', 'tvStand'] as const) expect(furn).toContain(t);
-      expect(es.filter((e) => e.kind === 'container').length).toBe(o.containers ?? wizardPlan(o).containers);
-      expect(es.filter((e) => e.kind === 'outdoor' && e.type === 'deck').length).toBe(2);
-      expect(d.levels.length).toBe(o.storeys);
-      expect(es.filter((e) => e.kind === 'outdoor' && e.type === 'stairsInterior').length).toBe(o.storeys - 1);
-      const spec = `${o.length}${o.highCube ? 'hc' : 'std'}`;
-      expect(es.every((e) => e.kind !== 'container' || e.spec === spec)).toBe(true);
-      // every floor has containers, and the upper floors hold the bedrooms first
-      for (const l of d.levels) expect(es.some((e) => e.kind === 'container' && e.levelId === l.id)).toBe(true);
-      if (o.storeys > 1) expect(es.some((e) => e.kind === 'furniture' && e.type.startsWith('bed') && e.levelId !== d.levels[0]!.id)).toBe(true);
-    });
-
-    it('furniture stays clear of walls, stairs, open door leaves and other furniture', () => {
-      expect(furnitureClashes(d).join('; ')).toBe('');
-    });
-
-    it('every container and every furniture item is reachable on foot from the front door', () => {
-      expect(unreachable(d).join('; ')).toBe('');
-    });
-
-    it('no item stands against a wall facing into it', () => {
-      expect(facingWalls(d, sizes).join('; ')).toBe('');
-    });
-  });
-
   it('plans the containers and area before building', () => {
     expect(wizardPlan({ bedrooms: 1, bathrooms: 1, study: false, laundry: false })).toMatchObject({ containers: 2, areaM2: 59.4, areaSf: 640 });
     // 3 bedrooms + 2 baths + study + laundry = 7 end rooms → 4 room boxes + the front box
@@ -88,6 +41,22 @@ describe('design wizard', () => {
     expect(wizardPlan({ ...small, containers: 99 }).containers).toBe(12);
     // every choice of rooms can be built with some number
     for (const o of wizardCombinations()) expect(wizardContainerCounts(o).length).toBeGreaterThan(0);
+  });
+
+  it('arranges the containers in the layout chosen', () => {
+    const mix = { bedrooms: 2, bathrooms: 1, study: false, laundry: false, length: 40 as const };
+    const boxes = (o: object) => Object.values(wizardDesign({ ...mix, ...o }, NOW).entities).flatMap((e) => (e.kind === 'container' ? [e] : []));
+    // halls of every wing, the great room and one container of rooms
+    expect(wizardContainerCounts({ ...mix, layout: 'l' })).toEqual([4]);
+    expect(wizardContainerCounts({ ...mix, layout: 'square' })).toEqual([6, 7, 8]);
+    expect(wizardContainerCounts({ ...mix, layout: 'pinwheel' })).toEqual([6, 7, 8]);
+    expect(new Set(boxes({ layout: 'line' }).map((c) => c.rot))).toEqual(new Set([0]));
+    expect(new Set(boxes({ layout: 'pinwheel' }).map((c) => c.rot))).toEqual(new Set([0, 90, 180, 270]));
+    // rooms that do not fit a shape: no numbers, no containers, and no design
+    const many = { ...mix, layout: 'l' as const, bedrooms: 8, bathrooms: 5 };
+    expect(wizardContainerCounts(many)).toEqual([]);
+    expect(wizardPlan(many).containers).toBe(0);
+    expect(() => wizardDesign(many, NOW)).toThrow('do not fit');
   });
 
   it('clamps counts, names the project, and applies each style', () => {

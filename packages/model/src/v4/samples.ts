@@ -294,7 +294,7 @@ export class SampleBuilder {
    * room on the `into` side. `close` adds a wall along that long side of the container (towards
    * a joined neighbour) from the cross wall to the container's end. Returns the room's length.
    */
-  private partition(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S', doorAt = 0.5, doorType: OpeningType = 'door'): number {
+  partition(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S', doorAt = 0.5, doorType: OpeningType = 'door'): number {
     const e = this.ext(box);
     const lv = this.levelOf(box);
     const w = this.wall(lv, wallX, e.minY, wallX, e.maxY);

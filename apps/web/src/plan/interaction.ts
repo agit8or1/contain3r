@@ -12,7 +12,7 @@
  */
 import { OPENING_DEFS, newId, type Design, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { entityRect, nearestWall, ortho, polar, snapMove, snapTargets, snapWallPoint, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
-import { addEntities, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings } from '@contain3r/editor-core';
+import { addEntities, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings, withContents } from '@contain3r/editor-core';
 import { DARK, LIGHT, PlanRenderer, fitRect, hitTest, itemsInRect, toScreen, toWorld, wallEndAt, zoomAt, type View } from '@contain3r/render2d';
 import { drainageArrows } from '@contain3r/engine';
 import type { Draft } from 'immer';
@@ -24,7 +24,7 @@ type Gesture =
   | { t: 'pan'; id: number; sx: number; sy: number; panX: number; panY: number }
   | { t: 'pinch'; d0: number; scale0: number; mid: Pt }
   | { t: 'press'; id: number; sx: number; sy: number; world: Pt; hit: string | null; shift: boolean }
-  | { t: 'move'; id: number; world0: Pt; ids: string[]; rects: Rect[]; applied: Pt; snapIds: Set<string> }
+  | { t: 'move'; id: number; world0: Pt; /** the items dragged, and those with what stands inside dragged containers */ ids: string[]; carried: string[]; rects: Rect[]; applied: Pt; snapIds: Set<string> }
   | { t: 'opening'; id: number; openingId: string }
   | { t: 'wallEnd'; id: number; wallId: string; end: 1 | 2 }
   | { t: 'marquee'; id: number; a: Pt; b: Pt; shift: boolean };
@@ -304,8 +304,9 @@ export class PlanInteraction {
           });
           const rects = ids.map((id) => entityRect(st.doc, st.doc.entities[id]!)).filter((r): r is Rect => !!r);
           st.begin(ids.length > 1 ? `Move ${ids.length} items` : 'Move');
-          this.dragIds = new Set(ids);
-          this.gesture = { t: 'move', id: g.id, world0: g.world, ids, rects, applied: { x: 0, y: 0 }, snapIds: new Set(ids) };
+          const carried = withContents(st.doc, ids);
+          this.dragIds = new Set(carried);
+          this.gesture = { t: 'move', id: g.id, world0: g.world, ids, carried, rects, applied: { x: 0, y: 0 }, snapIds: new Set(carried) };
         }
       }
     }
@@ -320,7 +321,7 @@ export class PlanInteraction {
       const ddx = res.dx - g2.applied.x;
       const ddy = res.dy - g2.applied.y;
       if (ddx || ddy) {
-        st.preview(moveRecipe(g2.ids, ddx, ddy));
+        st.preview(moveRecipe(g2.carried, ddx, ddy));
         g2.applied = { x: res.dx, y: res.dy };
       }
       this.guides = res.guides;
