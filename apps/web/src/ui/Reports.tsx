@@ -8,12 +8,17 @@
 import { useState } from 'react';
 import { deliveredCost, type MatchResult } from '@contain3r/catalog';
 import {
+  CONSTRUCTION_SECTIONS,
+  CONSTRUCTION_SECTION_LABEL,
+  PRICED_ONLY,
   PROJECT_SECTIONS,
   PROJECT_SECTION_LABEL,
+  quoteTrades,
   shoppingSuppliers,
   toCsv,
   type BomGroup,
   type BomInput,
+  type ConstructionSection,
   type ProjectSection,
   type ReportDoc,
   type Table,
@@ -23,19 +28,20 @@ import { download, safeFileName } from '../export';
 import { reportPdf } from '../reportPdf';
 import { loadReports } from '../reportsLoader';
 import { docxImages, projectChecks, projectContractors, projectDrawings, projectFacts, type ProjectDrawings } from '../projectReport';
+import { priceBook } from '../priceBook';
 import { useMatching } from '../matchingStore';
 import { RELEASE, fetchDeployment } from '../version';
 import { useStore, useUi } from './hooks';
 
 type Format = 'pdf' | 'docx' | 'xlsx' | 'csv';
-type Kind = 'project' | 'bom' | 'list' | 'rfq';
+type Kind = 'project' | 'construction' | 'quote' | 'bom' | 'list' | 'rfq';
 const MIME: Record<Format, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   csv: 'text/csv;charset=utf-8',
 };
-const KIND_FILE: Record<Kind, string> = { project: 'project-report', bom: 'bom', list: 'shopping-list', rfq: 'rfq' };
+const KIND_FILE: Record<Kind, string> = { project: 'project-report', construction: 'construction-schedules', quote: 'quote-request', bom: 'bom', list: 'shopping-list', rfq: 'rfq' };
 
 /** A table without its tick-box columns (CSV has nothing to tick). */
 function withoutChecks(t: Table): Table {
@@ -50,6 +56,8 @@ export function ReportsSection() {
   const m = useMatching();
   const [kind, setKind] = useState<Kind>('project');
   const [parts, setParts] = useState<ProjectSection[]>([...PROJECT_SECTIONS]);
+  const [cparts, setCparts] = useState<ConstructionSection[]>([...CONSTRUCTION_SECTIONS]);
+  const [trade, setTrade] = useState('');
   const [group, setGroup] = useState<BomGroup>('trade');
   const [detailed, setDetailed] = useState(false);
   const [prices, setPrices] = useState(true);
@@ -62,11 +70,13 @@ export function ReportsSection() {
   const stale = m !== null && m.designRevision !== t.designRevision;
   const usable = m && !stale ? m : null;
   const suppliers = usable ? shoppingSuppliers(usable.results as MatchResult[], [...usable.terms.values()]) : [];
+  const trades = quoteTrades(t);
+  const pickedTrade = trades.includes(trade) ? trade : (trades[0] ?? '');
   const needsProducts = kind === 'list' || kind === 'rfq';
   const pickedSupplier = suppliers.some((x) => x.supplierId === supplier) ? supplier : '';
 
   const build = async (): Promise<{ doc: ReportDoc; drawings: ProjectDrawings | null }> => {
-    const [dep, { bomReport, projectReport, shoppingReport }] = await Promise.all([fetchDeployment(), loadReports()]);
+    const [dep, { bomReport, constructionReport, projectReport, quoteRequest, shoppingReport }] = await Promise.all([fetchDeployment(), loadReports()]);
     const at = new Date();
     const project = {
       name: s.doc.name || 'Untitled design',
@@ -74,6 +84,11 @@ export function ReportsSection() {
       appVersion: dep?.version ?? RELEASE.version,
       ...(dep ? { build: `Build ${dep.build}, ${dep.commit}` } : {}),
     };
+    if (kind === 'quote') return { doc: quoteRequest({ project, at, takeoff: t }, pickedTrade), drawings: null };
+    if (kind === 'construction') {
+      const doc = constructionReport({ project, at, doc: s.doc, takeoff: t, prices: priceBook(m), alternatives: Object.values(s.doc.alternatives ?? {}) }, { prices, sections: cparts });
+      return { doc, drawings: null };
+    }
     const delivered = usable
       ? deliveredCost(usable.results as MatchResult[], usable.terms, usable.taxRate, new Date(usable.checkedAt), {
           pickup: usable.pickup,
@@ -158,7 +173,11 @@ export function ReportsSection() {
       const who =
         needsProducts && pickedSupplier
           ? `-${safeFileName(suppliers.find((x) => x.supplierId === pickedSupplier)!.name)}`
-          : '';
+          : kind === 'quote'
+            ? `-${safeFileName(pickedTrade)}`
+            : kind === 'construction' && !prices
+              ? '-unpriced'
+              : '';
       const name = `${safeFileName(s.doc.name || 'design')}-${kind === 'bom' && !prices ? 'bom-rfq' : KIND_FILE[kind]}${who}-r${t.designRevision}.${f}`;
       download(name, bytes instanceof Blob ? bytes : new Blob([bytes as BlobPart], { type: MIME[f] }));
       setLast(`${name} (${tables.reduce((n, x) => n + x.table!.rows.length, 0)} lines)`);
@@ -177,6 +196,8 @@ export function ReportsSection() {
           Report{' '}
           <select className="input" id="report-kind" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
             <option value="project">Complete project report</option>
+            <option value="construction">Construction schedules for contractors</option>
+            <option value="quote">Quote request for a trade</option>
             <option value="bom">Bill of materials</option>
             <option value="list">Shopping list per supplier</option>
             <option value="rfq">Request for quotation per supplier</option>
@@ -210,7 +231,18 @@ export function ReportsSection() {
               </label>
             )}
           </>
-        ) : (
+        ) : kind === 'quote' ? (
+          <label className="fine">
+            Trade{' '}
+            <select className="input" id="report-trade" value={pickedTrade} onChange={(e) => setTrade(e.target.value)}>
+              {trades.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : kind === 'construction' ? null : (
           <label className="fine">
             Supplier{' '}
             <select
@@ -228,7 +260,7 @@ export function ReportsSection() {
             </select>
           </label>
         )}
-        {kind !== 'rfq' && (
+        {kind !== 'rfq' && kind !== 'quote' && (
           <label className="check fine">
             <input type="checkbox" id="report-prices" checked={prices} onChange={(e) => setPrices(e.target.checked)} />{' '}
             Include prices
@@ -259,8 +291,29 @@ export function ReportsSection() {
           ))}
         </fieldset>
       )}
+      {kind === 'construction' && (
+        <fieldset className="row" id="report-cparts" style={{ flexWrap: 'wrap', border: 0, padding: 0, margin: 0 }}>
+          <legend className="fine">Sections</legend>
+          {CONSTRUCTION_SECTIONS.map((p) => (
+            <label key={p} className="check fine">
+              <input
+                type="checkbox"
+                id={`report-cpart-${p}`}
+                checked={cparts.includes(p)}
+                disabled={PRICED_ONLY.has(p) && !prices}
+                onChange={(e) => setCparts((xs) => CONSTRUCTION_SECTIONS.filter((x) => (x === p ? e.target.checked : xs.includes(x))))}
+              />{' '}
+              {CONSTRUCTION_SECTION_LABEL[p]}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <p className="fine">
-        {kind === 'project'
+        {kind === 'construction'
+          ? `Schedules from revision ${t.designRevision}. Structural work without an approved, current engineering document is listed apart as unresolved, never as ready to fabricate.`
+          : kind === 'quote'
+            ? 'Quantities for one trade with blank price columns, and no prices of yours. You send it yourself; the app sends nothing.'
+            : kind === 'project'
           ? `Cover, contents, project summary, design checks, costs, a plan sheet per level to scale and a 3D view, and the bill of materials, from revision ${t.designRevision}${usable ? ` and the products approved at the last check (${new Date(usable.checkedAt).toLocaleString()})` : ''}.`
           : kind === 'bom'
             ? `From this design's takeoff (revision ${t.designRevision}, ${items.length} items)${usable ? ` and the products approved at the last check (${new Date(usable.checkedAt).toLocaleString()}${usable.zip ? `, ZIP ${usable.zip}` : ''}).` : '.'}`
@@ -272,7 +325,9 @@ export function ReportsSection() {
         <p className="fine" id="reports-note">
           {needsProducts
             ? 'Check products under Products and prices first: shopping lists and requests for quotation list approved products.'
-            : `Products have not been checked in this session: the ${kind === 'project' ? 'report' : 'bill of materials'} lists quantities, with products "Not selected".`}
+            : kind === 'construction' || kind === 'quote'
+              ? 'Products have not been checked in this session: costs use only the prices and rates entered in the project.'
+              : `Products have not been checked in this session: the ${kind === 'project' ? 'report' : 'bill of materials'} lists quantities, with products "Not selected".`}
         </p>
       )}
       {stale && (
@@ -293,7 +348,7 @@ export function ReportsSection() {
             className="btn small"
             id={`btn-report-${f}`}
             disabled={
-              busy !== null || (kind === 'project' ? !parts.length : !items.length) || (needsProducts && !usable)
+              busy !== null || (kind === 'project' ? !parts.length : kind === 'construction' ? !cparts.length || !items.length : !items.length) || (needsProducts && !usable)
             }
             onClick={() => void make(f)}
           >

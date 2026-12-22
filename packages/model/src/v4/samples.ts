@@ -11,6 +11,7 @@
  * are engineering-dependent and stay `preliminary-engineering`. Sizes come from the catalog
  * (packages/model/src/v4/catalog.ts); no products or prices are attached.
  */
+import { clearDoorways, clearWindows } from './clearances.js';
 import {
   FURNITURE_DEFS,
   OPENING_DEFS,
@@ -444,14 +445,14 @@ function demonstrationHome(): Design {
   b.opening('b', 'W', 2438, 'window');
   b.kitchen('a', GAP, 'N');
   b.furn('a', 'island', 0, 1800, 1350);
-  b.dining('a', 6600, 579);
+  b.dining('a', 7020, 579);
   b.bathroom('a', 3500, 'E', 'S');
   // living: interior stair along the south wall rising west to the upper floor
   b.stair(g, true, { minX: -4000, maxX: 0, minY: 2640, maxY: 3540 }, 'W');
   b.furn('b', 'sofa', 0, 9580, [GAP]);
   b.furn('b', 'coffeeTable', 0, 10040, 650);
   b.furn('b', 'tvStand', 0, 9890, GAP + 50);
-  b.furn('b', 'armchair', 0, 8300, 700);
+  b.furn('b', 'armchair', 0, 8300, 680);
   // office
   b.opening('d', 'N', 11300, 'door');
   b.opening('d', 'S', 11000, 'window');
@@ -533,7 +534,7 @@ function oneBedroom(): Design {
   b.opening('a', 'S', -1000, 'window');
   b.bedroom('a', -2400, 'W');
   b.kitchen('a', 3700, 'N', ['fridge', 'counter', 'stove', 'sink']);
-  b.furn('a', 'sofa', 0, 3700, [GAP]);
+  b.furn('a', 'sofa', 0, 4220, [GAP]);
   b.bathroom('a', 3100, 'E');
   b.tag(['a'], 'living', 'Home');
   return b.d;
@@ -762,7 +763,7 @@ function backyardAdu(): Design {
   const b = new SampleBuilder('Backyard ADU (one 40′ high cube with porch)');
   const g = b.lvl(0);
   b.box('a', 0, '40hc', 0, 0, 'ADU');
-  b.opening('a', 'S', -200, 'door');
+  b.opening('a', 'S', 240, 'door');
   b.opening('a', 'W', 0, 'window');
   b.opening('a', 'N', -4300, 'window');
   b.opening('a', 'S', 2067, 'window');
@@ -770,9 +771,9 @@ function backyardAdu(): Design {
   b.bedroom('a', -2400, 'W', 'bedQueen');
   b.bathroom('a', 3600, 'E');
   b.kitchen('a', 3652, 'N', ['fridge', 'stove', 'sink', 'dishwasher', 'counter']);
-  b.furn('a', 'washer', 0, 3652, [GAP]);
-  b.furn('a', 'dryer', 0, 3652 + 701 + GAP, [GAP]);
-  b.furn('a', 'sofa', 0, 6952, [GAP]);
+  b.furn('a', 'washer', 0, 4220, [GAP]);
+  b.furn('a', 'dryer', 0, 4220 + 701 + GAP, [GAP]);
+  b.furn('a', 'sofa', 0, 6750, [GAP]);
   b.outdoor(g, 'porch', { minX: -3000, maxX: 3000, minY: 1219, maxY: 3657 });
   b.tag(['a'], 'living', 'ADU');
   b.finishAll({
@@ -841,7 +842,7 @@ function uShapedCourtyard(): Design {
   b.opening('a', 'N', 3500, 'window');
   b.opening('w1', 'E', 2200, 'door');
   b.opening('w2', 'E', 5300, 'door');
-  b.opening('w2', 'W', 4876, 'window');
+  b.opening('w2', 'S', -3900, 'window');
   b.opening('e1', 'E', 2438, 'window');
   b.opening('e2', 'W', 4600, 'door');
   b.opening('e2', 'E', 4876, 'window');
@@ -928,7 +929,7 @@ function sideBySideDuplex(): Design {
   b.opening('a', 'W', 0, 'window');
   b.bedroom('a', -2400, 'W', 'bedQueen');
   b.kitchen('a', 3700, 'S', ['counter', 'stove', 'sink', 'fridge']);
-  b.furn('a', 'loveseat', 0, 3700, GAP);
+  b.furn('a', 'loveseat', 0, 4220, GAP);
   b.bathroom('a', 3100, 'E');
   // unit B faces south
   b.opening('b', 'S', 1500, 'door');
@@ -998,7 +999,7 @@ function stackedDuplex(): Design {
   b.opening('a', 'S', -1000, 'window');
   b.bedroom('a', -2400, 'W');
   b.kitchen('a', 3700, 'N', ['fridge', 'counter', 'stove', 'sink']);
-  b.furn('a', 'sofa', 0, 3700, [GAP]);
+  b.furn('a', 'sofa', 0, 4220, [GAP]);
   b.bathroom('a', 3100, 'E');
   // upper unit: its own outdoor stair to a landing at its door
   b.stair(g, false, { minX: -7600, maxX: -3600, minY: 1219, maxY: 2119 }, 'E');
@@ -1155,7 +1156,7 @@ function cantileverStudio(): Design {
   b.opening('u', 'S', 0, 'largeWindow');
   b.opening('u', 'E', 0, 'window');
   b.bathroom('u', -4000, 'W');
-  b.kitchen('u', 2352, 'N', ['fridge', 'stove', 'counter', 'sink', 'dishwasher']);
+  b.kitchen('u', 2620, 'N', ['fridge', 'stove', 'counter', 'sink', 'dishwasher']);
   b.bedroom('u', 2600, 'E', 'bedQueen');
   b.tag(['e'], 'circulation', 'Entry');
   b.tag(['u'], 'living', 'Studio');
@@ -1432,7 +1433,7 @@ function courtyardSixGround(b: SampleBuilder, front = true) {
   b.opening('e', 'E', 3500, 'window');
   b.opening('e', 'W', -3000, 'frenchDoor');
   b.furn('e', 'desk', 0, [GAP], 2600);
-  b.furn('e', 'bookshelf', 90, GAP, 2700);
+  b.furn('e', 'bookshelf', 90, [GAP], 4400);
   b.furn('e', 'bedQueen', 0, GAP, [GAP]);
   b.furn('e', 'nightstand', 0, [GAP], [GAP]);
   // south wing: two bedrooms at the west end, bath at the east end, family room and laundry between
@@ -1653,7 +1654,7 @@ function greatRoomSpa(): Design {
   b.spaBath('a', 1800, 'E', 'S');
   // kitchen along b's north side from the west end; dining in c's middle
   b.kitchen('b', GAP, 'N');
-  b.dining('c', 3800, 579);
+  b.dining('c', 4220, 579);
   b.bedroom('c', -2400, 'W', 'bedQueen', 'N');
   // great room across b and c, east: TV on the suite's wall, sofa on the south wall facing it
   b.furn('b', 'tvStand', 0, [1390], GAP);
@@ -1926,6 +1927,8 @@ export function sampleDesign(id: string, now = new Date()): Design | null {
   const s = SAMPLE_DESIGNS.find((x) => x.id === id);
   if (!s) return null;
   const d = s.build();
+  clearDoorways(d);
+  clearWindows(d);
   d.createdAt = d.updatedAt = now.toISOString();
   return d;
 }

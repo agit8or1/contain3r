@@ -75,7 +75,7 @@ const airPermeable = (l: InsulationLayer) => l.kind === 'batt' || l.kind === 'sp
 /** an approved thermal barrier: ½ in (12.7 mm) gypsum board (IRC R316.4), or a layer listed as one */
 const isBarrier = (l: InsulationLayer) =>
   l.approvedBarrier === true || ((l.kind === 'drywall' || (l.kind === 'thermal-barrier' && l.barrier === 'gypsum')) && (l.thicknessMm ?? 0) >= 12.7);
-const layerName = (l: InsulationLayer) => l.label ?? LAYER_LABELS[l.kind];
+export const layerName = (l: InsulationLayer) => l.label ?? LAYER_LABELS[l.kind];
 
 /** the layers that apply to a surface: outside the steel only where the outside face is exposed */
 export function applicableLayers(s: InsulationSystem, surface: SurfaceClass): { outside: InsulationLayer[]; inside: InsulationLayer[]; steel: InsulationLayer | null } {

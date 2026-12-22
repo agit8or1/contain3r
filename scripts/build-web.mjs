@@ -79,7 +79,7 @@ const zodEnglishOnly = {
 // first report (apps/web/src/reportsLoader.ts), which keeps the editor under its size budget.
 async function reportsData() {
   const r = await build({
-    stdin: { contents: `export { bomReport, projectReport, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { bomReport, constructionReport, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
     bundle: true,
     format: 'iife',
     globalName: '__contain3rReports',

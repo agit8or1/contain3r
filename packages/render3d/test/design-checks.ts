@@ -8,8 +8,11 @@ import { resolve } from 'node:path';
 import {
   CONTAINER_SPECS,
   FURNITURE_DEFS,
+  OPENING_DEFS,
   furnitureDims,
   levelElevationsMm,
+  openingFrame,
+  placementProblems,
   type ContainerEntity,
   type Design,
   type FurnitureType,
@@ -107,6 +110,35 @@ export function furnitureClashes(d: Design): string[] {
         if (o.entityId !== e.id && SOLID.has(o.bucket) && overlaps(c, o)) bad.push(`${e.id} × ${o.entityId} (${o.bucket})`);
   }
   return bad;
+}
+
+/** Furniture in front of a window or in a doorway (owner request 2026-12-22). */
+export function inTheWay(d: Design): string[] {
+  return placementProblems(d).map((p) => `${p.furnitureId} covers ${p.coversMm} mm of ${p.openingId}`);
+}
+
+/** Beds in a room without a window: no window of the container is in a straight line, clear of walls. */
+export function bedsWithoutWindow(d: Design): string[] {
+  const es = Object.values(d.entities);
+  const side = (ax: number, ay: number, bx: number, by: number, px: number, py: number) => Math.sign((bx - ax) * (py - ay) - (by - ay) * (px - ax));
+  return es.flatMap((b) => {
+    if (b.kind !== 'furniture' || !b.type.startsWith('bed')) return [];
+    const seen = es.some((o) => {
+      if (o.kind !== 'opening' || o.hostId === null || o.levelId !== b.levelId || OPENING_DEFS[o.type].kind !== 'window') return false;
+      const p = openingFrame(d, o)!;
+      const x = p.cx - p.nx * 200;
+      const y = p.cy - p.ny * 200;
+      if (Math.hypot(x - b.cx, y - b.cy) > 5000) return false;
+      return !es.some(
+        (w) =>
+          w.kind === 'wall' &&
+          w.levelId === b.levelId &&
+          side(w.x1, w.y1, w.x2, w.y2, x, y) !== side(w.x1, w.y1, w.x2, w.y2, b.cx, b.cy) &&
+          side(x, y, b.cx, b.cy, w.x1, w.y1) !== side(x, y, b.cx, b.cy, w.x2, w.y2),
+      );
+    });
+    return seen ? [] : [b.id];
+  });
 }
 
 /** Containers and furniture the walker cannot reach on foot from the walk start, doors open. */

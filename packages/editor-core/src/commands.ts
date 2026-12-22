@@ -237,15 +237,16 @@ const ON_EDGE_MM = 80;
  * furniture and appliances, free doors and windows, interior stairs and interior walls. Not in it:
  * the ids themselves, locked items (they stay where they are locked) and what stands outside.
  * A wall on the line between two containers goes with both, or with the one whose inner walls meet
- * it; when that does not tell, with the container moved.
+ * it; when that does not tell, with the container moved. `locked`: locked items and containers count
+ * too (for copying: a lock is against moving).
  */
-export function containerContents(d: Design | D, ids: readonly string[]): string[] {
+export function containerContents(d: Design | D, ids: readonly string[], opts: { locked?: boolean } = {}): string[] {
   const given = new Set(ids);
   const moving: { id: string; levelId: string; r: Rect }[] = [];
   const levels = new Set<string>();
   for (const id of given) {
     const e = d.entities[id];
-    if (e?.kind !== 'container' || e.locked) continue;
+    if (e?.kind !== 'container' || (e.locked && !opts.locked)) continue;
     moving.push({ id, levelId: e.levelId, r: containerRect(e as ContainerEntity) });
     levels.add(e.levelId);
   }
@@ -255,7 +256,7 @@ export function containerContents(d: Design | D, ids: readonly string[]): string
   const out: string[] = [];
   const edgeWalls: Extract<Entity, { kind: 'wall' }>[] = [];
   for (const e of all) {
-    if (given.has(e.id) || e.locked) continue;
+    if (given.has(e.id) || (e.locked && !opts.locked)) continue;
     const on = moving.filter((m) => m.levelId === e.levelId);
     if (e.kind === 'furniture' || (e.kind === 'outdoor' && e.type === 'stairsInterior') || (e.kind === 'opening' && e.hostId === null)) {
       if (on.some((m) => holds(m.r, e.cx, e.cy))) out.push(e.id);
@@ -560,17 +561,19 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
 }
 
 /**
- * Duplicate entities, offset by (dx, dy). Openings on duplicated containers and joins between
+ * Duplicate entities, offset by (dx, dy), with what stands inside the containers among them (owner
+ * request 2026-12-22). Openings on duplicated containers and walls and joins between
  * duplicated containers are copied too. A hosted opening duplicated on its own stays on the same
  * wall, next to the original.
  */
 export function duplicateEntities(d0: Design, ids: string[], dx: number, dy: number): Mutation {
   const set = new Set(ids.filter((id) => d0.entities[id] && d0.entities[id]!.kind !== 'join'));
-  const src = [...set];
+  const all = new Set([...set, ...containerContents(d0, [...set], { locked: true })]);
+  const src = [...all];
   for (const id in d0.entities) {
-    if (set.has(id)) continue;
+    if (all.has(id)) continue;
     const e = d0.entities[id]!;
-    if (e.kind === 'opening' && e.hostId && set.has(e.hostId)) src.push(id);
+    if (e.kind === 'opening' && e.hostId && all.has(e.hostId)) src.push(id);
     if (e.kind === 'join' && set.has(e.a) && set.has(e.b)) src.push(id);
   }
   const idMap = new Map(src.map((id) => [id, newId()]));

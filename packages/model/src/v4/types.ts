@@ -303,6 +303,8 @@ export interface Design {
   estimateHistory?: import('./estimate.js').EstimateRevision[];
   /** Design alternatives kept to compare with this design, keyed by id (estimate.ts). */
   alternatives?: Record<string, import('./estimate.js').DesignAlternative>;
+  /** The owner's ticks and notes on the construction checklist, keyed by task (checklist.ts). */
+  checklist?: Record<string, import('./checklist.js').ChecklistMark>;
   /** Insulation design: layered systems per surface class (insulation.ts). */
   insulation?: import('./insulation.js').InsulationDesign;
   /** Structural reinforcement, connections and engineering documents (structure.ts). */

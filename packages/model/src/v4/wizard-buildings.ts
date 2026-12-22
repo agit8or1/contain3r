@@ -45,6 +45,15 @@ export function smallRooms(i: SmallInput): string[] {
   return i.short ? ['Kitchen', `Bed (${BEDROOM_TYPES[bedOf(i)].name})`, bath] : ['Kitchen', 'Sitting corner', roomName({ type: bedOf(i) }), bath];
 }
 
+/** Move the door of the cross wall just drawn to a fraction of the container's width from its north side. */
+function shiftDoor(b: SampleBuilder, at: number, widthMm = 864) {
+  const door = Object.values(b.d.entities).findLast((e) => e.kind === 'opening' && e.hostId !== null && b.d.entities[e.hostId]?.kind === 'wall');
+  if (door?.kind === 'opening' && door.hostId !== null) {
+    door.offsetMm = Math.round(2438 * at);
+    door.widthMm = widthMm;
+  }
+}
+
 /** A furnished one-container building centred on the origin, its door on the north side at `doorX`. */
 export function smallBuilding(i: SmallInput, name: string, now: Date): { b: SampleBuilder; doorX: number } {
   const b = new SampleBuilder(name, ['Ground'], now);
@@ -73,6 +82,7 @@ export function smallBuilding(i: SmallInput, name: string, now: Date): { b: Samp
   const bathLen = i.short ? 1960 : BATH_LEN[bath];
   const main = bathLen + WALL_T; // where the main room starts, from the west end
   endRoom(b, box, r.minX + bathLen + WALL_T / 2, 'W', { type: bath });
+  shiftDoor(b, 0.47, 813); // between the vanity and the fridge
   const doorX = Math.round(r.minX + main + 750);
   b.opening(box, 'N', doorX, 'door');
 
@@ -103,7 +113,9 @@ export function smallBuilding(i: SmallInput, name: string, now: Date): { b: Samp
   }
   const bedroom: RoomSpec = { type: bedOf(i) };
   endRoom(b, box, r.maxX - BED_LEN - WALL_T / 2, 'E', bedroom);
+  shiftDoor(b, 0.4); // clear of the loveseat
   b.opening(box, 'E', 0, 'window');
+  b.opening(box, 'N', r.maxX - 800, 'window');
   const run = b.kitchen(box, main + 150, 'S', ['fridge', 'stove', 'sink', 'dishwasher']);
   b.furn(box, 'loveseat', 0, run + 100, [GAP]);
   const middle = len - BED_LEN - WALL_T - main;

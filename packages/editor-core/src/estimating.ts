@@ -5,12 +5,16 @@
  */
 import type { Draft } from 'immer';
 import {
+  CHECKLIST_KEY,
+  CHECKLIST_LIMITS,
   ESTIMATE_LIMITS,
   alternativeDesign,
   budgetSchema,
+  checklistMarkSchema,
   estimateRevisionSchema,
   newId,
   type AlternativeDesign,
+  type ChecklistMark,
   type Design,
   type EstimateRevision,
   type ProjectBudget,
@@ -99,7 +103,7 @@ export function removeAlternative(id: string): Mutation {
 }
 
 /** what stays the project's own when an alternative is used */
-const PROJECT_KEYS = new Set(['schema', 'schemaVersion', 'id', 'name', 'createdAt', 'updatedAt', 'units', 'provenance', 'alternatives', 'estimateHistory', 'budget', 'frozenEstimate']);
+const PROJECT_KEYS = new Set(['schema', 'schemaVersion', 'id', 'name', 'createdAt', 'updatedAt', 'units', 'provenance', 'alternatives', 'estimateHistory', 'checklist', 'budget', 'frozenEstimate']);
 
 /**
  * Make the design what an alternative holds. Unchanged parts are left alone and items are replaced
@@ -123,6 +127,26 @@ export function applyAlternative(id: string): Mutation {
         if (!Object.hasOwn(from, k)) delete d[k];
         else if (!same(d[k], from[k])) d[k] = from[k];
       }
+    },
+  };
+}
+
+/** Tick a task of the construction checklist, mark it not needed, or note something; null clears the state. */
+export function markChecklistTask(task: string, state: 'done' | 'not-needed' | null, note?: string, now = new Date()): Mutation {
+  return {
+    label: state === null ? 'Change checklist' : state === 'done' ? 'Tick checklist task' : 'Mark task not needed',
+    recipe: (d) => {
+      if (!CHECKLIST_KEY.test(task)) throw new CommandError('no such task');
+      const old = d.checklist?.[task];
+      const text = (note ?? old?.note ?? '').trim();
+      const r = checklistMarkSchema.safeParse({ ...(state ? { state, at: (old?.state === state && old.at) || now.toISOString() } : {}), ...(text ? { note: text } : {}) });
+      if (!r.success) throw new CommandError(`a note is at most ${CHECKLIST_LIMITS.note} characters`);
+      const next = { ...(d.checklist ?? {}) };
+      if (Object.keys(r.data).length) next[task] = r.data as ChecklistMark;
+      else delete next[task];
+      if (Object.keys(next).length > CHECKLIST_LIMITS.marks) throw new CommandError('too many checklist marks');
+      if (Object.keys(next).length) d.checklist = next;
+      else delete d.checklist;
     },
   };
 }

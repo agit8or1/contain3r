@@ -14,4 +14,5 @@ export { ContractorsSection } from './ui/Contractors';
 export { RatesSection } from './ui/Rates';
 export { CostDashboardSection } from './ui/CostDashboard';
 export { AlternativesSection } from './ui/Alternatives';
+export { ChecklistSection } from './ui/Checklist';
 export { CostBar } from './ui/CostBar';

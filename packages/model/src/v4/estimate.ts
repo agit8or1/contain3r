@@ -82,7 +82,7 @@ export interface DesignAlternative {
   design: AlternativeDesign;
 }
 /** what an alternative holds: a whole design without its own alternatives, history or budget */
-export type AlternativeDesign = Omit<Design, 'alternatives' | 'estimateHistory' | 'budget' | 'frozenEstimate'>;
+export type AlternativeDesign = Omit<Design, 'alternatives' | 'estimateHistory' | 'budget' | 'frozenEstimate' | 'checklist'>;
 
 export const ESTIMATE_LIMITS = { maxAlternatives: 8, maxRevisions: 100, maxCents: 1_000_000_000_00, maxPrices: 1000 } as const;
 
@@ -93,6 +93,7 @@ export function alternativeDesign(d: Design): AlternativeDesign {
   delete c.estimateHistory;
   delete c.budget;
   delete c.frozenEstimate;
+  delete c.checklist;
   return c as AlternativeDesign;
 }
 

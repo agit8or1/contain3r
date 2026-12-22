@@ -1,7 +1,7 @@
 /** What stands inside a container moves with it (owner request 2026-12-22). */
 import { describe, expect, it } from 'vitest';
 import { wizardDesign, type Design, type Entity } from '@contain3r/model/v4';
-import { EditorStore, alignEntities, containerContents, moveEntities, moveToLevel, rotateEntities } from '../src/index.js';
+import { EditorStore, alignEntities, containerContents, duplicateEntities, moveEntities, moveToLevel, rotateEntities } from '../src/index.js';
 
 const W = 2438;
 function design(): Design {
@@ -64,6 +64,26 @@ describe('container contents', () => {
     expect((s.doc.entities.bed as { rot: number }).rot).toBe(180);
     s.execute(rotateEntities(['a'], true));
     expect(at(s, 'bed')).toEqual([-4000, 100]);
+  });
+
+  it('are copied with the container, locked ones too, with the doors in its inner walls', () => {
+    const d = design();
+    d.entities.bed!.locked = true;
+    const s = new EditorStore(d);
+    const before = Object.keys(s.doc.entities);
+    expect(s.execute(duplicateEntities(s.doc, ['a'], 0, -9000)).ok).toBe(true);
+    const added = Object.values(s.doc.entities).filter((e) => !before.includes(e.id));
+    expect(added.map((e) => e.kind).sort()).toEqual(['container', 'furniture', 'opening', 'wall', 'wall']);
+    const bed = added.find((e) => e.kind === 'furniture')!;
+    expect(at(s, bed.id)).toEqual([-4000, -8900]);
+    expect(bed.locked).toBeUndefined();
+    const door = added.find((e) => e.kind === 'opening') as { hostId: string };
+    expect(added.some((e) => e.id === door.hostId && e.kind === 'wall')).toBe(true);
+    // the copy is selected as the original was: the container, not its contents
+    expect([...s.selection].map((id) => s.doc.entities[id]!.kind)).toEqual(['container']);
+    expect(at(s, 'bed')).toEqual([-4000, 100]);
+    s.undo();
+    expect(Object.keys(s.doc.entities)).toEqual(before);
   });
 
   it('follow when containers are aligned or put on another level', () => {

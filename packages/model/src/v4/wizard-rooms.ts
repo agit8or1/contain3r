@@ -4,6 +4,7 @@
  * the end of a container behind a cross wall (side-by-side homes, wizard.ts) and a stretch of a
  * container beside a hall (shaped homes, wizard-shapes.ts).
  */
+import { WINDOW_CLEAR_MM } from './clearances.js';
 import type { At, SampleBuilder } from './samples.js';
 
 export const BEDROOM_TYPES = {
@@ -44,9 +45,18 @@ const GAP = 10;
 
 /* ------------------------------------------------------------------ at the end of a container */
 
-/** Furnish the end of a container behind a cross wall at `x` with a door onto the hall. */
-export function endRoom(b: SampleBuilder, box: string, x: number, end: 'W' | 'E', r: RoomSpec) {
+/**
+ * Furnish the end of a container behind a cross wall at `x` with a door onto the hall. With
+ * `endWindowOnly` (neighbours on both long sides) beds that fill the end wall stand clear of its window.
+ */
+export function endRoom(b: SampleBuilder, box: string, x: number, end: 'W' | 'E', r: RoomSpec, endWindowOnly = false) {
   const far = (n: number): At => (end === 'E' ? [n] : n);
+  if (endWindowOnly && (r.type === 'king' || r.type === 'twoTwins')) {
+    b.partition(box, x, end, undefined, 0.5, 'pocketDoor');
+    b.furn(box, r.type === 'king' ? 'bedKing' : 'bedTwin', 90, far(WINDOW_CLEAR_MM + GAP), GAP);
+    if (r.type === 'twoTwins') b.furn(box, 'bedTwin', 90, far(WINDOW_CLEAR_MM + GAP), [GAP]);
+    return;
+  }
   switch (r.type) {
     case 'king':
       return b.bedroom(box, x, end, 'bedKing');
@@ -105,11 +115,9 @@ export const CELL_MIN: Readonly<Record<RoomType, number>> = {
   study: 2700,
   laundry: 1950,
 };
-/** from this length a bedroom's closet stands along the wall beyond the bed; in a shorter one it is turned, with a pocket door */
-const CLOSET_ALONG_MM = 3600;
-/** the door's centre, measured from the room's far (east) end, and its width */
-const doorOf = (t: RoomType, len: number): { at: number; width: number; pocket: boolean } =>
-  isBathroom(t) || t === 'laundry' || (isBedroom(t) && len < CLOSET_ALONG_MM) ? { at: 500, width: 864, pocket: true } : { at: 600, width: 864, pocket: false };
+/** the door's centre, measured from the room's far (east) end, and its width; a pocket door in a bedroom, where a leaf would meet the closet beyond the bed */
+const doorOf = (t: RoomType): { at: number; width: number; pocket: boolean } =>
+  isBathroom(t) || t === 'laundry' || isBedroom(t) ? { at: 500, width: 864, pocket: true } : { at: 600, width: 864, pocket: false };
 
 /**
  * Furnish a stretch of a container from `a` to `z` (clear x), the hall along its south side: a wall
@@ -118,15 +126,15 @@ const doorOf = (t: RoomType, len: number): { at: number; width: number; pocket: 
  */
 export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1: number, x2: number, r: RoomSpec) {
   const w = b.sideWall(box, 'S', x1, x2);
-  const d = doorOf(r.type, z - a);
+  const d = doorOf(r.type);
   b.wallDoor(w, z - d.at - x1, 'N', d.width, d.pocket ? 'pocketDoor' : 'door');
   const at = (n: number) => a - b.room(box).minX + n;
   const bed = (t: 'bedKing' | 'bedQueen' | 'bedTwin') => {
     b.furn(box, t, 90, at(GAP), GAP);
     if (t !== 'bedKing') b.furn(box, 'nightstand', 0, at(GAP), [GAP]);
   };
-  // beyond the bed's foot: a closet
-  const closet = (bedLen: number) => b.furn(box, 'closet', z - a < CLOSET_ALONG_MM ? 0 : 90, at(2 * GAP + bedLen), GAP);
+  // beyond the bed's foot: a closet, turned to leave wall for the window
+  const closet = (bedLen: number) => b.furn(box, 'closet', 0, at(2 * GAP + bedLen), GAP);
   switch (r.type) {
     case 'king':
       bed('bedKing');
@@ -143,11 +151,11 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
     case 'twoTwins':
       b.furn(box, 'bedTwin', 90, at(GAP), GAP);
       b.furn(box, 'bedTwin', 90, at(GAP), [GAP]);
-      closet(1890);
+      b.furn(box, 'closet', 0, at(z - a - GAP - 610), GAP); // in the far corner: both beds are walked to
       break;
     case 'queenDesk':
       bed('bedQueen');
-      b.furn(box, 'desk', z - a < CLOSET_ALONG_MM ? 0 : 90, at(2 * GAP + 2043), GAP);
+      b.furn(box, 'desk', 0, at(2 * GAP + 2043), GAP);
       break;
     case 'full':
       b.furn(box, 'bathtub', 0, at(GAP), GAP);

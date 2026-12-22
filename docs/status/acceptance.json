@@ -685,6 +685,8 @@
             "packages/model/src/v4/wizard.ts",
             "packages/model/src/v4/wizard-shapes.ts",
             "packages/model/src/v4/wizard-buildings.ts",
+            "packages/model/src/v4/clearances.ts",
+            "packages/model/test/clearances.test.ts",
             "packages/render3d/test/wizard.test.ts",
             "packages/render3d/test/wizard-suite.ts",
             "tests/e2e/samples.spec.ts"
@@ -2465,13 +2467,25 @@
           "id": "con-22",
           "text": "Project construction checklist with dependencies",
           "source": "Construction estimating directive 2026-12-18 §17",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/checklist.test.ts",
+            "tests/e2e/checklist.spec.ts",
+            "MATERIAL-ESTIMATING.md"
+          ],
+          "note": "Tasks from the methods chosen in the design, dependencies, open points from its own checks, professional reviews; ticks saved with the design and never an approval."
         },
         {
           "id": "con-23",
           "text": "Contractor documents and schedules in PDF, DOCX, XLSX, CSV; priced and unpriced",
           "source": "Construction estimating directive 2026-12-18 §18",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/reports/test/construction.test.ts",
+            "packages/reports/test/shopping.test.ts",
+            "tests/e2e/checklist.spec.ts"
+          ],
+          "note": "Schedules, cost breakdown, alternatives, outstanding engineering and checklist, priced and unpriced; quote request per trade. Unresolved structural items are kept out of the fabrication schedule."
         },
         {
           "id": "con-24",

@@ -1222,3 +1222,34 @@ totals and each approved product's pack price of that day, so later ones show wh
 
 Tests: `packages/engine/test/estimate.test.ts` (hand-worked passage, $11,262.24),
 `packages/editor-core/test/estimating.test.ts`, `tests/e2e/cost-dashboard.spec.ts`.
+
+## 27. Construction checklist and contractor documents (2026-12-22)
+
+**Checklist** (`packages/engine/src/checklist.ts`, *Quantities → Construction checklist*). A pure function of
+the design and its takeoff. A task is listed only when the design calls for it: temporary supports and
+wall cutting with cut steel, weld inspection with a welded connection, a thermal barrier with spray
+foam. A task left out passes its own prerequisites on. Its open points are the warnings of the
+design's own checks (structure, foundation, weatherproofing, roofing, insulation) or the design that is
+still missing.
+
+| Status | Meaning |
+| --- | --- |
+| Ready to start | the tasks before it are finished; it may still have open points |
+| Waiting | a task before it is not finished |
+| Done | ticked, no open points, nothing before it unfinished |
+| Ticked, but something is unresolved | ticked with open points; does not release the next tasks |
+| Not needed | the owner says so; not offered for tasks that need a professional |
+
+Ticks and notes are `checklist` in the design file, one undo step each, never an approval. They belong to
+the project: alternatives do not carry them.
+
+**Construction schedules** (`packages/reports/src/construction.ts`, *Reports*). The estimate is the
+dashboard's. Rules:
+
+- *Ready for fabrication* holds only members with a section whose element is covered by an approved
+  engineering document that nothing has invalidated. Every other member is listed under *UNRESOLVED: do
+  not fabricate or order*, with the reason.
+- Preliminary-engineering quantities are never in the takeoff's own table: they follow under *Do not
+  order yet*.
+- An item without a price says *No price*. The unpriced version has no money column and no cost section.
+- A quote request never holds the owner's prices; preliminary work is asked for as a budget figure only.

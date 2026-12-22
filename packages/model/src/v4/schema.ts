@@ -14,6 +14,7 @@ import { RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
+import { CHECKLIST_KEY, CHECKLIST_LIMITS, checklistMarkSchema, type ChecklistMark } from './checklist.js';
 import { ESTIMATE_LIMITS, alternativeDesign, alternativeHeadSchema, budgetSchema, estimateRevisionSchema, type DesignAlternative, type EstimateRevision, type ProjectBudget } from './estimate.js';
 import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './rates.js';
 import { insulationDesignSchema, insulationProblem, type InsulationDesign } from './insulation.js';
@@ -539,6 +540,16 @@ export function validateDesign(input: unknown): ValidateResult {
       else if (estimateHistory.some((r) => r.id === p.data.id)) warn(`estimateHistory[${i}]`, 'removed: duplicate id');
       else estimateHistory.push(p.data as EstimateRevision);
     });
+  let checklist: Design['checklist'];
+  if (root.checklist && typeof root.checklist === 'object') {
+    checklist = {};
+    for (const [k, v] of Object.entries(root.checklist as Record<string, unknown>).slice(0, CHECKLIST_LIMITS.marks)) {
+      const p = checklistMarkSchema.safeParse(v);
+      if (!CHECKLIST_KEY.test(k)) warn('checklist', 'removed a mark with an invalid task name');
+      else if (!p.success) warn(`checklist.${k}`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else checklist[k] = p.data as ChecklistMark;
+    }
+  }
   let alternatives: Design['alternatives'];
   if (root.alternatives && typeof root.alternatives === 'object') {
     alternatives = {};
@@ -650,6 +661,7 @@ export function validateDesign(input: unknown): ValidateResult {
   if (budget && (budget.totalCents !== undefined || Object.keys(budget.byCategory ?? {}).length)) design.budget = budget;
   if (estimateHistory.length) design.estimateHistory = estimateHistory;
   if (alternatives && Object.keys(alternatives).length) design.alternatives = alternatives;
+  if (checklist && Object.keys(checklist).length) design.checklist = checklist;
   if (insulation) design.insulation = insulation;
   if (structure) design.structure = structure;
   if (weatherproofing) design.weatherproofing = weatherproofing;

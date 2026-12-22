@@ -12,7 +12,7 @@ import {
   wizardPlan,
   wizardRoomTypes,
 } from '@contain3r/model/v4';
-import { facingWalls, furnitureClashes, modelSizes, unreachable } from './design-checks.js';
+import { bedsWithoutWindow, facingWalls, furnitureClashes, inTheWay, modelSizes, unreachable } from './design-checks.js';
 
 export const WIZARD_PARTS = 6;
 const NOW = new Date('2026-12-21T00:00:00Z');
@@ -75,6 +75,11 @@ export function wizardPart(part: number) {
 
       it('furniture stays clear of walls, stairs, open door leaves and other furniture', () => {
         expect(furnitureClashes(d).join('; ')).toBe('');
+      });
+
+      it('nothing stands in front of a window or in a doorway, and every bedroom has a window', () => {
+        expect(inTheWay(d).join('; ')).toBe('');
+        expect(bedsWithoutWindow(d).join('; ')).toBe('');
       });
 
       it('every container and every furniture item is reachable on foot from the front door', () => {

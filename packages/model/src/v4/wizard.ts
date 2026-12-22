@@ -31,6 +31,7 @@
  * Like the samples, the result is a drawing to start from: joins, stacking and stair openings are
  * `preliminary-engineering`; no products or prices are attached.
  */
+import { clearWindows } from './clearances.js';
 import { SampleBuilder } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import type { Finishes } from './finishes.js';
@@ -170,8 +171,8 @@ const WALL_X = 2400;
 const STAIR_X0 = 600;
 const STAIR_RUN = 4000;
 const STAIR_W = 900;
-/** the dining table's west edge (clear of the 20′ joint at x = 0 and of the back door) */
-const DINING_X = -1824;
+/** the dining table's west edge (clear of the 20′ joint at x = 0, of the back door and of the end room's door) */
+const DINING_X = -1730;
 const SF_PER_M2 = 10.7639;
 
 const clampInt = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(v) ? v : lo)));
@@ -310,6 +311,18 @@ function place(o: WizardOptions, floors: readonly number[]): Layout | null {
   const rooms = new Map<string, RoomSpec>();
   upper.slice(0, up.length).forEach((k, i) => rooms.set(slotKey(up[i]!.floor, up[i]!.row, up[i]!.end), k));
   [...over, ...ground].forEach((k, i) => rooms.set(slotKey(down[i]!.floor, down[i]!.row, down[i]!.end), k));
+  // bedrooms go where a long side is an outside wall, the widest beds first; rooms that need no window go between
+  const need = (k: RoomSpec) => (k.type === 'king' || k.type === 'twoTwins' ? 2 : isBedroom(k.type) ? 1 : 0);
+  for (const level of [2, 1])
+    for (const [key, k] of rooms) {
+      const [f, r] = key.split(':').map(Number) as [number, number];
+      const outside = (row: number) => row === first[f] || row === rows - 1;
+      if (need(k) !== level || outside(r)) continue;
+      const swap = [...rooms].find(([q, x]) => Number(q.split(':')[0]) === f && outside(Number(q.split(':')[1])) && need(x) < level);
+      if (!swap) continue;
+      rooms.set(key, swap[1]);
+      rooms.set(swap[0], k);
+    }
   const lounges: Slot[] = [];
   const open: Slot[] = [];
   if (o.containers !== null)
@@ -432,6 +445,7 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
   const o = normaliseWizardOptions(options);
   const name = o.name?.trim() || defaultName(o);
   const finish = (b: SampleBuilder, doors: readonly number[]) => {
+    clearWindows(b.d);
     if (o.landscaping) landscape(b, o, shapeBounds(b), doors);
     b.finishAll(WIZARD_STYLES[o.style].finishes);
     b.ground('grass');
@@ -515,7 +529,7 @@ function sideHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
     const r = Number(rs);
     const box = end === 'W' ? boxW(f, r) : boxE(f, r);
     const x = end === 'W' ? -WALL_X : WALL_X;
-    endRoom(b, box, x, end, kind);
+    endRoom(b, box, x, end, kind, r !== first[f] && r !== last);
     // no end window behind a shower, a toilet or the laundry machines
     if (isBedroom(kind.type) || kind.type === 'study' || kind.type === 'full') b.opening(box, end, r * ROW_W, 'window');
     // a side window near the outer end of front and back bedrooms and studies (clear of closets and shelves)

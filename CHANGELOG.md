@@ -4,6 +4,30 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Fixed (2026-12-22, owner request: nothing placed in front of windows and doors)
+- **The design wizard and the samples keep windows and doorways clear.** Windows go where no bed, closet,
+  sofa, stove or bathtub stands in front of them; only a worktop, sink, dishwasher, desk with its chair or
+  coffee table may stand under one. The floor is free for 2 ft on both sides of every inner doorway and
+  inside every outside door.
+- Side by side, bedrooms get the places with a long outside wall first; bathrooms and the laundry go
+  between. Every bedroom the wizard makes has a window; where there is little free wall it is a narrower one.
+  Bedrooms beside a hall have pocket doors, and a few rooms lost a second window that had no free wall.
+- Designs already saved are not changed.
+
+### Added (2026-12-22, construction estimating milestone 10, first part: checklist and contractor documents)
+- **Construction checklist** in *Quantities*: the planning and verification tasks the design needs, from
+  the methods chosen in it, in the order they depend on each other, with their open points and the
+  professional who has to review them. Ticks and notes are saved with the design. A ticked task with
+  something unresolved is not counted as finished.
+- **Construction schedules for contractors** under *Reports*: material takeoff, structural modifications,
+  openings, steel, welding, waterproofing, insulation, roofing, labour, equipment, cost breakdown,
+  alternatives, outstanding engineering and the checklist; with or without prices; PDF, Word, Excel, CSV.
+  Steel is *ready for fabrication* only when an approved engineering document covers it and nothing
+  changed since; the rest is listed apart as unresolved.
+- **Quote request for a trade**: its quantities with blank price columns and none of your prices.
+- Shopping lists and supplier quote requests list engineering-dependent items apart, as *Do not order*.
+- **Duplicating a container copies what stands inside it**, locked items too.
+
 ### Added (2026-12-22, owner requests: a more detailed design wizard; contents move with their container)
 - **Design types in the design wizard**: a family home, a tiny home or studio in one container, two homes,
   and a home with a separate guest house, office or workshop.

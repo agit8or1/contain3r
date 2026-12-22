@@ -111,9 +111,20 @@ Keep this current at each milestone. Read it first in a new session.
      consent (CLAUDE.md: no API charges are authorised).
    Then item 1.
 
+0g. Owner request 2026-12-22 (done): nothing the app furnishes by itself stands in front of a window or in a
+   doorway. `packages/model/src/v4/clearances.ts`: `placementProblems` (the check), `clearWindows` (moves,
+   narrows or drops windows; run on every wizard design and sample) and `clearDoorways` (samples). Checked for
+   all wizard combinations and samples by `inTheWay` in `packages/render3d/test/design-checks.ts`. Items a
+   person places are not moved.
+0f. Construction estimating milestone 10, first part (done): checklist (`packages/engine/src/checklist.ts`,
+   `ui/Checklist.tsx`, `markChecklistTask`, `doc.checklist`) and contractor documents
+   (`packages/reports/src/construction.ts`, in the on-demand report script with the estimate engine: keep
+   `estimates.ts` out of `ui/Reports.tsx`, it adds 40 KiB to the editor). **Next: §16 layers and inspector.**
+
 0e. Owner request 2026-12-22 (done): what stands inside a container moves with it (`containerContents`,
    `withContents` in `packages/editor-core/src/commands.ts`; used by move, rotate, align, distribute, move to
-   level and both drags). Duplicate and delete still act on the selection only. Floor buttons
+   level and both drags). Duplicate copies the contents
+   too, locked ones included; delete still acts on the selection only. Floor buttons
    on the 2D plan: `FloorButtons` in `ui/Canvases.tsx` (`#floor-buttons`).
 
 0d. Owner requests 2026-12-21 (done before milestone 9): **design wizard** covering storeys 1–3, 20′/40′/45′
