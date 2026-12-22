@@ -22,6 +22,7 @@ import {
   furnitureDims,
   resolveDoor,
   type ContainerEntity,
+  type DeviceEntity,
   type Design,
   type Entity,
   type FurnitureEntity,
@@ -44,6 +45,7 @@ import {
   type SpatialIndex,
 } from '@contain3r/geometry';
 import type { PlanTheme } from './theme.js';
+import { DEVICE_R_MM, deviceSymbol } from './devices.js';
 import { doorSymbol } from './doorsymbol.js';
 import { toScreen, visibleWorld, type View } from './view.js';
 
@@ -84,7 +86,7 @@ const DRAIN_DIR = { minX: [-1, 0], maxX: [1, 0], minY: [0, -1], maxY: [0, 1] } a
 /** drainage arrow length on the plan, mm (a drawing symbol) */
 const DRAIN_LEN_MM = 900;
 
-const KIND_ORDER: Record<string, number> = { outdoor: 0, container: 1, join: 2, wall: 3, furniture: 4, opening: 5 };
+const KIND_ORDER: Record<string, number> = { outdoor: 0, container: 1, join: 2, wall: 3, furniture: 4, opening: 5, device: 6 };
 
 export interface FrameStats {
   drawn: number;
@@ -317,6 +319,7 @@ export class PlanRenderer {
       if (e.kind === 'wall') this.drawWall(ctx, s, e);
       else if (e.kind === 'furniture') this.drawFurniture(ctx, s, e);
       else if (e.kind === 'opening') this.drawOpening(ctx, s, e);
+      else if (e.kind === 'device') this.drawDevice(ctx, s, e);
     }
     this.drawJoins(ctx, s, conts);
   }
@@ -454,9 +457,13 @@ export class PlanRenderer {
     if (s.selection.has(w.id))
       for (const p of [a, b]) {
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
-        ctx.fillStyle = this.theme.selection;
+        // the handles that resize the wall
+        ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
         ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = this.theme.selection;
+        ctx.stroke();
       }
   }
 
@@ -482,6 +489,35 @@ export class PlanRenderer {
       ctx.textBaseline = 'middle';
       ctx.fillText(FURNITURE_DEFS[f.type].label, p.x, p.y, w - 4);
     }
+  }
+
+  private drawDevice(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, e: DeviceEntity) {
+    const k = this.view.scale;
+    if (k * DEVICE_R_MM < 2 && !s.selection.has(e.id)) return; // too small to read
+    const on = s.selection.has(e.id);
+    const color = on ? this.theme.selection : s.hover === e.id ? this.theme.hover : this.theme.device;
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = on ? 2.5 : 1.3;
+    ctx.beginPath();
+    for (const p of deviceSymbol(e)) {
+      if (p.t === 'line') {
+        const a = toScreen(this.view, p.a.x, p.a.y);
+        const b = toScreen(this.view, p.b.x, p.b.y);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      } else if (p.t === 'circle') {
+        const c = toScreen(this.view, p.c.x, p.c.y);
+        ctx.moveTo(c.x + p.r * k, c.y);
+        ctx.arc(c.x, c.y, p.r * k, 0, Math.PI * 2);
+      } else if (p.h * k >= 5) {
+        const c = toScreen(this.view, p.p.x, p.p.y);
+        ctx.font = `600 ${Math.min(18, p.h * k)}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.s, c.x, c.y);
+      }
+    }
+    ctx.stroke();
   }
 
   private drawOutdoor(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OutdoorEntity) {
@@ -847,7 +883,15 @@ export class PlanRenderer {
       ctx.strokeStyle = t.selection;
       ctx.lineWidth = 3;
       ctx.stroke();
-      this.dimLabel(ctx, (a.x + b.x) / 2, (a.y + b.y) / 2 - 12, formatLength(Math.hypot(w.x2 - w.x1, w.y2 - w.y1), s.units));
+      ctx.beginPath();
+      for (const p of [a, b]) {
+        ctx.moveTo(p.x + 5, p.y);
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      }
+      ctx.fillStyle = t.selection;
+      ctx.fill();
+      const mm = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+      if (mm > 1) this.dimLabel(ctx, (a.x + b.x) / 2, (a.y + b.y) / 2 - 12, formatLength(mm, s.units));
     }
     for (const g of s.guides) {
       const p = g.axis === 'x' ? toScreen(this.view, g.at, g.from) : toScreen(this.view, g.from, g.at);
@@ -888,6 +932,7 @@ export class PlanRenderer {
       if (e.kind === 'wall') this.drawWall(ctx, st, e);
       if (e.kind === 'furniture') this.drawFurniture(ctx, st, e);
       if (e.kind === 'opening') this.drawOpening(ctx, st, e);
+      if (e.kind === 'device') this.drawDevice(ctx, st, e);
     }
   }
 

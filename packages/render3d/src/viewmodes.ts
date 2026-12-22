@@ -6,7 +6,7 @@
 import type { Bucket } from './parts.js';
 import type { Collider, CollisionWorld } from './walk.js';
 
-export type ViewCategory = 'roofs' | 'ceilings' | 'walls' | 'floors' | 'openings' | 'furniture' | 'stairs' | 'site';
+export type ViewCategory = 'roofs' | 'ceilings' | 'walls' | 'floors' | 'openings' | 'furniture' | 'stairs' | 'site' | 'electrical';
 
 /** Categories in toolbar order, with the scene buckets each one shows or hides. */
 export const VIEW_CATEGORIES: readonly { id: ViewCategory; label: string; buckets: readonly (Bucket | 'gable')[] }[] = [
@@ -16,6 +16,7 @@ export const VIEW_CATEGORIES: readonly { id: ViewCategory; label: string; bucket
   { id: 'floors', label: 'Floors and decks', buckets: ['floor', 'deck'] },
   { id: 'openings', label: 'Doors and windows', buckets: ['door', 'window', 'trim'] },
   { id: 'furniture', label: 'Furniture', buckets: ['furniture'] },
+  { id: 'electrical', label: 'Electrical', buckets: ['device'] },
   { id: 'stairs', label: 'Stairs', buckets: ['stair'] },
   { id: 'site', label: 'Landscaping', buckets: ['site', 'paving', 'fence'] },
 ];

@@ -2,6 +2,9 @@ import { useState, type ReactNode } from 'react';
 import {
   CONTAINER_SPECS,
   FURNITURE_CATEGORIES,
+  DEVICE_DEFS,
+  DEVICE_GROUPS,
+  DEVICE_TYPES,
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
@@ -9,6 +12,7 @@ import {
   WALL_DEFS,
   formatFtIn,
   formatLength,
+  type DeviceGroup,
   type Entity,
   type FurnitureType,
   type OpeningType,
@@ -16,11 +20,11 @@ import {
   type SpecId,
   type WallType,
 } from '@contain3r/model/v4';
-import { makeContainer, makeFreeOpening, makeFurniture, makeOutdoor, makeWall } from '@contain3r/editor-core';
+import { makeDevice, makeContainer, makeFreeOpening, makeFurniture, makeOutdoor, makeWall } from '@contain3r/editor-core';
 import { Icon } from './Icons';
 import { useEditor, usePlan, useStore, useUi, useView3D } from './hooks';
 
-type Tab = 'containers' | 'openings' | 'walls' | 'furniture' | 'outdoor';
+type Tab = 'containers' | 'openings' | 'walls' | 'furniture' | 'electrical' | 'outdoor';
 
 function PaletteItem({ make, label, sub, color, id }: { make: () => Entity; label: string; sub?: string; color?: string; id: string }) {
   const ed = useEditor();
@@ -98,6 +102,7 @@ export function Library() {
     ['openings', 'Openings'],
     ['walls', 'Walls'],
     ['furniture', 'Furniture'],
+    ['electrical', 'Electrical'],
     ['outdoor', 'Outdoor'],
   ];
   let body: ReactNode;
@@ -168,7 +173,11 @@ export function Library() {
             <Icon name="wall" /> Draw walls <span className="kbd">W</span>
           </button>
         </div>
-        <p className="fine">Draw: click to start, click to end (orthogonal; hold Shift for any angle). Esc stops.</p>
+        <p className="fine">Draw: drag from one end to the other, or click the start and then the end (straight; hold Shift for 15° steps, Ctrl+Shift for any angle). Esc stops.
+        </p>
+        <p className="fine">
+          Resize: click a wall, then drag the round handle at either end; walls that meet there follow (hold Alt to move one alone). Drag the wall itself to move it, or type its
+          length in Properties.</p>
       </div>
     );
   } else if (tab === 'furniture') {
@@ -182,6 +191,17 @@ export function Library() {
               const d = FURNITURE_DEFS[t];
               return <PaletteItem key={t} id={`pal-${t}`} make={() => makeFurniture(t, { levelId: L, cx: 0, cy: 0 })} label={d.label} color={d.color} sub={`${len(d.widthMm)} × ${len(d.depthMm)}`} />;
             })}
+        </div>
+      </div>
+    ));
+  } else if (tab === 'electrical') {
+    body = (Object.keys(DEVICE_GROUPS) as DeviceGroup[]).map((g) => (
+      <div className="section" key={g}>
+        <h2>{DEVICE_GROUPS[g]}</h2>
+        <div className="palette list">
+          {DEVICE_TYPES.filter((t) => DEVICE_DEFS[t].group === g).map((t) => (
+            <PaletteItem key={t} id={`pal-${t}`} make={() => makeDevice(t, { levelId: L, cx: 0, cy: 0 })} label={DEVICE_DEFS[t].label} color={DEVICE_DEFS[t].color} sub={DEVICE_DEFS[t].mount === 'ceiling' ? 'On the ceiling' : `On a wall, ${len(DEVICE_DEFS[t].heightMm)} up`} />
+          ))}
         </div>
       </div>
     ));

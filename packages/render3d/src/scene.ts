@@ -978,6 +978,7 @@ function standPoint(e: Entity): { x: number; y: number } | null {
     case 'wall':
       return { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2 };
     case 'furniture':
+    case 'device':
     case 'outdoor':
       return { x: e.cx, y: e.cy };
     default:

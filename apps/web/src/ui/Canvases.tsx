@@ -115,7 +115,7 @@ export function PlanCanvas() {
     tool.kind === 'place'
       ? 'Click the plan to place · Shift+click to place several · Esc to cancel'
       : tool.kind === 'wall'
-        ? 'Click to start a wall, click to end it · Shift: 15° steps, Ctrl+Shift: any angle · ends snap to walls and inner faces · Esc to stop'
+        ? 'Drag to draw a wall, or click its start and its end · Shift: 15° steps, Ctrl+Shift: any angle · ends snap to walls and inner faces · Esc to stop'
         : tool.kind === 'walk-start'
           ? 'Click where the walk should start on this level · Esc to cancel'
           : null;

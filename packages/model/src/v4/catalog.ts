@@ -16,7 +16,19 @@ const V4_OPENINGS = {
 } as const;
 export type OpeningType = keyof typeof OPENINGS | keyof typeof V4_OPENINGS;
 export type WallType = keyof typeof WALLS;
-export type FurnitureType = keyof typeof FURN;
+/** Furniture and fixtures of the v4 editor only. All have their long side along x, so rotation 0 faces plan north. */
+const V4_FURN = {
+  showerWalkIn: { label: 'Walk-in Shower', widthFt: 5, lengthFt: 3, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
+  showerLarge: { label: 'Large Walk-in Shower', widthFt: 6, lengthFt: 4, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
+  vanityDouble: { label: 'Double Vanity', widthFt: 5, lengthFt: 1.8, heightFt: 2.8, color: '#e5e7eb', cat: 'bath' },
+  tubFreestanding: { label: 'Freestanding Tub', widthFt: 5.6, lengthFt: 2.6, heightFt: 2, color: '#e5e7eb', cat: 'bath' },
+  sauna: { label: 'Sauna', widthFt: 5, lengthFt: 4, heightFt: 7, color: '#b45309', cat: 'bath' },
+  pantry: { label: 'Pantry Cabinet', widthFt: 3, lengthFt: 2, heightFt: 7, color: '#a16207', cat: 'kitchen' },
+  barStool: { label: 'Bar Stool', widthFt: 1.3, lengthFt: 1.3, heightFt: 2.5, color: '#9ca3af', cat: 'dining' },
+  theaterSeats: { label: 'Theater Seats (3)', widthFt: 8, lengthFt: 3.2, heightFt: 3.4, color: '#7f1d1d', cat: 'living' },
+  theaterScreen: { label: 'Theater Screen', widthFt: 9, lengthFt: 0.5, heightFt: 7, color: '#d1d5db', cat: 'living' },
+} as const;
+export type FurnitureType = keyof typeof FURN | keyof typeof V4_FURN;
 /** Floor areas outside containers, available in the v4 editor only (the classic studio does not know them). */
 const V4_OUTDOOR = {
   porch: { label: 'Covered Porch', widthFt: 8, lengthFt: 16, heightFt: 1, color: '#b45309', kind: 'deck', unit: 'sf' },
@@ -95,7 +107,7 @@ export const WALL_DEFS: Record<WallType, WallDef> = map(WALLS, (w) => ({
   thicknessMm: r(w.thicknessFt),
   color: w.color,
 }));
-export const FURNITURE_DEFS: Record<FurnitureType, FurnitureDef> = map(FURN, (f) => ({
+export const FURNITURE_DEFS: Record<FurnitureType, FurnitureDef> = map({ ...FURN, ...V4_FURN } as Record<FurnitureType, (typeof FURN)[keyof typeof FURN] | (typeof V4_FURN)[keyof typeof V4_FURN]>, (f) => ({
   label: f.label,
   category: f.cat,
   widthMm: r(f.widthFt),

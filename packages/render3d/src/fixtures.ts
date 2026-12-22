@@ -5,10 +5,10 @@
  * Every container gets a row of flush ceiling lights along its centre line, about one per 3.2 m
  * of room (at least one), under its ceiling lining. Spots over an interior stair (the ceiling is
  * open there) are left out, and a spot that would sit on an interior wall moves off it. A
- * drawing aid only: fixtures are not design entities, never selected, and never a quantity or an
- * electrical plan (the electrical planner has its own fixtures).
+ * drawing aid only: these are not design entities, never selected and never a quantity. A design
+ * with ceiling lights of its own (electrical devices) is lit by those instead.
  */
-import type { ContainerEntity, Design } from '@contain3r/model/v4';
+import { deviceDef, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { entityRect, interiorRect, type Rect } from '@contain3r/geometry';
 import { isInteriorStair } from './parts.js';
 import { shellDims } from './shell.js';
@@ -49,6 +49,8 @@ export function interiorLightSpots(doc: Pick<Design, 'entities'>): LightSpot[] {
       walls.set(e.levelId, a);
     }
   }
+  // a design with its own ceiling lights is lit by those
+  const lights = Object.values(doc.entities).filter((e) => e.kind === 'device' && deviceDef(e.type).group === 'light' && deviceDef(e.type).mount === 'ceiling');
   const out: LightSpot[] = [];
   for (const id in doc.entities) {
     const c = doc.entities[id]!;
@@ -58,6 +60,10 @@ export function interiorLightSpots(doc: Pick<Design, 'entities'>): LightSpot[] {
     const alongX = r.maxX - r.minX >= r.maxY - r.minY;
     const len = alongX ? r.maxX - r.minX : r.maxY - r.minY;
     if (len <= 0) continue;
+    if (lights.length) {
+      for (const l of lights) if (l.kind === 'device' && l.levelId === c.levelId && inside(r, l.cx, l.cy)) out.push({ hostId: c.id, levelId: c.levelId, x: l.cx, y: l.cy, ceilingMm: s.ceilingMm });
+      continue;
+    }
     const n = Math.max(1, Math.round(len / LIGHT_SPACING_MM));
     const ws = walls.get(c.levelId) ?? [];
     const holes = stairs.get(c.levelId) ?? [];

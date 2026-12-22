@@ -27,6 +27,7 @@ import {
   type JoinRemoval,
   type Design,
   type Entity,
+  deviceDef,
   type HostedOpening,
   type OpeningEntity,
   type OutdoorEntity,
@@ -35,8 +36,8 @@ import {
 import { entityRect, interiorRect, joinCut, openingHost, openingPlacement, type OpeningPlacement, type Rect } from '@contain3r/geometry';
 import { LINING_MM, containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
-export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair' | 'site' | 'paving' | 'fence';
-export const BUCKETS: readonly Bucket[] = ['container', 'frame', 'lining', 'floor', 'ceiling', 'trim', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair', 'site', 'paving', 'fence'];
+export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair' | 'site' | 'paving' | 'fence' | 'device';
+export const BUCKETS: readonly Bucket[] = ['container', 'frame', 'lining', 'floor', 'ceiling', 'trim', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair', 'site', 'paving', 'fence', 'device'];
 
 export interface Part {
   bucket: Bucket;
@@ -602,6 +603,16 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       const alongX = w >= dpt; // ridge along the longer side
       const span = alongX ? dpt : w;
       return [{ bucket: 'gable', cx: e.cx, cz: e.cy, y0: levelHeightMm, length: alongX ? w : dpt, span, rise: span * 0.25, alongX, color: COLORS.roof }];
+    }
+    case 'device': {
+      const def = deviceDef(e.type);
+      const f = ctx.floorAt(e.levelId, e.cx, e.cy);
+      const [w, h, d] = def.size;
+      const floor = f?.floor ?? FURNITURE_LIFT_MM;
+      const ceiling = f?.ceiling ?? levelHeightMm - WALL_TOP_GAP_MM;
+      const y0 = def.mount === 'ceiling' ? ceiling - h : floor + e.heightMm - h / 2;
+      const q = e.rot === 90 || e.rot === 270;
+      return [{ bucket: 'device', cx: e.cx, cz: e.cy, y0, sx: q ? d : w, sy: h, sz: q ? w : d, rotY: 0, color: parseInt(def.color.slice(1), 16) }];
     }
     case 'join':
       return [];

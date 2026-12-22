@@ -55,6 +55,93 @@ function useMedia(query: string): boolean {
   return on;
 }
 
+const LEGEND_PLACE = 'contain3r.legendPos';
+type LegendPos = { x: number; y: number } | null;
+function savedLegendPos(): LegendPos {
+  try {
+    const p = JSON.parse(localStorage.getItem(LEGEND_PLACE) ?? 'null') as LegendPos;
+    return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Key to the structural overlay: bottom left, out of the way. Drag it by its title to put it
+ * elsewhere (remembered on this device); double-click the title to send it back.
+ */
+function StructureLegend({ summary, raised }: { summary: StructureSummary; raised: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const grab = useRef<{ dx: number; dy: number } | null>(null);
+  const [pos, setPos] = useState<LegendPos>(savedLegendPos);
+  const store = (p: LegendPos) => {
+    try {
+      if (p) localStorage.setItem(LEGEND_PLACE, JSON.stringify(p));
+      else localStorage.removeItem(LEGEND_PLACE);
+    } catch {
+      // private browsing: the place is kept until the page closes
+    }
+  };
+  const end = () => {
+    if (grab.current) store(pos);
+    grab.current = null;
+  };
+  // CSS keeps the title inside the view when the view gets smaller
+  const style = pos ? { left: `max(0px, min(${pos.x}px, 100% - 260px))`, top: `max(0px, min(${pos.y}px, 100% - 40px))`, right: 'auto', bottom: 'auto' } : undefined;
+  return (
+    <div ref={ref} className={`structure-legend${raised ? ' raised' : ''}`} id="structure-legend" role="note" aria-label="Structural overlay legend" style={style}>
+      <b
+        className="legend-title"
+        title="Drag to move; double-click to put back"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          const r = ref.current!.getBoundingClientRect();
+          grab.current = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+          e.currentTarget.setPointerCapture(e.pointerId);
+          e.preventDefault();
+        }}
+        onPointerMove={(e) => {
+          const el = ref.current;
+          const area = (el?.offsetParent as HTMLElement | null)?.getBoundingClientRect();
+          if (!grab.current || !el || !area) return;
+          const fit = (v: number, max: number) => Math.round(Math.max(0, Math.min(v, max)));
+          setPos({ x: fit(e.clientX - area.left - grab.current.dx, area.width - el.offsetWidth), y: fit(e.clientY - area.top - grab.current.dy, area.height - el.offsetHeight) });
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onDoubleClick={() => {
+          setPos(null);
+          store(null);
+        }}
+      >
+        Structure — preliminary screen
+      </b>
+      <ul>
+        <li>
+          <i style={{ background: '#16a34a' }} /> On castings below: {summary.castings.casting}
+        </li>
+        <li>
+          <i style={{ background: '#f59e0b' }} /> On a roof (engineer): {summary.castings.roof}
+        </li>
+        <li>
+          <i style={{ background: '#dc2626' }} /> Nothing below: {summary.castings.none}
+        </li>
+        <li>
+          <i style={{ background: '#3b82f6' }} /> Ground level: {summary.castings.ground} castings,{' '}
+          {summary.supportPoints} support points
+        </li>
+        <li>
+          <i style={{ background: 'transparent', border: '2px solid #ef4444' }} /> Wall removals (outlined): {summary.joins}
+        </li>
+      </ul>
+      <p className="fine">
+        Geometric screen of corner castings, not a structural analysis. Support symbols are not footing sizes.{' '}
+        {summary.engineeringItems} item{summary.engineeringItems === 1 ? '' : 's'} need a licensed engineer.
+      </p>
+    </div>
+  );
+}
+
 /** On-screen joystick for touch screens: drag the thumb to walk (analog, with a dead zone). */
 function Joystick({ onMove }: { onMove: (forward: number, strafe: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -960,31 +1047,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
         </div>
       )}
       {summary && (
-        <div className="structure-legend" id="structure-legend" role="note" aria-label="Structural overlay legend">
-          <b>Structure — preliminary screen</b>
-          <ul>
-            <li>
-              <i style={{ background: '#16a34a' }} /> On castings below: {summary.castings.casting}
-            </li>
-            <li>
-              <i style={{ background: '#f59e0b' }} /> On a roof (engineer): {summary.castings.roof}
-            </li>
-            <li>
-              <i style={{ background: '#dc2626' }} /> Nothing below: {summary.castings.none}
-            </li>
-            <li>
-              <i style={{ background: '#3b82f6' }} /> Ground level: {summary.castings.ground} castings,{' '}
-              {summary.supportPoints} support points
-            </li>
-            <li>
-              <i style={{ background: 'transparent', border: '2px solid #ef4444' }} /> Wall removals (outlined): {summary.joins}
-            </li>
-          </ul>
-          <p className="fine">
-            Geometric screen of corner castings, not a structural analysis. Support symbols are not footing sizes.{' '}
-            {summary.engineeringItems} item{summary.engineeringItems === 1 ? '' : 's'} need a licensed engineer.
-          </p>
-        </div>
+        <StructureLegend summary={summary} raised={joystick} />
       )}
       {showLight && nav === 'orbit' && (
         <LightingPanel

@@ -147,6 +147,7 @@ export const DEFAULT_BUCKET_FINISH: Readonly<Record<Bucket | 'gable', FinishId>>
   door: 'timber-interior',
   window: 'glass',
   furniture: 'plastic',
+  device: 'plastic',
   deck: 'timber-cladding',
   stair: 'concrete',
   site: 'plastic',

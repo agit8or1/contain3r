@@ -579,6 +579,155 @@ function vanity() {
   return k;
 }
 
+/** a walk-in shower: a level tiled floor with a linear drain, a tiled back and side, one fixed glass panel, two heads, a niche */
+function walkInShower(t: 'showerWalkIn' | 'showerLarge') {
+  const { w, d, h } = size(t);
+  const k = new Kit();
+  const hw = w / 2;
+  const z0 = -d / 2;
+  const z1 = d / 2;
+  k.box('tile', -hw, hw, 0, 0.02, z0, z1);
+  k.box('chrome', -hw + 0.15, hw - 0.15, 0.02, 0.024, z0 + 0.05, z0 + 0.12);
+  k.box('tile', -hw, hw, 0.02, h, z0, z0 + 0.012);
+  k.box('tile', -hw, -hw + 0.012, 0.02, h, z0, z1);
+  for (let y = 0.6; y < h; y += 0.6) k.box('carcass', -hw + 0.012, hw, y, y + 0.003, z0 + 0.012, z0 + 0.0135);
+  // the way in is the open right half of the front
+  k.box('glass', -hw + 0.012, hw * 0.3, 0.02, h - 0.12, z1 - 0.018, z1 - 0.01);
+  k.box('chrome', -hw + 0.012, hw * 0.3, h - 0.13, h - 0.115, z1 - 0.022, z1 - 0.005);
+  for (const x of [-hw * 0.5, hw * 0.45]) {
+    k.rod('chrome', [x, h - 0.2, z0 + 0.012], [x, h - 0.2, z0 + 0.35], 0.011);
+    k.cyl('chrome', x, h - 0.22, z0 + 0.36, 0.13, 0.015);
+    k.disc('chrome', x, 1.05, z0 + 0.03, 0.04, 0.03);
+  }
+  k.box('kick', -0.2, 0.2, 1.15, 1.45, z0 + 0.012, z0 + 0.016);
+  k.box('walnut', -hw + 0.02, -hw + 0.38, 0.42, 0.47, z0 + 0.02, z1 - 0.1, 0.01); // bench
+  return k;
+}
+
+function vanityDouble() {
+  const { w, d, h } = size('vanityDouble');
+  const k = new Kit({ cabinet: 0x8a6a4a, carcass: 0x7a5c40 });
+  const z0 = -d / 2;
+  const z1 = d / 2;
+  k.box('kick', -w / 2 + 0.03, w / 2 - 0.03, 0, 0.12, z0 + 0.02, z1 - 0.08);
+  k.box('carcass', -w / 2, w / 2, 0.12, h - 0.03, z0, z1 - 0.03);
+  for (let i = 0; i < 4; i++) {
+    const x0 = -w / 2 + (i * w) / 4;
+    k.box('cabinet', x0 + 0.003, x0 + w / 4 - 0.003, 0.123, h - 0.033, z1 - 0.03, z1 - 0.01, 0.004);
+    k.barX('brushed', x0 + w / 8 - 0.07, x0 + w / 8 + 0.07, h - 0.09, z1 - 0.01, 0.022, 0.006);
+  }
+  k.box('quartz', -w / 2, w / 2, h - 0.03, h, z0, z1, 0.004);
+  for (const x of [-w / 4, w / 4]) {
+    const basin = new THREE.CylinderGeometry(0.2, 0.16, 0.13, 32, 1, true);
+    basin.scale(1, 1, 0.8);
+    k.add('porcelain', basin, x, h + 0.065, 0.03);
+    const inner = new THREE.CylinderGeometry(0.185, 0.185, 0.005, 32);
+    inner.scale(1, 1, 0.8);
+    k.add('porcelain', inner, x, h + 0.03, 0.03);
+    k.cyl('chrome', x, h, z0 + 0.06, 0.018, 0.24);
+    k.rod('chrome', [x, h + 0.23, z0 + 0.06], [x, h + 0.23, z0 + 0.16], 0.012);
+    k.box('walnut', x - 0.32, x + 0.32, h + 0.27, h + 1.02, z0, z0 + 0.025, 0.006);
+    k.box('mirror', x - 0.295, x + 0.295, h + 0.295, h + 0.995, z0 + 0.025, z0 + 0.03);
+  }
+  return k;
+}
+
+function tubFreestanding() {
+  const { w, d, h } = size('tubFreestanding');
+  const k = new Kit();
+  // an oval shell, wider at the rim, with its water line
+  const r = d / 2;
+  const oval = (g: THREE.CylinderGeometry) => g.scale(w / d, 1, 1);
+  const shell = new THREE.CylinderGeometry(r, r * 0.8, h, 40, 1, true);
+  oval(shell);
+  k.add('porcelain', shell, 0, h / 2, 0);
+  const inside = new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.01, 40);
+  oval(inside);
+  k.add('enamel', inside, 0, h * 0.55, 0);
+  const rim = new THREE.TorusGeometry(r * 0.97, r * 0.03, 8, 40);
+  rim.scale(w / d, 1, 1);
+  k.add('porcelain', rim, 0, h - 0.015, 0, { x: Math.PI / 2 });
+  return k;
+}
+
+function sauna() {
+  const { w, d, h } = size('sauna');
+  const k = new Kit();
+  const hw = w / 2;
+  const z0 = -d / 2;
+  const z1 = d / 2;
+  // timber cabin with a glass front, two benches and a stove
+  k.box('oak', -hw, hw, 0, 0.06, z0, z1);
+  k.box('oak', -hw, hw, h - 0.08, h, z0, z1);
+  k.box('oak', -hw, hw, 0.06, h - 0.08, z0, z0 + 0.05);
+  k.box('oak', -hw, -hw + 0.05, 0.06, h - 0.08, z0, z1);
+  k.box('oak', hw - 0.05, hw, 0.06, h - 0.08, z0, z1);
+  k.box('darkGlass', -hw + 0.05, hw - 0.05, 0.06, h - 0.08, z1 - 0.02, z1 - 0.01);
+  k.box('oak', 0.24, 0.3, 0.06, h - 0.08, z1 - 0.04, z1);
+  k.barY('walnut', 0.18, 0.9, 1.3, z1 - 0.01, 0.03, 0.012);
+  for (let i = 0; i < 4; i++) k.box('oak', -hw + 0.06, hw - 0.06, 0.88, 0.91, z0 + 0.07 + i * 0.12, z0 + 0.17 + i * 0.12);
+  for (let i = 0; i < 3; i++) k.box('oak', -hw + 0.06, hw - 0.5, 0.44, 0.47, z0 + 0.56 + i * 0.1, z0 + 0.64 + i * 0.1);
+  k.box('castIron', hw - 0.45, hw - 0.1, 0.06, 0.65, z1 - 0.45, z1 - 0.12, 0.02);
+  return k;
+}
+
+function pantry() {
+  const { w, d, h } = size('pantry');
+  const k = new Kit();
+  const z1 = d / 2;
+  k.box('kick', -w / 2 + 0.02, w / 2 - 0.02, 0, 0.1, -d / 2, z1 - 0.06);
+  k.box('carcass', -w / 2, w / 2, 0.1, h, -d / 2, z1 - 0.02);
+  for (const s of [-1, 1]) {
+    k.box('cabinet', s < 0 ? -w / 2 + 0.003 : 0.002, s < 0 ? -0.002 : w / 2 - 0.003, 0.103, h - 0.003, z1 - 0.02, z1, 0.004);
+    k.barY('brushed', s * 0.04, 0.9, 1.3, z1, 0.022, 0.006);
+  }
+  return k;
+}
+
+function barStool() {
+  const { w, d, h } = size('barStool');
+  const k = new Kit();
+  const r = Math.min(w, d) / 2;
+  k.box('upholstery', -r, r, h - 0.07, h, -r, r, 0.03);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) k.rod('walnut', [x * r * 0.92, 0, z * r * 0.92], [x * r * 0.7, h - 0.06, z * r * 0.7], 0.014, 8);
+  for (const z of [-1, 1]) k.rod('brushed', [-r * 0.85, 0.25, z * r * 0.85], [r * 0.85, 0.25, z * r * 0.85], 0.009, 8);
+  return k;
+}
+
+function theaterSeats() {
+  const { w, d, h } = size('theaterSeats');
+  const k = new Kit({ upholstery: 0x4a2326 });
+  const z0 = -d / 2;
+  const z1 = d / 2;
+  const arm = 0.14;
+  const seat = (w - 4 * arm) / 3;
+  for (let i = 0; i < 4; i++) {
+    const x = -w / 2 + i * (seat + arm);
+    k.box('upholstery', x, x + arm, 0.05, 0.62, z0 + 0.1, z1, 0.03);
+    k.cyl('plastic', x + arm / 2, 0.62, z1 - 0.15, 0.045, 0.01);
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = -w / 2 + arm + i * (seat + arm);
+    k.box('upholstery', x, x + seat, 0.05, 0.46, z0 + 0.2, z1 - 0.02, 0.04);
+    k.box('upholstery', x, x + seat, 0.4, h, z0, z0 + 0.24, 0.05);
+    k.box('upholstery', x + 0.04, x + seat - 0.04, h - 0.26, h - 0.04, z0 + 0.22, z0 + 0.3, 0.03);
+  }
+  return k;
+}
+
+function theaterScreen() {
+  const { w, d, h } = size('theaterScreen');
+  const k = new Kit();
+  const z0 = -d / 2;
+  const low = 0.75;
+  k.box('plastic', -w / 2, w / 2, low, h, z0, z0 + 0.03, 0.005);
+  k.box('linen', -w / 2 + 0.05, w / 2 - 0.05, low + 0.05, h - 0.05, z0 + 0.03, z0 + 0.034);
+  // speakers and a low shelf under the screen
+  k.box('walnut', -w / 2, w / 2, 0.1, 0.4, z0, d / 2, 0.006);
+  for (const x of [-w / 2 + 0.2, 0, w / 2 - 0.2]) k.box('mesh', x - 0.12, x + 0.12, 0.14, 0.36, d / 2 - 0.004, d / 2);
+  return k;
+}
+
 /* -------------------------------------------------------------------------------- office */
 
 function officeChair() {
@@ -713,6 +862,15 @@ const BUILDERS: Partial<Record<FurnitureType, () => Kit>> = {
   shower,
   bathtub,
   vanity,
+  showerWalkIn: () => walkInShower('showerWalkIn'),
+  showerLarge: () => walkInShower('showerLarge'),
+  vanityDouble,
+  tubFreestanding,
+  sauna,
+  pantry,
+  barStool,
+  theaterSeats,
+  theaterScreen,
   officeChair,
   filingCab,
   washer: () => laundry('washer'),

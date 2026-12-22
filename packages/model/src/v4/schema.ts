@@ -5,6 +5,7 @@
 import * as z from 'zod/mini';
 import { ALLOWANCE_KEYS, MARKET_RESEARCHED, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, WALL_DEFS } from './catalog.js';
+import { DEVICE_DEFS } from './devices.js';
 import { takeoffSettingsSchema } from './takeoff.js';
 import { WALKTHROUGH_LIMITS, normaliseYawDeg, type Tour, type Viewpoint, type WalkthroughData } from './walkthrough.js';
 import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
@@ -209,6 +210,17 @@ const SCHEMAS = {
     risers: z.optional(z.int().check(z.gte(RISER_LIMITS[0]), z.lte(RISER_LIMITS[1]))),
     finishes,
   }),
+  device: z.object({
+    ...base,
+    kind: z.literal('device'),
+    type: z.enum(keys(DEVICE_DEFS)),
+    cx: coord,
+    cy: coord,
+    rot,
+    heightMm: z.number().check(z.gte(0), z.lte(6000)),
+    circuit: z.optional(text(60)),
+    auto: z.optional(z.literal(true)),
+  }),
   join: z.object({
     ...base,
     kind: z.literal('join'),
@@ -257,6 +269,7 @@ function pick(raw: Record<string, unknown>) {
     case 'furniture':
     case 'outdoor':
     case 'join':
+    case 'device':
       return SCHEMAS[raw.kind];
     default:
       return null;

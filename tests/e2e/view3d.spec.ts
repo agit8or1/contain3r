@@ -229,6 +229,42 @@ test.describe('3D view tools', () => {
     await expect(legend).toHaveCount(0, { timeout: 30_000 });
   });
 
+  test('the structure legend sits bottom left, can be dragged, and goes back on a double-click', async ({ page }) => {
+    await open3d(page, twoBoxes());
+    await page.click('#btn-structure');
+    const legend = page.locator('#structure-legend');
+    await expect(legend).toBeVisible({ timeout: 30_000 });
+    const box = async () => (await legend.boundingBox())!;
+    const area = (await page.locator('#view3d-canvas').boundingBox())!;
+    const home = await box();
+    expect(home.x - area.x).toBeLessThan(20);
+    expect(home.y + home.height).toBeGreaterThan(area.y + area.height - 80);
+    const hint = (await page.locator('.view3d-hint').boundingBox())!;
+    expect(home.y + home.height).toBeLessThanOrEqual(hint.y);
+    const drag = async (dx: number, dy: number) => {
+      const b = await box();
+      await page.mouse.move(b.x + 60, b.y + 15);
+      await page.mouse.down();
+      await page.mouse.move(b.x + 60 + dx, b.y + 15 + dy, { steps: 4 });
+      await page.mouse.up();
+    };
+    await drag(200, -90);
+    await expect.poll(async () => Math.round((await box()).x - home.x)).toBe(200);
+    expect(Math.round((await box()).y - home.y)).toBe(-90);
+    // it stays inside the view, and its place is remembered when it is switched off and on
+    await drag(5000, -5000);
+    await expect.poll(async () => (await box()).x + home.width).toBeLessThanOrEqual(area.x + area.width + 1);
+    expect((await box()).y).toBeGreaterThanOrEqual(area.y - 1);
+    const moved = await box();
+    await page.click('#btn-structure');
+    await expect(legend).toHaveCount(0, { timeout: 30_000 });
+    await page.click('#btn-structure');
+    await expect(legend).toBeVisible({ timeout: 30_000 });
+    expect(Math.abs((await box()).x - moved.x)).toBeLessThan(2);
+    await legend.locator('.legend-title').dblclick();
+    await expect.poll(async () => Math.round((await box()).x - home.x)).toBe(0);
+  });
+
   test('walk mode: keys move the camera at eye height; Esc leaves walk mode', async ({ page }) => {
     await open3d(page, twoBoxes());
     await page.click('#btn-walk');

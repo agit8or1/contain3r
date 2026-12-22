@@ -16,6 +16,7 @@
  */
 import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
+import type { DeviceType } from './devices.js';
 import type { DoorOptions } from './doors.js';
 import type { SpecId } from './specs.js';
 import type { FinishChoice, Finishes, SiteSettings } from './finishes.js';
@@ -107,6 +108,22 @@ export interface FurnitureEntity extends EntityBase {
   rot: Rotation;
 }
 
+/** An electrical device (devices.ts). */
+export interface DeviceEntity extends EntityBase {
+  kind: 'device';
+  type: DeviceType;
+  cx: number;
+  cy: number;
+  /** its front, as furniture: 0 faces plan north */
+  rot: Rotation;
+  /** middle of the device above the floor, mm (wall devices) */
+  heightMm: number;
+  /** the circuit's name; devices with the same name share a breaker */
+  circuit?: string;
+  /** placed by the automatic layout: laying out again replaces it, unless it was edited since */
+  auto?: true;
+}
+
 export interface OutdoorEntity extends EntityBase {
   kind: 'outdoor';
   type: OutdoorType;
@@ -148,9 +165,9 @@ export interface JoinEntity extends EntityBase {
   removal?: JoinRemoval;
 }
 
-export type Entity = ContainerEntity | OpeningEntity | WallEntity | FurnitureEntity | OutdoorEntity | JoinEntity;
+export type Entity = ContainerEntity | OpeningEntity | WallEntity | FurnitureEntity | OutdoorEntity | JoinEntity | DeviceEntity;
 export type EntityKind = Entity['kind'];
-export type PlacedEntity = ContainerEntity | FurnitureEntity | OutdoorEntity | FreeOpening;
+export type PlacedEntity = ContainerEntity | FurnitureEntity | OutdoorEntity | FreeOpening | DeviceEntity;
 
 export interface Level {
   id: string;

@@ -73,6 +73,7 @@ import {
   FINISHES,
   isFinishId,
   CUSTOM_LIMITS,
+  DEVICE_DEFS,
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
@@ -87,6 +88,7 @@ import {
   type ContainerEntity,
   type Design,
   type Entity,
+  type DeviceType,
   type FurnitureType,
   type OpeningType,
   type OutdoorType,
@@ -175,6 +177,10 @@ export function makeContainer(spec: SpecId | 'custom', a: PlaceArgs, custom?: Co
 export function makeFurniture(type: FurnitureType, a: PlaceArgs): Entity {
   return { id: newId(), levelId: a.levelId, kind: 'furniture', type, cx: a.cx, cy: a.cy, rot: a.rot ?? 0 };
 }
+/** An electrical device at its usual height. */
+export function makeDevice(type: DeviceType, a: PlaceArgs & { circuit?: string }): Entity {
+  return { id: newId(), levelId: a.levelId, kind: 'device', type, cx: a.cx, cy: a.cy, rot: a.rot ?? 0, heightMm: DEVICE_DEFS[type].heightMm, ...(a.circuit ? { circuit: a.circuit } : {}) };
+}
 export function makeOutdoor(type: OutdoorType, a: PlaceArgs): Entity {
   const def = OUTDOOR_DEFS[type];
   return { id: newId(), levelId: a.levelId, kind: 'outdoor', type, cx: a.cx, cy: a.cy, rot: a.rot ?? 0, widthMm: def.widthMm, depthMm: def.depthMm };
@@ -258,7 +264,7 @@ export function containerContents(d: Design | D, ids: readonly string[], opts: {
   for (const e of all) {
     if (given.has(e.id) || (e.locked && !opts.locked)) continue;
     const on = moving.filter((m) => m.levelId === e.levelId);
-    if (e.kind === 'furniture' || (e.kind === 'outdoor' && e.type === 'stairsInterior') || (e.kind === 'opening' && e.hostId === null)) {
+    if (e.kind === 'furniture' || e.kind === 'device' || (e.kind === 'outdoor' && e.type === 'stairsInterior') || (e.kind === 'opening' && e.hostId === null)) {
       if (on.some((m) => holds(m.r, e.cx, e.cy))) out.push(e.id);
     } else if (e.kind === 'wall') {
       const x = (e.x1 + e.x2) / 2;
@@ -364,6 +370,7 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
     label,
     recipe: (d) => {
       const e = get(d, id) as unknown as Record<string, unknown> & Draft<Entity>;
+      if (e.kind === 'device') delete e.auto; // edited by hand: laying out again keeps it
       for (const [k, v] of Object.entries(props)) {
         if (k === 'id' || k === 'kind' || k === 'levelId') throw new CommandError(`${k} cannot be edited here`);
         if (k in NUM_FIELDS) {
@@ -398,7 +405,7 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           if (s) e.label = s;
           else delete e.label;
         } else if (k === 'type') {
-          const table = e.kind === 'opening' ? OPENING_DEFS : e.kind === 'furniture' ? FURNITURE_DEFS : e.kind === 'outdoor' ? OUTDOOR_DEFS : e.kind === 'wall' ? WALL_DEFS : null;
+          const table = e.kind === 'opening' ? OPENING_DEFS : e.kind === 'furniture' ? FURNITURE_DEFS : e.kind === 'outdoor' ? OUTDOOR_DEFS : e.kind === 'wall' ? WALL_DEFS : e.kind === 'device' ? DEVICE_DEFS : null;
           if (!table || typeof v !== 'string' || !(v in table)) throw new CommandError('unknown type');
           // landscaping stays landscaping: a deck or roof never turns into a tree (its quantities would vanish)
           if (e.kind === 'outdoor' && (OUTDOOR_DEFS[e.type].kind === 'site') !== (OUTDOOR_DEFS[v as OutdoorType].kind === 'site')) throw new CommandError('a site item changes only to another site item');
@@ -409,11 +416,17 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
             e.heightMm = def.heightMm;
             e.sillMm = def.sillMm;
             if (def.kind !== 'door') delete e.door;
-          } else if (e.kind === 'wall') e.thicknessMm = WALL_DEFS[v as WallType].thicknessMm;
+          } else if (e.kind === 'device') e.heightMm = DEVICE_DEFS[v as DeviceType].heightMm;
+          else if (e.kind === 'wall') e.thicknessMm = WALL_DEFS[v as WallType].thicknessMm;
           else if (e.kind === 'outdoor') {
             e.widthMm = OUTDOOR_DEFS[v as OutdoorType].widthMm;
             e.depthMm = OUTDOOR_DEFS[v as OutdoorType].depthMm;
           }
+        } else if (k === 'circuit') {
+          if (e.kind !== 'device') throw new CommandError('circuit applies to electrical devices');
+          const s = String(v ?? '').trim().slice(0, 60);
+          if (s) e.circuit = s;
+          else delete e.circuit;
         } else if (k === 'side') {
           if (e.kind !== 'opening' || e.hostId === null) throw new CommandError('side applies to openings on a wall');
           if (!['N', 'E', 'S', 'W'].includes(String(v))) throw new CommandError('side must be N, E, S or W');

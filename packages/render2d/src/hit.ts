@@ -2,7 +2,7 @@
 import type { Design, Entity } from '@contain3r/model/v4';
 import { boxRect, containsPt, entityRect, furnitureRect, openingHost, openingPlacement, pointSegDist, type Pt, type Rect, type SpatialIndex } from '@contain3r/geometry';
 
-const PRIORITY: Record<string, number> = { opening: 0, furniture: 1, wall: 2, container: 3, outdoor: 4 };
+const PRIORITY: Record<string, number> = { device: -1, opening: 0, furniture: 1, wall: 2, container: 3, outdoor: 4 };
 
 /**
  * The entity under a world point on a level, or null. `tolMm` widens thin targets
@@ -35,6 +35,8 @@ function hits(d: Design, e: Entity, p: Pt, tol: number): boolean {
       const pl = openingPlacement(e, openingHost(d, e));
       return !!pl && pointSegDist(p, pl.a, pl.b) <= Math.max(tol, 150);
     }
+    case 'device':
+      return Math.hypot(p.x - e.cx, p.y - e.cy) <= Math.max(tol, 150);
     case 'join':
       return false;
   }

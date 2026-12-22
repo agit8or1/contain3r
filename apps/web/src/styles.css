@@ -850,8 +850,8 @@ table.qty tfoot td {
 }
 .structure-legend {
   position: absolute;
-  right: 60px;
-  top: calc(var(--tb-bottom, 44px) + 12px);
+  left: 12px;
+  bottom: 64px; /* above the hint */
   width: 260px;
   background: color-mix(in srgb, var(--panel) 95%, transparent);
   border: 1px solid var(--border);
@@ -860,6 +860,17 @@ table.qty tfoot td {
   font-size: 12px;
   z-index: 4;
   box-shadow: var(--shadow);
+}
+/* the walking joystick has the bottom left corner on touch screens */
+.structure-legend.raised {
+  bottom: auto;
+  top: calc(var(--tb-bottom, 44px) + 12px);
+}
+.structure-legend .legend-title {
+  display: block;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
 }
 .structure-legend ul {
   list-style: none;

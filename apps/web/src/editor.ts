@@ -257,7 +257,9 @@ export class Editor {
   }
 
   setTool(tool: Tool) {
-    this.setUi({ tool, guides: [] });
+    // walls are drawn on the plan: show it when only the 3D view is open
+    const view = tool.kind === 'wall' && this.ui.view === '3d' ? 'split' : this.ui.view;
+    this.setUi({ tool, guides: [], view });
   }
 
   /** A walk start picked in the plan (walk-start tool): the 3D view starts walking there. */

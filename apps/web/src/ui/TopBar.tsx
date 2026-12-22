@@ -148,8 +148,6 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
             {item(dark ? 'Light theme' : 'Dark theme', dark ? 'sun' : 'moon', () => ed.setSettings({ theme: dark ? 'light' : 'dark' }), undefined, 'menu-theme')}
             {item('Keyboard shortcuts and help', 'help', () => ed.setUi({ modal: 'help' }), '?', 'menu-help')}
             {item('About and attribution', 'info', () => ed.setUi({ modal: 'about' }), undefined, 'menu-about')}
-            <hr />
-            {item('Classic studio (original app)', 'cube', () => window.open('../../../legacy/index.html', '_blank', 'noopener'), undefined, 'menu-classic')}
           </div>
         )}
       </div>

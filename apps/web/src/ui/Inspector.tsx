@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   CONTAINER_SPECS,
+  DEVICE_DEFS,
+  DEVICE_TYPES,
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
@@ -744,6 +746,42 @@ function WallProps({ e, doc }: { e: Extract<Entity, { kind: 'wall' }>; doc: Desi
   );
 }
 
+function DeviceProps({ e, doc }: { e: Extract<Entity, { kind: 'device' }>; doc: Design }) {
+  const ed = useEditor();
+  const set = (p: Record<string, unknown>, label?: string) => ed.run(setProps(e.id, p, label)).ok;
+  const def = DEVICE_DEFS[e.type];
+  const names = [...new Set(Object.values(doc.entities).flatMap((x) => (x.kind === 'device' && x.circuit ? [x.circuit] : [])))].sort();
+  return (
+    <div className="section">
+      <h2>Electrical</h2>
+      <Select id="prop-type" label="Type" value={e.type} options={DEVICE_TYPES.map((k) => [k, DEVICE_DEFS[k].label] as [string, string])} onChange={(v) => set({ type: v }, 'Change device')} />
+      {def.mount === 'wall' && <LengthInput id="prop-height" label="Height above floor" mm={e.heightMm} units={doc.units} min={0} max={6000} onCommit={(v) => set({ heightMm: v }, 'Device height')} />}
+      <label className="field">
+        <span>Circuit</span>
+        <input
+          key={`${e.id}:${e.circuit ?? ''}`}
+          id="prop-circuit"
+          className="input"
+          list="circuit-names"
+          maxLength={60}
+          defaultValue={e.circuit ?? ''}
+          placeholder="Not assigned"
+          onBlur={(ev) => ev.target.value.trim() !== (e.circuit ?? '') && set({ circuit: ev.target.value }, 'Circuit')}
+          onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()}
+        />
+        <datalist id="circuit-names">
+          {names.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
+      </label>
+      <Select id="prop-rot" label="Rotation" value={e.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
+      <LevelSelect e={e} doc={doc} />
+      <p className="fine">Planning only: a licensed electrician designs and approves the wiring.</p>
+    </div>
+  );
+}
+
 function PlacedProps({ e, doc }: { e: Extract<Entity, { kind: 'furniture' | 'outdoor' }>; doc: Design }) {
   const ed = useEditor();
   const u = doc.units;
@@ -905,6 +943,7 @@ export function PropertiesPanel() {
       {e.kind === 'opening' && <ProductSection e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
+      {e.kind === 'device' && <DeviceProps e={e} doc={doc} />}
       <ItemAssemblies entityId={e.id} slots={slotsFor(e, doc)} />
       <Actions ids={ids} doc={doc} />
     </div>

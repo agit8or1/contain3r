@@ -125,7 +125,7 @@ export interface WorldOptions {
 /** Colliders of one entity, from its parts at its level's elevation. */
 export function entityColliders(doc: Design, id: string, opts: WorldOptions = {}, cache?: { elev: Map<string, number>; heights: Map<string, number>; ctx: ReturnType<typeof partsContext> }): Collider[] {
   const e = doc.entities[id];
-  if (!e) return [];
+  if (!e || e.kind === 'device') return []; // plates and lights never stop a walk
   const c = cache ?? worldCache(doc, opts);
   const out: Collider[] = [];
   for (const p of entityParts(doc, e, c.heights.get(e.levelId) ?? 2896, c.ctx)) if (p.bucket !== 'gable') out.push(partCollider(id, p, c.elev.get(e.levelId) ?? 0));

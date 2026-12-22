@@ -18,6 +18,8 @@ export interface PlanTheme {
   door: string;
   window: string;
   furnitureStroke: string;
+  /** electrical symbols */
+  device: string;
   deck: string;
   stairs: string;
   roof: string;
@@ -50,6 +52,7 @@ export const DARK: PlanTheme = {
   door: '#f59e0b',
   window: '#22d3ee',
   furnitureStroke: 'rgba(15,23,42,0.8)',
+  device: '#fde047',
   deck: 'rgba(146,64,14,0.45)',
   stairs: 'rgba(120,113,108,0.75)',
   roof: 'rgba(100,116,139,0.18)',
@@ -82,6 +85,7 @@ export const LIGHT: PlanTheme = {
   door: '#d97706',
   window: '#0891b2',
   furnitureStroke: 'rgba(15,23,42,0.6)',
+  device: '#b91c1c',
   deck: 'rgba(180,83,9,0.25)',
   stairs: 'rgba(87,83,78,0.45)',
   roof: 'rgba(71,85,105,0.10)',

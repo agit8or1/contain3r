@@ -7,10 +7,10 @@
  *   selected wall's end handle reshapes it, dragging on empty space draws a marquee.
  * - pan: middle button, Space + drag, or one finger on empty space; pinch or wheel to zoom.
  * - place tool: a ghost follows the pointer with snapping; click places it.
- * - wall tool: click to start, click to finish. Orthogonal by default, Shift = 15° steps, Ctrl+Shift =
+ * - wall tool: press, drag and release, or click to start and click to finish. Orthogonal by default, Shift = 15° steps, Ctrl+Shift =
  *   any angle. Ends snap to other walls (ends and lines), container corners and inner/outer faces.
  */
-import { OPENING_DEFS, newId, type Design, type Entity, type OpeningEntity } from '@contain3r/model/v4';
+import { OPENING_DEFS, newId, type Design, type Entity, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
 import { entityRect, nearestWall, ortho, polar, snapMove, snapTargets, snapWallPoint, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
 import { addEntities, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings, withContents } from '@contain3r/editor-core';
 import { DARK, LIGHT, PlanRenderer, fitRect, hitTest, itemsInRect, toScreen, toWorld, wallEndAt, zoomAt, overlayAt, type View } from '@contain3r/render2d';
@@ -26,11 +26,15 @@ type Gesture =
   | { t: 'press'; id: number; sx: number; sy: number; world: Pt; hit: string | null; shift: boolean }
   | { t: 'move'; id: number; world0: Pt; /** the items dragged, and those with what stands inside dragged containers */ ids: string[]; carried: string[]; rects: Rect[]; applied: Pt; snapIds: Set<string> }
   | { t: 'opening'; id: number; openingId: string }
-  | { t: 'wallEnd'; id: number; wallId: string; end: 1 | 2 }
+  | { t: 'wallEnd'; id: number; wallId: string; end: 1 | 2; /** ends of other walls at the same corner: they move along */ joined: { id: string; end: 1 | 2 }[] }
+  /** the wall tool with the button down: released away from the start, it draws the wall */
+  | { t: 'wallDraw'; id: number; sx: number; sy: number }
   | { t: 'marquee'; id: number; a: Pt; b: Pt; shift: boolean };
 
 const DRAG_THRESHOLD_PX = 4;
 const SNAP_PX = 10;
+/** wall ends this close share a corner */
+const CORNER_MM = 60;
 
 export interface LiveStats {
   cursor: Pt | null;
@@ -204,6 +208,10 @@ export class PlanInteraction {
     const p = this.local(e);
     return toWorld(this.view, p.x, p.y);
   }
+  /** how close to a wall's end handle a press takes it */
+  private handlePx(e: PointerEvent) {
+    return e.pointerType === 'touch' ? 22 : 12;
+  }
   private tolMm() {
     return SNAP_PX / this.view.scale;
   }
@@ -235,7 +243,10 @@ export class PlanInteraction {
     const w = toWorld(this.view, p.x, p.y);
     const tool = ed.ui.tool;
     if (tool.kind === 'place') return this.placeAt(w, e.shiftKey);
-    if (tool.kind === 'wall') return this.wallClick(w, this.wallMode(e));
+    if (tool.kind === 'wall') {
+      this.gesture = { t: 'wallDraw', id: e.pointerId, sx: p.x, sy: p.y };
+      return this.wallClick(w, this.wallMode(e));
+    }
     if (tool.kind === 'walk-start') return ed.pickWalkStart(w.x, w.y);
     const st = ed.store;
     // the construction inspector: a click on a coloured part chooses it
@@ -245,10 +256,13 @@ export class PlanInteraction {
     // wall end handles of a selected wall come first
     if (st.selection.size === 1) {
       const sel = st.doc.entities[[...st.selection][0]!];
-      const end = sel ? wallEndAt(sel, w, 8 / this.view.scale) : null;
-      if (sel && end) {
-        st.begin('Edit wall');
-        this.gesture = { t: 'wallEnd', id: e.pointerId, wallId: sel.id, end };
+      const end = sel ? wallEndAt(sel, w, this.handlePx(e) / this.view.scale) : null;
+      if (sel?.kind === 'wall' && end) {
+        if (sel.locked) return ed.toast('This item is locked');
+        // Alt: this wall alone
+        const joined = e.altKey ? [] : cornerWalls(st.doc, sel, end);
+        st.begin('Resize wall');
+        this.gesture = { t: 'wallEnd', id: e.pointerId, wallId: sel.id, end, joined };
         return;
       }
     }
@@ -346,12 +360,21 @@ export class PlanInteraction {
       st.preview((d: Draft<Design>) => {
         const wl = d.entities[g2.wallId];
         if (wl?.kind !== 'wall') return;
-        if (g2.end === 1) Object.assign(wl, { x1: q.x, y1: q.y });
-        else Object.assign(wl, { x2: q.x, y2: q.y });
-        reclampOpenings(d, g2.wallId); // doors and windows stay on a shortened wall
+        const from = g2.end === 1 ? { x: wl.x1, y: wl.y1 } : { x: wl.x2, y: wl.y2 };
+        const [dx, dy] = [q.x - from.x, q.y - from.y];
+        for (const j of [{ id: g2.wallId, end: g2.end }, ...g2.joined]) {
+          const o = d.entities[j.id];
+          if (o?.kind !== 'wall') continue;
+          if (j.end === 1) Object.assign(o, { x1: o.x1 + dx, y1: o.y1 + dy });
+          else Object.assign(o, { x2: o.x2 + dx, y2: o.y2 + dy });
+          reclampOpenings(d, j.id); // doors and windows stay on a shortened wall
+        }
       });
+      const now = st.doc.entities[g2.wallId];
+      this.wallPreview = now?.kind === 'wall' ? { x1: now.x1, y1: now.y1, x2: now.x2, y2: now.y2 } : null;
       return;
     }
+    if (g2.t === 'wallDraw' && g2.id === e.pointerId) return this.updateWallPreview(w, this.wallMode(e));
     if (g2.t === 'marquee' && g2.id === e.pointerId) {
       g2.b = w;
       this.marquee = { minX: Math.min(g2.a.x, w.x), minY: Math.min(g2.a.y, w.y), maxX: Math.max(g2.a.x, w.x), maxY: Math.max(g2.a.y, w.y) };
@@ -366,7 +389,7 @@ export class PlanInteraction {
         let cursor = h ? 'move' : 'default';
         if (st.selection.size === 1) {
           const sel = st.doc.entities[[...st.selection][0]!];
-          if (sel && wallEndAt(sel, w, 8 / this.view.scale)) cursor = 'crosshair';
+          if (sel && wallEndAt(sel, w, this.handlePx(e) / this.view.scale)) cursor = 'grab';
         }
         this.canvas.style.cursor = this.spaceDown ? 'grab' : cursor;
         if (h !== this.hover) {
@@ -389,6 +412,17 @@ export class PlanInteraction {
     if ('id' in g && g.id !== e.pointerId) return;
     this.gesture = { t: 'none' };
     if (cancelled) return this.abort();
+    if (g.t === 'wallDraw') {
+      // dragged: the release ends the wall; a click only starts (or continues) it
+      const p = this.local(e);
+      if (Math.hypot(p.x - g.sx, p.y - g.sy) >= DRAG_THRESHOLD_PX * 2 && this.wallStart) {
+        this.wallClick(toWorld(this.view, p.x, p.y), this.wallMode(e));
+        // a dragged wall is finished: the next press starts anywhere
+        this.wallStart = null;
+        this.wallPreview = null;
+      }
+      return this.schedule();
+    }
     if (g.t === 'press') {
       if (!g.hit) {
         if (!g.shift) st.setSelection([]);
@@ -403,7 +437,10 @@ export class PlanInteraction {
     } else if (g.t === 'move') {
       st.commit(g.ids);
     } else if (g.t === 'opening') st.commit([g.openingId]);
-    else if (g.t === 'wallEnd') st.commit([g.wallId]);
+    else if (g.t === 'wallEnd') {
+      this.wallPreview = null;
+      st.commit([g.wallId]);
+    }
     else if (g.t === 'marquee') {
       const ids = this.marquee ? itemsInRect(st.doc, this.editor.index, st.activeLevelId, this.marquee) : [];
       st.setSelection(g.shift ? [...st.selection, ...ids] : expandGroups(st.doc, ids));
@@ -492,6 +529,9 @@ export class PlanInteraction {
     const st = ed.store;
     if (!this.wallStart) {
       this.wallStart = snapWallPoint(w, st.doc, ed.index, st.activeLevelId, this.snapOpts()).p;
+      // show at once where the wall starts
+      this.wallPreview = { x1: this.wallStart.x, y1: this.wallStart.y, x2: this.wallStart.x, y2: this.wallStart.y };
+      this.schedule();
       return;
     }
     const end = this.wallEnd(w, mode);
@@ -548,6 +588,34 @@ export class PlanInteraction {
 }
 
 const freshId = newId;
+
+/**
+ * The wall ends that move with an end of `wall`, so rooms stay closed and square: those at the same
+ * corner, and for each wall square to this one its other end too, with what meets it there.
+ */
+export function cornerWalls(d: Design, wall: WallEntity, end: 1 | 2): { id: string; end: 1 | 2 }[] {
+  const walls = Object.values(d.entities).filter((o): o is WallEntity => o.kind === 'wall' && o.levelId === wall.levelId && o.id !== wall.id && !o.locked);
+  const at = (w: WallEntity, k: 1 | 2): Pt => (k === 1 ? { x: w.x1, y: w.y1 } : { x: w.x2, y: w.y2 });
+  const [ux, uy] = [wall.x2 - wall.x1, wall.y2 - wall.y1];
+  const out: { id: string; end: 1 | 2 }[] = [];
+  const seen = new Set<string>();
+  const corners = [at(wall, end)];
+  for (let c = corners.pop(); c; c = corners.pop())
+    for (const o of walls)
+      for (const k of [1, 2] as const) {
+        const p = at(o, k);
+        if (seen.has(`${o.id}:${k}`) || Math.hypot(p.x - c.x, p.y - c.y) > CORNER_MM) continue;
+        seen.add(`${o.id}:${k}`);
+        out.push({ id: o.id, end: k });
+        const [vx, vy] = [o.x2 - o.x1, o.y2 - o.y1];
+        const other = k === 1 ? 2 : 1;
+        if (Math.abs(ux * vx + uy * vy) > 1e-3 * Math.hypot(ux, uy) * Math.hypot(vx, vy) || seen.has(`${o.id}:${other}`)) continue;
+        seen.add(`${o.id}:${other}`);
+        out.push({ id: o.id, end: other });
+        corners.push(at(o, other));
+      }
+  return out;
+}
 
 function labelOf(e: Entity): string {
   switch (e.kind) {

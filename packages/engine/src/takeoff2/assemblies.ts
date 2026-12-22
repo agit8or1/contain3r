@@ -907,6 +907,38 @@ const bathtub = fixture('bathtub', 'Bathtub installation', {}, [
   L('sealant.silicone', 'Silicone at tub', 'lf', 'long + 2*short', 'plumbing', '07 92 00', { confidence: 'derived', assumptions: ['Alcove: the long side and both ends against walls.'] }),
 ]);
 
+const vanityDouble = fixture('vanityDouble', 'Double vanity installation', {}, [
+  one('fixture.vanity-double', 'Double vanity', 'plumbing', '12 35 00'),
+  L('fixture.faucet-lavatory', 'Lavatory faucet', 'ea', '2', 'plumbing', '22 41 00', { rounding: 'none' }),
+  L('plumbing.sink-drain-kit', 'Lavatory drain and trap', 'ea', '2', 'plumbing', '22 13 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.supply-stop', 'Supply shut-off valves', 'ea', '4', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.supply-line', 'Faucet supply lines', 'ea', '4', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('sealant.silicone', 'Silicone at vanity top and backsplash', 'lf', 'long', 'plumbing', '07 92 00', { confidence: 'derived' }),
+]);
+/** a tiled walk-in shower: its waterproofed floor and walls instead of a pan */
+const walkIn = (id: string, label: string) =>
+  fixture(id, label, { wallTile_ft: p(7, 'ft', 'Height of the wall tile'), waste_tile: waste(0.1, 'tile') }, [
+    L('fixture.shower-tile-kit', 'Tiled shower floor kit (sloped base and drain body)', 'ea', '1', 'plumbing', '22 41 00', { rounding: 'none' }),
+    G('fixture.shower-valve', 'Shower valve and trim', 'ea', 'Missing specification: valve type and trim per the selected shower system.', 'plumbing', '22 41 00'),
+    one('plumbing.shower-drain', 'Shower drain', 'plumbing', '22 13 00', { confidence: 'derived' }),
+    one('fixture.shower-glass', 'Shower glass panel', 'plumbing', '10 28 00'),
+    L('shower.waterproofing', 'Shower waterproofing membrane (floor and three walls)', 'sf', 'A + (long + 2*short)*wallTile_ft', 'tile', '07 14 00', { confidence: 'derived', assumptions: ['The back and both ends are walls.'] }),
+    L('tile.shower', 'Shower tile (floor and three walls)', 'sf', 'A + (long + 2*short)*wallTile_ft', 'tile', '09 30 00', { waste: 'waste_tile', confidence: 'derived', assumptions: ['The back and both ends are walls.'] }),
+    L('sealant.silicone', 'Silicone at shower corners', 'lf', 'long + 2*short + 2*wallTile_ft', 'plumbing', '07 92 00', { confidence: 'derived' }),
+  ]);
+const showerWalkIn = walkIn('showerWalkIn', 'Walk-in shower installation');
+const showerLarge = walkIn('showerLarge', 'Large walk-in shower installation');
+const tubFreestanding = fixture('tubFreestanding', 'Freestanding tub installation', {}, [
+  one('fixture.tub-freestanding', 'Freestanding bathtub', 'plumbing', '22 41 00'),
+  one('plumbing.tub-drain', 'Tub drain and overflow', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  G('fixture.tub-valve', 'Tub valve and trim', 'ea', 'Missing specification: floor- or wall-mounted filler per the selected tub.', 'plumbing', '22 41 00'),
+]);
+const sauna = fixture('sauna', 'Sauna installation', {}, [
+  one('appliance.sauna', 'Sauna cabin with heater', 'appliances', '13 24 00'),
+  G('appliance.sauna-connection', 'Sauna heater connection', 'ea', 'Missing specification: circuit and controls per the heater chosen.', 'electrical', '26 27 00'),
+]);
+const pantry = fixture('pantry', 'Pantry cabinet installation', {}, [one('cabinet.tall', 'Tall pantry cabinet', 'casework', '12 32 00')]);
+
 /* ------------------------------------------------------------------ structural members and connections (directive 2026-12-18 §4, §5) */
 
 /*
@@ -1159,6 +1191,12 @@ export const SLOTS: SlotDef[] = [
   { slot: 'furniture.vanity', label: 'Vanities', subject: 'furniture', default: 'furniture.vanity' },
   { slot: 'furniture.shower', label: 'Showers', subject: 'furniture', default: 'furniture.shower' },
   { slot: 'furniture.bathtub', label: 'Bathtubs', subject: 'furniture', default: 'furniture.bathtub' },
+  { slot: 'furniture.vanityDouble', label: 'Double vanities', subject: 'furniture', default: 'furniture.vanityDouble' },
+  { slot: 'furniture.showerWalkIn', label: 'Walk-in showers', subject: 'furniture', default: 'furniture.showerWalkIn' },
+  { slot: 'furniture.showerLarge', label: 'Large walk-in showers', subject: 'furniture', default: 'furniture.showerLarge' },
+  { slot: 'furniture.tubFreestanding', label: 'Freestanding tubs', subject: 'furniture', default: 'furniture.tubFreestanding' },
+  { slot: 'furniture.sauna', label: 'Saunas', subject: 'furniture', default: 'furniture.sauna' },
+  { slot: 'furniture.pantry', label: 'Pantry cabinets', subject: 'furniture', default: 'furniture.pantry' },
 ];
 export const slotDef = (slot: string) => SLOTS.find((s) => s.slot === slot);
 

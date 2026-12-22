@@ -3,6 +3,7 @@ export * from './units.js';
 export * from './specs.js';
 export * from './catalog.js';
 export * from './types.js';
+export * from './devices.js';
 export * from './ids.js';
 export * from './dims.js';
 export * from './schema.js';

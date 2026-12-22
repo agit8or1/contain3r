@@ -185,6 +185,42 @@ test.describe('placing and snapping', () => {
     expect(ws[0].y1).toBeCloseTo(ws[0].y2, 6);
     expect(ws[1].x1).toBeCloseTo(ws[1].x2, 6);
   });
+  test('walls are drawn by dragging, from the 3D view too, and resized by their ends', async ({ page }) => {
+    await open(page);
+    await page.click('#view-3d');
+    await page.click('#tab-walls');
+    await page.click('#btn-draw-wall');
+    await expect(page.locator('#plan')).toBeVisible(); // the plan opens beside the 3D view
+    await page.click('#view-2d');
+    const c = await canvasCenter(page);
+    const drag = async (x0: number, y0: number, x1: number, y1: number) => {
+      await page.mouse.move(x0, y0);
+      await page.mouse.down();
+      await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 });
+      await page.mouse.move(x1, y1, { steps: 4 });
+      await page.mouse.up();
+    };
+    // a room of four walls, each one drag
+    await drag(c.x - 100, c.y + 60, c.x + 100, c.y + 60);
+    await drag(c.x + 100, c.y + 60, c.x + 100, c.y + 200);
+    await drag(c.x + 100, c.y + 200, c.x - 100, c.y + 200);
+    await drag(c.x - 100, c.y + 200, c.x - 100, c.y + 60);
+    await page.keyboard.press('Escape');
+    const ws = await entities(page, 'wall');
+    expect(ws).toHaveLength(4);
+    // drag the end of the first wall: it gets longer and the room stays closed
+    await page.mouse.click(c.x, c.y + 60);
+    await drag(c.x + 100, c.y + 60, c.x + 160, c.y + 60);
+    const after = await entities(page, 'wall');
+    const by = (w: any) => after.find((x) => x.id === w.id)!;
+    expect(by(ws[0]).x2).toBeGreaterThan(ws[0].x2 + 300);
+    expect(by(ws[1]).x1).toBeCloseTo(by(ws[0]).x2, 3);
+    expect(by(ws[1]).x2).toBeCloseTo(by(ws[0]).x2, 3);
+    expect(by(ws[2]).x1).toBeCloseTo(by(ws[0]).x2, 3);
+    expect(by(ws[3])).toEqual(ws[3]);
+    await page.click('#btn-undo');
+    expect((await entities(page, 'wall')).find((x) => x.id === ws[0].id)!.x2).toBeCloseTo(ws[0].x2, 6);
+  });
   test('furniture and outdoor items can be placed', async ({ page }) => {
     await open(page);
     const c = await canvasCenter(page);

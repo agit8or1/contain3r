@@ -296,8 +296,9 @@ test('the File menu fits in a short window: it scrolls instead of running off th
   await page.click('#btn-file-menu');
   const box = await page.locator('.menu-list').boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(520);
-  await page.locator('#menu-classic').scrollIntoViewIfNeeded();
-  await expect(page.locator('#menu-classic')).toBeInViewport();
+  await page.locator('#menu-about').scrollIntoViewIfNeeded();
+  await expect(page.locator('#menu-about')).toBeInViewport();
+  await expect(page.locator('#menu-classic')).toHaveCount(0); // the classic studio is not offered here
   await expect(page.locator('#menu-wizard')).toBeVisible();
 });
 
