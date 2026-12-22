@@ -8,6 +8,7 @@
  *   bitmap; each frame blits it and draws only the moving items.
  * - Pure drawing: no event handling or state. The editor passes a RenderState per frame.
  */
+import type { PlanOverlay } from './layers.js';
 import {
   CONTAINER_SPECS,
   FURNITURE_DEFS,
@@ -75,6 +76,8 @@ export interface RenderState {
   wallPreview?: { x1: number; y1: number; x2: number; y2: number } | null;
   /** roof drainage arrows (roofing design): from each roof's middle toward the sides it drains to */
   drainage?: readonly { levelId: string; x: number; y: number; side: 'minX' | 'maxX' | 'minY' | 'maxY'; bad: boolean }[] | null;
+  /** construction layers (inspector) */
+  overlay?: PlanOverlay | null;
 }
 
 const DRAIN_DIR = { minX: [-1, 0], maxX: [1, 0], minY: [0, -1], maxY: [0, 1] } as const;
@@ -95,6 +98,9 @@ function lost(c: HTMLCanvasElement | OffscreenCanvas): boolean {
   const ctx = c.getContext('2d') as (CanvasRenderingContext2D & { isContextLost?: () => boolean }) | null;
   return !ctx || (typeof ctx.isContextLost === 'function' && ctx.isContextLost());
 }
+
+/** items on a level from which a drag uses the cached layer */
+const LAYER_FROM = 600;
 
 export class PlanRenderer {
   readonly ctx: CanvasRenderingContext2D;
@@ -140,8 +146,9 @@ export class PlanRenderer {
     // Drag layer: everything but the moving items, drawn once per drag. If the bitmap cannot be
     // made or its context was lost (GPU memory pressure, a GPU reset: it then reads as blank,
     // which blanked the whole plan for the rest of the drag), every frame is painted in full.
+    // A plan of ordinary size is painted in full every frame: it is as fast, and cannot go blank.
     let layered = false;
-    if (s.dragIds && s.dragIds.size) {
+    if (s.dragIds && s.dragIds.size && s.index.all(s.levelId).length > LAYER_FROM) {
       try {
         const key = this.layerKey(s);
         if (!this.layer || this.layer.key !== key || lost(this.layer.canvas)) {
@@ -790,8 +797,40 @@ export class PlanRenderer {
     ctx.restore();
   }
 
+  /** construction layers of the active level; the selected parts outlined */
+  private drawLayers(ctx: CanvasRenderingContext2D, s: RenderState) {
+    const o = s.overlay!;
+    const sel = new Set(o.selected);
+    ctx.save();
+    const k = this.view.scale;
+    for (const p of [...o.parts].sort((a, b) => Number(sel.has(a.id)) - Number(sel.has(b.id)))) {
+      if (p.levelId !== s.levelId) continue;
+      const on = sel.has(p.id);
+      for (const b of p.boxes) {
+        const c = toScreen(this.view, b.cx, b.cy);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(b.rot);
+        const w = Math.max(2, b.hx * 2 * k);
+        const h = Math.max(2, b.hy * 2 * k);
+        ctx.globalAlpha = o.opacity;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+        if (on) {
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = this.theme.selection;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2);
+        }
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   private drawOverlay(ctx: CanvasRenderingContext2D, s: RenderState) {
     const t = this.theme;
+    if (s.overlay) this.drawLayers(ctx, s);
     if (s.drainage?.length) this.drawDrainage(ctx, s);
     if (s.ghost?.length) {
       ctx.globalAlpha = 0.6;

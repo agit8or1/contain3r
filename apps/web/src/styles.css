@@ -1886,3 +1886,31 @@ tr.ts-missing td {
 .checklist-detail {
   padding: 0 0 8px 24px;
 }
+
+/* construction inspector */
+.layer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.layer-presets .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.layer-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+#layer-options label {
+  display: block;
+  margin: 4px 0;
+}
+#wizard-open-spaces .line {
+  display: block;
+  margin: 4px 0;
+}
+#wizard-open-spaces select {
+  max-width: 100%;
+}

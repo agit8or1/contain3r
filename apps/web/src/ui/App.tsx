@@ -19,6 +19,7 @@ import { PropertiesPanel } from './Inspector';
 import { Library } from './Library';
 import { Modals } from './Modals';
 import { ConstructionPanel } from '../constructionPanelsLoader';
+import { Guard } from './Guard';
 import { ChecksPanel, LevelsPanel, QuantitiesPanel, SpacesPanel } from './Panels';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
@@ -55,11 +56,13 @@ function RightPanel() {
         ))}
       </div>
       <div role="tabpanel" id={`rpanel-${tab}`} aria-labelledby={`rtab-${tab}`}>
-        {tab === 'props' && <PropertiesPanel />}
-        {tab === 'levels' && <LevelsPanel />}
-        {tab === 'spaces' && <SpacesPanel />}
-        {tab === 'qty' && <QuantitiesPanel />}
-        {tab === 'checks' && <ChecksPanel />}
+        <Guard name="This panel" again={tab}>
+          {tab === 'props' && <PropertiesPanel />}
+          {tab === 'levels' && <LevelsPanel />}
+          {tab === 'spaces' && <SpacesPanel />}
+          {tab === 'qty' && <QuantitiesPanel />}
+          {tab === 'checks' && <ChecksPanel />}
+        </Guard>
       </div>
     </aside>
   );
@@ -279,20 +282,22 @@ function Shell() {
       <Library />
       <main className="main" id="main">
         <h1 className="sr-only">Contain3r editor</h1>
-        {ui.view === 'split' ? (
-          <div className="split">
-            <div className="split-pane">
-              <PlanCanvas />
+        <Guard name="The drawing area" again={ui.view}>
+          {ui.view === 'split' ? (
+            <div className="split">
+              <div className="split-pane">
+                <PlanCanvas />
+              </div>
+              <div className="split-pane">
+                <View3D canvasRef={canvas3d} />
+              </div>
             </div>
-            <div className="split-pane">
-              <View3D canvasRef={canvas3d} />
-            </div>
-          </div>
-        ) : ui.view === '2d' ? (
-          <PlanCanvas />
-        ) : (
-          <View3D canvasRef={canvas3d} />
-        )}
+          ) : ui.view === '2d' ? (
+            <PlanCanvas />
+          ) : (
+            <View3D canvasRef={canvas3d} />
+          )}
+        </Guard>
         {ui.update && !ui.updateDismissed && (
           <div className="update-banner" role="status" id="update-banner">
             <span>
@@ -309,14 +314,20 @@ function Shell() {
             </button>
           </div>
         )}
-        {(trying || ui.settings.costBar) && <ConstructionPanel name="CostBar" />}
+        {(trying || ui.settings.costBar) && (
+          <Guard name="The cost bar">
+            <ConstructionPanel name="CostBar" />
+          </Guard>
+        )}
         {ui.toast && (
           <div className="toast" role="status" id="toast">
             {ui.toast}
           </div>
         )}
       </main>
-      <RightPanel />
+      <Guard name="The side panel">
+        <RightPanel />
+      </Guard>
       <StatusBar />
       {(left || right) && (
         <div
@@ -327,7 +338,9 @@ function Shell() {
           }}
         />
       )}
-      <Modals />
+      <Guard name="This dialog" again={ui.modal}>
+        <Modals />
+      </Guard>
     </div>
   );
 }
@@ -339,7 +352,9 @@ export function App({ editor }: { editor: Editor }) {
     <EditorContext.Provider value={editor}>
       <PlanContext.Provider value={plan.current}>
         <View3DContext.Provider value={v3.current}>
-          <Shell />
+          <Guard name="The editor">
+            <Shell />
+          </Guard>
         </View3DContext.Provider>
       </PlanContext.Provider>
     </EditorContext.Provider>

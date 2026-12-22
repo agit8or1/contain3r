@@ -208,6 +208,8 @@ function stretches(rooms: readonly RoomSpec[], len: number): { lengths: number[]
   const lengths = rooms.map((r) => CELL_MIN[r.type]);
   let spare = len - used(rooms);
   const beds = rooms.flatMap((r, k) => (isBedroom(r.type) ? [k] : []));
+  // a large room takes what the bedrooms beside it do not need
+  const big = rooms.flatMap((r, k) => (r.type === 'theater' || r.type === 'studio' || r.type === 'family' ? [k] : []));
   if (!rooms.length) return { lengths, open: len };
   // bedrooms grow by up to 900 mm each; what is still left is open to the hall, unless it is a sliver
   const grow = (ks: readonly number[], cap: number) => {
@@ -216,7 +218,10 @@ function stretches(rooms: readonly RoomSpec[], len: number): { lengths: number[]
     for (const k of ks) lengths[k]! += each;
     spare -= each * ks.length;
   };
-  if (spare < 1500) grow(beds.length ? beds : rooms.map((_, k) => k), Infinity);
+  if (big.length) {
+    grow(beds, 300); // enough for a window clear of the bed
+    grow(big, Infinity);
+  } else if (spare < 1500) grow(beds.length ? beds : rooms.map((_, k) => k), Infinity);
   else {
     grow(beds, spare - 900 * beds.length < 1500 && beds.length ? Infinity : 900);
     if (spare >= WALL_T + 1000) return { lengths, open: spare - WALL_T };

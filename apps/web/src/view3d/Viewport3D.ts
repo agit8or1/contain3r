@@ -42,7 +42,10 @@ import {
   minimapShapes,
   type MinimapShape,
   buildStructureOverlay,
+  buildConstructionLayers,
   buildDrainageArrows,
+  type ConstructionOverlay,
+  type LayersGroup,
   type DrainageArrowInput,
   doorInReach,
   entityParts,
@@ -266,7 +269,7 @@ export class Viewport3D {
     // say so when it happens (the canvas otherwise just goes blank or white until restored)
     const lostCtx = () => {
       console.warn('3D view: WebGL context lost');
-      this.onWalkMessage('The 3D view lost its graphics context (GPU reset or out of GPU memory); restoring it. A lower Quality setting helps if this repeats.');
+      this.onContextLost();
     };
     canvas.addEventListener('webglcontextlost', lostCtx);
     this.disposers.push(() => canvas.removeEventListener('webglcontextlost', lostCtx));
@@ -649,6 +652,7 @@ export class Viewport3D {
     const above = this.levelMode !== 'all' && ai >= 0 && ai < this.levelOrder.length - 1;
     this.design.setOpenLevel(above ? this.activeLevel : null);
     if (this.structure) this.structure.group.visible = true;
+    this.placeLayers();
   }
 
   /** Roof drainage arrows (roofing design). Pass null or an empty list to hide. */
@@ -668,6 +672,46 @@ export class Viewport3D {
   /** drainage arrows drawn (tests) */
   get drainageArrowCount() {
     return this.drainage?.group.children.length ?? 0;
+  }
+
+  /** the graphics context was lost: the canvas is blank until the browser restores it */
+  onContextLost: () => void = () => {};
+  /** Every sampled point of the last frame is pure white (a healthy frame has ground, sky and edges). */
+  frameIsWhite(): boolean {
+    const gl = this.renderer.getContext();
+    if (gl.isContextLost()) return true;
+    const px = new Uint8Array(4);
+    for (let i = 0; i < 25; i++) {
+      gl.readPixels(Math.floor((gl.drawingBufferWidth * ((i % 5) + 0.5)) / 5), Math.floor((gl.drawingBufferHeight * (Math.floor(i / 5) + 0.5)) / 5), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      if (px[0]! + px[1]! + px[2]! < 760) return false;
+    }
+    return true;
+  }
+
+  /** Construction layers (inspector). Pass null to hide. */
+  setLayers(o: ConstructionOverlay | null) {
+    if (this.layers) {
+      this.scene.remove(this.layers.group);
+      this.layers.dispose();
+      this.layers = null;
+    }
+    if (o?.parts.length) {
+      this.layers = buildConstructionLayers(o);
+      this.scene.add(this.layers.group);
+      this.placeLayers();
+    }
+    this.requestRender();
+  }
+  private layers: LayersGroup | null = null;
+  private placeLayers() {
+    this.layers?.place(
+      (id) => this.design.isLevelVisible(id),
+      (id) => this.design.levelDisplayOffsetMm(id),
+    );
+  }
+  /** the construction part under a ray */
+  pickLayer(rc: THREE.Raycaster): string | null {
+    return this.layers?.pick(rc, this.sectionPlanes) ?? null;
   }
 
   /** Structural overlay (preliminary screen). Pass null to hide. */
@@ -724,6 +768,7 @@ export class Viewport3D {
   }
   private applyExplode() {
     this.design.setExplode(this.exploded ? EXPLODE_GAP_MM : 0);
+    this.placeLayers();
     this.updateBounds();
     if (this.exploded) this.setGizmo(null);
   }
@@ -1592,14 +1637,25 @@ export class Viewport3D {
     this.ao?.dispose();
     this.ao = null;
     this.renderer.dispose();
+    // give the context back now, not whenever the canvas is collected
+    this.renderer.forceContextLoss();
   }
 }
 
+let webgl: boolean | null = null;
+/**
+ * Whether 3D can be drawn. Asked once, and its context given back at once: browsers keep about 16
+ * and then drop the oldest, the 3D view on screen, which left it white.
+ */
 export function webglAvailable(): boolean {
+  if (webgl !== null) return webgl;
   try {
     const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    const gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext | null;
+    webgl = !!gl;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
-    return false;
+    webgl = false;
   }
+  return webgl;
 }

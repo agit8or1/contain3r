@@ -133,14 +133,17 @@ Keep this current at each milestone. Read it first in a new session.
    loader `apps/web/src/wizardLoader.tsx`, editor `openNewDesign`; number of containers automatic or chosen,
    `wizardContainerCounts`, 2026-12-22; design types (tiny, two homes, guest house, office, workshop) in
    `wizard-buildings.ts`, layouts line, L, T, Z, U, H, E, square and pinwheel in `wizard-shapes.ts`, roof terrace, kinds of
-   bedroom and bathroom in `wizard-rooms.ts`, 2026-12-22; 816 combinations checked in
+   bedroom and bathroom in `wizard-rooms.ts`, 2026-12-22; all of `wizardCombinations` checked in
    `packages/render3d/test/wizard-part*.test.ts` (`wizard-suite.ts`, split so they run side by side), checks shared with the samples in `packages/render3d/test/design-checks.ts`);
    **more and better designs** (kits `fullBath`, `spaBath`, `livingEnd`, `study`, `laundryRoom`, `sideWall`;
    sample `great-room-spa`); **3D Floors menu** (`#levels3d` values `all`, `upToActive:<level>`,
    `activeOnly:<level>`; the top floor shown gets its roof lifted: render3d `setOpenLevel`); 3D drops land on
    the floor under the pointer (`interaction3d.floorPoint`); compact scrolling File menu; WebGL context-loss
-   message. Open: owner's "area goes white when objects collide" not reproduced here (2D, 3D Design,
-   Realistic, light theme all fine under SwiftShader); asked which view and mode. Not yet: the older samples'
+   message. Owner's "area goes white when objects collide" (reported twice):
+   **cause found 2026-12-22**: `webglAvailable()` ran on every render of `View3D` and made a WebGL context each time; past
+   about 16 the browser drops the oldest, the visible one. Now asked once (`tests/e2e/white-screen.spec.ts` counts contexts).
+   Also: error guards (`apps/web/src/ui/Guard.tsx`), full plan painting during drags, *Low* quality after a lost context, and
+   `apps/web/src/problems.ts` (About → Known limitations: problems seen in this browser). Large open rooms: `BIG_ROOMS`, `living`, `theater`, `openRoom`. Not yet: the older samples'
    small bathrooms (their nav and tour tests pin positions), 10′ containers, cantilevers and stacked duplexes in the wizard.
 
 0c. **Construction estimating directive** (owner, 2026-12-18,

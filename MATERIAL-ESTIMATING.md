@@ -1253,3 +1253,16 @@ dashboard's. Rules:
   order yet*.
 - An item without a price says *No price*. The unpriced version has no money column and no cost section.
 - A quote request never holds the owner's prices; preliminary work is asked for as a budget figure only.
+
+## 28. Construction layers and inspector
+
+`constructionLayers(doc, takeoff, elevations)` (`packages/engine/src/layers.ts`) turns the takeoff's records
+into parts with a place in the model. Every part names the takeoff records it comes from, so the
+inspector never has quantities of its own.
+
+- A part's cost (`partCost`) is its share, by quantity, of each item's installed cost in the estimate. An
+  item without a price gives "no price yet", never a guess.
+- Quantities shown for a part are before waste; waste belongs to the purchase of the whole item.
+- Beams, posts and opening frames that nobody has entered in the structure panel are drawn as
+  **preliminary** at the place they are needed, with the engineer's review as an open point. Their drawn size
+  is a symbol, not a member size.

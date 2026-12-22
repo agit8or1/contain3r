@@ -2461,7 +2461,14 @@
           "id": "con-21",
           "text": "Construction layers and inspector in 2D and 3D; BOM item highlights its component",
           "source": "Construction estimating directive 2026-12-18 §16",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/layers.test.ts",
+            "packages/render3d/test/construction-layers.test.ts",
+            "tests/e2e/construction-inspector.spec.ts",
+            "MATERIAL-ESTIMATING.md"
+          ],
+          "note": "Layers with presets, transparency and an exploded view over the plan and 3D; a chosen part shows its materials, details, open points and cost share. Parts without an entered member are marked preliminary."
         },
         {
           "id": "con-22",

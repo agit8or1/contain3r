@@ -31,6 +31,7 @@ type Gesture =
   | { t: 'press'; id: number; sx: number; sy: number; hit: string | null; level: string | null; shift: boolean; handle: GizmoHandle | null }
   | { t: 'move'; id: number; ids: string[]; carried: string[]; rects: Rect[]; elevationMm: number; start: Pt; applied: Pt; axis: 'x' | 'z' | null }
   | { t: 'look'; id: number; x: number; y: number; sx: number; sy: number }
+  | { t: 'part'; id: number; sx: number; sy: number; part: string }
   | { t: 'orbit'; id: number };
 
 export class Interaction3D {
@@ -113,6 +114,12 @@ export class Interaction3D {
       return;
     }
     const rc = this.vp.ray(p.x, p.y);
+    // the construction inspector: a click on a coloured part chooses it, a drag still orbits
+    const part = ed.ui.overlay ? this.vp.pickLayer(rc) : null;
+    if (part) {
+      this.gesture = { t: 'part', id: e.pointerId, sx: p.x, sy: p.y, part };
+      return;
+    }
     const handle = this.vp.pickGizmo(rc);
     const hit = handle ? null : this.vp.pickAt(rc);
     // exploded levels: a click selects, a drag orbits (items are not where they are drawn)
@@ -219,6 +226,12 @@ export class Interaction3D {
           this.editor.toast(`${cargo ? 'Cargo doors' : 'Door'} ${this.vp.design.isDoorOpen(id) ? 'opened' : 'closed'}`);
         }
       }
+      return;
+    }
+    if (g.t === 'part') {
+      const p = this.local(e);
+      const o = this.editor.ui.overlay;
+      if (o && Math.hypot(p.x - g.sx, p.y - g.sy) < DRAG_THRESHOLD_PX) this.editor.setUi({ overlay: { ...o, selected: [g.part] } });
       return;
     }
     if (g.t === 'press') {

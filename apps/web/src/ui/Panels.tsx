@@ -212,6 +212,7 @@ export function QuantitiesPanel() {
     <div id="qty-pane">
       <ConstructionPanel name="CostDashboardSection" />
       <ConstructionPanel name="AlternativesSection" />
+      <ConstructionPanel name="InspectorSection" />
       <div className="section">
         <h2>Quantities (from the design)</h2>
         <table className="qty" id="qty-table">

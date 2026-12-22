@@ -12,7 +12,7 @@ import * as hooks from './ui/hooks';
 import * as matching from './matchingStore';
 import { scriptUrl } from './version';
 
-export type ConstructionPanelName = 'InsulationSection' | 'StructureSection' | 'WeatherproofingSection' | 'RoofingSection' | 'FoundationSection' | 'ContractorsSection' | 'RatesSection' | 'CostDashboardSection' | 'AlternativesSection' | 'ChecklistSection' | 'CostBar';
+export type ConstructionPanelName = 'InsulationSection' | 'StructureSection' | 'WeatherproofingSection' | 'RoofingSection' | 'FoundationSection' | 'ContractorsSection' | 'RatesSection' | 'CostDashboardSection' | 'AlternativesSection' | 'ChecklistSection' | 'InspectorSection' | 'CostBar';
 type Panels = Record<ConstructionPanelName, ComponentType>;
 type Global = { __contain3rConstructionPanels?: Panels; __contain3rShared?: Record<string, unknown> };
 

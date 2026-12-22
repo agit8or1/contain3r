@@ -8,6 +8,8 @@
  *               → Autosaver (committed changes; debounced)
  *               → UI snapshot + canvas redraw
  */
+import { noteProblem } from './problems';
+import type { ConstructionOverlay } from '@contain3r/render3d';
 import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, newId, parseDesignFile, validateDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
 import { loadSample } from './samples';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
@@ -97,6 +99,10 @@ export interface UiState {
   updateDismissed: boolean;
   /** a walk start picked in the plan, for the 3D view to start walking there */
   walkStart: { x: number; y: number; levelId: string } | null;
+  /** construction layers drawn over the plan and the 3D view (ui/ConstructionInspector.tsx) */
+  overlay: ConstructionOverlay | null;
+  /** an item of the materials list to show in the model, for the inspector */
+  inspectItem: string | null;
 }
 
 export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates';
@@ -164,6 +170,8 @@ export class Editor {
       updating: false,
       updateDismissed: false,
       walkStart: null,
+      overlay: null,
+      inspectItem: null,
     };
     this.store.autoTrial = this.ui.settings.tryEdits;
     this.store.onChange((e) => this.onChange(e));
@@ -207,7 +215,15 @@ export class Editor {
   private onChange(e: ChangeEvent) {
     if (e.source === 'load' || e.structural && e.dirty.size === 0 && e.patches.some((p) => p.path.length === 0)) this.index.rebuild(e.doc);
     else this.index.update(e.doc, e.dirty);
-    if (e.source !== 'preview') this.derived = this.compute(e.doc, this.derived.revision + 1);
+    if (e.source === 'preview') return;
+    try {
+      this.derived = this.compute(e.doc, this.derived.revision + 1);
+    } catch (err) {
+      // the change itself stands and is saved; only the quantities and checks are from before it
+      console.error(err);
+      noteProblem(`Quantities failed: ${(err as Error).stack ?? String(err)}`);
+      this.toast('Quantities and checks could not be updated for this change; undo it to go back');
+    }
   }
 
   private compute(doc: Design, revision: number): Derived {

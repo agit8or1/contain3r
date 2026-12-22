@@ -115,6 +115,7 @@ function RecordDetail({ r }: { r: QuantityRecord }) {
 }
 
 function ItemRow({ it, records, changed }: { it: ItemTotal; records: QuantityRecord[]; changed: boolean }) {
+  const ed = useEditor();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -133,6 +134,9 @@ function ItemRow({ it, records, changed }: { it: ItemTotal; records: QuantityRec
       {open && (
         <tr className="to-detail">
           <td colSpan={3}>
+            <button className="linklike" data-role="show-item" onClick={() => ed.setUi({ inspectItem: it.itemKey })}>
+              Show in model
+            </button>
             <ul>
               {records.map((r) => (
                 <RecordDetail key={r.id} r={r} />

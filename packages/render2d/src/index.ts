@@ -5,3 +5,4 @@ export * from './renderer.js';
 export * from './hit.js';
 export * from './drawing.js';
 export * from './doorsymbol.js';
+export * from './layers.js';

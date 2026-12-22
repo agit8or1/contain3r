@@ -5,7 +5,9 @@
  * container beside a hall (shaped homes, wizard-shapes.ts).
  */
 import { WINDOW_CLEAR_MM } from './clearances.js';
-import type { At, SampleBuilder } from './samples.js';
+import { FURNITURE_DEFS, type FurnitureType } from './catalog.js';
+import { furnitureFront, type At, type SampleBuilder } from './samples.js';
+import type { Rotation } from './types.js';
 
 export const BEDROOM_TYPES = {
   king: { label: 'King bed', name: 'king' },
@@ -24,7 +26,15 @@ export const BATHROOM_TYPES = {
 } as const;
 export type BathroomType = keyof typeof BATHROOM_TYPES;
 
-export type RoomType = BedroomType | BathroomType | 'study' | 'laundry';
+/** Large open rooms (owner request 2026-12-22: "large open area spaces … large living room/home theater room"). */
+export const BIG_ROOMS = {
+  theater: { label: 'Home theater', about: 'a screen, seats facing it and no windows' },
+  studio: { label: 'Open room, left empty', about: 'for a gym, games, music or a workshop' },
+} as const;
+export type BigRoom = keyof typeof BIG_ROOMS;
+
+/** 'family': an open sitting room beside a hall, without a wall towards it */
+export type RoomType = BedroomType | BathroomType | BigRoom | 'family' | 'study' | 'laundry';
 export interface RoomSpec {
   type: RoomType;
   /** the first bedroom */
@@ -37,11 +47,58 @@ export const isBathroom = (t: RoomType): t is BathroomType => Object.hasOwn(BATH
 export function roomName(r: RoomSpec): string {
   if (isBedroom(r.type)) return `${r.main ? 'Main bedroom' : 'Bedroom'} (${BEDROOM_TYPES[r.type].name})`;
   if (isBathroom(r.type)) return BATHROOM_TYPES[r.type].name;
+  if (r.type === 'theater') return 'Home theater';
+  if (r.type === 'studio') return 'Open room';
+  if (r.type === 'family') return 'Large family room';
   return r.type === 'study' ? 'Study' : 'Laundry';
 }
 
 /** Gap kept between furniture and walls or other furniture (samples.ts). */
 const GAP = 10;
+
+/** the rotation that turns an item's front to a side of the plan */
+export function facing(type: FurnitureType, side: 'N' | 'E' | 'S' | 'W'): Rotation {
+  const want = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[side];
+  return ([0, 90, 180, 270] as const).find((r) => {
+    const f = furnitureFront(type, r);
+    return f.x === want[0] && f.y === want[1];
+  })!;
+}
+
+/** Furnish the screen row of a theater, or one of its rows of seats, at the `end` of a container. */
+export function theaterRow(b: SampleBuilder, box: string, end: 'W' | 'E', row: number, rows: number) {
+  // against the outside wall; the way past the seats is along the cross wall with the door
+  const far = (n: number): At => (end === 'E' ? [n] : n);
+  if (row === 0) {
+    b.furn(box, 'tvStand', facing('tvStand', 'S'), far(GAP + 305), GAP, true);
+    return;
+  }
+  // one row of seats in each container, clear of the frame between them; the last row needs no way past it
+  b.furn(box, 'sofa', facing('sofa', 'N'), far(GAP), [GAP], true);
+  if (row === rows - 1) b.furn(box, 'armchair', facing('armchair', 'N'), far(2 * GAP + FURNITURE_DEFS.sofa.widthMm), [GAP], true);
+}
+
+/** The second container of a large living room: a sofa and a television across from it, chairs beside; books and a seat at the other end. */
+export function livingRow(b: SampleBuilder, east: string, west: string, row: number) {
+  if (row === 1) {
+    b.furn(east, 'tvStand', 90, [GAP], 350);
+    b.furn(east, 'coffeeTable', 90, [1350], 500);
+    b.furn(east, 'sofa', facing('sofa', 'E'), [2450], GAP, true);
+    b.furn(west, 'bookshelf', 90, GAP, 100);
+    b.furn(west, 'bookshelf', 90, GAP, 1050);
+    b.furn(west, 'armchair', facing('armchair', 'W'), 1500, 500, true);
+    return;
+  }
+  // further rows: a second sitting group, then a long table; the rest stays open floor
+  if (row === 2) {
+    b.furn(east, 'loveseat', facing('loveseat', 'W'), [GAP], 350, true);
+    b.furn(east, 'coffeeTable', 90, [1350], 500);
+    b.furn(east, 'loveseat', facing('loveseat', 'E'), [2450], 350, true);
+    return;
+  }
+  b.furn(west, 'diningTable6', 90, 700, 579);
+  for (const x of [850, 1500, 2150]) for (const y of [579 - 457 - GAP, 579 + 1067 + GAP]) b.furn(west, 'diningChair', 0, x, y);
+}
 
 /* ------------------------------------------------------------------ at the end of a container */
 
@@ -114,6 +171,10 @@ export const CELL_MIN: Readonly<Record<RoomType, number>> = {
   half: 1950,
   study: 2700,
   laundry: 1950,
+  // most of a 20′ container
+  theater: 5600,
+  studio: 5600,
+  family: 5600,
 };
 /** the door's centre, measured from the room's far (east) end, and its width; a pocket door in a bedroom, where a leaf would meet the closet beyond the bed */
 const doorOf = (t: RoomType): { at: number; width: number; pocket: boolean } =>
@@ -125,9 +186,11 @@ const doorOf = (t: RoomType): { at: number; width: number; pocket: boolean } =>
  * `x1`, `x2`: the ends of that wall.
  */
 export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1: number, x2: number, r: RoomSpec) {
-  const w = b.sideWall(box, 'S', x1, x2);
-  const d = doorOf(r.type);
-  b.wallDoor(w, z - d.at - x1, 'N', d.width, d.pocket ? 'pocketDoor' : 'door');
+  if (r.type !== 'family') {
+    const w = b.sideWall(box, 'S', x1, x2);
+    const d = doorOf(r.type);
+    b.wallDoor(w, z - d.at - x1, 'N', d.width, d.pocket ? 'pocketDoor' : 'door');
+  }
   const at = (n: number) => a - b.room(box).minX + n;
   const bed = (t: 'bedKing' | 'bedQueen' | 'bedTwin') => {
     b.furn(box, t, 90, at(GAP), GAP);
@@ -188,6 +251,17 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
       b.furn(box, 'dryer', 90, at(GAP), GAP + 701 + GAP);
       b.furn(box, 'waterHeater', 0, at(GAP), [GAP]);
       break;
+    case 'theater':
+      // the screen on the end wall, two rows facing it, the way in along the hall side
+      b.furn(box, 'tvStand', 90, at(GAP), GAP);
+      for (const x of [2300, 3500]) b.furn(box, 'loveseat', facing('loveseat', 'W'), at(x), GAP, true);
+      break;
+    case 'family':
+      b.furn(box, 'tvStand', 90, at(GAP), GAP);
+      b.furn(box, 'coffeeTable', 90, at(1500), GAP + 700);
+      b.furn(box, 'sofa', facing('sofa', 'W'), at(2600), GAP, true);
+      break;
   }
   if (isBedroom(r.type) || r.type === 'study') b.opening(box, 'N', a + 1150, 'window');
+  if (r.type === 'studio' || r.type === 'family') for (const k of [0.3, 0.7]) b.opening(box, 'N', a + (z - a) * k, 'window');
 }

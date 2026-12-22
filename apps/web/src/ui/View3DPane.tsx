@@ -1,3 +1,4 @@
+import { noteProblem } from '../problems';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { WALKTHROUGH_LIMITS, formatLength, newId, type Viewpoint } from '@contain3r/model/v4';
 import { deleteTour, deleteViewpoint, renameViewpoint, saveTour, saveViewpoint } from '@contain3r/editor-core';
@@ -470,7 +471,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   const s = useStore();
   const v3 = useView3D();
   const wrap = useRef<HTMLDivElement>(null);
-  const [error, setError] = useState<string | null>(webglAvailable() ? null : NO_WEBGL);
+  const [error, setError] = useState<string | null>(() => (webglAvailable() ? null : NO_WEBGL));
   const [nav, setNav] = useState<NavMode>('orbit');
   const [section, setSection] = useState<SectionState>({ enabled: false, topM: 100, maxXM: null, maxZM: null });
   const [summary, setSummary] = useState<StructureSummary | null>(null);
@@ -500,6 +501,19 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
       return;
     }
     vp.onPointerLockChange = setLocked;
+    vp.onContextLost = () => {
+      noteProblem('3D view: graphics context lost');
+      const r = ed.ui.settings.render;
+      // the same load would lose it again: draw simpler from now on
+      if (r.quality !== 'low') ed.setSettings({ render: { ...r, quality: 'low' } });
+      ed.setUi({
+        notice: {
+          title: 'The 3D view was reset',
+          body: 'The graphics card ran out of memory or restarted, which leaves the 3D view white for a moment. Your design is safe. Quality is now Low; you can raise it again in the 3D view settings.',
+          tone: 'warn',
+        },
+      });
+    };
     vp.onAutoWalk = (i) => setAuto(i.active ? { ...i } : null);
     vp.onWalkMessage = (m) => m && ed.toast(m);
     // the active level follows the walker up and down the stairs
@@ -552,6 +566,12 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
         structure();
         drainage();
         setHeightM(total());
+        // a white frame after an edit: say so in the problem list and draw it afresh
+        window.setTimeout(() => {
+          if (v3.current?.vp !== vp || !vp.frameIsWhite()) return;
+          noteProblem('3D view: a white frame after an edit');
+          vp.sync(ed.store.doc, undefined, flags());
+        }, 400);
       }
       if (e.source === 'load') vp.fit();
     });
@@ -594,6 +614,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
     ro.observe(tb);
     return () => ro.disconnect();
   }, [error]);
+  useEffect(() => v3.current?.vp.setLayers(ui.overlay), [ui.overlay, v3, error]);
   useEffect(() => v3.current?.vp.setRenderSettings(ui.settings.render), [ui.settings.render, v3, error]);
   // a walk start picked in the plan (walk-start tool)
   useEffect(() => {

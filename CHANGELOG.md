@@ -4,6 +4,37 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Fixed (2026-12-22, owner report: the screen area goes white when moved items collide)
+- **Cause:** every time the 3D panel refreshed, the app made one more graphics context only to check that 3D
+  works. Browsers allow about 16 and then drop the oldest: the 3D view on screen, which went white. Moving
+  items refreshes the panel, more so when a collision warning changes. The check now runs once and gives its
+  context back, and a closed 3D view gives back its own.
+- Other ways to a blank page are closed too:
+  - An error in one panel, dialog or view no longer blanks the whole page. That part says what failed and
+    offers *Try again*; the design and the rest of the page stay.
+  - A failed quantity or check calculation no longer stops the edit that triggered it.
+  - The plan is drawn in full on every frame of a drag, instead of from a stored picture (levels with more
+    than 600 items still use one).
+  - When the graphics card resets, the 3D view says so and continues at *Low* quality. A white 3D frame
+    after an edit is drawn again.
+- **About → Known limitations** lists problems seen in this browser, to copy into a report. The list stays in
+  the browser and is not sent anywhere.
+
+### Added (2026-12-22, owner request: large open spaces in the design wizard)
+- **Large living room**: 2, 3 or 4 containers wide, one open space with the kitchen and dining (up to
+  32′ × 45′), furnished in groups with open floor between them.
+- **Home theater**, 2 or 3 containers wide: a screen, one or two rows of seats facing it, one door, no windows.
+- **Open room**, 2 to 4 containers wide, left empty for a gym, games, music or a workshop.
+- Shaped layouts have one size of each, in its own part of a container beside the hall.
+
+### Added (2026-12-22, construction estimating milestone 10, second part: construction inspector)
+- **Construction inspector** in *Quantities*: the parts of the construction drawn over the plan and the 3D
+  view, in layers with five presets (structure, weather envelope, insulation, interior, original and
+  removed), each layer on or off, transparency, and an exploded view.
+- Choosing a part on the plan, in 3D or in the list shows its materials, details, open points and its share
+  of the estimated installed cost; without prices it says so.
+- ***Show in model*** on a materials item highlights its parts.
+
 ### Fixed (2026-12-22, owner request: nothing placed in front of windows and doors)
 - **The design wizard and the samples keep windows and doorways clear.** Windows go where no bed, closet,
   sofa, stove or bathtub stands in front of them; only a worktop, sink, dishwasher, desk with its chair or

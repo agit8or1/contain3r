@@ -53,6 +53,12 @@ export function WizardContent() {
     set({ [k]: next } as Partial<WizardOptions>);
   };
   const tiny = o.type === 'tiny';
+  const side = o.layout === 'side';
+  /** containers side by side, by their whole length or up to the hall */
+  const bigSize = (n: number, whole: boolean) => {
+    const [w, l] = [8 * n, whole ? o.length : Math.round(o.length === 20 ? 14 : (o.length - 12) / 2)];
+    return metric ? `${n} containers wide, ${(w * 0.3048).toFixed(1)} × ${(l * 0.3048).toFixed(1)} m` : `${n} containers wide, ${w}′ × ${l}′`;
+  };
   const check = (k: 'study' | 'laundry' | 'roofTerrace' | 'porch' | 'rearDeck' | 'landscaping' | 'highCube', text: string) => (
     <label>
       <input type="checkbox" id={`wizard-${k}`} checked={o[k]} onChange={(e) => set({ [k]: e.target.checked })} /> {text}
@@ -180,6 +186,44 @@ export function WizardContent() {
         <p className="fine" id="wizard-no-shower">
           No bathtub or shower: every bathroom is a half bath.
         </p>
+      )}
+      {!tiny && (
+        <fieldset id="wizard-open-spaces">
+          <legend>Large open spaces</legend>
+          <label className="line">
+            Living room{' '}
+            <select id="wizard-living" value={o.living} onChange={(e) => set({ living: Number(e.target.value) })}>
+              <option value={1}>Standard</option>
+              {side ? (
+                range([2, WIZARD_LIMITS.living[1]]).map((n) => (
+                  <option key={n} value={n}>
+                    Large, open to the kitchen: {bigSize(n, true)}
+                  </option>
+                ))
+              ) : (
+                <option value={2}>Standard, and a large open family room</option>
+              )}
+            </select>
+          </label>
+          {(['theater', 'openRoom'] as const).map((k) => (
+            <label key={k} className="line">
+              {k === 'theater' ? 'Home theater' : 'Empty open room (gym, games, studio)'}{' '}
+              <select id={`wizard-${k}`} value={o[k]} onChange={(e) => set({ [k]: Number(e.target.value) })}>
+                <option value={0}>None</option>
+                {side ? (
+                  range(WIZARD_LIMITS[k]).map((n) => (
+                    <option key={n} value={n}>
+                      {bigSize(n, false)}
+                    </option>
+                  ))
+                ) : (
+                  <option value={2}>One, in its own part of a container</option>
+                )}
+              </select>
+            </label>
+          ))}
+          {side && <p className="fine">Sizes are the outside of the containers. Removing the walls between them needs beams designed by an engineer; the estimate lists them.</p>}
+        </fieldset>
       )}
       <div className="row wrap">
         {!tiny && check('study', 'Study')} {!tiny && check('laundry', 'Laundry room')} {check('porch', 'Front porch deck')} {check('rearDeck', o.layout === 'side' || o.layout === 'line' ? 'Rear deck' : 'Courtyard deck')} {!tiny && o.layout === 'side' && o.storeys > 1 && check('roofTerrace', 'Roof terrace')} {check('landscaping', 'Landscaping')}

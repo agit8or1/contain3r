@@ -13,7 +13,7 @@
 import { OPENING_DEFS, newId, type Design, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { entityRect, nearestWall, ortho, polar, snapMove, snapTargets, snapWallPoint, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
 import { addEntities, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings, withContents } from '@contain3r/editor-core';
-import { DARK, LIGHT, PlanRenderer, fitRect, hitTest, itemsInRect, toScreen, toWorld, wallEndAt, zoomAt, type View } from '@contain3r/render2d';
+import { DARK, LIGHT, PlanRenderer, fitRect, hitTest, itemsInRect, toScreen, toWorld, wallEndAt, zoomAt, overlayAt, type View } from '@contain3r/render2d';
 import { drainageArrows } from '@contain3r/engine';
 import type { Draft } from 'immer';
 import type { Editor } from '../editor';
@@ -180,6 +180,7 @@ export class PlanInteraction {
       showDimensions: s.showDimensions,
       units: st.doc.units,
       wallPreview: this.wallPreview,
+      overlay: ed.ui.overlay,
       drainage: st.doc.roofing ? this.drainageOf(st.doc) : null,
     });
     this.live.frameMs = stats.ms;
@@ -237,6 +238,10 @@ export class PlanInteraction {
     if (tool.kind === 'wall') return this.wallClick(w, this.wallMode(e));
     if (tool.kind === 'walk-start') return ed.pickWalkStart(w.x, w.y);
     const st = ed.store;
+    // the construction inspector: a click on a coloured part chooses it
+    const o = ed.ui.overlay;
+    const part = o && overlayAt(o, st.activeLevelId, w.x, w.y, 4 / this.view.scale);
+    if (o && part) return ed.setUi({ overlay: { ...o, selected: [part] } });
     // wall end handles of a selected wall come first
     if (st.selection.size === 1) {
       const sel = st.doc.entities[[...st.selection][0]!];

@@ -300,4 +300,9 @@ or a document that proves it.
 - [x] Contractor schedules, priced and unpriced, PDF, DOCX, XLSX and CSV; unresolved structural items kept
   out of the fabrication schedule (`packages/reports/src/construction.ts`, `packages/reports/test/construction.test.ts`).
 - [x] Quote request per trade; engineering-dependent items apart in shopping lists.
-- [ ] Construction layers and inspector in 2D and 3D (directive §16), with the items deferred above.
+- [x] Construction layers and inspector in 2D and 3D (directive §16): `packages/engine/src/layers.ts`,
+  `packages/render2d/src/layers.ts`, `packages/render3d/src/constructionLayers.ts`,
+  `apps/web/src/ui/ConstructionInspector.tsx`; tests `packages/engine/test/layers.test.ts`,
+  `packages/render3d/test/construction-layers.test.ts`, `tests/e2e/construction-inspector.spec.ts`.
+- [ ] Deferred items still open: clearances and finished floor elevations against the finished faces;
+  selecting a container wall in 3D.

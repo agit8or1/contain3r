@@ -20,3 +20,4 @@ export * from './furnishings.js';
 export * from './fixtures.js';
 export * from './landscape.js';
 export * from './site.js';
+export * from './constructionLayers.js';
