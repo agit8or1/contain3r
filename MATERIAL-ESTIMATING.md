@@ -1159,3 +1159,66 @@ concentrated loads; stacked containers (loads at the castings, information); a k
 (check the insecticide treatment on the data plate, information); no ground vapour cover under
 piers, piles or grade beams (information); no pest protection (information); a covered,
 conditioned courtyard with no floor in the foundation.
+
+## 26. Project estimate, change preview and alternatives (2026-12-22)
+
+Construction estimating directive §14, §15 and the live change preview (milestone 9).
+`projectEstimate()` (`packages/engine/src/estimate.ts`) is a pure function of a design, its takeoff
+and the last products check. *Quantities → Construction estimate* shows it.
+
+**One place for money.** The rate library's `rateSummary` (§20) works out every amount; the estimate
+only sorts it. Each cent is in one line, one of 21 categories and one column (materials, labour,
+equipment, contractors, fees and other). Tests check that every breakdown adds up to the total.
+
+**Categories.** A takeoff item goes by its trade (steel to structural reinforcement, fabrication and
+removed panels to cutting, coatings to corrosion protection, …). Rates for site preparation, HVAC,
+mobilization, deliveries, engineering, inspections and permits keep their own category even when
+priced on takeoff items. Contractors go by their trade.
+
+**Unit prices for materials.** Rate kinds *Container purchase* and *Material (your unit price)* price
+items without a live supplier. An item is priced once: by its approved product when that has a price,
+else by the first unit price that names it. The rate-entry template lists the materials to buy, with
+the rates empty.
+
+**Unpriced is never $0.** `itemScope()` (`packages/catalog/src/matching.ts`) says what an item needs:
+a product, a service, a member the engineer sizes, a choice; measurements and work priced by its hours
+need no price of their own. An item counts as priced when it has a product price or unit price, when
+you supply it, or when an included contractor's price covers its trade (for materials: only when that
+price includes materials). The rest is listed with the reason. *Complete* means nothing is listed and
+no counted item lacks part of its quantity.
+
+**Changed quantities.** Product prices belong to the quantity that was checked. When the design
+changes, the packs are counted again: `packs = ⌈quantity ÷ (purchased ÷ packs)⌉ × pack price`. Such
+lines are marked *new quantity* and count as an estimate, because quantity breaks and minimum orders
+are not checked again. Without a pack size (sheet goods bought by layout), or with another product
+approved, the line is unpriced until the products are checked again.
+
+**How sure.** Known = verified supplier prices + written quotes + catalog observations. Everything
+else in the total is an estimate, allowance or historical price. Sources map to the directive's
+classes: supplier API → verified; quotation → quote; price list, manufacturer, pricing provider →
+catalog; earlier verified price → historical; user price → estimate.
+
+**By container, room, opening.** An item's cost is shared among its takeoff records by
+`required × (1 + waste)`. A record belongs to the containers it touches, in equal parts (a wall removal
+or an opening in a shared wall: both). A container's share is split among its rooms by floor area;
+furniture and fixtures go to the room they stand in. Lump sums, fees and tax belong to none and are
+shown as such.
+
+**Per finished living square foot**: total ÷ interior floor of the conditioned containers, at the
+finished faces when there is an insulation design (§21).
+
+**Trying changes.** A trial holds edits apart from the design (`EditorStore.startTrial`). The cost bar
+compares the estimate before and after, also during a drag. *Apply* makes one undo step, *Cancel*
+restores the design exactly, *Save as alternative* keeps the result beside it. Until applied, browser
+storage, *Save to file* and *Save to server* hold the design without the tried changes.
+
+**Alternatives** (`Design.alternatives`, at most 8) are whole designs with their own rates. The table
+compares cost, living area, nominal R, engineering outstanding and price coverage, and marks a
+comparison incomplete unless both sides are fully priced. *Price every alternative with this design's
+rates* removes price differences from the comparison.
+
+**Budget and revisions** (`Design.budget`, `Design.estimateHistory`, at most 100): a revision keeps the
+totals and each approved product's pack price of that day, so later ones show which prices moved.
+
+Tests: `packages/engine/test/estimate.test.ts` (hand-worked passage, $11,262.24),
+`packages/editor-core/test/estimating.test.ts`, `tests/e2e/cost-dashboard.spec.ts`.

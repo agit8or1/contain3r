@@ -7,7 +7,10 @@ import { ALLOWANCE_DISCLAIMER, allowanceSourceText, formatArea, formatFtIn, type
 import type { Room, SpatialIndex } from '@contain3r/geometry';
 import type { Takeoff } from '@contain3r/engine';
 import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, type RenderState, type Sheet } from '@contain3r/render2d';
+import { download, money } from './format';
 import { Viewport3D, webglAvailable } from './view3d/Viewport3D';
+
+export { download, money };
 
 export const ATTRIBUTION = 'Contain3r · originated from the Container Home Layout Tool by Oasis Engineering · © 2025 Oasis Engineering, © 2026 Dewey Straughn (MIT License)';
 export const PLANNING_NOTE = 'Planning information only — not engineering, not a permit approval, not a quote.';
@@ -80,16 +83,6 @@ export function render3DImage(doc: Design, w: number, h: number): string | null 
   } finally {
     p.dispose();
   }
-}
-
-export function download(name: string, blob: Blob) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
 export const safeFileName = (s: string) => s.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'design';
@@ -215,4 +208,3 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
 }
 
 const fmtQ = (q: number, unit: string) => (unit === 'ea' ? String(Math.round(q)) : q.toLocaleString('en-US', { maximumFractionDigits: 1 }));
-export const money = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

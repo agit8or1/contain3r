@@ -7,6 +7,9 @@
  *   cost is proportional to what changed, not to the size of the design.
  * - Every change emits a ChangeEvent carrying the patches and the set of dirty entity ids. That
  *   stream drives rendering, the spatial index, autosave and material recalculation.
+ * - A trial (`startTrial`) holds edits apart from the design until they are applied (one undo step),
+ *   cancelled, or kept as an alternative: `committedDoc` stays the design as it was, and is what is
+ *   saved meanwhile.
  * - Selection and the active level are UI state: not saved in the design, not undoable on their
  *   own, but restored with the undo step that changed the design.
  */
@@ -73,6 +76,8 @@ export interface Snapshot {
   /** increments on every change of any kind */
   version: number;
   inTransaction: boolean;
+  /** the design as it was before the trial in progress; null when there is none */
+  trialBase: Design | null;
 }
 
 export const HISTORY_LIMIT = 500;
@@ -87,7 +92,14 @@ export function dirtyFromPatches(patches: readonly Patch[]): { dirty: Set<string
   return { dirty, structural };
 }
 
+/** Parts of a design whose change alters what is built (pricing and project data are not among them). */
+const BUILT = new Set<string | number>(['entities', 'levels', 'spaces', 'takeoff', 'insulation', 'structure', 'weatherproofing', 'roofing', 'foundation', 'selections']);
+const altersBuild = (patches: readonly Patch[]) => patches.some((p) => p.path.length === 0 || BUILT.has(p.path[0]!));
+
 export class EditorStore {
+  /** start a trial by itself with the first edit that alters what is built (cost preview) */
+  autoTrial = false;
+  private trial: { doc: Design; from: number; redo: HistoryEntry[]; selection: ReadonlySet<string>; level: string } | null = null;
   private _doc: Design;
   private _selection: ReadonlySet<string> = new Set();
   private _level: string;
@@ -108,6 +120,13 @@ export class EditorStore {
 
   get doc(): Design {
     return this._doc;
+  }
+  /** the design without the changes being tried: what is saved */
+  get committedDoc(): Design {
+    return this.trial?.doc ?? this._doc;
+  }
+  get inTrial(): boolean {
+    return !!this.trial;
   }
   get selection(): ReadonlySet<string> {
     return this._selection;
@@ -132,12 +151,13 @@ export class EditorStore {
         doc: this._doc,
         selection: this._selection,
         activeLevelId: this._level,
-        canUndo: this.undoStack.length > 0 && !this.tx,
+        canUndo: this.undoStack.length > (this.trial?.from ?? 0) && !this.tx,
         canRedo: this.redoStack.length > 0 && !this.tx,
-        undoLabel: this.undoStack.at(-1)?.label ?? null,
+        undoLabel: this.undoStack.length > (this.trial?.from ?? 0) ? this.undoStack.at(-1)!.label : null,
         redoLabel: this.redoStack.at(-1)?.label ?? null,
         version: this.version,
         inTransaction: !!this.tx,
+        trialBase: this.trial?.doc ?? null,
       };
     return this.snap;
   };
@@ -184,6 +204,7 @@ export class EditorStore {
       if (m.select) this.setSelection(m.select);
       return { ok: true };
     }
+    if (this.autoTrial && !this.trial && altersBuild(patches)) this.openTrial();
     const prev = this._doc;
     const selBefore = [...this._selection];
     const levelBefore = this._level;
@@ -198,7 +219,8 @@ export class EditorStore {
 
   private pushHistory(h: HistoryEntry) {
     this.undoStack.push(h);
-    if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+    // a trial keeps every step: cancelling needs them all
+    if (this.undoStack.length > HISTORY_LIMIT && !this.trial) this.undoStack.shift();
     this.redoStack = [];
   }
 
@@ -220,6 +242,7 @@ export class EditorStore {
       throw e;
     }
     if (!patches.length) return { ok: true };
+    if (this.autoTrial && !this.trial && altersBuild(patches)) this.openTrial();
     const prev = this._doc;
     this._doc = next;
     this.tx.patches.push(...patches);
@@ -235,6 +258,7 @@ export class EditorStore {
     if (!tx) return;
     this.tx = null;
     if (!tx.patches.length) {
+      this.dropEmptyTrial();
       if (select) this._selection = new Set(select);
       this.notifyUi();
       return;
@@ -267,6 +291,7 @@ export class EditorStore {
       this._doc = applyPatches(this._doc, tx.inverse);
       this.emit(prev, tx.inverse, 'cancel', tx.label);
     }
+    this.dropEmptyTrial();
     this.reconcile();
     this.notifyUi();
   }
@@ -275,8 +300,67 @@ export class EditorStore {
     return !!this.tx;
   }
 
+  /* ------------------------------------------------------------ trial */
+
+  private openTrial() {
+    this.trial = { doc: this._doc, from: this.undoStack.length, redo: this.redoStack, selection: this._selection, level: this._level };
+    this.redoStack = [];
+  }
+  /** a trial begun by a drag that came to nothing */
+  private dropEmptyTrial() {
+    if (this.autoTrial && this.trial && this.undoStack.length === this.trial.from && !this.redoStack.length) {
+      this.redoStack = this.trial.redo;
+      this.trial = null;
+    }
+  }
+
+  /** Hold the edits that follow apart from the design until applyTrial or cancelTrial. */
+  startTrial(): boolean {
+    if (this.tx || this.trial) return false;
+    this.openTrial();
+    this.notifyUi();
+    return true;
+  }
+
+  /** Keep the tried edits, as one undo step. */
+  applyTrial(label = 'Apply tried changes'): boolean {
+    const t = this.trial;
+    if (!t || this.tx) return false;
+    const steps = this.undoStack.slice(t.from);
+    this.trial = null;
+    this.redoStack = [];
+    this.undoStack.length = t.from;
+    if (steps.length) {
+      const patches = steps.flatMap((h) => h.patches);
+      const inverse = steps.toReversed().flatMap((h) => h.inverse);
+      this.pushHistory({ label: steps.length === 1 ? steps[0]!.label : label, patches, inverse, selBefore: steps[0]!.selBefore, selAfter: [...this._selection], levelBefore: steps[0]!.levelBefore, levelAfter: this._level });
+      this.emit(t.doc, patches, 'commit', label);
+    }
+    this.notifyUi();
+    return true;
+  }
+
+  /** Drop the tried edits: the design is as it was when the trial started. */
+  cancelTrial(): boolean {
+    if (this.tx) this.cancel();
+    const t = this.trial;
+    if (!t) return false;
+    const inverse = this.undoStack.slice(t.from).toReversed().flatMap((h) => h.inverse);
+    this.undoStack.length = t.from;
+    this.redoStack = t.redo;
+    this.trial = null;
+    const prev = this._doc;
+    this._doc = t.doc;
+    this._selection = t.selection;
+    this._level = t.level;
+    this.reconcile();
+    if (inverse.length) this.emit(prev, inverse, 'cancel', 'Cancel tried changes');
+    this.notifyUi();
+    return true;
+  }
+
   undo(): boolean {
-    if (this.tx) return false;
+    if (this.tx || this.undoStack.length <= (this.trial?.from ?? 0)) return false;
     const h = this.undoStack.pop();
     if (!h) return false;
     const prev = this._doc;
@@ -308,6 +392,7 @@ export class EditorStore {
   /** Replace the whole design (open/import/new project). Clears history. */
   load(doc: Design): void {
     if (this.tx) this.tx = null;
+    this.trial = null;
     const prev = this._doc;
     this._doc = doc;
     this.undoStack = [];

@@ -102,12 +102,12 @@ let reports = await reportsData();
 // into a separate script loaded with the first one (apps/web/src/serverPanelsLoader.tsx), which
 // keeps the editor under its size budget. React, the editor hooks and the server client are the
 // editor's own (globalThis.__contain3rShared), so both use one React, one context, one session.
-const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api' };
+const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api', [join(WEB, 'src/matchingStore')]: 'matching' };
 const fromEditor = {
   name: 'from-editor',
   setup(b) {
     b.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, (args) => ({ path: SHARED[args.path], namespace: 'c3shared' }));
-    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api)$/ }, (args) => {
+    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api|matchingStore)$/ }, (args) => {
       const key = SHARED[join(args.resolveDir, args.path)];
       return key ? { path: key, namespace: 'c3shared' } : undefined;
     });

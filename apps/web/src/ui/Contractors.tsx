@@ -14,7 +14,7 @@ import {
   type ContractorTrade,
 } from '@contain3r/model/v4';
 import { removeContractorPrice, setContractorPrice } from '@contain3r/editor-core';
-import { money } from '../export';
+import { money } from '../format';
 import { useMatching } from '../matchingStore';
 import { useEditor, useStore, useUi } from './hooks';
 

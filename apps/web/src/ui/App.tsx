@@ -18,6 +18,7 @@ import { EditorContext, PlanContext, View3DContext, useEditor, usePlan, useStore
 import { PropertiesPanel } from './Inspector';
 import { Library } from './Library';
 import { Modals } from './Modals';
+import { ConstructionPanel } from '../constructionPanelsLoader';
 import { ChecksPanel, LevelsPanel, QuantitiesPanel, SpacesPanel } from './Panels';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
@@ -244,6 +245,7 @@ function useShortcuts() {
 function Shell() {
   const ed = useEditor();
   const { ui } = useUi();
+  const trying = useStore().trialBase !== null;
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const canvas3d = useRef<HTMLCanvasElement | null>(null);
@@ -259,9 +261,14 @@ function Shell() {
     const h = () => {
       void ed.saver.flush();
     };
+    const ask = (e: BeforeUnloadEvent) => {
+      if (ed.store.inTrial) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', ask);
     window.addEventListener('pagehide', h);
     document.addEventListener('visibilitychange', h);
     return () => {
+      window.removeEventListener('beforeunload', ask);
       window.removeEventListener('pagehide', h);
       document.removeEventListener('visibilitychange', h);
     };
@@ -302,6 +309,7 @@ function Shell() {
             </button>
           </div>
         )}
+        {(trying || ui.settings.costBar) && <ConstructionPanel name="CostBar" />}
         {ui.toast && (
           <div className="toast" role="status" id="toast">
             {ui.toast}

@@ -38,6 +38,10 @@ export interface Settings {
   view3d: View3DSettings;
   /** 3D rendering: mode (design, realistic, presentation), quality, sun, environment, exposure */
   render: RenderSettings;
+  /** the cost bar stays on screen */
+  costBar: boolean;
+  /** every design change is tried first, with its cost, until it is applied */
+  tryEdits: boolean;
 }
 
 export interface Notice {
@@ -100,7 +104,7 @@ export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates
 const SETTINGS_KEY = 'contain3r.settings';
 
 function loadSettings(): Settings {
-  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null) };
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false };
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
     if (raw) {
@@ -161,6 +165,7 @@ export class Editor {
       updateDismissed: false,
       walkStart: null,
     };
+    this.store.autoTrial = this.ui.settings.tryEdits;
     this.store.onChange((e) => this.onChange(e));
     this.store.subscribe(() => this.emit());
     this.saver.onStatus((s) => this.setUi({ saveStatus: s, saveError: this.saver.lastError }));
@@ -193,6 +198,7 @@ export class Editor {
     } catch {
       /* ignore */
     }
+    this.store.autoTrial = settings.tryEdits;
     this.setUi({ settings });
   }
 
@@ -264,7 +270,7 @@ export class Editor {
    */
   async applyUpdate(): Promise<boolean> {
     const d = this.ui.update;
-    if (!d) return false;
+    if (!d || this.trialOpen()) return false;
     this.setUi({ updating: true });
     try {
       for (let i = 0; i < 50 && this.store.inTransaction; i++) await new Promise((r) => setTimeout(r, 100));
@@ -289,6 +295,13 @@ export class Editor {
 
   /* ------------------------------------------------------------ projects */
 
+  /** Opening another design would lose changes being tried: asks for a decision first. */
+  private trialOpen(): boolean {
+    if (!this.store.inTrial) return false;
+    this.setUi({ modal: null, notice: { title: 'You are trying changes', body: 'Apply, cancel or save them as an alternative first (the bar under the drawing).', tone: 'warn' } });
+    return true;
+  }
+
   async refreshProjects() {
     try {
       this.setUi({ projects: await this.repo.list() });
@@ -298,6 +311,7 @@ export class Editor {
   }
 
   async openProject(id: string) {
+    if (this.trialOpen()) return;
     await this.saver.flush();
     const r = await this.repo.load(id);
     if (!r.ok) {
@@ -311,6 +325,7 @@ export class Editor {
   }
 
   async newProject(name = 'Untitled design') {
+    if (this.trialOpen()) return;
     await this.saver.flush();
     const d = emptyDesign(name);
     this.store.load(d);
@@ -333,6 +348,7 @@ export class Editor {
 
   /** Open a design built in the browser (sample, design wizard) as a new project, after validating it. */
   async openNewDesign(design: Design, message: string) {
+    if (this.trialOpen()) return;
     const v = validateDesign(JSON.parse(JSON.stringify(design)));
     if (!v.ok) {
       this.toast(`The design did not open: ${v.issues.map((i) => i.message).join('; ')}`);
@@ -350,12 +366,14 @@ export class Editor {
   }
 
   async deleteProject(id: string) {
+    if (id === this.store.doc.id && this.trialOpen()) return;
     await this.repo.delete(id);
     if (id === this.store.doc.id) await this.newProject();
     await this.refreshProjects();
   }
 
   async duplicateProject() {
+    if (this.trialOpen()) return;
     await this.saver.flush();
     const d = structuredClone(this.store.doc);
     d.id = newId();
@@ -370,6 +388,7 @@ export class Editor {
 
   /** Open a design file (v4 or legacy). The design becomes a new project. */
   async importFile(text: string, fileName: string) {
+    if (this.trialOpen()) return false;
     const r = parseDesignFile(text, { fileName });
     if (!r.ok) {
       this.setUi({ notice: { title: 'File could not be opened', body: r.issues.map((i) => i.message).join('; '), tone: 'bad' } });

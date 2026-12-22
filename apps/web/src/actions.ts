@@ -104,9 +104,9 @@ export function cycleSelection(ed: Editor, dir: 1 | -1) {
 }
 
 export function saveFile(ed: Editor) {
-  const d = ed.store.doc;
+  const d = ed.store.committedDoc;
   download(`${safeFileName(d.name)}.contain3r.json`, new Blob([serializeDesignV4(d)], { type: 'application/json' }));
-  ed.toast('Design file downloaded');
+  ed.toast(ed.store.inTrial ? 'Design file downloaded, without the changes being tried' : 'Design file downloaded');
 }
 
 export async function openFile(ed: Editor, file: File, plan: PlanInteraction | null) {

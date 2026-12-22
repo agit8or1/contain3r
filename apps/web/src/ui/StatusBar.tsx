@@ -54,8 +54,8 @@ export function StatusBar() {
       <span className="desktop-only">
         {plural(derived.takeoff.totals.containers, 'container')} · {plural(s.doc.levels.length, 'level')}
       </span>
-      <span className={`save ${ui.saveStatus}`} id="save-state" role="status" aria-live="polite">
-        {ui.persistent ? save : 'Not stored in this browser — save to file'}
+      <span className={`save ${s.trialBase ? 'pending' : ui.saveStatus}`} id="save-state" role="status" aria-live="polite">
+        {s.trialBase ? 'Trying changes: not saved until applied' : ui.persistent ? save : 'Not stored in this browser — save to file'}
       </span>
       <button className="version-chip" id="app-version" title="About this version: changes, development status and updates" onClick={() => ed.setUi({ modal: 'about', aboutTab: 'about' })}>
         {versionLabel(ui.deployment)}

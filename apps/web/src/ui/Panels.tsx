@@ -7,8 +7,6 @@ import { money } from '../export';
 import { Icon } from './Icons';
 import { MaterialTakeoffSection } from './Takeoff';
 import { MaterialMatchingSection } from './Matching';
-import { ContractorsSection } from './Contractors';
-import { RatesSection } from './Rates';
 import { ConstructionPanel } from '../constructionPanelsLoader';
 import { AiPriceCheckSection } from './AiPriceCheck';
 import { ReportsSection } from './Reports';
@@ -212,6 +210,8 @@ export function QuantitiesPanel() {
   const fmt = (q: number, unit: string) => (unit === 'ea' ? String(Math.round(q)) : q.toLocaleString('en-US', { maximumFractionDigits: 1 }));
   return (
     <div id="qty-pane">
+      <ConstructionPanel name="CostDashboardSection" />
+      <ConstructionPanel name="AlternativesSection" />
       <div className="section">
         <h2>Quantities (from the design)</h2>
         <table className="qty" id="qty-table">
@@ -246,8 +246,8 @@ export function QuantitiesPanel() {
       <MaterialTakeoffSection />
       <MaterialMatchingSection />
       <AiPriceCheckSection />
-      <ContractorsSection />
-      <RatesSection />
+      <ConstructionPanel name="ContractorsSection" />
+      <ConstructionPanel name="RatesSection" />
       <ReportsSection />
       <ScheduleSection />
       <div className="section">

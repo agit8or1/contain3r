@@ -4,6 +4,35 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-22, owner request: number of containers in the design wizard)
+- **How many containers** in the design wizard: *Automatic* (the fewest it needs with floors of equal
+  size) or a number you choose, up to 24 in all and 12 rows a floor. The design then has exactly that
+  many; on two or three storeys the upper floors may be shorter than the ground floor. Spare space
+  becomes a sitting room on each floor and open space. When the number cannot hold the rooms chosen,
+  the wizard says how many they need instead of changing it. 20′ containers still go in pairs.
+
+### Added (2026-12-22, construction estimating milestone 9: cost dashboard, change preview, alternatives)
+- **Construction estimate** (top of *Quantities*): the total with how much of it is priced, known prices
+  apart from estimates and allowances, cost per finished living square foot, cost by category with every
+  line's materials, labour, equipment and how it was worked out, and cost by container, room, opening,
+  construction phase and trade. A list of what is missing leads to where it is entered.
+- **Try changes**: edit the design with the cost before and after on screen, also while dragging, then
+  *Apply* (one undo step), *Cancel* or *Save as alternative*. Nothing tried is saved until it is applied.
+  *Always preview the cost before a design change is applied* does this for every design change.
+- **Alternatives**: up to eight versions kept beside the design and compared on cost, living area,
+  insulation, engineering and price coverage, without changing it.
+- **Budget** for the project and per category, and **estimate revisions** that keep the totals and
+  product prices of a day.
+- **Your own unit prices** for containers and materials, and lines for site preparation and HVAC, in the
+  rate library. An approved product's price always replaces a unit price for the same item. The rate
+  template now lists the materials to buy.
+
+### Changed (2026-12-22)
+- The rate library's total is called complete only when every item that needs a price has one (before,
+  materials without an approved product were not noticed).
+- A steel contractor's price also covers welding, an exterior contractor's sealing and coatings, and a
+  carpenter's finish carpentry when looking for costs counted twice.
+
 ### Added (2026-12-21, owner requests: design wizard, better bathrooms and living rooms, floors in 3D)
 - **Design wizard** (*Wizard* on the top bar, *File → Design wizard…*, the empty-plan start card,
   or the Samples dialog): choose 1–3 storeys, 20′, 40′ or 45′ containers (20′ ones in pairs end to

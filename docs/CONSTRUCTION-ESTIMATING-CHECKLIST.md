@@ -134,11 +134,10 @@ or a document that proves it.
 - [x] Rate-entry template (CSV, rates empty), export and import with row errors.
 - [x] No invented rates: nothing ships; a line without an amount is *not priced*.
 - [x] Browser test (`tests/e2e/rates.spec.ts`), takeoff integration (`packages/engine/test/rates-takeoff.test.ts`).
-- [ ] Labour, equipment and installed columns on each line of *Products and prices* (the
-  per-record view of directive §12); today the installed totals are per item and trade in the rate
-  section. Goes with the cost dashboard (milestone 9).
-- [ ] Price classes on catalog price observations mapped to the directive's list (they keep
-  reference / listed / quoted / invoiced): milestone 9.
+- [x] Material, labour, equipment and installed cost per takeoff item with its product, price class,
+  date and formula: the lines of the cost dashboard (milestone 9).
+- [x] Price classes on catalog price observations mapped to the directive's list (`priceClassOf`,
+  milestone 9).
 
 ## 5. Insulation design system
 
@@ -166,7 +165,8 @@ or a document that proves it.
   on the takeoff items; no per-layer labour items yet.
 - [ ] Furniture, door and walkway clearance against the finished faces; finished floor elevations;
   the 3D model at the finished faces (directive §9): with the cost dashboard / layers (9, 10).
-- [ ] Preset comparison by material and installed cost: with scenarios (milestone 9).
+- [x] Preset comparison by material and installed cost: keep each preset as an alternative
+  (milestone 9).
 
 ## 6. Structural reinforcement and welding
 
@@ -274,6 +274,25 @@ or a document that proves it.
   labour, foundation supports and piers, undo).
 - [ ] Roof and foundation drawn as a construction layer: milestone 10.
 
-## 9–10
+## 9. Cost dashboard, live change preview, scenarios
 
-Open. Items are added here as each milestone starts, with evidence as they finish.
+- [x] Dashboard in *Quantities*: every category of directive §14, total, cost per finished living
+  square foot, known / estimated / unpriced apart (`packages/engine/src/estimate.ts`,
+  `packages/engine/test/estimate.test.ts`, `tests/e2e/cost-dashboard.spec.ts`; MATERIAL-ESTIMATING.md §26).
+- [x] Charts with their figures, expandable lines, materials against labour, price certainty,
+  completeness, missing information with links.
+- [x] Cost by container, room, opening, construction phase and trade; each adds up to the total.
+- [x] Budget (project and category), saved revisions, product price changes between revisions.
+- [x] Unit prices for containers and materials without a supplier; never counted beside an approved
+  product's price.
+- [x] The last edit's cost change shown at once; optional cost bar on screen.
+- [x] Change preview before committing: before, after, difference, percent, changes by group,
+  engineering, living area, unpriced items; follows a drag; Apply, Cancel, Save as alternative.
+- [x] Alternatives compared side by side without changing the design, incomplete ones marked.
+- [~] "Automatically" before any modification: a setting, off by default, because every edit would
+  then wait for *Apply* before it is saved. The owner may ask for it on by default.
+- [ ] Clearances and finished floor elevations against the finished faces (from milestone 5): 10.
+
+## 10
+
+Open. Items are added here as the milestone starts, with evidence as they finish.

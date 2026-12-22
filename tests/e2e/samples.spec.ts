@@ -179,6 +179,18 @@ test('design wizard: from the start card, three bedrooms and two baths open as a
   // 3 bedrooms + 2 baths + study + laundry: 7 end rooms in 4 boxes, plus the front box
   await expect(page.locator('#wizard-plan')).toContainText('5 containers (one storey)');
   await expect(page.locator('#wizard-plan')).toContainText('1,600 sf');
+  // choose how many containers: a number too small for the rooms is said, not changed silently
+  await page.selectOption('#wizard-containers', '6');
+  await expect(page.locator('#wizard-plan')).toContainText('6 containers (one storey)');
+  await expect(page.locator('#wizard-plan')).toContainText('Family room');
+  await page.selectOption('#wizard-bedrooms', '7');
+  await expect(page.locator('#wizard-containers-misfit')).toContainText('6 containers cannot be used');
+  await expect(page.locator('#btn-wizard-create')).toBeDisabled();
+  await page.click('#btn-wizard-use-count');
+  await expect(page.locator('#wizard-plan')).toContainText('7 containers (one storey)');
+  await page.selectOption('#wizard-bedrooms', '3');
+  await page.selectOption('#wizard-containers', '');
+  await expect(page.locator('#wizard-plan')).toContainText('5 containers (one storey)');
   await page.click('#btn-wizard-create');
   await expect(page.locator('#wizard-modal')).toHaveCount(0);
   const d = await doc(page);

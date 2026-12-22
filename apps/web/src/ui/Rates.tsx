@@ -19,7 +19,6 @@ import {
   RATE_UNITS,
   RATE_UNIT_LABELS,
   hourKind,
-  rateSummary,
   rateTemplateCsv,
   ratesFromCsv,
   ratesToCsv,
@@ -27,8 +26,10 @@ import {
   type RateLine,
 } from '@contain3r/model/v4';
 import { importRateLines, removeRateLine, setRateLine } from '@contain3r/editor-core';
-import { download, money } from '../export';
-import { useMatching } from '../matchingStore';
+import { download, money } from '../format';
+import { itemScope } from '@contain3r/catalog';
+import { useEstimate } from '../estimates';
+import { Completeness } from './CostParts';
 import { parseDollars } from './Contractors';
 import { useEditor, useStore, useUi } from './hooks';
 
@@ -37,6 +38,7 @@ function starter(category: RateCategory): Omit<RateLine, 'id'> {
   const group = RATE_CATEGORIES[category].group;
   const base = { category, priceClass: 'estimate', diy: category === 'owner-labour', include: true } as const;
   if (group === 'adjustment') return { ...base, unit: 'percent', percentOf: category === 'sales-tax' ? 'materials' : 'costs' };
+  if (group === 'materials') return { ...base, unit: category === 'container' ? 'ea' : 'sf' };
   if (group === 'labour') return { ...base, unit: 'hr', hourBasis: 'labour-hour' };
   if (group === 'equipment') return { ...base, unit: category === 'crane' ? 'day' : 'hr' };
   if (group === 'owner-materials') return { ...base, unit: 'ea' };
@@ -49,15 +51,14 @@ export function RatesSection() {
   const ed = useEditor();
   const s = useStore();
   const { derived } = useUi();
-  const match = useMatching();
+  const { est } = useEstimate();
   const [category, setCategory] = useState<RateCategory>('labour');
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const lines = s.doc.rates ?? {};
   const items = derived.takeoff2.items;
-  const approved = match ? (match.results ?? []).filter((r) => r.status === 'approved' && r.approved).map((r) => ({ itemKey: String(r.itemKey), extendedCents: (r.approved.extendedCents as number | null) ?? null })) : null;
-  const sum = rateSummary(lines, items, { approved, contractors: s.doc.contractors });
+  const sum = est.rates;
   const resultOf = new Map(sum.lines.map((l) => [l.id, l]));
   const contractors = Object.values(s.doc.contractors ?? {});
 
@@ -68,7 +69,9 @@ export function RatesSection() {
     setErr(res.ok ? null : `Not changed: ${res.error}`);
   };
   const add = () => {
-    const res = ed.run(setRateLine(starter(category)));
+    // a container price is for the containers of the design
+    const boxes = category === 'container' ? items.filter((i) => i.itemKey.startsWith('container.') && i.trade === 'containers').map((i) => i.itemKey) : [];
+    const res = ed.run(setRateLine({ ...starter(category), ...(boxes.length ? { items: boxes } : {}) }));
     setErr(res.ok ? null : `Not added: ${res.error}`);
   };
   const importFile = async (f: File) => {
@@ -85,7 +88,7 @@ export function RatesSection() {
     <div className="section" id="rates">
       <h2>Labour and equipment rates</h2>
       <p className="fine">
-        Your own rates for labour, equipment, deliveries, fees, tax, overhead, markup and contingency, priced on the takeoff quantities. No
+        Your own rates for materials without an approved product, labour, equipment, deliveries, fees, tax, overhead, markup and contingency, priced on the takeoff quantities. No
         rates are filled in for you: a rate without an amount is <i>not priced</i>, never $0. Crew-hours and labour-hours are kept apart: a
         rate per crew-hour prices crew-hours only.
       </p>
@@ -106,8 +109,8 @@ export function RatesSection() {
         <button
           className="btn small"
           id="btn-rate-template"
-          title="A CSV of the hours in this takeoff and the usual fees, with the rates left empty"
-          onClick={() => download('contain3r-rate-template.csv', new Blob([rateTemplateCsv(items)], { type: 'text/csv' }))}
+          title="A CSV of the materials and hours in this takeoff and the usual fees, with the rates left empty"
+          onClick={() => download('contain3r-rate-template.csv', new Blob([rateTemplateCsv(items, (k) => itemScope(k) !== 'measure' && itemScope(k) !== 'work')], { type: 'text/csv' }))}
         >
           Download rate template
         </button>{' '}
@@ -437,6 +440,7 @@ export function RatesSection() {
         )}
         {ordered.length > 0 && (
           <div id="rates-total">
+            {sum.materialRateCents > 0 && <>{RATE_GROUP_LABELS.materials} {money(sum.materialRateCents)} · </>}
             {RATE_GROUP_LABELS.labour} {money(sum.labourCents)} · {RATE_GROUP_LABELS.equipment} {money(sum.equipmentCents)} · {RATE_GROUP_LABELS.other.toLowerCase()}{' '}
             {money(sum.otherCents)} · {RATE_GROUP_LABELS.adjustment.toLowerCase()} {money(sum.adjustmentCents)}
             {sum.ownerSuppliedCents > 0 && <> · owner-supplied materials −{money(sum.ownerSuppliedCents)}</>}
@@ -478,8 +482,7 @@ export function RatesSection() {
             Materials {sum.materialsCents === null ? '(run Products and prices)' : money(sum.materialsCents)} + contractors {money(sum.contractorCents)} + labour,
             equipment and other costs {money(sum.labourCents + sum.equipmentCents + sum.otherCents)} + percentages {money(sum.adjustmentCents)} ={' '}
             <b data-role="total">{money(sum.totalCents ?? 0)}</b>{' '}
-            {sum.complete ? <span className="chip met">complete</span> : <span className="chip partial">incomplete: not every line is priced</span>}
-            . An estimate unless every line is a quote or a verified price.
+            <Completeness e={est} />. An estimate unless every line is a quote or a verified price.
           </div>
         )}
       </div>

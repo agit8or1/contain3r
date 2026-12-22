@@ -114,7 +114,8 @@ Keep this current at each milestone. Read it first in a new session.
 0d. Owner requests 2026-12-21 (done before milestone 9): **design wizard** covering storeys 1–3, 20′/40′/45′
    standard or high cube, 1–8 bedrooms, 1–5 baths, study, laundry, decks, landscaping, styles
    (`packages/model/src/v4/wizard.ts`; form `apps/web/src/ui/Wizard.tsx` in the on-demand `wizard.<hash>.js`,
-   loader `apps/web/src/wizardLoader.tsx`, editor `openNewDesign`; 228 combinations checked in
+   loader `apps/web/src/wizardLoader.tsx`, editor `openNewDesign`; number of containers automatic or chosen,
+   `wizardContainerCounts`, 2026-12-22; 323 combinations checked in
    `packages/render3d/test/wizard.test.ts`, checks shared with the samples in `packages/render3d/test/design-checks.ts`);
    **more and better designs** (kits `fullBath`, `spaBath`, `livingEnd`, `study`, `laundryRoom`, `sideWall`;
    sample `great-room-spa`); **3D Floors menu** (`#levels3d` values `all`, `upToActive:<level>`,
@@ -163,7 +164,16 @@ Keep this current at each milestone. Read it first in a new session.
    rate; `Design.foundation` (`packages/engine/src/foundation.ts`, subject `foundation`, slots
    `foundation.system`, `container.subfloor`, `join.bridge`). Panels `ui/Roofing.tsx`,
    `ui/Foundation.tsx` in the construction-panels script. Left: drawn as a construction layer (10).
-   Next open milestone: 9 (cost dashboard, live change preview, scenarios).
+   Milestone 9 (cost dashboard, live change preview, alternatives, MATERIAL-ESTIMATING.md §26) done:
+   `packages/engine/src/estimate.ts` (`projectEstimate`, `compareEstimates`), `Design.budget`,
+   `estimateHistory`, `alternatives` (`packages/model/src/v4/estimate.ts`), trials in `EditorStore`
+   (`startTrial`, `applyTrial`, `cancelTrial`, `committedDoc` is what gets saved, `autoTrial`), commands
+   `packages/editor-core/src/estimating.ts`, UI `CostDashboard.tsx`, `Alternatives.tsx`, `CostBar.tsx` with
+   `apps/web/src/estimates.ts` (cached per design object). Rates and Contractors moved to the
+   construction-panels script, which now shares `matchingStore` with the editor. Previewing every edit
+   is a setting, off by default. Left for 10: clearances at the finished faces, exports of the
+   estimate and comparison.
+   Next open milestone: 10 (construction layers and inspector, checklist, exports).
    Bundle: report writers are now a separate on-demand script (`reports.<hash>.js`,
    `apps/web/src/reportsLoader.ts`). The insulation, structure and weatherproofing panels are a
    separate script loaded with the Quantities tab (`construction-panels.<hash>.js`,

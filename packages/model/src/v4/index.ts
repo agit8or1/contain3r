@@ -15,6 +15,7 @@ export * from './finishes.js';
 export * from './doors.js';
 export * from './contractors.js';
 export * from './rates.js';
+export * from './estimate.js';
 export * from './insulation.js';
 export * from './structure.js';
 export * from './weatherproofing.js';

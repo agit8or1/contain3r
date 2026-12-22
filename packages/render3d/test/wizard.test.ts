@@ -8,6 +8,7 @@ import {
   WIZARD_STYLES,
   validateDesign,
   wizardCombinations,
+  wizardContainerCounts,
   wizardDesign,
   wizardPlan,
   type WizardStyle,
@@ -16,7 +17,7 @@ import { facingWalls, furnitureClashes, modelSizes, unreachable } from './design
 
 const NOW = new Date('2026-12-21T00:00:00Z');
 const label = (o: ReturnType<typeof wizardCombinations>[number]) =>
-  `${o.storeys} storey ${o.length}${o.highCube ? 'hc' : 'std'}: ${o.bedrooms} bed, ${o.bathrooms} bath${o.study ? ', study' : ''}${o.laundry ? ', laundry' : ''}`;
+  `${o.storeys} storey ${o.length}${o.highCube ? 'hc' : 'std'}: ${o.bedrooms} bed, ${o.bathrooms} bath${o.study ? ', study' : ''}${o.laundry ? ', laundry' : ''}${o.containers === null ? '' : `, ${o.containers} containers`}`;
 
 describe('design wizard', () => {
   const sizes = modelSizes();
@@ -37,7 +38,7 @@ describe('design wizard', () => {
       expect(furn.includes('desk')).toBe(o.study);
       expect(furn.includes('washer')).toBe(o.laundry);
       for (const t of ['fridge', 'stove', 'sink', 'diningTable4', 'loveseat', 'tvStand'] as const) expect(furn).toContain(t);
-      expect(es.filter((e) => e.kind === 'container').length).toBe(wizardPlan(o).containers);
+      expect(es.filter((e) => e.kind === 'container').length).toBe(o.containers ?? wizardPlan(o).containers);
       expect(es.filter((e) => e.kind === 'outdoor' && e.type === 'deck').length).toBe(2);
       expect(d.levels.length).toBe(o.storeys);
       expect(es.filter((e) => e.kind === 'outdoor' && e.type === 'stairsInterior').length).toBe(o.storeys - 1);
@@ -69,6 +70,24 @@ describe('design wizard', () => {
     // 20′ rows are pairs: 2 rows × 2 boxes; two storeys need 3 rows for the stair
     expect(wizardPlan({ bedrooms: 1, bathrooms: 1, study: false, laundry: false, length: 20 }).containers).toBe(4);
     expect(wizardPlan({ bedrooms: 1, bathrooms: 1, study: false, laundry: false, storeys: 2 })).toMatchObject({ rows: 3, containers: 6 });
+  });
+
+  it('uses the number of containers chosen', () => {
+    const small = { bedrooms: 1, bathrooms: 1, study: false, laundry: false };
+    expect(wizardContainerCounts(small)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    // 3 bedrooms + 2 baths + study + laundry = 7 end rooms: 4 rooms' rows and the front row at least
+    expect(wizardContainerCounts({ bedrooms: 3, bathrooms: 2, study: true, laundry: true })[0]).toBe(5);
+    expect(wizardContainerCounts({ ...small, length: 20 }).every((n) => n % 2 === 0)).toBe(true);
+    // an odd number on two storeys: the upper floor is one row shorter
+    expect(wizardPlan({ ...small, storeys: 2, containers: 7 })).toMatchObject({ containers: 7, rowsByFloor: [4, 3] });
+    // spare row ends: a sitting room, the rest open
+    expect(wizardPlan({ ...small, containers: 4 }).rooms).toEqual(expect.arrayContaining(['Family room', '3 open row ends']));
+    // too few or an odd number of 20′ containers: the next number that can be built; too many: the most
+    expect(wizardPlan({ bedrooms: 3, bathrooms: 2, study: true, laundry: true, containers: 2 }).containers).toBe(5);
+    expect(wizardPlan({ ...small, length: 20, containers: 5 }).containers).toBe(6);
+    expect(wizardPlan({ ...small, containers: 99 }).containers).toBe(12);
+    // every choice of rooms can be built with some number
+    for (const o of wizardCombinations()) expect(wizardContainerCounts(o).length).toBeGreaterThan(0);
   });
 
   it('clamps counts, names the project, and applies each style', () => {

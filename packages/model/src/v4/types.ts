@@ -297,6 +297,12 @@ export interface Design {
   contractors?: Record<string, import('./contractors.js').ContractorPrice>;
   /** Labour, equipment, fee and percentage rates of the project, keyed by id (rates.ts). */
   rates?: Record<string, import('./rates.js').RateLine>;
+  /** The owner's budget, whole project and per cost category (estimate.ts). */
+  budget?: import('./estimate.js').ProjectBudget;
+  /** Saved estimate revisions, oldest first (estimate.ts). */
+  estimateHistory?: import('./estimate.js').EstimateRevision[];
+  /** Design alternatives kept to compare with this design, keyed by id (estimate.ts). */
+  alternatives?: Record<string, import('./estimate.js').DesignAlternative>;
   /** Insulation design: layered systems per surface class (insulation.ts). */
   insulation?: import('./insulation.js').InsulationDesign;
   /** Structural reinforcement, connections and engineering documents (structure.ts). */

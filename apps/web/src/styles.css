@@ -1670,3 +1670,88 @@ tr.ts-missing td {
   margin: 2px 0;
   padding-left: 16px;
 }
+
+/* cost dashboard, alternatives and the cost bar (milestone 9) */
+.cost-total {
+  font-size: 22px;
+}
+.cost-total .chip {
+  font-size: 11px;
+  vertical-align: middle;
+}
+.cost-facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+  margin: 6px 0 10px;
+  font-size: 12px;
+}
+.cost-facts dt {
+  color: var(--muted);
+}
+.cost-facts dd {
+  margin: 0;
+  text-align: right;
+}
+#cost-dashboard h3,
+#alternatives h3 {
+  margin-top: 14px;
+}
+.cost-table {
+  margin-bottom: 10px;
+}
+.cost-bar {
+  height: 6px;
+  margin-top: 3px;
+}
+.cost-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent-2);
+}
+.cost-scroll {
+  overflow-x: auto;
+}
+.cost-scroll th,
+.cost-scroll td {
+  min-width: 92px;
+  text-align: right;
+}
+.cost-scroll th[scope='row'] {
+  text-align: left;
+}
+.cost-change ul {
+  margin: 2px 0 6px;
+  padding-left: 18px;
+}
+.cost-strip {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  width: max-content;
+  max-width: calc(100% - 130px);
+  padding: 7px 12px;
+  font-size: 13px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: var(--shadow);
+  z-index: 19;
+}
+.cost-strip.trying {
+  border-color: var(--accent);
+}
+.cost-strip .cost-change {
+  flex-basis: 100%;
+  max-height: 34vh;
+  overflow: auto;
+}
+.cost-strip ~ .toast {
+  bottom: 120px;
+}

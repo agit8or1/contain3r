@@ -85,7 +85,7 @@ Status legend: **Available** (built and tested) · **In development** (partly bu
 | Product search and URL import | Search the local catalog and enabled sources at once (live ENERGY STAR data works without an account); import a product page with SSRF protection and review | **Available** |
 | Supplier connectors | SearchAPI (Home Depot listings) built and awaiting the owner's key; Lowe's, Home Depot, Ferguson, Grainger, Amazon Business and others researched: most offer no API to this kind of application or need partner approval | **Needs an external account** |
 | Procurement | Purchase quantities with package rounding and minimums; shopping lists, exports and order tracking | **In development** |
-| Estimating | Cost categories, coverage, scenarios, actuals and variance | **Planned** |
+| Estimating | Construction estimate from your approved products and entered rates: cost by category, container, room, opening, phase and trade; known, estimated and unpriced apart; budget and revisions; cost preview while changing the design; alternatives side by side | **Available** · actuals and variance **planned** |
 | MEP | Electrical, plumbing and HVAC layout and quantities | **Planned** (plumbing fixtures counted today) |
 | Code screening | Florida, Jacksonville and Duval County preliminary screening with sources and editions | **Planned** |
 | Scheduling | Construction phases, dependencies, Gantt chart, lead times | **Planned** |

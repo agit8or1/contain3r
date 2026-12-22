@@ -203,7 +203,7 @@ function Projects({ api, meId }: { api: ServerApi; meId: string }) {
     setBusy(true);
     setConflict(false);
     await ed.saver.flush();
-    const r = await saveToServer(api, ed.repo, ed.store.doc);
+    const r = await saveToServer(api, ed.repo, ed.store.committedDoc);
     setBusy(false);
     if (r.kind === 'conflict') {
       setConflict(true);

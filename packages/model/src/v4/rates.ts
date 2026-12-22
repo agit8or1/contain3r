@@ -52,8 +52,9 @@ export const RATE_TAKEOFF_UNIT: Readonly<Record<RateUnit, string | null>> = {
 };
 
 /** what the cost counts as in the totals */
-export type RateGroup = 'labour' | 'equipment' | 'other' | 'owner-materials' | 'adjustment';
+export type RateGroup = 'materials' | 'labour' | 'equipment' | 'other' | 'owner-materials' | 'adjustment';
 export const RATE_GROUP_LABELS: Readonly<Record<RateGroup, string>> = {
+  materials: 'Materials at your own unit prices',
   labour: 'Labour',
   equipment: 'Equipment',
   other: 'Deliveries, fees and other costs',
@@ -62,12 +63,16 @@ export const RATE_GROUP_LABELS: Readonly<Record<RateGroup, string>> = {
 };
 
 export const RATE_CATEGORIES = {
+  container: { label: 'Container purchase', group: 'materials' },
+  material: { label: 'Material (your unit price)', group: 'materials' },
   labour: { label: 'Labour', group: 'labour' },
   'owner-labour': { label: 'Owner labour (DIY)', group: 'labour' },
   equipment: { label: 'Equipment hire', group: 'equipment' },
   'welding-equipment': { label: 'Welding equipment', group: 'equipment' },
   lift: { label: 'Lifts', group: 'equipment' },
   crane: { label: 'Crane rental', group: 'equipment' },
+  'site-preparation': { label: 'Site preparation', group: 'other' },
+  hvac: { label: 'HVAC and humidity control', group: 'other' },
   mobilization: { label: 'Mobilization', group: 'other' },
   'equipment-delivery': { label: 'Equipment delivery', group: 'other' },
   'material-delivery': { label: 'Material delivery', group: 'other' },
@@ -103,7 +108,7 @@ export const PRICE_CLASS_LABELS: Readonly<Record<PriceClass, string>> = {
 export const PERCENT_BASES = ['materials', 'labour', 'equipment', 'costs'] as const;
 export type PercentBase = (typeof PERCENT_BASES)[number];
 export const PERCENT_BASE_LABELS: Readonly<Record<PercentBase, string>> = {
-  materials: 'approved materials',
+  materials: 'materials',
   labour: 'labour',
   equipment: 'equipment',
   costs: 'all costs before percentages',
@@ -196,6 +201,7 @@ export type RateStatus =
   | 'base-incomplete'
   | 'covered'
   | 'replaced'
+  | 'product-priced'
   | 'excluded';
 export const RATE_STATUS_LABELS: Readonly<Record<RateStatus, string>> = {
   priced: 'counted',
@@ -208,6 +214,7 @@ export const RATE_STATUS_LABELS: Readonly<Record<RateStatus, string>> = {
   'base-incomplete': 'what the percentage is of is not fully priced',
   covered: 'already in a contractor’s price: not counted',
   replaced: 'replaced by another line: not counted',
+  'product-priced': 'an approved product or another line already prices these items: not counted',
   excluded: 'left out of the total',
 };
 
@@ -242,6 +249,8 @@ export interface RateLineResult {
   from: { itemKey: string; label: string; quantity: number }[];
   /** an item of this line has gaps in its quantity */
   quantityIncomplete: boolean;
+  /** the cost shared among its items by quantity (sums to costCents; empty without items) */
+  shares: { itemKey: string; cents: number }[];
   /** included contractors whose trade covers these items (labour/equipment possibly charged twice) */
   possibleDoubleCharge: string[];
   priceClass: PriceClass;
@@ -266,7 +275,9 @@ export interface RateSummary {
   adjustmentCents: number;
   /** included contractor lines (from contractorSummary's rule: priced and included) */
   contractorCents: number;
-  /** approved products less owner-supplied ones; null when there is no products check */
+  /** materials priced by the project's own unit prices (part of materialsCents) */
+  materialRateCents: number;
+  /** approved products and own unit prices, less owner-supplied ones; null when neither exists */
   materialsCents: number | null;
   /** everything counted; incomplete when `complete` is false */
   totalCents: number | null;
@@ -324,6 +335,7 @@ export function rateSummary(
     ownerSuppliedCents: 0,
     adjustmentCents: 0,
     contractorCents,
+    materialRateCents: 0,
     materialsCents: null,
     totalCents: null,
     complete: false,
@@ -337,7 +349,8 @@ export function rateSummary(
     byTrade: [],
   };
   // per-item rate costs, for installed totals
-  const perItem = new Map<string, { labour: number; equipment: number; other: number }>();
+  const perItem = new Map<string, { material: number; labour: number; equipment: number; other: number }>();
+  const itemMaterial = new Map<string, number>();
   const pricedHours = new Set<string>();
   const ownerSupplied = new Set<string>();
   let incomplete = false;
@@ -359,6 +372,7 @@ export function rateSummary(
       formula: '',
       from: [],
       quantityIncomplete: false,
+      shares: [],
       possibleDoubleCharge: [],
       priceClass: r.priceClass,
     };
@@ -366,7 +380,7 @@ export function rateSummary(
       percentLines.push(r);
       continue;
     }
-    const from = (r.items ?? []).flatMap((k) => {
+    let from = (r.items ?? []).flatMap((k) => {
       const it = byKey.get(k);
       return it ? [{ itemKey: k, label: it.label, quantity: it.withWaste, unit: it.unit, trade: it.trade, gaps: it.gaps }] : [];
     });
@@ -391,16 +405,28 @@ export function rateSummary(
     if (cat.group === 'owner-materials' && from.length) {
       // owner-supplied items: their approved product prices come off the materials
       // an item named by two owner-supplied lines comes off once
-      const known = from.filter((f) => typeof approvedOf.get(f.itemKey) === 'number' && !ownerSupplied.has(f.itemKey));
-      const cost = known.reduce((s, f) => s + (approvedOf.get(f.itemKey) as number), 0);
+      const priceOf = (k: string) => approvedOf.get(k) ?? itemMaterial.get(k);
+      const known = from.filter((f) => typeof priceOf(f.itemKey) === 'number' && !ownerSupplied.has(f.itemKey));
+      const cost = known.reduce((s, f) => s + (priceOf(f.itemKey) as number), 0);
       base.quantity = from.length;
       base.costCents = -cost;
-      base.formula = `${known.length} of ${from.length} item${from.length === 1 ? '' : 's'} with an approved product: ${usd(cost)} taken off the materials`;
+      base.formula = `${known.length} of ${from.length} item${from.length === 1 ? '' : 's'} with a material price: ${usd(cost)} taken off the materials`;
       out.ownerSuppliedCents += cost;
       for (const f of known) ownerSupplied.add(f.itemKey);
       out.byClass[r.priceClass] = (out.byClass[r.priceClass] ?? 0) - cost;
       finish('priced');
       continue;
+    }
+    if (cat.group === 'materials' && from.length) {
+      // an item is priced once: by its approved product, else by the first unit price that names it
+      const open = from.filter((f) => typeof approvedOf.get(f.itemKey) !== 'number' && !itemMaterial.has(f.itemKey));
+      if (!open.length) {
+        finish('product-priced');
+        continue;
+      }
+      from = open;
+      base.from = open.map(({ itemKey, label, quantity }) => ({ itemKey, label, quantity }));
+      base.quantityIncomplete = open.some((f) => f.gaps > 0);
     }
     const tUnit = RATE_TAKEOFF_UNIT[r.unit];
     // quantity
@@ -487,7 +513,8 @@ export function rateSummary(
         .map((c) => c.id);
       if (base.possibleDoubleCharge.length) out.doubleCharge++;
     }
-    if (cat.group === 'labour') out.labourCents += base.costCents;
+    if (cat.group === 'materials') out.materialRateCents += base.costCents;
+    else if (cat.group === 'labour') out.labourCents += base.costCents;
     else if (cat.group === 'equipment') out.equipmentCents += base.costCents;
     else if (cat.group === 'owner-materials') out.ownerSuppliedCents += cost;
     else out.otherCents += base.costCents;
@@ -499,8 +526,10 @@ export function rateSummary(
       from.forEach((f, i) => {
         const part = i === from.length - 1 ? left : total > 0 ? Math.round((base.costCents! * f.quantity) / total) : 0;
         left -= part;
-        const e = perItem.get(f.itemKey) ?? { labour: 0, equipment: 0, other: 0 };
-        e[cat.group === 'labour' ? 'labour' : cat.group === 'equipment' ? 'equipment' : 'other'] += part;
+        base.shares.push({ itemKey: f.itemKey, cents: part });
+        if (cat.group === 'materials') itemMaterial.set(f.itemKey, part);
+        const e = perItem.get(f.itemKey) ?? { material: 0, labour: 0, equipment: 0, other: 0 };
+        e[cat.group === 'materials' ? 'material' : cat.group === 'labour' ? 'labour' : cat.group === 'equipment' ? 'equipment' : 'other'] += part;
         perItem.set(f.itemKey, e);
       });
     }
@@ -508,9 +537,9 @@ export function rateSummary(
   }
 
   // materials: approved products less owner-supplied ones
-  const materialsKnown = approved !== null;
+  const materialsKnown = approved !== null || out.materialRateCents > 0;
   const approvedTotal = (approved ?? []).reduce((s, a) => s + (a.extendedCents ?? 0), 0);
-  out.materialsCents = materialsKnown ? approvedTotal - out.ownerSuppliedCents : null;
+  out.materialsCents = materialsKnown ? approvedTotal + out.materialRateCents - out.ownerSuppliedCents : null;
 
   // percentages, each on its base before any percentage (no compounding)
   const costs = (out.materialsCents ?? 0) + out.labourCents + out.equipmentCents + out.otherCents + contractorCents;
@@ -532,6 +561,7 @@ export function rateSummary(
       formula: '',
       from: [],
       quantityIncomplete: false,
+      shares: [],
       possibleDoubleCharge: [],
       priceClass: r.priceClass,
     };
@@ -581,8 +611,8 @@ export function rateSummary(
   // installed totals per item and per trade
   const tradeAcc = new Map<string, InstalledTotal>();
   for (const it of items) {
-    const rc = perItem.get(it.itemKey) ?? { labour: 0, equipment: 0, other: 0 };
-    const m = ownerSupplied.has(it.itemKey) ? 0 : approvedOf.has(it.itemKey) ? (approvedOf.get(it.itemKey) ?? null) : null;
+    const rc = perItem.get(it.itemKey) ?? { material: 0, labour: 0, equipment: 0, other: 0 };
+    const m = ownerSupplied.has(it.itemKey) ? 0 : approvedOf.has(it.itemKey) ? (approvedOf.get(it.itemKey) ?? itemMaterial.get(it.itemKey) ?? null) : (itemMaterial.get(it.itemKey) ?? null);
     if (m === null && !perItem.has(it.itemKey)) continue;
     const row: InstalledTotal = {
       key: it.itemKey,
@@ -672,23 +702,29 @@ export function ratesToCsv(rates: Readonly<Record<string, RateLine>> | undefined
 
 /**
  * The downloadable rate-entry template: the columns and one row per hour or quantity item of the
- * current takeoff that a rate could price, with the rate left EMPTY (no rate is suggested), plus
+ * current takeoff that a rate could price (and, when `buyable` says so, per material to buy), with
+ * the rate left EMPTY (no rate is suggested), plus
  * one empty row per fee and percentage category.
  */
-export function rateTemplateCsv(items: readonly Pick<RateItemInput, 'itemKey' | 'label' | 'unit'>[]): string {
+export function rateTemplateCsv(items: readonly Pick<RateItemInput, 'itemKey' | 'label' | 'unit'>[], buyable: (itemKey: string) => boolean = () => false): string {
   const lines: Record<string, RateLine> = {};
   let n = 0;
   const add = (r: Omit<RateLine, 'id' | 'priceClass' | 'diy' | 'include'>) => {
     const id = `t${String(++n).padStart(3, '0')}`;
     lines[id] = { id, priceClass: 'estimate', diy: false, include: true, ...r };
   };
+  const unitOf: Partial<Record<string, RateUnit>> = { sf: 'sf', lf: 'lf', bf: 'bf', lb: 'lb', ea: 'ea' };
   for (const it of items) {
-    if (it.unit !== 'hr') continue;
+    if (it.unit !== 'hr') {
+      const unit = unitOf[it.unit];
+      if (unit && buyable(it.itemKey) && n < RATE_LIMITS.maxLines - 100) add({ category: it.itemKey.startsWith('container.') ? 'container' : 'material', unit, items: [it.itemKey], label: it.label.slice(0, 200) });
+      continue;
+    }
     const k = hourKind(it.itemKey);
     if (k === 'labour') add({ category: 'labour', unit: 'hr', hourBasis: 'labour-hour', items: [it.itemKey], label: it.label });
     else if (k === 'equipment') add({ category: 'equipment', unit: 'hr', items: [it.itemKey], label: it.label });
   }
-  for (const c of ['mobilization', 'equipment-delivery', 'crane', 'material-delivery', 'engineering', 'inspection', 'permit', 'disposal'] as const) add({ category: c, unit: 'lump' });
+  for (const c of ['site-preparation', 'hvac', 'mobilization', 'equipment-delivery', 'crane', 'material-delivery', 'engineering', 'inspection', 'permit', 'disposal'] as const) add({ category: c, unit: 'lump' });
   for (const c of ['sales-tax', 'overhead', 'markup', 'contingency'] as const) add({ category: c, unit: 'percent', percentOf: c === 'sales-tax' ? 'materials' : 'costs' });
   return ratesToCsv(lines);
 }
@@ -814,6 +850,8 @@ export function rateLineProblem(r: RateLine): string | null {
   if (r.unit === 'lump' && r.items?.length) return 'a fixed price does not take takeoff items';
   if (r.unit === 'percent' && r.items?.length) return 'a percentage does not take takeoff items';
   if (r.replaces && r.replaces === r.id) return 'a line cannot replace itself';
+  if (RATE_CATEGORIES[r.category].group === 'materials' && (r.unit === 'percent' || r.unit === 'hr' || r.unit === 'day')) return 'a material price is per quantity or a fixed amount, not per hour or a percentage';
+  if (r.diy && RATE_CATEGORIES[r.category].group !== 'labour') return 'only labour can be your own work (DIY)';
   if (r.category === 'owner-labour' && !r.diy) return 'owner labour is your own work (DIY)';
   return null;
 }

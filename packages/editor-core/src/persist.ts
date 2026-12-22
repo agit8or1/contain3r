@@ -189,7 +189,7 @@ export class Autosaver {
   }
 
   private onChange(e: ChangeEvent) {
-    if (e.source === 'preview') return; // drags save once, on commit
+    if (e.source === 'preview' || this.store.inTrial) return; // drags save once, on commit; tried changes when applied
     this.dirty = true;
     this.set('pending');
     this.schedule(this.delayMs);
@@ -211,7 +211,7 @@ export class Autosaver {
     if (this.store.inTransaction) return this.schedule(this.delayMs);
     this.dirty = false;
     this.set('saving');
-    const doc = this.store.doc;
+    const doc = this.store.committedDoc;
     this.inflight = this.repo
       .save(doc)
       .then(() => {

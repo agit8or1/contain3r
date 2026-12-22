@@ -9,9 +9,10 @@ import { useEffect, useState, type ComponentType } from 'react';
 import panels from 'contain3r:construction-panels';
 import * as api from './ui/api';
 import * as hooks from './ui/hooks';
+import * as matching from './matchingStore';
 import { scriptUrl } from './version';
 
-export type ConstructionPanelName = 'InsulationSection' | 'StructureSection' | 'WeatherproofingSection' | 'RoofingSection' | 'FoundationSection';
+export type ConstructionPanelName = 'InsulationSection' | 'StructureSection' | 'WeatherproofingSection' | 'RoofingSection' | 'FoundationSection' | 'ContractorsSection' | 'RatesSection' | 'CostDashboardSection' | 'AlternativesSection' | 'CostBar';
 type Panels = Record<ConstructionPanelName, ComponentType>;
 type Global = { __contain3rConstructionPanels?: Panels; __contain3rShared?: Record<string, unknown> };
 
@@ -19,7 +20,7 @@ let loading: Promise<Panels> | null = null;
 export function loadConstructionPanels(): Promise<Panels> {
   const w = globalThis as unknown as Global;
   if (w.__contain3rConstructionPanels) return Promise.resolve(w.__contain3rConstructionPanels);
-  w.__contain3rShared ??= { react: React, 'react/jsx-runtime': jsxRuntime, hooks, api };
+  w.__contain3rShared = { ...w.__contain3rShared, react: React, 'react/jsx-runtime': jsxRuntime, hooks, api, matching };
   loading ??= new Promise<Panels>((resolve, reject) => {
     const s = document.createElement('script');
     s.src = scriptUrl(panels.file);

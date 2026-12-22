@@ -329,6 +329,22 @@ export function categoriesFor(itemKey: string): { categories: readonly CategoryP
   return Array.isArray(m) ? { categories: m as readonly CategoryPath[] } : (m as { none: string });
 }
 
+/**
+ * What pricing an item needs (cost dashboard): a product to buy, a member or system the engineer
+ * sizes, a service, something to choose first; or nothing of its own, because it is a measurement
+ * other lines use or work priced by its hours.
+ */
+export type ItemScope = 'product' | 'engineering' | 'service' | 'choose' | 'measure' | 'work';
+export function itemScope(itemKey: string): ItemScope {
+  const c = categoriesFor(itemKey);
+  if ('categories' in c) return 'product';
+  if (c.none.startsWith(MEASURE) || itemKey.startsWith('credit.')) return 'measure';
+  if (c.none === LABOUR || itemKey === 'countertop.edge' || itemKey.startsWith('weld.') || itemKey === 'foundation.casting-weld') return 'work';
+  if (c.none === ENGINEER) return 'engineering';
+  if (/^(prep|inspection|subcontract)\.|^foundation\.termit/.test(itemKey)) return 'service';
+  return 'choose';
+}
+
 /** Units a takeoff quantity can have (the takeoff's units; all are catalog units). */
 export const TAKEOFF_MATCH_UNITS = ['ea', 'lf', 'sf', 'bf', 'cy', 'cf', 'gal', 'lb', 'sq'] as const;
 

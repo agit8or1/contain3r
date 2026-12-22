@@ -15,6 +15,11 @@
  * a stair never stands under the next one's stairwell. Bedrooms and bathrooms go upstairs first; the study, laundry and a guest shower room
  * stay on the ground floor.
  *
+ * The number of containers is worked out from the rooms, or chosen (owner request 2026-12-22): the
+ * design then has exactly that many. Floors above may be shorter than the ground floor, set back at
+ * the front, so every total from the fewest that hold the rooms up to the limit can be built. The
+ * first spare row end of each floor becomes a sitting room; the others stay open space.
+ *
  * Built with the same builder and room kits as the samples (samples.ts), so a wizard design is an
  * ordinary design. packages/render3d/test/wizard.test.ts checks the combinations the way the
  * samples are checked: valid, no furniture in walls or door swings, all of it reachable on foot.
@@ -37,6 +42,11 @@ export interface WizardOptions {
   storeys: number;
   /** container length in feet; a 20′ row is two containers end to end */
   length: WizardLength;
+  /**
+   * how many containers to use, all floors together; null for the fewest the wizard needs with floors
+   * of equal size. Raised to the fewest that hold the rooms, and to a pair with 20′ containers.
+   */
+  containers: number | null;
   /** high cube (9′6″) or standard (8′6″) containers */
   highCube: boolean;
   /** 1–8 */
@@ -57,11 +67,15 @@ export interface WizardOptions {
 }
 
 export const WIZARD_LIMITS = { storeys: [1, 3], bedrooms: [1, 8], bathrooms: [1, 5] } as const;
+/** most rows on a floor, and most containers in all, when the number is chosen */
+const MAX_ROWS = 12;
+const MAX_CONTAINERS = 24;
 export const WIZARD_LENGTHS: readonly WizardLength[] = [20, 40, 45];
 
 export const WIZARD_DEFAULTS: WizardOptions = {
   storeys: 1,
   length: 40,
+  containers: null,
   highCube: true,
   bedrooms: 2,
   bathrooms: 1,
@@ -138,10 +152,11 @@ const SF_PER_M2 = 10.7639;
 const clampInt = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(v) ? v : lo)));
 
 /** The options with counts clamped to what the wizard offers. */
-export function normaliseWizardOptions(o: Partial<WizardOptions>): WizardOptions {
-  const m = { ...WIZARD_DEFAULTS, ...o };
-  return {
+export function normaliseWizardOptions(options: Partial<WizardOptions>): WizardOptions {
+  const m = { ...WIZARD_DEFAULTS, ...options };
+  const o: WizardOptions = {
     ...m,
+    containers: null,
     storeys: clampInt(m.storeys, WIZARD_LIMITS.storeys),
     length: WIZARD_LENGTHS.includes(m.length) ? m.length : 40,
     highCube: m.highCube !== false,
@@ -149,6 +164,11 @@ export function normaliseWizardOptions(o: Partial<WizardOptions>): WizardOptions
     bathrooms: clampInt(m.bathrooms, WIZARD_LIMITS.bathrooms),
     style: m.style in WIZARD_STYLES ? m.style : 'modern',
   };
+  if (typeof m.containers === 'number' && Number.isFinite(m.containers)) {
+    const counts = wizardContainerCounts(o);
+    o.containers = counts.find((n) => n >= m.containers!) ?? counts.at(-1)!;
+  }
+  return o;
 }
 
 const specOf = (o: WizardOptions) => `${o.length}${o.highCube ? 'hc' : 'std'}` as SpecId;
@@ -161,20 +181,26 @@ interface Slot {
 }
 
 interface Layout {
+  /** rows of the ground floor, the longest */
   rows: number;
+  /** the first (front) row of each floor: 0 unless the floor is set back; every floor ends at the last row */
+  first: number[];
   /** the room in each slot, keyed `floor:row:end` */
   rooms: Map<string, RoomKind>;
+  /** spare row ends furnished as a sitting room, and those left open (only when the number of containers is chosen) */
+  lounges: Slot[];
+  open: Slot[];
 }
 const slotKey = (f: number, r: number, end: 'W' | 'E') => `${f}:${r}:${end}`;
 
-/** Slots of a floor with `rows` rows, in fill order (front to back, west then east). */
-function slots(o: WizardOptions, floor: number, rows: number): Slot[] {
+/** Slots of a floor from row `first` to the last of `rows`, in fill order (front to back, west then east). */
+function slots(o: WizardOptions, floor: number, rows: number, first = 0): Slot[] {
   const out: Slot[] = [];
   const top = o.storeys - 1;
   // the last row's ends kept as stair halls: a stair's foot or head is there
   const freeE = (floor % 2 === 0 && floor < top) || floor % 2 === 1;
   const freeW = (floor % 2 === 1 && floor < top) || (floor % 2 === 0 && floor >= 2);
-  for (let r = floor === 0 ? 1 : 0; r < rows; r++)
+  for (let r = floor === 0 ? 1 : first; r < rows; r++)
     for (const end of ['W', 'E'] as const) {
       if (r === rows - 1 && (end === 'E' ? freeE : freeW)) continue;
       out.push({ floor, row: r, end });
@@ -182,8 +208,25 @@ function slots(o: WizardOptions, floor: number, rows: number): Slot[] {
   return out;
 }
 
-/** Rows per floor and the room in each end slot. */
-function layout(o: WizardOptions): Layout {
+/** containers in a row */
+const perRow = (o: WizardOptions) => (o.length === 20 ? 2 : 1);
+
+/** Rows of each floor for a chosen number of containers: as equal as they go, the larger floors below; null when too few. */
+function rowsFor(o: WizardOptions, containers: number): number[] | null {
+  let left = containers / perRow(o);
+  if (!Number.isInteger(left)) return null;
+  const out: number[] = [];
+  for (let f = 0; f < o.storeys; f++) {
+    // the ground floor needs the kitchen, dining and, with a floor above, the stair row
+    const n = Math.max(f > 0 ? 1 : o.storeys > 1 ? 3 : 2, Math.ceil(left / (o.storeys - f)));
+    out.push(n);
+    left -= n;
+  }
+  return left === 0 && out[0]! <= MAX_ROWS ? out : null;
+}
+
+/** The rooms asked for, those that go upstairs first and those of the ground floor. */
+function roomLists(o: WizardOptions): { upper: RoomKind[]; ground: RoomKind[] } {
   const beds: RoomKind[] = ['mainBedroom'];
   for (let i = 1; i < o.bedrooms; i++) beds.push(i === 1 ? 'bedroom' : 'kidsBedroom');
   const baths: RoomKind[] = ['fullBath'];
@@ -195,22 +238,63 @@ function layout(o: WizardOptions): Layout {
   const guest = multi && baths.length > 1 ? [baths.pop()!] : [];
   const upper = multi ? [beds[0]!, baths[0]!, ...beds.slice(1), ...baths.slice(1)] : [];
   const ground = multi ? [...guest, ...extras] : [beds[0]!, baths[0]!, ...beds.slice(1), ...baths.slice(1), ...extras];
-  for (let rows = multi ? 3 : 2; ; rows++) {
-    const up = Array.from({ length: o.storeys - 1 }, (_, i) => slots(o, i + 1, rows)).flat();
-    const down = slots(o, 0, rows);
-    // upper rooms that do not fit upstairs overflow to the ground floor
-    const over = upper.slice(up.length);
-    if (down.length < ground.length + over.length) continue;
-    const rooms = new Map<string, RoomKind>();
-    upper.slice(0, up.length).forEach((k, i) => rooms.set(slotKey(up[i]!.floor, up[i]!.row, up[i]!.end), k));
-    [...over, ...ground].forEach((k, i) => rooms.set(slotKey(down[i]!.floor, down[i]!.row, down[i]!.end), k));
-    return { rows, rooms };
+  return { upper, ground };
+}
+
+/** The rooms placed on floors of the given rows, or null when they do not fit. */
+function place(o: WizardOptions, floors: readonly number[]): Layout | null {
+  const { upper, ground } = roomLists(o);
+  const rows = floors[0]!;
+  const first = floors.map((n) => rows - n);
+  const up = floors.slice(1).flatMap((_, i) => slots(o, i + 1, rows, first[i + 1]));
+  const down = slots(o, 0, rows);
+  // upper rooms that do not fit upstairs overflow to the ground floor
+  const over = upper.slice(up.length);
+  if (down.length < ground.length + over.length) return null;
+  const rooms = new Map<string, RoomKind>();
+  upper.slice(0, up.length).forEach((k, i) => rooms.set(slotKey(up[i]!.floor, up[i]!.row, up[i]!.end), k));
+  [...over, ...ground].forEach((k, i) => rooms.set(slotKey(down[i]!.floor, down[i]!.row, down[i]!.end), k));
+  const lounges: Slot[] = [];
+  const open: Slot[] = [];
+  if (o.containers !== null)
+    for (const x of [...down, ...up]) {
+      if (rooms.has(slotKey(x.floor, x.row, x.end))) continue;
+      (lounges.some((l) => l.floor === x.floor) ? open : lounges).push(x);
+    }
+  return { rows, first, rooms, lounges, open };
+}
+
+/** Rows per floor and the room in each end slot. */
+function layout(o: WizardOptions): Layout {
+  if (o.containers !== null) {
+    const floors = rowsFor(o, o.containers);
+    const l = floors && place(o, floors);
+    if (l) return l;
+  }
+  for (let rows = o.storeys > 1 ? 3 : 2; ; rows++) {
+    const l = place(o, Array.from({ length: o.storeys }, () => rows));
+    if (l) return l;
   }
 }
+
+/** The numbers of containers the rooms asked for can be built with, fewest first. */
+export function wizardContainerCounts(options: Partial<WizardOptions>): number[] {
+  const o = normaliseWizardOptions({ ...options, containers: null });
+  const out: number[] = [];
+  for (let n = perRow(o); n <= MAX_CONTAINERS; n += perRow(o)) {
+    const floors = rowsFor(o, n);
+    if (floors && place(o, floors)) out.push(n);
+  }
+  return out;
+}
+
+const loungeName = (s: Slot) => (s.floor === 0 ? 'Family room' : 'Lounge');
 
 export interface WizardPlan {
   containers: number;
   rows: number;
+  /** rows of each floor, ground floor first */
+  rowsByFloor: number[];
   /** gross floor area of the containers (outside dimensions), all floors */
   areaM2: number;
   areaSf: number;
@@ -222,16 +306,16 @@ export function wizardPlan(options: Partial<WizardOptions>): WizardPlan {
   const o = normaliseWizardOptions(options);
   const l = layout(o);
   const s = CONTAINER_SPECS[specOf(o)].external;
-  const perRow = o.length === 20 ? 2 : 1;
-  const containers = l.rows * perRow * o.storeys;
+  const containers = l.first.reduce((n, first) => n + (l.rows - first) * perRow(o), 0);
   const areaM2 = (containers * s.lengthMm * s.widthMm) / 1e6;
   const named = [...l.rooms.values()].map((r) => ROOM_NAMES[r]);
   return {
     containers,
     rows: l.rows,
+    rowsByFloor: l.first.map((first) => l.rows - first),
     areaM2: Math.round(areaM2 * 10) / 10,
     areaSf: Math.round(areaM2 * SF_PER_M2),
-    rooms: ['Kitchen', 'Living room', 'Dining', ...(o.storeys > 1 ? [o.storeys === 2 ? 'Stair' : 'Stairs'] : []), ...named],
+    rooms: ['Kitchen', 'Living room', 'Dining', ...(o.storeys > 1 ? [o.storeys === 2 ? 'Stair' : 'Stairs'] : []), ...named, ...l.lounges.map(loungeName), ...(l.open.length ? [l.open.length === 1 ? 'an open row end' : `${l.open.length} open row ends`] : [])],
   };
 }
 
@@ -244,7 +328,7 @@ function defaultName(o: WizardOptions): string {
 /** Build the furnished design for the options. */
 export function wizardDesign(options: Partial<WizardOptions>, now = new Date()): Design {
   const o = normaliseWizardOptions(options);
-  const { rows, rooms } = layout(o);
+  const { rows, first, rooms, lounges, open } = layout(o);
   const spec = specOf(o);
   const s = CONTAINER_SPECS[spec].external;
   const pair = o.length === 20;
@@ -257,8 +341,11 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
   const boxE = (f: number, r: number) => (pair ? `f${f + 1}-r${r + 1}-e` : `f${f + 1}-r${r + 1}`);
   const boxAt = (f: number, r: number, x: number) => (x < 0 ? boxW(f, r) : boxE(f, r));
   for (let f = 0; f < o.storeys; f++) {
-    for (let r = 0; r < rows; r++) {
-      const names = (['W', 'E'] as const).map((e) => room(f, r, e)).filter((k): k is RoomKind => k !== undefined).map((k) => ROOM_NAMES[k]);
+    for (let r = first[f]!; r < rows; r++) {
+      const names = (['W', 'E'] as const).flatMap((e) => {
+        const k = room(f, r, e);
+        return k ? [ROOM_NAMES[k]] : lounges.filter((x) => x.floor === f && x.row === r && x.end === e).map(loungeName);
+      });
       const label =
         f === 0 && r === 0
           ? 'Kitchen and living'
@@ -269,7 +356,7 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
         b.box(boxE(f, r), f, spec, s.lengthMm / 2, y, label);
         b.join(boxW(f, r), boxE(f, r));
       } else b.box(boxW(f, r), f, spec, 0, y, label);
-      if (r > 0) {
+      if (r > first[f]!) {
         b.join(boxW(f, r - 1), boxW(f, r));
         if (pair) b.join(boxE(f, r - 1), boxE(f, r));
       }
@@ -302,14 +389,23 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
     // no end window behind a shower or the laundry machines
     if (kind !== 'showerRoom' && kind !== 'laundry') b.opening(box, end, r * ROW_W, 'window');
     // a side window near the outer end of front and back bedrooms and studies (clear of closets and shelves)
-    const side = r === 0 ? 'N' : r === last ? 'S' : null;
+    const side = r === first[f] ? 'N' : r === last ? 'S' : null;
     const sx = rowHalf - 1100;
     if (side && (kind.endsWith('edroom') || kind === 'study')) b.opening(box, side, end === 'W' ? -sx : sx, 'window');
+  }
+  // spare row ends: a sitting room without a cross wall, or open space with an end window
+  for (const x of lounges) b.livingEnd(x.end === 'W' ? boxW(x.floor, x.row) : boxE(x.floor, x.row), x.end);
+  for (const x of [...lounges, ...open]) {
+    const box = x.end === 'W' ? boxW(x.floor, x.row) : boxE(x.floor, x.row);
+    const side = x.row === first[x.floor] ? 'N' : x.row === last ? 'S' : null;
+    const sx = rowHalf - 1100;
+    if (side) b.opening(box, side, x.end === 'W' ? -sx : sx, 'window');
+    if (open.includes(x)) b.opening(box, x.end, x.row * ROW_W, 'window'); // the sitting room's TV stands at the end wall
   }
   // walls along the joined long sides that close the end rooms off from the neighbouring row
   // (one wall per shared side: row r's north side, when a room is on either side of it)
   for (let f = 0; f < o.storeys; f++)
-    for (let r = 1; r < rows; r++)
+    for (let r = first[f]! + 1; r < rows; r++)
       for (const end of ['W', 'E'] as const) {
         if (room(f, r, end) === undefined && room(f, r - 1, end) === undefined) continue;
         b.sideWall(end === 'W' ? boxW(f, r) : boxE(f, r), 'N', end === 'W' ? -WALL_X : WALL_X, end === 'W' ? -rowHalf : rowHalf);
@@ -353,7 +449,7 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
 
   for (let f = 0; f < o.storeys; f++) {
     const ids: string[] = [];
-    for (let r = 0; r < rows; r++) ids.push(...new Set([boxW(f, r), boxE(f, r)]));
+    for (let r = first[f]!; r < rows; r++) ids.push(...new Set([boxW(f, r), boxE(f, r)]));
     const use: SpaceUse = f === 0 ? 'living' : 'bedroom';
     b.tag(ids, use, o.storeys === 1 ? 'Home' : `${LEVEL_NAMES[f]} floor`);
   }
@@ -387,5 +483,14 @@ export function wizardCombinations(): WizardOptions[] {
           if (storeys === 1 && length === 40 && highCube) continue; // covered above
           out.push({ ...all, ...m, storeys, length, highCube });
         }
+  // chosen numbers of containers: the fewest, some in between and the most, for every storey count
+  for (let storeys = 1; storeys <= 3; storeys++)
+    for (const length of [20, 40] as const)
+      for (const m of [mixes[0]!, mixes[1]!, mixes[3]!]) {
+        const o = { ...all, ...m, storeys, length };
+        const counts = wizardContainerCounts(o);
+        const pick = new Set([0, 1, 2, 3, Math.floor(counts.length / 2), counts.length - 1].map((i) => counts[Math.min(i, counts.length - 1)]!));
+        for (const containers of pick) out.push({ ...o, containers });
+      }
   return out;
 }

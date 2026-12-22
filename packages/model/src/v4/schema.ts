@@ -14,6 +14,7 @@ import { RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
+import { ESTIMATE_LIMITS, alternativeDesign, alternativeHeadSchema, budgetSchema, estimateRevisionSchema, type DesignAlternative, type EstimateRevision, type ProjectBudget } from './estimate.js';
 import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './rates.js';
 import { insulationDesignSchema, insulationProblem, type InsulationDesign } from './insulation.js';
 import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
@@ -523,6 +524,45 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // budget, saved estimate revisions and design alternatives (milestone 9)
+  let budget: ProjectBudget | undefined;
+  if (root.budget !== undefined) {
+    const p = budgetSchema.safeParse(root.budget);
+    if (!p.success) warn('budget', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else budget = p.data as ProjectBudget;
+  }
+  const estimateHistory: EstimateRevision[] = [];
+  if (Array.isArray(root.estimateHistory))
+    root.estimateHistory.slice(-ESTIMATE_LIMITS.maxRevisions).forEach((v: unknown, i: number) => {
+      const p = estimateRevisionSchema.safeParse(v);
+      if (!p.success) warn(`estimateHistory[${i}]`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else if (estimateHistory.some((r) => r.id === p.data.id)) warn(`estimateHistory[${i}]`, 'removed: duplicate id');
+      else estimateHistory.push(p.data as EstimateRevision);
+    });
+  let alternatives: Design['alternatives'];
+  if (root.alternatives && typeof root.alternatives === 'object') {
+    alternatives = {};
+    const all = Object.entries(root.alternatives as Record<string, unknown>);
+    if (all.length > ESTIMATE_LIMITS.maxAlternatives) warn('alternatives', `only the first ${ESTIMATE_LIMITS.maxAlternatives} alternatives were loaded`);
+    for (const [k, v] of all.slice(0, ESTIMATE_LIMITS.maxAlternatives)) {
+      const path = `alternatives.${k}`;
+      const head = alternativeHeadSchema.safeParse(v);
+      const body = v && typeof v === 'object' ? (v as Record<string, unknown>).design : undefined;
+      if (!head.success) warn(path, `removed: ${head.error.issues.map(describeZodIssue).join('; ')}`);
+      else if (head.data.id !== k) warn(path, 'removed: id does not match its key');
+      else if (!body || typeof body !== 'object') warn(path, 'removed: it has no design');
+      else {
+        // checked like the design itself; an alternative never holds alternatives of its own
+        const r = validateDesign(alternativeDesign(body as Design));
+        if (!r.ok) warn(path, `removed: ${r.issues.map((x) => x.message).join('; ')}`);
+        else {
+          for (const x of r.issues) warn(`${path}.${x.path}`, x.message);
+          alternatives[k] = { ...head.data, design: r.design } as DesignAlternative;
+        }
+      }
+    }
+  }
+
   // insulation design: dropped as a whole when invalid (a partial build-up would mislead)
   let insulation: InsulationDesign | undefined;
   if (root.insulation !== undefined) {
@@ -607,6 +647,9 @@ export function validateDesign(input: unknown): ValidateResult {
   if (materialRequirements && Object.keys(materialRequirements).length) design.materialRequirements = materialRequirements;
   if (contractors && Object.keys(contractors).length) design.contractors = contractors;
   if (rates && Object.keys(rates).length) design.rates = rates;
+  if (budget && (budget.totalCents !== undefined || Object.keys(budget.byCategory ?? {}).length)) design.budget = budget;
+  if (estimateHistory.length) design.estimateHistory = estimateHistory;
+  if (alternatives && Object.keys(alternatives).length) design.alternatives = alternatives;
   if (insulation) design.insulation = insulation;
   if (structure) design.structure = structure;
   if (weatherproofing) design.weatherproofing = weatherproofing;
