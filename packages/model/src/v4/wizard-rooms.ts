@@ -6,7 +6,7 @@
  */
 import { WINDOW_CLEAR_MM } from './clearances.js';
 import { FURNITURE_DEFS, type FurnitureType } from './catalog.js';
-import { furnitureFront, type At, type SampleBuilder } from './samples.js';
+import { furnitureFront, type At, type SampleBuilder, PAST_TOILET, TOILET_BACK, TOILET_SIDE } from './samples.js';
 import type { Rotation } from './types.js';
 
 export const BEDROOM_TYPES = {
@@ -39,8 +39,8 @@ export const BATHROOM_SIZES = {
 } as const;
 export type BathroomSize = keyof typeof BATHROOM_SIZES;
 
-/** the door of a sauna bathroom at the end of a container: clear of the shower along the south wall */
-export const SAUNA_DOOR = 0.395;
+/** the door of a sauna bathroom at the end of a container, 30 in wide: between the shower along the south wall and the vanity on the north one */
+export const SAUNA_DOOR = 0.416;
 
 /** An item and where it starts, mm from the far end of the room. */
 type Put = readonly [FurnitureType, number];
@@ -59,19 +59,19 @@ const largePlan = (a: FurnitureType, extra?: FurnitureType): BathPlan => ({ len:
  * samples (standard full, shower, spa and half) or are not offered (small rooms for large fixtures).
  */
 const BATH_PLANS: Readonly<Record<BathroomType, Partial<Record<BathroomSize, BathPlan>>>> = {
-  full: { small: { len: 2200, n: [['bathtub', 10]], s: [['toilet', 10], ['vanity', 620]] }, large: /* @__PURE__ */ largePlan('tubFreestanding') },
-  shower: { small: { len: 1900, n: [['toilet', 10], ['vanity', 620]], s: [['shower', 10]] }, large: /* @__PURE__ */ largePlan('showerLarge') },
+  full: { small: { len: 2200, n: [['bathtub', 10]], s: [['toilet', TOILET_SIDE], ['vanity', PAST_TOILET]] }, large: /* @__PURE__ */ largePlan('tubFreestanding') },
+  shower: { small: { len: 2000, n: [['toilet', TOILET_SIDE], ['vanity', PAST_TOILET]], s: [['shower', 10]] }, large: /* @__PURE__ */ largePlan('showerLarge') },
   spa: { large: /* @__PURE__ */ largePlan('showerLarge', 'tubFreestanding') },
   walkIn: {
-    small: { len: 2200, n: [['showerWalkIn', 10]], s: [['toilet', 10], ['vanity', 620]] },
+    small: { len: 2200, n: [['showerWalkIn', 10]], s: [['toilet', TOILET_SIDE], ['vanity', PAST_TOILET]] },
     standard: { len: 3870, n: [['showerLarge', 10], ['vanityDouble', 1850]], s: [['toilet', 2400]], end: { n: [['showerLarge', 10], ['vanityDouble', 1850]], s: [['toilet', 2330]] } },
     large: /* @__PURE__ */ largePlan('showerLarge'),
   },
   wet: { standard: { len: 3350, n: [['showerWalkIn', 10], ['vanityDouble', 1544]], s: [['tubFreestanding', 10], ['toilet', 1850]] }, large: /* @__PURE__ */ largePlan('showerLarge', 'tubFreestanding') },
   family: { standard: { len: 3150, n: [['bathtub', 10], ['vanityDouble', 1544]], s: [['shower', 10], ['toilet', 1100]] }, large: /* @__PURE__ */ largePlan('showerLarge', 'bathtub') },
-  sauna: { standard: { len: 3720, n: [['sauna', 10], ['showerWalkIn', 1544]], s: [['toilet', 10], ['vanity', 1544]], end: { n: [['toilet', 10], ['vanity', 1100]], s: [['sauna', 10], ['showerWalkIn', 1544]], door: SAUNA_DOOR } }, large: /* @__PURE__ */ largePlan('showerLarge', 'sauna') },
+  sauna: { standard: { len: 3720, n: [['sauna', 10], ['showerWalkIn', 1544], ['vanitySmall', 3078]], s: [['toilet', 1670]], end: { n: [['toilet', 1670], ['vanitySmall', 1545 + PAST_TOILET]], s: [['sauna', 10], ['showerWalkIn', 1544]], door: SAUNA_DOOR } }, large: /* @__PURE__ */ largePlan('showerLarge', 'sauna') },
   openFloor: { standard: { len: 3870, n: [['showerLarge', 10], ['vanity', 1850]], s: [['toilet', 2400]], end: { n: [['showerLarge', 10], ['vanity', 1850]], s: [['toilet', 2330]] } }, large: /* @__PURE__ */ largePlan('showerLarge') },
-  half: { small: { len: 1300, n: [['toilet', 10]], s: [['vanity', 10]] } },
+  half: { small: { len: 1300, n: [['toilet', TOILET_SIDE]], s: [['vanity', 10]] } },
 };
 /** The sizes a kind of bathroom comes in, smallest first. */
 export const bathroomSizes = (t: BathroomType): BathroomSize[] =>
@@ -200,9 +200,9 @@ export function endRoom(b: SampleBuilder, box: string, x: number, end: 'W' | 'E'
   const plan = bathPlan(r);
   if (plan && r.size !== 'large') {
     const e = plan.end ?? plan;
-    b.partition(box, x, end, undefined, plan.end?.door ?? 0.5, 'pocketDoor');
-    for (const [t, u] of e.n) b.furn(box, t, bathRot(t), far(u), GAP);
-    for (const [t, u] of e.s) b.furn(box, t, bathRot(t), far(u), [GAP]);
+    b.partition(box, x, end, undefined, plan.end?.door ?? 0.5, 'pocketDoor', plan.end?.door ? 762 : undefined);
+    for (const [t, u] of e.n) b.furn(box, t, bathRot(t), far(u), t === 'toilet' ? TOILET_BACK : GAP);
+    for (const [t, u] of e.s) b.furn(box, t, bathRot(t), far(u), [t === 'toilet' ? TOILET_BACK : GAP]);
     return;
   }
   switch (r.type) {
@@ -236,9 +236,12 @@ export function endRoom(b: SampleBuilder, box: string, x: number, end: 'W' | 'E'
       b.furn(box, 'toilet', 0, far(GAP + 914 + 300), [GAP]);
       return;
     case 'half':
-      b.partition(box, x, end, undefined, 0.5, 'pocketDoor');
-      b.furn(box, 'toilet', 0, far(GAP), GAP);
-      b.furn(box, 'vanity', 90, far(2 * GAP + 518 + 20), GAP);
+      {
+        const len = b.partition(box, x, end, undefined, 0.5, 'pocketDoor');
+        b.furn(box, 'toilet', 0, far(TOILET_SIDE), TOILET_BACK);
+        if (len >= PAST_TOILET + 1219 + GAP) b.furn(box, 'vanity', 90, far(PAST_TOILET), GAP);
+        else b.furn(box, 'vanitySmall', 180, far(PAST_TOILET), GAP);
+      }
       return;
     case 'study':
       return b.study(box, x, end);
@@ -257,9 +260,9 @@ export const CELL_MIN: Readonly<Record<RoomType, number>> = {
   twoTwins: 3300,
   queenDesk: 3400,
   full: 2250,
-  shower: 1950,
+  shower: 2000,
   spa: 2950,
-  half: 1950,
+  half: 2000,
   walkIn: 3870,
   wet: 3350,
   family: 3150,
@@ -278,7 +281,7 @@ export const cellMin = (r: RoomSpec): number =>
   r.size === 'large' ? (bathPlan(r)?.len ?? CELL_MIN[r.type]) : CELL_MIN[r.type];
 /** the door's centre, measured from the room's far (east) end, and its width; a pocket door in a bedroom, where a leaf would meet the closet beyond the bed */
 const doorOf = (t: RoomType): { at: number; width: number; pocket: boolean } =>
-  isBathroom(t) || t === 'laundry' || isBedroom(t) ? { at: 500, width: 864, pocket: true } : { at: 600, width: 864, pocket: false };
+  t === 'full' ? { at: 440, width: 762, pocket: true } : isBathroom(t) || t === 'laundry' || isBedroom(t) ? { at: 500, width: 864, pocket: true } : { at: 600, width: 864, pocket: false };
 
 /**
  * Furnish a stretch of a container from `a` to `z` (clear x), the hall along its south side: a wall
@@ -301,8 +304,8 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
   // beside a hall the kits of the small and standard rooms are the same: they are as short as they go
   const plan = r.size === 'small' ? BATH_PLANS[r.type as BathroomType].standard : bathPlan(r);
   if (plan) {
-    for (const [t, u] of plan.n) b.furn(box, t, bathRot(t), at(u), GAP);
-    for (const [t, u] of plan.s) b.furn(box, t, bathRot(t), at(u), [GAP]);
+    for (const [t, u] of plan.n) b.furn(box, t, bathRot(t), at(u), t === 'toilet' ? TOILET_BACK : GAP);
+    for (const [t, u] of plan.s) b.furn(box, t, bathRot(t), at(u), [t === 'toilet' ? TOILET_BACK : GAP]);
     return;
   }
   switch (r.type) {
@@ -330,16 +333,16 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
     case 'full':
       b.furn(box, 'bathtub', 0, at(GAP), GAP);
       b.furn(box, 'vanity', 90, at(2 * GAP + 762), GAP);
-      b.furn(box, 'toilet', 0, at(GAP + 762), [GAP]);
+      b.furn(box, 'toilet', 0, at(GAP + 762 + TOILET_SIDE), [GAP]);
       break;
     case 'shower':
-      b.furn(box, 'toilet', 0, at(GAP), GAP);
+      b.furn(box, 'toilet', 0, at(TOILET_SIDE), TOILET_BACK);
       b.furn(box, 'shower', 0, at(GAP), [GAP]);
-      b.furn(box, 'vanity', 90, at(2 * GAP + 518), GAP);
+      b.furn(box, 'vanity', 90, at(PAST_TOILET), GAP);
       break;
     case 'half':
-      b.furn(box, 'toilet', 0, at(GAP), GAP);
-      b.furn(box, 'vanity', 90, at(2 * GAP + 518), GAP);
+      b.furn(box, 'toilet', 0, at(TOILET_SIDE), TOILET_BACK);
+      b.furn(box, 'vanity', 90, at(PAST_TOILET), GAP);
       break;
     case 'spa':
       b.furn(box, 'bathtub', 90, at(GAP), GAP);

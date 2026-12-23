@@ -28,6 +28,15 @@ import type { Design, Entity, Rotation, Side, SpaceUse } from './types.js';
 const LINING_MM = 64;
 /** Gap kept between furniture and walls or other furniture. */
 const GAP = 10;
+/**
+ * Free floor beside a toilet and the gap behind it, mm: 381 (15 in) from its middle to a wall or
+ * another fixture on each side, and 533 (21 in) in front where it faces a 3 ft shower. A drawing
+ * choice that agrees with the plumbing rule in data/rules (P2705.1, a draft until a person checks it).
+ */
+export const TOILET_SIDE = 125;
+export const TOILET_BACK = 2;
+/** from the wall beside a toilet to what stands past it */
+export const PAST_TOILET = 2 * TOILET_SIDE + 518;
 
 export interface Rect {
   minX: number;
@@ -294,11 +303,11 @@ export class SampleBuilder {
    * room on the `into` side. `close` adds a wall along that long side of the container (towards
    * a joined neighbour) from the cross wall to the container's end. Returns the room's length.
    */
-  partition(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S', doorAt = 0.5, doorType: OpeningType = 'door'): number {
+  partition(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S', doorAt = 0.5, doorType: OpeningType = 'door', width = 864): number {
     const e = this.ext(box);
     const lv = this.levelOf(box);
     const w = this.wall(lv, wallX, e.minY, wallX, e.maxY);
-    this.wallDoor(w, (e.maxY - e.minY) * doorAt, into === 'E' ? 'N' : 'S', 864, doorType);
+    this.wallDoor(w, (e.maxY - e.minY) * doorAt, into === 'E' ? 'N' : 'S', width, doorType);
     if (close) {
       const y = close === 'N' ? e.minY : e.maxY;
       this.wall(lv, wallX, y, into === 'E' ? e.maxX : e.minX, y);
@@ -314,12 +323,13 @@ export class SampleBuilder {
   bathroom(box: string, wallX: number, into: 'E' | 'W', close?: 'N' | 'S', door: OpeningType = 'door') {
     const room = this.room(box);
     const clear = into === 'E' ? room.maxX - wallX - 51 : wallX - 51 - room.minX;
-    const len = this.partition(box, wallX, into, close, 0.5, clear < 864 + 518 + 610 + 5 * GAP ? 'pocketDoor' : door);
+    const pocket = door === 'pocketDoor' || clear < 864 + PAST_TOILET + 610 + GAP;
+    const len = this.partition(box, wallX, into, close, 0.5, pocket ? 'pocketDoor' : door);
     const far = (n: number): At => (into === 'E' ? [n] : n);
-    this.furn(box, 'toilet', 0, far(GAP), GAP);
+    this.furn(box, 'toilet', 0, far(TOILET_SIDE), TOILET_BACK);
     this.furn(box, 'shower', 0, far(GAP), [GAP]);
-    if (len >= 851 + 1219 + 548) this.furn(box, 'vanity', 90, far(2 * GAP + 518 + 20), GAP);
-    else this.furn(box, 'vanitySmall', 180, far(2 * GAP + 518 + 20), GAP);
+    if (len >= PAST_TOILET + 1219 + (pocket ? GAP : 851)) this.furn(box, 'vanity', 90, far(PAST_TOILET), GAP);
+    else this.furn(box, 'vanitySmall', 180, far(PAST_TOILET), GAP);
   }
 
   /** Bedroom at one end of a container: bed against the end wall, nightstand, closet when it fits. */
@@ -525,8 +535,8 @@ function demonstrationHome(): Design {
   b.furn('f', 'armchair', 90, GAP, 200);
   b.furn('f', 'bookshelf', 0, 4500, GAP);
   b.furn('f', 'bathtub', 90, [GAP], [GAP]);
-  b.furn('f', 'toilet', 0, [GAP], GAP);
-  b.furn('f', 'vanity', 90, [538], GAP);
+  b.furn('f', 'toilet', 0, [TOILET_SIDE], TOILET_BACK);
+  b.furn('f', 'vanity', 90, [PAST_TOILET], GAP);
   b.tag(['a', 'b'], 'living', 'Kitchen, dining and living');
   b.tag(['d'], 'office', 'Office');
   b.tag(['e', 'f'], 'bedroom', 'Bedrooms and bath');
@@ -864,9 +874,9 @@ function lShapedHome(): Design {
   b.wallDoor(w, 1596, 'S');
   b.wallDoor(w, 3696, 'S');
   b.wall(g, -3067, 3657, -3067, 6095);
-  b.furn('c', 'toilet', 0, GAP, [GAP]);
-  b.furn('c', 'vanity', 90, 600, [GAP]);
-  b.furn('c', 'shower', 0, 1910, [GAP]);
+  b.furn('c', 'toilet', 0, TOILET_SIDE, [GAP]);
+  b.furn('c', 'vanitySmall', 0, PAST_TOILET, [GAP]);
+  b.furn('c', 'shower', 0, PAST_TOILET + 610 + GAP, [GAP]);
   b.furn('c', 'bedQueen', 0, [GAP], [GAP]);
   b.furn('c', 'nightstand', 0, [GAP + 1524 + GAP], [GAP]);
   b.tag(['a', 'b', 'c'], 'living', 'Home');
@@ -915,7 +925,7 @@ function uShapedCourtyard(): Design {
   const w = b.wall(g, 3105, 1219, 6096, 1219);
   b.wallDoor(w, 1995, 'S');
   b.furn('e1', 'bathtub', 90, [GAP], [GAP]);
-  b.furn('e1', 'toilet', 0, GAP, [GAP]);
+  b.furn('e1', 'toilet', 0, TOILET_SIDE, [GAP]);
   b.furn('e1', 'vanity', 90, GAP, GAP);
   // e2 study
   b.furn('e2', 'desk', 0, [GAP], GAP);
@@ -1501,8 +1511,8 @@ function courtyardSixGround(b: SampleBuilder, front = true) {
   b.wall(g, -6096, -6096, -4640, -6096);
   b.wall(g, -6096, -2900, -4640, -2900);
   b.furn('w', 'shower', 0, GAP, 60);
-  b.furn('w', 'toilet', 90, GAP, 1080);
-  b.furn('w', 'vanitySmall', 90, GAP, 1700);
+  b.furn('w', 'toilet', 90, TOILET_BACK, 60 + 914 + TOILET_SIDE);
+  b.furn('w', 'vanitySmall', 90, GAP, 60 + 914 + PAST_TOILET);
   b.furn('w', 'armchair', 0, GAP, 3400);
   b.furn('w', 'bookshelf', 90, GAP, 5700);
   const wd = b.wall(g, -6096, 1200, -3658, 1200);
@@ -1633,8 +1643,8 @@ function pinwheelWest(b: SampleBuilder, level: string, outer: string, inner: str
   const bath = b.wall(level, -6096, 6096, -3658, 6096);
   b.wallDoor(bath, 1219, 'S', 864, 'pocketDoor');
   b.furn(inner, 'shower', 0, GAP + 51, [GAP]);
-  b.furn(inner, 'toilet', 0, [GAP], [GAP]);
-  b.furn(inner, 'vanitySmall', 0, 1010, [GAP]);
+  b.furn(inner, 'toilet', 0, [TOILET_SIDE], [GAP]);
+  b.furn(inner, 'vanitySmall', 90, GAP + 51, [2 * GAP + 914 + 50]);
 }
 
 function pinwheelFurnishGround(b: SampleBuilder, front = true) {

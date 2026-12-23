@@ -43,10 +43,14 @@ const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
 
 export function planCost(d: Design): PlanCost {
   const { allowances } = computeTakeoff(d);
-  const rows = allowances.lines.map((l): CostRow => {
+  // doors in interior walls have their own rates: the model's door rate is for an exterior door
+  const inside = (t: string) => Object.values(d.entities).filter((e) => e.kind === 'opening' && e.type === t && e.hostId !== null && d.entities[e.hostId]?.kind === 'wall').length;
+  const split: Record<string, number> = { 'opening.door': inside('door') };
+  const rows = allowances.lines.map((x) => ({ ...x, quantity: x.quantity - (split[x.key] ?? 0) })).filter((l) => l.quantity > 0).map((l): CostRow => {
     const m = l.source === 'market-average' ? MARKET_AVERAGES[l.key] : undefined;
     const at = (dollars: number) => Math.round(l.quantity * dollars * 100);
-    return { key: l.key, group: GROUPS[l.category] ?? l.category, label: l.label, quantity: l.quantity, unit: l.unit, rateCents: l.rateCents, cents: l.amountCents, lowCents: m ? at(m.low) : l.amountCents, highCents: m ? at(m.high) : l.amountCents, own: !m, source: allowanceSourceText({ source: l.source }) };
+    const cents = Math.round(l.quantity * l.rateCents);
+    return { key: l.key, group: GROUPS[l.category] ?? l.category, label: l.label, quantity: l.quantity, unit: l.unit, rateCents: l.rateCents, cents, lowCents: m ? at(m.low) : cents, highCents: m ? at(m.high) : cents, own: !m, source: allowanceSourceText({ source: l.source }) };
   });
   // the rest of the build: counted from the design, at the averages of cost-averages.ts or the owner's rate
   const es = Object.values(d.entities);
@@ -65,6 +69,10 @@ export function planCost(d: Design): PlanCost {
   const boxes = es.filter((e) => e.kind === 'container').length;
   const areaSf = sum(rows.filter((r) => r.key === 'finish.interior').map((r) => r.quantity));
   const left = (c: QuantityLine['category']) => allowances.unpriced.filter((l) => l.category === c);
+
+  put('plan.doorInside', inside('door'));
+  put('plan.doorPocket', inside('pocketDoor'));
+  put('plan.doorBifold', inside('bifoldDoor'));
 
   const wired = left('electrical').length > 0;
   if (wired) {
@@ -146,7 +154,7 @@ export function planCost(d: Design): PlanCost {
   const things = es.filter((e) => e.kind === 'furniture' && !fixtures.has(e.id) && !priced.has(e.type)).length;
   if (things) no('Furniture', `${count(things, 'item')} on the plans`);
   for (const c of ['containers', 'openings', 'walls', 'outdoor', 'finish'] as const) {
-    const l = left(c);
+    const l = left(c).filter((x) => !((x.key === 'opening.pocketDoor' || x.key === 'opening.bifoldDoor') && x.quantity <= inside(x.key.slice(8))));
     if (l.length) no(`${GROUPS[c]} without a rate`, l.map((x) => `${x.label} (${Math.round(x.quantity * 10) / 10} ${x.unit})`).join(', '));
   }
   no('Extra steel from the engineer', 'columns, beams and connections beyond the openings above');

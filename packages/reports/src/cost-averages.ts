@@ -9,8 +9,9 @@
 import type { AllowanceUnit, MarketAverage, MarketSource } from '@contain3r/model/v4';
 
 export const PLAN_RESEARCHED = '2026-12-23';
-export type PlanGroup = 'electrical' | 'plumbing' | 'hvac' | 'kitchen' | 'steel' | 'base' | 'fees';
+export type PlanGroup = 'inside' | 'electrical' | 'plumbing' | 'hvac' | 'kitchen' | 'steel' | 'base' | 'fees';
 export const PLAN_GROUPS: Readonly<Record<PlanGroup, string>> = {
+  inside: 'Interior doors',
   electrical: 'Electrical',
   plumbing: 'Plumbing and hot water',
   hvac: 'Heating, cooling and ventilation',
@@ -57,7 +58,12 @@ const a = (group: PlanGroup, label: string, unit: AllowanceUnit, low: number, hi
 });
 const DISAGREE = 'The sources disagree widely.';
 
+const THUMB = (page: string) => s('Thumbtack', `www.thumbtack.com/p/${page}`, '2026-06-16');
 export const PLAN_AVERAGES = {
+  'plan.doorInside': a('inside', 'Interior door, hinged', 'ea', 200, 940, 595, 'Prehung interior door about 30 to 34 × 80 in, installed. Not an exterior door.', '550; 667; 536; 620', [lc('cost-install-interior-prehung-door-complete-price', '2026-08-17'), hw('prehung_door'), fixr('install-interior-door', '2025-01-31'), THUMB('interior-door-installation-cost')]),
+  'plan.doorPocket': a('inside', 'Interior door, pocket', 'ea', 345, 4500, 1525, 'Pocket door with its frame, installed in a new wall where the source says so.', '2,800; 1,540; 1,050; 698', [lc('cavity-slider-pocket-door-cost-installation-prices', '2026-11-02'), hw('pocket_door'), fixr('pocket-door-installation', '2025-01-31'), THUMB('price-to-install-pocket-door')], DISAGREE),
+  'plan.doorBifold': a('inside', 'Interior door, bifold', 'ea', 150, 1400, 555, 'Bifold closet door, installed.', '633; 700; 325', [hw('bifold_door'), lc('closet-door-installation-cost', '2026-01-22'), s('Bob Vila', 'www.bobvila.com/articles/door-installation-cost/', '2024-04-23')], DISAGREE),
+
   'plan.wiring': a('electrical', 'Wiring of a new home', 'sf', 3, 12, 5.25, 'Wiring, outlets and switches, per square foot of floor. One source also includes ordinary light fixtures. Panel not included.', '4.50; 4.00; 6.00; 6.50', [fixr('electrical-wiring', '2025-01-31'), TOH_ELEC, lc('electrical-cost-per-square-foot-homes', '2025-10-18'), ctb('new-construction-electrical-cost')]),
   'plan.panel': a('electrical', 'Electrical panel, about 200 A', 'ea', 1300, 6000, 2350, 'Panel installed. Some of the figures are for replacing one.', '2,228; 2,150; 2,000; 3,000', [fixr('electrical-wiring', '2025-01-31'), TOH_ELEC, lc('electrical-cost-per-square-foot-homes', '2025-10-18'), s('VoltFlow', 'www.voltflow.net/blog/cost-to-connect-electricity-to-a-new-house-2026', '2026-10')]),
   'plan.ceilingFan': a('electrical', 'Ceiling fan', 'ea', 100, 1120, 505, 'Fan and installation. One source includes its wiring, the others may be labour only.', '893; 375; 250', [hw('ceiling_fan'), TOH_ELEC, s('Today’s Homeowner', 'todayshomeowner.com/electrical/cost/electrician-cost/', '2025-04-04')], DISAGREE),

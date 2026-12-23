@@ -38,6 +38,10 @@ describe('estimated cost in the build plans', () => {
     expect(q['plan.zoneFirst']! + q['plan.zoneNext']!).toBe(n((e) => e.kind === 'device' && e.type === 'miniSplit'));
     expect((q['plan.cutDoor'] ?? 0) + (q['plan.cutWindow'] ?? 0) + (q['plan.cutLarge'] ?? 0)).toBe(n((e) => (e.kind === 'opening' && e.hostId !== null && d.entities[e.hostId]?.kind === 'container') || (e.kind === 'join' && !!e.removal)));
     expect(q['plan.wiring']).toBe(q['finish.interior']);
+    // doors in interior walls are not priced as exterior doors, and none is left out or counted twice
+    const doors = (host: string) => n((e) => e.kind === 'opening' && e.type === 'door' && e.hostId !== null && d.entities[e.hostId]?.kind === host);
+    expect([q['opening.door'], q['plan.doorInside']]).toEqual([doors('container'), doors('wall')]);
+    expect(doors('wall')).toBeGreaterThan(0);
     // a slab replaces the piers
     const slab = planCost({ ...d, foundation: { system: 'slab', containers: {}, floor: { treatment: 'retain' } } }).rows.map((r) => r.key);
     expect(slab).toContain('plan.slab');

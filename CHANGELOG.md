@@ -19,10 +19,18 @@ All notable changes to Contain3r. Dates are ISO 8601.
   homes, by permit application date. *Show* selects the items in the plan. None of them is an approval. The code rules
   are drafts: each gives a result only once a person has compared it with its source (ADR 0025).
 
+### Fixed (2026-12-23, bathrooms and interior door prices)
+- **Room around toilets.** In every sample and every design wizard home a toilet now has 15 in from its middle to each
+  side and 21 in in front, as the build plans' code check measures it (before: 56 of 57 sample toilets and 1,999 of
+  2,774 in the wizard's combinations had less). Some short bathrooms have the small vanity or a pocket door now, and the
+  sauna bathroom's toilet no longer faces the sauna. Saved designs are not changed.
+- **Interior doors in the cost pages** have their own published averages (hinged $595, pocket $1,525, bifold $555)
+  instead of the exterior door's $1,350. The Quantities tab's allowance total still uses one door rate.
+
 ### Added (2026-12-23, owner request: the estimated cost covers the build)
 - **The build plans' total now includes** electrical, plumbing and hot water, mini-splits and fans, kitchen and
   appliances, cutting and framing container steel, foundation, delivery and crane, engineering, permits and utility
-  connections. 37 published averages researched 2026-12-23, each with its range, scope and sources
+  connections. 40 published averages researched 2026-12-23, each with its range, scope and sources
   (`packages/reports/src/cost-averages.ts`); thin or conflicting sources are marked. Every rate can be replaced with
   your own under *Allowances*. The Quantities tab's allowance total is unchanged.
 
