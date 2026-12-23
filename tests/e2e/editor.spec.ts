@@ -521,6 +521,12 @@ test.describe('quantities, allowances and export', () => {
     await inp.fill('1000');
     await inp.press('Enter');
     await expect(page.locator('#allowances-table')).toContainText('user-entered');
+    // a rate used only by the build plans' cost pages is edited in the same table
+    const crane = page.locator('#allowances-table tr', { has: page.locator('input[data-key="plan.crane"]') });
+    await expect(crane).toContainText('published average');
+    await crane.locator('input').fill('900');
+    await crane.locator('input').press('Enter');
+    await expect(crane).toContainText('user-entered');
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.locator('#allowance-total')).not.toHaveText(total1!);
     await expect(page.locator('#allowance-total')).not.toHaveText('');

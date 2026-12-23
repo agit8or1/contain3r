@@ -640,7 +640,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         ['Revision', String(i.project.revision)],
         ['Date', date],
         ['Containers', `${containers.length} on ${levels.length} floor${levels.length === 1 ? '' : 's'}`],
-        ...(cost?.rows.length ? [['Estimated cost', `${about(cost.totalCents)} for the parts listed, typically ${about(cost.lowCents)} to ${about(cost.highCents)}; not the whole home`] as [string, string]] : []),
+        ...(cost?.rows.length ? [['Estimated cost', `${about(cost.totalCents)}, range ${about(cost.lowCents)} to ${about(cost.highCents)}. Published averages, not a quote; see what is not in it`] as [string, string]] : []),
         ['Drawings', `${sheets.size} sheets`],
         ['Made with', `Contain3r ${i.project.appVersion}${i.project.build ? ` (${i.project.build})` : ''}`],
       ],

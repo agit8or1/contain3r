@@ -25,7 +25,7 @@ export * from './weatherproofing.js';
 export * from './roofing.js';
 export * from './foundation.js';
 export { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, MARKET_REGION, MARKET_RESEARCHED, allowanceSourceText, defaultAllowances } from '../legacy/allowances.js';
-export type { Allowance, AllowanceTable, MarketAverage, MarketSource } from '../legacy/allowances.js';
+export type { Allowance, AllowanceTable, AllowanceUnit, MarketAverage, MarketSource } from '../legacy/allowances.js';
 export { escapeHtml } from '../html.js';
 export * from './samples.js';
 export * from './sample-list.js';

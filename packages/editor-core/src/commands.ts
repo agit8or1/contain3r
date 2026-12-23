@@ -940,7 +940,7 @@ export function setAllowanceRate(key: string, rateCents: number, at = new Date()
   return {
     label: 'Edit allowance',
     recipe: (d) => {
-      const a = d.allowances[key];
+      const a = d.allowances[key] ?? (key.startsWith('plan.') ? (d.allowances[key] = { label: key, unit: 'ea', rateCents: 0, source: 'user' }) : undefined);
       if (!a) throw new CommandError('unknown allowance');
       if (!Number.isInteger(rateCents) || rateCents < 0 || rateCents > 1e11) throw new CommandError('enter an amount of zero or more');
       a.rateCents = rateCents;

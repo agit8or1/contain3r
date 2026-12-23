@@ -19,6 +19,13 @@ All notable changes to Contain3r. Dates are ISO 8601.
   homes, by permit application date. *Show* selects the items in the plan. None of them is an approval. The code rules
   are drafts: each gives a result only once a person has compared it with its source (ADR 0025).
 
+### Added (2026-12-23, owner request: the estimated cost covers the build)
+- **The build plans' total now includes** electrical, plumbing and hot water, mini-splits and fans, kitchen and
+  appliances, cutting and framing container steel, foundation, delivery and crane, engineering, permits and utility
+  connections. 37 published averages researched 2026-12-23, each with its range, scope and sources
+  (`packages/reports/src/cost-averages.ts`); thin or conflicting sources are marked. Every rate can be replaced with
+  your own under *Allowances*. The Quantities tab's allowance total is unchanged.
+
 ### Added (2026-12-23, owner request: estimated cost in the build plans)
 - **Build plans: estimated cost with breakdown**, also on the cover: a total with its typical low and high, by part of
   the building and by item, what each rate includes and its sources, and a list of what is not in the total. Rates are

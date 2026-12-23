@@ -4,7 +4,8 @@
  * the editor under its size budget.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, allowanceSourceText } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, allowanceSourceText, type MarketAverage } from '@contain3r/model/v4';
+import { PLAN_AVERAGES, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanRateKey } from '@contain3r/reports';
 import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { SAMPLES, preloadSamples, type SampleInfo } from '../samples';
 import { money } from '../format';
@@ -220,7 +221,7 @@ export function AllowancesContent() {
   return (
     <>
       <div className="note warn" id="allowances-disclaimer">
-        <b>NOT an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER}
+        <b>NOT an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER} The rates from “{PLAN_AVERAGES['plan.wiring'].label}” on were researched {PLAN_RESEARCHED} and are used in the build plans’ cost pages only.
       </div>
       <table className="qty" style={{ marginTop: 10 }} id="allowances-table">
         <thead>
@@ -233,8 +234,11 @@ export function AllowancesContent() {
           </tr>
         </thead>
         <tbody>
-          {ALLOWANCE_KEYS.map((k) => {
-            const a = s.doc.allowances[k]!;
+          {[...ALLOWANCE_KEYS, ...PLAN_RATE_KEYS].map((k) => {
+            const plan = (PLAN_AVERAGES as Readonly<Record<string, (typeof PLAN_AVERAGES)[PlanRateKey]>>)[k];
+            const m: MarketAverage | undefined = plan ?? MARKET_AVERAGES[k];
+            const own = s.doc.allowances[k];
+            const a = plan ? { label: plan.label, unit: plan.unit, rateCents: own?.rateCents ?? Math.round(plan.mid * 100), source: own?.source ?? ('market-average' as const), updatedAt: own?.updatedAt } : own!;
             return (
               <tr key={k}>
                 <td>{a.label}</td>
@@ -263,21 +267,21 @@ export function AllowancesContent() {
                 </td>
                 <td>
                   <span className={`tag${a.source === 'user' ? ' user' : ''}`} data-role="source">
-                    {allowanceSourceText(a)}
+                    {plan && !own ? `published average ${PLAN_RESEARCHED}` : allowanceSourceText({ source: a.source, ...(a.updatedAt ? { updatedAt: a.updatedAt } : {}) })}
                   </span>
                 </td>
                 <td className="fine" data-role="market">
-                  {MARKET_AVERAGES[k] && (
+                  {m && (
                     <details>
                       <summary>
-                        ${MARKET_AVERAGES[k]!.low.toLocaleString('en-US')}–${MARKET_AVERAGES[k]!.high.toLocaleString('en-US')} per {a.unit}, middle $
-                        {MARKET_AVERAGES[k]!.mid.toLocaleString('en-US')}
-                        {MARKET_AVERAGES[k]!.weak ? ` (${MARKET_AVERAGES[k]!.weak})` : ''}
+                        ${m.low.toLocaleString('en-US')}–${m.high.toLocaleString('en-US')} per {a.unit}, middle $
+                        {m.mid.toLocaleString('en-US')}
+                        {m.weak ? ` (${m.weak})` : ''}
                       </summary>
-                      <div>{MARKET_AVERAGES[k]!.includes}</div>
-                      <div>{MARKET_AVERAGES[k]!.method}</div>
+                      <div>{m.includes}</div>
+                      <div>{m.method}</div>
                       <ul>
-                        {MARKET_AVERAGES[k]!.sources.map((src) => (
+                        {m.sources.map((src) => (
                           <li key={src.url + src.title}>
                             <a href={src.url} target="_blank" rel="noopener noreferrer">
                               {src.title}

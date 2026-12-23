@@ -6,6 +6,7 @@ export * from './shopping.js';
 export * from './project.js';
 export * from './construction.js';
 export * from './buildplans.js';
+export { PLAN_AVERAGES, PLAN_GROUPS, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
 export { planCost, type PlanCost } from './costs.js';
 export * from './checks/types.js';
 export { planCheck } from './checks/plan.js';

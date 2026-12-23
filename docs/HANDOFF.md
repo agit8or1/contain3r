@@ -131,7 +131,7 @@ Keep this current at each milestone. Read it first in a new session.
    `cutout`; shared walls become a `join` with a removal), plan tool `{kind:'cut'}`; `engine/src/hvac.ts` (`withHvac`, `hvacPlan`; devices of
    group `hvac`); checks in `packages/reports/src/checks/` (`plan`, `structure`, `code`, `facts`, `sections`), rules in `data/rules/`,
    dialog `apps/web/src/ui/BuildPlansContent.tsx`. The checks of sample designs moved to `render3d/src/sense.ts`. Rule reviews are in the
-   browser (`contain3r.rule-reviews`). Cost pages: `packages/reports/src/costs.ts` (`planCost`, allowance rates and MARKET_AVERAGES). Open: a person has to verify the rules; read R311.6 to R315 and the 9th Edition on the source pages;
+   browser (`contain3r.rule-reviews`). Cost pages: `packages/reports/src/costs.ts` (`planCost`; rates: MARKET_AVERAGES and `cost-averages.ts`, owner's own under `allowances['plan.*']`). Open: a person has to verify the rules; read R311.6 to R315 and the 9th Edition on the source pages;
    **most sample toilets have 10 9/16 in to the nearest side and 1 ft 8 3/4 in in front (P2705.1: 15 in and 21 in)**, so the bathroom kits (`BATH_PLANS`, `SampleBuilder.bathroom`) need wider toilet places; editable line sets; a unit per dwelling in duplexes.
 
 0e. Owner requests 2026-12-22 (**build plans, electrical, wizard counts and bathrooms, sorted samples**):

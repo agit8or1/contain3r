@@ -444,12 +444,16 @@ export function validateDesign(input: unknown): ValidateResult {
   let replaced = 0;
   if (root.allowances && typeof root.allowances === 'object') {
     for (const [k, v] of Object.entries(root.allowances as Record<string, unknown>)) {
-      if (!ALLOWANCE_KEYS.includes(k)) continue;
+      const plan = /^plan\.\w{1,30}$/.test(k);
+      if (!plan && !ALLOWANCE_KEYS.includes(k)) continue;
       const p = allowanceSchema.safeParse(v);
       if (!p.success) warn(`allowances.${k}`, 'ignored: invalid allowance');
       // the original tool's unsourced placeholders give way to the published averages (ADR 0023); edited rates are kept
       else if (p.data.source === 'legacy-placeholder') replaced++;
-      else Object.assign(allowances[k]!, p.data);
+      // the owner's own rate for the build plans' cost pages (packages/reports/src/cost-averages.ts)
+      else if (plan) {
+        if (p.data.source === 'user') allowances[k] = { label: k, unit: 'ea', ...p.data };
+      } else Object.assign(allowances[k]!, p.data);
     }
     if (replaced) warn('allowances', `${replaced} unsourced placeholder rate${replaced === 1 ? '' : 's'} from the original tool replaced by published average prices (${MARKET_RESEARCHED}); your own edited rates are kept.`);
   }
