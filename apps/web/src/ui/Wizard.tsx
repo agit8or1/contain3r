@@ -40,7 +40,7 @@ import {
   type WizardOptions,
   type WizardStyle,
 } from '@contain3r/model/v4';
-import { withElectrical } from '@contain3r/engine';
+import { withElectrical, withHvac } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 import { FloorSketch, LayoutDiagram } from './WizardSketch';
 
@@ -59,6 +59,8 @@ export function WizardContent() {
   const fitsOf = useMemo(() => new Map((Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).map((k) => [k, wizardContainerCounts({ ...o, layout: k, containers: null })])), [o]);
   const span = (c: readonly number[]) => (!c.length ? 'does not fit' : c.length === 1 ? `${c[0]}` : `${c[0]} to ${c.at(-1)}`);
   const [electrical, setElectrical] = useState(true);
+  const [hvac, setHvac] = useState(true);
+  const finished = (d: ReturnType<typeof wizardDesign>) => (hvac ? withHvac(electrical ? withElectrical(d) : d) : electrical ? withElectrical(d) : d);
   const kinds = wizardRoomTypes(o);
   // no number of containers holds these rooms in this layout
   const none = counts.length === 0;
@@ -324,6 +326,9 @@ export function WizardContent() {
         {!tiny && check('study', 'Study')} {!tiny && check('laundry', 'Laundry room')}{' '}
         <label title="A planning layout for an electrician to check">
           <input type="checkbox" id="wizard-electrical" checked={electrical} onChange={(e) => setElectrical(e.target.checked)} /> Outlets, switches and lights
+        </label>{' '}
+        <label title="A planning layout for a contractor to check">
+          <input type="checkbox" id="wizard-hvac" checked={hvac} onChange={(e) => setHvac(e.target.checked)} /> Heating, cooling and hot water
         </label>
       </div>
       <fieldset id="wizard-outdoor">
@@ -440,7 +445,7 @@ export function WizardContent() {
         <button className="btn" onClick={() => ed.setUi({ modal: null })}>
           Cancel
         </button>
-        <button className="btn primary" id="btn-wizard-create" disabled={!design} onClick={() => design && void ed.openNewDesign(electrical ? withElectrical(wizardDesign(o)) : wizardDesign(o), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`)}>
+        <button className="btn primary" id="btn-wizard-create" disabled={!design} onClick={() => design && void ed.openNewDesign(finished(wizardDesign(o)), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`)}>
           Create design
         </button>
       </div>

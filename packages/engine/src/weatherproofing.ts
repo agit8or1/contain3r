@@ -343,7 +343,7 @@ export function weatherproofingSurvey(doc: Design): WeatherproofingSurvey {
     if (host?.kind !== 'container') continue;
     cuts++;
     if (openingNeighbour(e, host, level(host.levelId))) continue;
-    (OPENING_DEFS[e.type].kind === 'door' ? doors : windows).push(e);
+    if (e.type !== 'cutout') (OPENING_DEFS[e.type].kind === 'door' ? doors : windows).push(e);
     openMm2 += e.widthMm * e.heightMm;
   }
   let walls = 0;

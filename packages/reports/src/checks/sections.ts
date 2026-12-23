@@ -1,0 +1,56 @@
+/** The checks as pages of the build plans. */
+import type { TakeoffV2 } from '@contain3r/engine';
+import type { Design } from '@contain3r/model/v4';
+import type { Section } from '../doc.js';
+import { CODE_RESULTS, CONTAINER_PACK, READ_LABELS, codeCheck, editionFor, type CodeRow, type RulePack, type RuleReviews } from './code.js';
+import { planCheck } from './plan.js';
+import { structureCheck } from './structure.js';
+import { CHECK_STATUS, CODE_CHECK_NOTICE, PLAN_CHECK_NOTICE, STRUCTURE_CHECK_NOTICE, type CheckItem } from './types.js';
+
+/** which checks to print with the plans */
+export interface PlanChecks {
+  plan?: boolean;
+  structure?: boolean;
+  /** the date of the permit application decides the edition */
+  code?: { permitDate: string; reviews: RuleReviews };
+}
+
+const items = (heading: string, notice: string, list: readonly CheckItem[]): Section => ({
+  heading,
+  pageBreak: true,
+  paragraphs: [notice],
+  table: { columns: [{ key: 's', label: 'Result', kind: 'text', width: 18 }, { key: 'a', label: 'Looked at', kind: 'text', width: 18 }, { key: 't', label: 'Found', kind: 'text', width: 76 }], rows: list.map((i) => [CHECK_STATUS[i.status], i.area, i.text]) },
+});
+/** “Florida Building Code, Residential, 8th Edition (2023)” */
+export const packTitle = (p: RulePack) => `${p.code}, ${p.edition}`;
+const LINES = 8;
+const rows = (list: readonly CodeRow[]) =>
+  list.map((r) => {
+    const shown = [...r.measured].sort((a, b) => Number(!!b.below) - Number(!!a.below)).slice(0, LINES);
+    const more = r.measured.length - shown.length;
+    return [r.rule.section, `${r.rule.topic}, in short: ${r.rule.text}.${r.rule.exceptions ? ` ${r.rule.exceptions}` : ''}`, [...shown.map((m) => `${m.text}${m.below ? ' (does not meet it)' : ''}`), ...(more > 0 ? [`and ${more} more`] : [])].join('; ') || '—', CODE_RESULTS[r.result], `${READ_LABELS[r.rule.read]}. ${r.review ? `Compared by ${r.review.by}, ${r.review.at}` : 'Not compared by a person'}`];
+  });
+const codeSection = (heading: string, level: 1 | 2, pack: RulePack, list: readonly CodeRow[], paragraphs: string[]): Section => ({
+  heading,
+  level,
+  ...(level === 1 ? { pageBreak: true } : {}),
+  paragraphs: [...paragraphs, ...(pack.note ? [pack.note] : []), `Sources: ${[...new Set(pack.rules.map((r) => r.sourceUrl))].join(' ')}`],
+  table: {
+    columns: [{ key: 's', label: 'Section', kind: 'text', width: 11 }, { key: 'r', label: 'Rule', kind: 'text', width: 42 }, { key: 'm', label: 'In this design', kind: 'text', width: 40 }, { key: 'o', label: 'Result', kind: 'text', width: 18 }, { key: 'v', label: 'Rule text', kind: 'text', width: 22 }],
+    rows: rows(list),
+  },
+});
+
+export function checkSections(d: Design, takeoff: Pick<TakeoffV2, 'records'>, c: PlanChecks): Section[] {
+  const out: Section[] = [];
+  if (c.plan) out.push(items('Plan check: will it work as drawn?', PLAN_CHECK_NOTICE, planCheck(d)));
+  if (c.structure) {
+    out.push(items('Structural check', STRUCTURE_CHECK_NOTICE, structureCheck(d, takeoff)));
+    out.push(codeSection('Compared with the model code’s limits for containers', 2, CONTAINER_PACK, codeCheck(d, CONTAINER_PACK, c.code?.reviews), []));
+  }
+  if (c.code) {
+    const pack = editionFor(c.code.permitDate);
+    out.push(codeSection(`Code check: ${packTitle(pack)}`, 1, pack, codeCheck(d, pack, c.code.reviews), [CODE_CHECK_NOTICE, `For one- and two-family homes in Florida, with a permit application dated ${c.code.permitDate}. Local amendments are not included. Only the sections listed were looked at.`, 'A rule gives a result only after a person has compared its text with the source. The others show what the design measures, for you to compare.']));
+  }
+  return out;
+}

@@ -67,7 +67,8 @@ export interface PlacementProblem {
 
 /** What stands in front of an opening moved by `shift` along its wall; `low` also counts what is below the sill. */
 export function inFrontOf(d: Pick<Design, 'entities'>, o: Opening, furniture: readonly FurnitureEntity[], shift = 0, low = false): PlacementProblem[] {
-  const p = openingFrame(d, o);
+  // a wall cut open is not a doorway to keep clear: whether the rooms can be reached is checked apart
+  const p = o.type === 'cutout' ? null : openingFrame(d, o);
   if (!p) return [];
   const host = d.entities[o.hostId!]!;
   const window = OPENING_DEFS[o.type].kind === 'window';

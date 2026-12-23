@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { AmbientOcclusion } from './ao';
-import { OPENING_DEFS, levelElevationsMm, type Design, type Entity, type Viewpoint } from '@contain3r/model/v4';
+import { doorOperation, levelElevationsMm, type Design, type Entity, type Viewpoint } from '@contain3r/model/v4';
 import type { SnapGuide, SupportResult } from '@contain3r/geometry';
 import {
   DEFAULT_WALK,
@@ -1096,6 +1096,8 @@ export class Viewport3D {
     if (this.world) {
       const p = start ?? (was === 'orbit' ? { x: this.controls.target.x / M, y: this.controls.target.z / M } : { x: this.camera.position.x / M, y: this.camera.position.z / M });
       spot = standAt(this.world, p.x, p.y, levelElevationMm, this.walkParams);
+      // where the camera happened to look may be a table or a bed: not a place to start
+      if (!start && spot && spot.feet > levelElevationMm + 400) spot = null;
       if (!spot && doc) {
         const f = findStart(this.world, doc, this.walkParams);
         spot = f;
@@ -1195,7 +1197,7 @@ export class Viewport3D {
       return e.id;
     }
     if (e?.kind !== 'opening' || !e.hostId) return null;
-    const isDoor = OPENING_DEFS[e.type].kind === 'door';
+    const isDoor = !!doorOperation(e.type);
     if (!isDoor) return null;
     this.toggleDoor(e.id);
     return e.id;
@@ -1212,7 +1214,7 @@ export class Viewport3D {
     if (!doc) return out;
     for (const id in doc.entities) {
       const e = doc.entities[id]!;
-      if (e.kind === 'opening' && OPENING_DEFS[e.type].kind === 'door') out.add(id);
+      if (e.kind === 'opening' && doorOperation(e.type)) out.add(id);
     }
     return out;
   }

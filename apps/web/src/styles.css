@@ -1952,3 +1952,27 @@ tr.ts-missing td {
 #wizard-open-spaces select {
   max-width: 100%;
 }
+.chip.bad {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+ul.checks {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+}
+ul.checks > li {
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+ul.checks ul {
+  margin: 2px 0;
+  padding-left: 18px;
+}
+ul.checks .below {
+  color: var(--bad);
+}
+#build-plans-checks .line {
+  display: block;
+  margin: 4px 0;
+}

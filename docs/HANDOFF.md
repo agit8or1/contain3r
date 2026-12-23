@@ -127,6 +127,13 @@ Keep this current at each milestone. Read it first in a new session.
    too, locked ones included; delete still acts on the selection only. Floor buttons
    on the 2D plan: `FloorButtons` in `ui/Canvases.tsx` (`#floor-buttons`).
 
+0f. Owner request 2026-12-23 (**cut-outs, HVAC, checks**, ADR 0025): `cutWallSection` in `editor-core/src/cut-walls.ts` (opening type
+   `cutout`; shared walls become a `join` with a removal), plan tool `{kind:'cut'}`; `engine/src/hvac.ts` (`withHvac`, `hvacPlan`; devices of
+   group `hvac`); checks in `packages/reports/src/checks/` (`plan`, `structure`, `code`, `facts`, `sections`), rules in `data/rules/`,
+   dialog `apps/web/src/ui/BuildPlansContent.tsx`. The checks of sample designs moved to `render3d/src/sense.ts`. Rule reviews are in the
+   browser (`contain3r.rule-reviews`). Cost pages: `packages/reports/src/costs.ts` (`planCost`, allowance rates and MARKET_AVERAGES). Open: a person has to verify the rules; read R311.6 to R315 and the 9th Edition on the source pages;
+   **most sample toilets have 10 9/16 in to the nearest side and 1 ft 8 3/4 in in front (P2705.1: 15 in and 21 in)**, so the bathroom kits (`BATH_PLANS`, `SampleBuilder.bathroom`) need wider toilet places; editable line sets; a unit per dwelling in duplexes.
+
 0e. Owner requests 2026-12-22 (**build plans, electrical, wizard counts and bathrooms, sorted samples**):
    `packages/reports/src/buildplans.ts` builds the set (sheets from render2d `planSheet`/`blankSheet`), `apps/web/src/buildPlans.ts`
    makes the PDF; `packages/engine/src/electrical.ts` (`withElectrical`, `circuits`), `plumbing.ts` (`plumbingPlan`); devices in
@@ -139,7 +146,7 @@ Keep this current at each milestone. Read it first in a new session.
    `apps/web/src/export.ts` draws them (`Viewport3D.stillView`, `settled`, `framedView` in render3d). Sample layouts
    are checked by `senseProblems` in `packages/render3d/test/design-checks.ts` (samples only: many wizard homes
    have bare upper landings, and the smallest tiny homes no refrigerator). Open: editable pipe runs, conduit, DXF
-   export, HVAC plans.
+   export.
 
 0d. Owner requests 2026-12-21 (done before milestone 9): **design wizard** covering storeys 1–3, 20′/40′/45′
    standard or high cube, 1–8 bedrooms, 1–5 baths, study, laundry, decks, landscaping, styles

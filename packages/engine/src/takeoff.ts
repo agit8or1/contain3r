@@ -34,7 +34,7 @@ import { containerRect, unionArea, wallLength } from '@contain3r/geometry';
 
 export type QuantityUnit = 'ea' | 'lf' | 'sf';
 export type QuantityClass = 'design-quantity' | 'preliminary-engineering';
-export type Category = 'containers' | 'openings' | 'walls' | 'outdoor' | 'furniture' | 'electrical' | 'structure' | 'finish';
+export type Category = 'containers' | 'openings' | 'walls' | 'outdoor' | 'furniture' | 'electrical' | 'hvac' | 'structure' | 'finish';
 
 export interface QuantityLine {
   key: string;
@@ -84,7 +84,7 @@ export interface Takeoff {
 
 type Contribution = { key: string; category: Category; label: string; unit: QuantityUnit; cls: QuantityClass; q: number; note?: string };
 
-const CATEGORY_ORDER: Category[] = ['containers', 'openings', 'walls', 'outdoor', 'furniture', 'electrical', 'structure', 'finish'];
+const CATEGORY_ORDER: Category[] = ['containers', 'openings', 'walls', 'outdoor', 'furniture', 'electrical', 'hvac', 'structure', 'finish'];
 
 function contribution(e: Entity): Contribution | null {
   switch (e.kind) {
@@ -108,7 +108,7 @@ function contribution(e: Entity): Contribution | null {
     case 'furniture':
       return { key: `furniture.${e.type}`, category: 'furniture', label: FURNITURE_DEFS[e.type].label, unit: 'ea', cls: 'design-quantity', q: 1 };
     case 'device':
-      return { key: `device.${e.type}`, category: 'electrical', label: deviceDef(e.type).label, unit: 'ea', cls: 'design-quantity', q: 1 };
+      return { key: `device.${e.type}`, category: deviceDef(e.type).group === 'hvac' ? 'hvac' : 'electrical', label: deviceDef(e.type).label, unit: 'ea', cls: 'design-quantity', q: 1 };
     case 'join':
       return {
         key: 'structure.wallRemoval',
@@ -165,6 +165,7 @@ export class TakeoffEngine {
         }
         case 'opening':
           openings++;
+          if (e.type === 'cutout') break;
           if (OPENING_DEFS[e.type].kind === 'door') doors++;
           else windows++;
           break;

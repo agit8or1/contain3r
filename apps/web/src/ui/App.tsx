@@ -192,6 +192,10 @@ function useShortcuts() {
         case 'W':
           if (planOn) ed.setTool(ed.ui.tool.kind === 'wall' ? { kind: 'select' } : { kind: 'wall' });
           break;
+        case 'x':
+        case 'X':
+          if (planOn) ed.setTool({ kind: ed.ui.tool.kind === 'cut' ? 'select' : 'cut' });
+          break;
         case 'f':
         case 'F':
           // Shift+F frames the selection in 3D (the plan has no selection fit: it fits all)

@@ -4,7 +4,7 @@
  * leave a stale "fits". Nothing here edits the design.
  */
 import { checkFit, type FitResult, type SpecClaim } from '@contain3r/catalog';
-import { DOOR_COLORS, DOOR_FINISHES, DOOR_STYLES, OPENING_DEFS, resolveDoor, type Design, type ProductRef, type ProductSelection } from '@contain3r/model/v4';
+import { DOOR_COLORS, DOOR_FINISHES, DOOR_STYLES, OPENING_DEFS, resolveDoor, type Design, type OpeningEntity, type ProductRef, type ProductSelection } from '@contain3r/model/v4';
 
 export type SelectionStatus = { selection: ProductSelection; state: 'orphaned' } | { selection: ProductSelection; state: 'checked'; fit: FitResult };
 
@@ -68,7 +68,7 @@ export function openingSchedule(d: Design): ScheduleRow[] {
   const levelName = new Map(d.levels.map((l) => [l.id, l.name]));
   const byEntity = new Map(selectionStatuses(d).filter((s) => s.state === 'checked').map((s) => [s.selection.entityId, s]));
   const openings = Object.values(d.entities)
-    .filter((e) => e.kind === 'opening')
+    .filter((e): e is OpeningEntity => e.kind === 'opening' && e.type !== 'cutout')
     .sort((a, b) => (levelIdx.get(a.levelId) ?? 0) - (levelIdx.get(b.levelId) ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const counters = { door: 0, window: 0 };
   return openings.map((o) => {

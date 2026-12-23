@@ -9,10 +9,11 @@
  * - place tool: a ghost follows the pointer with snapping; click places it.
  * - wall tool: press, drag and release, or click to start and click to finish. Orthogonal by default, Shift = 15° steps, Ctrl+Shift =
  *   any angle. Ends snap to other walls (ends and lines), container corners and inner/outer faces.
+ * - cut tool: drag along any wall; the section dragged over is cut out of it on release.
  */
-import { OPENING_DEFS, newId, type Design, type Entity, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
-import { entityRect, nearestWall, ortho, polar, snapMove, snapTargets, snapWallPoint, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
-import { addEntities, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings, withContents } from '@contain3r/editor-core';
+import { OPENING_DEFS, formatLength, newId, type Design, type Entity, type OpeningEntity, type Side, type WallEntity } from '@contain3r/model/v4';
+import { containerSides, entityRect, nearestWall, ortho, polar, snapMove, snapTargets, snapWallPoint, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
+import { addEntities, cutWallSection, type CutResult, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings, withContents } from '@contain3r/editor-core';
 import { DARK, LIGHT, PlanRenderer, fitRect, hitTest, itemsInRect, toScreen, toWorld, wallEndAt, zoomAt, overlayAt, type View } from '@contain3r/render2d';
 import { drainageArrows } from '@contain3r/engine';
 import type { Draft } from 'immer';
@@ -29,6 +30,8 @@ type Gesture =
   | { t: 'wallEnd'; id: number; wallId: string; end: 1 | 2; /** ends of other walls at the same corner: they move along */ joined: { id: string; end: 1 | 2 }[] }
   /** the wall tool with the button down: released away from the start, it draws the wall */
   | { t: 'wallDraw'; id: number; sx: number; sy: number }
+  /** the cut tool: a section of the wall under the press, from where it was pressed */
+  | { t: 'cut'; id: number; hostId: string; side: Side; from: number; to: number }
   | { t: 'marquee'; id: number; a: Pt; b: Pt; shift: boolean };
 
 const DRAG_THRESHOLD_PX = 4;
@@ -247,6 +250,12 @@ export class PlanInteraction {
       this.gesture = { t: 'wallDraw', id: e.pointerId, sx: p.x, sy: p.y };
       return this.wallClick(w, this.wallMode(e));
     }
+    if (tool.kind === 'cut') {
+      const at = this.wallUnder(w);
+      if (!at) return ed.toast('Press on a wall, then drag along the section to cut out');
+      this.gesture = { t: 'cut', id: e.pointerId, hostId: at.hostId, side: at.side, from: at.offsetMm, to: at.offsetMm };
+      return;
+    }
     if (tool.kind === 'walk-start') return ed.pickWalkStart(w.x, w.y);
     const st = ed.store;
     // the construction inspector: a click on a coloured part chooses it
@@ -375,6 +384,15 @@ export class PlanInteraction {
       return;
     }
     if (g2.t === 'wallDraw' && g2.id === e.pointerId) return this.updateWallPreview(w, this.wallMode(e));
+    if (g2.t === 'cut' && g2.id === e.pointerId) {
+      const l = this.wallLine(g2.hostId, g2.side);
+      if (!l) return;
+      const step = this.snapOpts().grid;
+      const t = (w.x - l.x) * l.dx + (w.y - l.y) * l.dy;
+      g2.to = Math.max(0, Math.min(l.len, step ? Math.round(t / step) * step : t));
+      this.wallPreview = { x1: l.x + l.dx * g2.from, y1: l.y + l.dy * g2.from, x2: l.x + l.dx * g2.to, y2: l.y + l.dy * g2.to };
+      return this.schedule();
+    }
     if (g2.t === 'marquee' && g2.id === e.pointerId) {
       g2.b = w;
       this.marquee = { minX: Math.min(g2.a.x, w.x), minY: Math.min(g2.a.y, w.y), maxX: Math.max(g2.a.x, w.x), maxY: Math.max(g2.a.y, w.y) };
@@ -423,6 +441,12 @@ export class PlanInteraction {
       }
       return this.schedule();
     }
+    if (g.t === 'cut') {
+      this.wallPreview = null;
+      this.schedule();
+      if (Math.abs(g.to - g.from) < 50) return this.editor.toast('Drag along the wall to choose the section to cut out');
+      return cutOut(this.editor, g.hostId, g.side, g.from, g.to);
+    }
     if (g.t === 'press') {
       if (!g.hit) {
         if (!g.shift) st.setSelection([]);
@@ -449,6 +473,19 @@ export class PlanInteraction {
     this.guides = [];
     this.dragIds = null;
     this.schedule();
+  }
+
+  /** the wall under a point: the nearest side of a container or interior wall */
+  private wallUnder(w: Pt) {
+    const st = this.editor.store;
+    return nearestWall(w, st.doc, this.editor.index, st.activeLevelId, 0, Math.max(150, this.tolMm() * 1.6), this.snapOpts().grid);
+  }
+  private wallLine(hostId: string, side: Side) {
+    const h = this.editor.store.doc.entities[hostId];
+    const s = h?.kind === 'wall' ? { a: { x: h.x1, y: h.y1 }, b: { x: h.x2, y: h.y2 } } : h?.kind === 'container' ? containerSides(h).find((x) => x.side === side) : null;
+    if (!s) return null;
+    const len = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+    return { x: s.a.x, y: s.a.y, dx: (s.b.x - s.a.x) / len, dy: (s.b.y - s.a.y) / len, len };
   }
 
   /** Cancel the current gesture (Escape, pointer cancel, second finger). */
@@ -588,6 +625,14 @@ export class PlanInteraction {
 }
 
 const freshId = newId;
+
+/** Cuts a section out of a wall and says what went with it. */
+export function cutOut(ed: Editor, hostId: string, side: Side, fromMm: number, toMm: number) {
+  const r: Partial<CutResult> = {};
+  if (!ed.run(cutWallSection({ hostId, side, fromMm, toMm }, r)).ok) return;
+  const gone = [r.openings ? `${r.openings} door${r.openings > 1 ? 's' : ''} or window${r.openings > 1 ? 's' : ''}` : '', r.devices ? `${r.devices} outlet${r.devices > 1 ? 's' : ''} or switch${r.devices > 1 ? 'es' : ''}` : ''].filter(Boolean);
+  ed.toast(`Cut ${formatLength(r.widthMm!, ed.store.doc.units)} out of the wall${gone.length ? `, with ${gone.join(' and ')}` : ''}.${r.steel ? ' Steel wall: an engineer must design the frame.' : ''}`);
+}
 
 /**
  * The wall ends that move with an end of `wall`, so rooms stay closed and square: those at the same

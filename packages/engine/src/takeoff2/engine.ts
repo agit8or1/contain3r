@@ -282,6 +282,7 @@ export function slotsForEntity(e: Design['entities'][string], doc: Design): stri
     case 'opening': {
       const h = e.hostId === null ? undefined : doc.entities[e.hostId];
       const door = OPENING_DEFS[e.type].kind === 'door';
+      if (e.type === 'cutout') return h ? [...(h.kind === 'container' ? ['opening.cut', 'cut.method'] : []), 'opening.cutout'] : [];
       const s = ['opening.unit'];
       if (h?.kind === 'container') s.push('opening.cut', 'cut.method');
       if (h?.kind === 'container' || h?.kind === 'wall') s.push(door ? 'opening.door' : 'opening.window', ...(door ? ['opening.hardware', 'opening.door-finish'] : []));
@@ -674,11 +675,12 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const nc = net.get(o.id);
     const outside = hostKind === 'container' && !nb;
     const sel = selOf.get(o.id);
-    const slots = ['opening.unit'];
+    const cutout = o.type === 'cutout';
+    const slots = cutout ? (hostKind === 'none' ? [] : ['opening.cutout']) : ['opening.unit'];
     if (hostKind === 'container') slots.push('opening.cut');
-    if (hostKind !== 'none') slots.push(def.kind === 'door' ? 'opening.door' : 'opening.window');
-    if (hostKind !== 'none' && def.kind === 'door') slots.push('opening.hardware', 'opening.door-finish');
-    const sealed = !!wp && outside;
+    if (hostKind !== 'none' && !cutout) slots.push(def.kind === 'door' ? 'opening.door' : 'opening.window');
+    if (hostKind !== 'none' && !cutout && def.kind === 'door') slots.push('opening.hardware', 'opening.door-finish');
+    const sealed = !!wp && outside && !cutout;
     if (sealed) slots.push('opening.seal');
     const { rs, deps } = use(o.id, slots, sealed ? { 'opening.seal': compiledWp(jointAssembly(wp, def.kind === 'door' ? 'door' : 'window')) } : undefined);
     out.push({

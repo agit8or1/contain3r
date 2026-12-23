@@ -16,9 +16,11 @@
 import {
   CONTAINER_SPECS,
   containerDims,
+  hostSideLengthMm,
   type ContainerEntity,
   type Design,
   type JoinEntity,
+  type Side,
   type SpaceTag,
   type WallEntity,
 } from '@contain3r/model/v4';
@@ -73,6 +75,9 @@ export function interiorRect(c: ContainerEntity): Rect {
   const iy = (q ? ext.lengthMm - int.lengthMm : ext.widthMm - int.widthMm) / 2;
   return { minX: r.minX + ix, minY: r.minY + iy, maxX: r.maxX - ix, maxY: r.maxY - iy };
 }
+
+/** Interior height of a container, floor to ceiling (typical, unverified). */
+export const interiorHeightMm = (c: ContainerEntity): number => (c.spec === 'custom' ? Math.max(0, containerDims(c).heightMm - 198) : CONTAINER_SPECS[c.spec].interior.heightMm);
 
 function isOrtho(w: WallEntity) {
   const a = Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
@@ -383,4 +388,16 @@ function makeRoom(
     labelAt,
     tag: d.spaces[key] ?? (key !== sp.key ? { use: 'unassigned' } : sp.tag),
   };
+}
+
+/** Where an opening may be along its wall: the whole of an interior wall; between the corner posts of a container's side. */
+export function hostSpan(h: ContainerEntity | WallEntity, side: Side): [number, number] {
+  const len = hostSideLengthMm(h, side);
+  if (h.kind === 'wall') return [0, len];
+  const r = containerRect(h);
+  const i = interiorRect(h);
+  const q = h.rot === 90 || h.rot === 270;
+  // the interior is centred in the container on both axes
+  const post = (side === 'N' || side === 'S') !== q ? i.minX - r.minX : i.minY - r.minY;
+  return [post, len - post];
 }

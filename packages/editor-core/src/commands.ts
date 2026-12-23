@@ -81,6 +81,7 @@ import {
   V4_LIMITS,
   WALL_DEFS,
   clampOffset,
+  doorOperation,
   hostSideLengthMm,
   defaultAllowances,
   newId,
@@ -224,14 +225,14 @@ export function addEntities(entities: Entity[], label = entities.length === 1 ? 
   };
 }
 
-/** Replace the devices an automatic electrical layout placed; those placed or edited by hand stay. */
-export function setAutoDevices(devices: readonly DeviceEntity[]): Mutation {
+/** Replace the devices an automatic layout placed (electrical, or heating and cooling); those placed or edited by hand stay. */
+export function setAutoDevices(devices: readonly DeviceEntity[], hvac = false): Mutation {
   return {
-    label: 'Lay out electrical',
+    label: hvac ? 'Lay out heating and cooling' : 'Lay out electrical',
     recipe: (d) => {
       for (const id in d.entities) {
         const e = d.entities[id]!;
-        if (e.kind === 'device' && e.auto) delete d.entities[id];
+        if (e.kind === 'device' && e.auto && (DEVICE_DEFS[e.type].group === 'hvac') === hvac) delete d.entities[id];
       }
       for (const e of devices) {
         if (d.entities[e.id]) throw new CommandError('duplicate id');
@@ -435,7 +436,7 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
             e.widthMm = def.widthMm;
             e.heightMm = def.heightMm;
             e.sillMm = def.sillMm;
-            if (def.kind !== 'door') delete e.door;
+            if (!doorOperation(v as OpeningType)) delete e.door;
           } else if (e.kind === 'device') e.heightMm = DEVICE_DEFS[v as DeviceType].heightMm;
           else if (e.kind === 'wall') e.thicknessMm = WALL_DEFS[v as WallType].thicknessMm;
           else if (e.kind === 'outdoor') {
@@ -458,7 +459,7 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           else if (typeof v !== 'number' || !Number.isInteger(v) || v < RISER_LIMITS[0] || v > RISER_LIMITS[1]) throw new CommandError(`risers must be a whole number from ${RISER_LIMITS[0]} to ${RISER_LIMITS[1]}`);
           else e.risers = v;
         } else if (k === 'door') {
-          if (e.kind !== 'opening' || OPENING_DEFS[e.type].kind !== 'door') throw new CommandError('door options apply to doors');
+          if (e.kind !== 'opening' || !doorOperation(e.type)) throw new CommandError('door options apply to doors');
           e.door = patchDoorOptions(e.door, v);
           if (!e.door) delete e.door;
         } else if (k === 'locked') {

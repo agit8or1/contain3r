@@ -82,8 +82,8 @@ export interface SheetOptions {
   notice?: string;
   /** leave the furniture out, or draw it without its names */
   furniture?: 'none' | 'outline';
-  /** electrical devices of the level are drawn */
-  devices?: boolean;
+  /** electrical devices of the level are drawn: all, or those that pass */
+  devices?: boolean | ((e: DeviceEntity) => boolean);
   /** anything else to draw over the plan: P puts a plan point on the paper, k is paper mm per plan mm */
   overlay?: (P: (x: number, y: number) => Pt, k: number) => Prim[];
 }
@@ -255,7 +255,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   }
   // openings
   for (const op of by('opening')) drawOpening(d, op as OpeningEntity, P, prims);
-  if (o.devices) for (const e of by('device')) if (e.kind === 'device') prims.push(...devicePrims(e, P, k));
+  if (o.devices) for (const e of by('device')) if (e.kind === 'device' && (o.devices === true || o.devices(e))) prims.push(...devicePrims(e, P, k));
   if (o.overlay) prims.push(...o.overlay(P, k));
   // room labels
   for (const r of o.rooms ?? []) {
@@ -418,6 +418,11 @@ function drawOpening(d: Design, o: OpeningEntity, P: (x: number, y: number) => P
   jamb(b);
   if (def.kind === 'window') {
     for (const s of [out * 0.3 - inn * 0.35, out * 0.3 - inn * 0.65]) prims.push({ t: 'line', ...xy(P(off(a, s).x, off(a, s).y), P(off(b, s).x, off(b, s).y)), w: W_FINE });
+    return;
+  }
+  // a cut-out: the wall line above it, dashed
+  if (o.type === 'cutout') {
+    for (const s of [out - 1, 1 - inn]) prims.push({ t: 'line', ...xy(P(off(a, s).x, off(a, s).y), P(off(b, s).x, off(b, s).y)), w: W_FINE, dash: [1.2, 0.8] });
     return;
   }
   // doors swing into the container, or towards the chosen face of an interior wall

@@ -3,14 +3,21 @@
  * into a separate script). A script tag, not fetch or import(), so it works from file://.
  */
 import reports from 'contain3r:reports';
-import type { withElectrical } from '@contain3r/engine';
-import type { bomReport, buildPlans, constructionReport, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from '@contain3r/reports';
+import type { isHvac, withElectrical, withHvac } from '@contain3r/engine';
+import type { CONTAINER_PACK, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from '@contain3r/reports';
 import { scriptUrl } from './version';
 
 export interface ReportWriters {
   bomReport: typeof bomReport;
   buildPlans: typeof buildPlans;
   withElectrical: typeof withElectrical;
+  withHvac: typeof withHvac;
+  isHvac: typeof isHvac;
+  planCheck: typeof planCheck;
+  structureCheck: typeof structureCheck;
+  codeCheck: typeof codeCheck;
+  editionFor: typeof editionFor;
+  CONTAINER_PACK: typeof CONTAINER_PACK;
   constructionReport: typeof constructionReport;
   projectReport: typeof projectReport;
   quoteRequest: typeof quoteRequest;

@@ -6,7 +6,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, allowanceSourceText } from '@contain3r/model/v4';
 import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
-import { BUILD_PLAN_PARTS, type BuildPlanPart } from '@contain3r/reports';
 import { SAMPLES, preloadSamples, type SampleInfo } from '../samples';
 import { money } from '../format';
 import { useEditor, useStore } from './hooks';
@@ -160,87 +159,6 @@ export function SamplesContent() {
   );
 }
 
-/* ------------------------------------------------------------------ build plans */
-
-export interface BuildPlansActions {
-  /** makes and downloads the PDF; its name and number of drawings */
-  make(parts: readonly BuildPlanPart[]): Promise<{ name: string; sheets: number }>;
-  /** places outlets, switches and lights; how many */
-  layOut(): Promise<number>;
-}
-const PARTS = Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[];
-
-export function BuildPlansContent({ make, layOut }: BuildPlansActions) {
-  const ed = useEditor();
-  const doc = useStore().doc;
-  const [parts, setParts] = useState<readonly BuildPlanPart[]>(PARTS);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
-  const es = Object.values(doc.entities);
-  const devices = es.filter((e) => e.kind === 'device').length;
-  const empty = !es.some((e) => e.kind === 'container');
-  const run = async (what: string, f: () => Promise<string>) => {
-    setBusy(what);
-    setSaid(null);
-    try {
-      setSaid({ text: await f() });
-    } catch (e) {
-      setSaid({ text: (e as Error).message, bad: true });
-    } finally {
-      setBusy(null);
-    }
-  };
-  return (
-    <>
-      <p className="fine">
-        One PDF of everything this design needs: dimensioned drawings to scale, schedules, cut lists and materials. It is a planning set. The structural, electrical and plumbing work must be
-        designed and approved by licensed professionals before anything is built or cut.
-      </p>
-      <fieldset id="build-plans-parts">
-        <legend>Include</legend>
-        {PARTS.map((p) => (
-          <label key={p} className="line">
-            <input type="checkbox" id={`build-plans-${p}`} checked={parts.includes(p)} onChange={(e) => setParts(PARTS.filter((q) => (q === p ? e.target.checked : parts.includes(q))))} /> {BUILD_PLAN_PARTS[p]}
-          </label>
-        ))}
-      </fieldset>
-      {parts.includes('electrical') && !empty && (
-        <p id="build-plans-devices">
-          {devices ? `${devices} outlets, switches, lights and other devices are in the design. ` : 'This design has no outlets, switches or lights yet. '}
-          <button className="btn small" id="btn-build-plans-electrical" disabled={busy !== null} onClick={() => void run('electrical', async () => `${await layOut()} devices placed. Undo takes them away again.`)}>
-            {devices ? 'Lay out electrical again' : 'Lay out electrical'}
-          </button>{' '}
-          <span className="fine">Devices you placed or changed yourself stay.</span>
-        </p>
-      )}
-      {empty && <p role="status">Place at least one container first.</p>}
-      {said && (
-        <div className={`note${said.bad ? ' bad' : ''}`} role={said.bad ? 'alert' : 'status'} id="build-plans-status">
-          {said.text}
-        </div>
-      )}
-      <div className="actions">
-        <button className="btn" onClick={() => ed.setUi({ modal: null })}>
-          Close
-        </button>
-        <button
-          className="btn primary"
-          id="btn-build-plans"
-          disabled={empty || busy !== null || !parts.length}
-          onClick={() =>
-            void run('pdf', async () => {
-              const r = await make(parts);
-              return `${r.name} downloaded, with ${r.sheets} drawings.`;
-            })
-          }
-        >
-          {busy === 'pdf' ? 'Making the plans…' : 'Download PDF'}
-        </button>
-      </div>
-    </>
-  );
-}
-
 /* ------------------------------------------------------------------ help and allowances */
 
 export function HelpContent() {
@@ -259,6 +177,7 @@ export function HelpContent() {
     ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
     ['[ and ]', 'Select previous / next item (keyboard selection)'],
     ['W', 'Draw walls'],
+    ['X', 'Cut out a section of wall: drag along any wall in the plan'],
     ['PageUp / PageDown', 'Level above / below'],
     ['Space+drag, middle drag, 1 finger', 'Pan'],
     ['Wheel, pinch, + / −', 'Zoom'],

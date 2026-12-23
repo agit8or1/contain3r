@@ -13,7 +13,7 @@ import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
 import { RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
-import { DOOR_FINISH_IDS, DOOR_STYLE_IDS } from './doors.js';
+import { DOOR_FINISH_IDS, DOOR_STYLE_IDS, doorOperation } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
 import { CHECKLIST_KEY, CHECKLIST_LIMITS, checklistMarkSchema, type ChecklistMark } from './checklist.js';
 import { ESTIMATE_LIMITS, alternativeDesign, alternativeHeadSchema, budgetSchema, estimateRevisionSchema, type DesignAlternative, type EstimateRevision, type ProjectBudget } from './estimate.js';
@@ -364,7 +364,7 @@ export function validateDesign(input: unknown): ValidateResult {
       delete input.finishes;
     }
     // likewise bad door options lose the options (the type's defaults apply), never the door
-    if ('door' in input && (input.kind !== 'opening' || !doorOptions.safeParse(input.door).success || OPENING_DEFS[input.type as keyof typeof OPENING_DEFS]?.kind !== 'door')) {
+    if ('door' in input && (input.kind !== 'opening' || !doorOptions.safeParse(input.door).success || !doorOperation(input.type as keyof typeof OPENING_DEFS))) {
       warn(`${path}.door`, 'removed: door options that are unknown or not on a door (the type’s defaults are used)');
       input = { ...input };
       delete input.door;

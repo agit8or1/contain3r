@@ -1,0 +1,352 @@
+{
+  "jurisdiction": "US-FL",
+  "code": "Florida Building Code, Residential",
+  "transcribedBy": "Claude (automated research)",
+  "transcribedAt": "2026-12-23",
+  "verifiedBy": null,
+  "verifiedAt": null,
+  "status": "draft",
+  "edition": "9th Edition (2026)",
+  "effective": {
+    "from": "2026-12-31",
+    "to": null
+  },
+  "note": "The full text of this edition was not publicly readable on 2026-12-23. Sections marked “supplement” were read in the Florida Building Commission’s supplement; the rest show the 8th Edition figure, which has to be compared with the 9th Edition.",
+  "rules": [
+    {
+      "id": "room-area",
+      "section": "R304.1",
+      "topic": "Room size: floor area",
+      "text": "a floor area of not less than 70 square feet (6.5 m2)",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minSqft": 70
+      },
+      "automation": "automated",
+      "exceptions": "Kitchens are exempt. Floor under a low sloped or furred ceiling does not count."
+    },
+    {
+      "id": "room-width",
+      "section": "R304.2",
+      "topic": "Room size: smallest width",
+      "text": "not less than 7 feet (2134 mm) in any horizontal dimension",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minIn": 84
+      },
+      "automation": "automated",
+      "exceptions": "Kitchens are exempt."
+    },
+    {
+      "id": "ceiling",
+      "section": "R305.1",
+      "topic": "Ceiling height: rooms and hallways",
+      "text": "ceiling height of not less than 7 feet (2134 mm)",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minIn": 84
+      },
+      "automation": "automated",
+      "exceptions": "Sloped ceilings, beams and ducts have their own rules."
+    },
+    {
+      "id": "ceiling-bath",
+      "section": "R305.1",
+      "topic": "Ceiling height: bathrooms and laundry",
+      "text": "not less than 6 feet 8 inches (2032 mm)",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minIn": 80
+      },
+      "automation": "automated"
+    },
+    {
+      "id": "escape-count",
+      "section": "R310.1",
+      "topic": "Escape from bedrooms: an opening in each",
+      "text": "R310.1 now also covers the room to which a sleeping loft is open",
+      "sourceUrl": "https://floridabuilding.org/fbc/thecode/2026_Code_Development/ICC_Supplements/Supplement_to_the_2023_Residential.docx",
+      "read": "supplement",
+      "params": {
+        "min": 1
+      },
+      "automation": "automated"
+    },
+    {
+      "id": "escape-area",
+      "section": "R310.2.1",
+      "topic": "Escape from bedrooms: clear opening",
+      "text": "net clear opening of not less than 5.7 square feet (0.530 m2)",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minSqft": 5.7,
+        "gradeSqft": 5
+      },
+      "automation": "assisted",
+      "exceptions": "5 square feet at grade floor. The clear opening is smaller than the window: take it from the product."
+    },
+    {
+      "id": "escape-size",
+      "section": "R310.2.2",
+      "topic": "Escape from bedrooms: clear height and width",
+      "text": "height dimension shall be 24 inches (610 mm); width dimension shall be 20 inches (508 mm)",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minHighIn": 24,
+        "minWideIn": 20
+      },
+      "automation": "assisted"
+    },
+    {
+      "id": "escape-sill",
+      "section": "R310.2.3",
+      "topic": "Escape from bedrooms: height of the sill",
+      "text": "not greater than 44 inches (1118 mm) above the floor",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "maxIn": 44
+      },
+      "automation": "automated"
+    },
+    {
+      "id": "exit-door",
+      "section": "R311.2",
+      "topic": "Exit door",
+      "text": "clear width of not less than 32 inches (813 mm); not less than 78 inches (1981 mm) in height",
+      "sourceUrl": "https://floridabuilding.org/fbc/thecode/2026_Code_Development/ICC_Supplements/Supplement_to_the_2023_Residential.docx",
+      "read": "supplement",
+      "params": {
+        "minWideIn": 32,
+        "minHighIn": 78
+      },
+      "automation": "assisted",
+      "exceptions": "Side-hinged. The clear size is smaller than the door: take it from the product. Buildings of 400 square feet or less used with a home are exempt from the size."
+    },
+    {
+      "id": "hall",
+      "section": "R311.6",
+      "topic": "Hallway width",
+      "text": "width of a hallway shall be not less than 3 feet (914 mm)",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minIn": 36
+      },
+      "automation": "automated"
+    },
+    {
+      "id": "stair-width",
+      "section": "R311.7.1",
+      "topic": "Stair width",
+      "text": "36 inches clear above the handrail",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minIn": 36
+      },
+      "automation": "automated",
+      "exceptions": "Narrower at and below the handrails. Spiral stairs have their own rules."
+    },
+    {
+      "id": "stair-riser",
+      "section": "R311.7.5.1",
+      "topic": "Stair risers",
+      "text": "riser height not more than 7 3/4 inches",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "maxIn": 7.75
+      },
+      "automation": "automated"
+    },
+    {
+      "id": "stair-tread",
+      "section": "R311.7.5.2",
+      "topic": "Stair treads",
+      "text": "not less than 10 inches (254 mm)",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minIn": 10
+      },
+      "automation": "automated",
+      "exceptions": "Measured nosing to nosing. Winders have their own rules."
+    },
+    {
+      "id": "handrail",
+      "section": "R311.7.8",
+      "topic": "Handrails",
+      "text": "each flight with four or more risers",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "risers": 4
+      },
+      "automation": "manual"
+    },
+    {
+      "id": "guards",
+      "section": "R312.1.1",
+      "topic": "Guards at drops",
+      "text": "guards where the drop is more than 30 inches, measured within 24 inches of the edge; 36 inches high",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "dropIn": 30
+      },
+      "automation": "manual"
+    },
+    {
+      "id": "smoke",
+      "section": "R314.3",
+      "topic": "Smoke alarms",
+      "text": "in each sleeping room, outside each sleeping area, on each story, in an attached garage and in a room open to a sleeping loft",
+      "sourceUrl": "https://floridabuilding.org/fbc/thecode/2026_Code_Development/ICC_Supplements/Supplement_to_the_2023_Residential.docx",
+      "read": "supplement",
+      "params": {},
+      "automation": "automated",
+      "exceptions": "Also at least 3 feet from a bathroom door and 10 feet from a cooking appliance, with exceptions."
+    },
+    {
+      "id": "co",
+      "section": "R315.1",
+      "topic": "Carbon monoxide alarms",
+      "text": "within 10 feet of each sleeping room, with a fuel-burning appliance, fireplace or attached garage",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "withinFt": 10
+      },
+      "automation": "manual"
+    },
+    {
+      "id": "toilet-side",
+      "section": "P2705.1",
+      "topic": "Toilet: room at its sides",
+      "text": "closer than 15 inches (381 mm) from its center",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/27/plumbing-fixtures",
+      "read": "previous-edition",
+      "params": {
+        "minIn": 15
+      },
+      "automation": "automated"
+    },
+    {
+      "id": "toilet-front",
+      "section": "P2705.1",
+      "topic": "Toilet: room in front",
+      "text": "not less than 21 inches (533 mm) in front",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/27/plumbing-fixtures",
+      "read": "previous-edition",
+      "params": {
+        "minIn": 21
+      },
+      "automation": "automated"
+    },
+    {
+      "id": "shower",
+      "section": "P2708.1",
+      "topic": "Shower size",
+      "text": "not less than 900 square inches; not less than 30 inches (762 mm) in minimum dimension",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/27/plumbing-fixtures",
+      "read": "previous-edition",
+      "params": {
+        "minSqin": 900,
+        "minIn": 30
+      },
+      "automation": "automated",
+      "exceptions": "25 inches with 1,300 square inches or more. Inside the finished walls: take it from the product."
+    },
+    {
+      "id": "fixtures",
+      "section": "R306.1",
+      "topic": "Bathroom fixtures in every home",
+      "text": "provided with a water closet, lavatory, and a bathtub or shower",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {},
+      "automation": "automated"
+    },
+    {
+      "id": "kitchen-sink",
+      "section": "R306.2",
+      "topic": "Kitchen sink",
+      "text": "every kitchen area shall be provided with a sink",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {},
+      "automation": "automated"
+    },
+    {
+      "id": "light",
+      "section": "R303.1.1",
+      "topic": "Daylight in rooms",
+      "text": "glazed openings not less than 8 percent of the floor area",
+      "sourceUrl": "https://floridabuilding.org/fbc/thecode/2026_Code_Development/ICC_Supplements/Supplement_to_the_2023_Residential.docx",
+      "read": "supplement",
+      "params": {
+        "minPct": 8
+      },
+      "automation": "assisted",
+      "exceptions": "Artificial light of the stated level can replace it. The glass is smaller than the window: take it from the product."
+    },
+    {
+      "id": "air",
+      "section": "R303.1.2",
+      "topic": "Fresh air in rooms",
+      "text": "openable to the outdoors not less than 4 percent",
+      "sourceUrl": "https://floridabuilding.org/fbc/thecode/2026_Code_Development/ICC_Supplements/Supplement_to_the_2023_Residential.docx",
+      "read": "supplement",
+      "params": {
+        "minPct": 4
+      },
+      "automation": "assisted",
+      "exceptions": "Whole-house mechanical ventilation can replace it. How far a window opens comes from the product."
+    },
+    {
+      "id": "bath-air",
+      "section": "R303.3",
+      "topic": "Bathroom window or fan",
+      "text": "not less than 3 square feet (0.3 m2), one-half of which must be openable",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "minSqft": 3
+      },
+      "automation": "automated",
+      "exceptions": "Not needed with artificial light and an exhaust fan straight to the outdoors."
+    },
+    {
+      "id": "exhaust",
+      "section": "M1507.4",
+      "topic": "Exhaust rates",
+      "text": "100 cfm intermittent or 25 cfm continuous; 50 cfm intermittent or 20 cfm continuous",
+      "sourceUrl": "https://floridabuilding.org/fbc/thecode/2026_Code_Development/ICC_Supplements/Supplement_to_the_2023_Residential.docx",
+      "read": "supplement",
+      "params": {
+        "bathCfm": 50,
+        "kitchenCfm": 100
+      },
+      "automation": "manual"
+    },
+    {
+      "id": "heat",
+      "section": "R303.10",
+      "topic": "Heating",
+      "text": "capable of 68°F, 3 feet above the floor and 2 feet from exterior walls, where the winter design temperature is below 60°F",
+      "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
+      "read": "previous-edition",
+      "params": {
+        "degF": 68
+      },
+      "automation": "manual"
+    }
+  ]
+}

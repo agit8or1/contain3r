@@ -463,6 +463,12 @@ const doorInstall = A('opening.door.install', 'opening.door', 'opening', 'Door i
   G('fastener.door-install', 'Door installation fasteners', 'ea', FASTENER_GAP, 'openings', '08 10 00'),
 ]);
 
+/** a section of wall cut out and left open: its edges are finished, nothing is hung in it */
+const cutoutFinish = A('opening.cutout.finish', 'opening.cutout', 'opening', 'Cut-out edges', OPENING_TRIM, [
+  L('trim.casing', 'Casing round a cut-out', 'lf', 'casingSides*(w + 2*h)', 'finish carpentry', '06 20 00', { waste: 'waste_trim' }),
+  L('trim.exterior', 'Exterior trim', 'lf', 'w + 2*h', 'exterior', '06 20 00', { waste: 'waste_trim', when: 'exteriorTrim*exterior' }),
+]);
+
 const doorHardware = A(
   'opening.door.hardware',
   'opening.hardware',
@@ -1079,6 +1085,7 @@ export const ASSEMBLIES = {
   openingCut,
   windowInstall,
   doorInstall,
+  cutoutFinish,
   doorHardware,
   doorFinish,
   wallRemoval,
@@ -1171,6 +1178,7 @@ export const SLOTS: SlotDef[] = [
   { slot: 'opening.cut', label: 'Openings cut in containers', subject: 'opening', default: 'opening.container-cut' },
   { slot: 'opening.window', label: 'Window installation', subject: 'opening', default: 'opening.window.install' },
   { slot: 'opening.door', label: 'Door installation', subject: 'opening', default: 'opening.door.install' },
+  { slot: 'opening.cutout', label: 'Edges of cut-outs', subject: 'opening', default: 'opening.cutout.finish' },
   { slot: 'opening.hardware', label: 'Door hardware', subject: 'opening', default: 'opening.door.hardware' },
   { slot: 'opening.door-finish', label: 'Door finishing on site', subject: 'opening', default: 'opening.door.finish' },
   { slot: 'join.removal', label: 'Wall removals', subject: 'join', default: 'join.wall-removal' },

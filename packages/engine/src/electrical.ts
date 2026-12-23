@@ -318,7 +318,11 @@ const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
  */
 export function withElectrical(d: Design): Design {
   const entities = { ...d.entities };
-  for (const id in entities) if (entities[id]!.kind === 'device' && (entities[id] as DeviceEntity).auto) delete entities[id];
+  // the HVAC layout's own devices stay (hvac.ts)
+  for (const id in entities) {
+    const e = entities[id]!;
+    if (e.kind === 'device' && e.auto && deviceDef(e.type).group !== 'hvac') delete entities[id];
+  }
   const base = { ...d, entities };
   const kept = Object.values(entities).filter((e): e is DeviceEntity => e.kind === 'device');
   for (const e of electricalLayout(base)) {
@@ -400,7 +404,7 @@ export interface ElectricalItem {
 /** Material counted from the devices and circuits (quantities only). */
 export function electricalMaterials(d: Design): ElectricalItem[] {
   const cs = circuits(d);
-  const devices = Object.values(d.entities).filter((e): e is DeviceEntity => e.kind === 'device');
+  const devices = Object.values(d.entities).filter((e): e is DeviceEntity => e.kind === 'device' && deviceDef(e.type).group !== 'hvac');
   const out: ElectricalItem[] = [];
   const add = (key: string, label: string, qty: number, unit: ElectricalItem['unit'] = 'ea') => {
     if (qty > 0) out.push({ key, label, qty, unit });

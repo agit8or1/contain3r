@@ -1121,6 +1121,7 @@ function roofTerrace(): Design {
   b.opening('a', 'N', -3000, 'window');
   b.opening('b', 'S', 1200, 'slidingDoor');
   b.opening('b', 'S', -2000, 'window');
+  b.opening('b', 'S', 4500, 'window');
   b.opening('b', 'W', 2438, 'window');
   b.opening('c', 'N', -5000, 'slidingDoor');
   b.opening('c', 'S', 1200, 'largeWindow');
@@ -1338,6 +1339,7 @@ function threeStoreyTower(): Design {
   b.opening('a', 'N', 2700, 'door');
   b.opening('a', 'N', -3000, 'window');
   b.opening('b', 'S', 1200, 'slidingDoor');
+  b.opening('b', 'S', 4500, 'window');
   b.opening('b', 'W', 2438, 'window');
   b.opening('c', 'N', -5000, 'window');
   b.opening('c', 'N', 4500, 'window');

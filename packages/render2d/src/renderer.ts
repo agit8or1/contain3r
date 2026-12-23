@@ -713,7 +713,17 @@ export class PlanRenderer {
     const sel = s.selection.has(o.id);
     ctx.strokeStyle = sel ? this.theme.selection : s.hover === o.id ? this.theme.hover : def.kind === 'door' ? this.theme.door : this.theme.window;
     ctx.stroke();
-    if (def.kind === 'door' && p.widthMm * k > 12) {
+    if (o.type === 'cutout') {
+      // open: a dashed line where the wall was
+      ctx.lineWidth = band;
+      ctx.strokeStyle = this.theme.background;
+      ctx.stroke();
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = sel ? this.theme.selection : this.theme.door;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (def.kind === 'door' && p.widthMm * k > 12) {
       // into the container; on an interior wall, towards the face the user chose
       const n = openingHost(s.doc, o)?.kind === 'wall' ? p.normal : { x: -p.normal.x, y: -p.normal.y };
       ctx.beginPath();

@@ -45,7 +45,7 @@ const zodEnglishOnly = {
 // design gets a fixed id and dates so the build stays deterministic (opening one gives it a new id).
 async function sampleData() {
   const r = await build({
-    stdin: { contents: `export { SAMPLE_DESIGNS, containerDims } from './packages/model/src/v4/index.ts'; export { withElectrical } from './packages/engine/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { SAMPLE_DESIGNS, containerDims, sampleDesign } from './packages/model/src/v4/index.ts'; export { withElectrical, withHvac } from './packages/engine/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
     bundle: true,
     format: 'esm',
     platform: 'neutral',
@@ -58,7 +58,7 @@ async function sampleData() {
   const designs = {};
   const index = [];
   for (const x of mod.SAMPLE_DESIGNS) {
-    const d = mod.withElectrical(x.build());
+    const d = mod.withHvac(mod.withElectrical(mod.sampleDesign(x.id)));
     d.id = `sample-${x.id}`;
     d.createdAt = d.updatedAt = '2026-01-01T00:00:00.000Z';
     designs[x.id] = d;
@@ -88,7 +88,7 @@ let samples = await sampleData();
 // first report (apps/web/src/reportsLoader.ts), which keeps the editor under its size budget.
 async function reportsData() {
   const r = await build({
-    stdin: { contents: `export { withElectrical } from './packages/engine/src/index.ts'; export { bomReport, buildPlans, constructionReport, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { isHvac, withElectrical, withHvac } from './packages/engine/src/index.ts'; export { CONTAINER_PACK, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
     bundle: true,
     format: 'iife',
     globalName: '__contain3rReports',
@@ -111,12 +111,12 @@ let reports = await reportsData();
 // into a separate script loaded with the first one (apps/web/src/serverPanelsLoader.tsx), which
 // keeps the editor under its size budget. React, the editor hooks and the server client are the
 // editor's own (globalThis.__contain3rShared), so both use one React, one context, one session.
-const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api', [join(WEB, 'src/matchingStore')]: 'matching', [join(WEB, 'src/samples')]: 'samples' };
+const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api', [join(WEB, 'src/matchingStore')]: 'matching', [join(WEB, 'src/samples')]: 'samples', [join(WEB, 'src/version')]: 'version', [join(WEB, 'src/problems')]: 'problems' };
 const fromEditor = {
   name: 'from-editor',
   setup(b) {
     b.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, (args) => ({ path: SHARED[args.path], namespace: 'c3shared' }));
-    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api|matchingStore|samples)$/ }, (args) => {
+    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api|matchingStore|samples|version|problems)$/ }, (args) => {
       const key = SHARED[join(args.resolveDir, args.path)];
       return key ? { path: key, namespace: 'c3shared' } : undefined;
     });

@@ -403,6 +403,7 @@ function ContainerProps({ c, doc }: { c: ContainerEntity; doc: Design }) {
             {support.status === 'unsupported' && 'Some corners have nothing below them (cantilever). Needs structural engineering.'}
           </div>
         )}
+        <button className="btn" id="btn-cut-container" onClick={() => ed.setTool({ kind: 'cut' })}>Cut out part of a wall…</button>
         {joins.map((j) => (j.kind === 'join' ? <JoinRemovalEditor key={j.id} j={j} c={c} doc={doc} /> : null))}
         {derived.errorIds.has(c.id) && <div className="note bad" style={{ marginTop: 6 }}>Overlaps another container.</div>}
       </div>
@@ -680,7 +681,7 @@ function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc
   const host = openingHost(doc, e);
   return (
     <div className="section">
-      <h2>{OPENING_DEFS[e.type].kind === 'door' ? 'Door' : 'Window'}</h2>
+      <h2>{e.type === 'cutout' ? 'Cut-out' : OPENING_DEFS[e.type].kind === 'door' ? 'Door' : 'Window'}</h2>
       <Select id="prop-type" label="Type" value={e.type} options={Object.entries(OPENING_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change opening type')} />
       {host?.kind === 'wall' && e.hostId !== null ? (
         <>
@@ -708,7 +709,7 @@ function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc
           <EdgeFields e={e} doc={doc} />
         </>
       )}
-      <LengthInput id="prop-ow" label="Width" mm={e.widthMm} units={u} min={300} max={6000} onCommit={(v) => set({ widthMm: v }, 'Resize opening')} />
+      <LengthInput id="prop-ow" label="Width" mm={e.widthMm} units={u} min={300} max={e.type === 'cutout' ? 16000 : 6000} onCommit={(v) => set({ widthMm: v }, 'Resize opening')} />
       <LengthInput id="prop-oh" label="Height" mm={e.heightMm} units={u} min={300} max={3000} onCommit={(v) => set({ heightMm: v }, 'Resize opening')} />
       <LengthInput id="prop-sill" label="Sill height" mm={e.sillMm} units={u} min={0} max={2500} onCommit={(v) => set({ sillMm: v }, 'Edit sill')} />
       <p className="fine">{host?.kind === 'wall' ? 'Opening in an interior wall: framing and header per the wall system.' : 'Cutting the container wall is engineering-dependent (lintel/frame).'}</p>
@@ -740,6 +741,7 @@ function WallProps({ e, doc }: { e: Extract<Entity, { kind: 'wall' }>; doc: Desi
       <LengthInput id="prop-y1" label="Start Y" mm={e.y1} units={u} onCommit={(v) => set({ y1: v }, 'Edit wall')} />
       <LengthInput id="prop-x2" label="End X" mm={e.x2} units={u} onCommit={(v) => set({ x2: v }, 'Edit wall')} />
       <LengthInput id="prop-y2" label="End Y" mm={e.y2} units={u} onCommit={(v) => set({ y2: v }, 'Edit wall')} />
+      <button className="btn" id="btn-cut-this-wall" onClick={() => ed.setTool({ kind: 'cut' })}>Cut out part of this wall…</button>
       <LengthInput id="prop-thick" label="Thickness" mm={e.thicknessMm} units={u} min={10} max={1000} onCommit={(v) => set({ thicknessMm: v }, 'Edit wall')} />
       <LevelSelect e={e} doc={doc} />
     </div>

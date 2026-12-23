@@ -431,6 +431,8 @@ export function openingVisualParts(o: OpeningEntity, p: OpeningPlacement, host: 
     return out;
   }
 
+  if (!L.door) return out; // a cut-out: nothing hung in it
+
   if (o.type === 'slidingDoor') {
     // a frame round each glazed panel and a vertical pull on each
     const clear = o.widthMm - 2 * J;

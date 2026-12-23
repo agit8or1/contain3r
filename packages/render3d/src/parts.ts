@@ -466,6 +466,7 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
     out.push(framePart(p, 'window', COLORS.window, a + J, b - J, mid - GLASS_MM / 2, mid + GLASS_MM / 2, y0 + J, leafTop));
     return out;
   }
+  if (!L.door) return out; // a cut-out: nothing hung in it
   const glazed = L.door ? DOOR_STYLES[L.door.style].glass !== 'none' : false;
   const leaf = (l: OpeningLayout['leaves'][number]): Part[] => {
     const { hingeA: hingeAt, towards, width } = l;

@@ -13,6 +13,8 @@ const V4_OPENINGS = {
   pocketDoor: { label: 'Pocket Door', widthFt: 2.5, heightFt: DOOR_H_FT, sillFt: 0, color: '#f59e0b', kind: 'door' },
   barnDoor: { label: 'Barn Door', widthFt: 3, heightFt: DOOR_H_FT, sillFt: 0, color: '#f59e0b', kind: 'door' },
   bifoldDoor: { label: 'Bifold Door', widthFt: 4, heightFt: DOOR_H_FT, sillFt: 0, color: '#f59e0b', kind: 'door' },
+  /** A section of wall cut out and left open (owner request 2026-12-23): a way through like a door, with no leaf, unit or hardware. */
+  cutout: { label: 'Cut-out (open section of wall)', widthFt: 6, heightFt: DOOR_H_FT, sillFt: 0, color: '#f97316', kind: 'door' },
 } as const;
 export type OpeningType = keyof typeof OPENINGS | keyof typeof V4_OPENINGS;
 export type WallType = keyof typeof WALLS;

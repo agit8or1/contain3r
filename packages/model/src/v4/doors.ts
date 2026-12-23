@@ -91,10 +91,11 @@ const DEFAULTS: Readonly<Record<DoorOperation, Required<DoorOptions>>> = {
   bifold: { style: 'louvered', finish: 'painted', color: '#f5f5f0', hinge: 'start' },
 };
 
+/** null for windows and for a cut-out, which is a way through without a door. */
 export const doorOperation = (type: OpeningType): DoorOperation | null =>
-  OPENING_DEFS[type]?.kind === 'door' ? (DOOR_OPERATION[type] ?? 'swing') : null;
+  OPENING_DEFS[type]?.kind === 'door' && type !== 'cutout' ? (DOOR_OPERATION[type] ?? 'swing') : null;
 
-/** A door's options with the type's defaults filled in; null for windows. */
+/** A door's options with the type's defaults filled in; null for windows and cut-outs. */
 export interface ResolvedDoor extends Required<DoorOptions> {
   operation: DoorOperation;
   /** which fields came from the type's defaults (not chosen in the design) */

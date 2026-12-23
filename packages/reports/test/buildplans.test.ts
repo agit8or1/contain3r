@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
-import { computeTakeoffV2, plumbingPlan, withElectrical } from '@contain3r/engine';
+import { computeTakeoffV2, plumbingPlan, withElectrical, withHvac } from '@contain3r/engine';
 import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
 import { planSheet, type Prim, type Sheet } from '@contain3r/render2d';
 import { elevationSheets, gableAt, sectionCuts, sectionSheet } from '../src/elevations.js';
@@ -17,12 +17,12 @@ const IDS = ['garden-studio', 'demonstration-home', 'kitchen-theater-six', 'ente
 
 describe('build plans', () => {
   it.each(IDS)('%s: every part, every drawing on its paper, unique sheet numbers, no undefined text', (id) => {
-    const d = withElectrical(sampleDesign(id)!);
+    const d = withHvac(withElectrical(sampleDesign(id)!));
     const r = plans(d);
     for (const h of Object.values(BUILD_PLAN_PARTS)) if (h !== BUILD_PLAN_PARTS.framing) expect(r.doc.sections.some((s) => s.heading === h), h).toBe(true);
     const refs = r.doc.sections.flatMap((s) => s.figures ?? []).map((f) => f.ref);
     expect([...refs].sort()).toEqual([...r.sheets.keys(), ...r.views.map((v) => v.ref)].sort());
-    const numbers = [...r.sheets.values()].map((s) => texts(s).find((t) => /^[AESP]-\d{3}$/.test(t)));
+    const numbers = [...r.sheets.values()].map((s) => texts(s).find((t) => /^[AEMSP]-\d{3}$/.test(t)));
     expect(new Set(numbers).size).toBe(r.sheets.size);
     for (const [ref, s] of r.sheets) {
       expect(off(s), `${ref} off the paper`).toEqual([]);
@@ -35,8 +35,8 @@ describe('build plans', () => {
     expect(contentsEntries(r.doc).length).toBeGreaterThan(20);
   });
 
-  it('says on the cover and on each trade’s sheets that professionals must design the work, and shows no price', () => {
-    const r = plans(withElectrical(sampleDesign('kitchen-theater-six')!));
+  it('says on the cover and on each trade’s sheets that professionals must design the work, and shows no price without the cost pages', () => {
+    const r = plans(withElectrical(sampleDesign('kitchen-theater-six')!), (Object.keys(BUILD_PLAN_PARTS) as (keyof typeof BUILD_PLAN_PARTS)[]).filter((p) => p !== 'costs'));
     expect(r.doc.cover!.notice).toMatch(/licensed professionals/);
     expect(texts(r.sheets.get('electrical-0')!).join(' ')).toMatch(/electrician/);
     expect(texts(r.sheets.get('plumbing-0')!).join(' ')).toMatch(/plumber/);

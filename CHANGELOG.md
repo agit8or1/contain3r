@@ -4,6 +4,32 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-23, owner request: cut walls, heating and cooling plans, checks of the design)
+- **Cut a section out of any wall**: press **X** or *Walls → Cut out wall*, and drag along a
+  container wall, the wall two containers share, or an interior wall. Doors, windows and devices inside the cut go
+  with it; touching cuts join. Also from the properties of a container or wall. The cut shows in the plan, 3D,
+  elevations, takeoff and schedules, and is flagged for the engineer. One left open to the weather is a warning.
+- **Heating, cooling and hot water**: indoor and outdoor units, range hood, grilles and a wall-hung water heater, placed
+  by hand or with *Lay out heating and cooling*. Ductless units, or grilles and ducts when the design has an HVAC unit.
+  Build plans have M-sheets with line sets, ducts and exhausts, and a schedule. Nothing is sized: that needs a load
+  calculation by a contractor. Wizard homes and samples come with units.
+- **Check the design** in *Build plans*, also printed in the PDF: *will it work as drawn* (access to every room, doors
+  onto a drop, items through walls, blocked windows, missing outlets, fans, hot water, heating), an optional
+  *structural check* (what stands on what, steel cut from each wall) and an optional *building code check* for Florida
+  homes, by permit application date. *Show* selects the items in the plan. None of them is an approval. The code rules
+  are drafts: each gives a result only once a person has compared it with its source (ADR 0025).
+
+### Added (2026-12-23, owner request: estimated cost in the build plans)
+- **Build plans: estimated cost with breakdown**, also on the cover: a total with its typical low and high, by part of
+  the building and by item, what each rate includes and its sources, and a list of what is not in the total. Rates are
+  the published averages or your own (*Allowances*). Prices entered in the project are shown apart. Untick it for a
+  set without prices.
+
+### Fixed (2026-12-23)
+- Sample designs were shipped without the step that moves shelves away from windows and doorways.
+- Two sample homes had a ground-floor bedroom without a window.
+- A walk in 3D could start standing on a table or bed; it then starts at the front door.
+
 ### Added (2026-12-23, owner request: 3D views in the build plans)
 - **Build plans: 3D views.** The home from outside from two corners with the roof on, with the roof off and the
   ceilings on, with both off, every floor on its own at an angle and from straight above, the floors pulled apart,

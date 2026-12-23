@@ -91,6 +91,7 @@ test('electrical: laid out from the library, kept when edited, undone in one ste
   await start(page);
   await page.click('#btn-wizard');
   await page.uncheck('#wizard-electrical');
+  await page.uncheck('#wizard-hvac');
   await page.click('#btn-wizard-create');
   await expect(page.locator('#wizard-modal')).toHaveCount(0);
   expect(await devices(page)).toHaveLength(0);
@@ -113,7 +114,7 @@ test('build plans: one PDF with drawings, cut lists, electrical and plumbing', a
   await expect.poll(async () => (await doc(page)).name).toMatch(/^Garden studio/);
   await page.click('#btn-file-menu');
   await page.click('#menu-build-plans');
-  await expect(page.locator('#build-plans-devices')).toContainText('are in the design');
+  await expect(page.locator('#btn-build-plans-electrical')).toHaveText('Lay out electrical again');
   const dl = page.waitForEvent('download');
   await page.click('#btn-build-plans');
   const file = await dl;

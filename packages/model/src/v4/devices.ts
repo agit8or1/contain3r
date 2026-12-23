@@ -6,7 +6,7 @@
  * belongs to a circuit by name (`circuit`); engine/src/electrical.ts lays devices out, names the
  * circuits and measures the cable. Planning only: an electrician designs and checks the work.
  */
-export type DeviceGroup = 'outlet' | 'switch' | 'light' | 'alarm' | 'equipment';
+export type DeviceGroup = 'outlet' | 'switch' | 'light' | 'alarm' | 'equipment' | 'hvac';
 export interface DeviceDef {
   label: string;
   group: DeviceGroup;
@@ -58,6 +58,14 @@ export const DEVICE_DEFS = {
   network: d('Network or TV outlet', 'outlet', 16, PLATE, 0, 1, 'TV'),
   thermostat: d('Thermostat', 'equipment', 60, [110, 110, 25], 0, 1, 'T'),
   panel: d('Electrical panel', 'equipment', 60, [370, 760, 100], 0, 2, 'PANEL', '#64748b'),
+  // heating, cooling and ventilation (hvac.ts): drawn sizes are typical; the unit chosen decides
+  miniSplit: d('Ductless indoor unit (mini-split)', 'hvac', 84, [850, 300, 220], 0, 1, 'AH'),
+  heatPump: d('Outdoor unit (heat pump)', 'hvac', 16, [900, 800, 340], 30, 2, 'HP', '#cbd5e1'),
+  rangeHood: d('Range hood, vented outside', 'hvac', 66, [760, 160, 500], 15, 1, 'RH', '#cbd5e1'),
+  supplyGrille: d('Supply grille', 'hvac', -1, [300, 15, 150], 0, 1, 'SA'),
+  /** electric or gas: its circuit, gas and vent depend on the unit chosen, so none is given */
+  tanklessHeater: d('Tankless water heater (wall-hung)', 'hvac', 56, [380, 620, 220], 0, 1, 'WH', '#e2e8f0'),
+  returnGrille: d('Return grille', 'hvac', -1, [500, 15, 500], 0, 1, 'RA'),
 } as const satisfies Record<string, DeviceDef>;
 export type DeviceType = keyof typeof DEVICE_DEFS;
 export const DEVICE_TYPES = Object.keys(DEVICE_DEFS) as DeviceType[];
@@ -67,5 +75,6 @@ export const DEVICE_GROUPS: Readonly<Record<DeviceGroup, string>> = {
   light: 'Lights',
   alarm: 'Alarms',
   equipment: 'Panel and equipment',
+  hvac: 'Heating, cooling and hot water',
 };
 export const deviceDef = (t: DeviceType): DeviceDef => DEVICE_DEFS[t];

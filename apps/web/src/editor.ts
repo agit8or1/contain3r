@@ -18,7 +18,7 @@ import { reloadUrl, type Deployment } from './version';
 import { DEFAULT_WALK_SETTINGS, normaliseRenderSettings, normaliseView3D, normaliseWalkSettings, type RenderSettings, type View3DSettings, type WalkSettings } from '@contain3r/render3d';
 import { TakeoffEngine, TakeoffV2Engine, designWarnings, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
 
-export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'walk-start' };
+export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'cut' } | { kind: 'walk-start' };
 export type ViewMode = '2d' | '3d' | 'split';
 export type LevelMode3D = 'all' | 'upToActive' | 'activeOnly';
 export type ThemeName = 'dark' | 'light';
@@ -261,7 +261,7 @@ export class Editor {
 
   setTool(tool: Tool) {
     // walls are drawn on the plan: show it when only the 3D view is open
-    const view = tool.kind === 'wall' && this.ui.view === '3d' ? 'split' : this.ui.view;
+    const view = (tool.kind === 'wall' || tool.kind === 'cut') && this.ui.view === '3d' ? 'split' : this.ui.view;
     this.setUi({ tool, guides: [], view });
   }
 

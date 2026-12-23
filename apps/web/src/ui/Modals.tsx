@@ -1,8 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { layOutElectrical, makeBuildPlans } from '../buildPlans';
+import { checkDesign, layOutElectrical, layOutHvac, makeBuildPlans } from '../buildPlans';
 import { DialogPanel } from '../dialogsLoader';
 import { download } from '../export';
-import { AboutContent } from './About';
 import { ServerPanel } from '../serverPanelsLoader';
 import { WizardPanel } from '../wizardLoader';
 import { useEditor, useStore, useUi } from './hooks';
@@ -109,7 +108,7 @@ function AboutDialog() {
   const ed = useEditor();
   return (
     <Dialog title="About Contain3r" onClose={() => ed.setUi({ modal: null })} wide id="about-modal">
-      <AboutContent />
+      <DialogPanel name="AboutContent" />
       <div className="actions">
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Close
@@ -211,7 +210,7 @@ export function Modals() {
       )}
       {ui.modal === 'build-plans' && (
         <Dialog title="Build plans" onClose={() => ed.setUi({ modal: null })} id="build-plans-modal">
-          <DialogPanel name="BuildPlansContent" actions={{ make: (parts) => makeBuildPlans(ed, parts), layOut: () => layOutElectrical(ed) }} />
+          <DialogPanel name="BuildPlansContent" actions={{ make: (parts, checks) => makeBuildPlans(ed, parts, checks), layOut: () => layOutElectrical(ed), layOutHvac: () => layOutHvac(ed), check: (c) => checkDesign(ed, c) }} />
         </Dialog>
       )}
       {ui.modal === 'wizard' && (

@@ -7,7 +7,7 @@
  * a code edition; runs are drawn square to the containers, and slopes, vents, cleanouts and the
  * service connections are left to a licensed plumber.
  */
-import { FURNITURE_DEFS, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { DEVICE_DEFS, FURNITURE_DEFS, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, unionRect, type Pt } from '@contain3r/geometry';
 
 export const PLUMBING_NOTICE =
@@ -44,7 +44,7 @@ export interface PlumbingFixture extends PlumbingNeed {
   mark: string;
   levelId: string;
   label: string;
-  type: FurnitureEntity['type'];
+  type: FurnitureEntity['type'] | 'tanklessHeater';
   at: Pt;
 }
 export type PipeSystem = 'cold' | 'hot' | 'drain';
@@ -85,11 +85,17 @@ export interface PlumbingPlan {
 const DROP_MM = 900;
 const RISER_MM = 2896;
 
+const isHeater = (f: PlumbingFixture) => f.type === 'waterHeater' || f.type === 'tanklessHeater';
+
 export function plumbingPlan(d: Design): PlumbingPlan {
   const level = new Map(d.levels.map((l, i) => [l.id, i]));
   const furniture = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type in PLUMBING_NEEDS);
   furniture.sort((a, b) => (level.get(a.levelId) ?? 0) - (level.get(b.levelId) ?? 0) || a.cy - b.cy || a.cx - b.cx);
   const fixtures = furniture.map((f, i): PlumbingFixture => ({ ...PLUMBING_NEEDS[f.type]!, id: f.id, mark: `P${i + 1}`, levelId: f.levelId, label: FURNITURE_DEFS[f.type].label, type: f.type, at: { x: f.cx, y: f.cy } }));
+  // a wall-hung heater is a device (hvac.ts places it)
+  for (const e of Object.values(d.entities))
+    if (e.kind === 'device' && e.type === 'tanklessHeater' && fixtures.length)
+      fixtures.push({ ...PLUMBING_NEEDS.waterHeater!, note: 'Electric or gas, sized by the plumber', id: e.id, mark: `P${fixtures.length + 1}`, levelId: e.levelId, label: DEVICE_DEFS[e.type].label, type: e.type, at: { x: e.cx, y: e.cy } });
   const runs: PipeRun[] = [];
   const total = new Map<string, { system: PipeSystem; sizeIn: number; lengthMm: number }>();
   const count = (system: PipeSystem, sizeIn: number, mm: number) => {
@@ -120,7 +126,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
     { x: mid.x, y: bb.maxY + 150 },
   ];
   const service = outs.sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y))[0]!;
-  const heater = fixtures.find((f) => f.type === 'waterHeater');
+  const heater = fixtures.find(isHeater);
 
   /** join every point to what is already connected by the shortest square run */
   const tree = (system: PipeSystem, levelId: string, root: Pt, to: { at: Pt; sizeIn: number }[], trunkIn: number, shift: number) => {
@@ -172,7 +178,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
       count('drain', 3, RISER_MM);
     }
     const hotRoot = heater && heater.levelId === l.id ? heater.at : root;
-    const size = (f: PlumbingFixture) => (f.type === 'waterHeater' ? 0.75 : 0.5);
+    const size = (f: PlumbingFixture) => (isHeater(f) ? 0.75 : 0.5);
     tree('cold', l.id, root, here.filter((f) => f.cold).map((f) => ({ at: f.at, sizeIn: size(f) })), 0.75, -40);
     tree('hot', l.id, hotRoot, here.filter((f) => f.hot && f !== heater).map((f) => ({ at: f.at, sizeIn: 0.5 })), 0.75, 40);
     const branch = here.filter((f) => f.drainIn > 0).map((f) => ({ at: f.at, sizeIn: f.drainIn }));
@@ -181,7 +187,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   // fixtures with their valve in the wall have no stops; a toilet has its own trap; a dishwasher drains to the sink
   const inWall = (f: PlumbingFixture) => /shower|tub/i.test(f.type);
   for (const f of fixtures) {
-    if (f.type === 'waterHeater') {
+    if (isHeater(f)) {
       fit('mainValve', 'cold', 0.75);
       continue;
     }

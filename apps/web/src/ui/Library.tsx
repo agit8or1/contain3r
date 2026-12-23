@@ -22,7 +22,7 @@ import {
 } from '@contain3r/model/v4';
 import { makeDevice, makeContainer, makeFreeOpening, makeFurniture, makeOutdoor, makeWall } from '@contain3r/editor-core';
 import { Icon } from './Icons';
-import { layOutElectrical } from '../buildPlans';
+import { layOutElectrical, layOutHvac } from '../buildPlans';
 import { useEditor, usePlan, useStore, useUi, useView3D } from './hooks';
 
 type Tab = 'containers' | 'openings' | 'walls' | 'furniture' | 'electrical' | 'outdoor';
@@ -173,7 +173,11 @@ export function Library() {
           <button className="btn" aria-pressed={ui.tool.kind === 'wall'} onClick={() => ed.setTool(ui.tool.kind === 'wall' ? { kind: 'select' } : { kind: 'wall' })} id="btn-draw-wall">
             <Icon name="wall" /> Draw walls <span className="kbd">W</span>
           </button>
+          <button className="btn" aria-pressed={ui.tool.kind === 'cut'} onClick={() => ed.setTool({ kind: ui.tool.kind === 'cut' ? 'select' : 'cut' })} id="btn-cut-wall">
+            Cut out wall <span className="kbd">X</span>
+          </button>
         </div>
+        <p className="fine">Cut out: drag along any wall, also a container’s steel wall, to remove that section.</p>
         <p className="fine">Draw: drag from one end to the other, or click the start and then the end (straight; hold Shift for 15° steps, Ctrl+Shift for any angle). Esc stops.
         </p>
         <p className="fine">
@@ -210,9 +214,12 @@ export function Library() {
       <>
         <div className="section">
           <button className="btn" id="btn-electrical-layout" onClick={() => void layOutElectrical(ed).then((n) => ed.toast(`${n} electrical devices placed`), (e: Error) => ed.toast(e.message))}>
-            Lay out the whole home
+            Lay out electrical
+          </button>{' '}
+          <button className="btn" id="btn-hvac-layout" onClick={() => void layOutHvac(ed).then((n) => ed.toast(`${n} heating, cooling and hot water units placed`), (e: Error) => ed.toast(e.message))}>
+            Lay out heating and cooling
           </button>
-          <p className="fine">Places outlets, switches, lights, smoke alarms and a panel in every room, as a planning layout for an electrician to check. Devices you placed or changed stay.</p>
+          <p className="fine">Places outlets, switches, lights, alarms and a panel, or indoor and outdoor units, range hoods and a water heater, as planning layouts for the trades to check. Devices you placed or changed stay.</p>
         </div>
         {groups}
       </>

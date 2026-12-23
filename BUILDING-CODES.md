@@ -1,6 +1,14 @@
 # Building Code Screening
 
-Status: **Proposed.** The legacy app performs no code checks.
+Status: **First rules, all draft** (2026-12-23, [ADR 0025](docs/adr/0025-design-checks-and-code-rules.md)).
+`data/rules/us-fl/fbc-residential/` has 27 rules from 24 sections of the Florida Building Code, Residential, for the 8th and
+9th Editions; `data/rules/us/ibc/` the 2024 IBC limits for containers, as a comparison. No rule is verified: each
+shows the measured design beside the rule and gives a result only for a person who has compared it with its source
+and ticked it under their name (*File → Build plans → Building code check*).
+
+Not verified against the source page, or not read there: R311.6, R311.7, R312, R314.3 and R315.1 (search excerpts
+only), and most of the 9th Edition (its full text was not publicly readable; the 8th Edition figure is shown).
+Not looked at: wind, flood, energy, accessibility, local amendments, the Existing Building volume.
 
 > **Contain3r code screening is not plan review and not permit approval.**
 > It flags likely issues early, using rules transcribed from cited code
@@ -116,7 +124,11 @@ citations.
 }
 ```
 
-Numeric thresholds live only in verified `params`. Draft rules cannot run.
+The `params` of a draft are there for the person who verifies it to compare; they are never applied. Draft rules cannot run.
+
+The packs in use have a simpler form than this example: the facts and comparisons are code
+(`packages/reports/src/checks/code.ts`, tested with a passing and a failing design), and the JSON holds the
+citation, the text in short, how it was read, the numbers and the exceptions.
 
 ## 7. Outputs
 
