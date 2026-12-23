@@ -4,6 +4,23 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-23, owner request: 3D views in the build plans)
+- **Build plans: 3D views.** The home from outside from two corners with the roof on, with the roof off and the
+  ceilings on, with both off, every floor on its own at an angle and from straight above, the floors pulled apart,
+  the containers and walls without furniture, and the outlets, switches and lights through see-through walls.
+  Inside views are on white paper. They use the rendering quality set for the 3D view.
+
+### Changed (2026-12-23, owner request: sample layouts that make sense)
+- **Sample designs** gone over floor by floor: a basin in every bathroom, whole kitchens, bedrooms with walls and
+  a way in that is not another bedroom, a second bathroom in the large courtyard homes, places to eat, seats that
+  face the TV from a distance, closets along walls, and upper floors that are furnished. New checks keep it so.
+- **Small vanity** (2′ wide) for short bathrooms, in the library, on the plans, in 3D and in the materials.
+- Plan sheets show the opening of the stair from the floor below, marked DN.
+- Ceiling fans are drawn as fans in 3D, not as a box.
+
+### Fixed
+- The 3D picture of the project report and drawing set had a black background, and black ground on some designs.
+
 ### Added (2026-12-23: building elevations, sections, pipe fittings, structure view switches)
 - **Structure view, part by part** (owner request): castings, load paths, support points and wall removals each
   have a checkbox in the structure box, and *Off* in the box turns the whole view off. The choices are remembered.

@@ -15,9 +15,11 @@ import {
   placementProblems,
   type ContainerEntity,
   type Design,
+  type FurnitureEntity,
   type FurnitureType,
 } from '@contain3r/model/v4';
-import { interiorRect } from '@contain3r/geometry';
+import { containerRect, detectRooms, detectSpaces, entityRect, interiorRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
+import { roomOf } from '@contain3r/engine';
 import {
   DEFAULT_WALK,
   blockedAt,
@@ -216,4 +218,94 @@ export function facingWalls(d: Design, sizes: Map<FurnitureType, readonly number
     if (ahead <= 200 && ahead < behind) bad.push(`${e.id} (rot ${e.rot}) faces a wall ${Math.round(ahead)} mm away`);
   }
   return bad;
+}
+
+const BED = /^bed/;
+const SEAT = /^(sofa|loveseat|armchair|theaterSeats)$/;
+/** a bed in a room larger than this stands in the open: it wants walls */
+const BEDROOM_MAX_MM2 = 26e6;
+
+/**
+ * Does the home make sense to live in? (owner request 2026-12-23) Rooms by their furniture and how
+ * they connect: a basin in every toilet room, a whole kitchen, bedrooms with walls, a toilet indoors
+ * for every bed, no way to a bedroom only through another one, a TV with seats at a distance, a
+ * table to eat at, enough toilets, and no large room left empty.
+ */
+export function senseProblems(d: Design): string[] {
+  const out: string[] = [];
+  const rooms = detectRooms(d, detectSpaces(d)).rooms;
+  const es = Object.values(d.entities);
+  const inside = new Map<Room, FurnitureEntity[]>(rooms.map((r) => [r, []]));
+  for (const e of es) if (e.kind === 'furniture') { const r = roomOf(rooms, e.levelId, { x: e.cx, y: e.cy }); if (r) inside.get(r)!.push(e); }
+  const has = (r: Room, t: RegExp | string) => inside.get(r)!.some((f) => (typeof t === 'string' ? f.type === t : t.test(f.type)));
+  const name = (r: Room) => `${r.levelId} ${r.containerIds.join('+')} (${Math.round(r.areaMm2 / 1e6)} m2)`;
+  const beds = rooms.filter((r) => has(r, BED));
+  const toilets = rooms.filter((r) => has(r, 'toilet'));
+
+  for (const r of toilets) if (!has(r, /^vanity/)) out.push(`no basin: ${name(r)}`);
+  for (const r of rooms) if (has(r, 'stove') || has(r, 'fridge')) for (const t of ['stove', 'fridge', 'sink']) if (!has(r, t)) out.push(`kitchen without ${t}: ${name(r)}`);
+  for (const r of beds) if (r.areaMm2 > BEDROOM_MAX_MM2 || (has(r, 'stove') && r.areaMm2 > 15e6)) out.push(`bed in the open: ${name(r)}`);
+  if (toilets.length < Math.ceil(beds.length / 3)) out.push(`${toilets.length} toilets for ${beds.length} bedrooms`);
+
+  // a TV has a seat in front of it, neither pressed against it nor across the house
+  for (const [r, fs] of inside)
+    for (const tv of fs.filter((f) => f.type === 'tvStand')) {
+      const a = entityRect(d, tv)!;
+      const wide = a.maxX - a.minX >= a.maxY - a.minY;
+      const gaps = fs.filter((f) => SEAT.test(f.type)).flatMap((f) => {
+        const b = entityRect(d, f)!;
+        const beside = wide ? Math.max(a.minX, b.minX) < Math.min(a.maxX, b.maxX) : Math.max(a.minY, b.minY) < Math.min(a.maxY, b.maxY);
+        return beside ? [wide ? Math.max(b.minY - a.maxY, a.minY - b.maxY) : Math.max(b.minX - a.maxX, a.minX - b.maxX)] : [];
+      });
+      if (!gaps.some((g) => g >= 700 && g <= 5000)) out.push(`TV without a seat in front of it: ${name(r)} gaps ${gaps.map(Math.round).join()}`);
+    }
+  // furniture for the floor there is: one item for every 14 m2 of a large room, its halls included
+  for (const r of rooms) if (r.areaMm2 > 25e6 && inside.get(r)!.filter((f) => !/Chair$/.test(f.type)).length < Math.floor(r.areaMm2 / 14e6)) out.push(`empty: ${name(r)} has ${inside.get(r)!.length} items`);
+
+  // how the rooms connect: doors in walls and shared container walls, and interior stairs
+  const links: [Room, Room][] = [];
+  const entries = new Set<Room>();
+  const boxes = es.flatMap((e) => (e.kind === 'container' ? [{ level: e.levelId, r: containerRect(e) }] : []));
+  for (const o of es) {
+    if (o.kind !== 'opening' || OPENING_DEFS[o.type].kind !== 'door') continue;
+    const p = openingPlacement(o, openingHost(d, o));
+    if (!p) continue;
+    const [a, b] = [450, -450].map((s) => {
+      const q = { x: p.center.x + p.normal.x * s, y: p.center.y + p.normal.y * s };
+      return boxes.some((x) => x.level === o.levelId && q.x > x.r.minX && q.x < x.r.maxX && q.y > x.r.minY && q.y < x.r.maxY) ? roomOf(rooms, o.levelId, q) : null;
+    });
+    if (a && b && a !== b) links.push([a, b]);
+    else if (a !== b) entries.add((a ?? b)!);
+  }
+  for (const e of es) {
+    if (e.kind !== 'outdoor' || e.type !== 'stairsInterior') continue;
+    const up = d.levels[d.levels.findIndex((l) => l.id === e.levelId) + 1]?.id;
+    const at = [roomOf(rooms, e.levelId, { x: e.cx, y: e.cy }), up ? roomOf(rooms, up, { x: e.cx, y: e.cy }) : null];
+    if (at[0] && at[1]) links.push([at[0], at[1]]);
+  }
+  const from = (start: readonly Room[], through: (r: Room) => boolean) => {
+    const seen = new Set(start);
+    const todo = [...start];
+    while (todo.length) {
+      const r = todo.pop()!;
+      if (!start.includes(r) && !through(r)) continue;
+      for (const [a, b] of links) for (const [p, q] of [[a, b], [b, a]] as const) if (p === r && !seen.has(q)) { seen.add(q); todo.push(q); }
+    }
+    return seen;
+  };
+  for (const r of beds) {
+    const home = from([r], () => true);
+    if (![...home].some((x) => has(x, 'toilet'))) out.push(`no toilet without going outside: ${name(r)}`);
+    if ([...home].filter((x) => has(x, BED)).length > 1 && ![...home].some((x) => has(x, /^diningTable|^barStool/))) out.push(`nowhere to eat: ${name(r)}`);
+    if (entries.has(r) && home.size > 1) continue;
+    const doors = [...entries].filter((x) => home.has(x) && !has(x, BED));
+    if (home.size > 1 && doors.length && !from(doors, (x) => !has(x, BED) && !has(x, 'toilet')).has(r)) out.push(`only through another bedroom or a bathroom: ${name(r)}`);
+  }
+  // a bathroom shared by several bedrooms is not inside one of them
+  if (beds.length > 1) for (const r of beds) {
+    const home = from([r], () => true);
+    const free = from([r], (x) => x === r || !has(x, BED));
+    if ([...home].some((x) => has(x, 'toilet')) && ![...free].some((x) => has(x, 'toilet'))) out.push(`its toilet is through another bedroom: ${name(r)}`);
+  }
+  return out;
 }

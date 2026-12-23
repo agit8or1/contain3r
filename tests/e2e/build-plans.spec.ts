@@ -121,8 +121,10 @@ test('build plans: one PDF with drawings, cut lists, electrical and plumbing', a
   await expect(page.locator('#build-plans-status')).toContainText('drawings');
   const buf = readFileSync(await file.path());
   const text = pdfContentText(buf);
-  for (const t of ['Build plans', 'Contents', 'Building elevations', 'North elevation', 'Section A', 'Fittings and valves', 'Container elevations', 'Electrical plan', 'Panel schedule', 'Plumbing plan', 'Cut lists', 'Bill of materials', 'A-101', 'E-101', 'P-101', 'licensed professionals']) expect(text, t).toContain(t);
+  for (const t of ['Build plans', 'Contents', 'Outside from the south-east, roof on', 'Roof off, ceilings on', 'Layout from straight above', 'Building elevations', 'North elevation', 'Section A', 'Fittings and valves', 'Container elevations', 'Electrical plan', 'Panel schedule', 'Plumbing plan', 'Cut lists', 'Bill of materials', 'A-101', 'E-101', 'P-101', 'licensed professionals']) expect(text, t).toContain(t);
   expect(text).not.toMatch(/undefined|NaN/);
+  expect(text, 'every 3D view was drawn').not.toContain('could not be made');
+  expect(buf.toString('latin1').match(/\/DCTDecode/g)?.length, 'the 3D views').toBeGreaterThanOrEqual(6);
   // plans on ANSI D (34 × 22 in)
   expect(buf.toString('latin1')).toMatch(/\/MediaBox \[0 0 2448\.?0* 1584\.?0*\]/);
   if (process.env.SAVE_PDF) writeFileSync(process.env.SAVE_PDF, buf);

@@ -7,6 +7,8 @@ import { ALLOWANCE_DISCLAIMER, allowanceSourceText, formatArea, formatFtIn, type
 import type { Room, SpatialIndex } from '@contain3r/geometry';
 import type { Takeoff } from '@contain3r/engine';
 import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, type RenderState, type Sheet } from '@contain3r/render2d';
+import type { PlanView } from '@contain3r/reports';
+import { DEFAULT_RENDER, DEFAULT_VIEW3D, type RenderSettings } from '@contain3r/render3d';
 import { download, money } from './format';
 import { Viewport3D, webglAvailable } from './view3d/Viewport3D';
 
@@ -75,11 +77,42 @@ export function render3DImage(doc: Design, w: number, h: number): string | null 
   canvas.height = h;
   const p = new Viewport3D(canvas, false);
   try {
+    // drawn at once, before any texture could load: the plain colours
+    p.setRenderSettings({ ...DEFAULT_RENDER, mode: 'design' });
     p.resize(w, h, 1);
     p.sync(doc);
     p.fit();
     p.renderNow();
     return canvas.toDataURL('image/jpeg', 0.9);
+  } finally {
+    p.dispose();
+  }
+}
+
+/**
+ * Pictures of the design for the build plans, one per view, from one temporary preview; null without WebGL.
+ * Realistic, at the person's own quality and light. Views without the site are on white paper.
+ */
+export async function render3DViews(doc: Design, views: readonly PlanView[], render: RenderSettings, w: number, h: number): Promise<string[] | null> {
+  if (!views.length || !webglAvailable()) return null;
+  const canvas = document.createElement('canvas');
+  const p = new Viewport3D(canvas, false);
+  try {
+    p.onDemand = true;
+    p.setRenderSettings({ ...render, mode: 'realistic' });
+    p.resize(w, h, 1);
+    p.sync(doc);
+    await p.settled();
+    const out: string[] = [];
+    for (const v of views) {
+      p.setViewSettings({ ...DEFAULT_VIEW3D, hidden: [...v.hidden], wallOpacity: v.wallOpacity ?? 1, explode: !!v.explode });
+      p.setLevels(v.floor ? 'activeOnly' : 'all', v.floor ?? doc.levels[0]!.id);
+      p.stillView([...v.from], v.hidden.includes('site'));
+      p.renderNow();
+      out.push(canvas.toDataURL('image/jpeg', 0.9));
+      await new Promise((r) => setTimeout(r)); // the page stays alive between pictures
+    }
+    return out;
   } finally {
     p.dispose();
   }

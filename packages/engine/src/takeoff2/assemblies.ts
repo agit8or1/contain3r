@@ -907,6 +907,14 @@ const bathtub = fixture('bathtub', 'Bathtub installation', {}, [
   L('sealant.silicone', 'Silicone at tub', 'lf', 'long + 2*short', 'plumbing', '07 92 00', { confidence: 'derived', assumptions: ['Alcove: the long side and both ends against walls.'] }),
 ]);
 
+const vanitySmall = fixture('vanitySmall', 'Small vanity installation', {}, [
+  one('fixture.vanity-small', 'Small vanity', 'plumbing', '12 35 00'),
+  one('fixture.faucet-lavatory', 'Lavatory faucet', 'plumbing', '22 41 00'),
+  one('plumbing.sink-drain-kit', 'Lavatory drain and trap', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  L('plumbing.supply-stop', 'Supply shut-off valves', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.supply-line', 'Faucet supply lines', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('sealant.silicone', 'Silicone at vanity top and backsplash', 'lf', 'long', 'plumbing', '07 92 00', { confidence: 'derived' }),
+]);
 const vanityDouble = fixture('vanityDouble', 'Double vanity installation', {}, [
   one('fixture.vanity-double', 'Double vanity', 'plumbing', '12 35 00'),
   L('fixture.faucet-lavatory', 'Lavatory faucet', 'ea', '2', 'plumbing', '22 41 00', { rounding: 'none' }),
@@ -1109,6 +1117,7 @@ export const ASSEMBLIES = {
   shower,
   bathtub,
   vanityDouble,
+  vanitySmall,
   showerWalkIn,
   showerLarge,
   tubFreestanding,
@@ -1197,6 +1206,7 @@ export const SLOTS: SlotDef[] = [
   { slot: 'furniture.vanity', label: 'Vanities', subject: 'furniture', default: 'furniture.vanity' },
   { slot: 'furniture.shower', label: 'Showers', subject: 'furniture', default: 'furniture.shower' },
   { slot: 'furniture.bathtub', label: 'Bathtubs', subject: 'furniture', default: 'furniture.bathtub' },
+  { slot: 'furniture.vanitySmall', label: 'Small vanities', subject: 'furniture', default: 'furniture.vanitySmall' },
   { slot: 'furniture.vanityDouble', label: 'Double vanities', subject: 'furniture', default: 'furniture.vanityDouble' },
   { slot: 'furniture.showerWalkIn', label: 'Walk-in showers', subject: 'furniture', default: 'furniture.showerWalkIn' },
   { slot: 'furniture.showerLarge', label: 'Large walk-in showers', subject: 'furniture', default: 'furniture.showerLarge' },

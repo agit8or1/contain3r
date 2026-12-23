@@ -5,7 +5,7 @@
 import { setAutoDevices } from '@contain3r/editor-core';
 import type { BuildPlanPart } from '@contain3r/reports';
 import type { Editor } from './editor';
-import { download, render3DImage, safeFileName } from './export';
+import { download, render3DViews, safeFileName } from './export';
 import { reportPdf, type PdfFigure } from './reportPdf';
 import { loadReports } from './reportsLoader';
 import { RELEASE, fetchDeployment } from './version';
@@ -24,7 +24,7 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
   const doc = ed.store.doc;
   const t = ed.derived.takeoff2;
   const name = doc.name || 'Untitled design';
-  const { doc: report, sheets } = buildPlans({
+  const { doc: report, sheets, views } = buildPlans({
     project: { name, revision: t.designRevision, appVersion: dep?.version ?? RELEASE.version, ...(dep ? { build: `Build ${dep.build}, ${dep.commit}` } : {}) },
     at: new Date(),
     doc,
@@ -34,11 +34,7 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
   });
   const figures = new Map<string, PdfFigure>([...sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
   const [w, h] = [1600, 1000];
-  const view = parts.includes('plans') ? render3DImage(doc, w, h) : null;
-  if (view) {
-    figures.set('view-3d', { kind: 'image', dataUrl: view, format: 'JPEG', widthPx: w, heightPx: h });
-    report.sections[0]?.figures?.unshift({ ref: 'view-3d', caption: '3D view (illustration, not to scale)' });
-  }
+  (await render3DViews(doc, views, ed.ui.settings.render, w, h))?.forEach((dataUrl, n) => figures.set(views[n]!.ref, { kind: 'image', dataUrl, format: 'JPEG', widthPx: w, heightPx: h }));
   const file = `${safeFileName(name)}-build-plans-r${t.designRevision}.pdf`;
   download(file, await reportPdf(report, figures));
   return { name: file, sheets: sheets.size };

@@ -35,6 +35,7 @@ import { CUT, INK, STEEL, box, floorOf, line, pickScale, text } from './sheetpar
 import type { Column, Figure, ReportDoc, Section } from './doc.js';
 
 export const BUILD_PLAN_PARTS = {
+  views: '3D views: outside, roof and ceilings off, each floor',
   plans: 'Floor plans and container layout',
   elevations: 'Building elevations and sections',
   containers: 'Container elevations with every cut',
@@ -49,7 +50,47 @@ export const BUILD_PLAN_PARTS = {
 } as const;
 export type BuildPlanPart = keyof typeof BUILD_PLAN_PARTS;
 
+/** A 3D picture for the set: where from (x east, y up, z south) and what is left out. The app draws it. */
+export interface PlanView {
+  ref: string;
+  caption: string;
+  from: readonly [number, number, number];
+  hidden: readonly ('roofs' | 'ceilings' | 'furniture' | 'site' | 'electrical')[];
+  /** this floor alone */
+  floor?: string;
+  /** floors pulled apart */
+  explode?: boolean;
+  wallOpacity?: number;
+}
+
+/** The 3D pictures of a design: outside from two corners, roof off, ceilings off, each floor from above, shell and wiring. */
+export function planViews(d: Design): PlanView[] {
+  const es = Object.values(d.entities);
+  const floors = d.levels.filter((l) => es.some((e) => e.kind === 'container' && e.levelId === l.id));
+  if (!floors.length) return [];
+  const BARE = ['roofs', 'ceilings', 'site'] as const;
+  // lights and fans hang from the ceilings: left out with them, or they hide what is below
+  const OPEN = [...BARE, 'electrical'] as const;
+  const HIGH = [0.4, 1.15, 0.75] as const;
+  const many = floors.length > 1;
+  const out: Omit<PlanView, 'ref'>[] = [
+    { caption: 'Outside from the south-east, roof on', from: [0.55, 0.5, 0.9], hidden: [] },
+    { caption: 'Outside from the north-west, roof on', from: [-0.55, 0.5, -0.9], hidden: [] },
+    { caption: 'Roof off, ceilings on', from: HIGH, hidden: ['roofs', 'site'] },
+    ...(many ? [{ caption: 'Floors pulled apart, roof and ceilings off', from: [0.55, 0.62, 0.9] as const, hidden: OPEN, explode: true }] : []),
+    ...floors.flatMap((l) => [
+      { caption: `${many ? `${l.name}: ` : ''}roof and ceilings off`, from: HIGH, hidden: OPEN, floor: l.id },
+      { caption: `${many ? `${l.name}: ` : ''}layout from straight above`, from: [0, 1, 0] as const, hidden: OPEN, floor: l.id },
+    ]),
+    { caption: 'Containers and walls without furniture, roof and ceilings off', from: [-0.4, 1.15, 0.75], hidden: [...OPEN, 'furniture'] },
+    ...(es.some((e) => e.kind === 'device') ? floors.map((l) => ({ caption: `${many ? `${l.name}: ` : ''}outlets, switches and lights through see-through walls`, from: HIGH, hidden: [...BARE, 'furniture'] as const, floor: l.id, wallOpacity: 0.3 })) : []),
+  ];
+  return out.map((v, n) => ({ ...v, caption: `${v.caption[0]!.toUpperCase()}${v.caption.slice(1)}`, ref: `view-${n + 1}` }));
+}
+
 export interface BuildPlans {
+  /** 3D pictures the app draws, by figure ref */
+  views: PlanView[];
   doc: ReportDoc;
   /** drawings by figure ref */
   sheets: Map<string, Sheet>;
@@ -304,6 +345,14 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   };
   const levels = d.levels.map((l, n) => ({ ...l, n })).filter((l) => containers.some((c) => c.levelId === l.id));
 
+  const views = parts.has('views') ? planViews(d) : [];
+  if (views.length)
+    sections.push({
+      heading: BUILD_PLAN_PARTS.views,
+      pageBreak: true,
+      paragraphs: ['Pictures of the design as drawn in the app, not to scale. Take dimensions from the plans, elevations and sections.'],
+      figures: views.map((v) => ({ ref: v.ref, caption: `${v.caption} (not to scale)` })),
+    });
   if (parts.has('plans')) {
     const tags = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => [
       ...es.flatMap((o) => {
@@ -523,6 +572,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
 
   return {
     sheets,
+    views,
     doc: {
       title: 'Build plans',
       subtitle: i.project.name,

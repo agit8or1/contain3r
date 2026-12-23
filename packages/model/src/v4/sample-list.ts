@@ -5,15 +5,28 @@
  */
 import { clearDoorways, clearWindows } from './clearances.js';
 import { DRAWN_SAMPLES, type SampleDesign } from './samples.js';
-import type { Design } from './types.js';
+import type { FurnitureType } from './catalog.js';
+import type { Design, Rotation } from './types.js';
 import { wizardDesign, type WizardOptions } from './wizard.js';
 
-const home = (id: string, name: string, description: string, o: Partial<WizardOptions>): SampleDesign => ({
+const home = (id: string, name: string, description: string, o: Partial<WizardOptions>, more?: (d: Design) => void): SampleDesign => ({
   id,
   name,
   description,
-  build: () => wizardDesign({ rearDeck: true, porch: true, ...o, name }),
+  build: () => {
+    const d = wizardDesign({ rearDeck: true, porch: true, ...o, name });
+    more?.(d);
+    return d;
+  },
 });
+
+/** a sitting corner on an upper landing: [type, container, x, y from its centre] */
+const landing = (items: readonly (readonly [FurnitureType, string, number, number, Rotation])[]) => (d: Design) => {
+  for (const [type, box, x, y, rot] of items) {
+    const c = d.entities[box];
+    if (c?.kind === 'container') d.entities[`landing-${type}`] = { id: `landing-${type}`, levelId: c.levelId, kind: 'furniture', type, cx: Math.round(c.cx + x), cy: Math.round(c.cy + y), rot };
+  }
+};
 
 const WIZARD_SAMPLES: readonly SampleDesign[] = [
   /* @__PURE__ */ home('kitchen-theater-six', 'Chef’s kitchen and home theater (6 containers)', 'Six joined 40′ high cubes: an open kitchen two containers wide with an island, stools and pantries; a home theater three containers wide; a main suite, a second bedroom, a large walk-in shower bathroom, a shower room and laundry.', {
@@ -48,7 +61,7 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
     laundry: true,
     roofTerrace: true,
     style: 'industrial',
-  }),
+  }, /* @__PURE__ */ landing([['loveseat', 'f2-r3', -750, -640, 180], ['coffeeTable', 'f2-r3', -750, 420, 0], ['bookshelf', 'f2-r5', -400, 940, 0]])),
   /* @__PURE__ */ home('l-shaped-long-wings', 'L-shaped home with long wings', 'Containers in an L round a garden, its wings two containers long: great room, three bedrooms, two bathrooms, study and laundry.', {
     layout: 'l',
     containers: 8,

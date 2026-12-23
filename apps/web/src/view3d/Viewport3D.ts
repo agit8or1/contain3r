@@ -79,6 +79,7 @@ import {
   type ModeConfig,
   type Quality,
   type RenderSettings,
+  framedView,
   presetView,
   lerpView,
   transitionMs,
@@ -406,7 +407,13 @@ export class Viewport3D {
     this.applyBackground();
     this.requestRender();
   }
+  /** a picture for paper: white behind the home and no ground */
+  private paper = false;
   private applyBackground() {
+    if (this.paper) {
+      this.scene.background = new THREE.Color(0xffffff);
+      return;
+    }
     const env = this.modeCfg.skyBackground ? this.envTargets.get(environmentFor(this.renderSettings)) : undefined;
     if (env && this.envSource) {
       this.scene.background = this.envSource;
@@ -487,6 +494,17 @@ export class Viewport3D {
     if (!cfg.gizmos) this.gizmo.visible = false;
     this.requestRender();
   }
+  private modelsAsked: Promise<void> = Promise.resolve();
+  /** Resolves when the textures, furniture models and sky asked for have arrived or failed, or after `ms`. */
+  async settled(ms = 20_000) {
+    const end = performance.now() + ms;
+    await this.modelsAsked;
+    const m = this.models.status;
+    const t = this.textures.status;
+    const busy = () => m.loaded + m.failed < m.requested || t.loaded + t.failed < t.requested || (this.envRequest !== '' && !this.envFailed && !this.envTargets.has(this.envRequest));
+    while (busy() && performance.now() < end) await new Promise((r) => setTimeout(r, 40));
+  }
+  private envFailed = false;
   /** Load the furniture models of the types in the design (textured modes, full detail only). */
   private requestModels() {
     if (!this.modeCfg.textures || !this.doc) return;
@@ -495,7 +513,7 @@ export class Viewport3D {
       const e = this.doc.entities[id]!;
       if (e.kind === 'furniture' || (e.kind === 'outdoor' && hasSiteModel(e.type))) types.add(e.type);
     }
-    void this.models.request(types, (type, model) => {
+    this.modelsAsked = this.models.request(types, (type, model) => {
       this.design.setFurnitureModel(type, model);
       this.requestRender();
     }, Math.min(this.modeCfg.anisotropy, this.renderer.capabilities.getMaxAnisotropy()));
@@ -534,6 +552,7 @@ export class Viewport3D {
       })
       .catch(() => {
         /* no environment: the hemisphere light still lights the scene */
+        this.envFailed = true;
         this.hemi.intensity = 1.1 * this.renderSettings.ambient;
         this.requestRender();
       });
@@ -569,8 +588,10 @@ export class Viewport3D {
     this.requestRender();
   }
 
+  /** only draw when told to (pictures): no frame for every texture that arrives */
+  onDemand = false;
   requestRender() {
-    if (this.raf) return;
+    if (this.raf || this.onDemand) return;
     this.raf = requestAnimationFrame((t) => {
       this.raf = 0;
       if (this.camAnim) this.camStep(t);
@@ -905,6 +926,15 @@ export class Viewport3D {
     const b = box ?? this.bounds;
     this.lastPreset = preset;
     this.animateTo(presetView(preset, { min: b.min.toArray(), max: b.max.toArray() }, ORBIT_FOV_DEG, this.camera.aspect));
+  }
+  /** Point the orbit camera from a direction so the visible floors fill the picture, at once, with every distance detail settled. */
+  stillView(dir: [number, number, number], paper = false) {
+    this.paper = paper;
+    this.ground.visible = !paper;
+    if (this.grid) this.grid.visible = false;
+    this.applyBackground();
+    this.applyView(framedView(dir, { min: this.bounds.min.toArray(), max: this.bounds.max.toArray() }, ORBIT_FOV_DEG, this.camera.aspect));
+    for (let i = 0; i < 500 && this.updateLod(); i++);
   }
   /** Frame the given items from the current direction (the whole design when none). */
   fitSelection(ids: readonly string[]) {

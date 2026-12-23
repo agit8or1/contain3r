@@ -21,6 +21,7 @@ const V4_FURN = {
   showerWalkIn: { label: 'Walk-in Shower', widthFt: 5, lengthFt: 3, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
   showerLarge: { label: 'Large Walk-in Shower', widthFt: 6, lengthFt: 4, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
   vanityDouble: { label: 'Double Vanity', widthFt: 5, lengthFt: 1.8, heightFt: 2.8, color: '#e5e7eb', cat: 'bath' },
+  vanitySmall: { label: 'Small Vanity', widthFt: 2, lengthFt: 1.5, heightFt: 2.8, color: '#e5e7eb', cat: 'bath' },
   tubFreestanding: { label: 'Freestanding Tub', widthFt: 5.6, lengthFt: 2.6, heightFt: 2, color: '#e5e7eb', cat: 'bath' },
   sauna: { label: 'Sauna', widthFt: 5, lengthFt: 4, heightFt: 7, color: '#b45309', cat: 'bath' },
   pantry: { label: 'Pantry Cabinet', widthFt: 3, lengthFt: 2, heightFt: 7, color: '#a16207', cat: 'kitchen' },

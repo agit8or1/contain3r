@@ -1,10 +1,38 @@
 /** Camera presets and transitions (realistic-renderer directive §11). */
 import { describe, expect, it } from 'vitest';
-import { CAMERA_PRESETS, CAMERA_PRESET_KEYS, ease, presetForKey, lerpView, presetView, screenshotScale, transitionMs, type BoxM, type V3 } from '../src/index.js';
+import { CAMERA_PRESETS, CAMERA_PRESET_KEYS, ease, framedView, presetForKey, lerpView, presetView, screenshotScale, transitionMs, type BoxM, type V3 } from '../src/index.js';
 
 const box: BoxM = { min: [-6, 0, -3], max: [6, 6, 3] };
 const len = (v: V3) => Math.hypot(...v);
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+
+describe('still pictures', () => {
+  it.each([[[0.55, 0.5, 0.9]], [[-0.55, 0.5, -0.9]], [[0, 1, 0]], [[0.4, 1.15, 0.75]]] as [V3][])('from %j every corner is in the picture and one touches its margin', (dir) => {
+    for (const aspect of [1.6, 0.7]) {
+      const v = framedView(dir, box, 45, aspect, 0.94);
+      const f = sub(v.target, v.position).map((x) => x / len(sub(v.target, v.position))) as V3;
+      const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const r0 = cross(f, v.up);
+      const right = r0.map((x) => x / len(r0)) as V3;
+      const up = cross(right, f);
+      let most = 0;
+      const us: number[] = [];
+      const vs: number[] = [];
+      for (const x of [-6, 6]) for (const y of [0, 6]) for (const z of [-3, 3]) {
+        const q = sub([x, y, z], v.position);
+        const depth = dot(q, f) * Math.tan((45 * Math.PI) / 360);
+        expect(depth).toBeGreaterThan(0);
+        us.push(dot(q, right) / depth);
+        vs.push(dot(q, up) / depth);
+        most = Math.max(most, Math.abs(dot(q, right)) / depth / aspect, Math.abs(dot(q, up)) / depth);
+      }
+      expect(most).toBeCloseTo(0.94, 6);
+      // centred both ways
+      for (const a of [us, vs]) expect(Math.abs(Math.min(...a) + Math.max(...a))).toBeLessThan(0.02);
+    }
+  });
+});
 
 describe('camera presets', () => {
   it('every preset looks at the centre from outside the bounding sphere', () => {

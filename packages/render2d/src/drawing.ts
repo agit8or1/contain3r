@@ -159,7 +159,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   if (li > 0) for (const c of Object.values(d.entities)) if (c.kind === 'container' && c.levelId === d.levels[li - 1]!.id) rect(containerRect(c), W_FINE, undefined, '#9ca3af', [1.2, 1]);
   // outdoor items (decks, stairs, roofs) first; stairs inside a container after it, or its floor would hide them
   const indoors = (x: Entity) => x.kind === 'outdoor' && x.type === 'stairsInterior';
-  const outdoor = (x: Entity) => {
+  const outdoor = (x: Entity, down = false) => {
     if (x.kind !== 'outdoor') return;
     const r = entityRect(d, x)!;
     const def = OUTDOOR_DEFS[x.type];
@@ -186,7 +186,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
       text(P((r.minX + r.maxX) / 2, r.minY), `${def.label} (overhead)`, 2, 'middle');
       return;
     }
-    rect(r, W_LIGHT, def.kind === 'deck' ? '#f5f0e6' : undefined);
+    rect(r, W_LIGHT, def.kind === 'deck' ? '#f5f0e6' : undefined, '#000', down ? [2, 1.2] : undefined);
     if (def.kind === 'stairs') {
       const n = stairRisers(x, 2896).risers;
       const along = x.rot === 0 || x.rot === 180;
@@ -202,7 +202,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
       const a = along ? P(c.x, c.y - half) : P(c.x - half, c.y);
       const b = along ? P(c.x, c.y + half) : P(c.x + half, c.y);
       line(a, b, W_LIGHT);
-      text(a, 'UP', 2, 'middle', true);
+      text(down ? b : a, down ? 'DN' : 'UP', 2, 'middle', true);
     } else text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2), def.label, 2.2);
   };
   for (const x of by('outdoor')) if (!indoors(x)) outdoor(x);
@@ -212,6 +212,17 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     rect(interiorRect(c), W_LIGHT);
   }
   for (const x of by('outdoor')) if (indoors(x)) outdoor(x);
+  // the opening in this floor over an interior stair of the level below, unless a stair here covers it
+  if (li > 0)
+    for (const x of Object.values(d.entities)) {
+      if (!indoors(x) || x.levelId !== d.levels[li - 1]!.id) continue;
+      const r = entityRect(d, x)!;
+      const covered = by('outdoor').some((o) => {
+        const q = indoors(o) ? entityRect(d, o)! : null;
+        return q && q.minX < r.maxX && q.maxX > r.minX && q.minY < r.maxY && q.maxY > r.minY;
+      });
+      if (!covered) outdoor(x, true);
+    }
   // wall removals: the shared face drawn dashed (preliminary-engineering)
   for (const j of by('join')) {
     if (j.kind !== 'join') continue;

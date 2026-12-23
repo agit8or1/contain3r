@@ -31,7 +31,7 @@ export type RoomKind = 'bathroom' | 'bedroom' | 'kitchen' | 'laundry' | 'theater
 const BEDS = new Set<FurnitureType>(['bedQueen', 'bedKing', 'bedTwin']);
 const BATHS = new Set<FurnitureType>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding'] as FurnitureType[]);
 /** nothing is placed on the wall behind these */
-const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'theaterScreen']);
+const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen']);
 
 export function roomKind(room: Room, furniture: readonly FurnitureEntity[]): RoomKind {
   const has = (f: (t: string) => boolean) => furniture.some((x) => f(x.type));
@@ -159,7 +159,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
         else if (f.type === 'dryer') put('outletDryer', L, at, b.run.rot, own('Dryer'));
         else if (f.type === 'waterHeater') put('connection240', L, at, b.run.rot, own('Water heater'));
         else if (f.type === 'sauna') put('connection240', L, at, b.run.rot, own('Sauna'));
-        else if (f.type === 'vanity' || f.type === 'vanityDouble') {
+        else if (f.type.startsWith('vanity')) {
           put('wallLight', L, at, b.run.rot, shared('Lights', P.lightsPerCircuit));
           const r = rects.get(f.id)!;
           const half = (b.run.horiz ? r.maxX - r.minX : r.maxY - r.minY) / 2;
@@ -239,7 +239,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       const two = ways.length > 1 && kind !== 'bathroom';
       const chosen = ways.slice(0, two ? 2 : 1);
       for (const c of chosen) put(two ? 'switch3' : kind === 'theater' || kind === 'living' ? 'dimmer' : 'switch', L, runPoint(c.w, c.t), c.w.rot, lights);
-      if (kind === 'bathroom' && !fs.some((f) => f.type === 'vanity' || f.type === 'vanityDouble')) {
+      if (kind === 'bathroom' && !fs.some((f) => f.type.startsWith('vanity'))) {
         // no vanity drawn: one outlet on the clearest wall
         for (const w of [...rs].sort((a, b) => b.to - b.from - (a.to - a.from))) {
           const t = spotFor(w, (w.from + w.to) / 2, (x) => !against(w, x).length && !taken(runPoint(w, x), 200));

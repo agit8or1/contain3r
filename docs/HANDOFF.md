@@ -135,7 +135,11 @@ Keep this current at each milestone. Read it first in a new session.
    (`dialogsLoader.tsx`). Keep the calls in `sample-list.ts` marked pure, or every script carries the wizard.
    Bathroom arrangements: `BATH_PLANS` in `wizard-rooms.ts` (`end` = door in the cross wall). Elevations and sections:
    `packages/reports/src/elevations.ts` (2026-12-23); fittings in `plumbing.ts`; structure view parts: `STRUCTURE_PARTS`,
-   setting `structureHidden`. Open: editable pipe runs, conduit, DXF export.
+   setting `structureHidden`. 3D views (2026-12-23): `planViews` in `buildplans.ts` lists them, `render3DViews` in
+   `apps/web/src/export.ts` draws them (`Viewport3D.stillView`, `settled`, `framedView` in render3d). Sample layouts
+   are checked by `senseProblems` in `packages/render3d/test/design-checks.ts` (samples only: many wizard homes
+   have bare upper landings, and the smallest tiny homes no refrigerator). Open: editable pipe runs, conduit, DXF
+   export, HVAC plans.
 
 0d. Owner requests 2026-12-21 (done before milestone 9): **design wizard** covering storeys 1–3, 20′/40′/45′
    standard or high cube, 1–8 bedrooms, 1–5 baths, study, laundry, decks, landscaping, styles

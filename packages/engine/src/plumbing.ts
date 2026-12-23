@@ -32,6 +32,7 @@ export const PLUMBING_NEEDS: Readonly<Record<string, PlumbingNeed>> = {
   bathtub: n(true, true, 1.5),
   tubFreestanding: n(true, true, 1.5),
   vanity: n(true, true, 1.25),
+  vanitySmall: n(true, true, 1.25),
   vanityDouble: n(true, true, 1.5, 'Two basins'),
   washer: n(true, true, 2),
   waterHeater: n(true, true, 0, 'Relief valve discharge and drain pan by the plumber'),

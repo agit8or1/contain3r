@@ -120,3 +120,37 @@ export function screenshotScale(want: number, widthPx: number, heightPx: number,
   while (s > 1 && (widthPx * s > maxSizePx || heightPx * s > maxSizePx)) s--;
   return s;
 }
+
+/**
+ * A view from any direction that fills the frame with the box: aimed so its picture is centred, from
+ * the nearest distance at which all eight corners are inside, `fill` of the way to the edges. For still pictures (build plans).
+ */
+export function framedView(dir: V3, box: BoxM, fovDeg: number, aspect: number, fill = 0.94): CameraView {
+  const d = norm(dir);
+  const c: V3 = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
+  const down = Math.hypot(d[0], d[2]) < 1e-6;
+  // right and up of the picture; straight down keeps north up
+  const right: V3 = down ? [1, 0, 0] : norm([d[2], 0, -d[0]]);
+  const up: V3 = [d[1] * right[2] - d[2] * right[1], d[2] * right[0] - d[0] * right[2], d[0] * right[1] - d[1] * right[0]];
+  const tv = Math.tan((fovDeg * Math.PI) / 360) * fill;
+  const th = tv * aspect;
+  const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const corners = [box.min[0], box.max[0]].flatMap((x) => [box.min[1], box.max[1]].flatMap((y) => [box.min[2], box.max[2]].map((z): V3 => [x, y, z])));
+  const rel = (p: V3): V3 => [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+  let dist = 1;
+  const fit = () => {
+    dist = Math.max(1, ...corners.map(rel).map((q) => dot(q, d) + Math.max(Math.abs(dot(q, right)) / th, Math.abs(dot(q, up)) / tv)));
+  };
+  fit();
+  // the near corners spread out in perspective: move the aim until the picture is centred, and close in
+  for (let i = 0; i < 24; i++) {
+    const seen = (axis: V3) => {
+      const a = corners.map(rel).map((q) => dot(q, axis) / (dist - dot(q, d)));
+      return ((Math.min(...a) + Math.max(...a)) / 2) * dist;
+    };
+    const [r, u] = [seen(right), seen(up)];
+    for (let k = 0; k < 3; k++) c[k]! += right[k]! * r + up[k]! * u;
+    fit();
+  }
+  return { position: [c[0] + d[0] * dist, c[1] + d[1] * dist, c[2] + d[2] * dist], target: c, up: down ? [0, 0, -1] : [0, 1, 0] };
+}

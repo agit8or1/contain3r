@@ -242,6 +242,7 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'fixture.faucet-lavatory': ['plumbing/fixtures'],
   'fixture.toilet': ['plumbing/fixtures'],
   'fixture.vanity': ['finishes/cabinets', 'plumbing/fixtures'],
+  'fixture.vanity-small': ['finishes/cabinets', 'plumbing/fixtures'],
   'fixture.vanity-double': ['finishes/cabinets', 'plumbing/fixtures'],
   'fixture.shower-tile-kit': ['plumbing/fixtures'],
   'fixture.shower-glass': ['plumbing/fixtures'],

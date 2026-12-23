@@ -632,6 +632,31 @@ function vanityDouble() {
   return k;
 }
 
+function vanitySmall() {
+  const { w, d, h } = size('vanitySmall');
+  const k = new Kit({ cabinet: 0x8a6a4a, carcass: 0x7a5c40 });
+  const z0 = -d / 2;
+  const z1 = d / 2;
+  k.box('kick', -w / 2 + 0.03, w / 2 - 0.03, 0, 0.12, z0 + 0.02, z1 - 0.08);
+  k.box('carcass', -w / 2, w / 2, 0.12, h - 0.03, z0, z1 - 0.03);
+  for (const x0 of [-w / 2, 0]) {
+    k.box('cabinet', x0 + 0.003, x0 + w / 2 - 0.003, 0.123, h - 0.033, z1 - 0.03, z1 - 0.01, 0.004);
+    k.barX('brushed', x0 + w / 4 - 0.05, x0 + w / 4 + 0.05, h - 0.09, z1 - 0.01, 0.022, 0.006);
+  }
+  k.box('quartz', -w / 2, w / 2, h - 0.03, h, z0, z1, 0.004);
+  const basin = new THREE.CylinderGeometry(0.17, 0.14, 0.12, 32, 1, true);
+  basin.scale(1, 1, 0.75);
+  k.add('porcelain', basin, 0, h + 0.06, 0.03);
+  const inner = new THREE.CylinderGeometry(0.157, 0.157, 0.005, 32);
+  inner.scale(1, 1, 0.75);
+  k.add('porcelain', inner, 0, h + 0.03, 0.03);
+  k.cyl('chrome', 0, h, z0 + 0.05, 0.016, 0.22);
+  k.rod('chrome', [0, h + 0.21, z0 + 0.05], [0, h + 0.21, z0 + 0.14], 0.011);
+  k.box('walnut', -0.26, 0.26, h + 0.27, h + 0.97, z0, z0 + 0.025, 0.006);
+  k.box('mirror', -0.235, 0.235, h + 0.295, h + 0.945, z0 + 0.025, z0 + 0.03);
+  return k;
+}
+
 function tubFreestanding() {
   const { w, d, h } = size('tubFreestanding');
   const k = new Kit();
@@ -865,6 +890,7 @@ const BUILDERS: Partial<Record<FurnitureType, () => Kit>> = {
   showerWalkIn: () => walkInShower('showerWalkIn'),
   showerLarge: () => walkInShower('showerLarge'),
   vanityDouble,
+  vanitySmall,
   tubFreestanding,
   sauna,
   pantry,

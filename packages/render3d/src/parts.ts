@@ -612,7 +612,11 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       const ceiling = f?.ceiling ?? levelHeightMm - WALL_TOP_GAP_MM;
       const y0 = def.mount === 'ceiling' ? ceiling - h : floor + e.heightMm - h / 2;
       const q = e.rot === 90 || e.rot === 270;
-      return [{ bucket: 'device', cx: e.cx, cz: e.cy, y0, sx: q ? d : w, sy: h, sz: q ? w : d, rotY: 0, color: parseInt(def.color.slice(1), 16) }];
+      const color = parseInt(def.color.slice(1), 16);
+      const box = (sx: number, sz: number, y: number, sy: number, c = color): Part => ({ bucket: 'device', cx: e.cx, cz: e.cy, y0: y, sx, sy, sz, rotY: 0, color: c });
+      // a ceiling fan: rod, motor, four blades and the light under them, not the box they sweep
+      if (e.type === 'ceilingFan') return [box(50, 50, y0 + 170, h - 170), box(230, 230, y0 + 70, 100), box(w, 130, y0 + 110, 14), box(130, d, y0 + 110, 14), box(170, 170, y0, 70, 0xf5f5f4)];
+      return [box(q ? d : w, q ? w : d, y0, h)];
     }
     case 'join':
       return [];

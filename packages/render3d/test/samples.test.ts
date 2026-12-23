@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRONT_TURNED, FURNITURE_DEFS, SAMPLE_DESIGNS, furnitureDims, sampleDesign, validateDesign, type FurnitureType } from '@contain3r/model/v4';
 import { buildCollisionWorld, furnitureTurned } from '../src/index.js';
-import { facingWalls, furnitureClashes, inTheWay, modelSizes, reachable, unreachable } from './design-checks.js';
+import { facingWalls, furnitureClashes, inTheWay, modelSizes, reachable, senseProblems, unreachable } from './design-checks.js';
 
 describe('sample designs', () => {
   it('there are ten or more, with unique ids', () => {
@@ -35,6 +35,10 @@ describe('sample designs', () => {
 
     it('nothing stands in front of a window or in a doorway', () => {
       expect(inTheWay(d).join('; ')).toBe('');
+    });
+
+    it('makes sense to live in: whole kitchens and bathrooms, closed bedrooms, a way to each, no empty rooms', () => {
+      expect(senseProblems(d).join('; ')).toBe('');
     });
 
     it('every container and every furniture item is reachable on foot from the walk start', () => {

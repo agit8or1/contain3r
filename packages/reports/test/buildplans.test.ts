@@ -4,7 +4,7 @@ import { computeTakeoffV2, plumbingPlan, withElectrical } from '@contain3r/engin
 import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
 import { planSheet, type Prim, type Sheet } from '@contain3r/render2d';
 import { elevationSheets, gableAt, sectionCuts, sectionSheet } from '../src/elevations.js';
-import { BUILD_PLAN_PARTS, buildPlans, contentsEntries, openingMarks, wallFraming } from '../src/index.js';
+import { BUILD_PLAN_PARTS, buildPlans, contentsEntries, openingMarks, planViews, wallFraming } from '../src/index.js';
 
 const at = new Date('2026-12-22T00:00:00Z');
 const plans = (d: Design, parts?: Parameters<typeof buildPlans>[0]['parts']) =>
@@ -21,7 +21,7 @@ describe('build plans', () => {
     const r = plans(d);
     for (const h of Object.values(BUILD_PLAN_PARTS)) if (h !== BUILD_PLAN_PARTS.framing) expect(r.doc.sections.some((s) => s.heading === h), h).toBe(true);
     const refs = r.doc.sections.flatMap((s) => s.figures ?? []).map((f) => f.ref);
-    expect([...refs].sort()).toEqual([...r.sheets.keys()].sort());
+    expect([...refs].sort()).toEqual([...r.sheets.keys(), ...r.views.map((v) => v.ref)].sort());
     const numbers = [...r.sheets.values()].map((s) => texts(s).find((t) => /^[AESP]-\d{3}$/.test(t)));
     expect(new Set(numbers).size).toBe(r.sheets.size);
     for (const [ref, s] of r.sheets) {
@@ -69,6 +69,25 @@ describe('build plans', () => {
     expect(f.stops).toContain(door.offsetMm - door.widthMm / 2);
     expect(f.studs).toBeLessThanOrEqual(Math.ceil(f.lengthMm / f.spacingMm) + 3);
     expect(f.jacks).toBeGreaterThan(0);
+  });
+
+  it('3D views: outside with the roof on, roof off, ceilings off, and each floor on its own', () => {
+    const d = sampleDesign('entertainer-two-storey')!;
+    const v = planViews(d);
+    expect(new Set(v.map((x) => x.ref)).size).toBe(v.length);
+    expect(v.filter((x) => !x.hidden.length).length).toBe(2);
+    expect(v.some((x) => x.hidden.includes('roofs') && !x.hidden.includes('ceilings'))).toBe(true);
+    expect(v.filter((x) => x.explode)).toHaveLength(1);
+    for (const l of d.levels) expect(v.filter((x) => x.floor === l.id && x.hidden.includes('ceilings')).length, l.name).toBe(2);
+    // a wired home: one more of each floor, with its devices
+    expect(planViews(withElectrical(d)).filter((x) => x.wallOpacity && !x.hidden.includes('electrical')).map((x) => x.floor)).toEqual(d.levels.map((l) => l.id));
+    const r = plans(d, ['views']);
+    expect(r.views).toEqual(v);
+    expect(r.doc.sections[0]!.figures!.map((f) => f.ref)).toEqual(v.map((x) => x.ref));
+    // one floor: nothing to pull apart; none without the part, or without containers
+    expect(planViews(sampleDesign('garden-studio')!).some((x) => x.explode)).toBe(false);
+    expect(plans(d, ['cuts']).views).toEqual([]);
+    expect(planViews(emptyDesign('Empty'))).toEqual([]);
   });
 
   it('includes only the parts asked for, and works for an empty design', () => {
