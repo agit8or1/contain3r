@@ -9,6 +9,7 @@ import {
   WALK_LIMITS,
   resolve,
   stickInput,
+  type StructurePart,
   type StructureSummary,
   type Tristate,
   type WalkSettings,
@@ -70,7 +71,12 @@ function savedLegendPos(): LegendPos {
  * Key to the structural overlay: bottom left, out of the way. Drag it by its title to put it
  * elsewhere (remembered on this device); double-click the title to send it back.
  */
-function StructureLegend({ summary, raised }: { summary: StructureSummary; raised: boolean }) {
+function StructureLegend({ summary, raised, hidden, onHide, onOff }: { summary: StructureSummary; raised: boolean; hidden: readonly string[]; onHide: (parts: string[]) => void; onOff: () => void }) {
+  const part = (k: StructurePart, label: string) => (
+    <label>
+      <input type="checkbox" id={`structure-${k}`} checked={!hidden.includes(k)} onChange={(e) => onHide(e.target.checked ? hidden.filter((x) => x !== k) : [...hidden, k])} /> {label}
+    </label>
+  );
   const ref = useRef<HTMLDivElement>(null);
   const grab = useRef<{ dx: number; dy: number } | null>(null);
   const [pos, setPos] = useState<LegendPos>(savedLegendPos);
@@ -89,7 +95,10 @@ function StructureLegend({ summary, raised }: { summary: StructureSummary; raise
   // CSS keeps the title inside the view when the view gets smaller
   const style = pos ? { left: `max(0px, min(${pos.x}px, 100% - 260px))`, top: `max(0px, min(${pos.y}px, 100% - 40px))`, right: 'auto', bottom: 'auto' } : undefined;
   return (
-    <div ref={ref} className={`structure-legend${raised ? ' raised' : ''}`} id="structure-legend" role="note" aria-label="Structural overlay legend" style={style}>
+    <div ref={ref} className={`structure-legend${raised ? ' raised' : ''}`} id="structure-legend" role="group" aria-label="Structural overlay legend" style={style}>
+      <button className="btn small" id="btn-structure-off" title="Turn the structure view off (the Structure button turns it on again)" onClick={onOff}>
+        Off
+      </button>
       <b
         className="legend-title"
         title="Drag to move; double-click to put back"
@@ -116,7 +125,8 @@ function StructureLegend({ summary, raised }: { summary: StructureSummary; raise
       >
         Structure — preliminary screen
       </b>
-      <ul>
+      {part('castings', 'Castings')}
+      {!hidden.includes('castings') && <ul>
         <li>
           <i style={{ background: '#16a34a' }} /> On castings below: {summary.castings.casting}
         </li>
@@ -127,13 +137,12 @@ function StructureLegend({ summary, raised }: { summary: StructureSummary; raise
           <i style={{ background: '#dc2626' }} /> Nothing below: {summary.castings.none}
         </li>
         <li>
-          <i style={{ background: '#3b82f6' }} /> Ground level: {summary.castings.ground} castings,{' '}
-          {summary.supportPoints} support points
+          <i style={{ background: '#3b82f6' }} /> Ground level: {summary.castings.ground}
         </li>
-        <li>
-          <i style={{ background: 'transparent', border: '2px solid #ef4444' }} /> Wall removals (outlined): {summary.joins}
-        </li>
-      </ul>
+      </ul>}
+      {part('load-paths', 'Load paths (green lines)')}
+      {part('support-points', `Support points: ${summary.supportPoints}`)}
+      {part('wall-removals', `Wall removals (red outlines): ${summary.joins}`)}
       <p className="fine">
         Geometric screen of corner castings, not a structural analysis. Support symbols are not footing sizes.{' '}
         {summary.engineeringItems} item{summary.engineeringItems === 1 ? '' : 's'} need a licensed engineer.
@@ -724,6 +733,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
     () => v3.current?.vp.setLevels(ui.settings.levels3d, ed.store.activeLevelId),
     [ui.settings.levels3d, ed, v3],
   );
+  useEffect(() => v3.current?.vp.hideStructureParts(ui.settings.structureHidden), [ui.settings.structureHidden, v3]);
   useEffect(() => {
     const c = v3.current;
     if (!c) return;
@@ -956,7 +966,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
             aria-pressed={ui.settings.structure3d}
             id="btn-structure"
             onClick={() => ed.setSettings({ structure3d: !ui.settings.structure3d })}
-            title="Structural overlay: castings, load paths, supports, wall removals (preliminary screen)"
+            title="Structure view on or off: castings, load paths, supports, wall removals (preliminary screen). Choose the parts in its box."
           >
             Structure
           </button>
@@ -1047,7 +1057,13 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
         </div>
       )}
       {summary && (
-        <StructureLegend summary={summary} raised={joystick} />
+        <StructureLegend
+          summary={summary}
+          raised={joystick}
+          hidden={ui.settings.structureHidden}
+          onHide={(structureHidden) => ed.setSettings({ structureHidden })}
+          onOff={() => ed.setSettings({ structure3d: false })}
+        />
       )}
       {showLight && nav === 'orbit' && (
         <LightingPanel

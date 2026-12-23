@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPatches, enablePatches, produceWithPatches } from 'immer';
 import { CONTAINER_SPECS, emptyDesign, levelElevationsMm, stairRisers, type Design, type Entity, type Rotation, type SpecId } from '@contain3r/model/v4';
 import { SpatialIndex, entityRect, openingHost, openingPlacement, supportCheck } from '@contain3r/geometry';
-import { DesignScene, SHAPES, WALL_BASE_MM, buildStructureOverlay, entityParts, partPlanRect, shellDims } from '../src/index.js';
+import { DesignScene, SHAPES, STRUCTURE_PARTS, WALL_BASE_MM, buildStructureOverlay, entityParts, partPlanRect, shellDims } from '../src/index.js';
 
 enablePatches();
 const RUNS = Math.min(200, Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.PROP_RUNS ?? 200));
@@ -291,10 +291,12 @@ describe('structural overlay (preliminary screen)', () => {
     expect(o.summary.engineeringItems).toBe(3); // v (roof bearing), w (unsupported corners), the join
     // the wall removal is an outline, never a filled panel: a translucent panel between the two
     // rooms tinted the room next door red in the walkthrough (owner report 2026-12-17)
-    const joins = o.group.children.filter((c) => c.name.startsWith('join:'));
+    expect(o.group.children.map((c) => c.name).sort()).toEqual([...STRUCTURE_PARTS].sort()); // each can be switched off
+    const removals = o.group.getObjectByName('wall-removals')!;
+    const joins = removals.children.filter((c) => c.name.startsWith('join:'));
     expect(joins).toHaveLength(1);
     expect((joins[0] as THREE.LineLoop).isLineLoop).toBe(true);
-    expect(o.group.children.some((c) => (c as THREE.Mesh).isMesh && c.name.startsWith('join:'))).toBe(false);
+    expect(removals.children.some((c) => (c as THREE.Mesh).isMesh && c.name.startsWith('join:'))).toBe(false);
     o.dispose();
   });
 });

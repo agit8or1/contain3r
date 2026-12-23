@@ -4,6 +4,14 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
+### Added (2026-12-23: building elevations, sections, pipe fittings, structure view switches)
+- **Structure view, part by part** (owner request): castings, load paths, support points and wall removals each
+  have a checkbox in the structure box, and *Off* in the box turns the whole view off. The choices are remembered.
+- **Build plans: building elevations and sections.** The home from all four sides with every outside door and
+  window marked, and two sections (A and B, marked on the floor plans) with inside heights and dimensions.
+- **Build plans: fittings and valves**: elbows, tees, stop valves, traps and toilet flanges by size, counted from
+  the schematic pipe runs. Vents, cleanouts, couplings and reducers are not counted.
+
 ### Added (2026-12-22, owner request: build plans, electrical, more layouts and bathrooms, sorted designs)
 - **Build plans** (*File → Build plans*, and the top bar): one PDF of everything a design needs. Dimensioned floor
   plans and container layout, the four sides of every container with each cut, interior wall framing, electrical

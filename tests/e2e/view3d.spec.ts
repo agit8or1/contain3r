@@ -229,6 +229,31 @@ test.describe('3D view tools', () => {
     await expect(legend).toHaveCount(0, { timeout: 30_000 });
   });
 
+  test('structure view: each part on or off, remembered, and off from its own box', async ({ page }) => {
+    // a small home: every step draws the view again, slow in software WebGL
+    await open3d(page, twoBoxes({ U: { id: 'U', levelId: 'L2', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 } }));
+    await page.click('#btn-structure');
+    const legend = page.locator('#structure-legend');
+    await expect(legend).toBeVisible({ timeout: 30_000 });
+    const shown = () => page.evaluate(() => (window as any).__contain3r3d.scene.getObjectByName('structure')?.children.filter((o: any) => o.visible).map((o: any) => o.name).sort() ?? null);
+    expect(await shown()).toEqual(['castings', 'load-paths', 'support-points', 'wall-removals']);
+    await page.uncheck('#structure-castings');
+    await expect.poll(shown).toEqual(['load-paths', 'support-points', 'wall-removals']);
+    await expect(legend).not.toContainText('On castings below');
+    await page.uncheck('#structure-support-points');
+    await expect.poll(shown).toEqual(['load-paths', 'wall-removals']);
+    await page.click('#btn-structure-off');
+    await expect(legend).toHaveCount(0, { timeout: 30_000 });
+    expect(await shown()).toBeNull();
+    await expect(page.locator('#btn-structure')).toHaveAttribute('aria-pressed', 'false');
+    // on again: the parts switched off stay off
+    await page.click('#btn-structure');
+    await expect(legend).toBeVisible({ timeout: 30_000 });
+    await expect.poll(shown).toEqual(['load-paths', 'wall-removals']);
+    await page.check('#structure-castings');
+    await expect.poll(shown).toEqual(['castings', 'load-paths', 'wall-removals']);
+  });
+
   test('the structure legend sits bottom left, can be dragged, and goes back on a double-click', async ({ page }) => {
     await open3d(page, twoBoxes());
     await page.click('#btn-structure');

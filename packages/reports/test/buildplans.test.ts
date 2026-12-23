@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, type Design } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, plumbingPlan, withElectrical } from '@contain3r/engine';
-import { detectRooms, detectSpaces, wallLength } from '@contain3r/geometry';
+import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
 import { planSheet, type Prim, type Sheet } from '@contain3r/render2d';
+import { elevationSheets, gableAt, sectionCuts, sectionSheet } from '../src/elevations.js';
 import { BUILD_PLAN_PARTS, buildPlans, contentsEntries, openingMarks, wallFraming } from '../src/index.js';
 
 const at = new Date('2026-12-22T00:00:00Z');
@@ -87,6 +88,63 @@ describe('build plans', () => {
   });
 });
 
+describe('building elevations and sections', () => {
+  const words = (s: Sheet, w: string) => s.prims.filter((p) => p.t === 'text' && p.text === w) as Extract<Prim, { t: 'text' }>[];
+  it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s: on the paper, four sides, every outside door and window of the outer walls', (id) => {
+    const d = sampleDesign(id)!;
+    const marks = openingMarks(d);
+    const sheets = elevationSheets(d, marks, '2026-12-23');
+    const all = [...sheets, sectionSheet(d, detectRooms(d, detectSpaces(d)).rooms, '2026-12-23')];
+    for (const s of all) {
+      expect(off(s)).toEqual([]);
+      expect(texts(s).filter((t) => /undefined|NaN|Infinity/.test(t))).toEqual([]);
+    }
+    const drawn = sheets.flatMap(texts);
+    for (const v of ['North', 'South', 'East', 'West']) expect(drawn).toContain(`${v} elevation`);
+    for (const o of Object.values(d.entities)) if (o.kind === 'opening' && o.hostId && d.entities[o.hostId]?.kind === 'container') expect(drawn.filter((t) => t === marks.get(o.id)), marks.get(o.id)).toHaveLength(1);
+    expect(sectionCuts(d)).toHaveLength(2);
+  });
+  it('shows each side as seen from outside: east is on the left of the north side and on the right of the south side', () => {
+    const d = structuredClone(sampleDesign('garden-studio')!);
+    const box = Object.values(d.entities).find((e) => e.kind === 'container')!;
+    if (box.kind !== 'container') throw new Error('no container');
+    const [w] = Object.values(d.entities).filter((e) => e.kind === 'opening' && e.hostId === box.id);
+    d.entities = { [box.id]: { ...box, cx: 0, cy: 0, rot: 0 } };
+    for (const side of ['N', 'S'] as const) d.entities[side] = { ...w!, id: side, side, offsetMm: 1500 } as never;
+    const [s] = elevationSheets(d, new Map([['N', 'WN'], ['S', 'WS']]), '2026-12-23');
+    const mid = words(s!, 'North elevation')[0]!.x;
+    const plan = (id: string) => openingPlacement(d.entities[id] as never, box)!.center.x;
+    expect(Math.sign(words(s!, 'WN')[0]!.x - mid)).toBe(-Math.sign(plan('N')));
+    expect(Math.sign(words(s!, 'WS')[0]!.x - mid)).toBe(Math.sign(plan('S')));
+  });
+  it('nearer containers cover the openings behind them', () => {
+    const d = structuredClone(sampleDesign('garden-studio')!);
+    const box = Object.values(d.entities).find((e) => e.kind === 'container')!;
+    if (box.kind !== 'container') throw new Error('no container');
+    d.entities = { far: { ...box, id: 'far', cx: 0, cy: 0, rot: 0 }, near: { ...box, id: 'near', cx: 0, cy: 9000, rot: 0 } };
+    const w = Object.values(sampleDesign('garden-studio')!.entities).find((e) => e.kind === 'opening')!;
+    d.entities.w = { ...w, id: 'w', hostId: 'far', side: 'S' } as never;
+    const [s] = elevationSheets(d, new Map([['w', 'W9']]), '2026-12-23');
+    // on the south side the near container is drawn after the window, over it
+    const at = words(s!, 'W9')[0]!;
+    const i = s!.prims.indexOf(at);
+    const over = s!.prims.slice(i + 1).some((p) => p.t === 'poly' && p.fill && Math.min(...p.pts.map((q) => q.x)) < at.x && Math.max(...p.pts.map((q) => q.x)) > at.x && Math.min(...p.pts.map((q) => q.y)) < at.y && Math.max(...p.pts.map((q) => q.y)) > at.y);
+    expect(over).toBe(true);
+  });
+  it('cuts through both storeys, and dimensions only the storeys it cuts', () => {
+    const d = wizardDesign({ layout: 'u', storeys: 2, bedrooms: 4, bathrooms: 3 });
+    for (const c of sectionCuts(d)) {
+      const through = Object.values(d.entities).filter((e) => e.kind === 'container' && ((r) => (c.axis === 'x' ? r.minX < c.at && r.maxX > c.at : r.minY < c.at && r.maxY > c.at))(containerRect(e as never)));
+      expect(new Set(through.map((e) => (e as { levelId: string }).levelId)).size, c.mark).toBe(2);
+    }
+  });
+  it('a pitched roof is highest at its ridge and nothing at its eaves', () => {
+    expect(gableAt(0, 8000, 4000)).toBe(2000);
+    expect(gableAt(0, 8000, 2000)).toBe(1000);
+    expect(gableAt(0, 8000, 0)).toBe(0);
+  });
+});
+
 describe('plumbing plan', () => {
   it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s: every wet fixture is reached by each pipe it needs', (id) => {
     const d = sampleDesign(id)!;
@@ -98,6 +156,13 @@ describe('plumbing plan', () => {
       if (f.drainIn) expect(near('drain'), `${f.mark} ${f.label} drain`).toBe(true);
     }
     for (const p of w.pipe) expect(p.lengthMm).toBeGreaterThan(0);
+    // a toilet has its flange, every other drain but the dishwasher's a trap
+    const sum = (kind: string) => w.fittings.filter((f) => f.kind === kind).reduce((n, f) => n + f.qty, 0);
+    expect(sum('closetFlange')).toBe(w.fixtures.filter((f) => f.type === 'toilet').length);
+    expect(sum('trap')).toBe(w.fixtures.filter((f) => f.drainIn && f.type !== 'toilet' && f.type !== 'dishwasher').length + w.fixtures.filter((f) => f.type === 'vanityDouble').length);
+    // every run but the first of its floor and system branches off with a tee
+    expect(sum('tee')).toBeLessThan(Math.max(1, w.runs.length));
+    expect(sum('elbow')).toBeGreaterThanOrEqual(w.runs.length);
     expect(new Set(w.fixtures.map((f) => f.mark)).size).toBe(w.fixtures.length);
   });
   it('is the same each time, and empty without fixtures', () => {

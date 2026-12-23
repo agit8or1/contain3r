@@ -810,7 +810,7 @@
           "evidence": [
             "packages/reports/test/buildplans.test.ts"
           ],
-          "note": "Pipe lengths by system and usual size; no fittings or valves."
+          "note": "Pipe lengths and fittings (elbows, tees, stops, traps, toilet flanges) by usual size, counted from the schematic runs; no vents, cleanouts, couplings or reducers."
         }
       ]
     },
@@ -1555,11 +1555,13 @@
           "id": "rep-3",
           "text": "Elevation and section drawings",
           "source": "Phase 3 remaining",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "packages/reports/test/buildplans.test.ts"
+            "packages/reports/src/elevations.ts",
+            "packages/reports/test/buildplans.test.ts",
+            "tests/e2e/build-plans.spec.ts"
           ],
-          "note": "Elevations of every container side and of interior wall framing in the build plans; no building elevations or sections."
+          "note": "Four building elevations and two sections in the build plans, beside container sides and wall framing. Ground, foundation and roof structure are not in the design and not drawn."
         },
         {
           "id": "rep-4",
@@ -2537,7 +2539,7 @@
   "limitations": [
     "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. Distance level of detail and landscaping models are not measured on a GPU; there are no interior point lights; beds, kitchen, bath and laundry items are procedural models built in code, not scanned products.",
     "Openings are not cut into walls in 3D.",
-    "No building elevations, sections or DXF export; the build plans show the sides of each container.",
+    "No DXF export. Building elevations and sections are in the build plans; they show no ground, foundation or roof structure.",
     "Level heights follow the tallest container below; no custom floor-to-floor heights.",
     "Rooms ignore diagonal walls; net areas use typical, unverified container interior sizes.",
     "The structural overlay is geometric screening only, not engineering.",

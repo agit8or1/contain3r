@@ -53,6 +53,21 @@ export interface PipeRun {
   sizeIn: number;
   pts: Pt[];
 }
+export type FittingKind = 'elbow' | 'tee' | 'stop' | 'mainValve' | 'trap' | 'closetFlange';
+export const FITTING_LABELS: Readonly<Record<FittingKind, string>> = {
+  elbow: 'Elbow, 90°',
+  tee: 'Tee (drains: sanitary tee or wye)',
+  stop: 'Stop valve at a fixture',
+  mainValve: 'Shut-off valve',
+  trap: 'Trap',
+  closetFlange: 'Toilet flange',
+};
+export interface PipeFitting {
+  kind: FittingKind;
+  system: PipeSystem;
+  sizeIn: number;
+  qty: number;
+}
 export interface PlumbingPlan {
   fixtures: PlumbingFixture[];
   runs: PipeRun[];
@@ -60,6 +75,8 @@ export interface PlumbingPlan {
   service: Pt | null;
   /** pipe by system and size, mm, with the drops at fixtures and risers between floors */
   pipe: { system: PipeSystem; sizeIn: number; lengthMm: number }[];
+  /** counted from the runs and fixtures; no vents, cleanouts, couplings or reducers */
+  fittings: PipeFitting[];
   /** no water heater is drawn: hot water starts at the service point */
   noHeater: boolean;
 }
@@ -80,10 +97,17 @@ export function plumbingPlan(d: Design): PlumbingPlan {
     t.lengthMm += mm;
     total.set(k, t);
   };
+  const fits = new Map<string, PipeFitting>();
+  const fit = (kind: FittingKind, system: PipeSystem, sizeIn: number, qty = 1) => {
+    const k = `${kind}:${system}:${sizeIn}`;
+    const f = fits.get(k) ?? { kind, system, sizeIn, qty: 0 };
+    f.qty += qty;
+    fits.set(k, f);
+  };
   const ground = d.levels[0]?.id;
   const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' && e.levelId === ground ? [containerRect(e)] : []));
   const bb = unionRect(boxes);
-  if (!fixtures.length || !bb) return { fixtures, runs, service: null, pipe: [], noHeater: true };
+  if (!fixtures.length || !bb) return { fixtures, runs, service: null, pipe: [], fittings: [], noHeater: true };
 
   // the service point: outside the wall nearest the ground floor's fixtures
   const low = fixtures.filter((f) => f.levelId === fixtures[0]!.levelId);
@@ -100,29 +124,35 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   /** join every point to what is already connected by the shortest square run */
   const tree = (system: PipeSystem, levelId: string, root: Pt, to: { at: Pt; sizeIn: number }[], trunkIn: number, shift: number) => {
     const at = (p: Pt): Pt => ({ x: Math.round(p.x + shift), y: Math.round(p.y + shift) });
-    const segs: [Pt, Pt][] = [[at(root), at(root)]];
+    const segs: [Pt, Pt, number][] = [[at(root), at(root), trunkIn]];
     const left = [...to];
     let first = true;
     while (left.length) {
-      let best: { i: number; from: Pt; len: number } | null = null;
+      let best: { i: number; from: Pt; len: number; on: number } | null = null;
       left.forEach((t, i) => {
         const p = at(t.at);
-        for (const [a, b] of segs) {
+        for (const [a, b, on] of segs) {
           const q = { x: Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), p.x)), y: Math.max(Math.min(a.y, b.y), Math.min(Math.max(a.y, b.y), p.y)) };
           const len = Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
-          if (!best || len < best.len) best = { i, from: q, len };
+          if (!best || len < best.len) best = { i, from: q, len, on };
         }
       });
-      const b = best! as { i: number; from: Pt; len: number };
+      const b = best! as { i: number; from: Pt; len: number; on: number };
       const t = left.splice(b.i, 1)[0]!;
       const p = at(t.at);
       const corner = { x: p.x, y: b.from.y };
       const sizeIn = first ? Math.max(trunkIn, t.sizeIn) : t.sizeIn;
+      const branch = !first;
       first = false;
       const pts = [b.from, corner, p].filter((q, i, all) => i === 0 || q.x !== all[i - 1]!.x || q.y !== all[i - 1]!.y);
-      if (pts.length > 1) runs.push({ system, levelId, sizeIn, pts });
+      if (pts.length > 1) {
+        runs.push({ system, levelId, sizeIn, pts });
+        if (branch) fit('tee', system, b.on);
+        if (pts.length > 2) fit('elbow', system, sizeIn);
+      }
+      fit('elbow', system, sizeIn); // up to the fixture, or down from it
       count(system, sizeIn, b.len + (system === 'drain' ? 0 : DROP_MM));
-      segs.push([b.from, corner], [corner, p]);
+      segs.push([b.from, corner, sizeIn], [corner, p, sizeIn]);
     }
   };
 
@@ -147,7 +177,21 @@ export function plumbingPlan(d: Design): PlumbingPlan {
     const branch = here.filter((f) => f.drainIn > 0).map((f) => ({ at: f.at, sizeIn: f.drainIn }));
     tree('drain', l.id, root, branch, i === 0 || base ? 4 : 3, 120);
   }
+  // fixtures with their valve in the wall have no stops; a toilet has its own trap; a dishwasher drains to the sink
+  const inWall = (f: PlumbingFixture) => /shower|tub/i.test(f.type);
+  for (const f of fixtures) {
+    if (f.type === 'waterHeater') {
+      fit('mainValve', 'cold', 0.75);
+      continue;
+    }
+    if (!inWall(f)) for (const s of ['cold', 'hot'] as const) if (f[s]) fit('stop', s, 0.5, f.type === 'vanityDouble' ? 2 : 1);
+    if (f.type === 'toilet') fit('closetFlange', 'drain', f.drainIn);
+    else if (f.drainIn && f.type !== 'dishwasher') fit('trap', 'drain', f.drainIn, f.type === 'vanityDouble' ? 2 : 1);
+  }
+  fit('mainValve', 'cold', 0.75); // where water comes in
   const order: PipeSystem[] = ['cold', 'hot', 'drain'];
   const pipe = [...total.values()].sort((a, b) => order.indexOf(a.system) - order.indexOf(b.system) || b.sizeIn - a.sizeIn);
-  return { fixtures, runs, service, pipe, noHeater: !heater };
+  const kinds = Object.keys(FITTING_LABELS);
+  const fittings = [...fits.values()].sort((a, b) => order.indexOf(a.system) - order.indexOf(b.system) || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || b.sizeIn - a.sizeIn);
+  return { fixtures, runs, service, pipe, fittings, noHeater: !heater };
 }

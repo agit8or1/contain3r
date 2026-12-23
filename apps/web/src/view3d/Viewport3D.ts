@@ -185,6 +185,7 @@ export class Viewport3D {
   private boundsKey = '';
   private bounds = new THREE.Box3(new THREE.Vector3(-6, 0, -6), new THREE.Vector3(6, 3, 6));
   private structure: StructureOverlay | null = null;
+  private structureHidden: readonly string[] = [];
   private ghost = new THREE.Group();
   private ghostMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, depthWrite: false });
   private guides: THREE.LineSegments | null = null;
@@ -725,8 +726,14 @@ export class Viewport3D {
       this.structure = buildStructureOverlay(data.doc, data.support, data.elevationsMm);
       this.scene.add(this.structure.group);
     }
-    this.requestRender();
+    this.hideStructureParts(this.structureHidden);
     return this.structure?.summary ?? null;
+  }
+  /** Switch parts of the structural overlay off (STRUCTURE_PARTS), now and when it is drawn again. */
+  hideStructureParts(parts: readonly string[]) {
+    this.structureHidden = parts;
+    for (const o of this.structure?.group.children ?? []) o.visible = !parts.includes(o.name);
+    this.requestRender();
   }
 
   /**

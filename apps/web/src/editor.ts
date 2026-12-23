@@ -34,6 +34,8 @@ export interface Settings {
   levels3d: LevelMode3D;
   /** 3D: structural overlay (preliminary screen) */
   structure3d: boolean;
+  /** parts of the structure view switched off (render3d STRUCTURE_PARTS) */
+  structureHidden: string[];
   /** 3D walkthrough: eye height, speed, field of view, look, reduced motion, touch controls */
   walk: WalkSettings;
   /** 3D viewing modes: hidden categories, wall opacity, projection, exploded, mini-map */
@@ -110,13 +112,14 @@ export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates
 const SETTINGS_KEY = 'contain3r.settings';
 
 function loadSettings(): Settings {
-  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false };
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, structureHidden: [], walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false };
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
     if (raw) {
       const s = JSON.parse(raw) as Partial<Settings>;
       for (const k of Object.keys(d) as (keyof Settings)[]) if (typeof s[k] === typeof d[k]) (d as unknown as Record<string, unknown>)[k] = s[k];
       if (!['all', 'upToActive', 'activeOnly'].includes(d.levels3d)) d.levels3d = 'all';
+      if (!Array.isArray(d.structureHidden)) d.structureHidden = [];
       d.walk = normaliseWalkSettings(s.walk);
       d.view3d = normaliseView3D(s.view3d);
       d.render = normaliseRenderSettings(s.render);

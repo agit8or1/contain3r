@@ -9,6 +9,7 @@
 import {
   ELECTRICAL_NOTICE,
   ELECTRICAL_PLAN,
+  FITTING_LABELS,
   LINEAR_ASSUMPTIONS,
   PLUMBING_NOTICE,
   SHEET_SIZES,
@@ -27,12 +28,15 @@ import {
 } from '@contain3r/engine';
 import { DEVICE_DEFS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
 import { containerRect, openingHost, openingPlacement, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
-import { DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, blankSheet, designExtents, deviceSymbol, dimensionString, planSheet, type DrawingScale, type Prim, type Sheet } from '@contain3r/render2d';
+import { DRAWING_NOTICE, PAPER, blankSheet, designExtents, deviceSymbol, dimensionString, planSheet, type Prim, type Sheet } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
+import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
+import { CUT, INK, STEEL, box, floorOf, line, pickScale, text } from './sheetparts.js';
 import type { Column, Figure, ReportDoc, Section } from './doc.js';
 
 export const BUILD_PLAN_PARTS = {
   plans: 'Floor plans and container layout',
+  elevations: 'Building elevations and sections',
   containers: 'Container elevations with every cut',
   framing: 'Interior wall framing',
   electrical: 'Electrical plans and panel schedule',
@@ -55,18 +59,12 @@ export interface BuildPlansInput extends Omit<ConstructionInput, 'prices' | 'alt
   parts?: readonly BuildPlanPart[];
 }
 
-const INK = '#000';
-const STEEL = '#e5e7eb';
-const CUT = '#ffffff';
 const COLD = '#1d4ed8';
 const HOT = '#b91c1c';
 const WASTE = '#166534';
 const PIPE = { cold: COLD, hot: HOT, drain: WASTE } as const;
 const SYSTEM = { cold: 'Cold water', hot: 'Hot water', drain: 'Drain' } as const;
 const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text', empty?: string): Column => ({ key, label, kind, width, ...(empty ? { empty } : {}) });
-const line = (x1: number, y1: number, x2: number, y2: number, w = 0.18, color?: string, dash?: number[]): Prim => ({ t: 'line', x1, y1, x2, y2, w, ...(color ? { color } : {}), ...(dash ? { dash } : {}) });
-const box = (x0: number, y0: number, x1: number, y1: number, w = 0.18, fill?: string, dash?: number[]): Prim => ({ t: 'poly', pts: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], closed: true, w, stroke: INK, ...(fill ? { fill } : {}), ...(dash ? { dash } : {}) });
-const text = (x: number, y: number, s: string, size = 2, anchor: 'start' | 'middle' | 'end' = 'middle', bold = false, color?: string): Prim => ({ t: 'text', x, y, text: s, size, anchor, ...(bold ? { bold } : {}), ...(color ? { color } : {}) });
 
 const inches = (n: number) => {
   const w = Math.floor(n);
@@ -90,19 +88,12 @@ export function openingMarks(d: Design): Map<string, string> {
 /** Containers C1…, interior walls IW1…, in the order they were placed. */
 const numbered = <T extends { id: string }>(es: readonly T[], p: string) => new Map(es.map((e, i) => [e.id, `${p}${i + 1}`]));
 
-const pickScale = (d: Design, w: number, h: number, availW: number, availH: number): DrawingScale => {
-  const list = d.units === 'metric' ? METRIC_SCALES : IMPERIAL_SCALES;
-  return list.find((s) => w / s.ratio <= availW && h / s.ratio <= availH) ?? list.at(-1)!;
-};
-
 /** The four sides of a container as seen from outside, with every opening and wall removal dimensioned. */
 export function containerElevation(d: Design, c: ContainerEntity, mark: string, marks: ReadonlyMap<string, string>, names: ReadonlyMap<string, string>, number: string, date: string): Sheet {
   const dims = containerDims(c);
   const r = containerRect(c);
   const H = dims.heightMm;
-  const inner = interiorSize(c).H;
-  // the floor stands on its cross members; what is left of the height is split as for a standard container
-  const floor = Math.max(0, Math.min(H - inner, 170));
+  const floor = floorOf(c);
   const alongX = r.maxX - r.minX >= r.maxY - r.minY;
   const L = dims.lengthMm;
   const Wd = dims.widthMm;
@@ -319,6 +310,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         const p = o.kind === 'opening' && o.levelId === levelId ? openingPlacement(o, openingHost(d, o)) : null;
         return p ? badge(P(p.center.x + p.normal.x * 330, p.center.y + p.normal.y * 330), marks.get(o.id)!, INK) : [];
       }),
+      ...(parts.has('elevations') ? sectionLines(d, P) : []),
     ];
     const layout = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] =>
       containers.filter((c) => c.levelId === levelId).flatMap((c) => {
@@ -338,6 +330,16 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       ]),
     });
   }
+  if (parts.has('elevations') && containers.length)
+    sections.push({
+      heading: BUILD_PLAN_PARTS.elevations,
+      pageBreak: true,
+      paragraphs: [
+        'The home from outside on each side, and cut through along lines A and B of the floor plans. Heights are from the underside of the lowest containers: the ground, foundation and finished grade are not in the design. Planting, paths and fences are left out.',
+        'The sections show what the cut goes through, in black and grey, and nothing behind it. Stairs are dashed; the opening in the floor above them is not drawn. Decks and roofs are outlines at a drawn thickness, and a pitched roof has the slope drawn in 3D; their structure is not designed here.',
+      ],
+      figures: [...elevationSheets(d, marks, date).map((s, n) => figure(`elevation-${n}`, s)), figure('sections', sectionSheet(d, i.rooms, date))],
+    });
   if (parts.has('containers') && containers.length)
     sections.push({
       heading: BUILD_PLAN_PARTS.containers,
@@ -511,6 +513,12 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       figures: levels.filter((l) => w.fixtures.some((f) => f.levelId === l.id)).map((l) => figure(`plumbing-${l.n}`, large(legend(planSheet(d, l.id, { paper, extents, date, sheetNumber: `P-${101 + l.n}`, title: 'Plumbing plan', notice: PLUMBING_NOTICE, furniture: 'outline', overlay: pipes(l.id) }))))),
     });
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
+    sections.push({
+      heading: 'Fittings and valves',
+      level: 2,
+      paragraphs: ['Counted from the schematic runs: a turn is an elbow, a branch is a tee, and each fixture has its usual stop valves and trap. Vents, cleanouts, hangers, couplings and reducers are not counted. The plumber’s layout decides the final list.'],
+      table: { columns: [col('f', 'Fitting', 34), col('s', 'For', 14), col('z', 'Usual size', 12), col('n', 'Number', 10, 'number')], rows: w.fittings.map((f) => [FITTING_LABELS[f.kind], SYSTEM[f.system], inches(f.sizeIn), f.qty]) },
+    });
   }
 
   return {

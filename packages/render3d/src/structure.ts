@@ -28,6 +28,10 @@ export const STRUCTURE_COLORS = {
   join: 0xef4444,
 } as const;
 
+/** The parts of the overlay that can be switched off one by one; each is a child of its group with that name. */
+export const STRUCTURE_PARTS = ['castings', 'load-paths', 'support-points', 'wall-removals'] as const;
+export type StructurePart = (typeof STRUCTURE_PARTS)[number];
+
 export interface StructureSummary {
   /** bottom corner castings by status */
   castings: { ground: number; casting: number; roof: number; none: number };
@@ -129,6 +133,9 @@ export function buildStructureOverlay(doc: Design, support: readonly SupportResu
   // unit rectangle in the xy plane (scaled to the opening, less 10 mm a side so the lines clear the lining)
   joinGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
   disposables.push(joinMat, joinGeo);
+  const removals = new THREE.Group();
+  removals.name = 'wall-removals';
+  group.add(removals);
   for (const id in doc.entities) {
     const j = doc.entities[id]!;
     if (j.kind !== 'join') continue;
@@ -154,7 +161,7 @@ export function buildStructureOverlay(doc: Design, support: readonly SupportResu
     } else m.position.set(mid * M, ((elevOf.get(a.levelId) ?? 0) + y0 + h / 2) * M, f.at * M);
     m.name = `join:${id}`;
     m.renderOrder = 8;
-    group.add(m);
+    removals.add(m);
   }
   return {
     group,
