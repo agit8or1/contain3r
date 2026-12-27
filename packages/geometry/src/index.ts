@@ -12,3 +12,4 @@ export * from './joints.js';
 export * from './roofs.js';
 export * from './wallruns.js';
 export * from './finish.js';
+export * from './supports.js';

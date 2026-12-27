@@ -33,7 +33,7 @@ import {
   type OutdoorEntity,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { entityRect, interiorRect, joinCut, openingHost, openingPlacement, type OpeningPlacement, type Rect } from '@contain3r/geometry';
+import { GUARD_HEIGHT_MM, POST_MM, entityRect, interiorRect, joinCut, openingHost, openingPlacement, outdoorSupports, supportIndex, type OpeningPlacement, type Rect, type SupportIndex, type Supports } from '@contain3r/geometry';
 import { LINING_MM, containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
 export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair' | 'site' | 'paving' | 'fence' | 'device' | 'overhead';
@@ -113,6 +113,8 @@ export interface PartsContext {
   /** plan rects of the interior stairs on a level */
   stairsOn(levelId: string): readonly Rect[];
   levelBelow(levelId: string): string | null;
+  /** posts and guards of a deck or roof; absent or empty when the levels are not known */
+  supports?(e: OutdoorEntity): Supports;
   /** floor top and ceiling (above the level floor) of the container interior at a point, or null */
   floorAt(levelId: string, x: number, y: number): { floor: number; ceiling: number } | null;
   openDoors: ReadonlySet<string>;
@@ -143,6 +145,7 @@ export function partsContext(
   let stairs: Map<string, Rect[]> | null = null;
   let boxes: Map<string, ContainerEntity[]> | null = null;
   const order = (doc.levels ?? []).map((l) => l.id);
+  let held: SupportIndex | null = null;
   const build = () => {
     hosted = new Map();
     joins = new Map();
@@ -196,6 +199,7 @@ export function partsContext(
       const i = order.indexOf(lid);
       return i > 0 ? order[i - 1]! : null;
     },
+    supports: (e) => (doc.levels ? outdoorSupports(doc, e, (held ??= supportIndex({ entities: doc.entities, levels: doc.levels }))) : { posts: [], guards: [] }),
     floorAt: (lid, x, y) => {
       for (const c of (boxes ?? (build(), boxes!)).get(lid) ?? []) {
         const r = interiorRect(c);
@@ -210,6 +214,26 @@ export function partsContext(
     ...(opts.doorAmount ? { doorAmount: opts.doorAmount } : {}),
     detail: opts.detail ?? 'full',
   };
+}
+
+/** Posts, and guards of a top rail, two bars and short posts, as boxes. */
+function supportParts(s: Supports | undefined): Part[] {
+  if (!s) return [];
+  const box = (cx: number, cz: number, y0: number, sx: number, sy: number, sz: number): Part => ({ bucket: 'deck', cx, cz, y0, sx, sy, sz, rotY: 0, color: COLORS.deck });
+  const out = s.posts.map((p) => box(p.x, p.y, p.y0, POST_MM, p.y1 - p.y0, POST_MM));
+  for (const g of s.guards) {
+    const alongX = g.y1 === g.y2;
+    const len = Math.abs(alongX ? g.x2 - g.x1 : g.y2 - g.y1);
+    const [mx, my] = [(g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2];
+    const top = DECK_DRAW_MM + GUARD_HEIGHT_MM;
+    for (const [y0, h, t] of [[top - 50, 50, 80], [top - 400, 40, 30], [top - 750, 40, 30]] as const) out.push(box(mx, my, y0, alongX ? len : t, h, alongX ? t : len));
+    const bays = Math.max(1, Math.ceil(len / 1800));
+    for (let i = 0; i <= bays; i++) {
+      const at = -len / 2 + 35 + ((len - 70) * i) / bays;
+      out.push(box(mx + (alongX ? at : 0), my + (alongX ? 0 : at), DECK_DRAW_MM, 70, GUARD_HEIGHT_MM - 50, 70));
+    }
+  }
+  return out;
 }
 
 const PIECE_BUCKET: Record<ShellPiece, Bucket> = {
@@ -623,7 +647,8 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       const r = entityRect(doc, e)!;
       const w = r.maxX - r.minX;
       const dpt = r.maxY - r.minY;
-      if (def.kind === 'deck') return [{ bucket: 'deck', cx: e.cx, cz: e.cy, y0: 0, sx: w, sy: DECK_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.deck }];
+      const held = supportParts(ctx.supports?.(e));
+      if (def.kind === 'deck') return [...held, { bucket: 'deck', cx: e.cx, cz: e.cy, y0: 0, sx: w, sy: DECK_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.deck }];
       if (def.kind === 'stairs') {
         // a straight flight rising along the item's local depth (+y at rot 0) to the next floor;
         // an interior flight starts on the container floor it stands on
@@ -641,10 +666,10 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
         }
         return parts;
       }
-      if (e.type === 'roofFlat') return [{ bucket: 'roof', cx: e.cx, cz: e.cy, y0: levelHeightMm, sx: w, sy: ROOF_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.roof }];
+      if (e.type === 'roofFlat') return [...held, { bucket: 'roof', cx: e.cx, cz: e.cy, y0: levelHeightMm, sx: w, sy: ROOF_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.roof }];
       const alongX = w >= dpt; // ridge along the longer side
       const span = alongX ? dpt : w;
-      return [{ bucket: 'gable', cx: e.cx, cz: e.cy, y0: levelHeightMm, length: alongX ? w : dpt, span, rise: span * 0.25, alongX, color: COLORS.roof }];
+      return [...held, { bucket: 'gable', cx: e.cx, cz: e.cy, y0: levelHeightMm, length: alongX ? w : dpt, span, rise: span * 0.25, alongX, color: COLORS.roof }];
     }
     case 'device': {
       const def = deviceDef(e.type);

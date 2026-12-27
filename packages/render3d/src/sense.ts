@@ -3,7 +3,7 @@
  * plan check (owner request 2026-12-23): what the walker can reach with every door open, furniture
  * through walls, stairs or door leaves, and rooms that make no sense. Pure; drawn geometry only.
  */
-import { OPENING_DEFS, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { OPENING_DEFS, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
 import { roomOf } from '@contain3r/engine';
 import { DEFAULT_WALK, blockedAt, buildCollisionWorld, findStart, groundAt, type Collider, type CollisionWorld } from './walk.js';
@@ -95,6 +95,9 @@ export function furnitureClashes(d: Design): string[] {
   return bad;
 }
 
+/** A sliding or French door to the outside gives daylight and a way out like a window. */
+const glassDoor = (d: Design, o: OpeningEntity) => (o.type === 'slidingDoor' || o.type === 'frenchDoor') && o.hostId !== null && d.entities[o.hostId]?.kind === 'container';
+
 /** Beds in a room without a window: no window of the container is in a straight line, clear of walls. */
 export function bedsWithoutWindow(d: Design): string[] {
   const es = Object.values(d.entities);
@@ -102,7 +105,7 @@ export function bedsWithoutWindow(d: Design): string[] {
   return es.flatMap((b) => {
     if (b.kind !== 'furniture' || !b.type.startsWith('bed')) return [];
     const seen = es.some((o) => {
-      if (o.kind !== 'opening' || o.hostId === null || o.levelId !== b.levelId || OPENING_DEFS[o.type].kind !== 'window') return false;
+      if (o.kind !== 'opening' || o.hostId === null || o.levelId !== b.levelId || (OPENING_DEFS[o.type].kind !== 'window' && !glassDoor(d, o))) return false;
       const p = openingFrame(d, o)!;
       const x = p.cx - p.nx * 200;
       const y = p.cy - p.ny * 200;

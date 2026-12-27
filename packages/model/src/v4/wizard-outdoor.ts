@@ -1,13 +1,16 @@
 /**
  * Outside the wizard's homes: porch, back and side decks, a roof over the containers, and the yard
  * (owner request 2026-12-22: "deck, deck size, porch, etc. all options"). Sizes are what was chosen,
- * trimmed where another wing is in the way. Drawings, not engineered structures.
+ * trimmed where another wing is in the way. Drawings, not engineered structures. Balconies on the
+ * upper floors and doors onto the side decks (owner request 2026-12-27) come last, once everything
+ * inside has its place.
  */
 import { OPENING_DEFS } from './catalog.js';
 import { openingFrame } from './clearances.js';
+import { doorSpots, type DoorSpot } from './wizard-doors.js';
 import { rectOf } from './wizard-shapes.js';
 import type { SampleBuilder } from './samples.js';
-import type { Design, OutdoorEntity } from './types.js';
+import type { Design, HostedOpening, OutdoorEntity } from './types.js';
 
 export const DECK_KINDS = {
   deck: { label: 'Open deck' },
@@ -23,6 +26,8 @@ export const ROOF_KINDS = {
 export type RoofKind = keyof typeof ROOF_KINDS;
 export const SIDE_DECKS = { none: 'None', W: 'Left side', E: 'Right side', both: 'Both sides' } as const;
 export type SideDeck = keyof typeof SIDE_DECKS;
+export const BALCONIES = { none: 'None', front: 'At the front', back: 'At the back', both: 'Front and back' } as const;
+export type Balcony = keyof typeof BALCONIES;
 export const YARD_ITEMS = {
   walkway: 'Front walk',
   lights: 'Post lights',
@@ -37,6 +42,7 @@ export type Fence = keyof typeof FENCES;
 /** feet; a width of 0 is the whole wall */
 export const DECK_WIDTHS = [0, 8, 12, 16, 20, 24, 30, 40] as const;
 export const DECK_DEPTHS = [4, 6, 8, 10, 12, 16, 20] as const;
+export const BALCONY_DEPTHS = [4, 6, 8, 10] as const;
 
 export interface OutdoorOptions {
   /** a deck, covered porch or patio at the front door */
@@ -55,6 +61,12 @@ export interface OutdoorOptions {
   sideKind: DeckKind;
   sideWidth: number;
   sideDepth: number;
+  /** a door from the home onto each side deck */
+  sideDoor: boolean;
+  /** a balcony with its own door on every upper floor */
+  balcony: Balcony;
+  balconyWidth: number;
+  balconyDepth: number;
   roof: RoofKind;
   /** all of the yard at once (kept for older callers); `yard` and `fence` say which */
   landscaping: boolean;
@@ -74,13 +86,17 @@ export const OUTDOOR_DEFAULTS: OutdoorOptions = {
   sideKind: 'deck',
   sideWidth: 0,
   sideDepth: 6,
+  sideDoor: true,
+  balcony: 'none',
+  balconyWidth: 12,
+  balconyDepth: 6,
   roof: 'container',
   landscaping: false,
   yard: [],
   fence: 'none',
 };
 
-export function normaliseOutdoor(given: Partial<OutdoorOptions>, pitched: boolean): OutdoorOptions {
+export function normaliseOutdoor(given: Partial<OutdoorOptions>, pitched: boolean, upstairs = true): OutdoorOptions {
   const m = { ...OUTDOOR_DEFAULTS, ...given };
   const near = (v: number, list: readonly number[], or: number) => (Number.isFinite(v) ? list.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : or);
   const kind = (k: DeckKind): DeckKind => (k in DECK_KINDS ? k : 'deck');
@@ -100,6 +116,10 @@ export function normaliseOutdoor(given: Partial<OutdoorOptions>, pitched: boolea
     sideKind: kind(m.sideKind),
     sideWidth: near(m.sideWidth, DECK_WIDTHS, 0),
     sideDepth: near(m.sideDepth, DECK_DEPTHS, 6),
+    sideDoor: m.sideDoor !== false,
+    balcony: upstairs && m.balcony in BALCONIES ? m.balcony : 'none',
+    balconyWidth: near(m.balconyWidth, DECK_WIDTHS, 12),
+    balconyDepth: near(m.balconyDepth, BALCONY_DEPTHS, 6),
     roof: m.roof === 'flat' || (m.roof === 'pitched' && pitched) ? m.roof : 'container',
     landscaping: yard.length > 0 || fence !== 'none',
     yard,
@@ -189,6 +209,79 @@ export function decks(b: SampleBuilder, o: OutdoorOptions, frontY: number, backY
   put(b, o.rearKind, fit(best));
 }
 
+const FACES = { front: -1, back: 1 } as const;
+const GLAZED = [{ type: 'slidingDoor', widthMm: OPENING_DEFS.slidingDoor.widthMm }, { type: 'slidingDoor', widthMm: 1524 }] as const;
+const ANY_DOOR = [...GLAZED, { type: 'door', widthMm: OPENING_DEFS.door.widthMm }] as const;
+
+/** Put the door in, in place of the windows it stands on. */
+function cutDoor(b: SampleBuilder, levelId: string, s: DoorSpot) {
+  for (const id of s.replaces) delete b.d.entities[id];
+  const id = `door-out-${Object.keys(b.d.entities).filter((k) => k.startsWith('door-out-')).length + 1}`;
+  b.d.entities[id] = { id, levelId, kind: 'opening', type: s.type, hostId: s.hostId, side: s.side, offsetMm: s.offsetMm, widthMm: s.widthMm, heightMm: OPENING_DEFS[s.type].heightMm, sillMm: 0 } as HostedOpening;
+}
+const BALCONY_ID = 'balcony-';
+
+/**
+ * A balcony with a door on every upper floor of one home (its containers `ids`). It hangs where a door
+ * fits: out of the hall or a sitting room before a bedroom, near the middle of the wall. A covered
+ * porch's roof stops where a balcony is.
+ */
+export function balconies(b: SampleBuilder, o: OutdoorOptions, ids: ReadonlySet<string>) {
+  if (o.balcony === 'none') return;
+  for (const level of b.d.levels.slice(1)) {
+    const solid = boxes(b, level.id);
+    const own = [...ids].filter((id) => b.d.entities[id]?.levelId === level.id);
+    if (!own.length) continue;
+    const front = Math.min(...own.map((id) => rectOf(b, id).minY));
+    for (const face of ['front', 'back'] as const) {
+      if (o.balcony !== face && o.balcony !== 'both') continue;
+      const terraces = Object.values(b.d.entities).flatMap((e) => (e.kind === 'outdoor' && e.levelId === level.id && e.type in DECK_KINDS ? [{ minX: e.cx - e.widthMm / 2, maxX: e.cx + e.widthMm / 2, minY: e.cy - e.depthMm / 2, maxY: e.cy + e.depthMm / 2 }] : []));
+      let spots = doorSpots(b.d, level.id, new Set(own), 0, FACES[face], ANY_DOOR);
+      // the front is the street side, or one container back over the roof below, not a wing further back
+      if (face === 'front') spots = spots.filter((s) => s.cy - front < 2500);
+      const mid = own.map((id) => rectOf(b, id)).reduce((t, r) => t + (r.minX + r.maxX) / 2, 0) / own.length;
+      const rated = spots.flatMap((s) => {
+        const r = atDoor(s, o.balconyWidth, o.balconyDepth, solid);
+        if (Math.min(r.maxX - r.minX, r.maxY - r.minY) < 1000 || terraces.some((t) => hits(t, r))) return [];
+        const want = (o.balconyWidth === 0 ? r.maxX - r.minX : o.balconyWidth * FT) * o.balconyDepth * FT;
+        return [{ s, r, score: Math.min(1, area(r) / want) * 40 + (s.bedroom ? 0 : 20) + (s.type === 'slidingDoor' ? s.widthMm / 200 : 0) - Math.abs(s.cx - mid) / 2000 - (face === 'front' && s.cy - front > TOUCH ? 10 : 0) - s.replaces.length }];
+      });
+      if (!rated.length) continue;
+      const best = rated.reduce((p, q) => (q.score > p.score ? q : p));
+      cutDoor(b, level.id, best.s);
+      const id = `${BALCONY_ID}${Object.keys(b.d.entities).filter((k) => k.startsWith(BALCONY_ID)).length + 1}`;
+      const { minX, maxX, minY, maxY } = best.r;
+      b.d.entities[id] = { id, levelId: level.id, kind: 'outdoor', type: 'deck', cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, rot: 0, widthMm: maxX - minX, depthMm: maxY - minY };
+    }
+  }
+}
+
+/** Porch roofs stop at the balconies over them: what is left of each, in up to three parts. */
+export function trimPorchRoofs(b: SampleBuilder) {
+  const [g, up] = [b.d.levels[0]!.id, b.d.levels[1]?.id];
+  const rect = (e: OutdoorEntity): Rect => ({ minX: e.cx - e.widthMm / 2, maxX: e.cx + e.widthMm / 2, minY: e.cy - e.depthMm / 2, maxY: e.cy + e.depthMm / 2 });
+  const outdoor = Object.values(b.d.entities).filter((e): e is OutdoorEntity => e.kind === 'outdoor');
+  const over = outdoor.filter((e) => e.levelId === up && e.type in DECK_KINDS).map(rect);
+  for (const e of outdoor) {
+    if (e.levelId !== g || e.type !== 'roofFlat') continue;
+    let parts = [rect(e)];
+    for (const k of over)
+      parts = parts.flatMap((r) => {
+        if (!hits(k, r)) return [r];
+        const [lo, hi] = [Math.max(r.minY, k.minY), Math.min(r.maxY, k.maxY)];
+        return [
+          { ...r, maxY: k.minY },
+          { ...r, minY: k.maxY },
+          { minX: r.minX, maxX: k.minX, minY: lo, maxY: hi },
+          { minX: k.maxX, maxX: r.maxX, minY: lo, maxY: hi },
+        ].filter((q) => q.maxX - q.minX > 300 && q.maxY - q.minY > 300);
+      });
+    if (parts.length === 1 && area(parts[0]!) === area(rect(e))) continue;
+    delete b.d.entities[e.id];
+    for (const p of parts) b.outdoor(g, 'roofFlat', p);
+  }
+}
+
 /** Decks along the ends of all the buildings, from the front corner. */
 export function sideDecks(b: SampleBuilder, o: OutdoorOptions) {
   if (o.sideDeck === 'none') return;
@@ -205,10 +298,27 @@ export function sideDecks(b: SampleBuilder, o: OutdoorOptions) {
     let end = front;
     for (const r of solid.filter((q) => Math.abs((side === 'W' ? q.minX : q.maxX) - x) < TOUCH).sort((p, q) => p.minY - q.minY)) if (r.minY <= end + 60) end = Math.max(end, r.maxY);
     const len = o.sideWidth === 0 ? end - front : Math.min(o.sideWidth * FT, end - front);
-    const r = { minX: side === 'W' ? x - depth : x, maxX: side === 'W' ? x : x + depth, minY: front, maxY: Math.round(front + len) };
+    const strip = { minX: side === 'W' ? x - depth : x, maxX: side === 'W' ? x : x + depth, minY: front, maxY: end };
     // as far as the first wing that stands out
-    const stop = Math.min(r.maxY, ...solid.filter((q) => hits(q, r)).map((q) => q.minY - 40));
-    put(b, o.sideKind, { ...r, minY: front - wrap, maxY: Math.round(stop) });
+    const stop = Math.round(Math.min(end, ...solid.filter((q) => hits(q, strip)).map((q) => q.minY - 40)));
+    let from = front;
+    let to = Math.min(stop, Math.round(front + len));
+    if (o.sideDoor) {
+      const g = b.lvl(0);
+      const ids = new Set(Object.values(b.d.entities).flatMap((e) => (e.kind === 'container' && e.levelId === g && Math.abs((side === 'W' ? rectOf(b, e.id).minX : rectOf(b, e.id).maxX) - x) < TOUCH ? [e.id] : [])));
+      const spots = doorSpots(b.d, g, ids, side === 'W' ? -1 : 1, 0, ANY_DOOR).filter((s) => s.cy - s.widthMm / 2 > front && s.cy + s.widthMm / 2 < stop);
+      const outside = (s: DoorSpot) => Math.max(0, s.cy + s.widthMm / 2 + 100 - to);
+      const score = (s: DoorSpot) => (s.bedroom ? 0 : 30) + (outside(s) ? 0 : 20) - outside(s) / 1000 + (s.type === 'slidingDoor' ? s.widthMm / 200 : 0) - s.replaces.length;
+      if (spots.length) {
+        const best = spots.reduce((p, q) => (score(q) > score(p) ? q : p));
+        // a short deck moves back along the wall to its door
+        const by = Math.min(outside(best), stop - to);
+        from += by;
+        to += by;
+        cutDoor(b, g, best);
+      }
+    }
+    put(b, o.sideKind, { ...strip, minY: from === front ? front - wrap : Math.round(from), maxY: Math.round(to) });
   }
 }
 
@@ -264,4 +374,23 @@ export function builtDecks(d: Design): { kind: DeckKind; widthMm: number; depthM
   return Object.values(d.entities)
     .filter((e): e is OutdoorEntity => e.kind === 'outdoor' && e.levelId === g && e.type in DECK_KINDS)
     .map((e) => ({ kind: e.type as DeckKind, widthMm: Math.max(e.widthMm, e.depthMm), depthMm: Math.min(e.widthMm, e.depthMm) }));
+}
+
+/** Balconies of a design as built: floor, and size along and out from the wall, mm. */
+export function builtBalconies(d: Design): { floor: string; widthMm: number; depthMm: number }[] {
+  return Object.values(d.entities).flatMap((e) =>
+    e.kind === 'outdoor' && e.id.startsWith(BALCONY_ID) ? [{ floor: d.levels.find((l) => l.id === e.levelId)!.name, widthMm: e.widthMm, depthMm: e.depthMm }] : [],
+  );
+}
+/** Doors onto the side decks of a wizard design, as built. */
+export const builtSideDoors = (d: Design): number => Object.values(d.entities).filter((e) => e.id.startsWith('door-out-') && e.levelId === d.levels[0]!.id).length;
+
+/** What the options ask for that found no place: floors without a balcony, and side decks without a door. */
+export function missingOutdoors(d: Design, o: OutdoorOptions & { type?: string; roofTerrace?: boolean }): { balconies: number; sideDoors: number } {
+  const homes = o.type === 'duplex' ? 2 : 1;
+  // a roof terrace takes the place of the first floor's front balcony
+  const terrace = o.roofTerrace && (o.balcony === 'front' || o.balcony === 'both') ? homes : 0;
+  const asked = o.balcony === 'none' ? 0 : (d.levels.length - 1) * (o.balcony === 'both' ? 2 : 1) * homes - terrace;
+  const doors = o.sideDeck === 'none' || !o.sideDoor ? 0 : o.sideDeck === 'both' ? 2 : 1;
+  return { balconies: Math.max(0, asked - builtBalconies(d).length), sideDoors: Math.max(0, doors - builtSideDoors(d)) };
 }

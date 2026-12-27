@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three';
 import { OUTDOOR_DEFS, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
-import { containerRect, entityRect, interiorRect, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
+import { containerRect, entityRect, hasSupports, interiorRect, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { WALL_BUCKETS } from './viewmodes.js';
 import { BUCKETS, COLORS, doorAmountOf, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
 import { containerVisualParts, openingVisualParts, type Shape, type VisualPart } from './detail.js';
@@ -396,6 +396,9 @@ export class DesignScene {
     } else {
       for (const id of dirty) ids.add(id);
       for (const id of [...ids]) for (const x of this.dependents(prev, doc, id, prevCtx)) ids.add(x);
+      // posts and guards follow the containers, decks, stairs and walks round them
+      if ([...ids].some((id) => [prev, doc].some((d) => d.entities[id]?.kind === 'container' || d.entities[id]?.kind === 'outdoor')))
+        for (const id in doc.entities) if (hasSupports(doc.entities[id]!)) ids.add(id);
       if (detailChanged)
         for (const id in doc.entities) if (doc.entities[id]!.kind === 'container') ids.add(id);
       if (heightChanged.size)
@@ -1002,7 +1005,7 @@ export class DesignScene {
         }
     let own = 0;
     for (const a of this.own.values()) own += a.length;
-    return { meshes: meshes + own, instances, entities: this.slots.size + this.own.size, levels: this.levels.size, far: this.far.size };
+    return { meshes: meshes + own, instances, entities: new Set([...this.slots.keys(), ...this.own.keys()]).size, levels: this.levels.size, far: this.far.size };
   }
 
   dispose() {

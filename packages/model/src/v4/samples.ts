@@ -444,6 +444,12 @@ export class SampleBuilder {
     this.furn(box, 'loveseat', end === 'E' ? 90 : 270, at(GAP + 457 + 900 + 610 + 450), GAP, true);
   }
 
+  /** The same at the east end with the end wall left free for a door: the TV on the N wall, the loveseat facing it. */
+  livingBesideDoor(box: string) {
+    this.furn(box, 'tvStand', 0, [700], GAP);
+    this.furn(box, 'loveseat', 180, [700], [GAP]);
+  }
+
   /** A wall along a container's long side `side`, from x1 to x2 (closes rooms towards a joined neighbour). */
   sideWall(box: string, side: 'N' | 'S', x1: number, x2: number): string {
     const e = this.ext(box);

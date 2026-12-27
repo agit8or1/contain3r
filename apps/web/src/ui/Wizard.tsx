@@ -14,6 +14,8 @@ import {
   WIZARD_LAYOUTS,
   WIZARD_LENGTHS,
   WIZARD_LIMITS,
+  BALCONIES,
+  BALCONY_DEPTHS,
   DECK_DEPTHS,
   DECK_KINDS,
   DECK_WIDTHS,
@@ -21,7 +23,10 @@ import {
   ROOF_KINDS,
   SIDE_DECKS,
   YARD_ITEMS,
+  builtBalconies,
   builtDecks,
+  missingOutdoors,
+  type Balcony,
   type DeckKind,
   type Fence,
   type RoofKind,
@@ -69,6 +74,8 @@ export function WizardContent() {
   const fits = !none && (chosen === null || counts.includes(chosen));
   const instead = counts.find((n) => chosen !== null && n >= chosen) ?? counts.at(-1)!;
   const design = useMemo(() => (fits ? wizardDesign(o) : null), [o, fits]);
+  const missing = design && missingOutdoors(design, o);
+  const size = (x: { widthMm: number; depthMm: number }) => (metric ? `${(x.widthMm / 1000).toFixed(1)} × ${(x.depthMm / 1000).toFixed(1)} m` : `${Math.round(x.widthMm / 304.8)}′ × ${Math.round(x.depthMm / 304.8)}′`);
   /** other layouts for these rooms, those that take the chosen number of containers */
   const others = (Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).filter((k) => k !== o.layout && (chosen === null ? fitsOf.get(k)!.length > 0 : fitsOf.get(k)!.includes(chosen)));
   const elsewhere = others.length > 0 && (
@@ -346,7 +353,39 @@ export function WizardContent() {
           </select>
         </label>
         {o.sideDeck !== 'none' && place('side', 'Side deck', o.sideKind, (k) => set(k === 'none' ? { sideDeck: 'none' } : { sideKind: k }), 'sideWidth', 'sideDepth')}
-        {o.sideDeck !== 'none' && <p className="fine">With a front porch over the whole front, it wraps round the corner. There is no door in the end wall; add one on the plan if you want it.</p>}
+        {o.sideDeck !== 'none' && <p className="fine">With a front porch over the whole front, it wraps round the corner.</p>}
+        {o.sideDeck !== 'none' && (
+          <label className="line">
+            <input type="checkbox" id="wizard-sideDoor" checked={o.sideDoor} onChange={(e) => set({ sideDoor: e.target.checked })} /> A door from the home onto each side deck
+          </label>
+        )}
+        {!tiny && o.storeys > 1 && (
+          <div className="line">
+            <label>
+              Balconies upstairs, each with a door{' '}
+              <select id="wizard-balcony" value={o.balcony} onChange={(e) => set({ balcony: e.target.value as Balcony })}>
+                {(Object.keys(BALCONIES) as Balcony[]).map((k) => (
+                  <option key={k} value={k}>
+                    {BALCONIES[k]}
+                  </option>
+                ))}
+              </select>
+            </label>{' '}
+            {o.balcony !== 'none' &&
+              ([['width', 'balconyWidth', DECK_WIDTHS], ['depth', 'balconyDepth', BALCONY_DEPTHS]] as const).map(([text, k, sizes]) => (
+                <label key={k}>
+                  {text}{' '}
+                  <select id={`wizard-balcony-${text}`} value={o[k]} onChange={(e) => set({ [k]: Number(e.target.value) })}>
+                    {sizes.map((n) => (
+                      <option key={n} value={n}>
+                        {n === 0 ? 'Whole wall' : ft(n)}
+                      </option>
+                    ))}
+                  </select>{' '}
+                </label>
+              ))}
+          </div>
+        )}
         {!tiny && side && o.storeys > 1 && <div className="line">{check('roofTerrace', 'Roof terrace on the floor below, with the upper floors set back')}</div>}
         <label className="line">
           Roof{' '}
@@ -434,9 +473,26 @@ export function WizardContent() {
           <span className="fine" id="wizard-decks">
             Outside, as built:{' '}
             {builtDecks(design)
-              .map((x) => `${DECK_KINDS[x.kind].label.toLowerCase()} ${metric ? `${(x.widthMm / 1000).toFixed(1)} × ${(x.depthMm / 1000).toFixed(1)} m` : `${Math.round(x.widthMm / 304.8)}′ × ${Math.round(x.depthMm / 304.8)}′`}`)
+              .map((x) => `${DECK_KINDS[x.kind].label.toLowerCase()} ${size(x)}`)
               .join(', ')}
             .
+          </span>
+        )}
+        {design && builtBalconies(design).length > 0 && (
+          <span className="fine" id="wizard-balconies">
+            {' '}
+            Balconies:{' '}
+            {builtBalconies(design)
+              .map((x) => `${x.floor.toLowerCase()} floor ${size(x)}`)
+              .join(', ')}
+            .
+          </span>
+        )}
+        {missing && missing.balconies + missing.sideDoors > 0 && (
+          <span className="fine" id="wizard-outdoor-missing">
+            {' '}
+            {[missing.balconies ? `${missing.balconies} of the balconies` : '', missing.sideDoors ? `a door onto ${missing.sideDoors === 2 ? 'the side decks' : 'one side deck'}` : ''].filter(Boolean).join(' and ')} did not fit: beds, closets or a bathroom stand against that wall. You can add one on the plan after moving
+            them.
           </span>
         )}
       </p>

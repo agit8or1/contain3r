@@ -31,7 +31,7 @@
  * Like the samples, the result is a drawing to start from: joins, stacking and stair openings are
  * `preliminary-engineering`; no products or prices are attached.
  */
-import { OUTDOOR_DEFAULTS, decks, normaliseOutdoor, roofOver, sideDecks, yard, type OutdoorOptions } from './wizard-outdoor.js';
+import { OUTDOOR_DEFAULTS, balconies, builtSideDoors, trimPorchRoofs, decks, normaliseOutdoor, roofOver, sideDecks, yard, type OutdoorOptions } from './wizard-outdoor.js';
 import { clearWindows } from './clearances.js';
 import { SampleBuilder } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
@@ -198,7 +198,7 @@ export function normaliseWizardOptions(options: Partial<WizardOptions>): WizardO
   const bigSize = (v: number, lim: readonly [number, number]) => (m.type === 'tiny' || !(v > 0) ? 0 : shaped ? 2 : clampInt(v, lim));
   const o: WizardOptions = {
     ...m,
-    ...normaliseOutdoor(options, !shaped || m.type === 'tiny'),
+    ...normaliseOutdoor(options, !shaped || m.type === 'tiny', m.type !== 'tiny' && clampInt(m.storeys, WIZARD_LIMITS.storeys) > 1),
     type: m.type in DESIGN_TYPES ? m.type : 'home',
     layout: m.layout in WIZARD_LAYOUTS ? m.layout : 'side',
     bedroomTypes: Array.from({ length: bedrooms }, (_, i) => (m.bedroomTypes[i]! in BEDROOM_TYPES ? m.bedroomTypes[i]! : 'auto')),
@@ -530,10 +530,22 @@ function defaultName(o: WizardOptions): string {
 /** Build the furnished design for the options. Throws when the rooms do not fit the layout (`wizardContainerCounts` is empty). */
 export function wizardDesign(options: Partial<WizardOptions>, now = new Date()): Design {
   const o = normaliseWizardOptions(options);
+  const d = buildDesign(o, now, false);
+  const east = o.sideDoor && (o.sideDeck === 'E' || o.sideDeck === 'both') && o.layout === 'side' && (o.type === 'home' || o.type === 'duplex');
+  if (!east || builtSideDoors(d) >= (o.sideDeck === 'both' ? 2 : 1)) return d;
+  // the television stands where the door to the side deck would be: turn the sitting group
+  const free = buildDesign(o, now, true);
+  return builtSideDoors(free) > builtSideDoors(d) ? free : d;
+}
+function buildDesign(o: WizardOptions, now: Date, freeEnd: boolean): Design {
   const name = o.name?.trim() || defaultName(o);
   const finish = (b: SampleBuilder, doors: readonly number[]) => {
     clearWindows(b.d);
+    const boxes = Object.keys(b.d.entities).filter((id) => b.d.entities[id]!.kind === 'container');
+    // each home of a pair has its own balconies
+    for (const home of [boxes.filter((id) => !id.startsWith('b-')), boxes.filter((id) => id.startsWith('b-'))]) balconies(b, o, new Set(home));
     sideDecks(b, o);
+    trimPorchRoofs(b);
     if (o.landscaping) yard(b, o, shapeBounds(b), doors);
     b.finishAll(WIZARD_STYLES[o.style].finishes);
     b.ground('grass');
@@ -547,7 +559,7 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
     return finish(b, [doorX]);
   }
   const home = homeOf(o);
-  const build = () => (o.layout === 'side' ? sideHome(home, name, now) : shapeHome(home, name, now));
+  const build = () => (o.layout === 'side' ? sideHome(home, name, now, freeEnd) : shapeHome(home, name, now));
   if (!wizardContainerCounts(o).length) throw new Error('These rooms do not fit this layout.');
   const b = build();
   if (o.type === 'home') return finish(b, [FRONT_DOOR_X]);
@@ -566,8 +578,8 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
   return finish(b, [FRONT_DOOR_X, small.doorX + dx]);
 }
 
-/** One home of containers side by side. */
-function sideHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
+/** One home of containers side by side; `freeEnd`: the living room's end wall is left free for a door. */
+function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): SampleBuilder {
   const { rows, first, rooms, blocks, lounges, open } = layout(o);
   const blockAt = (f: number, r: number, end: 'W' | 'E') => blocks.find((x) => inBlock(x, f, r, end));
   const spec = specOf(o);
@@ -613,10 +625,11 @@ function sideHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
 
   // ground floor front row: kitchen west, living east, the front door between
   b.kitchen(boxW(0, 0), 10, 'N');
-  b.livingEnd(boxE(0, 0), 'E');
+  if (freeEnd) b.livingBesideDoor(boxE(0, 0));
+  else b.livingEnd(boxE(0, 0), 'E');
   b.opening(boxE(0, 0), 'N', 1100, 'door');
   b.opening(boxW(0, 0), 'N', -3000, 'window');
-  b.opening(boxE(0, 0), 'N', b.room(boxE(0, 0)).maxX - 1670, 'largeWindow'); // over the coffee table
+  b.opening(boxE(0, 0), 'N', freeEnd ? 2700 : b.room(boxE(0, 0)).maxX - 1670, 'largeWindow'); // over the coffee table, or between the door and the TV
 
   if (o.kitchen === 'large') {
     kitchenRow(b, boxW(0, 1));
@@ -840,6 +853,19 @@ export function wizardCombinations(): WizardOptions[] {
   }
   for (const type of ['tiny', 'duplex', 'guest', 'office', 'workshop'] as const) for (const x of outside) out.push(normaliseWizardOptions({ ...all, ...usual, ...x, type, ...(type === 'tiny' ? { bedrooms: 1 } : {}) }));
   for (const x of outside) out.push(normaliseWizardOptions({ ...all, ...usual, ...x, storeys: 2, roofTerrace: true }));
+  // balconies in every layout, on two and three storeys, and with the other outdoor options
+  const upstairs: Partial<WizardOptions>[] = [
+    { balcony: 'both', balconyWidth: 0, balconyDepth: 6, porchKind: 'porch', porchWidth: 0, porchDepth: 10, sideDeck: 'both', sideKind: 'porch' },
+    { balcony: 'both', balconyWidth: 12, balconyDepth: 4, porchKind: 'porch', porchWidth: 24, porchDepth: 8, rearKind: 'porch', sideDeck: 'E', sideWidth: 8 },
+    { balcony: 'front', balconyWidth: 8, balconyDepth: 10 },
+    { balcony: 'back', balconyWidth: 24, balconyDepth: 8, sideDeck: 'W', sideDoor: false },
+  ];
+  for (const layout of ['side', ...layouts] as WizardLayout[]) for (const x of upstairs) for (const storeys of [2, 3]) for (const length of [20, 40] as const) {
+    const o = { ...all, ...usual, ...x, layout, length, storeys };
+    if (wizardContainerCounts(o).length) out.push(o);
+  }
+  for (const type of ['duplex', 'guest'] as const) out.push(normaliseWizardOptions({ ...all, ...usual, ...upstairs[0]!, type, storeys: 2 }));
+  for (const x of upstairs) out.push(normaliseWizardOptions({ ...all, ...usual, ...x, storeys: 2, roofTerrace: true }), normaliseWizardOptions({ ...all, ...mixes[2]!, ...x, storeys: 3 }));
   // the other design types, and a roof terrace, in every container length
   for (const length of WIZARD_LENGTHS) {
     for (const type of Object.keys(DESIGN_TYPES) as DesignType[]) {

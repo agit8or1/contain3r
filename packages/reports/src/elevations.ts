@@ -6,7 +6,7 @@
  */
 import { designSteelCuts, interiorSize, roomOf } from '@contain3r/engine';
 import { OPENING_DEFS, OUTDOOR_DEFS, containerDims, formatLength, levelElevationsMm, levelHeightsMm, stairRisers, type ContainerEntity, type Design, type OutdoorEntity } from '@contain3r/model/v4';
-import { containerRect, entityRect, interiorRect, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Rect, type Room } from '@contain3r/geometry';
+import { GUARD_HEIGHT_MM, POST_MM, outdoorSupports, supportIndex, type Supports, containerRect, entityRect, interiorRect, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Rect, type Room } from '@contain3r/geometry';
 import { blankSheet, dimensionString, type Prim, type Sheet } from '@contain3r/render2d';
 import { CUT, INK, STEEL, floorOf, line, pickScale, text } from './sheetparts.js';
 
@@ -58,6 +58,22 @@ const built = (d: Design) => Object.values(d.entities).filter((e): e is Containe
 
 /** Height of a pitched roof above its eaves, `at` between the two eaves. */
 export const gableAt = (r0: number, r1: number, at: number) => (r1 - r0) * GABLE_RISE * Math.max(0, 1 - Math.abs(at - (r0 + r1) / 2) / ((r1 - r0) / 2));
+
+/** Posts of a deck or roof, and the guard of an upper deck. */
+function supportShapes(s: Supports, f: (p: Pt) => number, P: Place, base: number): Prim[] {
+  const out = s.posts.map((p) => {
+    const u = f(p);
+    return rect(P, u - POST_MM / 2, u + POST_MM / 2, base + p.y0, base + p.y1, 0.18, DECK);
+  });
+  for (const g of s.guards) {
+    const [a, b] = [f({ x: g.x1, y: g.y1 }), f({ x: g.x2, y: g.y2 })].sort((x, y) => x - y) as [number, number];
+    if (b - a < 1) continue; // seen from its end
+    const top = base + DECK_MM + GUARD_HEIGHT_MM;
+    for (const h of [top, top - 350, top - 700]) out.push(shape(P, [[a, h], [b, h]], 0.18));
+    for (const u of [a, b]) out.push(shape(P, [[u, base + DECK_MM], [u, top]], 0.18));
+  }
+  return out;
+}
 
 /** A roof, deck or stair as outlines across `u`; `cutAt`: where a section plane goes through it, a pitched roof is lower away from its ridge. */
 function outdoorShape(e: OutdoorEntity, r: Rect, f: (p: Pt) => number, P: Place, H: Heights, floor = 0, cutAt?: number): Prim[] {
@@ -136,7 +152,8 @@ export function elevationSheets(d: Design, marks: ReadonlyMap<string, string>, d
   const boxes = items.flatMap(({ e, r }) => (e.kind === 'container' ? [r] : []));
   const all = unionRect(items.map((i) => i.r));
   if (!all || !boxes.length) return [];
-  const top = Math.max(...items.map((i) => topOf(i.e, i.r, H)));
+  const held = supportIndex(d);
+  const top = Math.max(...items.map((i) => topOf(i.e, i.r, H) + (i.e.kind === 'outdoor' && outdoorSupports(d, i.e, held).guards.length ? GUARD_HEIGHT_MM : 0)));
   const openings = Object.values(d.entities).flatMap((o) => {
     if (o.kind !== 'opening' || o.hostId === null) return [];
     const host = d.entities[o.hostId];
@@ -162,7 +179,7 @@ export function elevationSheets(d: Design, marks: ReadonlyMap<string, string>, d
       const near = (r: Rect) => span((q) => depthOf(v, q), r)[0];
       for (const { e, r } of [...items].sort((a, b) => near(b.r) - near(a.r))) {
         if (e.kind === 'outdoor') {
-          s.prims.push(...outdoorShape(e, r, f, P, H));
+          s.prims.push(...supportShapes(outdoorSupports(d, e, held), f, P, H.at.get(e.levelId) ?? 0), ...outdoorShape(e, r, f, P, H));
           continue;
         }
         const base = H.at.get(e.levelId) ?? 0;
