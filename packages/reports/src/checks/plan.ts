@@ -1,7 +1,7 @@
 /** Will it work as drawn? (types.ts) */
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, placementProblems, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
-import { designWarnings, devicePlaces, hvacPlan, plumbingPlan } from '@contain3r/engine';
+import { designWarnings, devicePlaces, hvacPlan, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, unreachable } from '@contain3r/render3d';
 import { designFacts, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
@@ -122,7 +122,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
 
   const devices = es.filter((e): e is DeviceEntity => e.kind === 'device');
   const electrical = devices.filter((e) => deviceDef(e.type).group !== 'hvac');
-  area('Electrical', 'Every room has outlets and a light, appliances have their connections, bedrooms and floors have alarms, and there is a panel.', (say) => {
+  area('Electrical', 'Every room has outlets and a light, appliances have an outlet or connection near them, every device is on a circuit, bedrooms and floors have alarms, and there is a panel.', (say) => {
     if (!electrical.length) return say('unknown', 'electrical.none', 'No outlets, switches or lights are placed: choose “Lay out electrical”, or place them from the library.');
     if (!electrical.some((e) => e.type === 'panel')) say('fix', 'electrical.no-panel', 'There is no electrical panel.');
     const used = facts.rooms.filter((r) => r.room.areaMm2 > 3e6 && !['storage', 'circulation'].includes(r.room.tag.use));
@@ -140,13 +140,17 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     for (const r of facts.rooms)
       for (const f of r.furniture) {
         const what = NEEDS_POWER[f.type];
-        if (!what || (f.type === 'waterHeater' && !electrical.some((e) => e.type === 'connection240'))) continue;
+        if (!what) continue;
         const reach: Rect = expand(furnitureRect(f), 1200);
         const near = r.devices.filter((e) => (deviceDef(e.type).group === 'outlet' || e.type === 'connection240') && e.type !== 'network' && containsPt(reach, { x: e.cx, y: e.cy }));
         const own = OWN_OUTLET[f.type];
-        if (!near.length) say('look', 'electrical.appliance', `No outlet or connection within reach of the ${what} in ${r.name}.`, [f.id], f.levelId);
+        if (f.type === 'waterHeater' && !near.length) say('unknown', 'electrical.no-circuit', `The ${label(f.id)} has no electrical connection, and the design does not say that it burns gas: choose the product, then give it its supply.`, [f.id], f.levelId);
+        else if (!near.length) say('look', 'electrical.appliance', `No outlet or connection within reach of the ${what} in ${r.name}.`, [f.id], f.levelId);
         else if (own && !near.some((e) => e.type === own || e.type === 'connection240')) say('look', 'electrical.appliance', `The ${what} in ${r.name} has only an ordinary outlet near it: an electric one needs its own 240 V circuit.`, [f.id], f.levelId);
       }
+    for (const { device: e, why } of openCircuits(d))
+      if (why === 'product') say('unknown', 'electrical.no-circuit', `The ${label(e.id)} has no circuit: whether it is electric or gas, and the supply it needs, depend on the product. An electric one can need a larger panel and service.`, [e.id], e.levelId);
+      else say('look', 'electrical.no-circuit', `The ${label(e.id)} is on no circuit of the panel schedule.`, [e.id], e.levelId);
     const runs = new Map(d.levels.map((l) => [l.id, wallRuns(d, l.id)]));
     const adrift = devices.filter((e) => deviceDef(e.type).mount === 'wall' && e.type !== 'heatPump' && !['outletFloor', 'lightOutdoor', 'outletOutdoor'].includes(e.type) && !nearestRun(runs.get(e.levelId) ?? [], { x: e.cx, y: e.cy }, 260) && !boxes.some((c) => nearEdge(containerRect(c), e.cx, e.cy)));
     if (adrift.length) say('fix', 'electrical.adrift', `${plural(adrift.length, 'wall-mounted device hangs', 'wall-mounted devices hang')} on no wall: ${list(adrift.map((e) => label(e.id)))}. Lay out electrical again, or move them.`, adrift.map((e) => e.id));
@@ -181,7 +185,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     if (airless.length) say('fix', 'hvac.airless', `No window and no exhaust fan in ${list(airless.map((r) => r.name))}: moisture stays inside a steel box.`, undefined, undefined, airless.map((r) => r.room.key));
     if (fanless.length > airless.length) say('look', 'hvac.no-fan', `No exhaust fan in ${list(fanless.filter((r) => !airless.includes(r)).map((r) => r.name))}.`, undefined, undefined, fanless.filter((r) => !airless.includes(r)).map((r) => r.room.key));
     const hoodless = h.unvented.filter((v) => v.what === 'range');
-    if (hoodless.length) say('look', 'hvac.no-hood', `${plural(hoodless.length, 'stove has', 'stoves have')} no range hood to the outside.`);
+    if (hoodless.length) say('look', 'hvac.no-hood', `${plural(hoodless.length, 'stove has', 'stoves have')} no range hood to the outside.`, undefined, undefined, hoodless.map((v) => v.roomKey));
     say('professional', 'hvac.design', 'Unit sizes are not checked: a contractor sizes them from a load calculation (ACCA Manual J) with the insulation chosen.');
   });
   return sortItems(out);

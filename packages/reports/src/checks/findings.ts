@@ -149,6 +149,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'electrical.no-switch': { category: 'electrical', correction: 'auto', why: 'A light needs a switch by the door.' },
   'electrical.no-smoke-alarm': { category: 'electrical', correction: 'auto', why: 'People asleep do not smell smoke.' },
   'electrical.appliance': { category: 'electrical', correction: 'auto', why: 'The appliance could not be plugged in or connected.' },
+  'electrical.no-circuit': { category: 'electrical', correction: 'information', why: 'Equipment without its supply does not work, and its circuit can decide the size of the panel and the service.' },
   'electrical.adrift': { category: 'electrical', correction: 'auto', why: 'A wall device needs a wall.' },
   'electrical.in-opening': { category: 'electrical', correction: 'auto', why: 'A box needs solid wall around it.' },
   'electrical.hidden': { category: 'electrical', correction: 'auto', why: 'An outlet or switch nobody can reach is no use, and its connections have to stay accessible.' },

@@ -9,7 +9,7 @@
 import type qrcodeFactory from 'qrcode-generator';
 import { cellText, contentsEntries, isNumericKind, type Cell, type ReportDoc, type Table } from '@contain3r/reports';
 import type { Sheet } from '@contain3r/render2d';
-import { ATTRIBUTION, PDF_FONT, drawSheet, loadJsPdf, pagePt, pdfSafe } from './export';
+import { ATTRIBUTION, PDF_FONT, drawSheet, loadJsPdf, pagePt, pageWay, pdfSafe } from './export';
 
 type QrFactory = typeof qrcodeFactory;
 let qrPromise: Promise<QrFactory> | null = null;
@@ -201,7 +201,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     for (const f of s.figures ?? []) {
       const fig = figures.get(f.ref);
       if (fig?.kind === 'sheet') {
-        pdf.addPage(pagePt(fig.sheet), 'landscape');
+        pdf.addPage(pagePt(fig.sheet), pageWay(fig.sheet));
         drawSheet(pdf as unknown as Parameters<typeof drawSheet>[0], fig.sheet);
         sheetPages.add(page());
       } else {

@@ -45,7 +45,7 @@ export interface PaperSize {
   widthMm: number;
   heightMm: number;
 }
-/** Landscape sheet sizes (ANSI/ARCH: ASME Y14.1; ISO 216). */
+/** Sheet sizes, long side across; `upright` turns one (ANSI/ARCH: ASME Y14.1; ISO 216). */
 export const PAPER: Record<string, PaperSize> = {
   ansiB: { id: 'ansiB', label: 'ANSI B (17 × 11 in)', widthMm: 431.8, heightMm: 279.4 },
   // twice 17 × 11 in: printed at half size on that, its drawings are to half their scale
@@ -61,6 +61,7 @@ export interface DrawingScale {
 }
 export const IMPERIAL_SCALES: DrawingScale[] = [
   { ratio: 24, label: '1/2" = 1\'-0"' },
+  { ratio: 32, label: '3/8" = 1\'-0"' },
   { ratio: 48, label: '1/4" = 1\'-0"' },
   { ratio: 64, label: '3/16" = 1\'-0"' },
   { ratio: 96, label: '1/8" = 1\'-0"' },
@@ -69,7 +70,7 @@ export const IMPERIAL_SCALES: DrawingScale[] = [
   { ratio: 384, label: '1/32" = 1\'-0"' },
   { ratio: 768, label: '1/64" = 1\'-0"' },
 ];
-export const METRIC_SCALES: DrawingScale[] = [20, 50, 100, 200, 500, 1000, 2000].map((r) => ({ ratio: r, label: `1:${r}` }));
+export const METRIC_SCALES: DrawingScale[] = [20, 25, 50, 75, 100, 200, 500, 1000, 2000].map((r) => ({ ratio: r, label: `1:${r}` }));
 
 /** What is written in a room: its lines, most important first, and the floor they may stand on. */
 export interface RoomLabel {
@@ -105,6 +106,8 @@ export interface SheetOptions {
   /** name of the drawing (default “Floor plan”) and its planning notice */
   title?: string;
   notice?: string;
+  /** trees, paths, fences and lights of the site are drawn (default); on technical sheets they are left out */
+  site?: boolean;
   /** leave the furniture out, or draw it without its names */
   furniture?: 'none' | 'outline';
   /** electrical devices of the level are drawn: all, or those that pass */
@@ -153,6 +156,25 @@ export function chooseScale(extent: Rect | null, availW: number, availH: number,
   return list.find((s) => w / s.ratio <= availW && h / s.ratio <= availH) ?? list[list.length - 1]!;
 }
 
+/** What a plan of the building has to fit: everything but the trees, paths, fences and lights round it. */
+export function buildingExtents(d: Design): Rect | null {
+  return designExtents({ ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => !isSite(e))) });
+}
+export const isSite = (e: Entity): boolean => e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'site';
+/** paper mm left for the plan itself, inside the border, the title block and the dimension strings */
+const drawingRoom = (paper: PaperSize, letters: number) => ({ w: paper.widthMm - 2 * MARGIN - 2 * DIM_SPACE * letters, h: paper.heightMm - 2 * MARGIN - TITLE_H - 2 * DIM_SPACE * letters - 4 });
+/** The same sheet with its short side across. */
+export const upright = (p: PaperSize): PaperSize => ({ ...p, id: `${p.id}-upright`, label: `${p.label}, upright`, widthMm: Math.min(p.widthMm, p.heightMm), heightMm: Math.max(p.widthMm, p.heightMm) });
+/** The way round in which a plan comes out at the larger standard scale; the long side across when it makes no difference. */
+export function bestSheet(ext: Rect | null, paper: PaperSize, units: 'imperial' | 'metric', letters = 1): PaperSize {
+  const ratio = (p: PaperSize) => {
+    const { w, h } = drawingRoom(p, letters);
+    return chooseScale(ext, w, h, units).ratio;
+  };
+  const up = upright(paper);
+  return ext && ratio(up) < ratio(paper) ? up : paper;
+}
+
 /** Build the floor-plan sheet of one level. */
 export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): Sheet {
   const paper = o.paper ?? (d.units === 'metric' ? PAPER.a3! : PAPER.ansiB!);
@@ -165,8 +187,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   const space = DIM_SPACE * L;
   const areaX = MARGIN + space;
   const areaY = MARGIN + space;
-  const areaW = W - 2 * MARGIN - 2 * space;
-  const areaH = H - 2 * MARGIN - TITLE_H - 2 * space - 4;
+  const { w: areaW, h: areaH } = drawingRoom(paper, L);
   const scale = chooseScale(ext, areaW, areaH, d.units, o.ratio);
   const k = 1 / scale.ratio;
   const e = ext ?? { minX: -6000, minY: -6000, maxX: 6000, maxY: 6000 };
@@ -183,7 +204,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   // sheet border
   prims.push({ t: 'poly', pts: [{ x: MARGIN, y: MARGIN }, { x: W - MARGIN, y: MARGIN }, { x: W - MARGIN, y: H - MARGIN }, { x: MARGIN, y: H - MARGIN }], closed: true, w: W_HEAVY, stroke: '#000' });
 
-  const ents = Object.values(d.entities).filter((x) => x.levelId === levelId);
+  const ents = Object.values(d.entities).filter((x) => x.levelId === levelId && (o.site !== false || !isSite(x)));
   const by = (kind: Entity['kind']) => ents.filter((x) => x.kind === kind);
   // the level below, as a light dashed underlay
   if (li > 0) for (const c of Object.values(d.entities)) if (c.kind === 'container' && c.levelId === d.levels[li - 1]!.id) rect(containerRect(c), W_FINE, undefined, '#9ca3af', [1.2, 1]);
@@ -404,7 +425,7 @@ export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, pap
   line({ x: c2, y: tbY }, { x: c2, y: H - MARGIN }, W_LIGHT);
   text({ x: MARGIN + 4, y: tbY + 7 }, d.name, 4, 'start', true);
   text({ x: MARGIN + 4, y: tbY + 13 }, t.title, 3, 'start');
-  for (const [i, s] of wrap(t.notice ?? DRAWING_NOTICE, Math.floor((c1 - MARGIN - 8) / 1.13)).entries()) text({ x: MARGIN + 4, y: tbY + 19 + i * 2.6 }, s, 1.9, 'start', i === 0);
+  for (const [i, s] of wrapMm(t.notice ?? DRAWING_NOTICE, c1 - MARGIN - 8, 1.9).entries()) text({ x: MARGIN + 4, y: tbY + 18 + i * 2.5 }, s, 1.9, 'start', i === 0);
   text({ x: MARGIN + 4, y: H - MARGIN - 2.5 }, DRAWING_ATTRIBUTION, 1.7, 'start');
   text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${t.scale}`, 2.4, 'start');
   text({ x: c1 + 3, y: tbY + 11 }, `Sheet size  ${paper.label}`, 2, 'start');
@@ -414,6 +435,19 @@ export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, pap
   text({ x: c2 + 30, y: tbY + 9 }, 'SHEET', 2, 'middle');
   text({ x: c2 + 30, y: tbY + 20 }, t.number, 7, 'middle', true);
   text({ x: c2 + 30, y: tbY + 26 }, DRAWING_MAKER, 1.8, 'middle');
+}
+/** Lines no wider than `mm` on paper, measured as bold. */
+export function wrapMm(s: string, mm: number, size: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const w of s.split(' ')) {
+    const next = line ? `${line} ${w}` : w;
+    if (line && textWidthMm(next, size, true) > mm) {
+      out.push(line);
+      line = w;
+    } else line = next;
+  }
+  return line ? [...out, line] : out;
 }
 /** An empty sheet with its border and title block, and the area left for drawing (paper mm). */
 export function blankSheet(d: Pick<Design, 'name' | 'units'>, t: TitleBlock & { ratio: number }): Sheet & { area: Rect } {
@@ -645,19 +679,6 @@ function drawOpening(d: Design, o: OpeningEntity, P: (x: number, y: number) => P
 }
 
 const xy = (a: Pt, b: Pt) => ({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
-
-function wrap(s: string, max: number): string[] {
-  const out: string[] = [];
-  let cur = '';
-  for (const w of s.split(' ')) {
-    if ((cur + ' ' + w).trim().length > max) {
-      out.push(cur.trim());
-      cur = w;
-    } else cur += ' ' + w;
-  }
-  if (cur.trim()) out.push(cur.trim());
-  return out;
-}
 
 const f = (v: number) => (Math.round(v * 1000) / 1000).toString();
 

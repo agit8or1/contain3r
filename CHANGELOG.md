@@ -2,6 +2,25 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [Unreleased]
+
+### Added
+- **Build plans fill their sheets**: a 3/8 in scale (metric 1:25 and 1:75), sheets that stand upright when the home is
+  drawn larger that way, and trees, paths and fences on a site plan of their own (A-001).
+- **Heating, cooling and air**: which unit serves which room and which rooms have none, where exhaust air and condensate
+  leave the building, and what the design gives for a load calculation. No load is worked out.
+- **One missing unit, hood, fan or water heater can be added by itself**; the rest of the layout stays as it is.
+- **History of corrections**: what was changed, where each part stood and stands, and whether the problem is resolved or
+  still waits for a product or a professional.
+
+### Fixed
+- The electrical check passed although a water heater had no circuit. It now says so until the product is chosen.
+- The draft code check counted kitchen sinks as bathroom basins, and islands as kitchen sinks. Basins are counted in each
+  bathroom.
+- A missing water heater was “corrected” by laying out all heating and cooling again.
+- The plans described ductless units in homes that have none.
+- Marks on the heating sheet covered their own symbols, and its notice ran into the next column.
+
 ## [1.0.0] — 2026-12-27
 
 Contain3r uses full version numbers from here on; there is no `-dev` suffix any more.

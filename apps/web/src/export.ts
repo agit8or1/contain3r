@@ -108,6 +108,8 @@ export const safeFileName = (s: string) => s.replace(/[^\w.-]+/g, '-').replace(/
 
 const PT = 72 / 25.4;
 /** paper size in points, rounded to 0.001 pt (431.8 mm is exactly 1224 pt) */
+/** jsPDF turns a page to fit the word, whatever its size says */
+export const pageWay = (s: Sheet) => (s.widthMm >= s.heightMm ? 'landscape' : 'portrait');
 export const pagePt = (s: Sheet) => [Math.round(s.widthMm * PT * 1000) / 1000, Math.round(s.heightMm * PT * 1000) / 1000];
 const rgb = (hex: string): [number, number, number] => {
   // “#555” is short for “#555555”
@@ -159,7 +161,7 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
   const date = new Date().toISOString().slice(0, 10);
   const sheets = planSheets(doc, rooms, date, maker);
   // the first page takes the first sheet's paper size (points, landscape)
-  const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: pagePt(sheets[0]!), compress: true });
+  const pdf = new JsPDF({ orientation: pageWay(sheets[0]!), unit: 'pt', format: pagePt(sheets[0]!), compress: true });
   const W = 792;
   const H = 612;
   const header = (title: string) => {
@@ -174,7 +176,7 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
   };
   // plans: vector, to scale (print at 100 % / "actual size")
   sheets.forEach((s, i) => {
-    if (i > 0) pdf.addPage(pagePt(s), 'landscape');
+    if (i > 0) pdf.addPage(pagePt(s), pageWay(s));
     drawSheet(pdf, s);
   });
   const sheetPages = sheets.length;

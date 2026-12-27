@@ -26,6 +26,8 @@ import {
   circuitProtection,
   loadInventory,
   hvacPlan,
+  hvacSummary,
+  loadInputs,
   isHvac,
   openCircuits,
   interiorSize,
@@ -46,8 +48,8 @@ import {
   type StockResult,
 } from '@contain3r/engine';
 import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
-import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
-import { DRAWING_NOTICE, PAPER, blankSheet, designExtents, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet } from '@contain3r/render2d';
+import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
+import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designExtents, isSite, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
 import { riserSheet } from './riser.js';
@@ -141,6 +143,7 @@ const WASTE = '#166534';
 const PIPE = { cold: COLD, hot: HOT, drain: WASTE } as const;
 const AIR: Readonly<Record<AirSystem, { color: string; w: number; dash?: number[] }>> = {
   lineset: { color: '#b45309', w: 0.5 },
+  condensate: { color: '#0891b2', w: 0.35, dash: [1, 1] },
   supply: { color: COLD, w: 0.6 },
   return: { color: '#7c3aed', w: 0.6, dash: [3, 1.5] },
   exhaust: { color: WASTE, w: 0.5, dash: [2, 1] },
@@ -445,10 +448,12 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const walls = es.filter((e): e is WallEntity => e.kind === 'wall');
   const levelName = new Map(d.levels.map((l) => [l.id, l.name]));
   const { openings: marks, containers: cNo, walls: wNo, structural: sNo } = snap.marks;
-  const plan = { letters: LETTERS, ...(i.precision ? { precision: i.precision } : {}) };
-  const extents = designExtents(d);
+  const plan = { letters: LETTERS, site: false, ...(i.precision ? { precision: i.precision } : {}) };
+  const extents = buildingExtents(d);
   // plans on a sheet twice the size of the others, so symbols and pipes stay apart; it prints at half size on theirs
-  const paper = d.units === 'metric' ? PAPER.a1! : PAPER.ansiD!;
+  // they stand upright when the home is drawn larger that way
+  const wide = d.units === 'metric' ? PAPER.a1! : PAPER.ansiD!;
+  const paper = bestSheet(extents, wide, d.units, LETTERS);
   const figure = (ref: string, s: Sheet): Figure => {
     sheets.set(ref, s);
     return { ref, caption: `${s.title}${s.scale.ratio > 1 ? `, scale ${s.scale.label}` : ''}` };
@@ -509,10 +514,14 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       heading: BUILD_PLAN_PARTS.plans,
       pageBreak: true,
       paragraphs: ['Marks: C containers, D doors, W windows, O cut-outs, IW interior walls, S openings in container steel, CY courtyards, P plumbing fixtures; three figures, such as 101, are rooms. The same marks are used on every sheet and in every schedule.', `The plans are ${paper.label}. Printed on ${d.units === 'metric' ? 'A3' : '17 × 11 in'} paper they are at exactly half their scale; the other drawings are to scale on that paper at 100%.`],
-      figures: levels.flatMap((l) => [
+      figures: [
+        // what stands round the home is on a sheet of its own, so that it does not make the plans smaller
+        ...(es.some(isSite) ? [figure('site', planSheet(d, d.levels[0]!.id, { ...plan, site: true, openingDims: false, paper: bestSheet(designExtents(d), wide, d.units, LETTERS), extents: designExtents(d), date, sheetNumber: 'A-001', title: 'Site plan, conceptual', furniture: 'none' }))] : []),
+        ...levels.flatMap((l) => [
         figure(`plan-${l.n}`, (planSheet(d, l.id, { ...plan, paper, labels: planLabels(d, i.precision), clear: 4, extents, date, sheetNumber: `A-${101 + l.n}`, overlay: tags(l.id) }))),
         figure(`layout-${l.n}`, (planSheet(bare, l.id, { ...plan, openingDims: false, paper, extents, date, sheetNumber: `S-${101 + l.n}`, title: 'Container layout and walls removed', overlay: (P) => [...layout(l.id)(P), ...removed(l.id, P)] }))),
-      ]),
+        ]),
+      ],
     });
     sections.push(...measured(snap, d, len));
   }
@@ -630,7 +639,14 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const drawn = Object.keys(AIR_LABELS).filter((k) => h.runs.some((r) => r.system === k)) as AirSystem[];
     const air = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => {
       const out: Prim[] = h.runs.filter((r) => r.levelId === levelId).map((r) => ({ t: 'poly', pts: r.pts.map((q) => P(q.x, q.y)), closed: false, w: AIR[r.system].w, stroke: AIR[r.system].color, ...(AIR[r.system].dash ? { dash: AIR[r.system].dash } : {}) }));
-      for (const u of h.units) if (u.levelId === levelId) out.push(...badge(P(u.at.x, u.at.y), u.mark, INK));
+      for (const u of h.units) {
+        if (u.levelId !== levelId) continue;
+        // beside its symbol, on the side it faces, never over it
+        const e = d.entities[u.id];
+        const f = e?.kind !== 'device' ? { x: 0, y: 0 } : deviceDef(e.type).mount === 'wall' || e.type === 'heatPump' ? facing(e.rot) : { x: 1, y: 0 };
+        const q = P(u.at.x, u.at.y);
+        out.push(...badge({ x: q.x + f.x * 13, y: q.y + f.y * 13 }, u.mark, INK));
+      }
       return out;
     };
     const legend = (s: Sheet): Sheet => {
@@ -645,14 +661,41 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: BUILD_PLAN_PARTS.hvac,
       pageBreak: true,
-      paragraphs: [HVAC_NOTICE, h.central ? 'Drawn with an air handler and ducts. Duct runs are straight lines to each grille; how they pass through the ceilings and steel is not designed.' : 'Drawn with ductless indoor units. Each is joined to an outdoor unit by a line set; how many units one outdoor unit serves depends on the product.', ...(open.length ? [`Open: ${open.join(' ')}`] : [])],
+      paragraphs: [HVAC_NOTICE, ...hvacSummary(h), ...(open.length ? [`Open: ${open.join(' ')}`] : [])],
       table: {
         columns: [col('m', 'Mark', 7), col('u', 'Unit', 34), col('l', 'Floor', 12), col('r', 'Room', 22), col('a', 'Room area', 12), col('o', 'Joined to', 10), col('n', 'Run', 12), col('s', 'Size', 20)],
         rows: h.units.map((u) => [u.mark, u.label, levelName.get(u.levelId) ?? '', u.room, u.areaMm2 === null ? '—' : formatArea(u.areaMm2, d.units), u.outdoor ?? '—', u.runMm ? len(u.runMm) : '—', 'By the contractor']),
       },
-      figures: levels.filter((l) => h.units.some((u) => u.levelId === l.id)).map((l) => figure(`hvac-${l.n}`, (legend(planSheet(d, l.id, { ...plan, openingDims: false, paper, extents, date, sheetNumber: `M-${101 + l.n}`, title: 'Heating, cooling and ventilation plan', notice: HVAC_NOTICE, furniture: 'outline', devices: (e) => isHvac(e) || e.type === 'exhaustFan' || e.type === 'thermostat', overlay: air(l.id) }))))),
+      figures: levels.filter((l) => h.units.some((u) => u.levelId === l.id)).map((l) => figure(`hvac-${l.n}`, (legend(planSheet(d, l.id, { ...plan, openingDims: false, clear: 9, paper, extents, date, sheetNumber: `M-${101 + l.n}`, title: 'Heating, cooling and ventilation plan', notice: HVAC_NOTICE, furniture: 'outline', devices: (e) => isHvac(e) || e.type === 'exhaustFan' || e.type === 'thermostat', overlay: air(l.id) }))))),
     });
-    if (h.totals.length) sections.push({ heading: 'Line set, duct and exhaust lengths', level: 2, paragraphs: ['Measured on the schematic runs, with 10% added for bends. Sizes, insulation and fittings are not designed.'], table: { columns: [col('s', 'Run', 56), col('n', 'Number', 10, 'number'), col('l', 'Length', 16)], rows: h.totals.map((t) => [AIR_LABELS[t.system], h.runs.filter((r) => r.system === t.system).length, len(t.lengthMm)]) } });
+    hvacDetails(h);
+    if (h.totals.length) sections.push({ heading: 'Line set, drain, duct and exhaust lengths', level: 2, paragraphs: ['Measured on the schematic runs, with 10% added for bends. Sizes, insulation and fittings are not designed.'], table: { columns: [col('s', 'Run', 56), col('n', 'Number', 10, 'number'), col('l', 'Length', 16)], rows: h.totals.map((t) => [AIR_LABELS[t.system], h.runs.filter((r) => r.system === t.system).length, len(t.lengthMm)]) } });
+  }
+
+  function hvacDetails(h: ReturnType<typeof hvacPlan>) {
+    const at = (r: Room) => levelName.get(r.levelId) ?? '';
+    if (h.zones.length)
+      sections.push({
+        heading: 'Rooms heated and cooled',
+        level: 2,
+        paragraphs: ['A unit or grille serves the room it is in. Air reaches the other rooms only through open doors: with the door closed they are not heated or cooled.'],
+        table: { columns: [col('l', 'Floor', 14), col('r', 'Room', 34), col('u', 'Served by', 40)], rows: [...h.zones.map((z) => [at(z.room), z.name, z.marks.join(', ')]), ...h.indirect.map((z) => [at(z.room), z.name, 'No unit of its own'])] },
+      });
+    if (h.ends.length)
+      sections.push({
+        heading: 'Where air and condensate leave the building',
+        level: 2,
+        paragraphs: ['Every run ends on an outside wall. Condensate needs a steady fall, which is not worked out. Distances from windows, doors and other intakes follow from the code and the product.'],
+        table: { columns: [col('m', 'Mark', 8), col('w', 'What', 18), col('l', 'Floor', 14), col('s', 'Outside wall', 14), col('n', 'To look at', 44)], rows: h.ends.map((e) => [e.mark, e.what === 'exhaust' ? 'Exhaust air' : 'Condensate', levelName.get(e.levelId) ?? '', e.side, e.what === 'exhaust' && e.nearOpening ? 'Close to a window or door: choose another place' : '-']) },
+      });
+    const area = (mm2: number) => (mm2 ? formatArea(mm2, d.units) : '-');
+    if (h.zones.length)
+      sections.push({
+        heading: 'What the design gives for a load calculation',
+        level: 2,
+        paragraphs: [`No load is worked out and no unit is sized: that is ACCA Manual J and Manual S work, and Manual D for ducts, by the contractor. ${d.insulation ? 'The insulation chosen is in the construction sections.' : 'No insulation is chosen yet.'} Not known here: outdoor design temperatures, the values of windows and doors, and air leakage. North is the north of the plan.`],
+        table: { columns: [col('r', 'Room', 30), col('a', 'Floor area', 14), col('h', 'Ceiling', 12), col('n', 'Openings north', 14), col('e', 'East', 12), col('s', 'South', 12), col('w', 'West', 12)], rows: loadInputs(d).map((r) => [r.name, formatArea(r.areaMm2, d.units), len(r.ceilingMm), area(r.outsideOpenings.North), area(r.outsideOpenings.East), area(r.outsideOpenings.South), area(r.outsideOpenings.West)]) },
+      });
   }
 
   const report = (s: readonly ConstructionSection[]) => constructionReport({ project: i.project, at: i.at, doc: d, takeoff: i.takeoff, prices: null }, { prices: false, sections: s }).sections;
@@ -773,7 +816,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       heading: BUILD_PLAN_PARTS.electrical,
       pageBreak: true,
       paragraphs: [ELECTRICAL_NOTICE, `Planning layout: outlets at most ${len(ELECTRICAL_PLAN.outletSpacing)} apart along a wall. The small number beside a device is its circuit in the panel schedule.`],
-      figures: [figure('electrical-key', electricalLegend(d, (Object.keys(DEVICE_DEFS) as DeviceType[]).filter((t) => devices.some((e) => e.type === t)), date)), ...levels.map((l) => figure(`electrical-${l.n}`, (planSheet(d, l.id, { ...plan, openingDims: false, paper, extents, date, sheetNumber: `E-${101 + l.n}`, title: 'Electrical plan', notice: ELECTRICAL_NOTICE, furniture: 'outline', devices: (e) => !isHvac(e) || !!e.circuit, overlay: wiring(l.id) }))))],
+      figures: [figure('electrical-key', electricalLegend(d, (Object.keys(DEVICE_DEFS) as DeviceType[]).filter((t) => devices.some((e) => e.type === t)), date)), ...levels.map((l) => figure(`electrical-${l.n}`, (planSheet(d, l.id, { ...plan, openingDims: false, clear: 9, paper, extents, date, sheetNumber: `E-${101 + l.n}`, title: 'Electrical plan', notice: ELECTRICAL_NOTICE, furniture: 'outline', devices: (e) => !isHvac(e) || !!e.circuit, overlay: wiring(l.id) }))))],
     });
     sections.push({
       heading: 'Panel schedule',
