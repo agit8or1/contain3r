@@ -367,7 +367,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
   return out;
 }
 /** “c3-24-11”: the container a place is in or on, and how far into it in decimetres, along its own sides */
-function placeName(all: readonly Entity[], levelId: string, p: Pt): string {
+export function placeName(all: readonly Entity[], levelId: string, p: Pt): string {
   for (const c of all) {
     if (c.kind !== 'container' || c.levelId !== levelId) continue;
     const r = containerRect(c);

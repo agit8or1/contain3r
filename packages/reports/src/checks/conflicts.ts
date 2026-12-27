@@ -122,7 +122,7 @@ export function conflicts(d: Design): Conflict[] {
   }
   const air = hvacPlan(d);
   for (const u of air.units) {
-    const runs = air.runs.filter((r) => r.from === u.mark && r.system !== 'lineset');
+    const runs = air.runs.filter((r) => r.from === u.mark && r.system !== 'lineset' && r.system !== 'condensate');
     const hit = beams.filter((b) => runs.some((r) => r.levelId === b.x.levelId && pieces(r.pts).some((s) => meets(s.rect, b.rect))));
     if (hit.length) say({ on: 'MS', severity: 'warning', kind: 'Duct and beam line', ids: [u.id, ...hit.map((b) => b.x.id)], levelId: u.levelId, at: u.at, text: `The duct of ${u.mark} (${u.label.toLowerCase()}) crosses ${hit.map((b) => b.x.mark).join(', ')}, where a wall was removed and a beam is needed.`, need: 'The beam’s depth and whether it may be pierced', fix: 'Run the duct below the beam, or to a nearer outside wall.' });
   }

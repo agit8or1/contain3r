@@ -93,6 +93,8 @@ export interface Proposal {
   measured: { what: string; beforeMm: number; afterMm: number; requiredMm: number } | null;
   /** what follows from it on site or in the design */
   affects: string[];
+  /** what the checks find in `next` */
+  after: readonly Finding[];
   /** needs the owner's yes: it replaces or resizes something a person chose, or cuts steel elsewhere */
   asks: boolean;
 }
@@ -116,8 +118,9 @@ const covers = (a: Finding, b: Finding) =>
 
 /** what a home without the system lacks anyway: once part of it is laid out, the rest is said one by one, and is not new */
 const IMPLIED: Readonly<Record<string, readonly string[]>> = {
-  'electrical.none': ['electrical.no-panel', 'electrical.no-outlet', 'electrical.no-light', 'electrical.no-switch', 'electrical.no-smoke-alarm', 'electrical.appliance'],
-  'hvac.none': ['hvac.unserved', 'hvac.no-outdoor', 'hvac.airless', 'hvac.no-fan', 'hvac.no-hood'],
+  'electrical.none': ['electrical.no-panel', 'electrical.no-outlet', 'electrical.no-light', 'electrical.no-switch', 'electrical.no-smoke-alarm', 'electrical.appliance', 'electrical.no-circuit'],
+  'hvac.none': ['hvac.unserved', 'hvac.no-outdoor', 'hvac.airless', 'hvac.no-fan', 'hvac.no-hood', 'electrical.no-circuit'],
+  'plumbing.no-heater': ['electrical.no-circuit'],
 };
 /** What is wrong in `after` that was not wrong before, or got worse. */
 export function newProblems(before: readonly Finding[], after: readonly Finding[]): Finding[] {
@@ -263,6 +266,7 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
       leaves: same.map((s) => s.id),
       measured: x.measured ? { what: x.measured.what, beforeMm: x.measured.mm, afterMm: measureAgain(next, x), requiredMm: x.measured.requiredMm } : null,
       affects: [...(c.affects ?? []), ...affected(d, next)],
+      after,
       asks: !!c.asks,
     });
   }
@@ -763,11 +767,23 @@ const LACKS: Readonly<Record<string, (e: DeviceEntity) => boolean>> = {
   'electrical.no-smoke-alarm': (e) => e.type === 'smokeAlarm',
   'electrical.appliance': (e) => (deviceDef(e.type).group === 'outlet' && e.type !== 'network') || e.type === 'connection240',
 };
+/** the same for heating, cooling and ventilation; bathroom fans come with the electrical layout */
+const LACKS_AIR: Readonly<Record<string, (e: DeviceEntity) => boolean>> = {
+  'hvac.unserved': (e) => e.type === 'miniSplit' || e.type === 'supplyGrille',
+  'hvac.no-outdoor': (e) => e.type === 'heatPump',
+  'hvac.no-hood': (e) => e.type === 'rangeHood',
+  'hvac.airless': (e) => e.type === 'exhaustFan',
+  'hvac.no-fan': (e) => e.type === 'exhaustFan',
+  'plumbing.no-heater': (e) => e.type === 'tanklessHeater',
+};
 /** Only the devices a finding is short of, from the full layout; everything already there stays as it is. */
 function missingDevices(c: Ctx): Candidate[] {
-  const lacks = LACKS[c.x.rule];
+  const air = LACKS_AIR[c.x.rule];
+  const lacks = LACKS[c.x.rule] ?? air;
   if (!lacks) return [];
-  const full = laidOut(c.d, false);
+  // a fan alone, where nothing electrical is laid out yet, would only hide that everything else is missing
+  if (/airless|no-fan/.test(c.x.rule) && !Object.values(c.d.entities).some((e) => e.kind === 'device' && deviceDef(e.type).group !== 'hvac')) return [];
+  const full = laidOut(c.d, !!air && !/airless|no-fan/.test(c.x.rule));
   const rooms = c.f.rooms.filter((r) => c.x.rooms.some((x) => x.key === r.room.key)).map((r) => r.room);
   const reach = c.x.ids.flatMap((id) => { const e = c.d.entities[id]; return e?.kind === 'furniture' ? [{ levelId: e.levelId, r: expand(furnitureRect(e), 1200) }] : []; });
   const add = Object.values(full.entities).filter((e): e is DeviceEntity => {
@@ -779,7 +795,7 @@ function missingDevices(c: Ctx): Candidate[] {
   });
   if (!add.length) return [];
   const n = add.length;
-  return [{ next: put(c.d, ...add), label: `Add the ${n === 1 ? deviceDef(add[0]!.type).label.toLowerCase() : `${n} missing devices`}`, score: 0, affects: ['Placed by planning habit: an electrician confirms places, circuits and sizes.'] }];
+  return [{ next: put(c.d, ...add), label: `Add the ${n === 1 ? deviceDef(add[0]!.type).label.toLowerCase() : `${n} missing devices`}`, score: 0, affects: [c.x.rule === 'plumbing.no-heater' ? 'Electric or gas is not decided, so its circuit or gas pipe, its vent and its size stay open.' : air ? 'Sizes stay open: a contractor calculates them.' : 'Placed by planning habit: an electrician confirms places, circuits and sizes.'] }];
 }
 /** A device in a door, behind a cupboard or off its wall: along the walls near it to where it can be used. */
 function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
@@ -812,7 +828,7 @@ function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
   return { found, why: 'No free piece of wall was found near it in the same room. Move it yourself, or lay out electrical again.' };
 }
 /** first the least that helps, then the whole layout again */
-const electrical = (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...layout(false)(c).found.map((x) => ({ ...x, score: 100 }))] });
+const least = (...full: boolean[]) => (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...full.flatMap((h) => layout(h)(c).found.map((x) => ({ ...x, score: 100 })))] });
 
 /** made when asked for, so a page that only reads names from here does not carry the engine */
 const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]; why?: string }])[] => [
@@ -832,14 +848,14 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['trades.panel-and-furniture', moveItems],
   ['trades.pocket-door-and-plumbing', otherDoor],
   // the electrical layout places bathroom fans
-  ['hvac.airless', (c) => ({ found: [...layout(true)(c).found, ...layout(false)(c).found] })],
-  ['hvac.no-fan', (c) => ({ found: [...layout(true)(c).found, ...layout(false)(c).found] })],
+  ['hvac.airless', least(true, false)],
+  ['hvac.no-fan', least(true, false)],
   ['electrical.in-opening', moveDevice],
   ['electrical.hidden', moveDevice],
   ['electrical.off-surface', moveDevice],
-  ['electrical', electrical],
-  ['hvac', layout(true)],
-  ['plumbing.no-heater', layout(true)],
+  ['electrical', least(false)],
+  ['hvac', least(true)],
+  ['plumbing.no-heater', least()],
 ];
 const NO_SOLVER: Readonly<Record<string, string>> = {
   'access.no-exit': 'Where the front door goes is yours to decide: place a door on an outside wall.',

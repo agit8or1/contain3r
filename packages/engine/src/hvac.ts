@@ -9,8 +9,9 @@
  */
 import { DEVICE_DEFS, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, levelHeightsMm, type ContainerEntity, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, facing, furnitureRect, nearestRun, openingHost, openingPlacement, runPoint, runsClearOfPockets, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
-import { roomKind, roomOf } from './electrical.js';
+import { placeName, roomKind, roomOf } from './electrical.js';
 import { plumbingPlan } from './plumbing.js';
+import { designSnapshot } from './snapshot.js';
 
 export const HVAC_NOTICE =
   'Preliminary heating, cooling and ventilation plan. Positions and runs are schematic; no load calculation was made and no equipment, duct or fan is sized. A licensed HVAC contractor must calculate the loads, choose the equipment and design the work.';
@@ -27,6 +28,8 @@ export const HVAC_PLAN = {
   /** between an outdoor unit and the wall behind it, and clear floor in front of it */
   outdoorBehind: 300,
   outdoorFront: 900,
+  /** exhaust that ends nearer than this to a window or door is pointed out: a planning value, not a code's */
+  exhaustFromOpening: 900,
   /** added to measured runs for bends and connections */
   slack: 0.1,
 } as const;
@@ -98,10 +101,13 @@ export function hvacLayout(d: Design): DeviceEntity[] {
   const out: DeviceEntity[] = [];
   const all = Object.values(d.entities);
   const { rooms } = detectRooms(d, detectSpaces(d));
-  let n = 0;
-  const put = (type: DeviceType, levelId: string, p: Pt, rot: Rotation, circuit?: string) => {
-    let id = `hvac-${++n}`;
-    while (d.entities[id]) id = `hvac-${++n}`;
+  const used = new Set<string>();
+  // named after what it serves or where it is, so an edit elsewhere does not rename it
+  const put = (type: DeviceType, levelId: string, p: Pt, rot: Rotation, circuit?: string, serves?: string) => {
+    const stem = `hvac-${type}-${serves ?? placeName(all, levelId, p)}`;
+    let id = stem;
+    for (let n = 2; used.has(id) || d.entities[id]; n++) id = `${stem}-${n}`;
+    used.add(id);
     const e: DeviceEntity = { id, levelId, kind: 'device', type, cx: Math.round(p.x), cy: Math.round(p.y), rot, heightMm: DEVICE_DEFS[type].heightMm, ...(circuit ? { circuit } : {}), auto: true };
     out.push(e);
     return e;
@@ -134,7 +140,7 @@ export function hvacLayout(d: Design): DeviceEntity[] {
       for (const f of fs.filter((x) => x.type === 'stove')) {
         const run = nearestRun(rs, { x: f.cx, y: f.cy }, 700);
         if (!run || run.run.windows.some((w) => run.t > w.from - 380 && run.t < w.to + 380)) continue;
-        put('rangeHood', L, runPoint(run.run, run.t), run.run.rot, `Range hood${hoods++ ? ` ${hoods}` : ''}`);
+        put('rangeHood', L, runPoint(run.run, run.t), run.run.rot, `Range hood${hoods++ ? ` ${hoods}` : ''}`, f.id);
       }
 
       if (central) {
@@ -303,9 +309,10 @@ export function withHvac(d: Design): Design {
 
 /* ------------------------------------------------------------------ runs and schedule */
 
-export type AirSystem = 'lineset' | 'supply' | 'return' | 'exhaust';
+export type AirSystem = 'lineset' | 'condensate' | 'supply' | 'return' | 'exhaust';
 export const AIR_LABELS: Readonly<Record<AirSystem, string>> = {
-  lineset: 'Refrigerant line set, with power, control and condensate',
+  lineset: 'Refrigerant line set, with power and control',
+  condensate: 'Condensate drain',
   supply: 'Supply duct',
   return: 'Return duct',
   exhaust: 'Exhaust to outdoors',
@@ -339,7 +346,13 @@ export interface HvacPlan {
   /** rooms people use with no unit or grille in them */
   unserved: Room[];
   /** bathrooms with no fan, and stoves with no hood */
-  unvented: { levelId: string; room: string; what: 'bathroom' | 'range' }[];
+  unvented: { levelId: string; room: string; roomKey: string; what: 'bathroom' | 'range' }[];
+  /** rooms with a unit or grille of their own, by the marks of these */
+  zones: { room: Room; name: string; marks: string[] }[];
+  /** rooms with neither: warmed and cooled only by air that gets in, so not behind a closed door */
+  indirect: { room: Room; name: string }[];
+  /** where exhaust air and condensate leave the building: always on an outside wall */
+  ends: { mark: string; what: 'exhaust' | 'condensate'; levelId: string; at: Pt; side: string; nearOpening: string | null }[];
   totals: { system: AirSystem; lengthMm: number }[];
 }
 const TAG: Partial<Record<DeviceType, string>> = { miniSplit: 'AH', heatPump: 'HP', rangeHood: 'RH', exhaustFan: 'EF', supplyGrille: 'SA', returnGrille: 'RA' };
@@ -349,8 +362,8 @@ export function hvacPlan(d: Design): HvacPlan {
   const all = Object.values(d.entities);
   const furniture = all.filter((e): e is FurnitureEntity => e.kind === 'furniture');
   const inRoom = new Map(rooms.map((r) => [r, furniture.filter((f) => f.levelId === r.levelId && roomOf(rooms, r.levelId, { x: f.cx, y: f.cy }) === r)]));
-  const NAMES = { bathroom: 'Bathroom', bedroom: 'Bedroom', kitchen: 'Kitchen', laundry: 'Laundry', theater: 'Theater', living: 'Living', other: 'Room' } as const;
-  const roomName = (r: Room | null) => (r ? r.tag.name || NAMES[roomKind(r, inRoom.get(r)!)] : 'Outdoors');
+  const names = new Map(designSnapshot(d).rooms.map((r) => [r.key, r.name]));
+  const roomName = (r: Room | null) => (r ? (names.get(r.key) ?? (r.tag.name || 'Room')) : 'Outdoors');
   const heights = levelHeightsMm(d);
   const idx = new Map(d.levels.map((l, i) => [l.id, i]));
   const units: HvacUnit[] = [];
@@ -403,10 +416,30 @@ export function hvacPlan(d: Design): HvacPlan {
     for (const u of units) if (u.type === 'supplyGrille' || u.type === 'returnGrille') add(u.type === 'supplyGrille' ? 'supply' : 'return', u, a.at, rise(u.levelId, a.levelId));
   }
   const walls = new Map(d.levels.map((l) => [l.id, outsideRuns(d, l.id)]));
+  const ends: HvacPlan['ends'] = [];
+  const openings = all.flatMap((o) => {
+    const p = o.kind === 'opening' && o.hostId !== null ? openingPlacement(o, openingHost(d, o)) : null;
+    return o.kind === 'opening' && p ? [{ o, at: p.center }] : [];
+  });
+  const endOf = (u: HvacUnit, what: 'exhaust' | 'condensate', o: { run: OutsideRun; at: Pt }): HvacPlan['ends'][number] => {
+    const near = openings.find((q) => q.o.levelId === u.levelId && Math.abs(o.run.horiz ? q.at.y - o.at.y : q.at.x - o.at.x) < 300 && Math.abs(o.run.horiz ? q.at.x - o.at.x : q.at.y - o.at.y) < q.o.widthMm / 2 + HVAC_PLAN.exhaustFromOpening);
+    return { mark: u.mark, what, levelId: u.levelId, at: o.at, side: SIDES[o.run.rot], nearOpening: near?.o.id ?? null };
+  };
   for (const u of units) {
     if (!['exhaustFan', 'rangeHood', 'dryer'].includes(u.type)) continue;
     const o = nearestOutside(walls.get(u.levelId)!, u.at);
-    if (o) add('exhaust', u, o.at, u.type === 'dryer' ? 600 : 0);
+    if (!o) continue;
+    add('exhaust', u, o.at, u.type === 'dryer' ? 600 : 0);
+    ends.push(endOf(u, 'exhaust', o));
+  }
+  // water from cooling: from each indoor unit out through the nearest outside wall
+  for (const u of units) {
+    if (u.type !== 'miniSplit' && u.type !== 'hvac') continue;
+    const o = nearestOutside(walls.get(u.levelId)!, u.at);
+    if (!o) continue;
+    const lengthMm = Math.round((Math.abs(u.at.x - o.at.x) + Math.abs(u.at.y - o.at.y) + 300) * (1 + HVAC_PLAN.slack));
+    runs.push({ system: 'condensate', levelId: u.levelId, pts: square(u.at, o.at), lengthMm, from: u.mark });
+    ends.push(endOf(u, 'condensate', o));
   }
 
   const servedBy = new Set(units.filter((u) => u.type === 'miniSplit' || u.type === 'supplyGrille').map((u) => roomAt.get(u.id)));
@@ -416,10 +449,59 @@ export function hvacPlan(d: Design): HvacPlan {
   const unvented: HvacPlan['unvented'] = rooms.flatMap((r) => {
     const fs = inRoom.get(r)!;
     return [
-      ...(roomKind(r, fs) === 'bathroom' && !fans.has(r) ? [{ levelId: r.levelId, room: roomName(r), what: 'bathroom' as const }] : []),
-      ...(fs.some((f) => f.type === 'stove') && !hoods.has(r) ? [{ levelId: r.levelId, room: roomName(r), what: 'range' as const }] : []),
+      ...(roomKind(r, fs) === 'bathroom' && !fans.has(r) ? [{ levelId: r.levelId, room: roomName(r), roomKey: r.key, what: 'bathroom' as const }] : []),
+      ...(fs.some((f) => f.type === 'stove') && !hoods.has(r) ? [{ levelId: r.levelId, room: roomName(r), roomKey: r.key, what: 'range' as const }] : []),
     ];
   });
   const totals = (Object.keys(AIR_LABELS) as AirSystem[]).map((system) => ({ system, lengthMm: runs.filter((r) => r.system === system).reduce((s, r) => s + r.lengthMm, 0) })).filter((t) => t.lengthMm > 0);
-  return { units, runs, central: !!handler, unserved, unvented, totals };
+  const zones: HvacPlan['zones'] = [];
+  const indirect: HvacPlan['indirect'] = [];
+  for (const r of rooms) {
+    const marks = units.filter((u) => (u.type === 'miniSplit' || u.type === 'supplyGrille') && roomAt.get(u.id) === r).map((u) => u.mark);
+    if (marks.length) zones.push({ room: r, name: roomName(r), marks });
+    else indirect.push({ room: r, name: roomName(r) });
+  }
+  return { units, runs, central: !!handler, unserved, unvented, zones, indirect, ends, totals };
+}
+const SIDES: Readonly<Record<Rotation, string>> = { 0: 'North', 90: 'East', 180: 'South', 270: 'West' };
+
+/** What the plan holds, in words, from the units that are there: nothing is described that is not drawn. */
+export function hvacSummary(h: HvacPlan): string[] {
+  const has = (t: HvacUnit['type']) => h.units.some((u) => u.type === t);
+  const out: string[] = [];
+  if (h.central) out.push(has('supplyGrille') ? 'Drawn with an air handler and ducts. Duct runs are straight lines to each grille; how they pass through the ceilings and steel is not designed.' : 'There is an air handler, and no supply grille is placed yet.');
+  if (has('miniSplit')) out.push(has('heatPump') ? 'Drawn with ductless indoor units. Each is joined to an outdoor unit by a line set; how many units one outdoor unit serves depends on the product.' : 'Drawn with ductless indoor units. No outdoor unit is placed for them yet.');
+  if (!h.central && !has('miniSplit')) out.push('No heating or cooling equipment is in this design. What follows is ventilation only.');
+  if (has('dryer')) out.push('A dryer vent only carries away the air of the dryer: it is not counted as ventilation of a room or of the home.');
+  return out;
+}
+
+export interface LoadInput {
+  room: Room;
+  name: string;
+  areaMm2: number;
+  ceilingMm: number;
+  /** windows and doors in outside walls, by the side of the plan they face, mm² */
+  outsideOpenings: Readonly<Record<'North' | 'East' | 'South' | 'West', number>>;
+}
+/**
+ * What the design knows for a load calculation, for each room between its finished walls. No load is worked
+ * out: outdoor design temperatures, the values of windows and doors and air leakage are not known here.
+ */
+export function loadInputs(d: Design): LoadInput[] {
+  const outside = new Map(d.levels.map((l) => [l.id, outsideRuns(d, l.id)]));
+  const rooms = designSnapshot(d).rooms;
+  const plain = rooms.map((r) => r.room);
+  const by = new Map(rooms.map((r) => [r.key, { North: 0, East: 0, South: 0, West: 0 }]));
+  for (const o of Object.values(d.entities)) {
+    if (o.kind !== 'opening' || o.hostId === null) continue;
+    const p = openingPlacement(o, openingHost(d, o));
+    if (!p) continue;
+    const run = (outside.get(o.levelId) ?? []).find((w) => w.hostId === o.hostId && Math.abs(w.horiz ? p.normal.y : p.normal.x) > 0.5 && Math.abs((w.horiz ? p.center.y : p.center.x) - w.at) < 300 && (w.horiz ? p.center.x : p.center.y) > w.from && (w.horiz ? p.center.x : p.center.y) < w.to);
+    if (!run) continue;
+    const f = facing(run.rot);
+    const r = roomOf(plain, o.levelId, { x: p.center.x - f.x * 400, y: p.center.y - f.y * 400 });
+    if (r) by.get(r.key)![SIDES[run.rot] as 'North'] += o.widthMm * o.heightMm;
+  }
+  return rooms.map((r) => ({ room: r.room, name: r.name, areaMm2: r.usableMm2, ceilingMm: r.ceilingMm, outsideOpenings: by.get(r.key)! }));
 }

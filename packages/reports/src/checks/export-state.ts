@@ -3,6 +3,7 @@
  * out from the very design object the drawings, schedules and costs of that export are made from, so it
  * can never be about an older one. It informs: plans can always be made, as preliminary plans.
  */
+import { CORRECTION_STATUS } from './history.js';
 import type { TakeoffV2 } from '@contain3r/engine';
 import { formatLength, type Design } from '@contain3r/model/v4';
 import { planCost } from '../costs.js';
@@ -95,8 +96,8 @@ export function stateSections(s: ExportState): Section[] {
       ...(done.length
         ? {
             table: {
-              columns: [{ key: 'd', label: 'Date', kind: 'text', width: 11 }, { key: 'i', label: 'No.', kind: 'text', width: 10 }, { key: 'f', label: 'Was found', kind: 'text', width: 52 }, { key: 'c', label: 'Correction', kind: 'text', width: 36 }, { key: 'b', label: 'Before', kind: 'text', width: 12 }, { key: 'a', label: 'After', kind: 'text', width: 12 }],
-              rows: done.map((c) => [c.at.slice(0, 10), c.findingId, c.finding, c.label, len(c.beforeMm), len(c.afterMm)]),
+              columns: [{ key: 'd', label: 'Date', kind: 'text', width: 11 }, { key: 'i', label: 'No.', kind: 'text', width: 10 }, { key: 'f', label: 'Was found', kind: 'text', width: 52 }, { key: 'c', label: 'What was done', kind: 'text', width: 36 }, { key: 's', label: 'State', kind: 'text', width: 34 }, { key: 'b', label: 'Before', kind: 'text', width: 12 }, { key: 'a', label: 'After', kind: 'text', width: 12 }],
+              rows: done.map((c) => [c.at.slice(0, 10), c.findingId, c.finding, [c.label, ...(c.changes ?? [])].join('. '), c.status ? [CORRECTION_STATUS[c.status], ...(c.remaining ?? [])].join(': ') : 'Not recorded', len(c.beforeMm), len(c.afterMm)]),
             },
           }
         : {}),

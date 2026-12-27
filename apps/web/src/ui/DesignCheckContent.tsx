@@ -10,6 +10,8 @@ import {
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
   canCorrect,
+  CORRECTION_STATUS,
+  correctionRecord,
   type CorrectAllOptions,
   type CorrectionPlan,
   type CorrectionPreference,
@@ -153,18 +155,10 @@ export function DesignCheckContent(a: DesignCheckActions) {
   const check = () => run('Checking…', async () => void (await look()));
   const fresh = async () => (session.check && session.check.doc === ed.store.doc ? session.check : look());
 
-  const record = (x: Finding, p: Proposal | null, label: string, cents: number | null): CorrectionRecord => ({
-    at: new Date().toISOString(),
-    finding: x.text,
-    findingId: x.id,
-    label,
-    ...(p?.measured ? { beforeMm: p.measured.beforeMm, afterMm: p.measured.afterMm, requiredMm: p.measured.requiredMm } : {}),
-    ...(cents !== null ? { costCents: cents } : {}),
-  });
   const tryOne = async (x: Finding, proposals: Proposal[], at: number) => {
     const p = proposals[at]!;
     const cost = await a.cost(p.base, p.next);
-    const no = await a.preview(p.base, p.next, PREFIX + p.label, [record(x, p, p.label, cost.cents)]);
+    const no = await a.preview(p.base, p.next, PREFIX + p.label, [correctionRecord(x, p, p.label, p.after, cost.cents)]);
     if (no) return set({ said: { text: no, bad: true } });
     set({ trying: { doc: ed.store.doc, base: p.base, finding: x, proposals, at, all: null, cost } });
   };
@@ -189,7 +183,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
       if (!plan.steps.length) return set({ said: { text: plan.stays.some((q) => HARD.has(q.finding.severity)) ? 'Nothing here can be corrected without you. The reasons are in the list.' : 'Nothing to correct.' } });
       const cost = await a.cost(plan.base, plan.next);
       const label = `${PREFIX}${plural(plan.steps.length, 'correction')}`;
-      const no = await a.preview(plan.base, plan.next, label, plan.steps.map((q) => record(q.finding, q.proposal, q.proposal.label, null)));
+      const no = await a.preview(plan.base, plan.next, label, plan.steps.map((q) => correctionRecord(q.finding, q.proposal, q.proposal.label, plan.after, null)));
       if (no) return set({ said: { text: no, bad: true } });
       set({ trying: { doc: ed.store.doc, base: plan.base, finding: null, proposals: [], at: 0, all: plan, cost } });
     });
@@ -369,6 +363,14 @@ export function DesignCheckContent(a: DesignCheckActions) {
                 <br />
                 {h.finding}
                 {h.beforeMm !== undefined && h.afterMm !== undefined && ` Now ${formatLength(h.afterMm, units)}.`}
+                {h.status && (
+                  <>
+                    <br />
+                    <b>{CORRECTION_STATUS[h.status]}</b>
+                    {h.remaining?.length ? `: ${h.remaining.join(' ')}` : ''}
+                  </>
+                )}
+                {h.changes?.length ? <span className="fine"> Changed: {h.changes.join('; ')}.</span> : null}
                 {h.costCents !== undefined && <span className="fine"> Cost: {money(h.costCents)}</span>}
               </li>
             ))}
