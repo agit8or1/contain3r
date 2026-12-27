@@ -4,6 +4,7 @@
  * corrected is corrected, and it is checked again (directive 2026-12-27, phases 4 and 21). Designs people
  * drew are never put through this: theirs are corrected only when they ask (correct-all.ts).
  */
+import { offTheWalls } from './off-walls.js';
 import { presetDesign, starterFoundation, starterRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { correctAll } from './correct-all.js';
@@ -49,7 +50,8 @@ const HARD: ReadonlySet<Finding['severity']> = new Set<Finding['severity']>(['cr
 
 export function finishHome(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): FinishedHome {
   // first what decides the sizes of the rooms, then what is placed in them
-  let design = furnishEmptyRooms(withConstruction(d, systems));
+  const built = withConstruction(d, systems);
+  let design = furnishEmptyRooms(offTheWalls(built)?.next ?? built);
   if (systems.electrical) design = withElectrical(design);
   if (systems.hvac) design = withHvac(design);
   // a system left out on purpose is not put back

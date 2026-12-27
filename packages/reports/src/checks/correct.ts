@@ -6,7 +6,10 @@
  * placed is never deleted, and nothing is changed until the caller applies the design. Pure and
  * deterministic: the same design and preference always give the same proposals in the same order.
  */
+import { offTheWalls } from './off-walls.js';
 import {
+  UNDER_WINDOW,
+  placementProblems,
   FURNITURE_DEFS,
   OPENING_DEFS,
   containerLabel,
@@ -532,6 +535,27 @@ function swingRect(d: Design, o: HostedOpening): Rect | null {
 const dist = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX), Math.max(0, a.minY - b.maxY, b.minY - a.maxY));
 
 /** Move the items of a finding, then their neighbours as well, then swap in smaller fixtures. */
+/** In the finished wall of a container: out to its face, with all that stand in the walls; else moved like any other item. */
+function outOfTheWall(c: Ctx): { found: Candidate[]; why?: string } {
+  const items = moveItems(c);
+  if (!c.x.ids.some((id) => c.d.entities[id]?.kind === 'container' || c.d.entities[id]?.kind === 'opening')) return items;
+  const out: Candidate[] = [];
+  const room = c.f.rooms.find((r) => r.furniture.some((e) => c.x.ids.includes(e.id)));
+  // everywhere at once; else the room; else the item alone
+  for (const [k, only] of [undefined, new Set(room?.furniture.map((e) => e.id)), new Set(c.x.ids)].entries()) {
+    const o = offTheWalls(c.d, only);
+    if (!o || !o.moved.some((e) => c.x.ids.includes(e.id))) continue;
+    const what = o.moved.length === 1 ? `the ${FURNITURE_DEFS[o.moved[0]!.type].label.toLowerCase()}` : `${o.moved.length} items`;
+    const label = `Move ${what}${k === 1 && room ? ` in ${room.name}` : ''} out to the finished walls, ${formatLength(o.mostMm, c.d.units)} at most`;
+    out.push({ next: o.next, label, score: k });
+    // moved out, an item may reach past the edge of a window: the window goes along
+    if (k !== 2) continue;
+    const had = new Set(placementProblems(c.d).map((p) => `${p.openingId}|${p.furnitureId}`));
+    const w = placementProblems(o.next).find((p) => p.kind === 'window' && !had.has(`${p.openingId}|${p.furnitureId}`));
+    if (w) for (const q of slide({ ...c, d: o.next }, o.next.entities[w.openingId] as HostedOpening, true)) out.push({ ...q, label: `${label}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}` });
+  }
+  return { ...items, found: [...out, ...items.found] };
+}
 function moveItems(c: Ctx): { found: Candidate[]; why?: string } {
   const found: Candidate[] = [];
   const items = c.x.ids.map((id) => c.d.entities[id]!).filter((e): e is FurnitureEntity => e.kind === 'furniture');
@@ -594,7 +618,7 @@ function slide(c: Ctx, o: HostedOpening, clear: boolean): Candidate[] {
       if (a < lo - 1 || b > hi + 1) continue;
       if (mates.some((m) => Math.abs(m.offsetMm - at) < (m.widthMm + o.widthMm) / 2 + 100)) continue;
       const moved = { ...o, offsetMm: at };
-      if (clear && inFrontOf(c.d, moved, furniture, 0, true).some((p) => FURNITURE_DEFS[(c.d.entities[p.furnitureId] as FurnitureEntity).type].heightMm > o.sillMm || p.kind === 'door')) continue;
+      if (clear && inFrontOf(c.d, moved, furniture, 0, true).some((p) => p.kind === 'door' || !UNDER_WINDOW.has((c.d.entities[p.furnitureId] as FurnitureEntity).type))) continue;
       const p = openingPlacement(moved, host);
       if (!p) continue;
       // not across an inner wall, and in the same room
@@ -684,7 +708,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['openings.wall-end', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.overlap', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.too-high', tooHigh],
-  ['items.through', moveItems],
+  ['items.through', outOfTheWall],
   ['items.before-opening', beforeOpening],
   ['access.item', moveItems],
   ['fixture', moveItems],

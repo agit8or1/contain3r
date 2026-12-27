@@ -98,12 +98,12 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
   });
 
   area('Furniture and fixtures', 'Nothing stands through a wall, stair, door or other item, or in front of a window or doorway.', (say) => {
-    const pairs = new Map<string, [string, string]>();
+    const pairs = new Map<string, [string, string, string]>();
     for (const c of furnitureClashes(d)) {
       const m = /^(.+) × (.+) \((\w+)\)$/.exec(c)!;
-      pairs.set([m[1]!, m[2]!].sort().join('|'), [m[1]!, m[2]!]);
+      pairs.set([m[1]!, m[2]!].sort().join('|'), [m[1]!, m[2]!, m[3]!]);
     }
-    for (const [a, b] of pairs.values()) say('fix', 'items.through', `The ${label(a)} stands through the ${label(b)}.`, [a, b], d.entities[a]!.levelId);
+    for (const [a, b, part] of pairs.values()) say('fix', 'items.through', part === 'lining' ? `The ${label(a)} stands in the finished wall of ${label(b)}.` : `The ${label(a)} stands through the ${label(b)}.`, [a, b], d.entities[a]!.levelId);
     const by = new Map<string, string[]>();
     for (const p of placementProblems(d)) by.set(p.openingId, [...(by.get(p.openingId) ?? []), p.furnitureId]);
     for (const [o, fs] of by) say('look', 'items.before-opening', `In front of the ${label(o)}: ${list(fs.map(label))}.`, [o, ...fs], d.entities[o]!.levelId);

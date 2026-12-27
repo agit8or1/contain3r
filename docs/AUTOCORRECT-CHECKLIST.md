@@ -168,7 +168,7 @@ that a design is approved, compliant or ready to build.
 | 6.5 | The reference report shows bedroom widths around 7 feet 5-3/4 inches in one section and 7 feet 8-5/16 inches in another section. | Tested | one is inside the steel, one between the finishes |
 | 6.6 | Identify whether this difference results from legitimate finish allowances or inconsistent calculations. | Tested | a true difference: one wall lining of 64 mm, taken off once |
 | 6.7 | Label both values clearly when appropriate. | Tested | finished sizes everywhere; inside the steel in the hint of Spaces and in the container table |
-| 6.8 | Recalculate all affected measurements whenever an assembly, insulation thickness or finish changes. | Tested | packages/engine/test, generated-wizard.test.ts; the 2D plan and Spaces are worked out again on every change |
+| 6.8 | Recalculate all affected measurements whenever an assembly, insulation thickness or finish changes. | Tested | packages/engine/test, generated-wizard.test.ts, off-walls.test.ts (furniture follows the finished walls); the 2D plan and Spaces are worked out again on every change |
 | 6.9 | Do not apply finish allowances twice. | Tested | the build-up of each wall is taken off once (snapshot tests) |
 | 6.10 | Keep internal geometric precision. | Tested | sizes are rounded only in print |
 | 6.11 | Improve displayed dimensions using appropriate architectural rounding and tolerance rules. | Tested | packages/render2d/test/drawing.test.ts |
