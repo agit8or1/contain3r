@@ -18,6 +18,7 @@ import {
   type DesignCheck,
   type Finding,
   type FindingCategory,
+  type RouteLine,
   type FindingSeverity,
   type Proposal,
   type RuleReview,
@@ -36,6 +37,8 @@ export interface DesignCheckActions {
   cost(base: Design, next: Design): Promise<CostDifference>;
   /** select, zoom to and mark what a finding is about, in the plan and in 3D */
   show(x: Finding): Promise<void>;
+  /** draw the ways people walk from where they sleep, and list them */
+  routes(): Promise<RouteLine[]>;
   /** try a corrected design; what stands in the way, or null */
   preview(base: Design, next: Design, label: string, records: readonly CorrectionRecord[]): Promise<string | null>;
   clear(): void;
@@ -71,10 +74,12 @@ interface Session {
   filter: Filter;
   group: Group;
   prefer: CorrectionPreference;
+  /** the ways that are drawn, and the design they were worked out for */
+  routes: { doc: Design; lines: RouteLine[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', group: 'system', prefer: 'balanced', request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', group: 'system', prefer: 'balanced', routes: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -245,6 +250,9 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-correct-undo" disabled={busy || !undoable} onClick={() => ed.store.undo() && void check()}>
           Undo last correction
         </button>
+        <button className="btn small" id="btn-routes" disabled={busy || !!trying} title="From every room someone sleeps in to a toilet, the kitchen, the laundry and the way out" onClick={() => void run('Walking through the home…', async () => { const lines = await a.routes(); set({ routes: { doc: ed.store.doc, lines } }); })}>
+          Show walking routes
+        </button>
       </div>
       <label className="line">
         Prefer{' '}
@@ -299,7 +307,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
           </label>
           {!fs.length && <p>Nothing was found. That does not mean the design is safe, complete or allowed.</p>}
           {groups.map((g) => (
-            <details key={g.key} className="find-group" data-group={g.key} open={g.list.some((x) => x.severity === 'critical' || fixable(x)) || v.filter !== 'all'}>
+            <details key={g.key} className="find-group" data-group={g.key} open={g.list.some((x) => x.severity === 'critical' || x.severity === 'warning' || fixable(x)) || v.filter !== 'all'}>
               <summary>
                 <b>{g.name}</b> <span className="fine">{g.list.length}</span>
                 {v.group === 'system' && g.list.some(fixable) && (
@@ -368,12 +376,33 @@ export function DesignCheckContent(a: DesignCheckActions) {
           <p className="fine">Undo takes back the last one. Earlier ones can be undone in turn while the design is open.</p>
         </details>
       )}
-      {ui.overlay && !trying && ui.overlay.parts.some((p) => /^(now|needs)-/.test(p.id)) && (
+      {ui.overlay && !trying && ui.overlay.parts.some((p) => /^(now|needs|route)-/.test(p.id)) && (
         <p>
           <button className="btn small" id="btn-check-unmark" onClick={a.clear}>
             Remove the marks from the drawing
           </button>
         </p>
+      )}
+      {v.routes && v.routes.doc === doc && !trying && (
+        <details className="find-group" id="check-routes" open>
+          <summary>
+            <b>Walking routes</b> <span className="fine">{v.routes.lines.length}</span>
+          </summary>
+          {v.routes.lines.length ? (
+            <ul className="checks">
+              {v.routes.lines.map((r, i) => (
+                <li key={i}>
+                  <span className={`chip ${r.lengthMm === null ? 'bad' : r.outdoors ? 'partial' : 'met'}`}>{r.lengthMm === null ? 'No way' : r.outdoors ? 'Outdoors' : 'Indoors'}</span> {r.from} to the {r.to}
+                  {r.lengthMm !== null && `: ${formatLength(r.lengthMm, units)}`}
+                  {r.through.length > 0 && <span className="fine"> through {r.through.join(', ')}</span>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="fine">There is no bed in this design to walk from.</p>
+          )}
+          <p className="fine">Green is indoors, amber outdoors, with every door open. Lengths follow the dots, to about a foot.</p>
+        </details>
       )}
     </div>
   );
@@ -397,7 +426,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
           </span>
         </label>
         <span className="row wrap">
-          {(x.ids.length > 0 || x.containerIds.length > 0) && (
+          {(x.ids.length > 0 || x.containerIds.length > 0 || x.rooms.length > 0) && (
             <button className="btn small" data-do="show" onClick={() => void a.show(x)}>
               Show
             </button>
