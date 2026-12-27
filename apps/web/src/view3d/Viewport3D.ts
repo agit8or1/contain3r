@@ -7,8 +7,10 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Accumulator, halton } from './accumulate';
+import type { StudioView } from './pictures';
 import { AmbientOcclusion } from './ao';
-import { doorOperation, levelElevationsMm, type Design, type Entity, type Viewpoint } from '@contain3r/model/v4';
+import { doorOperation, emptyDesign, levelElevationsMm, type Design, type Entity, type Viewpoint } from '@contain3r/model/v4';
 import type { SnapGuide, SupportResult } from '@contain3r/geometry';
 import {
   DEFAULT_WALK,
@@ -73,8 +75,12 @@ import {
   effectiveQuality,
   environmentFor,
   modeConfig,
-  sunLight,
-  sunPosition,
+  sunOf,
+  groundMean,
+  naturalGround,
+  autoQuality,
+  SCENERY,
+  Surroundings,
   type GpuInfo,
   type ModeConfig,
   type Quality,
@@ -130,6 +136,59 @@ export interface SectionState {
 export const WALK_SPEED = 2.5;
 /** Vertical field of view while orbiting (walk and fly use the walk setting). */
 export const ORBIT_FOV_DEG = 45;
+
+/**
+ * three's neutral tone curve takes the darkest channel off dark colours (it expects a sheen that
+ * shaded surfaces do not have): graphite came out navy, dark timber red. Without that step the
+ * curve leaves colours as they are and only rolls off the highlights.
+ */
+const TOE = 'float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;';
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(TOE, 'float offset = 0.0;');
+const DOLLHOUSE_DIR: [number, number, number] = [0.42, 1.05, 0.72];
+/** Strength of the drawn sun against the sky's light. */
+const SUN_GAIN = 1.25;
+/** Direction of the brightest part of a sky picture, atan2(z, x). */
+function brightestAngle(t: THREE.Texture): number {
+  const { data, width: w, height: h } = t.image as { data: Uint16Array | Float32Array; width: number; height: number };
+  const at = (i: number) => (data instanceof Uint16Array ? THREE.DataUtils.fromHalfFloat(data[i]!) : data[i]!);
+  const sum = new Float64Array(72);
+  const step = Math.max(1, w >> 9);
+  for (let y = 0; y < h / 2; y += step) for (let x = 0; x < w; x += step) sum[Math.floor((x / w) * 72)]! += at((y * w + x) * 4 + 1) ** 2;
+  return ((sum.indexOf(Math.max(...sum)) + 0.5) / 72 - 0.5) * 2 * Math.PI;
+}
+/**
+ * The light of a sky picture. Its blue is mostly taken out, as a camera's white balance does:
+ * otherwise everything in the shade, such as graphite steel, reads as navy. The visible sky keeps its colour.
+ */
+function skyLight(pmrem: THREE.PMREMGenerator, hdr: THREE.DataTexture, keep = 0.35): THREE.WebGLRenderTarget {
+  const src = hdr.image.data as Uint16Array | Float32Array;
+  const half = src instanceof Uint16Array;
+  const out = src.slice();
+  for (let i = 0; i + 3 < src.length; i += 4) {
+    const c = [0, 1, 2].map((k) => (half ? THREE.DataUtils.fromHalfFloat(src[i + k]!) : src[i + k]!)) as [number, number, number];
+    const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    for (let k = 0; k < 3; k++) {
+      const v = l + (c[k]! - l) * keep;
+      out[i + k] = half ? THREE.DataUtils.toHalfFloat(Math.min(65504, v)) : v;
+    }
+  }
+  const t = hdr.clone();
+  t.image = { ...hdr.image, data: out } as typeof hdr.image;
+  t.needsUpdate = true;
+  const target = pmrem.fromEquirectangular(t);
+  t.dispose();
+  return target;
+}
+/** Mean colour of a sky picture just above its horizon, linear. */
+function horizonColor(t: THREE.Texture): THREE.Color {
+  const { data, width: w, height: h } = t.image as { data: Uint16Array | Float32Array; width: number; height: number };
+  const at = (i: number) => (data instanceof Uint16Array ? THREE.DataUtils.fromHalfFloat(data[i]!) : data[i]!);
+  const c = [0, 0, 0];
+  let n = 0;
+  const y = Math.floor(h * (t.flipY ? 0.485 : 0.485));
+  for (let x = 0; x < w; x += Math.max(1, w >> 7), n++) for (let k = 0; k < 3; k++) c[k]! += Math.min(4, at((y * w + x) * 4 + k));
+  return new THREE.Color(c[0]! / n, c[1]! / n, c[2]! / n);
+}
 
 export class Viewport3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -284,13 +343,13 @@ export class Viewport3D {
     this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
     this.groundPlain = new THREE.MeshStandardMaterial({ color: 0x5f7f4a, roughness: 1 });
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.groundPlain);
+    this.ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64), this.groundPlain);
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.y = -0.02;
     this.ground.receiveShadow = true;
     this.ground.name = 'ground';
     this.ghost.name = 'ghost';
-    this.scene.add(this.ground, this.design.root, this.ghost, this.gizmo);
+    this.scene.add(this.ground, this.surroundings.group, this.design.root, this.ghost, this.gizmo);
     this.buildGizmo();
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = false;
@@ -410,8 +469,16 @@ export class Viewport3D {
   /** a picture for paper: white behind the home and no ground */
   private paper = false;
   private applyBackground() {
+    if (this.cutout !== null) {
+      this.scene.background = new THREE.Color(this.cutout);
+      return;
+    }
     if (this.paper) {
       this.scene.background = new THREE.Color(0xffffff);
+      return;
+    }
+    if (this.plainBackdrop !== null) {
+      this.scene.background = new THREE.Color(this.plainBackdrop);
       return;
     }
     const env = this.modeCfg.skyBackground ? this.envTargets.get(environmentFor(this.renderSettings)) : undefined;
@@ -422,6 +489,8 @@ export class Viewport3D {
     } else this.scene.background = new THREE.Color(this.dark ? 0x0b1220 : 0xe2e8f0);
   }
   private envSource: THREE.Texture | null = null;
+  /** where the sun stands in the sky picture: atan2(z, x) */
+  private envSunAngle: number | null = null;
 
   /**
    * Rendering mode, quality and lighting. Design: flat colours, no environment; Realistic: PBR
@@ -434,7 +503,7 @@ export class Viewport3D {
     const cfg = (this.modeCfg = modeConfig(rs, this.quality));
     const r = this.renderer;
     // filmic tone mapping with physically based light; Design and Low keep the plain colours
-    const tm = cfg.environmentMap ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    const tm = cfg.environmentMap ? THREE.NeutralToneMapping : THREE.NoToneMapping;
     if (r.toneMapping !== tm) {
       r.toneMapping = tm;
       this.groundPlain.needsUpdate = true;
@@ -460,8 +529,13 @@ export class Viewport3D {
     // distance level of detail: applied on the next frame (updateLod)
     this.design.lodDistanceM = cfg.lodDistanceM;
     // environment light replaces most of the hemisphere fill when it is on
-    this.hemi.intensity = (cfg.environmentMap ? 0.35 : 1.1) * rs.ambient;
+    this.hemi.intensity = cfg.environmentMap ? 0.35 * rs.ambient : 1.1 * (0.75 + rs.ambient);
     this.scene.environmentIntensity = rs.envIntensity;
+    this.design.indoor.uniforms.inClay.value = cfg.clay ? 1 : 0;
+    this.scene.overrideMaterial = cfg.wire ? (this.wireMat ??= new THREE.MeshBasicMaterial({ color: 0x5fb4ff, wireframe: true })) : null;
+    this.design.indoor.uniforms.inGloss.value = rs.reflections ? 1 : 0;
+    this.design.indoor.uniforms.inLampColor.value.setRGB(1, 0.8, 0.58).multiplyScalar(rs.interiorLights ? 1.6 : 0);
+    this.design.setKeepRoofShade(rs.keepRoofShade && cfg.shadows && cfg.textures);
     this.textures.setAnisotropy(Math.min(cfg.anisotropy, r.capabilities.getMaxAnisotropy()));
     this.textures.onStatus = (st) => this.onTextureStatus({ ...st });
     // materials are rebuilt (shaders recompiled) only when textures turn on or off, never while a
@@ -478,9 +552,10 @@ export class Viewport3D {
     }
     // ground: grass in Realistic and Presentation, the plain green in Design
     this.applyGround();
+    this.placeSurroundings();
     if (this.grid) this.grid.visible = !cfg.textures;
     this.requestModels();
-    // ceiling fixtures (textured modes): they glow but cast no light (no interior point lights)
+    // ceiling fixtures (textured modes): they glow, and light their own room through the indoor grid
     this.design.setLightFixtures(cfg.fixtures);
     this.design.setFixtureGlow(rs.interiorLights ? 1 : 0);
     if (cfg.environmentMap) this.loadEnvironment(environmentFor(rs));
@@ -494,6 +569,21 @@ export class Viewport3D {
     if (!cfg.gizmos) this.gizmo.visible = false;
     this.requestRender();
   }
+  private surroundings = new Surroundings();
+  private groundShadow = new THREE.ShadowMaterial({ opacity: 0.32 });
+  /** the plain backdrop colour of the studio surroundings, else null */
+  private get plainBackdrop(): number | null {
+    if (this.modeCfg.backdrop !== null) return this.modeCfg.backdrop;
+    return this.modeCfg.skyBackground ? (SCENERY[this.renderSettings.surroundings].plain ?? null) : null;
+  }
+  /** Scenery round the home: realistic views only, not in pictures on white paper. */
+  private placeSurroundings() {
+    const on = this.modeCfg.scenery && this.modeCfg.skyBackground && this.modeCfg.textures && !this.paper && !!this.doc;
+    const s = this.siteBounds;
+    this.surroundings.set(on ? this.renderSettings.surroundings : null, this.doc ?? emptyDesign(''), { minX: s.min.x, maxX: s.max.x, minY: s.min.z, maxY: s.max.z }, this.quality === 'high' || this.quality === 'ultra' ? 1 : 0.5, this.haze.gHaze.value);
+    this.ground.visible = !this.paper && !this.modeCfg.wire;
+  }
+  private siteBounds = new THREE.Box3(new THREE.Vector3(-6, 0, -6), new THREE.Vector3(6, 3, 6));
   private modelsAsked: Promise<void> = Promise.resolve();
   /** Resolves when the textures, furniture models and sky asked for have arrived or failed, or after `ms`. */
   async settled(ms = 20_000) {
@@ -505,6 +595,9 @@ export class Viewport3D {
     while (busy() && performance.now() < end) await new Promise((r) => setTimeout(r, 40));
   }
   private envFailed = false;
+  private wireMat: THREE.MeshBasicMaterial | null = null;
+  /** the colour the ground fades into and over which distances (m) */
+  private haze = { gHaze: { value: new THREE.Color(0xb8c4cf) }, gHazeM: { value: new THREE.Vector2(120, 420) } };
   /** Load the furniture models of the types in the design (textured modes, full detail only). */
   private requestModels() {
     if (!this.modeCfg.textures || !this.doc) return;
@@ -524,10 +617,18 @@ export class Viewport3D {
       this.ground.material = this.groundPlain;
       return this.requestRender();
     }
-    const id = this.doc?.site?.ground ?? 'grass';
+    if (this.plainBackdrop !== null) {
+      // a studio floor: only the shadows show on it
+      this.ground.material = this.groundShadow;
+      return this.requestRender();
+    }
+    const id = this.doc?.site?.ground ?? SCENERY[this.renderSettings.surroundings].ground;
     let m = this.groundMats.get(id);
     if (!m) {
       m = createFinishMaterial(id, 'floor', { textures: this.textures.get, procedural: null, useTextures: true, envIntensity: 1, onTextureLoad: () => this.requestRender() });
+      naturalGround(m as THREE.MeshStandardMaterial, groundMean(id), this.haze, id === 'grass' ? 0.26 : 0.14, id === 'grass' ? [0.62, 0.74, 0.66] : undefined);
+      // grass and soil do not mirror the sky or glint in the sun (the map is scaled up to fully rough)
+      Object.assign(m, { roughness: 4, envMapIntensity: 0.85 });
       this.groundMats.set(id, m);
     }
     this.ground.material = m;
@@ -543,26 +644,31 @@ export class Viewport3D {
     this.textures
       .environment(id)
       .then((hdr) => {
-        if (!this.envTargets.has(id)) this.envTargets.set(id, this.pmrem.fromEquirectangular(hdr));
+        if (!this.envTargets.has(id)) this.envTargets.set(id, skyLight(this.pmrem, hdr));
         if (this.envRequest !== id) return;
         this.scene.environment = this.envTargets.get(id)!.texture;
         this.envSource = hdr;
+        this.envSunAngle = brightestAngle(hdr);
+        this.placeSun();
+        this.haze.gHaze.value.copy(horizonColor(hdr)).multiplyScalar(Math.min(1.2, 0.6 + 0.4 * this.renderSettings.envIntensity));
         this.applyBackground();
         this.requestRender();
       })
       .catch(() => {
         /* no environment: the hemisphere light still lights the scene */
         this.envFailed = true;
-        this.hemi.intensity = 1.1 * this.renderSettings.ambient;
+        this.hemi.intensity = 1.1 * (0.75 + this.renderSettings.ambient);
         this.requestRender();
       });
   }
   /** Sun from the time of day and site orientation, around the design's bounds. */
   private placeSun() {
-    const sp = sunPosition(this.renderSettings.timeOfDay, this.renderSettings.northDeg);
-    const sl = sunLight(sp.elevationDeg);
-    this.sun.color.setHex(sl.color);
-    this.sun.intensity = (this.modeCfg.environmentMap ? sl.intensity : 1.6) * this.renderSettings.sunIntensity;
+    const sp = sunOf(this.renderSettings);
+    this.sun.color.setHex(sp.color);
+    this.sun.intensity = this.modeCfg.environmentMap ? sp.intensity * SUN_GAIN : 1.6 * this.renderSettings.sunIntensity;
+    // turn the sky picture so that its own sun stands where the drawn sun does
+    const turn = this.envSunAngle === null ? 0 : this.envSunAngle - Math.atan2(sp.dir[2], sp.dir[0]);
+    this.scene.backgroundRotation.y = this.scene.environmentRotation.y = turn;
     const c = this.sun.target.position;
     const reach = this.sunReach;
     this.sun.position.set(c.x + sp.dir[0] * reach * 2.5, Math.max(0.5, sp.dir[1] * reach * 2.5), c.z + sp.dir[2] * reach * 2.5);
@@ -572,6 +678,20 @@ export class Viewport3D {
   private sunReach = 20;
   private materialTextures: boolean | null = null;
 
+  /** The camera's shape for a picture drawn in tiles: no drawing buffer of the whole size is made. */
+  frameFor(w: number, h: number) {
+    this.camera.aspect = w / Math.max(1, h);
+    this.camera.updateProjectionMatrix();
+  }
+  /** Draw only the home on one plain colour (pictures with a clear background); null: as usual. */
+  setCutout(colour: number | null) {
+    this.cutout = colour;
+    this.placeSurroundings();
+    if (colour !== null) this.ground.visible = this.surroundings.group.visible = false;
+    else this.surroundings.group.visible = true;
+    this.applyBackground();
+  }
+  private cutout: number | null = null;
   resize(w: number, h: number, dpr: number) {
     this.size = { w, h, dpr };
     this.renderer.setPixelRatio(Math.min(dpr, this.modeCfg.pixelRatioCap));
@@ -590,7 +710,133 @@ export class Viewport3D {
 
   /** only draw when told to (pictures): no frame for every texture that arrives */
   onDemand = false;
+  /** frames averaged while the view rests (render3d modeConfig.accumulate) */
+  private acc: Accumulator | null = null;
+  private restTimer = 0;
+  private refineRaf = 0;
+  /** the refinement under way; one that was stopped finds another here */
+  private refineRun: object | null = null;
+  /** how far the resting picture is refined: frames averaged of how many (0 of 0: not refining) */
+  refined = { done: 0, of: 0 };
+  private stopRefining() {
+    clearTimeout(this.restTimer);
+    cancelAnimationFrame(this.refineRaf);
+    this.restTimer = this.refineRaf = 0;
+    this.refineRun = null;
+    this.refined = { done: 0, of: 0 };
+    this.acc?.reset();
+  }
+  /** The view has come to rest: sharpen it frame by frame until something changes. */
+  private rest() {
+    const of = this.modeCfg.accumulate;
+    // without a graphics processor every frame takes too long: only when asked for
+    const asked = this.renderSettings.antialias === 'taa' || this.renderSettings.style === 'photoreal';
+    if (!of || this.walking || (!asked && autoQuality(this.gpu) === 'low')) return;
+    this.restTimer = window.setTimeout(() => {
+      this.restTimer = 0;
+      const run = (this.refineRun = {});
+      const step = async () => {
+        this.refineRaf = 0;
+        if (!this.canvas.isConnected) return;
+        const t0 = performance.now();
+        this.sample(this.refined.done);
+        this.refined = { done: this.refined.done + 1, of };
+        this.onRender();
+        // frames never pile up behind the controls; where one takes this long, the picture stays as it is
+        await this.drawn().catch(() => undefined);
+        if (run !== this.refineRun || (!asked && performance.now() - t0 > 500)) return;
+        if (this.refined.done < of) this.refineRaf = requestAnimationFrame(() => void step());
+      };
+      void step();
+    }, 220);
+  }
+  /** Draw sample `i` of the average: camera and sun a little moved; the canvas shows the average so far. */
+  private sample(i: number) {
+    this.acc ??= new Accumulator(this.renderer);
+    if (i === 0) this.acc.reset();
+    const cam = this.view;
+    const s = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const v = cam.view?.enabled ? { ...cam.view } : null;
+    const [jx, jy] = [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5];
+    if (v) cam.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX + (jx * v.width) / s.x, v.offsetY + (jy * v.height) / s.y, v.width, v.height);
+    else cam.setViewOffset(s.x, s.y, jx, jy, s.x, s.y);
+    const at = this.sun.position.clone();
+    // the sun's disc, drawn a little larger than life so that its shadow edges read as soft
+    // (four samples share a sun position: its shadow map is the dearest part of a frame)
+    const sun = Math.floor(i / 4) + 1;
+    const [a, r] = [halton(sun, 5) * Math.PI * 2, Math.sqrt(halton(sun, 7)) * 0.012 * at.distanceTo(this.sun.target.position)];
+    const to = at.clone().sub(this.sun.target.position).normalize();
+    const side = new THREE.Vector3(0, 1, 0).cross(to).normalize();
+    this.sun.position.addScaledVector(side, Math.cos(a) * r).addScaledVector(to.cross(side), Math.sin(a) * r);
+    const maps = this.renderer.shadowMap;
+    const auto = maps.autoUpdate;
+    maps.autoUpdate = i % 4 === 0;
+    try {
+      this.draw();
+      this.acc.add();
+    } finally {
+      maps.autoUpdate = auto;
+      this.sun.position.copy(at);
+      if (v) cam.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height);
+      else cam.clearViewOffset();
+    }
+  }
+  /** Resolves when the graphics card has finished what it was given: progress is real, and nothing piles up behind Cancel. */
+  private async drawn(signal?: AbortSignal) {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    do await new Promise((r) => setTimeout(r));
+    while (fence && !signal?.aborted && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED);
+    if (gl.isContextLost()) throw new Error('The graphics card ran out of memory or was reset. Try a smaller size or less detail.');
+    gl.deleteSync(fence);
+  }
+  /**
+   * One picture at any size, averaged from `samples` frames, drawn in tiles where the graphics
+   * processor cannot hold it at once.
+   */
+  async renderPicture(o: { width: number; height: number; samples: number; signal?: AbortSignal; onProgress?: (done: number, of: number) => void }): Promise<HTMLCanvasElement> {
+    const out = document.createElement('canvas');
+    out.width = o.width;
+    out.height = o.height;
+    const g = out.getContext('2d');
+    if (!g) throw new Error('The browser could not make a picture of this size.');
+    const EDGE = 48; // occlusion looks at the pixels around: tiles overlap and their edges are cut off
+    const tile = Math.min(2048, this.gpu.maxTextureSize) - 2 * EDGE;
+    const cols = Math.ceil(o.width / tile);
+    const rows = Math.ceil(o.height / tile);
+    const cam = this.view as THREE.PerspectiveCamera;
+    this.stopRefining();
+    this.frameFor(o.width, o.height);
+    let done = 0;
+    const of = cols * rows * o.samples;
+    try {
+      for (let ty = 0; ty < rows; ty++)
+        for (let tx = 0; tx < cols; tx++) {
+          const x = tx * tile;
+          const y = ty * tile;
+          const w = Math.min(tile, o.width - x);
+          const h = Math.min(tile, o.height - y);
+          this.renderer.setPixelRatio(1);
+          this.renderer.setSize(w + 2 * EDGE, h + 2 * EDGE, false);
+          this.ao?.setSize();
+          cam.setViewOffset(o.width, o.height, x - EDGE, y - EDGE, w + 2 * EDGE, h + 2 * EDGE);
+          for (let i = 0; i < o.samples; i++) {
+            if (o.signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+            this.sample(i);
+            await this.drawn(o.signal);
+            o.onProgress?.(++done, of);
+          }
+          g.drawImage(this.canvas, EDGE, EDGE, w, h, x, y, w, h);
+        }
+    } finally {
+      cam.clearViewOffset();
+      this.acc?.reset();
+    }
+    return out;
+  }
   requestRender() {
+    if (this.restTimer || this.refineRaf || this.refined.of) this.stopRefining();
     if (this.raf || this.onDemand) return;
     this.raf = requestAnimationFrame((t) => {
       this.raf = 0;
@@ -601,6 +847,7 @@ export class Viewport3D {
       const lodLeft = this.updateLod();
       this.renderNow();
       if (lodLeft || this.camAnim || this.design.doorsMoving || (this.nav === 'fly' && this.flyMoving()) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
+      else this.rest();
     });
   }
   /** Distance level of detail from where the view is; true while redraws are left over. */
@@ -619,15 +866,20 @@ export class Viewport3D {
   }
 
   renderNow() {
+    this.draw();
+    this.onRender();
+  }
+  private draw() {
     this.scaleGizmo();
+    this.design.updateIndoor(this.modeCfg.environmentMap && this.renderSettings.indirect);
     if (this.orthoActive) {
       // keep the perspective camera where the view is (callers read camera.position)
       this.camera.position.copy(this.ortho.position);
       this.camera.quaternion.copy(this.ortho.quaternion);
     }
-    if (this.ao) this.ao.render(this.view);
+    this.surroundings.aim.value.set(this.controls.target.x, this.controls.target.z, this.walking ? 0 : 1);
+    if (this.ao) this.ao.render(this.view, this.design.shadeOnly());
     else this.renderer.render(this.scene, this.view);
-    this.onRender();
   }
 
   /* ------------------------------------------------------------ content */
@@ -650,7 +902,10 @@ export class Viewport3D {
     this.levelOrder = doc.levels.map((l) => l.id);
     if (!this.activeLevel || !this.levelOrder.includes(this.activeLevel)) this.activeLevel = this.levelOrder[0] ?? null;
     this.applyLevelMode();
-    if (committed) this.updateBounds();
+    if (committed) {
+      this.updateBounds();
+      this.placeSurroundings();
+    }
     this.lastBuildMs = performance.now() - t0;
     this.requestRender();
   }
@@ -856,10 +1111,13 @@ export class Viewport3D {
     this.bounds = frame;
     if (key === this.boundsKey && this.fitted) return;
     this.boundsKey = key;
+    this.siteBounds.copy(b);
     const size = Math.max(b.max.x - b.min.x, b.max.z - b.min.z, 12);
     const cx = (b.min.x + b.max.x) / 2;
     const cz = (b.min.z + b.max.z) / 2;
-    this.ground.scale.set(size * 4, size * 4, 1);
+    const land = Math.max(500, size * 6);
+    this.ground.scale.set(land, land, 1);
+    this.haze.gHazeM.value.set(land * 0.35, land);
     this.ground.position.set(cx, -0.02, cz);
     if (this.grid) {
       this.scene.remove(this.grid);
@@ -921,6 +1179,53 @@ export class Viewport3D {
     return this.orthoActive ? this.ortho : this.camera;
   }
   /** Move the orbit camera to a preset view of the design, or of a box in metres. Animated. */
+  /** Draw the design alone, close up, on one plain colour (library pictures). */
+  itemOnly(background: number) {
+    this.ground.visible = false;
+    if (this.grid) this.grid.visible = false;
+    this.gizmo.visible = false;
+    const b = new THREE.Box3();
+    for (const id of Object.keys(this.doc?.entities ?? {})) {
+      const mm = this.design.entityBoxMm(id);
+      if (mm) b.union(new THREE.Box3(mm.min.multiplyScalar(0.001), mm.max.multiplyScalar(0.001)));
+    }
+    const size = b.getSize(new THREE.Vector3());
+    // long things are seen more from their long side
+    const dir: [number, number, number] = size.x > size.z * 2.2 ? [0.62, 0.42, 1] : [0.8, 0.55, 1];
+    const v = framedView(dir, { min: b.min.toArray(), max: b.max.toArray() }, 24, this.camera.aspect);
+    this.camera.fov = 24;
+    this.camera.near = 0.01;
+    this.applyView(v);
+    this.camera.updateProjectionMatrix();
+    this.scene.background = new THREE.Color(background);
+    const tone = this.renderer.toneMapping;
+    this.renderNow();
+    this.renderer.toneMapping = tone;
+  }
+  /** The point the camera looks at (metres): the orbit target, or straight ahead while walking. */
+  lookTarget(): number[] {
+    if (!this.walking) return this.controls.target.toArray();
+    return this.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(4).add(this.camera.position).toArray();
+  }
+  /** Put the camera at a view at once (pictures). */
+  lookFrom(v: StudioView) {
+    const b = { min: this.bounds.min.toArray(), max: this.bounds.max.toArray() };
+    if (v.kind === 'preset') return this.applyView(presetView(v.preset, b, ORBIT_FOV_DEG, this.camera.aspect));
+    if (v.kind === 'dollhouse') return this.applyView(framedView(DOLLHOUSE_DIR, b, ORBIT_FOV_DEG, this.camera.aspect));
+    if (v.kind === 'camera') return this.applyView({ position: v.position as [number, number, number], target: v.target as [number, number, number], up: [0, 1, 0] });
+    const p = v.viewpoint;
+    const i = Math.max(0, this.levelOrder.indexOf(p.levelId));
+    const floor = (this.doc ? levelElevationsMm(this.doc)[i]! : 0) / 1000 + 0.17;
+    const [yaw, pitch] = [(p.yawDeg * Math.PI) / 180, (p.pitchDeg * Math.PI) / 180];
+    const at: [number, number, number] = [p.x / 1000, floor + this.walkSettings.eyeMm / 1000, p.y / 1000];
+    this.applyView({ position: at, target: [at[0] - Math.sin(yaw) * Math.cos(pitch), at[1] + Math.sin(pitch), at[2] - Math.cos(yaw) * Math.cos(pitch)], up: [0, 1, 0] });
+  }
+  /** From above and to one side, steep enough to look into every room. */
+  viewDollhouse() {
+    if (this.walking) this.setNav('orbit');
+    const b = this.bounds;
+    this.animateTo(framedView(DOLLHOUSE_DIR, { min: b.min.toArray(), max: b.max.toArray() }, ORBIT_FOV_DEG, this.camera.aspect));
+  }
   viewPreset(preset: CameraPreset, box?: THREE.Box3) {
     if (this.nav !== 'orbit') this.setWalk(false);
     const b = box ?? this.bounds;
@@ -930,7 +1235,7 @@ export class Viewport3D {
   /** Point the orbit camera from a direction so the visible floors fill the picture, at once, with every distance detail settled. */
   stillView(dir: [number, number, number], paper = false) {
     this.paper = paper;
-    this.ground.visible = !paper;
+    this.placeSurroundings();
     if (this.grid) this.grid.visible = false;
     this.applyBackground();
     this.applyView(framedView(dir, { min: this.bounds.min.toArray(), max: this.bounds.max.toArray() }, ORBIT_FOV_DEG, this.camera.aspect));
@@ -1652,6 +1957,9 @@ export class Viewport3D {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.stopRefining();
+    this.acc?.dispose();
+    this.wireMat?.dispose();
     clearTimeout(this.plannerWarm);
     this.showRoute(null);
     for (const d of this.disposers) d();
@@ -1659,6 +1967,8 @@ export class Viewport3D {
     this.setStructure(null);
     this.setGuides([], 0);
     this.design.dispose();
+    this.surroundings.dispose();
+    this.groundShadow.dispose();
     for (const m of this.groundMats.values()) m.dispose();
     this.textures.dispose();
     this.models.dispose();

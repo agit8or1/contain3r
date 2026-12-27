@@ -6,6 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { largeHome } from '../support/layouts';
+import { clickTool, expectPressed, selectTool } from '../support/toolbar';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const URL = '/apps/web/dist/index.html';
@@ -194,17 +195,17 @@ test.describe('3D view tools', () => {
   test('level isolation: "Ground only" hides the other levels from view and picking', async ({ page }) => {
     await open3d(page, twoBoxes({ U: { id: 'U', levelId: 'L2', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 } }));
     const u = await screenOf(page, 'U');
-    await page.selectOption('#levels3d', `activeOnly:${await page.evaluate(() => (window as any).__contain3r.editor.store.activeLevelId)}`); // Ground only
+    await selectTool(page, '#levels3d', `activeOnly:${await page.evaluate(() => (window as any).__contain3r.editor.store.activeLevelId)}`); // Ground only
     expect(await page.evaluate(() => (window as any).__contain3r3d.design.isLevelVisible('L2'))).toBe(false);
     await page.mouse.click(u.x, u.y + 40); // now hits A on the ground
     expect(await selection(page)).toEqual(['A']);
-    await page.selectOption('#levels3d', 'all');
+    await selectTool(page, '#levels3d', 'all');
     expect(await page.evaluate(() => (window as any).__contain3r3d.design.isLevelVisible('L2'))).toBe(true);
   });
 
   test('section box cuts the model with clipping planes', async ({ page }) => {
     await open3d(page, twoBoxes({ U: { id: 'U', levelId: 'L2', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 } }));
-    await page.click('#btn-section');
+    await clickTool(page, '#btn-section');
     await page.locator('#section-top').fill('1.5');
     const planes = await page.evaluate(() => (window as any).__contain3r3d.renderer.clippingPlanes.map((p: any) => [p.normal.y, p.constant]));
     expect(planes).toEqual([[-1, 1.5]]);
@@ -212,27 +213,27 @@ test.describe('3D view tools', () => {
     const u = await screenOf(page, 'U');
     await page.mouse.click(u.x, u.y + 40);
     expect(await selection(page)).toEqual(['A']);
-    await page.click('#btn-section');
+    await clickTool(page, '#btn-section');
     expect(await page.evaluate(() => (window as any).__contain3r3d.renderer.clippingPlanes.length)).toBe(0);
   });
 
   test('structural overlay: legend counts castings and says it is a preliminary screen', async ({ page }) => {
     await open3d(page, largeHome(16));
-    await page.click('#btn-structure');
+    await clickTool(page, '#btn-structure');
     const legend = page.locator('#structure-legend');
     // the 16-container frame is drawn first: seconds in software WebGL, more under parallel load
     await expect(legend).toContainText('preliminary screen', { timeout: 30_000 });
     await expect(legend).toContainText('not a structural analysis');
     await expect(legend).toContainText('On castings below: 32'); // 8 upper boxes × 4 castings on castings
     await expect(legend).toContainText('need a licensed engineer');
-    await page.click('#btn-structure');
+    await clickTool(page, '#btn-structure');
     await expect(legend).toHaveCount(0, { timeout: 30_000 });
   });
 
   test('structure view: each part on or off, remembered, and off from its own box', async ({ page }) => {
     // a small home: every step draws the view again, slow in software WebGL
     await open3d(page, twoBoxes({ U: { id: 'U', levelId: 'L2', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 } }));
-    await page.click('#btn-structure');
+    await clickTool(page, '#btn-structure');
     const legend = page.locator('#structure-legend');
     await expect(legend).toBeVisible({ timeout: 30_000 });
     const shown = () => page.evaluate(() => (window as any).__contain3r3d.scene.getObjectByName('structure')?.children.filter((o: any) => o.visible).map((o: any) => o.name).sort() ?? null);
@@ -245,9 +246,9 @@ test.describe('3D view tools', () => {
     await page.click('#btn-structure-off');
     await expect(legend).toHaveCount(0, { timeout: 30_000 });
     expect(await shown()).toBeNull();
-    await expect(page.locator('#btn-structure')).toHaveAttribute('aria-pressed', 'false');
+    await expectPressed(page, '#btn-structure', 'false');
     // on again: the parts switched off stay off
-    await page.click('#btn-structure');
+    await clickTool(page, '#btn-structure');
     await expect(legend).toBeVisible({ timeout: 30_000 });
     await expect.poll(shown).toEqual(['load-paths', 'wall-removals']);
     await page.check('#structure-castings');
@@ -256,7 +257,7 @@ test.describe('3D view tools', () => {
 
   test('the structure legend sits bottom left, can be dragged, and goes back on a double-click', async ({ page }) => {
     await open3d(page, twoBoxes());
-    await page.click('#btn-structure');
+    await clickTool(page, '#btn-structure');
     const legend = page.locator('#structure-legend');
     await expect(legend).toBeVisible({ timeout: 30_000 });
     const box = async () => (await legend.boundingBox())!;
@@ -281,9 +282,9 @@ test.describe('3D view tools', () => {
     await expect.poll(async () => (await box()).x + home.width).toBeLessThanOrEqual(area.x + area.width + 1);
     expect((await box()).y).toBeGreaterThanOrEqual(area.y - 1);
     const moved = await box();
-    await page.click('#btn-structure');
+    await clickTool(page, '#btn-structure');
     await expect(legend).toHaveCount(0, { timeout: 30_000 });
-    await page.click('#btn-structure');
+    await clickTool(page, '#btn-structure');
     await expect(legend).toBeVisible({ timeout: 30_000 });
     expect(Math.abs((await box()).x - moved.x)).toBeLessThan(2);
     await legend.locator('.legend-title').dblclick();
@@ -320,7 +321,7 @@ test.describe('3D view tools', () => {
     const door = { id: 'D', levelId: 'G', kind: 'opening', type: 'door', hostId: 'A', side: 'N', offsetMm: 6096, widthMm: 914, heightMm: 2032, sillMm: 0 };
     await open3d(page, twoBoxes({ D: door }));
     await page.click('#btn-walk');
-    await expect(page.locator('#btn-fly')).toHaveAttribute('aria-pressed', 'false');
+    await expectPressed(page, '#btn-fly', 'false');
     // stand 2 m north of the door, facing south (plan +y)
     await page.evaluate(() => {
       const vp = (window as any).__contain3r3d;
@@ -369,19 +370,19 @@ test.describe('3D view tools', () => {
 
   test('fly mode moves freely and leaves with Esc', async ({ page }) => {
     await open3d(page, twoBoxes());
-    await page.click('#btn-fly');
-    await expect(page.locator('#btn-fly')).toHaveAttribute('aria-pressed', 'true');
+    await clickTool(page, '#btn-fly');
+    await expectPressed(page, '#btn-fly', 'true');
     expect(await page.evaluate(() => (window as any).__contain3r3d.walker)).toBeNull();
     await page.keyboard.press('Escape');
-    await expect(page.locator('#btn-fly')).toHaveAttribute('aria-pressed', 'false');
+    await expectPressed(page, '#btn-fly', 'false');
   });
 });
 
 test.describe('navigation lock, roof and ceiling toggles, fly (owner request 2026-12-18)', () => {
   test('Lock: drags only orbit, keys cannot move, rotate or delete, no gizmo; clicks still select; kept until unlocked', async ({ page }) => {
     await open3d(page, twoBoxes());
-    await page.click('#btn-lock3d');
-    await expect(page.locator('#btn-lock3d')).toHaveAttribute('aria-pressed', 'true');
+    await clickTool(page, '#btn-lock3d');
+    await expectPressed(page, '#btn-lock3d', 'true');
     const b = await screenOf(page, 'B');
     const a = await screenOf(page, 'A');
     await page.mouse.move(b.x, b.y);
@@ -408,8 +409,8 @@ test.describe('navigation lock, roof and ceiling toggles, fly (owner request 202
     expect([B.cx, B.cy, B.rot]).toEqual([0, 6000, 0]);
     expect(Object.keys((await doc(page)).entities).sort()).toEqual(['A', 'B']);
     // unlock: the gizmo is back and the keyboard moves again
-    await page.click('#btn-lock3d');
-    await expect(page.locator('#btn-lock3d')).toHaveAttribute('aria-pressed', 'false');
+    await clickTool(page, '#btn-lock3d');
+    await expectPressed(page, '#btn-lock3d', 'false');
     expect(await page.evaluate(() => (window as any).__contain3r3d.gizmo.visible)).toBe(true);
     await page.focus('#view3d-canvas');
     await page.keyboard.press('ArrowLeft');
@@ -429,7 +430,7 @@ test.describe('navigation lock, roof and ceiling toggles, fly (owner request 202
     await expect(page.locator('#btn-roof-off')).toHaveAttribute('aria-pressed', 'true');
     expect((await shown('roof')).some(Boolean)).toBe(false);
     expect((await shown('ceiling')).every(Boolean)).toBe(true);
-    await page.click('#btn-fly');
+    await clickTool(page, '#btn-fly');
     await page.click('#btn-ceiling-off');
     expect((await shown('ceiling')).some(Boolean)).toBe(false);
     // fly: look straight down and fly forward = descend; the wheel sets the speed

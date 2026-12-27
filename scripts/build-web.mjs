@@ -111,12 +111,12 @@ let reports = await reportsData();
 // into a separate script loaded with the first one (apps/web/src/serverPanelsLoader.tsx), which
 // keeps the editor under its size budget. React, the editor hooks and the server client are the
 // editor's own (globalThis.__contain3rShared), so both use one React, one context, one session.
-const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api', [join(WEB, 'src/matchingStore')]: 'matching', [join(WEB, 'src/samples')]: 'samples', [join(WEB, 'src/version')]: 'version', [join(WEB, 'src/problems')]: 'problems' };
+const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api', [join(WEB, 'src/matchingStore')]: 'matching', [join(WEB, 'src/samples')]: 'samples', [join(WEB, 'src/version')]: 'version', [join(WEB, 'src/problems')]: 'problems', [join(WEB, 'src/view3dLoader')]: 'view3d' };
 const fromEditor = {
   name: 'from-editor',
   setup(b) {
     b.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, (args) => ({ path: SHARED[args.path], namespace: 'c3shared' }));
-    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api|matchingStore|samples|version|problems)$/ }, (args) => {
+    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api|matchingStore|samples|version|problems|view3dLoader)$/ }, (args) => {
       const key = SHARED[join(args.resolveDir, args.path)];
       return key ? { path: key, namespace: 'c3shared' } : undefined;
     });
@@ -154,6 +154,10 @@ const wizardData = () => sideScript('src/wizard.ts', '__contain3rWizard', 'wizar
 // Samples, build plans, allowances and help load with the first of these dialogs (apps/web/src/dialogsLoader.tsx).
 const dialogsData = () => sideScript('src/dialogs.ts', '__contain3rDialogs', 'dialogs', 'dialogs');
 
+// The 3D engine (three.js, the viewport and its pane) loads with the first 3D view (apps/web/src/view3dLoader.tsx).
+const view3dData = () => sideScript('src/view3d.ts', '__contain3rView3D', 'view3d', '3D view | bundles three.js (MIT, three.js authors)');
+
+let view3d = await view3dData();
 let serverPanels = await serverPanelsData();
 let constructionPanels = await constructionPanelsData();
 let wizard = await wizardData();
@@ -185,6 +189,11 @@ const options = {
         b.onResolve({ filter: /^contain3r:construction-panels$/ }, () => ({ path: 'construction-panels', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:wizard$/ }, () => ({ path: 'wizard', namespace: 'contain3r' }));
         b.onResolve({ filter: /^contain3r:dialogs$/ }, () => ({ path: 'dialogs', namespace: 'contain3r' }));
+        b.onResolve({ filter: /^contain3r:view3d$/ }, () => ({ path: 'view3d', namespace: 'contain3r' }));
+        b.onLoad({ filter: /^view3d$/, namespace: 'contain3r' }, async () => {
+          if (watch) view3d = await view3dData();
+          return { contents: JSON.stringify({ file: view3d.file }), loader: 'json' };
+        });
         b.onLoad({ filter: /^dialogs$/, namespace: 'contain3r' }, async () => {
           if (watch) dialogs = await dialogsData();
           return { contents: JSON.stringify({ file: dialogs.file }), loader: 'json' };
@@ -244,6 +253,7 @@ async function writeDetails() {
   await writeFile(join(OUT, constructionPanels.file), constructionPanels.text);
   await writeFile(join(OUT, wizard.file), wizard.text);
   await writeFile(join(OUT, dialogs.file), dialogs.text);
+  await writeFile(join(OUT, view3d.file), view3d.text);
 }
 
 async function copyStatic() {
@@ -251,6 +261,10 @@ async function copyStatic() {
   await mkdir(join(OUT, 'fonts'), { recursive: true });
   // jsPDF and the Inter font are shared with the classic studio (single vendored copy in legacy/vendor)
   await copyFile(join(ROOT, 'legacy/vendor/jspdf.umd.min.js'), join(OUT, 'vendor/jspdf.umd.min.js'));
+  // the PDFs' own font as a classic script (not fetched: that fails from file://)
+  const face = async (n) => (await readFile(join(ROOT, `apps/web/assets/fonts/Arimo-${n}.ttf`))).toString('base64');
+  await writeFile(join(OUT, 'vendor/pdf-fonts.js'), `globalThis.__contain3rPdfFonts=${JSON.stringify({ normal: await face('Regular'), bold: await face('Bold'), italic: await face('Italic') })};\n`);
+  await copyFile(join(ROOT, 'apps/web/assets/fonts/Arimo-OFL.txt'), join(OUT, 'fonts/Arimo-OFL.txt'));
   // loaded with the first PDF report (apps/web/src/reportPdf.ts), not bundled: keeps the editor under its size budget
   await copyFile(join(ROOT, 'node_modules/qrcode-generator/dist/qrcode.js'), join(OUT, 'vendor/qrcode.js'));
   await copyFile(join(ROOT, 'legacy/vendor/fonts/InterVariable.woff2'), join(OUT, 'fonts/InterVariable.woff2'));

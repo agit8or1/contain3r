@@ -1,9 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { formatLength } from '@contain3r/model/v4';
 import type { LiveStats } from '../plan/interaction';
 import { versionLabel } from '../version';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
 
+const net = {
+  sub: (f: () => void) => {
+    window.addEventListener('online', f);
+    window.addEventListener('offline', f);
+    return () => {
+      window.removeEventListener('online', f);
+      window.removeEventListener('offline', f);
+    };
+  },
+  on: () => navigator.onLine,
+};
 /** Status bar. Cursor/zoom update through a direct subscription so pointer moves never re-render the app. */
 export function StatusBar() {
   const ed = useEditor();
@@ -27,6 +38,7 @@ export function StatusBar() {
       cancelAnimationFrame(raf);
     };
   }, [plan, ui.view]);
+  const online = useSyncExternalStore(net.sub, net.on);
   const u = s.doc.units;
   const save = { saved: 'All changes saved', pending: 'Unsaved changes…', saving: 'Saving…', error: `Not saved: ${ui.saveError ?? 'storage error'} (retrying)` }[ui.saveStatus];
   const level = s.doc.levels.find((l) => l.id === s.activeLevelId);
@@ -51,10 +63,16 @@ export function StatusBar() {
         <input type="checkbox" checked={ui.settings.grid} onChange={(e) => ed.setSettings({ grid: e.target.checked })} /> Grid
       </label>
       <span style={{ flex: 1 }} />
-      <span className="desktop-only">
+      {!online && (
+        <span id="net-state" title="No network: designs are still saved in this browser; the server, prices and updates wait">
+          Offline
+        </span>
+      )}
+      <span className="desktop-only" id="status-counts">
         {plural(derived.takeoff.totals.containers, 'container')} · {plural(s.doc.levels.length, 'level')}
       </span>
       <span className={`save ${s.trialBase ? 'pending' : ui.saveStatus}`} id="save-state" role="status" aria-live="polite">
+        <i className="dot" aria-hidden="true" />
         {s.trialBase ? 'Trying changes: not saved until applied' : ui.persistent ? save : 'Not stored in this browser — save to file'}
       </span>
       <button className="version-chip" id="app-version" title="About this version: changes, development status and updates" onClick={() => ed.setUi({ modal: 'about', aboutTab: 'about' })}>

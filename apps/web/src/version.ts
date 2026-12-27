@@ -124,3 +124,5 @@ export function reloadUrl(d: Deployment): string {
   u.searchParams.set('build', String(d.build));
   return u.toString();
 }
+/** A file of the asset folder beside dist (apps/web/assets/). */
+export const assetUrl = (rel: string) => new URL(`../assets/${rel}`, document.baseURI).href;

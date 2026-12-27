@@ -2,6 +2,36 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## [1.0.0] — in progress
+
+Contain3r uses full version numbers from here on; there is no `-dev` suffix any more.
+
+### Added
+- **New look.** Darker navy palette, one top bar with a blue *Render* button, *Settings*, *Help* and *Account*, side
+  panels that resize and fold, and a status bar that also says when the computer is offline.
+- **Library cards with pictures.** Every item is shown as the 3D view draws it. Search the whole library, mark
+  favourites with the star, and find what was placed recently.
+- **Light and quality in the side panel**: surroundings, light presets, sun direction and height, intensity, ambient
+  light, render quality, anti-aliasing, textures, and switches for shadows, reflections and indoor light.
+- **Looks for the 3D view**: Design, Realistic, Presentation, Architectural, Dollhouse, Structural, Wireframe, Material
+  preview, Section view and Photorealistic preview.
+- **Render**: pictures of up to 7680 × 4320 (or a custom size) as PNG, JPEG or WebP, from the current view, set views,
+  a view of each room or saved views; several at once, with progress and *Cancel*, and a clear background if wanted.
+- **Surroundings** such as wooded, coastal, desert or a plain studio. They are drawn only: never in the design, its
+  quantities or its costs.
+
+### Fixed
+- Foot and inch marks, arrows and signs such as ≥ printed as `?` or wrongly in PDFs. PDFs now carry their own font.
+- 3D pictures in the build plans showed the shaded side in the plainest quality. They now have materials and light.
+- Ends of interior walls and some indoor outlets showed through the outside steel in 3D.
+- Dark greys looked navy in the realistic views; container posts and rails now take the colour of the walls.
+
+### Changed
+- Rooms are lit by their windows and lamps instead of one even light. This is an approximation worked out per room, not
+  ray tracing. Trees, shrubs and grass have leaves; the sky turns with the sun.
+- The 3D engine loads when the 3D view is first opened, so the editor itself starts with a smaller script.
+- *Dark mode*, units and *About* moved into *Settings*; less used 3D tools moved into the "..." menu above the view.
+
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
 ### Added (2026-12-23, owner request: cut walls, heating and cooling plans, checks of the design)

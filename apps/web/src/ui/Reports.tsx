@@ -131,7 +131,7 @@ export function ReportsSection() {
     };
     if (kind === 'project') {
       const drawings = parts.includes('drawings')
-        ? projectDrawings(s.doc, derived, at.toISOString().slice(0, 10))
+        ? await projectDrawings(s.doc, derived, at.toISOString().slice(0, 10))
         : null;
       const doc = projectReport(
         {

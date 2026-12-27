@@ -67,7 +67,7 @@ const VIEW3D_W = 1600;
 const VIEW3D_H = 1000;
 
 /** The plan sheets (one per level, one scale) and the 3D view when WebGL is available. */
-export function projectDrawings(doc: Design, d: Derived, date: string): ProjectDrawings {
+export async function projectDrawings(doc: Design, d: Derived, date: string): Promise<ProjectDrawings> {
   const sheets = planSheets(doc, d.rooms, date);
   const figures: Figure[] = [];
   const pdf = new Map<string, PdfFigure>();
@@ -76,7 +76,7 @@ export function projectDrawings(doc: Design, d: Derived, date: string): ProjectD
     figures.push({ ref, caption: `${s.title || `Floor plan — ${doc.levels[i]!.name}`}, scale ${s.scale.label}` });
     pdf.set(ref, { kind: 'sheet', sheet: s });
   });
-  const view3d = render3DImage(doc, VIEW3D_W, VIEW3D_H);
+  const view3d = await render3DImage(doc, VIEW3D_W, VIEW3D_H);
   figures.push({ ref: 'view-3d', caption: '3D view (illustration, not to scale)' });
   if (view3d)
     pdf.set('view-3d', { kind: 'image', dataUrl: view3d, format: 'JPEG', widthPx: VIEW3D_W, heightPx: VIEW3D_H });

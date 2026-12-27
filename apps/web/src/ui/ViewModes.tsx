@@ -5,7 +5,7 @@
  * the design or its quantities.
  */
 import { useEffect, useRef } from 'react';
-import { CAMERA_PRESETS, CAMERA_PRESET_KEYS, CAMERA_PRESET_LABELS, DEFAULT_RENDER, RENDER_LIMITS, type CameraPreset, VIEW_CATEGORIES, VIEW_PRESETS, WALL_OPACITY_MIN, minimapProject, minimapUnproject, presetOf, type MinimapKind, type RenderMode, type RenderSettings, type View3DSettings, type ViewPreset } from '@contain3r/render3d';
+import { CAMERA_PRESETS, CAMERA_PRESET_KEYS, CAMERA_PRESET_LABELS, DEFAULT_RENDER, LIGHT_PRESETS, RENDER_LIMITS, withLightPreset, type LightPresetId, type CameraPreset, VIEW_CATEGORIES, VIEW_PRESETS, WALL_OPACITY_MIN, minimapProject, minimapUnproject, presetOf, type MinimapKind, type RenderSettings, type View3DSettings, type ViewPreset } from '@contain3r/render3d';
 import type { Viewport3D } from '../view3d/Viewport3D';
 
 const PRESET_TEXT: Record<ViewPreset, string> = { full: 'Everything', roofOff: 'No roof', dollhouse: 'Dollhouse (no roof or ceilings)' };
@@ -226,31 +226,29 @@ export interface CameraControls {
   doors?: (which: 'cargo' | 'rooms', open: boolean) => void;
 }
 
-const MODE_TEXT: Record<RenderMode, string> = { design: 'Design', realistic: 'Realistic', presentation: 'Presentation' };
-const MODE_TITLE: Record<RenderMode, string> = {
-  design: 'Design: fast flat colours for editing, no environment lighting',
-  realistic: 'Realistic: materials, sky and environment lighting, shadows',
-  presentation: 'Presentation: best shadows, no editing handles, for screenshots',
-};
+const hhmm = (t: number) => `${Math.floor(t)}:${String(Math.round((t % 1) * 60)).padStart(2, '0')}`;
 
-/** Design / Realistic / Presentation switch for the 3D toolbar. View only: the design never changes. */
-export function RenderModeSwitch({ value, onChange }: { value: RenderSettings; onChange: (v: RenderSettings) => void }) {
+/** changing one of these by hand leaves the light preset */
+export const LIGHT_KEYS: ReadonlySet<string> = new Set(['timeOfDay', 'sun', 'sunAzimuthDeg', 'sunElevationDeg', 'sunKelvin', 'sunIntensity', 'ambient', 'envIntensity', 'exposure', 'environment']);
+/** The named lights of the Lighting menu. */
+function LightPresets({ value, onChange }: { value: RenderSettings; onChange: (v: RenderSettings) => void }) {
   return (
-    <div className="seg" role="group" aria-label="Rendering mode" id="render-mode">
-      {(Object.keys(MODE_TEXT) as RenderMode[]).map((m) => (
-        <button key={m} className="btn small" id={`render-mode-${m}`} aria-pressed={value.mode === m} title={MODE_TITLE[m]} onClick={() => onChange({ ...value, mode: m })}>
-          {MODE_TEXT[m]}
+    <div className="chips" role="group" aria-label="Light presets">
+      {(Object.keys(LIGHT_PRESETS) as LightPresetId[]).map((id) => (
+        <button key={id} className="btn small" id={`light-${id}`} aria-pressed={value.preset === id} onClick={() => onChange(withLightPreset(value, id))}>
+          {LIGHT_PRESETS[id].label}
         </button>
       ))}
+      <button className="btn small" id="light-custom" aria-pressed={value.preset === 'custom'} title="The values below, set by hand" onClick={() => onChange({ ...value, preset: 'custom' })}>
+        Custom
+      </button>
     </div>
   );
 }
 
-const hhmm = (t: number) => `${Math.floor(t)}:${String(Math.round((t % 1) * 60)).padStart(2, '0')}`;
-
 /** Quality, sun, environment and exposure. Kept in the browser; rendering only. */
 export function LightingPanel({ value, effective, gpu, textures, onChange, onClose }: { value: RenderSettings; effective: string; gpu: string; textures: { requested: number; loaded: number; failed: number }; onChange: (v: RenderSettings) => void; onClose: () => void }) {
-  const set = (p: Partial<RenderSettings>) => onChange({ ...value, ...p });
+  const set = (p: Partial<RenderSettings>) => onChange({ ...value, ...p, ...(Object.keys(p).some((k) => LIGHT_KEYS.has(k)) ? { preset: 'custom' as const } : {}) });
   const L = RENDER_LIMITS;
   const range = (id: string, label: string, k: keyof typeof RENDER_LIMITS, step: number, fmt: (v: number) => string) => (
     <label className="mini">
@@ -262,7 +260,8 @@ export function LightingPanel({ value, effective, gpu, textures, onChange, onClo
   );
   return (
     <div className="walk-settings view-panel" id="lighting-panel" role="dialog" aria-label="Lighting and quality">
-      <b>Lighting and quality</b>
+      <b>Lighting</b>
+      <LightPresets value={value} onChange={onChange} />
       <label className="mini">
         <span>Quality</span>
         <select id="render-quality" value={value.quality} onChange={(e) => set({ quality: e.target.value as RenderSettings['quality'] })}>
@@ -273,7 +272,17 @@ export function LightingPanel({ value, effective, gpu, textures, onChange, onClo
           <option value="ultra">Ultra: largest shadow maps</option>
         </select>
       </label>
-      {range('render-time', 'Time of day', 'timeOfDay', 0.25, hhmm)}
+      <label className="mini">
+        <span>Sun position</span>
+        <select id="render-sun-from" value={value.sun} onChange={(e) => set({ sun: e.target.value as RenderSettings['sun'] })}>
+          <option value="manual">Direction and height set by hand</option>
+          <option value="time">From the time of day</option>
+        </select>
+      </label>
+      {value.sun === 'time'
+        ? range('render-time', 'Time of day', 'timeOfDay', 0.25, hhmm)
+        : [range('render-azimuth', 'Sun direction', 'sunAzimuthDeg', 1, (v) => `${Math.round(v)}°`), range('render-elevation', 'Sun height', 'sunElevationDeg', 1, (v) => `${Math.round(v)}°`)]}
+      {range('render-kelvin', 'Sun colour', 'sunKelvin', 100, (v) => (v < 1000 ? 'from its height' : `${Math.round(v)} K`))}
       {range('render-north', 'North', 'northDeg', 5, (v) => `${Math.round(v)}°`)}
       {range('render-sun', 'Sun', 'sunIntensity', 0.05, (v) => `×${v.toFixed(2)}`)}
       {range('render-env', 'Sky light', 'envIntensity', 0.05, (v) => `×${v.toFixed(2)}`)}
@@ -290,20 +299,19 @@ export function LightingPanel({ value, effective, gpu, textures, onChange, onClo
       <label className="row">
         <input type="checkbox" id="render-shadows" checked={value.shadows} onChange={(e) => set({ shadows: e.target.checked })} /> Shadows
       </label>
-      <label className="row" title="Soft shading where surfaces meet: Presentation at High and Ultra, Realistic at Ultra">
+      <label className="row" title="Soft shading where surfaces meet: Realistic and Presentation at High and Ultra">
         <input type="checkbox" id="render-ao" checked={value.ambientOcclusion} onChange={(e) => set({ ambientOcclusion: e.target.checked })} /> Ambient occlusion
-        <span className="fine"> (Presentation at High+, Realistic at Ultra)</span>
+        <span className="fine"> (High and Ultra)</span>
       </label>
-      <label className="row" title="Ceiling lights in every container, lit in Realistic and Presentation; from Medium quality they also light the rooms nearest the view">
+      <label className="row" title="Ceiling lights glow and light their own rooms">
         <input type="checkbox" id="render-interior-lights" checked={value.interiorLights} onChange={(e) => set({ interiorLights: e.target.checked })} /> Interior lights
-        <span className="fine"> (room light from Medium quality)</span>
       </label>
       <p className="fine">
-        The sun follows an equinox path at a mid latitude: an impression of daylight, not a solar study. Textures {textures.loaded}/{textures.requested}
+        From the time of day the sun follows an equinox path at a mid latitude: an impression of daylight, not a solar study. Textures {textures.loaded}/{textures.requested}
         {textures.failed ? `, ${textures.failed} missing (drawn plain)` : ''}. GPU: {gpu || 'unknown'}.
       </p>
       <div className="row">
-        <button className="btn small" id="render-reset" onClick={() => onChange({ ...DEFAULT_RENDER, mode: value.mode })}>
+        <button className="btn small" id="render-reset" onClick={() => onChange({ ...DEFAULT_RENDER, mode: value.mode, style: value.style })}>
           Reset
         </button>
         <button className="btn small" onClick={onClose}>

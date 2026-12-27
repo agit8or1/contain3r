@@ -40,6 +40,7 @@ independently maintained and is not affiliated with or endorsed by Oasis Enginee
 | RBush, quickselect | MIT / ISC, © Vladimir Agafonkin | bundle comments |
 | zod (zod/mini) | MIT, © Colin McDonnell | banner of `legacy/vendor/contain3r-model.js` |
 | jsPDF 2.5.1 and its embedded components | MIT, © James Hall, yWorks GmbH and contributors | header of `jspdf.umd.min.js` |
+| Arimo font (cut down to the characters used, embedded in PDFs) | SIL Open Font License 1.1, © The Arimo Project Authors | `fonts/Arimo-OFL.txt` |
 | Inter 4.1 font | SIL Open Font License 1.1, © The Inter Project Authors | `fonts/Inter-LICENSE.txt` next to the font |
 
 ## 3D textures and environments (CC0)

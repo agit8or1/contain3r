@@ -16,6 +16,23 @@ Keep this current at each milestone. Read it first in a new session.
 - Local backups of the repository before GitHub migration: `~/contain3r-backups/<timestamp>/`
   (git bundle of all refs, uncommitted patch, untracked files, checksums).
 
+## Now in progress (2026-12-27, branch `feature/realistic-threejs-renderer`, version 1.0.0)
+
+Three owner directives of 2026-12-26 are being worked through together. Read the checklists first:
+[GRAPHICS-OVERHAUL-CHECKLIST.md](GRAPHICS-OVERHAUL-CHECKLIST.md) (visual redesign and graphics) and
+[BLUEPRINT-ACCURACY-CHECKLIST.md](BLUEPRINT-ACCURACY-CHECKLIST.md). Versions are full numbers, without `-dev`.
+
+- The reference screenshot of the redesign is still missing: it goes to `docs/requirements/reference-mockup.png`.
+- The 3D engine is its own script (`apps/web/src/view3d.ts`, loaded by `view3dLoader.tsx`); nothing outside it may
+  import `Viewport3D` or three.
+- Light, looks and stored settings: `packages/render3d/src/lighting.ts`. Light inside rooms: `indoor.ts`.
+- Render workspace: `ui/RenderWorkspace.tsx`, `view3d/pictures.ts` (`openStudio`), `Viewport3D.renderPicture`.
+- Library pictures: `npm run build:web && node scripts/thumbnails.mjs` after changing an item's geometry
+  (`tests/unit/thumbnails.test.ts` says when).
+- Controls inside menus are reached in browser tests with `tests/support/toolbar.ts`.
+- `engine/src/snapshot.ts` is the one measured description of a design; plans, reports, checks and costs still have to
+  be moved onto it.
+
 ## Recently completed
 
 - 3D viewing modes (2026-12-17): 3D → *View* panel (no roof, dollhouse, element categories,

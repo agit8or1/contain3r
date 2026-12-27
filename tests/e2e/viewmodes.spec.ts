@@ -6,6 +6,7 @@
  * stair (from the entrance). View state only: the design never changes. Offline.
  */
 import { expect as baseExpect, test, type Page } from '@playwright/test';
+import { clickTool, selectTool } from '../support/toolbar';
 
 // Detailed 3D (corrugation, hardware) drawn in software WebGL next to other parallel workers:
 // give waits and tests more time. The assertions are unchanged.
@@ -82,7 +83,7 @@ test('no roof, dollhouse and categories hide parts of the view (and from clicks)
   await openDemo(page);
   const before = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
   const undo = await page.evaluate(() => (window as any).__contain3r.editor.store.canUndo);
-  await page.click('#btn-view');
+  await clickTool(page, '#btn-view');
   await expect(page.locator('#view-panel')).toBeVisible();
   expect((await shown(page, 'roof')).every(Boolean)).toBe(true);
   await page.click('#view-preset-roofOff');
@@ -94,7 +95,7 @@ test('no roof, dollhouse and categories hide parts of the view (and from clicks)
   await expect(page.locator('#view-cat-roofs')).not.toBeChecked();
   await expect(page.locator('#view-cat-ceilings')).not.toBeChecked();
   // looking straight down into the ground floor (upper level hidden): the kitchen floor area shows furniture or floor, never a roof
-  await page.selectOption('#levels3d', `activeOnly:${await page.evaluate(() => (window as any).__contain3r.editor.store.activeLevelId)}`);
+  await selectTool(page, '#levels3d', `activeOnly:${await page.evaluate(() => (window as any).__contain3r.editor.store.activeLevelId)}`);
   const kind = await pickDown(page, 300, 2400);
   expect(['container', 'furniture']).toContain(kind);
   // hide furniture: it is neither drawn nor picked
@@ -112,17 +113,17 @@ test('no roof, dollhouse and categories hide parts of the view (and from clicks)
   await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
   expect((await shown(page, 'roof')).some(Boolean)).toBe(false);
   expect((await shown(page, 'furniture')).some(Boolean)).toBe(false);
-  await page.click('#btn-view');
+  await clickTool(page, '#btn-view');
   await page.click('#view-preset-full');
   // the Floors filter (still on the ground floor only) keeps that floor's roof lifted; all floors puts it back
   expect((await shown(page, 'roof')).every(Boolean)).toBe(false);
-  await page.selectOption('#levels3d', 'all');
+  await selectTool(page, '#levels3d', 'all');
   expect((await shown(page, 'roof')).every(Boolean)).toBe(true);
 });
 
 test('see-through walls let clicks reach what is inside; orthographic keeps picking; exploded pauses editing but selects', async ({ page }) => {
   await openDemo(page);
-  await page.click('#btn-view');
+  await clickTool(page, '#btn-view');
   // a horizontal ray at chest height through the north wall of container a (40' HC at 0,0; wall at y = −1,219 mm)
   const through = () =>
     page.evaluate(() => {
@@ -191,11 +192,11 @@ test('walk mini-map: shows the floor around you, a click walks there; the active
   const end = await page.evaluate(() => ({ ...(window as any).__contain3r3d.walker }));
   expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeGreaterThan(1000);
   // the mini-map can be switched off
-  await page.click('#btn-view');
+  await clickTool(page, '#btn-view');
   await page.uncheck('#view-minimap');
   await expect(page.locator('#walk-minimap')).toHaveCount(0);
   await page.check('#view-minimap');
-  await page.click('#btn-view');
+  await clickTool(page, '#btn-view');
 
   // from the entrance, walk to a viewpoint upstairs: the active level follows (and says so)
   await page.click('#btn-walk-outside');

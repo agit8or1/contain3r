@@ -2555,6 +2555,163 @@
           ]
         }
       ]
+    },
+    {
+      "id": "redesign",
+      "name": "Visual redesign and rendering (directive 2026-12-26)",
+      "criteria": [
+        {
+          "id": "rd-1",
+          "text": "Interface built to the written measurements and palette; nothing cut off from 1366 × 768 to 3840 × 2160",
+          "source": "Visual redesign directive 2026-12-26 §2-7",
+          "status": "met",
+          "evidence": [
+            "tests/e2e/redesign.spec.ts"
+          ]
+        },
+        {
+          "id": "rd-2",
+          "text": "Library cards with pictures of the real geometry, search, favourites, recent items",
+          "source": "Visual redesign directive 2026-12-26 §4",
+          "status": "partial",
+          "evidence": [
+            "tests/e2e/redesign.spec.ts",
+            "tests/unit/thumbnails.test.ts"
+          ],
+          "note": "Filters open."
+        },
+        {
+          "id": "rd-3",
+          "text": "Lighting and quality controls that each change the drawing",
+          "source": "Visual redesign directive 2026-12-26 §6",
+          "status": "met",
+          "evidence": [
+            "packages/render3d/test/lighting.test.ts",
+            "tests/e2e/realistic.spec.ts"
+          ]
+        },
+        {
+          "id": "rd-4",
+          "text": "Light inside rooms from windows and lamps",
+          "source": "Visual redesign directive 2026-12-26 §8",
+          "status": "partial",
+          "evidence": [
+            "packages/render3d/test/indoor.test.ts"
+          ],
+          "note": "An approximation per room, not ray tracing."
+        },
+        {
+          "id": "rd-5",
+          "text": "Exterior looks on one or all containers, Architectural Graphite included",
+          "source": "Visual redesign directive 2026-12-26 §10",
+          "status": "met",
+          "evidence": [
+            "packages/editor-core/test/finishes.test.ts",
+            "tests/e2e/redesign.spec.ts"
+          ]
+        },
+        {
+          "id": "rd-6",
+          "text": "Render workspace: views, sizes, formats, progress, cancel, batch, clear background",
+          "source": "Visual redesign directive 2026-12-26 §17",
+          "status": "partial",
+          "evidence": [
+            "tests/e2e/redesign.spec.ts",
+            "packages/render3d/test/roomviews.test.ts"
+          ],
+          "note": "Not measured on a real graphics card; pictures not yet placed in PDF packages."
+        },
+        {
+          "id": "rd-7",
+          "text": "Surroundings and planting that never enter the design",
+          "source": "Visual redesign directive 2026-12-26 §13",
+          "status": "partial",
+          "evidence": [
+            "packages/render3d/test/surroundings.test.ts"
+          ],
+          "note": "Conifers and distant trees are still thin; some environments share the same planting."
+        },
+        {
+          "id": "rd-8",
+          "text": "Doors, windows, furniture and devices in finer detail",
+          "source": "Visual redesign directive 2026-12-26 §11-12",
+          "status": "open"
+        },
+        {
+          "id": "rd-9",
+          "text": "Compared with the reference picture",
+          "source": "Visual redesign directive 2026-12-26 §23",
+          "status": "open",
+          "note": "The reference picture has not been received."
+        },
+        {
+          "id": "rd-10",
+          "text": "Performance measured against build 70",
+          "source": "Visual redesign directive 2026-12-26 §21",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "blueprint",
+      "name": "Blueprint accuracy (directive 2026-12-26)",
+      "criteria": [
+        {
+          "id": "bp-1",
+          "text": "One measured snapshot of a design",
+          "source": "Blueprint accuracy directive 2026-12-26 §1-4",
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/snapshot.test.ts"
+          ],
+          "note": "Plans, reports, checks and costs do not read it yet."
+        },
+        {
+          "id": "bp-2",
+          "text": "PDF text complete: no replaced characters, embedded font",
+          "source": "Blueprint accuracy directive 2026-12-26 §14",
+          "status": "met",
+          "evidence": [
+            "tests/e2e/build-plans.spec.ts"
+          ]
+        },
+        {
+          "id": "bp-3",
+          "text": "No label collisions; readable dimensions on every sheet size",
+          "source": "Blueprint accuracy directive 2026-12-26 §14",
+          "status": "open"
+        },
+        {
+          "id": "bp-4",
+          "text": "Openings, structure and foundation sheets",
+          "source": "Blueprint accuracy directive 2026-12-26 §5-6",
+          "status": "open"
+        },
+        {
+          "id": "bp-5",
+          "text": "Roof, envelope, electrical, plumbing and HVAC corrections",
+          "source": "Blueprint accuracy directive 2026-12-26 §7-12",
+          "status": "open"
+        },
+        {
+          "id": "bp-6",
+          "text": "Code check states never turn missing information into a pass",
+          "source": "Blueprint accuracy directive 2026-12-26 §13",
+          "status": "open"
+        },
+        {
+          "id": "bp-7",
+          "text": "Takeoff, cut list and cost corrections",
+          "source": "Blueprint accuracy directive 2026-12-26 §16-17",
+          "status": "open"
+        },
+        {
+          "id": "bp-8",
+          "text": "Conflicts, readiness dashboard and setup wizard",
+          "source": "Blueprint accuracy directive 2026-12-26 §18-20",
+          "status": "open"
+        }
+      ]
     }
   ],
   "limitations": [

@@ -7,8 +7,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pdfContentText } from '../support/pdf';
+import { pdfText } from '../support/pdf';
 import { largeHome } from '../support/layouts';
+import { clickTool } from '../support/toolbar';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ROOT = process.cwd();
@@ -93,7 +94,7 @@ test.describe('load', () => {
   });
   test('attribution and licence are shown in About', async ({ page }) => {
     await open(page);
-    await page.click('#btn-about');
+    await clickTool(page, '#btn-about');
     await expect(page.locator('#about-modal')).toContainText('Copyright © 2025 Oasis Engineering');
     await expect(page.locator('#about-modal')).toContainText('MIT License');
     await page.keyboard.press('Escape');
@@ -483,7 +484,9 @@ test.describe('persistence and projects', () => {
     await page.click('#rtab-levels');
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => (window as any).__pwned)).toBeUndefined();
-    expect(await page.locator('img').count()).toBe(0);
+    // only the library's own pictures: nothing the file brought in
+    const imgs = await page.locator('img').evaluateAll((l) => l.map((i) => i.getAttribute('src') ?? ''));
+    expect(imgs.filter((s) => !/^http:\/\/127\.0\.0\.1:\d+\/apps\/web\/assets\/thumbs\/pal-[\w-]+\.webp$/.test(s))).toEqual([]);
   });
   test('rejects files that are not designs', async ({ page }) => {
     await open(page);
@@ -543,7 +546,7 @@ test.describe('quantities, allowances and export', () => {
     await page.click('#menu-export-pdf');
     const buf = readFileSync(await (await dl).path());
     expect(buf.subarray(0, 5).toString()).toBe('%PDF-');
-    const text = pdfContentText(buf);
+    const text = await pdfText(buf);
     expect(text).toContain('Plan');
     expect(text).toContain('Ground');
     expect(text).toContain('Level 2');
@@ -585,7 +588,7 @@ test.describe('quantities, allowances and export', () => {
 test.describe('settings, mobile and accessibility', () => {
   test('theme and units persist', async ({ page }) => {
     await open(page);
-    await page.click('#btn-theme');
+    await clickTool(page, '#btn-theme');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.selectOption('#prop-units', 'metric');
     await page.locator('#pal-20std').focus();
@@ -626,7 +629,7 @@ test.describe('settings, mobile and accessibility', () => {
       ed.store.setSelection([Object.keys(ed.store.doc.entities).find((k) => ed.store.doc.entities[k].kind === 'container')]);
     });
     expect(await scan()).toEqual([]);
-    await page.click('#btn-theme');
+    await clickTool(page, '#btn-theme');
     expect(await scan()).toEqual([]);
     await page.click('#btn-help');
     expect(await scan()).toEqual([]);

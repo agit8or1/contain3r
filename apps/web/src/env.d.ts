@@ -80,3 +80,8 @@ declare module 'contain3r:wizard' {
   const wizard: { file: string };
   export default wizard;
 }
+declare module 'contain3r:view3d' {
+  /** the 3D engine script (three.js, viewport, pane), loaded on demand (scripts/build-web.mjs) */
+  const view3d: { file: string };
+  export default view3d;
+}

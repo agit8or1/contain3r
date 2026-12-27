@@ -4,6 +4,7 @@
  * pointer lock. Offline: any request leaving the machine fails.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { clickTool } from '../support/toolbar';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const URL = '/apps/web/dist/index.html';
@@ -194,7 +195,7 @@ test('start from plan: a point picked in 2D starts the walk there; no room there
   page,
 }) => {
   await open(page, 'split');
-  await page.click('#btn-walk-pick');
+  await clickTool(page, '#btn-walk-pick');
   await expect(page.locator('.canvas-hint').first()).toContainText('Click where the walk should start');
   let p = await planAt(page, -3000, 200);
   await page.mouse.click(p.x, p.y);
@@ -206,7 +207,7 @@ test('start from plan: a point picked in 2D starts the walk there; no room there
   expect(await page.evaluate(() => (window as any).__contain3r.editor.ui.tool.kind)).toBe('select');
   // in the steel wall: no room, so the walk starts outside the door
   await page.keyboard.press('Escape');
-  await page.click('#btn-walk-pick');
+  await clickTool(page, '#btn-walk-pick');
   p = await planAt(page, 2000, -1219);
   await page.mouse.click(p.x, p.y);
   await expect(page.locator('#toast')).toContainText('No room to stand');

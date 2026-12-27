@@ -8,9 +8,9 @@ import type { Room, SpatialIndex } from '@contain3r/geometry';
 import type { Takeoff } from '@contain3r/engine';
 import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, type RenderState, type Sheet } from '@contain3r/render2d';
 import type { PlanView } from '@contain3r/reports';
-import { DEFAULT_RENDER, DEFAULT_VIEW3D, type RenderSettings } from '@contain3r/render3d';
+import type { RenderSettings } from '@contain3r/render3d';
 import { download, money } from './format';
-import { Viewport3D, webglAvailable } from './view3d/Viewport3D';
+import { loadView3D } from './view3dLoader';
 
 export { download, money };
 
@@ -20,6 +20,8 @@ export const PLANNING_NOTE = 'Planning information only — not engineering, not
 interface JsPdfDoc {
   internal: { pageSize: { getWidth(): number; getHeight(): number } };
   setFont(f: string, s?: string): void;
+  addFileToVFS(name: string, base64: string): void;
+  addFont(file: string, family: string, style: string): void;
   setFontSize(n: number): void;
   setTextColor(r: number, g?: number, b?: number): void;
   setDrawColor(r: number, g?: number, b?: number): void;
@@ -39,21 +41,48 @@ interface JsPdfDoc {
 }
 type JsPdfCtor = new (o: Record<string, unknown>) => JsPdfDoc;
 
+/** The font of every PDF: Arimo, embedded. It has Helvetica's letter widths and the marks a drawing needs (′ ″ → ≥). */
+export const PDF_FONT = 'Arimo';
+const FACES = ['normal', 'bold', 'italic'] as const;
+/** Characters the PDF font does not have, as plain text; nothing is ever dropped silently. */
+export function pdfSafe(s: string): string {
+  return s
+    .replace(/∞/g, 'inf')
+    .replace(/✓/g, 'ok')
+    .replace(/✗/g, 'x')
+    .replace(/[⌀∅]/g, 'Ø')
+    .replace(/[^\n\x20-\x7e\xa0-\u017f\u2009\u202f–—‘’“”•…′″€™←↑→↓−≈≠≤≥●▲]/gu, (c) => c.normalize('NFKD').replace(/[^\x20-\x7e]/g, '') || '?');
+}
+
+const script = (src: string, what: string) =>
+  new Promise<void>((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => res();
+    s.onerror = () => rej(new Error(`${what} could not be loaded`));
+    document.head.appendChild(s);
+  });
 let jspdfPromise: Promise<JsPdfCtor> | null = null;
+/** jsPDF whose documents have PDF_FONT; both are loaded with the first PDF. */
 export function loadJsPdf(): Promise<JsPdfCtor> {
-  const g = globalThis as { jspdf?: { jsPDF: JsPdfCtor } };
-  if (g.jspdf) return Promise.resolve(g.jspdf.jsPDF);
-  if (!jspdfPromise)
-    jspdfPromise = new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = 'vendor/jspdf.umd.min.js';
-      s.onload = () => (g.jspdf ? res(g.jspdf.jsPDF) : rej(new Error('jsPDF did not load')));
-      s.onerror = () => {
-        jspdfPromise = null;
-        rej(new Error('jsPDF could not be loaded'));
-      };
-      document.head.appendChild(s);
-    });
+  jspdfPromise ??= (async () => {
+    const g = globalThis as { jspdf?: { jsPDF: JsPdfCtor }; __contain3rPdfFonts?: Record<(typeof FACES)[number], string> };
+    await Promise.all([g.jspdf ? null : script('vendor/jspdf.umd.min.js', 'jsPDF'), g.__contain3rPdfFonts ? null : script('vendor/pdf-fonts.js', 'the PDF font')]);
+    const [Base, fonts] = [g.jspdf?.jsPDF, g.__contain3rPdfFonts];
+    if (!Base || !fonts) throw new Error('jsPDF did not load');
+    return function (o: Record<string, unknown>) {
+      const pdf = new Base(o);
+      for (const f of FACES) {
+        pdf.addFileToVFS(`${PDF_FONT}-${f}.ttf`, fonts[f]);
+        pdf.addFont(`${PDF_FONT}-${f}.ttf`, PDF_FONT, f);
+      }
+      pdf.setFont(PDF_FONT, 'normal');
+      return pdf;
+    } as unknown as JsPdfCtor;
+  })().catch((e: Error) => {
+    jspdfPromise = null;
+    throw e;
+  });
   return jspdfPromise;
 }
 
@@ -69,54 +98,10 @@ export function renderPlanImage(doc: Design, index: SpatialIndex, levelId: strin
   return canvas;
 }
 
-/** Render the 3D view to a data URL using a temporary offscreen preview. */
-export function render3DImage(doc: Design, w: number, h: number): string | null {
-  if (!webglAvailable()) return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const p = new Viewport3D(canvas, false);
-  try {
-    // drawn at once, before any texture could load: the plain colours
-    p.setRenderSettings({ ...DEFAULT_RENDER, mode: 'design' });
-    p.resize(w, h, 1);
-    p.sync(doc);
-    p.fit();
-    p.renderNow();
-    return canvas.toDataURL('image/jpeg', 0.9);
-  } finally {
-    p.dispose();
-  }
-}
-
-/**
- * Pictures of the design for the build plans, one per view, from one temporary preview; null without WebGL.
- * Realistic, at the person's own quality and light. Views without the site are on white paper.
- */
-export async function render3DViews(doc: Design, views: readonly PlanView[], render: RenderSettings, w: number, h: number): Promise<string[] | null> {
-  if (!views.length || !webglAvailable()) return null;
-  const canvas = document.createElement('canvas');
-  const p = new Viewport3D(canvas, false);
-  try {
-    p.onDemand = true;
-    p.setRenderSettings({ ...render, mode: 'realistic' });
-    p.resize(w, h, 1);
-    p.sync(doc);
-    await p.settled();
-    const out: string[] = [];
-    for (const v of views) {
-      p.setViewSettings({ ...DEFAULT_VIEW3D, hidden: [...v.hidden], wallOpacity: v.wallOpacity ?? 1, explode: !!v.explode });
-      p.setLevels(v.floor ? 'activeOnly' : 'all', v.floor ?? doc.levels[0]!.id);
-      p.stillView([...v.from], v.hidden.includes('site'));
-      p.renderNow();
-      out.push(canvas.toDataURL('image/jpeg', 0.9));
-      await new Promise((r) => setTimeout(r)); // the page stays alive between pictures
-    }
-    return out;
-  } finally {
-    p.dispose();
-  }
-}
+/** One picture of the 3D view (a data URL), or null without WebGL. Loads the 3D engine on first use. */
+export const render3DImage = async (doc: Design, w: number, h: number): Promise<string | null> => (await loadView3D()).render3DImage(doc, w, h);
+/** Pictures of the design for the build plans (view3d/pictures.ts). */
+export const render3DViews = async (doc: Design, views: readonly PlanView[], render: RenderSettings, w: number, h: number): Promise<string[] | null> => (views.length ? (await loadView3D()).render3DViews(doc, views, render, w, h) : null);
 
 export const safeFileName = (s: string) => s.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'design';
 
@@ -132,10 +117,10 @@ const rgb = (hex: string): [number, number, number] => {
 export function drawSheet(pdf: JsPdfDoc, s: Sheet) {
   for (const p of s.prims) {
     if (p.t === 'text') {
-      pdf.setFont('helvetica', p.bold ? 'bold' : 'normal');
+      pdf.setFont(PDF_FONT, p.bold ? 'bold' : 'normal');
       pdf.setFontSize(p.size * PT * 1.0);
       pdf.setTextColor(...rgb(p.color ?? '#000000'));
-      pdf.text(p.text, p.x * PT, p.y * PT, { align: p.anchor === 'start' ? 'left' : p.anchor === 'end' ? 'right' : 'center', ...(p.rot ? { angle: -p.rot } : {}) });
+      pdf.text(pdfSafe(p.text), p.x * PT, p.y * PT, { align: p.anchor === 'start' ? 'left' : p.anchor === 'end' ? 'right' : 'center', ...(p.rot ? { angle: -p.rot } : {}) });
       continue;
     }
     pdf.setLineWidth(Math.max(p.w, 0.05) * PT);
@@ -172,11 +157,11 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
   const W = 792;
   const H = 612;
   const header = (title: string) => {
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(PDF_FONT, 'bold');
     pdf.setFontSize(15);
     pdf.setTextColor(15, 23, 42);
-    pdf.text(`${doc.name} — ${title}`, 30, 34);
-    pdf.setFont('helvetica', 'normal');
+    pdf.text(pdfSafe(`${doc.name} — ${title}`), 30, 34);
+    pdf.setFont(PDF_FONT, 'normal');
     pdf.setFontSize(9);
     pdf.setTextColor(71, 85, 105);
     pdf.text(`${date} · ${doc.units === 'metric' ? 'metric' : 'feet-inches'} · ISO 668 container sizes`, W - 30, 34, { align: 'right' });
@@ -188,7 +173,7 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
   });
   const sheetPages = sheets.length;
   // 3D
-  const img3d = render3DImage(doc, 1400, 900);
+  const img3d = await render3DImage(doc, 1400, 900);
   if (img3d) {
     pdf.addPage('letter', 'landscape');
     header('3D view');
@@ -199,8 +184,8 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
   header('Quantities and allowances');
   let y = 62;
   const row = (cols: string[], xs: number[], bold = false, align: ('left' | 'right')[] = []) => {
-    pdf.setFont('helvetica', bold ? 'bold' : 'normal');
-    cols.forEach((c, k) => pdf.text(c, xs[k]!, y, { align: align[k] ?? 'left' }));
+    pdf.setFont(PDF_FONT, bold ? 'bold' : 'normal');
+    cols.forEach((c, k) => pdf.text(pdfSafe(c), xs[k]!, y, { align: align[k] ?? 'left' }));
     y += 14;
     if (y > H - 60) {
       pdf.addPage('letter', 'landscape');
@@ -231,7 +216,7 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
   const n = pdf.getNumberOfPages();
   for (let p = sheetPages + 1; p <= n; p++) {
     pdf.setPage(p);
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont(PDF_FONT, 'normal');
     pdf.setFontSize(7.5);
     pdf.setTextColor(100, 116, 139);
     pdf.text(`${ATTRIBUTION}. ${PLANNING_NOTE}`, 30, H - 18);

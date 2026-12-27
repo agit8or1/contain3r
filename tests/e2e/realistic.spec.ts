@@ -4,6 +4,7 @@
  * the internet), and finishes chosen in the inspector, drawn at once and undoable. Offline.
  */
 import { expect as baseExpect, test, type Page } from '@playwright/test';
+import { clickTool, expectStyle, pickStyle } from '../support/toolbar';
 
 const expect = baseExpect.configure({ timeout: 30_000 });
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -66,7 +67,7 @@ test('modes, lighting and vendored assets: textures and the sky load from the ap
     const t = (await vpState(page)).tex;
     return t.requested > 5 && t.loaded === t.requested && t.failed === 0;
   }, { timeout: 90_000 }).toBe(true);
-  expect(asked.every((u) => u.startsWith('http://127.0.0.1') && /\/apps\/web\/assets\/(textures|hdri|models)\//.test(u))).toBe(true);
+  expect(asked.every((u) => u.startsWith('http://127.0.0.1') && /\/apps\/web\/assets\/(textures|hdri|models|thumbs)\//.test(u))).toBe(true);
   expect(asked.some((u) => u.endsWith('.hdr'))).toBe(true);
   // furniture models for the types in the design, from the app's own server
   await expect.poll(async () => page.evaluate(() => (window as any).__contain3r3d.design.modelTypes.length)).toBeGreaterThan(3);
@@ -76,16 +77,17 @@ test('modes, lighting and vendored assets: textures and the sky load from the ap
 
   // lighting: evening sun is lower; exposure follows the slider
   const noonY = s.sunY;
+  await page.selectOption('#render-sun-from', 'time');
   await page.locator('#render-time').fill('18');
   await expect.poll(async () => (await vpState(page)).sunY).toBeLessThan(noonY);
   await page.locator('#render-exposure').fill('1.5');
   await expect.poll(async () => (await vpState(page)).exposure).toBeCloseTo(1.5, 5);
 
   // Design: flat, no environment; Presentation: no gizmos
-  await page.click('#render-mode-design');
+  await pickStyle(page, 'design');
   s = await vpState(page);
   expect(s.cfg.textures || s.env).toBe(false);
-  await page.click('#render-mode-presentation');
+  await pickStyle(page, 'presentation');
   s = await vpState(page);
   expect(s.cfg.gizmos).toBe(false);
   await page.evaluate(() => {
@@ -100,7 +102,7 @@ test('modes, lighting and vendored assets: textures and the sky load from the ap
   await page.waitForFunction(() => (window as any).__contain3r?.plan);
   await page.click('#view-3d');
   await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
-  await expect(page.locator('#render-mode-presentation')).toHaveAttribute('aria-pressed', 'true');
+  await expectStyle(page, 'Presentation');
   expect(await page.evaluate(() => (window as any).__contain3r.editor.ui.settings.render.timeOfDay)).toBe(18);
 });
 
@@ -191,7 +193,7 @@ test('cameras: preset views animate and frame the design, fit selection, high-re
       const t = vp.controls.target;
       return { moving: vp.cameraMoving, p: [p.x, p.y, p.z], t: [t.x, t.y, t.z] };
     });
-  await page.click('#btn-view');
+  await clickTool(page, '#btn-view');
   await page.click('#camera-top');
   await expect.poll(async () => (await cam()).moving).toBe(false);
   let c = await cam();
@@ -289,7 +291,7 @@ test('doors: cargo doors and room doors swing open and shut from the View panel;
   const s0 = await st();
   expect(s0.cargo).toBeGreaterThan(0);
   expect(s0.cargoOpen).toBe(0);
-  await page.click('#btn-view');
+  await clickTool(page, '#btn-view');
   // clicked and read in one tick (software WebGL frames are slow): the leaves start to swing
   expect(await page.evaluate(() => ((document.getElementById('doors-cargo-open') as HTMLButtonElement).click(), (window as any).__contain3r3d.design.doorsMoving))).toBe(true);
   let s = await st();
@@ -308,8 +310,13 @@ test('doors: cargo doors and room doors swing open and shut from the View panel;
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
 });
 
-test('ambient occlusion: Presentation at High draws through the occlusion pass; the setting and see-through walls turn it off', async ({ page }) => {
+test('ambient occlusion: Realistic and Presentation at High draw through the occlusion pass; the setting and see-through walls turn it off', async ({ page }) => {
   await openDemo(page);
+  // plain surroundings: trees make every software-drawn frame take seconds and are not what is tested
+  await page.evaluate(() => {
+    const ed = (window as any).__contain3r.editor;
+    ed.setSettings({ render: { ...ed.ui.settings.render, surroundings: 'studio' } });
+  });
   const doc0 = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
   const ao = () => page.evaluate(() => (window as any).__contain3r3d.aoActive as boolean);
   // draw one frame now and measure it in the same task (the drawing buffer is not preserved)
@@ -339,9 +346,9 @@ test('ambient occlusion: Presentation at High draws through the occlusion pass; 
   expect(await ao()).toBe(false);
   await page.click('#btn-lighting');
   await page.selectOption('#render-quality', 'high');
-  await page.click('#render-mode-realistic');
-  expect(await ao()).toBe(false); // Realistic only at Ultra
-  await page.click('#render-mode-presentation');
+  await pickStyle(page, 'realistic');
+  expect(await ao()).toBe(true); // Realistic at High too
+  await pickStyle(page, 'presentation');
   await expect.poll(ao).toBe(true);
   const withAo = await frame();
   // a real picture, not a blank or black target
@@ -355,7 +362,7 @@ test('ambient occlusion: Presentation at High draws through the occlusion pass; 
   await page.locator('#render-ao').check();
   await expect.poll(ao).toBe(true);
   // see-through walls: off (it would shade what is seen through a wall)
-  await page.click('#btn-view');
+  await clickTool(page, '#btn-view');
   await page.locator('#view-wall-opacity').fill('0.5');
   await expect.poll(ao).toBe(false);
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
@@ -416,7 +423,7 @@ test('furnishings and light fixtures: procedural models for beds, kitchen and ba
   await expect.poll(async () => (await info()).fixtures).toBe(i1.fixtures);
   await page.check('#render-interior-lights');
   // Design mode: boxes, no fixtures
-  await page.click('#render-mode-design');
+  await pickStyle(page, 'design');
   await expect.poll(async () => (await info()).fixtures).toBe(0);
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(doc0);
 });

@@ -1,3 +1,4 @@
+import { ScenePanel } from './ScenePanel';
 import { useEffect, useState } from 'react';
 import {
   CONTAINER_SPECS,
@@ -30,7 +31,8 @@ import {
   type Side,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, joinCut, openingHost, sharedFace, supportCheck, wallLength } from '@contain3r/geometry';
-import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, moveEntities, moveToLevel, selectProduct, setFinish, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
+import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, moveEntities, moveToLevel, selectProduct, setFinish,
+  setFinishOnAll, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
 import { selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
 import { CatalogPicker } from './CatalogPicker';
@@ -38,7 +40,8 @@ import { MaterialBrowser, swatchStyle } from './MaterialBrowser';
 import { ItemAssemblies } from './TakeoffSettings';
 import { slotsForEntity as slotsFor } from '@contain3r/engine';
 import { useApi } from './api';
-import { FINISHES, FINISH_SURFACE_LABELS, PAINT_COLORS, SITE_GROUND_FINISHES, type SiteGroundFinish, finishColor, finishesFor, newId, type FinishChoice, type FinishId, type FinishSurface, type Finishes } from '@contain3r/model/v4';
+import { FINISHES, FINISH_SURFACE_LABELS, EXTERIOR_LOOKS,
+  PAINT_COLORS, SITE_GROUND_FINISHES, type SiteGroundFinish, finishColor, finishesFor, newId, type FinishChoice, type FinishId, type FinishSurface, type Finishes } from '@contain3r/model/v4';
 import {
   alignSelection,
   combineSelection,
@@ -308,6 +311,23 @@ function FinishFields({ e }: { e: Entity }) {
                     onClick={() => run(sf, { id: cur.id, color: c })}
                   />
                 ))}
+              </div>
+            )}
+            {sf === 'exterior' && e.kind === 'container' && (
+              <div className="ext-look">
+                <select id="finish-look" aria-label="Exterior look" value={EXTERIOR_LOOKS.findIndex(([, l]) => l.id === cur?.id && (l.color ?? '') === (cur?.color ?? ''))} onChange={(ev) => run(sf, EXTERIOR_LOOKS[Number(ev.target.value)]![1])}>
+                  <option value={-1} disabled>
+                    Ready-made looks…
+                  </option>
+                  {EXTERIOR_LOOKS.map(([name], i) => (
+                    <option key={name} value={i}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="btn small" id="finish-all" title="Give every container this exterior (one undo step)" onClick={() => ed.run(setFinishOnAll(sf, cur ?? null))}>
+                  Use on all
+                </button>
               </div>
             )}
             {browse === sf && (
@@ -919,6 +939,7 @@ export function PropertiesPanel() {
             </b>
           </div>
         </div>
+        <ScenePanel />
         <div className="section">
           <p className="fine">Select an item on the plan to edit it. Shift-click or drag a box to select several. Typed lengths accept 12&apos;6&quot;, 12.5&apos;, 3810mm or 3.81m.</p>
         </div>

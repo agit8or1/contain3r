@@ -4,7 +4,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { pdfContentText } from '../support/pdf';
+import { pdfText } from '../support/pdf';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const URL = '/apps/web/dist/index.html';
@@ -121,9 +121,12 @@ test('build plans: one PDF with drawings, cut lists, electrical and plumbing', a
   expect(file.suggestedFilename()).toMatch(/build-plans-r\d+\.pdf$/);
   await expect(page.locator('#build-plans-status')).toContainText('drawings');
   const buf = readFileSync(await file.path());
-  const text = pdfContentText(buf);
+  const text = await pdfText(buf);
   for (const t of ['Build plans', 'Contents', 'Outside from the south-east, roof on', 'Roof off, ceilings on', 'Layout from straight above', 'Building elevations', 'North elevation', 'Section A', 'Fittings and valves', 'Container elevations', 'Electrical plan', 'Panel schedule', 'Plumbing plan', 'Cut lists', 'Bill of materials', 'A-101', 'E-101', 'P-101', 'licensed professionals']) expect(text, t).toContain(t);
   expect(text).not.toMatch(/undefined|NaN/);
+  // every character is in the PDF's own font: none was replaced
+  expect(text.split('\n').filter((l) => l.includes('?') && l !== 'Plan check: will it work as drawn?')).toEqual([]);
+  expect(buf.toString('latin1')).toContain('/FontFile2');
   expect(text, 'every 3D view was drawn').not.toContain('could not be made');
   expect(buf.toString('latin1').match(/\/DCTDecode/g)?.length, 'the 3D views').toBeGreaterThanOrEqual(6);
   // plans on ANSI D (34 × 22 in)

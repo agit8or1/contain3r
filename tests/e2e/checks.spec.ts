@@ -4,7 +4,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { pdfContentText } from '../support/pdf';
+import { pdfText } from '../support/pdf';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const URL = '/apps/web/dist/index.html';
@@ -114,7 +114,7 @@ test('build plans: heating laid out, all three checks, a rule switched on by its
   await page.click('#btn-build-plans');
   const buf = readFileSync(await (await dl).path());
   if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/plans.pdf`, buf);
-  const text = pdfContentText(buf);
+  const text = await pdfText(buf);
   for (const t of ['Estimated cost', 'Not in the total', 'Cost by item', 'Plan check', 'Structural check', 'Code check', '8th Edition', 'Synthetic', 'M-101', 'Ductless indoor']) expect(text.includes(t), t).toBe(true);
   expect(/undefined|NaN/.test(text)).toBe(false);
   // show an item in the plan

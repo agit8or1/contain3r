@@ -6,6 +6,7 @@ import { test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { largeHome } from '../support/layouts';
+import { clickTool } from '../support/toolbar';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const OUT = resolve(process.cwd(), 'docs/screenshots/phase2');
@@ -116,12 +117,12 @@ test('editor screenshots', async ({ page, browser }) => {
   await page.screenshot({ path: shot('10-design-checks') });
 
   // light theme
-  await page.click('#btn-theme');
+  await clickTool(page, '#btn-theme');
   await selectFirst(page, 'opening');
   await page.click('#rtab-props');
   await page.waitForTimeout(200);
   await page.screenshot({ path: shot('11-light-theme-opening-properties') });
-  await page.click('#btn-theme');
+  await clickTool(page, '#btn-theme');
 
   // projects and help
   await page.click('#btn-file-menu');
@@ -164,16 +165,16 @@ test('phase 3 screenshots', async ({ page }) => {
   await page.screenshot({ path: shot3('01-split-view-selection-gizmo') });
   // structure overlay, upper levels only up to the active one
   await page.click('#view-3d');
-  await page.click('#btn-structure');
+  await clickTool(page, '#btn-structure');
   await page.waitForTimeout(600);
   await page.screenshot({ path: shot3('02-structure-overlay') });
-  await page.click('#btn-structure');
+  await clickTool(page, '#btn-structure');
   // section box
-  await page.click('#btn-section');
+  await clickTool(page, '#btn-section');
   await page.locator('#section-top').fill('4');
   await page.waitForTimeout(600);
   await page.screenshot({ path: shot3('03-section-box') });
-  await page.click('#btn-section');
+  await clickTool(page, '#btn-section');
   await page.click('#view-2d');
   // rooms split by interior walls, with net areas and sizes
   await page.evaluate(() => {

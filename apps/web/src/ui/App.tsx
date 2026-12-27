@@ -13,7 +13,7 @@ import {
 } from '../actions';
 import { presetForKey } from '@contain3r/render3d';
 import { PlanCanvas } from './Canvases';
-import { View3D } from './View3DPane';
+import { View3D } from '../view3dLoader';
 import { EditorContext, PlanContext, View3DContext, useEditor, usePlan, useStore, useUi, useView3D, type PlanApi, type View3DApi } from './hooks';
 import { PropertiesPanel } from './Inspector';
 import { Library } from './Library';
@@ -21,6 +21,7 @@ import { Modals } from './Modals';
 import { ConstructionPanel } from '../constructionPanelsLoader';
 import { Guard } from './Guard';
 import { ChecksPanel, LevelsPanel, QuantitiesPanel, SpacesPanel } from './Panels';
+import { Icon } from './Icons';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
 
@@ -249,6 +250,61 @@ function useShortcuts() {
   }, [ed, plan, v3]);
 }
 
+/** The edge of a side panel: drag to resize, arrow keys too; the button folds the panel away. */
+function PanelEdge({ side }: { side: 'left' | 'right' }) {
+  const ed = useEditor();
+  const { ui } = useUi();
+  const [wKey, offKey] = side === 'left' ? (['leftW', 'leftOff'] as const) : (['rightW', 'rightOff'] as const);
+  const [min, max] = side === 'left' ? [240, 480] : [300, 620];
+  const off = ui.settings[offKey];
+  const w = ui.settings[wKey];
+  const set = (v: number) => ed.setSettings({ [wKey]: Math.round(Math.min(max, Math.max(min, v))) });
+  const name = side === 'left' ? 'library' : 'inspector';
+  return (
+    <div className={`panel-edge edge-${side} desktop-only`}>
+      {!off && (
+        <div
+          className="grip"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={`Width of the ${name}`}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={w}
+          tabIndex={0}
+          id={`grip-${side}`}
+          onDoubleClick={() => set(side === 'left' ? 287 : 352)}
+          onKeyDown={(e) => {
+            const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
+            if (!d) return;
+            e.preventDefault();
+            e.stopPropagation();
+            set(w + (side === 'left' ? d : -d));
+          }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            const g = e.currentTarget;
+            g.setPointerCapture(e.pointerId);
+            const x0 = e.clientX;
+            const move = (ev: PointerEvent) => set(w + (side === 'left' ? ev.clientX - x0 : x0 - ev.clientX));
+            const up = () => {
+              g.removeEventListener('pointermove', move);
+              g.removeEventListener('pointerup', up);
+              g.removeEventListener('pointercancel', up);
+            };
+            g.addEventListener('pointermove', move);
+            g.addEventListener('pointerup', up);
+            g.addEventListener('pointercancel', up);
+          }}
+        />
+      )}
+      <button className="fold" id={`fold-${side}`} aria-label={`${off ? 'Show' : 'Hide'} the ${name}`} title={`${off ? 'Show' : 'Hide'} the ${name}`} aria-expanded={!off} onClick={() => ed.setSettings({ [offKey]: !off })}>
+        <Icon name={(side === 'left') === off ? 'chevR' : 'chevL'} />
+      </button>
+    </div>
+  );
+}
+
 function Shell() {
   const ed = useEditor();
   const { ui } = useUi();
@@ -281,11 +337,13 @@ function Shell() {
     };
   }, [ed]);
   return (
-    <div className={`app${left ? ' show-left' : ''}${right ? ' show-right' : ''}`}>
+    <div className={`app${left ? ' show-left' : ''}${right ? ' show-right' : ''}${ui.settings.leftOff ? ' left-collapsed' : ''}${ui.settings.rightOff ? ' right-collapsed' : ''}`} style={{ '--left-set': `${ui.settings.leftW}px`, '--right-set': `${ui.settings.rightW}px` } as React.CSSProperties}>
       <TopBar onToggleLeft={() => setLeft((v) => !v)} onToggleRight={() => setRight((v) => !v)} canvas3d={() => canvas3d.current} />
       <Library />
       <main className="main" id="main">
         <h1 className="sr-only">Contain3r editor</h1>
+        <PanelEdge side="left" />
+        <PanelEdge side="right" />
         <Guard name="The drawing area" again={ui.view}>
           {ui.view === 'split' ? (
             <div className="split">

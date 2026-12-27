@@ -3,6 +3,7 @@
  * walked into from its front door in the 3D view. Offline: any request leaving the machine fails.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { selectTool } from '../support/toolbar';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const URL = '/apps/web/dist/index.html';
@@ -331,7 +332,7 @@ test('3D Floors menu: "Ground and below" hides the upper floor and lifts the gro
       return vp.pickAt(vp.ray(p.x - r.left, p.y - r.top))?.id ?? null;
     }, id);
   expect(await pickAt(sofa)).not.toBe(sofa); // the upper floor is in the way
-  await page.selectOption('#levels3d', `upToActive:${lv[0]}`);
+  await selectTool(page, '#levels3d', `upToActive:${lv[0]}`);
   expect(await page.evaluate((id) => (window as any).__contain3r3d.design.isLevelVisible(id), lv[1])).toBe(false);
   expect(await pickAt(sofa)).toBe(sofa); // ground roof and ceiling lifted
   // a library item dropped there lands on the ground floor, under the pointer
@@ -344,6 +345,6 @@ test('3D Floors menu: "Ground and below" hides the upper floor and lifts the gro
   expect(Object.keys(d.entities).length).toBe(before.length + 1);
   const chair = (Object.values(d.entities) as any[]).find((e) => e.type === 'armchair' && !before.includes(e.id));
   expect(chair.levelId).toBe(lv[0]);
-  await page.selectOption('#levels3d', 'all');
+  await selectTool(page, '#levels3d', 'all');
   expect(await page.evaluate((id) => (window as any).__contain3r3d.design.isLevelVisible(id), lv[1])).toBe(true);
 });

@@ -46,6 +46,14 @@ export interface Settings {
   costBar: boolean;
   /** every design change is tried first, with its cost, until it is applied */
   tryEdits: boolean;
+  /** side panel widths (px) and whether they are folded away */
+  leftW: number;
+  rightW: number;
+  leftOff: boolean;
+  rightOff: boolean;
+  /** library items marked as favourites, and the last ones placed (palette ids) */
+  favourites: string[];
+  recents: string[];
 }
 
 export interface Notice {
@@ -86,7 +94,7 @@ export interface UiState {
   zoomPct: number;
   guides: readonly SnapGuide[];
   notice: Notice | null;
-  modal: null | 'projects' | 'samples' | 'build-plans' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search';
+  modal: null | 'projects' | 'samples' | 'build-plans' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search' | 'render';
   /** tab to show when the About dialog opens */
   aboutTab: AboutTab;
   projects: ProjectMeta[];
@@ -112,7 +120,7 @@ export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates
 const SETTINGS_KEY = 'contain3r.settings';
 
 function loadSettings(): Settings {
-  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, structureHidden: [], walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false };
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, structureHidden: [], walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false, leftW: 287, rightW: 352, leftOff: false, rightOff: false, favourites: [], recents: [] };
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
     if (raw) {
@@ -120,6 +128,9 @@ function loadSettings(): Settings {
       for (const k of Object.keys(d) as (keyof Settings)[]) if (typeof s[k] === typeof d[k]) (d as unknown as Record<string, unknown>)[k] = s[k];
       if (!['all', 'upToActive', 'activeOnly'].includes(d.levels3d)) d.levels3d = 'all';
       if (!Array.isArray(d.structureHidden)) d.structureHidden = [];
+      for (const k of ['favourites', 'recents'] as const) d[k] = Array.isArray(d[k]) ? d[k].filter((x) => typeof x === 'string').slice(0, 60) : [];
+      d.leftW = Math.min(480, Math.max(240, d.leftW || 287));
+      d.rightW = Math.min(620, Math.max(300, d.rightW || 352));
       d.walk = normaliseWalkSettings(s.walk);
       d.view3d = normaliseView3D(s.view3d);
       d.render = normaliseRenderSettings(s.render);

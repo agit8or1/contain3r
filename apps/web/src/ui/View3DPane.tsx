@@ -13,6 +13,11 @@ import {
   type StructureSummary,
   type Tristate,
   type WalkSettings,
+  VIEW_STYLES,
+  VIEW_STYLE_INFO,
+  styleOf,
+  withViewStyle,
+  type ViewStyleId,
 } from '@contain3r/render3d';
 import { Interaction3D } from '../view3d/interaction3d';
 import {
@@ -25,7 +30,8 @@ import {
 } from '../view3d/Viewport3D';
 import { Icon } from './Icons';
 import { download } from '../export';
-import { LightingPanel, Minimap, RenderModeSwitch, ViewPanel } from './ViewModes';
+import { LightingPanel, Minimap, ViewPanel } from './ViewModes';
+import { Popover } from './Popover';
 import { useEditor, useStore, useUi, useView3D } from './hooks';
 
 function useResize(el: React.RefObject<HTMLElement | null>, fn: (w: number, h: number) => void) {
@@ -770,6 +776,20 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
   }, [canvasRef, error]);
   useResize(wrap, (w, h) => v3.current?.vp.resize(w, h, Math.min(2, window.devicePixelRatio || 1)));
 
+  const style = styleOf(ui.settings.render);
+  const pickStyle = (id: ViewStyleId) => {
+    const { render, view3d, structure3d } = ui.settings;
+    ed.setSettings(withViewStyle({ render, view3d, structure3d }, id));
+    if (id === 'section') setSection((x) => ({ ...x, enabled: true, topM: Math.min(x.topM, Math.max(1.2, heightM - 1.4)) }));
+    else if (style === 'section') setSection((x) => ({ ...x, enabled: false }));
+    if (id === 'dollhouse') v3.current?.vp.viewDollhouse();
+  };
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const f = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', f);
+    return () => document.removeEventListener('fullscreenchange', f);
+  }, []);
   const u = s.doc.units;
   const placing = ui.tool.kind === 'place';
   const hint =
@@ -801,6 +821,135 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
       )}
       {!error && (
         <div className="view3d-toolbar" role="toolbar" aria-label="3D view tools">
+          {nav === 'orbit' && (
+            <Popover id="btn-style" label="Presentation style" text={VIEW_STYLE_INFO[style].label} title={VIEW_STYLE_INFO[style].hint} caret>
+              {(close) =>
+                VIEW_STYLES.map((id) => (
+                  <button
+                    key={id}
+                    role="menuitemradio"
+                    aria-checked={style === id}
+                    id={`style-${id}`}
+                    title={VIEW_STYLE_INFO[id].hint}
+                    onClick={() => {
+                      close();
+                      pickStyle(id);
+                    }}
+                  >
+                    <Icon name={style === id ? 'check' : ''} />
+                    <span>
+                      {VIEW_STYLE_INFO[id].label}
+                      <small>{VIEW_STYLE_INFO[id].hint}</small>
+                    </span>
+                  </button>
+                ))
+              }
+            </Popover>
+          )}
+          {/* overhead views (orbit and fly); the walk toolbar stays on one row beside the mini-map */}
+          {nav !== 'walk' &&
+            (['roofs', 'ceilings'] as const).map((c) => {
+            const off = ui.settings.view3d.hidden.includes(c);
+            return (
+              <button
+                key={c}
+                className="btn"
+                id={c === 'roofs' ? 'btn-roof-off' : 'btn-ceiling-off'}
+                aria-pressed={off}
+                onClick={() => {
+                  const h = ui.settings.view3d.hidden;
+                  ed.setSettings({ view3d: { ...ui.settings.view3d, hidden: off ? h.filter((x) => x !== c) : [...h, c] } });
+                }}
+                title={c === 'roofs' ? 'Hide every roof (container roofs and framed roofs) to look in from above' : 'Hide the ceilings too (with the roof off: a dollhouse view)'}
+              >
+                {c === 'roofs' ? 'Roof off' : 'Ceilings off'}
+              </button>
+            );
+          })
+          }
+          {nav === 'orbit' && (
+            <button
+              className="btn"
+              id="btn-lighting"
+              aria-pressed={showLight}
+              aria-expanded={showLight}
+              onClick={() => {
+                setShowLight((x) => !x);
+                setShowView(false);
+                setShowWalkSettings(false);
+                setShowTours(false);
+              }}
+              title="Quality, time of day, sun, sky and exposure"
+            >
+              Lighting
+              <Icon name="down" />
+            </button>
+          )}
+          <button
+            className="btn"
+            aria-pressed={nav === 'walk'}
+            id="btn-walk"
+            onClick={() => setNav((x) => (x === 'walk' ? 'orbit' : 'walk'))}
+            title="Walk through the house at eye height: walls, doors and furniture stop you, stairs take you up"
+          >
+            Walk
+          </button>
+          {nav === 'walk' && (
+            <>
+              <button
+                className="btn"
+                id="btn-walk-outside"
+                onClick={() => v3.current?.vp.returnOutside()}
+                title="Go back outside to the entrance"
+              >
+                Outside
+              </button>
+              <button
+                className="btn"
+                id="btn-tours"
+                aria-pressed={showTours}
+                aria-expanded={showTours}
+                onClick={() => {
+                  setShowTours((x) => !x);
+                  setShowWalkSettings(false);
+                  setShowView(false);
+                }}
+                title="Saved viewpoints and guided tours"
+              >
+                Tours
+              </button>
+            </>
+          )}
+          {nav !== 'orbit' && (
+            <>
+              <button
+                className="btn"
+                id="btn-mouse-look"
+                aria-pressed={locked}
+                onClick={() => (locked ? v3.current?.vp.unlockPointer() : v3.current?.vp.lockPointer())}
+                title="Capture the mouse to look around; Esc releases it"
+              >
+                Mouse look
+              </button>
+              <button
+                className="btn"
+                id="btn-walk-settings"
+                aria-pressed={showWalkSettings}
+                aria-expanded={showWalkSettings}
+                onClick={() => {
+                  setShowWalkSettings((x) => !x);
+                  setShowTours(false);
+                  setShowView(false);
+                }}
+                title="Eye height, speed, field of view, look and motion"
+              >
+                Settings
+              </button>
+            </>
+          )}
+          <Popover id="btn-more" label="More 3D tools" icon="dots" role="dialog" align="right" className="btn icon">
+            {(close) => (
+              <div className="tool-grid" onClick={(e) => (e.target as HTMLElement).closest('button') && close()}>
           <label className="mini" title="Hide the floors above to see and edit a lower floor: its roof and ceilings come off too">
             <span>Floors</span>
             <select
@@ -823,6 +972,21 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
           </label>
           <button
             className="btn"
+            id="btn-view"
+            aria-pressed={showView}
+            aria-expanded={showView}
+            onClick={() => {
+              setShowView((x) => !x);
+              setShowLight(false);
+              setShowWalkSettings(false);
+              setShowTours(false);
+            }}
+            title="What to show: no roof, dollhouse, walls, furniture, see-through walls, orthographic, exploded levels"
+          >
+            View
+          </button>
+          <button
+            className="btn"
             aria-pressed={section.enabled}
             id="btn-section"
             onClick={() =>
@@ -832,6 +996,68 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
           >
             Section
           </button>
+          <button
+            className="btn"
+            aria-pressed={ui.settings.structure3d}
+            id="btn-structure"
+            onClick={() => ed.setSettings({ structure3d: !ui.settings.structure3d })}
+            title="Structure view on or off: castings, load paths, supports, wall removals (preliminary screen). Choose the parts in its box."
+          >
+            Structure
+          </button>
+          {/* navigation never edits while walking or flying: Lock is for orbit */}
+          {nav === 'orbit' && (
+            <>
+          <button
+            className="btn"
+            id="btn-lock3d"
+            aria-pressed={ui.settings.view3d.lockEdits}
+            onClick={() => {
+              const on = !ui.settings.view3d.lockEdits;
+              ed.setSettings({ view3d: { ...ui.settings.view3d, lockEdits: on } });
+              ed.toast(on ? '3D editing locked: drag to look around, nothing moves' : '3D editing unlocked');
+            }}
+            title="Lock 3D editing: drags only navigate, nothing can be moved, rotated, placed or deleted here; clicks still select"
+          >
+            {ui.settings.view3d.lockEdits ? 'Locked' : 'Lock'}
+          </button>
+            </>
+          )}
+          <button
+            className="btn"
+            aria-pressed={nav === 'fly'}
+            id="btn-fly"
+            onClick={() => setNav((x) => (x === 'fly' ? 'orbit' : 'fly'))}
+            title="Fly freely through the model (no collisions)"
+          >
+            Fly
+          </button>
+          {nav === 'orbit' && (
+            <button
+              className="btn"
+              id="btn-walk-pick"
+              onClick={() => {
+                ed.setTool({ kind: 'walk-start' });
+                if (ui.view === '3d') ed.setUi({ view: 'split' });
+              }}
+              title="Pick the walk's start point in the 2D plan"
+            >
+              Start from plan
+            </button>
+          )}
+                <button className="btn" id="btn-full" aria-pressed={full} onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void wrap.current?.requestFullscreen().catch(() => ed.toast('The browser did not allow full screen')))} title="The 3D view on the whole screen; Esc leaves">
+                  Full screen
+                </button>
+                <button className="btn" id="btn-camera-reset" onClick={() => v3.current?.vp.viewPreset('iso')} title="Back to the first view of the whole home">
+                  Reset camera
+                </button>
+              </div>
+            )}
+          </Popover>
+        </div>
+      )}
+      {!error && section.enabled && (
+        <div className="view3d-toolbar section-bar" role="group" aria-label="Section cuts">
           {section.enabled && (
             <>
               <label className="mini">
@@ -884,174 +1110,6 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
                   </label>
                 </>
               )}
-            </>
-          )}
-          {/* orbit only: the walk toolbar stays on one row beside the mini-map; the mode carries over */}
-          {nav === 'orbit' && (
-            <RenderModeSwitch value={ui.settings.render} onChange={(r) => ed.setSettings({ render: r })} />
-          )}
-          {nav === 'orbit' && (
-            <button
-              className="btn"
-              id="btn-lighting"
-              aria-pressed={showLight}
-              aria-expanded={showLight}
-              onClick={() => {
-                setShowLight((x) => !x);
-                setShowView(false);
-                setShowWalkSettings(false);
-                setShowTours(false);
-              }}
-              title="Quality, time of day, sun, sky and exposure"
-            >
-              Lighting
-            </button>
-          )}
-          <button
-            className="btn"
-            id="btn-view"
-            aria-pressed={showView}
-            aria-expanded={showView}
-            onClick={() => {
-              setShowView((x) => !x);
-              setShowLight(false);
-              setShowWalkSettings(false);
-              setShowTours(false);
-            }}
-            title="What to show: no roof, dollhouse, walls, furniture, see-through walls, orthographic, exploded levels"
-          >
-            View
-          </button>
-          {/* navigation never edits while walking or flying: Lock is for orbit */}
-          {nav === 'orbit' && (
-            <>
-          <button
-            className="btn"
-            id="btn-lock3d"
-            aria-pressed={ui.settings.view3d.lockEdits}
-            onClick={() => {
-              const on = !ui.settings.view3d.lockEdits;
-              ed.setSettings({ view3d: { ...ui.settings.view3d, lockEdits: on } });
-              ed.toast(on ? '3D editing locked: drag to look around, nothing moves' : '3D editing unlocked');
-            }}
-            title="Lock 3D editing: drags only navigate, nothing can be moved, rotated, placed or deleted here; clicks still select"
-          >
-            {ui.settings.view3d.lockEdits ? 'Locked' : 'Lock'}
-          </button>
-            </>
-          )}
-          {/* overhead views (orbit and fly); the walk toolbar stays on one row beside the mini-map */}
-          {nav !== 'walk' &&
-            (['roofs', 'ceilings'] as const).map((c) => {
-            const off = ui.settings.view3d.hidden.includes(c);
-            return (
-              <button
-                key={c}
-                className="btn"
-                id={c === 'roofs' ? 'btn-roof-off' : 'btn-ceiling-off'}
-                aria-pressed={off}
-                onClick={() => {
-                  const h = ui.settings.view3d.hidden;
-                  ed.setSettings({ view3d: { ...ui.settings.view3d, hidden: off ? h.filter((x) => x !== c) : [...h, c] } });
-                }}
-                title={c === 'roofs' ? 'Hide every roof (container roofs and framed roofs) to look in from above' : 'Hide the ceilings too (with the roof off: a dollhouse view)'}
-              >
-                {c === 'roofs' ? 'Roof off' : 'Ceilings off'}
-              </button>
-            );
-          })
-          }
-          <button
-            className="btn"
-            aria-pressed={ui.settings.structure3d}
-            id="btn-structure"
-            onClick={() => ed.setSettings({ structure3d: !ui.settings.structure3d })}
-            title="Structure view on or off: castings, load paths, supports, wall removals (preliminary screen). Choose the parts in its box."
-          >
-            Structure
-          </button>
-          <button
-            className="btn"
-            aria-pressed={nav === 'walk'}
-            id="btn-walk"
-            onClick={() => setNav((x) => (x === 'walk' ? 'orbit' : 'walk'))}
-            title="Walk through the house at eye height: walls, doors and furniture stop you, stairs take you up"
-          >
-            Walk
-          </button>
-          <button
-            className="btn"
-            aria-pressed={nav === 'fly'}
-            id="btn-fly"
-            onClick={() => setNav((x) => (x === 'fly' ? 'orbit' : 'fly'))}
-            title="Fly freely through the model (no collisions)"
-          >
-            Fly
-          </button>
-          {nav === 'orbit' && (
-            <button
-              className="btn"
-              id="btn-walk-pick"
-              onClick={() => {
-                ed.setTool({ kind: 'walk-start' });
-                if (ui.view === '3d') ed.setUi({ view: 'split' });
-              }}
-              title="Pick the walk's start point in the 2D plan"
-            >
-              Start from plan
-            </button>
-          )}
-          {nav === 'walk' && (
-            <>
-              <button
-                className="btn"
-                id="btn-walk-outside"
-                onClick={() => v3.current?.vp.returnOutside()}
-                title="Go back outside to the entrance"
-              >
-                Outside
-              </button>
-              <button
-                className="btn"
-                id="btn-tours"
-                aria-pressed={showTours}
-                aria-expanded={showTours}
-                onClick={() => {
-                  setShowTours((x) => !x);
-                  setShowWalkSettings(false);
-                  setShowView(false);
-                }}
-                title="Saved viewpoints and guided tours"
-              >
-                Tours
-              </button>
-            </>
-          )}
-          {nav !== 'orbit' && (
-            <>
-              <button
-                className="btn"
-                id="btn-mouse-look"
-                aria-pressed={locked}
-                onClick={() => (locked ? v3.current?.vp.unlockPointer() : v3.current?.vp.lockPointer())}
-                title="Capture the mouse to look around; Esc releases it"
-              >
-                Mouse look
-              </button>
-              <button
-                className="btn"
-                id="btn-walk-settings"
-                aria-pressed={showWalkSettings}
-                aria-expanded={showWalkSettings}
-                onClick={() => {
-                  setShowWalkSettings((x) => !x);
-                  setShowTours(false);
-                  setShowView(false);
-                }}
-                title="Eye height, speed, field of view, look and motion"
-              >
-                Settings
-              </button>
             </>
           )}
         </div>

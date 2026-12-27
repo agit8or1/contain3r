@@ -1,3 +1,4 @@
+import { RenderPanel } from '../view3dLoader';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { checkDesign, layOutElectrical, layOutHvac, makeBuildPlans } from '../buildPlans';
 import { DialogPanel } from '../dialogsLoader';
@@ -216,6 +217,11 @@ export function Modals() {
       {ui.modal === 'wizard' && (
         <Dialog title="Design wizard" onClose={() => ed.setUi({ modal: null })} id="wizard-modal">
           <WizardPanel />
+        </Dialog>
+      )}
+      {ui.modal === 'render' && (
+        <Dialog title="Render" onClose={() => ed.setUi({ modal: null })} wide id="render-modal">
+          <RenderPanel />
         </Dialog>
       )}
       {ui.modal === 'help' && (
