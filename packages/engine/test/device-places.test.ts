@@ -35,6 +35,15 @@ describe('places of devices', () => {
   });
 });
 
+it('the light and the outlet outside a door are on its two sides, whatever is on the wall inside', () => {
+  const d = home();
+  for (const light of devices(d).filter((e) => e.type === 'lightOutdoor')) {
+    const outlet = d.entities[light.id.replace('lightOutdoor', 'outletOutdoor')];
+    if (outlet?.kind !== 'device') throw new Error(`no outlet for ${light.id}`);
+    expect(Math.hypot(light.cx - outlet.cx, light.cy - outlet.cy), light.id).toBeGreaterThan(900);
+  }
+});
+
 it('an edit in one place does not rename the devices of another', () => {
   const d = home();
   const table = Object.values(d.entities).find((e) => e.kind === 'furniture' && e.type === 'fridge')!;

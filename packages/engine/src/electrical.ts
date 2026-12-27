@@ -309,7 +309,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       const beside = (type: DeviceType, s: 1 | -1) => {
         const free = (x: number) => {
           const q = side(x);
-          return !test({ type, cx: Math.round(q.x), cy: Math.round(q.y), rot, heightMm: DEVICE_DEFS[type].heightMm }) && !taken(q, 200);
+          return !test({ type, cx: Math.round(q.x), cy: Math.round(q.y), rot, heightMm: DEVICE_DEFS[type].heightMm }) && !out.some((e) => e.levelId === L && e.type.endsWith('Outdoor') && dist({ x: e.cx, y: e.cy }, q) < 400);
         };
         const tries = [250, 450, 650].flatMap((m) => [s, -s].map((k) => k * (o.widthMm / 2 + m)));
         return side(tries.find(free) ?? tries[0]!);
