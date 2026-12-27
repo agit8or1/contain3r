@@ -1,19 +1,22 @@
 /** Every kind of building and every layout of the design wizard, found through its own lists. */
 import { describe, expect, it } from 'vitest';
 import { DESIGN_TYPES, WIZARD_LAYOUTS, WIZARD_LENGTHS, WIZARD_LIMITS, normaliseWizardOptions, wizardContainerCounts, wizardDesign, type WizardOptions } from '@contain3r/model/v4';
-import { finishHome } from '../src/index.js';
+import { computeTakeoffV2 } from '@contain3r/engine';
+import { finishHome, findings, withConstruction, type HomeSystems } from '../src/index.js';
 import { expectFinished } from './generated-homes.js';
 
 const make = (o: Partial<WizardOptions>) => wizardDesign(o, new Date(0));
+/** what the wizard's form starts with */
+const USUAL: HomeSystems = { electrical: true, hvac: true, insulation: 'A', weatherproofing: true, roofing: true };
 const fits = (o: Partial<WizardOptions>) => wizardContainerCounts(normaliseWizardOptions(o)).length > 0;
 
 describe('wizard homes are finished homes', () => {
   for (const layout of Object.keys(WIZARD_LAYOUTS) as WizardOptions['layout'][])
     for (const bedrooms of [1, 3]) {
       const o = { layout, bedrooms, bathrooms: bedrooms > 1 ? 2 : 1 };
-      it(`${layout}, ${bedrooms} bedrooms`, () => void expectFinished(`${layout}-${bedrooms}`, make(o)), 60_000);
+      it(`${layout}, ${bedrooms} bedrooms`, () => void expectFinished(`${layout}-${bedrooms}`, make(o), USUAL), 60_000);
     }
-  for (const type of Object.keys(DESIGN_TYPES) as WizardOptions['type'][]) it(`kind of building: ${type}`, () => void expectFinished(type, make({ type })), 60_000);
+  for (const type of Object.keys(DESIGN_TYPES) as WizardOptions['type'][]) it(`kind of building: ${type}`, () => void expectFinished(type, make({ type }), USUAL), 60_000);
   // mixed choices, the same ones every time
   let r = 20261227;
   const pick = (n: number) => (r = (r * 16807) % 2147483647) % n;
@@ -23,10 +26,26 @@ describe('wizard homes are finished homes', () => {
     const o: Partial<WizardOptions> = { layout: layouts[pick(layouts.length)]!, bedrooms: 1 + pick(WIZARD_LIMITS.bedrooms[1]), bathrooms: 1 + pick(WIZARD_LIMITS.bathrooms[1]), storeys: 1 + pick(WIZARD_LIMITS.storeys[1]), length: WIZARD_LENGTHS[pick(WIZARD_LENGTHS.length)]!, highCube: pick(4) > 0, study: pick(2) > 0, laundry: pick(2) > 0, porch: pick(2) > 0 };
     if (!fits(o)) continue;
     made++;
-    it(`mixed ${k}: ${JSON.stringify(o)}`, () => void expectFinished(`mixed ${k}`, make(o)), 90_000);
+    it(`mixed ${k}: ${JSON.stringify(o)}`, () => void expectFinished(`mixed ${k}`, make(o), USUAL), 90_000);
   }
   it('a system the owner leaves out is not put back', () => {
     const h = finishHome(make({ bedrooms: 2 }), { electrical: false, hvac: false });
     expect(Object.values(h.design.entities).filter((e) => e.kind === 'device')).toEqual([]);
+  }, 30_000);
+  it('spray foam inside makes the rooms smaller, and the home is corrected for that', () => {
+    for (const bedrooms of [1, 2, 3]) expectFinished(`foam-${bedrooms}`, make({ bedrooms, bathrooms: Math.min(2, bedrooms) }), { ...USUAL, insulation: 'B' });
+  }, 90_000);
+  it('the roof covering goes with the roof that was built', () => {
+    const system = (o: Partial<WizardOptions>) => withConstruction(make(o), USUAL).roofing?.system;
+    expect([system({ roof: 'container' }), system({ roof: 'flat' }), system({ roof: 'pitched' })]).toEqual(['container-upgrade', 'tpo', 'over-roof']);
+  });
+  it('a foundation is never chosen for the owner; one the owner chose is used', () => {
+    const d = make({ bedrooms: 2 });
+    const none = finishHome(d, USUAL).design;
+    expect(none.foundation).toBeUndefined();
+    expect(findings(none, { takeoff: computeTakeoffV2(none) }).some((x) => x.rule === 'structure.foundation.none')).toBe(true);
+    const slab = withConstruction(d, { ...USUAL, foundation: 'slab' });
+    expect(slab.foundation?.system).toBe('slab');
+    expect(slab.foundation?.engineered?.documented).toBe(false);
   }, 30_000);
 });

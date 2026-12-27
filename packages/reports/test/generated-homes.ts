@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { validateDesign, type Design } from '@contain3r/model/v4';
-import { finishHome } from '../src/index.js';
+import { finishHome, type HomeSystems } from '../src/index.js';
 
 /** what may be left in a home the program made, and why it cannot be avoided there */
 const MAY_STAY: Readonly<Record<string, string>> = {
@@ -14,8 +14,8 @@ const OWN: Readonly<Record<string, readonly string[]>> = {
   // the kitchen stands under the line of a removed wall, and its island dishwasher is wired through the floor
   'great-room-spa': ['hvac.no-hood', 'electrical.appliance', 'trades.duct-and-beam-line'],
 };
-export function expectFinished(name: string, d: Design) {
-  const h = finishHome(d);
+export function expectFinished(name: string, d: Design, systems?: HomeSystems) {
+  const h = finishHome(d, systems);
   expect(validateDesign(h.design).ok, name).toBe(true);
   expect(h.left.filter((x) => !MAY_STAY[x.rule] && !OWN[name]?.includes(x.rule)).map((x) => `${name}: ${x.text}`)).toEqual([]);
   // the ground floor is always furnished

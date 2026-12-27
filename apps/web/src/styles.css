@@ -2225,6 +2225,7 @@ tr.ts-missing td {
   margin: 4px 0;
 }
 #wizard-outdoor .line,
+#wizard-construction .line,
 #wizard-open-spaces .line {
   display: block;
   margin: 4px 0;

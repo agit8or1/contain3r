@@ -20,6 +20,7 @@ import {
   DECK_KINDS,
   DECK_WIDTHS,
   FENCES,
+  FOUNDATION_LABELS,
   ROOF_KINDS,
   SIDE_DECKS,
   YARD_ITEMS,
@@ -29,6 +30,7 @@ import {
   type Balcony,
   type DeckKind,
   type Fence,
+  type FoundationSystem,
   type RoofKind,
   type SideDeck,
   type YardItem,
@@ -64,6 +66,10 @@ export function WizardContent() {
   const span = (c: readonly number[]) => (!c.length ? 'does not fit' : c.length === 1 ? `${c[0]}` : `${c[0]} to ${c.at(-1)}`);
   const [electrical, setElectrical] = useState(true);
   const [hvac, setHvac] = useState(true);
+  const [insulation, setInsulation] = useState<'A' | 'B' | ''>('A');
+  const [covering, setCovering] = useState(true);
+  const [sealing, setSealing] = useState(true);
+  const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
   const [busy, setBusy] = useState(false);
   const kinds = wizardRoomTypes(o);
   // no number of containers holds these rooms in this layout
@@ -431,6 +437,37 @@ export function WizardContent() {
           </label>
         </div>
       </fieldset>
+      <fieldset id="wizard-construction">
+        <legend>Construction</legend>
+        <label className="line">
+          Insulation{' '}
+          <select id="wizard-insulation" value={insulation} onChange={(e) => setInsulation(e.target.value as 'A' | 'B' | '')}>
+            <option value="A">Boards outside the steel, with new siding</option>
+            <option value="B">Spray foam inside, the steel stays visible (rooms get smaller)</option>
+            <option value="">Decide later</option>
+          </select>
+        </label>
+        <label className="line">
+          Foundation{' '}
+          <select id="wizard-foundation" value={foundation} onChange={(e) => setFoundation(e.target.value as FoundationSystem | '')}>
+            <option value="">Decide later: it depends on the soil</option>
+            {(Object.keys(FOUNDATION_LABELS) as FoundationSystem[]).map((k) => (
+              <option key={k} value={k}>
+                {FOUNDATION_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="row wrap">
+          <label>
+            <input type="checkbox" id="wizard-covering" checked={covering} onChange={(e) => setCovering(e.target.checked)} /> Roof covering
+          </label>{' '}
+          <label>
+            <input type="checkbox" id="wizard-sealing" checked={sealing} onChange={(e) => setSealing(e.target.checked)} /> Sealing of joints, windows and doors
+          </label>
+        </div>
+        <p className="fine">These are starting points. Products, sizes and the engineering stay open, and the Checks tab and the build plans list them. Change them under Quantities. The estimated cost in the build plans uses averages for a usual build-up: it does not change yet with the insulation, roof covering or sealing chosen here.</p>
+      </fieldset>
       <div className="row wrap">
         <label>
           Style{' '}
@@ -508,7 +545,15 @@ export function WizardContent() {
             setBusy(true);
             // the button says so before the work starts
             await new Promise((r) => setTimeout(r, 30));
-            const open = await ed.openGenerated(wizardDesign(o), { electrical, hvac }, `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
+            const systems = {
+              electrical,
+              hvac,
+              weatherproofing: sealing,
+              roofing: covering,
+              ...(insulation ? { insulation } : {}),
+              ...(foundation ? { foundation } : {}),
+            };
+            const open = await ed.openGenerated(wizardDesign(o), systems, `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
             if (!open) setBusy(false);
           }}
         >

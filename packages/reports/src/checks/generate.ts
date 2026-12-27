@@ -4,7 +4,7 @@
  * corrected is corrected, and it is checked again (directive 2026-12-27, phases 4 and 21). Designs people
  * drew are never put through this: theirs are corrected only when they ask (correct-all.ts).
  */
-import type { Design } from '@contain3r/model/v4';
+import { presetDesign, starterFoundation, starterRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { correctAll } from './correct-all.js';
 import { canCorrect, findings, type Finding } from './findings.js';
@@ -12,6 +12,30 @@ import { canCorrect, findings, type Finding } from './findings.js';
 export interface HomeSystems {
   electrical: boolean;
   hvac: boolean;
+  /** a starting preset of the insulation design; its layers decide the finished sizes of the rooms */
+  insulation?: 'A' | 'B';
+  /** sealing of joints, windows and doors */
+  weatherproofing?: boolean;
+  /** a covering for the roof that was built */
+  roofing?: boolean;
+  /** only when the owner chose one: it depends on the soil, so the program never picks it */
+  foundation?: FoundationSystem;
+}
+/**
+ * The construction choices a home starts with. They are the starting points of the Construction panels:
+ * a choice for each system, with product data, sizes and engineering left open and listed as missing.
+ */
+export function withConstruction(d: Design, s: HomeSystems): Design {
+  // by the roof that stands there, not the one asked for: a pitched one is not built over every layout
+  const has = (type: string) => Object.values(d.entities).some((e) => e.kind === 'outdoor' && e.type === type);
+  const roofing = (): RoofingDesign => ({ ...starterRoofing(), ...(has('roofPitched') ? { system: 'over-roof', config: 'gable', overRoofCovering: 'standing-seam' } : { system: has('roofFlat') ? 'tpo' : 'container-upgrade' }) });
+  return {
+    ...d,
+    ...(s.insulation ? { insulation: presetDesign(s.insulation) } : {}),
+    ...(s.weatherproofing ? { weatherproofing: starterWeatherproofing() } : {}),
+    ...(s.roofing ? { roofing: roofing() } : {}),
+    ...(s.foundation ? { foundation: { ...starterFoundation(), system: s.foundation } } : {}),
+  };
 }
 export interface FinishedHome {
   design: Design;
@@ -23,7 +47,9 @@ export interface FinishedHome {
 const HARD: ReadonlySet<Finding['severity']> = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
 
 export function finishHome(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): FinishedHome {
-  let design = systems.electrical ? withElectrical(d) : d;
+  // first what decides the sizes of the rooms, then what is placed in them
+  let design = withConstruction(d, systems);
+  if (systems.electrical) design = withElectrical(design);
   if (systems.hvac) design = withHvac(design);
   // a system left out on purpose is not put back
   const unwanted = (x: Finding) => (!systems.electrical && (x.category === 'electrical' || x.rule === 'hvac.airless' || x.rule === 'hvac.no-fan')) || (!systems.hvac && (x.category === 'hvac' || x.rule === 'plumbing.no-heater'));
