@@ -145,6 +145,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'items.before-opening': { category: 'furniture', correction: 'auto', why: 'A window or doorway behind furniture cannot be used, also in a fire.' },
   'fixture.toilet-side': { category: 'fixtures', correction: 'auto', why: 'A toilet needs elbow room on both sides.' },
   'fixture.toilet-front': { category: 'fixtures', correction: 'auto', why: 'A toilet needs knee room in front.' },
+  'rooms.bedroom-open': { category: 'rooms', correction: 'redesign', why: 'A bedroom without a door gives no privacy, and nothing holds back noise or smoke.' },
+  'rooms.no-storage': { category: 'rooms', correction: 'note', why: 'There is no closet or dresser in it. Add one from Furniture where there is room, or plan storage elsewhere.' },
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   rooms: { category: 'rooms', correction: 'redesign', action: WIZARD, why: 'The home would be awkward to live in.' },
@@ -268,6 +270,9 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   };
   items(planCheck(d, f));
   for (const t of toiletClearances(d, f, o)) add(t);
+  const CLOTHES = /^(closet|dresser|wardrobe)/i;
+  const bare = f.rooms.filter((r) => r.kind === 'bedroom' && !r.furniture.some((e) => CLOTHES.test(e.type)));
+  if (bare.length) add({ rule: 'rooms.no-storage', severity: 'info', area: 'Rooms', text: `Nowhere to keep clothes: ${bare.map((r) => r.name).join(', ')}.`, levelId: bare[0]!.room.levelId, rooms: bare.map((r) => r.room.key) });
   // meant so by the owner: still said, no longer a problem
   if (d.outdoorRoutes) for (const p of outdoorsOnly(f).apart) add({ rule: 'access.outdoors-meant', severity: 'info', area: 'Getting around', text: `Reached by going outdoors, as chosen for this design: ${p.map((r) => r.name).join(', ')}.`, levelId: p[0]!.room.levelId, rooms: p.map((r) => r.room.key) });
   for (const r of f.rooms) for (const e of standing(f, r).foot) add({ rule: 'items.bed-foot', severity: 'info', area: 'Furniture and fixtures', text: `The ${FURNITURE_DEFS[e.type].label.toLowerCase()} in ${r.name} can be got into from its foot only: less than ${formatLength(STAND_MM, d.units)} is free on both sides.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy } });

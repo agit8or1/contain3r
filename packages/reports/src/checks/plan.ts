@@ -133,6 +133,12 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       const r = facts.rooms.find((x) => x.room.levelId === p.room?.levelId && x.room.key === p.room?.key);
       say('look', `rooms.${p.text.replace(/\d+ /g, '').replace(/\W+/g, '-').toLowerCase()}`, `${r ? `${r.name}: ` : ''}${p.text}.`, undefined, p.room?.levelId, p.room ? [p.room.key] : undefined);
     }
+    // a bedroom closes with a door; a cut-out or a removed wall to another room leaves it open
+    for (const r of facts.rooms) {
+      if (r.kind !== 'bedroom' || facts.rooms.length < 2) continue;
+      const open = r.openings.filter((o) => o.o.type === 'cutout' && !o.outside && o.a !== o.b);
+      if (open.length) say('look', 'rooms.bedroom-open', `${r.name} cannot be closed: a cut-out without a door leads into it.`, open.map((o) => o.o.id), r.room.levelId, [r.room.key]);
+    }
     const dark = bedsWithoutWindow(d).map((id) => d.entities[id]!);
     for (const r of new Set(dark.map((e) => facts.rooms.find((x) => x.furniture.some((f) => f.id === e.id))))) if (r && !r.openings.some((o) => o.outside)) say('fix', 'rooms.no-window', `${r.name} has no window and no door to the outside: no daylight, and no way out in a fire.`, undefined, r.room.levelId, [r.room.key]);
   });

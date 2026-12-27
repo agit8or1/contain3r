@@ -146,3 +146,18 @@ describe('a way indoors is suggested, never made by itself', () => {
     expect(findings(p!.next).some((q) => q.rule === 'access.no-door')).toBe(false);
   });
 });
+
+describe('bedrooms', () => {
+  it('one that a cut-out leads into cannot be closed; with its door it can', () => {
+    const d = sampleDesign('courtyard-six')!;
+    const open = (x: Design) => findings(x).filter((q) => q.rule === 'rooms.bedroom-open').map((q) => q.text);
+    expect(open(d)).toEqual([]);
+    const bed = designFacts(d).rooms.find((r) => r.name === 'Bedroom 2')!;
+    const door = bed.openings.find((o) => !o.outside && o.passage)!.o;
+    expect(open({ ...d, entities: { ...d.entities, [door.id]: { ...door, type: 'cutout' } as never } })).toEqual(['Bedroom 2 cannot be closed: a cut-out without a door leads into it.']);
+  });
+  it('one without a closet or dresser is named, for information', () => {
+    const x = findings(sampleDesign('courtyard-six')!).filter((q) => q.rule === 'rooms.no-storage');
+    expect(x.map((q) => [q.severity, q.text])).toEqual([['info', 'Nowhere to keep clothes: Bedroom 2.']]);
+  });
+});
