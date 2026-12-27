@@ -8,7 +8,7 @@ import { fitRect } from '@contain3r/render2d';
 import type { PlanInteraction } from './plan/interaction';
 import type { DesignCheckActions } from './ui/DesignCheckContent';
 import type { Viewport3D } from './view3d/Viewport3D';
-import type { BuildPlanPart, CheckItem, CodeRow, PlanChecks, Readiness, RulePack, RuleReviews } from '@contain3r/reports';
+import type { BuildPlanPart, CheckItem, CodeRow, ExportState, PlanChecks, Readiness, RulePack, RuleReviews } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
 import { getMatching } from './matchingStore';
 import { priceBook } from './priceBook';
@@ -132,6 +132,12 @@ export function designCheckActions(ed: Editor, plan: PlanInteraction | null, vie
 export async function designReadiness(ed: Editor, reviews: RuleReviews): Promise<Readiness> {
   const r = await loadReports();
   return r.readiness({ doc: ed.store.doc, takeoff: ed.derived.takeoff2, prices: priceBook(getMatching()), now: new Date(), reviews });
+}
+
+/** What is open in the design as it is now, before its plans are made. */
+export async function planState(ed: Editor, checks: PlanChecks = {}): Promise<ExportState> {
+  const { exportState } = await loadReports();
+  return exportState(ed.store.doc, { takeoff: ed.derived.takeoff2, ...(checks.code ? { permitDate: checks.code.permitDate, reviews: checks.code.reviews } : {}) });
 }
 
 export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision): Promise<{ name: string; sheets: number }> {

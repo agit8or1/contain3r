@@ -1,0 +1,105 @@
+/**
+ * The state of a design at the moment its plans are made (directive 2026-12-27, phase 18). It is worked
+ * out from the very design object the drawings, schedules and costs of that export are made from, so it
+ * can never be about an older one. It informs: plans can always be made, as preliminary plans.
+ */
+import type { TakeoffV2 } from '@contain3r/engine';
+import { formatLength, type Design } from '@contain3r/model/v4';
+import { planCost } from '../costs.js';
+import type { Section } from '../doc.js';
+import { canCorrect, findings, type Finding } from './findings.js';
+import type { RuleReviews } from './code.js';
+
+export const EXPORT_GROUPS = {
+  critical: 'Will not work as drawn',
+  correctable: 'The program can propose a correction',
+  systems: 'Missing or incomplete systems',
+  specs: 'Missing information',
+  engineering: 'For an engineer or another professional',
+  costs: 'Not in the estimated cost',
+} as const;
+export type ExportGroupId = keyof typeof EXPORT_GROUPS;
+export interface ExportGroup {
+  id: ExportGroupId;
+  label: string;
+  /** an entry may be in more than one group: critical, and correctable */
+  items: string[];
+}
+export interface ExportState {
+  /** the design it is about */
+  doc: Design;
+  groups: ExportGroup[];
+  findings: Finding[];
+}
+export interface ExportStateOptions {
+  takeoff?: Pick<TakeoffV2, 'records'>;
+  permitDate?: string;
+  reviews?: RuleReviews;
+}
+const HARD: ReadonlySet<Finding['severity']> = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
+const SYSTEMS: ReadonlySet<string> = new Set(['electrical', 'hvac', 'plumbing']);
+
+export function exportState(d: Design, o: ExportStateOptions = {}): ExportState {
+  const all = findings(d, o);
+  const of: Record<ExportGroupId, string[]> = {
+    critical: all.filter((x) => x.severity === 'critical').map((x) => x.text),
+    correctable: all.filter((x) => HARD.has(x.severity) && canCorrect(x.rule)).map((x) => x.text),
+    systems: all.filter((x) => HARD.has(x.severity) && SYSTEMS.has(x.category)).map((x) => x.text),
+    specs: all.filter((x) => x.severity === 'missing' && !SYSTEMS.has(x.category)).map((x) => x.text),
+    engineering: all.filter((x) => x.severity === 'professional').map((x) => x.text),
+    costs: planCost(d).excluded.map((x) => `${x.label}: ${x.what}`),
+  };
+  return { doc: d, findings: all, groups: (Object.keys(EXPORT_GROUPS) as ExportGroupId[]).map((id) => ({ id, label: EXPORT_GROUPS[id], items: of[id] })) };
+}
+
+const count = (s: ExportState, id: ExportGroupId) => s.groups.find((g) => g.id === id)!.items.length;
+/** Lines for the first page. Never a verdict: “none found” is about the tests of this program. */
+export function stateLines(s: ExportState): [string, string][] {
+  const n = count(s, 'critical');
+  const look = s.findings.filter((x) => x.severity === 'warning').length;
+  return [
+    ['State', 'Preliminary. Not approved by an engineer or a building department, not for construction'],
+    ['Checked when exported', [n ? `${n} ${n === 1 ? 'point' : 'points'} will not work as drawn` : 'nothing found that will not work as drawn', look ? `${look} to look at` : '', count(s, 'specs') ? `${count(s, 'specs')} missing information` : '', `${count(s, 'engineering')} for professionals`].filter(Boolean).join('; ')],
+  ];
+}
+
+const SEVERITY: Readonly<Record<Finding['severity'], string>> = { critical: 'Will not work', warning: 'Look at it', missing: 'Missing', professional: 'Professional', info: 'Information' };
+/** What was corrected in this design, and what is still open, with the names the Checks tab uses. */
+export function stateSections(s: ExportState): Section[] {
+  const d = s.doc;
+  const len = (mm: number | undefined) => (mm === undefined ? '' : formatLength(mm, d.units));
+  const done = d.corrections ?? [];
+  const order = Object.keys(SEVERITY) as Finding['severity'][];
+  const open = [...s.findings].sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
+  return [
+    {
+      heading: 'What is still open',
+      pageBreak: true,
+      paragraphs: [
+        'Checked by the program when this file was made, on the same design as every drawing, schedule and cost in it. An empty list would not mean that the design is safe, complies with a code or may be built.',
+        ...(open.length ? [] : ['The checks found nothing.']),
+      ],
+      ...(open.length
+        ? {
+            table: {
+              columns: [{ key: 'i', label: 'No.', kind: 'text', width: 10 }, { key: 's', label: 'Kind', kind: 'text', width: 13 }, { key: 'w', label: 'Where', kind: 'text', width: 24 }, { key: 't', label: 'Found', kind: 'text', width: 62 }, { key: 'm', label: 'Measured', kind: 'text', width: 12 }, { key: 'r', label: 'Planned for', kind: 'text', width: 12 }],
+              rows: open.map((x) => [x.id, SEVERITY[x.severity], x.where, x.text, len(x.measured?.mm), len(x.measured?.requiredMm)]),
+            },
+          }
+        : {}),
+    },
+    {
+      heading: 'Corrections made',
+      level: 2,
+      paragraphs: [done.length ? 'Corrections proposed by the program and applied by the owner.' : 'No correction proposed by the program has been applied to this design.'],
+      ...(done.length
+        ? {
+            table: {
+              columns: [{ key: 'd', label: 'Date', kind: 'text', width: 11 }, { key: 'i', label: 'No.', kind: 'text', width: 10 }, { key: 'f', label: 'Was found', kind: 'text', width: 52 }, { key: 'c', label: 'Correction', kind: 'text', width: 36 }, { key: 'b', label: 'Before', kind: 'text', width: 12 }, { key: 'a', label: 'After', kind: 'text', width: 12 }],
+              rows: done.map((c) => [c.at.slice(0, 10), c.findingId, c.finding, c.label, len(c.beforeMm), len(c.afterMm)]),
+            },
+          }
+        : {}),
+    },
+  ];
+}

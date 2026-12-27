@@ -1,6 +1,6 @@
 import { RenderPanel } from '../view3dLoader';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { checkDesign, designReadiness, layOutElectrical, layOutHvac, makeBuildPlans } from '../buildPlans';
+import { checkDesign, designReadiness, layOutElectrical, layOutHvac, makeBuildPlans, planState } from '../buildPlans';
 import { DialogPanel } from '../dialogsLoader';
 import { download } from '../export';
 import { ServerPanel } from '../serverPanelsLoader';
@@ -211,7 +211,7 @@ export function Modals() {
       )}
       {ui.modal === 'build-plans' && (
         <Dialog title="Build plans" onClose={() => ed.setUi({ modal: null })} id="build-plans-modal">
-          <DialogPanel name="BuildPlansContent" actions={{ make: (parts, checks, precision) => makeBuildPlans(ed, parts, checks, precision), layOut: () => layOutElectrical(ed), layOutHvac: () => layOutHvac(ed), check: (c) => checkDesign(ed, c) }} />
+          <DialogPanel name="BuildPlansContent" actions={{ make: (parts, checks, precision) => makeBuildPlans(ed, parts, checks, precision), layOut: () => layOutElectrical(ed), layOutHvac: () => layOutHvac(ed), check: (c) => checkDesign(ed, c), state: (c) => planState(ed, c) }} />
         </Dialog>
       )}
       {ui.modal === 'readiness' && (

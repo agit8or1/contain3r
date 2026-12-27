@@ -4,7 +4,7 @@
  * In the on-demand dialogs script; the checks themselves run in the reports script.
  */
 import { useState } from 'react';
-import { BUILD_PLAN_PARTS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
+import { BUILD_PLAN_PARTS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
 import { openDesignCheck } from './DesignCheckContent';
@@ -18,6 +18,8 @@ export interface BuildPlansActions {
   /** places heating and cooling units, range hoods and a water heater; how many */
   layOutHvac(): Promise<number>;
   check(c: PlanChecks & { reviews: Reviews }): Promise<CheckResults>;
+  /** what is open in the design as it is now */
+  state(checks: PlanChecks): Promise<ExportState>;
 }
 type Reviews = Record<string, RuleReview>;
 const PARTS = Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[];
@@ -51,13 +53,14 @@ const CODE_CHIP: Readonly<Record<CodeResult, string>> = { below: 'bad', unknown:
 /** kept while the page is open, so results survive a look at the plan */
 const memo: { results: CheckResults | null; plan: boolean; structure: boolean; code: boolean; date: string | null } = { results: null, plan: true, structure: false, code: false, date: null };
 
-export function BuildPlansContent({ make, layOut, layOutHvac, check }: BuildPlansActions) {
+export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: BuildPlansActions) {
   const ed = useEditor();
   const doc = useStore().doc;
   const [parts, setParts] = useState<readonly BuildPlanPart[]>(PARTS);
   const [precision, setPrecision] = useState<DrawingPrecision>(8);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [before, setBefore] = useState<ExportState | null>(null);
   const [plan, setPlan] = useState(memo.plan);
   const [structure, setStructure] = useState(memo.structure);
   const [code, setCode] = useState(memo.code);
@@ -107,6 +110,26 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check }: BuildPlan
     ed.setUi({ modal: null, ...(ed.ui.view === '3d' ? { view: 'split' as const } : {}) });
   };
 
+  if (before)
+    return (
+      <Precheck
+        state={before}
+        changed={before.doc !== doc}
+        busy={busy !== null}
+        said={said}
+        again={() => void run('state', async () => (setBefore(await state(checks)), null))}
+        correct={() => openDesignCheck(ed, 'all')}
+        review={() => openDesignCheck(ed, 'check')}
+        cancel={() => setBefore(null)}
+        make={() =>
+          void run('pdf', async () => {
+            const r = await make(parts, checks, precision);
+            setBefore(null);
+            return `${r.name} downloaded, with ${r.sheets} drawings.`;
+          })
+        }
+      />
+    );
   return (
     <>
       <p className="fine">
@@ -206,16 +229,65 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check }: BuildPlan
           id="btn-build-plans"
           disabled={empty || busy !== null || !parts.length}
           onClick={() =>
-            void run('pdf', async () => {
-              const r = await make(parts, checks, precision);
-              return `${r.name} downloaded, with ${r.sheets} drawings.`;
-            })
+            void run('state', async () => (setBefore(await state(checks)), null))
           }
         >
-          {busy === 'pdf' ? 'Making the plans…' : 'Download PDF'}
+          {busy === 'state' ? 'Checking the design…' : 'Download PDF…'}
         </button>
       </div>
     </>
+  );
+}
+
+/** The last look before the plans are made: what is open, and four ways on. */
+function Precheck({ state, changed, busy, said, again, correct, review, make, cancel }: { state: ExportState; changed: boolean; busy: boolean; said: { text: string; bad?: boolean } | null; again(): void; correct(): void; review(): void; make(): void; cancel(): void }) {
+  const n = (id: string) => state.groups.find((g) => g.id === id)!.items.length;
+  return (
+    <section id="export-precheck" aria-label="Before the plans are made">
+      <h3>Before the plans are made</h3>
+      <p className={`note${n('critical') ? ' warn' : ''}`} role="status">
+        {n('critical') ? `${n('critical')} ${n('critical') === 1 ? 'point' : 'points'} will not work as drawn. You can still make preliminary plans: these points are printed in them.` : 'The checks found nothing that will not work as drawn. That is not an approval: the plans stay preliminary.'}
+      </p>
+      {state.groups.map((g) => (
+        <details key={g.id} data-group={g.id} open={g.id === 'critical' && g.items.length > 0}>
+          <summary>
+            {g.label}: <b>{g.items.length || 'none'}</b>
+          </summary>
+          <ul>
+            {g.items.map((t, k) => (
+              <li key={k}>{t}</li>
+            ))}
+          </ul>
+        </details>
+      ))}
+      {changed && (
+        <p className="note warn" role="status">
+          The design has changed since this look.{' '}
+          <button className="btn small" id="btn-precheck-again" disabled={busy} onClick={again}>
+            Look again
+          </button>
+        </p>
+      )}
+      {said && (
+        <div className={`note${said.bad ? ' bad' : ''}`} role={said.bad ? 'alert' : 'status'}>
+          {said.text}
+        </div>
+      )}
+      <div className="actions">
+        <button className="btn" id="btn-precheck-cancel" disabled={busy} onClick={cancel}>
+          Cancel
+        </button>
+        <button className="btn" id="btn-precheck-review" disabled={busy} onClick={review}>
+          Review issues
+        </button>
+        <button className="btn" id="btn-precheck-correct" disabled={busy || !n('correctable')} onClick={correct}>
+          Auto-Correct All
+        </button>
+        <button className="btn primary" id="btn-precheck-export" disabled={busy || changed} onClick={make}>
+          {busy ? 'Making the plans…' : 'Export preliminary plans'}
+        </button>
+      </div>
+    </section>
   );
 }
 

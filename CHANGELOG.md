@@ -40,6 +40,9 @@ Contain3r uses full version numbers from here on; there is no `-dev` suffix any 
   changes until you apply it, and it is one step to undo. *Auto-Correct All* shows a list you can leave parts out of. Locked
   items stay, nothing you placed is deleted, and what needs a choice, an engineer or a contractor says so.
 - **Homes from the design wizard and the samples are checked and corrected before they open.**
+- **A look before the plans are made**: *Download PDF* first lists what is open, with *Auto-Correct All*, *Review issues*,
+  *Export preliminary plans* and *Cancel*. The first page of the PDF says how the design stands; a list of what is still open
+  and of the corrections made follows it.
 
 ### Fixed
 - Measurements on plans, schedules, checks and costs came from different places and could disagree. They now share one.

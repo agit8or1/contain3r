@@ -112,6 +112,7 @@ test('build plans: heating laid out, all three checks, a rule switched on by its
   }
   const dl = page.waitForEvent('download');
   await page.click('#btn-build-plans');
+  await page.click('#btn-precheck-export');
   const buf = readFileSync(await (await dl).path());
   if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/plans.pdf`, buf);
   const text = await pdfText(buf);

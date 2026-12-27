@@ -51,6 +51,7 @@ import { riserSheet } from './riser.js';
 import { roofSection, roofSheet } from './roofsheet.js';
 import { CUT, INK, STEEL, box, floorOf, line, pickScale, text } from './sheetparts.js';
 import { checkSections, type PlanChecks } from './checks/sections.js';
+import { exportState, stateLines, stateSections } from './checks/export-state.js';
 import { CONFLICT_NOTICE, CONFLICT_SEVERITY, conflicts } from './checks/conflicts.js';
 import { about, costSections, planCost } from './costs.js';
 import type { Column, Figure, ReportDoc, Section } from './doc.js';
@@ -431,7 +432,9 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const date = i.at.toISOString().slice(0, 10);
   const parts = new Set<BuildPlanPart>(i.parts ?? (Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[]));
   const sheets = new Map<string, Sheet>();
-  const sections: Section[] = checkSections(i.doc, i.takeoff, i.checks ?? {});
+  // from the same design object as everything below: it cannot be about another state of the design
+  const state = exportState(d, { takeoff: i.takeoff, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) });
+  const sections: Section[] = [...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
   const len = printed(d, i.precision);
   const snap = designSnapshot(d);
   const es = Object.values(d.entities);
@@ -829,6 +832,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         ['Design', i.project.name],
         ['Revision', String(i.project.revision)],
         ['Date', date],
+        ...stateLines(state),
         ['Containers', `${containers.length} on ${levels.length} floor${levels.length === 1 ? '' : 's'}`],
         ...(cost?.rows.length ? [['Estimated cost', `${about(cost.totalCents)}, range ${about(cost.lowCents)} to ${about(cost.highCents)}. Published averages, not a quote; see what is not in it`] as [string, string]] : []),
         ['Drawing sheets', String(sheets.size)],

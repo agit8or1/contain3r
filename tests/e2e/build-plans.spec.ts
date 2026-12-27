@@ -117,12 +117,14 @@ test('build plans: one PDF with drawings, cut lists, electrical and plumbing', a
   await expect(page.locator('#btn-build-plans-electrical')).toHaveText('Lay out electrical again');
   const dl = page.waitForEvent('download');
   await page.click('#btn-build-plans');
+  await expect(page.locator('#export-precheck')).toContainText('nothing that will not work as drawn');
+  await page.click('#btn-precheck-export');
   const file = await dl;
   expect(file.suggestedFilename()).toMatch(/build-plans-r\d+\.pdf$/);
   await expect(page.locator('#build-plans-status')).toContainText('drawings');
   const buf = readFileSync(await file.path());
   const text = await pdfText(buf);
-  for (const t of ['Build plans', 'Contents', 'Outside from the south-east, roof on', 'Roof off, ceilings on', 'Layout from straight above', 'Building elevations', 'North elevation', 'Section A', 'Fittings and valves', 'Container elevations', 'Electrical plan', 'Panel schedule', 'Plumbing plan', 'Cut lists', 'Bill of materials', 'A-101', 'E-101', 'P-101', 'licensed professionals']) expect(text, t).toContain(t);
+  for (const t of ['Build plans', 'Preliminary. Not approved', 'Checked when exported', 'What is still open', 'Corrections made', 'Contents', 'Outside from the south-east, roof on', 'Roof off, ceilings on', 'Layout from straight above', 'Building elevations', 'North elevation', 'Section A', 'Fittings and valves', 'Container elevations', 'Electrical plan', 'Panel schedule', 'Plumbing plan', 'Cut lists', 'Bill of materials', 'A-101', 'E-101', 'P-101', 'licensed professionals']) expect(text, t).toContain(t);
   expect(text).not.toMatch(/undefined|NaN/);
   // every character is in the PDF's own font: none was replaced
   expect(text.split('\n').filter((l) => l.includes('?') && l !== 'Plan check: will it work as drawn?')).toEqual([]);

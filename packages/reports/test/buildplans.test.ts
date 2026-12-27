@@ -108,7 +108,9 @@ describe('build plans', () => {
     expect(planViews(withElectrical(d)).filter((x) => x.wallOpacity && !x.hidden.includes('electrical')).map((x) => x.floor)).toEqual(d.levels.map((l) => l.id));
     const r = plans(d, ['views']);
     expect(r.views).toEqual(v);
-    expect(r.doc.sections[0]!.figures!.map((f) => f.ref)).toEqual(v.map((x) => x.ref));
+    // the state of the design comes first, always
+    expect(r.doc.sections.slice(0, 2).map((s) => s.heading)).toEqual(['What is still open', 'Corrections made']);
+    expect(r.doc.sections[2]!.figures!.map((f) => f.ref)).toEqual(v.map((x) => x.ref));
     // one floor: nothing to pull apart; none without the part, or without containers
     expect(planViews(sampleDesign('garden-studio')!).some((x) => x.explode)).toBe(false);
     expect(plans(d, ['cuts']).views).toEqual([]);
@@ -119,7 +121,7 @@ describe('build plans', () => {
     const d = sampleDesign('garden-studio')!;
     const r = plans(d, ['cuts']);
     expect([...r.sheets.keys()]).toEqual([]);
-    expect(r.doc.sections[0]!.heading).toBe(BUILD_PLAN_PARTS.cuts);
+    expect(r.doc.sections.slice(0, 3).map((s) => s.heading)).toEqual(['What is still open', 'Corrections made', BUILD_PLAN_PARTS.cuts]);
     expect(() => plans(emptyDesign('Empty'))).not.toThrow();
   });
 

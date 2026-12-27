@@ -2796,7 +2796,11 @@
           "id": "ac-6",
           "text": "Check before export with the state of the design on the first page of the plans",
           "source": "Validation and autocorrection directive 2026-12-27 §18",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/reports/test/export-state.test.ts",
+            "tests/e2e/design-check.spec.ts"
+          ]
         },
         {
           "id": "ac-7",

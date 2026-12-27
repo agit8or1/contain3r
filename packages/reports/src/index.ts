@@ -19,4 +19,5 @@ export * from './checks/findings.js';
 export * from './checks/correct.js';
 export * from './checks/correct-all.js';
 export * from './checks/generate.js';
+export * from './checks/export-state.js';
 export * from './checks/check.js';

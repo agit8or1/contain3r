@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { pdfText } from '../support/pdf';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const URL = '/apps/web/dist/index.html';
@@ -129,4 +130,36 @@ test('on a phone: Build plans opens the checks, and a correction on trial has it
   await page.locator('#btn-correct-cancel').click();
   await expect(page.locator('#correct-strip')).toHaveCount(0);
   expect(await entities(page)).not.toBe(before);
+});
+
+test('before the plans are made: what is open is listed, with four ways on, and printed in the PDF', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  const plans = () => page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'build-plans' }));
+  await plans();
+  await page.locator('#btn-build-plans').click();
+  const look = page.locator('#export-precheck');
+  await expect(look).toContainText('will not work as drawn', { timeout: 40_000 });
+  await expect(look.locator('[data-group="correctable"]')).toContainText(/: [1-9]/);
+  for (const g of ['critical', 'systems', 'specs', 'engineering', 'costs']) await expect(look.locator(`[data-group="${g}"]`)).toBeVisible();
+  await page.locator('#btn-precheck-cancel').click();
+  await expect(page.locator('#btn-build-plans')).toBeEnabled();
+  // review leads to the Checks tab
+  await page.locator('#btn-build-plans').click();
+  await page.locator('#btn-precheck-review').click({ timeout: 40_000 });
+  await expect(page.locator('#design-check [data-finding]').first()).toBeVisible({ timeout: 40_000 });
+  // correcting from here, then the plans say what was done
+  await plans();
+  await page.locator('#btn-build-plans').click();
+  await page.locator('#btn-precheck-correct').click({ timeout: 40_000 });
+  await page.locator('#btn-correct-apply').click({ timeout: 60_000 });
+  await expect(page.locator('#correct-said')).toContainText('Applied', { timeout: 30_000 });
+  await plans();
+  for (const id of ['views', 'costs', 'electrical', 'hvac', 'plumbing']) if (await page.locator(`#build-plans-${id}`).count()) await page.locator(`#build-plans-${id}`).uncheck();
+  await page.locator('#btn-build-plans').click();
+  await expect(look).toContainText('nothing that will not work as drawn', { timeout: 40_000 });
+  const dl = page.waitForEvent('download', { timeout: 90_000 });
+  await page.locator('#btn-precheck-export').click();
+  const text = await pdfText(readFileSync(await (await dl).path()));
+  for (const t of ['Preliminary. Not approved', 'What is still open', 'Corrections made', 'Move the toilet', 'Bathroom 1']) expect(text, t).toContain(t);
 });

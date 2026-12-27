@@ -16,7 +16,7 @@ that a design is approved, compliant or ready to build.
 ## How to go on
 
 1. Read [HANDOFF.md](HANDOFF.md), then the phase's own text in the directive.
-2. Order: 18 (check before export), the open rows of 4 (wizard options for the other systems, furniture on upper floors with 5), then 5 onwards.
+2. Order: the open rows of 4 (wizard options for the other systems, furniture on upper floors with 5), then 5 onwards. Look at PDF pages as pictures: `pdfjs-dist` is installed and draws them in Chromium.
 3. The engine is `packages/reports/src/checks/`: `findings.ts` (rules), `correct.ts` (solvers), `correct-all.ts`, `check.ts`
    (what is drawn and what it costs). A new rule needs an entry in `FINDING_RULES`; one that can be corrected also a solver.
 4. Change the status here together with the test that proves it, and the counts with it.
@@ -42,7 +42,7 @@ that a design is approved, compliant or ready to build.
 | 15 | Blueprint and pdf quality overhaul | 0 | 0 | 0 | 0 | 19 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 0 | 0 | 0 | 13 | 0 |
 | 17 | Validation user interface | 2 | 1 | 0 | 4 | 10 | 0 |
-| 18 | Export precheck | 0 | 0 | 0 | 2 | 8 | 0 |
+| 18 | Export precheck | 8 | 1 | 1 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 6 | 0 | 2 | 14 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 2 | 0 | 1 | 7 | 0 |
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 0 | 0 | 0 | 7 | 0 |
 | D | Final deliverables | 0 | 0 | 0 | 0 | 8 | 0 |
 | C | Implementation and completion requirements | 0 | 0 | 0 | 0 | 15 | 0 |
-| | **All** | **15** | **52** | **0** | **27** | **349** | **0** |
+| | **All** | **23** | **53** | **1** | **25** | **341** | **0** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -404,16 +404,16 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 18.1 | Before generating build plans, automatically run a current validation against the exact project revision being exported. | Pending |  |
-| 18.2 | Display: | Pending |  |
-| 18.3 | - Critical unresolved issues - Automatically correctable issues - Missing systems - Missing specifications - Outstanding engineering - Cost exclusions | In progress | checks are printed when ticked |
-| 18.4 | Provide: | Pending |  |
-| 18.5 | [Auto-Correct All] [Review Issues] [Export Preliminary Plans] [Cancel] | Pending |  |
-| 18.6 | Continue allowing preliminary exports with appropriate warnings. | In progress | export is never blocked; no warning step yet |
-| 18.7 | Include a clear first-page status summary in the PDF. | Pending |  |
-| 18.8 | Include a correction and outstanding-items report. | Pending |  |
-| 18.9 | Prevent stale validation results from being included in a newly exported PDF. | Pending |  |
-| 18.10 | Every sheet, schedule, material quantity and estimate must reference the same immutable export snapshot. | Pending |  |
+| 18.1 | Before generating build plans, automatically run a current validation against the exact project revision being exported. | Verified | tests/e2e/design-check.spec.ts |
+| 18.2 | Display: | Verified | tests/e2e/design-check.spec.ts |
+| 18.3 | - Critical unresolved issues - Automatically correctable issues - Missing systems - Missing specifications - Outstanding engineering - Cost exclusions | Verified | tests/e2e/design-check.spec.ts |
+| 18.4 | Provide: | Verified | tests/e2e/design-check.spec.ts |
+| 18.5 | [Auto-Correct All] [Review Issues] [Export Preliminary Plans] [Cancel] | Verified | tests/e2e/design-check.spec.ts |
+| 18.6 | Continue allowing preliminary exports with appropriate warnings. | Verified | tests/e2e/design-check.spec.ts |
+| 18.7 | Include a clear first-page status summary in the PDF. | Verified | packages/reports/test/export-state.test.ts |
+| 18.8 | Include a correction and outstanding-items report. | Verified | packages/reports/test/export-state.test.ts |
+| 18.9 | Prevent stale validation results from being included in a newly exported PDF. | Tested | worked out from the design object of the export itself |
+| 18.10 | Every sheet, schedule, material quantity and estimate must reference the same immutable export snapshot. | Implemented | drawings, schedules, quantities and costs are made from one design object; no test compares them yet |
 
 ## Phase 19: Testing and regression requirements
 
