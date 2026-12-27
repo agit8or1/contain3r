@@ -226,7 +226,7 @@ export function sectionLines(d: Design, P: (x: number, y: number) => Pt): Prim[]
     const look = c.axis === 'y' ? { x: 0, y: -1 } : { x: -1, y: 0 };
     return [{ q: a, s: -1 }, { q: b, s: 1 }].flatMap(({ q, s }): Prim[] => {
       // short strokes outside the walls, beyond the dimension lines
-      const from = { x: q.x + dir.x * s * 26, y: q.y + dir.y * s * 26 };
+      const from = { x: q.x + dir.x * s * 36, y: q.y + dir.y * s * 36 };
       const to = { x: from.x + dir.x * s * 7, y: from.y + dir.y * s * 7 };
       const tip = { x: to.x + look.x * 5, y: to.y + look.y * 5 };
       return [

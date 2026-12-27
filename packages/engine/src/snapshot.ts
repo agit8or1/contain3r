@@ -20,8 +20,11 @@ import {
   OUTDOOR_DEFS,
   containerDims,
   containerLabel,
+  formatArea,
+  formatDimension,
   type ContainerEntity,
   type Design,
+  type DrawingPrecision,
   type FurnitureEntity,
   type OpeningEntity,
   type OutdoorEntity,
@@ -319,6 +322,20 @@ export interface Snapshot {
   issues: GeometryIssue[];
 }
 
+/** “12 ft” sizes as the drawings and schedules print them: metric lengths are whole millimetres. */
+export const printed = (d: Pick<Design, 'units'>, precision?: DrawingPrecision) => (mm: number): string => `${formatDimension(mm, d.units, precision)}${d.units === 'metric' ? ' mm' : ''}`;
+/** Clear size of a room between finishes; the outline and the narrowest way through where it is not a rectangle. */
+export const roomSize = (r: SnapRoom, len: (mm: number) => string): string => (r.rectangular ? `${len(r.widthMm)} × ${len(r.depthMm)}` : `irregular, narrowest ${len(r.narrowMm)}`);
+/** What the plans write in each room and courtyard. */
+export function planLabels(d: Design, precision?: DrawingPrecision): { levelId: string; lines: string[]; mark?: string; rects: readonly Rect[]; at: Pt }[] {
+  const s = designSnapshot(d);
+  const len = (mm: number) => formatDimension(mm, d.units, precision);
+  return [
+    ...s.rooms.flatMap((r) => (r.finished ? [{ levelId: r.levelId, lines: [`${r.mark} ${r.name}`, formatArea(r.usableMm2, d.units), roomSize(r, len)], mark: r.mark, rects: r.finished.rects, at: r.finished.labelAt }] : [])),
+    ...s.courtyards.map((y) => ({ levelId: y.levelId, lines: [`${y.mark} ${y.name}`, `${formatArea(y.areaMm2, d.units)}, outside`], mark: y.mark, rects: y.rects, at: { x: (y.bounds.minX + y.bounds.maxX) / 2, y: (y.bounds.minY + y.bounds.maxY) / 2 } })),
+  ];
+}
+
 const rectArea = (r: Rect) => (r.maxX - r.minX) * (r.maxY - r.minY);
 const clip = (a: Rect, b: Rect): Rect | null => {
   const r = { minX: Math.max(a.minX, b.minX), minY: Math.max(a.minY, b.minY), maxX: Math.min(a.maxX, b.maxX), maxY: Math.min(a.maxY, b.maxY) };
@@ -417,7 +434,11 @@ function measure(d: Design): Snapshot {
     if (r) (inRoom.get(r.key) ?? inRoom.set(r.key, []).get(r.key)!).push(f);
   }
   const voidIn = (r: Room | null, levelId: string) => (r ? unionArea(voids(levelId).flatMap((v) => r.rects.flatMap((q) => clip(q, v) ?? []))) : 0);
-  const rooms = raw.map((room, n): SnapRoom => {
+  // 101, 102 … on the first floor, 201 … on the next
+  const count = new Map<string, number>();
+  const rooms = raw.map((room): SnapRoom => {
+    const n = (count.get(room.levelId) ?? 0) + 1;
+    count.set(room.levelId, n);
     const f = fin.get(room.key) ?? null;
     const fs = inRoom.get(room.key) ?? [];
     const narrow = f ? narrowestMm(f.rects) : 0;
@@ -434,7 +455,7 @@ function measure(d: Design): Snapshot {
     if (!f) issues.push({ code: 'finish', severity: 'error', levelId: room.levelId, ids: room.containerIds, text: 'The wall build-up leaves no floor in a room.' });
     return {
       key: room.key,
-      mark: `${(order.get(room.levelId) ?? 0) + 1}${String(n + 1).padStart(2, '0')}`,
+      mark: `${(order.get(room.levelId) ?? 0) + 1}${String(n).padStart(2, '0')}`,
       levelId: room.levelId,
       name: room.tag.name ?? '',
       use,
@@ -623,6 +644,9 @@ function habitable(r: SnapRoom): number {
 
 /** Names for rooms nobody named: “Primary bedroom”, “Bathroom 2”. A person's own names are kept as they are. */
 function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, floors: boolean) {
+  // a room for watching films is a living space with a name of its own
+  const theater = rooms.filter((r) => !r.name && r.use === 'living' && r.furniture.some((f) => /^theater/.test(f.type)));
+  theater.forEach((r, i) => (r.name = theater.length > 1 ? `Theater ${i + 1}` : 'Theater'));
   const groups = new Map<SpaceUse, SnapRoom[]>();
   for (const r of rooms) if (!r.name) (groups.get(r.use) ?? groups.set(r.use, []).get(r.use)!).push(r);
   for (const [use, rs] of groups) {

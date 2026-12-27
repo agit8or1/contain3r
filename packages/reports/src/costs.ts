@@ -5,7 +5,7 @@
  * What has no rate is listed as not in the total, never as $0. Prices entered in the project
  * (products, labour, contractors) are a second view and are not added to it.
  */
-import { computeTakeoff, foundationSurvey, plumbingPlan, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
+import { computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
 import { COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, allowanceSourceText, type Design, type FurnitureEntity, type MarketAverage } from '@contain3r/model/v4';
 import { PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
@@ -32,6 +32,9 @@ export interface PlanCost {
   highCents: number;
   /** floor area the finish and wiring are counted on */
   areaSf: number;
+  /** outside faces of the containers, and the usable floor between the finishes */
+  grossSf: number;
+  finishedSf: number;
   /** what the design has, or a home needs, that is not in the total */
   excluded: { label: string; what: string }[];
 }
@@ -167,7 +170,8 @@ export function planCost(d: Design): PlanCost {
     const mine = rows.filter((r) => r.group === label);
     return { label, cents: sum(mine.map((r) => r.cents)), lowCents: sum(mine.map((r) => r.lowCents)), highCents: sum(mine.map((r) => r.highCents)) };
   });
-  return { rows, groups, areaSf, totalCents: sum(rows.map((r) => r.cents)), lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
+  const { total } = designSnapshot(d);
+  return { rows, groups, areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, totalCents: sum(rows.map((r) => r.cents)), lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
 }
 
 /** “$123,190”: an estimate is not shown to the cent */
@@ -183,7 +187,7 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
     pageBreak: true,
     paragraphs: c.rows.length
       ? [
-          `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.areaSf ? ` That is about ${about(c.totalCents / c.areaSf)} per square foot of container floor.` : ''}`,
+          `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of the containers’ footprint (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).` : ''}`,
           'It does not cover everything: what is not in it is listed below. The foundation, crane visit and utility connections are assumptions until the site and the engineer decide them.',
           `${edited ? 'Some rates were entered in this project. The others are published averages. ' : ''}These are NOT quotes or supplier prices. Averages are for ${MARKET_REGION}, from cost guides and dealer price lists: the middle of what they call typical. Local prices differ, and small jobs often cost more per square foot. Get quotes before relying on a total.`,
         ]

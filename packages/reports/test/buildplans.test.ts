@@ -44,6 +44,31 @@ describe('build plans', () => {
     expect(JSON.stringify(r.doc)).not.toMatch(/\$\d/);
   });
 
+  it('the pinwheel: areas, rooms, openings and steel, against values worked by hand', () => {
+    const d = sampleDesign('pinwheel-eight')!;
+    const r = plans(d, ['plans', 'containers', 'schedules', 'costs']);
+    const table = (h: string) => r.doc.sections.find((s) => s.heading === h)!.table!;
+    const area = (label: string) => String(table('Areas').rows.find((x) => x[0] === label)!.at(-1));
+    // eight times 40 × 8 ft
+    expect(area('Nominal container area')).toBe('2,560 sq ft');
+    // eight times 12,192 × 2,438 mm = 237.79 m²
+    expect(area('Building footprint, gross')).toBe('2,559.6 sq ft');
+    // the square in the middle: 12,192 − 2 × 2,438 = 7,316 mm a side = 53.52 m²
+    expect(area('Courtyards')).toBe('576.1 sq ft');
+    expect(table('Openings in container steel').rows).toHaveLength(23);
+    expect(table('Openings in container steel').rows.every((x) => String(x.at(-1)).startsWith('UNRESOLVED'))).toBe(true);
+    expect(r.doc.sections.find((s) => s.heading === 'Openings in container steel')!.paragraphs![0]).toMatch(/^23 openings need 31 cuts/);
+    expect(table('Container sizes').rows).toHaveLength(8);
+    expect(r.doc.sections.find((s) => s.heading === 'Geometry check')!.table).toBeUndefined();
+    // every room of the schedule is on the plan with the same name and area
+    const plan = texts(r.sheets.get('plan-0')!);
+    for (const x of table('Rooms').rows) expect(plan.some((t) => t === `${x[0]} ${x[1]}` || t === x[0]), String(x[1])).toBe(true);
+    expect(plan.join(' ')).toMatch(/CY1 Courtyard/);
+    const sum = table('Rooms').rows.reduce((t, x) => t + Number(String(x[4]).replace(/[^\d.]/g, '')), 0);
+    expect(sum).toBeCloseTo(Number(area('Finished usable floor').replace(/[^\d.]/g, '')), 0);
+    expect(r.doc.sections.flatMap((s) => s.paragraphs ?? []).join(' ')).toMatch(/per square foot of finished floor/);
+  });
+
   it('draws each container with its cuts, using the marks of the schedule', () => {
     const d = sampleDesign('demonstration-home')!;
     const r = plans(d, ['containers', 'schedules']);

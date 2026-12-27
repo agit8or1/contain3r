@@ -1,10 +1,7 @@
 /** What the checks need to know about each room, measured once from the design. */
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, resolveDoor, DOOR_STYLES, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
-import { containerRect, containsPt, detectRooms, detectSpaces, entityRect, facing, interiorRect, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
-import { roomKind, roomOf, type RoomKind } from '@contain3r/engine';
-import { shellDims } from '@contain3r/render3d';
-
-const KIND_NAMES: Readonly<Record<RoomKind, string>> = { bathroom: 'Bathroom', bedroom: 'Bedroom', kitchen: 'Kitchen', laundry: 'Laundry', theater: 'Theater', living: 'Living room', other: 'Room' };
+import { containerRect, containsPt, entityRect, facing, finishedRect, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
+import { designSnapshot, faceBuilds, roomKind, roomOf, type RoomKind } from '@contain3r/engine';
 
 export interface OpeningFacts {
   o: OpeningEntity;
@@ -25,9 +22,11 @@ export interface RoomFacts {
   furniture: FurnitureEntity[];
   devices: DeviceEntity[];
   openings: OpeningFacts[];
-  /** between the finishes as drawn; null when the room is not a rectangle */
+  /** finished floor, mm² */
+  areaMm2: number;
+  /** narrowest way through between the finishes; null when the finishes leave no floor */
   narrowMm: number | null;
-  /** floor to ceiling as drawn, mm; the lowest where containers differ */
+  /** finished floor to finished ceiling, mm; the lowest where containers differ */
   ceilingMm: number;
 }
 export interface Facts {
@@ -40,7 +39,8 @@ export interface Facts {
 }
 
 export function designFacts(d: Design): Facts {
-  const { rooms } = detectRooms(d, detectSpaces(d));
+  const snap = designSnapshot(d);
+  const rooms = snap.rooms.map((r) => r.room);
   const es = Object.values(d.entities);
   const levelNames = new Map(d.levels.map((l) => [l.id, l.name]));
   const boxes = es.filter((e): e is ContainerEntity => e.kind === 'container');
@@ -58,7 +58,8 @@ export function designFacts(d: Design): Facts {
     return [{ o, at: p.center, a: at(o.levelId, out), b: at(o.levelId, inn), outside: outIn !== innIn, beyond: outIn === innIn ? null : side(outIn ? -500 : 500), passage: OPENING_DEFS[o.type].kind === 'door' }];
   });
 
-  const list = rooms.map((room): RoomFacts => {
+  const list = snap.rooms.map((sr): RoomFacts => {
+    const room = sr.room;
     const here = (x: number, y: number) => roomOf(rooms, room.levelId, { x, y }) === room;
     const furniture = es.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.levelId === room.levelId && here(e.cx, e.cy));
     const devices = es.filter((e): e is DeviceEntity => {
@@ -68,37 +69,19 @@ export function designFacts(d: Design): Facts {
       return inBox(e.levelId, p) && here(p.x, p.y);
     });
     const kind = roomKind(room, furniture);
-    const mine = boxes.filter((c) => room.containerIds.includes(c.id));
-    const shells = mine.map(shellDims);
-    // the drawn lining stands inside the steel on the sides that are container walls
-    const b = { ...room.bounds };
-    mine.forEach((c, i) => {
-      const r = interiorRect(c);
-      const k = shells[i]!.clear;
-      if (Math.abs(b.minX - r.minX) < 2) b.minX = k.minX;
-      if (Math.abs(b.maxX - r.maxX) < 2) b.maxX = k.maxX;
-      if (Math.abs(b.minY - r.minY) < 2) b.minY = k.minY;
-      if (Math.abs(b.maxY - r.maxY) < 2) b.maxY = k.maxY;
-    });
     return {
       room,
-      name: room.tag.name || KIND_NAMES[kind],
+      name: sr.name,
       kind,
       furniture,
       devices,
       openings: openings.filter((o) => o.a === room || o.b === room),
-      narrowMm: room.rectangular ? Math.min(b.maxX - b.minX, b.maxY - b.minY) : null,
-      ceilingMm: Math.min(...shells.map((s) => s.ceilingMm - s.floorTopMm)),
+      areaMm2: sr.usableMm2,
+      narrowMm: sr.narrowMm || null,
+      ceilingMm: sr.ceilingMm,
     };
   });
-  // two rooms of one name on a floor are told apart
-  const seen = new Map<string, RoomFacts[]>();
-  for (const r of list) {
-    const k = `${r.room.levelId}|${r.name}`;
-    seen.set(k, [...(seen.get(k) ?? []), r]);
-  }
-  for (const rs of seen.values()) if (rs.length > 1) rs.forEach((r, i) => (r.name = `${r.name} ${i + 1}`));
-  if (d.levels.length > 1) for (const r of list) r.name = `${r.name} (${levelNames.get(r.room.levelId)})`;
+  if (d.levels.length > 1) for (const r of list) if (!r.name.endsWith(`(${levelNames.get(r.room.levelId)})`)) r.name = `${r.name} (${levelNames.get(r.room.levelId)})`;
 
   return {
     d,
@@ -129,7 +112,7 @@ export function clearAround(f: Facts, r: RoomFacts, e: FurnitureEntity): { sideM
     ...Object.values(f.d.entities).flatMap((x) => (x.kind === 'wall' && x.levelId === e.levelId ? [wallObstacle(x, 0)] : x.kind === 'furniture' && x.id !== e.id && x.levelId === e.levelId ? [entityRect(f.d, x)!] : [])),
   ];
   const shell = Object.values(f.d.entities).filter((c): c is ContainerEntity => c.kind === 'container' && r.room.containerIds.includes(c.id)).find((c) => containsPt(containerRect(c), { x: e.cx, y: e.cy }));
-  const k = shell ? shellDims(shell).clear : r.room.bounds;
+  const k = shell ? finishedRect(shell, faceBuilds(f.d).get(shell.id)) : r.room.bounds;
   /** free length from the item's middle in a direction, over the band a0 … a1 across it, beyond `start` */
   const cast = (dir: Pt, start: number, a0: number, a1: number): number => {
     let best = dir.x > 0 ? k.maxX - e.cx : dir.x < 0 ? e.cx - k.minX : dir.y > 0 ? k.maxY - e.cy : e.cy - k.minY;

@@ -19,14 +19,14 @@
  * lining thickness is a drawing default until it is taken from the chosen wall assembly.
  */
 import { CONTAINER_SPECS, containerDims, type ContainerEntity, type JoinRemoval } from '@contain3r/model/v4';
-import { containerRect, interiorRect, joinCut, type Rect } from '@contain3r/geometry';
+import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, interiorRect, joinCut, type Rect } from '@contain3r/geometry';
 
 /** Height of the roof panel above the interior (typical, unverified). */
 export const ROOF_PANEL_MM = 50;
 /** Interior wall lining: furring, insulation and gypsum board (drawing default). */
-export const LINING_MM = 64;
+export const LINING_MM = ASSUMED_LINING_MM;
 /** Ceiling lining (drawing default). */
-export const CEILING_LINING_MM = 40;
+export const CEILING_LINING_MM = ASSUMED_CEILING_MM;
 /** Corner post section (drawing value close to typical ISO frames). */
 export const POST_MM = 150;
 /** Bottom side rail height and top rail height (drawing values). */

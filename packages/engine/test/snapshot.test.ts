@@ -60,6 +60,14 @@ describe('design snapshot', () => {
     expect(s.total.finishedMm2).toBeLessThan(s.total.grossMm2 - s.total.shellMm2 + 1);
   });
 
+  it('rooms are numbered by floor, and a theater is called one', () => {
+    const s = designSnapshot(sampleDesign('entertainer-two-storey')!);
+    const [g, u] = sampleDesign('entertainer-two-storey')!.levels.map((l) => s.rooms.filter((r) => r.levelId === l.id).map((r) => r.mark));
+    expect(g).toEqual(['101', '102', '103', '104', '105']);
+    expect(u![0]).toBe('201');
+    expect(s.rooms.map((r) => r.name)).toContain('Theater');
+  });
+
   it('reports overlaps and near misses, not boxes that touch', () => {
     const codes = (gap: number) => designSnapshot(design(box('a', 0, 0), box('b', 0, 2438 + gap))).issues.map((i) => i.code);
     expect(codes(0)).toEqual([]);

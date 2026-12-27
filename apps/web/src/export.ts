@@ -5,7 +5,7 @@
  */
 import { ALLOWANCE_DISCLAIMER, allowanceSourceText, formatArea, formatFtIn, type Design } from '@contain3r/model/v4';
 import type { Room, SpatialIndex } from '@contain3r/geometry';
-import type { Takeoff } from '@contain3r/engine';
+import { planLabels, type Takeoff } from '@contain3r/engine';
 import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, type RenderState, type Sheet } from '@contain3r/render2d';
 import type { PlanView } from '@contain3r/reports';
 import type { RenderSettings } from '@contain3r/render3d';
@@ -35,6 +35,7 @@ interface JsPdfDoc {
   addImage(data: string, fmt: string, x: number, y: number, w: number, h: number, alias?: string, compression?: string): void;
   addPage(format?: string | number[], orientation?: string): void;
   splitTextToSize(t: string, w: number): string[];
+  getTextWidth(t: string): number;
   setPage(n: number): void;
   getNumberOfPages(): number;
   output(type: 'blob'): Blob;
@@ -109,7 +110,8 @@ const PT = 72 / 25.4;
 /** paper size in points, rounded to 0.001 pt (431.8 mm is exactly 1224 pt) */
 export const pagePt = (s: Sheet) => [Math.round(s.widthMm * PT * 1000) / 1000, Math.round(s.heightMm * PT * 1000) / 1000];
 const rgb = (hex: string): [number, number, number] => {
-  const n = parseInt(hex.slice(1), 16);
+  // “#555” is short for “#555555”
+  const n = parseInt(hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
@@ -120,7 +122,11 @@ export function drawSheet(pdf: JsPdfDoc, s: Sheet) {
       pdf.setFont(PDF_FONT, p.bold ? 'bold' : 'normal');
       pdf.setFontSize(p.size * PT * 1.0);
       pdf.setTextColor(...rgb(p.color ?? '#000000'));
-      pdf.text(pdfSafe(p.text), p.x * PT, p.y * PT, { align: p.anchor === 'start' ? 'left' : p.anchor === 'end' ? 'right' : 'center', ...(p.rot ? { angle: -p.rot } : {}) });
+      const s = pdfSafe(p.text);
+      // jsPDF aligns before it turns, which moves turned text off its middle: its start is worked out here
+      const back = p.anchor === 'start' ? 0 : pdf.getTextWidth(s) * (p.anchor === 'end' ? 1 : 0.5);
+      const a = (-(p.rot ?? 0) * Math.PI) / 180;
+      pdf.text(s, p.x * PT - Math.cos(a) * back, p.y * PT + Math.sin(a) * back, p.rot ? { angle: -p.rot } : {});
       continue;
     }
     pdf.setLineWidth(Math.max(p.w, 0.05) * PT);
@@ -145,7 +151,7 @@ export function drawSheet(pdf: JsPdfDoc, s: Sheet) {
 /** One vector sheet per level, all at one scale and position so they overlay. */
 export function planSheets(doc: Design, rooms: readonly Room[] | null, date: string): Sheet[] {
   const extents = designExtents(doc);
-  return doc.levels.map((l, i) => planSheet(doc, l.id, { rooms: rooms ?? [], extents, date, sheetNumber: `A-${101 + i}` }));
+  return doc.levels.map((l, i) => planSheet(doc, l.id, { ...(rooms ? { labels: planLabels(doc) } : {}), extents, date, sheetNumber: `A-${101 + i}` }));
 }
 
 export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly Room[] | null): Promise<Blob> {

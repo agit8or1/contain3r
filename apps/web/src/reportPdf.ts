@@ -64,6 +64,7 @@ type Pdf = {
   ): void;
   link?(x: number, y: number, w: number, h: number, o: { pageNumber: number }): void;
   splitTextToSize(t: string, w: number): string[];
+  getTextWidth(t: string): number;
   setPage(n: number): void;
   getNumberOfPages(): number;
   getCurrentPageInfo?(): { pageNumber: number };
@@ -97,6 +98,8 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   const entryPages: number[] = [];
   const entries = doc.contents ? contentsEntries(doc) : [];
 
+  /** where the cover says how many pages there are, once that is known */
+  let pagesAt = 0;
   if (doc.cover) {
     // cover page: title, subtitle and metadata in the upper third, the notice in a box below
     y = H * 0.22;
@@ -125,7 +128,8 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
       pdf.text(pdfSafe(v), M + 190, y);
       y += 16;
     }
-    y += 20;
+    pagesAt = y;
+    y += 36;
     pdf.setFontSize(10);
     const lines = pdf.splitTextToSize(pdfSafe(doc.cover.notice), W - 2 * M - 64);
     const boxH = lines.length * 13 + 20;
@@ -263,8 +267,24 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     const LH = FS * 1.2;
     const PAD = 3;
     const weights = t.columns.map((c) => Math.max(5, c.width ?? c.label.length + 2));
-    const sum = weights.reduce((a, b) => a + b, 0);
-    const widths = weights.map((w) => (w / sum) * (W - 2 * M));
+    // no column narrower than the longest word of its heading: the others give way in proportion
+    pdf.setFont(PDF_FONT, 'bold');
+    pdf.setFontSize(FS);
+    const least = t.columns.map((c) => Math.max(0, ...pdfSafe(c.label).split(/\s+/).map((w) => pdf.getTextWidth(w))) + 2 * PAD + 0.5);
+    const widths = weights.map(() => 0);
+    const fixed = new Set<number>();
+    for (;;) {
+      const free = weights.map((_, i) => i).filter((i) => !fixed.has(i));
+      const room = W - 2 * M - [...fixed].reduce((a, i) => a + widths[i]!, 0);
+      const sum = free.reduce((a, i) => a + weights[i]!, 0);
+      for (const i of free) widths[i] = (weights[i]! / sum) * room;
+      const tight = free.filter((i) => widths[i]! < least[i]!);
+      if (!tight.length || tight.length === free.length) break;
+      for (const i of tight) {
+        widths[i] = least[i]!;
+        fixed.add(i);
+      }
+    }
     const right = t.columns.map((c) => isNumericKind(c.kind));
     const special = (i: number) => t.columns[i]!.kind === 'check' || t.columns[i]!.kind === 'link';
     /** QR size for a URL: at least 1.2 pt per module (with the quiet zone), within the column */
@@ -376,6 +396,15 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   }
 
   const n = page();
+  if (pagesAt) {
+    pdf.setPage(1);
+    pdf.setFontSize(10.5);
+    ink();
+    pdf.setFont(PDF_FONT, 'bold');
+    pdf.text('PDF pages', M + 20, pagesAt);
+    pdf.setFont(PDF_FONT, 'normal');
+    pdf.text(sheetPages.size ? `${n}: ${sheetPages.size} drawing sheet${sheetPages.size === 1 ? '' : 's'} and ${n - sheetPages.size} pages of text, tables and pictures` : String(n), M + 190, pagesAt);
+  }
   for (let p = 1; p <= n; p++) {
     if (sheetPages.has(p)) continue;
     pdf.setPage(p);

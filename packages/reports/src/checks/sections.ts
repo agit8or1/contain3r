@@ -30,11 +30,16 @@ const rows = (list: readonly CodeRow[]) =>
     const more = r.measured.length - shown.length;
     return [r.rule.section, `${r.rule.topic}, in short: ${r.rule.text}.${r.rule.exceptions ? ` ${r.rule.exceptions}` : ''}`, [...shown.map((m) => `${m.text}${m.below ? ' (does not meet it)' : ''}`), ...(more > 0 ? [`and ${more} more`] : [])].join('; ') || '—', CODE_RESULTS[r.result], `${READ_LABELS[r.rule.read]}. ${r.review ? `Compared by ${r.review.by}, ${r.review.at}` : 'Not compared by a person'}`];
   });
+/** “26 rules: 2 fail, 24 not verified. …”: never one verdict for the whole code */
+export function tally(list: readonly CodeRow[]): string {
+  const n = (Object.keys(CODE_RESULTS) as (keyof typeof CODE_RESULTS)[]).map((k) => [list.filter((r) => r.result === k).length, CODE_RESULTS[k].replace(/:.*/, '').toLowerCase()] as const).filter(([c]) => c);
+  return `${list.length} rules looked at: ${n.map(([c, s]) => `${c} ${s}`).join(', ')}. The rest of the code was not looked at, so this is not a finding that the design complies.`;
+}
 const codeSection = (heading: string, level: 1 | 2, pack: RulePack, list: readonly CodeRow[], paragraphs: string[]): Section => ({
   heading,
   level,
   ...(level === 1 ? { pageBreak: true } : {}),
-  paragraphs: [...paragraphs, ...(pack.note ? [pack.note] : []), `Sources: ${[...new Set(pack.rules.map((r) => r.sourceUrl))].join(' ')}`],
+  paragraphs: [...paragraphs, tally(list), ...(pack.note ? [pack.note] : []), `Sources: ${[...new Set(pack.rules.map((r) => r.sourceUrl))].join(' ')}`],
   table: {
     columns: [{ key: 's', label: 'Section', kind: 'text', width: 11 }, { key: 'r', label: 'Rule', kind: 'text', width: 42 }, { key: 'm', label: 'In this design', kind: 'text', width: 40 }, { key: 'o', label: 'Result', kind: 'text', width: 18 }, { key: 'v', label: 'Rule text', kind: 'text', width: 22 }],
     rows: rows(list),

@@ -24,6 +24,8 @@ export interface Courtyard {
   areaMm2: number;
   perimeterMm: number;
   bounds: Rect;
+  /** its exact outline as rectangles that do not overlap */
+  rects: Rect[];
   /** containers whose walls face the courtyard */
   containerIds: string[];
   /** the courtyard is one rectangle (its area equals its bounds) */
@@ -125,13 +127,14 @@ export function envelope(d: Design, levelId: string, tol = TOUCH_TOL): Envelope 
   let courtyardCount = 0;
   for (let c = 0; c < nx * ny; c++) if (owner[c] === -1 && region[c] === -2) fill(c, courtyardCount++);
 
-  const yards = Array.from({ length: courtyardCount }, (_, k) => ({ k, area: 0, perim: 0, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, first: -1, ids: new Set<string>() }));
+  const yards = Array.from({ length: courtyardCount }, (_, k) => ({ k, area: 0, perim: 0, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, first: -1, rects: [] as Rect[], ids: new Set<string>() }));
   for (let i = 1; i < nx - 1; i++)
     for (let j = 1; j < ny - 1; j++) {
       const r = region[i * ny + j]!;
       if (owner[i * ny + j] !== -1 || r < 0) continue;
       const y = yards[r]!;
       y.area += cw(i) * ch(j);
+      y.rects.push({ minX: xs[i - 1]!, minY: ys[j - 1]!, maxX: xs[i]!, maxY: ys[j]! });
       y.minX = Math.min(y.minX, xs[i - 1]!);
       y.maxX = Math.max(y.maxX, xs[i]!);
       y.minY = Math.min(y.minY, ys[j - 1]!);
@@ -191,6 +194,7 @@ export function envelope(d: Design, levelId: string, tol = TOUCH_TOL): Envelope 
       areaMm2: y.area,
       perimeterMm: y.perim,
       bounds,
+      rects: y.rects,
       containerIds: [...y.ids].sort(),
       rectangular: Math.abs((bounds.maxX - bounds.minX) * (bounds.maxY - bounds.minY) - y.area) < 1,
     };

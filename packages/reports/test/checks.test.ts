@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OPENING_DEFS, SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { computeTakeoffV2, withElectrical, withHvac } from '@contain3r/engine';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
-import { CHECK_STATUS, CODE_CHECK_NOTICE, CONTAINER_PACK, FLORIDA_PACKS, buildPlans, codeCheck, editionFor, planCheck, ruleKey, ruleStamp, structureCheck, wallCuts, type CodeRule, type RulePack, type RuleReviews } from '../src/index.js';
+import { CHECK_STATUS, CODE_CHECK_NOTICE, CONTAINER_PACK, FLORIDA_PACKS, buildPlans, codeCheck, editionFor, planCheck, ruleKey, ruleStamp, structureCheck, tally, wallCuts, type CodeRule, type RulePack, type RuleReviews } from '../src/index.js';
 
 const full = (d: Design) => withHvac(withElectrical(d));
 const of = <K extends Entity['kind']>(d: Design, kind: K) => Object.values(d.entities).filter((e): e is Extract<Entity, { kind: K }> => e.kind === kind);
@@ -130,11 +130,11 @@ describe('code check', () => {
   /* one design that meets each rule and one that does not */
   const cases: [string, 'meets' | 'confirm' | 'unknown', (d: Design) => void][] = [
     ['ceiling', 'meets', (d) => of(d, 'container').forEach((c) => Object.assign(c, { spec: 'custom', custom: { lengthMm: 12192, widthMm: 2438, heightMm: 2200 } }))],
-    ['escape-count', 'meets', (d) => of(d, 'opening').forEach((o) => d.entities[o.hostId!]?.kind === 'container' && delete d.entities[o.id])],
-    ['escape-area', 'confirm', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { heightMm: 400 }))],
-    ['escape-size', 'confirm', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { widthMm: 400 }))],
-    ['escape-sill', 'meets', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { sillMm: 1400 }))],
-    ['exit-door', 'confirm', (d) => of(d, 'opening').forEach((o) => o.type === 'door' && Object.assign(o, { widthMm: 700 }))],
+    ['escape-count', 'unknown', (d) => of(d, 'opening').forEach((o) => d.entities[o.hostId!]?.kind === 'container' && delete d.entities[o.id])],
+    ['escape-area', 'unknown', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { heightMm: 400 }))],
+    ['escape-size', 'unknown', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { widthMm: 400 }))],
+    ['escape-sill', 'unknown', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { sillMm: 1400 }))],
+    ['exit-door', 'unknown', (d) => of(d, 'opening').forEach((o) => o.type === 'door' && Object.assign(o, { widthMm: 700 }))],
     ['stair-riser', 'meets', (d) => of(d, 'outdoor').forEach((s) => /^stairs/.test(s.type) && Object.assign(s, { risers: 9 }))],
     ['smoke', 'meets', (d) => of(d, 'device').forEach((e) => e.type === 'smokeAlarm' && delete d.entities[e.id])],
     ['fixtures', 'meets', (d) => of(d, 'furniture').forEach((e) => e.type === 'toilet' && delete d.entities[e.id])],
@@ -142,12 +142,24 @@ describe('code check', () => {
     ['kitchen-sink', 'meets', (d) => of(d, 'furniture').forEach((e) => ['sink', 'island'].includes(e.type) && delete d.entities[e.id])],
   ];
   it.each(cases)('%s: meets it, and does not', (id, good, spoil) => {
+    expect(row(HOME(), p8, id).result).toBe(good);
+    // measurements are kept per design object, which the editor never changes in place: a changed design is a new one
     const d = HOME();
-    expect(row(d, p8, id).result).toBe(good);
     spoil(d);
     const bad = row(d, p8, id);
     expect(bad.result, bad.measured.map((m) => m.text).join('; ')).toBe('below');
     expect(bad.measured.some((m) => m.below)).toBe(true);
+  });
+  it('a frame size never proves a way out or fresh air, and a picture window is neither', () => {
+    const d = HOME();
+    for (const id of ['escape-count', 'escape-area', 'escape-size', 'escape-sill', 'light']) expect(['unknown', 'below'], id).toContain(row(d, p8, id).result);
+    const fixed = HOME();
+    for (const o of of(fixed, 'opening')) if (/window/i.test(o.type)) Object.assign(o, { type: 'picWindow' });
+    for (const id of ['escape-count', 'escape-area', 'escape-size', 'escape-sill']) expect(row(fixed, p8, id).result, id).toBe('below');
+    expect(row(fixed, p8, 'escape-count').measured.map((m) => m.text).join()).toMatch(/cannot open/);
+  });
+  it('says how many rules gave what, and never that the design complies', () => {
+    expect(tally(codeCheck(HOME(), p8))).toMatch(/^\d+ rules looked at: .*not verified.*not a finding that the design complies\.$/);
   });
   it('what the design does not say stays unknown', () => {
     for (const id of ['handrail', 'guards', 'co', 'exhaust', 'heat', 'air']) expect(row(HOME(), p8, id).result, id).toMatch(/unknown|below/);
@@ -168,7 +180,7 @@ describe('checks in the build plans', () => {
   it('prints the chosen checks with their notices, before the drawings; none without asking', () => {
     const d = HOME();
     const make = (checks?: Parameters<typeof buildPlans>[0]['checks']) => buildPlans({ project: { name: d.name, revision: 1, appVersion: 'test' }, at: new Date('2026-12-23T00:00:00Z'), doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms, parts: ['plans'], ...(checks ? { checks } : {}) }).doc.sections;
-    expect(make().map((s) => s.heading).join()).not.toMatch(/check/i);
+    expect(make().map((s) => s.heading).join()).not.toMatch(/plan check|structural check|code check/i);
     const s = make({ plan: true, structure: true, code: { permitDate: '2027-01-05', reviews: {} } });
     expect(s.map((x) => x.heading).slice(0, 4)).toEqual(['Plan check: will it work as drawn?', 'Structural check', 'Compared with the model code’s limits for containers', 'Code check: Florida Building Code, Residential, 9th Edition (2026)']);
     expect(s[3]!.paragraphs![0]).toBe(CODE_CHECK_NOTICE);
