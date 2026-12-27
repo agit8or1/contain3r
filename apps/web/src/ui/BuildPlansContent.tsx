@@ -4,7 +4,7 @@
  * In the on-demand dialogs script; the checks themselves run in the reports script.
  */
 import { useState } from 'react';
-import { BUILD_PLAN_PARTS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
+import { BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
 import { openDesignCheck } from './DesignCheckContent';
@@ -57,6 +57,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
   const ed = useEditor();
   const doc = useStore().doc;
   const [parts, setParts] = useState<readonly BuildPlanPart[]>(PARTS);
+  const profile = Object.entries(BUILD_PLAN_PROFILES).find(([, p]) => p.parts.length === parts.length && p.parts.every((q) => parts.includes(q)))?.[0] ?? 'custom';
   const [precision, setPrecision] = useState<DrawingPrecision>(8);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -136,6 +137,18 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
         One PDF of everything this design needs: dimensioned drawings to scale, schedules, cut lists and materials. It is a planning set. The structural, electrical, plumbing and HVAC work must be
         designed and approved by licensed professionals before anything is built or cut.
       </p>
+      <label className="line">
+        Made for{' '}
+        <select id="build-plans-profile" value={profile} onChange={(e) => setParts(PARTS.filter((p) => BUILD_PLAN_PROFILES[e.target.value]?.parts.includes(p)))}>
+          {Object.entries(BUILD_PLAN_PROFILES).map(([k, p]) => (
+            <option key={k} value={k}>
+              {p.label}
+            </option>
+          ))}
+          {profile === 'custom' && <option value="custom">Your own selection</option>}
+        </select>
+      </label>
+      <p className="fine">A summary, what is still open and the corrections made are in every set.</p>
       <fieldset id="build-plans-parts">
         <legend>Include</legend>
         {PARTS.map((p) => (

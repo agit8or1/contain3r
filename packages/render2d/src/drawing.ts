@@ -123,6 +123,8 @@ export interface Sheet {
   /** paper position of plan point (0, 0) and mm-per-paper-mm, for tests */
   origin: Pt;
   title: string;
+  /** “A-101”, as in its title block */
+  number?: string;
   prims: Prim[];
 }
 
@@ -373,8 +375,9 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   text({ x: sbx + (segs * unit * k) / 2, y: sby + 5 }, `Scale ${scale.label}`, 2, 'middle');
 
   const title = `${o.title ?? 'Floor plan'} — ${level?.name ?? ''}`;
-  titleBlock(prims, d, paper, { title, scale: scale.label, number: o.sheetNumber ?? `A-${101 + Math.max(0, li)}`, date: o.date, notice: o.notice });
-  return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, prims: L === 1 ? prims : prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * L } : p)) };
+  const number = o.sheetNumber ?? `A-${101 + Math.max(0, li)}`;
+  titleBlock(prims, d, paper, { title, scale: scale.label, number, date: o.date, notice: o.notice });
+  return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, number, prims: L === 1 ? prims : prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * L } : p)) };
 }
 
 /** The symbol of a device on paper, never smaller than can be read. */
@@ -455,7 +458,7 @@ export function blankSheet(d: Pick<Design, 'name' | 'units'>, t: TitleBlock & { 
   const [W, H] = [paper.widthMm, paper.heightMm];
   const prims: Prim[] = [{ t: 'poly', pts: [{ x: MARGIN, y: MARGIN }, { x: W - MARGIN, y: MARGIN }, { x: W - MARGIN, y: H - MARGIN }, { x: MARGIN, y: H - MARGIN }], closed: true, w: W_HEAVY, stroke: '#000' }];
   titleBlock(prims, d, paper, t);
-  return { widthMm: W, heightMm: H, scale: { ratio: t.ratio, label: t.scale }, origin: { x: 0, y: 0 }, title: t.title, prims, area: { minX: MARGIN + 6, minY: MARGIN + 6, maxX: W - MARGIN - 6, maxY: H - MARGIN - TITLE_H - 4 } };
+  return { widthMm: W, heightMm: H, scale: { ratio: t.ratio, label: t.scale }, origin: { x: 0, y: 0 }, title: t.title, number: t.number, prims, area: { minX: MARGIN + 6, minY: MARGIN + 6, maxX: W - MARGIN - 6, maxY: H - MARGIN - TITLE_H - 4 } };
 }
 /** Dimension string on a sheet: ticks at `vals` (plan or height mm), placed on paper by `toPaper`. */
 export { dimChain as dimensionString };

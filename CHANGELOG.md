@@ -18,6 +18,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Heating, cooling and air**: which unit serves which room and which rooms have none, where exhaust air and condensate
   leave the building, and what the design gives for a load calculation. No load is worked out.
 - **One missing unit, hood, fan or water heater can be added by itself**; the rest of the layout stays as it is.
+- **Shorter plan sets with the same content**: drawings follow the page that names them, short parts share a page, pictures
+  stand four to a page and narrow lists in two columns. A six-container home went from 81 to 63 pages.
+- **Sets for one reader**: owner, concept, budgeting, engineering, everything, or your own selection.
+- **A summary page**: rooms, areas, cost and what is not in it, what the owner decides and what professionals review. Notes
+  that ask for nothing are listed apart from what is open. Bookmarks are grouped by part, and sheets are named with their page.
 - **History of corrections**: what was changed, where each part stood and stands, and whether the problem is resolved or
   still waits for a product or a professional.
 

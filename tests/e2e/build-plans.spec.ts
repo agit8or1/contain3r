@@ -140,3 +140,42 @@ test('build plans: one PDF with drawings, cut lists, electrical and plumbing', a
   expect(buf.toString('latin1')).toMatch(/\/MediaBox \[0 0 2448\.?0* 1584\.?0*\]/);
   if (process.env.SAVE_PDF) writeFileSync(process.env.SAVE_PDF, buf);
 });
+
+test('build plans: a set for one reader, no nearly empty page, contents that lead to the right pages', async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page);
+  await page.click('#start-sample-garden-studio');
+  await expect.poll(async () => (await doc(page)).name).toMatch(/^Garden studio/);
+  await page.click('#btn-file-menu');
+  await page.click('#menu-build-plans');
+  await expect(page.locator('#build-plans-profile')).toHaveValue('full');
+  await page.selectOption('#build-plans-profile', 'engineering');
+  await expect(page.locator('#build-plans-costs')).not.toBeChecked();
+  await expect(page.locator('#build-plans-foundation')).toBeChecked();
+  await page.uncheck('#build-plans-roof');
+  await expect(page.locator('#build-plans-profile')).toHaveValue('custom');
+  await page.selectOption('#build-plans-profile', 'engineering');
+  const dl = page.waitForEvent('download');
+  await page.click('#btn-build-plans');
+  await page.click('#btn-precheck-export');
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdf = await getDocument({ data: new Uint8Array(readFileSync(await (await dl).path())), useSystemFonts: false, verbosity: 0 }).promise;
+  const pages: { letter: boolean; low: number; high: number; text: string }[] = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const p = await pdf.getPage(i);
+    const it = (await p.getTextContent()).items.flatMap((t) => ('str' in t && t.str.trim() ? [{ s: t.str, y: t.transform[5] as number }] : []));
+    const body = it.filter((t) => t.y > 40);
+    pages.push({ letter: p.view[2] === 792, high: p.view[3]!, low: Math.min(...body.map((t) => t.y)), text: it.map((t) => t.s).join(' ') });
+  }
+  // the cover, the contents and the last page may end early; every other text page is used to a third at least
+  const early = pages.map((p, i) => ({ ...p, i: i + 1 })).filter((p) => p.letter && p.i > 2 && p.i < pages.length && !p.text.startsWith('Contents') && p.low > p.high * 0.67);
+  expect(early.map((p) => `${p.i}: ${p.text.slice(0, 60)}`)).toEqual([]);
+  // every bookmark leads to the page that carries its name
+  const marks = (await pdf.getOutline())!.flatMap((o) => [o, ...o.items]);
+  expect(marks.length).toBeGreaterThan(20);
+  for (const o of marks) {
+    const at = (await pdf.getPageIndex((o.dest as any[])[0])) + 1;
+    const name = o.title.split(/, scale| \(/)[0]!.split(' — ')[0]!;
+    expect(pages[at - 1]!.text, `${o.title} on page ${at}`).toContain(name);
+  }
+});

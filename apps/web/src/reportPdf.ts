@@ -3,7 +3,9 @@
  * PDF outline bookmarks, paragraphs, and tables with wrapped cells, header rows repeated on each
  * page, right-aligned numbers, and a footer with page numbers. Optional cover page, contents
  * page (page numbers and links), and figures: plan sheets drawn as vectors to scale on their own
- * paper size, or images fitted to a Letter page. Letter landscape, in the embedded PDF_FONT;
+ * paper size, after the page that names them, so the text goes on without a gap; images four to a
+ * page. Short sections share a page and narrow tables stand in two columns: no page is nearly empty
+ * without need. Letter landscape, in the embedded PDF_FONT;
  * characters it does not have are replaced with plain equivalents.
  */
 import type qrcodeFactory from 'qrcode-generator';
@@ -84,7 +86,19 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   let y = M;
   const qrCache = new Map<string, { q: ReturnType<typeof qrcode>; n: number }>();
   const page = () => pdf.getNumberOfPages();
+  /** drawing sheets named on the page being written: they follow it */
+  let waiting: { sheet: Sheet; entry: number }[] = [];
+  const drawWaiting = () => {
+    for (const w of waiting) {
+      pdf.addPage(pagePt(w.sheet), pageWay(w.sheet));
+      drawSheet(pdf as unknown as Parameters<typeof drawSheet>[0], w.sheet);
+      sheetPages.add(page());
+      entryPages[w.entry] = page();
+    }
+    waiting = [];
+  };
   const newPage = () => {
+    drawWaiting();
     pdf.addPage('letter', 'landscape');
     y = M;
   };
@@ -96,7 +110,10 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   const sheetPages = new Set<number>();
   /** page of each contents entry, in contentsEntries order */
   const entryPages: number[] = [];
-  const entries = doc.contents ? contentsEntries(doc) : [];
+  const all = contentsEntries(doc);
+  const entries = doc.contents ? all : [];
+  /** lines that name a sheet, waiting for its page number */
+  const named: { page: number; y: number; text: string; entry: number }[] = [];
 
   /** where the cover says how many pages there are, once that is known */
   let pagesAt = 0;
@@ -167,30 +184,55 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   }
 
   // contents: reserve its pages now, fill them in when every page number is known
-  const CONTENTS_LH = 15;
-  const perContentsPage = Math.floor((BOTTOM - M - 34) / CONTENTS_LH);
+  const CONTENTS_LH = 13.5;
+  const CONTENTS_GAP = 28;
+  const contentsRows = Math.floor((BOTTOM - M - 30) / CONTENTS_LH);
+  // a short list stands in one column over the whole width, a long one in two
+  const contentsCols = entries.length > contentsRows ? 2 : 1;
+  const perContentsPage = contentsRows * contentsCols;
   const contentsPages = entries.length ? Math.ceil(entries.length / perContentsPage) : 0;
   if (contentsPages && y > M) newPage();
   const contentsStart = page();
   for (let i = 0; i < contentsPages; i++) newPage();
 
+  /** the height a section needs to begin: its heading, its paragraphs and the first rows of its table */
+  const opening = (s: ReportDoc['sections'][number]) => {
+    pdf.setFont(PDF_FONT, 'normal');
+    pdf.setFontSize(9);
+    const text = (s.paragraphs ?? []).reduce((a, p) => a + pdf.splitTextToSize(pdfSafe(p), W - 2 * M).length * 11.5 + 4, 0);
+    return Math.min(20 + text + (s.table?.rows.length ? 84 : s.table ? 14 : 0), BOTTOM - M);
+  };
+  let entry = 0;
   let first = true;
-  for (const s of doc.sections) {
-    if (s.pageBreak && !first && y > M) newPage();
+  for (const [si, s] of doc.sections.entries()) {
+    const next = doc.sections[si + 1];
+    // a heading alone stays with the section under it
+    const height = opening(s) + (!s.paragraphs?.length && !s.table && !s.figures?.length && next ? opening(next) : 0);
+    // a part begins on the page before it while more than a third of that is free
+    if (y > M && s.pageBreak && !first && y > M + (BOTTOM - M) * 0.66) newPage();
+    need(height);
+    if (s.pageBreak && !first && y > M) {
+      y += 4;
+      pdf.setDrawColor(100, 116, 139);
+      pdf.setLineWidth(1);
+      pdf.line(M, y, W - M, y);
+      y += 8;
+    }
     first = false;
-    need(s.table ? 60 : 30);
     pdf.setFont(PDF_FONT, 'bold');
     pdf.setFontSize(s.level === 2 ? 11 : 13);
     ink();
     pdf.text(pdfSafe(s.heading), M, y + 12);
-    pdf.outline?.add(null, pdfSafe(s.heading), { pageNumber: page() });
-    entryPages.push(page());
+    entryPages[entry++] = page();
     y += 20;
-    pdf.setFont(PDF_FONT, 'normal');
-    pdf.setFontSize(9);
     for (const p of s.paragraphs ?? []) {
+      pdf.setFont(PDF_FONT, 'normal');
+      pdf.setFontSize(9);
       for (const line of pdf.splitTextToSize(pdfSafe(p), W - 2 * M)) {
         need(12);
+        pdf.setFont(PDF_FONT, 'normal');
+        pdf.setFontSize(9);
+        ink();
         pdf.text(line, M, y + 8);
         y += 11.5;
       }
@@ -198,62 +240,90 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     }
     if (s.table) drawTable(s.table);
     y += 8;
+    const pictures: { caption: string; fig: Extract<PdfFigure, { kind: 'image' }> | undefined; entry: number; ref: string }[] = [];
     for (const f of s.figures ?? []) {
       const fig = figures.get(f.ref);
       if (fig?.kind === 'sheet') {
-        pdf.addPage(pagePt(fig.sheet), pageWay(fig.sheet));
-        drawSheet(pdf as unknown as Parameters<typeof drawSheet>[0], fig.sheet);
-        sheetPages.add(page());
-      } else {
-        newPage();
-        pdf.setFont(PDF_FONT, 'bold');
-        pdf.setFontSize(13);
-        ink();
-        pdf.text(pdfSafe(f.caption), M, y + 12);
-        y += 22;
-        if (fig) {
-          const k = Math.min((W - 2 * M) / fig.widthPx, (BOTTOM - y) / fig.heightPx);
-          const w = fig.widthPx * k;
-          const h = fig.heightPx * k;
-          pdf.addImage(fig.dataUrl, fig.format, M + (W - 2 * M - w) / 2, y, w, h, f.ref, 'FAST');
-        } else {
-          pdf.setFont(PDF_FONT, 'normal');
-          pdf.setFontSize(9);
-          pdf.text('This drawing could not be made in this browser.', M, y + 8);
-        }
-      }
-      pdf.outline?.add(null, pdfSafe(f.caption), { pageNumber: page() });
-      entryPages.push(page());
-      // following content starts on a new Letter page
-      y = BOTTOM + 1;
+        need(13);
+        named.push({ page: page(), y, text: `${fig.sheet.number ? `Sheet ${fig.sheet.number}: ` : ''}${f.caption}`, entry });
+        waiting.push({ sheet: fig.sheet, entry: entry++ });
+        y += 12.5;
+      } else pictures.push({ caption: f.caption, fig, entry: entry++, ref: f.ref });
     }
+    if (s.figures?.length) y += 6;
+    drawPictures(pictures);
+  }
+  drawWaiting();
+
+  for (const l of named) {
+    pdf.setPage(l.page);
+    pdf.setFont(PDF_FONT, 'normal');
+    pdf.setFontSize(9);
+    pdf.setTextColor(30, 64, 175);
+    pdf.text(pdfSafe(`${l.text}, page ${entryPages[l.entry]}`), M, l.y + 8);
+    pdf.link?.(M, l.y, W - 2 * M, 12, { pageNumber: entryPages[l.entry]! });
   }
 
-  if (contentsPages) {
-    entries.forEach((e, i) => {
-      const p = contentsStart + Math.floor(i / perContentsPage);
-      pdf.setPage(p);
-      const row = i % perContentsPage;
-      if (row === 0) {
-        pdf.setFont(PDF_FONT, 'bold');
-        pdf.setFontSize(16);
-        ink();
-        pdf.text(i === 0 ? 'Contents' : 'Contents (continued)', M, M + 14);
-        if (i === 0) pdf.outline?.add(null, 'Contents', { pageNumber: p });
-      }
-      const ty = M + 40 + row * CONTENTS_LH;
-      const x = M + (e.level - 1) * 18;
-      pdf.setFont(PDF_FONT, e.level === 1 ? 'bold' : e.level === 3 ? 'italic' : 'normal');
-      pdf.setFontSize(e.level === 1 ? 10.5 : 9.5);
+  // bookmarks: the parts, and under each its sections, drawings and pictures
+  if (contentsPages) pdf.outline?.add(null, 'Contents', { pageNumber: contentsStart });
+  let part: unknown = null;
+  all.forEach((e, i) => {
+    const node = pdf.outline?.add(e.level === 1 ? null : part, pdfSafe(e.text), { pageNumber: entryPages[i]! });
+    if (e.level === 1) part = node;
+  });
+
+  const colW = (W - 2 * M - CONTENTS_GAP * (contentsCols - 1)) / contentsCols;
+  entries.forEach((e, i) => {
+    const on = i % perContentsPage;
+    pdf.setPage(contentsStart + Math.floor(i / perContentsPage));
+    if (on === 0) {
+      pdf.setFont(PDF_FONT, 'bold');
+      pdf.setFontSize(16);
       ink();
-      const label = pdf.splitTextToSize(pdfSafe(e.text), W - M - 60 - x)[0] ?? '';
-      pdf.text(label, x, ty);
-      pdf.text(String(entryPages[i] ?? ''), W - M, ty, { align: 'right' });
-      pdf.setDrawColor(203, 213, 225);
-      pdf.setLineWidth(0.3);
-      pdf.line(x, ty + 3.5, W - M, ty + 3.5);
-      if (entryPages[i]) pdf.link?.(x, ty - 10, W - M - x, CONTENTS_LH, { pageNumber: entryPages[i]! });
-    });
+      pdf.text(i === 0 ? 'Contents' : 'Contents (continued)', M, M + 14);
+    }
+    const ty = M + 38 + (on % contentsRows) * CONTENTS_LH;
+    const left = M + Math.floor(on / contentsRows) * (colW + CONTENTS_GAP);
+    const x = left + (e.level - 1) * 12;
+    pdf.setFont(PDF_FONT, e.level === 1 ? 'bold' : e.level === 3 ? 'italic' : 'normal');
+    pdf.setFontSize(e.level === 1 ? 9.5 : 8.5);
+    ink();
+    const lines = pdf.splitTextToSize(pdfSafe(e.text), left + colW - 26 - x);
+    pdf.text(lines.length > 1 ? `${lines[0]!.replace(/[\s,—-]+$/, '')} …` : (lines[0] ?? ''), x, ty);
+    pdf.text(String(entryPages[i] ?? ''), left + colW, ty, { align: 'right' });
+    pdf.setDrawColor(203, 213, 225);
+    pdf.setLineWidth(0.3);
+    pdf.line(x, ty + 3.5, left + colW, ty + 3.5);
+    if (entryPages[i]) pdf.link?.(x, ty - 10, left + colW - x, CONTENTS_LH, { pageNumber: entryPages[i]! });
+  });
+
+  /** Pictures: one alone over the whole page, more of them in two columns. */
+  function drawPictures(list: { caption: string; fig: Extract<PdfFigure, { kind: 'image' }> | undefined; entry: number; ref: string }[]) {
+    const cols = list.length > 1 ? 2 : 1;
+    const w = (W - 2 * M - 12 * (cols - 1)) / cols;
+    for (let i = 0; i < list.length; i += cols) {
+      const row = list.slice(i, i + cols);
+      // never higher than fits twice on a page (once, when alone)
+      const most = (BOTTOM - M) / cols - 26;
+      const size = row.map(({ fig }) => (fig ? Math.min(w / fig.widthPx, most / fig.heightPx) : 0));
+      const h = Math.max(14, ...row.map(({ fig }, k) => (fig ? fig.heightPx * size[k]! : 0)));
+      need(16 + h);
+      row.forEach(({ caption, fig, entry: at, ref }, k) => {
+        const x = M + k * (w + 12);
+        entryPages[at] = page();
+        pdf.setFont(PDF_FONT, 'bold');
+        pdf.setFontSize(cols > 1 ? 9 : 13);
+        ink();
+        pdf.text(pdf.splitTextToSize(pdfSafe(caption), w)[0] ?? '', x, y + 10);
+        if (fig) pdf.addImage(fig.dataUrl, fig.format, x + (w - fig.widthPx * size[k]!) / 2, y + 16, fig.widthPx * size[k]!, fig.heightPx * size[k]!, ref, 'FAST');
+        else {
+          pdf.setFont(PDF_FONT, 'normal');
+          pdf.setFontSize(9);
+          pdf.text('This drawing could not be made in this browser.', x, y + 24);
+        }
+      });
+      y += 16 + h + 10;
+    }
   }
 
   function drawTable(t: Table) {
@@ -266,6 +336,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     const FS = t.columns.length > 12 ? 6.5 : t.columns.length > 8 ? 7.5 : 8.5;
     const LH = FS * 1.2;
     const PAD = 3;
+    if (drawInTwo(t, FS, LH, PAD)) return;
     const weights = t.columns.map((c) => Math.max(5, c.width ?? c.label.length + 2));
     // no column narrower than the longest word of its heading: the others give way in proportion
     pdf.setFont(PDF_FONT, 'bold');
@@ -347,8 +418,6 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
       true,
     );
     const headerH = rowHeight(header, null);
-    need(headerH + LH + 2 * PAD);
-    drawRow(header, true, true, null);
     const body: { cells: string[]; raw: Cell[] | null; bold: boolean }[] = t.rows.map((r) => ({
       cells: t.columns.map((c, i) => (special(i) ? '' : cellText(r[i] ?? null, c))),
       raw: r,
@@ -362,14 +431,72 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
         raw: null,
         bold: true,
       });
-    for (const r of body) {
-      const lines = wrap(r.cells, r.bold);
-      if (y + rowHeight(lines, r.raw) > BOTTOM) {
+    const wrapped = body.map((r) => wrap(r.cells, r.bold));
+    const heights = body.map((r, i) => rowHeight(wrapped[i]!, r.raw));
+    // the headings never stand without rows, and the last page of a table never has one row alone
+    need(Math.min(headerH + heights.slice(0, 3).reduce((a, h) => a + h, 0), BOTTOM - M));
+    drawRow(header, true, true, null);
+    for (const [i, r] of body.entries()) {
+      const lines = wrapped[i]!;
+      const lastTwo = i > 2 && i === body.length - 2 && y + heights[i]! + heights[i + 1]! > BOTTOM;
+      if (y + heights[i]! > BOTTOM || lastTwo) {
         newPage();
         drawRow(header, true, true, null);
       }
       drawRow(lines, r.bold, false, r.raw);
     }
+  }
+
+  /** A long narrow table in two columns side by side, each with the headings; false when it is not one. */
+  function drawInTwo(t: Table, FS: number, LH: number, PAD: number): boolean {
+    if (t.total || t.rows.length < 8 || t.columns.some((c) => c.kind === 'check' || c.kind === 'link')) return false;
+    const GAP = 16;
+    const width = (W - 2 * M - GAP) / 2;
+    const cells = t.rows.map((r) => t.columns.map((c, i) => pdfSafe(cellText(r[i] ?? null, c))));
+    pdf.setFontSize(FS);
+    pdf.setFont(PDF_FONT, 'bold');
+    const heads = t.columns.map((c) => pdfSafe(c.label));
+    const natural = heads.map((h) => pdf.getTextWidth(h) + 2 * PAD + 1);
+    pdf.setFont(PDF_FONT, 'normal');
+    for (const r of cells) r.forEach((c, i) => (natural[i] = Math.max(natural[i]!, pdf.getTextWidth(c) + 2 * PAD + 1)));
+    const sum = natural.reduce((a, b) => a + b, 0);
+    if (sum > width || cells.some((r) => r.some((c) => c.includes('\n')))) return false;
+    const widths = natural.map((w) => (w / sum) * width);
+    const rowH = LH + 2 * PAD;
+    const row = (texts: string[], left: number, top: number, head: boolean) => {
+      if (head) {
+        pdf.setFillColor(232, 236, 242);
+        pdf.rect(left, top, width, rowH, 'F');
+      }
+      pdf.setFont(PDF_FONT, head ? 'bold' : 'normal');
+      pdf.setFontSize(FS);
+      ink();
+      let x = left;
+      texts.forEach((c, i) => {
+        const num = isNumericKind(t.columns[i]!.kind);
+        pdf.text(c, num ? x + widths[i]! - PAD : x + PAD, top + PAD + FS, num ? { align: 'right' } : {});
+        x += widths[i]!;
+      });
+      pdf.setDrawColor(203, 213, 225);
+      pdf.setLineWidth(0.4);
+      pdf.line(left, top + rowH, left + width, top + rowH);
+    };
+    for (let i = 0; i < cells.length; ) {
+      need(4 * rowH);
+      const fit = Math.floor((BOTTOM - y) / rowH) - 1;
+      const per = Math.min(fit, Math.ceil((cells.length - i) / 2));
+      for (const side of [0, 1]) {
+        const part = cells.slice(i, i + per);
+        if (!part.length) break;
+        const left = M + side * (width + GAP);
+        row(heads, left, y, true);
+        part.forEach((c, k) => row(c, left, y + (k + 1) * rowH, false));
+        i += part.length;
+      }
+      y += (per + 1) * rowH;
+      if (i < cells.length) newPage();
+    }
+    return true;
   }
 
   /** A QR code (error correction M) drawn as vector squares, with a quiet zone. */
