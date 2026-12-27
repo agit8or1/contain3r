@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -96,7 +96,7 @@ describe('takeoff: incremental recalculation', () => {
     expect(eng.lastRecomputed).toBe(1);
     expect(eng.lastLevelsRecomputed).toBe(1);
   });
-  it('after any sequence of edits, incremental results equal a full recomputation', () => {
+  it('after any sequence of edits, incremental results equal a full recomputation', async () => {
     const op = fc.oneof(
       fc.record({ t: fc.constant('add' as const), x: fc.integer({ min: -30_000, max: 30_000 }), y: fc.integer({ min: -30_000, max: 30_000 }), spec: fc.constantFrom('20std', '40hc', '45std', '10hc') }),
       fc.record({ t: fc.constant('move' as const), i: fc.nat(), dx: fc.integer({ min: -9000, max: 9000 }) }),
@@ -109,7 +109,7 @@ describe('takeoff: incremental recalculation', () => {
       fc.record({ t: fc.constant('undo' as const) }),
       fc.record({ t: fc.constant('drag' as const), i: fc.nat() }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(op, { maxLength: 30 }), (ops) => {
         const s = new EditorStore(demo());
         const L = s.doc.levels[0]!.id;

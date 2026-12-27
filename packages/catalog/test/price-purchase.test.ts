@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { calculatePurchase, currentPrice, deliveryQuoteSchema, describePrice, money, orderTotal, packPriceFor, perPackIn, priceChange, priceHistory, priceObservationSchema, priceState, taxRateSchema, isCurrentAt } from '../src/index.js';
 import type { SourceKind } from '../src/index.js';
 import { NOW, obs, offer, ver } from './fixtures.js';
@@ -118,8 +118,8 @@ describe('purchase calculation', () => {
     expect(() => calculatePurchase({ required: { value: -1, unit: 'ea' }, offer: offer(), price: null, now: NOW })).toThrow(RangeError);
     expect(() => calculatePurchase({ required: { value: 1, unit: 'ea' }, waste: { factor: -0.1, source: { kind: 'user', ref: 'x' } }, offer: offer(), price: null, now: NOW })).toThrow(RangeError);
   });
-  it('property: purchased always covers required-with-waste, by less than one pack', () => {
-    fc.assert(
+  it('property: purchased always covers required-with-waste, by less than one pack', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 1e5, noNaN: true }), fc.double({ min: 0.01, max: 500, noNaN: true }), fc.double({ min: 0, max: 0.5, noNaN: true }), (req, cov, w) => {
         const o = offer({ sellUnit: { unit: 'sheet', coverage: { value: cov, unit: 'sf' }, verification: ver() } });
         const p = calculatePurchase({ required: { value: req, unit: 'sf' }, waste: { factor: w, source: { kind: 'user', ref: 'x' } }, offer: o, price: obs(), now: NOW });

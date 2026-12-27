@@ -43,7 +43,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          # fast-check 5 requires Node >=22.12. Browser and performance jobs still exercise Node 20.
+          node-version: '24'
           cache: npm
       - name: PostgreSQL 17 client tools (pg_dump, pg_restore) for the backup tests
         run: |
@@ -59,6 +60,8 @@ jobs:
         run: npm ci
       - name: Lockfile unchanged by install
         run: git diff --exit-code -- package-lock.json
+      - name: Verify property test runtime before running the suites
+        run: node --input-type=module -e "import assert from 'node:assert/strict'; import { constant } from 'fast-check'; assert.equal(typeof Map.groupBy, 'function'); assert.ok(constant(1))"
       - run: npm run lint
       - run: npm run typecheck
       - name: Unit, property, migration, backup-restore and API integration tests
