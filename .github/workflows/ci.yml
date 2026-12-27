@@ -64,7 +64,22 @@ jobs:
       - name: Unit, property, migration, backup-restore and API integration tests
         run: npm test
       - name: Web build is reproducible and committed
+        id: web-check
         run: npm run check:web
+      - name: Record checksums for a changed web build
+        if: failure() && steps.web-check.outcome == 'failure'
+        run: sha256sum apps/web/dist/app.*.js apps/web/dist/build-info.json apps/web/dist/index.html
+      - name: Retain the rebuilt bundle for reproducibility failures
+        if: failure() && steps.web-check.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-build-diff
+          path: |
+            apps/web/dist/app.*.js
+            apps/web/dist/build-info.json
+            apps/web/dist/index.html
+          retention-days: 1
+          if-no-files-found: error
       - name: Classic studio bundle is current
         run: npm run check:bundle
       - name: API build
