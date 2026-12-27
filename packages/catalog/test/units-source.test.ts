@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { UNITS, UNIT_KEYS, clean, convert, dimensionOf, isStale, toBase, verificationSchema, weakestLevel, LEVEL_LABEL } from '../src/index.js';
 import { NOW, ver } from './fixtures.js';
 
@@ -19,8 +19,8 @@ describe('units', () => {
     expect(convert(1, 'sf', 'ft')).toBeNull();
     expect(convert(1, 'ea', 'lb')).toBeNull();
   });
-  it('round-trips every same-dimension pair', () => {
-    fc.assert(
+  it('round-trips every same-dimension pair', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...UNIT_KEYS), fc.constantFrom(...UNIT_KEYS), fc.double({ min: -1e6, max: 1e6, noNaN: true }), (a, b, v) => {
         const there = convert(v, a, b);
         if (dimensionOf(a) !== dimensionOf(b)) return there === null;

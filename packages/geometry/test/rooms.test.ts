@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CONTAINER_SPECS, emptyDesign, type Design, type Entity } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces, interiorRect, spaceFloor, unionArea, wallObstacle, WALL_CLOSE_MM, type Rect } from '../src/index.js';
@@ -66,8 +66,8 @@ describe('rooms (interior walls split spaces)', () => {
     const r = interiorRect({ id: 'x', levelId: '', kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 90 });
     expect([r.maxX - r.minX, r.maxY - r.minY]).toEqual([I.widthMm, I.lengthMm]);
   });
-  it('property: room areas + wall-covered floor = floor area, for random orthogonal walls', () => {
-    fc.assert(
+  it('property: room areas + wall-covered floor = floor area, for random orthogonal walls', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.record({ vert: fc.boolean(), at: fc.integer({ min: -6000, max: 6000 }), a: fc.integer({ min: -7000, max: 7000 }), len: fc.integer({ min: 200, max: 14000 }), t: fc.integer({ min: 50, max: 200 }) }), { maxLength: 6 }),
         (ws) => {
