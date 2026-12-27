@@ -40,8 +40,34 @@ independently maintained and is not affiliated with or endorsed by Oasis Enginee
 | RBush, quickselect | MIT / ISC, © Vladimir Agafonkin | bundle comments |
 | zod (zod/mini) | MIT, © Colin McDonnell | banner of `legacy/vendor/contain3r-model.js` |
 | jsPDF 2.5.1 and its embedded components | MIT, © James Hall, yWorks GmbH and contributors | header of `jspdf.umd.min.js` |
+| fflate 0.8.4 | MIT, © Arjun Barrett | below |
+| qrcode-generator 2.0.4 | MIT, © 2009 Kazuhiko Arase | header of `vendor/qrcode.js` |
 | Arimo font (cut down to the characters used, embedded in PDFs) | SIL Open Font License 1.1, © The Arimo Project Authors | `fonts/Arimo-OFL.txt` |
 | Inter 4.1 font | SIL Open Font License 1.1, © The Inter Project Authors | `fonts/Inter-LICENSE.txt` next to the font |
+
+fflate:
+
+> MIT License
+>
+> Copyright (c) 2026 Arjun Barrett
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
 
 ## 3D textures and environments (CC0)
 
@@ -76,8 +102,8 @@ from the operating system. Details: [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md).
 - No supplier catalogs, supplier prices, quotations, product photography or manufacturer
   documents are included. Data imported by an installation stays in that installation's
   database, outside the repository.
-- Building-code requirements are cited by section and linked to their official publishers; code
-  text is not reproduced.
+- Building-code requirements are cited by section and linked to their official publishers. The draft rules in
+  `data/rules/` hold short excerpts and paraphrases of single requirements, not the code.
 
 ## Development tools
 

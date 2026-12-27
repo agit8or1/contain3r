@@ -71,9 +71,9 @@ is Jacksonville, Florida.
 | | |
 |---|---|
 | ![A container home from outside in the Realistic 3D view, with materials, sky and sunlight](docs/screenshots/v1/02-realistic-exterior.png)<br><sub>Realistic view, outside</sub> | ![A furnished room inside a container home in the Realistic 3D view](docs/screenshots/v1/03-realistic-interior.png)<br><sub>Realistic view, inside</sub> |
-| ![The design wizard, with choices for the layout, rooms and construction of a new home](docs/screenshots/v1/04-wizard.png)<br><sub>Design wizard</sub> | ![The Checks tab, listing findings in a design with buttons to show and correct them](docs/screenshots/v1/05-check-and-correct.png)<br><sub>Check and correct</sub> |
+| ![The design wizard, with choices for the layout, rooms and construction of a new home](docs/screenshots/v1/04-wizard.png)<br><sub>Design wizard</sub> | ![A correction on trial in the Checks tab: the plan shows where the bathroom fixtures were and would be, the panel lists each move and the cost](docs/screenshots/v1/05-check-and-correct.png)<br><sub>Check and correct: a correction on trial, before it is applied</sub> |
 | ![A sheet from the build plans PDF: a dimensioned drawing with a title block](docs/screenshots/v1/06-build-plan-sheet.png)<br><sub>Build plan sheet</sub> | ![An electrical plan sheet with outlets, switches, lights and circuits, marked preliminary](docs/screenshots/v1/07-electrical-sheet.png)<br><sub>Electrical sheet (preliminary)</sub> |
-| ![The cost view of a design, with its estimated cost broken down](docs/screenshots/v1/08-cost.png)<br><sub>Cost</sub> | |
+| ![The Quantities tab with allowances at published average prices, and a list of the items that have no price](docs/screenshots/v1/08-cost.png)<br><sub>Allowances at published averages, and what has no price</sub> | |
 
 ## Features
 

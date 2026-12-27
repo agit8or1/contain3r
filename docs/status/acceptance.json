@@ -3379,6 +3379,8 @@
     "The catalog has no live supplier prices: only quotes and price files you enter, and certified specifications from ENERGY STAR (no open dataset exists for primary windows and doors; those come from data sheets). Anything without a price record shows \"No price\".",
     "The building code check has draft rules for Florida homes only; none is verified by the project. Nothing in Contain3r is a permit approval or an engineering approval.",
     "Electrical, plumbing and HVAC plans are planning layouts: no load calculation, pipe or duct sizing, vents or equipment selection. Pipes, ducts and cables are not drawn in 3D.",
+    "A bed in an open room makes the program call the whole room a bedroom, kitchen and living area included, and bedroom counts follow from that.",
+    "The electrical check does not notice a tankless water heater without a circuit (the panel schedule lists it as open). The draft code check counts kitchen sinks as bathroom basins.",
     "Check and correct works when you start it, not while you edit. It moves, adds and replaces items, but does not move walls or decide anything structural.",
     "The estimated cost in the build plans uses published US averages, not quotes; it does not follow your region or the insulation, roof covering and sealing chosen."
   ],

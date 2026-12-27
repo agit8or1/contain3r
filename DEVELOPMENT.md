@@ -48,8 +48,8 @@ Commit the rebuilt bundles along with any change to `packages/*` or `apps/web`.
 
 ### Versions, deployment and development status (ADR 0020)
 
-- The version is in `release.json` (and `package.json`): `0.4.0-dev` = development channel.
-  The status bar shows `Contain3r v0.4.0-dev | Build N | <commit>`; click it for About,
+- The version is in `release.json` (and `package.json`), without a suffix from 1.0.0 on.
+  The status bar shows `Contain3r v1.0.0 | Build N | <commit>`; click it for About,
   What's new, Development status, Known limitations and Updates.
 - Deploy with `npm run deploy` (needs a clean tree; `-- --allow-dirty` marks the build `+`).
   It builds, copies only served files (or, while nginx still serves the repository, writes only
@@ -116,23 +116,19 @@ export LD_LIBRARY_PATH=~/chromium-libs/usr/lib/x86_64-linux-gnu
 Package names are for Debian 13. Adjust them for other distributions.
 
 **Vitest on Node 20.** Vitest's reporter calls `Map.groupBy` (Node 21+). On Node 20 a failing
-test crashes the reporter before it prints. Use Node 22 (Active LTS), or locally preload a
+test crashes the reporter before it prints, and files that use fast-check do not load. Use Node 22.12 or later, or locally preload a
 two-line polyfill (`Map.groupBy`/`Object.groupBy`) with `NODE_OPTIONS=--require <file>`.
-Do not commit the polyfill; CI uses Node 22.
+Do not commit the polyfill.
 
 ## Target toolchain
 
 | Tool | Version policy |
 |---|---|
-| Node.js | Active LTS (20 or later), via `.nvmrc` |
+| Node.js | 20 or later (`engines` in `package.json`); the property tests need 22.12 or later (fast-check 5), CI runs the unit tests on 24 |
 | npm | Workspaces; `package-lock.json` committed (ADR 0004) |
 | TypeScript | `strict: true`, `noUncheckedIndexedAccess: true` |
-| Python | 3.13, managed with `uv`; `ruff` + `mypy --strict` for `apps/api` |
-| PostgreSQL | 17 + PostGIS, via Docker Compose |
-| Docker / Compose | Used for the full local stack |
-
-Planned additions: `npm run dev` (Vite, Phase 2) and `docker compose up` for the
-full stack of web, api, worker and db (Phase 4).
+| API | TypeScript on Node (Fastify), ADR 0018 |
+| PostgreSQL | 17, installed on the server (ADR 0021); no containers are used |
 
 ## Conventions
 
