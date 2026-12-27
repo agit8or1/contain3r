@@ -20,7 +20,20 @@ Contain3r uses full version numbers from here on; there is no `-dev` suffix any 
 - **Surroundings** such as wooded, coastal, desert or a plain studio. They are drawn only: never in the design, its
   quantities or its costs.
 
+- **What do I need to finish?** (File menu and Build plans): how complete the information is, area by area, with a button
+  to each open point. Approval by professionals is counted apart.
+- **Build plans**: foundation support plan with grid lines, area and container-size schedules, a schedule of every opening in
+  container steel and of what is left of each wall, conflicts between trades, and a choice of dimension precision.
+- **Roof plan** with drainage and courtyards, and **riser diagrams** for water and drains, in the build plans.
+
 ### Fixed
+- Measurements on plans, schedules, checks and costs came from different places and could disagree. They now share one.
+- A door's or window's unit size no longer counts as its clear opening in the code check: that is missing information.
+- The electrical layout put switches and outlets where a pocket door slides. Sample and wizard homes had pocket doors
+  without enough wall beside them; designs you saved are not changed, the check points them out.
+- The roofing panel named the north side of the plan south, and the other way round. Which way a roof drains is unchanged.
+- The construction report numbers doors, windows and wall openings as the drawings do.
+- Insulation that nobody chose was listed as measured; it is now an allowance.
 - Foot and inch marks, arrows and signs such as ≥ printed as `?` or wrongly in PDFs. PDFs now carry their own font.
 - 3D pictures in the build plans showed the shaded side in the plainest quality. They now have materials and light.
 - Ends of interior walls and some indoor outlets showed through the outside steel in 3D.

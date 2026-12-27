@@ -131,7 +131,8 @@ const containerInteriorFoam = interiorFinish(
   'Container interior: furring, closed-cell spray foam, drywall, paint, trim',
   L('insulation.spray-foam', 'Spray foam insulation (walls and ceiling)', 'bf', '(wallNet + ceiling)*foamThickness_in', 'insulation', '07 21 19', {
     waste: 'waste_foam',
-    assumptions: ['Kits come from the product data sheet’s yield at purchase. Check the R-value against the code pack.'],
+    confidence: 'allowance',
+    assumptions: ['No insulation design is entered: spray foam at this thickness is a starting assumption, not a choice of yours or a measured layer.', 'Kits come from the product data sheet’s yield at purchase. Check the R-value against the code pack.'],
   }),
   { foamThickness_in: p(2, 'in', 'Spray foam thickness (check the R-value against the code pack)'), waste_foam: waste(0.1, 'spray foam') },
 );
@@ -140,7 +141,8 @@ const containerInteriorBoard = interiorFinish(
   'Container interior: furring, rigid foam board, drywall, paint, trim',
   L('insulation.rigid-board', 'Rigid foam board insulation (walls and ceiling)', 'sf', '(wallNet + ceiling)*layers', 'insulation', '07 21 13', {
     waste: 'waste_board',
-    assumptions: ['Board thickness and R-value come from the chosen product; check them against the code pack.'],
+    confidence: 'allowance',
+    assumptions: ['No insulation design is entered: the number of layers is a starting assumption.', 'Board thickness and R-value come from the chosen product; check them against the code pack.'],
   }),
   { layers: p(1, 'layers', 'Layers of board'), waste_board: waste(0.1, 'foam board') },
 );

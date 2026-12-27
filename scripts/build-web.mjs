@@ -88,7 +88,7 @@ let samples = await sampleData();
 // first report (apps/web/src/reportsLoader.ts), which keeps the editor under its size budget.
 async function reportsData() {
   const r = await build({
-    stdin: { contents: `export { isHvac, withElectrical, withHvac } from './packages/engine/src/index.ts'; export { CONTAINER_PACK, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { isHvac, withElectrical, withHvac } from './packages/engine/src/index.ts'; export { CONTAINER_PACK, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, readiness, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
     bundle: true,
     format: 'iife',
     globalName: '__contain3rReports',

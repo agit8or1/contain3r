@@ -5,12 +5,13 @@
  */
 import { useState } from 'react';
 import { BUILD_PLAN_PARTS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
+import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
 import { useEditor, useStore } from './hooks';
 
 export interface BuildPlansActions {
   /** makes and downloads the PDF; its name and number of drawings */
-  make(parts: readonly BuildPlanPart[], checks: PlanChecks): Promise<{ name: string; sheets: number }>;
+  make(parts: readonly BuildPlanPart[], checks: PlanChecks, precision: DrawingPrecision): Promise<{ name: string; sheets: number }>;
   /** places outlets, switches and lights; how many */
   layOut(): Promise<number>;
   /** places heating and cooling units, range hoods and a water heater; how many */
@@ -22,7 +23,7 @@ const PARTS = Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[];
 const REVIEWS_KEY = 'contain3r.rule-reviews';
 const NAME_KEY = 'contain3r.rule-reviewer';
 
-function loadReviews(): Reviews {
+export function loadReviews(): Reviews {
   try {
     const raw = JSON.parse(globalThis.localStorage?.getItem(REVIEWS_KEY) ?? '{}') as unknown;
     const out: Reviews = {};
@@ -53,6 +54,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check }: BuildPlan
   const ed = useEditor();
   const doc = useStore().doc;
   const [parts, setParts] = useState<readonly BuildPlanPart[]>(PARTS);
+  const [precision, setPrecision] = useState<DrawingPrecision>(8);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const [plan, setPlan] = useState(memo.plan);
@@ -118,6 +120,16 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check }: BuildPlan
           </label>
         ))}
       </fieldset>
+      {doc.units === 'imperial' && (
+        <label className="line">
+          Dimensions to the nearest{' '}
+          <select id="build-plans-precision" value={precision} onChange={(e) => setPrecision(Number(e.target.value) as DrawingPrecision)}>
+            {([16, 8, 4, 2] as const).map((n) => (
+              <option key={n} value={n}>{`1/${n} in`}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {!empty && (parts.includes('electrical') || parts.includes('hvac')) && (
         <p id="build-plans-devices">
           {parts.includes('electrical') && (
@@ -176,6 +188,9 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check }: BuildPlan
         </div>
       )}
       <div className="actions">
+        <button className="btn" id="btn-readiness" disabled={busy !== null} onClick={() => ed.setUi({ modal: 'readiness' })}>
+          What do I need to finish?
+        </button>
         <button className="btn" onClick={() => ed.setUi({ modal: null })}>
           Close
         </button>
@@ -185,7 +200,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check }: BuildPlan
           disabled={empty || busy !== null || !parts.length}
           onClick={() =>
             void run('pdf', async () => {
-              const r = await make(parts, checks);
+              const r = await make(parts, checks, precision);
               return `${r.name} downloaded, with ${r.sheets} drawings.`;
             })
           }

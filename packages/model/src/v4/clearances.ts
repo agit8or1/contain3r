@@ -3,6 +3,7 @@
  * spaces like in front of windows, doors"). Pure; used by the design wizard to place windows and by
  * the tests of everything the app furnishes by itself.
  */
+import { doorOperation, type DoorHinge } from './doors.js';
 import { FURNITURE_DEFS, OPENING_DEFS, type FurnitureType } from './catalog.js';
 import { containerDims } from './dims.js';
 import type { Design, Entity, FurnitureEntity, HostedOpening } from './types.js';
@@ -216,15 +217,20 @@ export function clearDoorways(d: Pick<Design, 'entities'>) {
     if (w?.kind !== 'wall' || OPENING_DEFS[o.type].kind === 'window' || !inFrontOf(d, o, furniture).length) continue;
     const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
     const others = all.filter((e): e is Opening => isHosted(e) && e.id !== o.id && e.hostId === o.hostId);
+    // a pocket door also needs its own width of wall beside it, clear of the steel wall's finish (110 mm)
+    const pocket = doorOperation(o.type) === 'pocket';
+    const pocketSide = (at: number): DoorHinge | null => (at - o.widthMm * 1.5 >= 110 ? 'start' : at + o.widthMm * 1.5 <= len - 110 ? 'end' : null);
     const free = (s: number) => {
       const at = o.offsetMm + s;
       if (at - o.widthMm / 2 < 200 || at + o.widthMm / 2 > len - 200) return false;
+      if (pocket && !pocketSide(at)) return false;
       return !others.some((x) => Math.abs(x.offsetMm - at) < (x.widthMm + o.widthMm) / 2 + 150) && !inFrontOf(d, o, furniture, s).length;
     };
     for (let s = STEP_MM; s <= DOOR_SLIDE_MM; s += STEP_MM) {
       const k = [s, -s].find(free);
       if (k === undefined) continue;
       o.offsetMm = Math.round(o.offsetMm + k);
+      if (pocket && pocketSide(o.offsetMm) === 'end') o.door = { ...o.door, hinge: 'end' };
       break;
     }
   }

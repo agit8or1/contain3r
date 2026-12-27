@@ -4,7 +4,7 @@
  */
 import reports from 'contain3r:reports';
 import type { isHvac, withElectrical, withHvac } from '@contain3r/engine';
-import type { CONTAINER_PACK, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from '@contain3r/reports';
+import type { CONTAINER_PACK, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, readiness, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from '@contain3r/reports';
 import { scriptUrl } from './version';
 
 export interface ReportWriters {
@@ -14,6 +14,7 @@ export interface ReportWriters {
   withHvac: typeof withHvac;
   isHvac: typeof isHvac;
   planCheck: typeof planCheck;
+  readiness: typeof readiness;
   structureCheck: typeof structureCheck;
   codeCheck: typeof codeCheck;
   editionFor: typeof editionFor;

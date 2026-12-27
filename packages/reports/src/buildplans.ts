@@ -24,6 +24,7 @@ import {
   electricalMaterials,
   hvacPlan,
   isHvac,
+  openCircuits,
   interiorSize,
   planLinear,
   planLabels,
@@ -32,6 +33,7 @@ import {
   printed,
   projectEstimate,
   roomSize,
+  supportPlan,
   USE_LABELS,
   type AirSystem,
   type AreaKey,
@@ -40,13 +42,16 @@ import {
   type Snapshot,
   type StockResult,
 } from '@contain3r/engine';
-import { DEVICE_DEFS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
-import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, openingHost, openingPlacement, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
+import { DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
 import { DRAWING_NOTICE, PAPER, blankSheet, designExtents, deviceSymbol, dimensionString, planSheet, type Prim, type Sheet } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
+import { riserSheet } from './riser.js';
+import { roofSection, roofSheet } from './roofsheet.js';
 import { CUT, INK, STEEL, box, floorOf, line, pickScale, text } from './sheetparts.js';
 import { checkSections, type PlanChecks } from './checks/sections.js';
+import { CONFLICT_NOTICE, CONFLICT_SEVERITY, conflicts } from './checks/conflicts.js';
 import { about, costSections, planCost } from './costs.js';
 import type { Column, Figure, ReportDoc, Section } from './doc.js';
 
@@ -54,6 +59,8 @@ export const BUILD_PLAN_PARTS = {
   costs: 'Estimated cost with breakdown',
   views: '3D views: outside, roof and ceilings off, each floor',
   plans: 'Floor plans and container layout',
+  foundation: 'Foundation support plan (conceptual)',
+  roof: 'Roof plan and drainage',
   elevations: 'Building elevations and sections',
   containers: 'Container elevations with every cut',
   framing: 'Interior wall framing',
@@ -442,6 +449,15 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   };
   const levels = d.levels.map((l, n) => ({ ...l, n })).filter((l) => containers.some((c) => c.levelId === l.id));
 
+  if (i.checks?.plan && containers.length) {
+    const found = conflicts(d);
+    sections.push({
+      heading: 'Conflicts between trades',
+      pageBreak: true,
+      paragraphs: [CONFLICT_NOTICE, found.length ? `${found.length} found.` : 'None of the tests found a conflict.'],
+      ...(found.length ? { table: { columns: [col('i', 'No.', 8), col('s', 'Kind', 12), col('l', 'Floor', 11), col('t', 'Found', 48), col('n', 'To find out', 28), col('f', 'Way out', 34), col('d', 'Sheets', 11)], rows: found.map((c) => [c.id, CONFLICT_SEVERITY[c.severity], levelName.get(c.levelId) ?? '', c.text, c.need, c.fix, c.sheets.join(', ')]) } } : {}),
+    });
+  }
   const cost = parts.has('costs') ? planCost(d) : null;
   if (cost) sections.push(...costSections(cost, projectEstimate({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, rooms: i.rooms }), BUILD_PLAN_PARTS.costs));
 
@@ -494,6 +510,8 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     });
     sections.push(...measured(snap, d, len));
   }
+  if (parts.has('foundation') && containers.length) foundation();
+  if (parts.has('roof') && containers.length) sections.push({ ...roofSection(d, cNo, len, BUILD_PLAN_PARTS.roof), figures: [figure('roof', roofSheet(d, cNo, snap.courtyards, date, 'A-151'))] });
   if (parts.has('elevations') && containers.length)
     sections.push({
       heading: BUILD_PLAN_PARTS.elevations,
@@ -658,6 +676,45 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   function pipeTable(pipe: PlumbingPlan['pipe']) {
     return { columns: [col('s', 'System', 20), col('d', 'Usual size', 14), col('l', 'Length', 16)], rows: pipe.map((p) => [SYSTEM[p.system], inches(p.sizeIn), len(p.lengthMm)]) };
   }
+  function foundation() {
+    const sp = supportPlan(d);
+    const ground = d.levels[0]!;
+    const assumed = sp.basis === 'assumed';
+    const status = { assumed: 'ASSUMED: no foundation is chosen in this design. One support under every container corner is drawn, shared where corners meet. The average cost counts the same supports.', entered: 'PRELIMINARY: supports as entered in the foundation design. No engineer’s document is recorded.', documented: `Supports as entered in the foundation design. A document is recorded (${d.foundation?.engineered?.reference ?? 'no reference given'}); the document decides, not this drawing.` }[sp.basis];
+    const letter = (n: number): string => (n < 26 ? String.fromCharCode(65 + n) : letter(Math.floor(n / 26) - 1) + letter(n % 26));
+    // the sheet is fitted to the ground containers; grid lines start at them, away from the dimensions
+    const low = unionRect(containers.filter((c) => c.levelId === ground.id).map(containerRect)) ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+    // lines closer than this would print on top of each other: they share the bubble of the first
+    const spaced = (vs: readonly number[]) => vs.filter((v, n) => n === 0 || v - vs[n - 1]! > 600);
+    const [gx, gy] = [spaced(sp.gridX), spaced(sp.gridY)];
+    const near = (vs: readonly number[], v: number) => vs.reduce((b, x, n) => (Math.abs(x - v) < Math.abs(vs[b]! - v) ? n : b), 0);
+    const overlay = (P: (x: number, y: number) => Pt): Prim[] => [
+      ...gx.flatMap((x, n) => { const p = P(x, low.minY); const q = P(x, low.maxY); return [line(p.x, p.y, q.x, q.y + 10, 0.13, '#555', [4, 1, 1, 1]), ...badge({ x: q.x, y: q.y + 13 }, String(n + 1), INK)]; }),
+      ...gy.flatMap((y, n) => { const p = P(low.minX, y); const q = P(low.maxX, y); return [line(p.x, p.y, q.x + 10, q.y, 0.13, '#555', [4, 1, 1, 1]), ...badge({ x: q.x + 13, y: q.y }, letter(n), INK)]; }),
+      ...sp.points.flatMap((p): Prim[] => {
+        const c = P(p.x, p.y);
+        const r = p.kind === 'corner' ? 1.5 : 1.1;
+        return [{ t: 'poly', pts: [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y - r }, { x: c.x + r, y: c.y + r }, { x: c.x - r, y: c.y + r }], closed: true, w: 0.35, stroke: INK, fill: '#fff' }, text(c.x + 2.2, c.y - 2, p.mark, 1.8, 'start', true)];
+      }),
+      ...containers.filter((c) => c.levelId === ground.id).map((c) => { const m = P(c.cx, c.cy); return text(m.x, m.y, cNo.get(c.id)!, 3, 'middle', true, '#555'); }),
+    ];
+    const boxesOnly: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => e.kind === 'container')) };
+    sections.push({
+      heading: BUILD_PLAN_PARTS.foundation,
+      pageBreak: true,
+      paragraphs: [status, 'Positions come from the containers alone and are measured. Footing or pier size, depth, reinforcement, anchors and soil bearing are not given: the engineer designs them for the site. Finished floor height, grade, utility entries and site drainage are not in the design.', ...(sp.unplaced ? [`${sp.unplaced} extra support${sp.unplaced === 1 ? ' is' : 's are'} entered by number only and cannot be drawn.`] : [])],
+      figures: [figure('foundation', planSheet(boxesOnly, ground.id, { ...plan, openingDims: false, clear: 4, paper, extents: low, date, sheetNumber: 'S-201', title: `Foundation support plan, conceptual${assumed ? ' (assumed)' : ''}`, notice: 'Conceptual: positions only. Sizes, depth, reinforcement and anchors by a licensed engineer.', overlay }))],
+    });
+    sections.push({
+      heading: 'Support points',
+      level: 2,
+      paragraphs: [`Measured from the north-west outside corner of the lowest containers. System: ${sp.system ? FOUNDATION_LABELS[sp.system] : 'not chosen'}.`],
+      table: {
+        columns: [col('m', 'Mark', 7), col('g', 'Grid', 9), col('k', 'Under', 26), col('c', 'Containers', 24), col('e', 'East', 14), col('s', 'South', 14), col('z', 'Size and depth', 22)],
+        rows: sp.points.map((p) => [p.mark, `${letter(near(gy, p.y))}-${near(gx, p.x) + 1}`, p.kind === 'corner' ? (p.containers.length > 1 ? 'corner castings that meet' : 'corner casting') : 'long side, evenly spaced', p.containers.map((c) => cNo.get(c)).join(', '), len(p.x - snap.datum.x), len(p.y - snap.datum.y), 'By the engineer']),
+      },
+    });
+  }
   function electrical() {
     const devices = es.flatMap((e) => (e.kind === 'device' && (!isHvac(e) || e.circuit) ? [e] : []));
     if (!devices.some((e) => !isHvac(e))) {
@@ -681,16 +738,24 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: 'Panel schedule',
       level: 2,
-      paragraphs: [`${cs.length} circuits, ${breakerSpaces(cs)} breaker spaces. The electrician sizes the panel and the service from a load calculation, and decides where ground-fault and arc-fault protection is needed.`],
+      paragraphs: [`${cs.length} circuits, ${breakerSpaces(cs)} breaker spaces. The electrician sizes the panel and the service from a load calculation, and decides where ground-fault and arc-fault protection is needed. Cable lengths follow a schematic route with 15% added: they are for budgeting, not for cutting.`],
       table: {
         columns: [col('n', 'No.', 5, 'number'), col('c', 'Circuit', 28), col('b', 'Breaker', 14), col('w', 'Usual cable (copper)', 16), col('d', 'Devices', 46), col('l', 'Cable', 12)],
         rows: cs.map((c, n) => {
           const by = new Map<string, number>();
           for (const e of c.devices) by.set(deviceDef(e.type).label, (by.get(deviceDef(e.type).label) ?? 0) + 1);
-          return [n + 1, c.name, `${c.amps} A, ${c.poles === 2 ? '240 V' : '120 V'}`, c.cable, [...by].map(([k, q]) => `${q} ${k.toLowerCase()}`).join(', '), len(c.cableMm)];
+          return [n + 1, c.name, `${c.amps} A, ${c.poles === 2 ? '240 V' : '120 V'}`, c.cable, [...by].map(([k, q]) => `${q} ${k.toLowerCase()}`).join(', '), `about ${len(Math.round(c.cableMm / 304.8) * 304.8)}`];
         }),
       },
     });
+    const loose = openCircuits(d);
+    if (loose.length)
+      sections.push({
+        heading: 'Not in the panel schedule yet',
+        level: 2,
+        paragraphs: ['These are on the plans and have no circuit. The breaker spaces above do not include them.'],
+        table: { columns: [col('d', 'Device', 40), col('l', 'Floor', 14), col('w', 'What is missing', 60)], rows: loose.map(({ device: e, why }) => [deviceDef(e.type).label, levelName.get(e.levelId) ?? '', why === 'product' ? 'The product: electric or gas, its breaker, wire and vent follow from its data plate' : 'A circuit: choose one in its properties, or lay out electrical again']) },
+      });
   }
   function plumbing() {
     const w = (water = plumbingPlan(d));
@@ -724,6 +789,12 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         rows: w.fixtures.map((f) => [f.mark, f.label, levelName.get(f.levelId) ?? '', f.cold ? 'yes' : '—', f.hot ? 'yes' : '—', f.drainIn ? inches(f.drainIn) : '—', f.note ?? '']),
       },
       figures: levels.filter((l) => w.fixtures.some((f) => f.levelId === l.id)).map((l) => figure(`plumbing-${l.n}`, (legend(planSheet(d, l.id, { ...plan, openingDims: false, paper, extents, date, sheetNumber: `P-${101 + l.n}`, title: 'Plumbing plan', notice: PLUMBING_NOTICE, furniture: 'outline', overlay: pipes(l.id) }))))),
+    });
+    sections.push({
+      heading: 'Riser diagrams',
+      level: 2,
+      paragraphs: ['The same pipes as on the plans, seen at an angle with the floors above each other, not to scale. Water and drains are apart. Vents are not designed: every trap needs one, so each drain is marked. Whether the drains have enough fall is not known: the height of the sewer or septic inlet and of the ground is not in the design.'],
+      figures: [figure('riser-supply', riserSheet(d, w, 'supply', date, 'P-201')), figure('riser-drain', riserSheet(d, w, 'drain', date, 'P-202'))],
     });
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
     sections.push({

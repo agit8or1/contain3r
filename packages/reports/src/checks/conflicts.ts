@@ -1,0 +1,176 @@
+/**
+ * Conflicts between trades (blueprint directive §18): places where two parts of the design want the
+ * same space. Geometry only, from the same runs, marks and positions the drawings show. The runs of
+ * pipes and ducts are schematic, so what is found on them is a warning to settle, not a clash of
+ * built parts. An empty list means none of these tests found anything, not that there is none.
+ */
+import { circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, type PlumbingPlan } from '@contain3r/engine';
+import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, placementProblems, resolveDoor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
+import { containerRect, containsPt, expand, facing, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
+import { furnitureClashes } from '@contain3r/render3d';
+
+export const CONFLICT_SEVERITY = { error: 'Error', warning: 'Warning', note: 'For the trades' } as const;
+export type ConflictSeverity = keyof typeof CONFLICT_SEVERITY;
+export interface Conflict {
+  /** the same for the same parts, however often it is made: K-1A2B */
+  id: string;
+  severity: ConflictSeverity;
+  /** what meets what: “Pocket door and device” */
+  kind: string;
+  ids: string[];
+  levelId: string;
+  at: Pt;
+  text: string;
+  /** what has to be known or decided */
+  need: string;
+  fix: string;
+  /** drawings it shows on */
+  sheets: string[];
+}
+export const CONFLICT_NOTICE =
+  'Where parts of different trades want the same space, found from the drawing. Pipe and duct runs are schematic. Hidden framing, member sizes and slopes are not in the design, so conflicts with them cannot be found here.';
+
+/** planning clearance in front of an electrical panel, mm; the electrician confirms the code’s */
+const PANEL_SPACE = { widthMm: 762, deepMm: 914 } as const;
+const JOIN_NEAR = 120;
+const SUPPORT_NEAR = 300;
+
+const hash = (s: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  return ((h ^ (h >>> 16)) & 0xffff).toString(16).toUpperCase().padStart(4, '0');
+};
+const around = (ps: readonly Pt[], by = 0): Rect => expand({ minX: Math.min(...ps.map((p) => p.x)), maxX: Math.max(...ps.map((p) => p.x)), minY: Math.min(...ps.map((p) => p.y)), maxY: Math.max(...ps.map((p) => p.y)) }, by);
+const meets = (a: Rect, b: Rect) => Math.min(a.maxX, b.maxX) >= Math.max(a.minX, b.minX) && Math.min(a.maxY, b.maxY) >= Math.max(a.minY, b.minY);
+/** square runs only: every piece is along x or y */
+const pieces = (pts: readonly Pt[]) => pts.slice(1).map((b, i) => ({ a: pts[i]!, b, rect: around([pts[i]!, b]) })).filter((s) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) > 1);
+const gap = (p: Pt, r: Rect) => Math.hypot(Math.max(r.minX - p.x, 0, p.x - r.maxX), Math.max(r.minY - p.y, 0, p.y - r.maxY));
+
+export function conflicts(d: Design): Conflict[] {
+  const es = Object.values(d.entities);
+  const boxes = es.filter((e) => e.kind === 'container');
+  if (!boxes.length) return [];
+  const snap = designSnapshot(d);
+  const storey = new Map(d.levels.map((l, i) => [l.id, i]));
+  const sheet = (letter: string, levelId: string) => `${letter}-${101 + (storey.get(levelId) ?? 0)}`;
+  const byId = new Map<string, Conflict>();
+  const say = (c: Omit<Conflict, 'id' | 'sheets'> & { on: string }) => {
+    const { on, ...rest } = c;
+    const key = `${c.kind}|${c.levelId}|${[...c.ids].sort().join('|')}`;
+    let id = `K-${hash(key)}`;
+    for (let n = 1; byId.has(id) && byId.get(id)!.text !== c.text; n++) id = `K-${hash(`${key}#${n}`)}`;
+    byId.set(id, { id, ...rest, sheets: [...on].map((l) => sheet(l, c.levelId)) });
+  };
+  const roomAt = (levelId: string, p: Pt) => snap.rooms.find((r) => r.levelId === levelId && r.room.rects.some((q) => containsPt(q, p)));
+  const where = (levelId: string, p: Pt) => {
+    const r = roomAt(levelId, p);
+    return r ? ` in ${r.mark} ${r.name}` : '';
+  };
+  const mark = (id: string) => snap.marks.openings.get(id) ?? '';
+  const name = (e: Entity): string => (e.kind === 'furniture' ? FURNITURE_DEFS[e.type].label.toLowerCase() : e.kind === 'device' ? deviceDef(e.type).label.toLowerCase() : e.kind === 'opening' ? `${OPENING_DEFS[e.type].label.toLowerCase()} ${mark(e.id)}` : e.kind === 'wall' ? `interior wall ${snap.marks.walls.get(e.id) ?? ''}` : e.kind === 'container' ? `container ${snap.marks.containers.get(e.id) ?? ''}` : 'item');
+  const devices = es.filter((e): e is DeviceEntity => e.kind === 'device');
+  const furniture = es.filter((e): e is FurnitureEntity => e.kind === 'furniture');
+  const water = plumbingPlan(d);
+
+  /* the cavity a pocket door slides into holds no box, pipe or other opening */
+  for (const o of es) {
+    if (o.kind !== 'opening') continue;
+    const door = resolveDoor(o);
+    if (door?.operation !== 'pocket') continue;
+    const host = openingHost(d, o);
+    const p = openingPlacement(o, host);
+    if (!p || !host || o.hostId === null) continue;
+    const { rect: cavity, mid, from, to } = pocketCavity(d, o)!;
+    const base = { levelId: o.levelId, at: mid };
+    if (host.kind === 'container') {
+      say({ ...base, on: 'A', severity: 'error', kind: 'Pocket door and steel wall', ids: [o.id, host.id], text: `Pocket door ${mark(o.id)} is in a corrugated steel wall, which has no cavity for the leaf.`, need: 'A framed wall for the pocket', fix: 'Use a barn or hinged door, or build a framed wall inside the steel.' });
+      continue;
+    }
+    const [lo, hi] = hostSpan(host, o.side);
+    if (from < lo - 2 || to > hi + 2) say({ ...base, on: 'A', severity: 'error', kind: 'Pocket door and wall end', ids: [o.id, host.id], text: `The pocket of door ${mark(o.id)} runs ${Math.round(Math.max(lo - from, to - hi))} mm past the end of its wall.`, need: 'A wall at least twice the door’s width', fix: 'Slide it to the other side, move the door, or use a barn door.' });
+    for (const x of es) if (x.kind === 'opening' && x.id !== o.id && x.hostId === host.id && x.offsetMm - x.widthMm / 2 < to - 2 && x.offsetMm + x.widthMm / 2 > from + 2) say({ ...base, on: 'A', severity: 'error', kind: 'Pocket door and opening', ids: [o.id, x.id], text: `Door ${mark(o.id)} slides into the wall where the ${name(x)} is.`, need: 'Clear wall for the pocket', fix: 'Slide it to the other side or move one of the two.' });
+    for (const e of devices) if (e.levelId === o.levelId && deviceDef(e.type).mount === 'wall' && containsPt(cavity, { x: e.cx, y: e.cy })) say({ ...base, at: { x: e.cx, y: e.cy }, on: 'AE', severity: 'error', kind: 'Pocket door and device', ids: [o.id, e.id], text: `The ${name(e)} is on the pocket of door ${mark(o.id)}: its box and cable would be where the leaf slides.`, need: 'A place for the device outside the pocket', fix: 'Move the device past the pocket or to another wall.' });
+    const wet = furniture.filter((f) => f.levelId === o.levelId && water.fixtures.some((w) => w.id === f.id) && intersectionArea(expand(furnitureRect(f), 60), cavity) > 0);
+    for (const f of wet) say({ ...base, on: 'AP', severity: 'warning', kind: 'Pocket door and plumbing', ids: [o.id, f.id], text: `The ${name(f)} stands against the pocket of door ${mark(o.id)}: no pipe fits in that part of the wall.`, need: 'Where its supply, drain and vent run', fix: 'Bring the pipes up through the floor, or move the door or the fixture.' });
+  }
+
+  /* room to stand at the panel */
+  for (const e of devices) {
+    if (e.type !== 'panel') continue;
+    const f = facing(e.rot);
+    const side = { x: -f.y, y: f.x };
+    const w = PANEL_SPACE.widthMm / 2;
+    const zone = around([-w, w].flatMap((t) => [20, PANEL_SPACE.deepMm].map((k) => ({ x: e.cx + side.x * t + f.x * k, y: e.cy + side.y * t + f.y * k }))));
+    const near = furniture.filter((x) => x.levelId === e.levelId && intersectionArea(furnitureRect(x), zone) > 1e4);
+    if (near.length) say({ on: 'E', severity: 'warning', kind: 'Panel and furniture', ids: [e.id, ...near.map((x) => x.id)], levelId: e.levelId, at: { x: e.cx, y: e.cy }, text: `${near.length === 1 ? `A ${name(near[0]!)} stands` : `${near.length} items stand`} in the space kept clear in front of the electrical panel${where(e.levelId, { x: e.cx + f.x * 150, y: e.cy + f.y * 150 })}.`, need: 'The working space the electrical code asks for, from the electrician', fix: 'Move the furniture or the panel.' });
+  }
+
+  /* where walls between containers were removed, a beam is needed: ceiling fixtures and ducts */
+  const beams = snap.structural.filter((x) => x.kind === 'removal').flatMap((x) => {
+    const cut = x.cuts[0];
+    const c = cut && d.entities[cut.containerId];
+    if (!cut || c?.kind !== 'container') return [];
+    const r = containerRect(c);
+    const flat = cut.side === 'north' || cut.side === 'south';
+    const line = { north: r.minY, south: r.maxY, west: r.minX, east: r.maxX }[cut.side];
+    const [from, to] = flat ? [r.minX + cut.fromMm, r.minX + cut.toMm] : [r.minY + cut.fromMm, r.minY + cut.toMm];
+    return [{ x, rect: flat ? { minX: from, maxX: to, minY: line, maxY: line } : { minX: line, maxX: line, minY: from, maxY: to } }];
+  });
+  for (const b of beams) {
+    const lit = devices.filter((e) => e.levelId === b.x.levelId && deviceDef(e.type).mount === 'ceiling' && gap({ x: e.cx, y: e.cy }, b.rect) < JOIN_NEAR);
+    if (lit.length) say({ on: 'ES', severity: 'warning', kind: 'Ceiling fixture and beam line', ids: [b.x.id, ...lit.map((e) => e.id)], levelId: b.x.levelId, at: { x: lit[0]!.cx, y: lit[0]!.cy }, text: `${lit.length === 1 ? `A ${name(lit[0]!)} is` : `${lit.length} ceiling fixtures are`} on the line of removed wall ${b.x.mark}, where the engineer will need a beam.`, need: 'The beam’s size and depth', fix: 'Move the fixtures clear of the line.' });
+  }
+  const air = hvacPlan(d);
+  for (const u of air.units) {
+    const runs = air.runs.filter((r) => r.from === u.mark && r.system !== 'lineset');
+    const hit = beams.filter((b) => runs.some((r) => r.levelId === b.x.levelId && pieces(r.pts).some((s) => meets(s.rect, b.rect))));
+    if (hit.length) say({ on: 'MS', severity: 'warning', kind: 'Duct and beam line', ids: [u.id, ...hit.map((b) => b.x.id)], levelId: u.levelId, at: u.at, text: `The duct of ${u.mark} (${u.label.toLowerCase()}) crosses ${hit.map((b) => b.x.mark).join(', ')}, where a wall was removed and a beam is needed.`, need: 'The beam’s depth and whether it may be pierced', fix: 'Run the duct below the beam, or to a nearer outside wall.' });
+  }
+
+  /* drains: the supports they pass, and the steel floor rails they go through */
+  drains(d, water, say);
+
+  /* cabinets and appliances in front of windows, items in the way of doors */
+  const seen = new Set<string>();
+  for (const c of furnitureClashes(d)) {
+    const m = /^(.+) × (.+) \(\w+\)$/.exec(c)!;
+    const [a, b] = [d.entities[m[1]!], d.entities[m[2]!]];
+    const k = [m[1], m[2]].sort().join('|');
+    if (!a || !b || a.kind !== 'furniture' || seen.has(k)) continue;
+    seen.add(k);
+    say({ on: 'A', severity: 'error', kind: b.kind === 'opening' ? 'Furniture and door' : 'Items through each other', ids: [a.id, b.id], levelId: a.levelId, at: { x: a.cx, y: a.cy }, text: `The ${name(a)}${where(a.levelId, { x: a.cx, y: a.cy })} stands through the ${name(b)}${b.kind === 'opening' ? ' when it is open' : ''}.`, need: 'Which of the two moves', fix: 'Move or turn one of them.' });
+  }
+  const front = new Map<string, string[]>();
+  for (const p of placementProblems(d)) front.set(p.openingId, [...(front.get(p.openingId) ?? []), p.furnitureId]);
+  for (const [o, fs] of front) {
+    const e = d.entities[o]!;
+    const at = e.kind === 'opening' ? openingPlacement(e, openingHost(d, e))?.center : undefined;
+    say({ on: 'A', severity: 'warning', kind: e.kind === 'opening' && OPENING_DEFS[e.type].kind === 'window' ? 'Cabinet or furniture and window' : 'Furniture and doorway', ids: [o, ...fs], levelId: e.levelId, at: at ?? { x: 0, y: 0 }, text: `In front of the ${name(e)}: ${fs.map((f) => name(d.entities[f]!)).join(', ')}.`, need: 'Whether the opening stays usable', fix: 'Move the furniture or the opening.' });
+  }
+
+  /* devices on two circuits’ worth of one name, or none, are the electrical check’s; here: 240 V equipment sharing a circuit */
+  for (const c of circuits(d)) if (c.poles === 2 && c.devices.length > 1 && c.name !== 'Unassigned') say({ on: 'E', severity: 'warning', kind: 'Equipment on one circuit', ids: c.devices.map((e) => e.id), levelId: c.devices[0]!.levelId, at: { x: c.devices[0]!.cx, y: c.devices[0]!.cy }, text: `${c.devices.length} pieces of 240 V equipment share the circuit “${c.name}”.`, need: 'The rating plates of the equipment', fix: 'Give each its own circuit.' });
+
+  const rank: Record<ConflictSeverity, number> = { error: 0, warning: 1, note: 2 };
+  return [...byId.values()].sort((a, b) => rank[a.severity] - rank[b.severity] || (storey.get(a.levelId) ?? 0) - (storey.get(b.levelId) ?? 0) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
+}
+
+function drains(d: Design, water: PlumbingPlan, say: (c: Omit<Conflict, 'id' | 'sheets'> & { on: string }) => void) {
+  const base = d.levels[0]?.id;
+  const sp = supportPlan(d);
+  const boxes = Object.values(d.entities).filter((e) => e.kind === 'container');
+  for (const l of d.levels) {
+    const segs = water.runs.filter((r) => r.system === 'drain' && r.levelId === l.id).flatMap((r) => pieces(r.pts));
+    if (!segs.length) continue;
+    if (l.id === base) {
+      const near = sp.points.filter((p) => segs.some((s) => gap(p, s.rect) < SUPPORT_NEAR));
+      if (near.length) say({ on: 'P', severity: 'warning', kind: 'Drain and foundation', ids: [...new Set(near.flatMap((p) => p.containers))], levelId: l.id, at: near[0]!, text: `The schematic drain passes within ${SUPPORT_NEAR} mm of support ${near.map((p) => p.mark).join(', ')}${sp.basis === 'assumed' ? ' (assumed: no foundation is chosen)' : ''}.`, need: 'Footing sizes and the drain’s real route and depth', fix: 'Route the drain between the supports, or sleeve it as the engineer allows.' });
+    }
+    const crossed = boxes.filter((c) => c.kind === 'container' && c.levelId === l.id && segs.some((s) => {
+      const r = containerRect(c);
+      const [a, b] = [containsPt(r, s.a), containsPt(r, s.b)];
+      return a !== b || (!a && !b && meets(s.rect, r));
+    }));
+    if (crossed.length) say({ on: 'PS', severity: 'note', kind: 'Drain and floor rails', ids: crossed.map((c) => c.id), levelId: l.id, at: segs[0]!.a, text: `The drain leaves or enters ${crossed.length} container${crossed.length === 1 ? '' : 's'}: at floor level it would go through the steel bottom rails.`, need: 'Whether it runs below the containers, or where a rail may be pierced', fix: 'Keep drains below the floor frames; no rail is cut without the engineer.' });
+  }
+}

@@ -3,7 +3,7 @@
  * a straight piece of a container's inner face or of one side of an interior wall, between
  * corners, doors and removed walls. Windows stay in the run and are listed with their sills.
  */
-import { OPENING_DEFS, type ContainerEntity, type Design, type OpeningEntity, type Rotation, type WallEntity } from '@contain3r/model/v4';
+import { OPENING_DEFS, resolveDoor, type ContainerEntity, type Design, type OpeningEntity, type Rotation, type WallEntity } from '@contain3r/model/v4';
 import { joinCut } from './analysis.js';
 import { containerRect, openingHost, openingPlacement, type Pt, type Rect } from './footprint.js';
 import { interiorRect, wallObstacle } from './rooms.js';
@@ -130,6 +130,38 @@ export function wallRuns(d: Pick<Design, 'entities'>, levelId: string): WallRunP
     }
   }
   return out;
+}
+
+/** The part of a wall a pocket door slides into: nothing can be put in or fixed to it. Null for other doors. */
+export function pocketCavity(d: Pick<Design, 'entities'>, o: OpeningEntity): { rect: Rect; mid: Pt; from: number; to: number } | null {
+  const door = resolveDoor(o);
+  const host = openingHost(d, o);
+  const p = openingPlacement(o, host);
+  if (door?.operation !== 'pocket' || !p || !host) return null;
+  const s = door.hinge === 'end' ? 1 : -1;
+  const [a, b] = [o.widthMm / 2, o.widthMm * 1.5].map((t) => ({ x: p.center.x + p.dir.x * s * t, y: p.center.y + p.dir.y * s * t })) as [Pt, Pt];
+  const half = (host.kind === 'wall' ? host.thicknessMm : 100) / 2 + 30;
+  const across = { x: Math.abs(p.normal.x) * half, y: Math.abs(p.normal.y) * half };
+  const along = o.hostId === null ? 0 : o.offsetMm;
+  const ends = [along + (s * o.widthMm) / 2, along + s * o.widthMm * 1.5];
+  return { rect: { minX: Math.min(a.x, b.x) - across.x, maxX: Math.max(a.x, b.x) + across.x, minY: Math.min(a.y, b.y) - across.y, maxY: Math.max(a.y, b.y) + across.y }, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, from: Math.min(...ends), to: Math.max(...ends) };
+}
+
+/** The runs less the pockets of pocket doors, for what needs a box or pipes in the wall. What is left beyond a pocket still counts as beside its door. */
+export function runsClearOfPockets(d: Pick<Design, 'entities'>, levelId: string): WallRunPiece[] {
+  const pockets = Object.values(d.entities).flatMap((o) => {
+    const c = o.kind === 'opening' && o.levelId === levelId && o.hostId !== null ? pocketCavity(d, o) : null;
+    return c ? [{ id: o.id, hostId: (o as OpeningEntity).hostId, rect: c.rect }] : [];
+  });
+  return wallRuns(d, levelId).flatMap((run) => {
+    let left = [run];
+    for (const p of pockets) {
+      if (p.hostId !== run.hostId || (run.horiz ? run.at < p.rect.minY || run.at > p.rect.maxY : run.at < p.rect.minX || run.at > p.rect.maxX)) continue;
+      const [a, b] = run.horiz ? [p.rect.minX, p.rect.maxX] : [p.rect.minY, p.rect.maxY];
+      left = left.flatMap((r) => (b <= r.from || a >= r.to ? [r] : [{ ...r, to: a, toDoor: p.id }, { ...r, from: b, fromDoor: p.id }].filter((x) => x.to - x.from >= 60)));
+    }
+    return left;
+  });
 }
 
 /** The nearest wall face to a point within `max` mm, for putting a device on it. */

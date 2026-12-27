@@ -12,6 +12,7 @@ import {
   constructionChecklist,
   insulationSurvey,
   itemCategory,
+  designSnapshot,
   layerName,
   projectEstimate,
   roofingSurvey,
@@ -154,6 +155,8 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
     const d = engineered.get(el.id);
     return d ? `Approved: ${d.title}` : 'UNRESOLVED: needs a licensed engineer';
   };
+  // the marks of the drawings
+  const { openings: marks, structural: sMarks } = designSnapshot(doc).marks;
   if (want('structure')) {
     const els = rep.elements.filter((e) => e.kind !== 'project');
     const st = doc.structure;
@@ -162,11 +165,11 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
       ...(els.length
         ? {
             table: {
-              columns: [col('e', 'Modification', 26), col('l', 'Level', 9), col('w', 'Width', 9), col('h', 'Height', 9), col('p', 'Steel walls', 7, 'number'), col('r', 'Reinforcement entered', 28), col('s', 'Status', 24)],
+              columns: [col('m', 'Mark', 6), col('e', 'Modification', 26), col('l', 'Level', 9), col('w', 'Width', 9), col('h', 'Height', 9), col('p', 'Steel walls', 7, 'number'), col('r', 'Reinforcement entered', 28), col('s', 'Status', 24)],
               rows: els.map((e): Cell[] => {
                 const mine = Object.values(st?.members ?? {}).filter((m) => m.elementId === e.id);
                 return [
-                  e.label, levelName.get(e.levelId ?? '') ?? '', e.geometry ? len(e.geometry.spanMm) : '—', e.geometry ? len(e.geometry.heightMm) : '—', e.geometry?.panels ?? null,
+                  sMarks.get(e.id) ?? '—', e.label, levelName.get(e.levelId ?? '') ?? '', e.geometry ? len(e.geometry.spanMm) : '—', e.geometry ? len(e.geometry.heightMm) : '—', e.geometry?.panels ?? null,
                   mine.length ? mine.map((m) => `${MEMBER_ROLE_LABELS[m.role]}: ${m.sectionId ? (st!.sections[m.sectionId]?.designation ?? '?') : 'no section'}`).join('; ') : 'none',
                   statusOf(e),
                 ];
@@ -184,13 +187,12 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
         const host = e.hostId ? doc.entities[e.hostId] : undefined;
         const p = Object.values(doc.selections ?? {}).find((s) => s.entityId === e.id && s.slot === 'main')?.product;
         const inSteel = host?.kind === 'container';
-        return [{ level: doc.levels.findIndex((l) => l.id === e.levelId), row: [OPENING_DEFS[e.type].label, levelName.get(e.levelId) ?? '', inSteel ? `Steel wall, ${containerLabel(host)}` : host ? 'Interior wall' : 'Not in a wall', len(e.widthMm), len(e.heightMm), len(e.sillMm), p ? [p.manufacturer, p.model ?? p.name].filter(Boolean).join(' ') : 'not chosen', !inSteel ? '' : engineered.has(e.id) ? 'Approved' : 'UNRESOLVED'] as Cell[] }];
+        return [{ row: [marks.get(e.id) ?? '—', OPENING_DEFS[e.type].label, levelName.get(e.levelId) ?? '', inSteel ? `Steel wall, ${containerLabel(host)}` : host ? 'Interior wall' : 'Not in a wall', len(e.widthMm), len(e.heightMm), len(e.sillMm), p ? [p.manufacturer, p.model ?? p.name].filter(Boolean).join(' ') : 'not chosen', !inSteel ? '' : engineered.has(e.id) ? 'Approved' : 'UNRESOLVED'] as Cell[] }];
       })
-      .sort((a, b) => a.level - b.level || String(a.row[0]).localeCompare(String(b.row[0])));
-    rows.forEach((r, i) => r.row.unshift(String(i + 1)));
+      .sort((a, b) => String(a.row[0]).localeCompare(String(b.row[0]), 'en', { numeric: true }));
     top('openings', {
       paragraphs: [rows.length ? 'Sizes are of the unit; the rough opening comes from the product chosen.' : 'No doors or windows.'],
-      ...(rows.length ? { table: { columns: [col('n', 'No.', 4), col('t', 'Type', 20), col('l', 'Level', 8), col('h', 'In', 20), col('w', 'Width', 9), col('e', 'Height', 9), col('s', 'Sill', 8), col('p', 'Product', 18), col('g', 'Steel cut', 12)], rows: rows.map((r) => r.row) } } : {}),
+      ...(rows.length ? { table: { columns: [col('n', 'Mark', 5), col('t', 'Type', 20), col('l', 'Level', 8), col('h', 'In', 20), col('w', 'Width', 9), col('e', 'Height', 9), col('s', 'Sill', 8), col('p', 'Product', 18), col('g', 'Steel cut', 12)], rows: rows.map((r) => r.row) } } : {}),
     });
   }
 

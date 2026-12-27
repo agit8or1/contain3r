@@ -77,6 +77,7 @@ test('3D: a click chooses the part under the pointer, and the layers follow the 
   await page.waitForTimeout(1500);
   const box = (await page.locator('#view3d-canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect.poll(async () => (await overlay(page)).selected.length).toBe(1);
+  // software WebGL under parallel load: one drawn frame can keep the page busy for more than 5 s
+  await expect.poll(async () => (await overlay(page)).selected.length, { timeout: 30_000 }).toBe(1);
   await expect(page.locator('#construction-inspector .layer-part')).toBeVisible();
 });

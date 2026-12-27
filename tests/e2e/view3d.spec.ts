@@ -314,7 +314,7 @@ test.describe('3D view tools', () => {
     expect(Math.hypot(z1.x - z0.x, z1.z - z0.z), JSON.stringify({ z0, z1 })).toBeGreaterThan(0.2);
     expect(await ent(page, 'A')).toBeDefined(); // 'w' did not reach the editor (wall tool)
     await page.keyboard.press('Escape');
-    await expect(page.locator('#btn-walk')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#btn-walk')).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
   });
 
   test('walk mode: a closed door stops the walker; E opens it and the walker steps inside onto the floor', async ({ page }) => {

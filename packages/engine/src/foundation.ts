@@ -118,6 +118,71 @@ export function foundationSurvey(doc: Design): FoundationSurvey | null {
   return out;
 }
 
+/* ------------------------------------------------------------------ where the supports are */
+
+export interface SupportPoint {
+  /** F1, F2 … from the north-west, row by row */
+  mark: string;
+  x: number;
+  y: number;
+  kind: 'corner' | 'intermediate';
+  /** ground containers standing on it */
+  containers: string[];
+}
+export interface SupportPlan {
+  points: SupportPoint[];
+  /** assumed: no foundation is entered; entered: the foundation design's, not engineered; documented: an engineer's document is recorded */
+  basis: 'assumed' | 'entered' | 'documented';
+  /** null while none is chosen */
+  system: FoundationDesign['system'] | null;
+  /** extra supports entered as a number only: they have no place yet */
+  unplaced: number;
+  /** distinct support lines, west to east and north to south */
+  gridX: number[];
+  gridY: number[];
+}
+const plans = new WeakMap<Design, SupportPlan>();
+/**
+ * Where the ground containers bear, from the geometry alone: under every corner casting, and evenly
+ * along the long sides where intermediate supports are entered. No size, depth, reinforcement,
+ * anchor or soil value is given or implied. Without a foundation design the corners are an
+ * assumption (castings that meet share one point), the same one the average costs use.
+ */
+export function supportPlan(doc: Design): SupportPlan {
+  const hit = plans.get(doc);
+  if (hit) return hit;
+  const fd = doc.foundation;
+  const share = fd ? !!fd.shareCorners : true;
+  const ground = doc.levels[0] ? containersOnLevel(doc, doc.levels[0].id) : [];
+  const raw: Omit<SupportPoint, 'mark'>[] = [];
+  const put = (x: number, y: number, kind: SupportPoint['kind'], id: string) => {
+    const at = share && kind === 'corner' ? raw.find((q) => q.kind === kind && Math.abs(q.x - x) <= CASTING_TOL && Math.abs(q.y - y) <= CASTING_TOL) : undefined;
+    if (at) at.containers.push(id);
+    else raw.push({ x, y, kind, containers: [id] });
+  };
+  for (const c of ground) {
+    const [a, b, e, f] = containerCorners(c);
+    for (const p of [a, b, e, f]) put(p.x, p.y, 'corner', c.id);
+    const n = fd?.containers[c.id]?.intermediatePerSide ?? fd?.intermediatePerSide ?? 0;
+    for (let i = 1; i <= n; i++) for (const [p, q] of [[a, b], [f, e]] as const) put(p.x + ((q.x - p.x) * i) / (n + 1), p.y + ((q.y - p.y) * i) / (n + 1), 'intermediate', c.id);
+  }
+  const lines = (vs: number[]) => vs.sort((p, q) => p - q).filter((v, i, all) => i === 0 || v - all[i - 1]! > CASTING_TOL);
+  const gridX = lines(raw.map((p) => p.x));
+  const gridY = lines(raw.map((p) => p.y));
+  const row = (y: number) => gridY.findLastIndex((g) => g <= y + 0.01);
+  raw.sort((p, q) => row(p.y) - row(q.y) || p.x - q.x || p.y - q.y);
+  const out: SupportPlan = {
+    points: raw.map((p, i) => ({ mark: `F${i + 1}`, ...p })),
+    basis: !fd ? 'assumed' : fd.engineered?.documented ? 'documented' : 'entered',
+    system: fd?.system ?? null,
+    unplaced: fd?.extraSupports ?? 0,
+    gridX,
+    gridY,
+  };
+  plans.set(doc, out);
+  return out;
+}
+
 /* ------------------------------------------------------------------ assemblies */
 
 /** concrete runs (footings, grade beams): concrete and continuous bars with laps */

@@ -30,8 +30,11 @@ Three owner directives of 2026-12-26 are being worked through together. Read the
 - Library pictures: `npm run build:web && node scripts/thumbnails.mjs` after changing an item's geometry
   (`tests/unit/thumbnails.test.ts` says when).
 - Controls inside menus are reached in browser tests with `tests/support/toolbar.ts`.
-- `engine/src/snapshot.ts` is the one measured description of a design; plans, reports, checks and costs still have to
-  be moved onto it.
+- `engine/src/snapshot.ts` is the one measured description of a design. Plans, schedules, checks and costs read it; takeoff,
+  services layouts and the sizes in the construction report's opening table (only its marks do) do not yet. It is remembered per design object: never
+  change a design in place.
+- `reports/src/roofsheet.ts` (A-151) and `riser.ts` (P-201, P-202) draw the roof plan and the riser diagrams.
+- `reports/src/checks/`: `conflicts.ts` and `readiness.ts` are new; a new requirement goes into `readiness.ts`.
 
 ## Recently completed
 

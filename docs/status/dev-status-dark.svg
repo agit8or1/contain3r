@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="746" viewBox="0 0 900 746" role="img" aria-labelledby="t d">
 <title id="t">Contain3r development status</title>
-<desc id="d">Development 64%, testing 61%, release readiness 45%. Core platform 94%, Backend and database 95%, 2D design 70%, 3D design 76%, Architectural components 56%, Structural design tools 40%, Interior design 50%, Electrical 83%, Plumbing 67%, HVAC 50%, Product catalog 75%, Product intelligence (optional AI) 60%, Supplier integrations 50%, Material takeoffs 71%, Cost estimation 35%, Procurement 43%, Construction scheduling 0%, Building code screening 50%, Reporting and exports 100%, Security 63%, Testing and quality assurance 81%, Installation and administration 40%, Data sources and product discovery 71%, Provider management 50%, Credential security 33%, Provider permissions 63%, API usage monitoring and spending limits 75%, Document generation 60%, PDF exports 50%, DOCX exports 100%, Excel exports 50%, Furniture and fixture library 25%, Real product 3D models 0%, Construction estimating (directive 2026-12-18) 96%, Visual redesign and rendering (directive 2026-12-26) 50%, Blueprint accuracy (directive 2026-12-26) 19%.</desc>
+<desc id="d">Development 65%, testing 62%, release readiness 45%. Core platform 94%, Backend and database 95%, 2D design 70%, 3D design 76%, Architectural components 56%, Structural design tools 40%, Interior design 50%, Electrical 83%, Plumbing 67%, HVAC 50%, Product catalog 75%, Product intelligence (optional AI) 60%, Supplier integrations 50%, Material takeoffs 71%, Cost estimation 35%, Procurement 43%, Construction scheduling 0%, Building code screening 50%, Reporting and exports 100%, Security 63%, Testing and quality assurance 81%, Installation and administration 40%, Data sources and product discovery 71%, Provider management 50%, Credential security 33%, Provider permissions 63%, API usage monitoring and spending limits 75%, Document generation 60%, PDF exports 50%, DOCX exports 100%, Excel exports 50%, Furniture and fixture library 25%, Real product 3D models 0%, Construction estimating (directive 2026-12-18) 96%, Visual redesign and rendering (directive 2026-12-26) 50%, Blueprint accuracy (directive 2026-12-26) 50%.</desc>
 <rect x="0.5" y="0.5" width="899" height="745" rx="12" fill="#0d1117" stroke="#30363d"/>
 <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
 <text x="28" y="38" font-size="18" font-weight="700" fill="#e6edf3">Development status</text>
-<text x="872" y="38" font-size="12" fill="#9da7b3" text-anchor="end">v1.0.0 · 257 acceptance criteria · updated 2026-12-22</text>
+<text x="872" y="38" font-size="12" fill="#9da7b3" text-anchor="end">v1.0.0 · 257 acceptance criteria · updated 2026-12-27</text>
 <rect x="28" y="54" width="273.3333333333333" height="74" rx="10" fill="#161b22" stroke="#30363d"/>
 <text x="44" y="78" font-size="12" fill="#9da7b3">Development</text>
-<text x="44" y="108" font-size="28" font-weight="700" fill="#58a6ff">64%</text>
-<text x="285.3333333333333" y="108" font-size="11" fill="#9da7b3" text-anchor="end">132 met · 63 partial · 62 open</text>
+<text x="44" y="108" font-size="28" font-weight="700" fill="#58a6ff">65%</text>
+<text x="285.3333333333333" y="108" font-size="11" fill="#9da7b3" text-anchor="end">132 met · 68 partial · 57 open</text>
 <rect x="44" y="116" width="241.33333333333331" height="5" rx="2.5" fill="#21262d"/>
-<rect x="44" y="116" width="154.45333333333332" height="5" rx="2.5" fill="#58a6ff"/>
+<rect x="44" y="116" width="156.86666666666667" height="5" rx="2.5" fill="#58a6ff"/>
 <rect x="313.3333333333333" y="54" width="273.3333333333333" height="74" rx="10" fill="#161b22" stroke="#30363d"/>
 <text x="329.3333333333333" y="78" font-size="12" fill="#9da7b3">Testing</text>
-<text x="329.3333333333333" y="108" font-size="28" font-weight="700" fill="#2dd4bf">61%</text>
+<text x="329.3333333333333" y="108" font-size="28" font-weight="700" fill="#2dd4bf">62%</text>
 <text x="570.6666666666666" y="108" font-size="11" fill="#9da7b3" text-anchor="end">proven by automated tests</text>
 <rect x="329.3333333333333" y="116" width="241.33333333333331" height="5" rx="2.5" fill="#21262d"/>
-<rect x="329.3333333333333" y="116" width="147.2133333333333" height="5" rx="2.5" fill="#2dd4bf"/>
+<rect x="329.3333333333333" y="116" width="149.62666666666667" height="5" rx="2.5" fill="#2dd4bf"/>
 <rect x="598.6666666666666" y="54" width="273.3333333333333" height="74" rx="10" fill="#161b22" stroke="#30363d"/>
 <text x="614.6666666666666" y="78" font-size="12" fill="#9da7b3">Release readiness</text>
 <text x="614.6666666666666" y="108" font-size="28" font-weight="700" fill="#b392f0">45%</text>
@@ -196,9 +196,9 @@
 <text x="872" y="643" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
 <text x="462" y="673" font-size="12.5" fill="#e6edf3">Blueprint accuracy (directive 2026-12-26)</text>
 <rect x="662" y="663" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="663" width="31.16" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="672" width="31.16" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="673" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">19%</text>
+<rect x="662" y="663" width="82" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="672" width="82" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="673" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
 <rect x="28" y="715" width="14" height="8" rx="3" fill="#58a6ff"/>
 <text x="48" y="723" font-size="11" fill="#9da7b3">development (met = 1, partial = ½)</text>
 <rect x="262" y="718" width="14" height="3" rx="1.5" fill="#2dd4bf"/>

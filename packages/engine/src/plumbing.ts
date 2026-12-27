@@ -74,6 +74,8 @@ export interface PlumbingPlan {
   runs: PipeRun[];
   /** where water comes in and waste goes out, a place on the ground floor to be confirmed */
   service: Pt | null;
+  /** where the riser and the stack to the floors above stand */
+  stack: Pt | null;
   /** pipe by system and size, mm, with the drops at fixtures and risers between floors */
   pipe: { system: PipeSystem; sizeIn: number; lengthMm: number }[];
   /** counted from the runs and fixtures; no vents, cleanouts, couplings or reducers */
@@ -114,7 +116,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   const ground = d.levels[0]?.id;
   const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' && e.levelId === ground ? [containerRect(e)] : []));
   const bb = unionRect(boxes);
-  if (!fixtures.length || !bb) return { fixtures, runs, service: null, pipe: [], fittings: [], noHeater: true };
+  if (!fixtures.length || !bb) return { fixtures, runs, service: null, stack: null, pipe: [], fittings: [], noHeater: true };
 
   // the service point: outside the wall nearest the ground floor's fixtures
   const low = fixtures.filter((f) => f.levelId === fixtures[0]!.levelId);
@@ -200,5 +202,5 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   const pipe = [...total.values()].sort((a, b) => order.indexOf(a.system) - order.indexOf(b.system) || b.sizeIn - a.sizeIn);
   const kinds = Object.keys(FITTING_LABELS);
   const fittings = [...fits.values()].sort((a, b) => order.indexOf(a.system) - order.indexOf(b.system) || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || b.sizeIn - a.sizeIn);
-  return { fixtures, runs, service, pipe, fittings, noHeater: !heater };
+  return { fixtures, runs, service, stack, pipe, fittings, noHeater: !heater };
 }

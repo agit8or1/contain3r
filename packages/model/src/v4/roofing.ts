@@ -40,10 +40,10 @@ export const ROOF_CONFIG_LABELS: Readonly<Record<RoofConfig, string>> = {
   custom: 'Custom (area and edges from the drawings)',
 };
 
-/** a side of a roof in plan (minX = west, maxY = north): the low side a flat or shed roof drains to */
+/** a side of a roof in plan (minX = west, minY = north, as on every drawing): the low side a flat or shed roof drains to */
 export const ROOF_LOW_SIDES = ['minX', 'maxX', 'minY', 'maxY'] as const;
 export type RoofLowSide = (typeof ROOF_LOW_SIDES)[number];
-export const ROOF_SIDE_LABELS: Readonly<Record<RoofLowSide, string>> = { minX: 'west (−x)', maxX: 'east (+x)', minY: 'south (−y)', maxY: 'north (+y)' };
+export const ROOF_SIDE_LABELS: Readonly<Record<RoofLowSide, string>> = { minX: 'west', maxX: 'east', minY: 'north', maxY: 'south' };
 
 export const MEMBRANE_ATTACHMENTS = ['mechanical', 'adhered', 'ballasted'] as const;
 export type MembraneAttachment = (typeof MEMBRANE_ATTACHMENTS)[number];

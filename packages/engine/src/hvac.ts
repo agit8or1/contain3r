@@ -8,7 +8,7 @@
  * in HVAC_PLAN, which are not a statement of any code or of a manufacturer's instructions.
  */
 import { DEVICE_DEFS, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, levelHeightsMm, type ContainerEntity, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
-import { containerRect, detectRooms, detectSpaces, entityRect, facing, furnitureRect, nearestRun, openingHost, openingPlacement, runPoint, wallRuns, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
+import { containerRect, detectRooms, detectSpaces, entityRect, facing, furnitureRect, nearestRun, openingHost, openingPlacement, runPoint, runsClearOfPockets, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
 import { roomKind, roomOf } from './electrical.js';
 import { plumbingPlan } from './plumbing.js';
 
@@ -116,7 +116,7 @@ export function hvacLayout(d: Design): DeviceEntity[] {
     if (!here.length) continue;
     const furniture = all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.levelId === L);
     const rects = new Map(furniture.map((f) => [f.id, furnitureRect(f)]));
-    const runs = wallRuns(d, L);
+    const runs = runsClearOfPockets(d, L);
     const outside = outsideRuns(d, L);
     const ceiling = there.filter((e) => e.levelId === L && deviceDef(e.type).mount === 'ceiling');
     const onWall = there.filter((e) => e.levelId === L && deviceDef(e.type).mount === 'wall' && e.heightMm > 1700);
@@ -202,7 +202,7 @@ export function hvacLayout(d: Design): DeviceEntity[] {
         const here = rooms.filter((r) => r.levelId === l.id);
         const fs = all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.levelId === l.id);
         const near = [...there, ...out].filter((e) => e.levelId === l.id && deviceDef(e.type).mount === 'wall');
-        return wallRuns(d, l.id).flatMap((run) => {
+        return runsClearOfPockets(d, l.id).flatMap((run) => {
           const f = facing(run.rot);
           const spots: { p: Pt; rot: Rotation; levelId: string; score: number }[] = [];
           for (let t = run.from + w / 2 + 60; t <= run.to - w / 2 - 60; t += 100) {

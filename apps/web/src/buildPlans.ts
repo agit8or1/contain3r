@@ -3,7 +3,8 @@
  * script (reportsLoader.ts); this file gives them the open design and hands the result on.
  */
 import { setAutoDevices } from '@contain3r/editor-core';
-import type { BuildPlanPart, CheckItem, CodeRow, PlanChecks, RulePack, RuleReviews } from '@contain3r/reports';
+import type { BuildPlanPart, CheckItem, CodeRow, PlanChecks, Readiness, RulePack, RuleReviews } from '@contain3r/reports';
+import type { DrawingPrecision } from '@contain3r/model/v4';
 import { getMatching } from './matchingStore';
 import { priceBook } from './priceBook';
 import type { Editor } from './editor';
@@ -51,7 +52,13 @@ export async function checkDesign(ed: Editor, c: PlanChecks & { reviews: RuleRev
   };
 }
 
-export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}): Promise<{ name: string; sheets: number }> {
+/** What the open design still needs, by area. */
+export async function designReadiness(ed: Editor, reviews: RuleReviews): Promise<Readiness> {
+  const r = await loadReports();
+  return r.readiness({ doc: ed.store.doc, takeoff: ed.derived.takeoff2, prices: priceBook(getMatching()), now: new Date(), reviews });
+}
+
+export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision): Promise<{ name: string; sheets: number }> {
   const [{ buildPlans }, dep] = await Promise.all([loadReports(), fetchDeployment()]);
   const doc = ed.store.doc;
   const t = ed.derived.takeoff2;
@@ -65,6 +72,7 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
     parts,
     prices: priceBook(getMatching()),
     checks,
+    ...(precision ? { precision } : {}),
   });
   const figures = new Map<string, PdfFigure>([...sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
   const [w, h] = [1600, 1000];

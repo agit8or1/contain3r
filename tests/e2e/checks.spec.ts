@@ -122,3 +122,29 @@ test('build plans: heating laid out, all three checks, a rule switched on by its
   await expect(page.locator('#build-plans-modal')).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBeGreaterThan(0);
 });
+
+test('what do I need to finish: areas, a way to each open point, approval kept apart', async ({ page }) => {
+  await start(page);
+  await page.click('#btn-samples');
+  await page.click('#sample-demonstration-home');
+  await page.waitForSelector('#samples-modal', { state: 'detached' });
+  const before = await doc(page);
+  await page.click('#btn-file-menu');
+  await page.click('#menu-readiness');
+  await expect(page.locator('#readiness-counts')).toContainText('Missing information');
+  await expect(page.locator('#readiness [data-area]')).toHaveCount(15);
+  await expect(page.locator('[data-area=professional] .ready-pct')).toHaveText('0%');
+  // straight to where the foundation is entered
+  await page.click('[data-area=foundation] .ready-row');
+  await page.locator('[data-area=foundation] button', { hasText: 'Open' }).first().click();
+  await expect(page.locator('#readiness-modal')).toHaveCount(0);
+  await expect(page.locator('#foundation')).toBeInViewport();
+  // and to the part a finding is about
+  await page.click('#btn-file-menu');
+  await page.click('#menu-readiness');
+  await page.click('[data-area=structure] .ready-row');
+  await page.locator('[data-area=structure] button', { hasText: 'Show' }).first().click();
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBeGreaterThan(0);
+  // looking changes nothing in the design
+  expect((await doc(page)).entities).toEqual(before.entities);
+});

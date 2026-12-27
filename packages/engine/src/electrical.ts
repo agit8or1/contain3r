@@ -9,7 +9,7 @@
  * electrician designs, sizes and approves the installation.
  */
 import { DEVICE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type FurnitureType, type Rotation } from '@contain3r/model/v4';
-import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, roomAt, openingHost, openingPlacement, runPoint, wallObstacle, wallRuns, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
+import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, roomAt, openingHost, openingPlacement, runPoint, wallObstacle, runsClearOfPockets, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
 
 export const ELECTRICAL_NOTICE =
   'Preliminary electrical plan. Placement, circuits, breakers and wire sizes follow common planning practice, not a code edition; no load calculation was made. A licensed electrician must design, size and approve the work.';
@@ -89,7 +89,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
 
   for (const level of d.levels) {
     const L = level.id;
-    const runs = wallRuns(d, L);
+    const runs = runsClearOfPockets(d, L);
     const boxes = all.filter((e) => e.kind === 'container' && e.levelId === L);
     if (!boxes.length) continue;
     const furniture = all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.levelId === L);
@@ -389,6 +389,23 @@ export function circuits(d: Design): Circuit[] {
     out.push({ name, amps, poles, wire: w[1], cable: lights3 && poles === 1 ? `${w[2].split('/')[0]}/3` : w[2], devices, cableMm: Math.round(cable * (1 + ELECTRICAL_PLAN.cableSlack)) });
   }
   return out.sort((a, b) => b.poles - a.poles || a.name.localeCompare(b.name, 'en', { numeric: true }));
+}
+/** Equipment whose circuit depends on the product chosen: listed as missing, never given a guessed breaker. */
+const BY_PRODUCT = new Set<DeviceType>(['tanklessHeater']);
+/**
+ * What the panel schedule does not cover: equipment that waits for a product, and devices that need
+ * a circuit and have none. An empty list means every symbol on the plan is in the schedule.
+ */
+export interface OpenCircuit {
+  device: DeviceEntity;
+  why: 'product' | 'unassigned';
+}
+export function openCircuits(d: Design): OpenCircuit[] {
+  return Object.values(d.entities).flatMap((e): OpenCircuit[] => {
+    if (e.kind !== 'device' || e.circuit) return [];
+    if (BY_PRODUCT.has(e.type)) return [{ device: e, why: 'product' }];
+    return deviceDef(e.type).amps > 0 && e.type !== 'panel' ? [{ device: e, why: 'unassigned' }] : [];
+  });
 }
 /** Breaker spaces a panel needs for these circuits. */
 export const breakerSpaces = (cs: readonly Circuit[]) => cs.reduce((s, c) => s + c.poles, 0);

@@ -71,6 +71,9 @@ export function furnitureFront(type: FurnitureType, rot: Rotation): { x: number;
   return r === 0 ? { x: 0, y: -1 } : r === 90 ? { x: 1, y: 0 } : r === 180 ? { x: 0, y: 1 } : { x: -1, y: 0 };
 }
 
+/** from the end of a wall across a container to the finished face of the steel wall, mm */
+const POCKET_END = 110;
+
 /** Builds a design from containers placed at rotation 0 (length along x). */
 export class SampleBuilder {
   readonly d: Design;
@@ -181,6 +184,19 @@ export class SampleBuilder {
   wallDoor(wall: string, offsetMm: number, side: 'N' | 'S', widthMm = 864, type: OpeningType = 'door'): string {
     const w = this.d.entities[wall]!;
     const def = OPENING_DEFS[type];
+    // a pocket door needs its own width of wall beside it, clear of the steel and its lining. It slides
+    // towards the wall's start, or its end where only that has room; where neither has, it gets the
+    // catalog's width and moves over
+    let hinge: 'end' | undefined;
+    if (type === 'pocketDoor' && w.kind === 'wall') {
+      const long = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+      const need = () => widthMm * 1.5 + POCKET_END;
+      if (offsetMm < need() && offsetMm > long - need()) widthMm = Math.min(widthMm, Math.round(OPENING_DEFS.pocketDoor.widthMm));
+      if (offsetMm < need()) {
+        if (offsetMm <= long - need()) hinge = 'end';
+        else offsetMm = Math.round(need());
+      }
+    }
     return this.add({
       id: this.next('door'),
       levelId: w.levelId,
@@ -192,6 +208,7 @@ export class SampleBuilder {
       widthMm,
       heightMm: def.heightMm,
       sillMm: def.sillMm,
+      ...(hinge ? { door: { hinge } } : {}),
     });
   }
 
@@ -1641,7 +1658,7 @@ function pinwheelWest(b: SampleBuilder, level: string, outer: string, inner: str
   b.furn(outer, 'nightstand', 0, 1544, GAP);
   b.furn(outer, 'closet', 0, GAP, 4300);
   const bath = b.wall(level, -6096, 6096, -3658, 6096);
-  b.wallDoor(bath, 1219, 'S', 864, 'pocketDoor');
+  b.wallDoor(bath, 1185, 'S', 864, 'pocketDoor'); // slides to the wall's far end, clear of the toilet
   b.furn(inner, 'shower', 0, GAP + 51, [GAP]);
   b.furn(inner, 'toilet', 0, [TOILET_SIDE], [GAP]);
   b.furn(inner, 'vanitySmall', 90, GAP + 51, [2 * GAP + 914 + 50]);

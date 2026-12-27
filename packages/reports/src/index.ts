@@ -13,3 +13,5 @@ export { planCheck } from './checks/plan.js';
 export * from './checks/structure.js';
 export * from './checks/code.js';
 export * from './checks/sections.js';
+export * from './checks/conflicts.js';
+export * from './checks/readiness.js';
