@@ -1,0 +1,682 @@
+/**
+ * The design snapshot (directive 2026-12-26 §1–§5): every measurement of a design that a drawing, schedule,
+ * estimate or check prints, computed once from the design document in exact millimetres. Nothing here is
+ * rounded; `formatDimension` and `formatArea` round for print only.
+ *
+ * What each size means:
+ *   nominal   the name of the box (40 ft × 8 ft), used for trade areas only
+ *   exterior  ISO 668 size over the corner castings: what the layout and the dimension strings use
+ *   interior  typical published size inside the steel, unverified
+ *   finished  between the finished faces: the interior less the insulation design's build-up, or less an
+ *             assumed lining when no insulation design is entered (`basis: 'assumed'`)
+ * Field-measured sizes are entered as a custom container.
+ *
+ * Memoised on the design object: the store replaces the object on every change, so a changed design
+ * is always measured again and an unchanged one never twice.
+ */
+import {
+  CONTAINER_SPECS,
+  OPENING_DEFS,
+  OUTDOOR_DEFS,
+  containerDims,
+  containerLabel,
+  type ContainerEntity,
+  type Design,
+  type FurnitureEntity,
+  type OpeningEntity,
+  type OutdoorEntity,
+  type SpaceUse,
+  type WallEntity,
+} from '@contain3r/model/v4';
+import {
+  ASSUMED_BUILD,
+  containerRect,
+  detectRooms,
+  detectSpaces,
+  entityRect,
+  envelope,
+  finishedHeightMm,
+  finishedRect,
+  hostSpan,
+  interiorHeightMm,
+  interiorRect,
+  intersectionArea,
+  narrowestMm,
+  openingHost,
+  openingPlacement,
+  roomAt,
+  sharedFace,
+  spaceFloor,
+  unionArea,
+  unionRect,
+  type Courtyard,
+  type FaceBuild,
+  type Pt,
+  type Rect,
+  type Room,
+} from '@contain3r/geometry';
+import { insulationSurvey } from './insulation.js';
+import { designSteelCuts } from './structure-plan.js';
+
+/* ------------------------------------------------------------------ finished faces */
+
+const builds = new WeakMap<Design, ReadonlyMap<string, FaceBuild>>();
+/** The build-up on every face of every container: the insulation design's, else the assumed lining. */
+export function faceBuilds(d: Design): ReadonlyMap<string, FaceBuild> {
+  const hit = builds.get(d);
+  if (hit) return hit;
+  const out = new Map<string, FaceBuild>();
+  if (d.insulation) {
+    for (const s of insulationSurvey(d).containers) {
+      const c = d.entities[s.id];
+      if (c?.kind !== 'container') continue;
+      const R = containerRect(c);
+      const b = s.finished.build;
+      const xLong = R.maxX - R.minX >= R.maxY - R.minY;
+      out.set(c.id, xLong ? { minY: b.long1, maxY: b.long2, minX: b.end1, maxX: b.end2, floor: b.floor, ceiling: b.ceiling } : { minX: b.long1, maxX: b.long2, minY: b.end1, maxY: b.end2, floor: b.floor, ceiling: b.ceiling });
+    }
+  } else for (const id in d.entities) if (d.entities[id]!.kind === 'container') out.set(id, ASSUMED_BUILD);
+  builds.set(d, out);
+  return out;
+}
+
+/* ------------------------------------------------------------------ marks */
+
+/** Doors D1…, windows W1…, cut-outs O1…: by floor, then left to right and front to back. */
+export function openingMarks(d: Design): Map<string, string> {
+  const at = (o: OpeningEntity) => openingPlacement(o, openingHost(d, o))?.center ?? { x: 0, y: 0 };
+  const level = new Map(d.levels.map((l, i) => [l.id, i]));
+  const all = Object.values(d.entities)
+    .filter((e): e is OpeningEntity => e.kind === 'opening')
+    .sort((a, b) => (level.get(a.levelId) ?? 0) - (level.get(b.levelId) ?? 0) || at(a).y - at(b).y || at(a).x - at(b).x);
+  const n = { D: 0, W: 0, O: 0 };
+  return new Map(all.map((o) => {
+    const k = o.type === 'cutout' ? 'O' : OPENING_DEFS[o.type].kind === 'door' ? 'D' : 'W';
+    return [o.id, `${k}${++n[k]}`];
+  }));
+}
+const numbered = (ids: readonly string[], p: string) => new Map(ids.map((id, i) => [id, `${p}${i + 1}`]));
+
+/* ------------------------------------------------------------------ rooms */
+
+export const USE_LABELS: Readonly<Record<SpaceUse, string>> = {
+  unassigned: 'Room',
+  living: 'Living room',
+  great: 'Great room',
+  bedroom: 'Bedroom',
+  kitchen: 'Kitchen',
+  bathroom: 'Bathroom',
+  dining: 'Dining room',
+  office: 'Office',
+  laundry: 'Laundry',
+  utility: 'Utility room',
+  mechanical: 'Mechanical room',
+  closet: 'Closet',
+  pantry: 'Pantry',
+  storage: 'Storage',
+  circulation: 'Hallway',
+};
+/** living, sleeping, eating and cooking; baths, halls, closets, storage and utility spaces are not */
+const HABITABLE: ReadonlySet<SpaceUse> = new Set(['living', 'great', 'bedroom', 'kitchen', 'dining', 'office']);
+const SERVICE: ReadonlySet<SpaceUse> = new Set(['storage', 'mechanical', 'utility', 'closet', 'pantry']);
+
+/** what a piece of furniture says about where it stands, strongest first */
+const SIGNS: readonly [SpaceUse, RegExp][] = [
+  ['bathroom', /^(toilet|bathtub|shower|vanity|tubFreestanding|bidet)/i],
+  ['bedroom', /^(bed|crib|bunk)/i],
+  ['kitchen', /^(stove|fridge|dishwasher|island|sink$|counter$)/i],
+  ['dining', /^dining/i],
+  ['living', /^(sofa|loveseat|sectional|tvStand|coffeeTable|theater|recliner)/i],
+  ['laundry', /^(washer|dryer)/i],
+  ['office', /^(desk|officeChair|filingCab)/i],
+  ['mechanical', /^(waterHeater|hvac)/i],
+  ['pantry', /^pantry/i],
+];
+const signs = (fs: readonly FurnitureEntity[]) => SIGNS.filter(([, re]) => fs.some((f) => re.test(f.type))).map(([u]) => u);
+
+/** What a space is used for, from what stands in it and its shape; `unassigned` when nothing says. */
+export function inferUse(fs: readonly FurnitureEntity[], areaMm2: number, narrowMm: number, longMm: number): SpaceUse {
+  const s = signs(fs);
+  if (s.includes('bathroom')) return 'bathroom';
+  if (s.includes('bedroom')) return 'bedroom';
+  if (s.includes('living') && s.includes('kitchen')) return 'great';
+  if (s.length) return s[0]!;
+  if (areaMm2 < 3.2e6 && fs.length && fs.every((f) => /closet|wardrobe|shelf|bookshelf/i.test(f.type))) return 'closet';
+  if (!fs.length && narrowMm < 1700 && longMm > 2 * narrowMm) return 'circulation';
+  return 'unassigned';
+}
+
+export interface SnapZone {
+  containerId: string;
+  /** the container's own name, as the person wrote it */
+  label: string;
+  use: SpaceUse;
+  areaMm2: number;
+}
+export interface SnapRoom {
+  key: string;
+  mark: string;
+  levelId: string;
+  name: string;
+  use: SpaceUse;
+  /** user: named or classified by a person; inferred: from the furniture and shape; none: not known */
+  basis: 'user' | 'inferred' | 'none';
+  /** inside the steel (typical interior), the room as rooms.ts finds it */
+  room: Room;
+  /** between the finished faces; null when the finishes leave no floor */
+  finished: Room | null;
+  rawMm2: number;
+  /** finished floor a person can use: less the openings in it over stairs below */
+  usableMm2: number;
+  /** clear between finishes: exact for a rectangle, else the size of the outline around it */
+  widthMm: number;
+  depthMm: number;
+  rectangular: boolean;
+  /** narrowest way through, between finishes */
+  narrowMm: number;
+  /** finished floor to finished ceiling, the lowest of its containers; beams and ducts are not in it */
+  ceilingMm: number;
+  furniture: FurnitureEntity[];
+  /** an open room over several containers: each container's share of its floor. They sum to the room less the strips through removed walls. */
+  zones: SnapZone[];
+  conditioned: boolean;
+}
+
+/* ------------------------------------------------------------------ containers and openings */
+
+export interface Size {
+  L: number;
+  W: number;
+  H: number;
+}
+export interface SnapContainer {
+  id: string;
+  mark: string;
+  label: string;
+  levelId: string;
+  spec: string;
+  /** null for a custom box */
+  nominalFt: { L: number; W: number } | null;
+  exterior: Size;
+  interior: Size;
+  finished: Size;
+  build: FaceBuild;
+  rect: Rect;
+  interiorSource: string;
+}
+export type PlanSide = 'north' | 'south' | 'east' | 'west';
+export interface SnapOpening {
+  id: string;
+  mark: string;
+  type: OpeningEntity['type'];
+  levelId: string;
+  hostId: string | null;
+  hostKind: 'container' | 'wall' | null;
+  /** side of the building plan a container wall faces */
+  side: PlanSide | null;
+  widthMm: number;
+  heightMm: number;
+  sillMm: number;
+  headMm: number;
+  /** along the wall to the near edge, the middle and the far edge, from `datum` */
+  from: { near: number; centre: number; far: number };
+  /** what the distances are measured from */
+  datum: string;
+  /** the middle, from the building datum (the north-west outside corner of the lowest floor): east and south */
+  plan: Pt | null;
+  /** cut in container steel */
+  steel: boolean;
+  /** rough opening of the chosen product */
+  rough: { widthMm: number; heightMm: number; source: string } | null;
+}
+
+/** One physical opening in container steel; the steel cuts for it are counted separately. */
+export interface SnapStructural {
+  id: string;
+  mark: string;
+  kind: 'removal' | 'opening';
+  label: string;
+  levelId: string;
+  widthMm: number;
+  heightMm: number;
+  sillMm: number;
+  /** one per container wall cut: two where the wall is shared */
+  cuts: { containerId: string; containerMark: string; side: PlanSide; fromMm: number; toMm: number; wallMm: number; removedPct: number }[];
+  /** touches the floor or the interior top: the rails are next to it */
+  atBottomRail: boolean;
+  atTopRail: boolean;
+  /** members entered from an engineer's design */
+  reinforcement: number;
+  engineering: 'unresolved' | 'entered' | 'documented';
+}
+/** One steel wall and all that is cut from it. */
+export interface SnapWall {
+  containerId: string;
+  containerMark: string;
+  side: PlanSide;
+  lengthMm: number;
+  cutMm: number;
+  removedPct: number;
+  /** what is left standing between the cuts, from its start corner */
+  remaining: { from: number; to: number }[];
+}
+
+/* ------------------------------------------------------------------ areas */
+
+export interface LevelAreas {
+  levelId: string;
+  name: string;
+  /** nominal length × width of the boxes, the trade's “2,560 sq ft”; custom boxes at their real size */
+  nominalMm2: number;
+  /** outside faces, overlaps once */
+  grossMm2: number;
+  /** inside the steel, partitions included */
+  enclosedMm2: number;
+  /** rooms between the finished faces */
+  finishedMm2: number;
+  /** steel walls and their linings: gross less the floor between the finished faces */
+  shellMm2: number;
+  /** interior walls */
+  partitionMm2: number;
+  /** open to the floor below, over a stair */
+  stairVoidMm2: number;
+  conditionedMm2: number;
+  habitableMm2: number;
+  /** storage, mechanical, closets, pantry */
+  serviceMm2: number;
+  courtyardMm2: number;
+  /** decks and patios outside the boxes (in a courtyard they lie on its area) */
+  deckMm2: number;
+  /** under a separate roof, outside the boxes */
+  coveredMm2: number;
+}
+export type AreaKey = Exclude<keyof LevelAreas, 'levelId' | 'name'>;
+
+export interface GeometryIssue {
+  code: 'chain' | 'overlap' | 'gap' | 'corner-post' | 'opening-head' | 'area' | 'finish' | 'broken-join' | 'number' | 'low-ceiling' | 'narrow';
+  severity: 'error' | 'warning';
+  levelId: string | null;
+  ids: string[];
+  text: string;
+}
+
+export interface Snapshot {
+  /** the north-west outside corner of the lowest floor's containers */
+  datum: Pt;
+  /** where the finished faces come from */
+  finishBasis: 'insulation-design' | 'assumed';
+  containers: SnapContainer[];
+  rooms: SnapRoom[];
+  openings: SnapOpening[];
+  structural: SnapStructural[];
+  walls: SnapWall[];
+  /** cuts in steel walls: a shared opening is one opening and two cuts */
+  steelCuts: number;
+  courtyards: (Courtyard & { levelId: string; mark: string; name: string })[];
+  levels: LevelAreas[];
+  total: LevelAreas;
+  marks: { containers: ReadonlyMap<string, string>; walls: ReadonlyMap<string, string>; openings: ReadonlyMap<string, string>; structural: ReadonlyMap<string, string> };
+  issues: GeometryIssue[];
+}
+
+const rectArea = (r: Rect) => (r.maxX - r.minX) * (r.maxY - r.minY);
+const clip = (a: Rect, b: Rect): Rect | null => {
+  const r = { minX: Math.max(a.minX, b.minX), minY: Math.max(a.minY, b.minY), maxX: Math.min(a.maxX, b.maxX), maxY: Math.min(a.maxY, b.maxY) };
+  return r.maxX > r.minX && r.maxY > r.minY ? r : null;
+};
+const sum = <T,>(xs: Iterable<T>, f: (x: T) => number) => {
+  let t = 0;
+  for (const x of xs) t += f(x);
+  return t;
+};
+export const sideOf = (axis: 'x' | 'y', low: boolean): PlanSide => (axis === 'y' ? (low ? 'north' : 'south') : low ? 'west' : 'east');
+/** the corner on the left of someone outside looking at that side */
+const LEFT: Readonly<Record<PlanSide, string>> = { north: 'north-east', south: 'south-west', east: 'south-east', west: 'north-west' };
+
+const snaps = new WeakMap<Design, Snapshot>();
+export function designSnapshot(d: Design): Snapshot {
+  const hit = snaps.get(d);
+  if (hit) return hit;
+  const s = measure(d);
+  snaps.set(d, s);
+  return s;
+}
+
+function measure(d: Design): Snapshot {
+  const es = Object.values(d.entities);
+  const boxes = es.filter((e): e is ContainerEntity => e.kind === 'container');
+  const walls = es.filter((e): e is WallEntity => e.kind === 'wall');
+  const furniture = es.filter((e): e is FurnitureEntity => e.kind === 'furniture');
+  const outdoor = es.filter((e): e is OutdoorEntity => e.kind === 'outdoor');
+  const issues: GeometryIssue[] = [];
+  const build = faceBuilds(d);
+  const order = new Map(d.levels.map((l, i) => [l.id, i]));
+  const levelName = new Map(d.levels.map((l) => [l.id, l.name]));
+  const cMark = numbered(boxes.map((c) => c.id), 'C');
+  const wMark = numbered(walls.map((w) => w.id), 'IW');
+  const oMark = openingMarks(d);
+  const base = unionRect(boxes.filter((c) => order.get(c.levelId) === Math.min(...boxes.map((b) => order.get(b.levelId) ?? 0))).map(containerRect));
+  const datum = base ? { x: base.minX, y: base.minY } : { x: 0, y: 0 };
+
+  /* containers */
+  const containers = boxes.map((c): SnapContainer => {
+    const e = containerDims(c);
+    const i = interiorRect(c);
+    const b = build.get(c.id)!;
+    const f = finishedRect(c, b);
+    const turned = c.rot === 90 || c.rot === 270;
+    const lw = (r: Rect) => (turned ? { L: r.maxY - r.minY, W: r.maxX - r.minX } : { L: r.maxX - r.minX, W: r.maxY - r.minY });
+    const spec = c.spec === 'custom' ? null : CONTAINER_SPECS[c.spec];
+    return {
+      id: c.id,
+      mark: cMark.get(c.id)!,
+      label: containerLabel(c),
+      levelId: c.levelId,
+      spec: spec?.label ?? 'Custom container',
+      nominalFt: spec ? { L: spec.nominalFt, W: 8 } : null,
+      exterior: { L: e.lengthMm, W: e.widthMm, H: e.heightMm },
+      interior: { ...lw(i), H: interiorHeightMm(c) },
+      finished: { ...lw(f), H: finishedHeightMm(c, b) },
+      build: b,
+      rect: containerRect(c),
+      interiorSource: spec ? 'typical published size, not measured' : 'custom size less usual wall depths',
+    };
+  });
+  const byId = new Map(containers.map((c) => [c.id, c]));
+
+  /* rooms, inside the steel and between the finishes: the same walls give the same keys */
+  const spaces = detectSpaces(d);
+  const raw = detectRooms(d, spaces).rooms;
+  const inside = (c: ContainerEntity) => finishedRect(c, build.get(c.id));
+  // the same room both ways: by its key, else by the floor they share (a wall standing in the lining bounds
+  // the room inside the steel but not the one between the finishes, which changes the key)
+  const between = detectRooms(d, spaces, inside).rooms;
+  const fin = new Map<string, Room>();
+  const taken = new Set<Room>();
+  const pair = (r: Room, f: Room | undefined) => {
+    if (!f) return;
+    fin.set(r.key, f);
+    taken.add(f);
+  };
+  const byKey = new Map(between.map((r) => [r.key, r]));
+  for (const r of raw) pair(r, byKey.get(r.key));
+  const common = (a: Room, b: Room) => a.rects.reduce((t, p) => t + b.rects.reduce((u, q) => u + intersectionArea(p, q), 0), 0);
+  for (const r of raw) {
+    if (fin.has(r.key)) continue;
+    const near = between.filter((f) => !taken.has(f) && f.levelId === r.levelId).map((f) => ({ f, a: common(r, f) })).sort((x, y) => y.a - x.a)[0];
+    if (near && near.a > 0) pair(r, near.f);
+  }
+  const uncon = new Set(d.insulation?.unconditioned ?? []);
+  const voids = (levelId: string) => {
+    const below = d.levels[(order.get(levelId) ?? 0) - 1]?.id;
+    return below ? outdoor.filter((e) => e.type === 'stairsInterior' && e.levelId === below).map((e) => entityRect(d, e)!) : [];
+  };
+  const inRoom = new Map<string, FurnitureEntity[]>();
+  for (const f of furniture) {
+    const r = roomAt(raw, f.levelId, { x: f.cx, y: f.cy });
+    if (r) (inRoom.get(r.key) ?? inRoom.set(r.key, []).get(r.key)!).push(f);
+  }
+  const voidIn = (r: Room | null, levelId: string) => (r ? unionArea(voids(levelId).flatMap((v) => r.rects.flatMap((q) => clip(q, v) ?? []))) : 0);
+  const rooms = raw.map((room, n): SnapRoom => {
+    const f = fin.get(room.key) ?? null;
+    const fs = inRoom.get(room.key) ?? [];
+    const narrow = f ? narrowestMm(f.rects) : 0;
+    const [w, h] = f ? [f.widthMm, f.depthMm] : [0, 0];
+    const members = room.containerIds.filter((id) => (room.floorByContainer[id] ?? 0) > 1);
+    const zones = members.length < 2 ? [] : members.map((id): SnapZone => {
+      const box = byId.get(id)!;
+      const here = fs.filter((x) => x.cx >= box.rect.minX && x.cx <= box.rect.maxX && x.cy >= box.rect.minY && x.cy <= box.rect.maxY);
+      const share = f?.floorByContainer[id] ?? 0;
+      return { containerId: id, label: box.label, use: inferUse(here, share, box.finished.W, share / Math.max(1, box.finished.W)), areaMm2: share };
+    });
+    const said = room.tag.use !== 'unassigned';
+    const use = said ? room.tag.use : inferUse(fs, room.areaMm2, narrow, Math.max(w, h));
+    if (!f) issues.push({ code: 'finish', severity: 'error', levelId: room.levelId, ids: room.containerIds, text: 'The wall build-up leaves no floor in a room.' });
+    return {
+      key: room.key,
+      mark: `${(order.get(room.levelId) ?? 0) + 1}${String(n + 1).padStart(2, '0')}`,
+      levelId: room.levelId,
+      name: room.tag.name ?? '',
+      use,
+      basis: room.tag.name || said ? 'user' : use === 'unassigned' ? 'none' : 'inferred',
+      room,
+      finished: f,
+      rawMm2: room.areaMm2,
+      usableMm2: f ? Math.max(0, f.areaMm2 - voidIn(f, room.levelId)) : 0,
+      widthMm: w,
+      depthMm: h,
+      rectangular: f?.rectangular ?? false,
+      narrowMm: narrow,
+      ceilingMm: Math.min(...members.map((id) => byId.get(id)!.finished.H), ...(members.length ? [] : room.containerIds.map((id) => byId.get(id)!.finished.H))),
+      furniture: fs,
+      zones,
+      conditioned: !members.some((id) => uncon.has(id)),
+    };
+  });
+  nameRooms(rooms, levelName, d.levels.length > 1);
+
+  /* openings */
+  const wallById = new Map(walls.map((w) => [w.id, w]));
+  const openings = es.filter((e): e is OpeningEntity => e.kind === 'opening').map((o): SnapOpening => {
+    const host = openingHost(d, o);
+    const p = openingPlacement(o, host);
+    const ro = Object.values(d.selections ?? {}).find((x) => x.slot === 'main' && x.entityId === o.id)?.product.roughOpening ?? null;
+    const half = o.widthMm / 2;
+    let side: PlanSide | null = null;
+    let centre = 0;
+    let from = 'not in a wall';
+    if (p && host?.kind === 'container') {
+      const r = containerRect(host);
+      side = Math.abs(p.normal.x) > 0.5 ? sideOf('x', p.normal.x < 0) : sideOf('y', p.normal.y < 0);
+      centre = side === 'north' ? r.maxX - p.center.x : side === 'south' ? p.center.x - r.minX : side === 'east' ? r.maxY - p.center.y : p.center.y - r.minY;
+      from = `${cMark.get(host.id)}, ${LEFT[side]} outside corner`;
+    } else if (p && host?.kind === 'wall') {
+      const w = wallById.get(host.id)!;
+      centre = o.hostId !== null ? o.offsetMm : 0;
+      const [dx, dy] = [w.x2 - w.x1, w.y2 - w.y1];
+      from = `${wMark.get(host.id)}, ${Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'west' : 'east') : dy >= 0 ? 'north' : 'south'} end`;
+    }
+    if (host && o.hostId !== null) {
+      const [lo, hi] = hostSpan(host, o.side);
+      if (o.offsetMm - half < lo - 2 || o.offsetMm + half > hi + 2)
+        issues.push({ code: 'corner-post', severity: host.kind === 'container' ? 'error' : 'warning', levelId: o.levelId, ids: [o.id], text: host.kind === 'container' ? `${oMark.get(o.id)} runs into a corner post of ${cMark.get(host.id)}.` : `${oMark.get(o.id)} runs past the end of ${wMark.get(host.id)}.` });
+      if (host.kind === 'container' && o.sillMm + o.heightMm > interiorHeightMm(host) + 1) issues.push({ code: 'opening-head', severity: 'error', levelId: o.levelId, ids: [o.id], text: `The top of ${oMark.get(o.id)} is above the inside of ${cMark.get(host.id)}: it would cut the top rail.` });
+    }
+    return {
+      id: o.id,
+      mark: oMark.get(o.id)!,
+      type: o.type,
+      levelId: o.levelId,
+      hostId: o.hostId,
+      hostKind: host?.kind ?? null,
+      side,
+      widthMm: o.widthMm,
+      heightMm: o.heightMm,
+      sillMm: o.sillMm,
+      headMm: o.sillMm + o.heightMm,
+      from: { near: centre - half, centre, far: centre + half },
+      datum: from,
+      plan: p ? { x: p.center.x - datum.x, y: p.center.y - datum.y } : null,
+      steel: host?.kind === 'container',
+      rough: ro ? { widthMm: ro.widthMm, heightMm: ro.heightMm, source: ro.source } : null,
+    };
+  });
+
+  /* structural openings */
+  const cuts = designSteelCuts(d);
+  const members = Object.values(d.structure?.members ?? {});
+  const docs = Object.values(d.structure?.documents ?? {});
+  const rank = (id: string) => [order.get(d.entities[id]!.levelId) ?? 0, d.entities[id]!.kind === 'join' ? 0 : 1, oMark.get(id) ?? ''] as const;
+  const physical = cuts.filter((c) => d.entities[c.ownerId] && c.pieces.some((p) => p.rect.to - p.rect.from > 1 && p.rect.h1 - p.rect.h0 > 1)).sort((a, b) => {
+    const [p, q] = [rank(a.ownerId), rank(b.ownerId)];
+    return p[0] - q[0] || p[1] - q[1] || p[2].localeCompare(q[2], 'en', { numeric: true });
+  });
+  const sMark = numbered(physical.map((c) => c.ownerId), 'S');
+  const wallOf = (key: string) => {
+    const [id, face] = key.split('|') as [string, string];
+    const c = byId.get(id)!;
+    const alongX = face[0] === 'y';
+    return { c, side: sideOf(alongX ? 'y' : 'x', face[1] === '-'), lo: alongX ? c.rect.minX : c.rect.minY, len: alongX ? c.rect.maxX - c.rect.minX : c.rect.maxY - c.rect.minY };
+  };
+  const structural = physical.map((c): SnapStructural => {
+    const e = d.entities[c.ownerId]!;
+    const main = c.pieces.reduce((a, b) => (b.rect.to - b.rect.from > a.rect.to - a.rect.from ? b : a)).rect;
+    const mine = members.filter((m) => m.elementId === c.ownerId);
+    const top = Math.min(...c.pieces.map((p) => wallOf(p.wall).c.interior.H));
+    const label = e.kind === 'join' ? `Wall removed between ${cMark.get(e.a)} and ${cMark.get(e.b)}` : `${oMark.get(c.ownerId)}, ${OPENING_DEFS[(e as OpeningEntity).type].label.toLowerCase()} in ${cMark.get((e as { hostId: string }).hostId)}`;
+    return {
+      id: c.ownerId,
+      mark: sMark.get(c.ownerId)!,
+      kind: c.kind,
+      label,
+      levelId: e.levelId,
+      widthMm: main.to - main.from,
+      heightMm: main.h1 - main.h0,
+      sillMm: main.h0,
+      cuts: c.pieces.map((p) => {
+        const w = wallOf(p.wall);
+        return { containerId: w.c.id, containerMark: w.c.mark, side: w.side, fromMm: p.rect.from - w.lo, toMm: p.rect.to - w.lo, wallMm: w.len, removedPct: ((p.rect.to - p.rect.from) / w.len) * 100 };
+      }),
+      atBottomRail: main.h0 <= 1,
+      atTopRail: main.h1 >= top - 1,
+      reinforcement: mine.length,
+      // an approval is the engineer's, never this program's: a document on file is only “documented”
+      engineering: !mine.length ? 'unresolved' : docs.length && mine.every((m) => m.sectionId) ? 'documented' : 'entered',
+    };
+  });
+  const perWall = new Map<string, { from: number; to: number }[]>();
+  for (const c of physical) for (const p of c.pieces) (perWall.get(p.wall) ?? perWall.set(p.wall, []).get(p.wall)!).push({ from: p.rect.from, to: p.rect.to });
+  const steelWalls = [...perWall].map(([key, xs]): SnapWall => {
+    const w = wallOf(key);
+    const remaining: { from: number; to: number }[] = [];
+    let at = w.lo;
+    let cut = 0;
+    for (const x of xs.sort((a, b) => a.from - b.from)) {
+      if (x.from > at + 1) remaining.push({ from: at - w.lo, to: x.from - w.lo });
+      if (x.to > at) cut += x.to - Math.max(at, x.from);
+      at = Math.max(at, x.to);
+    }
+    if (w.lo + w.len > at + 1) remaining.push({ from: at - w.lo, to: w.len });
+    return { containerId: w.c.id, containerMark: w.c.mark, side: w.side, lengthMm: w.len, cutMm: cut, removedPct: (cut / w.len) * 100, remaining };
+  }).sort((a, b) => a.containerMark.localeCompare(b.containerMark, 'en', { numeric: true }) || a.side.localeCompare(b.side));
+
+  /* areas */
+  const courtyards: Snapshot['courtyards'] = [];
+  const levels = d.levels.map((l): LevelAreas => {
+    const mine = containers.filter((c) => c.levelId === l.id);
+    const env = envelope(d, l.id);
+    const here = rooms.filter((r) => r.levelId === l.id);
+    const sp = spaces.filter((x) => x.levelId === l.id);
+    const joined = (f?: (c: ContainerEntity) => Rect) => unionArea(sp.flatMap((x) => spaceFloor(d, x, undefined, f)));
+    const enclosed = joined();
+    const floor = joined(inside);
+    const inRooms = sum(here, (r) => r.finished?.areaMm2 ?? 0);
+    const stair = sum(here, (r) => (r.finished?.areaMm2 ?? 0) - r.usableMm2);
+    const shells = mine.map((c) => c.rect);
+    const outside = (rs: Rect[]) => unionArea([...rs, ...shells]) - unionArea(shells);
+    const at = (kind: string) => outdoor.filter((e) => e.levelId === l.id && OUTDOOR_DEFS[e.type].kind === kind).map((e) => entityRect(d, e)!);
+    for (const y of env.courtyards) courtyards.push({ ...y, levelId: l.id, mark: `CY${courtyards.length + 1}`, name: d.levels.length > 1 ? `Courtyard, ${l.name}` : 'Courtyard' });
+    const partition = floor - inRooms;
+    if (partition < -1000) issues.push({ code: 'area', severity: 'error', levelId: l.id, ids: [], text: `The rooms on ${l.name} are larger than the floor they stand on: overlapping containers are counted twice.` });
+    return {
+      levelId: l.id,
+      name: l.name,
+      nominalMm2: sum(mine, (c) => (c.nominalFt ? c.nominalFt.L * c.nominalFt.W * 92903.04 : c.exterior.L * c.exterior.W)),
+      grossMm2: env.grossMm2,
+      enclosedMm2: enclosed,
+      finishedMm2: sum(here, (r) => r.usableMm2),
+      shellMm2: env.grossMm2 - floor,
+      partitionMm2: partition,
+      stairVoidMm2: stair,
+      conditionedMm2: sum(here, (r) => (r.conditioned ? r.usableMm2 : 0)),
+      habitableMm2: sum(here, habitable),
+      serviceMm2: sum(here, (r) => (SERVICE.has(r.use) ? r.usableMm2 : 0)),
+      courtyardMm2: sum(env.courtyards, (y) => y.areaMm2),
+      deckMm2: outside(at('deck')),
+      coveredMm2: outside(at('roof')),
+    };
+  });
+  const total = levels.reduce<LevelAreas>((t, l) => {
+    for (const k of Object.keys(t) as (keyof LevelAreas)[]) if (typeof t[k] === 'number') (t as unknown as Record<string, number>)[k]! += l[k] as number;
+    return t;
+  }, { levelId: '', name: 'Whole building', nominalMm2: 0, grossMm2: 0, enclosedMm2: 0, finishedMm2: 0, shellMm2: 0, partitionMm2: 0, stairVoidMm2: 0, conditionedMm2: 0, habitableMm2: 0, serviceMm2: 0, courtyardMm2: 0, deckMm2: 0, coveredMm2: 0 });
+
+  /* consistency */
+  checkBoxes(d, containers, issues);
+  for (const e of es) if (e.kind === 'join' && !cuts.some((c) => c.ownerId === e.id && c.pieces.length)) issues.push({ code: 'broken-join', severity: 'error', levelId: e.levelId, ids: [e.id, e.a, e.b], text: `${cMark.get(e.a)} and ${cMark.get(e.b)} are marked as joined but share no wall.` });
+  for (const r of rooms) {
+    if (r.usableMm2 > r.rawMm2 + 1) issues.push({ code: 'area', severity: 'error', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished floor is larger than the space inside the steel.` });
+    if (HABITABLE.has(r.use) && r.ceilingMm < 2134) issues.push({ code: 'low-ceiling', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished ceiling is only ${Math.round(r.ceilingMm)} mm (${(r.ceilingMm / 304.8).toFixed(1)} ft) above the floor with this build-up.` });
+    if (r.basis !== 'none' && ['bedroom', 'living', 'great', 'office'].includes(r.use) && r.narrowMm > 0 && r.narrowMm < 2000) issues.push({ code: 'narrow', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: only ${Math.round(r.narrowMm)} mm (${(r.narrowMm / 304.8).toFixed(1)} ft) clear between finishes at its narrowest.` });
+  }
+  for (const [k, v] of Object.entries(total)) if (typeof v === 'number' && !Number.isFinite(v)) issues.push({ code: 'number', severity: 'error', levelId: null, ids: [], text: `The ${k} could not be measured.` });
+
+  return { datum, finishBasis: d.insulation ? 'insulation-design' : 'assumed', containers, rooms, openings, structural, walls: steelWalls, steelCuts: sum(structural, (x) => x.cuts.length), courtyards, levels, total, marks: { containers: cMark, walls: wMark, openings: oMark, structural: sMark }, issues };
+}
+
+/** habitable floor of a room: an open room's laundry, hall and storage zones are left out */
+function habitable(r: SnapRoom): number {
+  if (!HABITABLE.has(r.use)) return 0;
+  const other = sum(r.zones, (z) => (z.use !== 'unassigned' && !HABITABLE.has(z.use) ? z.areaMm2 : 0));
+  return Math.max(0, r.usableMm2 - other);
+}
+
+/** Names for rooms nobody named: “Primary bedroom”, “Bathroom 2”. A person's own names are kept as they are. */
+function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, floors: boolean) {
+  const groups = new Map<SpaceUse, SnapRoom[]>();
+  for (const r of rooms) if (!r.name) (groups.get(r.use) ?? groups.set(r.use, []).get(r.use)!).push(r);
+  for (const [use, rs] of groups) {
+    if (use === 'bedroom' && !rooms.some((r) => r.use === 'bedroom' && r.name)) {
+      const sorted = [...rs].sort((a, b) => Number(b.furniture.some((f) => f.type === 'bedKing')) - Number(a.furniture.some((f) => f.type === 'bedKing')) || b.usableMm2 - a.usableMm2);
+      sorted.forEach((r, i) => (r.name = rs.length === 1 ? 'Bedroom' : i ? `Bedroom ${i + 1}` : 'Primary bedroom'));
+    } else rs.forEach((r, i) => (r.name = rs.length > 1 ? `${USE_LABELS[use]} ${i + 1}` : USE_LABELS[use]));
+  }
+  // the same name written on two rooms: told apart by floor, then by number
+  const same = new Map<string, SnapRoom[]>();
+  for (const r of rooms) (same.get(r.name) ?? same.set(r.name, []).get(r.name)!).push(r);
+  for (const rs of same.values()) {
+    if (rs.length < 2) continue;
+    const perFloor = new Set(rs.map((r) => r.levelId)).size === rs.length && floors;
+    rs.forEach((r, i) => (r.name = perFloor ? `${r.name} (${levelName.get(r.levelId)})` : `${r.name} ${i + 1}`));
+  }
+}
+
+/** Overlaps, boxes that nearly touch, and strings of dimensions that do not close. */
+function checkBoxes(d: Design, cs: readonly SnapContainer[], issues: GeometryIssue[]) {
+  for (const l of d.levels) {
+    const here = cs.filter((c) => c.levelId === l.id).sort((a, b) => a.rect.minX - b.rect.minX);
+    for (let i = 0; i < here.length; i++)
+      for (let j = i + 1; j < here.length && here[j]!.rect.minX <= here[i]!.rect.maxX + 60; j++) {
+        const [a, b] = [here[i]!, here[j]!];
+        const over = clip({ minX: a.rect.minX + 2, minY: a.rect.minY + 2, maxX: a.rect.maxX - 2, maxY: a.rect.maxY - 2 }, b.rect);
+        if (over && intersectionArea(a.rect, b.rect) > 1) {
+          issues.push({ code: 'overlap', severity: 'error', levelId: l.id, ids: [a.id, b.id], text: `${a.mark} and ${b.mark} overlap by ${(rectArea(clip(a.rect, b.rect)!) / 92903.04).toFixed(1)} sq ft.` });
+          continue;
+        }
+        if (sharedFace(a.rect, b.rect)) continue;
+        const gx = Math.max(a.rect.minX, b.rect.minX) - Math.min(a.rect.maxX, b.rect.maxX);
+        const gy = Math.max(a.rect.minY, b.rect.minY) - Math.min(a.rect.maxY, b.rect.maxY);
+        const gap = gx > 2 && gy < -300 ? gx : gy > 2 && gx < -300 ? gy : 0;
+        if (gap > 2 && gap < 60) issues.push({ code: 'gap', severity: 'warning', levelId: l.id, ids: [a.id, b.id], text: `${a.mark} and ${b.mark} stand ${gap.toFixed(0)} mm apart: they do not touch, so no wall is shared. Move them together, or further apart if a gap is meant.` });
+      }
+    for (const axis of ['x', 'y'] as const) {
+      const c = containerChain(here.map((q) => q.rect), axis);
+      if (c.length > 1 && Math.abs(sum(c.slice(1), (v) => v) - (Math.max(...here.map((q) => (axis === 'x' ? q.rect.maxX : q.rect.maxY))) - c[0]!)) > 1e-3 * c.length) issues.push({ code: 'chain', severity: 'error', levelId: l.id, ids: [], text: `The dimensions along ${axis === 'x' ? 'the north side' : 'the west side'} of ${l.name} do not add up to the overall size.` });
+    }
+  }
+}
+/** start of the string, then the length of each part, from the faces of the boxes along an axis */
+function containerChain(rs: readonly Rect[], axis: 'x' | 'y'): number[] {
+  const at = chainStops(rs, axis);
+  return at.length ? [at[0]!, ...at.slice(1).map((v, i) => v - at[i]!)] : [];
+}
+/** Faces of boxes along an axis, each once: where a dimension string has its ticks. Faces within 0.5 mm are one. */
+export function chainStops(rs: readonly Rect[], axis: 'x' | 'y'): number[] {
+  const s = rs.flatMap((r) => (axis === 'x' ? [r.minX, r.maxX] : [r.minY, r.maxY])).sort((a, b) => a - b);
+  const out: number[] = [];
+  for (const v of s) if (!out.length || v - out[out.length - 1]! > 0.5) out.push(v);
+  const last = s[s.length - 1];
+  // the far face is the overall size: it is never merged away
+  if (last !== undefined && out.length > 1) out[out.length - 1] = last;
+  return out;
+}

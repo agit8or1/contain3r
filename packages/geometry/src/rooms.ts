@@ -53,6 +53,8 @@ export interface Room {
   depthMm: number;
   wallIds: string[];
   labelAt: Pt;
+  /** the room's exact floor as rectangles that do not overlap (their areas sum to areaMm2) */
+  rects: readonly Rect[];
   tag: SpaceTag;
 }
 
@@ -107,8 +109,9 @@ export function spaceFloor(
   d: Design,
   sp: Pick<Space, 'containerIds'>,
   joinsOf?: ReadonlyMap<string, readonly JoinEntity[]>,
+  inside?: (c: ContainerEntity) => Rect,
 ): Rect[] {
-  return spaceFloorOwned(d, sp, joinsOf).rects;
+  return spaceFloorOwned(d, sp, joinsOf, inside).rects;
 }
 
 /** spaceFloor with the container each rectangle is the interior of (null for strips). */
@@ -116,6 +119,7 @@ function spaceFloorOwned(
   d: Design,
   sp: Pick<Space, 'containerIds'>,
   joinsOf?: ReadonlyMap<string, readonly JoinEntity[]>,
+  inside: (c: ContainerEntity) => Rect = interiorRect,
 ): { rects: Rect[]; owners: (string | null)[] } {
   const members = new Set(sp.containerIds);
   const rects: Rect[] = [];
@@ -124,7 +128,7 @@ function spaceFloorOwned(
   for (const id of sp.containerIds) {
     const c = d.entities[id];
     if (c?.kind !== 'container') continue;
-    const r = interiorRect(c);
+    const r = inside(c);
     inner.set(id, r);
     rects.push(r);
     owners.push(id);
@@ -173,9 +177,10 @@ function byOwner(owners: readonly (string | null)[], areas: readonly number[]): 
 
 /**
  * Rooms of every space. `spaces` come from detectSpaces(d). Walls are taken from the design
- * (interior walls on the space's level that overlap its floor).
+ * (interior walls on the space's level that overlap its floor). `inside` is the face the floor is
+ * measured to: the container's interior (default), or its finished faces (finish.ts `finishedRect`).
  */
-export function detectRooms(d: Design, spaces: readonly Space[]): RoomsResult {
+export function detectRooms(d: Design, spaces: readonly Space[], inside: (c: ContainerEntity) => Rect = interiorRect): RoomsResult {
   const wallsByLevel = new Map<string, WallEntity[]>();
   const joinsOf = new Map<string, JoinEntity[]>();
   const diagonal: string[] = [];
@@ -206,7 +211,7 @@ export function detectRooms(d: Design, spaces: readonly Space[]): RoomsResult {
     );
   const rooms: Room[] = [];
   for (const sp of spaces) {
-    const { rects: floor, owners } = spaceFloorOwned(d, sp, joinsOf);
+    const { rects: floor, owners } = spaceFloorOwned(d, sp, joinsOf, inside);
     const bb = unionRect(floor);
     if (!bb) continue;
     const walls = (obstaclesByLevel.get(sp.levelId) ?? []).filter(
@@ -217,7 +222,7 @@ export function detectRooms(d: Design, spaces: readonly Space[]): RoomsResult {
       const rect = Math.abs(area - (bb.maxX - bb.minX) * (bb.maxY - bb.minY)) < 1;
       // container interiors do not overlap: each one is wholly in the room
       const per = byOwner(owners, floor.map((r) => (r.maxX - r.minX) * (r.maxY - r.minY)));
-      rooms.push(makeRoom(d, sp, sp.key, area, bb, rect, [], { x: sp.labelAt.x, y: sp.labelAt.y }, per));
+      rooms.push(makeRoom(d, sp, sp.key, area, bb, rect, [], { x: sp.labelAt.x, y: sp.labelAt.y }, per, floor));
       continue;
     }
     const sig = signature(floor, walls);
@@ -238,7 +243,7 @@ export function detectRooms(d: Design, spaces: readonly Space[]): RoomsResult {
       used.add(key);
       const bw = c.bounds.maxX - c.bounds.minX;
       const bh = c.bounds.maxY - c.bounds.minY;
-      rooms.push(makeRoom(d, sp, key, c.area, c.bounds, Math.abs(c.area - bw * bh) < 1, wallIds, c.labelAt, byOwner(owners, c.byRect)));
+      rooms.push(makeRoom(d, sp, key, c.area, c.bounds, Math.abs(c.area - bw * bh) < 1, wallIds, c.labelAt, byOwner(owners, c.byRect), c.rects));
     }
   }
   return { rooms, diagonalWallIds: diagonal };
@@ -252,6 +257,7 @@ interface Component {
   labelAt: Pt;
   /** area per floor rectangle (index into the floor list), by the rectangle holding each cell */
   byRect: number[];
+  rects: Rect[];
 }
 
 /**
@@ -303,7 +309,7 @@ function splitFloor(floor: readonly Rect[], bb: Rect, walls: readonly { r: Rect 
       } else cell[i * ny + j] = 0;
     }
   let comp = 0;
-  const comps: { area: number; bounds: Rect; walls: Set<number>; best: { a: number; p: Pt }; byRect: number[] }[] = [];
+  const comps: { area: number; bounds: Rect; walls: Set<number>; best: { a: number; p: Pt }; byRect: number[]; cells: [number, number][] }[] = [];
   const stack: number[] = [];
   const label = new Int32Array(nx * ny).fill(-1);
   for (let s = 0; s < nx * ny; s++) {
@@ -314,6 +320,7 @@ function splitFloor(floor: readonly Rect[], bb: Rect, walls: readonly { r: Rect 
       walls: new Set<number>(),
       best: { a: -1, p: { x: 0, y: 0 } },
       byRect: new Array<number>(floor.length).fill(0),
+      cells: [] as [number, number][],
     };
     label[s] = comp;
     stack.push(s);
@@ -324,6 +331,7 @@ function splitFloor(floor: readonly Rect[], bb: Rect, walls: readonly { r: Rect 
       const w = xs[i + 1]! - xs[i]!;
       const h = ys[j + 1]! - ys[j]!;
       info.area += w * h;
+      info.cells.push([i, j]);
       const cx = (xs[i]! + xs[i + 1]!) / 2;
       const cy = (ys[j]! + ys[j + 1]!) / 2;
       const fr = floor.findIndex((r) => inside(r, cx, cy));
@@ -359,7 +367,77 @@ function splitFloor(floor: readonly Rect[], bb: Rect, walls: readonly { r: Rect 
     walls: [...c.walls].sort((a, b) => a - b),
     labelAt: c.best.p,
     byRect: c.byRect,
+    rects: mergeCells(c.cells, xs, ys),
   }));
+}
+
+/** Grid cells as few rectangles: runs along y, then equal runs of neighbouring columns joined. */
+function mergeCells(cells: readonly [number, number][], xs: readonly number[], ys: readonly number[]): Rect[] {
+  const cols = new Map<number, number[]>();
+  for (const [i, j] of cells) (cols.get(i) ?? cols.set(i, []).get(i)!).push(j);
+  const out: Rect[] = [];
+  let open = new Map<string, Rect>();
+  for (const i of [...cols.keys()].sort((a, b) => a - b)) {
+    const js = cols.get(i)!.sort((a, b) => a - b);
+    const next = new Map<string, Rect>();
+    for (let k = 0; k < js.length; ) {
+      let e = k;
+      while (e + 1 < js.length && js[e + 1] === js[e]! + 1) e++;
+      const key = `${js[k]}:${js[e]}`;
+      const last = open.get(key);
+      if (last && last.maxX === xs[i]) {
+        last.maxX = xs[i + 1]!;
+        next.set(key, last);
+      } else {
+        const r = { minX: xs[i]!, maxX: xs[i + 1]!, minY: ys[js[k]!]!, maxY: ys[js[e]! + 1]! };
+        out.push(r);
+        next.set(key, r);
+      }
+      k = e + 1;
+    }
+    open = next;
+  }
+  return out;
+}
+
+/** The room whose floor a point is on; a point in a wall or lining falls to the nearest room within `reach`. */
+export function roomAt(rooms: readonly Room[], levelId: string, p: Pt, reach = 400): Room | null {
+  let best: Room | null = null;
+  let near = reach;
+  for (const r of rooms) {
+    if (r.levelId !== levelId || p.x < r.bounds.minX - near || p.x > r.bounds.maxX + near || p.y < r.bounds.minY - near || p.y > r.bounds.maxY + near) continue;
+    for (const q of r.rects) {
+      const gap = Math.hypot(Math.max(q.minX - p.x, 0, p.x - q.maxX), Math.max(q.minY - p.y, 0, p.y - q.maxY));
+      if (gap === 0) return r;
+      if (gap < near) [near, best] = [gap, r];
+    }
+  }
+  return best;
+}
+
+/**
+ * Narrowest clear width a person passes in a room made of rectangles: at every place the shorter of
+ * the free lengths along x and along y; recesses narrower than `recess` are not passages and are left out.
+ */
+export function narrowestMm(rects: readonly Rect[], recess = 450): number {
+  const xs = [...new Set(rects.flatMap((r) => [r.minX, r.maxX]))].sort((a, b) => a - b);
+  const ys = [...new Set(rects.flatMap((r) => [r.minY, r.maxY]))].sort((a, b) => a - b);
+  const nx = xs.length - 1;
+  const ny = ys.length - 1;
+  const free = Array.from({ length: nx }, (_, i) => Array.from({ length: ny }, (_, j) => rects.some((r) => inside(r, (xs[i]! + xs[i + 1]!) / 2, (ys[j]! + ys[j + 1]!) / 2))));
+  let best = Infinity;
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < ny; j++) {
+      if (!free[i]![j]) continue;
+      let [a, b, c, e] = [i, i + 1, j, j + 1];
+      while (a > 0 && free[a - 1]![j]) a--;
+      while (b < nx && free[b]![j]) b++;
+      while (c > 0 && free[i]![c - 1]) c--;
+      while (e < ny && free[i]![e]) e++;
+      const w = Math.min(xs[b]! - xs[a]!, ys[e]! - ys[c]!);
+      if (w >= recess) best = Math.min(best, w);
+    }
+  return Number.isFinite(best) ? best : 0;
 }
 
 function makeRoom(
@@ -372,6 +450,7 @@ function makeRoom(
   wallIds: string[],
   labelAt: Pt,
   floorByContainer: Record<string, number>,
+  rects: readonly Rect[],
 ): Room {
   return {
     key,
@@ -386,6 +465,7 @@ function makeRoom(
     depthMm: b.maxY - b.minY,
     wallIds,
     labelAt,
+    rects,
     tag: d.spaces[key] ?? (key !== sp.key ? { use: 'unassigned' } : sp.tag),
   };
 }

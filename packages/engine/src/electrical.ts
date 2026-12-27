@@ -9,7 +9,7 @@
  * electrician designs, sizes and approves the installation.
  */
 import { DEVICE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type FurnitureType, type Rotation } from '@contain3r/model/v4';
-import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, openingHost, openingPlacement, runPoint, wallObstacle, wallRuns, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
+import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, roomAt, openingHost, openingPlacement, runPoint, wallObstacle, wallRuns, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
 
 export const ELECTRICAL_NOTICE =
   'Preliminary electrical plan. Placement, circuits, breakers and wire sizes follow common planning practice, not a code edition; no load calculation was made. A licensed electrician must design, size and approve the work.';
@@ -44,14 +44,12 @@ export function roomKind(room: Room, furniture: readonly FurnitureEntity[]): Roo
   return 'other';
 }
 
+/** The room's own name, else what its furniture makes it. */
+export const roomLabel = (r: Room, furniture: readonly FurnitureEntity[]) => roomName(r, roomKind(r, furniture));
 const roomName = (r: Room, kind: RoomKind) => r.tag.name || { bathroom: 'Bathroom', bedroom: 'Bedroom', kitchen: 'Kitchen', laundry: 'Laundry', theater: 'Theater', living: 'Living', other: 'Room' }[kind];
 
-/** The room a point is in: rectangular rooms exactly, else the smallest whose bounds hold it. */
-export function roomOf(rooms: readonly Room[], levelId: string, p: Pt): Room | null {
-  let best: Room | null = null;
-  for (const r of rooms) if (r.levelId === levelId && containsPt(r.bounds, p) && (!best || r.areaMm2 < best.areaMm2)) best = r;
-  return best;
-}
+/** The room a point is in, by the room's exact floor (a point in a wall: the nearest room). */
+export const roomOf = (rooms: readonly Room[], levelId: string, p: Pt): Room | null => roomAt(rooms, levelId, p);
 
 /** The devices of a full layout. Deterministic: the same design gives the same devices and ids. */
 export function electricalLayout(d: Design): DeviceEntity[] {

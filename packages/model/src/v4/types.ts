@@ -184,7 +184,12 @@ export type SpaceUse =
   | 'office'
   | 'utility'
   | 'storage'
-  | 'circulation';
+  | 'circulation'
+  | 'great'
+  | 'laundry'
+  | 'mechanical'
+  | 'closet'
+  | 'pantry';
 
 export interface SpaceTag {
   use: SpaceUse;
@@ -355,4 +360,9 @@ export const SPACE_USES: SpaceUse[] = [
   'utility',
   'storage',
   'circulation',
+  'great',
+  'laundry',
+  'mechanical',
+  'closet',
+  'pantry',
 ];

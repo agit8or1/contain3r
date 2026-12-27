@@ -11,3 +11,4 @@ export * from './surfaces.js';
 export * from './joints.js';
 export * from './roofs.js';
 export * from './wallruns.js';
+export * from './finish.js';

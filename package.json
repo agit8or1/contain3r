@@ -1,6 +1,6 @@
 {
   "name": "contain3r",
-  "version": "0.10.0-dev",
+  "version": "1.0.0",
   "private": true,
   "description": "Self-hosted FOSS shipping container home design and construction planning",
   "license": "MIT",
@@ -53,6 +53,7 @@
     "fake-indexeddb": "^6.2.9",
     "fast-check": "^4.11.0",
     "globals": "^17.15.0",
+    "pdfjs-dist": "^6.5.438",
     "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
