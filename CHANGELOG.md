@@ -88,6 +88,11 @@ Contain3r uses full version numbers from here on; there is no `-dev` suffix any 
 - The 3D engine loads when the 3D view is first opened, so the editor itself starts with a smaller script.
 - *Dark mode*, units and *About* moved into *Settings*; less used 3D tools moved into the "..." menu above the view.
 
+### Development
+- Both the web and API projects are also checked with TypeScript 7, in an isolated developer workspace. The TypeScript 6
+  checks and ESLint stay until the parser supports the native compiler.
+- Dependencies updated. three.js stays at 0.187: 0.188 no longer has the pass the ambient occlusion is made with.
+
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 
 ### Added (2026-12-23, owner request: cut walls, heating and cooling plans, checks of the design)

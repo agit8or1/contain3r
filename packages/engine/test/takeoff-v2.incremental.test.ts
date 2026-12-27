@@ -3,7 +3,7 @@
  * - a design edit changes exactly the affected records;
  * - incremental results equal a full recompute after any sequence of edits.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, type ProductRef } from '@contain3r/model/v4';
 import {
@@ -134,7 +134,7 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
 });
 
 describe('takeoff v2: incremental = full recompute', () => {
-  it('after any sequence of edits (500 random sequences)', () => {
+  it('after any sequence of edits (500 random sequences)', async () => {
     const op = fc.oneof(
       fc.record({ t: fc.constant('add' as const), x: fc.integer({ min: -20_000, max: 20_000 }), y: fc.constantFrom(0, 2438, -2438, 7000), spec: fc.constantFrom('20std', '40hc', '10hc') }),
       fc.record({ t: fc.constant('move' as const), i: fc.nat(), dx: fc.integer({ min: -9000, max: 9000 }) }),
@@ -152,7 +152,7 @@ describe('takeoff v2: incremental = full recompute', () => {
       fc.record({ t: fc.constant('undo' as const) }),
       fc.record({ t: fc.constant('drag' as const), i: fc.nat() }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(op, { maxLength: 25 }), (ops) => {
         const s = new EditorStore(emptyDesign('p'));
         const L = s.doc.levels[0]!.id;
