@@ -1,7 +1,7 @@
 /** What the checks need to know about each room, measured once from the design. */
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, furnitureFront, resolveDoor, DOOR_STYLES, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, facing, finishedRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
-import { designSnapshot, faceBuilds, roomKind, roomOf, type RoomKind } from '@contain3r/engine';
+import { designSnapshot, faceBuilds, roomKind, roomOf, type RoomKind, type SnapHall } from '@contain3r/engine';
 
 export interface OpeningFacts {
   o: OpeningEntity;
@@ -27,6 +27,8 @@ export interface RoomFacts {
   /** finished floor, mm² */
   areaMm2: number;
   /** narrowest way through between the finishes; null when the finishes leave no floor */
+  /** halls in it, also those of an open room */
+  halls: readonly SnapHall[];
   narrowMm: number | null;
   /** finished floor to finished ceiling, mm; the lowest where containers differ */
   ceilingMm: number;
@@ -84,6 +86,7 @@ export function designFacts(d: Design): Facts {
       areaMm2: sr.usableMm2,
       narrowMm: sr.narrowMm || null,
       ceilingMm: sr.ceilingMm,
+      halls: sr.floor?.halls ?? [],
     };
   });
   if (d.levels.length > 1) for (const r of list) if (!r.name.endsWith(`(${levelNames.get(r.room.levelId)})`)) r.name = `${r.name} (${levelNames.get(r.room.levelId)})`;

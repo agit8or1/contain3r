@@ -152,7 +152,10 @@ function measures(f: Facts): Record<string, () => Measure[]> {
     'escape-size': () => best((o) => Math.min(o.widthMm / 20, o.heightMm / 24), (o) => `${len(o.widthMm)} wide × ${len(o.heightMm)} high, whole unit; its clear opening is not in the design`, (o, p) => unitAtLeast(o.widthMm, p.minWideIn! * IN) ?? unitAtLeast(o.heightMm, p.minHighIn! * IN)),
     'escape-sill': () => best((o) => -o.sillMm, (o) => `bottom of the ${isDoor(o) ? 'door' : 'unit; its opening part starts higher,'} ${len(o.sillMm)} above the floor`, (o, p) => (o.sillMm > p.maxIn! * IN + TOL ? false : isDoor(o) ? true : null)),
     'exit-door': () => (exits.length ? exits.map((o) => ({ text: `${OPENING_DEFS[o.type].label}: ${len(o.widthMm)} × ${len(o.heightMm)}, whole unit; its clear width is not in the design`, ids: [o.id], ok: (p: Record<string, number>) => unitAtLeast(o.widthMm, p.minWideIn! * IN) ?? unitAtLeast(o.heightMm, p.minHighIn! * IN) })) : [{ text: 'No side-hinged door to the outside on the ground floor', ok: () => false }]),
-    hall: () => rooms.filter((r) => r.room.tag.use === 'circulation').map((r) => ({ text: `${r.name}: ${r.narrowMm === null ? 'no floor left between the finishes' : len(r.narrowMm)}`, ok: (p) => (r.narrowMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN) })),
+    hall: () => [
+      ...rooms.filter((r) => r.room.tag.use !== 'circulation').flatMap((r) => r.halls.map((h) => ({ text: `${h.name} in ${r.name}, past the furniture: ${len(h.widthMm)}`, ok: (p: Record<string, number>) => h.widthMm + TOL >= p.minIn! * IN }))),
+      ...rooms.filter((r) => r.room.tag.use === 'circulation').map((r) => ({ text: `${r.name}: ${r.narrowMm === null ? 'no floor left between the finishes' : len(r.narrowMm)}`, ok: (p: Record<string, number>) => (r.narrowMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN) })),
+    ],
     'stair-width': () => stairs.map((s) => ({ text: `${s.label}: ${len(s.e.widthMm)}`, ids: [s.e.id], ok: (p) => s.e.widthMm + TOL >= p.minIn! * IN })),
     'stair-riser': () => stairs.map((s) => ({ text: `${s.label}: ${s.g.risers} risers of ${len(s.g.riserMm)}`, ids: [s.e.id], ok: (p) => s.g.riserMm <= p.maxIn! * IN + TOL })),
     'stair-tread': () => stairs.map((s) => ({ text: `${s.label}: ${len(s.g.goingMm)}`, ids: [s.e.id], ok: (p) => s.g.goingMm + TOL >= p.minIn! * IN })),

@@ -594,6 +594,25 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         paragraphs: ['An open room over several containers, by container and by what stands in it. These areas are part of the room above, not in addition to it; the strips where walls were removed belong to the room only.'],
         table: { columns: [col('m', 'Room', 24), col('c', 'Container', 10), col('u', 'Used as', 20), col('a', 'Finished floor', 14)], rows: zoned.flatMap((r) => r.zones.map((z) => [`${r.mark} ${r.name}`, cNo.get(z.containerId) ?? '', z.use === 'unassigned' ? 'Not known' : USE_LABELS[z.use], formatArea(z.areaMm2, d.units)])) },
       });
+    const open = snap.rooms.flatMap((r) => (r.floor && (r.floor.halls.length || r.floor.zones.length > 1) && r.zones.length ? [{ r, f: r.floor }] : []));
+    if (open.length)
+      sections.push({
+        heading: 'How the floor of open rooms is used',
+        level: 2,
+        paragraphs: ['Worked out from what stands in the room and how wide the floor is, with the furniture as drawn. No wall is meant where one part ends. The parts add up to the finished floor of the room, before openings for stairs. A place for an activity takes in the floor within reach of its furniture; a hall is free floor at least twice as long as wide, measured to walls and furniture.'],
+        table: {
+          columns: [col('m', 'Room', 24), col('p', 'Part', 24), col('a', 'Finished floor', 14), col('w', 'Narrowest', 14), col('l', 'Length', 14)],
+          rows: open.flatMap(({ r, f }) => {
+            const room = `${r.mark} ${r.name}`;
+            const rest = ([['Open floor', f.openMm2], ['Corners too narrow to use', f.cornersMm2], ['Under other furniture and stairs', f.otherMm2]] as const).filter(([, a]) => a >= 0.05e6);
+            return [
+              ...f.zones.map((z) => [room, `${USE_LABELS[z.use]} area`, formatArea(z.areaMm2, d.units), '', '']),
+              ...f.halls.map((h) => [room, h.name, formatArea(h.areaMm2, d.units), len(h.widthMm), len(h.lengthMm)]),
+              ...rest.map(([label, a]) => [room, label, formatArea(a, d.units), '', '']),
+            ];
+          }),
+        },
+      });
     const counts = new Map<string, number>();
     for (const e of es) if (e.kind === 'furniture') counts.set(FURNITURE_DEFS[e.type].label, (counts.get(FURNITURE_DEFS[e.type].label) ?? 0) + 1);
     if (counts.size) sections.push({ heading: 'Fixtures, appliances and furniture', level: 2, table: { columns: [col('i', 'Item', 40), col('n', 'Number', 10, 'number')], rows: [...counts].sort((a, b) => a[0].localeCompare(b[0])) } });

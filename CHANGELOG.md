@@ -40,6 +40,9 @@ Contain3r uses full version numbers from here on; there is no `-dev` suffix any 
   changes until you apply it, and it is one step to undo. *Auto-Correct All* shows a list you can leave parts out of. Locked
   items stay, nothing you placed is deleted, and what needs a choice, an engineer or a contractor says so.
 - **Homes from the design wizard and the samples are checked and corrected before they open.**
+- **Halls and places inside open rooms**: the build plans say how the floor of an open room is used: kitchen, dining and living areas,
+  halls with their narrowest width past the furniture, open floor and corners too narrow to use. No wall is invented. The code check
+  now measures these halls. The room the stairs arrive in is called a landing.
 - **Construction in the design wizard**: insulation, roof covering and sealing of joints are started with the home, before it is
   checked, because insulation changes the size of the rooms. A foundation is used only when you choose one: it depends on the soil.
 - **A look before the plans are made**: *Download PDF* first lists what is open, with *Auto-Correct All*, *Review issues*,

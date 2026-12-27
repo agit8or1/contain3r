@@ -29,7 +29,7 @@ that a design is approved, compliant or ready to build.
 | 2 | Manual auto-correct buttons | 11 | 3 | 0 | 4 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
-| 5 | Room detection and space optimization | 0 | 0 | 0 | 0 | 14 | 0 |
+| 5 | Room detection and space optimization | 0 | 7 | 0 | 6 | 1 | 0 |
 | 6 | Finished dimension engine | 0 | 0 | 0 | 0 | 14 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 0 | 0 | 0 | 13 | 0 |
 | 8 | Bathroom autocorrection | 0 | 11 | 0 | 3 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 0 | 0 | 0 | 7 | 0 |
 | D | Final deliverables | 0 | 0 | 0 | 0 | 8 | 0 |
 | C | Implementation and completion requirements | 0 | 0 | 0 | 0 | 15 | 0 |
-| | **All** | **23** | **53** | **1** | **25** | **341** | **0** |
+| | **All** | **23** | **60** | **1** | **31** | **328** | **0** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -142,20 +142,20 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 5.1 | Correct room identification throughout the application. | Pending |  |
-| 5.2 | The reference PDF identifies every scheduled space as "Room", even though the validation engine recognizes individual bedrooms, bathrooms, kitchen and laundry. | Pending |  |
-| 5.3 | Use persistent room identifiers and semantic room classifications. | Pending |  |
-| 5.4 | Support: | Pending |  |
-| 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | Pending |  |
-| 5.6 | Maintain correct room names across all reports and views. | Pending |  |
-| 5.7 | Differentiate enclosed rooms from functional zones inside open-plan spaces. | Pending |  |
-| 5.8 | The reference design contains a 1,691.9-square-foot combined space. Identify its functional zones and circulation areas without inventing physical walls. | Pending |  |
-| 5.9 | Detect and measure hallways even when they are part of a larger open-plan area. | Pending |  |
-| 5.10 | The existing report incorrectly states that no hallway exists despite multiple circulation corridors. | Pending |  |
-| 5.11 | Implement: | Pending |  |
-| 5.12 | - Finished room area - Gross room area - Usable floor area - Narrowest usable width - Clear ceiling height - Circulation area - Furniture utilization - Dead space - Unusable corners - Obstructed floor area - Exterior versus interior space - Courtyard exclusion - Accurate polygon calculations with holes | Pending |  |
+| 5.1 | Correct room identification throughout the application. | Tested | packages/engine snapshot rooms, one source for plans, checks and schedules |
+| 5.2 | The reference PDF identifies every scheduled space as "Room", even though the validation engine recognizes individual bedrooms, bathrooms, kitchen and laundry. | Tested | packages/reports/test/open-rooms.test.ts |
+| 5.3 | Use persistent room identifiers and semantic room classifications. | In progress | uses are kept and rooms have keys and marks; a key changes when the walls round the room change |
+| 5.4 | Support: | In progress | see the next row |
+| 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | In progress | landing and entry hall (inside an open room) added; half bathroom is not told apart from a bathroom |
+| 5.6 | Maintain correct room names across all reports and views. | In progress | plans, schedules and checks use one list; the names on the 2D plan are still those of the containers |
+| 5.7 | Differentiate enclosed rooms from functional zones inside open-plan spaces. | Tested | packages/geometry/test/floor-use.test.ts |
+| 5.8 | The reference design contains a 1,691.9-square-foot combined space. Identify its functional zones and circulation areas without inventing physical walls. | Tested | packages/reports/test/open-rooms.test.ts |
+| 5.9 | Detect and measure hallways even when they are part of a larger open-plan area. | Tested | packages/reports/test/open-rooms.test.ts |
+| 5.10 | The existing report incorrectly states that no hallway exists despite multiple circulation corridors. | Tested | packages/reports/test/open-rooms.test.ts |
+| 5.11 | Implement: | In progress | see the next row |
+| 5.12 | - Finished room area - Gross room area - Usable floor area - Narrowest usable width - Clear ceiling height - Circulation area - Furniture utilization - Dead space - Unusable corners - Obstructed floor area - Exterior versus interior space - Courtyard exclusion - Accurate polygon calculations with holes | In progress | finished, gross and usable area, narrowest width, ceiling, halls, floor under furniture, corners too narrow to use, courtyards; missing: share of the floor used by furniture as a figure |
 | 5.13 | Offer optional layout optimization suggestions for excessive circulation space and poorly utilized areas. | Pending |  |
-| 5.14 | Do not automatically shrink intentional open spaces. | Pending |  |
+| 5.14 | Do not automatically shrink intentional open spaces. | Tested | nothing changes a room without being asked |
 
 ## Phase 6: Finished dimension engine
 
