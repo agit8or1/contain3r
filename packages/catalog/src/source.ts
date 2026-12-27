@@ -2,7 +2,7 @@
  * Evidence: where a value came from, and how far it has been verified (ADR 0019).
  * No product claim, price or coverage value exists without a SourceRef.
  */
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
 export const SOURCE_KINDS = [
   'manufacturer-document', // data sheet, installation guide, spec sheet
@@ -24,10 +24,10 @@ export type SourceKind = (typeof SOURCE_KINDS)[number];
 export const sourceRefSchema = z.object({
   kind: z.enum(SOURCE_KINDS),
   /** human-readable reference: document title, quote number, batch id, adapter key … */
-  ref: z.string().min(1).max(500),
-  url: z.url({ protocol: /^https?$/ }).optional(),
-  documentId: z.string().min(1).optional(),
-  retrievedAt: z.iso.datetime({ offset: true }).optional(),
+  ref: z.string().check(z.minLength(1), z.maxLength(500)),
+  url: z.optional(z.url({ protocol: /^https?$/ })),
+  documentId: z.optional(z.string().check(z.minLength(1))),
+  retrievedAt: z.optional(z.iso.datetime({ offset: true })),
 });
 export type SourceRef = z.infer<typeof sourceRefSchema>;
 
@@ -63,10 +63,11 @@ export const verificationSchema = z
   .object({
     level: z.enum(VERIFICATION_LEVELS),
     source: sourceRefSchema,
-    verifiedBy: z.string().min(1).optional(),
-    lastVerifiedAt: z.iso.datetime({ offset: true }).optional(),
+    verifiedBy: z.optional(z.string().check(z.minLength(1))),
+    lastVerifiedAt: z.optional(z.iso.datetime({ offset: true })),
   })
-  .superRefine((v, ctx) => {
+  .check(
+    z.superRefine((v, ctx) => {
     if (v.level === 'verified-manufacturer' || v.level === 'verified-supplier') {
       if (!VERIFIED_SOURCES[v.level].includes(v.source.kind))
         ctx.addIssue({ code: 'custom', message: `${v.level} needs a ${VERIFIED_SOURCES[v.level].join(' / ')} source, not '${v.source.kind}'` });
@@ -77,7 +78,8 @@ export const verificationSchema = z
       ctx.addIssue({ code: 'custom', message: 'AI-sourced data can only be ai-suggested (ADR 0019)' });
     if (v.level === 'imported' && !['catalog-import', 'supplier-feed', 'manufacturer-feed', 'certification-directory'].includes(v.source.kind))
       ctx.addIssue({ code: 'custom', message: 'imported data needs an import or feed source' });
-  });
+  }),
+  );
 export type Verification = z.infer<typeof verificationSchema>;
 
 /** The weakest of several levels (a record is only as verified as its weakest required claim). */

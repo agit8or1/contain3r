@@ -263,6 +263,20 @@ follows the same change stream as the spatial index, so 2D, 3D, the inspector, u
 takeoff cannot diverge. Rooms and the structure overlay are derived data, recomputed after
 committed changes. Decisions: ADR 0011–0015.
 
+## 13b. Realistic renderer (2026-12-17)
+
+ADR [0022](docs/adr/0022-realistic-renderer.md). The shell boxes of `render3d/src/parts.ts` stay
+the authoritative geometry (collision, navigation, plan bounds, takeoff). Drawing layers turn them
+into visual parts with a shape: `detail.ts` (corrugation, posts, castings, cargo doors, door and
+window hardware), `models.ts` (vendored CC0 furniture models baked into the unit box).
+`shapes.ts` holds one geometry per shape; `DesignScene` keeps one InstancedMesh per level ×
+bucket × shape × finish. `materials.ts` maps finish ids (model: `v4/finishes.ts`) to PBR
+materials with world-projected texture coordinates; `lighting.ts` holds rendering modes, quality
+presets, the sun path and environments; `cameras.ts` preset views and transitions. In the app,
+`view3d/textures.ts` and `view3d/models.ts` load the vendored assets from `apps/web/assets/`
+(served beside `dist/`); `Viewport3D.setRenderSettings` applies mode, quality, tone mapping, sky,
+sun and shadows. Asset pipeline: [docs/ASSET-PIPELINE.md](docs/ASSET-PIPELINE.md).
+
 ## 14. Repository layout (target; Phase 1 created `packages/model`, `legacy/` and `tests/`)
 
 ```

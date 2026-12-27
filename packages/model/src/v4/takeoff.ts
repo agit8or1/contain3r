@@ -7,11 +7,11 @@
  */
 import * as z from 'zod/mini';
 
-export const TAKEOFF_UNITS = ['ea', 'lf', 'sf', 'bf', 'cy', 'cf', 'gal', 'lb', 'sq'] as const;
+export const TAKEOFF_UNITS = ['ea', 'lf', 'sf', 'bf', 'cy', 'cf', 'gal', 'lb', 'sq', 'hr'] as const;
 export type TakeoffUnit = (typeof TAKEOFF_UNITS)[number];
 export const CONFIDENCES = ['measured', 'derived', 'preliminary-engineering', 'engineer-specified', 'allowance'] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
-export const SUBJECT_KINDS = ['container', 'wall', 'opening', 'join', 'outdoor', 'room', 'furniture'] as const;
+export const SUBJECT_KINDS = ['container', 'wall', 'opening', 'join', 'outdoor', 'room', 'furniture', 'cut', 'member', 'connection', 'seal', 'protection', 'roof', 'foundation'] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
 export interface ParamDef {

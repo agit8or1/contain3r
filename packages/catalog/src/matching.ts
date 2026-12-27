@@ -19,6 +19,8 @@ import type { CategoryPath } from './categories.js';
 import { selectPrice, type PriceObservation, type PriceSelectionOptions, type PriceSource } from './price.js';
 import type { Unit } from './units.js';
 import type { Check, Requirement } from './requirements.js';
+import { sheetRequirement, type SheetLayoutInput, type SheetUse } from './sheet-purchase.js';
+import { openingUnitCategories, withOpeningRequirement } from './opening-units.js';
 import { emptyAvailabilityCounts, lineAvailability, type AvailabilityCounts, type LineAvailability } from './availability.js';
 
 /** Why an item has no product category. */
@@ -30,6 +32,7 @@ const MEASURE = 'A measurement used by other lines, not a product.';
 export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | { none: string }>> = {
   'adhesive.construction': ['hardware/general'],
   'adhesive.flooring': ['hardware/general', 'finishes/flooring'],
+  'appliance.sauna-connection': { none: 'Depends on the heater chosen; done by the electrician.' },
   'appliance.range-connection': {
     none: 'Depends on fuel and the range chosen; priced with the appliance and its connection.',
   },
@@ -46,6 +49,28 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'concrete.slab': ['foundations/concrete'],
   'concrete.vapor-retarder': ['foundations/vapor-drainage'],
   'container.panel-removed': { none: MEASURE },
+  // cutting and fabrication (directive 2026-12-18 §3)
+  'fabrication.cutting-method': { none: LABOUR },
+  'fabrication.panel-handling': { none: MEASURE },
+  'fabrication.temporary-support': { none: ENGINEER },
+  'disposal.steel-scrap': ['site/disposal'],
+  'credit.steel-scrap': { none: 'A credit from the scrap recycler: enter their rate at pricing (nothing to buy).' },
+  'subcontract.steel-cutting': { none: 'Priced from the fabricator’s quote (Contractors), not a product.' },
+  // structural members and connections (directive 2026-12-18 §4, §5; sections entered by the user)
+  'steel.structural-weight': { none: MEASURE },
+  'steel.connection-plate': ['structural/plate'],
+  'weld.joints': { none: MEASURE },
+  'weld.segments': { none: MEASURE },
+  'welding.wire': ['structural/welding'],
+  'welding.wire-flux-core': ['structural/welding'],
+  'welding.electrode': ['structural/welding'],
+  'welding.filler': ['structural/welding'],
+  'welding.shielding-gas': ['structural/welding'],
+  'inspection.weld': { none: 'Inspection, priced from the inspector’s rate (rate library), not a product.' },
+  'coating.weld-repair': ['finishes/paint'],
+  'fastener.structural-bolt': ['structural/connectors'],
+  'connector.container': ['structural/connectors'],
+  'connection.custom-materials': { none: ENGINEER },
   'container.skin-roof': { none: MEASURE },
   'container.skin-walls': { none: MEASURE },
   'countertop.area': ['finishes/countertops'],
@@ -70,18 +95,43 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'flooring.finish': ['finishes/flooring'],
   'flooring.transition': ['finishes/trim', 'finishes/flooring'],
   'flooring.underlayment': ['finishes/flooring'],
+  // floor systems by floor finish (MATERIAL-ESTIMATING.md §11): each type its own product
+  'flooring.vinyl-plank': ['finishes/flooring'],
+  'flooring.laminate': ['finishes/flooring'],
+  'flooring.hardwood': ['finishes/flooring'],
+  'flooring.carpet': ['finishes/flooring'],
+  'flooring.carpet-pad': ['finishes/flooring'],
+  'flooring.tack-strip': ['finishes/flooring', 'hardware/general'],
+  'flooring.rubber': ['finishes/flooring'],
+  'flooring.concrete-topping': ['foundations/concrete', 'finishes/flooring'],
+  'coating.floor-sealer': ['finishes/paint'],
+  'fastener.flooring': ['hardware/fasteners', 'finishes/flooring'],
+  'tile.floor-porcelain': ['finishes/flooring'],
   'framing.furring-strip': ['framing/dimensional'],
   'framing.header': ['framing/dimensional', 'framing/engineered'],
+  'hardware.barn-hangers': ['doors/hardware'],
+  'hardware.barn-pull': ['doors/hardware'],
+  'hardware.barn-track': ['doors/hardware'],
+  'hardware.bifold-knob': ['doors/hardware'],
+  'hardware.bifold-track': ['doors/hardware'],
   'hardware.door-stop': ['doors/hardware'],
   'hardware.flush-bolt': ['doors/hardware'],
   'hardware.hinge': ['doors/hardware'],
   'hardware.lockset': ['doors/hardware'],
+  'hardware.pocket-frame': ['doors/frames', 'doors/hardware'],
+  'hardware.pocket-pull': ['doors/hardware'],
+  'hardware.threshold': ['doors/weatherstripping', 'doors/hardware'],
+  'hardware.weatherstrip': ['doors/weatherstripping'],
   'insulation.batt': ['envelope/mineral-wool', 'envelope/fiberglass'],
   'insulation.rigid-board': ['envelope/rigid'],
   'insulation.spray-foam': ['envelope/spray-foam'],
+  'paint.door': ['finishes/paint'],
   'paint.exterior-trim': ['finishes/paint'],
   'paint.interior': ['finishes/paint'],
+  'paint.primer-door': ['finishes/paint'],
   'paint.primer-interior': ['finishes/paint'],
+  'stain.wood': ['finishes/paint'],
+  'finish.clear-coat': ['finishes/paint'],
   'plumbing.supply-line': ['plumbing/valves-fittings'],
   'plumbing.supply-stop': ['plumbing/valves-fittings'],
   'railing.guard': { none: 'Guard design depends on the height above grade and the code: choose it with the design.' },
@@ -123,6 +173,66 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'trim.crown': ['finishes/trim'],
   'trim.exterior': ['finishes/trim', 'envelope/siding'],
   'waterproofing.membrane': ['waterproofing/membranes'],
+  // weatherproofing design (directive 2026-12-18 §6, §7): fixed keys; the rest by prefix below
+  'sealant.backer-rod': ['waterproofing/sealants'],
+  'tape.butyl': ['waterproofing/sealants', 'waterproofing/membranes'],
+  'gasket.epdm': ['waterproofing/sealants'],
+  'fastener.flashing': ['hardware/fasteners'],
+  'membrane.self-adhered': ['waterproofing/membranes'],
+  'membrane.self-adhered-area': { none: MEASURE },
+  'membrane.liquid': ['waterproofing/membranes'],
+  'membrane.liquid-area': { none: MEASURE },
+  'abrasive.blast-media': ['tools/cutting-consumables'],
+  // roofing design: fixed keys
+  'roof.membrane-fastener': ['roofing/membranes', 'hardware/fasteners'],
+  'roof.membrane-plate': ['roofing/membranes', 'hardware/fasteners'],
+  'roof.membrane-adhesive': ['roofing/membranes'],
+  'roof.ballast': ['site/aggregate'],
+  'roof.termination-bar': ['roofing/flashing'],
+  'roof.panel': ['roofing/metal'],
+  'roof.panel-count': { none: `${MEASURE} Panels are bought by length (the panel line).` },
+  'roof.clip': ['roofing/metal', 'hardware/fasteners'],
+  'roof.clip-fastener': ['hardware/fasteners'],
+  'roof.ridge-cap': ['roofing/metal', 'roofing/flashing'],
+  'roof.coated-area': { none: MEASURE },
+  'roof.insulation-area': { none: `${MEASURE} Boards are bought by the board line.` },
+  'roof.insulation-board': ['envelope/rigid'],
+  'roof.insulation-fastener': ['hardware/fasteners', 'roofing/membranes'],
+  'roof.cover-board': ['envelope/rigid', 'envelope/drywall'],
+  'roof.cover-board-fastener': ['hardware/fasteners'],
+  'roof.deck-sheet': ['framing/sheathing'],
+  'roof.underlayment-roll': ['roofing/membranes'],
+  'roof.edge-fastener': ['hardware/fasteners'],
+  'roof.wall-flashing': ['roofing/flashing'],
+  'roof.opening': { none: 'Skylights, hatches and curbs: choose the unit as a product.' },
+  'roof.opening-flashing': ['roofing/flashing'],
+  'roof.not-designed': { none: MEASURE },
+  'structure.over-roof-supports': { none: ENGINEER },
+  // foundation design: fixed keys
+  'foundation.pier-concrete': ['foundations/concrete'],
+  'foundation.pier-form': ['foundations/forms'],
+  'foundation.pier-rebar': ['foundations/rebar'],
+  'foundation.footing-concrete': ['foundations/concrete'],
+  'foundation.footing-rebar': ['foundations/rebar'],
+  'foundation.grade-beam-concrete': ['foundations/concrete'],
+  'foundation.grade-beam-rebar': ['foundations/rebar'],
+  'foundation.slab-concrete': ['foundations/concrete'],
+  'foundation.slab-edge-concrete': ['foundations/concrete'],
+  'foundation.slab-base': ['site/aggregate'],
+  'foundation.slab-mesh': ['foundations/rebar'],
+  'foundation.slab-rebar': ['foundations/rebar'],
+  'foundation.vapor-retarder': ['foundations/vapor-drainage', 'envelope/membranes'],
+  'foundation.ground-cover': ['foundations/vapor-drainage', 'envelope/membranes'],
+  'foundation.anchor-plate': { none: `${MEASURE} The plates are bought by their steel weight line.` },
+  'foundation.anchor-plate-steel': ['structural/plate'],
+  'foundation.anchor-bolt': ['foundations/anchors', 'structural/connectors'],
+  'foundation.casting-clamp': ['structural/connectors'],
+  'foundation.termite-barrier': { none: 'Physical termite barrier: by the installer’s quote.' },
+  'subfloor.encapsulant': ['finishes/paint', 'finishes/flooring'],
+  'subfloor.sheet': ['framing/sheathing'],
+  'subfloor.fastener': ['hardware/fasteners', 'framing/fasteners'],
+  'subfloor.leveling': ['finishes/flooring', 'foundations/concrete'],
+  'floor.bridge-plate-steel': ['structural/plate'],
   'framing.stud-2x4': ['framing/dimensional'],
   'framing.plate-2x4': ['framing/dimensional'],
   'framing.stud-steel': ['framing/metal-studs'],
@@ -132,6 +242,15 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'fixture.faucet-lavatory': ['plumbing/fixtures'],
   'fixture.toilet': ['plumbing/fixtures'],
   'fixture.vanity': ['finishes/cabinets', 'plumbing/fixtures'],
+  'fixture.vanity-small': ['finishes/cabinets', 'plumbing/fixtures'],
+  'fixture.vanity-double': ['finishes/cabinets', 'plumbing/fixtures'],
+  'fixture.shower-tile-kit': ['plumbing/fixtures'],
+  'fixture.shower-glass': ['plumbing/fixtures'],
+  'fixture.tub-freestanding': ['plumbing/fixtures'],
+  'shower.waterproofing': ['waterproofing/membranes'],
+  'tile.shower': ['finishes/flooring'],
+  'cabinet.tall': ['finishes/cabinets'],
+  'appliance.sauna': { none: 'Sauna cabins are sold as kits by specialist makers: get a quote for the one chosen.' },
   'fixture.shower': ['plumbing/fixtures'],
   'fixture.bathtub': ['plumbing/fixtures'],
   'plumbing.sink-drain-kit': ['plumbing/drain-vent-septic', 'plumbing/valves-fittings'],
@@ -147,25 +266,93 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'appliance.refrigerator': ['appliances/kitchen'],
 };
 
-/** Items whose key is completed per design ('container.{spec}', 'opening.{type}'). */
+/** Items whose key is completed per design ('container.{spec}'; door and window units are by type and size). */
 const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string }][] = [
   [
     'opening.',
     {
-      none: 'Doors and windows are chosen one opening at a time: select the product in the opening (Inspector → Product).',
+      none: 'This door or window line has no type and size (a file from an earlier version): take off the design again, or choose the product in the opening (Inspector → Product).',
     },
   ],
   ['container.', ['containers/iso', 'containers/modified']],
+  ['labor.', { none: LABOUR }],
+  ['crew.', { none: LABOUR }],
+  ['equipment.', ['tools/rental', 'tools/tools']],
+  ['consumable.', ['tools/cutting-consumables']],
+  // structural members by the section entered ('steel.member.hss-4x4x1-4', 'steel.plate.pl-1-2')
+  ['steel.member.', ['structural/tube', 'structural/beams', 'structural/channel', 'structural/angle']],
+  ['steel.plate.', ['structural/plate']],
+  ['fabrication.member-', { none: LABOUR }],
+  // weld length by category and place ('weld.container-joining.site')
+  ['weld.', { none: 'Weld length: priced per foot of weld in the rate library or by the fabricator’s quote, not a product.' }],
+  // weatherproofing design: joint lengths and areas are measures; sealant is bought by the cartridge
+  ['seal.', { none: MEASURE }],
+  ['sealant.joint-', { none: `${MEASURE} Sealant is bought by the cartridge line.` }],
+  ['sealant.cartridge-', ['waterproofing/sealants']],
+  ['flashing.metal-', ['roofing/flashing']],
+  ['flashing.flexible', ['windows/flashing-install', 'waterproofing/membranes']],
+  ['penetration.boot-', ['roofing/flashing', 'waterproofing/membranes']],
+  ['protection.area-', { none: MEASURE }],
+  ['prep.', { none: 'Surface preparation: labour and equipment, priced per square foot in the rate library or by the coating contractor’s quote.' }],
+  ['coating.', ['finishes/paint']],
+  // roofing design (directive 2026-12-18 §10): areas and lengths are measures; the rest by product
+  ['roof.area-', { none: MEASURE }],
+  ['roof.membrane-roll-', ['roofing/membranes']],
+  ['roof.membrane-', { none: `${MEASURE} The membrane is bought by the roll line.` }],
+  ['roof.edge-metal-piece', ['roofing/flashing']],
+  ['roof.edge-metal', { none: `${MEASURE} Edge metal is bought by the piece line.` }],
+  ['roof.gutter-none', { none: MEASURE }],
+  ['roof.gutter', ['roofing/gutters']],
+  ['roof.downspout', ['roofing/gutters']],
+  ['roof.drain', ['plumbing/drain-vent-septic', 'roofing/gutters']],
+  ['roof.overflow-', ['plumbing/drain-vent-septic', 'roofing/gutters']],
+  ['roof.uplift-design', { none: ENGINEER }],
+  // foundation design (directive 2026-12-18 §11)
+  ['foundation.not-designed', { none: MEASURE }],
+  ['foundation.support-point', { none: `${MEASURE} Each support is priced by its pier, footing or pile lines, or as an engineering allowance in the rate library.` }],
+  ['foundation.footing-length', { none: MEASURE }],
+  ['foundation.grade-beam-length', { none: MEASURE }],
+  ['foundation.pile-length', { none: MEASURE }],
+  ['foundation.slab-area', { none: MEASURE }],
+  ['foundation.ground-cover-area', { none: MEASURE }],
+  ['foundation.pile-', { none: ENGINEER }],
+  ['foundation.casting-weld', { none: 'Weld length: priced per foot of weld in the rate library or by the fabricator’s quote, not a product.' }],
+  ['foundation.termit', { none: 'Pest treatment: priced by the applicator’s quote or per square or linear foot in the rate library.' }],
+  ['foundation.termite-bait', { none: 'Bait stations: by the pest-control contractor.' }],
+  ['subfloor.retain', { none: MEASURE }],
+  ['subfloor.encapsulate', { none: MEASURE }],
+  ['subfloor.replace', { none: MEASURE }],
+  ['subfloor.removal', { none: LABOUR }],
+  ['floor.bridge-steel-plate', { none: `${MEASURE} The plate is bought by its weight line.` }],
+  ['floor.bridge-', ['finishes/flooring', 'structural/plate']],
 ];
 
 /** Categories to search for an item, or why there are none. Unknown (custom) items: none. */
 export function categoriesFor(itemKey: string): { categories: readonly CategoryPath[] } | { none: string } {
+  const unit = openingUnitCategories(itemKey);
+  if (unit) return { categories: unit };
   const m = ITEM_CATEGORIES[itemKey] ?? ITEM_PREFIXES.find(([p]) => itemKey.startsWith(p))?.[1];
   if (!m)
     return {
       none: 'No product category is defined for this item yet: choose a product in the catalog and approve it.',
     };
   return Array.isArray(m) ? { categories: m as readonly CategoryPath[] } : (m as { none: string });
+}
+
+/**
+ * What pricing an item needs (cost dashboard): a product to buy, a member or system the engineer
+ * sizes, a service, something to choose first; or nothing of its own, because it is a measurement
+ * other lines use or work priced by its hours.
+ */
+export type ItemScope = 'product' | 'engineering' | 'service' | 'choose' | 'measure' | 'work';
+export function itemScope(itemKey: string): ItemScope {
+  const c = categoriesFor(itemKey);
+  if ('categories' in c) return 'product';
+  if (c.none.startsWith(MEASURE) || itemKey.startsWith('credit.')) return 'measure';
+  if (c.none === LABOUR || itemKey === 'countertop.edge' || itemKey.startsWith('weld.') || itemKey === 'foundation.casting-weld') return 'work';
+  if (c.none === ENGINEER) return 'engineering';
+  if (/^(prep|inspection|subcontract)\.|^foundation\.termit/.test(itemKey)) return 'service';
+  return 'choose';
 }
 
 /** Units a takeoff quantity can have (the takeoff's units; all are catalog units). */
@@ -181,6 +368,11 @@ export interface MatchItem {
   confidence?: string;
   /** what the product must meet (from the design); unknown data never meets it */
   requirement?: Requirement;
+  /**
+   * Sheet goods: the design's sheet count per stock size, sent only when every boarded surface
+   * has a known size. Offers whose product records a laid-out size are bought by that count.
+   */
+  sheetLayout?: SheetLayoutInput;
 }
 
 export interface ApprovedMatch {
@@ -215,6 +407,8 @@ export interface MatchOption {
   steps: string[];
   /** the supplier's latest stock report against the packs needed (absent in older snapshots) */
   availability?: LineAvailability;
+  /** bought by the sheet layout for this product's size (absent: bought by area) */
+  sheetLayout?: SheetUse;
 }
 
 export type MatchStatus =
@@ -283,7 +477,10 @@ export interface MatchContext {
   availabilityStaleDays?: number;
 }
 
-function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
+function toOption(o: OfferOption, ctx: MatchContext, item: MatchItem, sheets?: SheetUse): MatchOption {
+  // bought in sheets: what the packs provide is shown in sheets (sheetLayout), not in the item's
+  // unit, and there is no "over" against the takeoff's area (its flat allowance does not apply)
+  const inItemUnit = o.purchase.required.unit === item.unit;
   const sel = o.purchase.price ? selectPrice(o.offer.id, ctx.prices, ctx.now, ctx.priceOpts ?? {}) : null;
   return {
     productId: o.product.id,
@@ -300,8 +497,8 @@ function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
     checks: o.requirement.checks,
     sellUnit: o.offer.sellUnit.unit,
     packs: o.purchase.packs,
-    purchased: o.purchase.purchased?.value ?? null,
-    overage: o.purchase.overage?.value ?? null,
+    purchased: inItemUnit ? (o.purchase.purchased?.value ?? null) : null,
+    overage: inItemUnit && !sheets ? (o.purchase.overage?.value ?? null) : null,
     packPriceCents: o.purchase.packPriceCents,
     extendedCents: o.purchase.extendedCents,
     price:
@@ -320,6 +517,7 @@ function toOption(o: OfferOption, ctx: MatchContext): MatchOption {
     gaps: o.purchase.gaps.map((g) => g.message),
     steps: o.purchase.steps,
     availability: lineAvailability(o.offer.id, ctx.prices, o.purchase.packs, ctx.now, ctx.availabilityStaleDays),
+    ...(sheets ? { sheetLayout: sheets } : {}),
   };
 }
 
@@ -360,19 +558,31 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
     const x = ctx.offerCandidate?.(approvedRef.offerId);
     if (x) cands.push(x);
   }
+  const sheetUse = new Map<string, SheetUse>();
+  const layout = item.sheetLayout;
   const cmp = compareOffers(
     {
       id: item.itemKey,
       label: item.label,
-      requirement: item.requirement ?? { ranges: [], certifications: [], minLevel: 'unverified' },
+      requirement: withOpeningRequirement(item.itemKey, item.requirement) ?? { ranges: [], certifications: [], minLevel: 'unverified' },
       required: { value: item.quantity, unit: item.unit },
       candidates: cands,
+      ...(layout?.sizes.length
+        ? {
+            requiredFor: (c: Candidate) => {
+              const r = sheetRequirement(layout, c);
+              if (!('use' in r)) return { note: r.note };
+              sheetUse.set(c.offer.id, r.use);
+              return { required: r.required, offer: r.offer, note: r.note };
+            },
+          }
+        : {}),
     },
     ctx.prices,
     ctx.now,
     ctx.priceOpts ?? {},
   );
-  const options = cmp.options.map((o) => toOption(o, ctx));
+  const options = cmp.options.map((o) => toOption(o, ctx, item, sheetUse.get(o.offer.id)));
   // preferred suppliers first among equally eligible priced options, then cheapest
   const priced = options.filter((o) => o.eligible && o.extendedCents !== null);
   const recommended = priced.find((o) => o.preferred) ?? priced[0] ?? null;

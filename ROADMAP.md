@@ -28,10 +28,12 @@ specification, price, availability, tax rate or engineering value is invented, i
 fixtures shown to users, or demo data. Test fixtures that are not real are marked
 `synthetic: true` and the app refuses to display them outside tests.
 
-Local only: no pushes, no publishing, no connection to the original Oasis repository (its
-remote was removed on 2026-12-13; the import point is tag `oasis-original-import`).
+The GitHub repository is public. Releases are published only with the owner's approval. There is no
+connection to the original Oasis repository (its remote was removed on 2026-12-13; the import point is tag `oasis-original-import`).
 
-## 2. Where we are (baseline, 2026-12-13)
+## 2. Where we started (baseline, 2026-12-13)
+
+This table is the starting point, not today's state: `npm run status` prints it, and the [README](README.md) shows it.
 
 See [docs/BASELINE-2026-12-13.md](docs/BASELINE-2026-12-13.md).
 

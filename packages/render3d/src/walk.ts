@@ -125,7 +125,7 @@ export interface WorldOptions {
 /** Colliders of one entity, from its parts at its level's elevation. */
 export function entityColliders(doc: Design, id: string, opts: WorldOptions = {}, cache?: { elev: Map<string, number>; heights: Map<string, number>; ctx: ReturnType<typeof partsContext> }): Collider[] {
   const e = doc.entities[id];
-  if (!e) return [];
+  if (!e || e.kind === 'device') return []; // plates and lights never stop a walk
   const c = cache ?? worldCache(doc, opts);
   const out: Collider[] = [];
   for (const p of entityParts(doc, e, c.heights.get(e.levelId) ?? 2896, c.ctx)) if (p.bucket !== 'gable') out.push(partCollider(id, p, c.elev.get(e.levelId) ?? 0));
@@ -171,6 +171,8 @@ export interface WalkParams {
   runFactor: number;
   /** how quickly the velocity follows the input (1/s) */
   accel: number;
+  /** how far from its middle the body stands on a surface; 0.6 of the radius when missing (a planner's wider body keeps its real foot) */
+  footMm?: number;
 }
 
 /** Defaults: eye 1.6 m above the finished floor (owner directive), 1.4 m/s walking speed. */
@@ -232,7 +234,7 @@ function pushOut(c: Collider, x: number, z: number, r: number): { px: number; pz
 }
 
 /** Is the body circle over a box (for standing on it or hitting it with the head)? */
-function under(c: Collider, x: number, z: number, r: number): boolean {
+export function onBox(c: Collider, x: number, z: number, r: number): boolean {
   const dx = x - c.cx;
   const dz = z - c.cz;
   const lx = dx * c.c - dz * c.s;
@@ -242,10 +244,12 @@ function under(c: Collider, x: number, z: number, r: number): boolean {
   return Math.hypot(lx - qx, lz - qz) < r;
 }
 
+export const footOf = (p: Pick<WalkParams, 'radiusMm' | 'footMm'>) => p.footMm ?? p.radiusMm * 0.6;
+
 /** Highest surface under the body at most `maxTop` (the ground is 0). */
 export function groundAt(w: CollisionWorld, x: number, z: number, maxTop: number, r: number): number {
   let g = 0;
-  for (const c of w.query(x, z, r)) if (c.y1 <= maxTop && c.y1 > g && under(c, x, z, r)) g = c.y1;
+  for (const c of w.query(x, z, r)) if (c.y1 <= maxTop && c.y1 > g && onBox(c, x, z, r)) g = c.y1;
   return g;
 }
 
@@ -282,7 +286,7 @@ export function walkStep(w: CollisionWorld, st: WalkState, input: WalkInput, dt:
   const h = dt / n;
   const k = Math.min(1, p.accel * h);
   const r = p.radiusMm;
-  const foot = r * 0.6; // standing needs the middle of the body over the surface
+  const foot = footOf(p); // standing needs the middle of the body over the surface
   for (let i = 0; i < n; i++) {
     s.vx += (tx - s.vx) * k;
     s.vz += (tz - s.vz) * k;
@@ -322,7 +326,7 @@ export function walkStep(w: CollisionWorld, st: WalkState, input: WalkInput, dt:
       s.grounded = true;
     } else s.grounded = false;
     for (const c of w.query(s.x, s.z, foot)) {
-      if (c.y0 <= feet + p.stepMm || c.y0 >= feet + p.heightMm || !under(c, s.x, s.z, foot)) continue;
+      if (c.y0 <= feet + p.stepMm || c.y0 >= feet + p.heightMm || !onBox(c, s.x, s.z, foot)) continue;
       feet = Math.max(ground, c.y0 - p.heightMm);
       if (s.vy > 0) s.vy = 0;
     }
@@ -344,7 +348,7 @@ export function findStart(w: CollisionWorld, doc: Design, p: WalkParams = DEFAUL
     for (const d of [1500, 2500, 3500]) {
       const x = pl.center.x + pl.normal.x * d;
       const z = pl.center.y + pl.normal.y * d;
-      const feet = groundAt(w, x, z, p.stepMm, p.radiusMm * 0.6);
+      const feet = groundAt(w, x, z, p.stepMm, footOf(p));
       if (!blockedAt(w, x, z, feet, p)) return { x, z, feet, yaw: Math.atan2(pl.normal.x, pl.normal.y) };
     }
   }
@@ -363,7 +367,7 @@ export function findStart(w: CollisionWorld, doc: Design, p: WalkParams = DEFAUL
   const x = n ? cx / n : 0;
   for (let d = 2000; d < 50000; d += 1000) {
     const z = (n ? maxZ : 0) + d;
-    const feet = groundAt(w, x, z, p.stepMm, p.radiusMm * 0.6);
+    const feet = groundAt(w, x, z, p.stepMm, footOf(p));
     if (!blockedAt(w, x, z, feet, p)) return { x, z, feet, yaw: 0 };
   }
   return { x: 0, z: 0, feet: 0, yaw: 0 };
@@ -374,7 +378,7 @@ export function findStart(w: CollisionWorld, doc: Design, p: WalkParams = DEFAUL
  * stair or ground), or null when the body does not fit there.
  */
 export function standAt(w: CollisionWorld, x: number, z: number, levelElevationMm: number, p: WalkParams = DEFAULT_WALK): { x: number; z: number; feet: number } | null {
-  const feet = groundAt(w, x, z, levelElevationMm + p.stepMm + 400, p.radiusMm * 0.6);
+  const feet = groundAt(w, x, z, levelElevationMm + p.stepMm + 400, footOf(p));
   if (blockedAt(w, x, z, feet, p)) return null;
   return { x, z, feet };
 }

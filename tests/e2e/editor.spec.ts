@@ -7,8 +7,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pdfContentText } from '../support/pdf';
+import { pdfText } from '../support/pdf';
 import { largeHome } from '../support/layouts';
+import { clickTool } from '../support/toolbar';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ROOT = process.cwd();
@@ -93,7 +94,7 @@ test.describe('load', () => {
   });
   test('attribution and licence are shown in About', async ({ page }) => {
     await open(page);
-    await page.click('#btn-about');
+    await clickTool(page, '#btn-about');
     await expect(page.locator('#about-modal')).toContainText('Copyright © 2025 Oasis Engineering');
     await expect(page.locator('#about-modal')).toContainText('MIT License');
     await page.keyboard.press('Escape');
@@ -184,6 +185,42 @@ test.describe('placing and snapping', () => {
     expect(ws).toHaveLength(2);
     expect(ws[0].y1).toBeCloseTo(ws[0].y2, 6);
     expect(ws[1].x1).toBeCloseTo(ws[1].x2, 6);
+  });
+  test('walls are drawn by dragging, from the 3D view too, and resized by their ends', async ({ page }) => {
+    await open(page);
+    await page.click('#view-3d');
+    await page.click('#tab-walls');
+    await page.click('#btn-draw-wall');
+    await expect(page.locator('#plan')).toBeVisible(); // the plan opens beside the 3D view
+    await page.click('#view-2d');
+    const c = await canvasCenter(page);
+    const drag = async (x0: number, y0: number, x1: number, y1: number) => {
+      await page.mouse.move(x0, y0);
+      await page.mouse.down();
+      await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 });
+      await page.mouse.move(x1, y1, { steps: 4 });
+      await page.mouse.up();
+    };
+    // a room of four walls, each one drag
+    await drag(c.x - 100, c.y + 60, c.x + 100, c.y + 60);
+    await drag(c.x + 100, c.y + 60, c.x + 100, c.y + 200);
+    await drag(c.x + 100, c.y + 200, c.x - 100, c.y + 200);
+    await drag(c.x - 100, c.y + 200, c.x - 100, c.y + 60);
+    await page.keyboard.press('Escape');
+    const ws = await entities(page, 'wall');
+    expect(ws).toHaveLength(4);
+    // drag the end of the first wall: it gets longer and the room stays closed
+    await page.mouse.click(c.x, c.y + 60);
+    await drag(c.x + 100, c.y + 60, c.x + 160, c.y + 60);
+    const after = await entities(page, 'wall');
+    const by = (w: any) => after.find((x) => x.id === w.id)!;
+    expect(by(ws[0]).x2).toBeGreaterThan(ws[0].x2 + 300);
+    expect(by(ws[1]).x1).toBeCloseTo(by(ws[0]).x2, 3);
+    expect(by(ws[1]).x2).toBeCloseTo(by(ws[0]).x2, 3);
+    expect(by(ws[2]).x1).toBeCloseTo(by(ws[0]).x2, 3);
+    expect(by(ws[3])).toEqual(ws[3]);
+    await page.click('#btn-undo');
+    expect((await entities(page, 'wall')).find((x) => x.id === ws[0].id)!.x2).toBeCloseTo(ws[0].x2, 6);
   });
   test('furniture and outdoor items can be placed', async ({ page }) => {
     await open(page);
@@ -447,7 +484,9 @@ test.describe('persistence and projects', () => {
     await page.click('#rtab-levels');
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => (window as any).__pwned)).toBeUndefined();
-    expect(await page.locator('img').count()).toBe(0);
+    // only the library's own pictures: nothing the file brought in
+    const imgs = await page.locator('img').evaluateAll((l) => l.map((i) => i.getAttribute('src') ?? ''));
+    expect(imgs.filter((s) => !/^http:\/\/127\.0\.0\.1:\d+\/apps\/web\/assets\/thumbs\/pal-[\w-]+\.webp$/.test(s))).toEqual([]);
   });
   test('rejects files that are not designs', async ({ page }) => {
     await open(page);
@@ -466,7 +505,7 @@ test.describe('persistence and projects', () => {
 });
 
 test.describe('quantities, allowances and export', () => {
-  test('quantities update on change; allowances are labelled placeholders; unpriced items say No price', async ({ page }) => {
+  test('quantities update on change; allowances are labelled published averages; unpriced items say No price', async ({ page }) => {
     await open(page);
     await page.locator('#pal-40hc').focus();
     await page.keyboard.press('Enter');
@@ -485,6 +524,12 @@ test.describe('quantities, allowances and export', () => {
     await inp.fill('1000');
     await inp.press('Enter');
     await expect(page.locator('#allowances-table')).toContainText('user-entered');
+    // a rate used only by the build plans' cost pages is edited in the same table
+    const crane = page.locator('#allowances-table tr', { has: page.locator('input[data-key="plan.crane"]') });
+    await expect(crane).toContainText('published average');
+    await crane.locator('input').fill('900');
+    await crane.locator('input').press('Enter');
+    await expect(crane).toContainText('user-entered');
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.locator('#allowance-total')).not.toHaveText(total1!);
     await expect(page.locator('#allowance-total')).not.toHaveText('');
@@ -501,11 +546,11 @@ test.describe('quantities, allowances and export', () => {
     await page.click('#menu-export-pdf');
     const buf = readFileSync(await (await dl).path());
     expect(buf.subarray(0, 5).toString()).toBe('%PDF-');
-    const text = pdfContentText(buf);
+    const text = await pdfText(buf);
     expect(text).toContain('Plan');
     expect(text).toContain('Ground');
     expect(text).toContain('Level 2');
-    expect(text).toContain('unsourced placeholder');
+    expect(text).toContain('published average');
     expect(text).toContain('Oasis Engineering');
     expect(text).toContain('not a permit approval');
     // plan sheets are vector, to a standard scale, on ANSI B (17 × 11 in = 1224 × 792 pt)
@@ -543,7 +588,7 @@ test.describe('quantities, allowances and export', () => {
 test.describe('settings, mobile and accessibility', () => {
   test('theme and units persist', async ({ page }) => {
     await open(page);
-    await page.click('#btn-theme');
+    await clickTool(page, '#btn-theme');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.selectOption('#prop-units', 'metric');
     await page.locator('#pal-20std').focus();
@@ -584,9 +629,46 @@ test.describe('settings, mobile and accessibility', () => {
       ed.store.setSelection([Object.keys(ed.store.doc.entities).find((k) => ed.store.doc.entities[k].kind === 'container')]);
     });
     expect(await scan()).toEqual([]);
-    await page.click('#btn-theme');
+    await clickTool(page, '#btn-theme');
     expect(await scan()).toEqual([]);
     await page.click('#btn-help');
     expect(await scan()).toEqual([]);
   });
+});
+
+test('dragging a container takes the furniture and inner walls in it along, as one undo step', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const ed = (window as any).__contain3r.editor;
+    const d = JSON.parse(JSON.stringify(ed.store.doc));
+    const levelId = d.levels[0].id;
+    d.entities = {
+      box: { id: 'box', levelId, kind: 'container', spec: '40hc', cx: 0, cy: 0, rot: 0 },
+      next: { id: 'next', levelId, kind: 'container', spec: '40hc', cx: 0, cy: 8000, rot: 0 },
+      stove: { id: 'stove', levelId, kind: 'furniture', type: 'stove', cx: 4000, cy: -600, rot: 0 },
+      sofa: { id: 'sofa', levelId, kind: 'furniture', type: 'sofa', cx: 0, cy: 8000, rot: 0 },
+      wall: { id: 'wall', levelId, kind: 'wall', type: 'interior', x1: 2000, y1: -1219, x2: 2000, y2: 1219, thicknessMm: 102 },
+    };
+    await ed.openNewDesign(d, 'test');
+    (window as any).__contain3r.plan.fit?.();
+  });
+  const before = (await doc(page)).entities as any;
+  const p = await screenOf(page, 'box');
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 40, p.y - 30, { steps: 4 });
+  await page.mouse.move(p.x + 80, p.y - 60, { steps: 4 });
+  await page.mouse.up();
+  const after = (await doc(page)).entities as any;
+  const dx = after.box.cx - before.box.cx;
+  const dy = after.box.cy - before.box.cy;
+  expect(Math.hypot(dx, dy)).toBeGreaterThan(500);
+  expect(after.stove.cx - before.stove.cx).toBeCloseTo(dx, 3);
+  expect(after.stove.cy - before.stove.cy).toBeCloseTo(dy, 3);
+  expect(after.wall.x1 - before.wall.x1).toBeCloseTo(dx, 3);
+  expect(after.wall.y2 - before.wall.y2).toBeCloseTo(dy, 3);
+  expect(after.sofa).toEqual(before.sofa);
+  expect(await page.evaluate(() => [...(window as any).__contain3r.editor.store.selection])).toEqual(['box']);
+  await page.click('#btn-undo');
+  expect((await doc(page)).entities).toEqual(before);
 });

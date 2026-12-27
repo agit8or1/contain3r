@@ -1,11 +1,10 @@
-import { DataSourcesContent, ProductSearchContent } from './DataSources';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, SAMPLE_DESIGNS } from '@contain3r/model/v4';
-import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
-import { download, money } from '../export';
-import { AboutContent } from './About';
-import { ServerContent } from './Server';
-import { TakeoffSettingsContent } from './TakeoffSettings';
+import { RenderPanel } from '../view3dLoader';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { checkDesign, designReadiness, layOutElectrical, layOutHvac, makeBuildPlans, planState } from '../buildPlans';
+import { DialogPanel } from '../dialogsLoader';
+import { download } from '../export';
+import { ServerPanel } from '../serverPanelsLoader';
+import { WizardPanel } from '../wizardLoader';
 import { useEditor, useStore, useUi } from './hooks';
 
 function Dialog({ title, onClose, wide, children, id }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode; id: string }) {
@@ -16,7 +15,7 @@ function Dialog({ title, onClose, wide, children, id }: { title: string; onClose
   useEffect(() => {
     const onClose = () => closeRef.current();
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('button, input, select, a')?.focus();
+    (ref.current?.querySelector<HTMLElement>('button, input, select, a') ?? ref.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -42,7 +41,7 @@ function Dialog({ title, onClose, wide, children, id }: { title: string; onClose
   }, []);
   return (
     <div className="backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} ref={ref} id={id}>
+      <div className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} ref={ref} id={id} tabIndex={-1}>
         <h2 id={`${id}-title`}>{title}</h2>
         {children}
       </div>
@@ -106,89 +105,11 @@ function ProjectsDialog() {
   );
 }
 
-function SamplesDialog() {
-  const ed = useEditor();
-  const close = () => ed.setUi({ modal: null });
-  return (
-    <Dialog title="Sample designs" onClose={close} wide id="samples-modal">
-      <p className="fine">
-        Furnished layouts to explore the editor, quantities and the 3D walkthrough. Opening one creates a new project with a copy of it; your current project stays saved. Joins,
-        cantilevers, stairs and decks in the samples are drawings, not engineered designs.
-      </p>
-      <ul className="sample-list">
-        {SAMPLE_DESIGNS.map((x) => (
-          <li key={x.id}>
-            <div>
-              <strong>{x.name}</strong>
-              <div className="fine">{x.description}</div>
-            </div>
-            <button className="btn small" onClick={() => void ed.openSample(x.id)} id={`sample-${x.id}`} aria-label={`Open sample: ${x.name}`}>
-              Open
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="actions">
-        <button className="btn primary" onClick={close}>
-          Close
-        </button>
-      </div>
-    </Dialog>
-  );
-}
-
-function HelpDialog() {
-  const ed = useEditor();
-  const rows: [string, string][] = [
-    ['Click / Shift+click', 'Select / add to selection'],
-    ['Drag on empty space', 'Box select'],
-    ['Drag an item', 'Move with snapping (faces, corners, ½-ft grid)'],
-    ['Shift while dragging', 'Constrain to horizontal/vertical'],
-    ['Arrow keys', 'Nudge 1" (Shift: 1 ft) — metric: 10 mm / 100 mm'],
-    ['R / Shift+R', 'Rotate 90° clockwise / counter-clockwise'],
-    ['D', 'Duplicate'],
-    ['Delete / Backspace', 'Delete'],
-    ['Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z)', 'Undo / redo'],
-    ['Ctrl+A', 'Select all on this level'],
-    ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
-    ['[ and ]', 'Select previous / next item (keyboard selection)'],
-    ['W', 'Draw walls'],
-    ['PageUp / PageDown', 'Level above / below'],
-    ['Space+drag, middle drag, 1 finger', 'Pan'],
-    ['Wheel, pinch, + / −', 'Zoom'],
-    ['F or 0', 'Zoom to fit'],
-    ['1 / 2', '2D plan / 3D view'],
-    ['Ctrl+S', 'Save to file (projects also save automatically)'],
-    ['Esc', 'Cancel / deselect'],
-  ];
-  return (
-    <Dialog title="Keyboard shortcuts" onClose={() => ed.setUi({ modal: null })} id="help-modal">
-      <table className="qty">
-        <tbody>
-          {rows.map(([k, v]) => (
-            <tr key={k}>
-              <td>
-                <span className="kbd">{k}</span>
-              </td>
-              <td>{v}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="actions">
-        <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
-          Close
-        </button>
-      </div>
-    </Dialog>
-  );
-}
-
 function AboutDialog() {
   const ed = useEditor();
   return (
     <Dialog title="About Contain3r" onClose={() => ed.setUi({ modal: null })} wide id="about-modal">
-      <AboutContent />
+      <DialogPanel name="AboutContent" />
       <div className="actions">
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Close
@@ -202,7 +123,7 @@ function ServerDialog() {
   const ed = useEditor();
   return (
     <Dialog title="Server, suppliers and catalog" onClose={() => ed.setUi({ modal: null })} wide id="server-modal">
-      <ServerContent />
+      <ServerPanel name="ServerContent" />
       <div className="actions">
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Close
@@ -216,7 +137,7 @@ function DataSourcesDialog() {
   const ed = useEditor();
   return (
     <Dialog title="Data Sources & Integrations" onClose={() => ed.setUi({ modal: null })} wide id="data-sources-modal">
-      <DataSourcesContent />
+      <ServerPanel name="DataSourcesContent" />
       <div className="actions">
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Close
@@ -230,82 +151,10 @@ function ProductSearchDialog() {
   const ed = useEditor();
   return (
     <Dialog title="Product search" onClose={() => ed.setUi({ modal: null })} wide id="product-search-modal">
-      <ProductSearchContent />
+      <ServerPanel name="ProductSearchContent" />
       <div className="actions">
         <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
           Close
-        </button>
-      </div>
-    </Dialog>
-  );
-}
-
-function AllowancesDialog() {
-  const ed = useEditor();
-  const s = useStore();
-  const [bad, setBad] = useState<string | null>(null);
-  return (
-    <Dialog title="Placeholder allowances" onClose={() => ed.setUi({ modal: null })} wide id="allowances-modal">
-      <div className="note warn" id="allowances-disclaimer">
-        <b>NOT an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER}
-      </div>
-      <table className="qty" style={{ marginTop: 10 }} id="allowances-table">
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th>Unit</th>
-            <th className="n">Rate ($)</th>
-            <th>Source</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ALLOWANCE_KEYS.map((k) => {
-            const a = s.doc.allowances[k]!;
-            return (
-              <tr key={k}>
-                <td>{a.label}</td>
-                <td>{a.unit}</td>
-                <td className="n">
-                  <input
-                    className="input"
-                    style={{ width: 110, textAlign: 'right' }}
-                    data-key={k}
-                    aria-label={`${a.label} rate in dollars per ${a.unit}`}
-                    aria-invalid={bad === k}
-                    defaultValue={(a.rateCents / 100).toFixed(2)}
-                    key={`${k}:${a.rateCents}`}
-                    onBlur={(e) => {
-                      const v = Number(e.target.value.replace(/[$,\s]/g, ''));
-                      if (!e.target.value.trim() || !Number.isFinite(v) || v < 0) return setBad(k);
-                      setBad(null);
-                      const cents = Math.round(v * 100);
-                      if (cents !== a.rateCents) ed.run(setAllowanceRate(k, cents));
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                      e.stopPropagation();
-                    }}
-                  />
-                </td>
-                <td>{a.source === 'user' ? <span className="tag user">user-entered {a.updatedAt?.slice(0, 10)}</span> : <span className="tag">unsourced placeholder</span>}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className="fine">10&apos; and 45&apos; containers, custom sizes and wall removals have no placeholder and are shown as &quot;No price&quot;. Rates: {money(0)} or more.</p>
-      <div className="actions">
-        <button
-          className="btn"
-          id="allowances-reset"
-          onClick={() => {
-            if (window.confirm('Reset every allowance to the original placeholder rates?')) ed.run(resetAllowances());
-          }}
-        >
-          Reset to placeholders
-        </button>
-        <button className="btn primary" onClick={() => ed.setUi({ modal: null })}>
-          Done
         </button>
       </div>
     </Dialog>
@@ -344,21 +193,54 @@ function TakeoffSettingsDialog() {
   const ed = useEditor();
   return (
     <Dialog title="Takeoff settings: assemblies, waste and ratios" id="takeoff-settings-modal" wide onClose={() => ed.setUi({ modal: null })}>
-      <TakeoffSettingsContent />
+      <DialogPanel name="TakeoffSettingsContent" />
     </Dialog>
   );
 }
 
 export function Modals() {
   const { ui } = useUi();
+  const ed = useEditor();
   return (
     <>
       {ui.modal === 'projects' && <ProjectsDialog />}
-      {ui.modal === 'samples' && <SamplesDialog />}
-      {ui.modal === 'help' && <HelpDialog />}
+      {ui.modal === 'samples' && (
+        <Dialog title="Sample designs" onClose={() => ed.setUi({ modal: null })} wide id="samples-modal">
+          <DialogPanel name="SamplesContent" />
+        </Dialog>
+      )}
+      {ui.modal === 'build-plans' && (
+        <Dialog title="Build plans" onClose={() => ed.setUi({ modal: null })} id="build-plans-modal">
+          <DialogPanel name="BuildPlansContent" actions={{ make: (parts, checks, precision) => makeBuildPlans(ed, parts, checks, precision), layOut: () => layOutElectrical(ed), layOutHvac: () => layOutHvac(ed), check: (c) => checkDesign(ed, c), state: (c) => planState(ed, c) }} />
+        </Dialog>
+      )}
+      {ui.modal === 'readiness' && (
+        <Dialog title="What do I need to finish?" onClose={() => ed.setUi({ modal: null })} wide id="readiness-modal">
+          <DialogPanel name="ReadinessContent" actions={{ load: (reviews) => designReadiness(ed, reviews) }} />
+        </Dialog>
+      )}
+      {ui.modal === 'wizard' && (
+        <Dialog title="Design wizard" onClose={() => ed.setUi({ modal: null })} id="wizard-modal">
+          <WizardPanel />
+        </Dialog>
+      )}
+      {ui.modal === 'render' && (
+        <Dialog title="Render" onClose={() => ed.setUi({ modal: null })} wide id="render-modal">
+          <RenderPanel />
+        </Dialog>
+      )}
+      {ui.modal === 'help' && (
+        <Dialog title="Keyboard shortcuts" onClose={() => ed.setUi({ modal: null })} id="help-modal">
+          <DialogPanel name="HelpContent" />
+        </Dialog>
+      )}
       {ui.modal === 'about' && <AboutDialog />}
       {ui.modal === 'server' && <ServerDialog />}
-      {ui.modal === 'allowances' && <AllowancesDialog />}
+      {ui.modal === 'allowances' && (
+        <Dialog title="Allowances: published average prices" onClose={() => ed.setUi({ modal: null })} wide id="allowances-modal">
+          <DialogPanel name="AllowancesContent" />
+        </Dialog>
+      )}
       {ui.modal === 'takeoff-settings' && <TakeoffSettingsDialog />}
       {ui.modal === 'data-sources' && <DataSourcesDialog />}
       {ui.modal === 'product-search' && <ProductSearchDialog />}

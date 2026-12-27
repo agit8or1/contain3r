@@ -781,7 +781,7 @@ const typeSelect = (table, current, filter = () => true) =>
 const allowanceNote = (key, qty = 1) => {
   const a = state.allowances[key];
   if (!a) return '';
-  return html`<div class="fine">Placeholder allowance: ${money(Math.round(a.rateCents * qty))}<span class="tag ${a.source === 'user' ? 'user' : 'ph'}">${a.source === 'user' ? 'user-entered' : 'unsourced'}</span></div>`;
+  return html`<div class="fine">Allowance: ${money(Math.round(a.rateCents * qty))}<span class="tag ${a.source === 'user' ? 'user' : 'ph'}">${M.allowanceSourceText(a)}</span></div>`;
 };
 
 function renderProps() {
@@ -943,7 +943,7 @@ function renderAllowanceEditor() {
   $('#allowances-disclaimer').textContent = M.ALLOWANCE_DISCLAIMER;
   const rows = M.ALLOWANCE_KEYS.map((k) => {
     const a = state.allowances[k];
-    return html`<tr><td>${a.label}</td><td>per ${a.unit}</td><td class="num">$ <input type="number" min="0" step="0.01" data-key="${k}" value="${(a.rateCents / 100).toFixed(2)}" aria-label="${a.label} rate in dollars per ${a.unit}"></td><td>${a.source === 'user' ? html`<span class="tag user">user-entered</span>` : html`<span class="tag ph">unsourced placeholder</span>`}</td></tr>`;
+    return html`<tr><td>${a.label}</td><td>per ${a.unit}</td><td class="num">$ <input type="number" min="0" step="0.01" data-key="${k}" value="${(a.rateCents / 100).toFixed(2)}" aria-label="${a.label} rate in dollars per ${a.unit}"></td><td><span class="tag ${a.source === 'user' ? 'user' : 'ph'}">${M.allowanceSourceText(a)}</span></td></tr>`;
   });
   setHtml($('#allowances-table'), html`<thead><tr><th>Item</th><th>Unit</th><th>Rate</th><th>Source</th></tr></thead><tbody>${rows}</tbody>`);
   $$('#allowances-table input').forEach((input) => {
@@ -968,7 +968,7 @@ $('#btn-edit-allowances').onclick = () => {
   openModal('#allowances-modal');
 };
 $('#allowances-reset').onclick = () => {
-  if (!confirm('Reset every allowance to the original unsourced placeholder rates?')) return;
+  if (!confirm('Reset every allowance to the published average prices? Your own rates are replaced.')) return;
   state.allowances = M.defaultAllowances();
   renderTotals();
   renderProps();

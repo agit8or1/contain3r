@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react';
-import { ALLOWANCE_DISCLAIMER, SPACE_USES, formatArea, formatLength, type SpaceUse } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, finishesFor, formatArea, formatLength, isFinishId, type SpaceUse } from '@contain3r/model/v4';
 import { addLevel, deleteLevel, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
-import { openingSchedule } from '@contain3r/engine';
+import { openingSchedule, printed, roomSize } from '@contain3r/engine';
 import { focusItem } from '../actions';
 import { money } from '../export';
 import { Icon } from './Icons';
 import { MaterialTakeoffSection } from './Takeoff';
 import { MaterialMatchingSection } from './Matching';
+import { ConstructionPanel } from '../constructionPanelsLoader';
+import { AiPriceCheckSection } from './AiPriceCheck';
 import { ReportsSection } from './Reports';
-import { useEditor, usePlan, useStore, useUi } from './hooks';
+import { designCheckActions } from '../buildPlans';
+import { DialogPanel } from '../dialogsLoader';
+import { useEditor, usePlan, useStore, useUi, useView3D } from './hooks';
 
 export function LevelsPanel() {
   const ed = useEditor();
@@ -102,7 +106,10 @@ export function SpacesPanel() {
   const rooms = derived.rooms.filter((r) => r.levelId === s.activeLevelId);
   const spaces = derived.spaces.filter((sp) => sp.levelId === s.activeLevelId);
   const diagonal = derived.diagonalWallIds.filter((id) => doc.entities[id]?.levelId === s.activeLevelId).length;
-  const total = rooms.reduce((a, r) => a + r.areaMm2, 0);
+  const known = derived.snapRooms;
+  const total = rooms.reduce((a, r) => a + (known.get(r.key)?.usableMm2 ?? 0), 0);
+  const len = printed(doc);
+  const floorChoices = finishesFor('floor').filter((id) => FINISHES[id].category !== 'site');
   return (
     <div className="section" id="spaces-pane">
       <h2>Rooms on {doc.levels.find((l) => l.id === s.activeLevelId)?.name}</h2>
@@ -112,6 +119,7 @@ export function SpacesPanel() {
           <tr>
             <th>Room</th>
             <th>Use</th>
+            <th title="A room's own floor replaces its containers' floor on the room's area (takeoff and pricing)">Floor</th>
             <th className="n">Net area* / size*</th>
           </tr>
         </thead>
@@ -120,7 +128,7 @@ export function SpacesPanel() {
             <tr key={r.key} data-room={r.key}>
               <td>
                 <button className="btn ghost small" onClick={() => focusItem(ed, plan.current, r.containerIds)} title="Select the containers of this room">
-                  {r.tag.name || `Room ${i + 1}`}
+                  {known.get(r.key)?.name || `Room ${i + 1}`}
                 </button>
               </td>
               <td>
@@ -132,11 +140,29 @@ export function SpacesPanel() {
                   ))}
                 </select>
               </td>
+              <td>
+                <select
+                  aria-label={`Floor of room ${i + 1}`}
+                  value={r.tag.floor?.id ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    const rest = { use: r.tag.use, ...(r.tag.name ? { name: r.tag.name } : {}) };
+                    ed.run(setSpaceTag(r.key, isFinishId(v) ? { ...rest, floor: { id: v } } : rest));
+                  }}
+                  className="input room-floor"
+                >
+                  <option value="">{r.tag.use === 'bathroom' ? 'Tile (bathroom)' : 'As the container'}</option>
+                  {floorChoices.map((id) => (
+                    <option key={id} value={id}>
+                      {FINISHES[id].label}
+                    </option>
+                  ))}
+                </select>
+              </td>
               <td className="n">
-                <div>{formatArea(r.areaMm2, u)}</div>
-                <div className="room-size" title={r.rectangular ? 'Rectangular room: width × depth' : 'Irregular room: bounding width × depth'}>
-                  {formatLength(r.widthMm, u)} × {formatLength(r.depthMm, u)}
-                  {!r.rectangular && ' (irregular)'}
+                <div>{formatArea(known.get(r.key)?.usableMm2 ?? 0, u)}</div>
+                <div className="room-size" title={`Between the finished walls. Inside the bare steel: ${formatArea(r.areaMm2, u)}, ${len(r.widthMm)} × ${len(r.depthMm)}${r.rectangular ? '' : ' around it'}`}>
+                  {known.get(r.key) ? roomSize(known.get(r.key)!, len) : ''}
                 </div>
               </td>
             </tr>
@@ -145,7 +171,7 @@ export function SpacesPanel() {
         {rooms.length > 1 && (
           <tfoot>
             <tr>
-              <td colSpan={2}>Total net</td>
+              <td colSpan={3}>Total net</td>
               <td className="n">{formatArea(total, u)}</td>
             </tr>
           </tfoot>
@@ -171,8 +197,8 @@ export function SpacesPanel() {
       </table>
       <p className="fine">
         A space is a container, or containers combined by removing a shared wall. Horizontal and vertical interior walls split spaces into rooms;
-        doors do not join rooms. *Net areas and sizes are measured inside the container walls using typical published interior sizes (unverified;
-        varies by manufacturer) and exclude interior wall thickness. Wall ends within 100 mm of another wall or a container's inner face are treated as closed.
+        doors do not join rooms. *Net areas and sizes are between the finished walls, as in the build plans: typical published interior sizes (unverified;
+        varies by manufacturer) less {doc.insulation ? 'the build-up of the insulation design' : 'an assumed wall lining of 64 mm (2 1/2 in), until insulation is chosen'}. They exclude interior wall thickness. Wall ends within 100 mm of another wall or a container's inner face are treated as closed.
       </p>
     </div>
   );
@@ -187,6 +213,9 @@ export function QuantitiesPanel() {
   const fmt = (q: number, unit: string) => (unit === 'ea' ? String(Math.round(q)) : q.toLocaleString('en-US', { maximumFractionDigits: 1 }));
   return (
     <div id="qty-pane">
+      <ConstructionPanel name="CostDashboardSection" />
+      <ConstructionPanel name="AlternativesSection" />
+      <ConstructionPanel name="InspectorSection" />
       <div className="section">
         <h2>Quantities (from the design)</h2>
         <table className="qty" id="qty-table">
@@ -213,12 +242,22 @@ export function QuantitiesPanel() {
           Recalculated on every change ({derived.recalcMs.toFixed(1)} ms). Interior wall total {formatLength(t.totals.wallLengthMm, units)}.
         </p>
       </div>
+      <ConstructionPanel name="InsulationSection" />
+      <ConstructionPanel name="StructureSection" />
+      <ConstructionPanel name="WeatherproofingSection" />
+      <ConstructionPanel name="RoofingSection" />
+      <ConstructionPanel name="SiteSection" />
+      <ConstructionPanel name="FoundationSection" />
+      <ConstructionPanel name="ChecklistSection" />
       <MaterialTakeoffSection />
       <MaterialMatchingSection />
+      <AiPriceCheckSection />
+      <ConstructionPanel name="ContractorsSection" />
+      <ConstructionPanel name="RatesSection" />
       <ReportsSection />
       <ScheduleSection />
       <div className="section">
-        <h2>Placeholder allowances</h2>
+        <h2>Allowances (published averages)</h2>
         <div className="note warn" id="allowance-notice">
           <b>Not an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER}
         </div>
@@ -235,7 +274,7 @@ export function QuantitiesPanel() {
           </tbody>
           <tfoot>
             <tr>
-              <td>Allowance total (unsourced)</td>
+              <td>Allowance total (published averages, not a quote)</td>
               <td className="n" id="allowance-total">
                 {money(t.allowances.totalCents)}
               </td>
@@ -244,7 +283,7 @@ export function QuantitiesPanel() {
         </table>
         {t.allowances.unpriced.length > 0 && (
           <div className="note" style={{ marginTop: 8 }} id="unpriced">
-            <b>No price</b> (no placeholder exists — get quotes): {t.allowances.unpriced.map((u) => `${u.label} × ${fmt(u.quantity, u.unit)}`).join('; ')}
+            <b>No price</b> (no allowance exists — get quotes): {t.allowances.unpriced.map((u) => `${u.label} × ${fmt(u.quantity, u.unit)}`).join('; ')}
           </div>
         )}
         <div className="row" style={{ marginTop: 8 }}>
@@ -263,9 +302,11 @@ export function ChecksPanel() {
   const { derived } = useUi();
   const s = useStore();
   const lv = new Map(s.doc.levels.map((l) => [l.id, l.name]));
+  const v3 = useView3D();
   return (
     <div className="section" id="checks-pane">
-      <h2>Design checks</h2>
+      <DialogPanel name="DesignCheckContent" actions={designCheckActions(ed, plan.current, () => v3.current?.vp ?? null)} />
+      <h2>While you draw</h2>
       {!derived.warnings.length && <p className="fine">No overlaps, unsupported corners or wall removals found.</p>}
       <ul className="warn-list">
         {derived.warnings.map((w, i) => (
@@ -313,6 +354,7 @@ function ScheduleSection() {
               <td>{r.mark}</td>
               <td>
                 {r.typeLabel}
+                {r.doorSpec && <div className="fine">{r.doorSpec}</div>}
                 <div className="fine">
                   {formatLength(r.widthMm, units)} × {formatLength(r.heightMm, units)} · {r.levelName}
                 </div>

@@ -10,9 +10,10 @@ import {
   type ContainerEntity,
   type Design,
   type JoinEntity,
+  type OpeningEntity,
   type SpaceTag,
 } from '@contain3r/model/v4';
-import { containerCorners, containerRect, containsPt, expand, type Pt, type Rect } from './footprint.js';
+import { containerCorners, containerRect, containsPt, expand, openingPlacement, type Pt, type Rect } from './footprint.js';
 import type { SpatialIndex } from './spatial.js';
 
 /** Two faces closer than this are treated as touching (mm). */
@@ -229,8 +230,7 @@ export function detectSpaces(d: Design): Space[] {
   for (const j of joins) {
     const a = d.entities[j.a];
     const b = d.entities[j.b];
-    if (a?.kind !== 'container' || b?.kind !== 'container' || a.levelId !== b.levelId) continue;
-    if (!sharedFace(containerRect(a), containerRect(b))) continue;
+    if (a?.kind !== 'container' || b?.kind !== 'container' || !joinCut(a, b, j)) continue;
     parent.set(find(j.a), find(j.b));
   }
   const groups = new Map<string, ContainerEntity[]>();
@@ -275,7 +275,65 @@ export function brokenJoins(d: Design): JoinEntity[] {
     if (j.kind !== 'join') continue;
     const a = d.entities[j.a];
     const b = d.entities[j.b];
-    if (a?.kind !== 'container' || b?.kind !== 'container' || a.levelId !== b.levelId || !sharedFace(containerRect(a), containerRect(b))) out.push(j);
+    if (a?.kind !== 'container' || b?.kind !== 'container' || !joinCut(a, b, j)) out.push(j);
   }
   return out;
+}
+
+/**
+ * The part of the shared wall a join removes, in plan (along the shared face) and in height
+ * above the interior floor (construction estimating directive 2026-12-18 §2). A join without
+ * `removal` removes the whole shared length floor to ceiling (`full`, heights null). Null when the
+ * containers no longer share a face or the removal lies outside it or has no height.
+ */
+export interface JoinCut {
+  axis: 'x' | 'y';
+  /** the shared face line */
+  at: number;
+  /** removed span along the face (plan mm), inside the shared face */
+  from: number;
+  to: number;
+  /** above the interior floor; null = from the floor / to the ceiling */
+  sillMm: number | null;
+  headMm: number | null;
+  full: boolean;
+  /** the whole shared face */
+  face: Omit<Adjacency, 'a' | 'b'>;
+}
+
+export function joinCut(a: ContainerEntity, b: ContainerEntity, j: Pick<JoinEntity, 'removal'>, tol = TOUCH_TOL): JoinCut | null {
+  if (a.levelId !== b.levelId) return null;
+  const f = sharedFace(containerRect(a), containerRect(b), tol);
+  if (!f) return null;
+  const r = j.removal;
+  if (!r) return { axis: f.axis, at: f.at, from: f.from, to: f.to, sillMm: null, headMm: null, full: true, face: f };
+  const from = Math.max(f.from, f.from + r.offsetMm);
+  const to = Math.min(f.to, f.from + r.offsetMm + r.widthMm);
+  if (!(to - from > tol) || !(r.headMm - r.sillMm > tol)) return null;
+  return { axis: f.axis, at: f.at, from, to, sillMm: r.sillMm, headMm: r.headMm, full: false, face: f };
+}
+
+/**
+ * The container on the other side of an opening in a container wall, when that wall is shared
+ * with a touching container (directive 2026-12-18 §2: such an opening is an interior passage
+ * through both walls, not an exterior opening). The opening must lie on the shared face over at
+ * least half its width. `candidates` are the containers on the opening's level.
+ */
+export function openingNeighbour(o: OpeningEntity, host: ContainerEntity, candidates: Iterable<ContainerEntity>, tol = TOUCH_TOL): ContainerEntity | null {
+  const p = openingPlacement(o, host);
+  if (!p) return null;
+  const R = containerRect(host);
+  const vertical = Math.abs(p.normal.x) > Math.abs(p.normal.y);
+  const lo = vertical ? Math.min(p.a.y, p.b.y) : Math.min(p.a.x, p.b.x);
+  const hi = vertical ? Math.max(p.a.y, p.b.y) : Math.max(p.a.x, p.b.x);
+  for (const c of candidates) {
+    if (c.id === host.id || c.levelId !== host.levelId) continue;
+    const f = sharedFace(R, containerRect(c), tol);
+    if (!f || (f.axis === 'x') !== vertical) continue;
+    const line = vertical ? p.a.x : p.a.y;
+    if (Math.abs(line - f.at) > tol + 1) continue;
+    const overlap = Math.min(hi, f.to) - Math.max(lo, f.from);
+    if (overlap >= (hi - lo) / 2) return c;
+  }
+  return null;
 }

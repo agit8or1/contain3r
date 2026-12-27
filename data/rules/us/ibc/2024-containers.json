@@ -1,0 +1,61 @@
+{
+  "jurisdiction": "US (model code; not adopted in Florida)",
+  "code": "International Building Code",
+  "transcribedBy": "Claude (automated research)",
+  "transcribedAt": "2026-12-23",
+  "verifiedBy": null,
+  "verifiedAt": null,
+  "status": "draft",
+  "edition": "2024",
+  "effective": {
+    "from": null,
+    "to": null
+  },
+  "note": "The simplified structural method for intermodal shipping containers. The Florida Building Code, Building, 8th and 9th Editions have no section on containers, so this is a comparison only. A container outside these limits needs a full structural analysis; one inside them still needs an engineer.",
+  "rules": [
+    {
+      "id": "ibc-single",
+      "section": "3114.8.5.1",
+      "topic": "One container on its own",
+      "text": "shall be a single-unit, stand-alone unit supported on a foundation",
+      "sourceUrl": "https://up.codes/viewer/general-services-administration/ibc-2024/chapter/31/special-construction",
+      "read": "direct",
+      "params": {},
+      "automation": "automated"
+    },
+    {
+      "id": "ibc-frame",
+      "section": "3114.8.5.1",
+      "topic": "Rails, castings and posts whole",
+      "text": "top and bottom rails, corner castings, and columns shall not be notched, cut, or removed",
+      "sourceUrl": "https://up.codes/viewer/general-services-administration/ibc-2024/chapter/31/special-construction",
+      "read": "direct",
+      "params": {},
+      "automation": "automated"
+    },
+    {
+      "id": "ibc-half",
+      "section": "3114.8.5.3",
+      "topic": "Openings in one wall",
+      "text": "not more than 50 percent of the length of that side wall or end wall",
+      "sourceUrl": "https://up.codes/viewer/general-services-administration/ibc-2024/chapter/31/special-construction",
+      "read": "direct",
+      "params": {
+        "maxPct": 50
+      },
+      "automation": "automated"
+    },
+    {
+      "id": "ibc-four",
+      "section": "3114.8.5.3",
+      "topic": "Solid wall left",
+      "text": "a full-height wall length less than 4 feet is not counted as part of the bracing",
+      "sourceUrl": "https://up.codes/viewer/general-services-administration/ibc-2024/chapter/31/special-construction",
+      "read": "direct",
+      "params": {
+        "minFt": 4
+      },
+      "automation": "automated"
+    }
+  ]
+}

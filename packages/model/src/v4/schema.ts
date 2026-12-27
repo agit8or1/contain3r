@@ -3,14 +3,28 @@
  * Never throws. A malformed root is rejected; malformed entities are dropped one by one and reported.
  */
 import * as z from 'zod/mini';
-import { ALLOWANCE_KEYS, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
+import { ALLOWANCE_KEYS, MARKET_RESEARCHED, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, WALL_DEFS } from './catalog.js';
+import { DEVICE_DEFS } from './devices.js';
 import { takeoffSettingsSchema } from './takeoff.js';
 import { WALKTHROUGH_LIMITS, normaliseYawDeg, type Tour, type Viewpoint, type WalkthroughData } from './walkthrough.js';
 import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
 import { RISER_LIMITS } from './stairs.js';
+import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
+import { DOOR_FINISH_IDS, DOOR_STYLE_IDS, doorOperation } from './doors.js';
+import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
+import { CHECKLIST_KEY, CHECKLIST_LIMITS, checklistMarkSchema, type ChecklistMark } from './checklist.js';
+import { ESTIMATE_LIMITS, alternativeDesign, alternativeHeadSchema, budgetSchema, estimateRevisionSchema, type DesignAlternative, type EstimateRevision, type ProjectBudget } from './estimate.js';
+import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './rates.js';
+import { insulationDesignSchema, insulationProblem, type InsulationDesign } from './insulation.js';
+import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
+import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
+import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
+import { parseCondition, type SiteConditions } from './conditions.js';
+import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
+import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
@@ -112,6 +126,18 @@ const frozenEstimateSchema = z.object({
   lines: z.record(z.string().check(z.regex(MATERIAL_ITEM_KEY)), frozenLineSchema),
 });
 
+const finishChoice = z.object({ id: z.enum(keys(FINISHES)), color: z.optional(z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/))) });
+const finishes = z.optional(z.partialRecord(z.enum(FINISH_SURFACES as unknown as [string, ...string[]]), finishChoice));
+
+const doorOptions = z.optional(
+  z.object({
+    style: z.optional(z.enum(DOOR_STYLE_IDS as [string, ...string[]])),
+    finish: z.optional(z.enum(DOOR_FINISH_IDS as [string, ...string[]])),
+    color: z.optional(z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/))),
+    hinge: z.optional(z.enum(['start', 'end'])),
+  }),
+);
+
 const SCHEMAS = {
   container: z.object({
     ...base,
@@ -128,6 +154,7 @@ const SCHEMAS = {
     cy: coord,
     rot,
     label: z.optional(name),
+    finishes,
   }),
   hostedOpening: z.object({
     ...base,
@@ -139,6 +166,7 @@ const SCHEMAS = {
     widthMm: size,
     heightMm: size,
     sillMm: nonNeg,
+    door: doorOptions,
   }),
   freeOpening: z.object({
     ...base,
@@ -151,6 +179,7 @@ const SCHEMAS = {
     widthMm: size,
     heightMm: size,
     sillMm: nonNeg,
+    door: doorOptions,
   }),
   wall: z.object({
     ...base,
@@ -161,6 +190,7 @@ const SCHEMAS = {
     x2: coord,
     y2: coord,
     thicknessMm: size,
+    finishes,
   }),
   furniture: z.object({
     ...base,
@@ -180,6 +210,18 @@ const SCHEMAS = {
     widthMm: size,
     depthMm: size,
     risers: z.optional(z.int().check(z.gte(RISER_LIMITS[0]), z.lte(RISER_LIMITS[1]))),
+    finishes,
+  }),
+  device: z.object({
+    ...base,
+    kind: z.literal('device'),
+    type: z.enum(keys(DEVICE_DEFS)),
+    cx: coord,
+    cy: coord,
+    rot,
+    heightMm: z.number().check(z.gte(0), z.lte(6000)),
+    circuit: z.optional(text(60)),
+    auto: z.optional(z.literal(true)),
   }),
   join: z.object({
     ...base,
@@ -187,12 +229,20 @@ const SCHEMAS = {
     a: id,
     b: id,
     status: z.enum(['preliminary-engineering', 'engineer-specified']),
+    removal: z.optional(
+      z.object({
+        offsetMm: z.number().check(z.gte(0), z.lte(100_000)),
+        widthMm: z.number().check(z.gt(0), z.lte(100_000)),
+        sillMm: z.number().check(z.gte(0), z.lte(10_000)),
+        headMm: z.number().check(z.gt(0), z.lte(10_000)),
+      }),
+    ),
   }),
 } as const;
 
 const allowanceSchema = z.object({
   rateCents: z.int().check(z.gte(0), z.lte(1e11)),
-  source: z.enum(['legacy-placeholder', 'user']),
+  source: z.enum(['market-average', 'legacy-placeholder', 'user']),
   updatedAt: z.optional(z.string().check(z.maxLength(40))),
 });
 
@@ -221,6 +271,7 @@ function pick(raw: Record<string, unknown>) {
     case 'furniture':
     case 'outdoor':
     case 'join':
+    case 'device':
       return SCHEMAS[raw.kind];
     default:
       return null;
@@ -307,7 +358,20 @@ export function validateDesign(input: unknown): ValidateResult {
       warn(path, 'removed: unknown entity kind');
       continue;
     }
-    const parsed = schema.safeParse(raw);
+    // a bad finish choice loses the finishes, never the item (finishes are drawing choices)
+    let input = raw as Record<string, unknown>;
+    if ('finishes' in input && !finishes.safeParse(input.finishes).success) {
+      warn(`${path}.finishes`, 'removed: unknown finish, surface or colour (default finishes are drawn)');
+      input = { ...input };
+      delete input.finishes;
+    }
+    // likewise bad door options lose the options (the type's defaults apply), never the door
+    if ('door' in input && (input.kind !== 'opening' || !doorOptions.safeParse(input.door).success || !doorOperation(input.type as keyof typeof OPENING_DEFS))) {
+      warn(`${path}.door`, 'removed: door options that are unknown or not on a door (the type’s defaults are used)');
+      input = { ...input };
+      delete input.door;
+    }
+    const parsed = schema.safeParse(input);
     if (!parsed.success) {
       warn(path, `removed: ${parsed.error.issues.map(describeZodIssue).join('; ')}`);
       continue;
@@ -369,18 +433,31 @@ export function validateDesign(input: unknown): ValidateResult {
       if (k.length > 4096 || !SPACE_USES.includes(vo.use as never)) continue;
       spaces[k] = { use: vo.use as Design['spaces'][string]['use'] };
       if (typeof vo.name === 'string' && vo.name.trim()) spaces[k].name = vo.name.trim().slice(0, V4_LIMITS.maxNameLength);
+      if (vo.floor !== undefined) {
+        const f = finishChoice.safeParse(vo.floor);
+        if (f.success && (FINISHES[f.data.id as keyof typeof FINISHES].surfaces as readonly string[]).includes('floor')) spaces[k].floor = f.data as FinishChoice;
+        else warn(`spaces.${k}.floor`, 'ignored: not a floor finish');
+      }
     }
   }
 
   // allowances
   const allowances: AllowanceTable = defaultAllowances();
+  let replaced = 0;
   if (root.allowances && typeof root.allowances === 'object') {
     for (const [k, v] of Object.entries(root.allowances as Record<string, unknown>)) {
-      if (!ALLOWANCE_KEYS.includes(k)) continue;
+      const plan = /^plan\.\w{1,30}$/.test(k);
+      if (!plan && !ALLOWANCE_KEYS.includes(k)) continue;
       const p = allowanceSchema.safeParse(v);
       if (!p.success) warn(`allowances.${k}`, 'ignored: invalid allowance');
-      else Object.assign(allowances[k]!, p.data);
+      // the original tool's unsourced placeholders give way to the published averages (ADR 0023); edited rates are kept
+      else if (p.data.source === 'legacy-placeholder') replaced++;
+      // the owner's own rate for the build plans' cost pages (packages/reports/src/cost-averages.ts)
+      else if (plan) {
+        if (p.data.source === 'user') allowances[k] = { label: k, unit: 'ea', ...p.data };
+      } else Object.assign(allowances[k]!, p.data);
     }
+    if (replaced) warn('allowances', `${replaced} unsourced placeholder rate${replaced === 1 ? '' : 's'} from the original tool replaced by published average prices (${MARKET_RESEARCHED}); your own edited rates are kept.`);
   }
 
   // product selections (C2): invalid ones are dropped with a warning; orphans (entity gone) are kept
@@ -441,6 +518,141 @@ export function validateDesign(input: unknown): ValidateResult {
     }
   }
 
+  // contractor prices: invalid lines are dropped with a warning
+  let contractors: Design['contractors'];
+  if (root.contractors && typeof root.contractors === 'object') {
+    contractors = {};
+    for (const [k, v] of Object.entries(root.contractors as Record<string, unknown>).slice(0, CONTRACTOR_LIMITS.maxLines)) {
+      const p = contractorPriceSchema.safeParse(v);
+      if (!p.success) warn(`contractors.${k}`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else if (p.data.id !== k) warn(`contractors.${k}`, 'removed: id does not match its key');
+      else contractors[k] = p.data as NonNullable<Design['contractors']>[string];
+    }
+  }
+
+  // rate library: invalid lines are dropped with a warning
+  let rates: Design['rates'];
+  if (root.rates && typeof root.rates === 'object') {
+    rates = {};
+    for (const [k, v] of Object.entries(root.rates as Record<string, unknown>).slice(0, RATE_LIMITS.maxLines)) {
+      const p = rateLineSchema.safeParse(v);
+      const problem = p.success ? rateLineProblem(p.data as RateLine) : null;
+      if (!p.success) warn(`rates.${k}`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else if (p.data.id !== k) warn(`rates.${k}`, 'removed: id does not match its key');
+      else if (problem) warn(`rates.${k}`, `removed: ${problem}`);
+      else rates[k] = p.data as RateLine;
+    }
+  }
+
+  // budget, saved estimate revisions and design alternatives (milestone 9)
+  let budget: ProjectBudget | undefined;
+  if (root.budget !== undefined) {
+    const p = budgetSchema.safeParse(root.budget);
+    if (!p.success) warn('budget', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else budget = p.data as ProjectBudget;
+  }
+  const estimateHistory: EstimateRevision[] = [];
+  if (Array.isArray(root.estimateHistory))
+    root.estimateHistory.slice(-ESTIMATE_LIMITS.maxRevisions).forEach((v: unknown, i: number) => {
+      const p = estimateRevisionSchema.safeParse(v);
+      if (!p.success) warn(`estimateHistory[${i}]`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else if (estimateHistory.some((r) => r.id === p.data.id)) warn(`estimateHistory[${i}]`, 'removed: duplicate id');
+      else estimateHistory.push(p.data as EstimateRevision);
+    });
+  let checklist: Design['checklist'];
+  if (root.checklist && typeof root.checklist === 'object') {
+    checklist = {};
+    for (const [k, v] of Object.entries(root.checklist as Record<string, unknown>).slice(0, CHECKLIST_LIMITS.marks)) {
+      const p = checklistMarkSchema.safeParse(v);
+      if (!CHECKLIST_KEY.test(k)) warn('checklist', 'removed a mark with an invalid task name');
+      else if (!p.success) warn(`checklist.${k}`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else checklist[k] = p.data as ChecklistMark;
+    }
+  }
+  let alternatives: Design['alternatives'];
+  if (root.alternatives && typeof root.alternatives === 'object') {
+    alternatives = {};
+    const all = Object.entries(root.alternatives as Record<string, unknown>);
+    if (all.length > ESTIMATE_LIMITS.maxAlternatives) warn('alternatives', `only the first ${ESTIMATE_LIMITS.maxAlternatives} alternatives were loaded`);
+    for (const [k, v] of all.slice(0, ESTIMATE_LIMITS.maxAlternatives)) {
+      const path = `alternatives.${k}`;
+      const head = alternativeHeadSchema.safeParse(v);
+      const body = v && typeof v === 'object' ? (v as Record<string, unknown>).design : undefined;
+      if (!head.success) warn(path, `removed: ${head.error.issues.map(describeZodIssue).join('; ')}`);
+      else if (head.data.id !== k) warn(path, 'removed: id does not match its key');
+      else if (!body || typeof body !== 'object') warn(path, 'removed: it has no design');
+      else {
+        // checked like the design itself; an alternative never holds alternatives of its own
+        const r = validateDesign(alternativeDesign(body as Design));
+        if (!r.ok) warn(path, `removed: ${r.issues.map((x) => x.message).join('; ')}`);
+        else {
+          for (const x of r.issues) warn(`${path}.${x.path}`, x.message);
+          alternatives[k] = { ...head.data, design: r.design } as DesignAlternative;
+        }
+      }
+    }
+  }
+
+  // insulation design: dropped as a whole when invalid (a partial build-up would mislead)
+  let insulation: InsulationDesign | undefined;
+  if (root.insulation !== undefined) {
+    const p = insulationDesignSchema.safeParse(root.insulation);
+    const problem = p.success ? insulationProblem(p.data as InsulationDesign) : null;
+    if (!p.success) warn('insulation', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('insulation', `removed: ${problem}`);
+    else insulation = p.data as InsulationDesign;
+  }
+
+  // structure: dropped as a whole when invalid (members without their sections would mislead)
+  let structure: StructureDesign | undefined;
+  if (root.structure !== undefined) {
+    const p = structureDesignSchema.safeParse(root.structure);
+    const problem = p.success ? structureProblem(p.data as StructureDesign) : null;
+    if (!p.success) warn('structure', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('structure', `removed: ${problem}`);
+    else structure = p.data as StructureDesign;
+  }
+
+  // weatherproofing: dropped as a whole when invalid
+  let weatherproofing: WeatherproofingDesign | undefined;
+  if (root.weatherproofing !== undefined) {
+    const p = weatherproofingDesignSchema.safeParse(root.weatherproofing);
+    const problem = p.success ? weatherproofingProblem(p.data as WeatherproofingDesign) : null;
+    if (!p.success) warn('weatherproofing', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('weatherproofing', `removed: ${problem}`);
+    else weatherproofing = p.data as WeatherproofingDesign;
+  }
+
+  // roofing and foundation (milestone 8): dropped as a whole when invalid
+  let roofing: RoofingDesign | undefined;
+  if (root.roofing !== undefined) {
+    const p = roofingDesignSchema.safeParse(root.roofing);
+    const problem = p.success ? roofingProblem(p.data as RoofingDesign) : null;
+    if (!p.success) warn('roofing', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('roofing', `removed: ${problem}`);
+    else roofing = p.data as RoofingDesign;
+  }
+  let foundation: FoundationDesign | undefined;
+  if (root.foundation !== undefined) {
+    const p = foundationDesignSchema.safeParse(root.foundation);
+    const problem = p.success ? foundationProblem(p.data as FoundationDesign) : null;
+    if (!p.success) warn('foundation', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (problem) warn('foundation', `removed: ${problem}`);
+    else foundation = p.data as FoundationDesign;
+  }
+
+  // site conditions: each stands alone, so one bad entry does not take the others with it
+  const conditions: SiteConditions = {};
+  if (root.conditions !== undefined) {
+    if (!root.conditions || typeof root.conditions !== 'object' || Array.isArray(root.conditions)) warn('conditions', 'removed: not a set of entries');
+    else
+      for (const [k, v] of Object.entries(root.conditions)) {
+        const p = parseCondition(k, v);
+        if (p.ok) conditions[k as keyof SiteConditions] = p.value;
+        else warn(`conditions.${k.slice(0, 40)}`, `removed: ${p.error}`);
+      }
+  }
+
   // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
   let frozenEstimate: Design['frozenEstimate'];
   if (root.frozenEstimate !== undefined) {
@@ -475,9 +687,31 @@ export function validateDesign(input: unknown): ValidateResult {
   if (selections && Object.keys(selections).length) design.selections = selections;
   if (materials && Object.keys(materials).length) design.materials = materials;
   if (materialRequirements && Object.keys(materialRequirements).length) design.materialRequirements = materialRequirements;
+  if (contractors && Object.keys(contractors).length) design.contractors = contractors;
+  if (rates && Object.keys(rates).length) design.rates = rates;
+  if (budget && (budget.totalCents !== undefined || Object.keys(budget.byCategory ?? {}).length)) design.budget = budget;
+  if (estimateHistory.length) design.estimateHistory = estimateHistory;
+  if (alternatives && Object.keys(alternatives).length) design.alternatives = alternatives;
+  if (checklist && Object.keys(checklist).length) design.checklist = checklist;
+  if (insulation) design.insulation = insulation;
+  if (structure) design.structure = structure;
+  if (weatherproofing) design.weatherproofing = weatherproofing;
+  if (roofing) design.roofing = roofing;
+  if (foundation) design.foundation = foundation;
+  if (Object.keys(conditions).length) design.conditions = conditions;
+  if (root.corrections !== undefined) {
+    const kept = Array.isArray(root.corrections) ? root.corrections.flatMap((c) => parseCorrection(c) ?? []) : [];
+    if (!Array.isArray(root.corrections) || kept.length !== root.corrections.length) warn('corrections', 'entries that could not be read were removed');
+    if (kept.length) design.corrections = kept.slice(-MAX_CORRECTIONS);
+  }
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;
+  if (root.site !== undefined) {
+    const g = root.site && typeof root.site === 'object' ? (root.site as Record<string, unknown>).ground : undefined;
+    if (isSiteGround(g)) design.site = { ground: g };
+    else if (g !== undefined || !root.site || typeof root.site !== 'object') warn('site', 'ignored: unknown ground surface');
+  }
   if (prov) {
     design.provenance = {};
     if (typeof prov.importedFrom === 'string') design.provenance.importedFrom = prov.importedFrom.slice(0, 120);

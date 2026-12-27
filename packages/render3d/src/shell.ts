@@ -16,17 +16,17 @@
  *
  * Sizes are DRAWING VALUES, not construction data: steel thicknesses come from the typical
  * (unverified) interior dimensions of the spec (CONTAINER_SPECS interior, see specs.ts); the
- * lining thickness is a drawing default until it is taken from the chosen wall assembly.
+ * lining is as deep as the build-up of the insulation design (builds.ts), or a drawing default without one.
  */
-import { CONTAINER_SPECS, containerDims, type ContainerEntity } from '@contain3r/model/v4';
-import { containerRect, interiorRect, sharedFace, type Rect } from '@contain3r/geometry';
+import { CONTAINER_SPECS, containerDims, type ContainerEntity, type JoinRemoval } from '@contain3r/model/v4';
+import { ASSUMED_BUILD, containerRect, finishedRect, interiorRect, joinCut, type FaceBuild, type Rect } from '@contain3r/geometry';
 
 /** Height of the roof panel above the interior (typical, unverified). */
 export const ROOF_PANEL_MM = 50;
-/** Interior wall lining: furring, insulation and gypsum board (drawing default). */
-export const LINING_MM = 64;
-/** Ceiling lining (drawing default). */
-export const CEILING_LINING_MM = 40;
+/** Interior wall lining without an insulation design: furring, insulation and gypsum board (drawing default). */
+export const LINING_MM = ASSUMED_BUILD.minX;
+/** Ceiling lining without an insulation design (drawing default). */
+export const CEILING_LINING_MM = ASSUMED_BUILD.ceiling;
 /** Corner post section (drawing value close to typical ISO frames). */
 export const POST_MM = 150;
 /** Bottom side rail height and top rail height (drawing values). */
@@ -57,7 +57,7 @@ export interface ShellDims {
   /** inside the lining: the clear finished room */
   clear: Rect;
   heightMm: number;
-  /** top of the floor above the container base */
+  /** top of the floor (insulation on it included) above the container base */
   floorTopMm: number;
   /** underside of the roof panel */
   interiorTopMm: number;
@@ -65,15 +65,16 @@ export interface ShellDims {
   ceilingMm: number;
 }
 
-export function shellDims(c: ContainerEntity): ShellDims {
+/** `build`: how far the finishes stand inside the steel, face by face (default: the assumed lining). */
+export function shellDims(c: ContainerEntity, build: FaceBuild = ASSUMED_BUILD): ShellDims {
   const d = containerDims(c);
   const external = containerRect(c);
   const interior = interiorRect(c);
   const intH = c.spec === 'custom' ? Math.max(0, d.heightMm - 198) : CONTAINER_SPECS[c.spec].interior.heightMm;
   const interiorTopMm = d.heightMm - ROOF_PANEL_MM;
-  const floorTopMm = Math.max(0, interiorTopMm - intH);
-  const clear = { minX: interior.minX + LINING_MM, minY: interior.minY + LINING_MM, maxX: interior.maxX - LINING_MM, maxY: interior.maxY - LINING_MM };
-  return { external, interior, clear, heightMm: d.heightMm, floorTopMm, interiorTopMm, ceilingMm: interiorTopMm - CEILING_LINING_MM };
+  const floorTopMm = Math.max(0, interiorTopMm - intH) + build.floor;
+  const clear = finishedRect(c, build);
+  return { external, interior, clear, heightMm: d.heightMm, floorTopMm, interiorTopMm, ceilingMm: interiorTopMm - build.ceiling };
 }
 
 /** A hole in a wall face: an interval along the face and a height range. */
@@ -148,10 +149,14 @@ export function subtractRects(r: Rect, holes: readonly Rect[]): Rect[] {
 }
 
 export interface ShellInput {
+  /** the build-up inside the steel of a container (absent: the assumed lining) */
+  buildOf?: (containerId: string) => FaceBuild;
   /** holes for openings, per face, in plan coordinates along the face and heights above the base */
   openingHoles: Partial<Record<Face, FaceHole[]>>;
   /** valid join partners (containers sharing a face with this one, joined) */
   partners: readonly ContainerEntity[];
+  /** the removals of the joins with a partner (undefined: the whole shared wall); several partial removals can share one wall. Absent: one whole-wall removal per partner */
+  removalsWith?: (partnerId: string) => readonly (JoinRemoval | undefined)[];
   /** interior stairs on this level (cut roof and ceiling) and on the level below (cut floor) */
   stairsUp: readonly Rect[];
   stairsFromBelow: readonly Rect[];
@@ -166,15 +171,23 @@ export function faceOfNormal(n: { x: number; y: number }): Face {
 }
 
 /** Join holes per face of container c (both containers of a join call this). */
-export function joinHoles(c: ContainerEntity, partners: readonly ContainerEntity[], dims: ShellDims): { face: Face; hole: FaceHole; partnerFloorTop: number }[] {
+export function joinHoles(c: ContainerEntity, partners: readonly ContainerEntity[], dims: ShellDims, removalsWith?: (partnerId: string) => readonly (JoinRemoval | undefined)[], buildOf?: (id: string) => FaceBuild): { face: Face; hole: FaceHole; partnerFloorTop: number }[] {
   const out: { face: Face; hole: FaceHole; partnerFloorTop: number }[] = [];
   const R = dims.external;
-  for (const p of partners) {
-    const f = sharedFace(R, containerRect(p));
-    if (!f) continue;
-    const pd = shellDims(p);
-    const top = Math.min(dims.interiorTopMm, pd.interiorTopMm);
-    const bottom = Math.max(dims.floorTopMm, pd.floorTopMm);
+  for (const p of partners)
+    for (const removal of removalsWith?.(p.id) ?? [undefined]) {
+    const cut = joinCut(c, p, { removal });
+    if (!cut) continue;
+    const f = cut;
+    const pd = shellDims(p, buildOf?.(p.id));
+    let top = Math.min(dims.interiorTopMm, pd.interiorTopMm);
+    let bottom = Math.max(dims.floorTopMm, pd.floorTopMm);
+    if (!cut.full) {
+      // a partial removal: its sill and head above the (higher) floor, within the interior
+      const floor = bottom;
+      bottom = Math.min(top, floor + (cut.sillMm ?? 0));
+      top = Math.min(top, floor + (cut.headMm ?? top - floor));
+    }
     let face: Face;
     let a: number;
     let b: number;
@@ -194,9 +207,10 @@ export function joinHoles(c: ContainerEntity, partners: readonly ContainerEntity
 
 /** All shell boxes of a container. */
 export function containerShell(c: ContainerEntity, input: ShellInput): ShellBox[] {
-  const s = shellDims(c);
+  const s = shellDims(c, input.buildOf?.(c.id));
   const R = s.external;
   const I = s.interior;
+  const C = s.clear;
   const H = s.heightMm;
   const out: ShellBox[] = [];
   const box = (piece: ShellPiece, minX: number, maxX: number, minY: number, maxY: number, y0: number, y1: number) => {
@@ -239,17 +253,17 @@ export function containerShell(c: ContainerEntity, input: ShellInput): ShellBox[
   // holes per face: openings and joins
   const holes: Record<Face, FaceHole[]> = { minY: [], maxY: [], minX: [], maxX: [] };
   for (const f of ['minY', 'maxY', 'minX', 'maxX'] as const) holes[f].push(...(input.openingHoles[f] ?? []));
-  const joins = joinHoles(c, input.partners, s);
+  const joins = joinHoles(c, input.partners, s, input.removalsWith, input.buildOf);
   for (const j of joins) holes[j.face].push(j.hole);
 
   // steel walls (recessed) and lining; the long faces run between the posts, the end faces too
   const wallTop = input.detail === 'full' ? H - TOP_RAIL_MM : H;
   const wallBottom = input.detail === 'full' ? BOTTOM_RAIL_MM : 0;
   const faces: { face: Face; along: 'x' | 'y'; from: number; to: number; steel: [number, number]; lining: [number, number]; liningFrom: number; liningTo: number }[] = [
-    { face: 'minY', along: 'x', from: R.minX + P, to: R.maxX - P, steel: [R.minY + rec, I.minY], lining: [I.minY, I.minY + LINING_MM], liningFrom: I.minX, liningTo: I.maxX },
-    { face: 'maxY', along: 'x', from: R.minX + P, to: R.maxX - P, steel: [I.maxY, R.maxY - rec], lining: [I.maxY - LINING_MM, I.maxY], liningFrom: I.minX, liningTo: I.maxX },
-    { face: 'minX', along: 'y', from: R.minY + P, to: R.maxY - P, steel: [R.minX + rec, I.minX], lining: [I.minX, I.minX + LINING_MM], liningFrom: I.minY + LINING_MM, liningTo: I.maxY - LINING_MM },
-    { face: 'maxX', along: 'y', from: R.minY + P, to: R.maxY - P, steel: [I.maxX, R.maxX - rec], lining: [I.maxX - LINING_MM, I.maxX], liningFrom: I.minY + LINING_MM, liningTo: I.maxY - LINING_MM },
+    { face: 'minY', along: 'x', from: R.minX + P, to: R.maxX - P, steel: [R.minY + rec, I.minY], lining: [I.minY, C.minY], liningFrom: I.minX, liningTo: I.maxX },
+    { face: 'maxY', along: 'x', from: R.minX + P, to: R.maxX - P, steel: [I.maxY, R.maxY - rec], lining: [C.maxY, I.maxY], liningFrom: I.minX, liningTo: I.maxX },
+    { face: 'minX', along: 'y', from: R.minY + P, to: R.maxY - P, steel: [R.minX + rec, I.minX], lining: [I.minX, C.minX], liningFrom: C.minY, liningTo: C.maxY },
+    { face: 'maxX', along: 'y', from: R.minY + P, to: R.maxY - P, steel: [I.maxX, R.maxX - rec], lining: [C.maxX, I.maxX], liningFrom: C.minY, liningTo: C.maxY },
   ];
   for (const f of faces) {
     const put = (piece: ShellPiece, seg: FaceHole, across: [number, number]) =>
@@ -261,6 +275,8 @@ export function containerShell(c: ContainerEntity, input: ShellInput): ShellBox[
   // floor over the interior, and over the wall thickness where a shared wall is removed
   for (const r of subtractRects(I, input.stairsFromBelow)) box('floor', r.minX, r.maxX, r.minY, r.maxY, 0, s.floorTopMm);
   for (const j of joins) {
+    // a removal starting above the floor keeps the wall below it: nothing to bridge
+    if (j.hole.y0 > Math.max(s.floorTopMm, j.partnerFloorTop) + 1) continue;
     const t = Math.min(s.floorTopMm, j.partnerFloorTop);
     const strip: Rect =
       j.face === 'minY'

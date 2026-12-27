@@ -35,6 +35,7 @@ const SUBJECT_LABEL: Record<string, string> = {
   wall: 'Interior walls',
   opening: 'Doors and windows',
   join: 'Wall removals',
+  cut: 'Steel cuts (cutting and fabrication)',
   outdoor: 'Outdoor items and floor areas',
   room: 'Rooms',
   furniture: 'Kitchen and bath fixtures',
@@ -446,21 +447,21 @@ function AssemblyEditor({ initial, onClose, onSaved }: { initial: Assembly; onCl
 }
 
 /** Inspector section: which assembly this item uses, per slot. */
-export function ItemAssemblies({ entityId, slots }: { entityId: string; slots: string[] }) {
+export function ItemAssemblies({ entityId, slots, id = 'item-assemblies', title = 'Construction assemblies' }: { entityId: string; slots: string[]; id?: string; title?: string }) {
   const ed = useEditor();
   const s = useStore();
   const t = s.doc.takeoff;
   if (!slots.length) return null;
   return (
-    <div className="section" id="item-assemblies">
-      <h2>Construction assemblies</h2>
+    <div className="section" id={id}>
+      <h2>{title}</h2>
       {slots.map((slot) => {
         const own = t?.entities?.[entityId]?.[slot];
         const project = t?.slots?.[slot] ?? slotDef(slot)!.default;
         return (
           <div key={slot} className="field">
-            <label htmlFor={`ia-${slot}`}>{slotDef(slot)!.label}</label>
-            <select id={`ia-${slot}`} data-slot={slot} value={own ?? ''} onChange={(e) => ed.run(setTakeoffAssembly(slot, e.target.value || null, entityId))}>
+            <label htmlFor={`ia-${entityId}-${slot}`}>{slotDef(slot)!.label}</label>
+            <select id={`ia-${entityId}-${slot}`} data-slot={slot} value={own ?? ''} onChange={(e) => ed.run(setTakeoffAssembly(slot, e.target.value || null, entityId))}>
               <option value="">Project choice ({project === NONE ? 'none' : (findAssembly(project, t)?.label ?? project)})</option>
               {assembliesForSlot(slot, t).map((a) => (
                 <option key={a.id} value={a.id}>

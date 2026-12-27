@@ -15,6 +15,7 @@ import {
   makeOutdoor,
   makeWall,
   moveEntities,
+  containerContents,
   moveRecipe,
   setAllowanceRate,
   setProps,
@@ -49,15 +50,16 @@ describe('takeoff: hand-calculated quantities', () => {
     expect(q['finish.interior']).toBeCloseTo((ground + upper) / SQFT, 9);
     expect(t.totals).toMatchObject({ containers: 3, openings: 5, doors: 2, windows: 3, furniture: 1, walls: 1, joins: 0 });
   });
-  it('placeholder allowances: legacy rates × measured quantities, lines add up, furniture unpriced', () => {
+  it('allowances: published average rates × measured quantities, lines add up, furniture unpriced', () => {
     const t = computeTakeoff(demo());
     const a = Object.fromEntries(t.allowances.lines.map((l) => [l.key, l.amountCents]));
-    expect(a['container.40hc']).toBe(650_000);
-    expect(a['outdoor.deck']).toBe(Math.round(304 * 3500));
-    expect(a['wall.interior']).toBe(Math.round(8 * 5500));
+    // $5,000 per 40' HC; deck 304 sf × $42; interior wall 8 lf × $35
+    expect(a['container.40hc']).toBe(500_000);
+    expect(a['outdoor.deck']).toBe(Math.round(304 * 4200));
+    expect(a['wall.interior']).toBe(Math.round(8 * 3500));
     expect(t.allowances.totalCents).toBe(t.allowances.lines.reduce((s, l) => s + l.amountCents, 0));
     expect(t.allowances.lines.some((l) => l.key.startsWith('furniture'))).toBe(false);
-    expect(t.allowances.lines.every((l) => l.source === 'legacy-placeholder')).toBe(true);
+    expect(t.allowances.lines.every((l) => l.source === 'market-average')).toBe(true);
   });
   it('items with no placeholder are listed as unpriced, never given an invented price', () => {
     const d = emptyDesign('x');
@@ -91,9 +93,11 @@ describe('takeoff: incremental recalculation', () => {
     eng.update(s.doc);
     expect(eng.lastRecomputed).toBe(1);
     expect(eng.lastLevelsRecomputed).toBe(0);
-    s.execute(moveEntities(['i1'], 0, -5000)); // a container: its level's footprint is recomputed
+    // a container with the sofa and the inner wall in it: its level's footprint is recomputed
+    expect(containerContents(s.doc, ['i1']).map((id) => s.doc.entities[id]!.kind).sort()).toEqual(['furniture', 'wall']);
+    s.execute(moveEntities(['i1'], 0, -5000));
     eng.update(s.doc);
-    expect(eng.lastRecomputed).toBe(1);
+    expect(eng.lastRecomputed).toBe(3);
     expect(eng.lastLevelsRecomputed).toBe(1);
   });
   it('after any sequence of edits, incremental results equal a full recomputation', async () => {
@@ -177,8 +181,10 @@ describe('design warnings (preliminary screening)', () => {
     s.execute(combineContainers(a.id, b.id));
     const w = warn(s.doc);
     const codes = w.map((x) => x.code).sort();
-    expect(codes).toEqual(['bearing', 'overlap', 'overlap', 'unsupported', 'wall-removal']);
-    expect(w.filter((x) => x.engineering).map((x) => x.code).sort()).toEqual(['bearing', 'unsupported', 'wall-removal']);
+    // `top` and `over` stand on the upper level over the removed shared wall (directive 2026-12-18 §4)
+    expect(codes).toEqual(['bearing', 'overlap', 'overlap', 'removal-load-above', 'removal-load-above', 'unsupported', 'wall-removal']);
+    expect(w.filter((x) => x.code === 'removal-load-above').map((x) => x.ids[1]).sort()).toEqual([top.id, over.id].sort());
+    expect(w.filter((x) => x.engineering).map((x) => x.code).sort()).toEqual(['bearing', 'removal-load-above', 'removal-load-above', 'unsupported', 'wall-removal']);
     expect(w.find((x) => x.code === 'wall-removal')!.message).toMatch(/licensed engineer/);
   });
   it('a clean stacked design has no warnings; moving a joined box apart reports the broken join', () => {

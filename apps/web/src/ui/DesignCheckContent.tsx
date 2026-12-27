@@ -1,0 +1,587 @@
+/**
+ * Checking and correcting a design (directive 2026-12-27, phases 1–3 and 17), in the Checks tab. Every
+ * problem with its own buttons; a correction is tried on the design first (red where things were, green
+ * where they would be, the cost beside it) and kept only when it is applied. In the on-demand dialogs script.
+ */
+import { useEffect, useSyncExternalStore } from 'react';
+import {
+  CORRECTION_CLASSES,
+  CORRECTION_PREFERENCES,
+  FINDING_CATEGORIES,
+  FINDING_SEVERITY,
+  canCorrect,
+  type CorrectAllOptions,
+  type CorrectionPlan,
+  type CorrectionPreference,
+  type CorrectionResult,
+  type CostDifference,
+  type DesignCheck,
+  type Finding,
+  type FindingCategory,
+  type FindingSeverity,
+  type Proposal,
+  type RuleReview,
+} from '@contain3r/reports';
+import { formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
+import { loadReviews } from './BuildPlansContent';
+import { useEditor, useStore, useUi } from './hooks';
+
+type Reviews = Record<string, RuleReview>;
+export interface DesignCheckActions {
+  check(reviews: Reviews): Promise<DesignCheck>;
+  correct(x: Finding, prefer: CorrectionPreference, before: readonly Finding[], reviews: Reviews): Promise<CorrectionResult>;
+  /** null when it was stopped */
+  correctAll(o: CorrectAllOptions, reviews: Reviews, step: (text: string) => void, stopped: () => boolean): Promise<CorrectionPlan | null>;
+  cost(base: Design, next: Design): Promise<CostDifference>;
+  /** select, zoom to and mark what a finding is about, in the plan and in 3D */
+  show(x: Finding): Promise<void>;
+  /** try a corrected design; what stands in the way, or null */
+  preview(base: Design, next: Design, label: string, records: readonly CorrectionRecord[]): Promise<string | null>;
+  clear(): void;
+}
+
+const FILTERS = { all: 'Everything', fixable: 'Can be corrected', critical: 'Will not work', warning: 'Worth a look', missing: 'Missing information', professional: 'Needs a professional', info: 'For information' } as const;
+type Filter = keyof typeof FILTERS;
+const GROUPS = { system: 'System', room: 'Room', container: 'Container', level: 'Floor' } as const;
+type Group = keyof typeof GROUPS;
+
+/** one correction on trial */
+interface Trying {
+  /** the design on screen while it is tried */
+  doc: Design;
+  base: Design;
+  finding: Finding | null;
+  proposals: Proposal[];
+  at: number;
+  all: CorrectionPlan | null;
+  cost: CostDifference;
+}
+interface Session {
+  check: DesignCheck | null;
+  busy: string | null;
+  said: { text: string; bad?: boolean } | null;
+  trying: Trying | null;
+  /** options of the list being tried, to work it out again when one is left out */
+  all: CorrectAllOptions;
+  selected: ReadonlySet<string>;
+  /** why a finding has no correction, by its name */
+  reasons: Readonly<Record<string, string>>;
+  open: ReadonlySet<string>;
+  filter: Filter;
+  group: Group;
+  prefer: CorrectionPreference;
+  /** asked for from another dialog */
+  request: 'check' | 'all' | null;
+}
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', group: 'system', prefer: 'balanced', request: null };
+const listeners = new Set<() => void>();
+/** kept while the page is open: the panel closes and opens without losing its list */
+const set = (p: Partial<Session>) => {
+  session = { ...session, ...p };
+  for (const f of listeners) f();
+};
+const useSession = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => session);
+
+/** Open the Checks tab and start there; from the Build plans dialog. */
+export function openDesignCheck(ed: ReturnType<typeof useEditor>, request: 'check' | 'all') {
+  set({ request });
+  ed.setSettings({ rightOff: false });
+  ed.setUi({ panelAsked: ed.ui.panelAsked + 1 });
+  ed.setUi({ modal: null });
+  requestAnimationFrame(() => document.getElementById('rtab-checks')?.click());
+}
+
+const CHIP: Readonly<Record<FindingSeverity, string>> = { critical: 'bad', warning: 'partial', missing: 'open', professional: 'partial', info: 'open' };
+const HARD: ReadonlySet<FindingSeverity> = new Set<FindingSeverity>(['critical', 'warning', 'missing']);
+const fixable = (x: Finding) => HARD.has(x.severity) && canCorrect(x.rule);
+const money = (c: number) => (c === 0 ? 'no change' : `${c > 0 ? '+' : '−'}$${Math.round(Math.abs(c) / 100).toLocaleString('en-US')}`);
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const PREFIX = 'Auto-correct: ';
+let stop = false;
+
+export function DesignCheckContent(a: DesignCheckActions) {
+  const ed = useEditor();
+  const s = useStore();
+  const { ui } = useUi();
+  const v = useSession();
+  const doc = s.doc;
+  const units = doc.units;
+  const stale = !!v.check && v.check.doc !== (s.trialBase ?? doc);
+  const busy = v.busy !== null;
+  const trying = v.trying;
+
+  // the trial ended from the cost bar, or another design was opened
+  useEffect(() => {
+    if (!trying || s.trialBase) return;
+    a.clear();
+    set({ trying: null });
+    if (doc === trying.base) return;
+    if (doc.id === trying.base.id) void check();
+  }, [s.trialBase, trying]);
+  useEffect(() => {
+    if (v.check && v.check.doc.id !== doc.id) set({ check: null, selected: new Set(), reasons: {}, said: null });
+  }, [doc.id]);
+  useEffect(() => {
+    if (!v.request) return;
+    const what = v.request;
+    set({ request: null });
+    void (what === 'all' ? all({}) : check());
+  }, [v.request]);
+
+  const run = async (what: string, f: () => Promise<void>) => {
+    if (session.busy) return;
+    set({ busy: what, said: null });
+    try {
+      await f();
+    } catch (e) {
+      set({ said: { text: (e as Error).message, bad: true } });
+    } finally {
+      set({ busy: null });
+    }
+  };
+  const look = async () => {
+    const c = await a.check(loadReviews());
+    set({ check: c, selected: new Set([...session.selected].filter((id) => c.findings.some((x) => x.id === id))), reasons: {} });
+    return c;
+  };
+  const check = () => run('Checking…', async () => void (await look()));
+  const fresh = async () => (session.check && session.check.doc === ed.store.doc ? session.check : look());
+
+  const record = (x: Finding, p: Proposal | null, label: string, cents: number | null): CorrectionRecord => ({
+    at: new Date().toISOString(),
+    finding: x.text,
+    findingId: x.id,
+    label,
+    ...(p?.measured ? { beforeMm: p.measured.beforeMm, afterMm: p.measured.afterMm, requiredMm: p.measured.requiredMm } : {}),
+    ...(cents !== null ? { costCents: cents } : {}),
+  });
+  const tryOne = async (x: Finding, proposals: Proposal[], at: number) => {
+    const p = proposals[at]!;
+    const cost = await a.cost(p.base, p.next);
+    const no = await a.preview(p.base, p.next, PREFIX + p.label, [record(x, p, p.label, cost.cents)]);
+    if (no) return set({ said: { text: no, bad: true } });
+    set({ trying: { doc: ed.store.doc, base: p.base, finding: x, proposals, at, all: null, cost } });
+  };
+  const correct = (x: Finding, from = 0) =>
+    run('Working out a correction…', async () => {
+      if (ed.store.inTrial) return set({ said: { text: 'You are trying other changes. Apply or cancel them first.', bad: true } });
+      const c = await fresh();
+      const now = c.findings.find((y) => y.id === x.id);
+      if (!now) return set({ said: { text: 'This is no longer a problem in the design.' } });
+      const r = await a.correct(now, session.prefer, c.findings, loadReviews());
+      if (!r.proposals.length) return set({ reasons: { ...session.reasons, [x.id]: r.reason ?? '' }, open: new Set([...session.open, x.id]) });
+      await tryOne(now, r.proposals, Math.min(from, r.proposals.length - 1));
+    });
+  const all = (o: CorrectAllOptions) =>
+    run('Working out the corrections…', async () => {
+      if (ed.store.inTrial) return set({ said: { text: 'You are trying other changes. Apply or cancel them first.', bad: true } });
+      stop = false;
+      await fresh();
+      const plan = await a.correctAll({ ...o, prefer: session.prefer }, loadReviews(), (t) => set({ busy: `Correcting: ${t}` }), () => stop);
+      if (!plan) return set({ said: { text: 'Stopped. Nothing was changed.' } });
+      set({ all: o, reasons: { ...session.reasons, ...Object.fromEntries(plan.stays.filter((q) => HARD.has(q.finding.severity)).map((q) => [q.finding.id, q.reason])) } });
+      if (!plan.steps.length) return set({ said: { text: plan.stays.some((q) => HARD.has(q.finding.severity)) ? 'Nothing here can be corrected without you. The reasons are in the list.' : 'Nothing to correct.' } });
+      const cost = await a.cost(plan.base, plan.next);
+      const label = `${PREFIX}${plural(plan.steps.length, 'correction')}`;
+      const no = await a.preview(plan.base, plan.next, label, plan.steps.map((q) => record(q.finding, q.proposal, q.proposal.label, null)));
+      if (no) return set({ said: { text: no, bad: true } });
+      set({ trying: { doc: ed.store.doc, base: plan.base, finding: null, proposals: [], at: 0, all: plan, cost } });
+    });
+  /** leave the trial without the effect above taking it for the user's own */
+  const leave = () => {
+    set({ trying: null });
+    a.clear();
+    ed.store.cancelTrial();
+  };
+  const apply = () => {
+    const t = session.trying!;
+    set({ trying: null });
+    a.clear();
+    const label = t.all ? `${PREFIX}${plural(t.all.steps.length, 'correction')}` : PREFIX + t.proposals[t.at]!.label;
+    if (!ed.store.applyTrial(label)) return;
+    void run('Checking the result…', async () => {
+      const before = t.all?.before ?? session.check?.findings ?? [];
+      const c = await look();
+      const n = (fs: readonly Finding[]) => fs.filter((x) => HARD.has(x.severity)).length;
+      const gone = t.finding ? !c.findings.some((x) => x.id === t.finding!.id) : true;
+      set({ said: gone ? { text: `Applied and checked again: ${plural(n(before), 'problem')} before, ${n(c.findings)} now.` } : { text: 'Applied, but the check still finds this problem. Undo takes it back.', bad: true } });
+    });
+  };
+  const next = () => {
+    const t = session.trying!;
+    leave();
+    void run('Showing the next one…', () => tryOne(t.finding!, t.proposals, (t.at + 1) % t.proposals.length));
+  };
+  const without = (id: string, on: boolean) => {
+    const exclude = new Set(session.all.exclude ?? []);
+    if (on) exclude.delete(id);
+    else exclude.add(id);
+    leave();
+    void all({ ...session.all, exclude });
+  };
+
+  const fs = v.check?.findings ?? [];
+  const count = (f: Filter) => fs.filter((x) => pass(x, f)).length;
+  const listed = fs.filter((x) => pass(x, v.filter));
+  const groups = grouped(listed, v.group, doc);
+  const chosen = [...v.selected].filter((id) => fs.some((x) => x.id === id && fixable(x)));
+  const history = [...(doc.corrections ?? [])].reverse();
+  const undoable = !!s.undoLabel?.startsWith(PREFIX) && !s.trialBase;
+
+  return (
+    <div id="design-check">
+      <h2>Check and correct</h2>
+      <div className="row wrap">
+        <button className="btn small primary" id="btn-check" disabled={busy || !!trying} onClick={() => void check()}>
+          Check design
+        </button>
+        <button className="btn small" id="btn-correct-all" disabled={busy || !!trying} onClick={() => void all({})}>
+          Auto-Correct All
+        </button>
+        <button className="btn small" id="btn-correct-selected" disabled={busy || !!trying || !chosen.length} onClick={() => void all({ only: new Set(chosen) })}>
+          Correct selected{chosen.length ? ` (${chosen.length})` : ''}
+        </button>
+        <button className="btn small" id="btn-correct-undo" disabled={busy || !undoable} onClick={() => ed.store.undo() && void check()}>
+          Undo last correction
+        </button>
+      </div>
+      <label className="line">
+        Prefer{' '}
+        <select id="correct-prefer" value={v.prefer} disabled={busy || !!trying} onChange={(e) => set({ prefer: e.target.value as CorrectionPreference })}>
+          {Object.entries(CORRECTION_PREFERENCES).map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      {busy && (
+        <p role="status" id="correct-busy">
+          {v.busy}{' '}
+          {v.busy!.startsWith('Correcting') && (
+            <button className="btn small" onClick={() => (stop = true)}>
+              Stop
+            </button>
+          )}
+        </p>
+      )}
+      {v.said && (
+        <p className={`note${v.said.bad ? ' bad' : ''}`} role={v.said.bad ? 'alert' : 'status'} id="correct-said">
+          {v.said.text}
+        </p>
+      )}
+      {trying && <Trial t={trying} units={units} changed={doc !== trying.doc} busy={busy} apply={apply} next={next} cancel={leave} without={without} />}
+      {!v.check && !busy && <p className="fine">Looks through the whole design, says what will not work, and offers corrections. Nothing changes until you apply one.</p>}
+      {v.check && !trying && (
+        <>
+          {stale && !busy && (
+            <p className="note warn" role="status">
+              The design has changed since this check. Check it again.
+            </p>
+          )}
+          <div className="chips" role="group" aria-label="Which findings to list" id="check-filters">
+            {(Object.keys(FILTERS) as Filter[]).filter((f) => f === 'all' || count(f)).map((f) => (
+              <button key={f} className="btn small" aria-pressed={v.filter === f} data-filter={f} onClick={() => set({ filter: f })}>
+                {FILTERS[f]} {count(f)}
+              </button>
+            ))}
+          </div>
+          <label className="line">
+            Group by{' '}
+            <select id="check-group" value={v.group} onChange={(e) => set({ group: e.target.value as Group })}>
+              {Object.entries(GROUPS).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!fs.length && <p>Nothing was found. That does not mean the design is safe, complete or allowed.</p>}
+          {groups.map((g) => (
+            <details key={g.key} className="find-group" data-group={g.key} open={g.list.some((x) => x.severity === 'critical' || fixable(x)) || v.filter !== 'all'}>
+              <summary>
+                <b>{g.name}</b> <span className="fine">{g.list.length}</span>
+                {v.group === 'system' && g.list.some(fixable) && (
+                  <button
+                    className="btn small"
+                    data-correct-group={g.key}
+                    disabled={busy}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void all({ category: g.key as FindingCategory });
+                    }}
+                  >
+                    Correct these
+                  </button>
+                )}
+              </summary>
+              {runs(g.list).map((r) =>
+                r.length > 3 ? (
+                  <details key={r[0]!.id} className="find-same">
+                    <summary>
+                      {r[0]!.area}: {r.length} places
+                    </summary>
+                    <ul className="checks">{r.map(row)}</ul>
+                  </details>
+                ) : (
+                  <ul className="checks" key={r[0]!.id}>
+                    {r.map(row)}
+                  </ul>
+                ),
+              )}
+            </details>
+          ))}
+          <details className="find-group" id="check-passed">
+            <summary>
+              <b>Looked at, nothing found</b> <span className="fine">{v.check.passed.length}</span>
+            </summary>
+            <ul className="checks">
+              {v.check.passed.map((p) => (
+                <li key={p.area}>
+                  <span className="chip met">OK</span> <b>{p.area}.</b> {p.text}
+                </li>
+              ))}
+            </ul>
+            <p className="fine">
+              Building code: {plural(v.check.rules.unverified, 'rule gives', 'rules give')} no result because nobody has compared {v.check.rules.unverified === 1 ? 'it' : 'them'} with the source yet; {v.check.rules.meets} met; {v.check.rules.none} not applicable. The rules are under Build plans.
+            </p>
+          </details>
+        </>
+      )}
+      {history.length > 0 && !trying && (
+        <details className="find-group" id="check-history">
+          <summary>
+            <b>Corrections applied</b> <span className="fine">{history.length}</span>
+          </summary>
+          <ul className="checks">
+            {history.map((h, i) => (
+              <li key={i}>
+                <b>{h.label}</b> <span className="fine">{new Date(h.at).toLocaleString()}</span>
+                <br />
+                {h.finding}
+                {h.beforeMm !== undefined && h.afterMm !== undefined && ` Now ${formatLength(h.afterMm, units)}.`}
+                {h.costCents !== undefined && <span className="fine"> Cost: {money(h.costCents)}</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="fine">Undo takes back the last one. Earlier ones can be undone in turn while the design is open.</p>
+        </details>
+      )}
+      {ui.overlay && !trying && ui.overlay.parts.some((p) => /^(now|needs)-/.test(p.id)) && (
+        <p>
+          <button className="btn small" id="btn-check-unmark" onClick={a.clear}>
+            Remove the marks from the drawing
+          </button>
+        </p>
+      )}
+    </div>
+  );
+
+  function row(x: Finding) {
+    const open = v.open.has(x.id);
+    const reason = v.reasons[x.id];
+    const can = fixable(x) && !reason;
+    return (
+      <li key={x.id} data-finding={x.id} data-rule={x.rule} data-severity={x.severity}>
+        <label className="find-text">
+          {fixable(x) && <input type="checkbox" aria-label={`Select ${x.id}`} checked={v.selected.has(x.id)} onChange={(e) => set({ selected: toggled(v.selected, x.id, e.target.checked) })} />}
+          <span>
+            <span className={`chip ${CHIP[x.severity]}`}>{FINDING_SEVERITY[x.severity]}</span> {x.text} {x.where && <span className="fine">{x.where}</span>}
+          </span>
+        </label>
+        <span className="row wrap">
+          {(x.ids.length > 0 || x.containerIds.length > 0) && (
+            <button className="btn small" data-do="show" onClick={() => void a.show(x)}>
+              Show
+            </button>
+          )}
+          {can && (
+            <button className="btn small primary" data-do="correct" disabled={busy} onClick={() => void correct(x)}>
+              Auto-Correct
+            </button>
+          )}
+          {can && !['electrical', 'hvac'].includes(x.category) && (
+            <button className="btn small" data-do="alternatives" disabled={busy} title="Start with the second way, when there is one" onClick={() => void correct(x, 1)}>
+              Alternatives
+            </button>
+          )}
+          {x.action && (
+            <button className="btn small" data-do="action" onClick={() => go(x.action!.open)}>
+              {x.action.label}
+            </button>
+          )}
+          <button className="btn small" data-do="details" aria-expanded={open} onClick={() => set({ open: toggled(v.open, x.id, !open) })}>
+            Details
+          </button>
+        </span>
+        {reason && <p className="note">{reason}</p>}
+        {open && (
+          <dl className="find-details">
+            <dt>Why</dt>
+            <dd>{x.why}</dd>
+            {x.measured && (
+              <>
+                <dt>Measured</dt>
+                <dd>
+                  {formatLength(x.measured.mm, units)}, {formatLength(x.measured.shortMm, units)} less than the {formatLength(x.measured.requiredMm, units)} planned for. {x.measured.method}.
+                </dd>
+              </>
+            )}
+            <dt>Source</dt>
+            <dd>
+              {x.source.url ? (
+                <a href={x.source.url} target="_blank" rel="noreferrer">
+                  {x.source.title}
+                </a>
+              ) : (
+                x.source.title
+              )}
+              . {x.source.status}.
+            </dd>
+            <dt>Correction</dt>
+            <dd>{CORRECTION_CLASSES[x.correction]}</dd>
+            <dt>Name</dt>
+            <dd>
+              {x.id}, rule {x.rule} v{x.ruleVersion}
+            </dd>
+          </dl>
+        )}
+      </li>
+    );
+  }
+  function go(where: NonNullable<Finding['action']>['open']) {
+    if (where === 'wizard') return ed.setUi({ modal: 'wizard' });
+    if (where === 'code') return ed.setUi({ modal: 'build-plans' });
+    document.getElementById('rtab-qty')?.click();
+    let tries = 0;
+    const find = () => {
+      const el = document.getElementById(SECTIONS[where]);
+      if (el) el.scrollIntoView({ block: 'start' });
+      else if (tries++ < 60) requestAnimationFrame(find);
+    };
+    requestAnimationFrame(find);
+  }
+}
+/** where a next step is taken, in the Quantities tab */
+const SECTIONS: Readonly<Record<'foundation' | 'structure' | 'site', string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions' };
+
+function Trial({ t, units, changed, busy, apply, next, cancel, without }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void }) {
+  const p = t.proposals[t.at];
+  const m = p?.measured;
+  const left = t.all?.stays.filter((q) => HARD.has(q.finding.severity)) ?? [];
+  return (
+    <section id="correct-trial" aria-label="Correction being tried">
+      <h3>{t.all ? plural(t.all.steps.length, 'correction') : p!.label}</h3>
+      <p className="fine">
+        On trial, not applied yet. <span className="key was">was</span> <span className="key will">would be</span>
+      </p>
+      {p && (
+        <>
+          {m && (
+            <p data-role="measure">
+              {m.what}: {formatLength(m.beforeMm, units)} → <b>{formatLength(m.afterMm, units)}</b> (planned for: {formatLength(m.requiredMm, units)})
+            </p>
+          )}
+          <ul>
+            {p.changes.map((c, i) => (
+              <li key={i}>{c.text}</li>
+            ))}
+          </ul>
+          {p.resolves.length > 1 && <p>Also corrects {plural(p.resolves.length - 1, 'other finding')}.</p>}
+          {p.asks && <p className="note warn">This replaces something you chose. Apply it only if that is all right.</p>}
+          {p.affects.map((x) => (
+            <p key={x} className="fine">
+              {x}
+            </p>
+          ))}
+        </>
+      )}
+      {t.all && (
+        <>
+          <ul className="checks" id="correct-steps">
+            {t.all.steps.map((q) => (
+              <li key={q.finding.id} data-finding={q.finding.id}>
+                <label className="find-text">
+                  <input type="checkbox" checked disabled={busy} onChange={() => without(q.finding.id, false)} />
+                  <span>
+                    <b>{q.proposal.label}.</b> {q.finding.text}
+                  </span>
+                </label>
+              </li>
+            ))}
+            {t.all.excluded.map((x) => (
+              <li key={x.id} data-finding={x.id} data-left-out="">
+                <label className="find-text">
+                  <input type="checkbox" checked={false} disabled={busy} onChange={() => without(x.id, true)} />
+                  <span>Left out: {x.text}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {left.length > 0 && (
+            <details>
+              <summary>{plural(left.length, 'problem')} would stay</summary>
+              <ul className="checks">
+                {left.map((q) => (
+                  <li key={q.finding.id}>
+                    {q.finding.text} <span className="fine">{q.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+      <p data-role="cost">
+        Estimated cost: <b>{t.cost.cents === 0 ? 'no change in the estimate' : money(t.cost.cents)}</b>
+        {t.cost.cents !== 0 && t.cost.lowCents !== t.cost.highCents && ` (${money(t.cost.lowCents)} to ${money(t.cost.highCents)})`} <span className="fine">At published averages or your own rates, as in the build plans.{t.cost.without.length > 0 && ` Not in it: ${t.cost.without.join(', ').toLowerCase()}.`}</span>
+      </p>
+      {changed && <p className="note warn">You changed more since: applying keeps that as well, cancelling drops it.</p>}
+      <div className="row wrap">
+        <button className="btn small primary" id="btn-correct-apply" disabled={busy} onClick={apply}>
+          Apply {t.all ? 'corrections' : 'correction'}
+        </button>
+        {t.proposals.length > 1 && (
+          <button className="btn small" id="btn-correct-next" disabled={busy || changed} onClick={next}>
+            Next alternative ({t.at + 1} of {t.proposals.length})
+          </button>
+        )}
+        <button className="btn small" id="btn-correct-cancel" disabled={busy} onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </section>
+  );
+}
+
+const toggled = (s: ReadonlySet<string>, id: string, on: boolean) => {
+  const n = new Set(s);
+  if (on) n.add(id);
+  else n.delete(id);
+  return n;
+};
+const pass = (x: Finding, f: Filter) => f === 'all' || (f === 'fixable' ? fixable(x) : x.severity === f);
+function grouped(list: readonly Finding[], by: Group, d: Design) {
+  const levels = new Map(d.levels.map((l) => [l.id, l.name]));
+  const m = new Map<string, { key: string; name: string; list: Finding[] }>();
+  const put = (key: string, name: string, x: Finding) => (m.get(key) ?? m.set(key, { key, name, list: [] }).get(key)!).list.push(x);
+  for (const x of list) {
+    if (by === 'system') put(x.category, FINDING_CATEGORIES[x.category], x);
+    else if (by === 'level') put(x.levelId ?? '', x.levelId ? (levels.get(x.levelId) ?? '') : 'Whole design', x);
+    else {
+      const places = by === 'room' ? x.rooms.map((r) => [r.key, r.name] as const) : x.containerIds.map((c) => [c, nameOf(d, c)] as const);
+      for (const [key, name] of places.length ? places : [['', 'Whole design'] as const]) put(key, name, x);
+    }
+  }
+  return [...m.values()];
+}
+const nameOf = (d: Design, id: string) => {
+  const c = d.entities[id];
+  return c?.kind === 'container' ? c.label || c.spec : id;
+};
+/** findings of one rule together */
+function runs(list: readonly Finding[]): Finding[][] {
+  const m = new Map<string, Finding[]>();
+  for (const x of list) m.set(`${x.rule}|${x.severity}`, [...(m.get(`${x.rule}|${x.severity}`) ?? []), x]);
+  return [...m.values()];
+}

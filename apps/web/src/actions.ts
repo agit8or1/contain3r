@@ -19,7 +19,8 @@ import {
 import type { Editor } from './editor';
 import type { PlanInteraction } from './plan/interaction';
 import { download, exportPdf, planSheets, renderPlanImage, safeFileName } from './export';
-import { sheetToSvg } from '@contain3r/render2d';
+import { makerLabel, sheetToSvg } from '@contain3r/render2d';
+import { madeBy } from './version';
 
 export function selected(ed: Editor): string[] {
   return [...ed.store.selection];
@@ -104,9 +105,9 @@ export function cycleSelection(ed: Editor, dir: 1 | -1) {
 }
 
 export function saveFile(ed: Editor) {
-  const d = ed.store.doc;
+  const d = ed.store.committedDoc;
   download(`${safeFileName(d.name)}.contain3r.json`, new Blob([serializeDesignV4(d)], { type: 'application/json' }));
-  ed.toast('Design file downloaded');
+  ed.toast(ed.store.inTrial ? 'Design file downloaded, without the changes being tried' : 'Design file downloaded');
 }
 
 export async function openFile(ed: Editor, file: File, plan: PlanInteraction | null) {
@@ -131,7 +132,7 @@ export async function exportPng(ed: Editor, plan: PlanInteraction | null, canvas
 export async function exportPdfAction(ed: Editor) {
   ed.toast('Preparing PDF…');
   try {
-    const blob = await exportPdf(ed.store.doc, ed.derived.takeoff, ed.derived.rooms);
+    const blob = await exportPdf(ed.store.doc, ed.derived.takeoff, ed.derived.rooms, makerLabel(madeBy(ed.ui.deployment)));
     download(`${safeFileName(ed.store.doc.name)}.pdf`, blob);
     ed.toast('PDF downloaded');
   } catch (e) {
@@ -143,7 +144,7 @@ export async function exportPdfAction(ed: Editor) {
 export function exportSvgAction(ed: Editor) {
   const d = ed.store.doc;
   const i = Math.max(0, d.levels.findIndex((l) => l.id === ed.store.activeLevelId));
-  const s = planSheets(d, ed.derived.rooms, new Date().toISOString().slice(0, 10))[i]!;
+  const s = planSheets(d, ed.derived.rooms, new Date().toISOString().slice(0, 10), makerLabel(madeBy(ed.ui.deployment)))[i]!;
   download(`${safeFileName(d.name)}-${safeFileName(d.levels[i]!.name)}-plan.svg`, new Blob([sheetToSvg(s)], { type: 'image/svg+xml' }));
   ed.toast(`Plan sheet downloaded (scale ${s.scale.label})`);
 }

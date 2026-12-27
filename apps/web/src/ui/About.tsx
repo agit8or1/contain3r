@@ -1,3 +1,4 @@
+import { problems } from '../problems';
 import { Fragment, useEffect, useState } from 'react';
 import type { AboutTab } from '../editor';
 import type { ProjectDetails } from 'contain3r:project-info';
@@ -209,12 +210,15 @@ export function AboutContent() {
         )}
         {tab === 'status' && (st ? <StatusPage st={st} /> : pending)}
         {tab === 'limitations' && (
-          <ul id="about-limitations" className="limits">
-            {!st && <li>{pending}</li>}
-            {(st?.limitations ?? []).map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
+          <>
+            <ProblemList />
+            <ul id="about-limitations" className="limits">
+              {!st && <li>{pending}</li>}
+              {(st?.limitations ?? []).map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          </>
         )}
         {tab === 'updates' && (
           <div id="about-updates">
@@ -474,5 +478,19 @@ function Acknowledgments() {
         Contain3r is independently maintained and is not affiliated with or endorsed by Oasis Engineering.
       </p>
     </section>
+  );
+}
+
+/** what went wrong in this browser, to copy into a report */
+function ProblemList() {
+  const list = problems();
+  if (!list.length) return null;
+  const text = list.map((p) => `${p.at}\n${p.what}\n${p.where ?? ''}`).join('\n\n');
+  return (
+    <details id="about-problems">
+      <summary>Problems seen in this browser ({list.length})</summary>
+      <p className="fine">Kept in this browser only. Select the text and copy it to report a problem.</p>
+      <textarea readOnly rows={8} style={{ width: '100%' }} value={text} onFocus={(e) => e.target.select()} aria-label="Problems seen in this browser" />
+    </details>
   );
 }

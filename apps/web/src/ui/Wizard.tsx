@@ -1,0 +1,565 @@
+/**
+ * Design wizard (owner requests 2026-12-21 and 22): choose a layout, storeys, container size and number,
+ * bedrooms and bathrooms and the kind of each, other rooms, decks, landscaping and a style; the wizard builds a furnished design
+ * (packages/model/src/v4/wizard.ts) and opens it as a new project. In the on-demand wizard script (scripts/build-web.mjs).
+ */
+import { useMemo, useState } from 'react';
+import {
+  BATHROOM_SIZES,
+  BATHROOM_TYPES,
+  bathroomSizes,
+  BEDROOM_TYPES,
+  DESIGN_TYPES,
+  WIZARD_DEFAULTS,
+  WIZARD_LAYOUTS,
+  WIZARD_LENGTHS,
+  WIZARD_LIMITS,
+  BALCONIES,
+  BALCONY_DEPTHS,
+  DECK_DEPTHS,
+  DECK_KINDS,
+  DECK_WIDTHS,
+  FENCES,
+  FOUNDATION_LABELS,
+  ROOF_KINDS,
+  SIDE_DECKS,
+  YARD_ITEMS,
+  builtBalconies,
+  builtDecks,
+  missingOutdoors,
+  type Balcony,
+  type DeckKind,
+  type Fence,
+  type FoundationSystem,
+  type RoofKind,
+  type SideDeck,
+  type YardItem,
+  WIZARD_STYLES,
+  wizardContainerCounts,
+  wizardDesign,
+  wizardPlan,
+  wizardRoomTypes,
+  type BathroomType,
+  type BedroomType,
+  type DesignType,
+  type WizardLayout,
+  type WizardLength,
+  type WizardOptions,
+  type WizardStyle,
+} from '@contain3r/model/v4';
+import { useEditor, useStore } from './hooks';
+import { FloorSketch, LayoutDiagram } from './WizardSketch';
+
+const YARD = Object.keys(YARD_ITEMS) as YardItem[];
+const range = ([lo, hi]: readonly [number, number]) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+
+export function WizardContent() {
+  const ed = useEditor();
+  const metric = useStore().doc.units === 'metric';
+  const [o, setO] = useState<WizardOptions>({ ...WIZARD_DEFAULTS, name: '' });
+  const set = (p: Partial<WizardOptions>) => setO((x) => ({ ...x, ...p }));
+  const plan = wizardPlan(o);
+  const auto = wizardPlan({ ...o, containers: null }).containers;
+  const counts = useMemo(() => wizardContainerCounts(o), [o]);
+  // what every layout can be built with for these rooms
+  const fitsOf = useMemo(() => new Map((Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).map((k) => [k, wizardContainerCounts({ ...o, layout: k, containers: null })])), [o]);
+  const span = (c: readonly number[]) => (!c.length ? 'does not fit' : c.length === 1 ? `${c[0]}` : `${c[0]} to ${c.at(-1)}`);
+  const [electrical, setElectrical] = useState(true);
+  const [hvac, setHvac] = useState(true);
+  const [insulation, setInsulation] = useState<'A' | 'B' | ''>('A');
+  const [covering, setCovering] = useState(true);
+  const [sealing, setSealing] = useState(true);
+  const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
+  const [busy, setBusy] = useState(false);
+  const kinds = wizardRoomTypes(o);
+  // no number of containers holds these rooms in this layout
+  const none = counts.length === 0;
+  // a chosen number stays as it is; when it cannot hold the rooms, say so instead of changing it
+  const chosen = o.containers;
+  const fits = !none && (chosen === null || counts.includes(chosen));
+  const instead = counts.find((n) => chosen !== null && n >= chosen) ?? counts.at(-1)!;
+  const design = useMemo(() => (fits ? wizardDesign(o) : null), [o, fits]);
+  const missing = design && missingOutdoors(design, o);
+  const size = (x: { widthMm: number; depthMm: number }) => (metric ? `${(x.widthMm / 1000).toFixed(1)} × ${(x.depthMm / 1000).toFixed(1)} m` : `${Math.round(x.widthMm / 304.8)}′ × ${Math.round(x.depthMm / 304.8)}′`);
+  /** other layouts for these rooms, those that take the chosen number of containers */
+  const others = (Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).filter((k) => k !== o.layout && (chosen === null ? fitsOf.get(k)!.length > 0 : fitsOf.get(k)!.includes(chosen)));
+  const elsewhere = others.length > 0 && (
+    <span className="wizard-elsewhere">
+      {chosen === null ? 'Layouts that hold these rooms: ' : `Layouts that take ${chosen}: `}
+      {others.map((k) => (
+        <button key={k} className="btn small" id={`btn-wizard-layout-${k}`} onClick={() => set({ layout: k })}>
+          {WIZARD_LAYOUTS[k].label}
+        </button>
+      ))}
+    </span>
+  );
+  const setKind = (k: 'bedroomTypes' | 'bathroomTypes' | 'bathroomSizes', i: number, v: string) => {
+    const next = [...(o[k] as string[])];
+    while (next.length <= i) next.push(k === 'bathroomSizes' ? 'standard' : 'auto');
+    next[i] = v;
+    set({ [k]: next } as Partial<WizardOptions>);
+  };
+  const tiny = o.type === 'tiny';
+  const side = o.layout === 'side';
+  /** containers side by side, by their whole length or up to the hall */
+  const bigSize = (n: number, whole: boolean) => {
+    const [w, l] = [8 * n, whole ? o.length : Math.round(o.length === 20 ? 14 : (o.length - 12) / 2)];
+    return metric ? `${n} containers wide, ${(w * 0.3048).toFixed(1)} × ${(l * 0.3048).toFixed(1)} m` : `${n} containers wide, ${w}′ × ${l}′`;
+  };
+  const ft = (n: number) => (metric ? `${(n * 0.3048).toFixed(1)} m` : `${n}′`);
+  /** what stands at a wall of the home, and its size */
+  const place = (id: string, text: string, value: DeckKind | 'none', choose: (k: DeckKind | 'none') => void, w: 'porchWidth' | 'rearWidth' | 'sideWidth', d: 'porchDepth' | 'rearDepth' | 'sideDepth') => (
+    <div className="line">
+      <label>
+        {text}{' '}
+        <select id={`wizard-${id}`} value={value} onChange={(e) => choose(e.target.value as DeckKind | 'none')}>
+          <option value="none">Nothing</option>
+          {(Object.keys(DECK_KINDS) as DeckKind[]).map((k) => (
+            <option key={k} value={k}>
+              {DECK_KINDS[k].label}
+            </option>
+          ))}
+        </select>
+      </label>{' '}
+      {value !== 'none' && (
+        <>
+          <label>
+            {id === 'side' ? 'length' : 'width'}{' '}
+            <select id={`wizard-${id}-width`} value={o[w]} onChange={(e) => set({ [w]: Number(e.target.value) })}>
+              {DECK_WIDTHS.map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? 'Whole wall' : ft(n)}
+                </option>
+              ))}
+            </select>
+          </label>{' '}
+          <label>
+            depth{' '}
+            <select id={`wizard-${id}-depth`} value={o[d]} onChange={(e) => set({ [d]: Number(e.target.value) })}>
+              {DECK_DEPTHS.map((n) => (
+                <option key={n} value={n}>
+                  {ft(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+    </div>
+  );
+  const check = (k: 'study' | 'laundry' | 'roofTerrace' | 'highCube', text: string) => (
+    <label>
+      <input type="checkbox" id={`wizard-${k}`} checked={o[k]} onChange={(e) => set({ [k]: e.target.checked })} /> {text}
+    </label>
+  );
+  return (
+    <>
+      <p className="fine">
+        A furnished home from the choices below, opened as a new project to edit like any other; your current project stays saved. Joins, stacking, stairs and decks are
+        drawings, not engineered designs.
+      </p>
+      <div className="row wrap">
+        <label>
+          Name{' '}
+          <input id="wizard-name" value={o.name} placeholder={`${o.bedrooms}-bedroom home`} onChange={(e) => set({ name: e.target.value })} />
+        </label>
+      </div>
+      <div className="row wrap">
+        <label>
+          Design type{' '}
+          <select id="wizard-type" value={o.type} onChange={(e) => set({ type: e.target.value as DesignType, containers: null })}>
+            {(Object.keys(DESIGN_TYPES) as DesignType[]).map((t) => (
+              <option key={t} value={t}>
+                {DESIGN_TYPES[t].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="fine">{DESIGN_TYPES[o.type].about}</p>
+      <fieldset className="wizard-layouts" id="wizard-layouts" hidden={tiny}>
+        <legend>Layout</legend>
+        {(Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).map((k) => (
+          <label key={k} title={WIZARD_LAYOUTS[k].about} className={`${o.layout === k ? 'on' : ''}${(chosen === null ? fitsOf.get(k)!.length : fitsOf.get(k)!.includes(chosen)) ? '' : ' misfit'}`}>
+            <input type="radio" name="wizard-layout" value={k} checked={o.layout === k} onChange={() => set({ layout: k })} />
+            <LayoutDiagram layout={k} />
+            {WIZARD_LAYOUTS[k].label}
+            <span className="fine" id={`wizard-fits-${k}`}>
+              {span(fitsOf.get(k)!)}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {!tiny && <p className="fine">{WIZARD_LAYOUTS[o.layout].about} The numbers are the containers each layout can have with the rooms and storeys chosen below.</p>}
+      <div className="row wrap">
+        <label hidden={tiny}>
+          Storeys{' '}
+          <select id="wizard-storeys" value={o.storeys} onChange={(e) => set({ storeys: Number(e.target.value) })}>
+            {range(WIZARD_LIMITS.storeys).map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>{' '}
+        <label>
+          Container length{' '}
+          <select id="wizard-length" value={o.length} onChange={(e) => set({ length: Number(e.target.value) as WizardLength })}>
+            {WIZARD_LENGTHS.map((n) => (
+              <option key={n} value={n}>
+                {n}′{n === 20 ? ' (in pairs)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>{' '}
+        <label hidden={tiny} title="All floors and buildings together. With more than the rooms need, spare space becomes a sitting room and open areas">
+          How many containers{' '}
+          <select id="wizard-containers" value={chosen ?? ''} onChange={(e) => set({ containers: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">Automatic{none ? '' : ` (${auto})`}</option>
+            {chosen !== null && !fits && <option value={chosen}>{chosen} (does not fit)</option>}
+            {counts.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>{' '}
+        {check('highCube', 'High cube (9′6″)')}
+      </div>
+      <div className="row wrap" hidden={tiny}>
+        <label>
+          Bedrooms{' '}
+          <select id="wizard-bedrooms" value={o.bedrooms} onChange={(e) => set({ bedrooms: Number(e.target.value) })}>
+            {range(WIZARD_LIMITS.bedrooms).map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>{' '}
+        <label>
+          Bathrooms{' '}
+          <select id="wizard-bathrooms" value={o.bathrooms} onChange={(e) => set({ bathrooms: Number(e.target.value) })}>
+            {range(WIZARD_LIMITS.bathrooms).map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="wizard-kinds">
+        {kinds.bedrooms.slice(0, tiny ? 1 : undefined).map((now, i) => (
+          <label key={`bed${i}`}>
+            {tiny ? 'Bed' : i === 0 ? 'Main bedroom' : `Bedroom ${i + 1}`}{' '}
+            <select id={`wizard-bedroom-${i + 1}`} value={o.bedroomTypes[i] ?? 'auto'} onChange={(e) => setKind('bedroomTypes', i, e.target.value)}>
+              <option value="auto">Automatic{(o.bedroomTypes[i] ?? 'auto') === 'auto' ? `: ${BEDROOM_TYPES[now].label.toLowerCase()}` : ''}</option>
+              {(Object.keys(BEDROOM_TYPES) as BedroomType[]).map((t) => (
+                <option key={t} value={t}>
+                  {BEDROOM_TYPES[t].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        {kinds.bathrooms.slice(0, tiny ? 1 : undefined).map((now, i) => (
+          <div key={`bath${i}`}>
+          <label>
+            Bathroom {i + 1}{' '}
+            <select id={`wizard-bathroom-${i + 1}`} value={o.bathroomTypes[i] ?? 'auto'} onChange={(e) => setKind('bathroomTypes', i, e.target.value)}>
+              <option value="auto">Automatic{(o.bathroomTypes[i] ?? 'auto') === 'auto' ? `: ${BATHROOM_TYPES[now].label.toLowerCase()}` : ''}</option>
+              {(Object.keys(BATHROOM_TYPES) as BathroomType[]).map((t) => (
+                <option key={t} value={t}>
+                  {BATHROOM_TYPES[t].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!tiny && bathroomSizes(now).length > 1 && (
+            <select id={`wizard-bathroom-${i + 1}-size`} aria-label={`Size of bathroom ${i + 1}`} value={kinds.sizes[i]} onChange={(e) => setKind('bathroomSizes', i, e.target.value)}>
+              {bathroomSizes(now).map((z) => (
+                <option key={z} value={z}>
+                  {BATHROOM_SIZES[z].label}
+                </option>
+              ))}
+            </select>
+          )}
+          </div>
+        ))}
+      </div>
+      {tiny && o.length === 20 && (
+        <p className="fine">A 20′ container has room for a shower room or half bath, and no desk.</p>
+      )}
+      {kinds.bathrooms.slice(0, tiny ? 1 : undefined).every((t) => t === 'half') && (
+        <p className="fine" id="wizard-no-shower">
+          No bathtub or shower: every bathroom is a half bath.
+        </p>
+      )}
+      {!tiny && (
+        <fieldset id="wizard-open-spaces">
+          <legend>Large open spaces</legend>
+          <label className="line">
+            Kitchen{' '}
+            <select id="wizard-kitchen" value={o.kitchen} onChange={(e) => set({ kitchen: e.target.value as 'standard' | 'large' })}>
+              <option value="standard">Standard, along one wall</option>
+              <option value="large">{side ? 'Large and open, 2 containers wide, with an island and pantries' : 'Large, with an island and pantries, in its own part of a container'}</option>
+            </select>
+          </label>
+          <label className="line">
+            Living room{' '}
+            <select id="wizard-living" value={o.living} onChange={(e) => set({ living: Number(e.target.value) })}>
+              <option value={1}>Standard</option>
+              {side ? (
+                range([2, WIZARD_LIMITS.living[1]]).map((n) => (
+                  <option key={n} value={n}>
+                    Large, open to the kitchen: {bigSize(n, true)}
+                  </option>
+                ))
+              ) : (
+                <option value={2}>Standard, and a large open family room</option>
+              )}
+            </select>
+          </label>
+          {(['theater', 'openRoom'] as const).map((k) => (
+            <label key={k} className="line">
+              {k === 'theater' ? 'Home theater' : 'Empty open room (gym, games, studio)'}{' '}
+              <select id={`wizard-${k}`} value={o[k]} onChange={(e) => set({ [k]: Number(e.target.value) })}>
+                <option value={0}>None</option>
+                {side ? (
+                  range(WIZARD_LIMITS[k]).map((n) => (
+                    <option key={n} value={n}>
+                      {bigSize(n, false)}
+                    </option>
+                  ))
+                ) : (
+                  <option value={2}>One, in its own part of a container</option>
+                )}
+              </select>
+            </label>
+          ))}
+          {side && <p className="fine">Sizes are the outside of the containers. Removing the walls between them needs beams designed by an engineer; the estimate lists them.</p>}
+        </fieldset>
+      )}
+      <div className="row wrap">
+        {!tiny && check('study', 'Study')} {!tiny && check('laundry', 'Laundry room')}{' '}
+        <label title="A planning layout for an electrician to check">
+          <input type="checkbox" id="wizard-electrical" checked={electrical} onChange={(e) => setElectrical(e.target.checked)} /> Outlets, switches and lights
+        </label>{' '}
+        <label title="A planning layout for a contractor to check">
+          <input type="checkbox" id="wizard-hvac" checked={hvac} onChange={(e) => setHvac(e.target.checked)} /> Heating, cooling and hot water
+        </label>
+      </div>
+      <fieldset id="wizard-outdoor">
+        <legend>Outside</legend>
+        {place('porch', 'At the front door', o.porch ? o.porchKind : 'none', (k) => set(k === 'none' ? { porch: false } : { porch: true, porchKind: k }), 'porchWidth', 'porchDepth')}
+        {place('rear', !tiny && !side && o.layout !== 'line' ? 'In the courtyard' : 'At the back door', o.rearDeck ? o.rearKind : 'none', (k) => set(k === 'none' ? { rearDeck: false } : { rearDeck: true, rearKind: k }), 'rearWidth', 'rearDepth')}
+        <label className="line">
+          Along the ends of the home{' '}
+          <select id="wizard-sideDeck" value={o.sideDeck} onChange={(e) => set({ sideDeck: e.target.value as SideDeck })}>
+            {(Object.keys(SIDE_DECKS) as SideDeck[]).map((k) => (
+              <option key={k} value={k}>
+                {SIDE_DECKS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {o.sideDeck !== 'none' && place('side', 'Side deck', o.sideKind, (k) => set(k === 'none' ? { sideDeck: 'none' } : { sideKind: k }), 'sideWidth', 'sideDepth')}
+        {o.sideDeck !== 'none' && <p className="fine">With a front porch over the whole front, it wraps round the corner.</p>}
+        {o.sideDeck !== 'none' && (
+          <label className="line">
+            <input type="checkbox" id="wizard-sideDoor" checked={o.sideDoor} onChange={(e) => set({ sideDoor: e.target.checked })} /> A door from the home onto each side deck
+          </label>
+        )}
+        {!tiny && o.storeys > 1 && (
+          <div className="line">
+            <label>
+              Balconies upstairs, each with a door{' '}
+              <select id="wizard-balcony" value={o.balcony} onChange={(e) => set({ balcony: e.target.value as Balcony })}>
+                {(Object.keys(BALCONIES) as Balcony[]).map((k) => (
+                  <option key={k} value={k}>
+                    {BALCONIES[k]}
+                  </option>
+                ))}
+              </select>
+            </label>{' '}
+            {o.balcony !== 'none' &&
+              ([['width', 'balconyWidth', DECK_WIDTHS], ['depth', 'balconyDepth', BALCONY_DEPTHS]] as const).map(([text, k, sizes]) => (
+                <label key={k}>
+                  {text}{' '}
+                  <select id={`wizard-balcony-${text}`} value={o[k]} onChange={(e) => set({ [k]: Number(e.target.value) })}>
+                    {sizes.map((n) => (
+                      <option key={n} value={n}>
+                        {n === 0 ? 'Whole wall' : ft(n)}
+                      </option>
+                    ))}
+                  </select>{' '}
+                </label>
+              ))}
+          </div>
+        )}
+        {!tiny && side && o.storeys > 1 && <div className="line">{check('roofTerrace', 'Roof terrace on the floor below, with the upper floors set back')}</div>}
+        <label className="line">
+          Roof{' '}
+          <select id="wizard-roof" value={o.roof} onChange={(e) => set({ roof: e.target.value as RoofKind })}>
+            {(Object.keys(ROOF_KINDS) as RoofKind[])
+              .filter((k) => k !== 'pitched' || side || tiny)
+              .map((k) => (
+                <option key={k} value={k}>
+                  {ROOF_KINDS[k].label}
+                </option>
+              ))}
+          </select>
+        </label>
+        <div className="row wrap" id="wizard-yard">
+          <label>
+            <input
+              type="checkbox"
+              id="wizard-landscaping"
+              checked={o.yard.length === YARD.length}
+              onChange={(e) => set({ landscaping: false, yard: e.target.checked ? YARD : [], fence: e.target.checked ? 'privacy' : 'none' })}
+            />{' '}
+            All landscaping
+          </label>{' '}
+          {YARD.map((k) => (
+            <label key={k}>
+              <input
+                type="checkbox"
+                id={`wizard-yard-${k}`}
+                checked={o.yard.includes(k)}
+                onChange={(e) => set({ landscaping: false, yard: e.target.checked ? [...o.yard, k] : o.yard.filter((y) => y !== k) })}
+              />{' '}
+              {YARD_ITEMS[k]}
+            </label>
+          ))}{' '}
+          <label>
+            Back fence{' '}
+            <select id="wizard-fence" value={o.fence} onChange={(e) => set({ landscaping: false, fence: e.target.value as Fence })}>
+              {(Object.keys(FENCES) as Fence[]).map((k) => (
+                <option key={k} value={k}>
+                  {FENCES[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </fieldset>
+      <fieldset id="wizard-construction">
+        <legend>Construction</legend>
+        <label className="line">
+          Insulation{' '}
+          <select id="wizard-insulation" value={insulation} onChange={(e) => setInsulation(e.target.value as 'A' | 'B' | '')}>
+            <option value="A">Boards outside the steel, with new siding</option>
+            <option value="B">Spray foam inside, the steel stays visible (rooms get smaller)</option>
+            <option value="">Decide later</option>
+          </select>
+        </label>
+        <label className="line">
+          Foundation{' '}
+          <select id="wizard-foundation" value={foundation} onChange={(e) => setFoundation(e.target.value as FoundationSystem | '')}>
+            <option value="">Decide later: it depends on the soil</option>
+            {(Object.keys(FOUNDATION_LABELS) as FoundationSystem[]).map((k) => (
+              <option key={k} value={k}>
+                {FOUNDATION_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="row wrap">
+          <label>
+            <input type="checkbox" id="wizard-covering" checked={covering} onChange={(e) => setCovering(e.target.checked)} /> Roof covering
+          </label>{' '}
+          <label>
+            <input type="checkbox" id="wizard-sealing" checked={sealing} onChange={(e) => setSealing(e.target.checked)} /> Sealing of joints, windows and doors
+          </label>
+        </div>
+        <p className="fine">These are starting points. Products, sizes and the engineering stay open, and the Checks tab and the build plans list them. Change them under Quantities. The estimated cost in the build plans uses averages for a usual build-up: it does not change yet with the insulation, roof covering or sealing chosen here.</p>
+      </fieldset>
+      <div className="row wrap">
+        <label>
+          Style{' '}
+          <select id="wizard-style" value={o.style} onChange={(e) => set({ style: e.target.value as WizardStyle })}>
+            {(Object.keys(WIZARD_STYLES) as WizardStyle[]).map((s) => (
+              <option key={s} value={s}>
+                {WIZARD_STYLES[s].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {none && (
+        <p id="wizard-layout-misfit" role="alert">
+          These rooms do not fit this layout. Choose fewer rooms, {o.storeys < 3 ? 'another storey, ' : ''}
+          {o.length === 45 ? '' : 'longer containers, '}another layout, or{' '}
+          <button className="btn" id="btn-wizard-side" onClick={() => set({ layout: 'side', containers: null })}>
+            Build it side by side
+          </button>{' '}
+          {elsewhere}
+        </p>
+      )}
+      {!none && !fits && (
+        <p id="wizard-containers-misfit" role="alert">
+          {chosen} containers cannot be used with these choices: they need {counts.length === 1 ? counts[0] : `${counts[0]} to ${counts.at(-1)}`}
+          {o.length === 20 && o.layout === 'side' && o.type === 'home' ? ', in pairs' : ''}. Change the rooms or storeys, or{' '}
+          <button className="btn" id="btn-wizard-use-count" onClick={() => set({ containers: instead })}>
+            Use {instead} containers
+          </button>{' '}
+          {elsewhere}
+        </p>
+      )}
+      <p id="wizard-plan" hidden={!fits}>
+        <strong>
+          {plan.containers} container{plan.containers === 1 ? '' : 's'} ({o.storeys === 1 || tiny ? 'one storey' : `${o.storeys} storeys`}), about {metric ? `${plan.areaM2} m²` : `${plan.areaSf.toLocaleString('en-US')} sf`}
+        </strong>{' '}
+        <span className="fine">(outside dimensions): {plan.rooms.join(', ')}.</span>{' '}
+        {design && builtDecks(design).length > 0 && (
+          <span className="fine" id="wizard-decks">
+            Outside, as built:{' '}
+            {builtDecks(design)
+              .map((x) => `${DECK_KINDS[x.kind].label.toLowerCase()} ${size(x)}`)
+              .join(', ')}
+            .
+          </span>
+        )}
+        {design && builtBalconies(design).length > 0 && (
+          <span className="fine" id="wizard-balconies">
+            {' '}
+            Balconies:{' '}
+            {builtBalconies(design)
+              .map((x) => `${x.floor.toLowerCase()} floor ${size(x)}`)
+              .join(', ')}
+            .
+          </span>
+        )}
+        {missing && missing.balconies + missing.sideDoors > 0 && (
+          <span className="fine" id="wizard-outdoor-missing">
+            {' '}
+            {[missing.balconies ? `${missing.balconies} of the balconies` : '', missing.sideDoors ? `a door onto ${missing.sideDoors === 2 ? 'the side decks' : 'one side deck'}` : ''].filter(Boolean).join(' and ')} did not fit: beds, closets or a bathroom stand against that wall. You can add one on the plan after moving
+            them.
+          </span>
+        )}
+      </p>
+      {design && <FloorSketch design={design} />}
+      <div className="actions">
+        <button className="btn" onClick={() => ed.setUi({ modal: null })}>
+          Cancel
+        </button>
+        <button
+          className="btn primary"
+          id="btn-wizard-create"
+          disabled={!design || busy}
+          onClick={async () => {
+            setBusy(true);
+            // the button says so before the work starts
+            await new Promise((r) => setTimeout(r, 30));
+            const systems = {
+              electrical,
+              hvac,
+              weatherproofing: sealing,
+              roofing: covering,
+              ...(insulation ? { insulation } : {}),
+              ...(foundation ? { foundation } : {}),
+            };
+            const open = await ed.openGenerated(wizardDesign(o), systems, `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
+            if (!open) setBusy(false);
+          }}
+        >
+          {busy ? 'Building and checking…' : 'Create design'}
+        </button>
+      </div>
+    </>
+  );
+}

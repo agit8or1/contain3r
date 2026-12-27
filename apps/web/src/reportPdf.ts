@@ -3,31 +3,42 @@
  * PDF outline bookmarks, paragraphs, and tables with wrapped cells, header rows repeated on each
  * page, right-aligned numbers, and a footer with page numbers. Optional cover page, contents
  * page (page numbers and links), and figures: plan sheets drawn as vectors to scale on their own
- * paper size, or images fitted to a Letter page. Letter landscape, jsPDF core fonts (WinAnsi),
- * so characters outside it are replaced with plain equivalents.
+ * paper size, or images fitted to a Letter page. Letter landscape, in the embedded PDF_FONT;
+ * characters it does not have are replaced with plain equivalents.
  */
-import qrcode from 'qrcode-generator';
+import type qrcodeFactory from 'qrcode-generator';
 import { cellText, contentsEntries, isNumericKind, type Cell, type ReportDoc, type Table } from '@contain3r/reports';
 import type { Sheet } from '@contain3r/render2d';
-import { ATTRIBUTION, drawSheet, loadJsPdf, pagePt } from './export';
+import { ATTRIBUTION, PDF_FONT, drawSheet, loadJsPdf, pagePt, pdfSafe } from './export';
+
+type QrFactory = typeof qrcodeFactory;
+let qrPromise: Promise<QrFactory> | null = null;
+/**
+ * qrcode-generator is served beside the bundle (vendor/qrcode.js, a classic script that defines
+ * `qrcode`) and loaded with the first PDF, like jsPDF: only reports use it, and it kept the editor
+ * bundle over its size budget.
+ */
+function loadQr(): Promise<QrFactory> {
+  const g = globalThis as { qrcode?: QrFactory };
+  if (g.qrcode) return Promise.resolve(g.qrcode);
+  if (!qrPromise)
+    qrPromise = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'vendor/qrcode.js';
+      s.onload = () => (g.qrcode ? res(g.qrcode) : rej(new Error('the QR code generator did not load')));
+      s.onerror = () => {
+        qrPromise = null;
+        rej(new Error('the QR code generator could not be loaded'));
+      };
+      document.head.appendChild(s);
+    });
+  return qrPromise;
+}
 
 /** What a figure ref resolves to in the PDF. */
 export type PdfFigure =
   | { kind: 'sheet'; sheet: Sheet }
   | { kind: 'image'; dataUrl: string; format: 'JPEG' | 'PNG'; widthPx: number; heightPx: number };
-
-/** Characters the PDF core fonts cannot show, mapped to plain text. */
-export function pdfSafe(s: string): string {
-  return s
-    .replace(/−/g, '-')
-    .replace(/≥/g, '>=')
-    .replace(/≤/g, '<=')
-    .replace(/∞/g, 'inf')
-    .replace(/✓/g, 'ok')
-    .replace(/✗/g, 'x')
-    .replace(new RegExp('[\u2009\u202f]', 'g'), ' ')
-    .replace(/[^\x20-\x7e\xa0-\xff–—‘’“”•…€]/g, '?');
-}
 
 type Pdf = {
   internal: { pageSize: { getWidth(): number; getHeight(): number } };
@@ -53,6 +64,7 @@ type Pdf = {
   ): void;
   link?(x: number, y: number, w: number, h: number, o: { pageNumber: number }): void;
   splitTextToSize(t: string, w: number): string[];
+  getTextWidth(t: string): number;
   setPage(n: number): void;
   getNumberOfPages(): number;
   getCurrentPageInfo?(): { pageNumber: number };
@@ -62,7 +74,7 @@ type Pdf = {
 };
 
 export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, PdfFigure> = new Map()): Promise<Blob> {
-  const JsPDF = await loadJsPdf();
+  const [JsPDF, qrcode] = await Promise.all([loadJsPdf(), loadQr()]);
   const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter', compress: true }) as unknown as Pdf;
   pdf.setProperties?.({ title: pdfSafe(doc.title), subject: pdfSafe(doc.subtitle ?? ''), creator: 'Contain3r' });
   const W = pdf.internal.pageSize.getWidth();
@@ -86,16 +98,18 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   const entryPages: number[] = [];
   const entries = doc.contents ? contentsEntries(doc) : [];
 
+  /** where the cover says how many pages there are, once that is known */
+  let pagesAt = 0;
   if (doc.cover) {
     // cover page: title, subtitle and metadata in the upper third, the notice in a box below
     y = H * 0.22;
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(PDF_FONT, 'bold');
     pdf.setFontSize(30);
     ink();
     pdf.text(pdfSafe(doc.title), M + 20, y);
     y += 30;
     if (doc.subtitle) {
-      pdf.setFont('helvetica', 'normal');
+      pdf.setFont(PDF_FONT, 'normal');
       pdf.setFontSize(18);
       pdf.setTextColor(71, 85, 105);
       pdf.text(pdfSafe(doc.subtitle), M + 20, y);
@@ -107,14 +121,15 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     y += 22;
     pdf.setFontSize(10.5);
     for (const [k, v] of doc.meta) {
-      pdf.setFont('helvetica', 'bold');
+      pdf.setFont(PDF_FONT, 'bold');
       ink();
       pdf.text(pdfSafe(k), M + 20, y);
-      pdf.setFont('helvetica', 'normal');
+      pdf.setFont(PDF_FONT, 'normal');
       pdf.text(pdfSafe(v), M + 190, y);
       y += 16;
     }
-    y += 20;
+    pagesAt = y;
+    y += 36;
     pdf.setFontSize(10);
     const lines = pdf.splitTextToSize(pdfSafe(doc.cover.notice), W - 2 * M - 64);
     const boxH = lines.length * 13 + 20;
@@ -127,13 +142,13 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     newPage();
   } else {
     // title block
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(PDF_FONT, 'bold');
     pdf.setFontSize(20);
     ink();
     pdf.text(pdfSafe(doc.title), M, y + 14);
     y += 24;
     if (doc.subtitle) {
-      pdf.setFont('helvetica', 'normal');
+      pdf.setFont(PDF_FONT, 'normal');
       pdf.setFontSize(12);
       pdf.setTextColor(71, 85, 105);
       pdf.text(pdfSafe(doc.subtitle), M, y + 8);
@@ -141,10 +156,10 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     }
     pdf.setFontSize(9);
     for (const [k, v] of doc.meta) {
-      pdf.setFont('helvetica', 'bold');
+      pdf.setFont(PDF_FONT, 'bold');
       ink();
       pdf.text(pdfSafe(`${k}:`), M, y + 8);
-      pdf.setFont('helvetica', 'normal');
+      pdf.setFont(PDF_FONT, 'normal');
       pdf.text(pdfSafe(v), M + 110, y + 8);
       y += 12;
     }
@@ -164,14 +179,14 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     if (s.pageBreak && !first && y > M) newPage();
     first = false;
     need(s.table ? 60 : 30);
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(PDF_FONT, 'bold');
     pdf.setFontSize(s.level === 2 ? 11 : 13);
     ink();
     pdf.text(pdfSafe(s.heading), M, y + 12);
     pdf.outline?.add(null, pdfSafe(s.heading), { pageNumber: page() });
     entryPages.push(page());
     y += 20;
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont(PDF_FONT, 'normal');
     pdf.setFontSize(9);
     for (const p of s.paragraphs ?? []) {
       for (const line of pdf.splitTextToSize(pdfSafe(p), W - 2 * M)) {
@@ -191,7 +206,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
         sheetPages.add(page());
       } else {
         newPage();
-        pdf.setFont('helvetica', 'bold');
+        pdf.setFont(PDF_FONT, 'bold');
         pdf.setFontSize(13);
         ink();
         pdf.text(pdfSafe(f.caption), M, y + 12);
@@ -202,7 +217,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
           const h = fig.heightPx * k;
           pdf.addImage(fig.dataUrl, fig.format, M + (W - 2 * M - w) / 2, y, w, h, f.ref, 'FAST');
         } else {
-          pdf.setFont('helvetica', 'normal');
+          pdf.setFont(PDF_FONT, 'normal');
           pdf.setFontSize(9);
           pdf.text('This drawing could not be made in this browser.', M, y + 8);
         }
@@ -220,7 +235,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
       pdf.setPage(p);
       const row = i % perContentsPage;
       if (row === 0) {
-        pdf.setFont('helvetica', 'bold');
+        pdf.setFont(PDF_FONT, 'bold');
         pdf.setFontSize(16);
         ink();
         pdf.text(i === 0 ? 'Contents' : 'Contents (continued)', M, M + 14);
@@ -228,7 +243,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
       }
       const ty = M + 40 + row * CONTENTS_LH;
       const x = M + (e.level - 1) * 18;
-      pdf.setFont('helvetica', e.level === 1 ? 'bold' : e.level === 3 ? 'italic' : 'normal');
+      pdf.setFont(PDF_FONT, e.level === 1 ? 'bold' : e.level === 3 ? 'italic' : 'normal');
       pdf.setFontSize(e.level === 1 ? 10.5 : 9.5);
       ink();
       const label = pdf.splitTextToSize(pdfSafe(e.text), W - M - 60 - x)[0] ?? '';
@@ -252,15 +267,31 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     const LH = FS * 1.2;
     const PAD = 3;
     const weights = t.columns.map((c) => Math.max(5, c.width ?? c.label.length + 2));
-    const sum = weights.reduce((a, b) => a + b, 0);
-    const widths = weights.map((w) => (w / sum) * (W - 2 * M));
+    // no column narrower than the longest word of its heading: the others give way in proportion
+    pdf.setFont(PDF_FONT, 'bold');
+    pdf.setFontSize(FS);
+    const least = t.columns.map((c) => Math.max(0, ...pdfSafe(c.label).split(/\s+/).map((w) => pdf.getTextWidth(w))) + 2 * PAD + 0.5);
+    const widths = weights.map(() => 0);
+    const fixed = new Set<number>();
+    for (;;) {
+      const free = weights.map((_, i) => i).filter((i) => !fixed.has(i));
+      const room = W - 2 * M - [...fixed].reduce((a, i) => a + widths[i]!, 0);
+      const sum = free.reduce((a, i) => a + weights[i]!, 0);
+      for (const i of free) widths[i] = (weights[i]! / sum) * room;
+      const tight = free.filter((i) => widths[i]! < least[i]!);
+      if (!tight.length || tight.length === free.length) break;
+      for (const i of tight) {
+        widths[i] = least[i]!;
+        fixed.add(i);
+      }
+    }
     const right = t.columns.map((c) => isNumericKind(c.kind));
     const special = (i: number) => t.columns[i]!.kind === 'check' || t.columns[i]!.kind === 'link';
     /** QR size for a URL: at least 1.2 pt per module (with the quiet zone), within the column */
     const qrSize = (url: string, colWidth: number) => Math.min(colWidth - 4, Math.max(42, (qrMatrix(url).n + 4) * 1.2));
     const isUrl = (v: Cell): v is string => typeof v === 'string' && /^https?:\/\//.test(v);
     const wrap = (cells: string[], bold: boolean) => {
-      pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+      pdf.setFont(PDF_FONT, bold ? 'bold' : 'normal');
       pdf.setFontSize(FS);
       return cells.map((c, i) => pdf.splitTextToSize(pdfSafe(c), widths[i]! - 2 * PAD));
     };
@@ -284,7 +315,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
         pdf.setFillColor(232, 236, 242);
         pdf.rect(M, y, W - 2 * M, h, 'F');
       }
-      pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+      pdf.setFont(PDF_FONT, bold ? 'bold' : 'normal');
       pdf.setFontSize(FS);
       ink();
       let x = M;
@@ -365,10 +396,19 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   }
 
   const n = page();
+  if (pagesAt) {
+    pdf.setPage(1);
+    pdf.setFontSize(10.5);
+    ink();
+    pdf.setFont(PDF_FONT, 'bold');
+    pdf.text('PDF pages', M + 20, pagesAt);
+    pdf.setFont(PDF_FONT, 'normal');
+    pdf.text(sheetPages.size ? `${n}: ${sheetPages.size} drawing sheet${sheetPages.size === 1 ? '' : 's'} and ${n - sheetPages.size} pages of text, tables and pictures` : String(n), M + 190, pagesAt);
+  }
   for (let p = 1; p <= n; p++) {
     if (sheetPages.has(p)) continue;
     pdf.setPage(p);
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont(PDF_FONT, 'normal');
     pdf.setFontSize(7);
     pdf.setTextColor(100, 116, 139);
     pdf.text(pdfSafe(doc.footer), M, H - 20, { maxWidth: W - 2 * M - 60 });

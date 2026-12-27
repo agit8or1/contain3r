@@ -217,6 +217,8 @@ export function entityRect(d: Pick<Design, 'entities'>, e: Entity): Rect | null 
         maxY: Math.max(p.a.y, p.b.y) + h,
       };
     }
+    case 'device': // the size of its symbol on the plan
+      return { minX: e.cx - 120, minY: e.cy - 120, maxX: e.cx + 120, maxY: e.cy + 120 };
     case 'join':
       return null;
   }

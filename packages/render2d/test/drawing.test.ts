@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { emptyDesign, formatFtIn, type Design } from '@contain3r/model/v4';
+import { emptyDesign, sampleDesign, type Design } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
-import { DRAWING_ATTRIBUTION, PAPER, chooseScale, planSheet, sheetToSvg } from '../src/drawing.js';
+import { DRAWING_ATTRIBUTION, PAPER, acrossBoxes, chooseScale, planSheet, sheetToSvg, textBox, type Prim } from '../src/drawing.js';
 
 function home(): Design {
   const d = emptyDesign();
@@ -34,7 +34,7 @@ describe('vector plan sheets', () => {
     const s = planSheet(d, d.levels[0]!.id);
     const texts = s.prims.filter((p) => p.t === 'text').map((p) => (p.t === 'text' ? p.text : ''));
     expect(texts).toContain(`40'-0"`);
-    expect(texts).toContain(formatFtIn(2 * 2438)); // overall depth of the two boxes
+    expect(texts).toContain(`16'-0"`); // 4,876 mm = 15.997 ft, to the nearest 1/8 in: overall depth of the two boxes
     expect(texts).toContain(`8'-0"`);
   });
   it('labels rooms with net area and size and carries the title block, scale and notices', () => {
@@ -106,5 +106,44 @@ describe('vector plan sheets', () => {
     const s = planSheet(d, L);
     const dims = s.prims.filter((p) => p.t === 'text' && /'-/.test(p.text) && p.size === 1.9);
     expect(dims.length).toBeLessThanOrEqual(6);
+  });
+  it('openings on the outer walls have a string of their own, from the container corners to the middle of each', () => {
+    const d = home();
+    const all = (o = {}) => planSheet(d, d.levels[0]!.id, o).prims.flatMap((p) => (p.t === 'text' ? [p.text] : []));
+    // door o: facing the north side from outside its middle is 3,000 mm from the north-east corner: 9'-10 1/8" and 30'-1 7/8"
+    expect(all()).toEqual(expect.arrayContaining([`9'-10 1/8"`, `30'-1 7/8"`]));
+    expect(all({ openingDims: false })).not.toContain(`9'-10 1/8"`);
+    // two 8 ft boxes are 16 ft at every precision; the precision still decides the other sizes
+    expect(all({ precision: 16 })).toContain(`16'-0"`);
+    expect(all({ precision: 16 })).not.toContain(`15'-11 15/16"`);
+    expect(all({ precision: 1 })).toContain(`9'-10"`);
+  });
+  it.each(['pinwheel-eight', 'demonstration-home', 'kitchen-theater-six'])('%s, large lettering: no dimension or room label covers another', (id) => {
+    const d = sampleDesign(id)!;
+    const { rooms } = detectRooms(d, detectSpaces(d));
+    for (const l of d.levels) {
+      const s = planSheet(d, l.id, { rooms, letters: 1.6, paper: PAPER.ansiD! });
+      const t = s.prims.filter((p): p is Extract<Prim, { t: 'text' }> => p.t === 'text' && (/^\d+'-/.test(p.text) || /sq ft$/.test(p.text)));
+      expect(t.length).toBeGreaterThan(5);
+      const b = t.map((p) => textBox(p));
+      for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) {
+        const w = Math.min(b[i]!.maxX, b[j]!.maxX) - Math.max(b[i]!.minX, b[j]!.minX);
+        const h = Math.min(b[i]!.maxY, b[j]!.maxY) - Math.max(b[i]!.minY, b[j]!.minY);
+        expect(w > 0.1 && h > 0.1, `${t[i]!.text} over ${t[j]!.text}`).toBe(false);
+      }
+      expect(rooms.filter((r) => r.levelId === l.id && r.areaMm2 > 8e6).length).toBeLessThanOrEqual(t.filter((p) => /sq ft$/.test(p.text)).length);
+    }
+  });
+});
+
+describe('overall sizes over boxes stored in whole millimetres', () => {
+  it('seven 8 ft boxes are 56 ft; a real gap stays', () => {
+    expect(acrossBoxes(7 * 2438, 7)).toBeCloseTo(56 * 304.8, 6);
+    expect(acrossBoxes(2 * 2438, 2)).toBeCloseTo(16 * 304.8, 6);
+    // 3 mm short over one box, or 10 mm over seven, is no rounding
+    expect(acrossBoxes(12189, 1)).toBe(12189);
+    expect(acrossBoxes(7 * 2438 - 10, 7)).toBe(7 * 2438 - 10);
+    // a 20 ft box is 19'-10 1/2\", never 20 ft
+    expect(acrossBoxes(6058, 1)).toBe(6058);
   });
 });

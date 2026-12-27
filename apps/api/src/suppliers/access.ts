@@ -84,7 +84,9 @@ export async function can(q: Queryable, actor: Actor | null, i: IntegrationAcces
 }
 
 /** Default class for a provider when its integration is created by an administrator. */
-export function defaultAccessClass(p: { paid: boolean; account: string; cost: string }): AccessClass {
+export function defaultAccessClass(p: { paid: boolean; account: string; cost: string; group?: string }): AccessClass {
+  // AI providers, even free local ones, are only for administrators until they grant them (ADR 0024)
+  if (p.group === 'ai') return 'private-admin';
   if (p.paid || p.cost === 'paid' || p.cost === 'contract') return 'private-admin';
   return 'public-free';
 }

@@ -8,12 +8,15 @@
  * - gizmo: the red/blue arrows move along plan x / plan y only; the yellow ring rotates 90°;
  * - place tool / library drag: a ghost follows the pointer on the active level, click places;
  * - walk mode: drag to look (movement keys are handled by the viewport); with the mouse captured
- *   (pointer lock) the mouse looks and a click acts on the door at the centre of the view.
+ *   (pointer lock) the mouse looks and a click acts on the door at the centre of the view;
+ * - Lock (view setting `lockEdits`): navigation only. A click still selects, but a drag on an item
+ *   orbits, the gizmo is hidden, nothing is placed, and the keyboard cannot move, rotate,
+ *   duplicate or delete while the 3D view has the focus (App.tsx).
  */
 import { Vector3 as THREE_V } from 'three';
 import type { Entity } from '@contain3r/model/v4';
 import { entityRect, ortho, snapMove, snapTargets, unionRect, type Pt, type Rect } from '@contain3r/geometry';
-import { addEntities, expandGroups, moveRecipe } from '@contain3r/editor-core';
+import { addEntities, expandGroups, moveRecipe, withContents } from '@contain3r/editor-core';
 import { newId } from '@contain3r/model/v4';
 import type { Editor } from '../editor';
 import { rotateSelection } from '../actions';
@@ -26,8 +29,9 @@ const SNAP_PX = 10;
 type Gesture =
   | { t: 'none' }
   | { t: 'press'; id: number; sx: number; sy: number; hit: string | null; level: string | null; shift: boolean; handle: GizmoHandle | null }
-  | { t: 'move'; id: number; ids: string[]; rects: Rect[]; elevationMm: number; start: Pt; applied: Pt; axis: 'x' | 'z' | null }
+  | { t: 'move'; id: number; ids: string[]; carried: string[]; rects: Rect[]; elevationMm: number; start: Pt; applied: Pt; axis: 'x' | 'z' | null }
   | { t: 'look'; id: number; x: number; y: number; sx: number; sy: number }
+  | { t: 'part'; id: number; sx: number; sy: number; part: string }
   | { t: 'orbit'; id: number };
 
 export class Interaction3D {
@@ -110,9 +114,17 @@ export class Interaction3D {
       return;
     }
     const rc = this.vp.ray(p.x, p.y);
+    // the construction inspector: a click on a coloured part chooses it, a drag still orbits
+    const part = ed.ui.overlay ? this.vp.pickLayer(rc) : null;
+    if (part) {
+      this.gesture = { t: 'part', id: e.pointerId, sx: p.x, sy: p.y, part };
+      return;
+    }
     const handle = this.vp.pickGizmo(rc);
-    const hit = handle ? null : this.vp.design.pick(rc, this.vp.sectionPlanes);
-    const editable = handle || (hit && !ed.store.doc.entities[hit.id]?.locked);
+    const hit = handle ? null : this.vp.pickAt(rc);
+    // exploded levels: a click selects, a drag orbits (items are not where they are drawn)
+    // locked: a click selects, a drag always navigates
+    const editable = !this.vp.exploded && !this.vp.editLocked && (handle || (hit && !ed.store.doc.entities[hit.id]?.locked));
     if (editable) {
       // keep OrbitControls out of it
       e.stopImmediatePropagation();
@@ -139,7 +151,7 @@ export class Interaction3D {
     }
     if (g.t === 'press' && g.id === e.pointerId) {
       if (Math.hypot(p.x - g.sx, p.y - g.sy) < DRAG_THRESHOLD_PX) return;
-      if (!g.hit && !g.handle) {
+      if ((!g.hit && !g.handle) || this.vp.exploded || this.vp.editLocked) {
         this.gesture = { t: 'orbit', id: g.id };
         return;
       }
@@ -172,7 +184,7 @@ export class Interaction3D {
         return;
       }
       st.begin(ids.length > 1 ? `Move ${ids.length} items` : 'Move');
-      this.gesture = { t: 'move', id: g.id, ids, rects, elevationMm, start, applied: { x: 0, y: 0 }, axis: g.handle === 'x' || g.handle === 'z' ? g.handle : null };
+      this.gesture = { t: 'move', id: g.id, ids, carried: withContents(st.doc, ids), rects, elevationMm, start, applied: { x: 0, y: 0 }, axis: g.handle === 'x' || g.handle === 'z' ? g.handle : null };
     }
     const g2 = this.gesture;
     if (g2.t === 'move' && g2.id === e.pointerId) {
@@ -184,14 +196,14 @@ export class Interaction3D {
       else if (g2.axis === 'z') dx = 0;
       else if (e.shiftKey) ({ x: dx, y: dy } = ortho(dx, dy));
       const o = this.snapOpts(w, g2.elevationMm);
-      const targets = snapTargets(ed.index, snapLevels(ed), g2.rects, new Set(g2.ids), dx, dy, o.tolerance);
+      const targets = snapTargets(ed.index, snapLevels(ed), g2.rects, new Set(g2.carried), dx, dy, o.tolerance);
       const res = snapMove(g2.rects, dx, dy, targets, o);
       if (g2.axis === 'x') res.dy = 0;
       if (g2.axis === 'z') res.dx = 0;
       const ddx = res.dx - g2.applied.x;
       const ddy = res.dy - g2.applied.y;
       if (ddx || ddy) {
-        st.preview(moveRecipe(g2.ids, ddx, ddy));
+        st.preview(moveRecipe(g2.carried, ddx, ddy));
         g2.applied = { x: res.dx, y: res.dy };
       }
       this.vp.setGuides(res.guides.filter((gd) => (g2.axis === 'x' ? gd.axis === 'x' : g2.axis === 'z' ? gd.axis === 'y' : true)), g2.elevationMm);
@@ -209,8 +221,17 @@ export class Interaction3D {
       if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < DRAG_THRESHOLD_PX && this.vp.nav === 'walk') {
         const p = this.local(e);
         const id = this.vp.clickInWalk(p.x, p.y);
-        if (id) this.editor.toast(this.vp.design.isDoorOpen(id) ? 'Door opened' : 'Door closed');
+        if (id) {
+          const cargo = this.editor.store.doc.entities[id]?.kind === 'container';
+          this.editor.toast(`${cargo ? 'Cargo doors' : 'Door'} ${this.vp.design.isDoorOpen(id) ? 'opened' : 'closed'}`);
+        }
       }
+      return;
+    }
+    if (g.t === 'part') {
+      const p = this.local(e);
+      const o = this.editor.ui.overlay;
+      if (o && Math.hypot(p.x - g.sx, p.y - g.sy) < DRAG_THRESHOLD_PX) this.editor.setUi({ overlay: { ...o, selected: [g.part] } });
       return;
     }
     if (g.t === 'press') {
@@ -255,8 +276,8 @@ export class Interaction3D {
       const p = this.local(ev);
       const rc = this.vp.ray(p.x, p.y);
       const handle = this.vp.pickGizmo(rc);
-      const hit = handle ? null : this.vp.design.pick(rc, this.vp.sectionPlanes);
-      this.vp.canvas.style.cursor = handle ? (handle === 'rotate' ? 'pointer' : 'move') : hit ? 'move' : 'grab';
+      const hit = handle ? null : this.vp.pickAt(rc);
+      this.vp.canvas.style.cursor = handle ? (handle === 'rotate' ? 'pointer' : 'move') : hit && !this.vp.exploded && !this.vp.editLocked ? 'move' : hit ? 'pointer' : 'grab';
       this.setHover(hit?.id ?? null);
     });
   }
@@ -269,17 +290,38 @@ export class Interaction3D {
 
   /* ------------------------------------------------------------ placement */
 
-  private floorPoint(p: Pt): Pt | null {
-    return this.vp.planPoint(this.vp.ray(p.x, p.y), this.elevationOf(this.editor.store.activeLevelId));
+  /**
+   * The floor a new item lands on and the plan point under the pointer there: the highest shown
+   * level whose containers the pointer looks into (so an item goes where it is pointed at, also
+   * when the active level is another one), else the active level, else the lowest shown level.
+   */
+  private floorPoint(p: Pt): { w: Pt; levelId: string } | null {
+    const st = this.editor.store;
+    const ray = this.vp.ray(p.x, p.y);
+    const shown = st.doc.levels.map((l) => l.id).filter((id) => this.vp.design.isLevelVisible(id));
+    for (const lid of [...shown].reverse()) {
+      const w = this.vp.planPoint(ray, this.elevationOf(lid));
+      if (!w) continue;
+      for (const id in st.doc.entities) {
+        const e = st.doc.entities[id]!;
+        if (e.kind !== 'container' || e.levelId !== lid) continue;
+        const r = entityRect(st.doc, e);
+        if (r && w.x >= r.minX && w.x <= r.maxX && w.y >= r.minY && w.y <= r.maxY) return { w, levelId: lid };
+      }
+    }
+    const lid = shown.includes(st.activeLevelId) ? st.activeLevelId : (shown[0] ?? st.activeLevelId);
+    const w = this.vp.planPoint(ray, this.elevationOf(lid));
+    return w ? { w, levelId: lid } : null;
   }
 
   private positioned(p: Pt): Entity | null {
     const tool = this.editor.ui.tool;
     if (tool.kind !== 'place') return null;
-    const w = this.floorPoint(p);
-    if (!w) return null;
-    const r = positionTemplate(this.editor, tool.template, w, this.snapOpts(w, this.elevationOf(this.editor.store.activeLevelId)));
-    this.vp.setGuides(r.guides, this.elevationOf(this.editor.store.activeLevelId));
+    const f = this.floorPoint(p);
+    if (!f) return null;
+    const elev = this.elevationOf(f.levelId);
+    const r = positionTemplate(this.editor, tool.template, f.w, this.snapOpts(f.w, elev), f.levelId);
+    this.vp.setGuides(r.guides, elev);
     return r.entity;
   }
 
@@ -287,7 +329,8 @@ export class Interaction3D {
     const e = this.positioned(p);
     this.ghost = e;
     const st = this.editor.store;
-    this.vp.setGhost(e ? st.doc : null, e, this.vp.design.levelHeightMm(st.activeLevelId), this.elevationOf(st.activeLevelId));
+    const lid = e?.levelId ?? st.activeLevelId;
+    this.vp.setGhost(e ? st.doc : null, e, this.vp.design.levelHeightMm(lid), this.elevationOf(lid));
   }
 
   clearGhost() {
@@ -297,6 +340,14 @@ export class Interaction3D {
   }
 
   private placeAt(p: Pt, keep: boolean): boolean {
+    if (this.vp.editLocked) {
+      this.editor.toast('3D editing is locked: unlock it (Lock button) to place items here');
+      return false;
+    }
+    if (this.vp.exploded) {
+      this.editor.toast('Levels are pulled apart: turn off Exploded to place items');
+      return false;
+    }
     const ed = this.editor;
     const tool = ed.ui.tool;
     if (tool.kind !== 'place') return false;
@@ -326,7 +377,7 @@ export class Interaction3D {
   screenOf(id: string): Pt | null {
     const b = this.vp.design.entityBoxMm(id);
     if (!b) return null;
-    const c = new THREE_V((b.min.x + b.max.x) / 2000, (b.min.y + b.max.y) / 2000, (b.min.z + b.max.z) / 2000).project(this.vp.camera);
+    const c = new THREE_V((b.min.x + b.max.x) / 2000, (b.min.y + b.max.y) / 2000, (b.min.z + b.max.z) / 2000).project(this.vp.view);
     const r = this.vp.canvas.getBoundingClientRect();
     return { x: r.left + ((c.x + 1) / 2) * r.width, y: r.top + ((1 - c.y) / 2) * r.height };
   }

@@ -171,7 +171,8 @@ export function shoppingReport(input: ShoppingInput, opts: ShoppingOptions): Rep
 
   // lines with no approved product: listed so nothing is forgotten (not for any one supplier)
   if (!opts.supplierId) {
-    const open = input.matches.filter((m) => !m.approved && m.quantity > 0 && m.status !== 'not-matchable');
+    const open = input.matches.filter((m) => !m.approved && m.quantity > 0 && m.status !== 'not-matchable' && m.status !== 'engineering');
+    const held = input.matches.filter((m) => !m.approved && m.status === 'engineering' && m.quantity > 0);
     if (open.length)
       sections.push({
         heading: 'No product chosen yet',
@@ -192,11 +193,22 @@ export function shoppingReport(input: ShoppingInput, opts: ShoppingOptions): Rep
             m.quantity,
             m.unit,
             rfq
-              ? m.status === 'engineering'
-                ? 'Engineering-dependent: quantity preliminary.'
-                : ''
+              ? ''
               : (m.reason ?? m.status),
           ]),
+        },
+      });
+    if (held.length)
+      sections.push({
+        heading: 'Do not order: engineering outstanding',
+        paragraphs: ['These wait for a licensed engineer’s design. The quantities are preliminary and are not part of any order or quote here.'],
+        table: {
+          columns: [
+            { key: 'i', label: 'Item', kind: 'text', width: 40 },
+            { key: 'q', label: 'Preliminary quantity', kind: 'quantity', width: 14 },
+            { key: 'u', label: 'Unit', kind: 'text', width: 6 },
+          ],
+          rows: held.map((m) => [m.label, m.quantity, m.unit]),
         },
       });
   }

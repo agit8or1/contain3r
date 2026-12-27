@@ -17,7 +17,7 @@ function gcd(a: number, b: number): number {
 
 /**
  * Format millimetres as feet-inches rounded to 1/`denominator` inch, e.g. 60580 → 198'-9".
- * Inches never show as 12 (they carry into feet).
+ * Inches never show as 12 (they carry into feet), and a fraction keeps its whole inch: 24'-0 1/16".
  */
 export function formatFtIn(mm: number, denominator = 16): string {
   if (!Number.isFinite(mm)) return '—';
@@ -32,9 +32,25 @@ export function formatFtIn(mm: number, denominator = 16): string {
     const g = gcd(frac, denominator);
     fracStr = `${frac / g}/${denominator / g}`;
   }
-  const inStr = fracStr ? (inch ? `${inch} ${fracStr}` : fracStr) : String(inch);
+  const inStr = fracStr ? `${inch} ${fracStr}` : String(inch);
   return `${sign}${ft}'-${inStr}"`;
 }
+
+/**
+ * Drawing precision: the fraction of an inch (or the millimetres) a dimension is printed to. Lengths
+ * are stored and added in exact millimetres; only the printed text is rounded.
+ */
+export const DRAWING_PRECISIONS = [16, 8, 4, 2, 1] as const;
+export type DrawingPrecision = (typeof DRAWING_PRECISIONS)[number];
+/**
+ * 1/8 in: finer than the containers themselves are made (ISO 668 allows a 40 ft box to be up to
+ * 10 mm short and 5 mm narrow), so a finer fraction would promise what no box keeps.
+ */
+export const DEFAULT_PRECISION: DrawingPrecision = 8;
+/** A length as printed on a drawing. Metric drawings are in whole millimetres whatever the precision. */
+export const formatDimension = (mm: number, units: UnitSystem, precision: DrawingPrecision = DEFAULT_PRECISION): string => (units === 'metric' ? (Number.isFinite(mm) ? String(Math.round(mm) || 0) : '—') : formatFtIn(mm, precision));
+/** Largest difference between a string of `n` printed dimensions and its printed overall: half a step for each, and for the overall. */
+export const chainToleranceMm = (n: number, units: UnitSystem, precision: DrawingPrecision = DEFAULT_PRECISION): number => ((n + 1) * (units === 'metric' ? 1 : MM_PER_IN / precision)) / 2;
 
 export function formatMetric(mm: number): string {
   if (!Number.isFinite(mm)) return '—';

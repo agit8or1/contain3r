@@ -10,7 +10,9 @@
  */
 import * as THREE from 'three';
 import { containerDims, type ContainerEntity, type Design } from '@contain3r/model/v4';
-import { CASTING_TOL, containerCorners, containerRect, sharedFace, type SupportResult } from '@contain3r/geometry';
+import { CASTING_TOL, containerCorners, containerRect, joinCut, type SupportResult } from '@contain3r/geometry';
+import { buildsOf } from './builds.js';
+import { shellDims } from './shell.js';
 import { M } from './scene.js';
 
 export const CASTING_MM = { length: 178, width: 162, height: 118 } as const;
@@ -26,6 +28,10 @@ export const STRUCTURE_COLORS = {
   support: 0x94a3b8,
   join: 0xef4444,
 } as const;
+
+/** The parts of the overlay that can be switched off one by one; each is a child of its group with that name. */
+export const STRUCTURE_PARTS = ['castings', 'load-paths', 'support-points', 'wall-removals'] as const;
+export type StructurePart = (typeof STRUCTURE_PARTS)[number];
 
 export interface StructureSummary {
   /** bottom corner castings by status */
@@ -120,31 +126,44 @@ export function buildStructureOverlay(doc: Design, support: readonly SupportResu
     group.add(im);
     disposables.push(geo, mat, im);
   }
-  // wall removals: translucent panels on the shared face
-  const joinMat = new THREE.MeshBasicMaterial({ color: STRUCTURE_COLORS.join, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
-  const joinGeo = new THREE.PlaneGeometry(1, 1);
+  // wall removals: a red outline round the opening in the shared face. Not a filled panel: a
+  // translucent panel there sat between the two rooms, so from inside one container the room
+  // next door looked filtered red (owner report 2026-12-17).
+  const joinMat = new THREE.LineBasicMaterial({ color: STRUCTURE_COLORS.join });
+  const joinGeo = new THREE.BufferGeometry();
+  // unit rectangle in the xy plane (scaled to the opening, less 10 mm a side so the lines clear the lining)
+  joinGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
   disposables.push(joinMat, joinGeo);
+  const removals = new THREE.Group();
+  removals.name = 'wall-removals';
+  group.add(removals);
+  const buildOf = buildsOf(doc);
   for (const id in doc.entities) {
     const j = doc.entities[id]!;
     if (j.kind !== 'join') continue;
     const a = doc.entities[j.a];
     const b = doc.entities[j.b];
     if (a?.kind !== 'container' || b?.kind !== 'container') continue;
-    const f = sharedFace(containerRect(a), containerRect(b));
+    const f = joinCut(a, b, j);
     if (!f) continue;
     summary.joins++;
     summary.engineeringItems++;
-    const h = Math.min(containerDims(a).heightMm, containerDims(b).heightMm);
-    const m = new THREE.Mesh(joinGeo, joinMat);
+    // the outline of what is removed: the whole wall, or the partial removal from its sill to its head
+    const full = Math.min(containerDims(a).heightMm, containerDims(b).heightMm);
+    const floor = Math.max(shellDims(a, buildOf(a.id)).floorTopMm, shellDims(b, buildOf(b.id)).floorTopMm);
+    const y0 = f.full ? 0 : floor + (f.sillMm ?? 0);
+    const y1 = f.full ? full : Math.min(full, floor + (f.headMm ?? full));
+    const h = y1 - y0;
+    const m = new THREE.LineLoop(joinGeo, joinMat);
     const mid = (f.from + f.to) / 2;
-    m.scale.set(f.length * M, h * M, 1);
+    m.scale.set((f.to - f.from) * M - 0.02, h * M - 0.02, 1);
     if (f.axis === 'x') {
       m.rotation.y = Math.PI / 2;
-      m.position.set(f.at * M, ((elevOf.get(a.levelId) ?? 0) + h / 2) * M, mid * M);
-    } else m.position.set(mid * M, ((elevOf.get(a.levelId) ?? 0) + h / 2) * M, f.at * M);
+      m.position.set(f.at * M, ((elevOf.get(a.levelId) ?? 0) + y0 + h / 2) * M, mid * M);
+    } else m.position.set(mid * M, ((elevOf.get(a.levelId) ?? 0) + y0 + h / 2) * M, f.at * M);
     m.name = `join:${id}`;
     m.renderOrder = 8;
-    group.add(m);
+    removals.add(m);
   }
   return {
     group,

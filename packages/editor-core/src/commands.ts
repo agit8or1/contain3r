@@ -5,8 +5,79 @@
  */
 import type { Draft } from 'immer';
 import {
+  CONNECTION_METHOD_LABELS,
+  MEMBER_ROLE_LABELS,
+  ROLE_LENGTH,
+  approvalFingerprints,
+  emptyStructure,
+  structureDesignSchema,
+  structureProblem,
+  type Connection,
+  type ConnectionCategory,
+  type ConnectionMethod,
+  type EngineeringDocument,
+  type MemberRole,
+  type SafetyItem,
+  type SteelSection,
+  type StructuralMember,
+  type StructureDesign,
+  PROTECTION_TEMPLATES,
+  WEATHERPROOFING_LIMITS,
+  starterWeatherproofing,
+  starterRoofing,
+  roofingDesignSchema,
+  roofingProblem,
+  ROOFING_LIMITS,
+  starterFoundation,
+  foundationDesignSchema,
+  foundationProblem,
+  parseCondition,
+  CONDITIONS,
+  weatherproofingDesignSchema,
+  weatherproofingProblem,
+  type CorrugationProfile,
+  type Exposure,
+  type JointKind,
+  type JointSeal,
+  type Penetration,
+  type PenetrationKind,
+  type ProtectedSurface,
+  type ProtectionSystem,
+  type ProtectionTemplate,
+  type Sealant,
+  type SealantProduct,
+  type WeatherproofingDesign,
+  type RoofingDesign,
+  type RoofOverride,
+  type RoofOpening,
+  type FoundationDesign,
+  type Condition,
+  type ConditionId,
+  INSULATION_LIMITS,
+  insulationDesignSchema,
+  insulationProblem,
+  presetDesign,
+  presetLayers,
+  PRESET_LABELS,
+  type InsulationDesign,
+  type InsulationSystem,
+  type PresetId,
+  type SurfaceClass,
+  CONTRACTOR_LIMITS,
+  contractorPriceSchema,
+  type ContractorPrice,
+  RATE_LIMITS,
+  rateLineProblem,
+  rateLineSchema,
+  type RateLine,
   CONTAINER_SPECS,
+  DOOR_FINISHES,
+  DOOR_STYLES,
+  type DoorOptions,
+  FINISHES,
+  isFinishId,
   CUSTOM_LIMITS,
+  DEVICE_DEFS,
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
@@ -14,6 +85,7 @@ import {
   V4_LIMITS,
   WALL_DEFS,
   clampOffset,
+  doorOperation,
   hostSideLengthMm,
   defaultAllowances,
   newId,
@@ -21,6 +93,7 @@ import {
   type ContainerEntity,
   type Design,
   type Entity,
+  type DeviceType,
   type FurnitureType,
   type OpeningType,
   type OutdoorType,
@@ -42,8 +115,10 @@ import {
   normaliseYawDeg,
   type Tour,
   type Viewpoint,
+  type JoinRemoval,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
+import { containerRect, entityRect, freeSpanForRemoval, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
+import type { DeviceEntity } from '@contain3r/model/v4';
 import { CommandError, type Mutation } from './store.js';
 
 type D = Draft<Design>;
@@ -108,6 +183,10 @@ export function makeContainer(spec: SpecId | 'custom', a: PlaceArgs, custom?: Co
 export function makeFurniture(type: FurnitureType, a: PlaceArgs): Entity {
   return { id: newId(), levelId: a.levelId, kind: 'furniture', type, cx: a.cx, cy: a.cy, rot: a.rot ?? 0 };
 }
+/** An electrical device at its usual height. */
+export function makeDevice(type: DeviceType, a: PlaceArgs & { circuit?: string }): Entity {
+  return { id: newId(), levelId: a.levelId, kind: 'device', type, cx: a.cx, cy: a.cy, rot: a.rot ?? 0, heightMm: DEVICE_DEFS[type].heightMm, ...(a.circuit ? { circuit: a.circuit } : {}) };
+}
 export function makeOutdoor(type: OutdoorType, a: PlaceArgs): Entity {
   const def = OUTDOOR_DEFS[type];
   return { id: newId(), levelId: a.levelId, kind: 'outdoor', type, cx: a.cx, cy: a.cy, rot: a.rot ?? 0, widthMm: def.widthMm, depthMm: def.depthMm };
@@ -150,6 +229,25 @@ export function addEntities(entities: Entity[], label = entities.length === 1 ? 
   };
 }
 
+/** Replace the devices an automatic layout placed (electrical, or heating and cooling); those placed or edited by hand stay. */
+export function setAutoDevices(devices: readonly DeviceEntity[], hvac = false): Mutation {
+  return {
+    label: hvac ? 'Lay out heating and cooling' : 'Lay out electrical',
+    recipe: (d) => {
+      for (const id in d.entities) {
+        const e = d.entities[id]!;
+        if (e.kind === 'device' && e.auto && (DEVICE_DEFS[e.type].group === 'hvac') === hvac) delete d.entities[id];
+      }
+      for (const e of devices) {
+        if (d.entities[e.id]) throw new CommandError('duplicate id');
+        assertLevel(d, e.levelId);
+        assertCoord(e.cx, e.cy);
+        d.entities[e.id] = { ...e, auto: true } as Draft<Entity>;
+      }
+    },
+  };
+}
+
 export function deleteEntities(ids: string[]): Mutation {
   return {
     label: ids.length === 1 ? 'Delete item' : `Delete ${ids.length} items`,
@@ -161,6 +259,65 @@ export function deleteEntities(ids: string[]): Mutation {
     },
   };
 }
+
+/** within this of a container's edge, a wall stands on the edge */
+const ON_EDGE_MM = 80;
+
+/**
+ * What stands inside the containers among `ids`, to move with them (owner request 2026-12-22):
+ * furniture and appliances, free doors and windows, interior stairs and interior walls. Not in it:
+ * the ids themselves, locked items (they stay where they are locked) and what stands outside.
+ * A wall on the line between two containers goes with both, or with the one whose inner walls meet
+ * it; when that does not tell, with the container moved. `locked`: locked items and containers count
+ * too (for copying: a lock is against moving).
+ */
+export function containerContents(d: Design | D, ids: readonly string[], opts: { locked?: boolean } = {}): string[] {
+  const given = new Set(ids);
+  const moving: { id: string; levelId: string; r: Rect }[] = [];
+  const levels = new Set<string>();
+  for (const id of given) {
+    const e = d.entities[id];
+    if (e?.kind !== 'container' || (e.locked && !opts.locked)) continue;
+    moving.push({ id, levelId: e.levelId, r: containerRect(e as ContainerEntity) });
+    levels.add(e.levelId);
+  }
+  if (!moving.length) return [];
+  const all = Object.values(d.entities).filter((e) => levels.has(e.levelId));
+  const holds = (r: Rect, x: number, y: number, m = 0) => x >= r.minX - m && x <= r.maxX + m && y >= r.minY - m && y <= r.maxY + m;
+  const out: string[] = [];
+  const edgeWalls: Extract<Entity, { kind: 'wall' }>[] = [];
+  for (const e of all) {
+    if (given.has(e.id) || (e.locked && !opts.locked)) continue;
+    const on = moving.filter((m) => m.levelId === e.levelId);
+    if (e.kind === 'furniture' || e.kind === 'device' || (e.kind === 'outdoor' && e.type === 'stairsInterior') || (e.kind === 'opening' && e.hostId === null)) {
+      if (on.some((m) => holds(m.r, e.cx, e.cy))) out.push(e.id);
+    } else if (e.kind === 'wall') {
+      const x = (e.x1 + e.x2) / 2;
+      const y = (e.y1 + e.y2) / 2;
+      const m = on.find((c) => holds(c.r, e.x1, e.y1, ON_EDGE_MM) && holds(c.r, e.x2, e.y2, ON_EDGE_MM));
+      if (!m) continue;
+      if (holds(m.r, x, y, -ON_EDGE_MM)) out.push(e.id);
+      else edgeWalls.push(e as Extract<Entity, { kind: 'wall' }>);
+    }
+  }
+  if (edgeWalls.length) {
+    const boxes = all.flatMap((e) => (e.kind === 'container' ? [{ id: e.id, levelId: e.levelId, r: containerRect(e as ContainerEntity) }] : []));
+    const walls = all.flatMap((e) => (e.kind === 'wall' ? [e as Extract<Entity, { kind: 'wall' }>] : []));
+    const goes = new Set(moving.map((m) => m.id));
+    for (const w of edgeWalls) {
+      const beside = boxes.filter((c) => c.levelId === w.levelId && holds(c.r, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2, ON_EDGE_MM));
+      // containers with an inner wall that ends on this one
+      const line: Rect = { minX: Math.min(w.x1, w.x2), maxX: Math.max(w.x1, w.x2), minY: Math.min(w.y1, w.y2), maxY: Math.max(w.y1, w.y2) };
+      const own = beside.filter((c) =>
+        walls.some((v) => v.levelId === w.levelId && holds(c.r, (v.x1 + v.x2) / 2, (v.y1 + v.y2) / 2, -ON_EDGE_MM) && (holds(line, v.x1, v.y1, ON_EDGE_MM) || holds(line, v.x2, v.y2, ON_EDGE_MM))),
+      );
+      if (own.length === 1 ? goes.has(own[0]!.id) : true) out.push(w.id);
+    }
+  }
+  return out;
+}
+/** The ids with what stands inside the containers among them. */
+export const withContents = (d: Design | D, ids: readonly string[]): string[] => [...ids, ...containerContents(d, ids)];
 
 /** Move entities by (dx, dy). Hosted openings move with their host; walls move both ends. */
 export function moveRecipe(ids: readonly string[], dx: number, dy: number) {
@@ -183,8 +340,9 @@ export function moveRecipe(ids: readonly string[], dx: number, dy: number) {
   };
 }
 
+/** Move entities, and what stands inside the containers among them, by (dx, dy). */
 export function moveEntities(ids: string[], dx: number, dy: number, label = 'Move'): Mutation {
-  return { label, recipe: moveRecipe(ids, dx, dy) };
+  return { label, recipe: (d) => moveRecipe(withContents(d, ids), dx, dy)(d) };
 }
 
 /** Slide a hosted opening along its wall (or onto another wall/host). */
@@ -237,6 +395,7 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
     label,
     recipe: (d) => {
       const e = get(d, id) as unknown as Record<string, unknown> & Draft<Entity>;
+      if (e.kind === 'device') delete e.auto; // edited by hand: laying out again keeps it
       for (const [k, v] of Object.entries(props)) {
         if (k === 'id' || k === 'kind' || k === 'levelId') throw new CommandError(`${k} cannot be edited here`);
         if (k in NUM_FIELDS) {
@@ -271,19 +430,28 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           if (s) e.label = s;
           else delete e.label;
         } else if (k === 'type') {
-          const table = e.kind === 'opening' ? OPENING_DEFS : e.kind === 'furniture' ? FURNITURE_DEFS : e.kind === 'outdoor' ? OUTDOOR_DEFS : e.kind === 'wall' ? WALL_DEFS : null;
+          const table = e.kind === 'opening' ? OPENING_DEFS : e.kind === 'furniture' ? FURNITURE_DEFS : e.kind === 'outdoor' ? OUTDOOR_DEFS : e.kind === 'wall' ? WALL_DEFS : e.kind === 'device' ? DEVICE_DEFS : null;
           if (!table || typeof v !== 'string' || !(v in table)) throw new CommandError('unknown type');
+          // landscaping stays landscaping: a deck or roof never turns into a tree (its quantities would vanish)
+          if (e.kind === 'outdoor' && (OUTDOOR_DEFS[e.type].kind === 'site') !== (OUTDOOR_DEFS[v as OutdoorType].kind === 'site')) throw new CommandError('a site item changes only to another site item');
           (e as { type: string }).type = v;
           if (e.kind === 'opening') {
             const def = OPENING_DEFS[v as OpeningType];
             e.widthMm = def.widthMm;
             e.heightMm = def.heightMm;
             e.sillMm = def.sillMm;
-          } else if (e.kind === 'wall') e.thicknessMm = WALL_DEFS[v as WallType].thicknessMm;
+            if (!doorOperation(v as OpeningType)) delete e.door;
+          } else if (e.kind === 'device') e.heightMm = DEVICE_DEFS[v as DeviceType].heightMm;
+          else if (e.kind === 'wall') e.thicknessMm = WALL_DEFS[v as WallType].thicknessMm;
           else if (e.kind === 'outdoor') {
             e.widthMm = OUTDOOR_DEFS[v as OutdoorType].widthMm;
             e.depthMm = OUTDOOR_DEFS[v as OutdoorType].depthMm;
           }
+        } else if (k === 'circuit') {
+          if (e.kind !== 'device') throw new CommandError('circuit applies to electrical devices');
+          const s = String(v ?? '').trim().slice(0, 60);
+          if (s) e.circuit = s;
+          else delete e.circuit;
         } else if (k === 'side') {
           if (e.kind !== 'opening' || e.hostId === null) throw new CommandError('side applies to openings on a wall');
           if (!['N', 'E', 'S', 'W'].includes(String(v))) throw new CommandError('side must be N, E, S or W');
@@ -294,17 +462,75 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           if (v === null || v === undefined) delete e.risers;
           else if (typeof v !== 'number' || !Number.isInteger(v) || v < RISER_LIMITS[0] || v > RISER_LIMITS[1]) throw new CommandError(`risers must be a whole number from ${RISER_LIMITS[0]} to ${RISER_LIMITS[1]}`);
           else e.risers = v;
+        } else if (k === 'door') {
+          if (e.kind !== 'opening' || !doorOperation(e.type)) throw new CommandError('door options apply to doors');
+          e.door = patchDoorOptions(e.door, v);
+          if (!e.door) delete e.door;
         } else if (k === 'locked') {
           if (v) e.locked = true;
           else delete e.locked;
         } else if (k === 'status') {
           if (e.kind !== 'join' || (v !== 'preliminary-engineering' && v !== 'engineer-specified')) throw new CommandError('invalid status');
           e.status = v;
+        } else if (k === 'removal') {
+          if (e.kind !== 'join') throw new CommandError('removal applies to wall removals');
+          if (v === null || v === undefined) {
+            for (const oid in d.entities) {
+              const o = d.entities[oid]!;
+              if (oid !== id && o.kind === 'join' && ((o.a === e.a && o.b === e.b) || (o.a === e.b && o.b === e.a)))
+                throw new CommandError('this wall has other removals: delete them before removing the whole wall');
+            }
+            delete e.removal;
+          } else e.removal = checkRemoval(v);
         } else throw new CommandError(`unknown property ${k}`);
       }
       reclampOpenings(d, id);
     },
   };
+}
+
+/**
+ * A partial wall removal (directive 2026-12-18 §2): offset and width along the shared wall, sill
+ * and head above the floor, all mm. Whether it lies on the shared wall is checked by the takeoff
+ * and the structure screen (a removal off the wall is reported, not silently moved).
+ */
+export function checkRemoval(v: unknown): JoinRemoval {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new CommandError('removal must be an object');
+  const r = v as Record<string, unknown>;
+  const n = (k: string) => {
+    const x = r[k];
+    if (typeof x !== 'number' || !Number.isFinite(x)) throw new CommandError(`removal ${k} must be a number`);
+    return x;
+  };
+  const out = { offsetMm: n('offsetMm'), widthMm: n('widthMm'), sillMm: n('sillMm'), headMm: n('headMm') };
+  if (out.offsetMm < 0 || out.offsetMm > 100_000) throw new CommandError('removal offset must be 0 to 100 m');
+  if (out.widthMm <= 0 || out.widthMm > 100_000) throw new CommandError('removal width must be more than 0');
+  if (out.sillMm < 0 || out.headMm > 10_000) throw new CommandError('removal sill and head must be 0 to 10 m');
+  if (out.headMm <= out.sillMm) throw new CommandError('removal head must be above the sill');
+  return out;
+}
+
+/**
+ * Merge a patch of door options (style, finish, colour, hinge side). A field set to null is
+ * cleared (back to the type's default). Returns undefined when nothing is left.
+ */
+export function patchDoorOptions(cur: DoorOptions | undefined, patch: unknown): DoorOptions | undefined {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new CommandError('door options must be an object');
+  const out: Record<string, string> = { ...(cur ?? {}) };
+  const allowed: Record<string, (x: string) => boolean> = {
+    style: (x) => x in DOOR_STYLES,
+    finish: (x) => x in DOOR_FINISHES,
+    color: (x) => /^#[0-9a-fA-F]{6}$/.test(x),
+    hinge: (x) => x === 'start' || x === 'end',
+  };
+  for (const [f, x] of Object.entries(patch as Record<string, unknown>)) {
+    const ok = allowed[f];
+    if (!ok) throw new CommandError(`unknown door option ${f}`);
+    if (x === null || x === undefined) delete out[f];
+    else if (typeof x !== 'string' || !ok(x)) throw new CommandError(`invalid door ${f}`);
+    else out[f] = f === 'color' ? x.toLowerCase() : x;
+  }
+  return Object.keys(out).length ? (out as DoorOptions) : undefined;
 }
 
 /** Keep openings on their walls after a host or opening change. */
@@ -336,7 +562,7 @@ function boundsOf(d: Design | D, ids: readonly string[]): Map<string, Rect> {
 
 /**
  * Rotate 90° clockwise (or counter-clockwise) about the centre of the selection. A single item
- * rotates in place. Hosted openings follow their containers.
+ * rotates in place. Hosted openings follow their containers, and so does what stands inside them.
  */
 export function rotateEntities(ids: string[], ccw = false): Mutation {
   return {
@@ -355,7 +581,7 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
         const p = rotateQ(x - px, y - py, turn);
         return { x: px + p.x, y: py + p.y };
       };
-      for (const id of movable) {
+      for (const id of withContents(d, movable)) {
         const e = d.entities[id]!;
         if (e.kind === 'wall') {
           const a = rp(e.x1, e.y1);
@@ -373,17 +599,19 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
 }
 
 /**
- * Duplicate entities, offset by (dx, dy). Openings on duplicated containers and joins between
+ * Duplicate entities, offset by (dx, dy), with what stands inside the containers among them (owner
+ * request 2026-12-22). Openings on duplicated containers and walls and joins between
  * duplicated containers are copied too. A hosted opening duplicated on its own stays on the same
  * wall, next to the original.
  */
 export function duplicateEntities(d0: Design, ids: string[], dx: number, dy: number): Mutation {
   const set = new Set(ids.filter((id) => d0.entities[id] && d0.entities[id]!.kind !== 'join'));
-  const src = [...set];
+  const all = new Set([...set, ...containerContents(d0, [...set], { locked: true })]);
+  const src = [...all];
   for (const id in d0.entities) {
-    if (set.has(id)) continue;
+    if (all.has(id)) continue;
     const e = d0.entities[id]!;
-    if (e.kind === 'opening' && e.hostId && set.has(e.hostId)) src.push(id);
+    if (e.kind === 'opening' && e.hostId && all.has(e.hostId)) src.push(id);
     if (e.kind === 'join' && set.has(e.a) && set.has(e.b)) src.push(id);
   }
   const idMap = new Map(src.map((id) => [id, newId()]));
@@ -428,6 +656,7 @@ export function alignEntities(d0: Design, ids: string[], mode: AlignMode): Mutat
       const b = boundsOf(d0, ids.filter((id) => moveable(d0, id)));
       if (b.size < 2) throw new CommandError('select at least two items to align');
       const all = unionRect(b.values())!;
+      const inside = contentsApart(d0, [...b.keys()]);
       for (const [id, r] of b) {
         let dx = 0;
         let dy = 0;
@@ -437,7 +666,7 @@ export function alignEntities(d0: Design, ids: string[], mode: AlignMode): Mutat
         if (mode === 'bottom') dy = all.maxY - r.maxY;
         if (mode === 'hcenter') dx = (all.minX + all.maxX) / 2 - (r.minX + r.maxX) / 2;
         if (mode === 'vcenter') dy = (all.minY + all.maxY) / 2 - (r.minY + r.maxY) / 2;
-        moveRecipe([id], dx, dy)(d);
+        moveRecipe([id, ...inside(id)], dx, dy)(d);
       }
     },
   };
@@ -457,13 +686,26 @@ export function distributeEntities(d0: Design, ids: string[], axis: 'h' | 'v'): 
       const end = Math.max(...b.map(([, r]) => lo(r) + size(r)));
       const gap = (end - start - b.reduce((s, [, r]) => s + size(r), 0)) / (b.length - 1);
       let at = start;
+      const inside = contentsApart(d0, b.map(([id]) => id));
       for (const [id, r] of b) {
         const delta = at - lo(r);
-        moveRecipe([id], axis === 'h' ? delta : 0, axis === 'v' ? delta : 0)(d);
+        moveRecipe([id, ...inside(id)], axis === 'h' ? delta : 0, axis === 'v' ? delta : 0)(d);
         at += size(r) + gap;
       }
     },
   };
+}
+
+/** What each of several containers carries when they move by different amounts: nothing twice, and nothing that is itself arranged. */
+function contentsApart(d: Design, ids: readonly string[]): (id: string) => string[] {
+  const taken = new Set(ids);
+  const by = new Map<string, string[]>();
+  for (const id of ids) {
+    const own = containerContents(d, [id]).filter((x) => !taken.has(x));
+    for (const x of own) taken.add(x);
+    by.set(id, own);
+  }
+  return (id) => by.get(id) ?? [];
 }
 
 function moveable(d: Design, id: string): boolean {
@@ -523,6 +765,42 @@ export function combineContainers(a: string, b: string): Mutation {
   };
 }
 
+/**
+ * Another partial removal in a shared wall that already has one (directive 2026-12-18 §2:
+ * multiple openings, retained intermediate sections). The new removal takes the largest free
+ * span of the wall between the existing removals, clear of both containers' corner posts, at
+ * most `widthMm` wide, with the sill and head of `like` (the removal it is added beside). Refused
+ * when the whole wall is removed or no span is free. Returns through `out.id` the new join's id.
+ */
+export function addWallRemoval(like: string, widthMm = 914, out: { id?: string } = {}): Mutation {
+  return {
+    label: 'Add a wall removal',
+    recipe: (d) => {
+      const j = get(d, like);
+      if (j.kind !== 'join') throw new CommandError('select a wall removal');
+      if (!j.removal) throw new CommandError('the whole shared wall is removed: make it an opening first');
+      const A = get(d, j.a);
+      const B = get(d, j.b);
+      if (A.kind !== 'container' || B.kind !== 'container') throw new CommandError('the wall removal has lost a container');
+      if (!(widthMm > 0)) throw new CommandError('width must be more than 0');
+      const span = freeSpanForRemoval(d as Design, A, B);
+      if (!span) throw new CommandError('no free part of the shared wall is left for another removal');
+      const w = Math.min(widthMm, span.widthMm);
+      const id = newId();
+      d.entities[id] = {
+        id,
+        levelId: j.levelId,
+        kind: 'join',
+        a: j.a,
+        b: j.b,
+        status: 'preliminary-engineering',
+        removal: { offsetMm: span.offsetMm + (span.widthMm - w) / 2, widthMm: w, sillMm: j.removal.sillMm, headMm: j.removal.headMm },
+      };
+      out.id = id;
+    },
+  };
+}
+
 export function separateContainers(joinIds: string[]): Mutation {
   return {
     label: 'Separate containers',
@@ -571,7 +849,7 @@ export function moveToLevel(ids: string[], levelId: string): Mutation {
     select: ids,
     recipe: (d) => {
       assertLevel(d, levelId);
-      const all = dependents(d, ids);
+      const all = dependents(d, withContents(d, ids));
       for (const id of all) {
         const e = d.entities[id];
         if (!e) continue;
@@ -649,8 +927,15 @@ export function setSpaceTag(key: string, tag: SpaceTag | null): Mutation {
     label: 'Edit space',
     recipe: (d) => {
       if (key.length > 4096) throw new CommandError('invalid space');
-      if (!tag || (tag.use === 'unassigned' && !tag.name)) delete d.spaces[key];
-      else d.spaces[key] = { use: tag.use, ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}) };
+      if (tag?.floor && (!isFinishId(tag.floor.id) || !(FINISHES[tag.floor.id].surfaces as readonly string[]).includes('floor'))) throw new CommandError('not a floor finish');
+      if (tag?.floor?.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(tag.floor.color)) throw new CommandError('invalid colour');
+      if (!tag || (tag.use === 'unassigned' && !tag.name && !tag.floor)) delete d.spaces[key];
+      else
+        d.spaces[key] = {
+          use: tag.use,
+          ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}),
+          ...(tag.floor ? { floor: { id: tag.floor.id, ...(tag.floor.color ? { color: tag.floor.color } : {}) } } : {}),
+        };
     },
   };
 }
@@ -659,7 +944,7 @@ export function setAllowanceRate(key: string, rateCents: number, at = new Date()
   return {
     label: 'Edit allowance',
     recipe: (d) => {
-      const a = d.allowances[key];
+      const a = d.allowances[key] ?? (key.startsWith('plan.') ? (d.allowances[key] = { label: key, unit: 'ea', rateCents: 0, source: 'user' }) : undefined);
       if (!a) throw new CommandError('unknown allowance');
       if (!Number.isInteger(rateCents) || rateCents < 0 || rateCents > 1e11) throw new CommandError('enter an amount of zero or more');
       a.rateCents = rateCents;
@@ -785,6 +1070,103 @@ export function clearMaterial(itemKey: string): Mutation {
       if (!d.materials?.[itemKey]) throw new CommandError('no product is approved for this item');
       delete d.materials[itemKey];
       if (!Object.keys(d.materials).length) delete d.materials;
+    },
+  };
+}
+
+/**
+ * Add or change a contractor's price (one undo step). Without an id a new line is made. The line
+ * is checked against the file schema, so what is saved always opens again.
+ */
+export function setContractorPrice(p: Omit<ContractorPrice, 'id'> & { id?: string }): Mutation {
+  return {
+    label: p.id ? 'Change contractor price' : 'Add contractor price',
+    recipe: (d) => {
+      const id = p.id ?? newId();
+      if (!p.id && Object.keys(d.contractors ?? {}).length >= CONTRACTOR_LIMITS.maxLines) throw new CommandError(`at most ${CONTRACTOR_LIMITS.maxLines} contractor lines`);
+      if (p.id && !d.contractors?.[p.id]) throw new CommandError('no such contractor line');
+      const line: ContractorPrice = { ...p, id };
+      for (const k of ['contractor', 'scope', 'notes', 'date', 'expires'] as const) if (line[k] !== undefined && !String(line[k]).trim()) delete line[k];
+      if (line.amountCents === undefined || line.amountCents === null) delete line.amountCents;
+      const r = contractorPriceSchema.safeParse(line);
+      if (!r.success) throw new CommandError(`contractor price: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+      if (line.expires && line.date && line.expires < line.date) throw new CommandError('the quote expires before its date');
+      (d.contractors ??= {})[id] = r.data as ContractorPrice;
+    },
+  };
+}
+
+export function removeContractorPrice(id: string): Mutation {
+  return {
+    label: 'Remove contractor price',
+    recipe: (d) => {
+      if (!d.contractors?.[id]) throw new CommandError('no such contractor line');
+      delete d.contractors[id];
+      if (!Object.keys(d.contractors).length) delete d.contractors;
+    },
+  };
+}
+
+const RATE_TEXT = ['label', 'source', 'location', 'notes', 'date', 'coveredBy', 'replaces'] as const;
+function checkedRate(line: RateLine): RateLine {
+  for (const k of RATE_TEXT) if (line[k] !== undefined && !String(line[k]).trim()) delete line[k];
+  for (const k of Object.keys(line) as (keyof RateLine)[]) if (line[k] === undefined || line[k] === null) delete line[k];
+  if (line.items && !line.items.length) delete line.items;
+  const r = rateLineSchema.safeParse(line);
+  if (!r.success) throw new CommandError(`rate: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = rateLineProblem(r.data as RateLine);
+  if (problem) throw new CommandError(problem);
+  return r.data as RateLine;
+}
+
+/**
+ * Add or change a line of the labour and equipment rate library (one undo step). Without an id
+ * a new line is made. Checked against the file schema and the rate rules (rates.ts).
+ */
+export function setRateLine(p: Omit<RateLine, 'id'> & { id?: string }): Mutation {
+  return {
+    label: p.id ? 'Change rate' : 'Add rate',
+    recipe: (d) => {
+      const id = p.id ?? newId();
+      if (!p.id && Object.keys(d.rates ?? {}).length >= RATE_LIMITS.maxLines) throw new CommandError(`at most ${RATE_LIMITS.maxLines} rate lines`);
+      if (p.id && !d.rates?.[p.id]) throw new CommandError('no such rate line');
+      const line = checkedRate({ ...p, id } as RateLine);
+      if (line.replaces && !d.rates?.[line.replaces]) throw new CommandError('the line it replaces does not exist');
+      if (line.coveredBy && !d.contractors?.[line.coveredBy]) throw new CommandError('no such contractor line');
+      (d.rates ??= {})[id] = line;
+    },
+  };
+}
+
+export function removeRateLine(id: string): Mutation {
+  return {
+    label: 'Remove rate',
+    recipe: (d) => {
+      if (!d.rates?.[id]) throw new CommandError('no such rate line');
+      delete d.rates[id];
+      for (const r of Object.values(d.rates)) if (r.replaces === id) delete r.replaces;
+      if (!Object.keys(d.rates).length) delete d.rates;
+    },
+  };
+}
+
+/**
+ * Import rate lines (from the rate-entry CSV): a line with an existing id replaces it, others are
+ * added. One undo step; nothing changes if any line is invalid.
+ */
+export function importRateLines(lines: readonly RateLine[]): Mutation {
+  return {
+    label: `Import ${lines.length} rate${lines.length === 1 ? '' : 's'}`,
+    recipe: (d) => {
+      if (!lines.length) throw new CommandError('no rate lines to import');
+      const next = { ...(d.rates ?? {}) } as Record<string, RateLine>;
+      for (const l of lines) next[l.id] = checkedRate({ ...l, items: l.items ? [...l.items] : undefined } as RateLine);
+      if (Object.keys(next).length > RATE_LIMITS.maxLines) throw new CommandError(`at most ${RATE_LIMITS.maxLines} rate lines`);
+      for (const l of Object.values(next)) {
+        if (l.replaces && !next[l.replaces]) delete l.replaces;
+        if (l.coveredBy && !d.contractors?.[l.coveredBy]) delete l.coveredBy;
+      }
+      d.rates = next;
     },
   };
 }
@@ -1033,4 +1415,583 @@ export function deleteCustomAssembly(id: string): Mutation {
       tidyTakeoff(d);
     },
   };
+}
+
+/* ------------------------------------------------------------------ insulation design (milestone 5) */
+
+/** Validate a whole insulation design (file schema and the rules the schema cannot state). */
+function checkedInsulation(ins: InsulationDesign): InsulationDesign {
+  const r = insulationDesignSchema.safeParse(ins);
+  if (!r.success) throw new CommandError(`insulation: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = insulationProblem(r.data as InsulationDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as InsulationDesign;
+}
+
+/** one undo step over a copy of the insulation design; the result is checked before it is kept */
+function insulationEdit(label: string, fn: (ins: InsulationDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      if (!d.insulation) throw new CommandError('no insulation design: start one from preset A or B');
+      const ins = JSON.parse(JSON.stringify(d.insulation)) as InsulationDesign;
+      fn(ins, d);
+      d.insulation = checkedInsulation(ins) as D['insulation'];
+    },
+  };
+}
+
+/** Start the insulation design from preset A or B (replaces any design there is). */
+export function startInsulation(main: 'A' | 'B'): Mutation {
+  return {
+    label: `Insulation: start from preset ${main}`,
+    recipe: (d) => {
+      const keep = d.insulation ? { climate: d.insulation.climate, unconditioned: d.insulation.unconditioned, corrugationFillIn: d.insulation.corrugationFillIn } : {};
+      const next = presetDesign(main);
+      for (const [k, v] of Object.entries(keep)) if (v !== undefined) (next as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(v));
+      d.insulation = checkedInsulation(next) as D['insulation'];
+    },
+  };
+}
+
+/** Remove the insulation design: containers go back to the interior assembly of the takeoff settings. */
+export function clearInsulation(): Mutation {
+  return {
+    label: 'Remove the insulation design',
+    recipe: (d) => {
+      if (!d.insulation) throw new CommandError('no insulation design');
+      delete d.insulation;
+    },
+  };
+}
+
+/** Add or replace a system (whole: its layers in order, outside → in). */
+export function setInsulationSystem(sys: InsulationSystem): Mutation {
+  return insulationEdit(`Insulation: ${sys.name}`, (ins) => {
+    if (!ins.systems[sys.id] && Object.keys(ins.systems).length >= INSULATION_LIMITS.systems) throw new CommandError(`at most ${INSULATION_LIMITS.systems} systems`);
+    ins.systems[sys.id] = JSON.parse(JSON.stringify(sys)) as InsulationSystem;
+  });
+}
+
+/** A new system from a preset; returns the mutation and the id it will get. */
+export function addInsulationSystem(preset: PresetId, name?: string): { mutation: Mutation; id: string } {
+  const id = newId();
+  return { id, mutation: setInsulationSystem({ id, name: name ?? PRESET_LABELS[preset], preset, layers: presetLayers(preset) }) };
+}
+
+/** Remove a system; surfaces that used it are left uninsulated (null). */
+export function removeInsulationSystem(id: string): Mutation {
+  return insulationEdit('Insulation: remove system', (ins) => {
+    if (!ins.systems[id]) throw new CommandError('no such system');
+    delete ins.systems[id];
+    const clear = (m: Partial<Record<SurfaceClass, string | null>>) => {
+      for (const k of Object.keys(m) as SurfaceClass[]) if (m[k] === id) m[k] = null;
+    };
+    clear(ins.surfaces);
+    for (const m of Object.values(ins.containers ?? {})) clear(m);
+  });
+}
+
+/**
+ * The system for a surface class: project-wide, or with `containerId` for one container
+ * (`undefined` as the system removes that container's own choice: it follows the project again).
+ */
+export function setInsulationSurface(surface: SurfaceClass, systemId: string | null | undefined, containerId?: string): Mutation {
+  return insulationEdit('Insulation: surface system', (ins, d) => {
+    if (systemId && !ins.systems[systemId]) throw new CommandError('no such system');
+    if (!containerId) {
+      if (systemId === undefined) throw new CommandError('a project surface needs a system or none');
+      ins.surfaces[surface] = systemId;
+      return;
+    }
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    const own = { ...(ins.containers?.[containerId] ?? {}) };
+    if (systemId === undefined) delete own[surface];
+    else own[surface] = systemId;
+    ins.containers ??= {};
+    if (Object.keys(own).length) ins.containers[containerId] = own;
+    else delete ins.containers[containerId];
+    if (!Object.keys(ins.containers).length) delete ins.containers;
+  });
+}
+
+/** Mark a container conditioned (insulated) or unconditioned (storage, utility: no interior). */
+export function setContainerConditioned(containerId: string, conditioned: boolean): Mutation {
+  return insulationEdit(conditioned ? 'Insulation: conditioned' : 'Insulation: unconditioned', (ins, d) => {
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    const set = new Set(ins.unconditioned ?? []);
+    if (conditioned) set.delete(containerId);
+    else set.add(containerId);
+    if (set.size) ins.unconditioned = [...set];
+    else delete ins.unconditioned;
+  });
+}
+
+/** Climate (for the moisture checks) and the corrugation fill depth; null removes a value. */
+export function setInsulationOptions(o: { climate?: InsulationDesign['climate'] | null; corrugationFillIn?: number | null }): Mutation {
+  return insulationEdit('Insulation: options', (ins) => {
+    if (o.climate !== undefined) {
+      if (o.climate === null) delete ins.climate;
+      else ins.climate = o.climate;
+    }
+    if (o.corrugationFillIn !== undefined) {
+      if (o.corrugationFillIn === null) delete ins.corrugationFillIn;
+      else ins.corrugationFillIn = o.corrugationFillIn;
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ structure: reinforcement, connections, engineering documents (milestone 6) */
+
+/** Validate the whole structure section (file schema and the rules the schema cannot state). */
+function checkedStructure(st: StructureDesign): StructureDesign {
+  const r = structureDesignSchema.safeParse(st);
+  if (!r.success) throw new CommandError(`structure: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = structureProblem(r.data as StructureDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as StructureDesign;
+}
+
+/** one undo step over a copy of the structure section (created when absent, removed when empty) */
+function structureEdit(label: string, fn: (st: StructureDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      const st = d.structure ? (JSON.parse(JSON.stringify(d.structure)) as StructureDesign) : emptyStructure();
+      fn(st, d);
+      const empty = !Object.keys(st.sections).length && !Object.keys(st.members).length && !Object.keys(st.connections).length && !Object.keys(st.documents).length && !st.safety && st.largeOpeningFt === undefined && st.compareSupports === undefined;
+      if (empty) delete d.structure;
+      else d.structure = checkedStructure(st) as D['structure'];
+    },
+  };
+}
+
+const elementOk = (d: D, elementId: string | null) => {
+  if (elementId === null) return;
+  const e = d.entities[elementId];
+  if (e?.kind === 'join') return;
+  if (e?.kind === 'opening' && e.hostId && d.entities[e.hostId]?.kind === 'container') return;
+  throw new CommandError('reinforcement goes on a wall removal or an opening in a container wall');
+};
+
+/** Add or replace a steel section (as the engineer or supplier names it). */
+export function setSteelSection(s: SteelSection): Mutation {
+  return structureEdit(`Structure: section ${s.designation}`, (st) => {
+    st.sections[s.id] = JSON.parse(JSON.stringify(s)) as SteelSection;
+  });
+}
+export function addSteelSection(s: Omit<SteelSection, 'id'>): { id: string; mutation: Mutation } {
+  const id = newId();
+  return { id, mutation: setSteelSection({ ...s, id }) };
+}
+/** Remove a section: its members keep their place without a section (a missing specification again). */
+export function removeSteelSection(id: string): Mutation {
+  return structureEdit('Structure: remove section', (st) => {
+    if (!st.sections[id]) throw new CommandError('no such section');
+    delete st.sections[id];
+    for (const m of Object.values(st.members)) if (m.sectionId === id) m.sectionId = null;
+  });
+}
+
+/** Add a member to an element; its length follows the role's rule, no size is implied. */
+export function addMember(elementId: string | null, role: MemberRole, more: Partial<Omit<StructuralMember, 'id' | 'elementId' | 'role'>> = {}): { id: string; mutation: Mutation } {
+  const id = newId();
+  const m: StructuralMember = { id, elementId, role, sectionId: null, length: ROLE_LENGTH[role], count: 1, location: 'shop', ...more };
+  return {
+    id,
+    mutation: structureEdit(`Structure: add ${MEMBER_ROLE_LABELS[role].toLowerCase()}`, (st, d) => {
+      elementOk(d, elementId);
+      st.members[id] = m;
+    }),
+  };
+}
+export function setMember(m: StructuralMember): Mutation {
+  return structureEdit(`Structure: ${MEMBER_ROLE_LABELS[m.role].toLowerCase()}`, (st, d) => {
+    if (!st.members[m.id]) throw new CommandError('no such member');
+    elementOk(d, m.elementId);
+    st.members[m.id] = JSON.parse(JSON.stringify(m)) as StructuralMember;
+  });
+}
+export function removeMember(id: string): Mutation {
+  return structureEdit('Structure: remove member', (st) => {
+    if (!st.members[id]) throw new CommandError('no such member');
+    delete st.members[id];
+  });
+}
+
+/** Add a connection to an element (its weld quantities come from its detail or an allowance). */
+export function addConnection(elementId: string | null, method: ConnectionMethod, category: ConnectionCategory, more: Partial<Omit<Connection, 'id' | 'elementId' | 'method' | 'category'>> = {}): { id: string; mutation: Mutation } {
+  const id = newId();
+  const c: Connection = { id, elementId, method, category, location: 'site', basis: 'detail', ...more };
+  return {
+    id,
+    mutation: structureEdit(`Structure: add ${CONNECTION_METHOD_LABELS[method]}`, (st, d) => {
+      elementOk(d, elementId);
+      st.connections[id] = c;
+    }),
+  };
+}
+export function setConnection(c: Connection): Mutation {
+  return structureEdit(`Structure: ${CONNECTION_METHOD_LABELS[c.method]}`, (st, d) => {
+    if (!st.connections[c.id]) throw new CommandError('no such connection');
+    elementOk(d, c.elementId);
+    st.connections[c.id] = JSON.parse(JSON.stringify(c)) as Connection;
+  });
+}
+export function removeConnection(id: string): Mutation {
+  return structureEdit('Structure: remove connection', (st) => {
+    if (!st.connections[id]) throw new CommandError('no such connection');
+    delete st.connections[id];
+  });
+}
+
+/** Add or replace an engineering document (its approval is kept only by approveDocument). */
+export function setEngineeringDocument(doc: Omit<EngineeringDocument, 'approval'>): Mutation {
+  return structureEdit(`Structure: document “${doc.title}”`, (st) => {
+    const old = st.documents[doc.id];
+    const next = JSON.parse(JSON.stringify(doc)) as EngineeringDocument;
+    // an approval is only ever recorded by approveDocument; a change to what the document covers needs a new one
+    delete next.approval;
+    if (old?.approval && JSON.stringify([...old.elements].sort()) === JSON.stringify([...next.elements].sort())) next.approval = old.approval;
+    st.documents[doc.id] = next;
+  });
+}
+export function addEngineeringDocument(doc: Omit<EngineeringDocument, 'id' | 'approval'>): { id: string; mutation: Mutation } {
+  const id = newId();
+  return { id, mutation: setEngineeringDocument({ ...doc, id }) };
+}
+/** Remove a document; members and connections that cite it no longer do. */
+export function removeEngineeringDocument(id: string): Mutation {
+  return structureEdit('Structure: remove document', (st) => {
+    if (!st.documents[id]) throw new CommandError('no such document');
+    delete st.documents[id];
+    for (const m of Object.values(st.members)) if (m.documentId === id) delete m.documentId;
+    for (const c of Object.values(st.connections)) if (c.documentId === id) delete c.documentId;
+  });
+}
+/**
+ * Record that the licensed engineer's referenced design applies to the document's elements as
+ * they are now (their fingerprints); any later change to them invalidates it.
+ */
+export function approveDocument(id: string, at: Date = new Date(), by?: string): Mutation {
+  return structureEdit('Structure: approve engineering document', (st, d) => {
+    const doc = st.documents[id];
+    if (!doc) throw new CommandError('no such document');
+    if (!doc.elements.length) throw new CommandError('the document covers no element');
+    if (!doc.reference && !doc.file) throw new CommandError('record the drawing reference or attach the file before approving');
+    if (!doc.engineer) throw new CommandError('record the licensed engineer before approving');
+    // fingerprints of the design with this structure (what is being approved)
+    const view = { ...(d as Design), structure: st } as Design;
+    doc.approval = { at: at.toISOString(), ...(by ? { by } : {}), fingerprints: approvalFingerprints(view, doc) };
+  });
+}
+export function revokeApproval(id: string): Mutation {
+  return structureEdit('Structure: withdraw approval', (st) => {
+    const doc = st.documents[id];
+    if (!doc) throw new CommandError('no such document');
+    delete doc.approval;
+  });
+}
+
+/** Tick or clear a hot-work safety item. */
+export function setSafetyItem(item: SafetyItem, done: boolean): Mutation {
+  return structureEdit(done ? 'Safety: item done' : 'Safety: item open', (st) => {
+    const s = { ...(st.safety ?? {}) };
+    if (done) s[item] = true;
+    else delete s[item];
+    if (Object.keys(s).length) st.safety = s;
+    else delete st.safety;
+  });
+}
+/** The large-opening threshold and the intermediate supports compared; null restores the default. */
+export function setStructureOptions(o: { largeOpeningFt?: number | null; compareSupports?: number | null }): Mutation {
+  return structureEdit('Structure: options', (st) => {
+    for (const k of ['largeOpeningFt', 'compareSupports'] as const) {
+      const v = o[k];
+      if (v === undefined) continue;
+      if (v === null) delete st[k];
+      else st[k] = v;
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ weatherproofing (milestone 7) */
+
+function checkedWeatherproofing(wp: WeatherproofingDesign): WeatherproofingDesign {
+  const r = weatherproofingDesignSchema.safeParse(wp);
+  if (!r.success) throw new CommandError(`weatherproofing: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = weatherproofingProblem(r.data as WeatherproofingDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as WeatherproofingDesign;
+}
+
+/** one undo step over a copy of the weatherproofing design; the result is checked before it is kept */
+function weatherproofingEdit(label: string, fn: (wp: WeatherproofingDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      if (!d.weatherproofing) throw new CommandError('no weatherproofing design: start one first');
+      const wp = JSON.parse(JSON.stringify(d.weatherproofing)) as WeatherproofingDesign;
+      fn(wp, d);
+      d.weatherproofing = checkedWeatherproofing(wp) as D['weatherproofing'];
+    },
+  };
+}
+
+/** Start the weatherproofing design from the starting choices (a design already there is kept). */
+export function startWeatherproofing(): Mutation {
+  return {
+    label: 'Weatherproofing: start',
+    recipe: (d) => {
+      if (d.weatherproofing) throw new CommandError('there is a weatherproofing design already');
+      d.weatherproofing = checkedWeatherproofing(starterWeatherproofing()) as D['weatherproofing'];
+    },
+  };
+}
+
+/** Remove the weatherproofing design: the takeoff goes back to the assemblies’ own sealing and coating lines. */
+export function clearWeatherproofing(): Mutation {
+  return {
+    label: 'Remove the weatherproofing design',
+    recipe: (d) => {
+      if (!d.weatherproofing) throw new CommandError('no weatherproofing design');
+      delete d.weatherproofing;
+    },
+  };
+}
+
+/** How one kind of joint is sealed (whole specification). */
+export function setJointSeal(kind: JointKind, seal: JointSeal): Mutation {
+  return weatherproofingEdit('Weatherproofing: joint sealing', (wp) => {
+    wp.joints[kind] = JSON.parse(JSON.stringify(seal)) as JointSeal;
+  });
+}
+
+/** A sealant's cartridge volume from its data sheet; null removes it. */
+export function setSealantProduct(sealant: Sealant, product: SealantProduct | null): Mutation {
+  return weatherproofingEdit('Weatherproofing: sealant product', (wp) => {
+    const m = { ...(wp.sealants ?? {}) };
+    if (product && (product.cartridgeFlOz !== undefined || product.source)) m[sealant] = { ...product };
+    else delete m[sealant];
+    if (Object.keys(m).length) wp.sealants = m;
+    else delete wp.sealants;
+  });
+}
+
+/** Add or replace a penetration group. */
+export function setPenetration(p: Penetration): Mutation {
+  return weatherproofingEdit('Weatherproofing: penetration', (wp, d) => {
+    if (!wp.penetrations[p.id] && Object.keys(wp.penetrations).length >= WEATHERPROOFING_LIMITS.penetrations) throw new CommandError(`at most ${WEATHERPROOFING_LIMITS.penetrations} penetrations`);
+    if (p.containerId && d.entities[p.containerId]?.kind !== 'container') throw new CommandError('no such container');
+    wp.penetrations[p.id] = JSON.parse(JSON.stringify(p)) as Penetration;
+  });
+}
+/** A new penetration group (boot on, no sealant yet); returns the mutation and its id. */
+export function addPenetration(kind: PenetrationKind, more: Partial<Omit<Penetration, 'id' | 'kind'>> = {}): { mutation: Mutation; id: string } {
+  const id = newId();
+  return { id, mutation: setPenetration({ id, kind, count: 1, boot: true, ...more }) };
+}
+export function removePenetration(id: string): Mutation {
+  return weatherproofingEdit('Weatherproofing: remove penetration', (wp) => {
+    if (!wp.penetrations[id]) throw new CommandError('no such penetration');
+    delete wp.penetrations[id];
+  });
+}
+
+/** The protection system of a surface; null removes it (the container assembly's own coating lines return). */
+export function setProtection(surface: ProtectedSurface, system: ProtectionSystem | null): Mutation {
+  return weatherproofingEdit(system ? 'Corrosion protection: system' : 'Corrosion protection: remove system', (wp) => {
+    if (system) wp.protection[surface] = JSON.parse(JSON.stringify(system)) as ProtectionSystem;
+    else delete wp.protection[surface];
+  });
+}
+/** Start a surface's system from a template (products and coats only: coverage stays to be entered). */
+export function applyProtectionTemplate(surface: ProtectedSurface, template: ProtectionTemplate): Mutation {
+  return setProtection(surface, PROTECTION_TEMPLATES[template].system());
+}
+
+/** Exposure, weeps, drainage provisions and corrugation profiles; null removes a value. */
+export function setWeatherproofingOptions(o: {
+  exposure?: Exposure | null;
+  preserveWeeps?: boolean;
+  roofDrainage?: boolean;
+  courtyardDrainage?: boolean;
+  wallProfile?: CorrugationProfile | null;
+  roofProfile?: CorrugationProfile | null;
+}): Mutation {
+  return weatherproofingEdit('Weatherproofing: options', (wp) => {
+    if (o.exposure !== undefined) {
+      if (o.exposure === null) delete wp.exposure;
+      else wp.exposure = o.exposure;
+    }
+    if (o.preserveWeeps !== undefined) wp.preserveWeeps = o.preserveWeeps;
+    if (o.roofDrainage !== undefined || o.courtyardDrainage !== undefined) {
+      const dr = { ...(wp.drainage ?? {}) };
+      if (o.roofDrainage !== undefined) dr.roof = o.roofDrainage;
+      if (o.courtyardDrainage !== undefined) dr.courtyards = o.courtyardDrainage;
+      wp.drainage = dr;
+    }
+    for (const k of ['wallProfile', 'roofProfile'] as const) {
+      const v = o[k];
+      if (v === undefined) continue;
+      if (v === null) delete wp[k];
+      else wp[k] = { ...v };
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ roofing and drainage (milestone 8) */
+
+function checkedRoofing(rf: RoofingDesign): RoofingDesign {
+  const r = roofingDesignSchema.safeParse(rf);
+  if (!r.success) throw new CommandError(`roofing: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = roofingProblem(r.data as RoofingDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as RoofingDesign;
+}
+function roofingEdit(label: string, fn: (rf: RoofingDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      if (!d.roofing) throw new CommandError('no roofing design: start one first');
+      const rf = JSON.parse(JSON.stringify(d.roofing)) as RoofingDesign;
+      fn(rf, d);
+      d.roofing = checkedRoofing(rf) as D['roofing'];
+    },
+  };
+}
+/** Start the roofing design from the starting choices. */
+export function startRoofing(): Mutation {
+  return {
+    label: 'Roofing: start',
+    recipe: (d) => {
+      if (d.roofing) throw new CommandError('there is a roofing design already');
+      d.roofing = checkedRoofing(starterRoofing()) as D['roofing'];
+    },
+  };
+}
+/** Remove the roofing design: the container assembly's drainage gap and roof coating return. */
+export function clearRoofing(): Mutation {
+  return {
+    label: 'Remove the roofing design',
+    recipe: (d) => {
+      if (!d.roofing) throw new CommandError('no roofing design');
+      delete d.roofing;
+    },
+  };
+}
+/** Change top-level fields of the roofing design (a sub-object given replaces the old one; null removes it). */
+export function setRoofing(patch: { [K in keyof RoofingDesign]?: RoofingDesign[K] | null }): Mutation {
+  return roofingEdit('Roofing: change', (rf) => {
+    const r = rf as unknown as Record<string, unknown>;
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'roofs' || k === 'openings') continue;
+      if (v === null || v === undefined) delete r[k];
+      else r[k] = JSON.parse(JSON.stringify(v));
+    }
+  });
+}
+/** One container's roof changes (configuration, low side, pitch, custom area); null clears them. */
+export function setRoofOverride(containerId: string, o: RoofOverride | null): Mutation {
+  return roofingEdit('Roofing: roof of a container', (rf, d) => {
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    if (!o || !Object.keys(o).length) delete rf.roofs[containerId];
+    else rf.roofs[containerId] = JSON.parse(JSON.stringify(o)) as RoofOverride;
+  });
+}
+/** Add or replace a group of roof openings. */
+export function setRoofOpening(o: RoofOpening): Mutation {
+  return roofingEdit('Roofing: roof opening', (rf, d) => {
+    if (d.entities[o.containerId]?.kind !== 'container') throw new CommandError('no such container');
+    if (!rf.openings[o.id] && Object.keys(rf.openings).length >= ROOFING_LIMITS.openings) throw new CommandError(`at most ${ROOFING_LIMITS.openings} roof openings`);
+    rf.openings[o.id] = { ...o };
+  });
+}
+export function addRoofOpening(containerId: string, more: Partial<Omit<RoofOpening, 'id' | 'containerId'>> = {}): { mutation: Mutation; id: string } {
+  const id = newId();
+  return { id, mutation: setRoofOpening({ id, containerId, kind: 'skylight', count: 1, widthIn: 24, lengthIn: 48, ...more }) };
+}
+export function removeRoofOpening(id: string): Mutation {
+  return roofingEdit('Roofing: remove roof opening', (rf) => {
+    if (!rf.openings[id]) throw new CommandError('no such roof opening');
+    delete rf.openings[id];
+  });
+}
+
+/* ------------------------------------------------------------------ foundation and floors (milestone 8) */
+
+function checkedFoundation(fd: FoundationDesign): FoundationDesign {
+  const r = foundationDesignSchema.safeParse(fd);
+  if (!r.success) throw new CommandError(`foundation: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+  const problem = foundationProblem(r.data as FoundationDesign);
+  if (problem) throw new CommandError(problem);
+  return r.data as FoundationDesign;
+}
+function foundationEdit(label: string, fn: (fd: FoundationDesign, d: D) => void): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      if (!d.foundation) throw new CommandError('no foundation design: start one first');
+      const fd = JSON.parse(JSON.stringify(d.foundation)) as FoundationDesign;
+      fn(fd, d);
+      d.foundation = checkedFoundation(fd) as D['foundation'];
+    },
+  };
+}
+export function startFoundation(): Mutation {
+  return {
+    label: 'Foundation: start',
+    recipe: (d) => {
+      if (d.foundation) throw new CommandError('there is a foundation design already');
+      d.foundation = checkedFoundation(starterFoundation()) as D['foundation'];
+    },
+  };
+}
+/** Remove the foundation design: the container assembly's four anchor points return. */
+export function clearFoundation(): Mutation {
+  return {
+    label: 'Remove the foundation design',
+    recipe: (d) => {
+      if (!d.foundation) throw new CommandError('no foundation design');
+      delete d.foundation;
+    },
+  };
+}
+/** Change top-level fields of the foundation design (a sub-object given replaces the old one; null removes it). */
+export function setFoundation(patch: { [K in keyof FoundationDesign]?: FoundationDesign[K] | null }): Mutation {
+  return foundationEdit('Foundation: change', (fd) => {
+    const r = fd as unknown as Record<string, unknown>;
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'containers') continue;
+      if (v === null || v === undefined) {
+        if (k === 'floor' || k === 'system') throw new CommandError(`foundation: ${k} cannot be removed`);
+        delete r[k];
+      } else r[k] = JSON.parse(JSON.stringify(v));
+    }
+  });
+}
+/** Enter one condition of the building site, or take it out with null. */
+export function setCondition(id: ConditionId, c: Condition | null): Mutation {
+  return {
+    label: `Site: ${CONDITIONS[id]?.label ?? id}`,
+    recipe: (d) => {
+      if (c === null) {
+        if (!d.conditions?.[id]) return;
+        delete d.conditions[id];
+        if (!Object.keys(d.conditions).length) delete d.conditions;
+        return;
+      }
+      const p = parseCondition(id, c);
+      if (!p.ok) throw new CommandError(`${CONDITIONS[id]?.label ?? id}: ${p.error}`);
+      (d.conditions ??= {})[id] = p.value;
+    },
+  };
+}
+/** One container's intermediate supports or floor treatment; null clears its changes. */
+export function setFoundationContainer(containerId: string, o: FoundationDesign['containers'][string] | null): Mutation {
+  return foundationEdit('Foundation: container', (fd, d) => {
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    if (!o || !Object.keys(o).length) delete fd.containers[containerId];
+    else fd.containers[containerId] = { ...o };
+  });
 }

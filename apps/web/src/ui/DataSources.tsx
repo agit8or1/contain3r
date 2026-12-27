@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { categoryPaths } from '@contain3r/catalog';
 import type { Me, ServerApi } from '../server';
 import { when } from '../server';
-import { useApi } from './Server';
+import { useApi } from './api';
 import { useEditor } from './hooks';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -622,6 +622,7 @@ function ProviderScreen({ api, p, onBack, onChange }: { api: ServerApi; p: Row; 
               </label>
             )}
           </div>
+          {p.group === 'ai' && <AiSettings api={api} p={p} i={i} onSaved={onChange} />}
           {p.credentials.length > 0 && (
             <>
               <h4>Credentials</h4>
@@ -754,6 +755,47 @@ function ProviderScreen({ api, p, onBack, onChange }: { api: ServerApi; p: Row; 
 
 /* ------------------------------------------------------------------ import center */
 
+/** Model and server address of an AI provider (ADR 0024); the key is a credential, never shown. */
+function AiSettings({ api, p, i, onSaved }: { api: ServerApi; p: Row; i: Row; onSaved: () => Promise<void> }) {
+  const openAi = p.adapter === 'ai-openai-compatible';
+  const [model, setModel] = useState<string>(i.settings?.model ?? (p.key === 'anthropic-api' ? 'claude-opus-5-5' : ''));
+  const [baseUrl, setBaseUrl] = useState<string>(i.settings?.baseUrl ?? (p.key === 'ollama' ? 'http://localhost:11434/v1' : p.key === 'openai-api' ? 'https://api.openai.com/v1' : ''));
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
+  return (
+    <div id="ds-ai-settings">
+      <h4>AI settings</h4>
+      <p className="fine">
+        Used only for suggestions (Quantities → Products and prices → AI price check). The model never sets a price: what it suggests is labelled “AI-suggested — not verified” until you check it against the source.
+      </p>
+      <div className="ds-grid">
+        <label>
+          Model
+          <input className="input" value={model} onChange={(e) => setModel(e.target.value)} id="ds-ai-model" placeholder="as your account lists it" />
+        </label>
+        {openAi && (
+          <label>
+            Server address (base URL)
+            <input className="input" type="url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} id="ds-ai-base-url" />
+          </label>
+        )}
+      </div>
+      <button
+        className="btn"
+        id="ds-ai-save"
+        disabled={!model.trim() || (openAi && !/^https?:\/\//.test(baseUrl.trim()))}
+        onClick={async () => {
+          const r = await api.req('PATCH', `integrations/${i.id}`, { settings: { ...(i.settings ?? {}), model: model.trim(), ...(openAi ? { baseUrl: baseUrl.trim() } : {}) } });
+          setMsg(r.ok ? { tone: 'ok', text: 'AI settings saved.' } : { tone: 'bad', text: r.error ?? 'Not saved.' });
+          await onSaved();
+        }}
+      >
+        Save AI settings
+      </button>
+      <Msg m={msg} />
+    </div>
+  );
+}
+
 function ImportCenter({ api }: { api: ServerApi }) {
   return (
     <div id="ds-import">
@@ -769,8 +811,8 @@ function ImportCenter({ api }: { api: ServerApi }) {
   );
 }
 
-export function UrlImport({ api }: { api: ServerApi }) {
-  const [url, setUrl] = useState('');
+export function UrlImport({ api, initialUrl }: { api: ServerApi; initialUrl?: string }) {
+  const [url, setUrl] = useState(initialUrl ?? '');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Row | null>(null);
   const [f, setF] = useState<Row | null>(null);
@@ -1075,6 +1117,9 @@ function Usage({ api }: { api: ServerApi }) {
       <div className="ds-grid">
         <label className="check">
           <input type="checkbox" checked={s.freeOnly} onChange={(e) => setS({ ...s, freeOnly: e.target.checked })} id="ds-free-only" /> <b>Free-data-only mode</b>: never contact a paid provider
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={!!s.aiConsent} onChange={(e) => setS({ ...s, aiConsent: e.target.checked })} id="ds-ai-consent" /> <b>AI assistance</b>: allow AI suggestions (price check) through a connected AI provider. Suggestions stay “AI-suggested — not verified”; each check asks the person to agree to what is sent.
         </label>
         <label>
           Overall monthly API budget ($)

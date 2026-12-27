@@ -137,13 +137,13 @@
 
     <div class="section">
       <div class="section-title">Placeholder Allowances</div>
-      <div class="notice warn" id="allowance-notice"><strong>Not an estimate or a quote.</strong> Unsourced placeholder rates carried over from the original tool, with no supplier, date or location.</div>
+      <div class="notice warn" id="allowance-notice"><strong>Not an estimate or a quote.</strong> Published average US prices (researched 2026-12-18): the middle of the typical range, not a supplier price.</div>
       <div class="bom-list" id="bom-list"></div>
       <div class="tot-row big total-row">
         <span class="lbl">Allowance total (unsourced)</span><span class="val" id="tot-cost">$0</span>
       </div>
       <button class="btn full" id="btn-edit-allowances">Edit allowances…</button>
-      <p class="fine">Excludes site work, foundations, utilities, engineering, permits and labour. Replace these placeholders with supplier quotes before relying on any total.</p>
+      <p class="fine">Containers exclude delivery; doors, windows, walls, decks, patios, stairs and roofs are installed prices. Excludes site work, foundations, utilities, engineering and permits. Replace them with supplier quotes before relying on any total.</p>
     </div>
   </aside>
 
@@ -190,18 +190,18 @@
     <p>Contain3r is a self-hosted, open-source container home design and construction planning tool.</p>
     <p><strong>Attribution.</strong> Contain3r is based on <em>Oasis Container Home Studio</em>, Copyright © 2025 Oasis Engineering, released under the MIT License. Original project: <a href="https://github.com/oasiseng/container_home_layout_tool" target="_blank" rel="noopener noreferrer">github.com/oasiseng/container_home_layout_tool</a> · <a href="https://oasisengineering.com/" target="_blank" rel="noopener noreferrer">oasisengineering.com</a></p>
     <p>Third-party components: Three.js (MIT), jsPDF (MIT), Zod (MIT), Inter typeface (SIL Open Font License 1.1).</p>
-    <p><strong>Important.</strong> Contain3r produces planning information only. Placeholder allowances are not estimates or quotes. Nothing in this tool is engineering, plan review or permit approval; structural modifications, foundations and code compliance must be confirmed by licensed professionals and the authority having jurisdiction.</p>
+    <p><strong>Important.</strong> Contain3r produces planning information only. Allowances are published averages, not estimates or quotes. Nothing in this tool is engineering, plan review or permit approval; structural modifications, foundations and code compliance must be confirmed by licensed professionals and the authority having jurisdiction.</p>
     <div class="actions"><button class="btn primary" data-close>Close</button></div>
   </div>
 </div>
 
 <div class="modal-bg" id="allowances-modal" role="dialog" aria-modal="true" aria-labelledby="allow-title">
   <div class="modal wide">
-    <h2 id="allow-title">Placeholder allowances</h2>
+    <h2 id="allow-title">Allowances: published average prices</h2>
     <p class="notice warn" id="allowances-disclaimer"></p>
     <div class="allow-table-wrap"><table class="allow-table" id="allowances-table"></table></div>
     <div class="actions">
-      <button class="btn" id="allowances-reset">Reset all to original placeholders</button>
+      <button class="btn" id="allowances-reset">Reset all to published averages</button>
       <button class="btn primary" data-close>Done</button>
     </div>
   </div>

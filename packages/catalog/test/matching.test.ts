@@ -71,9 +71,19 @@ describe('material matching', () => {
     expect(categoriesFor('custom.thing')).toMatchObject({ none: expect.stringMatching(/No product category/) });
     expect(categoriesFor('container.40hc')).toEqual({ categories: ['containers/iso', 'containers/modified'] });
     expect(categoriesFor('container.skin-walls')).toMatchObject({ none: expect.stringMatching(/measurement/) });
-    expect(categoriesFor('opening.door-exterior')).toMatchObject({
-      none: expect.stringMatching(/one opening at a time/),
-    });
+    // structural members by the section the user entered (MATERIAL-ESTIMATING.md §22)
+    expect(categoriesFor('steel.member.hss-4x4x1-4')).toMatchObject({ categories: expect.arrayContaining(['structural/tube']) });
+    expect(categoriesFor('steel.plate.pl-1-2')).toEqual({ categories: ['structural/plate'] });
+    expect(categoriesFor('steel.structural-weight')).toMatchObject({ none: expect.stringMatching(/measurement/) });
+    expect(categoriesFor('weld.container-joining.site')).toMatchObject({ none: expect.stringMatching(/per foot of weld/) });
+    expect(categoriesFor('welding.wire')).toEqual({ categories: ['structural/welding'] });
+    // door and window units by type, place and size (MATERIAL-ESTIMATING.md §13); older keys have no size
+    expect(categoriesFor('opening.door-exterior')).toMatchObject({ none: expect.stringMatching(/no type and size/) });
+    expect(categoriesFor('opening.door')).toMatchObject({ none: expect.stringMatching(/no type and size/) });
+    expect(categoriesFor('opening.door.exterior.36x80')).toEqual({ categories: ['doors/exterior-entry'] });
+    expect(categoriesFor('opening.door.interior.30x80')).toEqual({ categories: ['doors/interior-prehung'] });
+    expect(categoriesFor('opening.barn-door.interior.36x80')).toEqual({ categories: ['doors/barn'] });
+    expect(categoriesFor('opening.window.36x48')).toMatchObject({ categories: expect.arrayContaining(['windows/single-hung']) });
   });
 
   it('1,500 sf of drywall: 47 sheets, cheapest eligible priced offer recommended, nothing approved', () => {

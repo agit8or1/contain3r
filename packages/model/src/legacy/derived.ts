@@ -46,7 +46,7 @@ export interface AllowanceLine {
   unit: 'ea' | 'lf' | 'sf';
   rateCents: number;
   amountCents: number;
-  source: 'legacy-placeholder' | 'user';
+  source: 'market-average' | 'legacy-placeholder' | 'user';
 }
 export interface AllowanceSummary {
   lines: AllowanceLine[];

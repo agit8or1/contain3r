@@ -7,13 +7,15 @@
  *   selected wall's end handle reshapes it, dragging on empty space draws a marquee.
  * - pan: middle button, Space + drag, or one finger on empty space; pinch or wheel to zoom.
  * - place tool: a ghost follows the pointer with snapping; click places it.
- * - wall tool: click to start, click to finish. Orthogonal by default, Shift = 15° steps, Ctrl+Shift =
+ * - wall tool: press, drag and release, or click to start and click to finish. Orthogonal by default, Shift = 15° steps, Ctrl+Shift =
  *   any angle. Ends snap to other walls (ends and lines), container corners and inner/outer faces.
+ * - cut tool: drag along any wall; the section dragged over is cut out of it on release.
  */
-import { OPENING_DEFS, newId, type Design, type Entity, type OpeningEntity } from '@contain3r/model/v4';
-import { entityRect, nearestWall, ortho, polar, snapMove, snapTargets, snapWallPoint, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
-import { addEntities, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings } from '@contain3r/editor-core';
-import { DARK, LIGHT, PlanRenderer, fitRect, hitTest, itemsInRect, toScreen, toWorld, wallEndAt, zoomAt, type View } from '@contain3r/render2d';
+import { OPENING_DEFS, formatLength, newId, type Design, type Entity, type OpeningEntity, type Side, type WallEntity } from '@contain3r/model/v4';
+import { containerSides, entityRect, nearestWall, ortho, polar, snapMove, snapTargets, snapWallPoint, type Pt, type Rect, type SnapGuide } from '@contain3r/geometry';
+import { addEntities, cutWallSection, type CutResult, expandGroups, makeWall, moveRecipe, placeOpeningRecipe, reclampOpenings, withContents } from '@contain3r/editor-core';
+import { DARK, LIGHT, PlanRenderer, fitRect, hitTest, itemsInRect, toScreen, toWorld, wallEndAt, zoomAt, overlayAt, type View } from '@contain3r/render2d';
+import { drainageArrows } from '@contain3r/engine';
 import type { Draft } from 'immer';
 import type { Editor } from '../editor';
 import { gridStepMm, positionTemplate, snapLevels } from '../placement';
@@ -23,13 +25,19 @@ type Gesture =
   | { t: 'pan'; id: number; sx: number; sy: number; panX: number; panY: number }
   | { t: 'pinch'; d0: number; scale0: number; mid: Pt }
   | { t: 'press'; id: number; sx: number; sy: number; world: Pt; hit: string | null; shift: boolean }
-  | { t: 'move'; id: number; world0: Pt; ids: string[]; rects: Rect[]; applied: Pt; snapIds: Set<string> }
+  | { t: 'move'; id: number; world0: Pt; /** the items dragged, and those with what stands inside dragged containers */ ids: string[]; carried: string[]; rects: Rect[]; applied: Pt; snapIds: Set<string> }
   | { t: 'opening'; id: number; openingId: string }
-  | { t: 'wallEnd'; id: number; wallId: string; end: 1 | 2 }
+  | { t: 'wallEnd'; id: number; wallId: string; end: 1 | 2; /** ends of other walls at the same corner: they move along */ joined: { id: string; end: 1 | 2 }[] }
+  /** the wall tool with the button down: released away from the start, it draws the wall */
+  | { t: 'wallDraw'; id: number; sx: number; sy: number }
+  /** the cut tool: a section of the wall under the press, from where it was pressed */
+  | { t: 'cut'; id: number; hostId: string; side: Side; from: number; to: number }
   | { t: 'marquee'; id: number; a: Pt; b: Pt; shift: boolean };
 
 const DRAG_THRESHOLD_PX = 4;
 const SNAP_PX = 10;
+/** wall ends this close share a corner */
+const CORNER_MM = 60;
 
 export interface LiveStats {
   cursor: Pt | null;
@@ -80,6 +88,18 @@ export class PlanInteraction {
     });
     on(canvas, 'wheel', (e) => this.wheel(e), { passive: false });
     on(canvas, 'contextmenu', (e) => e.preventDefault());
+    // a lost and restored 2D context comes back blank: forget the drag layer and paint again;
+    // the browser may also drop canvas contents while the tab is hidden
+    const repaint = () => {
+      this.renderer.invalidate();
+      this.schedule();
+    };
+    on(canvas, 'contextrestored' as keyof HTMLElementEventMap, repaint);
+    on(canvas, 'contextlost' as keyof HTMLElementEventMap, repaint);
+    on(window, 'pageshow' as keyof HTMLElementEventMap, repaint);
+    const onVisible = () => document.visibilityState === 'visible' && repaint();
+    document.addEventListener('visibilitychange', onVisible);
+    this.disposers.push(() => document.removeEventListener('visibilitychange', onVisible));
     on(window, 'keydown', (e) => {
       if (e.key === ' ' && e.target === canvas) e.preventDefault();
       if (e.key === ' ') this.spaceDown = true;
@@ -163,16 +183,26 @@ export class PlanInteraction {
       dragIds: this.dragIds,
       spaces: ed.derived.spaces,
       rooms: ed.derived.rooms,
+      roomLabels: ed.derived.roomLabels,
       showGrid: s.grid,
       showDimensions: s.showDimensions,
       units: st.doc.units,
       wallPreview: this.wallPreview,
+      overlay: ed.ui.overlay,
+      drainage: st.doc.roofing ? this.drainageOf(st.doc) : null,
     });
     this.live.frameMs = stats.ms;
     this.live.drawn = stats.drawn;
   }
 
   /* ------------------------------------------------------------ helpers */
+
+  private drainCache: { doc: Design; arrows: ReturnType<typeof drainageArrows> } | null = null;
+  /** the roofing design's drainage arrows, once per design state */
+  private drainageOf(doc: Design) {
+    if (this.drainCache?.doc !== doc) this.drainCache = { doc, arrows: drainageArrows(doc) };
+    return this.drainCache.arrows;
+  }
 
   private local(e: PointerEvent | WheelEvent): Pt {
     const r = this.canvas.getBoundingClientRect();
@@ -181,6 +211,10 @@ export class PlanInteraction {
   private world(e: PointerEvent | WheelEvent): Pt {
     const p = this.local(e);
     return toWorld(this.view, p.x, p.y);
+  }
+  /** how close to a wall's end handle a press takes it */
+  private handlePx(e: PointerEvent) {
+    return e.pointerType === 'touch' ? 22 : 12;
   }
   private tolMm() {
     return SNAP_PX / this.view.scale;
@@ -213,16 +247,32 @@ export class PlanInteraction {
     const w = toWorld(this.view, p.x, p.y);
     const tool = ed.ui.tool;
     if (tool.kind === 'place') return this.placeAt(w, e.shiftKey);
-    if (tool.kind === 'wall') return this.wallClick(w, this.wallMode(e));
+    if (tool.kind === 'wall') {
+      this.gesture = { t: 'wallDraw', id: e.pointerId, sx: p.x, sy: p.y };
+      return this.wallClick(w, this.wallMode(e));
+    }
+    if (tool.kind === 'cut') {
+      const at = this.wallUnder(w);
+      if (!at) return ed.toast('Press on a wall, then drag along the section to cut out');
+      this.gesture = { t: 'cut', id: e.pointerId, hostId: at.hostId, side: at.side, from: at.offsetMm, to: at.offsetMm };
+      return;
+    }
     if (tool.kind === 'walk-start') return ed.pickWalkStart(w.x, w.y);
     const st = ed.store;
+    // the construction inspector: a click on a coloured part chooses it
+    const o = ed.ui.overlay;
+    const part = o && overlayAt(o, st.activeLevelId, w.x, w.y, 4 / this.view.scale);
+    if (o && part) return ed.setUi({ overlay: { ...o, selected: [part] } });
     // wall end handles of a selected wall come first
     if (st.selection.size === 1) {
       const sel = st.doc.entities[[...st.selection][0]!];
-      const end = sel ? wallEndAt(sel, w, 8 / this.view.scale) : null;
-      if (sel && end) {
-        st.begin('Edit wall');
-        this.gesture = { t: 'wallEnd', id: e.pointerId, wallId: sel.id, end };
+      const end = sel ? wallEndAt(sel, w, this.handlePx(e) / this.view.scale) : null;
+      if (sel?.kind === 'wall' && end) {
+        if (sel.locked) return ed.toast('This item is locked');
+        // Alt: this wall alone
+        const joined = e.altKey ? [] : cornerWalls(st.doc, sel, end);
+        st.begin('Resize wall');
+        this.gesture = { t: 'wallEnd', id: e.pointerId, wallId: sel.id, end, joined };
         return;
       }
     }
@@ -283,8 +333,9 @@ export class PlanInteraction {
           });
           const rects = ids.map((id) => entityRect(st.doc, st.doc.entities[id]!)).filter((r): r is Rect => !!r);
           st.begin(ids.length > 1 ? `Move ${ids.length} items` : 'Move');
-          this.dragIds = new Set(ids);
-          this.gesture = { t: 'move', id: g.id, world0: g.world, ids, rects, applied: { x: 0, y: 0 }, snapIds: new Set(ids) };
+          const carried = withContents(st.doc, ids);
+          this.dragIds = new Set(carried);
+          this.gesture = { t: 'move', id: g.id, world0: g.world, ids, carried, rects, applied: { x: 0, y: 0 }, snapIds: new Set(carried) };
         }
       }
     }
@@ -299,7 +350,7 @@ export class PlanInteraction {
       const ddx = res.dx - g2.applied.x;
       const ddy = res.dy - g2.applied.y;
       if (ddx || ddy) {
-        st.preview(moveRecipe(g2.ids, ddx, ddy));
+        st.preview(moveRecipe(g2.carried, ddx, ddy));
         g2.applied = { x: res.dx, y: res.dy };
       }
       this.guides = res.guides;
@@ -319,11 +370,29 @@ export class PlanInteraction {
       st.preview((d: Draft<Design>) => {
         const wl = d.entities[g2.wallId];
         if (wl?.kind !== 'wall') return;
-        if (g2.end === 1) Object.assign(wl, { x1: q.x, y1: q.y });
-        else Object.assign(wl, { x2: q.x, y2: q.y });
-        reclampOpenings(d, g2.wallId); // doors and windows stay on a shortened wall
+        const from = g2.end === 1 ? { x: wl.x1, y: wl.y1 } : { x: wl.x2, y: wl.y2 };
+        const [dx, dy] = [q.x - from.x, q.y - from.y];
+        for (const j of [{ id: g2.wallId, end: g2.end }, ...g2.joined]) {
+          const o = d.entities[j.id];
+          if (o?.kind !== 'wall') continue;
+          if (j.end === 1) Object.assign(o, { x1: o.x1 + dx, y1: o.y1 + dy });
+          else Object.assign(o, { x2: o.x2 + dx, y2: o.y2 + dy });
+          reclampOpenings(d, j.id); // doors and windows stay on a shortened wall
+        }
       });
+      const now = st.doc.entities[g2.wallId];
+      this.wallPreview = now?.kind === 'wall' ? { x1: now.x1, y1: now.y1, x2: now.x2, y2: now.y2 } : null;
       return;
+    }
+    if (g2.t === 'wallDraw' && g2.id === e.pointerId) return this.updateWallPreview(w, this.wallMode(e));
+    if (g2.t === 'cut' && g2.id === e.pointerId) {
+      const l = this.wallLine(g2.hostId, g2.side);
+      if (!l) return;
+      const step = this.snapOpts().grid;
+      const t = (w.x - l.x) * l.dx + (w.y - l.y) * l.dy;
+      g2.to = Math.max(0, Math.min(l.len, step ? Math.round(t / step) * step : t));
+      this.wallPreview = { x1: l.x + l.dx * g2.from, y1: l.y + l.dy * g2.from, x2: l.x + l.dx * g2.to, y2: l.y + l.dy * g2.to };
+      return this.schedule();
     }
     if (g2.t === 'marquee' && g2.id === e.pointerId) {
       g2.b = w;
@@ -339,7 +408,7 @@ export class PlanInteraction {
         let cursor = h ? 'move' : 'default';
         if (st.selection.size === 1) {
           const sel = st.doc.entities[[...st.selection][0]!];
-          if (sel && wallEndAt(sel, w, 8 / this.view.scale)) cursor = 'crosshair';
+          if (sel && wallEndAt(sel, w, this.handlePx(e) / this.view.scale)) cursor = 'grab';
         }
         this.canvas.style.cursor = this.spaceDown ? 'grab' : cursor;
         if (h !== this.hover) {
@@ -362,6 +431,23 @@ export class PlanInteraction {
     if ('id' in g && g.id !== e.pointerId) return;
     this.gesture = { t: 'none' };
     if (cancelled) return this.abort();
+    if (g.t === 'wallDraw') {
+      // dragged: the release ends the wall; a click only starts (or continues) it
+      const p = this.local(e);
+      if (Math.hypot(p.x - g.sx, p.y - g.sy) >= DRAG_THRESHOLD_PX * 2 && this.wallStart) {
+        this.wallClick(toWorld(this.view, p.x, p.y), this.wallMode(e));
+        // a dragged wall is finished: the next press starts anywhere
+        this.wallStart = null;
+        this.wallPreview = null;
+      }
+      return this.schedule();
+    }
+    if (g.t === 'cut') {
+      this.wallPreview = null;
+      this.schedule();
+      if (Math.abs(g.to - g.from) < 50) return this.editor.toast('Drag along the wall to choose the section to cut out');
+      return cutOut(this.editor, g.hostId, g.side, g.from, g.to);
+    }
     if (g.t === 'press') {
       if (!g.hit) {
         if (!g.shift) st.setSelection([]);
@@ -376,7 +462,10 @@ export class PlanInteraction {
     } else if (g.t === 'move') {
       st.commit(g.ids);
     } else if (g.t === 'opening') st.commit([g.openingId]);
-    else if (g.t === 'wallEnd') st.commit([g.wallId]);
+    else if (g.t === 'wallEnd') {
+      this.wallPreview = null;
+      st.commit([g.wallId]);
+    }
     else if (g.t === 'marquee') {
       const ids = this.marquee ? itemsInRect(st.doc, this.editor.index, st.activeLevelId, this.marquee) : [];
       st.setSelection(g.shift ? [...st.selection, ...ids] : expandGroups(st.doc, ids));
@@ -385,6 +474,19 @@ export class PlanInteraction {
     this.guides = [];
     this.dragIds = null;
     this.schedule();
+  }
+
+  /** the wall under a point: the nearest side of a container or interior wall */
+  private wallUnder(w: Pt) {
+    const st = this.editor.store;
+    return nearestWall(w, st.doc, this.editor.index, st.activeLevelId, 0, Math.max(150, this.tolMm() * 1.6), this.snapOpts().grid);
+  }
+  private wallLine(hostId: string, side: Side) {
+    const h = this.editor.store.doc.entities[hostId];
+    const s = h?.kind === 'wall' ? { a: { x: h.x1, y: h.y1 }, b: { x: h.x2, y: h.y2 } } : h?.kind === 'container' ? containerSides(h).find((x) => x.side === side) : null;
+    if (!s) return null;
+    const len = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+    return { x: s.a.x, y: s.a.y, dx: (s.b.x - s.a.x) / len, dy: (s.b.y - s.a.y) / len, len };
   }
 
   /** Cancel the current gesture (Escape, pointer cancel, second finger). */
@@ -465,6 +567,9 @@ export class PlanInteraction {
     const st = ed.store;
     if (!this.wallStart) {
       this.wallStart = snapWallPoint(w, st.doc, ed.index, st.activeLevelId, this.snapOpts()).p;
+      // show at once where the wall starts
+      this.wallPreview = { x1: this.wallStart.x, y1: this.wallStart.y, x2: this.wallStart.x, y2: this.wallStart.y };
+      this.schedule();
       return;
     }
     const end = this.wallEnd(w, mode);
@@ -521,6 +626,42 @@ export class PlanInteraction {
 }
 
 const freshId = newId;
+
+/** Cuts a section out of a wall and says what went with it. */
+export function cutOut(ed: Editor, hostId: string, side: Side, fromMm: number, toMm: number) {
+  const r: Partial<CutResult> = {};
+  if (!ed.run(cutWallSection({ hostId, side, fromMm, toMm }, r)).ok) return;
+  const gone = [r.openings ? `${r.openings} door${r.openings > 1 ? 's' : ''} or window${r.openings > 1 ? 's' : ''}` : '', r.devices ? `${r.devices} outlet${r.devices > 1 ? 's' : ''} or switch${r.devices > 1 ? 'es' : ''}` : ''].filter(Boolean);
+  ed.toast(`Cut ${formatLength(r.widthMm!, ed.store.doc.units)} out of the wall${gone.length ? `, with ${gone.join(' and ')}` : ''}.${r.steel ? ' Steel wall: an engineer must design the frame.' : ''}`);
+}
+
+/**
+ * The wall ends that move with an end of `wall`, so rooms stay closed and square: those at the same
+ * corner, and for each wall square to this one its other end too, with what meets it there.
+ */
+export function cornerWalls(d: Design, wall: WallEntity, end: 1 | 2): { id: string; end: 1 | 2 }[] {
+  const walls = Object.values(d.entities).filter((o): o is WallEntity => o.kind === 'wall' && o.levelId === wall.levelId && o.id !== wall.id && !o.locked);
+  const at = (w: WallEntity, k: 1 | 2): Pt => (k === 1 ? { x: w.x1, y: w.y1 } : { x: w.x2, y: w.y2 });
+  const [ux, uy] = [wall.x2 - wall.x1, wall.y2 - wall.y1];
+  const out: { id: string; end: 1 | 2 }[] = [];
+  const seen = new Set<string>();
+  const corners = [at(wall, end)];
+  for (let c = corners.pop(); c; c = corners.pop())
+    for (const o of walls)
+      for (const k of [1, 2] as const) {
+        const p = at(o, k);
+        if (seen.has(`${o.id}:${k}`) || Math.hypot(p.x - c.x, p.y - c.y) > CORNER_MM) continue;
+        seen.add(`${o.id}:${k}`);
+        out.push({ id: o.id, end: k });
+        const [vx, vy] = [o.x2 - o.x1, o.y2 - o.y1];
+        const other = k === 1 ? 2 : 1;
+        if (Math.abs(ux * vx + uy * vy) > 1e-3 * Math.hypot(ux, uy) * Math.hypot(vx, vy) || seen.has(`${o.id}:${other}`)) continue;
+        seen.add(`${o.id}:${other}`);
+        out.push({ id: o.id, end: other });
+        corners.push(at(o, other));
+      }
+  return out;
+}
 
 function labelOf(e: Entity): string {
   switch (e.kind) {

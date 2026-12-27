@@ -1,0 +1,369 @@
+/**
+ * The build plans dialog: what goes into the PDF, laying out what is missing, and the checks of the
+ * design (owner request 2026-12-23): will it work as drawn, a structural check and a code check.
+ * In the on-demand dialogs script; the checks themselves run in the reports script.
+ */
+import { useState } from 'react';
+import { BUILD_PLAN_PARTS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
+import type { DrawingPrecision } from '@contain3r/model/v4';
+import type { CheckResults } from '../buildPlans';
+import { openDesignCheck } from './DesignCheckContent';
+import { useEditor, useStore } from './hooks';
+
+export interface BuildPlansActions {
+  /** makes and downloads the PDF; its name and number of drawings */
+  make(parts: readonly BuildPlanPart[], checks: PlanChecks, precision: DrawingPrecision): Promise<{ name: string; sheets: number }>;
+  /** places outlets, switches and lights; how many */
+  layOut(): Promise<number>;
+  /** places heating and cooling units, range hoods and a water heater; how many */
+  layOutHvac(): Promise<number>;
+  check(c: PlanChecks & { reviews: Reviews }): Promise<CheckResults>;
+  /** what is open in the design as it is now */
+  state(checks: PlanChecks): Promise<ExportState>;
+}
+type Reviews = Record<string, RuleReview>;
+const PARTS = Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[];
+const REVIEWS_KEY = 'contain3r.rule-reviews';
+const NAME_KEY = 'contain3r.rule-reviewer';
+
+export function loadReviews(): Reviews {
+  try {
+    const raw = JSON.parse(globalThis.localStorage?.getItem(REVIEWS_KEY) ?? '{}') as unknown;
+    const out: Reviews = {};
+    if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw as Record<string, Partial<RuleReview>>)) if (typeof v?.by === 'string' && typeof v.at === 'string' && typeof v.stamp === 'string') out[k] = { by: v.by, at: v.at, stamp: v.stamp };
+    return out;
+  } catch {
+    return {};
+  }
+}
+function keep(key: string, value: string) {
+  try {
+    globalThis.localStorage?.setItem(key, value);
+  } catch {
+    /* private window or full storage: it lasts until the page closes */
+  }
+}
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const CHIP: Readonly<Record<CheckStatus, string>> = { fix: 'bad', professional: 'partial', look: 'partial', unknown: 'open', clear: 'met' };
+const CODE_CHIP: Readonly<Record<CodeResult, string>> = { below: 'bad', unknown: 'open', confirm: 'partial', compare: 'open', meets: 'met', none: 'open' };
+
+/** kept while the page is open, so results survive a look at the plan */
+const memo: { results: CheckResults | null; plan: boolean; structure: boolean; code: boolean; date: string | null } = { results: null, plan: true, structure: false, code: false, date: null };
+
+export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: BuildPlansActions) {
+  const ed = useEditor();
+  const doc = useStore().doc;
+  const [parts, setParts] = useState<readonly BuildPlanPart[]>(PARTS);
+  const [precision, setPrecision] = useState<DrawingPrecision>(8);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [before, setBefore] = useState<ExportState | null>(null);
+  const [plan, setPlan] = useState(memo.plan);
+  const [structure, setStructure] = useState(memo.structure);
+  const [code, setCode] = useState(memo.code);
+  const [date, setDate] = useState(memo.date ?? today());
+  const [results, setResults] = useState(memo.results);
+  const [reviews, setReviews] = useState(loadReviews);
+  const [reviewer, setReviewer] = useState(() => globalThis.localStorage?.getItem(NAME_KEY) ?? '');
+  const es = Object.values(doc.entities);
+  const devices = es.filter((e) => e.kind === 'device').length;
+  const climate = es.filter((e) => e.kind === 'device' && ['miniSplit', 'supplyGrille', 'heatPump'].includes(e.type)).length;
+  const empty = !es.some((e) => e.kind === 'container');
+  const okDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const checks: PlanChecks = { plan, structure, ...(code && okDate ? { code: { permitDate: date, reviews } } : {}) };
+  Object.assign(memo, { results, plan, structure, code, date });
+
+  const run = async (what: string, f: () => Promise<string | null>) => {
+    setBusy(what);
+    setSaid(null);
+    try {
+      const text = await f();
+      if (text) setSaid({ text });
+    } catch (e) {
+      setSaid({ text: (e as Error).message, bad: true });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const runChecks = (with_: Reviews = reviews) => run('check', async () => {
+    setResults(await check({ ...checks, ...(checks.code ? { code: { ...checks.code, reviews: with_ } } : {}), reviews: with_ }));
+    return null;
+  });
+  const review = (p: RulePack, r: CodeRow, on: boolean) => {
+    const next = { ...reviews };
+    if (on) next[ruleKey(p, r.rule)] = { by: reviewer.trim(), at: today(), stamp: ruleStamp(r.rule) };
+    else delete next[ruleKey(p, r.rule)];
+    setReviews(next);
+    keep(REVIEWS_KEY, JSON.stringify(next));
+    keep(NAME_KEY, reviewer.trim());
+    void runChecks(next);
+  };
+  const show = (ids: readonly string[]) => {
+    const found = ids.filter((id) => doc.entities[id]);
+    const first = found[0] ? doc.entities[found[0]] : undefined;
+    if (!first) return;
+    ed.store.setActiveLevel(first.levelId);
+    ed.store.setSelection(found.filter((id) => doc.entities[id]!.levelId === first.levelId));
+    ed.setUi({ modal: null, ...(ed.ui.view === '3d' ? { view: 'split' as const } : {}) });
+  };
+
+  if (before)
+    return (
+      <Precheck
+        state={before}
+        changed={before.doc !== doc}
+        busy={busy !== null}
+        said={said}
+        again={() => void run('state', async () => (setBefore(await state(checks)), null))}
+        correct={() => openDesignCheck(ed, 'all')}
+        review={() => openDesignCheck(ed, 'check')}
+        cancel={() => setBefore(null)}
+        make={() =>
+          void run('pdf', async () => {
+            const r = await make(parts, checks, precision);
+            setBefore(null);
+            return `${r.name} downloaded, with ${r.sheets} drawings.`;
+          })
+        }
+      />
+    );
+  return (
+    <>
+      <p className="fine">
+        One PDF of everything this design needs: dimensioned drawings to scale, schedules, cut lists and materials. It is a planning set. The structural, electrical, plumbing and HVAC work must be
+        designed and approved by licensed professionals before anything is built or cut.
+      </p>
+      <fieldset id="build-plans-parts">
+        <legend>Include</legend>
+        {PARTS.map((p) => (
+          <label key={p} className="line">
+            <input type="checkbox" id={`build-plans-${p}`} checked={parts.includes(p)} onChange={(e) => setParts(PARTS.filter((q) => (q === p ? e.target.checked : parts.includes(q))))} /> {BUILD_PLAN_PARTS[p]}
+          </label>
+        ))}
+      </fieldset>
+      {doc.units === 'imperial' && (
+        <label className="line">
+          Dimensions to the nearest{' '}
+          <select id="build-plans-precision" value={precision} onChange={(e) => setPrecision(Number(e.target.value) as DrawingPrecision)}>
+            {([16, 8, 4, 2] as const).map((n) => (
+              <option key={n} value={n}>{`1/${n} in`}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!empty && (parts.includes('electrical') || parts.includes('hvac')) && (
+        <p id="build-plans-devices">
+          {parts.includes('electrical') && (
+            <button className="btn small" id="btn-build-plans-electrical" disabled={busy !== null} onClick={() => void run('electrical', async () => `${await layOut()} devices placed. Undo takes them away again.`)}>
+              {devices ? 'Lay out electrical again' : 'Lay out electrical'}
+            </button>
+          )}{' '}
+          {parts.includes('hvac') && (
+            <button className="btn small" id="btn-build-plans-hvac" disabled={busy !== null} onClick={() => void run('hvac', async () => `${await layOutHvac()} heating, cooling and hot water units placed. Undo takes them away again.`)}>
+              {climate ? 'Lay out heating and cooling again' : 'Lay out heating and cooling'}
+            </button>
+          )}{' '}
+          <span className="fine">Devices you placed or changed yourself stay.</span>
+        </p>
+      )}
+      <fieldset id="build-plans-checks">
+        <legend>Check the design</legend>
+        <label className="line">
+          <input type="checkbox" id="check-plan" checked={plan} onChange={(e) => setPlan(e.target.checked)} /> Will it work as drawn: access, doors, furniture, services
+        </label>
+        <label className="line">
+          <input type="checkbox" id="check-structure" checked={structure} onChange={(e) => setStructure(e.target.checked)} /> Structural check: what stands on what, and how much steel is cut
+        </label>
+        <label className="line">
+          <input type="checkbox" id="check-code" checked={code} onChange={(e) => setCode(e.target.checked)} /> Building code check: Florida, one- and two-family homes
+        </label>
+        {code && (
+          <label className="line">
+            Permit application date <input type="date" id="check-code-date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+        )}
+        <p>
+          <button className="btn small" id="btn-check-design" disabled={empty || busy !== null || !(plan || structure || code) || (code && !okDate)} onClick={() => void runChecks()}>
+            {busy === 'check' ? 'Checking…' : 'Check now'}
+          </button>{' '}
+          <button className="btn small" id="btn-plans-review" disabled={empty || busy !== null} onClick={() => openDesignCheck(ed, 'check')}>
+            Review and correct
+          </button>{' '}
+          <button className="btn small" id="btn-plans-correct-all" disabled={empty || busy !== null} onClick={() => openDesignCheck(ed, 'all')}>
+            Auto-Correct All
+          </button>{' '}
+          <span className="fine">The checks you tick are also printed in the PDF.</span>
+        </p>
+      </fieldset>
+      {results && (
+        <div id="check-results">
+          {results.doc !== doc && (
+            <p className="note warn" role="status">
+              The design has changed since this check. Check it again.
+            </p>
+          )}
+          {results.plan && <Items id="check-results-plan" title="Will it work as drawn?" notice={PLAN_CHECK_NOTICE} items={results.plan} show={show} />}
+          {results.structure && <Items id="check-results-structure" title="Structural check" notice={STRUCTURE_CHECK_NOTICE} items={results.structure} show={show} />}
+          {results.containers && <Rules id="check-results-containers" title="Compared with the model code’s limits for containers" notice={null} {...results.containers} reviewer={reviewer} setReviewer={setReviewer} review={review} show={show} />}
+          {results.code && <Rules id="check-results-code" title={`Code check: ${packTitle(results.code.pack)}`} notice={CODE_CHECK_NOTICE} {...results.code} reviewer={reviewer} setReviewer={setReviewer} review={review} show={show} />}
+        </div>
+      )}
+      {empty && <p role="status">Place at least one container first.</p>}
+      {said && (
+        <div className={`note${said.bad ? ' bad' : ''}`} role={said.bad ? 'alert' : 'status'} id="build-plans-status">
+          {said.text}
+        </div>
+      )}
+      <div className="actions">
+        <button className="btn" id="btn-readiness" disabled={busy !== null} onClick={() => ed.setUi({ modal: 'readiness' })}>
+          What do I need to finish?
+        </button>
+        <button className="btn" onClick={() => ed.setUi({ modal: null })}>
+          Close
+        </button>
+        <button
+          className="btn primary"
+          id="btn-build-plans"
+          disabled={empty || busy !== null || !parts.length}
+          onClick={() =>
+            void run('state', async () => (setBefore(await state(checks)), null))
+          }
+        >
+          {busy === 'state' ? 'Checking the design…' : 'Download PDF…'}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The last look before the plans are made: what is open, and four ways on. */
+function Precheck({ state, changed, busy, said, again, correct, review, make, cancel }: { state: ExportState; changed: boolean; busy: boolean; said: { text: string; bad?: boolean } | null; again(): void; correct(): void; review(): void; make(): void; cancel(): void }) {
+  const n = (id: string) => state.groups.find((g) => g.id === id)!.items.length;
+  return (
+    <section id="export-precheck" aria-label="Before the plans are made">
+      <h3>Before the plans are made</h3>
+      <p className={`note${n('critical') ? ' warn' : ''}`} role="status">
+        {n('critical') ? `${n('critical')} ${n('critical') === 1 ? 'point' : 'points'} will not work as drawn. You can still make preliminary plans: these points are printed in them.` : 'The checks found nothing that will not work as drawn. That is not an approval: the plans stay preliminary.'}
+      </p>
+      {state.groups.map((g) => (
+        <details key={g.id} data-group={g.id} open={g.id === 'critical' && g.items.length > 0}>
+          <summary>
+            {g.label}: <b>{g.items.length || 'none'}</b>
+          </summary>
+          <ul>
+            {g.items.map((t, k) => (
+              <li key={k}>{t}</li>
+            ))}
+          </ul>
+        </details>
+      ))}
+      {changed && (
+        <p className="note warn" role="status">
+          The design has changed since this look.{' '}
+          <button className="btn small" id="btn-precheck-again" disabled={busy} onClick={again}>
+            Look again
+          </button>
+        </p>
+      )}
+      {said && (
+        <div className={`note${said.bad ? ' bad' : ''}`} role={said.bad ? 'alert' : 'status'}>
+          {said.text}
+        </div>
+      )}
+      <div className="actions">
+        <button className="btn" id="btn-precheck-cancel" disabled={busy} onClick={cancel}>
+          Cancel
+        </button>
+        <button className="btn" id="btn-precheck-review" disabled={busy} onClick={review}>
+          Review issues
+        </button>
+        <button className="btn" id="btn-precheck-correct" disabled={busy || !n('correctable')} onClick={correct}>
+          Auto-Correct All
+        </button>
+        <button className="btn primary" id="btn-precheck-export" disabled={busy || changed} onClick={make}>
+          {busy ? 'Making the plans…' : 'Export preliminary plans'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Items({ id, title, notice, items, show }: { id: string; title: string; notice: string; items: readonly CheckItem[]; show(ids: readonly string[]): void }) {
+  const n = (s: CheckStatus) => items.filter((i) => i.status === s).length;
+  return (
+    <section id={id}>
+      <h3>{title}</h3>
+      <p role="status">{STATUS_ORDER.filter(n).map((s) => `${CHECK_STATUS[s]}: ${n(s)}`).join(' · ')}</p>
+      <ul className="checks">
+        {items.map((i, k) => (
+          <li key={k} data-status={i.status}>
+            <span className={`chip ${CHIP[i.status]}`}>{CHECK_STATUS[i.status]}</span> <b>{i.area}.</b> {i.text}{' '}
+            {i.ids && (
+              <button className="btn small" onClick={() => show(i.ids!)}>
+                Show
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="fine">{notice}</p>
+    </section>
+  );
+}
+
+function Rules({ id, title, notice, pack, rows, reviewer, setReviewer, review, show }: { id: string; title: string; notice: string | null; pack: RulePack; rows: readonly CodeRow[]; reviewer: string; setReviewer(s: string): void; review(p: RulePack, r: CodeRow, on: boolean): void; show(ids: readonly string[]): void }) {
+  const drafts = rows.filter((r) => !r.review).length;
+  return (
+    <section id={id}>
+      <h3>{title}</h3>
+      {notice && <p className="note warn">{notice}</p>}
+      {pack.note && <p className="fine">{pack.note}</p>}
+      {drafts > 0 && (
+        <p>
+          {drafts} of {rows.length} rules were copied from their source by a computer and not yet compared by a person, so they give no result: compare the rule with your design yourself. To switch a rule on, open its source, compare the text and the
+          numbers, and tick it.{' '}
+          <label>
+            Your name <input id={`${id}-reviewer`} value={reviewer} maxLength={80} onChange={(e) => setReviewer(e.target.value)} />
+          </label>
+        </p>
+      )}
+      <ul className="checks">
+        {rows.map((r) => {
+          const ids = [...new Set((r.measured.some((m) => m.below) ? r.measured.filter((m) => m.below) : r.measured).flatMap((m) => m.ids ?? []))];
+          return (
+            <li key={r.rule.id} data-rule={r.rule.id} data-result={r.result}>
+              <span className={`chip ${CODE_CHIP[r.result]}`}>{CODE_RESULTS[r.result]}</span> <b>{r.rule.topic}</b> ({r.rule.section}), in short: {r.rule.text}. {r.rule.exceptions}
+              {r.measured.length > 0 && (
+                <ul>
+                  {r.measured.map((m, k) => (
+                    <li key={k} className={m.below ? 'below' : undefined}>
+                      {m.text}
+                      {m.below ? ': does not meet it' : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="fine">
+                <a href={r.rule.sourceUrl} target="_blank" rel="noopener noreferrer">
+                  Source
+                </a>{' '}
+                ({READ_LABELS[r.rule.read].toLowerCase()}).{' '}
+                <label title={reviewer.trim() ? undefined : 'Enter your name first'}>
+                  <input type="checkbox" checked={!!r.review} disabled={!r.review && !reviewer.trim()} onChange={(e) => review(pack, r, e.target.checked)} /> {r.review ? `Compared by ${r.review.by}, ${r.review.at}` : 'I compared this with the source'}
+                </label>{' '}
+                {ids.length > 0 && (
+                  <button className="btn small" onClick={() => show(ids)}>
+                    Show
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

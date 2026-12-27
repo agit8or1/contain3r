@@ -1,0 +1,321 @@
+/**
+ * Findings (directive 2026-12-27, phase 1): every check of a design as one list, each with a name that
+ * stays the same while the problem does, what was measured against what, where the limit comes from,
+ * and what can be done about it. The checks themselves are in plan.ts, structure.ts, conflicts.ts and
+ * code.ts; the corrections are in correct.ts. Pure: the same design always gives the same list.
+ */
+import { FURNITURE_DEFS, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
+import { designSnapshot, type TakeoffV2 } from '@contain3r/engine';
+import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
+import { conflicts } from './conflicts.js';
+import { clearAround, designFacts, type Facts, type RoomFacts } from './facts.js';
+import { planCheck } from './plan.js';
+import { structureCheck } from './structure.js';
+import type { CheckItem } from './types.js';
+
+export const FINDING_SEVERITY = {
+  critical: 'Will not work as drawn',
+  warning: 'Worth a look',
+  missing: 'Missing information',
+  professional: 'Needs a professional',
+  info: 'For information',
+} as const;
+export type FindingSeverity = keyof typeof FINDING_SEVERITY;
+
+/** what can be done about a finding (directive phase 1) */
+export const CORRECTION_CLASSES = {
+  auto: 'Can be corrected automatically',
+  choose: 'Can be corrected after you choose how',
+  information: 'Needs information only you have',
+  redesign: 'Needs a change to the layout',
+  engineer: 'Needs professional engineering',
+  note: 'For information only',
+} as const;
+export type CorrectionClass = keyof typeof CORRECTION_CLASSES;
+
+export const FINDING_CATEGORIES = {
+  layout: 'Containers and walls',
+  openings: 'Doors and windows',
+  access: 'Getting around',
+  furniture: 'Furniture',
+  fixtures: 'Fixture clearances',
+  rooms: 'Rooms',
+  electrical: 'Electrical',
+  plumbing: 'Water and drains',
+  hvac: 'Heating, cooling and air',
+  trades: 'Conflicts between trades',
+  structure: 'Structure',
+  foundation: 'Foundation',
+} as const;
+export type FindingCategory = keyof typeof FINDING_CATEGORIES;
+
+/** a working next step for what the program cannot correct itself: where to enter or choose it */
+export interface FindingAction {
+  label: string;
+  /** section of the Quantities tab, a dialog, or the layout wizard */
+  open: 'foundation' | 'structure' | 'site' | 'code' | 'wizard';
+}
+
+export interface Measurement {
+  /** what was measured: “Middle of the toilet to the nearest side” */
+  what: string;
+  mm: number;
+  /** the limit, and how far the measurement falls short of it */
+  requiredMm: number;
+  shortMm: number;
+  method: string;
+}
+export interface FindingSource {
+  /** “Florida Building Code, Residential, 8th Edition (2023), R307.1”, or this program’s planning rule */
+  title: string;
+  url?: string;
+  /** whether a person has compared the rule with its source */
+  verified: boolean;
+  status: string;
+}
+
+export interface Finding {
+  /** the same for the same problem of the same parts, on every run and after unrelated edits: F-1A2B3C */
+  id: string;
+  rule: string;
+  ruleVersion: number;
+  category: FindingCategory;
+  severity: FindingSeverity;
+  /** what was looked at, as the checks name it */
+  area: string;
+  text: string;
+  ids: string[];
+  containerIds: string[];
+  /** room keys and their names */
+  rooms: { key: string; name: string }[];
+  levelId: string | null;
+  /** floor, rooms and containers with their marks on the plans: “Ground, 104 Bathroom 1, C3 Hall” */
+  where: string;
+  at: Pt | null;
+  measured: Measurement | null;
+  source: FindingSource;
+  /** why it matters */
+  why: string;
+  correction: CorrectionClass;
+  /** a professional has to decide it, whatever is changed here */
+  professional: boolean;
+  action: FindingAction | null;
+}
+
+interface RuleInfo {
+  category: FindingCategory;
+  correction: CorrectionClass;
+  why: string;
+  action?: FindingAction;
+  version?: number;
+}
+const FOUNDATION: FindingAction = { label: 'Choose foundation', open: 'foundation' };
+const STRUCTURE: FindingAction = { label: 'Review structural options', open: 'structure' };
+const SITE: FindingAction = { label: 'Enter missing information', open: 'site' };
+const WIZARD: FindingAction = { label: 'Try another layout', open: 'wizard' };
+
+/** every rule a check may name; the tests fail when a check names one that is not here */
+export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
+  'layout.overlap': { category: 'layout', correction: 'auto', why: 'Two containers cannot stand in the same place.' },
+  'layout.join-broken': { category: 'layout', correction: 'redesign', why: 'A wall can only be removed between containers that touch.' },
+  'layout.opening-in-removal': { category: 'openings', correction: 'auto', why: 'There is no wall left there to hold the door or window.' },
+  'layout.removal-overlap': { category: 'layout', correction: 'redesign', why: 'The same steel would be cut twice.' },
+  'layout.opening-blocked': { category: 'openings', correction: 'auto', why: 'It opens against the wall of another container.' },
+  'layout.cutout-outdoors': { category: 'openings', correction: 'redesign', why: 'Rain and people come in through an open hole.' },
+  'layout.product-fit': { category: 'openings', correction: 'information', why: 'The chosen product does not match the opening drawn.' },
+  'layout.product-orphaned': { category: 'openings', correction: 'information', why: 'A product was chosen for an opening that is gone.' },
+  'walls.outside': { category: 'layout', correction: 'redesign', why: 'A wall needs a floor to stand on.' },
+  'openings.loose': { category: 'openings', correction: 'redesign', why: 'A door or window needs a wall.' },
+  'openings.wall-end': { category: 'openings', correction: 'auto', why: 'The corner posts carry the container and cannot be cut.' },
+  'openings.too-high': { category: 'openings', correction: 'auto', why: 'It would go through the ceiling.' },
+  'openings.overlap': { category: 'openings', correction: 'auto', why: 'Two openings cannot use the same piece of wall.' },
+  'access.no-exit': { category: 'access', correction: 'redesign', why: 'People have to get in, and out in a fire.' },
+  'access.container': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
+  'access.item': { category: 'access', correction: 'auto', why: 'An item nobody can reach is no use.' },
+  'access.no-door': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
+  'access.drop': { category: 'access', correction: 'redesign', why: 'Someone would step out into the air.' },
+  'items.through': { category: 'furniture', correction: 'auto', why: 'Two things cannot stand in the same place.' },
+  'items.before-opening': { category: 'furniture', correction: 'auto', why: 'A window or doorway behind furniture cannot be used, also in a fire.' },
+  'fixture.toilet-side': { category: 'fixtures', correction: 'auto', why: 'A toilet needs elbow room on both sides.' },
+  'fixture.toilet-front': { category: 'fixtures', correction: 'auto', why: 'A toilet needs knee room in front.' },
+  'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
+  'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
+  rooms: { category: 'rooms', correction: 'redesign', action: WIZARD, why: 'The home would be awkward to live in.' },
+  'electrical.none': { category: 'electrical', correction: 'auto', why: 'Without outlets, lights and alarms there is nothing to price or to show an electrician.' },
+  'electrical.no-panel': { category: 'electrical', correction: 'auto', why: 'Every circuit starts at a panel.' },
+  'electrical.no-outlet': { category: 'electrical', correction: 'auto', why: 'People run extension cords where outlets are missing.' },
+  'electrical.no-light': { category: 'electrical', correction: 'auto', why: 'The room would be dark at night.' },
+  'electrical.no-switch': { category: 'electrical', correction: 'auto', why: 'A light needs a switch by the door.' },
+  'electrical.no-smoke-alarm': { category: 'electrical', correction: 'auto', why: 'People asleep do not smell smoke.' },
+  'electrical.appliance': { category: 'electrical', correction: 'auto', why: 'The appliance could not be plugged in or connected.' },
+  'electrical.adrift': { category: 'electrical', correction: 'auto', why: 'A wall device needs a wall.' },
+  'electrical.in-opening': { category: 'electrical', correction: 'auto', why: 'A box needs solid wall around it.' },
+  'electrical.hidden': { category: 'electrical', correction: 'auto', why: 'An outlet or switch nobody can reach is no use, and its connections have to stay accessible.' },
+  'electrical.off-surface': { category: 'electrical', correction: 'auto', why: 'A box needs a wall or ceiling to be fixed to.' },
+  'plumbing.none': { category: 'plumbing', correction: 'redesign', why: 'A home needs a kitchen and a bathroom.' },
+  'plumbing.no-heater': { category: 'plumbing', correction: 'auto', why: 'Showers and sinks would run cold.' },
+  'plumbing.design': { category: 'plumbing', correction: 'engineer', why: 'The runs drawn are schematic.' },
+  'hvac.none': { category: 'hvac', correction: 'auto', why: 'A steel box gets very hot and very cold.' },
+  'hvac.unserved': { category: 'hvac', correction: 'auto', why: 'The room would be left hot, cold and damp.' },
+  'hvac.no-outdoor': { category: 'hvac', correction: 'auto', why: 'Indoor units do nothing without their outdoor unit.' },
+  'hvac.airless': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
+  'hvac.no-fan': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
+  'hvac.no-hood': { category: 'hvac', correction: 'auto', why: 'Grease and moisture from cooking stay indoors.' },
+  'hvac.design': { category: 'hvac', correction: 'engineer', why: 'A unit too large or too small does not dry the air.' },
+  trades: { category: 'trades', correction: 'redesign', why: 'Two trades would meet at the same place on site.' },
+  'trades.panel-and-furniture': { category: 'trades', correction: 'auto', why: 'An electrician has to be able to stand at the panel.' },
+  'structure.foundation.none': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation decides heights, tie-downs and a large part of the cost.' },
+  'structure.foundation.warning': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation entered does not fit the containers.' },
+  'structure.loads': { category: 'structure', correction: 'information', action: SITE, why: 'An engineer needs the loads of the site.' },
+  structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
+};
+/** rules, or beginnings of rules, that correct.ts has a way to try for */
+export const CORRECTABLE = ['layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
+export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
+/** the longest name in the table that a rule starts with */
+export function ruleInfo(rule: string): RuleInfo | null {
+  for (let r = rule; r; r = r.includes('.') ? r.slice(0, r.lastIndexOf('.')) : '') if (FINDING_RULES[r]) return FINDING_RULES[r]!;
+  return null;
+}
+
+const hash = (s: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  return ((h ^ (h >>> 24)) & 0xffffff).toString(16).toUpperCase().padStart(6, '0');
+};
+const SEVERITY: Readonly<Record<CheckItem['status'], FindingSeverity>> = { fix: 'critical', professional: 'professional', look: 'warning', unknown: 'missing', clear: 'info' };
+const ORDER = Object.keys(FINDING_SEVERITY) as FindingSeverity[];
+/** the program's own rules: geometry, or a planning habit; never a code */
+const OWN: FindingSource = { title: 'Contain3r planning rule', verified: false, status: 'A rule of this program about the drawing, not a building code' };
+
+export interface FindingOptions {
+  /** for the structural findings, which count the steel in the takeoff */
+  takeoff?: Pick<TakeoffV2, 'records'>;
+  /** date of the permit application, for the code edition; the newest edition without one */
+  permitDate?: string;
+  reviews?: RuleReviews;
+  facts?: Facts;
+}
+
+/** Every problem found in a design, worst first; what was looked at and found in order is not in the list. */
+export function findings(d: Design, o: FindingOptions = {}): Finding[] {
+  const f = o.facts ?? designFacts(d);
+  const out = new Map<string, Finding>();
+  const snap = designSnapshot(d);
+  const roomMarks = new Map(snap.rooms.map((r) => [r.key, r.mark]));
+  const levelNames = new Map(d.levels.map((l) => [l.id, l.name]));
+  const roomNames = new Map(f.rooms.map((r) => [r.room.key, r]));
+  const roomOfItem = new Map(f.rooms.flatMap((r) => [...r.furniture, ...r.devices].map((e) => [e.id, r] as const)));
+  const add = (x: { rule: string; severity: FindingSeverity; area: string; text: string; ids?: readonly string[]; rooms?: readonly string[]; levelId?: string | undefined; at?: Pt; measured?: Measurement; source?: FindingSource; key?: string }) => {
+    const info = ruleInfo(x.rule) ?? { category: 'layout' as const, correction: 'note' as const, why: '' };
+    const ids = [...new Set(x.ids ?? [])].filter((id) => d.entities[id]);
+    const keys = new Set(x.rooms ?? []);
+    for (const id of ids) {
+      const r = roomOfItem.get(id);
+      if (r) keys.add(r.room.key);
+    }
+    const subject = `${x.rule}|${x.key ?? [...ids].sort().join(',')}|${x.key || ids.length ? '' : [...keys].sort().join(',')}`;
+    let id = `F-${hash(subject)}`;
+    for (let n = 2; out.has(id); n++) id = `F-${hash(`${subject}#${n}`)}`;
+    const rooms = [...keys].flatMap((k) => (roomNames.has(k) ? [{ key: k, name: roomNames.get(k)!.name }] : []));
+    const boxes = new Set<string>(rooms.flatMap((r) => (roomNames.get(r.key)!.room.containerIds.length === 1 ? roomNames.get(r.key)!.room.containerIds : [])));
+    for (const i of ids) {
+      const e = d.entities[i]!;
+      if (e.kind === 'container') boxes.add(i);
+      else if (e.kind === 'opening' && e.hostId && d.entities[e.hostId]?.kind === 'container') boxes.add(e.hostId);
+      else if (e.kind === 'join') [e.a, e.b].forEach((b) => boxes.add(b));
+    }
+    const at = x.at ?? middle(ids.flatMap((i) => entityRect(d, d.entities[i]!) ?? [])) ?? (rooms[0] ? roomNames.get(rooms[0].key)!.room.labelAt : null);
+    const levelId = x.levelId ?? (ids[0] ? d.entities[ids[0]]!.levelId : rooms[0] ? roomNames.get(rooms[0].key)!.room.levelId : null);
+    const few = (xs: string[]) => (xs.length > 4 ? [...xs.slice(0, 4), `${xs.length - 4} more`] : xs);
+    const where = [
+      ...(levelId ? [levelNames.get(levelId) ?? ''] : []),
+      ...few(rooms.map((r) => `${roomMarks.get(r.key) ?? ''} ${r.name}`.trim())),
+      ...few([...boxes].flatMap((b) => { const c = d.entities[b]; return c?.kind === 'container' ? [`${snap.marks.containers.get(b) ?? ''} ${containerLabel(c)}`.trim()] : []; })),
+    ].filter(Boolean).join(', ');
+    out.set(id, {
+      id,
+      rule: x.rule,
+      ruleVersion: info.version ?? 1,
+      category: info.category,
+      severity: x.severity,
+      area: x.area,
+      text: x.text,
+      ids,
+      containerIds: [...boxes],
+      rooms,
+      levelId,
+      where,
+      at,
+      measured: x.measured ?? null,
+      source: x.source ?? OWN,
+      why: info.why,
+      correction: x.severity === 'professional' ? 'engineer' : info.correction,
+      professional: x.severity === 'professional' || info.correction === 'engineer',
+      action: info.action ?? null,
+    });
+  };
+  const items = (list: readonly CheckItem[]) => {
+    for (const i of list) if (i.status !== 'clear') add({ rule: i.rule ?? 'unnamed', severity: SEVERITY[i.status], area: i.area, text: i.text, ...(i.ids ? { ids: i.ids } : {}), ...(i.rooms ? { rooms: i.rooms } : {}), levelId: i.levelId });
+  };
+  items(planCheck(d, f));
+  for (const t of toiletClearances(d, f, o)) add(t);
+  // furniture through furniture and in front of openings is the plan check's already
+  for (const c of conflicts(d)) {
+    if (['Furniture and door', 'Items through each other', 'Cabinet or furniture and window', 'Furniture and doorway'].includes(c.kind)) continue;
+    add({ rule: `trades.${c.kind.toLowerCase().replace(/\W+/g, '-')}`, severity: c.severity === 'error' ? 'critical' : c.severity === 'warning' ? 'warning' : 'info', area: c.kind, text: `${c.text} ${c.fix}`, ids: c.ids, levelId: c.levelId, at: c.at });
+  }
+  if (o.takeoff) items(structureCheck(d, o.takeoff));
+  return [...out.values()].sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
+}
+
+function middle(rs: readonly Rect[]): Pt | null {
+  if (!rs.length) return null;
+  return { x: (Math.min(...rs.map((r) => r.minX)) + Math.max(...rs.map((r) => r.maxX))) / 2, y: (Math.min(...rs.map((r) => r.minY)) + Math.max(...rs.map((r) => r.maxY))) / 2 };
+}
+
+/* ------------------------------------------------------------------ fixtures */
+
+const IN = 25.4;
+export interface FixtureLimits {
+  sideMm: number;
+  frontMm: number;
+  side: FindingSource;
+  front: FindingSource;
+}
+/**
+ * The room a toilet is planned with, from the rule pack of the permit date. The pack's text was copied by a
+ * computer: until a person has compared it, the limit is a planning value and the finding says so.
+ */
+export function fixtureLimits(o: Pick<FindingOptions, 'permitDate' | 'reviews'> = {}): FixtureLimits {
+  const pack = editionFor(o.permitDate ?? '9999-12-31');
+  const rule = (id: string) => pack.rules.find((r) => r.id === id)!;
+  const [s, f] = [rule('toilet-side'), rule('toilet-front')];
+  return { sideMm: s.params.minIn! * IN, frontMm: f.params.minIn! * IN, side: sourceOf(pack, s, o.reviews), front: sourceOf(pack, f, o.reviews) };
+}
+function sourceOf(p: RulePack, r: CodeRule, reviews: RuleReviews = {}): FindingSource {
+  const by = reviewOf(p, r, reviews);
+  return { title: `${p.code}, ${p.edition}, ${r.section}`, url: r.sourceUrl, verified: !!by, status: by ? `Compared with the source by ${by.by}, ${by.at}` : `${READ_LABELS[r.read]}. Not compared by a person: used as a planning value, not as a code result` };
+}
+
+export const toiletsIn = (r: RoomFacts): FurnitureEntity[] => r.furniture.filter((e) => e.type === 'toilet');
+
+function toiletClearances(d: Design, f: Facts, o: FindingOptions) {
+  const lim = fixtureLimits(o);
+  const len = (mm: number) => formatLength(mm, d.units);
+  // half a millimetre: coordinates are whole or half millimetres; a short clearance is never rounded up to a pass
+  const TOL = 0.5;
+  const what = FURNITURE_DEFS.toilet.label;
+  return f.rooms.flatMap((r) =>
+    toiletsIn(r).flatMap((e) => {
+      const c = clearAround(f, r, e);
+      const one = (rule: string, mm: number, need: number, source: FindingSource, name: string, method: string) =>
+        mm + TOL >= need ? [] : [{ rule, severity: 'warning' as const, area: 'Fixture clearances', text: `${r.name}: ${len(mm) === len(need) ? `${len(mm)} less ${(need - mm).toFixed(1)} mm` : len(mm)} ${name}, where ${len(need)} is planned for.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy }, source, measured: { what: `${what}: ${name}`, mm, requiredMm: need, shortMm: need - mm, method } }];
+      return [
+        ...one('fixture.toilet-side', c.sideMm, lim.sideMm, lim.side, 'from the middle of the toilet to the nearest side', 'From the middle of the toilet, square to its sides, to the nearest finished wall, partition or other item over the depth of the toilet'),
+        ...one('fixture.toilet-front', c.frontMm, lim.frontMm, lim.front, 'free in front of the toilet', 'From the front edge of the toilet, over its width, to the nearest finished wall, partition or other item'),
+      ];
+    }),
+  );
+}

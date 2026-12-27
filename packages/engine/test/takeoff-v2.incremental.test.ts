@@ -57,7 +57,8 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
     const before = run();
     s.execute(setProps(win.id, { widthMm: 1219.2 }));
     const t = run();
-    expect(t.recomputed.sort()).toEqual([`container:${a.id}`, `opening:${win.id}`].sort());
+    // the window's steel cut is its own subject (cutting and fabrication, directive 2026-12-18 §3)
+    expect(t.recomputed.sort()).toEqual([`container:${a.id}`, `cut:${win.id}`, `opening:${win.id}`].sort());
     const c = `container:${a.id}`;
     const o = `opening:${win.id}`;
     const expected = [
@@ -76,12 +77,19 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
       `container.exterior|${c}|container.skin-walls`,
       ...['container.panel-removed', 'steel.cut-perimeter', 'steel.opening-frame'].map((i) => `opening.container-cut|${o}|${i}`),
       ...['flashing.tape', 'sealant.exterior', 'sealant.interior-air-seal', 'trim.casing', 'trim.exterior'].map((i) => `opening.window.install|${o}|${i}`),
+      // the unit line is by size: the 36 × 48 in line goes, a 48 × 48 in line comes
+      `opening.unit|${o}|opening.window.36x48`,
+      `opening.unit|${o}|opening.window.48x48`,
+      // the steel cut is recomputed, but with no method or panel weight its records are gaps and
+      // counts (one panel, one opening) that do not change
     ].sort();
     expect(t.changed).toEqual(expected);
     // unchanged records keep their identity and revision
     const same = t.records.filter((r) => !expected.includes(r.id));
     for (const r of same) expect(before.records.find((x) => x.id === r.id)).toBe(r);
-    for (const id of expected) expect(t.records.find((r) => r.id === id)!.revision).toBe(t.designRevision);
+    const gone = `opening.unit|${o}|opening.window.36x48`;
+    expect(t.records.some((r) => r.id === gone)).toBe(false);
+    for (const id of expected.filter((x) => x !== gone)) expect(t.records.find((r) => r.id === id)!.revision).toBe(t.designRevision);
   });
   it('lengthening an interior wall changes only that wall’s records', () => {
     const { s, wall, run } = scene();
@@ -109,9 +117,10 @@ describe('takeoff v2: a design edit changes exactly the affected records', () =>
     run();
     s.execute(replaceProduct('S1', ref('B', 1000)));
     const t = run();
-    expect(t.recomputed).toEqual([`opening:${win.id}`]);
+    // a new rough opening changes the steel cut too
+    expect(t.recomputed.sort()).toEqual([`cut:${win.id}`, `opening:${win.id}`]);
     expect(t.changed.length).toBeGreaterThan(0);
-    expect(t.changed.every((id) => id.includes(`|opening:${win.id}|`))).toBe(true);
+    expect(t.changed.every((id) => id.includes(`|opening:${win.id}|`) || id.includes(`|cut:${win.id}|`))).toBe(true);
   });
   it('changing one assembly parameter recomputes only the subjects using that assembly', () => {
     const { s, wall, run, eng } = scene();

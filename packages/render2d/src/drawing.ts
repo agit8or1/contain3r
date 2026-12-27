@@ -14,15 +14,22 @@ import {
   OPENING_DEFS,
   OUTDOOR_DEFS,
   escapeHtml,
+  resolveDoor,
+  DEFAULT_PRECISION,
   formatArea,
+  formatDimension,
   formatLength,
   stairRisers,
   type ContainerEntity,
+  type DeviceEntity,
   type Design,
+  type DrawingPrecision,
   type Entity,
   type OpeningEntity,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, furnitureRect, interiorRect, openingHost, openingPlacement, sharedFace, unionRect, type Pt, type Rect, type Room } from '@contain3r/geometry';
+import { DEVICE_R_MM, deviceSymbol } from './devices.js';
+import { doorSymbol } from './doorsymbol.js';
+import { containerRect, entityRect, furnitureRect, interiorRect, openingHost, openingPlacement, joinCut, unionRect, type Pt, type Rect, type Room } from '@contain3r/geometry';
 
 export const DRAWING_ATTRIBUTION = 'Contain3r · originated from the Container Home Layout Tool by Oasis Engineering · © 2025 Oasis Engineering, © 2026 Dewey Straughn (MIT License)';
 export const DRAWING_NOTICE = 'PRELIMINARY — planning information only. Not for construction, not engineering, not a permit approval. Verify all dimensions on site; container interiors are typical published sizes.';
@@ -41,6 +48,8 @@ export interface PaperSize {
 /** Landscape sheet sizes (ANSI/ARCH: ASME Y14.1; ISO 216). */
 export const PAPER: Record<string, PaperSize> = {
   ansiB: { id: 'ansiB', label: 'ANSI B (17 × 11 in)', widthMm: 431.8, heightMm: 279.4 },
+  // twice 17 × 11 in: printed at half size on that, its drawings are to half their scale
+  ansiD: { id: 'ansiD', label: 'ANSI D (34 × 22 in)', widthMm: 863.6, heightMm: 558.8 },
   archD: { id: 'archD', label: 'ARCH D (36 × 24 in)', widthMm: 914.4, heightMm: 609.6 },
   a3: { id: 'a3', label: 'A3 (420 × 297 mm)', widthMm: 420, heightMm: 297 },
   a1: { id: 'a1', label: 'A1 (841 × 594 mm)', widthMm: 841, heightMm: 594 },
@@ -62,15 +71,46 @@ export const IMPERIAL_SCALES: DrawingScale[] = [
 ];
 export const METRIC_SCALES: DrawingScale[] = [20, 50, 100, 200, 500, 1000, 2000].map((r) => ({ ratio: r, label: `1:${r}` }));
 
+/** What is written in a room: its lines, most important first, and the floor they may stand on. */
+export interface RoomLabel {
+  levelId: string;
+  /** name, area, size; the last ones are left out where they do not fit */
+  lines: readonly string[];
+  /** short mark for a room too small for its name */
+  mark?: string;
+  /** plan mm */
+  rects: readonly Rect[];
+  at: Pt;
+}
+
 export interface SheetOptions {
   paper?: PaperSize;
   /** force a scale ratio (else the largest standard scale that fits) */
   ratio?: number;
   rooms?: readonly Room[];
+  /** labels from the design snapshot, in place of `rooms` */
+  labels?: readonly RoomLabel[];
+  /** size of the lettering: over 1 on large sheets, so it still reads on a print at half size */
+  letters?: number;
+  /** fraction of an inch dimensions are printed to */
+  precision?: DrawingPrecision;
+  /** paper mm kept clear around the building for marks, before the first string of dimensions */
+  clear?: number;
+  /** where doors and windows sit along the outer walls, as a string of dimensions of its own */
+  openingDims?: boolean;
   sheetNumber?: string;
   date?: string;
   /** plan extents to fit (default: every level, so all sheets share one scale and position) */
   extents?: Rect | null;
+  /** name of the drawing (default “Floor plan”) and its planning notice */
+  title?: string;
+  notice?: string;
+  /** leave the furniture out, or draw it without its names */
+  furniture?: 'none' | 'outline';
+  /** electrical devices of the level are drawn: all, or those that pass */
+  devices?: boolean | ((e: DeviceEntity) => boolean);
+  /** anything else to draw over the plan: P puts a plan point on the paper, k is paper mm per plan mm */
+  overlay?: (P: (x: number, y: number) => Pt, k: number) => Prim[];
 }
 
 export interface Sheet {
@@ -85,7 +125,10 @@ export interface Sheet {
 
 const MARGIN = 10;
 const TITLE_H = 30;
-const DIM_SPACE = 22; // paper mm reserved around the plan for dimension strings
+const DIM_SPACE = 24; // paper mm reserved around the plan for dimension strings, at lettering size 1
+const DIM_TEXT = 1.9;
+/** estimated size of a line of text on paper: Arimo's digits are 0.556 em wide, its capitals up to 0.72 */
+export const textWidthMm = (s: string, size: number, bold = false): number => [...s].reduce((w, c) => w + (/[A-Z&@%]/.test(c) ? 0.69 : /[mwMW]/.test(c) ? 0.85 : /[ '’.,:;|iljtfI/-]/.test(c) ? 0.31 : 0.556), 0) * size * (bold ? 1.06 : 1);
 const W_HEAVY = 0.5;
 const W_MED = 0.35;
 const W_LIGHT = 0.18;
@@ -118,10 +161,12 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   const level = d.levels.find((l) => l.id === levelId);
   const li = d.levels.findIndex((l) => l.id === levelId);
   const ext = o.extents === undefined ? designExtents(d) : o.extents;
-  const areaX = MARGIN + DIM_SPACE;
-  const areaY = MARGIN + DIM_SPACE;
-  const areaW = W - 2 * MARGIN - 2 * DIM_SPACE;
-  const areaH = H - 2 * MARGIN - TITLE_H - 2 * DIM_SPACE - 4;
+  const L = o.letters ?? 1;
+  const space = DIM_SPACE * L;
+  const areaX = MARGIN + space;
+  const areaY = MARGIN + space;
+  const areaW = W - 2 * MARGIN - 2 * space;
+  const areaH = H - 2 * MARGIN - TITLE_H - 2 * space - 4;
   const scale = chooseScale(ext, areaW, areaH, d.units, o.ratio);
   const k = 1 / scale.ratio;
   const e = ext ?? { minX: -6000, minY: -6000, maxX: 6000, maxY: 6000 };
@@ -142,17 +187,36 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   const by = (kind: Entity['kind']) => ents.filter((x) => x.kind === kind);
   // the level below, as a light dashed underlay
   if (li > 0) for (const c of Object.values(d.entities)) if (c.kind === 'container' && c.levelId === d.levels[li - 1]!.id) rect(containerRect(c), W_FINE, undefined, '#9ca3af', [1.2, 1]);
-  // outdoor (decks, stairs, roofs) first
-  for (const x of by('outdoor')) {
-    if (x.kind !== 'outdoor') continue;
+  // outdoor items (decks, stairs, roofs) first; stairs inside a container after it, or its floor would hide them
+  const indoors = (x: Entity) => x.kind === 'outdoor' && x.type === 'stairsInterior';
+  const outdoor = (x: Entity, down = false) => {
+    if (x.kind !== 'outdoor') return;
     const r = entityRect(d, x)!;
     const def = OUTDOOR_DEFS[x.type];
+    if (def.kind === 'site') {
+      // landscaping: canopies and post lights as circles (16-gons), the rest as their outline
+      if (def.site === 'tree' || def.site === 'shrub' || def.site === 'light') {
+        const cx = (r.minX + r.maxX) / 2;
+        const cy = (r.minY + r.maxY) / 2;
+        const n = 16;
+        for (let i = 0; i < n; i++) {
+          const a0 = (i / n) * Math.PI * 2;
+          const a1 = ((i + 1) / n) * Math.PI * 2;
+          line(P(cx + (Math.cos(a0) * (r.maxX - r.minX)) / 2, cy + (Math.sin(a0) * (r.maxY - r.minY)) / 2), P(cx + (Math.cos(a1) * (r.maxX - r.minX)) / 2, cy + (Math.sin(a1) * (r.maxY - r.minY)) / 2), W_FINE);
+        }
+        if (def.site === 'tree') text(P(cx, cy), def.label, 1.8);
+      } else {
+        rect(r, W_FINE, undefined, '#000', def.site === 'paving' ? [2, 1] : undefined);
+        if (def.site !== 'fence') text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2), def.label, 1.8);
+      }
+      return;
+    }
     if (def.kind === 'roof') {
       rect(r, W_LIGHT, undefined, '#000', [3, 1.5]);
       text(P((r.minX + r.maxX) / 2, r.minY), `${def.label} (overhead)`, 2, 'middle');
-      continue;
+      return;
     }
-    rect(r, W_LIGHT, def.kind === 'deck' ? '#f5f0e6' : undefined);
+    rect(r, W_LIGHT, def.kind === 'deck' ? '#f5f0e6' : undefined, '#000', down ? [2, 1.2] : undefined);
     if (def.kind === 'stairs') {
       const n = stairRisers(x, 2896).risers;
       const along = x.rot === 0 || x.rot === 180;
@@ -168,26 +232,41 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
       const a = along ? P(c.x, c.y - half) : P(c.x - half, c.y);
       const b = along ? P(c.x, c.y + half) : P(c.x + half, c.y);
       line(a, b, W_LIGHT);
-      text(a, 'UP', 2, 'middle', true);
+      text(down ? b : a, down ? 'DN' : 'UP', 2, 'middle', true);
     } else text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2), def.label, 2.2);
-  }
+  };
+  for (const x of by('outdoor')) if (!indoors(x)) outdoor(x);
   // containers: outer face heavy, inner face light (typical interior)
   for (const c of by('container') as ContainerEntity[]) {
     rect(containerRect(c), W_HEAVY, '#ffffff');
     rect(interiorRect(c), W_LIGHT);
   }
+  for (const x of by('outdoor')) if (indoors(x)) outdoor(x);
+  // the opening in this floor over an interior stair of the level below, unless a stair here covers it
+  if (li > 0)
+    for (const x of Object.values(d.entities)) {
+      if (!indoors(x) || x.levelId !== d.levels[li - 1]!.id) continue;
+      const r = entityRect(d, x)!;
+      const covered = by('outdoor').some((o) => {
+        const q = indoors(o) ? entityRect(d, o)! : null;
+        return q && q.minX < r.maxX && q.maxX > r.minX && q.minY < r.maxY && q.maxY > r.minY;
+      });
+      if (!covered) outdoor(x, true);
+    }
   // wall removals: the shared face drawn dashed (preliminary-engineering)
   for (const j of by('join')) {
     if (j.kind !== 'join') continue;
     const a = d.entities[j.a];
     const b = d.entities[j.b];
     if (a?.kind !== 'container' || b?.kind !== 'container') continue;
-    const f = sharedFace(containerRect(a), containerRect(b));
+    const f = joinCut(a, b, j);
     if (!f) continue;
     const pad = 86; // between the interiors (typical): blank out the doubled walls
-    const r = f.axis === 'x' ? { minX: f.at - pad, maxX: f.at + pad, minY: f.from + 80, maxY: f.to - 80 } : { minX: f.from + 80, maxX: f.to - 80, minY: f.at - pad, maxY: f.at + pad };
-    prims.push({ t: 'poly', pts: [P(r.minX, r.minY), P(r.maxX, r.minY), P(r.maxX, r.maxY), P(r.minX, r.maxY)], closed: true, w: 0, fill: '#ffffff' });
-    const s = f.axis === 'x' ? [P(f.at, f.from + 80), P(f.at, f.to - 80)] : [P(f.from + 80, f.at), P(f.to - 80, f.at)];
+    const e = f.full ? 80 : 0; // a whole-wall removal stops at the corner posts
+    const r = f.axis === 'x' ? { minX: f.at - pad, maxX: f.at + pad, minY: f.from + e, maxY: f.to - e } : { minX: f.from + e, maxX: f.to - e, minY: f.at - pad, maxY: f.at + pad };
+    // a pass-through above the floor stays a wall in plan: only its line is drawn
+    if ((f.sillMm ?? 0) <= 2) prims.push({ t: 'poly', pts: [P(r.minX, r.minY), P(r.maxX, r.minY), P(r.maxX, r.maxY), P(r.minX, r.maxY)], closed: true, w: 0, fill: '#ffffff' });
+    const s = f.axis === 'x' ? [P(f.at, f.from + e), P(f.at, f.to - e)] : [P(f.from + e, f.at), P(f.to - e, f.at)];
     line(s[0]!, s[1]!, W_LIGHT, [2, 1.2]);
   }
   // interior walls: filled
@@ -197,38 +276,64 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     const n = { x: (-(w.y2 - w.y1) / len) * (w.thicknessMm / 2), y: ((w.x2 - w.x1) / len) * (w.thicknessMm / 2) };
     prims.push({ t: 'poly', pts: [P(w.x1 + n.x, w.y1 + n.y), P(w.x2 + n.x, w.y2 + n.y), P(w.x2 - n.x, w.y2 - n.y), P(w.x1 - n.x, w.y1 - n.y)], closed: true, w: W_MED, stroke: '#000', fill: '#9ca3af' });
   }
-  // furniture: fine outlines with names
+  // furniture: fine outlines, with the names that fit in them
+  const solid: Rect[] = [];
   for (const f of by('furniture')) {
-    if (f.kind !== 'furniture') continue;
+    if (f.kind !== 'furniture' || o.furniture === 'none') continue;
     const r = furnitureRect(f);
     rect(r, W_FINE, undefined, '#555');
-    if ((r.maxX - r.minX) * k > 8) text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2 + 300), FURNITURE_DEFS[f.type].label, 1.6, 'middle', false);
+    solid.push(paperBox(P, r));
+    if (o.furniture) continue;
+    for (const size of [1.6, 1.25]) {
+      const name = fitted(FURNITURE_DEFS[f.type].label, paperBox(P, r), size, L);
+      prims.push(...name);
+      if (name.length) break;
+    }
   }
   // openings
   for (const op of by('opening')) drawOpening(d, op as OpeningEntity, P, prims);
-  // room labels
-  for (const r of o.rooms ?? []) {
-    if (r.levelId !== levelId || r.widthMm * k < 14 || r.depthMm * k < 8) continue;
-    const lines: string[] = [];
-    if (r.tag.name || r.tag.use !== 'unassigned') lines.push((r.tag.name || r.tag.use).toUpperCase());
-    lines.push(formatArea(r.areaMm2, d.units));
-    if (r.rectangular) lines.push(`${formatLength(r.widthMm, d.units)} × ${formatLength(r.depthMm, d.units)}`);
-    const c = P(r.labelAt.x, r.labelAt.y);
-    lines.forEach((s, i) => text({ x: c.x, y: c.y + (i - (lines.length - 1) / 2) * 3.2 + 1 }, s, i === 0 && lines.length === 3 ? 2.4 : 2.0, 'middle', i === 0 && lines.length === 3));
-  }
-  // dimensions: chained container edges + overall, along the top (x) and the left (y)
+  if (o.devices) for (const e of by('device')) if (e.kind === 'device' && (o.devices === true || o.devices(e))) prims.push(...devicePrims(e, P, k));
+  if (o.overlay) prims.push(...o.overlay(P, k));
+  // room labels: where they cover neither other lettering nor, if it can be helped, furniture
+  const labels = o.labels ?? (o.rooms ?? []).map((r): RoomLabel => ({
+    levelId: r.levelId,
+    lines: [...(r.tag.name || r.tag.use !== 'unassigned' ? [r.tag.name || r.tag.use] : []), formatArea(r.areaMm2, d.units), ...(r.rectangular ? [`${formatDimension(r.widthMm, d.units, o.precision)} × ${formatDimension(r.depthMm, d.units, o.precision)}`] : [])],
+    rects: r.rects,
+    at: r.labelAt,
+  }));
+  for (const l of labels) if (l.levelId === levelId) prims.push(...placeLabel(l, prims, solid, P, k, L));
+  // dimensions, from the building outwards: doors and windows, container edges, overall
   const conts = by('container') as ContainerEntity[];
   if (conts.length) {
     const rs = conts.map(containerRect);
     const bb = unionRect(rs)!;
-    const xs = uniqueSorted(rs.flatMap((r) => [r.minX, r.maxX]));
-    const ys = uniqueSorted(rs.flatMap((r) => [r.minY, r.maxY]));
-    const top = P(0, bb.minY).y;
-    const left = P(bb.minX, 0).x;
-    dimChain(prims, xs.length <= 41 ? xs : [bb.minX, bb.maxX], (v) => P(v, 0).x, top - 7, 'x', d.units);
-    dimChain(prims, [bb.minX, bb.maxX], (v) => P(v, 0).x, top - 13, 'x', d.units);
-    dimChain(prims, ys.length <= 41 ? ys : [bb.minY, bb.maxY], (v) => P(0, v).y, left - 7, 'y', d.units);
-    dimChain(prims, [bb.minY, bb.maxY], (v) => P(0, v).y, left - 13, 'y', d.units);
+    const gap = 2 * (1.2 + DIM_TEXT * L) + 0.4;
+    const first = gap + (o.clear ?? 0);
+    const chain = (vals: number[], axis: 'x' | 'y', at: number, out: 1 | -1, boxes = 0) => dimChain(prims, vals, (v) => (axis === 'x' ? P(v, 0).x : P(0, v).y), at, axis, d.units, { letters: L, precision: o.precision, out, boxes });
+    for (const [axis, lo, hi] of [['x', bb.minX, bb.maxX], ['y', bb.minY, bb.maxY]] as const) {
+      const face = (r: Rect, low: boolean) => (axis === 'x' ? (low ? r.minY : r.maxY) : low ? r.minX : r.maxX);
+      let row = 0;
+      for (const low of [true, false]) {
+        const edge = face(bb, low);
+        const at = axis === 'x' ? P(0, edge).y : P(edge, 0).x;
+        const mids = o.openingDims === false ? [] : by('opening').flatMap((e) => {
+          const host = openingHost(d, e as OpeningEntity);
+          const p = openingPlacement(e as OpeningEntity, host);
+          const n = p ? (axis === 'x' ? p.normal.y : p.normal.x) : 0;
+          const [on, along] = p ? (axis === 'x' ? [p.center.y, p.center.x] : [p.center.x, p.center.y]) : [0, 0];
+          return p && host?.kind === 'container' && Math.abs(n) > 0.5 && Math.abs(on - edge) < 60 ? [along] : [];
+        });
+        if (!mids.length) continue;
+        const corners = rs.filter((r) => Math.abs(face(r, low) - edge) < 1).flatMap((r) => (axis === 'x' ? [r.minX, r.maxX] : [r.minY, r.maxY]));
+        chain(uniqueSorted([...mids, ...corners]), axis, at + (low ? -first : first), low ? -1 : 1);
+        if (low) row = 1;
+      }
+      const at = axis === 'x' ? P(0, bb.minY).y : P(bb.minX, 0).x;
+      const edges = uniqueSorted(rs.flatMap((r) => (axis === 'x' ? [r.minX, r.maxX] : [r.minY, r.maxY])));
+      // one box long: its edges are the overall size, written once
+      if (edges.length > 2 && edges.length <= 41) chain(edges, axis, at - first - gap * row++, -1);
+      chain([lo, hi], axis, at - first - gap * row, -1, edges.length - 1);
+    }
   }
   // north arrow (plan north = up) and scale bar, bottom-left of the drawing area
   const na = { x: MARGIN + 12, y: H - MARGIN - TITLE_H - 16 };
@@ -246,28 +351,80 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   text({ x: sbx + segs * unit * k, y: sby - 1.5 }, formatLength(segs * unit, d.units), 1.8, 'middle');
   text({ x: sbx + (segs * unit * k) / 2, y: sby + 5 }, `Scale ${scale.label}`, 2, 'middle');
 
-  // title block
+  const title = `${o.title ?? 'Floor plan'} — ${level?.name ?? ''}`;
+  titleBlock(prims, d, paper, { title, scale: scale.label, number: o.sheetNumber ?? `A-${101 + Math.max(0, li)}`, date: o.date, notice: o.notice });
+  return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, prims: L === 1 ? prims : prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * L } : p)) };
+}
+
+/** The symbol of a device on paper, never smaller than can be read. */
+export function devicePrims(e: DeviceEntity, P: (x: number, y: number) => Pt, k: number, color = '#b91c1c'): Prim[] {
+  const grow = Math.max(1, 1.5 / (DEVICE_R_MM * k));
+  // enlarged about the point on the wall
+  const at = (p: Pt) => P(e.cx + (p.x - e.cx) * grow, e.cy + (p.y - e.cy) * grow);
+  return deviceSymbol(e).map((p): Prim => {
+    if (p.t === 'line') return { t: 'line', ...xy(at(p.a), at(p.b)), w: W_LIGHT, color };
+    if (p.t === 'text') {
+      const c = at(p.p);
+      const size = Math.max(1.5, p.h * k * grow * 0.9);
+      return { t: 'text', x: c.x, y: c.y + size * 0.35, text: p.s, size, anchor: 'middle', bold: true, color };
+    }
+    const c = at(p.c);
+    const r = p.r * k * grow;
+    return { t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: c.x + Math.cos((i / 8) * Math.PI) * r, y: c.y + Math.sin((i / 8) * Math.PI) * r })), closed: true, w: W_LIGHT, stroke: color };
+  });
+}
+
+/** what stands under the sheet number until stampMaker puts the version there */
+const DRAWING_MAKER = 'Contain3r';
+/** “Contain3r v1.0.0 (Build 78, 0b94999)”: which version made a drawing or document */
+export const makerLabel = (p: { appVersion: string; build?: string | undefined }) => `${DRAWING_MAKER} v${p.appVersion}${p.build ? ` (${p.build})` : ''}`;
+/** The sheet with the version that made it in its title block, so a loose print can be traced. */
+export const stampMaker = <S extends Sheet>(s: S, maker: string): S => ({ ...s, prims: s.prims.map((p) => (p.t === 'text' && p.text === DRAWING_MAKER ? { ...p, text: maker } : p)) });
+
+export interface TitleBlock {
+  title: string;
+  /** scale label, or a note such as “not to scale” */
+  scale: string;
+  number: string;
+  date?: string | undefined;
+  /** planning notice of a trade's sheet, in place of the general one */
+  notice?: string | undefined;
+}
+/** The border and title block of a sheet. */
+export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, paper: PaperSize, t: TitleBlock) {
+  const W = paper.widthMm;
+  const H = paper.heightMm;
+  const line = (a: Pt, b: Pt, w: number) => prims.push({ t: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, w });
+  const text = (p: Pt, s: string, size: number, anchor: 'start' | 'middle' | 'end' = 'middle', bold = false) => prims.push({ t: 'text', x: p.x, y: p.y, text: s, size, anchor, ...(bold ? { bold } : {}) });
   const tbY = H - MARGIN - TITLE_H;
   line({ x: MARGIN, y: tbY }, { x: W - MARGIN, y: tbY }, W_HEAVY);
   const c1 = W - MARGIN - 150;
   const c2 = W - MARGIN - 60;
   line({ x: c1, y: tbY }, { x: c1, y: H - MARGIN }, W_LIGHT);
   line({ x: c2, y: tbY }, { x: c2, y: H - MARGIN }, W_LIGHT);
-  const title = `Floor plan — ${level?.name ?? ''}`;
   text({ x: MARGIN + 4, y: tbY + 7 }, d.name, 4, 'start', true);
-  text({ x: MARGIN + 4, y: tbY + 13 }, title, 3, 'start');
-  for (const [i, s] of wrap(DRAWING_NOTICE, Math.floor((c1 - MARGIN - 8) / 1.05)).entries()) text({ x: MARGIN + 4, y: tbY + 19 + i * 2.6 }, s, 1.9, 'start', i === 0);
+  text({ x: MARGIN + 4, y: tbY + 13 }, t.title, 3, 'start');
+  for (const [i, s] of wrap(t.notice ?? DRAWING_NOTICE, Math.floor((c1 - MARGIN - 8) / 1.13)).entries()) text({ x: MARGIN + 4, y: tbY + 19 + i * 2.6 }, s, 1.9, 'start', i === 0);
   text({ x: MARGIN + 4, y: H - MARGIN - 2.5 }, DRAWING_ATTRIBUTION, 1.7, 'start');
-  text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${scale.label}`, 2.4, 'start');
+  text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${t.scale}`, 2.4, 'start');
   text({ x: c1 + 3, y: tbY + 11 }, `Sheet size  ${paper.label}`, 2, 'start');
   text({ x: c1 + 3, y: tbY + 16 }, `Units  ${d.units === 'metric' ? 'millimetres' : 'feet and inches'}`, 2, 'start');
-  text({ x: c1 + 3, y: tbY + 21 }, `Date  ${o.date ?? new Date().toISOString().slice(0, 10)}`, 2, 'start');
+  text({ x: c1 + 3, y: tbY + 21 }, `Date  ${t.date ?? new Date().toISOString().slice(0, 10)}`, 2, 'start');
   text({ x: c1 + 3, y: tbY + 26 }, 'Containers: ISO 668 external sizes', 1.8, 'start');
   text({ x: c2 + 30, y: tbY + 9 }, 'SHEET', 2, 'middle');
-  text({ x: c2 + 30, y: tbY + 20 }, o.sheetNumber ?? `A-${101 + Math.max(0, li)}`, 7, 'middle', true);
-  text({ x: c2 + 30, y: tbY + 26 }, 'Contain3r', 1.8, 'middle');
-  return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, prims };
+  text({ x: c2 + 30, y: tbY + 20 }, t.number, 7, 'middle', true);
+  text({ x: c2 + 30, y: tbY + 26 }, DRAWING_MAKER, 1.8, 'middle');
 }
+/** An empty sheet with its border and title block, and the area left for drawing (paper mm). */
+export function blankSheet(d: Pick<Design, 'name' | 'units'>, t: TitleBlock & { ratio: number }): Sheet & { area: Rect } {
+  const paper = d.units === 'metric' ? PAPER.a3! : PAPER.ansiB!;
+  const [W, H] = [paper.widthMm, paper.heightMm];
+  const prims: Prim[] = [{ t: 'poly', pts: [{ x: MARGIN, y: MARGIN }, { x: W - MARGIN, y: MARGIN }, { x: W - MARGIN, y: H - MARGIN }, { x: MARGIN, y: H - MARGIN }], closed: true, w: W_HEAVY, stroke: '#000' }];
+  titleBlock(prims, d, paper, t);
+  return { widthMm: W, heightMm: H, scale: { ratio: t.ratio, label: t.scale }, origin: { x: 0, y: 0 }, title: t.title, prims, area: { minX: MARGIN + 6, minY: MARGIN + 6, maxX: W - MARGIN - 6, maxY: H - MARGIN - TITLE_H - 4 } };
+}
+/** Dimension string on a sheet: ticks at `vals` (plan or height mm), placed on paper by `toPaper`. */
+export { dimChain as dimensionString };
 
 function uniqueSorted(v: number[]): number[] {
   const s = [...v].sort((a, b) => a - b);
@@ -276,23 +433,139 @@ function uniqueSorted(v: number[]): number[] {
   return out;
 }
 
-function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number, at: number, axis: 'x' | 'y', units: 'imperial' | 'metric') {
+export interface DimStyle {
+  letters?: number;
+  precision?: DrawingPrecision | undefined;
+  /** which side of the line is away from the building: -1 up or left (default), 1 down or right */
+  out?: 1 | -1;
+  /** an overall size over this many box edges: see acrossBoxes */
+  boxes?: number;
+}
+/**
+ * A box is stored in whole millimetres: 2438 for 8 ft, which is 2438.4. Seven side by side come to 2.8 mm
+ * less than 56 ft, and that is no real difference. An overall size within that rounding of a whole foot is
+ * that foot; anything further off is printed as it is.
+ */
+export function acrossBoxes(mm: number, boxes: number): number {
+  const whole = Math.round(mm / 304.8) * 304.8;
+  return Math.abs(mm - whole) <= 0.4 * boxes + 0.01 ? whole : mm;
+}
+/**
+ * A string of dimensions. Text that is wider than its gap goes beyond the end of the string, or on the
+ * other side of the line; where even that would run into its neighbour it is left out, not printed over it.
+ */
+function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number, at: number, axis: 'x' | 'y', units: 'imperial' | 'metric', o: DimStyle = {}) {
   if (vals.length < 2) return;
   const ps = vals.map(toPaper);
+  const out = o.out ?? -1;
+  const size = DIM_TEXT * (o.letters ?? 1);
   const L = (a: Pt, b: Pt, w = W_FINE) => prims.push({ t: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, w });
   const pt = (along: number, across: number): Pt => (axis === 'x' ? { x: along, y: across } : { x: across, y: along });
   L(pt(ps[0]!, at), pt(ps[ps.length - 1]!, at));
   ps.forEach((p) => {
-    L(pt(p, at - 1.5), pt(p, at + 3)); // extension
+    L(pt(p, at + 1.5 * out), pt(p, at - 3 * out)); // extension
     L(pt(p - 0.9, at + 0.9), pt(p + 0.9, at - 0.9), W_LIGHT); // tick
   });
-  for (let i = 0; i + 1 < ps.length; i++) {
-    const len = Math.abs(ps[i + 1]! - ps[i]!);
-    if (len < 6) continue;
-    const mid = (ps[i]! + ps[i + 1]!) / 2;
-    const p = pt(mid, at - 1.2);
-    prims.push({ t: 'text', x: p.x, y: p.y, text: formatLength(vals[i + 1]! - vals[i]!, units), size: 1.9, anchor: 'middle', ...(axis === 'y' ? { rot: -90 } : {}) });
+  // baseline of lettering before or after the line: letters rise towards smaller y (x when turned)
+  const base = (side: 1 | -1) => (side < 0 ? at - 1.2 : at + 1.2 + size * 0.74);
+  const seq = ps.map((_, i) => i).slice(0, -1).sort((a, b) => ps[a]! - ps[b]!);
+  const gaps = seq.map((i) => ({ i, a: Math.min(ps[i]!, ps[i + 1]!), b: Math.max(ps[i]!, ps[i + 1]!) })).filter((g) => g.b - g.a >= 1);
+  const used: Record<1 | -1, number> = { 1: -Infinity, [-1]: -Infinity };
+  for (const [n, { i, a, b }] of gaps.entries()) {
+    const mm = Math.abs(vals[i + 1]! - vals[i]!);
+    const s = formatDimension(o.boxes && units !== 'metric' ? acrossBoxes(mm, o.boxes) : mm, units, o.precision ?? DEFAULT_PRECISION);
+    const w = textWidthMm(s, size);
+    const fits = w + 0.8 <= b - a;
+    const end = !fits && gaps.length > 1 ? (n === 0 ? -1 : n === gaps.length - 1 ? 1 : 0) : 0;
+    const mid = end < 0 ? a - w / 2 - 1.6 : end > 0 ? b + w / 2 + 1.6 : (a + b) / 2;
+    const side = fits || end ? out : ((-out) as 1 | -1);
+    if (mid - w / 2 < used[side] + 0.6) continue;
+    used[side] = mid + w / 2;
+    const p = pt(mid, base(side));
+    prims.push({ t: 'text', x: p.x, y: p.y, text: s, size: DIM_TEXT, anchor: 'middle', ...(axis === 'y' ? { rot: -90 } : {}) });
   }
+}
+
+/* ------------------------------------------------------------------ lettering that fits */
+
+const paperBox = (P: (x: number, y: number) => Pt, r: Rect): Rect => {
+  const [a, b] = [P(r.minX, r.minY), P(r.maxX, r.maxY)];
+  return { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y };
+};
+const boxOf = (ps: readonly Pt[]): Rect => ({ minX: Math.min(...ps.map((p) => p.x)), maxX: Math.max(...ps.map((p) => p.x)), minY: Math.min(...ps.map((p) => p.y)), maxY: Math.max(...ps.map((p) => p.y)) });
+const overlap = (a: Rect, b: Rect) => Math.max(0, Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX)) * Math.max(0, Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY));
+/** The box a line of text covers on the sheet; `letters` is applied to its size afterwards. */
+export function textBox(p: Extract<Prim, { t: 'text' }>, letters = 1): Rect {
+  const size = p.size * letters;
+  const w = textWidthMm(p.text, size, p.bold);
+  const [a, b] = p.anchor === 'start' ? [0, w] : p.anchor === 'end' ? [-w, 0] : [-w / 2, w / 2];
+  const [up, down] = [size * 0.74, size * 0.2];
+  return p.rot ? { minX: p.x - up, maxX: p.x + down, minY: p.y - b, maxY: p.y - a } : { minX: p.x + a, maxX: p.x + b, minY: p.y - up, maxY: p.y + down };
+}
+/** A name inside a box: on one line, turned, on two lines, or not at all. */
+function fitted(s: string, r: Rect, size: number, letters: number): Prim[] {
+  const real = size * letters;
+  const [w, h] = [r.maxX - r.minX - 0.8, r.maxY - r.minY - 0.6];
+  const c = { x: (r.minX + r.maxX) / 2, y: (r.minY + r.maxY) / 2 };
+  const t = (text: string, x: number, y: number, rot = 0): Prim => ({ t: 'text', x, y, text, size, anchor: 'middle', ...(rot ? { rot } : {}) });
+  const need = textWidthMm(s, real);
+  if (need <= w && real <= h) return [t(s, c.x, c.y + real * 0.35)];
+  if (need <= h && real <= w) return [t(s, c.x + real * 0.35, c.y, -90)];
+  const words = s.split(' ');
+  for (let i = 1; i < words.length; i++) {
+    const two = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+    const [n, across] = [Math.max(...two.map((x) => textWidthMm(x, real))), real * 2.3];
+    if (n <= w && across <= h) return two.map((x, j) => t(x, c.x, c.y + real * (j ? 1.4 : 0.15) - real * 0.4));
+    if (n <= h && across <= w) return two.map((x, j) => t(x, c.x + real * (j ? 1.4 : 0.15) - real * 0.4, c.y, -90));
+  }
+  return [];
+}
+/** A room's label at the clearest place in it, with as many of its lines as fit. */
+function placeLabel(l: RoomLabel, drawn: readonly Prim[], solid: readonly Rect[], P: (x: number, y: number) => Pt, k: number, letters: number): Prim[] {
+  if (!l.rects.length) return [];
+  const floors = l.rects.map((r) => paperBox(P, r));
+  // lettering and small round marks may not be covered at all, door swings and furniture if there is no better place
+  const texts = drawn.flatMap((p) => (p.t === 'text' ? [textBox(p, letters)] : p.t === 'poly' && p.closed && p.pts.length > 8 ? [boxOf(p.pts)] : []));
+  const soft = [...solid, ...drawn.flatMap((p) => (p.t === 'poly' && !p.closed && p.pts.length > 8 ? [boxOf(p.pts)] : []))];
+  const at = P(l.at.x, l.at.y);
+  const inside = (r: Rect) => floors.reduce((t, f) => t + overlap(f, r), 0) >= (r.maxX - r.minX) * (r.maxY - r.minY) * 0.995;
+  const tries: { lines: readonly string[]; size: number }[] = [];
+  for (let n = l.lines.length; n > 0; n--) for (const size of n === l.lines.length || n === 1 ? [2, 1.7] : [2]) tries.push({ lines: l.lines.slice(0, n), size });
+  if (l.mark) tries.push({ lines: [l.mark], size: 1.7 });
+  let chosen: { cost: number; prims: Prim[] } | null = null;
+  for (const t of tries) {
+    const sizes = t.lines.map((_, i) => (i === 0 && l.lines.length > 1 ? t.size * 1.2 : t.size));
+    const w = Math.max(...t.lines.map((s, i) => textWidthMm(s, sizes[i]! * letters, i === 0)));
+    const h = sizes.reduce((x, y) => x + y * letters * 1.35, 0);
+    let best: { c: Pt; score: number } | null = null;
+    const look = (c: Pt) => {
+      const r = { minX: c.x - w / 2 - 0.5, maxX: c.x + w / 2 + 0.5, minY: c.y - h / 2 - 0.3, maxY: c.y + h / 2 + 0.3 };
+      if (!inside(r)) return;
+      const score = texts.reduce((x, q) => x + overlap(q, r) * 20, 0) + soft.reduce((x, q) => x + overlap(q, r), 0) + Math.hypot(c.x - at.x, c.y - at.y) * 0.02;
+      if (!best || score < best.score) best = { c, score };
+    };
+    look(at);
+    const step = Math.max(1.5, 250 * k);
+    const f = unionRect(floors)!;
+    for (let x = f.minX + w / 2 + 0.6; x <= f.maxX - w / 2 - 0.5; x += step) for (let y = f.minY + h / 2 + 0.4; y <= f.maxY - h / 2 - 0.3; y += step) look({ x, y });
+    const b = best as { c: Pt; score: number } | null;
+    if (!b) continue;
+    const hit = texts.reduce((x, q) => x + overlap(q, { minX: b.c.x - w / 2, maxX: b.c.x + w / 2, minY: b.c.y - h / 2, maxY: b.c.y + h / 2 }), 0) > 0.05;
+    if (hit) continue;
+    const over = soft.reduce((x, q) => x + overlap(q, { minX: b.c.x - w / 2, maxX: b.c.x + w / 2, minY: b.c.y - h / 2, maxY: b.c.y + h / 2 }), 0) / (w * h);
+    const cost = over + 0.06 * (l.lines.length - t.lines.length) + (t.size < 2 ? 0.03 : 0) + (t.lines[0] === l.mark ? 0.5 : 0);
+    if (!chosen || cost < (chosen as { cost: number }).cost) chosen = { cost, prims: write(b.c, t.lines, sizes, h, letters) };
+    if (over < 0.01) break;
+  }
+  return (chosen as { prims: Prim[] } | null)?.prims ?? [];
+}
+function write(c: Pt, lines: readonly string[], sizes: readonly number[], h: number, letters: number): Prim[] {
+  let y = c.y - h / 2;
+  return lines.map((s, i): Prim => {
+    const size = sizes[i]!;
+    y += size * letters * 1.35;
+    return { t: 'text', x: c.x, y: y - size * letters * 0.35, text: s, size, anchor: 'middle', ...(i === 0 && lines.length > 1 ? { bold: true } : {}) };
+  });
 }
 
 function drawOpening(d: Design, o: OpeningEntity, P: (x: number, y: number) => Pt, prims: Prim[]) {
@@ -324,9 +597,23 @@ function drawOpening(d: Design, o: OpeningEntity, P: (x: number, y: number) => P
     for (const s of [out * 0.3 - inn * 0.35, out * 0.3 - inn * 0.65]) prims.push({ t: 'line', ...xy(P(off(a, s).x, off(a, s).y), P(off(b, s).x, off(b, s).y)), w: W_FINE });
     return;
   }
+  // a cut-out: the wall line above it, dashed
+  if (o.type === 'cutout') {
+    for (const s of [out - 1, 1 - inn]) prims.push({ t: 'line', ...xy(P(off(a, s).x, off(a, s).y), P(off(b, s).x, off(b, s).y)), w: W_FINE, dash: [1.2, 0.8] });
+    return;
+  }
   // doors swing into the container, or towards the chosen face of an interior wall
   const n = host?.kind === 'wall' ? p.normal : { x: -p.normal.x, y: -p.normal.y };
   const base = host?.kind === 'wall' ? 0 : -inn;
+  const door = resolveDoor(o);
+  // a container door's symbol sits in the middle of the wall's depth
+  const mid = (q: Pt): Pt => (host?.kind === 'wall' ? q : { x: q.x + (n.x * inn) / 2, y: q.y + (n.y * inn) / 2 });
+  const sym = door && host ? doorSymbol(door.operation, mid(a), mid(b), n, door.hinge, host.kind === 'wall' ? host.thicknessMm / 2 : inn / 2) : null;
+  if (sym) {
+    for (const line of sym.solid) prims.push({ t: 'poly', pts: line.map((q) => P(q.x, q.y)), closed: false, w: W_LIGHT, stroke: '#000' });
+    for (const line of sym.dashed) prims.push({ t: 'poly', pts: line.map((q) => P(q.x, q.y)), closed: false, w: W_FINE, stroke: '#000', dash: [0.8, 0.6] });
+    return;
+  }
   if (o.type === 'slidingDoor') {
     const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const s1 = base * 0.5;
@@ -334,7 +621,7 @@ function drawOpening(d: Design, o: OpeningEntity, P: (x: number, y: number) => P
     prims.push({ t: 'line', ...xy(P(m.x - (b.x - a.x) * 0.08 + n.x * 30, m.y - (b.y - a.y) * 0.08 + n.y * 30), P(b.x + n.x * 30, b.y + n.y * 30)), w: W_LIGHT });
     return;
   }
-  const leaves: [Pt, Pt][] = o.type === 'doubleDoor' ? [[a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }], [b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]] : [[a, b]];
+  const leaves: [Pt, Pt][] = door?.operation === 'double-swing' ? [[a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }], [b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]] : door?.hinge === 'end' ? [[b, a]] : [[a, b]];
   for (const [h0, t0] of leaves) {
     const h = { x: h0.x + n.x * -base, y: h0.y + n.y * -base };
     const t = { x: t0.x + n.x * -base, y: t0.y + n.y * -base };

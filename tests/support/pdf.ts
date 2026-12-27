@@ -20,3 +20,14 @@ export function pdfContentText(buf: Buffer): string {
   }
   return out;
 }
+
+/** The text of a PDF as a reader shows it (embedded fonts included), one drawn string per line. */
+export async function pdfText(buf: Buffer): Promise<string> {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = getDocument({ data: new Uint8Array(buf), useSystemFonts: false, verbosity: 0 });
+  const pdf = await task.promise;
+  const out: string[] = [];
+  for (let i = 1; i <= pdf.numPages; i++) for (const it of (await (await pdf.getPage(i)).getTextContent()).items) if ('str' in it && it.str) out.push(it.str);
+  await task.destroy();
+  return out.join('\n');
+}

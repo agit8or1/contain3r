@@ -1,0 +1,242 @@
+/**
+ * The estimated cost in the build plans (owner request 2026-12-23: "a total estimated cost, with
+ * breakdown on build plan"). The total is the design's quantities at the project's allowance rates:
+ * published averages with their typical range and sources (ADR 0023), or rates the owner entered.
+ * What has no rate is listed as not in the total, never as $0. Prices entered in the project
+ * (products, labour, contractors) are a second view and are not added to it.
+ */
+import { computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
+import { COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, allowanceSourceText, type Design, type FurnitureEntity, type MarketAverage } from '@contain3r/model/v4';
+import { PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
+import type { Cell, Column, Section } from './doc.js';
+
+export interface CostRow {
+  key: string;
+  group: string;
+  label: string;
+  quantity: number;
+  unit: string;
+  rateCents: number;
+  cents: number;
+  lowCents: number;
+  highCents: number;
+  /** entered by the owner: no range */
+  own: boolean;
+  source: string;
+}
+export interface PlanCost {
+  rows: CostRow[];
+  groups: { label: string; cents: number; lowCents: number; highCents: number }[];
+  totalCents: number;
+  lowCents: number;
+  highCents: number;
+  /** floor area the finish and wiring are counted on */
+  areaSf: number;
+  /** outside faces of the containers, and the usable floor between the finishes */
+  grossSf: number;
+  finishedSf: number;
+  /** what the design has, or a home needs, that is not in the total */
+  excluded: { label: string; what: string }[];
+}
+const LARGE_CUT_MM = 1524;
+const rateOf = (key: string): MarketAverage | undefined => MARKET_AVERAGES[key] ?? (PLAN_AVERAGES as Readonly<Record<string, MarketAverage>>)[key];
+const GROUPS: Readonly<Record<string, string>> = { containers: 'Containers', openings: 'Doors and windows', walls: 'Interior walls', outdoor: 'Decks, stairs and roofs', finish: 'Interior finish' };
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
+
+export function planCost(d: Design): PlanCost {
+  const { allowances } = computeTakeoff(d);
+  // doors in interior walls have their own rates: the model's door rate is for an exterior door
+  const inside = (t: string) => Object.values(d.entities).filter((e) => e.kind === 'opening' && e.type === t && e.hostId !== null && d.entities[e.hostId]?.kind === 'wall').length;
+  const split: Record<string, number> = { 'opening.door': inside('door') };
+  const rows = allowances.lines.map((x) => ({ ...x, quantity: x.quantity - (split[x.key] ?? 0) })).filter((l) => l.quantity > 0).map((l): CostRow => {
+    const m = l.source === 'market-average' ? MARKET_AVERAGES[l.key] : undefined;
+    const at = (dollars: number) => Math.round(l.quantity * dollars * 100);
+    const cents = Math.round(l.quantity * l.rateCents);
+    return { key: l.key, group: GROUPS[l.category] ?? l.category, label: l.label, quantity: l.quantity, unit: l.unit, rateCents: l.rateCents, cents, lowCents: m ? at(m.low) : cents, highCents: m ? at(m.high) : cents, own: !m, source: allowanceSourceText({ source: l.source }) };
+  });
+  // the rest of the build: counted from the design, at the averages of cost-averages.ts or the owner's rate
+  const es = Object.values(d.entities);
+  const put = (key: PlanRateKey, quantity: number, label?: string) => {
+    if (!(quantity > 0)) return;
+    const m = PLAN_AVERAGES[key];
+    const own = d.allowances[key];
+    const at = (dollars: number) => Math.round(quantity * dollars * 100);
+    const cents = own ? Math.round(quantity * own.rateCents) : at(m.mid);
+    rows.push({ key, group: PLAN_GROUPS[m.group], label: label ?? m.label, quantity, unit: m.unit, rateCents: own ? own.rateCents : Math.round(m.mid * 100), cents, lowCents: own ? cents : at(m.low), highCents: own ? cents : at(m.high), own: !!own, source: own ? allowanceSourceText(own) : `published average ${PLAN_RESEARCHED}` });
+  };
+  const excluded: PlanCost['excluded'] = [];
+  const no = (label: string, what: string) => excluded.push({ label, what });
+  const kindOf = (...types: string[]) => es.filter((e): e is FurnitureEntity => e.kind === 'furniture' && types.includes(e.type));
+  const device = (t: string) => es.filter((e) => e.kind === 'device' && e.type === t).length;
+  const boxes = es.filter((e) => e.kind === 'container').length;
+  const areaSf = sum(rows.filter((r) => r.key === 'finish.interior').map((r) => r.quantity));
+  const left = (c: QuantityLine['category']) => allowances.unpriced.filter((l) => l.category === c);
+
+  put('plan.doorInside', inside('door'));
+  put('plan.doorPocket', inside('pocketDoor'));
+  put('plan.doorBifold', inside('bifoldDoor'));
+  put('plan.doorBarn', inside('barnDoor'));
+
+  const wired = left('electrical').length > 0;
+  if (wired) {
+    put('plan.wiring', areaSf);
+    put('plan.panel', Math.max(1, device('panel')));
+    put('plan.ceilingFan', device('ceilingFan'));
+    const lights = device('light') + device('recessed') + device('pendant') + device('wallLight') + device('lightOutdoor');
+    if (lights) no('Light fixtures', `${count(lights, 'light')}. One of the wiring sources includes ordinary fixtures, the others do not`);
+  } else if (boxes) no('Electrical work', 'no outlets, lights or panel are on the plans yet');
+
+  const fixtures = new Set(plumbingPlan(d).fixtures.map((f) => f.id));
+  put('plan.roughBath', kindOf('toilet').length);
+  put('plan.roughKitchen', kindOf('sink').length);
+  put('plan.roughFixture', kindOf('washer').length);
+  put('plan.toilet', kindOf('toilet').length);
+  put('plan.vanity', kindOf('vanity', 'vanitySmall', 'vanityDouble').length);
+  put('plan.shower', kindOf('shower', 'showerWalkIn', 'showerLarge').length);
+  put('plan.bathtub', kindOf('bathtub', 'tubFreestanding').length);
+  put('plan.kitchenSink', kindOf('sink').length);
+  put('plan.heaterTank', kindOf('waterHeater').length);
+  put('plan.heaterTankless', device('tanklessHeater'));
+  if (fixtures.size && !kindOf('waterHeater').length && !device('tanklessHeater')) no('Water heater', 'none is on the plans');
+
+  const heads = device('miniSplit');
+  const outdoor = Math.min(heads, Math.max(1, device('heatPump')));
+  put('plan.zoneFirst', outdoor);
+  put('plan.zoneNext', heads - outdoor);
+  put('plan.hood', device('rangeHood'));
+  put('plan.bathFan', device('exhaustFan'));
+  if (kindOf('hvac').length) no('Central heating and cooling', 'air handler, ducts and grilles: no rate is on record');
+  else if (boxes && !heads) no('Heating and cooling', 'none is on the plans yet');
+
+  // a sink drawn on a counter or island is part of its run
+  const tops = kindOf('counter', 'island');
+  const on = (f: FurnitureEntity) => tops.some((t) => {
+    const w = FURNITURE_DEFS[t.type];
+    const side = t.rot === 90 || t.rot === 270;
+    return t.levelId === f.levelId && Math.abs(f.cx - t.cx) < (side ? w.depthMm : w.widthMm) / 2 && Math.abs(f.cy - t.cy) < (side ? w.widthMm : w.depthMm) / 2;
+  });
+  const base = [...tops, ...kindOf('sink').filter((f) => !on(f))];
+  const surface = [...base, ...kindOf('dishwasher').filter((f) => !on(f))];
+  put('plan.cabinets', sum([...base, ...kindOf('pantry')].map((f) => FURNITURE_DEFS[f.type].widthMm)) / 304.8);
+  put('plan.countertop', sum(surface.map((f) => FURNITURE_DEFS[f.type].widthMm * FURNITURE_DEFS[f.type].depthMm)) / 92903.04);
+  put('plan.fridge', kindOf('fridge').length);
+  put('plan.range', kindOf('stove').length);
+  put('plan.dishwasher', kindOf('dishwasher').length);
+  put('plan.washer', kindOf('washer').length);
+  put('plan.dryer', kindOf('dryer').length);
+
+  const cut = { door: 0, window: 0, large: 0 };
+  for (const e of es) {
+    if (e.kind === 'join' && e.removal) cut.large++;
+    if (e.kind !== 'opening' || e.hostId === null || d.entities[e.hostId]?.kind !== 'container') continue;
+    cut[e.widthMm >= LARGE_CUT_MM ? 'large' : OPENING_DEFS[e.type].kind === 'window' ? 'window' : 'door']++;
+  }
+  put('plan.cutDoor', cut.door);
+  put('plan.cutWindow', cut.window);
+  put('plan.cutLarge', cut.large);
+  put('plan.wallRemoved', es.filter((e) => e.kind === 'join' && !e.removal).length);
+
+  if (boxes) {
+    const system = d.foundation?.system ?? 'piers';
+    const f = foundationSurvey(d.foundation ? d : { ...d, foundation: { system: 'piers', shareCorners: true, containers: {}, floor: { treatment: 'retain' } } });
+    if (system === 'piers') put('plan.pier', f?.supports ?? 0, d.foundation ? undefined : 'Concrete pier at each container corner (assumed)');
+    else if (system === 'slab') put('plan.slab', f?.slabSf ?? 0);
+    else no('Foundation', `${FOUNDATION_LABELS[system]}: no rate is on record`);
+    put('plan.delivery', boxes);
+    put('plan.crane', 1, 'Crane, one visit (assumed)');
+    put('plan.engineer', 1);
+    put('plan.permits', 1);
+    put('plan.electricService', 1);
+    if (fixtures.size) {
+      put('plan.waterService', 1, 'City water connection (assumed)');
+      put('plan.sewerService', 1, 'City sewer connection (assumed)');
+    }
+  }
+
+  const priced = new Set(['fridge', 'stove', 'dishwasher', 'washer', 'dryer', 'counter', 'island', 'pantry', 'hvac', 'waterHeater']);
+  const things = es.filter((e) => e.kind === 'furniture' && !fixtures.has(e.id) && !priced.has(e.type)).length;
+  if (things) no('Furniture', `${count(things, 'item')} on the plans`);
+  for (const c of ['containers', 'openings', 'walls', 'outdoor', 'finish'] as const) {
+    const l = left(c).filter((x) => !((x.key === 'opening.pocketDoor' || x.key === 'opening.bifoldDoor' || x.key === 'opening.barnDoor') && x.quantity <= inside(x.key.slice(8))));
+    if (l.length) no(`${GROUPS[c]} without a rate`, l.map((x) => `${x.label} (${Math.round(x.quantity * 10) / 10} ${x.unit})`).join(', '));
+  }
+  no('Extra steel from the engineer', 'columns, beams and connections beyond the openings above');
+  no('Land, soil test and site work', 'clearing, grading, driveway, planting');
+  no('Impact fees and long utility runs', 'they depend on the authority and the lot');
+  no('Contractor’s overhead and profit, and sales tax', 'not added to any figure here');
+  no('A reserve for surprises', 'decide it with your contractor or lender');
+
+  const groups = [...new Set(rows.map((r) => r.group))].map((label) => {
+    const mine = rows.filter((r) => r.group === label);
+    return { label, cents: sum(mine.map((r) => r.cents)), lowCents: sum(mine.map((r) => r.lowCents)), highCents: sum(mine.map((r) => r.highCents)) };
+  });
+  const { total } = designSnapshot(d);
+  return { rows, groups, areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, totalCents: sum(rows.map((r) => r.cents)), lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
+}
+
+/** “$123,190”: an estimate is not shown to the cent */
+export const about = (cents: number) => `$${(Math.round(cents / 1000) * 10).toLocaleString('en-US')}`;
+const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text', empty?: string): Column => ({ key, label, kind, width, ...(empty ? { empty } : {}) });
+
+export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: string): Section[] {
+  const out: Section[] = [];
+  const entered = e && e.totals.totalCents !== 0 ? e : null;
+  const edited = c.rows.some((r) => r.own);
+  out.push({
+    heading,
+    pageBreak: true,
+    paragraphs: c.rows.length
+      ? [
+          `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of the containers’ footprint (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).` : ''}`,
+          'It does not cover everything: what is not in it is listed below. The foundation, crane visit and utility connections are assumptions until the site and the engineer decide them.',
+          `${edited ? 'Some rates were entered in this project. The others are published averages. ' : ''}These are NOT quotes or supplier prices. Averages are for ${MARKET_REGION}, from cost guides and dealer price lists: the middle of what they call typical. Local prices differ, and small jobs often cost more per square foot. Get quotes before relying on a total.`,
+        ]
+      : ['Nothing in this design has a rate yet, so there is no total.'],
+    ...(c.rows.length
+      ? {
+          table: {
+            columns: [col('g', 'Part', 34), col('l', 'Typical low', 14, 'money'), col('t', 'Estimate', 14, 'money'), col('h', 'Typical high', 14, 'money'), col('p', 'Share', 8)],
+            rows: c.groups.map((g): Cell[] => [g.label, g.lowCents, g.cents, g.highCents, c.totalCents ? `${Math.round((g.cents / c.totalCents) * 100)}%` : '—']),
+            total: ['Total estimated cost', c.lowCents, c.totalCents, c.highCents, ''],
+          },
+        }
+      : {}),
+  });
+  out.push({ heading: 'Not in the total', level: 2, paragraphs: ['Get quotes for these.'], table: { columns: [col('i', 'Cost', 34), col('w', 'In this design', 70)], rows: c.excluded.map((x) => [x.label, x.what]) } });
+  if (c.rows.length) {
+    out.push({
+      heading: 'Cost by item',
+      level: 2,
+      table: {
+        columns: [col('g', 'Part', 22), col('i', 'Item', 30), col('q', 'Quantity', 10, 'quantity'), col('u', 'Unit', 6), col('r', 'Rate', 12, 'money'), col('a', 'Amount', 13, 'money'), col('s', 'Rate from', 24)],
+        rows: c.rows.map((r): Cell[] => [r.group, r.label, Math.round(r.quantity * 10) / 10, r.unit, r.rateCents, r.cents, r.source]),
+        total: ['Total', '', null, '', null, c.totalCents, ''],
+      },
+    });
+    const known = c.rows.filter((r) => !r.own);
+    if (known.length)
+      out.push({
+        heading: 'What each rate includes, and its sources',
+        level: 2,
+        table: { columns: [col('i', 'Item', 22), col('w', 'Includes', 44), col('s', 'Sources', 44)], rows: known.map((r): Cell[] => [r.label, `${rateOf(r.key)!.includes}${rateOf(r.key)!.weak ? ` ${rateOf(r.key)!.weak}` : ''}`, rateOf(r.key)!.sources.map((s) => `${s.title.replace(/:.*/, '')} (${s.date})`).join('; ')]) },
+      });
+  }
+  if (entered) {
+    const amount = (v: number): Cell => (v === 0 ? null : v);
+    out.push({
+      heading: 'From the prices entered in this project',
+      level: 2,
+      paragraphs: [
+        `Approved products, labour and equipment rates, and contractors’ prices: ${about(entered.totals.totalCents)}${entered.complete ? '' : `, with ${entered.unpriced.length} of ${entered.toPrice} items still without a price and not in it`}.`,
+        'This is a second way of counting the same home. Do not add it to the estimate above.',
+      ],
+      table: {
+        columns: [col('c', 'Category', 30), col('m', 'Materials', 12, 'money', '—'), col('l', 'Labour', 12, 'money', '—'), col('k', 'Contractors', 12, 'money', '—'), col('o', 'Equipment and other', 12, 'money', '—'), col('t', 'Total', 13, 'money', 'No price'), col('u', 'Without a price', 8, 'number')],
+        rows: entered.categories.filter((x) => x.totalCents !== 0 || x.unpriced > 0).map((x): Cell[] => [COST_CATEGORIES[x.id], amount(x.materialCents), amount(x.labourCents), amount(x.contractCents), amount(x.equipmentCents + x.otherCents), x.totalCents === 0 && x.unpriced ? null : x.totalCents, x.unpriced]),
+        total: ['Total', amount(entered.totals.materialCents), amount(entered.totals.labourCents), amount(entered.totals.contractCents), amount(entered.totals.equipmentCents + entered.totals.otherCents), entered.totals.totalCents, entered.unpriced.length],
+      },
+    });
+  }
+  return out;
+}

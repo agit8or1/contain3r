@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest';
+import { OPENING_DEFS, SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { computeTakeoffV2, withElectrical, withHvac } from '@contain3r/engine';
+import { detectRooms, detectSpaces } from '@contain3r/geometry';
+import { CHECK_STATUS, CODE_CHECK_NOTICE, CONTAINER_PACK, FLORIDA_PACKS, buildPlans, codeCheck, editionFor, planCheck, ruleKey, ruleStamp, structureCheck, tally, wallCuts, type CodeRule, type RulePack, type RuleReviews } from '../src/index.js';
+
+const full = (d: Design) => withHvac(withElectrical(d));
+const of = <K extends Entity['kind']>(d: Design, kind: K) => Object.values(d.entities).filter((e): e is Extract<Entity, { kind: K }> => e.kind === kind);
+const fixes = (d: Design) => planCheck(d).filter((i) => i.status === 'fix').map((i) => i.text);
+const HOME = () => full(sampleDesign('demonstration-home')!);
+
+type HostedOpening = Extract<OpeningEntity, { hostId: string }>;
+
+describe('plan check', () => {
+  it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s works as drawn', (id) => {
+    expect(fixes(full(sampleDesign(id)!))).toEqual([]);
+  });
+  it('a wizard home works as drawn', () => expect(fixes(full(wizardDesign({})))).toEqual([]));
+  it('says what it looked at when it finds nothing, and never that the design is safe or approved', () => {
+    const items = planCheck(HOME());
+    expect(items.filter((i) => i.status === 'clear').length).toBeGreaterThan(3);
+    expect(CHECK_STATUS.clear).toBe('Nothing found');
+    expect(items.map((i) => i.text).join(' ')).not.toMatch(/\b(approved|safe|compliant)\b/i);
+  });
+  it('no way in, no way to a room, a door onto a drop', () => {
+    const d = HOME();
+    for (const o of of(d, 'opening')) if (o.levelId === d.levels[0]!.id && d.entities[o.hostId!]?.kind === 'container' && OPENING_DEFS[o.type].kind === 'door') delete d.entities[o.id];
+    expect(fixes(d).join('\n')).toMatch(/no door to the outside/);
+    const e = HOME();
+    for (const s of of(e, 'outdoor')) if (/^stairs/.test(s.type)) delete e.entities[s.id];
+    expect(fixes(e).join('\n')).toMatch(/Nobody can walk into/);
+    const f = full(sampleDesign('roof-terrace')!);
+    for (const s of of(f, 'outdoor')) if (s.levelId !== f.levels[0]!.id) delete f.entities[s.id];
+    expect(fixes(f).join('\n')).toMatch(/opens onto a drop/);
+  });
+  it('items through each other, openings that overlap or hang loose', () => {
+    const d = HOME();
+    const [a, b] = of(d, 'furniture').filter((e) => /^bed/.test(e.type)) as [FurnitureEntity, FurnitureEntity];
+    Object.assign(b, { cx: a.cx + 100, cy: a.cy, levelId: a.levelId });
+    expect(fixes(d).join('\n')).toMatch(/stands through/);
+    const e = HOME();
+    const w = of(e, 'opening').find((o): o is HostedOpening => o.type === 'window' && o.hostId !== null)!;
+    e.entities.twin = { ...w, id: 'twin', offsetMm: w.offsetMm + 200 };
+    const { offsetMm: _o, ...rest } = w;
+    void _o;
+    e.entities.loose = { ...rest, id: 'loose', hostId: null, cx: 0, cy: 9000, rot: 0 };
+    const said = fixes(e).join('\n');
+    expect(said).toMatch(/overlap in one wall/);
+    expect(said).toMatch(/not in any wall/);
+  });
+  it('services: nothing laid out, no hot water, no fan', () => {
+    const d = sampleDesign('demonstration-home')!;
+    const items = planCheck(d);
+    expect(items.find((i) => i.area === 'Electrical')!.status).toBe('unknown');
+    expect(items.map((i) => i.text).join('\n')).toMatch(/Nothing heats or cools[\s\S]*|no water heater/);
+    expect(fixes(d).join('\n')).toMatch(/no water heater/);
+  });
+  it('an empty design: nothing to check, not “nothing found”', () => {
+    expect(planCheck(emptyDesign()).map((i) => i.status)).toEqual(['unknown']);
+    expect(structureCheck(emptyDesign(), computeTakeoffV2(emptyDesign())).map((i) => i.status)).toEqual(['unknown']);
+  });
+});
+
+describe('structural check', () => {
+  it.each(['demonstration-home', 'cantilever', 'three-storey', 'garden-studio'])('%s: every cut needs a professional, loads are never checked, no approval', (id) => {
+    const d = full(sampleDesign(id)!);
+    const items = structureCheck(d, computeTakeoffV2(d));
+    expect(items.some((i) => i.area === 'Loads' && i.status === 'unknown')).toBe(true);
+    expect(items.filter((i) => i.area === 'Steel cut away').every((i) => i.status === 'professional')).toBe(true);
+    expect(items.map((i) => i.text).join(' ')).not.toMatch(/\b(strong enough|adequate|passes|approved)\b/i);
+  });
+  it('a container with nothing under two corners will not work', () => {
+    const d = HOME();
+    const up = of(d, 'container').find((c) => c.levelId === d.levels[1]!.id)!;
+    up.cx += 20000;
+    expect(structureCheck(d, computeTakeoffV2(d)).some((i) => i.status === 'fix' && /have nothing below/.test(i.text))).toBe(true);
+  });
+  it('measures the length of steel cut from each wall', () => {
+    const d = emptyDesign();
+    const L = d.levels[0]!.id;
+    d.entities.c = { id: 'c', levelId: L, kind: 'container', spec: '40std', cx: 0, cy: 0, rot: 0 };
+    const cut = (id: string, offsetMm: number, widthMm: number, heightMm = 2032): OpeningEntity => ({ id, levelId: L, kind: 'opening', type: 'cutout', hostId: 'c', side: 'N', offsetMm, widthMm, heightMm, sillMm: 0 });
+    d.entities.a = cut('a', 3000, 2000);
+    d.entities.b = cut('b', 4000, 2000);
+    const [w] = wallCuts(d);
+    expect(w).toMatchObject({ side: 'north', long: true, cutMm: 3000, goneMm: 0, widestMm: 3000 });
+    expect(w!.ids.sort()).toEqual(['a', 'b']);
+  });
+});
+
+/** a review of every rule of a pack */
+const reviewed = (p: RulePack): RuleReviews => Object.fromEntries(p.rules.map((r) => [ruleKey(p, r), { by: 'Synthetic Reviewer', at: '2026-12-23', stamp: ruleStamp(r) }]));
+const row = (d: Design, p: RulePack, id: string, on = true) => codeCheck(d, p, on ? reviewed(p) : {}).find((r) => r.rule.id === id)!;
+
+describe('code check', () => {
+  const [p8, p9] = FLORIDA_PACKS as [RulePack, RulePack];
+  it('every rule cites its section, source, edition and jurisdiction; every pack is a draft until a person verifies it', () => {
+    for (const p of [...FLORIDA_PACKS, CONTAINER_PACK]) {
+      expect(p.jurisdiction && p.code && p.edition && p.transcribedBy && p.transcribedAt).toBeTruthy();
+      expect(p).toMatchObject({ status: 'draft', verifiedBy: null, verifiedAt: null });
+      expect(new Set(p.rules.map((r) => r.id)).size).toBe(p.rules.length);
+      for (const r of p.rules) {
+        expect(r.sourceUrl, r.id).toMatch(/^https:\/\//);
+        expect(r.section && r.topic && r.text && r.read, r.id).toBeTruthy();
+      }
+    }
+    // nothing of the 9th Edition is said to be read on its own pages
+    expect(p9.rules.filter((r) => r.read === 'direct')).toEqual([]);
+  });
+  it('the permit application date chooses the edition', () => {
+    expect(editionFor('2026-12-30').edition).toMatch(/^8th/);
+    expect(editionFor('2026-12-31').edition).toMatch(/^9th/);
+    expect(editionFor('2020-01-01').edition).toMatch(/^8th/);
+  });
+  it('a rule nobody compared never gives a result', () => {
+    for (const p of [p8, p9, CONTAINER_PACK]) for (const r of codeCheck(HOME(), p)) {
+      expect(['compare', 'none'], r.rule.id).toContain(r.result);
+      expect(r.measured.some((m) => m.below)).toBe(false);
+    }
+  });
+  it('a review counts only for the text that was compared', () => {
+    const rev = reviewed(p8);
+    const changed: RulePack = { ...p8, rules: p8.rules.map((r): CodeRule => (r.id === 'ceiling' ? { ...r, params: { minIn: 90 } } : r)) };
+    expect(codeCheck(HOME(), changed, rev).find((r) => r.rule.id === 'ceiling')!.result).toBe('compare');
+    expect(codeCheck(HOME(), p9, rev).every((r) => ['compare', 'none'].includes(r.result)), 'another edition').toBe(true);
+  });
+  it('measures every rule it has, or says there is nothing', () => {
+    for (const p of [p8, p9, CONTAINER_PACK]) for (const r of codeCheck(HOME(), p, reviewed(p))) if (!r.measured.length) expect(['hall'], r.rule.id).toContain(r.rule.id);
+  });
+  /* one design that meets each rule and one that does not */
+  const cases: [string, 'meets' | 'confirm' | 'unknown', (d: Design) => void][] = [
+    ['ceiling', 'meets', (d) => of(d, 'container').forEach((c) => Object.assign(c, { spec: 'custom', custom: { lengthMm: 12192, widthMm: 2438, heightMm: 2200 } }))],
+    ['escape-count', 'unknown', (d) => of(d, 'opening').forEach((o) => d.entities[o.hostId!]?.kind === 'container' && delete d.entities[o.id])],
+    ['escape-area', 'unknown', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { heightMm: 400 }))],
+    ['escape-size', 'unknown', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { widthMm: 400 }))],
+    ['escape-sill', 'unknown', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { sillMm: 1400 }))],
+    ['exit-door', 'unknown', (d) => of(d, 'opening').forEach((o) => o.type === 'door' && Object.assign(o, { widthMm: 700 }))],
+    ['stair-riser', 'meets', (d) => of(d, 'outdoor').forEach((s) => /^stairs/.test(s.type) && Object.assign(s, { risers: 9 }))],
+    ['smoke', 'meets', (d) => of(d, 'device').forEach((e) => e.type === 'smokeAlarm' && delete d.entities[e.id])],
+    ['fixtures', 'meets', (d) => of(d, 'furniture').forEach((e) => e.type === 'toilet' && delete d.entities[e.id])],
+    ['bath-air', 'meets', (d) => of(d, 'device').forEach((e) => e.type === 'exhaustFan' && delete d.entities[e.id])],
+    ['kitchen-sink', 'meets', (d) => of(d, 'furniture').forEach((e) => ['sink', 'island'].includes(e.type) && delete d.entities[e.id])],
+  ];
+  it.each(cases)('%s: meets it, and does not', (id, good, spoil) => {
+    expect(row(HOME(), p8, id).result).toBe(good);
+    // measurements are kept per design object, which the editor never changes in place: a changed design is a new one
+    const d = HOME();
+    spoil(d);
+    const bad = row(d, p8, id);
+    expect(bad.result, bad.measured.map((m) => m.text).join('; ')).toBe('below');
+    expect(bad.measured.some((m) => m.below)).toBe(true);
+  });
+  it('a frame size never proves a way out or fresh air, and a picture window is neither', () => {
+    const d = HOME();
+    for (const id of ['escape-count', 'escape-area', 'escape-size', 'escape-sill', 'light']) expect(['unknown', 'below'], id).toContain(row(d, p8, id).result);
+    const fixed = HOME();
+    for (const o of of(fixed, 'opening')) if (/window/i.test(o.type)) Object.assign(o, { type: 'picWindow' });
+    for (const id of ['escape-count', 'escape-area', 'escape-size', 'escape-sill']) expect(row(fixed, p8, id).result, id).toBe('below');
+    expect(row(fixed, p8, 'escape-count').measured.map((m) => m.text).join()).toMatch(/cannot open/);
+  });
+  it('says how many rules gave what, and never that the design complies', () => {
+    expect(tally(codeCheck(HOME(), p8))).toMatch(/^\d+ rules looked at: .*not verified.*not a finding that the design complies\.$/);
+  });
+  it('what the design does not say stays unknown', () => {
+    for (const id of ['handrail', 'guards', 'co', 'exhaust', 'heat', 'air']) expect(row(HOME(), p8, id).result, id).toMatch(/unknown|below/);
+    expect(row(HOME(), p8, 'exhaust').result).toBe('unknown');
+  });
+  it('the model code’s container limits: one uncut-frame container alone', () => {
+    const d = HOME();
+    expect(row(d, CONTAINER_PACK, 'ibc-single').result).toBe('below');
+    expect(row(d, CONTAINER_PACK, 'ibc-half').result).toBe('below');
+    const s = full(sampleDesign('garden-studio')!);
+    expect(row(s, CONTAINER_PACK, 'ibc-single').result).toBe('meets');
+    expect(row(s, CONTAINER_PACK, 'ibc-half').result).toBe('meets');
+    expect(row(s, CONTAINER_PACK, 'ibc-frame').result).toBe('unknown');
+  });
+});
+
+describe('checks in the build plans', () => {
+  it('prints the chosen checks with their notices, before the drawings; none without asking', () => {
+    const d = HOME();
+    const make = (checks?: Parameters<typeof buildPlans>[0]['checks']) => buildPlans({ project: { name: d.name, revision: 1, appVersion: 'test' }, at: new Date('2026-12-23T00:00:00Z'), doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms, parts: ['plans'], ...(checks ? { checks } : {}) }).doc.sections;
+    expect(make().map((s) => s.heading).join()).not.toMatch(/plan check|structural check|code check/i);
+    const all = make({ plan: true, structure: true, code: { permitDate: '2027-01-05', reviews: {} } });
+    // the state of the design first, then the checks that were asked for
+    expect(all.slice(0, 2).map((x) => x.heading)).toEqual(['What is still open', 'Corrections made']);
+    const s = all.slice(2);
+    expect(s.map((x) => x.heading).slice(0, 4)).toEqual(['Plan check: will it work as drawn?', 'Structural check', 'Compared with the model code’s limits for containers', 'Code check: Florida Building Code, Residential, 9th Edition (2026)']);
+    expect(s[3]!.paragraphs![0]).toBe(CODE_CHECK_NOTICE);
+    for (const x of s.slice(0, 4)) for (const r of x.table!.rows) expect(r.length).toBe(x.table!.columns.length);
+    expect(JSON.stringify(s.slice(0, 4))).not.toMatch(/undefined|NaN/);
+  });
+});

@@ -1,0 +1,165 @@
+/**
+ * Build plans and the automatic electrical layout. Their builders are in the on-demand report
+ * script (reportsLoader.ts); this file gives them the open design and hands the result on.
+ */
+import { setAutoDevices } from '@contain3r/editor-core';
+import { entityRect, unionRect } from '@contain3r/geometry';
+import { fitRect } from '@contain3r/render2d';
+import type { PlanInteraction } from './plan/interaction';
+import type { DesignCheckActions } from './ui/DesignCheckContent';
+import type { Viewport3D } from './view3d/Viewport3D';
+import type { BuildPlanPart, CheckItem, CodeRow, ExportState, PlanChecks, Readiness, RulePack, RuleReviews } from '@contain3r/reports';
+import type { DrawingPrecision } from '@contain3r/model/v4';
+import { getMatching } from './matchingStore';
+import { priceBook } from './priceBook';
+import type { Editor } from './editor';
+import { download, render3DViews, safeFileName } from './export';
+import { reportPdf, type PdfFigure } from './reportPdf';
+import { loadReports } from './reportsLoader';
+import { madeBy } from './version';
+
+/** Place outlets, switches, lights and the rest in every room, as one step that can be undone; how many. */
+export async function layOutElectrical(ed: Editor): Promise<number> {
+  const { isHvac, withElectrical } = await loadReports();
+  const devices = Object.values(withElectrical(ed.store.doc).entities).flatMap((e) => (e.kind === 'device' && e.auto && !isHvac(e) ? [e] : []));
+  if (!devices.length) throw new Error('There is no room to lay out: place containers first.');
+  ed.run(setAutoDevices(devices));
+  return devices.length;
+}
+
+/** Place indoor and outdoor units (or grilles), range hoods and a water heater where they are missing, in one step; how many. */
+export async function layOutHvac(ed: Editor): Promise<number> {
+  const { isHvac, withHvac } = await loadReports();
+  const devices = Object.values(withHvac(ed.store.doc).entities).flatMap((e) => (e.kind === 'device' && e.auto && isHvac(e) ? [e] : []));
+  if (!devices.length) throw new Error('There is no room to heat or cool: place containers first.');
+  ed.run(setAutoDevices(devices, true));
+  return devices.length;
+}
+
+export interface CheckResults {
+  /** the design they are about: older results are out of date */
+  doc: unknown;
+  plan?: CheckItem[];
+  structure?: CheckItem[];
+  containers?: { pack: RulePack; rows: CodeRow[] };
+  code?: { pack: RulePack; rows: CodeRow[]; permitDate: string };
+}
+/** Run the chosen checks on the open design. */
+export async function checkDesign(ed: Editor, c: PlanChecks & { reviews: RuleReviews }): Promise<CheckResults> {
+  const r = await loadReports();
+  const doc = ed.store.doc;
+  const pack = c.code ? r.editionFor(c.code.permitDate) : null;
+  return {
+    doc,
+    ...(c.plan ? { plan: r.planCheck(doc) } : {}),
+    ...(c.structure ? { structure: r.structureCheck(doc, ed.derived.takeoff2), containers: { pack: r.CONTAINER_PACK, rows: r.codeCheck(doc, r.CONTAINER_PACK, c.reviews) } } : {}),
+    ...(c.code && pack ? { code: { pack, rows: r.codeCheck(doc, pack, c.reviews), permitDate: c.code.permitDate } } : {}),
+  };
+}
+
+/** a short pause, so the page can draw and take clicks between two pieces of work */
+const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/** Checking and correcting the open design, for the Checks panel. The work is done by the reports script. */
+export function designCheckActions(ed: Editor, plan: PlanInteraction | null, view: () => Viewport3D | null): DesignCheckActions {
+  const options = (reviews: RuleReviews) => ({ takeoff: ed.derived.takeoff2, reviews });
+  const frame = (ids: readonly string[]) => {
+    const doc = ed.store.doc;
+    const found = ids.filter((id) => doc.entities[id]);
+    if (!found.length) return;
+    const level = doc.entities[found[0]!]!.levelId;
+    ed.store.setActiveLevel(level);
+    const here = found.filter((id) => doc.entities[id]!.levelId === level);
+    ed.store.setSelection(here.filter((id) => doc.entities[id]!.kind !== 'join'));
+    const r = unionRect(here.flatMap((id) => entityRect(doc, doc.entities[id]!) ?? []));
+    if (plan && r) plan.setView(fitRect(plan.view, { minX: r.minX - 1200, minY: r.minY - 1200, maxX: r.maxX + 1200, maxY: r.maxY + 1200 }));
+    view()?.fitSelection(here);
+  };
+  return {
+    async check(reviews) {
+      const r = await loadReports();
+      await breathe();
+      return r.designCheck(ed.store.doc, options(reviews));
+    },
+    async correct(x, prefer, before, reviews) {
+      const r = await loadReports();
+      await breathe();
+      return r.corrections(ed.store.doc, x, { ...options(reviews), prefer }, before);
+    },
+    async correctAll(o, reviews, step, stopped) {
+      const r = await loadReports();
+      const run = r.correcting(ed.store.doc, { ...options(reviews), ...o });
+      for (;;) {
+        await breathe();
+        if (stopped()) return null;
+        const s = run.next();
+        if (s.done) return s.value;
+        step(s.value);
+      }
+    },
+    async cost(base, next) {
+      const r = await loadReports();
+      return r.costDifference(base, next);
+    },
+    async show(x) {
+      const r = await loadReports();
+      frame(x.ids.length ? x.ids : x.containerIds);
+      ed.setUi({ overlay: r.findingOverlay(ed.store.doc, x) });
+    },
+    async preview(base, next, label, records) {
+      const r = await loadReports();
+      if (ed.store.doc !== base) return 'The design has changed since this correction was worked out. Check it again.';
+      if (!ed.store.startTrial()) return 'You are trying other changes. Apply or cancel them first.';
+      const done = ed.store.execute(r.applyCorrection(base, next, label, records));
+      if (!done.ok) {
+        ed.store.cancelTrial();
+        return done.error ?? 'The correction could not be shown.';
+      }
+      const overlay = r.changeOverlay(base, next);
+      const moved = [...new Set(overlay.parts.map((p) => p.id.slice(4)))];
+      if (moved.length > 6) {
+        plan?.fit();
+        view()?.fitSelection([]);
+      } else frame(moved.filter((id) => next.entities[id]));
+      ed.setUi({ overlay, correcting: true });
+      return null;
+    },
+    clear: () => ed.setUi({ overlay: null, correcting: false }),
+  };
+}
+
+/** What the open design still needs, by area. */
+export async function designReadiness(ed: Editor, reviews: RuleReviews): Promise<Readiness> {
+  const r = await loadReports();
+  return r.readiness({ doc: ed.store.doc, takeoff: ed.derived.takeoff2, prices: priceBook(getMatching()), now: new Date(), reviews });
+}
+
+/** What is open in the design as it is now, before its plans are made. */
+export async function planState(ed: Editor, checks: PlanChecks = {}): Promise<ExportState> {
+  const { exportState } = await loadReports();
+  return exportState(ed.store.doc, { takeoff: ed.derived.takeoff2, ...(checks.code ? { permitDate: checks.code.permitDate, reviews: checks.code.reviews } : {}) });
+}
+
+export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision): Promise<{ name: string; sheets: number }> {
+  const { buildPlans } = await loadReports();
+  const doc = ed.store.doc;
+  const t = ed.derived.takeoff2;
+  const name = doc.name || 'Untitled design';
+  const { doc: report, sheets, views } = buildPlans({
+    project: { name, revision: t.designRevision, ...madeBy(ed.ui.deployment) },
+    at: new Date(),
+    doc,
+    takeoff: t,
+    rooms: ed.derived.rooms,
+    parts,
+    prices: priceBook(getMatching()),
+    checks,
+    ...(precision ? { precision } : {}),
+  });
+  const figures = new Map<string, PdfFigure>([...sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
+  const [w, h] = [1600, 1000];
+  (await render3DViews(doc, views, ed.ui.settings.render, w, h))?.forEach((dataUrl, n) => figures.set(views[n]!.ref, { kind: 'image', dataUrl, format: 'JPEG', widthPx: w, heightPx: h }));
+  const file = `${safeFileName(name)}-build-plans-r${t.designRevision}.pdf`;
+  download(file, await reportPdf(report, figures));
+  return { name: file, sheets: sheets.size };
+}

@@ -25,13 +25,18 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
       3 m (view state only, the design is unchanged) (`walk.test.ts`, `tests/e2e/view3d.spec.ts`).
 - [x] Walk start: a picked plan point when the body fits there, else outside the first ground
       floor exterior door; *Outside* returns there (`walk.test.ts`, `view3d.spec.ts`).
-- [x] Fly mode kept separately (no collisions) (`view3d.spec.ts`).
+- [x] Fly mode kept separately (no collisions) (`view3d.spec.ts`); eased starts and stops, forward
+  follows the view (pitch included), straight-down look, Space / C up and down, wheel speed
+  (owner request 2026-12-18; `fly.test.ts`, `view3d.spec.ts`).
+- [x] Lock button: navigation only in 3D (no drags, gizmo, placing or keyboard edits); Roof off
+  and Ceilings off on the toolbar (owner request 2026-12-18; `view3d.spec.ts`).
 - [x] Furnished demonstration home: kitchen with island and dining, living, office in a separate
       unjoined box, two bedrooms and two bathrooms, interior stair, porch, roof deck and outdoor
       stair (`packages/model/src/v4/samples.ts`; `samples.test.ts`, `tests/e2e/samples.spec.ts`).
       Lighting and finishes wait for §10.
 - [x] Sample designs (owner request 2026-12-16): eleven furnished layouts from a studio to a
-      six-box residence, File → Sample designs; each is validated, its furniture is checked
+      six-box residence, File → Sample designs, the top-bar Samples button or the empty-plan
+      start card (2026-12-17); each is validated, its furniture is checked
       against walls, stairs, open door leaves and other furniture, and every container and item
       must be reachable on foot from the front door in the collision world (`samples.test.ts`).
 
@@ -54,10 +59,16 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
   room to stand falls back to the entrance and says so) (`render3d/src/controls.ts`;
   `test/controls.test.ts`, `tests/e2e/walkcontrols.spec.ts`). [ ] Gamepad; touch look uses drag.
   Note: each frame advances at most 0.25 s, so below 4 fps walking slows down.
-- §6 Multi-storey: [x] walking up and down interior stairs; [ ] landings, handrails and guards
-  as colliders, headroom checks, adjustable floor-to-floor heights, active floor follows the walker.
-- §7 Viewing modes: [~] orbit, walk, fly, section, level isolation; [ ] dollhouse, roof removed,
-  wall transparency, orthographic, exploded, guided tour, per-category visibility, mini-map.
+- §6 Multi-storey: [x] walking up and down interior stairs; [x] the active level follows the
+  walker (with a notice); [ ] landings, handrails and guards as colliders, headroom checks,
+  adjustable floor-to-floor heights.
+- §7 Viewing modes: [x] orbit, walk, fly, section, level isolation, guided tours (§8); [x] 3D →
+  *View*: presets (everything, no roof, dollhouse), seven element categories (roofs, ceilings,
+  walls, floors and decks, doors and windows, furniture, stairs), wall see-through 0–85% (below
+  50% opacity clicks pass through walls), perspective or orthographic orbit, exploded levels
+  (3 m apart; editing pauses, clicking selects), mini-map while walking; view state only, kept in
+  the browser; walking still collides with hidden parts (`render3d/src/viewmodes.ts`;
+  `test/viewmodes.test.ts`, `tests/e2e/viewmodes.spec.ts`).
 - §8 Automatic walkthroughs: [x] clearance-aware A* over the walker's collision world (floor
   height as third coordinate, so stairs and upper floors are found), smoothed, never partial;
   unreachable or blocked goals rejected with a reason; closed doors on the route open (view
@@ -67,7 +78,7 @@ Work happens on branch `feature/3d-walkthrough`. `[x]` = implemented and tested 
   each, validated on load (`model/v4/walkthrough.ts`, `editor-core` commands;
   `walkthrough.test.ts`). [x] Play, pause, resume, stop, speed; walking keys pause; a tour with an
   unreachable stop does not start and names it (`render3d/src/tour.ts`; `tests/e2e/tours.spec.ts`).
-  [ ] Mini-map; looping tours; room-to-room by room name (rooms are not modelled yet).
+  [x] Mini-map (north up, 16 m across, route drawn, click to walk there). [ ] Looping tours; room-to-room by room name (rooms are not modelled yet).
 - §9 Furniture editing in 3D, GLB/glTF import: [ ]
 - §10 PBR materials and lighting presets: [ ]
 - §11 Export (PNG 1080p/4K, GLB, room views): [ ]

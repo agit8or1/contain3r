@@ -19,13 +19,16 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.hdr': 'application/octet-stream',
+  '.glb': 'model/gltf-binary',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/plain; charset=utf-8',
 };
 // Only the app and its docs are served; never dotfiles, node_modules or tests.
-const ALLOWED = [/^\/$/, /^\/index\.html$/, /^\/legacy\//, /^\/apps\/web\/dist\//, /^\/LICENSE$/];
+const ALLOWED = [/^\/$/, /^\/index\.html$/, /^\/legacy\//, /^\/apps\/web\/dist\//, /^\/apps\/web\/assets\//, /^\/LICENSE$/];
 
 createServer(async (req, res) => {
   const headers = {

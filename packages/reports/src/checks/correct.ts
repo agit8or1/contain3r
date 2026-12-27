@@ -1,0 +1,795 @@
+/**
+ * Corrections (directive 2026-12-27, phases 1–3, 8, 23): for one finding, whole designs in which it is gone.
+ *
+ * Every proposal is made on a copy, then checked again in full: it is offered only when the finding is
+ * really gone, nothing new is wrong and no clearance got worse. Locked items never move, what a person
+ * placed is never deleted, and nothing is changed until the caller applies the design. Pure and
+ * deterministic: the same design and preference always give the same proposals in the same order.
+ */
+import { offTheWalls } from './off-walls.js';
+import {
+  UNDER_WINDOW,
+  placementProblems,
+  FURNITURE_DEFS,
+  OPENING_DEFS,
+  containerLabel,
+  deviceDef,
+  doorOperation,
+  formatLength,
+  furnitureFront,
+  inFrontOf,
+  resolveDoor,
+  type ContainerEntity,
+  type Design,
+  type DeviceEntity,
+  type Entity,
+  type FurnitureEntity,
+  type HostedOpening,
+  type Rotation,
+} from '@contain3r/model/v4';
+import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
+import { placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
+import { withContents } from '@contain3r/editor-core';
+import { designFacts, noStanding, standingPlaces, type Facts, type RoomFacts } from './facts.js';
+import { findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
+
+export const CORRECTION_PREFERENCES = {
+  balanced: 'Balanced',
+  minimal: 'Minimal changes',
+  layout: 'Preserve current layout',
+  cost: 'Lowest estimated cost',
+  space: 'Maximum usable space',
+  structure: 'Minimize structural changes',
+  access: 'Maximize accessibility',
+} as const;
+export type CorrectionPreference = keyof typeof CORRECTION_PREFERENCES;
+
+/** how a preference weighs one way against another; distances in mm */
+interface Weights {
+  /** added to a toilet's planned clearances: room for building tolerances, never part of the rule */
+  marginMm: number;
+  turn: number;
+  /** each more item moved */
+  item: number;
+  /** a smaller fixture or door of another kind in place of the one drawn */
+  swap: number;
+  /** a steel wall cut somewhere else */
+  steel: number;
+  /** each awkward neighbour: right in front of another fixture, or in the way in from a door, though the limits hold */
+  awkward: number;
+  /** may an item go to another wall */
+  otherWall: boolean;
+}
+const WEIGHTS: Readonly<Record<CorrectionPreference, Weights>> = {
+  balanced: { marginMm: 13, turn: 600, item: 300, swap: 2500, steel: 800, awkward: 1500, otherWall: true },
+  minimal: { marginMm: 0, turn: 1500, item: 1200, swap: 3000, steel: 1500, awkward: 300, otherWall: true },
+  layout: { marginMm: 0, turn: 0, item: 600, swap: 2000, steel: 1500, awkward: 600, otherWall: false },
+  cost: { marginMm: 0, turn: 600, item: 300, swap: 6000, steel: 4000, awkward: 1500, otherWall: true },
+  space: { marginMm: 0, turn: 300, item: 100, swap: 200, steel: 800, awkward: 1500, otherWall: true },
+  structure: { marginMm: 13, turn: 600, item: 300, swap: 2500, steel: 20000, awkward: 1500, otherWall: true },
+  access: { marginMm: 76, turn: 300, item: 200, swap: 1000, steel: 800, awkward: 2500, otherWall: true },
+};
+
+export interface CorrectionChange {
+  kind: 'move' | 'turn' | 'add' | 'replace' | 'resize' | 'remove';
+  id: string;
+  text: string;
+}
+export interface Proposal {
+  /** the same proposal of the same design has the same id */
+  id: string;
+  label: string;
+  /** the design as it would be; the one it was made from is not changed */
+  next: Design;
+  base: Design;
+  changes: CorrectionChange[];
+  /** ids of findings that are gone, the one asked about first */
+  resolves: string[];
+  /** findings of the same place that stay, or get better without being gone */
+  leaves: string[];
+  /** new measurement of what was measured */
+  measured: { what: string; beforeMm: number; afterMm: number; requiredMm: number } | null;
+  /** what follows from it on site or in the design */
+  affects: string[];
+  /** needs the owner's yes: it replaces or resizes something a person chose, or cuts steel elsewhere */
+  asks: boolean;
+}
+export interface CorrectionResult {
+  proposals: Proposal[];
+  /** why there is none */
+  reason: string | null;
+}
+export interface CorrectionOptions extends FindingOptions {
+  prefer?: CorrectionPreference;
+  /** at most this many proposals */
+  max?: number;
+}
+
+/* ------------------------------------------------------------------ comparing two designs */
+
+const HARD = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
+/** one entry for every rule and part: “no light in A and B” is two problems */
+const covers = (a: Finding, b: Finding) =>
+  a.rule === b.rule && b.ids.every((id) => a.ids.includes(id)) && (b.ids.length > 0 || b.rooms.every((r) => a.rooms.some((x) => x.key === r.key)));
+
+/** what a home without the system lacks anyway: once part of it is laid out, the rest is said one by one, and is not new */
+const IMPLIED: Readonly<Record<string, readonly string[]>> = {
+  'electrical.none': ['electrical.no-panel', 'electrical.no-outlet', 'electrical.no-light', 'electrical.no-switch', 'electrical.no-smoke-alarm', 'electrical.appliance'],
+  'hvac.none': ['hvac.unserved', 'hvac.no-outdoor', 'hvac.airless', 'hvac.no-fan', 'hvac.no-hood'],
+};
+/** What is wrong in `after` that was not wrong before, or got worse. */
+export function newProblems(before: readonly Finding[], after: readonly Finding[]): Finding[] {
+  const implied = new Set(before.flatMap((b) => IMPLIED[b.rule] ?? []));
+  return after.filter((x) => HARD.has(x.severity) && !implied.has(x.rule) && !before.some((b) => covers(b, x) && (!x.measured || !b.measured || x.measured.shortMm <= b.measured.shortMm + 1)));
+}
+
+/** the parts that differ, as sentences */
+function changesBetween(a: Design, b: Design, f: Facts): CorrectionChange[] {
+  const out: CorrectionChange[] = [];
+  const len = (mm: number) => formatLength(mm, a.units);
+  const added = new Map<string, string[]>();
+  const name = (e: Entity) => (e.kind === 'furniture' ? FURNITURE_DEFS[e.type].label : e.kind === 'device' ? deviceDef(e.type).label : e.kind === 'opening' ? OPENING_DEFS[e.type].label : e.kind === 'container' ? containerLabel(e) : e.kind === 'wall' ? 'Interior wall' : 'Item');
+  const roomOf = (id: string) => f.rooms.find((r) => r.furniture.some((x) => x.id === id) || r.openings.some((o) => o.o.id === id));
+  const where = (e: Entity) => {
+    const r = roomOf(e.id);
+    return r ? ` in ${r.name}` : '';
+  };
+  const way = (dx: number, dy: number) => [Math.abs(dx) > 0.5 ? `${len(Math.abs(dx))} ${dx > 0 ? 'right' : 'left'}` : '', Math.abs(dy) > 0.5 ? `${len(Math.abs(dy))} ${dy > 0 ? 'down' : 'up'}` : ''].filter(Boolean).join(' and ');
+  for (const id of Object.keys(b.entities)) {
+    const [x, y] = [a.entities[id], b.entities[id]!];
+    if (x === y) continue;
+    if (!x) {
+      const k = name(y);
+      added.set(k, [...(added.get(k) ?? []), id]);
+      continue;
+    }
+    if (x.kind === 'device' && x.auto) continue; // laid out again: said as one line
+    const label = `${name(x)}${where(x)}`;
+    if (x.kind !== y.kind) continue;
+    if ('type' in x && 'type' in y && x.type !== y.type) out.push({ kind: 'replace', id, text: `${label}: replaced by ${name(y).toLowerCase()}` });
+    if (x.kind === 'opening' && y.kind === 'opening') {
+      if (x.widthMm !== y.widthMm || x.heightMm !== y.heightMm) out.push({ kind: 'resize', id, text: `${label}: ${len(x.widthMm)} × ${len(x.heightMm)} becomes ${len(y.widthMm)} × ${len(y.heightMm)}` });
+      if (x.sillMm !== y.sillMm) out.push({ kind: 'move', id, text: `${label}: its bottom ${len(y.sillMm)} above the floor, was ${len(x.sillMm)}` });
+      if (JSON.stringify(x.door) !== JSON.stringify(y.door)) out.push({ kind: 'turn', id, text: `${label}: opens to the other side` });
+      const [p, q] = [openingPlacement(x, openingHost(a, x)), openingPlacement(y, openingHost(b, y))];
+      if (p && q && Math.hypot(p.center.x - q.center.x, p.center.y - q.center.y) > 0.5) out.push({ kind: 'move', id, text: `${label}: ${way(q.center.x - p.center.x, q.center.y - p.center.y)}` });
+    } else if ('cx' in x && 'cx' in y) {
+      if (x.cx !== y.cx || x.cy !== y.cy) out.push({ kind: 'move', id, text: `${label}: ${way(y.cx - x.cx, y.cy - x.cy)}` });
+      if (x.rot !== y.rot) out.push({ kind: 'turn', id, text: `${label}: turned ${(y.rot - x.rot + 360) % 360}°` });
+    } else if (x.kind === 'wall' && y.kind === 'wall') out.push({ kind: 'move', id, text: `${label}: ${way(y.x1 - x.x1, y.y1 - x.y1)}` });
+  }
+  for (const [k, ids] of added) out.push({ kind: 'add', id: ids[0]!, text: ids.length > 1 ? `${ids.length} × ${k.toLowerCase()} added` : `${k} added` });
+  const gone = Object.keys(a.entities).filter((id) => !b.entities[id]);
+  if (gone.length) out.push({ kind: 'remove', id: gone[0]!, text: `${gone.length} device${gone.length === 1 ? '' : 's'} of the automatic layout taken away` });
+  const auto = Object.keys(b.entities).filter((id) => a.entities[id] && a.entities[id] !== b.entities[id] && a.entities[id]!.kind === 'device' && (a.entities[id] as DeviceEntity).auto && JSON.stringify(a.entities[id]) !== JSON.stringify(b.entities[id])).length;
+  if (auto) out.push({ kind: 'move', id: 'auto', text: `${auto} automatically placed device${auto === 1 ? '' : 's'} moved to match` });
+  return out;
+}
+
+/* ------------------------------------------------------------------ one finding */
+
+interface Candidate {
+  next: Design;
+  label: string;
+  /** lower is better */
+  score: number;
+  asks?: boolean;
+  /** a layout: how often parts without a good place may be left out, and which were */
+  trims?: number;
+  without?: string[];
+  affects?: string[];
+}
+interface Ctx {
+  d: Design;
+  f: Facts;
+  o: CorrectionOptions;
+  w: Weights;
+  x: Finding;
+}
+
+const hash = (s: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16).toUpperCase().padStart(8, '0').slice(0, 6);
+};
+const put = (d: Design, ...es: Entity[]): Design => ({ ...d, entities: { ...d.entities, ...Object.fromEntries(es.map((e) => [e.id, e])) } });
+/** a copy without one field */
+function bare<T extends Entity>(e: T, field: string): T {
+  const out = { ...e } as Record<string, unknown>;
+  delete out[field];
+  return out as T;
+}
+const list = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+
+/** at most this many whole designs are checked for one finding */
+const TRIES = 14;
+
+/** Designs in which a finding is gone, best first. `before` is the list `findings` gave for this design. */
+export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, before?: readonly Finding[]): CorrectionResult {
+  const none = (reason: string): CorrectionResult => ({ proposals: [], reason });
+  if (x.correction === 'engineer' || x.severity === 'professional') return none('A licensed professional has to decide this. The program does not propose a structural or system design.');
+  if (x.correction === 'information') return none('The program does not know this: enter or choose it, and check again.');
+  if (x.correction === 'note' || x.severity === 'info') return none('Nothing to correct: this is for information.');
+  const f = o.facts ?? designFacts(d);
+  const list0 = before ?? findings(d, { ...o, facts: f });
+  if (!list0.some((b) => b.id === x.id)) return none('The design has changed: this finding is gone.');
+  const ctx: Ctx = { d, f, o, w: WEIGHTS[o.prefer ?? 'balanced'], x };
+  const solve = solvers().find(([rule]) => x.rule === rule || x.rule.startsWith(`${rule}.`))?.[1];
+  if (!solve) return none(NO_SOLVER[x.rule] ?? 'The program cannot correct this by itself: it needs a change to the layout that you decide.');
+  const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);
+  const { found, why } = solve(ctx);
+  const seen = new Set<string>();
+  const out: Proposal[] = [];
+  let tries = 0;
+  let worst: string | null = null;
+  const queue = found.sort((a, b) => a.score - b.score);
+  for (const c of queue) {
+    if (out.length >= (o.max ?? 3) || tries >= TRIES) break;
+    if (seen.has(c.label)) continue;
+    // one already offered, with something more moved for nothing
+    if (out.some((p) => changed(d, p.next).every((e) => (e.kind === 'device' && e.auto) || JSON.stringify(c.next.entities[e.id]) === JSON.stringify(e)))) continue;
+    tries++;
+    const next = follow(d, c.next);
+    const rest: FindingOptions = { ...o };
+    delete rest.facts;
+    const after = findings(next, rest);
+    if (after.some((a) => covers(x, a) || a.id === x.id)) continue;
+    const bad = newProblems(list0, after);
+    const crowded = crowding(f, next);
+    if (bad.length || crowded) {
+      // a layout is not lost for one part that has no good place: the same without that part
+      const parts = [...new Set(bad.flatMap((b) => b.ids))].map((id) => next.entities[id]).filter((e): e is DeviceEntity => e?.kind === 'device' && !!e.auto && !d.entities[e.id]);
+      if (c.trims && parts.length) {
+        const entities = { ...c.next.entities };
+        for (const e of parts) delete entities[e.id];
+        const without = [...new Set([...(c.without ?? []), ...parts.map((e) => deviceDef(e.type).label.toLowerCase())])];
+        queue.push({ ...c, next: { ...c.next, entities }, label: `${c.label.split(', without')[0]}, without the ${without.join(' and the ')}`, without, trims: c.trims - 1 });
+      }
+      worst ??= bad[0]?.text ?? crowded!;
+      continue;
+    }
+    seen.add(c.label);
+    const gone = list0.filter((b) => HARD.has(b.severity) && b.id !== x.id && !after.some((a) => a.id === b.id || covers(b, a)));
+    const same = after.filter((a) => HARD.has(a.severity) && a.category === x.category);
+    out.push({
+      id: `P-${hash(`${x.id}|${c.label}|${JSON.stringify(changed(d, next))}`)}`,
+      label: c.label,
+      next,
+      base: d,
+      changes: changesBetween(d, next, f),
+      resolves: [x.id, ...gone.map((g) => g.id)],
+      leaves: same.map((s) => s.id),
+      measured: x.measured ? { what: x.measured.what, beforeMm: x.measured.mm, afterMm: measureAgain(next, x), requiredMm: x.measured.requiredMm } : null,
+      affects: [...(c.affects ?? []), ...affected(d, next)],
+      asks: !!c.asks,
+    });
+  }
+  if (out.length) return { proposals: out, reason: null };
+  if (locked.length) return none(`${locked.length === 1 ? 'An item' : `${locked.length} items`} it would have to move ${locked.length === 1 ? 'is' : 'are'} locked. Unlock ${locked.length === 1 ? 'it' : 'them'}, or change the layout yourself.`);
+  return none(why ?? (worst ? `Every correction tried would cause another problem, for example: ${worst}` : 'No place was found where it fits with the walls, doors and windows as they are.'));
+}
+
+/** A fixture that could be stood at before and not after. */
+function crowding(before: Facts, next: Design): string | null {
+  const had = new Set(before.rooms.flatMap((r) => noStanding(before, r).map((e) => e.id)));
+  const f = designFacts(next);
+  for (const r of f.rooms) for (const e of noStanding(f, r)) if (!had.has(e.id)) return `${r.name}: nowhere to stand at the ${FURNITURE_DEFS[e.type].label.toLowerCase()}.`;
+  return null;
+}
+
+/** the entities that differ, for a stable id */
+const changed = (a: Design, b: Design) => Object.values(b.entities).filter((e) => a.entities[e.id] !== e);
+
+function measureAgain(d: Design, x: Finding): number {
+  const f = designFacts(d);
+  for (const r of f.rooms) for (const e of r.furniture) if (e.id === x.ids[0]) {
+    const c = f.around(r, e);
+    return x.rule === 'fixture.toilet-side' ? c.sideMm : c.frontMm;
+  }
+  return 0;
+}
+
+/** what a moved part takes with it on site (phase 23): said, and what the program places itself is laid out again */
+function affected(a: Design, b: Design): string[] {
+  const out = new Set<string>();
+  const moved = changed(a, b).filter((e) => a.entities[e.id]);
+  const wet = moved.filter((e) => e.kind === 'furniture' && FURNITURE_DEFS[e.type].category === 'bath');
+  if (wet.length) out.add('The water, drain and vent runs and the holes in the floor for them are drawn again. A plumber confirms the real route.');
+  if (moved.some((e) => e.kind === 'opening' && a.entities[e.hostId ?? '']?.kind === 'container')) out.add('The steel is cut at another place: the framing around the opening has to be designed for it.');
+  if (moved.some((e) => e.kind === 'container')) out.add('The foundation points, shared walls and roof follow the container.');
+  return [...out];
+}
+
+const HOLDS = new Set(['outletGfci', 'outletRange', 'outletAppliance', 'outletDryer', 'connection240']);
+/** Lay the automatic devices out again after something they serve has moved; those placed by hand stay. */
+function follow(a: Design, b: Design): Design {
+  const moved = changed(a, b).some((e) => a.entities[e.id] && e.kind !== 'device');
+  if (!moved) return b;
+  const auto = Object.values(a.entities).filter((e): e is DeviceEntity => e.kind === 'device' && !!e.auto);
+  let next = b;
+  if (auto.some((e) => deviceDef(e.type).group !== 'hvac' && (HOLDS.has(e.type) || e.circuit))) next = laidOut(next, false);
+  if (auto.some((e) => deviceDef(e.type).group === 'hvac')) next = laidOut(next, true);
+  return next;
+}
+/** The engine's layout; locked devices count as placed by hand, so they stay where they are. */
+function laidOut(d: Design, hvac: boolean): Design {
+  const locked = Object.values(d.entities).filter((e): e is DeviceEntity => e.kind === 'device' && !!e.auto && !!e.locked);
+  const mine = put(d, ...locked.map((e) => bare(e, 'auto')));
+  const out = hvac ? withHvac(mine) : withElectrical(mine);
+  const entities = { ...out.entities };
+  for (const e of locked) entities[e.id] = e;
+  // what comes out the same keeps its identity, so “nothing changed” can be seen
+  for (const id in entities) if (d.entities[id] && JSON.stringify(d.entities[id]) === JSON.stringify(entities[id])) entities[id] = d.entities[id]!;
+  return { ...out, entities };
+}
+
+/* ------------------------------------------------------------------ moving items in a room */
+
+interface Pose {
+  cx: number;
+  cy: number;
+  rot: Rotation;
+  type: FurnitureEntity['type'];
+  cost: number;
+  rect: Rect;
+  /** floor to keep free: a toilet's planned clearances */
+  zones: Rect[];
+  /** places to stand at it, one of which has to stay free */
+  stand: Rect[];
+  /** more room in front, better left free */
+  easy: Rect[];
+}
+const TURNS: readonly Rotation[] = [0, 90, 180, 270];
+const overlap = (a: Rect, b: Rect) => a.minX < b.maxX - 0.5 && b.minX < a.maxX - 0.5 && a.minY < b.maxY - 0.5 && b.minY < a.maxY - 0.5;
+const same = (a: Rect, b: Rect) => a.minX === b.minX && a.minY === b.minY && a.maxX === b.maxX && a.maxY === b.maxY;
+const area = (r: Rect) => (r.maxX - r.minX) * (r.maxY - r.minY);
+const shut = (stand: readonly Rect[], r: Rect) => stand.length > 0 && stand.every((q) => overlap(q, r));
+const hit = (a: Pose, b: Pose) => overlap(a.rect, b.rect) || a.zones.some((z) => overlap(z, b.rect)) || b.zones.some((z) => overlap(z, a.rect)) || shut(a.stand, b.rect) || shut(b.stand, a.rect);
+/** stands with its back to a wall when that is at most this far away */
+const BACKED_MM = 200;
+/** comfortable room in front of a fixture, and inside a door: only used to rank places, never a limit */
+const EASY_MM = 900;
+const DOOR_EASY_MM = 1000;
+const awkward = (a: Pose, b: Pose) => Number(a.easy.length > 0 && a.easy.every((q) => overlap(q, b.rect))) + Number(b.easy.length > 0 && b.easy.every((q) => overlap(q, a.rect)));
+const STEP = 25;
+const POSES = 800;
+
+function zonesOf(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, sideMm: number, frontMm: number): Rect[] {
+  if (e.type !== 'toilet') return [];
+  const { widthMm: w, depthMm: dp } = FURNITURE_DEFS[e.type];
+  const f = furnitureFront(e.type, e.rot);
+  const across = { x: Math.abs(f.y), y: Math.abs(f.x) };
+  const box = (along0: number, along1: number, half: number): Rect => {
+    const ps = [along0, along1].flatMap((a) => [-half, half].map((s) => ({ x: e.cx + f.x * a + across.x * s, y: e.cy + f.y * a + across.y * s })));
+    return { minX: Math.min(...ps.map((p) => p.x)), maxX: Math.max(...ps.map((p) => p.x)), minY: Math.min(...ps.map((p) => p.y)), maxY: Math.max(...ps.map((p) => p.y)) };
+  };
+  return [box(-dp / 2, dp / 2, sideMm), box(dp / 2, dp / 2 + frontMm, w / 2)];
+}
+
+/** smaller fixtures that do the same, for when moving alone is not enough: the owner has to agree */
+const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], FurnitureEntity['type'][]>>> = {
+  vanityDouble: ['vanity', 'vanitySmall'],
+  vanity: ['vanitySmall'],
+  showerLarge: ['showerWalkIn', 'shower'],
+  showerWalkIn: ['shower'],
+  bathtub: ['shower'],
+};
+
+/** Every place in a room where an item may stand, the nearest to where it stands first. */
+function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity['type'], fixed: readonly Rect[], openings: readonly HostedOpening[], others: readonly (readonly Rect[])[], easy: readonly (readonly Rect[])[], ways: readonly Rect[]): Pose[] {
+  const floor = r.finished?.rects ?? r.room.rects;
+  if (!floor.length) return [];
+  const lim = fixtureLimits(c.o);
+  const [sideMm, frontMm] = [lim.sideMm + c.w.marginMm, lim.frontMm + c.w.marginMm];
+  const b = unionRect(floor)!;
+  const now = furnitureRect(e);
+  // finishes assumed later than the item was placed may already cover a sliver of it: no worse than that
+  const lost = (q: Rect) => area(q) - floor.reduce((s, p) => s + intersectionArea(p, q), 0);
+  const spare = Math.max(1, lost(now));
+  const back = (q: Rect, rot: Rotation): number => {
+    const f = furnitureFront(type, rot);
+    // from the item's back to the nearest wall or edge of the floor behind it
+    const [bx, by] = [f.x > 0 ? q.minX : f.x < 0 ? q.maxX : (q.minX + q.maxX) / 2, f.y > 0 ? q.minY : f.y < 0 ? q.maxY : (q.minY + q.maxY) / 2];
+    for (let s = 0; s <= BACKED_MM; s += 5) {
+      const p = { x: bx - f.x * (s + 1), y: by - f.y * (s + 1) };
+      if (!floor.some((k) => p.x > k.minX && p.x < k.maxX && p.y > k.minY && p.y < k.maxY)) return s;
+    }
+    return Infinity;
+  };
+  const gap = back(now, e.rot);
+  const def = FURNITURE_DEFS[type];
+  const out: Pose[] = [];
+  const at = (cx: number, cy: number, rot: Rotation, cost: number) => {
+    const p = { ...e, type, cx, cy, rot };
+    const rect = furnitureRect(p);
+    if (lost(rect) > spare || fixed.some((q) => overlap(q, rect))) return;
+    const zones = zonesOf(p, sideMm, frontMm);
+    // the clearances of a toilet are measured to the finishes and walls as well
+    if (zones.some((z) => lost(z) > 1 || fixed.some((q) => overlap(q, z)))) return;
+    // somewhere to stand at it, and the places to stand at what stays where it is
+    const stand = standingPlaces(p).filter((q) => lost(q) < 1000 && !fixed.some((x) => overlap(x, q)));
+    if (!stand.length && standingPlaces(p).length && !(cx === e.cx && cy === e.cy && rot === e.rot)) return;
+    if (others.some((q) => shut(q, rect))) return;
+    if (openings.some((o) => inFrontOf(c.d, o, [p], 0, true).length)) return;
+    const roomy = e.type === 'toilet' ? zonesOf(p, sideMm, EASY_MM).slice(1) : standingPlaces(p, EASY_MM);
+    const bad = ways.filter((q) => overlap(q, rect)).length + easy.filter((q) => shut(q, rect)).length + Number(roomy.length > 0 && roomy.every((q) => fixed.some((x) => overlap(x, q))));
+    out.push({ cx, cy, rot, type, cost: cost + (type === e.type ? 0 : c.w.swap) + bad * c.w.awkward, rect, zones, stand, easy: roomy });
+  };
+  const stay = type === e.type;
+  if (stay) at(e.cx, e.cy, e.rot, 0);
+  if (Number.isFinite(gap)) {
+    // along walls: its back stays as far from the wall as it is now
+    for (const rot of TURNS) {
+      if (rot !== e.rot && !c.w.otherWall) continue;
+      const f = furnitureFront(type, rot);
+      const [w, dp] = f.x ? [def.depthMm, def.widthMm] : [def.widthMm, def.depthMm];
+      for (const k of floor) {
+        const ax = f.x ? (f.x > 0 ? k.minX + w / 2 : k.maxX - w / 2) : 0;
+        const ay = f.y ? (f.y > 0 ? k.minY + dp / 2 : k.maxY - dp / 2) : 0;
+        const [lo, hi, home] = f.x ? [b.minY + dp / 2, b.maxY - dp / 2, e.cy] : [b.minX + w / 2, b.maxX - w / 2, e.cx];
+        const line = (t: number) => {
+          const [cx, cy] = f.x ? [ax, t] : [t, ay];
+          const [px, py] = [cx + f.x * Math.max(0, gap), cy + f.y * Math.max(0, gap)];
+          const same = rot === e.rot && Math.abs(f.x ? px - e.cx : py - e.cy) < BACKED_MM;
+          if (!same && !c.w.otherWall) return;
+          at(round(same && f.x ? e.cx : px), round(same && f.y ? e.cy : py), rot, Math.hypot(px - e.cx, py - e.cy) + (rot === e.rot ? 0 : c.w.turn));
+        };
+        // the ends exactly, and steps from where it stands
+        for (const t of [lo, hi]) line(t);
+        for (let s = 0; s <= hi - lo + STEP; s += STEP) for (const t of s ? [home + s, home - s] : [home]) if (t >= lo && t <= hi) line(t);
+      }
+    }
+  } else {
+    // out in the room: a coarser net around it
+    const reach = Math.min(3000, Math.max(b.maxX - b.minX, b.maxY - b.minY));
+    const net = 100;
+    for (const rot of c.w.otherWall ? TURNS : [e.rot]) for (let i = -reach; i <= reach; i += net) for (let j = -reach; j <= reach; j += net) at(round(e.cx + i), round(e.cy + j), rot, Math.hypot(i, j) + (rot === e.rot ? 0 : c.w.turn));
+  }
+  const seen = new Set<string>();
+  const near = out.sort((p, q) => p.cost - q.cost || p.cx - q.cx || p.cy - q.cy || p.rot - q.rot).filter((p) => {
+    const k = `${p.cx},${p.cy},${p.rot}`;
+    return !seen.has(k) && !!seen.add(k);
+  });
+  if (near.length <= POSES) return near;
+  // the nearest, and a spread of the rest, so every wall stays possible
+  const n = POSES / 2;
+  return [...near.slice(0, n), ...near.slice(n).filter((_, i) => i % Math.ceil((near.length - n) / n) === 0)];
+}
+const round = (v: number) => Math.round(v * 2) / 2;
+
+/** Stand a set of items in a room so that they clear each other, moving them as little as possible. */
+function arrange(c: Ctx, r: RoomFacts, items: readonly { e: FurnitureEntity; type: FurnitureEntity['type'] }[]): { poses: Pose[]; cost: number } | null {
+  const ids = new Set(items.map((i) => i.e.id));
+  const L = r.room.levelId;
+  const es = Object.values(c.d.entities);
+  const fixed: Rect[] = [
+    ...es.flatMap((x) => (x.kind === 'wall' && x.levelId === L ? [wallObstacle(x, 0)] : [])),
+    ...es.flatMap((x) => (x.kind === 'furniture' && x.levelId === L && !ids.has(x.id) ? [furnitureRect(x)] : [])),
+    ...es.flatMap((x) => (x.kind === 'outdoor' && x.type === 'stairsInterior' && (x.levelId === L || c.d.levels[c.d.levels.findIndex((l) => l.id === L) - 1]?.id === x.levelId) ? [entityRect(c.d, x)!] : [])),
+  ];
+  // the clearances of toilets that stay
+  const zones = r.furniture.filter((x) => x.type === 'toilet' && !ids.has(x.id)).flatMap((x) => {
+    const lim = fixtureLimits(c.o);
+    return zonesOf(x, lim.sideMm, lim.frontMm);
+  });
+  const openings = r.openings.flatMap((o) => (o.o.hostId !== null ? [o.o as HostedOpening] : []));
+  const swings = r.openings.flatMap((o) => swingRect(c.d, o.o as HostedOpening) ?? []);
+  const kept = r.furniture.filter((x) => !ids.has(x.id));
+  const without = new Set(noStanding(c.f, r).map((e) => e.id));
+  const stands = kept.filter((x) => !without.has(x.id)).map((x) => standingPlaces(x).filter((q) => !fixed.some((s) => overlap(s, q) && !same(s, furnitureRect(x))))).filter((q) => q.length);
+  const easy = kept.map((x) => (x.type === 'toilet' ? zonesOf(x, 0, EASY_MM).slice(1) : standingPlaces(x, EASY_MM))).filter((q) => q.length);
+  const ways = r.openings.filter((o) => o.passage && o.o.type !== 'cutout').flatMap((o) => {
+    const p = o.o.hostId === null ? null : openingPlacement(o.o, openingHost(c.d, o.o));
+    if (!p) return [];
+    const [dx, dy] = [Math.abs(p.normal.x) * DOOR_EASY_MM, Math.abs(p.normal.y) * DOOR_EASY_MM];
+    return [{ minX: Math.min(p.a.x, p.b.x) - dx, maxX: Math.max(p.a.x, p.b.x) + dx, minY: Math.min(p.a.y, p.b.y) - dy, maxY: Math.max(p.a.y, p.b.y) + dy }];
+  });
+  const poses = items.map((i) => posesOf(c, r, i.e, i.type, [...fixed, ...swings, ...(i.e.type === 'toilet' ? [] : zones)], openings, stands, easy, ways));
+  if (poses.some((p) => !p.length)) return null;
+  const order = items.map((_, i) => i).sort((a, b) => poses[a]!.length - poses[b]!.length);
+  let best: { poses: Pose[]; cost: number } | null = null;
+  let left = 1_500_000;
+  const pick: Pose[] = new Array<Pose>(items.length);
+  const lows = order.map((_, k) => order.slice(k).reduce((s, i) => s + poses[i]![0]!.cost, 0));
+  const go = (k: number, cost: number) => {
+    if (k === order.length) {
+      if (!best || cost < best.cost - 1e-6) best = { poses: [...pick], cost };
+      return;
+    }
+    const i = order[k]!;
+    for (const p of poses[i]!) {
+      if (--left < 0) return;
+      const e = items[i]!.e;
+      const least = cost + p.cost + (p.cx === e.cx && p.cy === e.cy && p.rot === e.rot && p.type === e.type ? 0 : c.w.item);
+      if (best && cost + p.cost + (lows[k + 1] ?? 0) >= best.cost - 1e-6) return;
+      let ok = true;
+      for (let q = 0; q < k && ok; q++) ok = !hit(pick[order[q]!]!, p);
+      if (!ok) continue;
+      let more = least;
+      for (let q = 0; q < k; q++) more += awkward(pick[order[q]!]!, p) * c.w.awkward;
+      if (best && more + (lows[k + 1] ?? 0) >= best.cost - 1e-6) continue;
+      pick[i] = p;
+      go(k + 1, more);
+    }
+  };
+  go(0, 0);
+  return best;
+}
+
+/** the floor a hinged door swings over, on the side it opens to; null when it slides */
+function swingRect(d: Design, o: HostedOpening): Rect | null {
+  const op = resolveDoor(o)?.operation ?? doorOperation(o.type);
+  if (op !== 'swing' && op !== 'double-swing') return null;
+  const host = openingHost(d, o);
+  const p = openingPlacement(o, host);
+  if (!p) return null;
+  // containers: doors open inwards; walls: towards the side they are on. The full check decides; this only saves tries
+  const s = host?.kind === 'container' ? -1 : 1;
+  const leaf = op === 'swing' ? o.widthMm : o.widthMm / 2;
+  const far = { x: p.normal.x * s * leaf, y: p.normal.y * s * leaf };
+  const xs = [p.a.x, p.b.x, p.a.x + far.x, p.b.x + far.x];
+  const ys = [p.a.y, p.b.y, p.a.y + far.y, p.b.y + far.y];
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+const dist = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX), Math.max(0, a.minY - b.maxY, b.minY - a.maxY));
+
+/** Move the items of a finding, then their neighbours as well, then swap in smaller fixtures. */
+/** In the finished wall of a container: out to its face, with all that stand in the walls; else moved like any other item. */
+function outOfTheWall(c: Ctx): { found: Candidate[]; why?: string } {
+  const items = moveItems(c);
+  if (!c.x.ids.some((id) => c.d.entities[id]?.kind === 'container' || c.d.entities[id]?.kind === 'opening')) return items;
+  const out: Candidate[] = [];
+  const room = c.f.rooms.find((r) => r.furniture.some((e) => c.x.ids.includes(e.id)));
+  // everywhere at once; else the room; else the item alone
+  for (const [k, only] of [undefined, new Set(room?.furniture.map((e) => e.id)), new Set(c.x.ids)].entries()) {
+    const o = offTheWalls(c.d, only);
+    if (!o || !o.moved.some((e) => c.x.ids.includes(e.id))) continue;
+    const what = o.moved.length === 1 ? `the ${FURNITURE_DEFS[o.moved[0]!.type].label.toLowerCase()}` : `${o.moved.length} items`;
+    const label = `Move ${what}${k === 1 && room ? ` in ${room.name}` : ''} out to the finished walls, ${formatLength(o.mostMm, c.d.units)} at most`;
+    out.push({ next: o.next, label, score: k });
+    // moved out, an item may reach past the edge of a window: the window goes along
+    if (k !== 2) continue;
+    const had = new Set(placementProblems(c.d).map((p) => `${p.openingId}|${p.furnitureId}`));
+    const w = placementProblems(o.next).find((p) => p.kind === 'window' && !had.has(`${p.openingId}|${p.furnitureId}`));
+    if (w) for (const q of slide({ ...c, d: o.next }, o.next.entities[w.openingId] as HostedOpening, true)) out.push({ ...q, label: `${label}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}` });
+  }
+  return { ...items, found: [...out, ...items.found] };
+}
+function moveItems(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  const items = c.x.ids.map((id) => c.d.entities[id]!).filter((e): e is FurnitureEntity => e.kind === 'furniture');
+  const free = items.filter((e) => !e.locked);
+  if (!free.length) return { found, ...(items.length ? { why: 'The items it is about are locked. Unlock them, or change the layout yourself.' } : {}) };
+  const roomOf = (e: FurnitureEntity) => c.f.rooms.find((r) => r.furniture.some((x) => x.id === e.id));
+  const name = (t: FurnitureEntity['type']) => FURNITURE_DEFS[t].label.toLowerCase();
+  const tried = new Set<string>();
+  const attempt = (r: RoomFacts, set: readonly { e: FurnitureEntity; type: FurnitureEntity['type'] }[]) => {
+    const key = set.map((s) => `${s.e.id}:${s.type}`).sort().join('|');
+    if (tried.has(key)) return;
+    tried.add(key);
+    const a = arrange(c, r, set);
+    if (!a) return;
+    const next: FurnitureEntity[] = set.flatMap((s, i) => {
+      const p = a.poses[i]!;
+      return p.cx === s.e.cx && p.cy === s.e.cy && p.rot === s.e.rot && p.type === s.e.type ? [] : [{ ...s.e, cx: p.cx, cy: p.cy, rot: p.rot, type: p.type }];
+    });
+    if (!next.length) return;
+    const swaps = next.filter((n) => n.type !== (c.d.entities[n.id] as FurnitureEntity).type);
+    const moves = next.filter((n) => !swaps.includes(n));
+    const label = [moves.length ? `Move the ${list(moves.map((n) => name(n.type)))}` : '', swaps.length ? `${moves.length ? 'use' : 'Use'} a ${list(swaps.map((n) => name(n.type)))} instead of the ${list(swaps.map((n) => name((c.d.entities[n.id] as FurnitureEntity).type)))}` : ''].filter(Boolean).join(' and ');
+    found.push({ next: put(c.d, ...next), label, score: a.cost, asks: swaps.length > 0 });
+  };
+  for (const e of free) {
+    const r = roomOf(e);
+    if (!r) continue;
+    const near = r.furniture.filter((x) => x.id !== e.id && !x.locked).map((x) => ({ x, at: dist(furnitureRect(x), furnitureRect(e)) })).filter((q) => q.at < 1500).sort((p, q) => p.at - q.at || p.x.id.localeCompare(q.x.id)).map((q) => q.x);
+    const same = (xs: readonly FurnitureEntity[]) => xs.map((x) => ({ e: x, type: x.type }));
+    attempt(r, same([e]));
+    for (const x of near.slice(0, 4)) attempt(r, same([e, x]));
+    if (near.length > 1) attempt(r, same([e, ...near.slice(0, 2)]));
+    if (near.length > 2) attempt(r, same([e, ...near.slice(0, 3)]));
+    // a smaller fixture of the same use
+    for (const x of [e, ...near.slice(0, 3)]) for (const t of SMALLER[x.type] ?? []) attempt(r, [...(x === e ? [] : [{ e, type: e.type }]), { e: x, type: t }, ...near.filter((n) => n !== x).slice(0, 1).map((n) => ({ e: n, type: n.type }))]);
+  }
+  return { found };
+}
+
+/* ------------------------------------------------------------------ doors and windows */
+
+/** Slide an opening along its wall, the least first; a steel wall is then cut elsewhere. */
+function slide(c: Ctx, o: HostedOpening, clear: boolean): Candidate[] {
+  if (o.locked) return [];
+  const host = c.d.entities[o.hostId];
+  if (host?.kind !== 'container' && host?.kind !== 'wall') return [];
+  const [lo, hi] = hostSpan(host, o.side);
+  const mates = Object.values(c.d.entities).filter((x): x is HostedOpening => x.kind === 'opening' && x.hostId === o.hostId && x.id !== o.id && (host.kind === 'wall' || x.side === o.side));
+  const furniture = Object.values(c.d.entities).filter((x): x is FurnitureEntity => x.kind === 'furniture' && x.levelId === o.levelId);
+  const joined = Object.values(c.d.entities).filter((x) => x.kind === 'container' && x.id !== o.hostId && x.levelId === o.levelId) as ContainerEntity[];
+  const out: Candidate[] = [];
+  const what = OPENING_DEFS[o.type].label.toLowerCase();
+  const steel = host.kind === 'container';
+  const crossWalls = Object.values(c.d.entities).flatMap((x) => (x.kind === 'wall' && x.levelId === o.levelId && x.id !== o.hostId ? [expand(wallObstacle(x, 0), 20)] : []));
+  const was = openingPlacement(o, host);
+  for (let s = 0; s <= hi - lo && out.length < 5; s += 20)
+    for (const k of s ? [s, -s] : [0]) {
+      const at = Math.round(o.offsetMm + k);
+      const [a, b] = [at - o.widthMm / 2, at + o.widthMm / 2];
+      if (a < lo - 1 || b > hi + 1) continue;
+      if (mates.some((m) => Math.abs(m.offsetMm - at) < (m.widthMm + o.widthMm) / 2 + 100)) continue;
+      const moved = { ...o, offsetMm: at };
+      if (clear && inFrontOf(c.d, moved, furniture, 0, true).some((p) => p.kind === 'door' || !UNDER_WINDOW.has((c.d.entities[p.furnitureId] as FurnitureEntity).type))) continue;
+      const p = openingPlacement(moved, host);
+      if (!p) continue;
+      // not across an inner wall, and in the same room
+      const span = expand({ minX: Math.min(p.a.x, p.b.x), maxX: Math.max(p.a.x, p.b.x), minY: Math.min(p.a.y, p.b.y), maxY: Math.max(p.a.y, p.b.y) }, 120);
+      if (steel && crossWalls.some((w) => overlap(w, span))) continue;
+      if (steel && joined.some((j) => overlap(expand(containerRect(j), -5), { minX: Math.min(p.a.x, p.b.x) + p.normal.x * 60 - 1, maxX: Math.max(p.a.x, p.b.x) + p.normal.x * 60 + 1, minY: Math.min(p.a.y, p.b.y) + p.normal.y * 60 - 1, maxY: Math.max(p.a.y, p.b.y) + p.normal.y * 60 + 1 }))) continue;
+      if (was && steel && !sameRoom(c, o, was.center, p.center, p.normal)) continue;
+      out.push({ next: put(c.d, moved), label: `Slide the ${what} ${formatLength(Math.abs(k), c.d.units)} along its wall`, score: Math.abs(k) + (steel ? c.w.steel : 0) });
+      s += 180;
+      break;
+    }
+  return out;
+}
+/** a point just inside both places lies in one room */
+function sameRoom(c: Ctx, o: HostedOpening, a: Pt, b: Pt, n: Pt): boolean {
+  const inn = (p: Pt) => c.f.rooms.find((r) => r.room.levelId === o.levelId && r.room.rects.some((q) => p.x - n.x * 350 > q.minX && p.x - n.x * 350 < q.maxX && p.y - n.y * 350 > q.minY && p.y - n.y * 350 < q.maxY));
+  return inn(a) === inn(b);
+}
+const openingsOf = (c: Ctx) => c.x.ids.map((id) => c.d.entities[id]!).filter((e): e is HostedOpening => e.kind === 'opening' && e.hostId !== null);
+
+function beforeOpening(c: Ctx): { found: Candidate[]; why?: string } {
+  const items = moveItems(c);
+  const o = openingsOf(c)[0];
+  return { found: [...items.found, ...(o ? slide(c, o, true) : [])], ...(items.why ? { why: items.why } : {}) };
+}
+
+function tooHigh(c: Ctx): { found: Candidate[] } {
+  const found: Candidate[] = [];
+  for (const o of openingsOf(c)) {
+    if (o.locked) continue;
+    const host = c.d.entities[o.hostId]!;
+    const H = Math.min(...c.f.rooms.filter((r) => r.openings.some((x) => x.o.id === o.id) || (host.kind === 'container' && r.room.containerIds.includes(host.id))).map((r) => r.ceilingMm));
+    if (!Number.isFinite(H)) continue;
+    const what = OPENING_DEFS[o.type].label.toLowerCase();
+    const sill = Math.floor(H - o.heightMm - 60);
+    if (OPENING_DEFS[o.type].kind === 'window' && sill >= 300) found.push({ next: put(c.d, { ...o, sillMm: sill }), label: `Lower the ${what}`, score: o.sillMm - sill });
+    const h = Math.floor(H - o.sillMm - 60);
+    if (h >= 300 && (OPENING_DEFS[o.type].kind === 'window' || h >= 2000)) found.push({ next: put(c.d, { ...o, heightMm: h }), label: `Use a lower ${what}`, score: c.w.swap + o.heightMm - h, asks: true });
+  }
+  return { found };
+}
+
+/** A door that slides into a wall with something in it, changed to one that does not. */
+function otherDoor(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  for (const o of openingsOf(c)) {
+    if (o.locked || resolveDoor(o)?.operation !== 'pocket') continue;
+    const flipped = { ...o, door: { ...o.door, hinge: resolveDoor(o)!.hinge === 'end' ? ('start' as const) : ('end' as const) } };
+    found.push({ next: put(c.d, flipped), label: 'Slide the pocket door into the wall on its other side', score: 100 });
+    for (const [type, words] of [['barnDoor', 'barn door'], ['door', 'hinged door']] as const) {
+      if (!OPENING_DEFS[type]) continue;
+      found.push({ next: put(c.d, { ...bare(o, 'door'), type }), label: `Use a ${words} instead of the pocket door`, score: c.w.swap + (type === 'door' ? 200 : 0), asks: true, affects: ['Another kind of door is bought: its price and hardware differ.'] });
+    }
+  }
+  const items = moveItems(c);
+  return { found: [...found, ...items.found] };
+}
+
+/* ------------------------------------------------------------------ containers */
+
+function apart(c: Ctx): { found: Candidate[]; why?: string } {
+  const [a, b] = c.x.ids.map((id) => c.d.entities[id]!).filter((e): e is ContainerEntity => e.kind === 'container');
+  if (!a || !b) return { found: [] };
+  const found: Candidate[] = [];
+  const joined = new Set(Object.values(c.d.entities).flatMap((e) => (e.kind === 'join' ? [e.a, e.b] : [])));
+  for (const [m, s] of [[b, a], [a, b]] as const) {
+    if (m.locked) continue;
+    const [r, q] = [containerRect(m), containerRect(s)];
+    for (const [dx, dy] of [[q.maxX - r.minX, 0], [q.minX - r.maxX, 0], [0, q.maxY - r.minY], [0, q.minY - r.maxY]] as const) {
+      const ids = withContents(c.d, [m.id]);
+      const es = ids.map((id) => c.d.entities[id]!).filter((e) => !e.locked).map((e): Entity => (e.kind === 'wall' ? { ...e, x1: e.x1 + dx, y1: e.y1 + dy, x2: e.x2 + dx, y2: e.y2 + dy } : 'cx' in e ? ({ ...e, cx: e.cx + dx, cy: e.cy + dy } as Entity) : e));
+      found.push({ next: put(c.d, ...es), label: `Move ${containerLabel(m)} ${formatLength(Math.abs(dx + dy), c.d.units)} ${dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up'}, with everything in it`, score: Math.abs(dx + dy) + (joined.has(m.id) ? 5000 : 0) });
+    }
+  }
+  return { found, ...(a.locked && b.locked ? { why: 'Both containers are locked. Unlock one of them.' } : {}) };
+}
+
+/* ------------------------------------------------------------------ systems */
+
+const layout = (hvac: boolean) => (c: Ctx): { found: Candidate[] } => ({ found: [{ next: laidOut(c.d, hvac), label: hvac ? 'Lay out heating, cooling and exhaust air' : 'Lay out the electrical devices', score: 0, trims: 3, affects: [hvac ? 'Sizes stay open: a contractor calculates them.' : 'Placed by planning habit: an electrician confirms places, circuits and sizes.'] }] });
+
+/** the kind of device each electrical finding is short of */
+const LACKS: Readonly<Record<string, (e: DeviceEntity) => boolean>> = {
+  'electrical.no-panel': (e) => e.type === 'panel',
+  'electrical.no-outlet': (e) => deviceDef(e.type).group === 'outlet' && e.type !== 'network',
+  'electrical.no-light': (e) => deviceDef(e.type).group === 'light',
+  'electrical.no-switch': (e) => deviceDef(e.type).group === 'switch',
+  'electrical.no-smoke-alarm': (e) => e.type === 'smokeAlarm',
+  'electrical.appliance': (e) => (deviceDef(e.type).group === 'outlet' && e.type !== 'network') || e.type === 'connection240',
+};
+/** Only the devices a finding is short of, from the full layout; everything already there stays as it is. */
+function missingDevices(c: Ctx): Candidate[] {
+  const lacks = LACKS[c.x.rule];
+  if (!lacks) return [];
+  const full = laidOut(c.d, false);
+  const rooms = c.f.rooms.filter((r) => c.x.rooms.some((x) => x.key === r.room.key)).map((r) => r.room);
+  const reach = c.x.ids.flatMap((id) => { const e = c.d.entities[id]; return e?.kind === 'furniture' ? [{ levelId: e.levelId, r: expand(furnitureRect(e), 1200) }] : []; });
+  const add = Object.values(full.entities).filter((e): e is DeviceEntity => {
+    if (e.kind !== 'device' || !lacks(e) || c.d.entities[e.id]) return false;
+    if (reach.length) return reach.some((q) => q.levelId === e.levelId && containsPt(q.r, { x: e.cx, y: e.cy }));
+    if (!rooms.length) return true;
+    const f = deviceDef(e.type).mount === 'wall' ? facing(e.rot) : { x: 0, y: 0 };
+    return rooms.includes(roomOf(c.f.rooms.map((r) => r.room), e.levelId, { x: e.cx + f.x * 150, y: e.cy + f.y * 150 })!);
+  });
+  if (!add.length) return [];
+  const n = add.length;
+  return [{ next: put(c.d, ...add), label: `Add the ${n === 1 ? deviceDef(add[0]!.type).label.toLowerCase() : `${n} missing devices`}`, score: 0, affects: ['Placed by planning habit: an electrician confirms places, circuits and sizes.'] }];
+}
+/** A device in a door, behind a cupboard or off its wall: along the walls near it to where it can be used. */
+function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  for (const id of c.x.ids) {
+    const e = c.d.entities[id];
+    if (e?.kind !== 'device' || e.locked || deviceDef(e.type).mount !== 'wall') continue;
+    const test = placeTest(c.d, e.levelId);
+    const room = c.f.rooms.find((r) => r.devices.includes(e));
+    const others = Object.values(c.d.entities).filter((o): o is DeviceEntity => o.kind === 'device' && o.id !== id && o.levelId === e.levelId && deviceDef(o.type).mount === 'wall');
+    const rooms = c.f.rooms.map((r) => r.room);
+    const spots = runsClearOfPockets(c.d, e.levelId).flatMap((w) => {
+      const half = deviceDef(e.type).size[0] / 2;
+      const out: { next: DeviceEntity; far: number }[] = [];
+      for (let t = w.from + half + 20; t <= w.to - half - 20; t += 50) {
+        const p = runPoint(w, t);
+        const next: DeviceEntity = { ...e, cx: Math.round(p.x), cy: Math.round(p.y), rot: w.rot };
+        const far = Math.hypot(next.cx - e.cx, next.cy - e.cy);
+        const f = facing(w.rot);
+        if (far > 2500 || (room && roomOf(rooms, e.levelId, { x: p.x + f.x * 150, y: p.y + f.y * 150 }) !== room.room)) continue;
+        if (test(next) || others.some((o) => Math.hypot(o.cx - next.cx, o.cy - next.cy) < 100)) continue;
+        out.push({ next, far: far + (w.rot === e.rot ? 0 : 500) });
+      }
+      return out;
+    });
+    const best = spots.sort((a, b) => a.far - b.far)[0];
+    // what a person placed is moved only when they say so
+    if (best) found.push({ next: put(c.d, best.next), label: `Move the ${deviceDef(e.type).label.toLowerCase()} ${formatLength(Math.hypot(best.next.cx - e.cx, best.next.cy - e.cy), c.d.units)}`, score: 0, asks: !e.auto });
+  }
+  return { found, why: 'No free piece of wall was found near it in the same room. Move it yourself, or lay out electrical again.' };
+}
+/** first the least that helps, then the whole layout again */
+const electrical = (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...layout(false)(c).found.map((x) => ({ ...x, score: 100 }))] });
+
+/** made when asked for, so a page that only reads names from here does not carry the engine */
+const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]; why?: string }])[] => [
+  ['layout.overlap', apart],
+  ['layout.opening-blocked', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
+  ['layout.opening-in-removal', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
+  ['openings.wall-end', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
+  ['openings.overlap', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
+  ['openings.too-high', tooHigh],
+  ['items.through', outOfTheWall],
+  ['items.before-opening', beforeOpening],
+  ['access.item', moveItems],
+  ['fixture', moveItems],
+  ['trades.panel-and-furniture', moveItems],
+  ['trades.pocket-door-and-plumbing', otherDoor],
+  // the electrical layout places bathroom fans
+  ['hvac.airless', (c) => ({ found: [...layout(true)(c).found, ...layout(false)(c).found] })],
+  ['hvac.no-fan', (c) => ({ found: [...layout(true)(c).found, ...layout(false)(c).found] })],
+  ['electrical.in-opening', moveDevice],
+  ['electrical.hidden', moveDevice],
+  ['electrical.off-surface', moveDevice],
+  ['electrical', electrical],
+  ['hvac', layout(true)],
+  ['plumbing.no-heater', layout(true)],
+];
+const NO_SOLVER: Readonly<Record<string, string>> = {
+  'access.no-exit': 'Where the front door goes is yours to decide: place a door on an outside wall.',
+  'access.container': 'Which wall to open is yours to decide: add a door or a cut-out to the container, or combine it with the one beside it.',
+  'access.no-door': 'Which wall gets the door is yours to decide: place a door on one of the walls of the room.',
+  'access.drop': 'Whether this becomes a window or gets a balcony is yours to decide.',
+  'rooms.no-window': 'No window can be added without cutting steel: choose an outside wall for it, or use the room for something else.',
+};
+/** the rules there is a way to try for: the list in findings.ts, which the page reads without this file */
+export const solvedRules = () => solvers().map(([r]) => r);

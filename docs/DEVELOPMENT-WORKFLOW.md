@@ -4,8 +4,8 @@ Adopted 2026-12-14 (owner's master directive §22/§26). Applies to every milest
 
 ## Repository
 
-- GitHub: `agit8or1/contain3r`, **private**. Never make it public without the owner's separate
-  approval. Default branch `main`.
+- GitHub: `agit8or1/contain3r`, **public** (confirmed by the owner 2026-12-27): everything pushed can be read by
+  anyone. Default branch `main`.
 - Independent project: not a GitHub fork; never add the original Oasis repository as a remote or
   synchronise with it (the original is local tag `oasis-original-import`).
 - Never force-push over remote work, never `git push --mirror`, never rewrite published history.
@@ -31,7 +31,7 @@ Adopted 2026-12-14 (owner's master directive §22/§26). Applies to every milest
 
 ## Never
 
-- Publish the repository, buy services, start paid subscriptions or incur provider charges.
+- Buy services, start paid subscriptions or incur provider charges.
 - Send external communications or place orders.
 - Commit secrets, runtime data (`$CONTAIN3R_HOME`), databases, backups, supplier data that may
   not be redistributed, or personal projects.

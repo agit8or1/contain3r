@@ -6,7 +6,7 @@
  * Conversions between dimensions (sheets → square feet, bags → cubic feet) are never built in:
  * they need a coverage or content value from the product's own documentation (see sell units).
  */
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
 export type Dimension = 'count' | 'length' | 'area' | 'volume' | 'mass';
 
@@ -55,7 +55,7 @@ export interface Quantity {
   value: number;
   unit: Unit;
 }
-export const quantitySchema = z.object({ value: z.number().finite(), unit: unitSchema });
+export const quantitySchema = z.object({ value: z.number(), unit: unitSchema });
 
 export const dimensionOf = (u: Unit): Dimension => UNITS[u].dimension;
 

@@ -4,26 +4,35 @@
  * wall; walls are placed horizontally; placed rectangles snap to containers on the active level
  * and the level below (stacking), else to the grid.
  */
-import { OPENING_DEFS, type Entity } from '@contain3r/model/v4';
-import { entityRect, nearestWall, snapMove, snapPoint, snapTargets, type Pt, type SnapGuide, type SnapOptions } from '@contain3r/geometry';
+import { DEVICE_DEFS, OPENING_DEFS, type Entity } from '@contain3r/model/v4';
+import { entityRect, nearestRun, nearestWall, runPoint, wallRuns, snapMove, snapPoint, snapTargets, type Pt, type SnapGuide, type SnapOptions } from '@contain3r/geometry';
 import type { Editor } from './editor';
 
 /** Search distance for attaching a new opening to a wall (mm). */
 export const OPENING_ATTACH_MM = 1200;
+
+/** Search distance for putting an outlet or switch on a wall (mm). */
+export const DEVICE_ATTACH_MM = 900;
 
 export function snapLevels(ed: Editor): string[] {
   const below = ed.levelBelow();
   return below ? [ed.store.activeLevelId, below] : [ed.store.activeLevelId];
 }
 
-export function positionTemplate(ed: Editor, template: Entity, w: Pt, o: SnapOptions): { entity: Entity; guides: SnapGuide[] } {
+export function positionTemplate(ed: Editor, template: Entity, w: Pt, o: SnapOptions, onLevel?: string): { entity: Entity; guides: SnapGuide[] } {
   const st = ed.store;
-  const levelId = st.activeLevelId;
+  const levelId = onLevel ?? st.activeLevelId;
   if (template.kind === 'opening') {
     const att = nearestWall(w, st.doc, ed.index, levelId, template.widthMm, OPENING_ATTACH_MM, o.grid);
     const def = OPENING_DEFS[template.type];
     const base = { id: template.id, levelId, kind: 'opening' as const, type: template.type, widthMm: def.widthMm, heightMm: def.heightMm, sillMm: def.sillMm };
     return { entity: att ? { ...base, hostId: att.hostId, side: att.side, offsetMm: att.offsetMm } : { ...base, hostId: null, cx: w.x, cy: w.y, rot: 0 }, guides: [] };
+  }
+  if (template.kind === 'device') {
+    // wall devices go on the nearest wall face, turned to the room; ceiling ones where they are put
+    const near = DEVICE_DEFS[template.type].mount === 'wall' ? nearestRun(wallRuns(st.doc, levelId), w, DEVICE_ATTACH_MM) : null;
+    const p = near ? runPoint(near.run, near.t) : w;
+    return { entity: { ...template, levelId, cx: Math.round(p.x), cy: Math.round(p.y), rot: near ? near.run.rot : template.rot }, guides: [] };
   }
   if (template.kind === 'wall') {
     const len = Math.hypot(template.x2 - template.x1, template.y2 - template.y1);

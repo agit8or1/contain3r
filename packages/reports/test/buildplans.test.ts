@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
+import { computeTakeoffV2, plumbingPlan, withElectrical, withHvac } from '@contain3r/engine';
+import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
+import { planSheet, type Prim, type Sheet } from '@contain3r/render2d';
+import { elevationSheets, gableAt, sectionCuts, sectionSheet } from '../src/elevations.js';
+import { BUILD_PLAN_PARTS, buildPlans, contentsEntries, openingMarks, planViews, wallFraming } from '../src/index.js';
+
+const at = new Date('2026-12-22T00:00:00Z');
+const plans = (d: Design, parts?: Parameters<typeof buildPlans>[0]['parts']) =>
+  buildPlans({ project: { name: d.name, revision: 1, appVersion: 'test' }, at, doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms, ...(parts ? { parts } : {}) });
+const texts = (s: Sheet) => s.prims.flatMap((p) => (p.t === 'text' ? [p.text] : []));
+const points = (p: Prim) => (p.t === 'line' ? [[p.x1, p.y1], [p.x2, p.y2]] : p.t === 'poly' ? p.pts.map((q) => [q.x, q.y]) : [[p.x, p.y]]);
+/** drawing primitives off the paper, or without a position */
+const off = (s: Sheet) => s.prims.filter((p) => points(p).some(([x, y]) => !(x! >= 0 && x! <= s.widthMm && y! >= 0 && y! <= s.heightMm)));
+const IDS = ['garden-studio', 'demonstration-home', 'kitchen-theater-six', 'entertainer-two-storey', 'l-shaped-long-wings'];
+
+describe('build plans', () => {
+  it.each(IDS)('%s: every part, every drawing on its paper, unique sheet numbers, no undefined text', (id) => {
+    const d = withHvac(withElectrical(sampleDesign(id)!));
+    const r = plans(d);
+    for (const h of Object.values(BUILD_PLAN_PARTS)) if (h !== BUILD_PLAN_PARTS.framing) expect(r.doc.sections.some((s) => s.heading === h), h).toBe(true);
+    const refs = r.doc.sections.flatMap((s) => s.figures ?? []).map((f) => f.ref);
+    expect([...refs].sort()).toEqual([...r.sheets.keys(), ...r.views.map((v) => v.ref)].sort());
+    const numbers = [...r.sheets.values()].map((s) => texts(s).find((t) => /^[AEMSP]-\d{3}$/.test(t)));
+    expect(new Set(numbers).size).toBe(r.sheets.size);
+    for (const [ref, s] of r.sheets) {
+      expect(off(s), `${ref} off the paper`).toEqual([]);
+      expect(texts(s).filter((t) => /undefined|NaN|null/.test(t)), ref).toEqual([]);
+    }
+    for (const s of r.doc.sections) for (const row of s.table?.rows ?? []) {
+      expect(row.length, s.heading).toBe(s.table!.columns.length);
+      expect(row.filter((c) => c === undefined || (typeof c === 'string' && /undefined|NaN/.test(c))), s.heading).toEqual([]);
+    }
+    expect(contentsEntries(r.doc).length).toBeGreaterThan(20);
+  });
+
+  it('every sheet, the cover and the footer say which version made them', () => {
+    const d = withHvac(withElectrical(sampleDesign('two-bedroom') ?? sampleDesign('kitchen-theater-six')!));
+    const r = buildPlans({ project: { name: d.name, revision: 1, appVersion: '1.2.3', build: 'Build 78, 0b94999' }, at, doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms });
+    const maker = 'Contain3r v1.2.3 (Build 78, 0b94999)';
+    expect(r.sheets.size).toBeGreaterThan(5);
+    for (const [ref, s] of r.sheets) expect(texts(s).filter((t) => t === maker), ref).toHaveLength(1);
+    expect(r.doc.meta.find(([k]) => k === 'Made with')![1]).toBe(maker);
+    expect(r.doc.footer).toContain(maker);
+  });
+
+  it('says on the cover and on each trade’s sheets that professionals must design the work, and shows no price without the cost pages', () => {
+    const r = plans(withElectrical(sampleDesign('kitchen-theater-six')!), (Object.keys(BUILD_PLAN_PARTS) as (keyof typeof BUILD_PLAN_PARTS)[]).filter((p) => p !== 'costs'));
+    expect(r.doc.cover!.notice).toMatch(/licensed professionals/);
+    expect(texts(r.sheets.get('electrical-0')!).join(' ')).toMatch(/electrician/);
+    expect(texts(r.sheets.get('plumbing-0')!).join(' ')).toMatch(/plumber/);
+    expect(r.doc.sections.flatMap((s) => s.table?.columns ?? []).filter((c) => c.kind === 'money')).toEqual([]);
+    expect(JSON.stringify(r.doc)).not.toMatch(/\$\d/);
+  });
+
+  it('the pinwheel: areas, rooms, openings and steel, against values worked by hand', () => {
+    const d = sampleDesign('pinwheel-eight')!;
+    const r = plans(d, ['plans', 'containers', 'schedules', 'costs']);
+    const table = (h: string) => r.doc.sections.find((s) => s.heading === h)!.table!;
+    const area = (label: string) => String(table('Areas').rows.find((x) => x[0] === label)!.at(-1));
+    // eight times 40 × 8 ft
+    expect(area('Nominal container area')).toBe('2,560 sq ft');
+    // eight times 12,192 × 2,438 mm = 237.79 m²
+    expect(area('Building footprint, gross')).toBe('2,559.6 sq ft');
+    // the square in the middle: 12,192 − 2 × 2,438 = 7,316 mm a side = 53.52 m²
+    expect(area('Courtyards')).toBe('576.1 sq ft');
+    expect(table('Openings in container steel').rows).toHaveLength(23);
+    expect(table('Openings in container steel').rows.every((x) => String(x.at(-1)).startsWith('UNRESOLVED'))).toBe(true);
+    expect(r.doc.sections.find((s) => s.heading === 'Openings in container steel')!.paragraphs![0]).toMatch(/^23 openings need 31 cuts/);
+    expect(table('Container sizes').rows).toHaveLength(8);
+    expect(r.doc.sections.find((s) => s.heading === 'Geometry check')!.table).toBeUndefined();
+    // every room of the schedule is on the plan with the same name and area
+    const plan = texts(r.sheets.get('plan-0')!);
+    for (const x of table('Rooms').rows) expect(plan.some((t) => t === `${x[0]} ${x[1]}` || t === x[0]), String(x[1])).toBe(true);
+    expect(plan.join(' ')).toMatch(/CY1 Courtyard/);
+    const sum = table('Rooms').rows.reduce((t, x) => t + Number(String(x[4]).replace(/[^\d.]/g, '')), 0);
+    expect(sum).toBeCloseTo(Number(area('Finished usable floor').replace(/[^\d.]/g, '')), 0);
+    expect(r.doc.sections.flatMap((s) => s.paragraphs ?? []).join(' ')).toMatch(/per square foot of finished floor/);
+  });
+
+  it('draws each container with its cuts, using the marks of the schedule', () => {
+    const d = sampleDesign('demonstration-home')!;
+    const r = plans(d, ['containers', 'schedules']);
+    const marks = openingMarks(d);
+    const drawn = new Set([...r.sheets].filter(([k]) => k.startsWith('container-')).flatMap(([, s]) => texts(s)));
+    const hosted = Object.values(d.entities).filter((e) => e.kind === 'opening' && e.hostId && d.entities[e.hostId]?.kind === 'container');
+    expect(hosted.length).toBeGreaterThan(3);
+    for (const o of hosted) expect(drawn.has(marks.get(o.id)!), marks.get(o.id)).toBe(true);
+    const schedule = r.doc.sections.find((s) => s.heading === BUILD_PLAN_PARTS.schedules)!.table!.rows.map((x) => x[0]);
+    expect(schedule).toHaveLength(marks.size);
+    expect(new Set(schedule).size).toBe(marks.size);
+  });
+
+  it('frames a wall with studs at its spacing and leaves the door open', () => {
+    const d = sampleDesign('kitchen-theater-six')!;
+    const door = Object.values(d.entities).find((e) => e.kind === 'opening' && e.hostId !== null && d.entities[e.hostId]?.kind === 'wall')!;
+    if (door.kind !== 'opening' || door.hostId === null) throw new Error('no door');
+    const wall = d.entities[door.hostId]!;
+    if (wall.kind !== 'wall') throw new Error('no wall');
+    const f = wallFraming(d, wall, 'IW1');
+    expect(f.lengthMm).toBeCloseTo(wallLength(wall));
+    expect(f.stops[0]).toBe(0);
+    expect(f.stops).toContain(door.offsetMm - door.widthMm / 2);
+    expect(f.studs).toBeLessThanOrEqual(Math.ceil(f.lengthMm / f.spacingMm) + 3);
+    expect(f.jacks).toBeGreaterThan(0);
+  });
+
+  it('3D views: outside with the roof on, roof off, ceilings off, and each floor on its own', () => {
+    const d = sampleDesign('entertainer-two-storey')!;
+    const v = planViews(d);
+    expect(new Set(v.map((x) => x.ref)).size).toBe(v.length);
+    expect(v.filter((x) => !x.hidden.length).length).toBe(2);
+    expect(v.some((x) => x.hidden.includes('roofs') && !x.hidden.includes('ceilings'))).toBe(true);
+    expect(v.filter((x) => x.explode)).toHaveLength(1);
+    for (const l of d.levels) expect(v.filter((x) => x.floor === l.id && x.hidden.includes('ceilings')).length, l.name).toBe(2);
+    // a wired home: one more of each floor, with its devices
+    expect(planViews(withElectrical(d)).filter((x) => x.wallOpacity && !x.hidden.includes('electrical')).map((x) => x.floor)).toEqual(d.levels.map((l) => l.id));
+    const r = plans(d, ['views']);
+    expect(r.views).toEqual(v);
+    // the state of the design comes first, always
+    expect(r.doc.sections.slice(0, 2).map((s) => s.heading)).toEqual(['What is still open', 'Corrections made']);
+    expect(r.doc.sections[2]!.figures!.map((f) => f.ref)).toEqual(v.map((x) => x.ref));
+    // one floor: nothing to pull apart; none without the part, or without containers
+    expect(planViews(sampleDesign('garden-studio')!).some((x) => x.explode)).toBe(false);
+    expect(plans(d, ['cuts']).views).toEqual([]);
+    expect(planViews(emptyDesign('Empty'))).toEqual([]);
+  });
+
+  it('includes only the parts asked for, and works for an empty design', () => {
+    const d = sampleDesign('garden-studio')!;
+    const r = plans(d, ['cuts']);
+    expect([...r.sheets.keys()]).toEqual([]);
+    expect(r.doc.sections.slice(0, 3).map((s) => s.heading)).toEqual(['What is still open', 'Corrections made', BUILD_PLAN_PARTS.cuts]);
+    expect(() => plans(emptyDesign('Empty'))).not.toThrow();
+  });
+
+  it('floor plans show the stairs inside the home', () => {
+    const d = sampleDesign('entertainer-two-storey')!;
+    const s = planSheet(d, d.levels[0]!.id, {});
+    // after the white floors of the containers, or they would hide them
+    const lastFloor = s.prims.findLastIndex((p) => p.t === 'poly' && p.fill === '#ffffff' && p.w === 0.5);
+    expect(s.prims.findIndex((p) => p.t === 'text' && p.text === 'UP')).toBeGreaterThan(lastFloor);
+  });
+});
+
+describe('building elevations and sections', () => {
+  const words = (s: Sheet, w: string) => s.prims.filter((p) => p.t === 'text' && p.text === w) as Extract<Prim, { t: 'text' }>[];
+  it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s: on the paper, four sides, every outside door and window of the outer walls', (id) => {
+    const d = sampleDesign(id)!;
+    const marks = openingMarks(d);
+    const sheets = elevationSheets(d, marks, '2026-12-23');
+    const all = [...sheets, sectionSheet(d, detectRooms(d, detectSpaces(d)).rooms, '2026-12-23')];
+    for (const s of all) {
+      expect(off(s)).toEqual([]);
+      expect(texts(s).filter((t) => /undefined|NaN|Infinity/.test(t))).toEqual([]);
+    }
+    const drawn = sheets.flatMap(texts);
+    for (const v of ['North', 'South', 'East', 'West']) expect(drawn).toContain(`${v} elevation`);
+    for (const o of Object.values(d.entities)) if (o.kind === 'opening' && o.hostId && d.entities[o.hostId]?.kind === 'container') expect(drawn.filter((t) => t === marks.get(o.id)), marks.get(o.id)).toHaveLength(1);
+    expect(sectionCuts(d)).toHaveLength(2);
+  });
+  it('shows each side as seen from outside: east is on the left of the north side and on the right of the south side', () => {
+    const d = structuredClone(sampleDesign('garden-studio')!);
+    const box = Object.values(d.entities).find((e) => e.kind === 'container')!;
+    if (box.kind !== 'container') throw new Error('no container');
+    const [w] = Object.values(d.entities).filter((e) => e.kind === 'opening' && e.hostId === box.id);
+    d.entities = { [box.id]: { ...box, cx: 0, cy: 0, rot: 0 } };
+    for (const side of ['N', 'S'] as const) d.entities[side] = { ...w!, id: side, side, offsetMm: 1500 } as never;
+    const [s] = elevationSheets(d, new Map([['N', 'WN'], ['S', 'WS']]), '2026-12-23');
+    const mid = words(s!, 'North elevation')[0]!.x;
+    const plan = (id: string) => openingPlacement(d.entities[id] as never, box)!.center.x;
+    expect(Math.sign(words(s!, 'WN')[0]!.x - mid)).toBe(-Math.sign(plan('N')));
+    expect(Math.sign(words(s!, 'WS')[0]!.x - mid)).toBe(Math.sign(plan('S')));
+  });
+  it('nearer containers cover the openings behind them', () => {
+    const d = structuredClone(sampleDesign('garden-studio')!);
+    const box = Object.values(d.entities).find((e) => e.kind === 'container')!;
+    if (box.kind !== 'container') throw new Error('no container');
+    d.entities = { far: { ...box, id: 'far', cx: 0, cy: 0, rot: 0 }, near: { ...box, id: 'near', cx: 0, cy: 9000, rot: 0 } };
+    const w = Object.values(sampleDesign('garden-studio')!.entities).find((e) => e.kind === 'opening')!;
+    d.entities.w = { ...w, id: 'w', hostId: 'far', side: 'S' } as never;
+    const [s] = elevationSheets(d, new Map([['w', 'W9']]), '2026-12-23');
+    // on the south side the near container is drawn after the window, over it
+    const at = words(s!, 'W9')[0]!;
+    const i = s!.prims.indexOf(at);
+    const over = s!.prims.slice(i + 1).some((p) => p.t === 'poly' && p.fill && Math.min(...p.pts.map((q) => q.x)) < at.x && Math.max(...p.pts.map((q) => q.x)) > at.x && Math.min(...p.pts.map((q) => q.y)) < at.y && Math.max(...p.pts.map((q) => q.y)) > at.y);
+    expect(over).toBe(true);
+  });
+  it('cuts through both storeys, and dimensions only the storeys it cuts', () => {
+    const d = wizardDesign({ layout: 'u', storeys: 2, bedrooms: 4, bathrooms: 3 });
+    for (const c of sectionCuts(d)) {
+      const through = Object.values(d.entities).filter((e) => e.kind === 'container' && ((r) => (c.axis === 'x' ? r.minX < c.at && r.maxX > c.at : r.minY < c.at && r.maxY > c.at))(containerRect(e as never)));
+      expect(new Set(through.map((e) => (e as { levelId: string }).levelId)).size, c.mark).toBe(2);
+    }
+  });
+  it('a pitched roof is highest at its ridge and nothing at its eaves', () => {
+    expect(gableAt(0, 8000, 4000)).toBe(2000);
+    expect(gableAt(0, 8000, 2000)).toBe(1000);
+    expect(gableAt(0, 8000, 0)).toBe(0);
+  });
+});
+
+describe('plumbing plan', () => {
+  it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s: every wet fixture is reached by each pipe it needs', (id) => {
+    const d = sampleDesign(id)!;
+    const w = plumbingPlan(d);
+    for (const f of w.fixtures) {
+      const near = (sys: string) => w.runs.some((r) => r.levelId === f.levelId && r.system === sys && r.pts.some((p) => Math.hypot(p.x - f.at.x, p.y - f.at.y) < 400)) || w.runs.some((r) => r.levelId === f.levelId && r.system === sys && touches(r.pts, f.at));
+      if (f.cold) expect(near('cold'), `${f.mark} ${f.label} cold`).toBe(true);
+      if (f.hot && f.type !== 'waterHeater') expect(near('hot'), `${f.mark} ${f.label} hot`).toBe(true);
+      if (f.drainIn) expect(near('drain'), `${f.mark} ${f.label} drain`).toBe(true);
+    }
+    for (const p of w.pipe) expect(p.lengthMm).toBeGreaterThan(0);
+    // a toilet has its flange, every other drain but the dishwasher's a trap
+    const sum = (kind: string) => w.fittings.filter((f) => f.kind === kind).reduce((n, f) => n + f.qty, 0);
+    expect(sum('closetFlange')).toBe(w.fixtures.filter((f) => f.type === 'toilet').length);
+    expect(sum('trap')).toBe(w.fixtures.filter((f) => f.drainIn && f.type !== 'toilet' && f.type !== 'dishwasher').length + w.fixtures.filter((f) => f.type === 'vanityDouble').length);
+    // every run but the first of its floor and system branches off with a tee
+    expect(sum('tee')).toBeLessThan(Math.max(1, w.runs.length));
+    expect(sum('elbow')).toBeGreaterThanOrEqual(w.runs.length);
+    expect(new Set(w.fixtures.map((f) => f.mark)).size).toBe(w.fixtures.length);
+  });
+  it('is the same each time, and empty without fixtures', () => {
+    expect(plumbingPlan(sampleDesign('spa-retreat')!)).toEqual(plumbingPlan(sampleDesign('spa-retreat')!));
+    expect(plumbingPlan(emptyDesign('Empty')).fixtures).toEqual([]);
+  });
+});
+
+function touches(pts: readonly { x: number; y: number }[], at: { x: number; y: number }) {
+  return pts.some((b, i) => {
+    if (!i) return false;
+    const a = pts[i - 1]!;
+    const x = Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), at.x));
+    const y = Math.max(Math.min(a.y, b.y), Math.min(Math.max(a.y, b.y), at.y));
+    return Math.hypot(x - at.x, y - at.y) < 400;
+  });
+}

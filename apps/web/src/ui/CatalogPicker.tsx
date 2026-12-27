@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { numericSpec, type Product } from '@contain3r/catalog';
 import type { ProductRef } from '@contain3r/model/v4';
-import { useApi } from './Server';
+import { useApi } from './api';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;

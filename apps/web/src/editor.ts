@@ -8,14 +8,19 @@
  *               → Autosaver (committed changes; debounced)
  *               → UI snapshot + canvas redraw
  */
-import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, parseDesignFile, sampleDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import { noteProblem } from './problems';
+import type { ConstructionOverlay } from '@contain3r/render3d';
+import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, formatArea, levelElevationsMm, newId, parseDesignFile, validateDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import type { HomeSystems } from '@contain3r/reports';
+import { loadReports } from './reportsLoader';
+import { loadSample } from './samples';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
-import { DEFAULT_WALK_SETTINGS, normaliseWalkSettings, type WalkSettings } from '@contain3r/render3d';
-import { TakeoffEngine, TakeoffV2Engine, designWarnings, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
+import { DEFAULT_WALK_SETTINGS, normaliseRenderSettings, normaliseView3D, normaliseWalkSettings, type RenderSettings, type View3DSettings, type WalkSettings } from '@contain3r/render3d';
+import { TakeoffEngine, TakeoffV2Engine, designSnapshot, designWarnings, printed, roomSize, type SnapRoom, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
 
-export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'walk-start' };
+export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'cut' } | { kind: 'walk-start' };
 export type ViewMode = '2d' | '3d' | 'split';
 export type LevelMode3D = 'all' | 'upToActive' | 'activeOnly';
 export type ThemeName = 'dark' | 'light';
@@ -31,8 +36,26 @@ export interface Settings {
   levels3d: LevelMode3D;
   /** 3D: structural overlay (preliminary screen) */
   structure3d: boolean;
+  /** parts of the structure view switched off (render3d STRUCTURE_PARTS) */
+  structureHidden: string[];
   /** 3D walkthrough: eye height, speed, field of view, look, reduced motion, touch controls */
   walk: WalkSettings;
+  /** 3D viewing modes: hidden categories, wall opacity, projection, exploded, mini-map */
+  view3d: View3DSettings;
+  /** 3D rendering: mode (design, realistic, presentation), quality, sun, environment, exposure */
+  render: RenderSettings;
+  /** the cost bar stays on screen */
+  costBar: boolean;
+  /** every design change is tried first, with its cost, until it is applied */
+  tryEdits: boolean;
+  /** side panel widths (px) and whether they are folded away */
+  leftW: number;
+  rightW: number;
+  leftOff: boolean;
+  rightOff: boolean;
+  /** library items marked as favourites, and the last ones placed (palette ids) */
+  favourites: string[];
+  recents: string[];
 }
 
 export interface Notice {
@@ -52,6 +75,10 @@ export interface Derived {
   spaces: Space[];
   /** spaces split by interior walls (net areas from typical interior sizes — unverified) */
   rooms: Room[];
+  /** room key → the room as the plans, schedules and checks see it: its name and its size between the finishes */
+  snapRooms: ReadonlyMap<string, SnapRoom>;
+  /** room key → what the 2D plan writes in it, as in the build plans */
+  roomLabels: ReadonlyMap<string, readonly [string, string, string]>;
   /** walls that are not orthogonal (they do not split rooms yet) */
   diagonalWallIds: string[];
   elevationsMm: number[];
@@ -73,7 +100,7 @@ export interface UiState {
   zoomPct: number;
   guides: readonly SnapGuide[];
   notice: Notice | null;
-  modal: null | 'projects' | 'samples' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search';
+  modal: null | 'projects' | 'samples' | 'build-plans' | 'readiness' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search' | 'render';
   /** tab to show when the About dialog opens */
   aboutTab: AboutTab;
   projects: ProjectMeta[];
@@ -88,6 +115,14 @@ export interface UiState {
   updateDismissed: boolean;
   /** a walk start picked in the plan, for the 3D view to start walking there */
   walkStart: { x: number; y: number; levelId: string } | null;
+  /** construction layers drawn over the plan and the 3D view (ui/ConstructionInspector.tsx) */
+  overlay: ConstructionOverlay | null;
+  /** a correction from the Checks tab is on trial: it has its own Apply and Cancel, so the cost bar steps back */
+  correcting: boolean;
+  /** counts the times something asked for the panel on the right: on a phone it is a drawer that has to open */
+  panelAsked: number;
+  /** an item of the materials list to show in the model, for the inspector */
+  inspectItem: string | null;
 }
 
 export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates';
@@ -95,14 +130,20 @@ export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates
 const SETTINGS_KEY = 'contain3r.settings';
 
 function loadSettings(): Settings {
-  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, walk: { ...DEFAULT_WALK_SETTINGS } };
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, structureHidden: [], walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false, leftW: 287, rightW: 352, leftOff: false, rightOff: false, favourites: [], recents: [] };
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
     if (raw) {
       const s = JSON.parse(raw) as Partial<Settings>;
       for (const k of Object.keys(d) as (keyof Settings)[]) if (typeof s[k] === typeof d[k]) (d as unknown as Record<string, unknown>)[k] = s[k];
       if (!['all', 'upToActive', 'activeOnly'].includes(d.levels3d)) d.levels3d = 'all';
+      if (!Array.isArray(d.structureHidden)) d.structureHidden = [];
+      for (const k of ['favourites', 'recents'] as const) d[k] = Array.isArray(d[k]) ? d[k].filter((x) => typeof x === 'string').slice(0, 60) : [];
+      d.leftW = Math.min(480, Math.max(240, d.leftW || 287));
+      d.rightW = Math.min(620, Math.max(300, d.rightW || 352));
       d.walk = normaliseWalkSettings(s.walk);
+      d.view3d = normaliseView3D(s.view3d);
+      d.render = normaliseRenderSettings(s.render);
     }
   } catch {
     /* settings are optional */
@@ -153,7 +194,12 @@ export class Editor {
       updating: false,
       updateDismissed: false,
       walkStart: null,
+      overlay: null,
+      inspectItem: null,
+      correcting: false,
+      panelAsked: 0,
     };
+    this.store.autoTrial = this.ui.settings.tryEdits;
     this.store.onChange((e) => this.onChange(e));
     this.store.subscribe(() => this.emit());
     this.saver.onStatus((s) => this.setUi({ saveStatus: s, saveError: this.saver.lastError }));
@@ -186,6 +232,7 @@ export class Editor {
     } catch {
       /* ignore */
     }
+    this.store.autoTrial = settings.tryEdits;
     this.setUi({ settings });
   }
 
@@ -194,7 +241,15 @@ export class Editor {
   private onChange(e: ChangeEvent) {
     if (e.source === 'load' || e.structural && e.dirty.size === 0 && e.patches.some((p) => p.path.length === 0)) this.index.rebuild(e.doc);
     else this.index.update(e.doc, e.dirty);
-    if (e.source !== 'preview') this.derived = this.compute(e.doc, this.derived.revision + 1);
+    if (e.source === 'preview') return;
+    try {
+      this.derived = this.compute(e.doc, this.derived.revision + 1);
+    } catch (err) {
+      // the change itself stands and is saved; only the quantities and checks are from before it
+      console.error(err);
+      noteProblem(`Quantities failed: ${(err as Error).stack ?? String(err)}`);
+      this.toast('Quantities and checks could not be updated for this change; undo it to go back');
+    }
   }
 
   private compute(doc: Design, revision: number): Derived {
@@ -210,7 +265,10 @@ export class Editor {
       if (w.code === 'overlap') for (const id of w.ids) errorIds.add(id);
       else if (w.engineering) for (const id of w.ids) engineeringIds.add(id);
     }
-    return { takeoff, takeoff2, warnings, spaces, rooms, diagonalWallIds, elevationsMm: levelElevationsMm(doc), errorIds, engineeringIds, recalcMs: performance.now() - t0, revision };
+    const snapRooms = new Map(designSnapshot(doc).rooms.map((r) => [r.key, r]));
+    const len = printed(doc);
+    const roomLabels = new Map([...snapRooms].map(([k, r]) => [k, [r.name, formatArea(r.usableMm2, doc.units), roomSize(r, len)] as const]));
+    return { takeoff, takeoff2, warnings, spaces, rooms, snapRooms, roomLabels, diagonalWallIds, elevationsMm: levelElevationsMm(doc), errorIds, engineeringIds, recalcMs: performance.now() - t0, revision };
   }
 
   /* ------------------------------------------------------------ commands */
@@ -228,7 +286,9 @@ export class Editor {
   }
 
   setTool(tool: Tool) {
-    this.setUi({ tool, guides: [] });
+    // walls are drawn on the plan: show it when only the 3D view is open
+    const view = (tool.kind === 'wall' || tool.kind === 'cut') && this.ui.view === '3d' ? 'split' : this.ui.view;
+    this.setUi({ tool, guides: [], view });
   }
 
   /** A walk start picked in the plan (walk-start tool): the 3D view starts walking there. */
@@ -257,7 +317,7 @@ export class Editor {
    */
   async applyUpdate(): Promise<boolean> {
     const d = this.ui.update;
-    if (!d) return false;
+    if (!d || this.trialOpen()) return false;
     this.setUi({ updating: true });
     try {
       for (let i = 0; i < 50 && this.store.inTransaction; i++) await new Promise((r) => setTimeout(r, 100));
@@ -282,6 +342,13 @@ export class Editor {
 
   /* ------------------------------------------------------------ projects */
 
+  /** Opening another design would lose changes being tried: asks for a decision first. */
+  private trialOpen(): boolean {
+    if (!this.store.inTrial) return false;
+    this.setUi({ modal: null, notice: { title: 'You are trying changes', body: 'Apply, cancel or save them as an alternative first (the bar under the drawing).', tone: 'warn' } });
+    return true;
+  }
+
   async refreshProjects() {
     try {
       this.setUi({ projects: await this.repo.list() });
@@ -291,6 +358,7 @@ export class Editor {
   }
 
   async openProject(id: string) {
+    if (this.trialOpen()) return;
     await this.saver.flush();
     const r = await this.repo.load(id);
     if (!r.ok) {
@@ -304,6 +372,7 @@ export class Editor {
   }
 
   async newProject(name = 'Untitled design') {
+    if (this.trialOpen()) return;
     await this.saver.flush();
     const d = emptyDesign(name);
     this.store.load(d);
@@ -314,27 +383,64 @@ export class Editor {
 
   /** Open a fresh copy of a sample design as a new project (the sample itself never changes). */
   async openSample(id: string) {
-    const d = sampleDesign(id);
-    if (!d) return;
+    let d: Design | null;
+    try {
+      d = await loadSample(id);
+    } catch (e) {
+      this.toast(e instanceof Error ? e.message : 'The sample did not open.');
+      return;
+    }
+    if (d) await this.openNewDesign(d, `Opened sample: ${d.name}`);
+  }
+
+  /**
+   * Open a home the program made in the browser: finished, checked and corrected first (finishHome).
+   * True once it is open; otherwise nothing has changed.
+   */
+  async openGenerated(design: Design, systems: HomeSystems, message: string): Promise<boolean> {
+    if (this.trialOpen()) return false;
+    try {
+      const { finishHome } = await loadReports();
+      const home = finishHome(design, systems);
+      const n = home.left.length;
+      await this.openNewDesign(home.design, `${message}. ${n ? `Checked: ${n} ${n === 1 ? 'point' : 'points'} left to look at in the Checks tab` : 'Checked: nothing found that would not work. An engineer and the building department still have to look at it'}`);
+      return true;
+    } catch (e) {
+      this.toast(e instanceof Error ? e.message : 'The home could not be checked, so it was not opened.');
+      return false;
+    }
+  }
+
+  /** Open a design as a new project, after validating it. What the program makes itself goes through openGenerated. */
+  async openNewDesign(design: Design, message: string) {
+    if (this.trialOpen()) return;
+    const v = validateDesign(JSON.parse(JSON.stringify(design)));
+    if (!v.ok) {
+      this.toast(`The design did not open: ${v.issues.map((i) => i.message).join('; ')}`);
+      return;
+    }
+    const d = v.design;
+    d.id = newId();
     await this.saver.flush();
     this.store.load(d);
     this.saver.markDirty();
     await this.saver.flush();
     await this.repo.setSetting('lastProject', d.id).catch(() => {});
     this.setUi({ modal: null, tool: { kind: 'select' } });
-    this.toast(`Opened sample: ${d.name}`);
+    this.toast(message);
   }
 
   async deleteProject(id: string) {
+    if (id === this.store.doc.id && this.trialOpen()) return;
     await this.repo.delete(id);
     if (id === this.store.doc.id) await this.newProject();
     await this.refreshProjects();
   }
 
   async duplicateProject() {
+    if (this.trialOpen()) return;
     await this.saver.flush();
     const d = structuredClone(this.store.doc);
-    const { newId } = await import('@contain3r/model/v4');
     d.id = newId();
     d.name = `${d.name} (copy)`.slice(0, 120);
     d.createdAt = d.updatedAt = new Date().toISOString();
@@ -347,6 +453,7 @@ export class Editor {
 
   /** Open a design file (v4 or legacy). The design becomes a new project. */
   async importFile(text: string, fileName: string) {
+    if (this.trialOpen()) return false;
     const r = parseDesignFile(text, { fileName });
     if (!r.ok) {
       this.setUi({ notice: { title: 'File could not be opened', body: r.issues.map((i) => i.message).join('; '), tone: 'bad' } });
@@ -355,7 +462,6 @@ export class Editor {
     await this.saver.flush();
     const existing = await this.repo.load(r.design.id).catch(() => null);
     if (existing?.ok) {
-      const { newId } = await import('@contain3r/model/v4');
       r.design.id = newId(); // never overwrite a stored project with a file of the same id
     }
     this.store.load(r.design);

@@ -1,0 +1,71 @@
+/**
+ * Construction checklist and contractor documents in the browser (construction estimating
+ * directive §17 and §18): tasks from the design, ticks kept with it, and the downloads.
+ */
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+const open = async (page: Page) => {
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.editor);
+  await page.click('#btn-wizard');
+  await page.click('#btn-wizard-create');
+  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  await page.click('#rtab-qty');
+};
+
+test('checklist: tasks from the design, open points, a tick that is undone, a note, and what waits', async ({ page }) => {
+  await open(page);
+  const sec = page.locator('#construction-checklist');
+  await expect(sec.locator('[data-role="summary"]')).toContainText('0 of ');
+  const eng = sec.locator('[data-task="structural-engineering"]');
+  await expect(eng).toHaveAttribute('data-status', 'blocked');
+  await eng.locator('.linklike').click();
+  await expect(eng.locator('[data-role="waiting"]')).toContainText('Inspect the containers');
+  await expect(eng.locator('[data-role="issues"] li').first()).toBeVisible();
+  // ticking it while points are open does not count as finished
+  await eng.locator('input[type="checkbox"]').check();
+  await expect(eng).toHaveAttribute('data-status', 'attention');
+  await expect(sec.locator('[data-role="summary"]')).toContainText('0 of ');
+
+  const insp = sec.locator('[data-task="container-inspection"]');
+  await insp.locator('input[type="checkbox"]').check();
+  await expect(insp).toHaveAttribute('data-status', 'done');
+  await expect(sec.locator('[data-task="coating-assessment"]')).toHaveAttribute('data-status', 'ready');
+  await page.click('#btn-undo');
+  await expect(insp).toHaveAttribute('data-status', 'ready');
+  await insp.locator('.linklike').click();
+  await insp.locator('[data-role="note"]').fill('Yard visit on Friday');
+  await insp.locator('[data-role="note"]').blur();
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.doc.checklist['container-inspection'])).toEqual({ note: 'Yard visit on Friday' });
+});
+
+test('contractor documents: schedules priced and unpriced in every format, and a quote request', async ({ page }) => {
+  await open(page);
+  const get = async (id: string) => {
+    const [d] = await Promise.all([page.waitForEvent('download'), page.click(id)]);
+    return { name: d.suggestedFilename(), bytes: readFileSync((await d.path())!) };
+  };
+  await page.selectOption('#report-kind', 'construction');
+  const word = await get('#btn-report-docx');
+  const xml = strFromU8(unzipSync(new Uint8Array(word.bytes))['word/document.xml']!);
+  for (const h of ['Structural modifications', 'Ready for fabrication', 'Cost breakdown', 'Outstanding engineering', 'Construction checklist']) expect(xml).toContain(h);
+  expect((await get('#btn-report-pdf')).bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(Object.keys(unzipSync(new Uint8Array((await get('#btn-report-xlsx')).bytes)))).toContain('xl/workbook.xml');
+
+  await page.uncheck('#report-prices');
+  await expect(page.locator('#report-cpart-costs')).toBeDisabled();
+  const csv = await get('#btn-report-csv');
+  expect(csv.name).toContain('unpriced');
+  expect(csv.bytes.toString()).toContain('Construction checklist');
+  expect(csv.bytes.toString()).not.toMatch(/\$|No price/);
+
+  await page.selectOption('#report-kind', 'quote');
+  await page.selectOption('#report-trade', 'steel');
+  const quote = await get('#btn-report-csv');
+  expect(quote.name).toContain('quote-request-steel');
+  expect(quote.bytes.toString()).toContain('Your notes');
+  expect(quote.bytes.toString()).not.toContain('$');
+});

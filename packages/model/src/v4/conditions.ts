@@ -1,0 +1,88 @@
+/**
+ * Conditions at the building site (blueprint directive §6): what the engineer, the building
+ * department and the utilities say about the place. Contain3r looks none of it up and derives no
+ * size from it: a value is what a person entered, with where it came from. A value without an
+ * official or engineer's source is shown as not verified. Never changes geometry, quantities or costs.
+ */
+import * as z from 'zod/mini';
+
+export const CONDITION_SOURCES = ['own', 'official', 'engineer'] as const;
+export type ConditionSource = (typeof CONDITION_SOURCES)[number];
+export const CONDITION_SOURCE_LABELS: Readonly<Record<ConditionSource, string>> = {
+  own: 'My own entry, not verified',
+  official: 'Building department, survey or utility',
+  engineer: 'Engineer’s document',
+};
+export const CONDITION_GROUPS = { place: 'Place', ground: 'Ground', loads: 'Wind, snow and earthquake', water: 'Flood', lot: 'Lot', utilities: 'Utilities' } as const;
+export type ConditionGroup = keyof typeof CONDITION_GROUPS;
+
+type Def = { group: ConditionGroup; label: string } & ({ type: 'text'; hint?: string } | { type: 'number'; unit: string; min: number; max: number; step: number } | { type: 'choice'; options: readonly string[] });
+const text = (group: ConditionGroup, label: string, hint?: string) => ({ group, label, type: 'text' as const, ...(hint ? { hint } : {}) });
+const number = (group: ConditionGroup, label: string, unit: string, min: number, max: number, step = 1) => ({ group, label, type: 'number' as const, unit, min, max, step });
+const choice = (group: ConditionGroup, label: string, ...options: string[]) => ({ group, label, type: 'choice' as const, options });
+
+/** every condition, in the order it is asked for and printed */
+export const CONDITIONS = {
+  location: text('place', 'Location', 'Town, county and state; no street address is needed'),
+  jurisdiction: text('place', 'Building department', 'City or county that gives the permit'),
+  soil: text('ground', 'Soil', 'As the soil report or survey names it'),
+  geotech: text('ground', 'Soil report', 'Report number and date'),
+  frostIn: number('ground', 'Frost depth', 'in', 0, 120),
+  slopePct: number('ground', 'Slope of the ground', '%', 0, 100, 0.5),
+  gradeFt: number('ground', 'Ground elevation at the house', 'ft', -500, 15000, 0.1),
+  floorFt: number('ground', 'Finished floor elevation', 'ft', -500, 15000, 0.1),
+  windMph: number('loads', 'Design wind speed', 'mph', 0, 300),
+  exposure: choice('loads', 'Wind exposure category', 'B', 'C', 'D'),
+  snowPsf: number('loads', 'Ground snow load', 'psf', 0, 500),
+  seismic: choice('loads', 'Seismic design category', 'A', 'B', 'C', 'D0', 'D1', 'D2', 'E', 'F'),
+  floodZone: text('water', 'Flood zone', 'As the flood map names it'),
+  floodFt: number('water', 'Design flood elevation', 'ft', -500, 15000, 0.1),
+  setbacks: text('lot', 'Setbacks', 'Front, rear and sides'),
+  easements: text('lot', 'Easements', 'Or “none”, when the survey says so'),
+  access: text('lot', 'Truck and crane access'),
+  drainage: text('lot', 'Where rain water goes'),
+  waterSupply: choice('utilities', 'Water', 'Public, at the lot', 'Public, to be extended', 'Well', 'None yet'),
+  sewer: choice('utilities', 'Sewer', 'Public, at the lot', 'Public, to be extended', 'Septic system', 'None yet'),
+  power: choice('utilities', 'Electricity', 'At the lot', 'To be extended', 'Off grid', 'None yet'),
+  gas: choice('utilities', 'Gas', 'Public, at the lot', 'Tank', 'Not used'),
+} as const satisfies Record<string, Def>;
+export type ConditionId = keyof typeof CONDITIONS;
+export const CONDITION_IDS = Object.keys(CONDITIONS) as ConditionId[];
+export const conditionDef = (id: ConditionId): Def => CONDITIONS[id];
+
+export interface Condition {
+  value: string | number;
+  source: ConditionSource;
+  /** the document or person it comes from */
+  reference?: string;
+}
+export type SiteConditions = Partial<Record<ConditionId, Condition>>;
+
+const ref = z.optional(z.string().check(z.minLength(1), z.maxLength(300)));
+const entry = (d: Def) =>
+  z.object({
+    value: d.type === 'number' ? z.number().check(z.gte(d.min), z.lte(d.max)) : d.type === 'choice' ? z.enum(d.options as [string, ...string[]]) : z.string().check(z.minLength(1), z.maxLength(300)),
+    source: z.enum(CONDITION_SOURCES),
+    reference: ref,
+  });
+const SCHEMAS = Object.fromEntries(CONDITION_IDS.map((id) => [id, entry(CONDITIONS[id])])) as Record<ConditionId, ReturnType<typeof entry>>;
+
+/** One entry, checked; the reason when it cannot be used. */
+export function parseCondition(id: string, raw: unknown): { ok: true; value: Condition } | { ok: false; error: string } {
+  if (!Object.hasOwn(CONDITIONS, id)) return { ok: false, error: 'not a site condition' };
+  const r = SCHEMAS[id as ConditionId].safeParse(raw);
+  return r.success ? { ok: true, value: r.data as Condition } : { ok: false, error: r.error.issues.map((i) => i.message).join('; ') };
+}
+export const conditionText = (id: ConditionId, c: Condition): string => {
+  const d = conditionDef(id);
+  return d.type === 'number' ? `${c.value} ${d.unit}` : String(c.value);
+};
+/** What the entries say against each other; compared only when both are entered. */
+export function conditionProblems(c: SiteConditions): string[] {
+  const n = (id: ConditionId) => (typeof c[id]?.value === 'number' ? (c[id]!.value as number) : null);
+  const [floor, grade, flood] = [n('floorFt'), n('gradeFt'), n('floodFt')];
+  const out: string[] = [];
+  if (floor !== null && grade !== null && floor <= grade) out.push('The finished floor is not above the ground at the house.');
+  if (floor !== null && flood !== null && floor < flood) out.push('The finished floor is below the design flood elevation.');
+  return out;
+}

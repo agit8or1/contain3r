@@ -374,7 +374,8 @@ describe('golden: product substitution recalculates (S9 test 5)', () => {
     expect(rec(t, 'opening.window.install', k, 'sealant.exterior').required).toBeCloseTo(14.1667, 4);
     expect(rec(t, 'opening.window.install', k, 'sealant.exterior').withWaste).toBe(15);
     expect(rec(t, 'opening.container-cut', k, 'container.panel-removed').required).toBeCloseTo(12.2934, 4);
-    expect(rec(t, 'opening.unit', k, 'opening.window').label).toMatch(/W-B/);
+    // the unit line carries the type, the size and the chosen product (MATERIAL-ESTIMATING.md §13)
+    expect(rec(t, 'opening.unit', k, 'opening.window.36x48.p-w-b').label).toBe('Window, 36 × 48 in: Example Windows (synthetic) W-B');
   });
 });
 

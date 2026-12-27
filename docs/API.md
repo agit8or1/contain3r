@@ -23,6 +23,13 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | GET | `/api/admin/backups` | admin | Backups with their restore-test status |
 | POST | `/api/admin/backups` | admin | Queue a backup now (followed by a restore test) |
 
+## ai
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/ai/status` | user | Whether AI suggestions are available to the signed-in user, and from which provider and model (never keys) |
+| POST | `/api/ai/price-review` | user | AI price check: send the listed takeoff lines and their chosen prices to the AI provider; returns ai-suggested findings (never prices), with suggested pages read by the product-page reader |
+
 ## auth
 
 | Method | Path | Access | Purpose |
@@ -117,6 +124,9 @@ viewer = read; administrators = all). Any route without a declaration is refused
 | GET | `/api/projects/:id/members` | project: read | Project members and roles |
 | PUT | `/api/projects/:id/members` | project: manage | Add a member or change a role (by email) |
 | DELETE | `/api/projects/:id/members/:userId` | project: manage | Remove a member |
+| POST | `/api/projects/:id/files` | project: design | Store a supporting file with the project (engineering drawings, calculations, letters), base64; kept by its sha256 |
+| GET | `/api/projects/:id/files` | project: read | Files stored with the project |
+| GET | `/api/projects/:id/files/:fileId` | project: read | Download a stored file (always as an attachment) |
 
 ## search
 

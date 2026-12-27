@@ -82,6 +82,23 @@ const body = z.object({
         quantity: z.number().finite().min(0).max(1e9),
         confidence: z.string().max(40).optional(),
         requirement: requirement.optional(),
+        /** sheet goods: the design's sheet count per stock size (MATERIAL-ESTIMATING.md §10) */
+        sheetLayout: z
+          .object({
+            sizes: z
+              .array(
+                z.object({
+                  label: z.string().min(1).max(40),
+                  widthMm: z.number().finite().positive().max(10_000),
+                  lengthMm: z.number().finite().positive().max(20_000),
+                  sheets: z.number().int().min(0).max(1e6),
+                  proven: z.boolean(),
+                }),
+              )
+              .max(20),
+            recommended: z.string().max(40).optional(),
+          })
+          .optional(),
       }),
     )
     .max(1000),

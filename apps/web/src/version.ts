@@ -16,6 +16,10 @@ export const RELEASE = info.release;
 // the app script's own address, captured while the bundle first runs (currentScript is null later)
 const SCRIPT_BASE = typeof document !== 'undefined' && document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : '';
 let details: Promise<ProjectDetails> | null = null;
+/** the address of a file of this build (next to the app script: index.html and the bundle share a folder) */
+export function scriptUrl(file: string): string {
+  return new URL(file, SCRIPT_BASE || location.href).href;
+}
 /**
  * Development status and changelog, from the build's project-info script (loaded once, on
  * demand: only the About dialog needs them). A script tag, not fetch, so it works from file://.
@@ -26,7 +30,7 @@ export function loadProjectDetails(): Promise<ProjectDetails> {
   details ??= new Promise<ProjectDetails>((resolve, reject) => {
     const s = document.createElement('script');
     // next to the app script (index.html and the bundle live in the same folder)
-    s.src = new URL(info.detailsFile, SCRIPT_BASE || location.href).href;
+    s.src = scriptUrl(info.detailsFile);
     s.onload = () => (w.__contain3rProjectInfo ? resolve(w.__contain3rProjectInfo) : reject(new Error('empty')));
     s.onerror = () => {
       details = null;
@@ -87,6 +91,11 @@ export function versionLabel(d: Deployment | null): string {
   return `Contain3r v${d.version} | Build ${d.build} | ${d.commit}${d.dirty ? '+' : ''}`;
 }
 
+/** What made an exported document: the version and build of this page, which may be older than the live one. */
+export function madeBy(own: Deployment | null): { appVersion: string; build?: string } {
+  return own ? { appVersion: own.version, build: `Build ${own.build}, ${own.commit}${own.dirty ? '+' : ''}` } : { appVersion: RELEASE.version };
+}
+
 /**
  * Poll for a newer deployment (every `intervalMs` and when the tab becomes visible).
  * Calls `onNewer` once per newer deployment. Returns a stop function.
@@ -120,3 +129,5 @@ export function reloadUrl(d: Deployment): string {
   u.searchParams.set('build', String(d.build));
   return u.toString();
 }
+/** A file of the asset folder beside dist (apps/web/assets/). */
+export const assetUrl = (rel: string) => new URL(`../assets/${rel}`, document.baseURI).href;

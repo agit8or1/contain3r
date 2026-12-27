@@ -80,9 +80,32 @@ test.describe('walls and rooms', () => {
     expect(rooms.reduce((s: number, r: any) => s + r.areaMm2, 0)).toBeCloseTo((12032 - w.thicknessMm) * 2352, 3);
     await expect(page.locator('#spaces-pane')).toContainText('exclude interior wall thickness');
     // tag a room and see it named on the plan data
-    await rows.first().locator('select').selectOption('bedroom');
+    await rows.first().locator('select.room-use').selectOption('bedroom');
     const tagged = await page.evaluate(() => (window as any).__contain3r.editor.derived.rooms.filter((r: any) => r.tag.use === 'bedroom').length);
     expect(tagged).toBe(1);
+  });
+
+  test('a room can have its own floor: its area comes off the container floor (takeoff)', async ({ page }) => {
+    await oneBox(page);
+    // a 100 mm wall across the 40 ft HC at x = 0
+    await page.evaluate(() => {
+      const ed = (window as any).__contain3r.editor;
+      const L = ed.store.activeLevelId;
+      ed.store.execute({ label: 'wall', recipe: (d: any) => void (d.entities.W = { id: 'W', levelId: L, kind: 'wall', type: 'interior', x1: 0, y1: -1176, x2: 0, y2: 1176, thicknessMm: 100 }) });
+    });
+    await page.click('#rtab-spaces');
+    await expect(page.locator('#rooms-table tbody tr')).toHaveCount(2);
+    const leftKey = await page.evaluate(() => (window as any).__contain3r.editor.derived.rooms.find((r: any) => r.bounds.maxX < 0).key);
+    await page.locator(`#rooms-table tr[data-room="${leftKey}"] select.room-floor`).selectOption('carpet');
+    const qty = (key: string) => page.evaluate((k) => (window as any).__contain3r.editor.derived.takeoff2.items.find((i: any) => i.itemKey === k)?.withWaste ?? null, key);
+    // left room (6016 − 50) × 2352 mm = 151.04 sf → carpet × 1.10 = 166.14 → 167 sf
+    await expect.poll(() => qty('flooring.carpet')).toBe(167);
+    // container: 12,032 × 2352 − the room = 153.57 sf → generic flooring × 1.10 = 168.93 → 169 sf
+    expect(await qty('flooring.finish')).toBe(169);
+    // back to the container's floor: the whole floor again, 304.61 × 1.10 = 335.07 → 336 sf
+    await page.locator(`#rooms-table tr[data-room="${leftKey}"] select.room-floor`).selectOption('');
+    await expect.poll(() => qty('flooring.carpet')).toBeNull();
+    expect(await qty('flooring.finish')).toBe(336);
   });
 
   test('Shift draws walls in 15° steps', async ({ page }) => {

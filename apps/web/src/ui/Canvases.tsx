@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { SAMPLES, preloadSamples } from '../samples';
 import { PlanInteraction } from '../plan/interaction';
 import { Icon } from './Icons';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
@@ -14,6 +15,68 @@ function useResize(el: React.RefObject<HTMLElement | null>, fn: (w: number, h: n
     ro.observe(node);
     return () => ro.disconnect();
   }, [el]);
+}
+
+/** Samples offered directly on an empty plan (the rest are under "All samples…"). */
+const QUICK_SAMPLES = ['garden-studio', 'two-bedroom', 'demonstration-home'];
+
+/**
+ * Shown on the plan while the design is empty: open a sample in one click, or close it and
+ * start from scratch. Hidden while a tool other than Select is active, so it never covers a
+ * placement click; closing it lasts until the next design is opened.
+ */
+function StartCard() {
+  const ed = useEditor();
+  const s = useStore();
+  const { ui } = useUi();
+  const [closedFor, setClosedFor] = useState<string | null>(null);
+  const empty = Object.keys(s.doc.entities).length === 0;
+  useEffect(() => {
+    if (empty) preloadSamples();
+  }, [empty]);
+  if (!empty || ui.tool.kind !== 'select' || closedFor === s.doc.id) return null;
+  const quick = QUICK_SAMPLES.map((id) => SAMPLES.find((x) => x.id === id)).filter((x) => x !== undefined);
+  return (
+    <section className="start-card" id="start-card" aria-label="Start from a sample">
+      <button className="btn ghost icon start-close" aria-label="Close: start from scratch" title="Start from scratch" onClick={() => setClosedFor(s.doc.id)} id="start-card-close">
+        <Icon name="x" />
+      </button>
+      <strong>Start from a sample</strong>
+      <p className="fine">Open a furnished layout as a new project, let the design wizard build one from the rooms you need, or drag containers from the library to start your own.</p>
+      <div className="start-samples">
+        {quick.map((x) => (
+          <button key={x.id} className="btn small" title={x.description} onClick={() => void ed.openSample(x.id)} id={`start-sample-${x.id}`}>
+            {x.name}
+          </button>
+        ))}
+        <button className="btn small" onClick={() => ed.setUi({ modal: 'samples' })} id="start-all-samples">
+          All samples…
+        </button>
+        <button className="btn small primary" onClick={() => ed.setUi({ modal: 'wizard' })} id="start-wizard" title="Build a furnished home from the rooms you need">
+          Design wizard…
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** On a design of several floors: a button for each, the highest at the top as they stand. */
+function FloorButtons() {
+  const ed = useEditor();
+  const s = useStore();
+  const levels = s.doc.levels;
+  if (levels.length < 2) return null;
+  return (
+    <div className="floor-buttons" id="floor-buttons" role="group" aria-label="Floor shown in the plan">
+      {levels
+        .map((l, i) => (
+          <button key={l.id} className={`btn small${l.id === s.activeLevelId ? ' on' : ''}`} aria-pressed={l.id === s.activeLevelId} title={`Show and edit ${l.name}`} data-level={i + 1} onClick={() => ed.store.setActiveLevel(l.id)}>
+            {l.name}
+          </button>
+        ))
+        .reverse()}
+    </div>
+  );
 }
 
 export function PlanCanvas() {
@@ -52,7 +115,9 @@ export function PlanCanvas() {
     tool.kind === 'place'
       ? 'Click the plan to place · Shift+click to place several · Esc to cancel'
       : tool.kind === 'wall'
-        ? 'Click to start a wall, click to end it · Shift: 15° steps, Ctrl+Shift: any angle · ends snap to walls and inner faces · Esc to stop'
+        ? 'Drag to draw a wall, or click its start and its end · Shift: 15° steps, Ctrl+Shift: any angle · ends snap to walls and inner faces · Esc to stop'
+        : tool.kind === 'cut'
+          ? 'Drag along any wall to cut that section out: steel walls, shared walls and interior walls · Esc to stop'
         : tool.kind === 'walk-start'
           ? 'Click where the walk should start on this level · Esc to cancel'
           : null;
@@ -64,6 +129,8 @@ export function PlanCanvas() {
         {describe}
       </span>
       {hint && <div className="canvas-hint">{hint}</div>}
+      <StartCard />
+      <FloorButtons />
       <div className="canvas-tools">
         <button className="btn icon" aria-label="Zoom in" onClick={() => plan.current?.zoomBy(1.25)} id="btn-zoom-in">
           <Icon name="plus" />

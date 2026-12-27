@@ -11,13 +11,17 @@ import {
   selectAll,
   ungroupSelection,
 } from '../actions';
+import { presetForKey } from '@contain3r/render3d';
 import { PlanCanvas } from './Canvases';
-import { View3D } from './View3DPane';
+import { View3D } from '../view3dLoader';
 import { EditorContext, PlanContext, View3DContext, useEditor, usePlan, useStore, useUi, useView3D, type PlanApi, type View3DApi } from './hooks';
 import { PropertiesPanel } from './Inspector';
 import { Library } from './Library';
 import { Modals } from './Modals';
+import { ConstructionPanel } from '../constructionPanelsLoader';
+import { Guard } from './Guard';
 import { ChecksPanel, LevelsPanel, QuantitiesPanel, SpacesPanel } from './Panels';
+import { Icon } from './Icons';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
 
@@ -31,7 +35,8 @@ function RightPanel() {
   const had = useRef(false);
   useEffect(() => {
     const has = s.selection.size > 0;
-    if (has && !had.current) setTab('props');
+    // “Show” in the Checks tab selects what it shows: the list stays open
+    if (has && !had.current) setTab((t) => (t === 'checks' ? t : 'props'));
     had.current = has;
   }, [s.selection]);
   // count problems only; per-join "engineer must design the opening" notices are informational
@@ -53,11 +58,13 @@ function RightPanel() {
         ))}
       </div>
       <div role="tabpanel" id={`rpanel-${tab}`} aria-labelledby={`rtab-${tab}`}>
-        {tab === 'props' && <PropertiesPanel />}
-        {tab === 'levels' && <LevelsPanel />}
-        {tab === 'spaces' && <SpacesPanel />}
-        {tab === 'qty' && <QuantitiesPanel />}
-        {tab === 'checks' && <ChecksPanel />}
+        <Guard name="This panel" again={tab}>
+          {tab === 'props' && <PropertiesPanel />}
+          {tab === 'levels' && <LevelsPanel />}
+          {tab === 'spaces' && <SpacesPanel />}
+          {tab === 'qty' && <QuantitiesPanel />}
+          {tab === 'checks' && <ChecksPanel />}
+        </Guard>
       </div>
     </aside>
   );
@@ -96,6 +103,16 @@ function useShortcuts() {
       }
       if (isTyping(e.target)) return;
       const st = ed.store;
+      // navigating: walking or flying, or the 3D Lock on while the 3D view has the focus, never
+      // moves, rotates, duplicates or deletes anything from the keyboard
+      const vp3 = v3.current?.vp;
+      const navLocked = !!vp3 && (vp3.walking || (vp3.editLocked && (ed.ui.view === '3d' || document.activeElement === vp3.canvas)));
+      const lockedKey =
+        navLocked && (mod ? k.toLowerCase() === 'd' : !e.altKey && (k === 'Delete' || k === 'Backspace' || k.toLowerCase() === 'r' || k.toLowerCase() === 'd' || k.startsWith('Arrow')));
+      if (lockedKey) {
+        e.preventDefault();
+        return;
+      }
       if (mod && k.toLowerCase() === 'z') {
         e.preventDefault();
         abortAll();
@@ -146,6 +163,14 @@ function useShortcuts() {
       if (k === '2') return ed.setUi({ view: '3d' });
       if (k === '3') return ed.setUi({ view: 'split' });
       if (k === '?') return ed.setUi({ modal: 'help' });
+      const preset = presetForKey(k);
+      if (preset) {
+        // camera views (§11): only where a 3D view is shown; leaves walk mode like the buttons
+        if (ed.ui.view === '2d' || !v3.current) return;
+        e.preventDefault();
+        v3.current.vp.viewPreset(preset);
+        return;
+      }
       if (st.inTransaction) return;
       // plan-only keys (zoom, wall tool, level paging) need the plan; fit works in either view
       const planOn = ed.ui.view !== '3d';
@@ -169,8 +194,19 @@ function useShortcuts() {
         case 'W':
           if (planOn) ed.setTool(ed.ui.tool.kind === 'wall' ? { kind: 'select' } : { kind: 'wall' });
           break;
+        case 'x':
+        case 'X':
+          if (planOn) ed.setTool({ kind: ed.ui.tool.kind === 'cut' ? 'select' : 'cut' });
+          break;
         case 'f':
         case 'F':
+          // Shift+F frames the selection in 3D (the plan has no selection fit: it fits all)
+          if (e.shiftKey && ed.ui.view !== '2d') {
+            v3.current?.vp.fitSelection([...st.selection]);
+            if (planOn) plan.current?.fit();
+            break;
+          }
+        // falls through
         case '0':
           plan.current?.fit();
           v3.current?.vp.fit();
@@ -215,9 +251,65 @@ function useShortcuts() {
   }, [ed, plan, v3]);
 }
 
+/** The edge of a side panel: drag to resize, arrow keys too; the button folds the panel away. */
+function PanelEdge({ side }: { side: 'left' | 'right' }) {
+  const ed = useEditor();
+  const { ui } = useUi();
+  const [wKey, offKey] = side === 'left' ? (['leftW', 'leftOff'] as const) : (['rightW', 'rightOff'] as const);
+  const [min, max] = side === 'left' ? [240, 480] : [300, 620];
+  const off = ui.settings[offKey];
+  const w = ui.settings[wKey];
+  const set = (v: number) => ed.setSettings({ [wKey]: Math.round(Math.min(max, Math.max(min, v))) });
+  const name = side === 'left' ? 'library' : 'inspector';
+  return (
+    <div className={`panel-edge edge-${side} desktop-only`}>
+      {!off && (
+        <div
+          className="grip"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={`Width of the ${name}`}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={w}
+          tabIndex={0}
+          id={`grip-${side}`}
+          onDoubleClick={() => set(side === 'left' ? 287 : 352)}
+          onKeyDown={(e) => {
+            const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
+            if (!d) return;
+            e.preventDefault();
+            e.stopPropagation();
+            set(w + (side === 'left' ? d : -d));
+          }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            const g = e.currentTarget;
+            g.setPointerCapture(e.pointerId);
+            const x0 = e.clientX;
+            const move = (ev: PointerEvent) => set(w + (side === 'left' ? ev.clientX - x0 : x0 - ev.clientX));
+            const up = () => {
+              g.removeEventListener('pointermove', move);
+              g.removeEventListener('pointerup', up);
+              g.removeEventListener('pointercancel', up);
+            };
+            g.addEventListener('pointermove', move);
+            g.addEventListener('pointerup', up);
+            g.addEventListener('pointercancel', up);
+          }}
+        />
+      )}
+      <button className="fold" id={`fold-${side}`} aria-label={`${off ? 'Show' : 'Hide'} the ${name}`} title={`${off ? 'Show' : 'Hide'} the ${name}`} aria-expanded={!off} onClick={() => ed.setSettings({ [offKey]: !off })}>
+        <Icon name={(side === 'left') === off ? 'chevR' : 'chevL'} />
+      </button>
+    </div>
+  );
+}
+
 function Shell() {
   const ed = useEditor();
   const { ui } = useUi();
+  const trying = useStore().trialBase !== null;
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const canvas3d = useRef<HTMLCanvasElement | null>(null);
@@ -230,36 +322,48 @@ function Shell() {
     if (ui.tool.kind !== 'select') setLeft(false);
   }, [ui.tool]);
   useEffect(() => {
+    if (ui.panelAsked) setRight(true);
+  }, [ui.panelAsked]);
+  useEffect(() => {
     const h = () => {
       void ed.saver.flush();
     };
+    const ask = (e: BeforeUnloadEvent) => {
+      if (ed.store.inTrial) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', ask);
     window.addEventListener('pagehide', h);
     document.addEventListener('visibilitychange', h);
     return () => {
+      window.removeEventListener('beforeunload', ask);
       window.removeEventListener('pagehide', h);
       document.removeEventListener('visibilitychange', h);
     };
   }, [ed]);
   return (
-    <div className={`app${left ? ' show-left' : ''}${right ? ' show-right' : ''}`}>
+    <div className={`app${left ? ' show-left' : ''}${right ? ' show-right' : ''}${ui.settings.leftOff ? ' left-collapsed' : ''}${ui.settings.rightOff ? ' right-collapsed' : ''}`} style={{ '--left-set': `${ui.settings.leftW}px`, '--right-set': `${ui.settings.rightW}px` } as React.CSSProperties}>
       <TopBar onToggleLeft={() => setLeft((v) => !v)} onToggleRight={() => setRight((v) => !v)} canvas3d={() => canvas3d.current} />
       <Library />
       <main className="main" id="main">
         <h1 className="sr-only">Contain3r editor</h1>
-        {ui.view === 'split' ? (
-          <div className="split">
-            <div className="split-pane">
-              <PlanCanvas />
+        <PanelEdge side="left" />
+        <PanelEdge side="right" />
+        <Guard name="The drawing area" again={ui.view}>
+          {ui.view === 'split' ? (
+            <div className="split">
+              <div className="split-pane">
+                <PlanCanvas />
+              </div>
+              <div className="split-pane">
+                <View3D canvasRef={canvas3d} />
+              </div>
             </div>
-            <div className="split-pane">
-              <View3D canvasRef={canvas3d} />
-            </div>
-          </div>
-        ) : ui.view === '2d' ? (
-          <PlanCanvas />
-        ) : (
-          <View3D canvasRef={canvas3d} />
-        )}
+          ) : ui.view === '2d' ? (
+            <PlanCanvas />
+          ) : (
+            <View3D canvasRef={canvas3d} />
+          )}
+        </Guard>
         {ui.update && !ui.updateDismissed && (
           <div className="update-banner" role="status" id="update-banner">
             <span>
@@ -276,13 +380,20 @@ function Shell() {
             </button>
           </div>
         )}
+        {(trying || ui.settings.costBar) && (
+          <Guard name="The cost bar">
+            <ConstructionPanel name="CostBar" />
+          </Guard>
+        )}
         {ui.toast && (
           <div className="toast" role="status" id="toast">
             {ui.toast}
           </div>
         )}
       </main>
-      <RightPanel />
+      <Guard name="The side panel">
+        <RightPanel />
+      </Guard>
       <StatusBar />
       {(left || right) && (
         <div
@@ -293,7 +404,9 @@ function Shell() {
           }}
         />
       )}
-      <Modals />
+      <Guard name="This dialog" again={ui.modal}>
+        <Modals />
+      </Guard>
     </div>
   );
 }
@@ -305,7 +418,9 @@ export function App({ editor }: { editor: Editor }) {
     <EditorContext.Provider value={editor}>
       <PlanContext.Provider value={plan.current}>
         <View3DContext.Provider value={v3.current}>
-          <Shell />
+          <Guard name="The editor">
+            <Shell />
+          </Guard>
         </View3DContext.Provider>
       </PlanContext.Provider>
     </EditorContext.Provider>

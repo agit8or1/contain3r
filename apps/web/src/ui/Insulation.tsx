@@ -1,0 +1,431 @@
+/**
+ * Insulation design (construction estimating directive §8, §9; milestone 5): layered systems per
+ * surface class, presets A and B, nominal R-value (never the effective value), warnings, the
+ * finished interior and a preset A vs B comparison. The compiled build-up is each container's
+ * interior in the takeoff (packages/engine/src/insulation.ts). Every edit is one undo step.
+ */
+import { useMemo, useState } from 'react';
+import {
+  BOARD_LABELS,
+  BOARD_MATERIALS,
+  BATT_MATERIALS,
+  CAVITY_FRAMING,
+  CAVITY_LABELS,
+  CLIMATES,
+  CLIMATE_LABELS,
+  INSULATING_KINDS,
+  LAYER_KINDS,
+  LAYER_LABELS,
+  PRESET_LABELS,
+  SURFACE_CLASSES,
+  SURFACE_LABELS,
+  VAPOR_CLASSES,
+  formatArea,
+  formatLength,
+  presetDesign,
+  type Design,
+  type InsulationLayer,
+  type InsulationSystem,
+  type LayerKind,
+  type PresetId,
+} from '@contain3r/model/v4';
+import {
+  addInsulationSystem,
+  clearInsulation,
+  removeInsulationSystem,
+  setContainerConditioned,
+  setInsulationOptions,
+  setInsulationSurface,
+  setInsulationSystem,
+  startInsulation,
+} from '@contain3r/editor-core';
+import { insulationSurvey, insulationWarnings, layerR, systemPerformance } from '@contain3r/engine';
+import { useEditor, useStore } from './hooks';
+
+const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
+const inch = (mm: number) => Math.round((mm / 25.4) * 100) / 100;
+/** layer kinds with a thickness that matters */
+const THICK: ReadonlySet<LayerKind> = new Set(['ventilated-cavity', 'rigid-board', 'spray-foam-closed', 'spray-foam-open', 'batt', 'service-cavity', 'vapor-retarder', 'thermal-barrier', 'drywall', 'custom']);
+
+export function InsulationSection() {
+  const ed = useEditor();
+  const s = useStore();
+  const doc = s.doc;
+  const ins = doc.insulation;
+  const [err, setErr] = useState<string | null>(null);
+  const [newPreset, setNewPreset] = useState<PresetId>('B');
+  const run = (m: Parameters<typeof ed.run>[0]) => {
+    const r = ed.run(m);
+    setErr(r.ok ? null : `Not changed: ${r.error}`);
+  };
+  const survey = useMemo(() => insulationSurvey(doc), [doc]);
+  const warnings = useMemo(() => (ins ? insulationWarnings(ins, survey.present, survey.containers.map((c) => c.id)) : []), [ins, survey]);
+  const u = doc.units;
+
+  if (!ins)
+    return (
+      <div className="section" id="insulation">
+        <h2>Insulation design</h2>
+        <p className="fine">
+          Layered build-ups for exterior walls, courtyard walls, shared walls, the roof and exposed floors. The chosen build-up becomes
+          each container&apos;s interior in the takeoff, and the finished room sizes follow its thickness. Shared walls between two
+          conditioned containers are only finished, never insulated twice.
+        </p>
+        <div className="row">
+          <button className="btn small" id="btn-insulation-a" onClick={() => run(startInsulation('A'))} title={PRESET_LABELS.A}>
+            Start from preset A (exterior insulation)
+          </button>{' '}
+          <button className="btn small" id="btn-insulation-b" onClick={() => run(startInsulation('B'))} title={PRESET_LABELS.B}>
+            Start from preset B (interior spray foam)
+          </button>
+        </div>
+        {err && (
+          <div className="note bad" role="alert">
+            {err}
+          </div>
+        )}
+      </div>
+    );
+
+  const systems = Object.values(ins.systems);
+  return (
+    <div className="section" id="insulation">
+      <h2>Insulation design</h2>
+      <p className="fine">
+        R-values are the manufacturer-rated values you enter from the product data. The nominal R-value is their sum; the effective
+        whole-assembly value is <i>not calculated</i> (steel ribs, frames and fasteners bridge the insulation: it needs a thermal
+        analysis). No energy target is checked here.
+      </p>
+      <div className="row">
+        <label>
+          Climate{' '}
+          <select id="insulation-climate" value={ins.climate ?? ''} onChange={(e) => run(setInsulationOptions({ climate: (e.target.value || null) as never }))}>
+            <option value="">(not chosen)</option>
+            {CLIMATES.map((c) => (
+              <option key={c} value={c}>
+                {CLIMATE_LABELS[c]}
+              </option>
+            ))}
+          </select>
+        </label>{' '}
+        <label title="Average extra depth closed-cell foam fills in the corrugation, from the container profile drawing">
+          Corrugation fill, in{' '}
+          <input
+            id="insulation-fill"
+            type="number"
+            min={0}
+            max={6}
+            step={0.05}
+            style={{ width: 70 }}
+            defaultValue={ins.corrugationFillIn ?? ''}
+            key={`fill${ins.corrugationFillIn}`}
+            onBlur={(e) => run(setInsulationOptions({ corrugationFillIn: num(e.target.value) ?? null }))}
+          />
+        </label>{' '}
+        <button className="btn small" id="btn-insulation-remove" onClick={() => run(clearInsulation())} title="Containers go back to the interior assembly of the takeoff settings">
+          Remove insulation design
+        </button>
+      </div>
+      {err && (
+        <div className="note bad" role="alert">
+          {err}
+        </div>
+      )}
+
+      <h3>Surfaces</h3>
+      <div id="insulation-surfaces">
+        {SURFACE_CLASSES.map((cls) => {
+          const id = ins.surfaces[cls] ?? '';
+          const sys = id ? ins.systems[id] : undefined;
+          const perf = sys ? systemPerformance(sys, cls) : null;
+          return (
+            <div key={cls} data-surface={cls} className={`ins-item${survey.present.has(cls) ? '' : ' muted'}`}>
+              <div className="ins-head">
+                <span>{SURFACE_LABELS[cls]}</span>
+                <span className="n" data-role="area">
+                  {formatArea(survey.areaIn[cls], u)}
+                </span>
+                <span className="n" data-role="nominal-r">
+                  {perf ? (!perf.layers.length ? '—' : perf.nominalR === null ? 'R ?' : `R ${perf.nominalR}`) : ''}
+                </span>
+              </div>
+              <select aria-label={`System for ${SURFACE_LABELS[cls]}`} value={id} onChange={(e) => run(setInsulationSurface(cls, e.target.value || null))}>
+                <option value="">Not insulated or finished</option>
+                {systems.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        })}
+      </div>
+      <p className="fine">Area: inside face, net of openings and wall removals. R ?: a layer&apos;s rated R-value is not entered.</p>
+
+      <h3>Systems (layers outside → in)</h3>
+      {systems.map((sys) => (
+        <SystemEditor key={sys.id} sys={sys} onSave={(n) => run(setInsulationSystem(n))} onRemove={() => run(removeInsulationSystem(sys.id))} />
+      ))}
+      <div className="row">
+        <select id="insulation-new-preset" value={newPreset} onChange={(e) => setNewPreset(e.target.value as PresetId)}>
+          {(Object.keys(PRESET_LABELS) as PresetId[]).map((p) => (
+            <option key={p} value={p}>
+              {PRESET_LABELS[p]}
+            </option>
+          ))}
+        </select>{' '}
+        <button className="btn small" id="btn-insulation-add-system" onClick={() => run(addInsulationSystem(newPreset).mutation)}>
+          Add system
+        </button>
+      </div>
+
+      <h3>Warnings</h3>
+      <ul className="fine" id="insulation-warnings">
+        {warnings.map((w, i) => (
+          <li key={i} data-code={w.code} className={w.severity === 'warning' ? 'warn' : ''}>
+            {w.text}
+          </li>
+        ))}
+      </ul>
+
+      <FinishedInterior doc={doc} survey={survey} onConditioned={(id, c) => run(setContainerConditioned(id, c))} />
+      <Comparison doc={doc} />
+    </div>
+  );
+}
+
+function SystemEditor({ sys, onSave, onRemove }: { sys: InsulationSystem; onSave: (s: InsulationSystem) => void; onRemove: () => void }) {
+  const [add, setAdd] = useState<LayerKind>('rigid-board');
+  const save = (layers: InsulationLayer[]) => onSave({ ...sys, layers });
+  const change = (i: number, more: Partial<InsulationLayer>) =>
+    save(
+      sys.layers.map((l, k) => {
+        if (k !== i) return l;
+        const n = { ...l, ...more } as InsulationLayer;
+        for (const key of Object.keys(more) as (keyof InsulationLayer)[]) if (more[key] === undefined) delete n[key];
+        return n;
+      }),
+    );
+  const move = (i: number, by: number) => {
+    const j = i + by;
+    if (j < 0 || j >= sys.layers.length) return;
+    const next = [...sys.layers];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    save(next);
+  };
+  const perf = systemPerformance(sys, 'exterior-wall');
+  const nextId = () => {
+    let n = sys.layers.length + 1;
+    while (sys.layers.some((l) => l.id === `l${n}`)) n++;
+    return `l${n}`;
+  };
+  return (
+    <details className="insulation-system" data-system={sys.id}>
+      <summary>
+        {sys.name} · {perf.nominalR === null ? 'nominal R not known' : `nominal R ${perf.nominalR}`}
+      </summary>
+      <div className="row">
+        <label>
+          Name{' '}
+          <input defaultValue={sys.name} key={sys.name} maxLength={120} onBlur={(e) => e.target.value.trim() && e.target.value !== sys.name && onSave({ ...sys, name: e.target.value.trim() })} />
+        </label>{' '}
+        <button className="btn small" data-role="remove-system" onClick={onRemove}>
+          Remove system
+        </button>
+      </div>
+      <div className="ins-layers">
+        {sys.layers.map((l, i) => {
+          const r = layerR(l);
+          return (
+            <div key={l.id} data-layer={l.kind} className={`ins-item${l.enabled ? '' : ' muted'}`}>
+              <div className="ins-head">
+                <label>
+                  <input type="checkbox" aria-label={`Use ${LAYER_LABELS[l.kind]}`} checked={l.enabled} disabled={l.kind === 'container-steel'} onChange={(e) => change(i, { enabled: e.target.checked })} /> {l.label ?? LAYER_LABELS[l.kind]}
+                </label>
+                <span className="n">
+                  <button className="btn small" aria-label="Move out" onClick={() => move(i, -1)} disabled={i === 0}>
+                    ↑
+                  </button>
+                  <button className="btn small" aria-label="Move in" onClick={() => move(i, 1)} disabled={i === sys.layers.length - 1}>
+                    ↓
+                  </button>
+                  {l.kind !== 'container-steel' && (
+                    <button className="btn small" aria-label="Remove layer" onClick={() => save(sys.layers.filter((_, k) => k !== i))}>
+                      ×
+                    </button>
+                  )}
+                </span>
+              </div>
+              <div className="row">
+                {l.kind === 'rigid-board' && (
+                  <select aria-label="Board" value={l.board ?? ''} onChange={(e) => change(i, { board: (e.target.value || undefined) as never })}>
+                    <option value="">(material)</option>
+                    {BOARD_MATERIALS.map((b) => (
+                      <option key={b} value={b}>
+                        {BOARD_LABELS[b]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {l.kind === 'batt' && (
+                  <select aria-label="Batt" value={l.batt ?? ''} onChange={(e) => change(i, { batt: (e.target.value || undefined) as never })}>
+                    <option value="">(material)</option>
+                    {BATT_MATERIALS.map((b) => (
+                      <option key={b} value={b}>
+                        {b === 'fiberglass' ? 'Fiberglass' : 'Mineral wool'}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {l.kind === 'service-cavity' && (
+                  <>
+                    <select aria-label="Framing" value={l.framing ?? 'wood-furring'} onChange={(e) => change(i, { framing: e.target.value as never })}>
+                      {CAVITY_FRAMING.map((f) => (
+                        <option key={f} value={f}>
+                          {CAVITY_LABELS[f]}
+                        </option>
+                      ))}
+                    </select>
+                    <label title="Spacing, inches on centre">
+                      @ <input type="number" aria-label="Spacing, in" min={1} max={96} style={{ width: 48 }} defaultValue={l.spacingIn ?? ''} key={`s${l.spacingIn}`} onBlur={(e) => change(i, { spacingIn: num(e.target.value) })} /> in
+                    </label>
+                    {(l.framing === 'steel-furring' || l.framing === 'steel-stud') && (
+                      <label>
+                        <input type="checkbox" checked={!!l.thermalBreak} onChange={(e) => change(i, { thermalBreak: e.target.checked || undefined })} /> thermal break
+                      </label>
+                    )}
+                  </>
+                )}
+                {(l.kind === 'vapor-retarder' || l.kind === 'custom') && (
+                  <select aria-label="Vapor class" value={l.vaporClass ?? ''} onChange={(e) => change(i, { vaporClass: (e.target.value || undefined) as never })}>
+                    <option value="">(vapor class)</option>
+                    {VAPOR_CLASSES.map((v) => (
+                      <option key={v} value={v}>
+                        class {v}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {l.kind === 'container-steel' && (
+                  <label>
+                    <input type="checkbox" checked={!!l.prepared} onChange={(e) => change(i, { prepared: e.target.checked || undefined })} /> cleaned and primed
+                  </label>
+                )}
+                {THICK.has(l.kind) && (
+                  <label title={l.thicknessMm ? `${inch(l.thicknessMm)} in` : 'thickness'}>
+                    <input type="number" aria-label="Thickness, mm" min={0} max={600} style={{ width: 56 }} defaultValue={l.thicknessMm ?? ''} key={`t${l.thicknessMm}`} onBlur={(e) => change(i, { thicknessMm: num(e.target.value) })} /> mm
+                    {l.thicknessMm ? <span className="fine"> ({inch(l.thicknessMm)} in)</span> : null}
+                  </label>
+                )}
+                {INSULATING_KINDS.has(l.kind) && (
+                  <label title="Manufacturer-rated R per inch, from the product data">
+                    R/in{' '}
+                    <input type="number" aria-label="Rated R per inch" min={0} max={20} step={0.1} style={{ width: 50 }} defaultValue={l.rPerInch ?? ''} key={`r${l.rPerInch}`} onBlur={(e) => change(i, { rPerInch: num(e.target.value) || undefined })} />
+                    {r !== null && <span className="fine"> = R {r}</span>}
+                  </label>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="row">
+        <select aria-label="Layer to add" value={add} onChange={(e) => setAdd(e.target.value as LayerKind)}>
+          {LAYER_KINDS.filter((k) => k !== 'container-steel' && k !== 'custom').map((k) => (
+            <option key={k} value={k}>
+              {LAYER_LABELS[k]}
+            </option>
+          ))}
+        </select>{' '}
+        <button className="btn small" data-role="add-layer" onClick={() => save([...sys.layers, { id: nextId(), kind: add, enabled: true }])}>
+          Add layer (innermost)
+        </button>
+      </div>
+      <p className="fine">{perf.bridging}</p>
+    </details>
+  );
+}
+
+function FinishedInterior({ doc, survey, onConditioned }: { doc: Design; survey: ReturnType<typeof insulationSurvey>; onConditioned: (id: string, c: boolean) => void }) {
+  const u = doc.units;
+  const lost = survey.originalMm2 - survey.finishedMm2;
+  return (
+    <>
+      <h3>Finished interior</h3>
+      <p className="fine" id="insulation-usable">
+        Usable floor {formatArea(survey.finishedMm2, u)} of {formatArea(survey.originalMm2, u)} inside the steel: {formatArea(lost, u)} (
+        {survey.originalMm2 ? Math.round((lost / survey.originalMm2) * 1000) / 10 : 0} %) lost to the build-up. Typical published
+        interior sizes, unverified.
+      </p>
+      <table className="qty" id="insulation-finished">
+        <thead>
+          <tr>
+            <th>Container</th>
+            <th>Conditioned</th>
+            <th>Width</th>
+            <th>Length</th>
+            <th>Ceiling height</th>
+          </tr>
+        </thead>
+        <tbody>
+          {survey.containers.map((c) => (
+            <tr key={c.id} data-container={c.id}>
+              <td>{c.label}</td>
+              <td>
+                <input type="checkbox" aria-label={`${c.label} conditioned`} checked={c.conditioned} onChange={(e) => onConditioned(c.id, e.target.checked)} />
+              </td>
+              <td className="n">{c.conditioned ? `${formatLength(c.finished.finished.W, u)} (of ${formatLength(c.finished.original.W, u)})` : '—'}</td>
+              <td className="n">{c.conditioned ? formatLength(c.finished.finished.L, u) : '—'}</td>
+              <td className="n">{c.conditioned ? formatLength(c.finished.finished.H, u) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** Preset A vs B over this design: usable space and the main insulation quantities (cost: milestone 9 scenarios). */
+function Comparison({ doc }: { doc: Design }) {
+  const rows = useMemo(() => {
+    const base = doc.insulation;
+    return (['A', 'B'] as const).map((p) => {
+      const ins = { ...presetDesign(p), ...(base?.climate ? { climate: base.climate } : {}), ...(base?.unconditioned ? { unconditioned: base.unconditioned } : {}) };
+      const sv = insulationSurvey({ ...doc, insulation: ins });
+      const walls = sv.areaIn['exterior-wall'] + sv.areaIn['courtyard-wall'];
+      return { p, usable: sv.finishedMm2, walls, warnings: insulationWarnings(ins, sv.present).filter((w) => w.severity === 'warning').length };
+    });
+  }, [doc]);
+  const u = doc.units;
+  return (
+    <>
+      <h3>Preset A vs preset B</h3>
+      <table className="qty" id="insulation-compare">
+        <thead>
+          <tr>
+            <th />
+            <th>Usable floor</th>
+            <th>Exposed wall (inside)</th>
+            <th>Warnings</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.p} data-preset={r.p}>
+              <td>{PRESET_LABELS[r.p]}</td>
+              <td className="n">{formatArea(r.usable, u)}</td>
+              <td className="n">{formatArea(r.walls, u)}</td>
+              <td className="n">{r.warnings}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="fine">
+        Starting presets as given (thicknesses to change, R-values to enter). Material and installed cost of each come with the cost
+        scenarios; the takeoff lists the quantities of the design in use. Area difference:{' '}
+        {formatArea(Math.abs(rows[0]!.usable - rows[1]!.usable), u)}.
+      </p>
+    </>
+  );
+}

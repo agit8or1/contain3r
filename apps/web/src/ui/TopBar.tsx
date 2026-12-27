@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { renameDesign } from '@contain3r/editor-core';
 import { exportPdfAction, exportPng, exportSvgAction, openFile, saveFile } from '../actions';
 import { Icon } from './Icons';
+import { Popover } from './Popover';
+import { setUnits } from '@contain3r/editor-core';
 import { useEditor, usePlan, useStore, useUi } from './hooks';
-import { useApi } from './Server';
+import { useApi } from './api';
 
 /**
  * Always-visible account button when a server is connected: "Set up server" before the first
@@ -29,7 +31,12 @@ function AccountButton() {
       live = false;
     };
   }, [api, ui.modal]);
-  if (!api || !state) return null;
+  if (!api || !state)
+    return (
+      <button className="btn ghost icon desktop-only" id="btn-user" aria-label="Account" title={api ? 'Server and account' : 'Working in this browser. Connect a Contain3r server to sign in and share projects.'} onClick={() => ed.setUi({ modal: 'server' })}>
+        <Icon name="user" />
+      </button>
+    );
   const label = state.kind === 'setup' ? 'Set up server' : state.kind === 'signin' ? 'Sign in' : state.name!;
   return (
     <button
@@ -40,7 +47,7 @@ function AccountButton() {
       title={state.kind === 'setup' ? 'Create the first administrator account' : state.kind === 'signin' ? 'Sign in to the Contain3r server' : 'Account, server projects and settings'}
       onClick={() => ed.setUi({ modal: 'server' })}
     >
-      <Icon name={state.kind === 'user' ? 'lock' : 'folder'} />
+      <Icon name="user" />
       <span className="lbl">{label}</span>
     </button>
   );
@@ -101,6 +108,7 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
         </span>
         <span className="name">Contain3r</span>
       </div>
+      <span className="bar" aria-hidden="true" />
       <label className="sr-only" htmlFor="project-name">
         Design name
       </label>
@@ -119,8 +127,9 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
           }
         }}
       />
+      <span className="bar desktop-only" aria-hidden="true" />
       <div className="menu" ref={menuRef}>
-        <button className="btn" aria-haspopup="menu" aria-expanded={menu} aria-label="File" onClick={() => setMenu((m) => !m)} id="btn-file-menu">
+        <button className="btn ghost" aria-haspopup="menu" aria-expanded={menu} aria-label="File" onClick={() => setMenu((m) => !m)} id="btn-file-menu">
           <Icon name="folder" />
           <span className="lbl">File</span>
         </button>
@@ -128,6 +137,7 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
           <div className="menu-list" role="menu" aria-label="File">
             {item('New design', 'plus', () => void ed.newProject(), undefined, 'menu-new')}
             {item('Sample designs…', 'folder', () => ed.setUi({ modal: 'samples' }), undefined, 'menu-samples')}
+            {item('Design wizard…', 'wand', () => ed.setUi({ modal: 'wizard' }), undefined, 'menu-wizard')}
             {item('Projects…', 'folder', () => {
               void ed.refreshProjects();
               ed.setUi({ modal: 'projects' });
@@ -140,6 +150,9 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
             {item('Open file (Contain3r or classic)…', 'upload', () => fileRef.current?.click(), undefined, 'menu-open-file')}
             {item('Save to file', 'save', () => saveFile(ed), 'Ctrl+S', 'menu-save-file')}
             <hr />
+            {item('Build plans (PDF)…', 'file', () => ed.setUi({ modal: 'build-plans' }), undefined, 'menu-build-plans')}
+            {item('What do I need to finish?…', 'info', () => ed.setUi({ modal: 'readiness' }), undefined, 'menu-readiness')}
+            {item('Render pictures…', 'play', () => ed.setUi({ modal: 'render' }), undefined, 'menu-render')}
             {item('Export image (PNG)', 'image', () => void exportPng(ed, plan.current, canvas3d()), undefined, 'menu-export-png')}
             {item('Export plan sheet (SVG, to scale)', 'image', () => exportSvgAction(ed), undefined, 'menu-export-svg')}
             {item('Export drawing set (PDF, to scale)', 'file', () => void exportPdfAction(ed), undefined, 'menu-export-pdf')}
@@ -147,11 +160,21 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
             {item(dark ? 'Light theme' : 'Dark theme', dark ? 'sun' : 'moon', () => ed.setSettings({ theme: dark ? 'light' : 'dark' }), undefined, 'menu-theme')}
             {item('Keyboard shortcuts and help', 'help', () => ed.setUi({ modal: 'help' }), '?', 'menu-help')}
             {item('About and attribution', 'info', () => ed.setUi({ modal: 'about' }), undefined, 'menu-about')}
-            <hr />
-            {item('Classic studio (original app)', 'cube', () => window.open('../../../legacy/index.html', '_blank', 'noopener'), undefined, 'menu-classic')}
           </div>
         )}
       </div>
+      <button className="btn ghost" id="btn-samples" title="Open a furnished sample design as a new project" onClick={() => ed.setUi({ modal: 'samples' })}>
+        <Icon name="grid" />
+        <span className="lbl">Samples</span>
+      </button>
+      <button className="btn ghost desktop-only" id="btn-wizard" title="Design wizard: build a furnished home from the rooms you need" onClick={() => ed.setUi({ modal: 'wizard' })}>
+        <Icon name="wand" />
+        <span className="lbl">Wizard</span>
+      </button>
+      <button className="btn ghost desktop-only" id="btn-build-plans-open" title="Build plans: drawings, cut lists, electrical, plumbing and materials in one PDF" onClick={() => ed.setUi({ modal: 'build-plans' })}>
+        <Icon name="file" />
+        <span className="lbl">Build plans</span>
+      </button>
       <input
         ref={fileRef}
         id="file-open"
@@ -182,16 +205,70 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
           Split
         </button>
       </div>
-      <AccountButton />
-      <button className="btn ghost icon desktop-only" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => ed.setSettings({ theme: dark ? 'light' : 'dark' })} id="btn-theme">
-        <Icon name={dark ? 'sun' : 'moon'} />
+      <span className="bar desktop-only" aria-hidden="true" />
+      <button className="btn primary desktop-only" id="btn-render" title="Render: pictures of this design at any size, from any saved view" onClick={() => ed.setUi({ modal: 'render' })}>
+        <Icon name="play" />
+        <span className="lbl">Render</span>
       </button>
-      <button className="btn ghost icon desktop-only" aria-label="Keyboard shortcuts and help" onClick={() => ed.setUi({ modal: 'help' })} id="btn-help">
+      <div className="desktop-only">
+        <Popover id="btn-settings" label="Settings" icon="gear" align="right" className="btn ghost icon">
+          {(close) => (
+            <>
+              <button role="menuitem" id="btn-theme" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => {
+                  close();
+                  ed.setSettings({ theme: dark ? 'light' : 'dark' });
+                }}>
+                <Icon name={dark ? 'sun' : 'moon'} />
+                {dark ? 'Light theme' : 'Dark theme'}
+              </button>
+              <button role="menuitemcheckbox" aria-checked={s.doc.units === 'metric'} id="set-metric" onClick={() => ed.run(setUnits(s.doc.units === 'metric' ? 'imperial' : 'metric'))}>
+                <Icon name={s.doc.units === 'metric' ? 'check' : ''} />
+                Metric units
+              </button>
+              {(
+                [
+                  ['snapObjects', 'Snap to containers'],
+                  ['snapGrid', 'Grid snap'],
+                  ['grid', 'Show the grid'],
+                  ['showDimensions', 'Show dimensions'],
+                  ['costBar', 'Show the cost bar'],
+                  ['tryEdits', 'Try changes before applying them'],
+                ] as const
+              ).map(([k, label]) => (
+                <button key={k} role="menuitemcheckbox" aria-checked={ui.settings[k]} id={`set-${k}`} onClick={() => ed.setSettings({ [k]: !ui.settings[k] })}>
+                  <Icon name={ui.settings[k] ? 'check' : ''} />
+                  {label}
+                </button>
+              ))}
+              <hr />
+              {(
+                [
+                  ['takeoff-settings', 'Takeoff settings…', 'sliders'],
+                  ['data-sources', 'Data sources & integrations…', 'layers'],
+                  ['about', 'About and attribution', 'info'],
+                ] as const
+              ).map(([m, label, icon]) => (
+                <button
+                  key={m}
+                  role="menuitem"
+                  id={`btn-${m}`}
+                  onClick={() => {
+                    close();
+                    ed.setUi({ modal: m });
+                  }}
+                >
+                  <Icon name={icon} />
+                  {label}
+                </button>
+              ))}
+            </>
+          )}
+        </Popover>
+      </div>
+      <button className="btn ghost icon desktop-only" aria-label="Keyboard shortcuts and help" title="Keyboard shortcuts and help" onClick={() => ed.setUi({ modal: 'help' })} id="btn-help">
         <Icon name="help" />
       </button>
-      <button className="btn ghost icon desktop-only" aria-label="About and attribution" onClick={() => ed.setUi({ modal: 'about' })} id="btn-about">
-        <Icon name="info" />
-      </button>
+      <AccountButton />
       <button className="btn ghost icon mobile-only" aria-label="Properties" onClick={onToggleRight} id="btn-toggle-right">
         <Icon name="sliders" />
       </button>

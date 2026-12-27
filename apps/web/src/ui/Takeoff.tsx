@@ -3,12 +3,12 @@
  * behind it with formula, inputs, waste, rounding, confidence and source geometry. Quantities
  * only: prices come from the purchase step, never from here.
  */
-import { useState } from 'react';
-import type { ItemTotal, QuantityRecord, TakeoffV2 } from '@contain3r/engine';
+import { useMemo, useState } from 'react';
+import { GYPSUM_ITEM, SHEET_SIZES, bestCuts, boardSurfaces, planLinear, planSheets, type BoardSurface, type ItemTotal, type QuantityRecord, type SheetSize, type StockResult, type TakeoffV2 } from '@contain3r/engine';
 import { directorySearchUrl, suppliersForTrade } from '@contain3r/catalog';
 import { focusItem } from '../actions';
 import { download } from '../export';
-import { useEditor, usePlan, useUi } from './hooks';
+import { useEditor, usePlan, useStore, useUi } from './hooks';
 
 const CONF_LABEL: Record<QuantityRecord['confidence'], string> = {
   measured: 'measured',
@@ -115,6 +115,7 @@ function RecordDetail({ r }: { r: QuantityRecord }) {
 }
 
 function ItemRow({ it, records, changed }: { it: ItemTotal; records: QuantityRecord[]; changed: boolean }) {
+  const ed = useEditor();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -133,6 +134,9 @@ function ItemRow({ it, records, changed }: { it: ItemTotal; records: QuantityRec
       {open && (
         <tr className="to-detail">
           <td colSpan={3}>
+            <button className="linklike" data-role="show-item" onClick={() => ed.setUi({ inspectItem: it.itemKey })}>
+              Show in model
+            </button>
             <ul>
               {records.map((r) => (
                 <RecordDetail key={r.id} r={r} />
@@ -206,6 +210,8 @@ export function MaterialTakeoffSection() {
           </tbody>
         </table>
       )}
+      <SheetSizeSection t={t} />
+      <LinearStockSection t={t} />
       {t.changed.length > 0 && t.designRevision > 1 && (
         <p className="fine" id="takeoff2-changed">
           Last edit changed {t.changed.length} record{t.changed.length === 1 ? '' : 's'} (highlighted).
@@ -222,6 +228,310 @@ export function MaterialTakeoffSection() {
           <b>{gaps.length} items cannot be quantified from the design yet</b> (for example {gaps[0]!.label.toLowerCase()}: {gaps[0]!.gap})
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Sheet sizes for the gypsum board (data-sources directive §7): every boarded surface laid out
+ * with each stock size; board bought, waste and butt joints; proven optimal where the layout
+ * reaches the area lower bound, heuristic otherwise. Board only, never prices.
+ */
+function SheetSizeSection({ t }: { t: TakeoffV2 }) {
+  const { doc } = useStore();
+  const [all, setAll] = useState(false);
+  const [detail, setDetail] = useState(false);
+  const [diagram, setDiagram] = useState<string | null>(null);
+  const metric = doc.units === 'metric';
+  const { plan, skipped } = useMemo(() => {
+    const { surfaces, skipped } = boardSurfaces(doc, t);
+    return { plan: planSheets(surfaces, all ? SHEET_SIZES : SHEET_SIZES.filter((z) => z.system === (metric ? 'metric' : 'imperial'))), skipped };
+  }, [doc, t, all, metric]);
+  if (!plan.surfaces.length) return null;
+  const area = (m2: number) => (metric ? `${m2.toFixed(1)} m²` : `${Math.round(m2 * 10.7639)} sf`);
+  const takeoffSf = t.items.find((i) => i.itemKey === GYPSUM_ITEM)?.withWaste ?? null;
+  const best = plan.results.find((r) => r.size.id === plan.recommended) ?? null;
+  const surf = new Map(plan.surfaces.map((x) => [x.id, x]));
+  return (
+    <div id="sheet-sizes" style={{ marginTop: 10 }}>
+      <h3>Sheet sizes (gypsum board)</h3>
+      <p className="fine">
+        {plan.surfaces.length} boarded surfaces laid out with each stock size. The takeoff counts board as an area{takeoffSf !== null ? ` (${fmtQty(takeoffSf, 'sf')} sf with waste)` : ''}; this shows which length to buy for these walls and ceilings.
+      </p>
+      <table className="qty" id="sheet-sizes-table">
+        <thead>
+          <tr>
+            <th>Size</th>
+            <th className="n">Sheets</th>
+            <th className="n">Board</th>
+            <th className="n">Waste</th>
+            <th className="n" title="Butt joints: where two sheet ends meet inside a run">
+              Joints
+            </th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {plan.results.map((r) => (
+            <tr key={r.size.id} data-size={r.size.id} className={r.size.id === plan.recommended ? 'sheet-best' : undefined}>
+              <td>
+                {r.size.label.replace(/ × /, '×')}
+                {r.size.id === plan.recommended && <span className="tag ok">least board</span>}
+              </td>
+              <td className="n">{r.sheets}</td>
+              <td className="n">{area(r.boardAreaM2)}</td>
+              <td className="n">{Math.round(r.waste * 100)}%</td>
+              <td className="n">{r.buttJoints}</td>
+              <td title={r.proven ? `Reaches the area lower bound (${r.lowerBound} sheets): no layout uses fewer` : `Heuristic: the area lower bound is ${r.lowerBound} sheets; a better layout may exist`}>{r.proven ? 'proven' : 'heuristic'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="fine">
+        <i>Proven</i>: the count equals the area lower bound, so no layout uses fewer sheets. <i>Heuristic</i>: a good layout, not shown to be the best (hover for the bound).
+      </p>
+      <div className="row">
+        <label className="fine">
+          <input type="checkbox" id="sheet-sizes-all" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show imperial and metric sizes
+        </label>
+        {best && (
+          <button className="linklike" id="sheet-sizes-detail" aria-expanded={detail} onClick={() => setDetail(!detail)}>
+            {detail ? '▾' : '▸'} Layout per surface ({best.size.label})
+          </button>
+        )}
+      </div>
+      {detail && best && (
+        <table className="qty" id="sheet-sizes-layout">
+          <thead>
+            <tr>
+              <th>Surface</th>
+              <th className="n">Size</th>
+              <th>Hung</th>
+              <th className="n">Sheets</th>
+              <th>Cutting diagram</th>
+            </tr>
+          </thead>
+          <tbody>
+            {best.layouts.map((l) => {
+              const x = surf.get(l.surfaceId)!;
+              const len = (mm: number) => (metric ? `${Math.round(mm)}` : `${(mm / 304.8).toFixed(2)}′`);
+              return (
+                <tr key={l.surfaceId}>
+                  <td title={x.from}>{x.label}</td>
+                  <td className="n">
+                    {len(x.runMm)} × {len(x.acrossMm)}
+                  </td>
+                  <td>{l.orientation === 'vertical' ? (x.kind === 'ceiling' ? 'across' : 'vertical') : x.kind === 'ceiling' ? 'lengthwise' : 'horizontal'}</td>
+                  <td className="n">{l.sheets}</td>
+                  <td>
+                    <button className="linklike" data-role="diagram" aria-expanded={diagram === l.surfaceId} onClick={() => setDiagram(diagram === l.surfaceId ? null : l.surfaceId)}>
+                      {diagram === l.surfaceId ? 'Hide' : 'Show'}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {detail && best && diagram && surf.get(diagram) && <SheetDiagram s={surf.get(diagram)!} size={best.size} metric={metric} />}
+      {skipped.length > 0 && <p className="fine">Not laid out (sizes unknown): {skipped.join(', ')}.</p>}
+      <ul className="fine">
+        {plan.assumptions.map((a) => (
+          <li key={a}>{a}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const lenLabel = (mm: number, metric: boolean) => {
+  if (metric) return `${Math.round(mm).toLocaleString('en-US')} mm`;
+  const inches = mm / 25.4;
+  let ft = Math.floor(inches / 12 + 1e-9);
+  let i = Math.round((inches - ft * 12) * 8) / 8;
+  if (i >= 12) {
+    ft++;
+    i = 0;
+  }
+  const frac = i % 1 ? ` ${['', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8'][Math.round((i % 1) * 8)]}` : '';
+  return `${ft}′ ${Math.floor(i)}${frac}″`;
+};
+
+/**
+ * Cutting diagram of one surface: where each piece of board goes, numbered by the sheet it is
+ * cut from (the same layout that counts the sheets). Drawn to scale, seen from the room.
+ */
+function SheetDiagram({ s, size, metric }: { s: BoardSurface; size: SheetSize; metric: boolean }) {
+  const c = bestCuts(s, size);
+  const W = s.runMm;
+  const H = s.acrossMm;
+  const font = Math.max(W, H) / 40;
+  const fill = { whole: 'var(--panel-2)', new: 'var(--warn-bg)', offcut: 'var(--ok)' } as const;
+  const reused = c.pieces.filter((p) => p.cut === 'offcut');
+  return (
+    <div id="sheet-diagram" data-surface={s.id} style={{ marginTop: 8 }}>
+      <div className="fine">
+        <b>{s.label}</b>, {lenLabel(W, metric)} × {lenLabel(H, metric)}: {c.sheets} sheets of {size.label}, hung {c.orientation === 'vertical' ? (s.kind === 'ceiling' ? 'across' : 'vertically') : s.kind === 'ceiling' ? 'lengthwise' : 'horizontally'}. Numbers are the sheet each piece is cut from.
+      </div>
+      <svg viewBox={`${-font} ${-font} ${W + 2 * font} ${H + 2 * font}`} style={{ width: '100%', maxHeight: 260, background: 'var(--bg)' }} role="img" aria-label={`Cutting diagram, ${s.label}`}>
+        <g transform={`translate(0 ${H}) scale(1 -1)`}>
+          {c.pieces.map((p, k) => (
+            <rect key={k} x={p.x} y={p.y} width={p.w} height={p.h} fill={fill[p.cut]} fillOpacity={p.cut === 'offcut' ? 0.35 : 1} stroke="var(--text)" strokeWidth={font / 12} data-sheet={p.sheet} data-cut={p.cut} />
+          ))}
+          <rect x={0} y={0} width={W} height={H} fill="none" stroke="var(--text)" strokeWidth={font / 5} />
+        </g>
+        {c.pieces.map((p, k) => (
+          <text key={k} x={p.x + p.w / 2} y={H - (p.y + p.h / 2)} fontSize={font} textAnchor="middle" dominantBaseline="middle" fill="var(--text)">
+            {p.sheet}
+            {p.ripped ? '*' : ''}
+          </text>
+        ))}
+      </svg>
+      <div className="fine">
+        <span style={{ background: 'var(--panel-2)', padding: '0 6px' }}>whole length</span> <span style={{ background: 'var(--warn-bg)', padding: '0 6px' }}>cut from a new sheet</span>{' '}
+        <span style={{ outline: '2px solid var(--ok)', padding: '0 6px' }}>cut from an offcut</span> * ripped to the strip width.
+        {reused.length > 0 && ` Offcuts reused: ${reused.map((p) => `sheet ${p.sheet} → strip ${p.strip + 1}`).join(', ')}.`}
+        {c.offcutsMm.length > 0 && ` Left over: ${c.offcutsMm.map((m) => lenLabel(m, metric)).join(', ')}.`}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Linear stock (HANDOFF item 1): trim and plates cut from stock lengths. Per item, every length
+ * compared on sticks, length bought, waste and splices; proven where the cut list reaches the
+ * length lower bound, heuristic otherwise; the cut list of a chosen length. Material, never prices.
+ */
+function LinearStockSection({ t }: { t: TakeoffV2 }) {
+  const { doc } = useStore();
+  const metric = doc.units === 'metric';
+  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState<{ item: string; stock: string } | null>(null);
+  const plan = useMemo(() => planLinear(doc, t, all ? 'both' : metric ? 'metric' : 'imperial'), [doc, t, all, metric]);
+  if (!plan.items.length) return null;
+  const lf = (mm: number) => (metric ? `${(mm / 1000).toFixed(1)} m` : `${Math.round(mm / 304.8)} lf`);
+  return (
+    <div id="linear-stock" style={{ marginTop: 10 }}>
+      <h3>Linear stock (trim and plates)</h3>
+      <p className="fine">Each item’s pieces (a run per wall, a head and legs per opening, a plate per wall) cut from each stock length. The takeoff counts these in linear feet plus a flat waste allowance; this shows which length to buy and how to cut it.</p>
+      <table className="qty" id="linear-stock-table">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Best length</th>
+            <th className="n">Sticks</th>
+            <th className="n">Bought</th>
+            <th className="n">Waste</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {plan.items.map((it) => {
+            const r = it.results.find((x) => x.stock.id === it.recommended);
+            return (
+              <tr key={it.itemKey} data-item={it.itemKey}>
+                <td>
+                  <button className="linklike" data-role="lengths" aria-expanded={open?.item === it.itemKey} onClick={() => setOpen(open?.item === it.itemKey ? null : { item: it.itemKey, stock: it.recommended ?? '' })}>
+                    {open?.item === it.itemKey ? '▾' : '▸'} {it.label}
+                  </button>
+                </td>
+                <td data-role="best">{r ? r.stock.label : '—'}</td>
+                <td className="n">{r?.sticks ?? '—'}</td>
+                <td className="n">{r ? lf(r.boughtMm) : '—'}</td>
+                <td className="n">{r ? `${Math.round(r.waste * 100)}%` : '—'}</td>
+                <td title={r ? (r.proven ? `Reaches the length lower bound (${r.lowerBound} sticks): no cut list uses fewer` : `Heuristic: the length lower bound is ${r.lowerBound} sticks`) : undefined}>{r ? (r.proven ? 'proven' : 'heuristic') : '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="row">
+        <label className="fine">
+          <input type="checkbox" id="linear-stock-all" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show imperial and metric lengths
+        </label>
+      </div>
+      {plan.items
+        .filter((it) => it.itemKey === open?.item)
+        .map((it) => (
+          <div key={it.itemKey} id="linear-stock-detail" data-item={it.itemKey}>
+            <h4>{it.label}: lengths compared</h4>
+            <p className="fine" data-role="summary">
+              {it.pieces.length} pieces, {lf(it.pieces.reduce((a, p) => a + p.lengthMm, 0))} as cut; the takeoff counts {fmtQty(it.takeoffLf, 'lf')} lf with its flat waste allowance. Splices: joints where a run longer than the stock is made of several pieces.
+            </p>
+            <table className="qty" id="linear-stock-lengths">
+              <thead>
+                <tr>
+                  <th>Length</th>
+                  <th className="n">Sticks</th>
+                  <th className="n">Bought</th>
+                  <th className="n">Waste</th>
+                  <th className="n">Splices</th>
+                  <th>Result</th>
+                  <th>Cut list</th>
+                </tr>
+              </thead>
+              <tbody>
+                {it.results.map((r) => (
+                  <tr key={r.stock.id} data-stock={r.stock.id} className={r.stock.id === it.recommended ? 'sheet-best' : undefined}>
+                    <td>
+                      {r.stock.label}
+                      {r.stock.id === it.recommended && <span className="tag ok">least bought</span>}
+                    </td>
+                    <td className="n">{r.sticks}</td>
+                    <td className="n">{lf(r.boughtMm)}</td>
+                    <td className="n">{Math.round(r.waste * 100)}%</td>
+                    <td className="n">{r.splices}</td>
+                    <td>{r.proven ? 'proven' : 'heuristic'}</td>
+                    <td>
+                      <button className="linklike" data-role="cutlist" aria-expanded={open?.stock === r.stock.id} onClick={() => setOpen({ item: it.itemKey, stock: r.stock.id })}>
+                        {open?.stock === r.stock.id ? 'Shown below' : 'Show'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {it.results
+              .filter((r) => r.stock.id === open?.stock)
+              .map((r) => (
+                <CutList key={r.stock.id} r={r} metric={metric} />
+              ))}
+            {it.skipped.length > 0 && <p className="fine">Not cut (pieces unknown): {it.skipped.map((x) => `${x.label} (${x.why})`).join('; ')}.</p>}
+          </div>
+        ))}
+      <ul className="fine">
+        {plan.assumptions.map((a) => (
+          <li key={a}>{a}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The cut list of one stock length: a bar per stick, to scale, with its pieces and leftover. */
+function CutList({ r, metric }: { r: StockResult; metric: boolean }) {
+  const L = r.stock.lengthMm;
+  return (
+    <div id="linear-cut-list" data-stock={r.stock.id} style={{ marginTop: 6 }}>
+      <div className="fine">
+        {r.sticks} sticks of {r.stock.label}, longest pieces first. Pieces are cut length (mitred trim is cut long).
+      </div>
+      <ol className="cut-list" style={{ paddingLeft: 24, margin: '4px 0' }}>
+        {r.cutList.map((s, k) => (
+          <li key={k} data-role="stick" style={{ marginBottom: 4 }}>
+            <div style={{ display: 'flex', height: 14, border: '1px solid var(--border)', maxWidth: 520 }} aria-hidden="true">
+              {s.cuts.map((c, j) => (
+                <div key={j} style={{ width: `${(100 * c.lengthMm) / L}%`, background: 'var(--ok)', opacity: c.part ? 0.45 : 0.75, borderRight: '2px solid var(--bg)' }} />
+              ))}
+            </div>
+            <span className="fine">
+              {s.cuts.map((c) => `${lenLabel(c.lengthMm, metric)} ${c.label}${c.part ? ` (part ${c.part[0]} of ${c.part[1]})` : ''}`).join(' · ')}
+              {s.leftoverMm > 1 ? ` — left over ${lenLabel(s.leftoverMm, metric)}` : ''}
+            </span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

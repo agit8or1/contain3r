@@ -1,0 +1,164 @@
+/**
+ * Construction alternatives (construction estimating directive §15): designs kept beside this one
+ * and compared with it on quantities, cost, living area, insulation, engineering and price
+ * coverage. Comparing never changes the design; editing one happens as a trial.
+ */
+import { useMemo, useState } from 'react';
+import { compareEstimates, type ProjectEstimate } from '@contain3r/engine';
+import { ESTIMATE_LIMITS, type AlternativeDesign, type Design, type DesignAlternative } from '@contain3r/model/v4';
+import { applyAlternative, removeAlternative, renameAlternative, saveAlternative } from '@contain3r/editor-core';
+import { estimateOf, useEstimate } from '../estimates';
+import { ChangeDetails, pct, sf, signed, usd } from './CostParts';
+import { useEditor, useStore, useUi } from './hooks';
+
+const SURFACE = { 'exterior-wall': 'walls', roof: 'roof', floor: 'floor' } as Record<string, string>;
+const PRICES = ['rates', 'contractors', 'materials'] as const;
+/** the alternative with this design's rates, contractors and approved products */
+function withPricesOf(a: AlternativeDesign, d: Design): AlternativeDesign {
+  const c = { ...a };
+  for (const k of PRICES) {
+    if (d[k] === undefined) delete c[k];
+    else (c as Record<string, unknown>)[k] = d[k];
+  }
+  return c;
+}
+const samePrices = (a: AlternativeDesign, d: Design) => PRICES.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(d[k] ?? null));
+
+export function AlternativesSection() {
+  const ed = useEditor();
+  const s = useStore();
+  const { ui } = useUi();
+  const { est, prices } = useEstimate();
+  const [shared, setShared] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
+  // while something is tried, alternatives are compared with the design as it was
+  const base = s.trialBase ?? s.doc;
+  const baseEst = s.trialBase ? estimateOf(s.trialBase, prices) : est;
+  const alts = useMemo(() => Object.values(s.doc.alternatives ?? {}).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)), [s.doc.alternatives]);
+  const rows = useMemo(
+    () => alts.map((a) => ({ a, own: samePrices(a.design, base), e: estimateOf(shared ? withPricesOf(a.design, base) : a.design, prices) })).map((x) => ({ ...x, c: compareEstimates(baseEst, x.e) })),
+    [alts, shared, base, baseEst, prices],
+  );
+  const tryIt = () => ed.store.startTrial();
+  const copy = () => {
+    const name = window.prompt('Name of the alternative', `Alternative ${alts.length + 1}`);
+    if (name) ed.run(saveAlternative(name, ed.store.doc));
+  };
+  const edit = (a: DesignAlternative) => {
+    if (ed.store.startTrial()) ed.run(applyAlternative(a.id));
+  };
+  const metric = (label: string, f: (e: ProjectEstimate) => string, role?: string) => (
+    <tr data-role={role}>
+      <th scope="row">{label}</th>
+      <td className="n">{f(baseEst)}</td>
+      {rows.map((r) => (
+        <td className="n" key={r.a.id}>
+          {f(r.e)}
+        </td>
+      ))}
+    </tr>
+  );
+  const open = rows.find((r) => r.a.id === detail);
+  return (
+    <div className="section" id="alternatives">
+      <h2>Try changes and compare alternatives</h2>
+      <p className="fine">
+        Try changes with their cost on screen before they become part of the design, or keep them as an alternative to compare. Your design stays as it is until you apply something.
+      </p>
+      <div className="row">
+        <button className="btn small primary" id="btn-trial-start" disabled={s.trialBase !== null} onClick={tryIt}>
+          Try changes
+        </button>
+        <button className="btn small" id="btn-alternative-copy" disabled={alts.length >= ESTIMATE_LIMITS.maxAlternatives} onClick={copy}>
+          Keep this design as an alternative…
+        </button>
+      </div>
+      <label className="check" style={{ display: 'block' }}>
+        <input type="checkbox" id="trial-auto" checked={ui.settings.tryEdits} onChange={(e) => ed.setSettings({ tryEdits: e.target.checked })} /> Always preview the cost before a design change is applied
+      </label>
+      <label className="check" style={{ display: 'block' }}>
+        <input type="checkbox" id="cost-bar-on" checked={ui.settings.costBar} onChange={(e) => ed.setSettings({ costBar: e.target.checked })} /> Keep the estimate on screen while I design
+      </label>
+      {!alts.length && <p className="fine">No alternatives yet.</p>}
+      {alts.length > 0 && (
+        <>
+          <label className="check" style={{ display: 'block' }}>
+            <input type="checkbox" id="alternatives-shared" checked={shared} onChange={(e) => setShared(e.target.checked)} /> Price every alternative with this design’s rates, contractors and approved products
+          </label>
+          <div className="cost-scroll">
+            <table className="tbl" id="alternatives-table">
+              <thead>
+                <tr>
+                  <th />
+                  <th>This design</th>
+                  {rows.map((r) => (
+                    <th key={r.a.id} data-alternative={r.a.id}>
+                      {r.a.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {metric('Total installed cost', (e) => usd(e.totals.totalCents), 'total')}
+                <tr data-role="delta">
+                  <th scope="row">Difference</th>
+                  <td />
+                  {rows.map((r) => (
+                    <td className="n" key={r.a.id}>
+                      <b>{signed(r.c.deltaCents)}</b>
+                      {pct(r.c.percent)}
+                      {!r.c.complete && <div className="fine warn">incomplete comparison</div>}
+                    </td>
+                  ))}
+                </tr>
+                {metric('Materials', (e) => usd(e.totals.materialCents))}
+                {metric('Labour', (e) => usd(e.totals.labourCents))}
+                {metric('Equipment', (e) => usd(e.totals.equipmentCents))}
+                {metric('Contractors, fees, tax', (e) => usd(e.totals.contractCents + e.totals.otherCents))}
+                {metric('Living area', (e) => sf(e.livingSf), 'area')}
+                {metric('Nominal R-value', (e) => (e.insulation.length ? e.insulation.map((i) => `${SURFACE[i.surface] ?? i.surface} ${i.nominalR === null ? 'not one value' : `R-${i.nominalR}`}`).join(', ') : 'no insulation design'))}
+                {metric('Engineering outstanding', (e) => String(e.engineering.items.length + e.engineering.flags.length), 'engineering')}
+                {metric('Priced', (e) => `${e.priced} of ${e.toPrice}`, 'priced')}
+              </tbody>
+            </table>
+          </div>
+          <ul className="fine" id="alternatives-list">
+            {rows.map(({ a, own }) => (
+              <li key={a.id} data-alternative={a.id}>
+                <b>{a.name}</b> <span>{a.createdAt.slice(0, 10)}</span>
+                {!own && !shared && ' · has its own rates, contractors or products'}
+                <div className="row">
+                  <button className="linklike" data-role="details" aria-expanded={detail === a.id} onClick={() => setDetail(detail === a.id ? null : a.id)}>
+                    what differs
+                  </button>
+                  <button className="linklike" data-role="edit" disabled={s.trialBase !== null} title="Opens it as a trial: apply it, change it, or cancel" onClick={() => edit(a)}>
+                    open
+                  </button>
+                  <button
+                    className="linklike"
+                    data-role="rename"
+                    onClick={() => {
+                      const n = window.prompt('Name of the alternative', a.name);
+                      if (n) ed.run(renameAlternative(a.id, n));
+                    }}
+                  >
+                    rename
+                  </button>
+                  <button className="linklike" data-role="remove" onClick={() => ed.run(removeAlternative(a.id))}>
+                    remove
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {open && (
+            <div className="note" id="alternative-details">
+              <b>{open.a.name}</b> against this design
+              <ChangeDetails c={open.c} />
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

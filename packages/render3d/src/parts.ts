@@ -11,7 +11,12 @@
  * - furniture sits FURNITURE_LIFT_MM above the container's external base to read as "on the floor";
  * - interior walls run from WALL_BASE_MM to WALL_TOP_GAP_MM below the level height.
  */
+import { siteParts } from './site.js';
 import {
+  bifoldPanelCount,
+  resolveDoor,
+  DOOR_STYLES,
+  type ResolvedDoor,
   CONTAINER_SPECS,
   FURNITURE_DEFS,
   OPENING_DEFS,
@@ -19,18 +24,21 @@ import {
   furnitureDims,
   stairRisers,
   type ContainerEntity,
+  type JoinRemoval,
   type Design,
   type Entity,
+  deviceDef,
   type HostedOpening,
   type OpeningEntity,
   type OutdoorEntity,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, interiorRect, openingHost, openingPlacement, sharedFace, type OpeningPlacement, type Rect } from '@contain3r/geometry';
-import { LINING_MM, containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
+import { ASSUMED_BUILD, GUARD_HEIGHT_MM, POST_MM, entityRect, interiorRect, joinCut, openingHost, openingPlacement, outdoorSupports, supportIndex, type FaceBuild, type OpeningPlacement, type Rect, type SupportIndex, type Supports } from '@contain3r/geometry';
+import { buildsOf } from './builds.js';
+import { containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
-export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair';
-export const BUCKETS: readonly Bucket[] = ['container', 'frame', 'lining', 'floor', 'ceiling', 'trim', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair'];
+export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair' | 'site' | 'paving' | 'fence' | 'device' | 'overhead';
+export const BUCKETS: readonly Bucket[] = ['container', 'frame', 'lining', 'floor', 'ceiling', 'trim', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair', 'site', 'paving', 'fence', 'device', 'overhead'];
 
 export interface Part {
   bucket: Bucket;
@@ -101,27 +109,52 @@ export const COLORS = {
 export interface PartsContext {
   hosted(hostId: string): readonly HostedOpening[];
   partners(containerId: string): readonly ContainerEntity[];
+  /** the partial removal of the join between two containers (absent: the whole shared wall) */
+  removalsBetween?(aId: string, bId: string): readonly (JoinRemoval | undefined)[];
   /** plan rects of the interior stairs on a level */
   stairsOn(levelId: string): readonly Rect[];
   levelBelow(levelId: string): string | null;
+  /** how far the finishes of a container stand inside its steel (absent: the assumed lining) */
+  buildOf?(containerId: string): FaceBuild;
+  /** posts and guards of a deck or roof; absent or empty when the levels are not known */
+  supports?(e: OutdoorEntity): Supports;
   /** floor top and ceiling (above the level floor) of the container interior at a point, or null */
   floorAt(levelId: string, x: number, y: number): { floor: number; ceiling: number } | null;
   openDoors: ReadonlySet<string>;
+  /**
+   * How far a door (or a container's cargo doors) is open, 0 shut … 1 open: a view state for the
+   * opening animation. Absent: 1 for the ids in `openDoors`, else 0 (collision always uses that).
+   */
+  doorAmount?(id: string): number;
   detail: 'full' | 'simple';
+}
+
+/** How far a door is open in this context (0 … 1). */
+export function doorAmountOf(ctx: PartsContext, id: string): number {
+  const t = ctx.doorAmount ? ctx.doorAmount(id) : ctx.openDoors.has(id) ? 1 : 0;
+  return t <= 0 ? 0 : t >= 1 ? 1 : t;
 }
 
 export const isInteriorStair = (e: Entity): e is OutdoorEntity => e.kind === 'outdoor' && e.type === 'stairsInterior';
 
 /** Indices for parts, built lazily from the design (one pass per index). */
-export function partsContext(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels'>>, opts: { openDoors?: ReadonlySet<string>; detail?: 'full' | 'simple' } = {}): PartsContext {
+export function partsContext(
+  doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels' | 'insulation'>>,
+  opts: { openDoors?: ReadonlySet<string>; doorAmount?: (id: string) => number; detail?: 'full' | 'simple' } = {},
+): PartsContext {
   let hosted: Map<string, HostedOpening[]> | null = null;
   let joins: Map<string, ContainerEntity[]> | null = null;
+  const removals = new Map<string, (JoinRemoval | undefined)[]>();
   let stairs: Map<string, Rect[]> | null = null;
   let boxes: Map<string, ContainerEntity[]> | null = null;
   const order = (doc.levels ?? []).map((l) => l.id);
+  let held: SupportIndex | null = null;
+  let faces: ((id: string) => FaceBuild) | null = null;
+  const buildOf = (id: string) => (faces ??= buildsOf(doc))(id);
   const build = () => {
     hosted = new Map();
     joins = new Map();
+    removals.clear();
     stairs = new Map();
     boxes = new Map();
     for (const id in doc.entities) {
@@ -133,15 +166,21 @@ export function partsContext(doc: Pick<Design, 'entities'> & Partial<Pick<Design
       } else if (e.kind === 'join') {
         const a = doc.entities[e.a];
         const b = doc.entities[e.b];
-        if (a?.kind !== 'container' || b?.kind !== 'container' || a.levelId !== b.levelId) continue;
-        if (!sharedFace(containerRect(a), containerRect(b))) continue;
+        if (a?.kind !== 'container' || b?.kind !== 'container' || !joinCut(a, b, e)) continue;
+        // several removals in one shared wall: one partner, a list of removals (undefined = whole wall)
         for (const [x, y] of [
           [a, b],
           [b, a],
         ] as const) {
-          const l = joins.get(x.id);
-          if (l) l.push(y);
-          else joins.set(x.id, [y]);
+          const k = `${x.id}|${y.id}`;
+          const r = removals.get(k);
+          if (r) r.push(e.removal);
+          else {
+            removals.set(k, [e.removal]);
+            const l = joins.get(x.id);
+            if (l) l.push(y);
+            else joins.set(x.id, [y]);
+          }
         }
       } else if (isInteriorStair(e)) {
         const r = entityRect(doc, e);
@@ -157,26 +196,50 @@ export function partsContext(doc: Pick<Design, 'entities'> & Partial<Pick<Design
     }
   };
   return {
+    buildOf,
     hosted: (id) => (hosted ?? (build(), hosted!)).get(id) ?? [],
     partners: (id) => (joins ?? (build(), joins!)).get(id) ?? [],
+    removalsBetween: (a, b) => (joins ?? build(), removals.get(`${a}|${b}`) ?? []),
     stairsOn: (lid) => (stairs ?? (build(), stairs!)).get(lid) ?? [],
     levelBelow: (lid) => {
       const i = order.indexOf(lid);
       return i > 0 ? order[i - 1]! : null;
     },
+    supports: (e) => (doc.levels ? outdoorSupports(doc, e, (held ??= supportIndex({ entities: doc.entities, levels: doc.levels }))) : { posts: [], guards: [] }),
     floorAt: (lid, x, y) => {
       for (const c of (boxes ?? (build(), boxes!)).get(lid) ?? []) {
         const r = interiorRect(c);
         if (x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY) {
-          const s = shellDims(c);
+          const s = shellDims(c, buildOf(c.id));
           return { floor: s.floorTopMm, ceiling: s.ceilingMm };
         }
       }
       return null;
     },
     openDoors: opts.openDoors ?? new Set(),
+    ...(opts.doorAmount ? { doorAmount: opts.doorAmount } : {}),
     detail: opts.detail ?? 'full',
   };
+}
+
+/** Posts, and guards of a top rail, two bars and short posts, as boxes. */
+function supportParts(s: Supports | undefined): Part[] {
+  if (!s) return [];
+  const box = (cx: number, cz: number, y0: number, sx: number, sy: number, sz: number): Part => ({ bucket: 'deck', cx, cz, y0, sx, sy, sz, rotY: 0, color: COLORS.deck });
+  const out = s.posts.map((p) => box(p.x, p.y, p.y0, POST_MM, p.y1 - p.y0, POST_MM));
+  for (const g of s.guards) {
+    const alongX = g.y1 === g.y2;
+    const len = Math.abs(alongX ? g.x2 - g.x1 : g.y2 - g.y1);
+    const [mx, my] = [(g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2];
+    const top = DECK_DRAW_MM + GUARD_HEIGHT_MM;
+    for (const [y0, h, t] of [[top - 50, 50, 80], [top - 400, 40, 30], [top - 750, 40, 30]] as const) out.push(box(mx, my, y0, alongX ? len : t, h, alongX ? t : len));
+    const bays = Math.max(1, Math.ceil(len / 1800));
+    for (let i = 0; i <= bays; i++) {
+      const at = -len / 2 + 35 + ((len - 70) * i) / bays;
+      out.push(box(mx + (alongX ? at : 0), my + (alongX ? 0 : at), DECK_DRAW_MM, 70, GUARD_HEIGHT_MM - 50, 70));
+    }
+  }
+  return out;
 }
 
 const PIECE_BUCKET: Record<ShellPiece, Bucket> = {
@@ -186,7 +249,7 @@ const PIECE_BUCKET: Record<ShellPiece, Bucket> = {
   lining: 'lining',
   floor: 'floor',
   ceiling: 'ceiling',
-  roof: 'container',
+  roof: 'roof',
 };
 
 function boxPart(bucket: Bucket, color: number, minX: number, maxX: number, minY: number, maxY: number, y0: number, y1: number): Part {
@@ -202,7 +265,7 @@ function openingHeights(o: OpeningEntity, floor: number, top: number): { y0: num
 /** Wall holes of a container from its hosted openings. */
 function containerOpeningHoles(doc: Pick<Design, 'entities'>, c: ContainerEntity, ctx: PartsContext): Partial<Record<Face, FaceHole[]>> {
   const out: Partial<Record<Face, FaceHole[]>> = {};
-  const s = shellDims(c);
+  const s = shellDims(c, ctx.buildOf?.(c.id));
   for (const o of ctx.hosted(c.id)) {
     const p = openingPlacement(o, c);
     if (!p) continue;
@@ -222,7 +285,7 @@ function wallSpan(w: WallEntity, levelHeightMm: number, ctx: PartsContext): { ba
 }
 
 /** A box in an opening's frame: along the wall from its centre, across from its reference line. */
-function framePart(p: OpeningPlacement, bucket: Bucket, color: number, a0: number, a1: number, n0: number, n1: number, y0: number, y1: number): Part {
+export function framePart(p: OpeningPlacement, bucket: Bucket, color: number, a0: number, a1: number, n0: number, n1: number, y0: number, y1: number): Part {
   const am = (a0 + a1) / 2;
   const nm = (n0 + n1) / 2;
   return {
@@ -238,18 +301,48 @@ function framePart(p: OpeningPlacement, bucket: Bucket, color: number, a0: numbe
   };
 }
 
-/** Frame, leaves and glass of a hosted opening. */
-function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEntity | WallEntity, levelHeightMm: number, ctx: PartsContext): Part[] {
-  const def = OPENING_DEFS[o.type];
-  let n0: number; // across the wall, along p.normal: n0 = inner face … n1 = outer face
+/** Where an opening's frame and leaves are, in its frame (a along the wall, n across it). */
+export interface OpeningLayout {
+  /** n0 = inner face … n1 = outer face (container openings: n1 = the external face) */
+  n0: number;
+  n1: number;
+  y0: number;
+  y1: number;
+  /** jamb member, half width, leaf top, the across-wall middle */
+  J: number;
+  a: number;
+  b: number;
+  mid: number;
+  leafTop: number;
+  /** the face door leaves swing out of, and towards which side (+1 = +normal) */
+  face: number;
+  swing: 1 | -1;
+  /** fully open (the collision state) */
+  open: boolean;
+  /** how far open, 0 … 1 (animation; `open` ⇔ amount 1) */
+  amount: number;
+  /** hinged leaves: hinge position along the wall, which way the leaf runs from it, width */
+  leaves: { hingeA: number; towards: 1 | -1; width: number }[];
+  /** host is a container (exterior wall) */
+  exterior: boolean;
+  /** the door's options with type defaults (null for windows) */
+  door: ResolvedDoor | null;
+  /** leaf colour (door options), as a number */
+  leafColor: number;
+}
+
+/** Layout of a hosted opening (shared by its parts and its drawn hardware, detail.ts). */
+export function openingLayout(o: OpeningEntity, p: OpeningPlacement, host: ContainerEntity | WallEntity, levelHeightMm: number, ctx: PartsContext): OpeningLayout {
+  let n0: number;
   let n1: number;
   let floor: number;
   let top: number;
   let swing: 1 | -1; // doors swing towards +normal (wall openings: the 'side' face) or into the box
   if (host.kind === 'container') {
-    const s = shellDims(host);
+    const build = ctx.buildOf?.(host.id) ?? ASSUMED_BUILD;
+    const s = shellDims(host, build);
     const face = faceOfNormal(p.normal);
-    const depth = (face === 'minY' ? s.interior.minY - s.external.minY : face === 'maxY' ? s.external.maxY - s.interior.maxY : face === 'minX' ? s.interior.minX - s.external.minX : s.external.maxX - s.interior.maxX) + LINING_MM;
+    const depth = (face === 'minY' ? s.interior.minY - s.external.minY : face === 'maxY' ? s.external.maxY - s.interior.maxY : face === 'minX' ? s.interior.minX - s.external.minX : s.external.maxX - s.interior.maxX) + build[face];
     n0 = -depth;
     n1 = 0;
     floor = s.floorTopMm;
@@ -268,52 +361,240 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
   const a = -w / 2;
   const b = w / 2;
   const J = Math.min(JAMB_MM, w / 6);
+  const clear = w - 2 * J;
+  const door = resolveDoor(o);
+  const leaves: OpeningLayout['leaves'] =
+    door?.operation === 'double-swing'
+      ? [
+          { hingeA: a + J, towards: 1, width: clear / 2 },
+          { hingeA: b - J, towards: -1, width: clear / 2 },
+        ]
+      : door?.operation === 'swing'
+        ? [door.hinge === 'end' ? { hingeA: b - J, towards: -1, width: clear } : { hingeA: a + J, towards: 1, width: clear }]
+        : [];
+  const amount = doorAmountOf(ctx, o.id);
+  const leafColor = door ? parseInt(door.color.slice(1), 16) : COLORS.door;
+  return { n0, n1, y0, y1, J, a, b, mid: (n0 + n1) / 2, leafTop: y1 - J, face: swing === 1 ? n1 : n0, swing, open: amount >= 1, amount, leaves, exterior: host.kind === 'container', door, leafColor };
+}
+
+/** A part turned about the vertical axis through plan point (px, pz) by φ (counter-clockwise in plan x, y). */
+export function turnPart<T extends Part>(p: T, px: number, pz: number, phi: number): T {
+  if (!phi) return p;
+  const c = Math.cos(phi);
+  const s = Math.sin(phi);
+  const dx = p.cx - px;
+  const dz = p.cz - pz;
+  return { ...p, cx: px + dx * c - dz * s, cz: pz + dx * s + dz * c, rotY: p.rotY - phi };
+}
+
+/** Signed plan angle (±π/2 for perpendicular vectors) that turns direction u onto direction v. */
+export function planAngle(ux: number, uy: number, vx: number, vy: number): number {
+  return Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+}
+
+/**
+ * Where a piece of a shut hinged leaf is when the leaf is `t` open (0 … 1): the leaf moves from
+ * the middle of the wall to its swing face while it turns about the hinge (on that face) by up to
+ * 90°, so at t = 1 it stands where the open leaf does. Pieces are given in their shut position.
+ */
+export function swingLeafPart<T extends Part>(part: T, p: OpeningPlacement, L: Pick<OpeningLayout, 'face' | 'swing' | 'mid'>, leaf: OpeningLayout['leaves'][number], t: number): T {
+  if (t <= 0) return part;
+  const dn = t * (L.face - (L.swing * LEAF_MM) / 2 - L.mid);
+  const moved = { ...part, cx: part.cx + p.normal.x * dn, cz: part.cz + p.normal.y * dn };
+  const px = p.center.x + p.dir.x * leaf.hingeA + p.normal.x * L.face;
+  const pz = p.center.y + p.dir.y * leaf.hingeA + p.normal.y * L.face;
+  const phi = planAngle(p.dir.x * leaf.towards, p.dir.y * leaf.towards, p.normal.x * L.swing, p.normal.y * L.swing) * Math.min(1, t);
+  return turnPart(moved, px, pz, phi);
+}
+
+/** Start (along the wall) of a sliding door's moving panel: shut at the far jamb, open over the fixed one. */
+export function slidingPanelAt(L: Pick<OpeningLayout, 'a' | 'b' | 'J' | 'amount'>, half: number): number {
+  const shut = L.b - L.J - half;
+  const open = L.a + L.J;
+  return L.amount >= 1 ? open : shut + (open - shut) * L.amount;
+}
+
+/** Barn door: panel overlap past each jamb, and its stand-off from the wall face (drawing values). */
+export const BARN_OVERLAP_MM = 50.8;
+export const BARN_STANDOFF_MM = 25;
+/** Pocket door: how much of the leaf stays out of the pocket when open (the pull edge). */
+export const POCKET_EXPOSED_MM = 60;
+/** Bifold panels fold out to this angle when fully open. */
+export const BIFOLD_OPEN_RAD = (80 * Math.PI) / 180;
+
+/** Along-wall shift of a pocket or barn leaf at `amount` open (negative: towards the start). */
+export function slideShift(L: Pick<OpeningLayout, 'a' | 'b' | 'J' | 'amount' | 'door'>): number {
+  const clear = L.b - L.a - 2 * L.J;
+  const full = L.door?.operation === 'barn' ? clear + BARN_OVERLAP_MM : clear - POCKET_EXPOSED_MM;
+  const t = Math.min(1, Math.max(0, L.amount));
+  return (L.door?.hinge === 'end' ? 1 : -1) * full * t;
+}
+
+/** A box in the opening's frame: `d` is its length direction in (along, across) and (ca, cn) its centre. */
+export function orientedPart(p: OpeningPlacement, bucket: Bucket, color: number, ca: number, cn: number, d: { a: number; n: number }, length: number, thick: number, y0: number, y1: number): Part {
+  const dx = p.dir.x * d.a + p.normal.x * d.n;
+  const dy = p.dir.y * d.a + p.normal.y * d.n;
+  return { bucket, cx: p.center.x + p.dir.x * ca + p.normal.x * cn, cz: p.center.y + p.dir.y * ca + p.normal.y * cn, y0, sx: length, sy: y1 - y0, sz: thick, rotY: -Math.atan2(dy, dx), color };
+}
+
+/**
+ * Bifold panels: pairs hinged at a jamb (one pair from the hinge side, or a pair from each jamb
+ * when there are four), each pair folding out of the swing face as the door opens. Returns each
+ * panel's centre (along, across), length direction and width.
+ */
+export function bifoldPanels(L: Pick<OpeningLayout, 'a' | 'b' | 'J' | 'mid' | 'swing' | 'amount' | 'door'>): { ca: number; cn: number; d: { a: number; n: number }; width: number }[] {
+  const clear = L.b - L.a - 2 * L.J;
+  const n = bifoldPanelCount(L.b - L.a);
+  const pw = clear / n;
+  const th = BIFOLD_OPEN_RAD * Math.min(1, Math.max(0, L.amount));
+  const pairs: { s: number; t: 1 | -1 }[] = n === 4 ? [{ s: L.a + L.J, t: 1 }, { s: L.b - L.J, t: -1 }] : [L.door?.hinge === 'end' ? { s: L.b - L.J, t: -1 } : { s: L.a + L.J, t: 1 }];
+  const out: ReturnType<typeof bifoldPanels> = [];
+  for (const { s, t } of pairs) {
+    const d1 = { a: t * Math.cos(th), n: L.swing * Math.sin(th) };
+    const d2 = { a: t * Math.cos(th), n: -L.swing * Math.sin(th) };
+    out.push({ ca: s + (d1.a * pw) / 2, cn: L.mid + (d1.n * pw) / 2, d: d1, width: pw });
+    out.push({ ca: s + d1.a * pw + (d2.a * pw) / 2, cn: L.mid + d1.n * pw + (d2.n * pw) / 2, d: d2, width: pw });
+  }
+  return out;
+}
+
+/** Stile and rail width round the glass of a glazed leaf (drawing value). */
+export const GLAZED_STILE_MM = 110;
+
+/**
+ * Pieces of a leaf in its shut position, spanning l0 … l1 along the wall and lo … hi high: one
+ * solid slab, or for glazed styles stiles, rails (and a lower panel) round a pane.
+ */
+export function leafPieces(p: OpeningPlacement, L: Pick<OpeningLayout, 'mid' | 'door' | 'leafColor'>, l0: number, l1: number, lo: number, hi: number, nc = L.mid, thick = LEAF_MM): Part[] {
+  const glass = L.door ? DOOR_STYLES[L.door.style].glass : 'none';
+  const n0 = nc - thick / 2;
+  const n1 = nc + thick / 2;
+  const slab = (a0: number, a1: number, y0: number, y1: number) => framePart(p, 'door', L.leafColor, a0, a1, n0, n1, y0, y1);
+  const S = Math.min(GLAZED_STILE_MM, (l1 - l0) / 4);
+  if (glass === 'none' || l1 - l0 < 4 * S) return [slab(l0, l1, lo, hi)];
+  const g0 = glass === 'half' ? lo + (hi - lo) * 0.5 : lo + S * 2;
+  return [
+    slab(l0, l0 + S, lo, hi),
+    slab(l1 - S, l1, lo, hi),
+    slab(l0 + S, l1 - S, hi - S, hi),
+    slab(l0 + S, l1 - S, lo, g0),
+    framePart(p, 'window', COLORS.window, l0 + S, l1 - S, nc - GLASS_MM / 2, nc + GLASS_MM / 2, g0, hi - S),
+  ];
+}
+
+/** Frame, leaves and glass of a hosted opening. */
+function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEntity | WallEntity, levelHeightMm: number, ctx: PartsContext): Part[] {
+  const def = OPENING_DEFS[o.type];
+  const L = openingLayout(o, p, host, levelHeightMm, ctx);
+  const { n0, n1, y0, y1, J, a, b, mid, leafTop, face, swing, open, amount } = L;
   const out: Part[] = [
     framePart(p, 'trim', COLORS.trim, a, a + J, n0, n1, y0, y1),
     framePart(p, 'trim', COLORS.trim, b - J, b, n0, n1, y0, y1),
     framePart(p, 'trim', COLORS.trim, a + J, b - J, n0, n1, y1 - J, y1),
   ];
-  const mid = (n0 + n1) / 2;
-  const leafTop = y1 - J;
   if (def.kind === 'window') {
     out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0 - 20, n1, y0, y0 + J));
     out.push(framePart(p, 'window', COLORS.window, a + J, b - J, mid - GLASS_MM / 2, mid + GLASS_MM / 2, y0 + J, leafTop));
     return out;
   }
-  const open = ctx.openDoors.has(o.id);
-  const face = swing === 1 ? n1 : n0; // the face the leaves swing out of
-  const leaf = (hingeAt: number, towards: 1 | -1, width: number) => {
+  if (!L.door) return out; // a cut-out: nothing hung in it
+  const glazed = L.door ? DOOR_STYLES[L.door.style].glass !== 'none' : false;
+  const leaf = (l: OpeningLayout['leaves'][number]): Part[] => {
+    const { hingeA: hingeAt, towards, width } = l;
+    const s0 = towards === 1 ? hingeAt : hingeAt - width;
+    // glazed leaves: every piece turned with the leaf (at t = 1 it stands where the open leaf does)
+    if (glazed) return leafPieces(p, L, s0, s0 + width, y0, leafTop).map((q) => swingLeafPart(q, p, L, l, open ? 1 : amount));
     if (!open) {
-      const l0 = towards === 1 ? hingeAt : hingeAt - width;
-      return framePart(p, 'door', COLORS.door, l0, l0 + width, mid - LEAF_MM / 2, mid + LEAF_MM / 2, y0, leafTop);
+      // part way open (animation): the shut leaf turned about its hinge
+      return [swingLeafPart(framePart(p, 'door', L.leafColor, s0, s0 + width, mid - LEAF_MM / 2, mid + LEAF_MM / 2, y0, leafTop), p, L, l, amount)];
     }
     // open 90°: the leaf stands across the wall at its hinge, out of the swing face
     const l0 = towards === 1 ? hingeAt : hingeAt - LEAF_MM;
-    return framePart(p, 'door', COLORS.door, l0, l0 + LEAF_MM, face, face + swing * width, y0, leafTop);
+    return [framePart(p, 'door', L.leafColor, l0, l0 + LEAF_MM, face, face + swing * width, y0, leafTop)];
   };
-  const clear = w - 2 * J;
+  const clear = o.widthMm - 2 * J;
   if (o.type === 'slidingDoor') {
     // two glazed panels overlapping by 50 mm; open: the second slides behind the first
     const half = (clear + 50) / 2;
     const g = (x0: number, off: number) => framePart(p, 'window', COLORS.window, x0, x0 + half, mid + off - GLASS_MM / 2, mid + off + GLASS_MM / 2, y0, leafTop);
-    out.push(g(a + J, -30), g(open ? a + J : b - J - half, 30));
+    out.push(g(a + J, -30), g(slidingPanelAt(L, half), 30));
     out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0, n1, y0, y0 + 15));
     return out;
   }
-  if (o.type === 'doubleDoor') out.push(leaf(a + J, 1, clear / 2), leaf(b - J, -1, clear / 2));
-  else out.push(leaf(a + J, 1, clear));
+  const op = L.door?.operation;
+  if (op === 'pocket') {
+    // one leaf in the wall's middle, sliding into the pocket on the hinge side
+    const dx = slideShift(L);
+    out.push(...leafPieces(p, L, a + J + dx, b - J + dx, y0, leafTop));
+    return out;
+  }
+  if (op === 'barn') {
+    // a leaf hung on the swing face, past both jambs, sliding along the face on a track
+    const dx = slideShift(L);
+    const nc = face + swing * (BARN_STANDOFF_MM + LEAF_MM / 2);
+    out.push(...leafPieces(p, L, a + J - BARN_OVERLAP_MM + dx, b - J + BARN_OVERLAP_MM + dx, y0 + 10, y1 + BARN_OVERLAP_MM, nc));
+    return out;
+  }
+  if (op === 'bifold') {
+    for (const q of bifoldPanels(L)) out.push(orientedPart(p, 'door', L.leafColor, q.ca, q.cn, q.d, q.width - 4, LEAF_MM * 0.7, y0 + 10, leafTop));
+    return out;
+  }
+  for (const l of L.leaves) out.push(...leaf(l));
   return out;
 }
 
 /** Parts of one entity. `levelHeightMm` is the floor-to-floor height of the entity's level. */
-export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels'>>, e: Entity, levelHeightMm: number, ctx: PartsContext = partsContext(doc)): (Part | GablePart)[] {
+const holds = (r: Rect, x: number, y: number) => x > r.minX && x < r.maxX && y > r.minY && y < r.maxY;
+/** The container a point is in on a level, if any. */
+function containerAt(doc: Pick<Design, 'entities'>, levelId: string, x: number, y: number): ContainerEntity | null {
+  for (const e of Object.values(doc.entities)) if (e.kind === 'container' && e.levelId === levelId && holds(entityRect(doc, e)!, x, y)) return e;
+  return null;
+}
+/**
+ * Where along its length an interior wall is drawn. Walls are placed to the outside line of a
+ * container; built, they stop at the lining, so an end at an outside face is drawn up to the
+ * lining's middle and never through the steel. Ends at another container are left alone.
+ */
+function wallEnds(doc: Pick<Design, 'entities'>, w: WallEntity, len: number, ux: number, uy: number, ctx: PartsContext): [number, number] {
+  const trim = (x: number, y: number, dx: number, dy: number) => {
+    const c = containerAt(doc, w.levelId, x + dx * 2, y + dy * 2);
+    if (!c || containerAt(doc, w.levelId, x - dx * 100, y - dy * 100)) return 0;
+    const i = interiorRect(c);
+    const l = shellDims(c, ctx.buildOf?.(c.id)).clear;
+    const inner = { minX: (i.minX + l.minX) / 2, minY: (i.minY + l.minY) / 2, maxX: (i.maxX + l.maxX) / 2, maxY: (i.maxY + l.maxY) / 2 };
+    // along an outside wall rather than up to it: nothing to trim
+    for (let t = 0; t <= 200 && t < len / 2; t += 2) if (holds(inner, x + dx * t, y + dy * t)) return t;
+    return 0;
+  };
+  return [trim(w.x1, w.y1, ux, uy), len - trim(w.x2, w.y2, -ux, -uy)];
+}
+/** devices that belong outside */
+const OUTSIDE_DEVICES: ReadonlySet<string> = new Set(['outletOutdoor', 'lightOutdoor', 'heatPump']);
+/** An indoor wall device that would stick out through the steel is drawn on the lining it is fixed to. */
+function deviceSpot(doc: Pick<Design, 'entities'>, e: { type: string; levelId: string; cx: number; cy: number }, sx: number, sz: number, ctx: PartsContext): { cx: number; cz: number } {
+  const at = { cx: e.cx, cz: e.cy };
+  if (OUTSIDE_DEVICES.has(e.type)) return at;
+  const c = containerAt(doc, e.levelId, e.cx, e.cy);
+  if (!c) return at;
+  const [i, l] = [interiorRect(c), shellDims(c, ctx.buildOf?.(c.id)).clear];
+  const open = (x: number, y: number) => containerAt(doc, e.levelId, x, y) !== null;
+  if (e.cx - sx / 2 < i.minX && !open(i.minX - 200, e.cy)) at.cx = l.minX + sx / 2;
+  else if (e.cx + sx / 2 > i.maxX && !open(i.maxX + 200, e.cy)) at.cx = l.maxX - sx / 2;
+  if (e.cy - sz / 2 < i.minY && !open(e.cx, i.minY - 200)) at.cz = l.minY + sz / 2;
+  else if (e.cy + sz / 2 > i.maxY && !open(e.cx, i.maxY + 200)) at.cz = l.maxY - sz / 2;
+  return at;
+}
+
+export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels' | 'insulation'>>, e: Entity, levelHeightMm: number, ctx: PartsContext = partsContext(doc)): (Part | GablePart)[] {
   switch (e.kind) {
     case 'container': {
       const steel = e.spec === 'custom' ? COLORS.containerCustom : CONTAINER_SPECS[e.spec].highCube ? COLORS.containerHc : COLORS.container;
       const below = ctx.levelBelow(e.levelId);
       const boxes = containerShell(e, {
+        ...(ctx.buildOf ? { buildOf: (id: string) => ctx.buildOf!(id) } : {}),
         openingHoles: containerOpeningHoles(doc, e, ctx),
         partners: ctx.partners(e.id),
+        removalsWith: (p) => ctx.removalsBetween?.(e.id, p) ?? [undefined],
         stairsUp: ctx.stairsOn(e.levelId),
         stairsFromBelow: below ? ctx.stairsOn(below) : [],
         detail: ctx.detail,
@@ -350,7 +631,8 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       const ux = len ? (e.x2 - e.x1) / len : 1;
       const uy = len ? (e.y2 - e.y1) / len : 0;
       const rotY = -Math.atan2(e.y2 - e.y1, e.x2 - e.x1);
-      return solidSegments(0, len, base, top, holes).map((s) => ({
+      const [from, to] = wallEnds(doc, e, len, ux, uy, ctx);
+      return solidSegments(from, to, base, top, holes).map((s) => ({
         bucket: 'wall' as const,
         cx: e.x1 + ux * ((s.a + s.b) / 2),
         cz: e.y1 + uy * ((s.a + s.b) / 2),
@@ -370,10 +652,12 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
     }
     case 'outdoor': {
       const def = OUTDOOR_DEFS[e.type];
+      if (def.kind === 'site') return siteParts(e);
       const r = entityRect(doc, e)!;
       const w = r.maxX - r.minX;
       const dpt = r.maxY - r.minY;
-      if (def.kind === 'deck') return [{ bucket: 'deck', cx: e.cx, cz: e.cy, y0: 0, sx: w, sy: DECK_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.deck }];
+      const held = supportParts(ctx.supports?.(e));
+      if (def.kind === 'deck') return [...held, { bucket: 'deck', cx: e.cx, cz: e.cy, y0: 0, sx: w, sy: DECK_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.deck }];
       if (def.kind === 'stairs') {
         // a straight flight rising along the item's local depth (+y at rot 0) to the next floor;
         // an interior flight starts on the container floor it stands on
@@ -391,10 +675,25 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
         }
         return parts;
       }
-      if (e.type === 'roofFlat') return [{ bucket: 'roof', cx: e.cx, cz: e.cy, y0: levelHeightMm, sx: w, sy: ROOF_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.roof }];
+      if (e.type === 'roofFlat') return [...held, { bucket: 'roof', cx: e.cx, cz: e.cy, y0: levelHeightMm, sx: w, sy: ROOF_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.roof }];
       const alongX = w >= dpt; // ridge along the longer side
       const span = alongX ? dpt : w;
-      return [{ bucket: 'gable', cx: e.cx, cz: e.cy, y0: levelHeightMm, length: alongX ? w : dpt, span, rise: span * 0.25, alongX, color: COLORS.roof }];
+      return [...held, { bucket: 'gable', cx: e.cx, cz: e.cy, y0: levelHeightMm, length: alongX ? w : dpt, span, rise: span * 0.25, alongX, color: COLORS.roof }];
+    }
+    case 'device': {
+      const def = deviceDef(e.type);
+      const f = ctx.floorAt(e.levelId, e.cx, e.cy);
+      const [w, h, d] = def.size;
+      const floor = f?.floor ?? FURNITURE_LIFT_MM;
+      const ceiling = f?.ceiling ?? levelHeightMm - WALL_TOP_GAP_MM;
+      const y0 = def.mount === 'ceiling' ? ceiling - h : floor + e.heightMm - h / 2;
+      const q = e.rot === 90 || e.rot === 270;
+      const color = parseInt(def.color.slice(1), 16);
+      const box = (sx: number, sz: number, y: number, sy: number, c = color): Part => ({ bucket: def.mount === 'ceiling' ? 'overhead' : 'device', cx: e.cx, cz: e.cy, y0: y, sx, sy, sz, rotY: 0, color: c });
+      // a ceiling fan: rod, motor, four blades and the light under them, not the box they sweep
+      if (e.type === 'ceilingFan') return [box(50, 50, y0 + 170, h - 170), box(230, 230, y0 + 70, 100), box(w, 130, y0 + 110, 14), box(130, d, y0 + 110, 14), box(170, 170, y0, 70, 0xf5f5f4)];
+      const [sx, sz] = q ? [d, w] : [w, d];
+      return [{ ...box(sx, sz, y0, h), ...(def.mount === 'wall' ? deviceSpot(doc, e, sx, sz, ctx) : {}) }];
     }
     case 'join':
       return [];

@@ -71,6 +71,11 @@ export function canonical(v: unknown): string {
       .join(',')}}`;
   return JSON.stringify(v);
 }
+/** SHA-256 of bytes, hex (a supporting file's fingerprint; the server checks the same) */
+export async function sha256Bytes(b: Uint8Array): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', b as unknown as ArrayBuffer));
+  return [...h].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
 export async function sha256(text: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');

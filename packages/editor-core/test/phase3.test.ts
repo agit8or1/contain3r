@@ -144,17 +144,37 @@ describe('snapping additions', () => {
 });
 
 describe('blocked openings', () => {
-  it('a door on a side that another container touches is flagged; a free side is not', () => {
+  it('a door in a wall another container shares is an interior passage (info); a free side is not reported', () => {
+    // directive 2026-12-18 §2: the takeoff cuts both walls, so it is no longer "blocked"
     const { s, L } = store();
     const a = makeContainer('40hc', { levelId: L, cx: 0, cy: 0 });
     const b = makeContainer('40hc', { levelId: L, cx: 0, cy: 2438 });
-    const blocked = makeHostedOpening('door', L, a.id, 'S', 3000);
+    const shared = makeHostedOpening('door', L, a.id, 'S', 3000);
     const free = makeHostedOpening('door', L, a.id, 'N', 3000);
-    s.execute(addEntities([a, b, blocked, free]));
+    s.execute(addEntities([a, b, shared, free]));
     const i = new SpatialIndex();
     i.rebuild(s.doc);
+    const w = designWarnings(s.doc, i);
+    expect(w.filter((x) => x.code === 'opening-blocked')).toEqual([]);
+    const p = w.filter((x) => x.code === 'opening-shared-wall');
+    expect(p.map((x) => [x.ids, x.severity])).toEqual([[[shared.id, a.id, b.id], 'info']]);
+  });
+
+  it('a door that another container covers over less than half its width is still blocked', () => {
+    const { s, L } = store();
+    const a = makeContainer('40hc', { levelId: L, cx: 0, cy: 0 });
+    const blocked = makeHostedOpening('door', L, a.id, 'S', 3000);
+    s.execute(addEntities([a, blocked]));
+    const p = openingPlacement(blocked as never, s.doc.entities[a.id] as never)!;
+    // a 20 ft box whose end sits 100 mm past the door's far jamb (towards its middle less than half)
+    const hi = Math.max(p.a.x, p.b.x);
+    const lo = Math.min(p.a.x, p.b.x);
+    const c = makeContainer('20std', { levelId: L, cx: hi - 100 + 3029, cy: 2438 });
+    s.execute(addEntities([c]));
+    const i = new SpatialIndex();
+    i.rebuild(s.doc);
+    expect(hi - lo).toBeGreaterThan(200);
     const w = designWarnings(s.doc, i).filter((x) => x.code === 'opening-blocked');
-    expect(w).toHaveLength(1);
-    expect(w[0]!.ids).toEqual([blocked.id, a.id, b.id]);
+    expect(w.map((x) => x.ids)).toEqual([[blocked.id, a.id, c.id]]);
   });
 });

@@ -3,6 +3,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import type { MatchResult } from '@contain3r/catalog';
 import {
   CHECKS_NOT_APPROVAL,
+  FINISHES_NOT_PRODUCTS,
   PROJECT_SECTIONS,
   REPORT_PLANNING_NOTE,
   contentsEntries,
@@ -139,11 +140,35 @@ const base: ProjectReportInput = {
     { ref: 'plan-2', caption: 'Upper — plan, scale 1/4" = 1\'-0"' },
     { ref: 'view-3d', caption: '3D view (illustration, not to scale)' },
   ],
+  finishes: [
+    { level: 'Ground', surface: 'Exterior walls', finish: 'Painted container steel', colour: '#336699', paintable: true, items: [{ name: '40 ft high cube', count: 2 }], chosen: true },
+    { level: 'Ground', surface: 'Floor', finish: 'Plywood', colour: '', paintable: false, items: [{ name: '40 ft high cube', count: 2 }, { name: 'Kitchen', count: 1 }], chosen: false },
+    { level: 'Upper', surface: 'Roof', finish: 'Painted container steel', colour: '', paintable: true, items: [{ name: '20 ft standard', count: 1 }], chosen: false },
+  ],
 };
 
 const section = (doc: ReturnType<typeof projectReport>, key: string) => doc.sections.find((s) => s.key === key);
 
 describe('projectReport', () => {
+  it('lists the finish schedule as given, with its source and no price', () => {
+    const doc = projectReport(base, { group: 'trade', prices: true });
+    const s = section(doc, 'finishes')!;
+    expect(s.heading).toBe('Finish schedule');
+    expect(s.paragraphs![0]).toBe('1 row chosen in the design, 2 rows with the default the 3D view draws.');
+    expect(s.paragraphs).toContain(FINISHES_NOT_PRODUCTS);
+    expect(s.table!.columns.map((c) => c.kind)).not.toContain('money');
+    expect(s.table!.rows).toEqual([
+      ['Ground', 'Exterior walls', 'Painted container steel', '#336699', '40 ft high cube ×2', 2, 'chosen'],
+      ['Ground', 'Floor', 'Plywood', '—', '40 ft high cube ×2, Kitchen', 3, 'default'],
+      ['Upper', 'Roof', 'Painted container steel', 'default', '20 ft standard', 1, 'default'],
+    ]);
+    // left out when the caller gives no schedule, or when the section is not wanted
+    expect(section(projectReport({ ...base, finishes: undefined }, { group: 'trade', prices: true }), 'finishes')).toBeUndefined();
+    expect(section(projectReport(base, { group: 'trade', prices: true, sections: ['summary'] }), 'finishes')).toBeUndefined();
+    const none = projectReport({ ...base, finishes: base.finishes!.map((r) => ({ ...r, chosen: false })) }, { group: 'trade', prices: true });
+    expect(section(none, 'finishes')!.paragraphs![0]).toMatch(/^No finishes have been chosen yet/);
+  });
+
   it('has a cover with the planning and screening notices, contents, and every section in order', () => {
     const doc = projectReport(base, { group: 'trade', prices: true });
     expect(doc.title).toBe('Project report');
@@ -272,5 +297,40 @@ describe('project report writers', () => {
     const summary = strFromU8(files['xl/worksheets/sheet1.xml']!);
     expect(summary).toContain('Drawings (in the PDF and Word versions): Ground');
     expect(summary).toContain('Notice');
+  });
+});
+
+describe('project report: contractors (owner request 2026-12-18)', () => {
+  const contractors = {
+    rows: [
+      { trade: 'Electrical', contractor: 'Synthetic Electric', basis: 'quote' as const, amountCents: 1_850_000, date: '2026-12-01', expires: '2027-01-31', expired: false, included: true, includesMaterials: false, overlapCents: 0 },
+      { trade: 'Plumbing', scope: 'Rough-in and fixtures', basis: 'estimate' as const, amountCents: 900_000, expired: false, included: true, includesMaterials: true, overlapCents: 28_000 },
+      { trade: 'Roofing', basis: 'quote' as const, amountCents: null, expired: false, included: true, includesMaterials: false, overlapCents: 0 },
+    ],
+    includedCents: 2_750_000,
+    quotedCents: 1_850_000,
+    estimatedCents: 900_000,
+    includedUnpriced: 1,
+    materialsCents: 1_000_000,
+  };
+  it('a Contractors subsection under the cost summary: totals, the project total and the double count', () => {
+    const doc = projectReport({ ...base, contractors }, { group: 'trade', prices: true });
+    const s = section(doc, 'contractors')!;
+    expect(s.level).toBe(2);
+    // $18,500 + $9,000 = $27,500; + approved products $10,000 = $37,500
+    expect(s.paragraphs![0]).toContain('$27,500.00');
+    expect(s.paragraphs![0]).toContain('1 line not priced');
+    expect(s.paragraphs![1]).toContain('= $37,500.00');
+    expect(s.paragraphs![1]).toContain('counted twice');
+    expect(s.table!.rows[1]).toEqual(['Plumbing', '', 'Rough-in and fixtures; includes materials', 'owner estimate', '', 900_000, 'yes', 28_000]);
+    expect(s.table!.rows[2]![5]).toBeNull();
+    // after the other cost parts, before the drawings
+    const keys = doc.sections.map((x) => x.key);
+    expect(keys.indexOf('contractors')).toBeGreaterThan(keys.indexOf('costs'));
+    expect(keys.indexOf('contractors')).toBeLessThan(keys.indexOf('drawings'));
+  });
+  it('left out without contractors or without prices', () => {
+    expect(section(projectReport(base, { group: 'trade', prices: true }), 'contractors')).toBeUndefined();
+    expect(section(projectReport({ ...base, contractors }, { group: 'trade', prices: false }), 'contractors')).toBeUndefined();
   });
 });

@@ -8,25 +8,27 @@ import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { datasourceRoutes } from './routes/datasources.js';
 import { matchingRoutes } from './routes/matching.js';
+import { aiRoutes } from './routes/ai.js';
 import { projectRoutes } from './routes/projects.js';
 import { supplierRoutes } from './routes/suppliers.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const ROUTES: RouteDef<any, any>[] = [...adminRoutes, ...authRoutes, ...projectRoutes, ...supplierRoutes, ...datasourceRoutes, ...matchingRoutes];
+export const ROUTES: RouteDef<any, any>[] = [...adminRoutes, ...authRoutes, ...projectRoutes, ...supplierRoutes, ...datasourceRoutes, ...matchingRoutes, ...aiRoutes];
 
-export async function buildApp(deps: Deps, opts: { logger?: boolean; routes?: RouteDef<any, any>[] } = {}): Promise<FastifyInstance> { // eslint-disable-line @typescript-eslint/no-explicit-any
+export async function buildApp(deps: Deps, opts: { logger?: boolean; routes?: RouteDef<any, any>[]; requestsPerMinute?: number } = {}): Promise<FastifyInstance> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 16 * 1024 * 1024, trustProxy: '127.0.0.1' });
   app.addHook('onRoute', (r) => {
     const access = (r.config as { access?: unknown } | undefined)?.access;
     if (!access && !r.url.startsWith('/api/*') && r.method !== 'HEAD') throw new Error(`route ${r.method} ${r.url} has no access declaration (deny by default)`);
   });
-  // simple global rate limit per client address
+  // simple global rate limit per client address (tests raise it: all their traffic comes from one address)
+  const perMinute = opts.requestsPerMinute ?? 600;
   const hits = new Map<string, { n: number; t: number }>();
   app.addHook('onRequest', async (req, reply) => {
     const now = Date.now();
     const h = hits.get(req.ip);
     if (!h || now - h.t > 60_000) hits.set(req.ip, { n: 1, t: now });
-    else if (++h.n > 600) return reply.code(429).send({ error: 'Too many requests.' });
+    else if (++h.n > perMinute) return reply.code(429).send({ error: 'Too many requests.' });
     reply.header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('referrer-policy', 'no-referrer');
   });
   app.setErrorHandler((err, req, reply) => {

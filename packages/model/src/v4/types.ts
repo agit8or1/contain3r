@@ -16,7 +16,10 @@
  */
 import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
+import type { DeviceType } from './devices.js';
+import type { DoorOptions } from './doors.js';
 import type { SpecId } from './specs.js';
+import type { FinishChoice, Finishes, SiteSettings } from './finishes.js';
 import type { TakeoffSettings } from './takeoff.js';
 import type { WalkthroughData } from './walkthrough.js';
 
@@ -49,6 +52,8 @@ export interface ContainerEntity extends EntityBase {
   cy: number;
   rot: Rotation;
   label?: string;
+  /** Surface finishes (exterior, interior walls, floor, ceiling, roof, trim); defaults when absent. */
+  finishes?: Finishes;
 }
 
 /**
@@ -65,6 +70,8 @@ export interface HostedOpening extends EntityBase {
   widthMm: number;
   heightMm: number;
   sillMm: number;
+  /** Door style, finish, colour and hinge side (doors only; unset fields use the type's defaults). */
+  door?: DoorOptions;
 }
 /** An opening not attached to a container wall (legacy "free" openings). */
 export interface FreeOpening extends EntityBase {
@@ -77,6 +84,7 @@ export interface FreeOpening extends EntityBase {
   widthMm: number;
   heightMm: number;
   sillMm: number;
+  door?: DoorOptions;
 }
 export type OpeningEntity = HostedOpening | FreeOpening;
 
@@ -88,6 +96,8 @@ export interface WallEntity extends EntityBase {
   x2: number;
   y2: number;
   thicknessMm: number;
+  /** Finish of both wall faces (interiorWalls) and trim. */
+  finishes?: Finishes;
 }
 
 export interface FurnitureEntity extends EntityBase {
@@ -96,6 +106,22 @@ export interface FurnitureEntity extends EntityBase {
   cx: number;
   cy: number;
   rot: Rotation;
+}
+
+/** An electrical device (devices.ts). */
+export interface DeviceEntity extends EntityBase {
+  kind: 'device';
+  type: DeviceType;
+  cx: number;
+  cy: number;
+  /** its front, as furniture: 0 faces plan north */
+  rot: Rotation;
+  /** middle of the device above the floor, mm (wall devices) */
+  heightMm: number;
+  /** the circuit's name; devices with the same name share a breaker */
+  circuit?: string;
+  /** placed by the automatic layout: laying out again replaces it, unless it was edited since */
+  auto?: true;
 }
 
 export interface OutdoorEntity extends EntityBase {
@@ -108,6 +134,8 @@ export interface OutdoorEntity extends EntityBase {
   depthMm: number;
   /** Stairs only: number of risers in the flight (default: see stairs.ts). */
   risers?: number;
+  /** Decks and stairs: floor; roofs: roof. */
+  finishes?: Finishes;
 }
 
 /**
@@ -115,16 +143,31 @@ export interface OutdoorEntity extends EntityBase {
  * Always engineering-dependent: the status stays 'preliminary-engineering' until an engineer's
  * design replaces it.
  */
+/**
+ * The part of a shared wall a join removes (construction estimating directive 2026-12-18 §2). All
+ * in mm: `offsetMm` along the shared face from its start (its lower x or y end), `widthMm` along
+ * it; `sillMm` and `headMm` above the interior floor. Both containers' wall panels are cut the
+ * same. A join without it removes the whole shared length, floor to ceiling (files before 0.10).
+ */
+export interface JoinRemoval {
+  offsetMm: number;
+  widthMm: number;
+  sillMm: number;
+  headMm: number;
+}
+
 export interface JoinEntity extends EntityBase {
   kind: 'join';
   a: string;
   b: string;
   status: 'preliminary-engineering' | 'engineer-specified';
+  /** a partial removal (an opening through both walls); absent: the whole shared wall */
+  removal?: JoinRemoval;
 }
 
-export type Entity = ContainerEntity | OpeningEntity | WallEntity | FurnitureEntity | OutdoorEntity | JoinEntity;
+export type Entity = ContainerEntity | OpeningEntity | WallEntity | FurnitureEntity | OutdoorEntity | JoinEntity | DeviceEntity;
 export type EntityKind = Entity['kind'];
-export type PlacedEntity = ContainerEntity | FurnitureEntity | OutdoorEntity | FreeOpening;
+export type PlacedEntity = ContainerEntity | FurnitureEntity | OutdoorEntity | FreeOpening | DeviceEntity;
 
 export interface Level {
   id: string;
@@ -141,11 +184,21 @@ export type SpaceUse =
   | 'office'
   | 'utility'
   | 'storage'
-  | 'circulation';
+  | 'circulation'
+  | 'great'
+  | 'laundry'
+  | 'mechanical'
+  | 'closet'
+  | 'pantry';
 
 export interface SpaceTag {
   use: SpaceUse;
   name?: string;
+  /**
+   * The room's own floor finish, instead of its containers' floor: the takeoff lays this floor
+   * on the room's area and takes that area off the containers' floors.
+   */
+  floor?: FinishChoice;
 }
 
 /**
@@ -262,12 +315,40 @@ export interface Design {
   materials?: Record<string, MaterialApproval>;
   /** Product requirements per takeoff item (material matching). */
   materialRequirements?: Record<string, MaterialRequirement>;
+  /** Trade contractors' prices (quotes or the owner's estimates), keyed by id (contractors.ts). */
+  contractors?: Record<string, import('./contractors.js').ContractorPrice>;
+  /** Labour, equipment, fee and percentage rates of the project, keyed by id (rates.ts). */
+  rates?: Record<string, import('./rates.js').RateLine>;
+  /** The owner's budget, whole project and per cost category (estimate.ts). */
+  budget?: import('./estimate.js').ProjectBudget;
+  /** Saved estimate revisions, oldest first (estimate.ts). */
+  estimateHistory?: import('./estimate.js').EstimateRevision[];
+  /** Design alternatives kept to compare with this design, keyed by id (estimate.ts). */
+  alternatives?: Record<string, import('./estimate.js').DesignAlternative>;
+  /** The owner's ticks and notes on the construction checklist, keyed by task (checklist.ts). */
+  checklist?: Record<string, import('./checklist.js').ChecklistMark>;
+  /** Insulation design: layered systems per surface class (insulation.ts). */
+  insulation?: import('./insulation.js').InsulationDesign;
+  /** Structural reinforcement, connections and engineering documents (structure.ts). */
+  structure?: import('./structure.js').StructureDesign;
+  /** Waterproofing, sealing and corrosion protection (weatherproofing.ts). */
+  weatherproofing?: import('./weatherproofing.js').WeatherproofingDesign;
+  /** Roofing and drainage of the container roofs (roofing.ts). */
+  roofing?: import('./roofing.js').RoofingDesign;
+  /** Foundations and floor connections (foundation.ts). */
+  foundation?: import('./foundation.js').FoundationDesign;
+  /** Conditions at the building site, as entered (conditions.ts); never change quantities. */
+  conditions?: import('./conditions.js').SiteConditions;
+  /** Corrections applied to the design, oldest first (corrections.ts); never change quantities. */
+  corrections?: import('./corrections.js').CorrectionRecord[];
   /** The frozen estimate of approved products (pricing update controls). */
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */
   takeoff?: TakeoffSettings;
   /** Saved walkthrough viewpoints and tours (3D directive §8); never change quantities. */
   walkthrough?: WalkthroughData;
+  /** The site around the design: ground surface (realistic-renderer §8); never changes quantities. */
+  site?: SiteSettings;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }
@@ -283,4 +364,9 @@ export const SPACE_USES: SpaceUse[] = [
   'utility',
   'storage',
   'circulation',
+  'great',
+  'laundry',
+  'mechanical',
+  'closet',
+  'pantry',
 ];

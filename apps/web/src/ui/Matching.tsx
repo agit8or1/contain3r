@@ -5,6 +5,7 @@
  * in the total; suggestions are never counted, and a missing price is "No price", never zero.
  */
 import { useEffect, useRef, useState } from 'react';
+import { GYPSUM_ITEM, purchaseSheetCounts } from '@contain3r/engine';
 import {
   approveMaterial,
   clearFrozenEstimate,
@@ -13,6 +14,7 @@ import {
   setMaterialRequirement,
 } from '@contain3r/editor-core';
 import { RequirementEditor, requirementText } from './MatchRequirements';
+import { TAKEOFF_MATCH_UNITS, openingUnitRequirement } from '@contain3r/catalog';
 import {
   deliveredCost,
   type SupplierTerms,
@@ -26,7 +28,7 @@ import {
 } from '@contain3r/catalog';
 import { money } from '../server';
 import { fmtQty } from './Takeoff';
-import { useApi } from './Server';
+import { useApi } from './api';
 import { mergeable, mergeMatching, setMatching, suppliersOf, useMatching, type MatchingSnapshot } from '../matchingStore';
 import type { SupplierContact } from '@contain3r/reports';
 import { useEditor, useStore, useUi } from './hooks';
@@ -89,7 +91,13 @@ function OptionText({ o, unit }: { o: Row; unit: string }) {
       </span>
       <div className="fine">
         {o.packs !== null
-          ? `${o.packs} × ${o.sellUnit}${o.purchased !== null && o.sellUnit !== unit ? ` = ${fmtQty(o.purchased, unit)} ${unit}${o.overage ? `, ${fmtQty(o.overage, unit)} ${unit} over` : ''}` : ''}`
+          ? `${o.packs} × ${o.sellUnit}${
+              o.sheetLayout
+                ? `${o.sheetLayout.perPack > 1 ? ` = ${o.packs * o.sheetLayout.perPack} sheets` : ''} (${o.sheetLayout.label}, sheet layout: ${o.sheetLayout.sheets} sheets, ${o.sheetLayout.proven ? 'proven' : 'heuristic'})`
+                : o.purchased !== null && o.sellUnit !== unit
+                  ? ` = ${fmtQty(o.purchased, unit)} ${unit}${o.overage ? `, ${fmtQty(o.overage, unit)} ${unit} over` : ''}`
+                  : ''
+            }`
           : `cannot convert ${unit} into ${o.sellUnit}`}
         {' · '}
         {o.extendedCents !== null ? (
@@ -153,7 +161,8 @@ export function MaterialMatchingSection() {
 
   const t = derived.takeoff2;
   const checkable = t.items
-    .filter((i) => i.withWaste > 0)
+    // labour and equipment hours are not products: they are priced from rates, not matched
+    .filter((i) => i.withWaste > 0 && (TAKEOFF_MATCH_UNITS as readonly string[]).includes(i.unit))
     .map((i) => ({ itemKey: i.itemKey, label: i.label, unit: i.unit, quantity: i.withWaste, confidence: i.confidence }));
   /** a partial check is merged only into a check whose other quantities are still those of the takeoff */
   const current = mergeable(res as MatchingSnapshot | null, checkable);
@@ -170,6 +179,10 @@ export function MaterialMatchingSection() {
     setInfo(null);
     if (!keepNote) setSyncNote(null);
     cancelled.current = false;
+    // gypsum board is bought by the sheet layout for each product's size (MATERIAL-ESTIMATING.md §10)
+    const sheetLayout = checkable.some((i) => i.itemKey === GYPSUM_ITEM && (!want || want.has(i.itemKey)))
+      ? purchaseSheetCounts(ed.store.doc, t)
+      : null;
     const items = checkable
       .filter((i) => !want || want.has(i.itemKey))
       .map((i) => ({
@@ -178,6 +191,7 @@ export function MaterialMatchingSection() {
         ...(ed.store.doc.materialRequirements?.[i.itemKey]
           ? { requirement: ed.store.doc.materialRequirements[i.itemKey] }
           : {}),
+        ...(i.itemKey === GYPSUM_ITEM && sheetLayout ? { sheetLayout } : {}),
       }));
     const ids = Object.fromEntries(
       Object.entries(approved).map(([k, v]) => [k, { productId: v.productId, offerId: v.offerId }]),
@@ -611,6 +625,14 @@ export function MaterialMatchingSection() {
                       {reqs[r.itemKey] && (
                         <div className="fine" data-role="requirement">
                           Must meet: {requirementText(reqs[r.itemKey]!)}
+                        </div>
+                      )}
+                      {openingUnitRequirement(r.itemKey) && (
+                        <div className="fine" data-role="unit-size">
+                          Size: {openingUnitRequirement(r.itemKey)!.why}
+                          {reqs[r.itemKey]?.ranges?.some((x) => x.key === 'width' || x.key === 'height')
+                            ? ' Your own width or height requirement replaces it.'
+                            : ''}
                         </div>
                       )}
                       <div className="fine">

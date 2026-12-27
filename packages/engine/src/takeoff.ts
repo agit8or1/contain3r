@@ -21,6 +21,7 @@ import {
   OUTDOOR_DEFS,
   WALL_DEFS,
   containerDims,
+  deviceDef,
   defaultAllowances,
   sqMmToSqFt,
   mmToFt,
@@ -33,7 +34,7 @@ import { containerRect, unionArea, wallLength } from '@contain3r/geometry';
 
 export type QuantityUnit = 'ea' | 'lf' | 'sf';
 export type QuantityClass = 'design-quantity' | 'preliminary-engineering';
-export type Category = 'containers' | 'openings' | 'walls' | 'outdoor' | 'furniture' | 'structure' | 'finish';
+export type Category = 'containers' | 'openings' | 'walls' | 'outdoor' | 'furniture' | 'electrical' | 'hvac' | 'structure' | 'finish';
 
 export interface QuantityLine {
   key: string;
@@ -53,7 +54,7 @@ export interface AllowanceLine {
   unit: QuantityUnit;
   rateCents: number;
   amountCents: number;
-  source: 'legacy-placeholder' | 'user';
+  source: 'market-average' | 'legacy-placeholder' | 'user';
 }
 
 export interface LevelSummary {
@@ -83,7 +84,7 @@ export interface Takeoff {
 
 type Contribution = { key: string; category: Category; label: string; unit: QuantityUnit; cls: QuantityClass; q: number; note?: string };
 
-const CATEGORY_ORDER: Category[] = ['containers', 'openings', 'walls', 'outdoor', 'furniture', 'structure', 'finish'];
+const CATEGORY_ORDER: Category[] = ['containers', 'openings', 'walls', 'outdoor', 'furniture', 'electrical', 'hvac', 'structure', 'finish'];
 
 function contribution(e: Entity): Contribution | null {
   switch (e.kind) {
@@ -101,10 +102,13 @@ function contribution(e: Entity): Contribution | null {
       return { key: `wall.${e.type}`, category: 'walls', label: WALL_DEFS[e.type].label, unit: 'lf', cls: 'design-quantity', q: mmToFt(wallLength(e)) };
     case 'outdoor': {
       const def = OUTDOOR_DEFS[e.type];
+      if (def.kind === 'site') return null; // landscaping and site works are drawn only, never counted
       return { key: `outdoor.${e.type}`, category: 'outdoor', label: def.label, unit: def.unit, cls: 'design-quantity', q: def.unit === 'ea' ? 1 : sqMmToSqFt(e.widthMm * e.depthMm) };
     }
     case 'furniture':
       return { key: `furniture.${e.type}`, category: 'furniture', label: FURNITURE_DEFS[e.type].label, unit: 'ea', cls: 'design-quantity', q: 1 };
+    case 'device':
+      return { key: `device.${e.type}`, category: deviceDef(e.type).group === 'hvac' ? 'hvac' : 'electrical', label: deviceDef(e.type).label, unit: 'ea', cls: 'design-quantity', q: 1 };
     case 'join':
       return {
         key: 'structure.wallRemoval',
@@ -161,6 +165,7 @@ export class TakeoffEngine {
         }
         case 'opening':
           openings++;
+          if (e.type === 'cutout') break;
           if (OPENING_DEFS[e.type].kind === 'door') doors++;
           else windows++;
           break;

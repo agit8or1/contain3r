@@ -36,6 +36,40 @@ async function add(page: Page, palette: string) {
   await page.keyboard.press('Enter');
 }
 
+test('sheet sizes: gypsum board laid out per surface for each stock size; least board recommended; imperial and metric', async ({ page }) => {
+  await open(page);
+  await add(page, 'pal-20std');
+  await page.click('#rtab-qty');
+  const table = page.locator('#sheet-sizes-table');
+  // one 20 ft standard container (engine sheets.test): 4 × 8 → 19 sheets, 4 × 10 → 16 sheets; 4 × 8 buys least board
+  await expect(table.locator('tr[data-size]')).toHaveCount(4);
+  await expect(table.locator('tr[data-size="4x8"]')).toContainText('19');
+  await expect(table.locator('tr[data-size="4x8"]')).toContainText('least board');
+  await expect(table.locator('tr[data-size="4x10"] td').nth(1)).toHaveText('16');
+  await expect(table.locator('tr[data-size="4x8"]')).toContainText('heuristic');
+  // per-surface layout: two side walls, two end walls and the ceiling
+  await page.click('#sheet-sizes-detail');
+  await expect(page.locator('#sheet-sizes-layout tbody tr')).toHaveCount(5);
+  // cutting diagram of the first side wall in 4 × 8: five vertical sheets, numbered 1–5
+  await page.locator('#sheet-sizes-layout tbody tr').first().locator('[data-role=diagram]').click();
+  await expect(page.locator('#sheet-diagram rect[data-sheet]')).toHaveCount(5);
+  await expect(page.locator('#sheet-diagram')).toContainText('5 sheets of 4 × 8 ft, hung vertically');
+  await page.locator('#sheet-sizes-layout tbody tr').first().locator('[data-role=diagram]').click();
+  await expect(page.locator('#sheet-diagram')).toHaveCount(0);
+  // both systems on request; a metric design shows metric sizes
+  await page.check('#sheet-sizes-all');
+  await expect(table.locator('tr[data-size]')).toHaveCount(7);
+  await page.uncheck('#sheet-sizes-all');
+  await page.evaluate(() => (window as any).__contain3r.editor.store.setSelection([]));
+  await page.click('#rtab-props');
+  await page.selectOption('#prop-units', 'metric');
+  await page.click('#rtab-qty');
+  await expect(table.locator('tr[data-size]')).toHaveCount(3);
+  await expect(table.locator('tr[data-size="1200x2400"]')).toBeVisible();
+  // no prices: board only
+  await expect(page.locator('#sheet-sizes')).not.toContainText('$');
+});
+
 test('material takeoff: totals with formula and sources, updates on change, engineering and gaps, CSV without prices', async ({ page }) => {
   await open(page);
   await add(page, 'pal-20std');
@@ -159,4 +193,30 @@ test('supplier links: an item links to searches on suppliers that carry its trad
   expect(names).toEqual(expect.arrayContaining(["Lowe's", 'ABC Supply', 'QXO (formerly Beacon)'])); // insulation and drywall carriers
   expect(names).not.toContain('Graybar'); // electrical only
   await expect(page.locator('#takeoff2 .supplier-links').first()).toContainText('prices are not imported');
+});
+
+test('linear stock: baseboard cut from each stock length; least length bought; cut list per stick; no prices', async ({ page }) => {
+  await open(page);
+  await add(page, 'pal-20std');
+  await page.click('#rtab-qty');
+  // one 20 ft standard container: baseboard 2 × 5,898 + 2 × 2,352 mm = 16,500 mm (54.1 ft).
+  // 14 ft: 2 whole sticks for the long walls' first parts, then 2,352 + 1,630.8 per stick → 4 sticks
+  // (56 ft), the bound ⌈16,500 / 4,267.2⌉ = 4: proven. 16 ft also takes 4 but buys 64 ft.
+  const row = page.locator('#linear-stock-table tr[data-item="trim.baseboard"]');
+  await expect(row.locator('[data-role=best]')).toHaveText('14 ft');
+  await expect(row.locator('td').nth(2)).toHaveText('4');
+  await expect(row.locator('td').nth(3)).toHaveText('56 lf');
+  await expect(row).toContainText('proven');
+  await row.locator('[data-role=lengths]').click();
+  await expect(page.locator('#linear-stock-detail [data-role=summary]')).toContainText('4 pieces, 54 lf as cut');
+  await expect(page.locator('#linear-stock-lengths tr[data-stock="14ft"] td').nth(4)).toHaveText('2'); // splices
+  const lengths = page.locator('#linear-stock-lengths tr[data-stock]');
+  await expect(lengths).toHaveCount(5);
+  await expect(page.locator('#linear-stock-lengths tr[data-stock="14ft"]')).toContainText('least bought');
+  // the 14 ft cut list is shown first; 8 ft (also 56 ft bought, but 4 splices): 4 whole sticks for the long walls, 2,352 each alone, two 1,021.2 together → 7
+  await expect(page.locator('#linear-cut-list[data-stock="14ft"] [data-role=stick]')).toHaveCount(4);
+  await page.locator('#linear-stock-lengths tr[data-stock="8ft"] [data-role=cutlist]').click();
+  await expect(page.locator('#linear-cut-list[data-stock="8ft"] [data-role=stick]')).toHaveCount(7);
+  await expect(page.locator('#linear-cut-list')).toContainText('part 1 of 3');
+  await expect(page.locator('#linear-stock')).not.toContainText('$');
 });

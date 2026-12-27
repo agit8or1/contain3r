@@ -1,6 +1,9 @@
+import { ScenePanel } from './ScenePanel';
 import { useEffect, useState } from 'react';
 import {
   CONTAINER_SPECS,
+  DEVICE_DEFS,
+  DEVICE_TYPES,
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
@@ -14,20 +17,31 @@ import {
   parseLength,
   sideLengthMm,
   stairRisers,
+  DOOR_COLORS,
+  DOOR_FINISHES,
+  DOOR_OPERATION_LABELS,
+  DOOR_STYLES,
+  bifoldPanelCount,
+  resolveDoor,
   type ContainerEntity,
   type Design,
   type Entity,
+  type JoinEntity,
+  type JoinRemoval,
   type Side,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, openingHost, supportCheck, wallLength } from '@contain3r/geometry';
-import { clearProductSelection, expandGroups, moveEntities, moveToLevel, selectProduct, setProps, setUnits } from '@contain3r/editor-core';
+import { containerRect, entityRect, joinCut, openingHost, sharedFace, supportCheck, wallLength } from '@contain3r/geometry';
+import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, moveEntities, moveToLevel, selectProduct, setFinish,
+  setFinishOnAll, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
 import { selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
 import { CatalogPicker } from './CatalogPicker';
+import { MaterialBrowser, swatchStyle } from './MaterialBrowser';
 import { ItemAssemblies } from './TakeoffSettings';
 import { slotsForEntity as slotsFor } from '@contain3r/engine';
-import { useApi } from './Server';
-import { newId } from '@contain3r/model/v4';
+import { useApi } from './api';
+import { FINISHES, FINISH_SURFACE_LABELS, EXTERIOR_LOOKS,
+  PAINT_COLORS, SITE_GROUND_FINISHES, type SiteGroundFinish, finishColor, finishesFor, newId, type FinishChoice, type FinishId, type FinishSurface, type Finishes } from '@contain3r/model/v4';
 import {
   alignSelection,
   combineSelection,
@@ -229,6 +243,115 @@ function LevelSelect({ e, doc }: { e: Entity; doc: Design }) {
   );
 }
 
+/**
+ * Finishes of an item's surfaces (realistic-renderer directive §4, §9): pick a material per
+ * surface and, for paintable ones, a colour. The 3D view updates at once; undoable. A finish is a
+ * selection for drawing and schedules, not a product or price.
+ */
+function FinishFields({ e }: { e: Entity }) {
+  const ed = useEditor();
+  const [browse, setBrowse] = useState<FinishSurface | null>(null);
+  useEffect(() => setBrowse(null), [e.id]);
+  const surfaces = finishSurfacesOf(e);
+  if (!surfaces.length) return null;
+  const fin = ('finishes' in e ? e.finishes : undefined) as Finishes | undefined;
+  const run = (surface: FinishSurface, choice: FinishChoice | null) => ed.run(setFinish(e.id, surface, choice)).ok;
+  return (
+    <div className="section" id="finishes">
+      <h2>Finishes</h2>
+      {surfaces.map((sf) => {
+        const cur = fin?.[sf];
+        const def = cur ? FINISHES[cur.id] : null;
+        return (
+          <div className="field" key={sf}>
+            <label htmlFor={`finish-${sf}`}>{FINISH_SURFACE_LABELS[sf]}</label>
+            <div className="row finish-row" style={{ gap: 4 }}>
+              <select id={`finish-${sf}`} value={cur?.id ?? ''} onChange={(ev) => run(sf, ev.target.value ? { id: ev.target.value as FinishId } : null)}>
+                <option value="">Default</option>
+                {finishesFor(sf).map((id) => (
+                  <option key={id} value={id}>
+                    {FINISHES[id].label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn small icon mb-open"
+                id={`finish-${sf}-browse`}
+                aria-expanded={browse === sf}
+                aria-controls={`finish-${sf}-browser`}
+                title={`Browse ${FINISH_SURFACE_LABELS[sf].toLowerCase()} materials with swatches`}
+                onClick={() => setBrowse(browse === sf ? null : sf)}
+              >
+                <span className={`mb-swatch-sm${cur ? '' : ' mb-default'}`} style={cur ? swatchStyle(cur) : undefined} aria-hidden="true" />
+                <span className="sr-only">Browse materials</span>
+              </button>
+              {cur && def?.paintable && (
+                <input
+                  type="color"
+                  id={`finish-${sf}-color`}
+                  aria-label={`${FINISH_SURFACE_LABELS[sf]} colour`}
+                  value={finishColor(cur) ?? '#ffffff'}
+                  onChange={(ev) => run(sf, { id: cur.id, color: ev.target.value })}
+                  style={{ width: 36, padding: 0 }}
+                />
+              )}
+            </div>
+            {cur && def?.paintable && (
+              <div className="paint-palette" role="group" aria-label={`${FINISH_SURFACE_LABELS[sf]}: quick colours`}>
+                {PAINT_COLORS.map(([c, name]) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`paint-chip${finishColor(cur)?.toLowerCase() === c ? ' on' : ''}`}
+                    style={{ background: c }}
+                    title={name}
+                    aria-label={name}
+                    aria-pressed={finishColor(cur)?.toLowerCase() === c}
+                    onClick={() => run(sf, { id: cur.id, color: c })}
+                  />
+                ))}
+              </div>
+            )}
+            {sf === 'exterior' && e.kind === 'container' && (
+              <div className="ext-look">
+                <select id="finish-look" aria-label="Exterior look" value={EXTERIOR_LOOKS.findIndex(([, l]) => l.id === cur?.id && (l.color ?? '') === (cur?.color ?? ''))} onChange={(ev) => run(sf, EXTERIOR_LOOKS[Number(ev.target.value)]![1])}>
+                  <option value={-1} disabled>
+                    Ready-made looks…
+                  </option>
+                  {EXTERIOR_LOOKS.map(([name], i) => (
+                    <option key={name} value={i}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="btn small" id="finish-all" title="Give every container this exterior (one undo step)" onClick={() => ed.run(setFinishOnAll(sf, cur ?? null))}>
+                  Use on all
+                </button>
+              </div>
+            )}
+            {browse === sf && (
+              <MaterialBrowser
+                surface={sf}
+                current={cur}
+                onPick={(c) => run(sf, c)}
+                onClose={() => {
+                  setBrowse(null);
+                  document.getElementById(`finish-${sf}-browse`)?.focus();
+                }}
+              />
+            )}
+          </div>
+        );
+      })}
+      <p className="fine">
+        Finishes change how the design is drawn and listed. The floor finish also chooses the floor takeoff (vinyl plank, laminate, hardwood, tile, carpet…), each type its own priced line;
+        a room can have its own floor (Rooms panel). Other finishes do not change quantities or prices.
+      </p>
+    </div>
+  );
+}
+
 function ContainerProps({ c, doc }: { c: ContainerEntity; doc: Design }) {
   const ed = useEditor();
   const { derived } = useUi();
@@ -300,15 +423,60 @@ function ContainerProps({ c, doc }: { c: ContainerEntity; doc: Design }) {
             {support.status === 'unsupported' && 'Some corners have nothing below them (cantilever). Needs structural engineering.'}
           </div>
         )}
-        {joins.map((j) => (
-          <div className="note warn" key={j.id} style={{ marginTop: 6 }}>
-            Combined with {containerLabel(doc.entities[j.kind === 'join' && j.a === c.id ? j.b : (j as { a: string }).a] as ContainerEntity)} (shared wall removed).{' '}
-            <span className="tag eng">preliminary-engineering</span>
-          </div>
-        ))}
+        <button className="btn" id="btn-cut-container" onClick={() => ed.setTool({ kind: 'cut' })}>Cut out part of a wall…</button>
+        {joins.map((j) => (j.kind === 'join' ? <JoinRemovalEditor key={j.id} j={j} c={c} doc={doc} /> : null))}
         {derived.errorIds.has(c.id) && <div className="note bad" style={{ marginTop: 6 }}>Overlaps another container.</div>}
       </div>
     </>
+  );
+}
+
+/**
+ * A wall removal between two combined containers (construction estimating directive 2026-12-18
+ * §2): the whole shared wall, or a partial opening through both walls with its offset along the
+ * shared wall, width, sill and head. One undoable edit each; the takeoff, 3D, plan, rooms and
+ * walkthrough follow. Always preliminary engineering.
+ */
+function JoinRemovalEditor({ j, c, doc }: { j: JoinEntity; c: ContainerEntity; doc: Design }) {
+  const ed = useEditor();
+  const u = doc.units;
+  const other = doc.entities[j.a === c.id ? j.b : j.a];
+  const a = doc.entities[j.a];
+  const b = doc.entities[j.b];
+  const cut = a?.kind === 'container' && b?.kind === 'container' ? joinCut(a, b, j) : null;
+  const faceLen = a?.kind === 'container' && b?.kind === 'container' ? (sharedFace(containerRect(a), containerRect(b))?.length ?? 0) : 0;
+  const H = Math.min(...[a, b].map((x) => (x?.kind === 'container' ? containerDims(x).heightMm - 300 : 2400)));
+  const set = (removal: JoinRemoval | null, label: string) => ed.run(setProps(j.id, { removal }, label)).ok;
+  const r = j.removal;
+  // a new opening is centred on the shared wall, clear of the corner posts (a cut into them is flagged)
+  const w0 = Math.min(Math.max(0, faceLen - 400), 3658);
+  const patch = (p: Partial<JoinRemoval>) => set({ ...(r ?? { offsetMm: Math.round((faceLen - w0) / 2), widthMm: w0, sillMm: 0, headMm: Math.min(H, 2438) }), ...p }, 'Edit wall removal');
+  return (
+    <div className={`note ${cut ? 'warn' : 'bad'}`} data-join={j.id} style={{ marginTop: 6 }}>
+      Combined with {other?.kind === 'container' ? containerLabel(other) : 'a container'}: {r ? 'part of the shared wall removed' : 'shared wall removed'}. <span className="tag eng">preliminary-engineering</span>
+      <div className="row" style={{ marginTop: 4 }} role="radiogroup" aria-label="Wall removal">
+        <label className="check">
+          <input type="radio" name={`rm-${j.id}`} data-role="removal-full" checked={!r} onChange={() => set(null, 'Remove the whole shared wall')} /> Whole shared wall
+        </label>
+        <label className="check">
+          <input type="radio" name={`rm-${j.id}`} data-role="removal-partial" checked={!!r} onChange={() => patch({})} /> Opening through both walls
+        </label>
+      </div>
+      {r && (
+        <div data-role="removal-fields">
+          <LengthInput id={`rm-offset-${j.id}`} label="From the start of the shared wall" mm={r.offsetMm} units={u} min={0} onCommit={(v) => patch({ offsetMm: v })} />
+          <LengthInput id={`rm-width-${j.id}`} label="Width" mm={r.widthMm} units={u} min={1} onCommit={(v) => patch({ widthMm: v })} />
+          <LengthInput id={`rm-sill-${j.id}`} label="Bottom above the floor" mm={r.sillMm} units={u} min={0} onCommit={(v) => patch({ sillMm: v })} />
+          <LengthInput id={`rm-head-${j.id}`} label="Top above the floor" mm={r.headMm} units={u} min={1} onCommit={(v) => patch({ headMm: v })} />
+          <div className="fine">Shared wall: {formatLength(faceLen, u)} long. The same opening is cut through both steel walls.</div>
+          <button className="btn" data-role="removal-add" title="Cut another opening through the same shared wall, in its largest free part (the wall between the openings is kept)" onClick={() => ed.run(addWallRemoval(j.id))}>
+            Add another opening in this wall
+          </button>
+        </div>
+      )}
+      {!cut && <div className="fine" data-role="removal-problem">The removal does not lie on the shared wall: check its position, or move the containers back together.</div>}
+      <ItemAssemblies entityId={j.id} slots={['cut.method']} id={`cut-method-${j.id}`} title="Cutting" />
+    </div>
   );
 }
 
@@ -475,6 +643,57 @@ function ProductSection({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; d
   );
 }
 
+/** Door options (2026-12-18): style, finish, colour, hinge or slide side. Unset fields show the type's default. */
+function DoorOptionsSection({ e }: { e: Extract<Entity, { kind: 'opening' }> }) {
+  const ed = useEditor();
+  const d = resolveDoor(e);
+  if (!d) return null;
+  const set = (patch: Record<string, string | null>, label: string) => ed.run(setProps(e.id, { door: patch }, label)).ok;
+  const dflt = (k: 'style' | 'finish' | 'color' | 'hinge') => (d.defaulted.includes(k) ? ' (default)' : '');
+  const sliding = d.operation === 'pocket' || d.operation === 'barn';
+  const handed = d.operation === 'swing' || sliding || (d.operation === 'bifold' && bifoldPanelCount(e.widthMm) === 2);
+  const preset = DOOR_COLORS.find(([c]) => c === d.color);
+  return (
+    <div className="section" id="door-options">
+      <h2>Door style and finish</h2>
+      <div className="kv">
+        <span>Opens</span>
+        <b>{DOOR_OPERATION_LABELS[d.operation]}</b>
+      </div>
+      <Select id="prop-door-style" label={`Style${dflt('style')}`} value={d.style} options={Object.entries(DOOR_STYLES).map(([k, v]) => [k, v.label] as [string, string])} onChange={(v) => set({ style: v }, 'Change door style')} />
+      <Select id="prop-door-finish" label={`Finish${dflt('finish')}`} value={d.finish} options={Object.entries(DOOR_FINISHES).map(([k, v]) => [k, v.label] as [string, string])} onChange={(v) => set({ finish: v }, 'Change door finish')} />
+      <div className="field">
+        <label htmlFor="prop-door-color">{`Colour${dflt('color')}`}</label>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <select id="prop-door-color" value={preset ? d.color : 'custom'} onChange={(ev) => ev.target.value !== 'custom' && set({ color: ev.target.value }, 'Change door colour')}>
+            {DOOR_COLORS.map(([c, l]) => (
+              <option key={c} value={c}>
+                {l}
+              </option>
+            ))}
+            {!preset && <option value="custom">Custom ({d.color})</option>}
+          </select>
+          <input type="color" id="prop-door-color-custom" aria-label="Door colour (custom)" value={d.color} onChange={(ev) => set({ color: ev.target.value }, 'Change door colour')} style={{ width: 36, padding: 0 }} />
+        </div>
+      </div>
+      {handed && (
+        <Select
+          id="prop-door-hinge"
+          label={`${sliding ? 'Slides towards' : d.operation === 'bifold' ? 'Folds towards' : 'Hinge side'}${dflt('hinge')}`}
+          value={d.hinge}
+          options={[
+            ['start', e.hostId !== null ? 'Start of the wall (left as drawn start → end)' : 'Start'],
+            ['end', e.hostId !== null ? 'End of the wall' : 'End'],
+          ]}
+          onChange={(v) => set({ hinge: v }, 'Change door handing')}
+        />
+      )}
+      {d.finish === 'stained' && <p className="fine">Stained leaves show timber grain in the realistic view; the colour shows in the standard view.</p>}
+      <p className="fine">A selection, not a product: hardware and on-site finishing are taken off from it (Takeoff → Openings).</p>
+    </div>
+  );
+}
+
 function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc: Design }) {
   const ed = useEditor();
   const u = doc.units;
@@ -482,7 +701,7 @@ function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc
   const host = openingHost(doc, e);
   return (
     <div className="section">
-      <h2>{OPENING_DEFS[e.type].kind === 'door' ? 'Door' : 'Window'}</h2>
+      <h2>{e.type === 'cutout' ? 'Cut-out' : OPENING_DEFS[e.type].kind === 'door' ? 'Door' : 'Window'}</h2>
       <Select id="prop-type" label="Type" value={e.type} options={Object.entries(OPENING_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change opening type')} />
       {host?.kind === 'wall' && e.hostId !== null ? (
         <>
@@ -510,7 +729,7 @@ function OpeningProps({ e, doc }: { e: Extract<Entity, { kind: 'opening' }>; doc
           <EdgeFields e={e} doc={doc} />
         </>
       )}
-      <LengthInput id="prop-ow" label="Width" mm={e.widthMm} units={u} min={300} max={6000} onCommit={(v) => set({ widthMm: v }, 'Resize opening')} />
+      <LengthInput id="prop-ow" label="Width" mm={e.widthMm} units={u} min={300} max={e.type === 'cutout' ? 16000 : 6000} onCommit={(v) => set({ widthMm: v }, 'Resize opening')} />
       <LengthInput id="prop-oh" label="Height" mm={e.heightMm} units={u} min={300} max={3000} onCommit={(v) => set({ heightMm: v }, 'Resize opening')} />
       <LengthInput id="prop-sill" label="Sill height" mm={e.sillMm} units={u} min={0} max={2500} onCommit={(v) => set({ sillMm: v }, 'Edit sill')} />
       <p className="fine">{host?.kind === 'wall' ? 'Opening in an interior wall: framing and header per the wall system.' : 'Cutting the container wall is engineering-dependent (lintel/frame).'}</p>
@@ -542,8 +761,45 @@ function WallProps({ e, doc }: { e: Extract<Entity, { kind: 'wall' }>; doc: Desi
       <LengthInput id="prop-y1" label="Start Y" mm={e.y1} units={u} onCommit={(v) => set({ y1: v }, 'Edit wall')} />
       <LengthInput id="prop-x2" label="End X" mm={e.x2} units={u} onCommit={(v) => set({ x2: v }, 'Edit wall')} />
       <LengthInput id="prop-y2" label="End Y" mm={e.y2} units={u} onCommit={(v) => set({ y2: v }, 'Edit wall')} />
+      <button className="btn" id="btn-cut-this-wall" onClick={() => ed.setTool({ kind: 'cut' })}>Cut out part of this wall…</button>
       <LengthInput id="prop-thick" label="Thickness" mm={e.thicknessMm} units={u} min={10} max={1000} onCommit={(v) => set({ thicknessMm: v }, 'Edit wall')} />
       <LevelSelect e={e} doc={doc} />
+    </div>
+  );
+}
+
+function DeviceProps({ e, doc }: { e: Extract<Entity, { kind: 'device' }>; doc: Design }) {
+  const ed = useEditor();
+  const set = (p: Record<string, unknown>, label?: string) => ed.run(setProps(e.id, p, label)).ok;
+  const def = DEVICE_DEFS[e.type];
+  const names = [...new Set(Object.values(doc.entities).flatMap((x) => (x.kind === 'device' && x.circuit ? [x.circuit] : [])))].sort();
+  return (
+    <div className="section">
+      <h2>Electrical</h2>
+      <Select id="prop-type" label="Type" value={e.type} options={DEVICE_TYPES.map((k) => [k, DEVICE_DEFS[k].label] as [string, string])} onChange={(v) => set({ type: v }, 'Change device')} />
+      {def.mount === 'wall' && <LengthInput id="prop-height" label="Height above floor" mm={e.heightMm} units={doc.units} min={0} max={6000} onCommit={(v) => set({ heightMm: v }, 'Device height')} />}
+      <label className="field">
+        <span>Circuit</span>
+        <input
+          key={`${e.id}:${e.circuit ?? ''}`}
+          id="prop-circuit"
+          className="input"
+          list="circuit-names"
+          maxLength={60}
+          defaultValue={e.circuit ?? ''}
+          placeholder="Not assigned"
+          onBlur={(ev) => ev.target.value.trim() !== (e.circuit ?? '') && set({ circuit: ev.target.value }, 'Circuit')}
+          onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()}
+        />
+        <datalist id="circuit-names">
+          {names.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
+      </label>
+      <Select id="prop-rot" label="Rotation" value={e.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
+      <LevelSelect e={e} doc={doc} />
+      <p className="fine">Planning only: a licensed electrician designs and approves the wiring.</p>
     </div>
   );
 }
@@ -558,13 +814,22 @@ function PlacedProps({ e, doc }: { e: Extract<Entity, { kind: 'furniture' | 'out
       {e.kind === 'furniture' ? (
         <Select id="prop-type" label="Type" value={e.type} options={Object.entries(FURNITURE_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change furniture')} />
       ) : (
-        <Select id="prop-type" label="Type" value={e.type} options={Object.entries(OUTDOOR_DEFS).map(([k, d]) => [k, d.label] as [string, string])} onChange={(v) => set({ type: v }, 'Change type')} />
+        <Select
+          id="prop-type"
+          label="Type"
+          value={e.type}
+          options={Object.entries(OUTDOOR_DEFS)
+            .filter(([, d]) => (d.kind === 'site') === (OUTDOOR_DEFS[e.type].kind === 'site'))
+            .map(([k, d]) => [k, d.label] as [string, string])}
+          onChange={(v) => set({ type: v }, 'Change type')}
+        />
       )}
       <EdgeFields e={e} doc={doc} />
       {e.kind === 'outdoor' && (
         <>
-          <LengthInput id="prop-w" label="Width" mm={e.widthMm} units={u} min={300} max={100000} onCommit={(v) => set({ widthMm: v }, 'Resize')} />
-          <LengthInput id="prop-d" label={OUTDOOR_DEFS[e.type].kind === 'stairs' ? 'Run (depth)' : 'Depth'} mm={e.depthMm} units={u} min={300} max={100000} onCommit={(v) => set({ depthMm: v }, 'Resize')} />
+          <LengthInput id="prop-w" label={OUTDOOR_DEFS[e.type].site === 'fence' || OUTDOOR_DEFS[e.type].site === 'hedge' ? 'Length' : 'Width'} mm={e.widthMm} units={u} min={OUTDOOR_DEFS[e.type].kind === 'site' ? 100 : 300} max={100000} onCommit={(v) => set({ widthMm: v }, 'Resize')} />
+          <LengthInput id="prop-d" label={OUTDOOR_DEFS[e.type].kind === 'stairs' ? 'Run (depth)' : OUTDOOR_DEFS[e.type].site === 'fence' ? 'Thickness' : 'Depth'} mm={e.depthMm} units={u} min={OUTDOOR_DEFS[e.type].kind === 'site' ? 100 : 300} max={100000} onCommit={(v) => set({ depthMm: v }, 'Resize')} />
+          {OUTDOOR_DEFS[e.type].kind === 'site' && <p className="fine">Landscaping is drawn in plan and 3D only: it is not a takeoff quantity, a foundation or a grading plan.</p>}
         </>
       )}
       {e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'stairs' && <StairFields e={e} doc={doc} />}
@@ -654,6 +919,7 @@ export function PropertiesPanel() {
         <div className="section">
           <h2>Design</h2>
           <Select id="prop-units" label="Units" value={doc.units} options={[['imperial', 'Feet and inches'], ['metric', 'Metric (mm, m)']]} onChange={(v) => ed.run(setUnits(v))} />
+          <Select id="prop-site-ground" label="Site ground (3D)" value={doc.site?.ground ?? 'grass'} options={SITE_GROUND_FINISHES.map((g) => [g, FINISHES[g].label] as [string, string])} onChange={(v) => ed.run(setSiteGround(v === 'grass' ? null : (v as SiteGroundFinish)))} />
           <div className="kv">
             <span>Containers</span>
             <b id="tot-containers">{t.containers}</b>
@@ -673,6 +939,7 @@ export function PropertiesPanel() {
             </b>
           </div>
         </div>
+        <ScenePanel />
         <div className="section">
           <p className="fine">Select an item on the plan to edit it. Shift-click or drag a box to select several. Typed lengths accept 12&apos;6&quot;, 12.5&apos;, 3810mm or 3.81m.</p>
         </div>
@@ -693,10 +960,13 @@ export function PropertiesPanel() {
   return (
     <div id="props-pane">
       {e.kind === 'container' && <ContainerProps c={e} doc={doc} />}
+      {(e.kind === 'container' || e.kind === 'wall' || e.kind === 'outdoor') && <FinishFields e={e} />}
       {e.kind === 'opening' && <OpeningProps e={e} doc={doc} />}
+      {e.kind === 'opening' && <DoorOptionsSection e={e} />}
       {e.kind === 'opening' && <ProductSection e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
+      {e.kind === 'device' && <DeviceProps e={e} doc={doc} />}
       <ItemAssemblies entityId={e.id} slots={slotsFor(e, doc)} />
       <Actions ids={ids} doc={doc} />
     </div>

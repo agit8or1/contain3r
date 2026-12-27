@@ -9,7 +9,10 @@ feature, not in a public issue. Include reproduction steps and the affected vers
 
 ## Supported versions
 
-Contain3r has no formal release yet. Security fixes go to `main`.
+| Version | Security fixes |
+|---|---|
+| 1.0.x (latest release) | yes, on `main` and in the next 1.0.x release |
+| before 1.0.0 | no |
 
 ## Security model in brief
 
@@ -117,16 +120,13 @@ Controls in place, each covered by apps/api/test:
 - The API unit retries with exponential backoff (5 s up to 5 min) and runs with
   NoNewPrivileges, so it cannot use sudo.
 
-**Resolved 2026-12-13 (install log /var/log/contain3r-install-20261213T220622Z.log): the web server exposed the whole repository.** nginx's document root is
-`/opt/contain3r`, so `node_modules`, tests, docs and scripts are downloadable. No secrets are
-in the repository; they live in `~/contain3r-data`. Fix: `sudo bash deploy/install-root.sh`,
-which serves only built files from `/srv/contain3r/www`. This needs root, so the owner must run
-it.
+**Resolved 2026-12-13: a web server whose document root was the checkout.** An early development install served the
+whole repository folder. It held no secrets. `deploy/install-root.sh` serves only built files, from a folder of their
+own; do not point a web server at the checkout.
 
 Not yet done:
 - the OWASP ASVS L2 checklist write-up;
-- TLS (the development host is plain HTTP on the LAN, so cookies are not `Secure`; set
-  `secureCookies: true` in api.json behind HTTPS);
+- TLS is not set up by the installer: put the server behind HTTPS and set `secureCookies: true` in api.json;
 - account recovery without an administrator.
 
 ## Threat model for the target architecture

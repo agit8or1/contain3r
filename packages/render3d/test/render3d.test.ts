@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPatches, enablePatches, produceWithPatches } from 'immer';
 import { CONTAINER_SPECS, emptyDesign, levelElevationsMm, stairRisers, type Design, type Entity, type Rotation, type SpecId } from '@contain3r/model/v4';
 import { SpatialIndex, entityRect, openingHost, openingPlacement, supportCheck } from '@contain3r/geometry';
-import { DesignScene, WALL_BASE_MM, buildStructureOverlay, entityParts, partPlanRect, shellDims } from '../src/index.js';
+import { DesignScene, SHAPES, STRUCTURE_PARTS, WALL_BASE_MM, buildStructureOverlay, entityParts, partPlanRect, shellDims } from '../src/index.js';
 
 enablePatches();
 const RUNS = Math.min(200, Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.PROP_RUNS ?? 200));
@@ -185,15 +185,18 @@ describe('incremental scene updates', () => {
     const s = new DesignScene();
     s.sync(d);
     const before = geometries(s.root);
+    const shapes0 = s.shapes.size;
     for (let i = 0; i < 1000; i++) {
       const next = edit(d, rnd);
       s.sync(next, new Set([...Object.keys(d.entities), ...Object.keys(next.entities)].filter((id) => d.entities[id] !== next.entities[id])));
       d = next;
     }
-    // shared box + one geometry per pitched roof still present
+    // shared box + the shared shape geometries (corrugation, posts, castings, bars: a fixed set)
+    // + one geometry per pitched roof still present
     const gables = Object.values(d.entities).filter((e) => e.kind === 'outdoor' && e.type === 'roofPitched').length;
-    expect(geometries(s.root)).toBe(1 + gables);
-    expect(before).toBe(1 + 1);
+    expect(s.shapes.size).toBeLessThanOrEqual(SHAPES.length - 1);
+    expect(geometries(s.root)).toBe(1 + s.shapes.size + gables);
+    expect(before).toBe(1 + shapes0 + 1);
   });
   it('undo via inverse patches restores the scene exactly', () => {
     const d0 = everything();
@@ -286,6 +289,14 @@ describe('structural overlay (preliminary screen)', () => {
     expect(o.summary.supportPoints).toBe(6); // two boxes side by side share two corners
     expect(o.summary.joins).toBe(1);
     expect(o.summary.engineeringItems).toBe(3); // v (roof bearing), w (unsupported corners), the join
+    // the wall removal is an outline, never a filled panel: a translucent panel between the two
+    // rooms tinted the room next door red in the walkthrough (owner report 2026-12-17)
+    expect(o.group.children.map((c) => c.name).sort()).toEqual([...STRUCTURE_PARTS].sort()); // each can be switched off
+    const removals = o.group.getObjectByName('wall-removals')!;
+    const joins = removals.children.filter((c) => c.name.startsWith('join:'));
+    expect(joins).toHaveLength(1);
+    expect((joins[0] as THREE.LineLoop).isLineLoop).toBe(true);
+    expect(removals.children.some((c) => (c as THREE.Mesh).isMesh && c.name.startsWith('join:'))).toBe(false);
     o.dispose();
   });
 });

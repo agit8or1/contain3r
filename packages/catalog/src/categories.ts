@@ -21,6 +21,7 @@ export const CATEGORIES: Record<string, Top> = {
       french: { label: 'French doors', keys: DOOR },
       pocket: { label: 'Pocket doors', keys: DOOR },
       bifold: { label: 'Bifold doors', keys: DOOR },
+      barn: { label: 'Barn doors (slab)', keys: DOOR },
       garage: { label: 'Garage doors', keys: DOOR },
       'fire-rated': { label: 'Fire-rated doors', keys: DOOR },
       commercial: { label: 'Commercial doors', keys: DOOR },
@@ -151,8 +152,8 @@ export const CATEGORIES: Record<string, Top> = {
   appliances: { label: 'Appliances', leaves: { kitchen: { label: 'Kitchen appliances', keys: ['width', 'height', 'depth', 'voltage', 'amperage'] }, laundry: { label: 'Laundry', keys: ['width', 'height', 'depth', 'voltage'] }, dehumidifiers: { label: 'Dehumidifiers', keys: ['water-removal-pints-day', 'integrated-energy-factor', 'annual-energy-kwh', 'unit-type'] } } },
   hardware: { label: 'Hardware and fasteners', leaves: { fasteners: { label: 'Screws, nails, anchors', keys: ['length', 'material', 'finish'] }, general: { label: 'General hardware' } } },
   waterproofing: { label: 'Waterproofing and sealants', leaves: { sealants: { label: 'Sealants and caulks' }, membranes: { label: 'Waterproofing membranes', keys: ['width', 'length', 'thickness'] } } },
-  site: { label: 'Site preparation and landscaping', leaves: { aggregate: { label: 'Aggregate and fill' }, landscaping: { label: 'Landscaping' }, drainage: { label: 'Site drainage', keys: ['width', 'length', 'material'] } } },
-  tools: { label: 'Tools and equipment', leaves: { rental: { label: 'Equipment rental' }, tools: { label: 'Tools' } } },
+  site: { label: 'Site preparation and landscaping', leaves: { aggregate: { label: 'Aggregate and fill' }, landscaping: { label: 'Landscaping' }, drainage: { label: 'Site drainage', keys: ['width', 'length', 'material'] }, disposal: { label: 'Waste disposal and scrap recycling' } } },
+  tools: { label: 'Tools and equipment', leaves: { rental: { label: 'Equipment rental' }, tools: { label: 'Tools' }, 'cutting-consumables': { label: 'Cutting and grinding consumables (wheels, discs, blades, plasma tips)' } } },
 };
 
 export type CategoryPath = `${string}/${string}`;

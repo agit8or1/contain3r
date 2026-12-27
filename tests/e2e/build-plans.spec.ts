@@ -1,0 +1,142 @@
+/**
+ * Owner requests 2026-12-22: samples sorted by containers, a 6-container home with a large kitchen and theater,
+ * bathroom sizes, outlets and switches, and one PDF of the build plans. Offline: no request leaves the machine.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { pdfText } from '../support/pdf';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const URL = '/apps/web/dist/index.html';
+
+test.beforeEach(async ({ page }) => {
+  const external: string[] = [];
+  const errors: string[] = [];
+  (page as any)._external = external;
+  (page as any)._errors = errors;
+  await page.route('**/*', (r) => {
+    const u = r.request().url();
+    if (/^(http:\/\/127\.0\.0\.1|file:|data:|blob:)/.test(u)) return r.continue();
+    external.push(u);
+    return r.abort();
+  });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+});
+test.afterEach(async ({ page }) => {
+  expect((page as any)._external, 'no requests may leave the machine').toEqual([]);
+  expect((page as any)._errors, 'no page errors').toEqual([]);
+});
+
+const doc = (page: Page) => page.evaluate(() => JSON.parse(JSON.stringify((window as any).__contain3r.editor.store.doc)));
+const devices = async (page: Page) => Object.values((await doc(page)).entities).filter((e: any) => e.kind === 'device') as any[];
+const start = async (page: Page) => {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+};
+
+test('samples: sorted and grouped by containers, filtered and searched', async ({ page }) => {
+  await start(page);
+  await page.click('#btn-samples');
+  await expect(page.locator('.sample-group').first()).toContainText('1 container');
+  const counts = async () => (await page.locator('.sample-facts').allTextContents()).map((t) => Number(/(\d+) containers?/.exec(t)![1]));
+  const up = await counts();
+  expect(up).toEqual([...up].sort((a, b) => a - b));
+  await page.selectOption('#samples-sort', 'boxesDown');
+  const down = await counts();
+  expect(down).toEqual([...down].sort((a, b) => b - a));
+  await page.selectOption('#samples-size', { label: '5 or 6' });
+  for (const n of await counts()) expect([5, 6]).toContain(n);
+  await page.fill('#samples-find', 'theater kitchen');
+  await expect(page.locator('#sample-kitchen-theater-six')).toBeVisible();
+  await page.fill('#samples-find', 'no such home');
+  await expect(page.locator('#samples-none')).toBeVisible();
+  await page.fill('#samples-find', '');
+  // the 6-container home with the large kitchen and theater opens, wired
+  await page.click('#sample-kitchen-theater-six');
+  await expect(page.locator('#samples-modal')).toHaveCount(0);
+  const es = Object.values((await doc(page)).entities) as any[];
+  expect(es.filter((e) => e.kind === 'container')).toHaveLength(6);
+  expect(es.filter((e) => e.type === 'theaterSeats').length).toBeGreaterThan(1);
+  expect((await devices(page)).length).toBeGreaterThan(30);
+});
+
+test('design wizard: six containers with a large kitchen and theater, sized bathrooms, and what fits each layout', async ({ page }) => {
+  await start(page);
+  await page.click('#btn-wizard');
+  await expect(page.locator('#wizard-fits-side')).toHaveText(/^\d+ to \d+$/);
+  await page.selectOption('#wizard-kitchen', 'large');
+  await page.selectOption('#wizard-theater', '2');
+  await page.selectOption('#wizard-containers', '6');
+  await page.selectOption('#wizard-bathroom-1', 'walkIn');
+  await page.selectOption('#wizard-bathroom-1-size', 'large');
+  await expect(page.locator('#wizard-plan')).toContainText('6 containers');
+  await expect(page.locator('#wizard-plan')).toContainText('Large walk-in shower bathroom');
+  // a number a layout cannot have: it says so and offers those that can
+  await page.selectOption('#wizard-containers', { label: '12' });
+  await page.check('#wizard-layouts input[value="pinwheel"]', { force: true });
+  await expect(page.locator('#wizard-containers-misfit')).toContainText('Layouts that take 12');
+  await page.click('#btn-wizard-layout-side');
+  await expect(page.locator('#wizard-plan')).toContainText('12 containers');
+  await page.selectOption('#wizard-containers', '6');
+  await expect(page.locator('#wizard-foundation')).toHaveValue('');
+  await page.selectOption('#wizard-foundation', 'slab');
+  await page.uncheck('#wizard-sealing');
+  await page.click('#btn-wizard-create');
+  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  const made = await doc(page);
+  expect([made.foundation?.system, made.insulation?.surfaces['exterior-wall'], made.roofing?.system, made.weatherproofing]).toEqual(['slab', 'main', 'container-upgrade', undefined]);
+  const es = Object.values(made.entities) as any[];
+  expect(es.filter((e) => e.kind === 'container')).toHaveLength(6);
+  expect(es.some((e) => e.type === 'island') && es.some((e) => e.type === 'theaterScreen') && es.some((e) => e.type === 'showerLarge')).toBe(true);
+  expect((await devices(page)).some((e) => e.type === 'panel')).toBe(true);
+});
+
+test('electrical: laid out from the library, kept when edited, undone in one step', async ({ page }) => {
+  await start(page);
+  await page.click('#btn-wizard');
+  await page.uncheck('#wizard-electrical');
+  await page.uncheck('#wizard-hvac');
+  await page.click('#btn-wizard-create');
+  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  expect(await devices(page)).toHaveLength(0);
+  await page.getByRole('tab', { name: 'Electrical' }).click();
+  await page.click('#btn-electrical-layout');
+  await expect.poll(async () => (await devices(page)).length).toBeGreaterThan(20);
+  const n = (await devices(page)).length;
+  await page.click('#btn-electrical-layout');
+  await page.waitForTimeout(300);
+  expect((await devices(page)).length, 'again: replaced, not doubled').toBe(n);
+  await page.click('#btn-undo');
+  await page.click('#btn-undo');
+  await expect.poll(async () => (await devices(page)).length).toBe(0);
+});
+
+test('build plans: one PDF with drawings, cut lists, electrical and plumbing', async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page);
+  await page.click('#start-sample-garden-studio');
+  await expect.poll(async () => (await doc(page)).name).toMatch(/^Garden studio/);
+  await page.click('#btn-file-menu');
+  await page.click('#menu-build-plans');
+  await expect(page.locator('#btn-build-plans-electrical')).toHaveText('Lay out electrical again');
+  const dl = page.waitForEvent('download');
+  await page.click('#btn-build-plans');
+  await expect(page.locator('#export-precheck')).toContainText('nothing that will not work as drawn');
+  await page.click('#btn-precheck-export');
+  const file = await dl;
+  expect(file.suggestedFilename()).toMatch(/build-plans-r\d+\.pdf$/);
+  await expect(page.locator('#build-plans-status')).toContainText('drawings');
+  const buf = readFileSync(await file.path());
+  const text = await pdfText(buf);
+  for (const t of ['Build plans', 'Preliminary. Not approved', 'Checked when exported', 'What is still open', 'Corrections made', 'Contents', 'Outside from the south-east, roof on', 'Roof off, ceilings on', 'Layout from straight above', 'Building elevations', 'North elevation', 'Section A', 'Fittings and valves', 'Container elevations', 'Electrical plan', 'Panel schedule', 'Plumbing plan', 'Cut lists', 'Bill of materials', 'A-101', 'E-101', 'P-101', 'licensed professionals']) expect(text, t).toContain(t);
+  expect(text).not.toMatch(/undefined|NaN/);
+  // every character is in the PDF's own font: none was replaced
+  expect(text.split('\n').filter((l) => l.includes('?') && l !== 'Plan check: will it work as drawn?')).toEqual([]);
+  expect(buf.toString('latin1')).toContain('/FontFile2');
+  expect(text, 'every 3D view was drawn').not.toContain('could not be made');
+  expect(buf.toString('latin1').match(/\/DCTDecode/g)?.length, 'the 3D views').toBeGreaterThanOrEqual(6);
+  // plans on ANSI D (34 × 22 in)
+  expect(buf.toString('latin1')).toMatch(/\/MediaBox \[0 0 2448\.?0* 1584\.?0*\]/);
+  if (process.env.SAVE_PDF) writeFileSync(process.env.SAVE_PDF, buf);
+});

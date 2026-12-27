@@ -2,14 +2,695 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## Unreleased
+## [1.0.0] — 2026-12-27
 
-- Check both the web and API projects with TypeScript 7 in an isolated developer workspace.
-  Keep the TypeScript 6 checks and ESLint integration until the parser supports the native compiler.
-
-## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
+Contain3r uses full version numbers from here on; there is no `-dev` suffix any more.
 
 ### Added
+- **New look.** Darker navy palette, one top bar with a blue *Render* button, *Settings*, *Help* and *Account*, side
+  panels that resize and fold, and a status bar that also says when the computer is offline.
+- **Library cards with pictures.** Every item is shown as the 3D view draws it. Search the whole library, mark
+  favourites with the star, and find what was placed recently.
+- **Light and quality in the side panel**: surroundings, light presets, sun direction and height, intensity, ambient
+  light, render quality, anti-aliasing, textures, and switches for shadows, reflections and indoor light.
+- **Looks for the 3D view**: Design, Realistic, Presentation, Architectural, Dollhouse, Structural, Wireframe, Material
+  preview, Section view and Photorealistic preview.
+- **Render**: pictures of up to 7680 × 4320 (or a custom size) as PNG, JPEG or WebP, from the current view, set views,
+  a view of each room or saved views; several at once, with progress and *Cancel*, and a clear background if wanted.
+- **Surroundings** such as wooded, coastal, desert or a plain studio. They are drawn only: never in the design, its
+  quantities or its costs.
+
+- **What do I need to finish?** (File menu and Build plans): how complete the information is, area by area, with a button
+  to each open point. Approval by professionals is counted apart.
+- **Build plans**: foundation support plan with grid lines, area and container-size schedules, a schedule of every opening in
+  container steel and of what is left of each wall, conflicts between trades, and a choice of dimension precision.
+- **Building site** (Quantities tab): location, building department, soil, frost, wind, snow, earthquake, flood, setbacks and
+  utilities, each with where it comes from. Printed with the foundation plan and counted in *What do I need to finish?*.
+  Nothing is looked up and no size is worked out from it.
+- **Balconies in the design wizard**: at the front, the back or both, on every upper floor, with their width and depth and a
+  door each. A covered porch's roof stops where a balcony is over it.
+- **Doors onto the side decks** in the design wizard. Where beds, closets or a bathroom leave no room for a door or a
+  balcony, the wizard says so.
+- **Posts under porch roofs, balconies and upper decks, and guards round upper decks**, in 3D and in the elevations, also in
+  designs you already have. They are drawn only: their number, size and footings are for an engineer, and quantities do
+  not change.
+- **Roof plan** with drainage and courtyards, and **riser diagrams** for water and drains, in the build plans.
+- **Check and correct** (Checks tab, also from Build plans): every finding has *Show*, *Auto-Correct*, *Alternatives* and
+  *Details*. A correction is drawn first, red as it was and green as it would be, with its measurements and cost; nothing
+  changes until you apply it, and it is one step to undo. *Auto-Correct All* shows a list you can leave parts out of. Locked
+  items stay, nothing you placed is deleted, and what needs a choice, an engineer or a contractor says so.
+- **Homes from the design wizard and the samples are checked and corrected before they open.**
+- **3D walls follow the insulation**: the lining, floor and ceiling in the 3D view and on walks are as deep as the chosen insulation
+  design makes them, so a room is as wide to walk through as it is printed. Without insulation the assumed lining is drawn as before.
+- **Electrical devices where they can be built and reached**: not in a door, window or pocket, not behind a cupboard, wholly on their wall.
+  Each misplaced device can be moved by its own correction, and missing ones added without laying everything out again; a device placed by hand
+  is moved only after a yes. Plans say where ground-fault and arc-fault protection has to be decided and list the loads. Planning only: an
+  electrician decides circuits, sizes and what the local code asks for.
+- **Version and build on every plan sheet**: title block and page footer name the version and build that made the document.
+- **Furniture stays out of deeper walls**: with 4 in of foam the finished walls stand further into the room, and furniture could end up inside
+  them. New wizard homes place it at the finished wall. In an existing design it is a finding, with one correction for a room or the home; nothing
+  moves by itself. Sliding a window clear of a low bed now tries both directions.
+- **One size for a room everywhere**: the 2D plan and the Spaces tab show rooms between the finished walls, as the build plans do; the
+  size inside the bare steel is in the hint. An overall size of seven 8 ft containers is printed as 56'-0", not 55'-11 15/16"; a real
+  difference is still printed.
+- **Room names on the 2D plan**: every room has the name it has in the build plans; the names of the containers stand small in a corner.
+  A toilet room without a bath or shower is called a half bathroom.
+- **Upper floors of wizard homes are furnished**: seats, a desk and shelves where the stairs arrive, placed clear of doors, windows and
+  stairs and kept only when the check of the home finds nothing new. A room you asked to be left open stays empty.
+- **Halls and places inside open rooms**: the build plans say how the floor of an open room is used: kitchen, dining and living areas,
+  halls with their narrowest width past the furniture, open floor and corners too narrow to use. No wall is invented. The code check
+  now measures these halls. The room the stairs arrive in is called a landing.
+- **Construction in the design wizard**: insulation, roof covering and sealing of joints are started with the home, before it is
+  checked, because insulation changes the size of the rooms. A foundation is used only when you choose one: it depends on the soil.
+- **A look before the plans are made**: *Download PDF* first lists what is open, with *Auto-Correct All*, *Review issues*,
+  *Export preliminary plans* and *Cancel*. The first page of the PDF says how the design stands; a list of what is still open
+  and of the corrections made follows it.
+
+### Fixed
+- Measurements on plans, schedules, checks and costs came from different places and could disagree. They now share one.
+- A door's or window's unit size no longer counts as its clear opening in the code check: that is missing information.
+- The electrical layout put switches and outlets where a pocket door slides. Sample and wizard homes had pocket doors
+  without enough wall beside them; designs you saved are not changed, the check points them out.
+- Sample and wizard homes: pocket doors no longer slide into a wall with pipes in it (many are barn doors now), every stove
+  against a wall has room for its hood, and H-shaped homes no longer have a garden door behind another container.
+- The electrical panel is only placed where there is room to stand in front of it; without such a wall it goes outside.
+- The roofing panel named the north side of the plan south, and the other way round. Which way a roof drains is unchanged.
+- The construction report numbers doors, windows and wall openings as the drawings do.
+- Insulation that nobody chose was listed as measured; it is now an allowance.
+- Foot and inch marks, arrows and signs such as ≥ printed as `?` or wrongly in PDFs. PDFs now carry their own font.
+- 3D pictures in the build plans showed the shaded side in the plainest quality. They now have materials and light.
+- Ends of interior walls and some indoor outlets showed through the outside steel in 3D.
+- Dark greys looked navy in the realistic views; container posts and rails now take the colour of the walls.
+
+### Changed
+- Rooms are lit by their windows and lamps instead of one even light. This is an approximation worked out per room, not
+  ray tracing. Trees, shrubs and grass have leaves; the sky turns with the sun.
+- The 3D engine loads when the 3D view is first opened, so the editor itself starts with a smaller script.
+- *Dark mode*, units and *About* moved into *Settings*; less used 3D tools moved into the "..." menu above the view.
+
+### Development
+- Both the web and API projects are also checked with TypeScript 7, in an isolated developer workspace. The TypeScript 6
+  checks and ESLint stay until the parser supports the native compiler.
+- Dependencies updated. three.js stays at 0.187: 0.188 no longer has the pass the ambient occlusion is made with.
+
+## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
+
+### Added (2026-12-23, owner request: cut walls, heating and cooling plans, checks of the design)
+- **Cut a section out of any wall**: press **X** or *Walls → Cut out wall*, and drag along a
+  container wall, the wall two containers share, or an interior wall. Doors, windows and devices inside the cut go
+  with it; touching cuts join. Also from the properties of a container or wall. The cut shows in the plan, 3D,
+  elevations, takeoff and schedules, and is flagged for the engineer. One left open to the weather is a warning.
+- **Heating, cooling and hot water**: indoor and outdoor units, range hood, grilles and a wall-hung water heater, placed
+  by hand or with *Lay out heating and cooling*. Ductless units, or grilles and ducts when the design has an HVAC unit.
+  Build plans have M-sheets with line sets, ducts and exhausts, and a schedule. Nothing is sized: that needs a load
+  calculation by a contractor. Wizard homes and samples come with units.
+- **Check the design** in *Build plans*, also printed in the PDF: *will it work as drawn* (access to every room, doors
+  onto a drop, items through walls, blocked windows, missing outlets, fans, hot water, heating), an optional
+  *structural check* (what stands on what, steel cut from each wall) and an optional *building code check* for Florida
+  homes, by permit application date. *Show* selects the items in the plan. None of them is an approval. The code rules
+  are drafts: each gives a result only once a person has compared it with its source (ADR 0025).
+
+### Fixed (2026-12-23, bathrooms and interior door prices)
+- **Room around toilets.** In every sample and every design wizard home a toilet now has 15 in from its middle to each
+  side and 21 in in front, as the build plans' code check measures it (before: 56 of 57 sample toilets and 1,999 of
+  2,774 in the wizard's combinations had less). Some short bathrooms have the small vanity or a pocket door now, and the
+  sauna bathroom's toilet no longer faces the sauna. Saved designs are not changed.
+- **Interior doors in the cost pages** have their own published averages (hinged $595, pocket $1,525, bifold $555)
+  instead of the exterior door's $1,350. The Quantities tab's allowance total still uses one door rate.
+
+### Added (2026-12-23, owner request: the estimated cost covers the build)
+- **The build plans' total now includes** electrical, plumbing and hot water, mini-splits and fans, kitchen and
+  appliances, cutting and framing container steel, foundation, delivery and crane, engineering, permits and utility
+  connections. 40 published averages researched 2026-12-23, each with its range, scope and sources
+  (`packages/reports/src/cost-averages.ts`); thin or conflicting sources are marked. Every rate can be replaced with
+  your own under *Allowances*. The Quantities tab's allowance total is unchanged.
+
+### Added (2026-12-23, owner request: estimated cost in the build plans)
+- **Build plans: estimated cost with breakdown**, also on the cover: a total with its typical low and high, by part of
+  the building and by item, what each rate includes and its sources, and a list of what is not in the total. Rates are
+  the published averages or your own (*Allowances*). Prices entered in the project are shown apart. Untick it for a
+  set without prices.
+
+### Fixed (2026-12-23)
+- Sample designs were shipped without the step that moves shelves away from windows and doorways.
+- Two sample homes had a ground-floor bedroom without a window.
+- A walk in 3D could start standing on a table or bed; it then starts at the front door.
+
+### Added (2026-12-23, owner request: 3D views in the build plans)
+- **Build plans: 3D views.** The home from outside from two corners with the roof on, with the roof off and the
+  ceilings on, with both off, every floor on its own at an angle and from straight above, the floors pulled apart,
+  the containers and walls without furniture, and the outlets, switches and lights through see-through walls.
+  Inside views are on white paper. They use the rendering quality set for the 3D view.
+
+### Changed (2026-12-23, owner request: sample layouts that make sense)
+- **Sample designs** gone over floor by floor: a basin in every bathroom, whole kitchens, bedrooms with walls and
+  a way in that is not another bedroom, a second bathroom in the large courtyard homes, places to eat, seats that
+  face the TV from a distance, closets along walls, and upper floors that are furnished. New checks keep it so.
+- **Small vanity** (2′ wide) for short bathrooms, in the library, on the plans, in 3D and in the materials.
+- Plan sheets show the opening of the stair from the floor below, marked DN.
+- Ceiling fans are drawn as fans in 3D, not as a box.
+
+### Fixed
+- The 3D picture of the project report and drawing set had a black background, and black ground on some designs.
+
+### Added (2026-12-23: building elevations, sections, pipe fittings, structure view switches)
+- **Structure view, part by part** (owner request): castings, load paths, support points and wall removals each
+  have a checkbox in the structure box, and *Off* in the box turns the whole view off. The choices are remembered.
+- **Build plans: building elevations and sections.** The home from all four sides with every outside door and
+  window marked, and two sections (A and B, marked on the floor plans) with inside heights and dimensions.
+- **Build plans: fittings and valves**: elbows, tees, stop valves, traps and toilet flanges by size, counted from
+  the schematic pipe runs. Vents, cleanouts, couplings and reducers are not counted.
+
+### Added (2026-12-22, owner request: build plans, electrical, more layouts and bathrooms, sorted designs)
+- **Build plans** (*File → Build plans*, and the top bar): one PDF of everything a design needs. Dimensioned floor
+  plans and container layout, the four sides of every container with each cut, interior wall framing, electrical
+  plans with a panel schedule, plumbing plans with a fixture schedule, door, window and room schedules, cut lists
+  for lumber, trim, gypsum board and steel, bill of materials, outstanding engineering and the checklist. Parts can
+  be left out. It is a planning set: structure, electrical and plumbing must be designed by licensed professionals.
+- **Outlets, switches, lights and more**: 22 kinds of device to place by hand (*Electrical* tab; they snap to
+  walls), or *Lay out the whole home*. Shown on the plan and in 3D. Wizard homes and samples come wired.
+  Placement, circuits and cable sizes follow common planning practice, not a code edition.
+- **Design wizard**: every layout card shows the numbers of containers it can have with your rooms, and most
+  layouts take more (an L-shape 4 to 8, a U-shape 5 to 12). When a number does not fit, it lists the layouts that take it.
+- **Large open kitchen** two containers wide with an island and pantries, together with a large home theater;
+  six containers hold both.
+- **Bathrooms**: walk-in shower with double vanity, wet room with a freestanding tub, family bath, sauna bath and
+  an open-floor shower room, in small, standard and large where the kind allows it.
+- **Five new designs**, among them a 6-container home with a chef's kitchen and a home theater.
+- **Sample designs sorted** by containers, storeys, beds, floor area or name, grouped, filtered and searched.
+- **Walls**: drag to draw them; drag an end to resize one.
+
+### Changed
+- The structure overlay's legend sits bottom left and can be dragged; double-click its title to put it back.
+- The link to the classic studio is no longer in the File menu.
+
+### Fixed
+- Guided walks could stop on the stairs of a two-storey home: the route planner stepped on edges the walker's
+  foot does not reach.
+- Plan sheets left out stairs that stand inside a container.
+
+### Added (2026-12-22, owner request: decks, sizes, porch and all outdoor options in the design wizard)
+- **At the front door, at the back door or in the courtyard, and along the ends of the home**: an open deck,
+  a covered porch with its roof, or a patio, each with a width (8′ to 40′ or the whole wall) and a depth
+  (4′ to 20′). A porch over the whole front wraps round the corner into a side deck.
+- **Roof**: the containers' own, a flat roof over them, or a pitched roof where the home is one rectangle.
+- **Yard**: front walk, post lights, planting beds, trees, driveway and a privacy or picket fence, one by one.
+- Decks stand at a door and stop at other wings; the wizard shows the sizes as built. The yard keeps clear
+  of them.
+
+### Fixed (2026-12-22, owner report: the screen area goes white when moved items collide)
+- **Cause:** every time the 3D panel refreshed, the app made one more graphics context only to check that 3D
+  works. Browsers allow about 16 and then drop the oldest: the 3D view on screen, which went white. Moving
+  items refreshes the panel, more so when a collision warning changes. The check now runs once and gives its
+  context back, and a closed 3D view gives back its own.
+- Other ways to a blank page are closed too:
+  - An error in one panel, dialog or view no longer blanks the whole page. That part says what failed and
+    offers *Try again*; the design and the rest of the page stay.
+  - A failed quantity or check calculation no longer stops the edit that triggered it.
+  - The plan is drawn in full on every frame of a drag, instead of from a stored picture (levels with more
+    than 600 items still use one).
+  - When the graphics card resets, the 3D view says so and continues at *Low* quality. A white 3D frame
+    after an edit is drawn again.
+- **About → Known limitations** lists problems seen in this browser, to copy into a report. The list stays in
+  the browser and is not sent anywhere.
+
+### Added (2026-12-22, owner request: large open spaces in the design wizard)
+- **Large living room**: 2, 3 or 4 containers wide, one open space with the kitchen and dining (up to
+  32′ × 45′), furnished in groups with open floor between them.
+- **Home theater**, 2 or 3 containers wide: a screen, one or two rows of seats facing it, one door, no windows.
+- **Open room**, 2 to 4 containers wide, left empty for a gym, games, music or a workshop.
+- Shaped layouts have one size of each, in its own part of a container beside the hall.
+
+### Added (2026-12-22, construction estimating milestone 10, second part: construction inspector)
+- **Construction inspector** in *Quantities*: the parts of the construction drawn over the plan and the 3D
+  view, in layers with five presets (structure, weather envelope, insulation, interior, original and
+  removed), each layer on or off, transparency, and an exploded view.
+- Choosing a part on the plan, in 3D or in the list shows its materials, details, open points and its share
+  of the estimated installed cost; without prices it says so.
+- ***Show in model*** on a materials item highlights its parts.
+
+### Fixed (2026-12-22, owner request: nothing placed in front of windows and doors)
+- **The design wizard and the samples keep windows and doorways clear.** Windows go where no bed, closet,
+  sofa, stove or bathtub stands in front of them; only a worktop, sink, dishwasher, desk with its chair or
+  coffee table may stand under one. The floor is free for 2 ft on both sides of every inner doorway and
+  inside every outside door.
+- Side by side, bedrooms get the places with a long outside wall first; bathrooms and the laundry go
+  between. Every bedroom the wizard makes has a window; where there is little free wall it is a narrower one.
+  Bedrooms beside a hall have pocket doors, and a few rooms lost a second window that had no free wall.
+- Designs already saved are not changed.
+
+### Added (2026-12-22, construction estimating milestone 10, first part: checklist and contractor documents)
+- **Construction checklist** in *Quantities*: the planning and verification tasks the design needs, from
+  the methods chosen in it, in the order they depend on each other, with their open points and the
+  professional who has to review them. Ticks and notes are saved with the design. A ticked task with
+  something unresolved is not counted as finished.
+- **Construction schedules for contractors** under *Reports*: material takeoff, structural modifications,
+  openings, steel, welding, waterproofing, insulation, roofing, labour, equipment, cost breakdown,
+  alternatives, outstanding engineering and the checklist; with or without prices; PDF, Word, Excel, CSV.
+  Steel is *ready for fabrication* only when an approved engineering document covers it and nothing
+  changed since; the rest is listed apart as unresolved.
+- **Quote request for a trade**: its quantities with blank price columns and none of your prices.
+- Shopping lists and supplier quote requests list engineering-dependent items apart, as *Do not order*.
+- **Duplicating a container copies what stands inside it**, locked items too.
+
+### Added (2026-12-22, owner requests: a more detailed design wizard; contents move with their container)
+- **Design types in the design wizard**: a family home, a tiny home or studio in one container, two homes,
+  and a home with a separate guest house, office or workshop.
+- **Layouts in the design wizard**: side by side, in a line, L, T, Z, U, H and E shapes, a square round a
+  courtyard and a pinwheel, on 1–3 storeys and in every container size. The shaped ones have a hall container in each
+  wing with the rooms along its outer side and windows onto the courtyard. When the rooms do not fit a
+  layout, the wizard says so.
+- **Kind of each bedroom** (king, queen, twin, two twins, queen and desk) **and bathroom** (full, shower
+  room, spa, half bath), or the wizard's choice; and a **floor sketch** of the home before it is built.
+- **Roof terrace** for side-by-side homes of two or three storeys: the upper floors set back, with a deck in
+  front of them.
+- **A button for each floor on the 2D plan** when the design has more than one.
+- **Furniture, appliances, inner walls and interior stairs move with their container**: dragged in 2D or
+  3D, moved with the arrow keys or typed positions, rotated, aligned, distributed or put on another
+  level, in one undo step. Locked items stay where they are.
+
+### Added (2026-12-22, owner request: number of containers in the design wizard)
+- **How many containers** in the design wizard: *Automatic* (the fewest it needs with floors of equal
+  size) or a number you choose, up to 24 in all and 12 rows a floor. The design then has exactly that
+  many; on two or three storeys the upper floors may be shorter than the ground floor. Spare space
+  becomes a sitting room on each floor and open space. When the number cannot hold the rooms chosen,
+  the wizard says how many they need instead of changing it. 20′ containers still go in pairs.
+
+### Added (2026-12-22, construction estimating milestone 9: cost dashboard, change preview, alternatives)
+- **Construction estimate** (top of *Quantities*): the total with how much of it is priced, known prices
+  apart from estimates and allowances, cost per finished living square foot, cost by category with every
+  line's materials, labour, equipment and how it was worked out, and cost by container, room, opening,
+  construction phase and trade. A list of what is missing leads to where it is entered.
+- **Try changes**: edit the design with the cost before and after on screen, also while dragging, then
+  *Apply* (one undo step), *Cancel* or *Save as alternative*. Nothing tried is saved until it is applied.
+  *Always preview the cost before a design change is applied* does this for every design change.
+- **Alternatives**: up to eight versions kept beside the design and compared on cost, living area,
+  insulation, engineering and price coverage, without changing it.
+- **Budget** for the project and per category, and **estimate revisions** that keep the totals and
+  product prices of a day.
+- **Your own unit prices** for containers and materials, and lines for site preparation and HVAC, in the
+  rate library. An approved product's price always replaces a unit price for the same item. The rate
+  template now lists the materials to buy.
+
+### Changed (2026-12-22)
+- The rate library's total is called complete only when every item that needs a price has one (before,
+  materials without an approved product were not noticed).
+- A steel contractor's price also covers welding, an exterior contractor's sealing and coatings, and a
+  carpenter's finish carpentry when looking for costs counted twice.
+
+### Added (2026-12-21, owner requests: design wizard, better bathrooms and living rooms, floors in 3D)
+- **Design wizard** (*Wizard* on the top bar, *File → Design wizard…*, the empty-plan start card,
+  or the Samples dialog): choose 1–3 storeys, 20′, 40′ or 45′ containers (20′ ones in pairs end to
+  end), standard or high cube, 1–8 bedrooms, 1–5 bathrooms, a study, a laundry room, a front porch
+  deck, a rear deck, landscaping (front walk with post lights, planting, trees, driveway, back
+  fence) and a style (modern, coastal, natural, industrial). The wizard shows the containers, storeys,
+  floor area and rooms, then builds a furnished home and opens it as a new project: kitchen and
+  living room at the front door, a room at each end of every further row off a hall through their
+  middles, dining in the hall; on two or three storeys interior stairs, with the bedrooms and
+  bathrooms upstairs and the study, laundry and a guest shower room downstairs. Every bedroom and
+  bathroom count, and every storey count, length and height with several room mixes (228
+  designs), is checked like the samples (valid, furniture clear of walls and door swings, all of it
+  reachable on foot, nothing facing a wall). The wizard loads on demand (`wizard.<hash>.js`).
+- **Floors menu in the 3D view** (replaces *Levels*): *All floors*, *Ground and below*, *Upper
+  only*, … Hiding the floors above also lifts the roof and ceilings off the top floor shown, so its
+  rooms and furniture can be seen, picked and edited from above.
+- **Better bathrooms and living rooms** for samples and the wizard: a full bathroom (bathtub,
+  vanity, toilet, pocket door), a spa bathroom (bathtub, separate shower, two vanities, toilet), a
+  living room with a TV wall, loveseat and coffee table, a study and a laundry room.
+- **New sample: Great-room home with spa bath** — three joined 40′ high cubes with a great room two
+  containers wide (sofa and TV facing across 3 m, two armchairs, bookshelf), kitchen, dining, a main
+  suite with the spa bathroom and a second bedroom (33 samples).
+
+### Fixed (2026-12-21, owner reports)
+- **File menu** too tall for the window: smaller items, and the menu scrolls inside the window.
+- **Furniture placed in odd spots in 3D**: an item dropped in the 3D view went to the active
+  level's floor plane under the pointer, which is elsewhere when another floor is active (after
+  working upstairs, a click on the ground floor landed upstairs, offset). It now lands on the floor
+  the pointer looks into (the highest floor shown whose container is under the pointer).
+- **3D view going white**: a lost graphics context (GPU reset, out of GPU memory) now says so in a
+  message while the view restores itself, instead of leaving a blank canvas without a word.
+
+### Added (2026-12-18, owner request: navigation, lock, roof off, finishes)
+- **Lock** button on the 3D toolbar: navigation only. Dragging an item orbits instead of moving
+  it, the move/rotate gizmo is hidden, nothing can be placed, and the keyboard cannot move,
+  rotate, duplicate or delete while the 3D view has the focus. Clicks still select. Kept in the
+  browser until you unlock. While walking or flying, R, Delete and Ctrl+D no longer reach the
+  editor at all (they could rotate, delete or duplicate the selection during a walk).
+- **Roof off** and **Ceilings off** buttons on the 3D toolbar, in orbit, walk and fly (the same
+  settings as *View → No roof / Dollhouse*), for looking in from above.
+- **Fly mode**: starts and stops smoothly; forward follows where you look (look down and fly
+  forward to descend), you can look straight down for overhead views, Space rises and C sinks (as
+  well as E and Q), and the mouse wheel sets the fly speed (×0.1 to ×10).
+- **Wall coverings and tiles**: shiplap, beadboard, board and batten, subway tile (3 × 6 in) and
+  square tile (12 × 12 in), drawn at their real size with grout and board gaps, in any colour.
+  Square tile on a floor takes off as ceramic tile.
+- **Quick paint colours** under every paintable finish in the inspector (plain colour names, not a
+  manufacturer's colours); any other colour can still be picked.
+
+### Added (2026-12-21, construction estimating milestone 8: roofing and drainage, foundations and floors)
+- **Roofing and drainage** (*Quantities → Roofing and drainage*): an upgraded container roof, a
+  TPO, EPDM or PVC membrane, a standing-seam metal roof or a separate over-roof; flat, shed, gable
+  or custom, roof by roof, with the side each roof drains to. Roof area with the pitch and overhang,
+  less skylights, hatches and curbs; insulation boards, cover boards, deck, underlayment, membrane
+  rolls with laps (and the membrane turned up walls), panels and clips, edge metal, flashing,
+  fasteners, gutters, downspouts, roof drains and overflow, and installation hours from the
+  roofer's rate. Anything you have not entered shows as a missing specification, never zero.
+- **Drainage arrows** on the plan and in 3D: blue where water leaves the roof, red where it runs
+  into a courtyard, against a wall or into a valley between two roofs. Warnings for ponding, too
+  little slope, missing overflow routes and missing wind-uplift engineering.
+- **Open courtyards** are left out of the roof and the conditioned floor unless you cover them.
+- **Foundation and floors** (*Quantities → Foundation and floors*): piers, continuous footings, a
+  slab, grade beams or piles; support points at the corners, along the long sides and where the
+  engineer adds them; anchor plates and bolts; floor bridges across removed walls; keep,
+  encapsulate or replace the factory floor, leveling; ground cover and pest protection. Until the
+  engineer's sizes are entered the support points are an engineering allowance. A container with
+  removed walls, large openings or a container on top is flagged when it rests on its four corners
+  only.
+
+### Changed (2026-12-21, after milestone 7)
+- The insulation, structure and weatherproofing panels load with the Quantities tab, in a separate
+  script, instead of with the editor: the editor is 1,960 KiB again (of a 2,048 KiB budget).
+- Fixed: a change refused by one of those panels now shows its reason instead of failing silently.
+
+### Added (2026-12-21, construction estimating milestone 7: waterproofing, sealing and corrosion protection)
+- **Weatherproofing** (*Quantities → Weatherproofing*): choose how each kind of joint is sealed:
+  the vertical and horizontal joints between containers, roof seams, stacked seams, roof and floor
+  intersections, exterior corners, windows, doors and movement joints. Sealants (polyurethane,
+  hybrid, silicone), backer rod, butyl tape, EPDM gaskets, metal or flexible flashing, self-adhered
+  or liquid membranes, sill pans and interior air seals.
+- **Each joint is measured once**: a seam between two containers is no longer counted on both.
+  The six-container courtyard has 12 vertical seams, 112 ft of roof seams and 352 ft of floor
+  intersection.
+- **Quantities**: sealant cartridges from the joint size you specify and the cartridge volume on
+  the data sheet, backer rod, flashing pieces with laps and fasteners, membrane area and rolls,
+  window flashing as separate sill, jamb and head pieces. Anything not entered shows as a missing
+  specification, never as zero.
+- **Penetrations**: plumbing, electrical, HVAC and roof penetrations with boots and sealant.
+- **Drainage**: window sills stay unsealed so water can drain; warnings for container roofs and
+  courtyards with no drainage recorded.
+- **Corrosion protection** for exterior walls, roofs, the underbody and cut edges: cleaning, rust
+  removal, blasting, rust treatment and coats of primer and topcoat, as a complete recoat or a
+  localized repair. Gallons come from the coverage on the data sheet, or from its volume solids and
+  film thickness; the corrugated area from the profile on the container maker's drawing. Standard,
+  high-humidity and coastal exposure.
+- **Warnings**: unsealed joints, missing flashing or sill pans, water on flat roofs, courtyard
+  drainage, incompatible materials (silicone painted over, copper on steel, alkyd over zinc),
+  unprotected penetrations, bare cut edges.
+
+### Added (2026-12-19, construction estimating milestone 6: structural reinforcement and welding)
+- **Structure** (*Quantities → Structure: reinforcement and welding*): for each wall removal, each
+  opening in a container wall and the project as a whole, enter the reinforcement of the licensed
+  engineer's design: headers, jambs, sills, beams, columns, intermediate supports, frame members,
+  plates, gussets, floor and foundation plates, anchorage and container connections. Steel sections
+  (designation, weight and its source, stock lengths) are what you enter: Contain3r never picks a
+  size. Member lengths follow the opening (span, span plus the bearing you enter, height) or the
+  drawing.
+- **Steel schedule and cut list** per section, cut from the stock lengths you enter without ever
+  splicing short pieces into a longer member; pieces longer than the stock are listed.
+- **Welding and connections**: MIG, flux-core, stick, bolted, welded plates, mechanical connectors,
+  mixed and custom connections, tracked by kind (structural, opening reinforcement, container
+  joining, floor transition, attachment) and shop or site. Weld length comes only from the
+  connection detail (joints × segments × length) or an allowance you enter, never from the cut
+  length; wire, electrodes, gas, discs, welding hours, preparation, inspection, coating repair,
+  temporary support and bolts follow from the rates you enter.
+- **Engineering documents** per element, with an optional file stored with a server project.
+  Approving one records the design as it is; any later change to the element, its containers,
+  members or connections invalidates the approval until it is approved again. Approved elements'
+  lines show as engineer-specified; everything else stays preliminary engineering, and budget
+  allowances stay available meanwhile.
+- **Flags**: missing reinforcement, sections or connection details, large openings, modified upper
+  rails, corner posts and castings, containers above, concentrated foundation loads, potential floor
+  deflection, missing documents, invalidated approvals; a **hot-work safety checklist** (coatings,
+  ventilation, fire prevention, inspection, hot work before foam).
+- **Scheme comparison** per wall removal: partial removal, clear span, intermediate columns and an
+  independent frame, by the steel each removes and the members each needs.
+- The server, supplier, catalog and data-source dialogs now load on first use (a separate script),
+  keeping the editor within its size budget.
+
+### Added (2026-12-19, construction estimating milestone 5: insulation design system)
+- **Insulation design** (*Quantities → Insulation design*): start from preset A (exterior
+  continuous insulation) or preset B (exposed container, interior spray foam), then choose a
+  build-up for each surface: exterior walls, courtyard walls, walls shared with another container,
+  walls next to an unconditioned container, the roof, ceilings under a container, exposed floors.
+  Layers can be switched on and off, reordered, added and removed, with their thickness, material
+  and the manufacturer-rated R-value you enter.
+- The chosen build-up is each container's interior in the takeoff: spray foam board feet
+  (with the corrugation fill you enter), board by material and thickness, batts, furring and
+  fasteners, membranes, drywall, paint. Walls shared by two conditioned containers are only
+  finished, never insulated twice. Containers can be marked unconditioned (no interior).
+- **Warnings** for missing thermal barriers, exposed foam, thermal bridging, condensation,
+  trapped moisture, corrosion behind insulation, vapor retarders that cannot dry, uninsulated
+  surfaces and incomplete air barriers; a climate choice (hot-humid for Jacksonville). The
+  nominal R-value is the sum of the values you enter; the effective value is not calculated.
+- **Finished interior**: finished width, length and ceiling height of each container and the
+  floor area lost to the build-up, and preset A against preset B.
+
+### Fixed (2026-12-19)
+- Two layers of the same insulation board on one surface were counted once.
+
+### Changed (2026-12-19)
+- Report writers (bill of materials, shopping lists, project report, Word and Excel) load with the
+  first report instead of with the editor, which keeps the editor under its size budget.
+
+### Added (2026-12-18, construction estimating milestone 4: labour and equipment rate library)
+- **Labour and equipment rates** (*Quantities → Labour and equipment rates*): your own rates per
+  square foot, linear foot, board foot, pound, item, opening, weld joint, hour, day, complete
+  assembly, fixed price or percentage, priced on the takeoff quantities. Mobilization, deliveries,
+  crane, lifts, welding equipment, contractor minimums, engineering, inspections, permit, disposal,
+  scrap credit, sales tax, overhead, markup and contingency. Minimum charges; day rates by the
+  hours in your hire day.
+- **Crew-hours and labour-hours kept apart**: a rate per crew-hour prices crew-hours only, a rate
+  per labour-hour labour-hours only. Hours no rate prices are listed.
+- **DIY and owner-supplied materials**: your own work has no cash cost (its value is shown
+  apart); owner-supplied items come off the materials.
+- **No double charging**: a rate can be marked as already in a contractor's price; labour or
+  equipment on a trade an included contractor covers is flagged; a quote that replaces an
+  allowance replaces it in the total.
+- **Price classes** on every rate (verified, quote, catalog observation, your estimate,
+  allowance, historical; no amount = not priced, never $0), installed totals by trade, and the
+  project total marked complete or incomplete. Each line shows how it was worked out.
+- **Rate-entry template**: download a CSV of this takeoff's hours and the usual fees with the
+  rates left empty; export and import the rate library.
+- No rate is filled in for you.
+
+### Fixed
+- **The plan could go blank while items were dragged** (owner report 2026-12-18). A drag draws
+  the still part of the plan once into an offscreen bitmap; when the browser lost that bitmap's
+  graphics context (GPU reset or memory pressure, more likely with the 3D view open), it stayed
+  blank for the rest of the drag. The plan now notices a lost or missing layer and draws each frame
+  in full, reuses one layer bitmap instead of making one per drag, and redraws when the graphics
+  context comes back or the tab is shown again. The 3D view now redraws, and remakes its lighting
+  environment, after a lost WebGL context.
+- Edge grinding counted crew-hours under a labour-hours key: it is now crew-hours plus
+  labour-hours (× crew size).
+
+### Changed
+- Sample designs are built into a separate script loaded when a sample is opened; the editor
+  bundle carries only their names. With the module namespace no longer kept whole by dynamic
+  imports, the editor bundle is 2,018 KiB (budget 2,048 KiB) with the rate library added.
+
+### Added (2026-12-18, construction estimating milestone 3: cutting and fabrication)
+- **Cutting methods** for every opening cut in a container and every wall removal: plasma,
+  mechanical, abrasive, contractor fabrication or a custom method, for the whole project
+  (*Takeoff settings → Steel cuts*) or per cut. Each takes off cutting crew-hours and
+  labour-hours, equipment hours, consumables (tips, blades, wheels), edge grinding and discs,
+  panel handling, temporary support (preliminary engineering) and the removed steel's weight for
+  disposal or an optional scrap credit. A contractor cut is one opening on the fabricator's quote,
+  with no labour or equipment of its own, so nothing is charged twice.
+- **No invented rates**: production rates, consumable lives and panel weight are missing
+  specifications until you enter them. Until a method is chosen, a gap says so.
+- **Overlapping cuts are counted once**: a door inside a wall removal, or two overlapping
+  openings, are charged only the steel and the cut edges not already cut (removed steel and cut
+  perimeter lines included).
+- Catalog categories: cutting and grinding consumables; waste disposal and scrap recycling.
+
+### Changed
+- The QR code generator for PDF reports is loaded with the first PDF (`vendor/qrcode.js`), like
+  jsPDF, instead of being bundled: the editor bundle is 2,029 KiB (budget 2,048 KiB).
+
+### Added (2026-12-18, construction estimating milestone 2 completed)
+- **Several openings in one shared wall**: *Add another opening in this wall* cuts a second
+  removal through both walls in the wall's largest free part; the wall between them is kept (a
+  retained intermediate section, listed in the takeoff). Each opening has its own quantities.
+- **Wall removal flags**: overlapping removals (counted once: the later one is a gap until fixed),
+  a door or window inside a removal, a removal cut into a corner post, and a container on the level
+  above standing over a removal (the last two need structural engineering).
+
+### Fixed
+- **CI bundle budget** (editor JavaScript under 2,048 KiB) was exceeded since `053353a`
+  (2,064 KiB). The catalog schemas now use `zod/mini` like the design model, which drops zod's
+  classic API from the editor bundle: 2,036 KiB. Validation and its messages are unchanged.
+- **Bathroom floors were counted twice**: a bathroom's floor tile was taken off on top of the
+  container's finish flooring. The bathroom's area now comes off the container floor.
+- **3D: the room next to the one you stood in was still filtered red** (owner report 2026-12-17,
+  after the point lights were removed). The cause was the *Structure* overlay (a setting kept in
+  the browser): it marked each removed wall between joined containers with a translucent red
+  panel filling the opening, so the room beyond was always seen through red. Wall removals are
+  now drawn as a red outline round the opening. Screenshots:
+  `docs/screenshots/renderer/structure-tint/`.
+- **3D walkthrough: rooms next to the one you stood in looked red** (owner report 2026-12-17).
+  The interior point lights were warm and cast no shadows, so the lights in neighbouring rooms
+  shone through the walls and tinted them. The point lights are removed: ceiling fixtures are
+  still drawn and their diffusers still glow (*Interior lights* in the Lighting panel), but they
+  no longer light the rooms. Also makes Medium and higher quality cheaper to draw.
+- Realistic 3D: two of each container's four walls showed the inside lining instead of the
+  corrugated steel from outside (the steel sheet faced inwards on the north- and west-facing
+  walls in plan).
+
+### Changed
+- **A door or window in a shared wall is no longer reported as "blocked"**: it is an interior
+  passage cut through both walls (info). A new partial removal starts centred on the wall, clear of
+  the corner posts (it started at the wall's end, cutting into the posts).
+- **An opening in a wall shared with a touching container is interior**: both steel walls are cut,
+  it takes casing on both faces and no exterior trim or flashing, and the exterior wall area is
+  not reduced (before, every opening in a container wall counted as exterior).
+- **Wall removals now list the cut length** of both walls (cutting and labour basis; not weld
+  length).
+- **Allowance prices are now published average US prices** (owner request 2026-12-18), not the
+  original tool's unsourced figures: the middle of the typical range in cost guides and dealer
+  price lists, researched 2026-12-18. Examples: a one-trip 40′ high cube $5,000 (was $6,500), an
+  installed entry door $1,350 (was $800), interior finish $40/sf (was $80). *Edit allowances…*
+  shows each line's range, what it includes and its sources. Files saved earlier get the new
+  rates when opened; rates you edited yourself are kept (ADR 0023, MATERIAL-ESTIMATING.md §14).
+
+### Added
+- **Partial wall removals** (construction estimating directive 2026-12-18): a wall removal between
+  two combined containers can now be an opening through both walls, with its position, width,
+  bottom and top (container inspector → *Structure*). The takeoff (removed steel, cut length for
+  both walls), the plan, 3D, rooms and the walkthrough follow it; undo restores it. Files from
+  earlier versions keep their whole-wall removals.
+- **Container envelope and courtyards**: outer perimeter, open courtyards, shared joints and
+  exposed wall per level (validated on the directive's six-container courtyard project).
+- **Cutting diagrams and linear stock** (MATERIAL-ESTIMATING.md §17): Quantities → *Sheet sizes*
+  draws where each piece of gypsum board goes and which sheet it is cut from; the new *Linear
+  stock* section cuts baseboard, crown, casing, exterior trim and wall plates from each stock
+  length (8–16 ft) and shows which length buys least, with a cut list per stick. Structural
+  steel members are never spliced from short stock.
+- **AI price check** (owner request 2026-12-18; optional, off by default; ADR 0024): Quantities →
+  *AI price check* asks a connected AI model to point out prices that look odd or out of date,
+  units or packs to check, lines without a price, and supplier pages to look at. Every point is
+  labelled *AI-suggested — not verified*; nothing is priced, recorded or approved, and you agree
+  to what is sent before each check. Suggested pages are read by Contain3r itself and can be
+  opened in the product-page import. Data Sources now has working AI connectors: Anthropic
+  Claude API, OpenAI and Ollama (or any OpenAI-compatible server), with your own key, model,
+  limits and budget (MATERIAL-ESTIMATING.md §16).
+- **Contractor pricing** (owner request 2026-12-18): Quantities → *Contractors* lists the trades
+  you will hire (electrical, plumbing, HVAC and 17 others) with the contractor's quote or your own
+  estimate, quote dates and expiry, and a switch for each line to count it in the project total.
+  A line that includes materials warns when the same materials are also approved as products.
+  The project report's cost summary lists them (MATERIAL-ESTIMATING.md §15).
+- **Door and window units matched by type and size** (MATERIAL-ESTIMATING.md §13): the takeoff
+  now has one unit line per type, place and size (*Door, exterior, 36 × 80 in*; *Window,
+  36 × 48 in*) instead of one line for every door of a type, and Products and Prices matches
+  them to door and window products of that type. Each line requires the product's width and
+  height to be within 1 in of the opening (products that do not state a size are never offered).
+  An opening with its own chosen product keeps its own line. Barn door slabs are a new catalog
+  category.
+- **Courtyard sample designs** (owner request 2026-12-18): four homes built round a courtyard,
+  from 6 to 16 containers: *Courtyard home* (six 40′ high cubes, about 1,900 sf, a 24 × 40 ft
+  deck), *Pinwheel courtyard home* (eight, about 2,600 sf, each arm two boxes deep round a
+  24 × 24 ft patio), and two-storey versions with interior stairs: *ten* (about 3,200 sf) and
+  *sixteen* (about 5,100 sf). They use the new door types (French doors to the courtyard, pocket
+  doors on the pinwheel baths). The sample builder now places containers turned 90°.
+- **Door types and options** (owner request 2026-12-18): French pairs, pocket, barn and bifold
+  doors join the hinged, double and sliding doors. Every door has a style (flush, two-panel,
+  shaker, six-panel, louvered, plank, half or full glass), a finish (painted, stained, factory
+  finished), a colour and a hinge side (or the side it slides or folds to), in the Inspector →
+  *Door style and finish*. The plan, the drawing sheets and the 3D view draw them: pocket doors
+  slide into the wall, barn doors hang on the face and slide on a track, bifolds fold out, and
+  glazed styles show glass. The takeoff picks the hardware for each type (pocket frame kit, barn
+  track, bifold sets, weatherstripping and threshold on exterior doors) and the on-site
+  painting or staining of the leaf. The door schedule lists the options. MATERIAL-ESTIMATING.md §12.
+- **Floor choices drive quantities and pricing**: the floor finish of a container (vinyl plank,
+  laminate, hardwood, ceramic or porcelain tile, carpet, rubber, concrete, sealed plywood) now
+  chooses its own takeoff: tile adds thin-set, grout and backer board; carpet adds pad and tack
+  strip; laminate and hardwood their underlayment. Each floor type is its own line, so each gets
+  its own product and price in material matching. A room can have its own floor (Rooms panel →
+  Floor); its area comes off the container's floor. MATERIAL-ESTIMATING.md §11.
+- **Gypsum board bought by the sheet layout**: material matching buys each board offer by the
+  layout's sheet count for that product's size (from its width and length specs), per sheet, per
+  counted bundle or by area, instead of area ÷ coverage; products without a recorded size stay on
+  area with the reason in the purchase steps. Shown per option as "(4 × 12 ft, sheet layout: 30
+  sheets, proven)". MATERIAL-ESTIMATING.md §10.
+- **Sheet sizes for gypsum board** (data-sources directive §7): under the material takeoff, every
+  boarded wall and ceiling is laid out with each stock size (4 × 8 to 4 × 12 ft, or 1200 mm
+  metric sheets), comparing sheets, board bought, waste and butt joints, with the size that buys
+  least board marked and a layout per surface. Counts that reach the area lower bound are
+  labelled proven; the rest heuristic. Board only, no prices (MATERIAL-ESTIMATING.md §10).
+- **Material browser with swatches** (realistic-renderer directive §13): the swatch button beside
+  each finish in the inspector opens the materials for that surface as picture tiles, grouped by
+  category and searchable, showing the same texture and colour the 3D view draws.
+- **Keyboard shortcuts for 3D camera views** (realistic-renderer directive §11): **4** 3D, **5**
+  top, **6** front, **7** back, **8** left, **9** right, and **Shift+F** to frame the selection,
+  wherever a 3D view is shown. Listed in the help dialog (**?**) and in the View panel's tooltips.
+- **Site and landscaping** (realistic-renderer directive §8): a *Site and landscaping* group in
+  the Outdoor library with shade tree, conifer, palm, shrub, hedge, garden bed, privacy and
+  picket fences, driveway, walkway and post light. Plan symbols (canopies, fence posts, paving,
+  light) in the editor and the construction drawings; in 3D fences are posts, rails and boards
+  or pickets at any length, driveways and walkways take a ground finish (asphalt and paving
+  stones by default, chosen in the inspector), and in Realistic and Presentation trees, shrubs,
+  hedges, beds and post lights are detailed models built in code. *Landscaping* in the View
+  panel hides them. The demonstration home has a landscaped site. Drawing only: never a
+  takeoff quantity, a foundation, an elevation or a grading plan; the finish schedule lists
+  paving and fence finishes. Sloped terrain is not supported: the ground stays flat.
+- **28 sample designs** (owner request 2026-12-17, 17 new): tiny home, backyard ADU, L- and
+  U-shaped homes, guest house around a deck, side-by-side and stacked duplexes, four-bedroom
+  ranch, live-work with the shop below, two-storey homes with roof terrace, sleeping loft,
+  cantilevered studio, 45′ long house and four-bedroom family home, and two three-storey homes;
+  each with its own finishes and site ground. The sample list filters by storeys and shows the
+  storeys and containers of each. Cantilevers, joins, stairs and decks remain drawings that need
+  an engineer.
+- **Realistic 3D furniture and appliances**: beds, wardrobe, fridge, range, kitchen cabinets,
+  island, sink, dishwasher, dining tables, toilet, shower, bath, vanity with mirror, office chair,
+  filing cabinet, washer, dryer, water heater and outdoor HVAC unit are drawn as detailed models
+  (built in code, nothing downloaded) instead of coloured boxes; items in the samples face into
+  the room. **Interior lights**: ceiling fixtures in every container that glow (see Fixed:
+  they no longer cast light); *Interior lights* in the Lighting panel turns the glow off.
+  Drawing only: quantities and the electrical plan do not change.
+- **Sample designs are easier to find** (owner request 2026-12-17): a **Samples** button in the
+  top bar opens the list, and an empty plan shows a *Start from a sample* card with Garden
+  studio, Two-bedroom home, Demonstration home and *All samples…*. The card closes once
+  something is placed, or with its × to start from scratch; it hides while placing.
+- **Realistic 3D** (in progress on `feature/realistic-threejs-renderer`): containers drawn with
+  real corrugated sides, ends and roofs, folded corner posts, ISO corner castings and cargo doors
+  with locking bars and hinges; doors and windows with frames, sashes, sills, casings, handles and
+  hinges. The 3D toolbar switches between **Design** (fast flat colours), **Realistic**
+  (materials, sky and sunlight) and **Presentation** (best shadows, no editing handles);
+  *Lighting* sets quality, time of day, north, sun, sky, exposure and shadows. **Finishes**
+  (inspector): choose the exterior, interior walls, floor, ceiling and roof of a container, the
+  finish of an interior wall, deck or roof, from about 45 materials (painted steel, brick, timber
+  cladding, hardwood, tile, carpet, standing seam…), with a colour for paintable ones; undoable
+  and saved in the design. Finishes are drawn, not estimated: quantities and prices do not change.
+  Textures and skies are free CC0 assets from ambientCG and Poly Haven, shipped with the app
+  (7.3 MB); nothing is fetched from the internet. **Furniture models** (sofa, loveseat, armchair,
+  coffee table, nightstand, dresser, bookshelf, chair, desk, TV stand; CC0 from Poly Haven, 4 MB)
+  replace the plain boxes in Realistic and Presentation, fitted to each item's footprint.
+  **Cameras** (3D → *View*): 3D, top, front, back, left and right views with smooth moves,
+  *Fit selection*, and *Save image* at up to 4× the screen size. **Site ground** (inspector,
+  nothing selected): grass, gravel, soil, paving, asphalt or concrete around the design. Quality
+  presets also set how many containers are drawn in full detail. **Doors swing** open and shut
+  (none with *Reduced motion*), and **cargo doors open**: 3D → *View* → *Open cargo doors* folds
+  every container's cargo doors back against its sides (or click a container's door end while
+  walking); *Open doors* opens every room door. View only: the design does not change.
+  **Finish schedule**: the project report lists the finish of every surface (by level, with
+  colours and the items it applies to, chosen or default) and the site ground, as a part that
+  can be left out; no prices or quantities. **Ambient occlusion**: soft shading where surfaces
+  meet (corrugation, steps, under decks) in Presentation at High and Ultra quality and in
+  Realistic at Ultra; *Lighting* → *Ambient occlusion* turns it off.
+  **Distance level of detail**: containers far from the camera (40 m at Low up to 150 m at
+  Ultra) are drawn as plain boxes and get their corrugation and hardware back as the camera
+  comes near; drawing only, nothing else changes.
+- Smaller editor script: zod's unused translated error messages are no longer bundled
+  (1,850 KiB, was 2,107 with the realistic renderer).
+- **3D viewing modes** (3D → *View*): show everything, *No roof* or *Dollhouse* (no roof or
+  ceilings), or pick element categories (roofs, ceilings, walls, floors and decks, doors and
+  windows, furniture, stairs); a *Walls see-through* slider (up to 85%; when mostly transparent,
+  clicks reach what is inside); orthographic as well as perspective orbit; *Exploded* pulls the
+  levels 3 m apart (editing in 3D pauses, clicking still selects). View settings only: the design
+  and its quantities never change, and walking still collides with hidden parts. Kept in the
+  browser.
+- **Walk mini-map**: a plan of the floor around you, north up, with the planned route; click a
+  spot to walk there. The active level now follows you up and down the stairs.
 - **Which sources need no API key** (Server → Data sources): every provider is marked *No key
   needed*, *Your own API key* or *Account or contract*, with a one-line reason, and a filter shows
   only the ten that need no key or account (ENERGY STAR, product-page import, your quotes and

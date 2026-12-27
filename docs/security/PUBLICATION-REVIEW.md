@@ -55,3 +55,16 @@ gitleaks git . --redact && gitleaks dir . --redact
 ```
 
 CI runs the same scan on every push (`.github/workflows/security.yml`).
+
+## Review before release 1.0.0 (2026-12-27)
+
+The repository is public. Gitleaks over the whole history (147 commits): no leaks found. A pattern search of the added lines
+found only synthetic test keys and the throwaway database password of the CI job.
+
+| Check | Result |
+|---|---|
+| Private IP addresses | only in tests and in the rules that refuse them (server-side request forgery) |
+| Commit authors | the local development identity, GitHub noreply addresses, and the owner's own address on three commits |
+| Screenshots | no metadata; the ones looked at show synthetic designs only |
+| Licence notices | fflate and qrcode-generator were missing from `THIRD_PARTY_NOTICES.md`; added |
+| Text that called the repository private, or a solved problem open | corrected |

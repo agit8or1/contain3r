@@ -141,7 +141,7 @@ export async function checkAllowed(q: Queryable, t: MeterTarget, s: DsSettings):
 export const cacheKey = (parts: unknown) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 
 export interface MeteredOptions {
-  purpose: 'test' | 'search' | 'sync' | 'lookup' | 'import-url';
+  purpose: 'test' | 'search' | 'sync' | 'lookup' | 'import-url' | 'ai';
   userId: string | null;
   /** identical requests within ttlHours are answered from the cache */
   cache?: { key: string; ttlHours: number };

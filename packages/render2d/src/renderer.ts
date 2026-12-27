@@ -8,6 +8,7 @@
  *   bitmap; each frame blits it and draws only the moving items.
  * - Pure drawing: no event handling or state. The editor passes a RenderState per frame.
  */
+import type { PlanOverlay } from './layers.js';
 import {
   CONTAINER_SPECS,
   FURNITURE_DEFS,
@@ -19,7 +20,9 @@ import {
   formatFtIn,
   formatLength,
   furnitureDims,
+  resolveDoor,
   type ContainerEntity,
+  type DeviceEntity,
   type Design,
   type Entity,
   type FurnitureEntity,
@@ -32,7 +35,7 @@ import {
   containerRect,
   openingHost,
   openingPlacement,
-  sharedFace,
+  joinCut,
   type IndexItem,
   type Pt,
   type Rect,
@@ -42,6 +45,8 @@ import {
   type SpatialIndex,
 } from '@contain3r/geometry';
 import type { PlanTheme } from './theme.js';
+import { DEVICE_R_MM, deviceSymbol } from './devices.js';
+import { doorSymbol } from './doorsymbol.js';
 import { toScreen, visibleWorld, type View } from './view.js';
 
 export interface RenderState {
@@ -66,14 +71,24 @@ export interface RenderState {
   spaces: readonly Space[] | null;
   /** rooms (spaces split by interior walls): labelled with use, net area and size */
   rooms?: readonly Room[] | null;
+  /** what is written in each room by its key, as in the build plans: name, finished area, finished size; container names then go small into a corner */
+  roomLabels?: ReadonlyMap<string, readonly [string, string, string]> | null;
   showGrid: boolean;
   showDimensions: boolean;
   units: 'imperial' | 'metric';
   /** wall drawing preview (world points) */
   wallPreview?: { x1: number; y1: number; x2: number; y2: number } | null;
+  /** roof drainage arrows (roofing design): from each roof's middle toward the sides it drains to */
+  drainage?: readonly { levelId: string; x: number; y: number; side: 'minX' | 'maxX' | 'minY' | 'maxY'; bad: boolean }[] | null;
+  /** construction layers (inspector) */
+  overlay?: PlanOverlay | null;
 }
 
-const KIND_ORDER: Record<string, number> = { outdoor: 0, container: 1, join: 2, wall: 3, furniture: 4, opening: 5 };
+const DRAIN_DIR = { minX: [-1, 0], maxX: [1, 0], minY: [0, -1], maxY: [0, 1] } as const;
+/** drainage arrow length on the plan, mm (a drawing symbol) */
+const DRAIN_LEN_MM = 900;
+
+const KIND_ORDER: Record<string, number> = { outdoor: 0, container: 1, join: 2, wall: 3, furniture: 4, opening: 5, device: 6 };
 
 export interface FrameStats {
   drawn: number;
@@ -82,6 +97,15 @@ export interface FrameStats {
   cached: boolean;
 }
 
+/** a canvas whose 2D context was lost reads as blank until it is restored */
+function lost(c: HTMLCanvasElement | OffscreenCanvas): boolean {
+  const ctx = c.getContext('2d') as (CanvasRenderingContext2D & { isContextLost?: () => boolean }) | null;
+  return !ctx || (typeof ctx.isContextLost === 'function' && ctx.isContextLost());
+}
+
+/** items on a level from which a drag uses the cached layer */
+const LAYER_FROM = 600;
+
 export class PlanRenderer {
   readonly ctx: CanvasRenderingContext2D;
   view: View = { scale: 0.05, panX: 0, panY: 0, width: 300, height: 150 };
@@ -89,6 +113,8 @@ export class PlanRenderer {
   theme: PlanTheme;
   stats: FrameStats = { drawn: 0, culled: 0, ms: 0, cached: false };
   private layer: { canvas: HTMLCanvasElement | OffscreenCanvas; key: string } | null = null;
+  /** the drag layer's bitmap, kept between drags (one allocation per canvas size, not per drag) */
+  private layerCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -106,6 +132,13 @@ export class PlanRenderer {
     this.canvas.height = Math.max(1, Math.round(height * dpr));
     this.view = { ...this.view, width, height };
     this.layer = null;
+    this.layerCanvas = null;
+  }
+
+  /** Forget the drag layer (its bitmap may have been lost with the GPU context). */
+  invalidate() {
+    this.layer = null;
+    this.layerCanvas = null;
   }
 
   render(s: RenderState): FrameStats {
@@ -114,18 +147,32 @@ export class PlanRenderer {
     const v = this.view;
     let cached = false;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    if (s.dragIds && s.dragIds.size) {
-      const key = this.layerKey(s);
-      if (!this.layer || this.layer.key !== key) this.layer = { canvas: this.paintStatic(s, s.dragIds), key };
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(this.layer.canvas as CanvasImageSource, 0, 0);
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      this.drawEntities(ctx, s, this.collectDragged(s));
-      cached = true;
-    } else {
-      this.layer = null;
-      this.paintAll(ctx, s, null);
-    }
+    // Drag layer: everything but the moving items, drawn once per drag. If the bitmap cannot be
+    // made or its context was lost (GPU memory pressure, a GPU reset: it then reads as blank,
+    // which blanked the whole plan for the rest of the drag), every frame is painted in full.
+    // A plan of ordinary size is painted in full every frame: it is as fast, and cannot go blank.
+    let layered = false;
+    if (s.dragIds && s.dragIds.size && s.index.all(s.levelId).length > LAYER_FROM) {
+      try {
+        const key = this.layerKey(s);
+        if (!this.layer || this.layer.key !== key || lost(this.layer.canvas)) {
+          const c = this.paintStatic(s, s.dragIds);
+          this.layer = c ? { canvas: c, key } : null;
+        }
+        if (this.layer) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(this.layer.canvas as CanvasImageSource, 0, 0);
+          ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+          this.drawEntities(ctx, s, this.collectDragged(s));
+          layered = cached = true;
+        }
+      } catch (e) {
+        this.invalidate();
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        console.error('Plan drag layer failed, drawing in full:', e);
+      }
+    } else this.layer = null;
+    if (!layered) this.paintAll(ctx, s, null);
     this.drawOverlay(ctx, s);
     const ms = performance.now() - t0;
     this.stats = { ...this.stats, ms, cached };
@@ -147,11 +194,22 @@ export class PlanRenderer {
     else if (s.spaces) this.drawSpaceLabels(ctx, s);
   }
 
-  private paintStatic(s: RenderState, exclude: ReadonlySet<string>) {
+  /** The static part of a drag frame, or null when no bitmap can be had (then frames paint in full). */
+  private paintStatic(s: RenderState, exclude: ReadonlySet<string>): HTMLCanvasElement | OffscreenCanvas | null {
     const w = this.canvas.width;
     const h = this.canvas.height;
-    const c: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+    let c = this.layerCanvas;
+    if (!c || c.width !== w || c.height !== h || lost(c)) {
+      c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+      this.layerCanvas = c;
+    }
+    const ctx = c.getContext('2d') as CanvasRenderingContext2D | null;
+    if (!ctx || lost(c)) {
+      this.layerCanvas = null;
+      return null;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.paintAll(ctx, s, exclude);
     return c;
@@ -263,6 +321,7 @@ export class PlanRenderer {
       if (e.kind === 'wall') this.drawWall(ctx, s, e);
       else if (e.kind === 'furniture') this.drawFurniture(ctx, s, e);
       else if (e.kind === 'opening') this.drawOpening(ctx, s, e);
+      else if (e.kind === 'device') this.drawDevice(ctx, s, e);
     }
     this.drawJoins(ctx, s, conts);
   }
@@ -342,6 +401,18 @@ export class PlanRenderer {
         const vertical = c.rot === 90 || c.rot === 270;
         const label = containerLabel(c);
         ctx.save();
+        if (s.roomLabels) {
+          // along the lower long side, from the corner: the middle belongs to the rooms
+          const [long, short] = vertical ? [r.maxY - r.minY, r.maxX - r.minX] : [r.maxX - r.minX, r.maxY - r.minY];
+          ctx.translate(p.x, p.y);
+          if (vertical) ctx.rotate(-Math.PI / 2);
+          ctx.globalAlpha = 0.75;
+          ctx.textAlign = 'left';
+          ctx.font = `500 ${Math.min(10, Math.max(8, k * 300))}px Inter, system-ui, sans-serif`;
+          ctx.fillText(label, (-long * k) / 2 + 7, (short * k) / 2 - 9, Math.max(20, long * k - 14));
+          ctx.restore();
+          continue;
+        }
         ctx.translate(p.x, p.y);
         if (vertical) ctx.rotate(-Math.PI / 2);
         ctx.font = `600 ${Math.min(13, Math.max(9, k * 380))}px Inter, system-ui, sans-serif`;
@@ -367,10 +438,12 @@ export class PlanRenderer {
       const a = s.doc.entities[j.a];
       const b = s.doc.entities[j.b];
       if (a?.kind !== 'container' || b?.kind !== 'container') continue;
-      const f = sharedFace(containerRect(a), containerRect(b));
+      const f = joinCut(a, b, j);
       if (!f) continue;
-      const p = f.axis === 'x' ? toScreen(this.view, f.at, f.from + 150) : toScreen(this.view, f.from + 150, f.at);
-      const q = f.axis === 'x' ? toScreen(this.view, f.at, f.to - 150) : toScreen(this.view, f.to - 150, f.at);
+      // a whole-wall removal stops short of the corner posts; a partial one is drawn as cut
+      const inset = f.full ? 150 : 0;
+      const p = f.axis === 'x' ? toScreen(this.view, f.at, f.from + inset) : toScreen(this.view, f.from + inset, f.at);
+      const q = f.axis === 'x' ? toScreen(this.view, f.at, f.to - inset) : toScreen(this.view, f.to - inset, f.at);
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(q.x, q.y);
@@ -398,9 +471,13 @@ export class PlanRenderer {
     if (s.selection.has(w.id))
       for (const p of [a, b]) {
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
-        ctx.fillStyle = this.theme.selection;
+        // the handles that resize the wall
+        ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
         ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = this.theme.selection;
+        ctx.stroke();
       }
   }
 
@@ -428,10 +505,40 @@ export class PlanRenderer {
     }
   }
 
+  private drawDevice(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, e: DeviceEntity) {
+    const k = this.view.scale;
+    if (k * DEVICE_R_MM < 2 && !s.selection.has(e.id)) return; // too small to read
+    const on = s.selection.has(e.id);
+    const color = on ? this.theme.selection : s.hover === e.id ? this.theme.hover : this.theme.device;
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = on ? 2.5 : 1.3;
+    ctx.beginPath();
+    for (const p of deviceSymbol(e)) {
+      if (p.t === 'line') {
+        const a = toScreen(this.view, p.a.x, p.a.y);
+        const b = toScreen(this.view, p.b.x, p.b.y);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      } else if (p.t === 'circle') {
+        const c = toScreen(this.view, p.c.x, p.c.y);
+        ctx.moveTo(c.x + p.r * k, c.y);
+        ctx.arc(c.x, c.y, p.r * k, 0, Math.PI * 2);
+      } else if (p.h * k >= 5) {
+        const c = toScreen(this.view, p.p.x, p.p.y);
+        ctx.font = `600 ${Math.min(18, p.h * k)}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.s, c.x, c.y);
+      }
+    }
+    ctx.stroke();
+  }
+
   private drawOutdoor(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OutdoorEntity) {
     const def = OUTDOOR_DEFS[o.type];
     const r = boxRect(o.cx, o.cy, o.widthMm, o.depthMm, o.rot);
     const t = this.theme;
+    if (def.kind === 'site') return this.drawSite(ctx, s, o, r);
     ctx.beginPath();
     this.rectPath(ctx, r);
     ctx.fillStyle = def.kind === 'deck' ? t.deck : def.kind === 'stairs' ? t.stairs : t.roof;
@@ -478,6 +585,129 @@ export class PlanRenderer {
     }
   }
 
+  /**
+   * Site and landscaping symbols: a canopy circle with its trunk for trees (spokes for palms and
+   * conifers), a soft mass for shrubs and hedges, posts along a fence, a toned slab for paving,
+   * a ringed point for a post light. Drawing only.
+   */
+  private drawSite(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OutdoorEntity, r: Rect) {
+    const def = OUTDOOR_DEFS[o.type];
+    const t = this.theme;
+    const k = this.view.scale;
+    const a = toScreen(this.view, r.minX, r.minY);
+    const w = (r.maxX - r.minX) * k;
+    const h = (r.maxY - r.minY) * k;
+    const c = { x: a.x + w / 2, y: a.y + h / 2 };
+    const sel = s.selection.has(o.id);
+    const hov = s.hover === o.id;
+    const line = sel ? t.selection : hov ? t.hover : def.color;
+    const alpha = (hex: string, al: number) => {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${al})`;
+    };
+    ctx.save();
+    ctx.lineWidth = sel ? 3 : 1.2;
+    ctx.strokeStyle = line;
+    switch (def.site) {
+      case 'tree':
+      case 'shrub': {
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, w / 2, h / 2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = alpha(def.color, def.site === 'tree' ? 0.22 : 0.38);
+        ctx.fill();
+        ctx.stroke();
+        if (def.site === 'tree') {
+          ctx.beginPath();
+          if (o.type === 'treeShade') ctx.ellipse(c.x, c.y, Math.max(2, w * 0.04), Math.max(2, h * 0.04), 0, 0, Math.PI * 2);
+          else {
+            // palm fronds and conifer branches: spokes from the trunk
+            const n = o.type === 'treePalm' ? 9 : 12;
+            for (let i = 0; i < n; i++) {
+              const an = (i / n) * Math.PI * 2;
+              ctx.moveTo(c.x, c.y);
+              ctx.lineTo(c.x + Math.cos(an) * w * 0.45, c.y + Math.sin(an) * h * 0.45);
+            }
+          }
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'hedge':
+      case 'bed': {
+        ctx.beginPath();
+        const rr = Math.min(w, h) * (def.site === 'hedge' ? 0.45 : 0.08);
+        ctx.roundRect(a.x, a.y, w, h, rr);
+        ctx.fillStyle = alpha(def.color, def.site === 'hedge' ? 0.4 : 0.3);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+      case 'fence': {
+        ctx.beginPath();
+        this.rectPath(ctx, r);
+        ctx.fillStyle = alpha(def.color === '#f5f5f4' ? '#78716c' : def.color, 0.7);
+        ctx.fill();
+        ctx.stroke();
+        // posts at most every 8 ft
+        const along = o.rot === 0 || o.rot === 180;
+        const len = o.widthMm;
+        const spans = Math.max(1, Math.ceil(len / 2438));
+        const ps = Math.max(3, 89 * k);
+        ctx.fillStyle = sel ? t.selection : '#44403c';
+        for (let i = 0; i <= spans; i++) {
+          const u = -len / 2 + (len * i) / spans;
+          const p = toScreen(this.view, o.cx + (along ? u : 0), o.cy + (along ? 0 : u));
+          ctx.fillRect(p.x - ps / 2, p.y - ps / 2, ps, ps);
+        }
+        break;
+      }
+      case 'paving': {
+        ctx.beginPath();
+        this.rectPath(ctx, r);
+        ctx.fillStyle = alpha(def.color, 0.3);
+        ctx.fill();
+        ctx.setLineDash([6, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        break;
+      }
+      case 'light': {
+        const rad = Math.max(4, Math.min(w, h) / 2);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, rad, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(250,204,21,0.55)';
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(c.x - rad * 1.4, c.y);
+        ctx.lineTo(c.x + rad * 1.4, c.y);
+        ctx.moveTo(c.x, c.y - rad * 1.4);
+        ctx.lineTo(c.x, c.y + rad * 1.4);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        break;
+      }
+    }
+    if (sel || hov) {
+      ctx.beginPath();
+      this.rectPath(ctx, r);
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = line;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if ((def.site === 'paving' || def.site === 'bed') && w > 60 && h > 16) {
+      ctx.fillStyle = t.textMuted;
+      ctx.font = '500 11px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(def.label, c.x, c.y, w - 6);
+    }
+    ctx.restore();
+  }
+
   private drawOpening(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OpeningEntity) {
     const p = openingPlacement(o, openingHost(s.doc, o));
     if (!p) return;
@@ -497,11 +727,32 @@ export class PlanRenderer {
     const sel = s.selection.has(o.id);
     ctx.strokeStyle = sel ? this.theme.selection : s.hover === o.id ? this.theme.hover : def.kind === 'door' ? this.theme.door : this.theme.window;
     ctx.stroke();
-    if (def.kind === 'door' && p.widthMm * k > 12) {
+    if (o.type === 'cutout') {
+      // open: a dashed line where the wall was
+      ctx.lineWidth = band;
+      ctx.strokeStyle = this.theme.background;
+      ctx.stroke();
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = sel ? this.theme.selection : this.theme.door;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (def.kind === 'door' && p.widthMm * k > 12) {
       // into the container; on an interior wall, towards the face the user chose
       const n = openingHost(s.doc, o)?.kind === 'wall' ? p.normal : { x: -p.normal.x, y: -p.normal.y };
       ctx.beginPath();
-      if (o.type === 'slidingDoor') {
+      const door = resolveDoor(o);
+      const sym = door && openingHost(s.doc, o) ? doorSymbol(door.operation, p.a, p.b, n, door.hinge, openingHost(s.doc, o)?.kind === 'wall' ? 60 : 150) : null;
+      if (sym) {
+        // pocket, barn and bifold doors: the leaf solid, the pocket or track dashed
+        for (const line of sym.solid) line.forEach((q, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, toScreen(this.view, q.x, q.y).x, toScreen(this.view, q.x, q.y).y));
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = sel ? this.theme.selection : this.theme.door;
+        ctx.stroke();
+        ctx.beginPath();
+        for (const line of sym.dashed) line.forEach((q, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, toScreen(this.view, q.x, q.y).x, toScreen(this.view, q.x, q.y).y));
+        ctx.setLineDash([3, 3]);
+      } else if (o.type === 'slidingDoor') {
         // two overlapping panels just inside the wall
         const off = Math.max(3, band * 0.6);
         const mx = (a.x + b.x) / 2;
@@ -515,7 +766,7 @@ export class PlanRenderer {
         ctx.setLineDash([]);
       } else {
         // swing arc(s), inward; double doors swing from both jambs
-        const leaves: [Pt, Pt][] = o.type === 'doubleDoor' ? [[a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }], [b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]] : [[a, b]];
+        const leaves: [Pt, Pt][] = door?.operation === 'double-swing' ? [[a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }], [b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]] : door?.hinge === 'end' ? [[b, a]] : [[a, b]];
         for (const [h, t] of leaves) {
           const w = Math.hypot(t.x - h.x, t.y - h.y);
           ctx.moveTo(h.x, h.y);
@@ -548,14 +799,24 @@ export class PlanRenderer {
       const h = r.depthMm * k;
       if (w < 46 || h < 22) continue;
       const lines: string[] = [];
-      if (r.tag.name || r.tag.use !== 'unassigned') lines.push(r.tag.name || r.tag.use[0]!.toUpperCase() + r.tag.use.slice(1));
-      lines.push(formatArea(r.areaMm2, s.units));
-      if (r.rectangular && w > 110 && h > 34) lines.push(`${formatLength(r.widthMm, s.units)} × ${formatLength(r.depthMm, s.units)}`);
+      const given = s.roomLabels?.get(r.key);
+      if (given) lines.push(given[0]);
+      else if (r.tag.name || r.tag.use !== 'unassigned') lines.push(r.tag.name || r.tag.use[0]!.toUpperCase() + r.tag.use.slice(1));
+      lines.push(given ? given[1] : formatArea(r.areaMm2, s.units));
+      if (given && w > 110 && h > 34) lines.push(given[2]);
+      else if (!given && r.rectangular && w > 110 && h > 34) lines.push(`${formatLength(r.widthMm, s.units)} × ${formatLength(r.depthMm, s.units)}`);
       const p = toScreen(this.view, r.labelAt.x, r.labelAt.y);
       const lh = 13;
-      const y0 = p.y + 15 - ((lines.length - 1) * lh) / 2;
+      const y0 = p.y + (s.roomLabels ? 0 : 15) - ((lines.length - 1) * lh) / 2;
       lines.forEach((t, i) => {
-        ctx.font = i === 0 && lines.length === 3 ? '600 11px Inter, system-ui, sans-serif' : '500 10px Inter, system-ui, sans-serif';
+        ctx.font = i === 0 && (given || lines.length === 3) ? '600 11px Inter, system-ui, sans-serif' : '500 10px Inter, system-ui, sans-serif';
+        if (s.roomLabels) {
+          // readable over furniture and lines
+          ctx.lineWidth = 3;
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = this.theme.background;
+          ctx.strokeText(t, p.x, y0 + i * lh, Math.max(40, w - 8));
+        }
         ctx.fillText(t, p.x, y0 + i * lh, Math.max(40, w - 8));
       });
     }
@@ -577,8 +838,70 @@ export class PlanRenderer {
 
   /* ------------------------------------------------------------------ overlay */
 
+  /** roof drainage arrows of the active level: blue, red where the water goes somewhere it should not */
+  private drawDrainage(ctx: CanvasRenderingContext2D, s: RenderState) {
+    ctx.save();
+    ctx.lineWidth = 2;
+    for (const a of s.drainage!) {
+      if (a.levelId !== s.levelId) continue;
+      const [dx, dy] = DRAIN_DIR[a.side];
+      const p = toScreen(this.view, a.x, a.y);
+      const q = toScreen(this.view, a.x + dx * DRAIN_LEN_MM, a.y + dy * DRAIN_LEN_MM);
+      const len = Math.hypot(q.x - p.x, q.y - p.y);
+      if (len < 6) continue;
+      const ux = (q.x - p.x) / len;
+      const uy = (q.y - p.y) / len;
+      const head = Math.min(10, len / 2.5);
+      ctx.strokeStyle = ctx.fillStyle = a.bad ? '#dc2626' : '#2563eb';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x - ux * head, q.y - uy * head);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(q.x, q.y);
+      ctx.lineTo(q.x - ux * head - uy * head * 0.5, q.y - uy * head + ux * head * 0.5);
+      ctx.lineTo(q.x - ux * head + uy * head * 0.5, q.y - uy * head - ux * head * 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** construction layers of the active level; the selected parts outlined */
+  private drawLayers(ctx: CanvasRenderingContext2D, s: RenderState) {
+    const o = s.overlay!;
+    const sel = new Set(o.selected);
+    ctx.save();
+    const k = this.view.scale;
+    for (const p of [...o.parts].sort((a, b) => Number(sel.has(a.id)) - Number(sel.has(b.id)))) {
+      if (p.levelId !== s.levelId) continue;
+      const on = sel.has(p.id);
+      for (const b of p.boxes) {
+        const c = toScreen(this.view, b.cx, b.cy);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(b.rot);
+        const w = Math.max(2, b.hx * 2 * k);
+        const h = Math.max(2, b.hy * 2 * k);
+        ctx.globalAlpha = o.opacity;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+        if (on) {
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = this.theme.selection;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2);
+        }
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   private drawOverlay(ctx: CanvasRenderingContext2D, s: RenderState) {
     const t = this.theme;
+    if (s.overlay) this.drawLayers(ctx, s);
+    if (s.drainage?.length) this.drawDrainage(ctx, s);
     if (s.ghost?.length) {
       ctx.globalAlpha = 0.6;
       this.drawEntitiesDirect(ctx, s, s.ghost);
@@ -594,7 +917,15 @@ export class PlanRenderer {
       ctx.strokeStyle = t.selection;
       ctx.lineWidth = 3;
       ctx.stroke();
-      this.dimLabel(ctx, (a.x + b.x) / 2, (a.y + b.y) / 2 - 12, formatLength(Math.hypot(w.x2 - w.x1, w.y2 - w.y1), s.units));
+      ctx.beginPath();
+      for (const p of [a, b]) {
+        ctx.moveTo(p.x + 5, p.y);
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      }
+      ctx.fillStyle = t.selection;
+      ctx.fill();
+      const mm = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+      if (mm > 1) this.dimLabel(ctx, (a.x + b.x) / 2, (a.y + b.y) / 2 - 12, formatLength(mm, s.units));
     }
     for (const g of s.guides) {
       const p = g.axis === 'x' ? toScreen(this.view, g.at, g.from) : toScreen(this.view, g.from, g.at);
@@ -635,6 +966,7 @@ export class PlanRenderer {
       if (e.kind === 'wall') this.drawWall(ctx, st, e);
       if (e.kind === 'furniture') this.drawFurniture(ctx, st, e);
       if (e.kind === 'opening') this.drawOpening(ctx, st, e);
+      if (e.kind === 'device') this.drawDevice(ctx, st, e);
     }
   }
 
