@@ -35,6 +35,16 @@ describe('build plans', () => {
     expect(contentsEntries(r.doc).length).toBeGreaterThan(20);
   });
 
+  it('every sheet, the cover and the footer say which version made them', () => {
+    const d = withHvac(withElectrical(sampleDesign('two-bedroom') ?? sampleDesign('kitchen-theater-six')!));
+    const r = buildPlans({ project: { name: d.name, revision: 1, appVersion: '1.2.3', build: 'Build 78, 0b94999' }, at, doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms });
+    const maker = 'Contain3r v1.2.3 (Build 78, 0b94999)';
+    expect(r.sheets.size).toBeGreaterThan(5);
+    for (const [ref, s] of r.sheets) expect(texts(s).filter((t) => t === maker), ref).toHaveLength(1);
+    expect(r.doc.meta.find(([k]) => k === 'Made with')![1]).toBe(maker);
+    expect(r.doc.footer).toContain(maker);
+  });
+
   it('says on the cover and on each trade’s sheets that professionals must design the work, and shows no price without the cost pages', () => {
     const r = plans(withElectrical(sampleDesign('kitchen-theater-six')!), (Object.keys(BUILD_PLAN_PARTS) as (keyof typeof BUILD_PLAN_PARTS)[]).filter((p) => p !== 'costs'));
     expect(r.doc.cover!.notice).toMatch(/licensed professionals/);

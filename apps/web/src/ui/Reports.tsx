@@ -30,7 +30,8 @@ import { loadReports } from '../reportsLoader';
 import { docxImages, projectChecks, projectContractors, projectDrawings, projectFacts, type ProjectDrawings } from '../projectReport';
 import { priceBook } from '../priceBook';
 import { useMatching } from '../matchingStore';
-import { RELEASE, fetchDeployment } from '../version';
+import { makerLabel } from '@contain3r/render2d';
+import { madeBy } from '../version';
 import { useStore, useUi } from './hooks';
 
 type Format = 'pdf' | 'docx' | 'xlsx' | 'csv';
@@ -52,7 +53,7 @@ function withoutChecks(t: Table): Table {
 
 export function ReportsSection() {
   const s = useStore();
-  const { derived } = useUi();
+  const { derived, ui } = useUi();
   const m = useMatching();
   const [kind, setKind] = useState<Kind>('project');
   const [parts, setParts] = useState<ProjectSection[]>([...PROJECT_SECTIONS]);
@@ -76,13 +77,12 @@ export function ReportsSection() {
   const pickedSupplier = suppliers.some((x) => x.supplierId === supplier) ? supplier : '';
 
   const build = async (): Promise<{ doc: ReportDoc; drawings: ProjectDrawings | null }> => {
-    const [dep, { bomReport, constructionReport, projectReport, quoteRequest, shoppingReport }] = await Promise.all([fetchDeployment(), loadReports()]);
+    const { bomReport, constructionReport, projectReport, quoteRequest, shoppingReport } = await loadReports();
     const at = new Date();
     const project = {
       name: s.doc.name || 'Untitled design',
       revision: t.designRevision,
-      appVersion: dep?.version ?? RELEASE.version,
-      ...(dep ? { build: `Build ${dep.build}, ${dep.commit}` } : {}),
+      ...madeBy(ui.deployment),
     };
     if (kind === 'quote') return { doc: quoteRequest({ project, at, takeoff: t }, pickedTrade), drawings: null };
     if (kind === 'construction') {
@@ -131,7 +131,7 @@ export function ReportsSection() {
     };
     if (kind === 'project') {
       const drawings = parts.includes('drawings')
-        ? await projectDrawings(s.doc, derived, at.toISOString().slice(0, 10))
+        ? await projectDrawings(s.doc, derived, at.toISOString().slice(0, 10), makerLabel(project))
         : null;
       const doc = projectReport(
         {

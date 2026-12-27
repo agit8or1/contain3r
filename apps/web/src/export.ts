@@ -6,7 +6,7 @@
 import { ALLOWANCE_DISCLAIMER, allowanceSourceText, formatArea, formatFtIn, type Design } from '@contain3r/model/v4';
 import type { Room, SpatialIndex } from '@contain3r/geometry';
 import { planLabels, type Takeoff } from '@contain3r/engine';
-import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, type RenderState, type Sheet } from '@contain3r/render2d';
+import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, stampMaker, type RenderState, type Sheet } from '@contain3r/render2d';
 import type { PlanView } from '@contain3r/reports';
 import type { RenderSettings } from '@contain3r/render3d';
 import { download, money } from './format';
@@ -149,15 +149,15 @@ export function drawSheet(pdf: JsPdfDoc, s: Sheet) {
 }
 
 /** One vector sheet per level, all at one scale and position so they overlay. */
-export function planSheets(doc: Design, rooms: readonly Room[] | null, date: string): Sheet[] {
+export function planSheets(doc: Design, rooms: readonly Room[] | null, date: string, maker: string): Sheet[] {
   const extents = designExtents(doc);
-  return doc.levels.map((l, i) => planSheet(doc, l.id, { ...(rooms ? { labels: planLabels(doc) } : {}), extents, date, sheetNumber: `A-${101 + i}` }));
+  return doc.levels.map((l, i) => stampMaker(planSheet(doc, l.id, { ...(rooms ? { labels: planLabels(doc) } : {}), extents, date, sheetNumber: `A-${101 + i}` }), maker));
 }
 
-export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly Room[] | null): Promise<Blob> {
+export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly Room[] | null, maker: string): Promise<Blob> {
   const JsPDF = await loadJsPdf();
   const date = new Date().toISOString().slice(0, 10);
-  const sheets = planSheets(doc, rooms, date);
+  const sheets = planSheets(doc, rooms, date, maker);
   // the first page takes the first sheet's paper size (points, landscape)
   const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: pagePt(sheets[0]!), compress: true });
   const W = 792;
@@ -226,6 +226,7 @@ export async function exportPdf(doc: Design, takeoff: Takeoff, rooms: readonly R
     pdf.setFontSize(7.5);
     pdf.setTextColor(100, 116, 139);
     pdf.text(`${ATTRIBUTION}. ${PLANNING_NOTE}`, 30, H - 18);
+    pdf.text(pdfSafe(maker), 30, H - 8);
     pdf.text(`${p} / ${n}`, W - 30, H - 18, { align: 'right' });
   }
   return pdf.output('blob');

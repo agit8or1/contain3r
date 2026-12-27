@@ -16,7 +16,7 @@ import type { Editor } from './editor';
 import { download, render3DViews, safeFileName } from './export';
 import { reportPdf, type PdfFigure } from './reportPdf';
 import { loadReports } from './reportsLoader';
-import { RELEASE, fetchDeployment } from './version';
+import { madeBy } from './version';
 
 /** Place outlets, switches, lights and the rest in every room, as one step that can be undone; how many. */
 export async function layOutElectrical(ed: Editor): Promise<number> {
@@ -141,12 +141,12 @@ export async function planState(ed: Editor, checks: PlanChecks = {}): Promise<Ex
 }
 
 export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision): Promise<{ name: string; sheets: number }> {
-  const [{ buildPlans }, dep] = await Promise.all([loadReports(), fetchDeployment()]);
+  const { buildPlans } = await loadReports();
   const doc = ed.store.doc;
   const t = ed.derived.takeoff2;
   const name = doc.name || 'Untitled design';
   const { doc: report, sheets, views } = buildPlans({
-    project: { name, revision: t.designRevision, appVersion: dep?.version ?? RELEASE.version, ...(dep ? { build: `Build ${dep.build}, ${dep.commit}` } : {}) },
+    project: { name, revision: t.designRevision, ...madeBy(ed.ui.deployment) },
     at: new Date(),
     doc,
     takeoff: t,

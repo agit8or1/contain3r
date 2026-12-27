@@ -91,6 +91,11 @@ export function versionLabel(d: Deployment | null): string {
   return `Contain3r v${d.version} | Build ${d.build} | ${d.commit}${d.dirty ? '+' : ''}`;
 }
 
+/** What made an exported document: the version and build of this page, which may be older than the live one. */
+export function madeBy(own: Deployment | null): { appVersion: string; build?: string } {
+  return own ? { appVersion: own.version, build: `Build ${own.build}, ${own.commit}${own.dirty ? '+' : ''}` } : { appVersion: RELEASE.version };
+}
+
 /**
  * Poll for a newer deployment (every `intervalMs` and when the tab becomes visible).
  * Calls `onNewer` once per newer deployment. Returns a stop function.

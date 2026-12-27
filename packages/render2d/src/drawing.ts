@@ -374,6 +374,13 @@ export function devicePrims(e: DeviceEntity, P: (x: number, y: number) => Pt, k:
   });
 }
 
+/** what stands under the sheet number until stampMaker puts the version there */
+const DRAWING_MAKER = 'Contain3r';
+/** “Contain3r v1.0.0 (Build 78, 0b94999)”: which version made a drawing or document */
+export const makerLabel = (p: { appVersion: string; build?: string | undefined }) => `${DRAWING_MAKER} v${p.appVersion}${p.build ? ` (${p.build})` : ''}`;
+/** The sheet with the version that made it in its title block, so a loose print can be traced. */
+export const stampMaker = <S extends Sheet>(s: S, maker: string): S => ({ ...s, prims: s.prims.map((p) => (p.t === 'text' && p.text === DRAWING_MAKER ? { ...p, text: maker } : p)) });
+
 export interface TitleBlock {
   title: string;
   /** scale label, or a note such as “not to scale” */
@@ -406,7 +413,7 @@ export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, pap
   text({ x: c1 + 3, y: tbY + 26 }, 'Containers: ISO 668 external sizes', 1.8, 'start');
   text({ x: c2 + 30, y: tbY + 9 }, 'SHEET', 2, 'middle');
   text({ x: c2 + 30, y: tbY + 20 }, t.number, 7, 'middle', true);
-  text({ x: c2 + 30, y: tbY + 26 }, 'Contain3r', 1.8, 'middle');
+  text({ x: c2 + 30, y: tbY + 26 }, DRAWING_MAKER, 1.8, 'middle');
 }
 /** An empty sheet with its border and title block, and the area left for drawing (paper mm). */
 export function blankSheet(d: Pick<Design, 'name' | 'units'>, t: TitleBlock & { ratio: number }): Sheet & { area: Rect } {

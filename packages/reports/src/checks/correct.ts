@@ -27,8 +27,8 @@ import {
   type HostedOpening,
   type Rotation,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, expand, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { withElectrical, withHvac } from '@contain3r/engine';
+import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
+import { placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
 import { designFacts, noStanding, standingPlaces, type Facts, type RoomFacts } from './facts.js';
 import { findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
@@ -700,6 +700,66 @@ function apart(c: Ctx): { found: Candidate[]; why?: string } {
 
 const layout = (hvac: boolean) => (c: Ctx): { found: Candidate[] } => ({ found: [{ next: laidOut(c.d, hvac), label: hvac ? 'Lay out heating, cooling and exhaust air' : 'Lay out the electrical devices', score: 0, trims: 3, affects: [hvac ? 'Sizes stay open: a contractor calculates them.' : 'Placed by planning habit: an electrician confirms places, circuits and sizes.'] }] });
 
+/** the kind of device each electrical finding is short of */
+const LACKS: Readonly<Record<string, (e: DeviceEntity) => boolean>> = {
+  'electrical.no-panel': (e) => e.type === 'panel',
+  'electrical.no-outlet': (e) => deviceDef(e.type).group === 'outlet' && e.type !== 'network',
+  'electrical.no-light': (e) => deviceDef(e.type).group === 'light',
+  'electrical.no-switch': (e) => deviceDef(e.type).group === 'switch',
+  'electrical.no-smoke-alarm': (e) => e.type === 'smokeAlarm',
+  'electrical.appliance': (e) => (deviceDef(e.type).group === 'outlet' && e.type !== 'network') || e.type === 'connection240',
+};
+/** Only the devices a finding is short of, from the full layout; everything already there stays as it is. */
+function missingDevices(c: Ctx): Candidate[] {
+  const lacks = LACKS[c.x.rule];
+  if (!lacks) return [];
+  const full = laidOut(c.d, false);
+  const rooms = c.f.rooms.filter((r) => c.x.rooms.some((x) => x.key === r.room.key)).map((r) => r.room);
+  const reach = c.x.ids.flatMap((id) => { const e = c.d.entities[id]; return e?.kind === 'furniture' ? [{ levelId: e.levelId, r: expand(furnitureRect(e), 1200) }] : []; });
+  const add = Object.values(full.entities).filter((e): e is DeviceEntity => {
+    if (e.kind !== 'device' || !lacks(e) || c.d.entities[e.id]) return false;
+    if (reach.length) return reach.some((q) => q.levelId === e.levelId && containsPt(q.r, { x: e.cx, y: e.cy }));
+    if (!rooms.length) return true;
+    const f = deviceDef(e.type).mount === 'wall' ? facing(e.rot) : { x: 0, y: 0 };
+    return rooms.includes(roomOf(c.f.rooms.map((r) => r.room), e.levelId, { x: e.cx + f.x * 150, y: e.cy + f.y * 150 })!);
+  });
+  if (!add.length) return [];
+  const n = add.length;
+  return [{ next: put(c.d, ...add), label: `Add the ${n === 1 ? deviceDef(add[0]!.type).label.toLowerCase() : `${n} missing devices`}`, score: 0, affects: ['Placed by planning habit: an electrician confirms places, circuits and sizes.'] }];
+}
+/** A device in a door, behind a cupboard or off its wall: along the walls near it to where it can be used. */
+function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  for (const id of c.x.ids) {
+    const e = c.d.entities[id];
+    if (e?.kind !== 'device' || e.locked || deviceDef(e.type).mount !== 'wall') continue;
+    const test = placeTest(c.d, e.levelId);
+    const room = c.f.rooms.find((r) => r.devices.includes(e));
+    const others = Object.values(c.d.entities).filter((o): o is DeviceEntity => o.kind === 'device' && o.id !== id && o.levelId === e.levelId && deviceDef(o.type).mount === 'wall');
+    const rooms = c.f.rooms.map((r) => r.room);
+    const spots = runsClearOfPockets(c.d, e.levelId).flatMap((w) => {
+      const half = deviceDef(e.type).size[0] / 2;
+      const out: { next: DeviceEntity; far: number }[] = [];
+      for (let t = w.from + half + 20; t <= w.to - half - 20; t += 50) {
+        const p = runPoint(w, t);
+        const next: DeviceEntity = { ...e, cx: Math.round(p.x), cy: Math.round(p.y), rot: w.rot };
+        const far = Math.hypot(next.cx - e.cx, next.cy - e.cy);
+        const f = facing(w.rot);
+        if (far > 2500 || (room && roomOf(rooms, e.levelId, { x: p.x + f.x * 150, y: p.y + f.y * 150 }) !== room.room)) continue;
+        if (test(next) || others.some((o) => Math.hypot(o.cx - next.cx, o.cy - next.cy) < 100)) continue;
+        out.push({ next, far: far + (w.rot === e.rot ? 0 : 500) });
+      }
+      return out;
+    });
+    const best = spots.sort((a, b) => a.far - b.far)[0];
+    // what a person placed is moved only when they say so
+    if (best) found.push({ next: put(c.d, best.next), label: `Move the ${deviceDef(e.type).label.toLowerCase()} ${formatLength(Math.hypot(best.next.cx - e.cx, best.next.cy - e.cy), c.d.units)}`, score: 0, asks: !e.auto });
+  }
+  return { found, why: 'No free piece of wall was found near it in the same room. Move it yourself, or lay out electrical again.' };
+}
+/** first the least that helps, then the whole layout again */
+const electrical = (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...layout(false)(c).found.map((x) => ({ ...x, score: 100 }))] });
+
 /** made when asked for, so a page that only reads names from here does not carry the engine */
 const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]; why?: string }])[] => [
   ['layout.overlap', apart],
@@ -717,7 +777,10 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   // the electrical layout places bathroom fans
   ['hvac.airless', (c) => ({ found: [...layout(true)(c).found, ...layout(false)(c).found] })],
   ['hvac.no-fan', (c) => ({ found: [...layout(true)(c).found, ...layout(false)(c).found] })],
-  ['electrical', layout(false)],
+  ['electrical.in-opening', moveDevice],
+  ['electrical.hidden', moveDevice],
+  ['electrical.off-surface', moveDevice],
+  ['electrical', electrical],
   ['hvac', layout(true)],
   ['plumbing.no-heater', layout(true)],
 ];
