@@ -3,7 +3,7 @@ import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, 
 import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
 import { designWarnings, devicePlaces, hvacPlan, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
-import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, unreachable } from '@contain3r/render3d';
+import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
 import { STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
 
@@ -220,7 +220,10 @@ export function outdoorsOnly(f: Facts): { main: RoomFacts[]; apart: RoomFacts[][
 
 /** The rooms in groups that are connected indoors, the group with the kitchen first (else the largest). Rooms nobody can stand in are left out. */
 export function roomsIndoors(f: Facts): RoomFacts[][] {
-  const groups = indoorParts(f.d).map((p) => f.rooms.filter((r) => p.spots.some((s) => s.levelId === r.room.levelId && r.room.rects.some((q) => containsPt(q, s)))));
+  const grouped = (home: ReturnType<typeof indoorParts>) => home.map((p) => f.rooms.filter((r) => p.spots.some((s) => s.levelId === r.room.levelId && r.room.rects.some((q) => containsPt(q, s)))));
+  let groups = grouped(indoorParts(f.d));
+  // a tight bathroom the usual steps miss still belongs to its home
+  if (f.rooms.some((r) => r.room.areaMm2 >= 1.5e6 && !groups.some((g) => g.includes(r)))) groups = grouped(indoorPartsFine(f.d));
   // a room cut in two by its furniture is in the first of its groups; groups that share a room are one
   const out: RoomFacts[][] = [];
   for (const g of groups) {

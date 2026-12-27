@@ -531,10 +531,12 @@ function defaultName(o: WizardOptions): string {
 export function wizardDesign(options: Partial<WizardOptions>, now = new Date()): Design {
   const o = normaliseWizardOptions(options);
   const d = buildDesign(o, now, false);
+  // an office or a workshop in a building of its own is reached outdoors: that is what was chosen
+  if (o.type === 'office' || o.type === 'workshop') d.outdoorRoutes = true;
   const east = o.sideDoor && (o.sideDeck === 'E' || o.sideDeck === 'both') && o.layout === 'side' && (o.type === 'home' || o.type === 'duplex');
   if (!east || builtSideDoors(d) >= (o.sideDeck === 'both' ? 2 : 1)) return d;
   // the television stands where the door to the side deck would be: turn the sitting group
-  const free = buildDesign(o, now, true);
+  const free = buildDesign(o, now, true); // homes and duplexes only
   return builtSideDoors(free) > builtSideDoors(d) ? free : d;
 }
 function buildDesign(o: WizardOptions, now: Date, freeEnd: boolean): Design {
