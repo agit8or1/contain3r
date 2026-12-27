@@ -47,7 +47,7 @@ import {
 } from '@contain3r/engine';
 import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
-import { DRAWING_NOTICE, PAPER, blankSheet, designExtents, deviceSymbol, dimensionString, planSheet, type Prim, type Sheet } from '@contain3r/render2d';
+import { DRAWING_NOTICE, PAPER, blankSheet, designExtents, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
 import { riserSheet } from './riser.js';
@@ -855,6 +855,8 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     });
   }
 
+  const maker = makerLabel(i.project);
+  for (const [k, s] of sheets) sheets.set(k, stampMaker(s, maker));
   return {
     sheets,
     views,
@@ -869,12 +871,12 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         ['Containers', `${containers.length} on ${levels.length} floor${levels.length === 1 ? '' : 's'}`],
         ...(cost?.rows.length ? [['Estimated cost', `${about(cost.totalCents)}, range ${about(cost.lowCents)} to ${about(cost.highCents)}. Published averages, not a quote; see what is not in it`] as [string, string]] : []),
         ['Drawing sheets', String(sheets.size)],
-        ['Made with', `Contain3r ${i.project.appVersion}${i.project.build ? ` (${i.project.build})` : ''}`],
+        ['Made with', maker],
       ],
       cover: { notice: `${DRAWING_NOTICE} The structural, electrical, plumbing and HVAC work must be designed and approved by licensed professionals, and permits obtained, before anything is built or cut.` },
       contents: true,
       sections,
-      footer: 'Preliminary build plans from Contain3r. Not engineering, not a permit approval.',
+      footer: `Preliminary build plans made with ${maker}. Not engineering, not a permit approval.`,
     },
   };
 }

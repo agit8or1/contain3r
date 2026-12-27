@@ -67,8 +67,8 @@ const VIEW3D_W = 1600;
 const VIEW3D_H = 1000;
 
 /** The plan sheets (one per level, one scale) and the 3D view when WebGL is available. */
-export async function projectDrawings(doc: Design, d: Derived, date: string): Promise<ProjectDrawings> {
-  const sheets = planSheets(doc, d.rooms, date);
+export async function projectDrawings(doc: Design, d: Derived, date: string, maker: string): Promise<ProjectDrawings> {
+  const sheets = planSheets(doc, d.rooms, date, maker);
   const figures: Figure[] = [];
   const pdf = new Map<string, PdfFigure>();
   sheets.forEach((s, i) => {
