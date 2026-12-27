@@ -133,6 +133,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'access.no-exit': { category: 'access', correction: 'redesign', why: 'People have to get in, and out in a fire.' },
   'access.container': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
   'access.item': { category: 'access', correction: 'auto', why: 'An item nobody can reach is no use.' },
+  'access.room': { category: 'access', correction: 'auto', why: 'A room nobody can enter is no use, and nobody gets out of it in a fire. Doors are taken as open; a way narrower than about 550 mm (1′-10″) counts as closed.' },
+  'access.split': { category: 'access', correction: 'auto', why: 'People would go through rain and dark from one part of a room to the other. Doors are taken as open; a way narrower than about 550 mm (1′-10″) counts as closed.' },
   'access.outdoors': { category: 'access', correction: 'redesign', why: 'People would go through rain and dark to reach it. A door or a corridor indoors, or moving the room, solves it; a new opening in steel is designed by an engineer.' },
   'access.outdoors-meant': { category: 'access', correction: 'note', why: 'The design says that some rooms are reached outdoors. Take that back if they should connect indoors.' },
   'access.no-door': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
@@ -175,7 +177,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
+export const CORRECTABLE = ['access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
 /** the longest name in the table that a rule starts with */
 export function ruleInfo(rule: string): RuleInfo | null {

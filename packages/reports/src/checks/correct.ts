@@ -6,6 +6,7 @@
  * placed is never deleted, and nothing is changed until the caller applies the design. Pure and
  * deterministic: the same design and preference always give the same proposals in the same order.
  */
+import { roomParts } from './blocked.js';
 import { offTheWalls } from './off-walls.js';
 import {
   UNDER_WINDOW,
@@ -596,6 +597,58 @@ function moveItems(c: Ctx): { found: Candidate[]; why?: string } {
   return { found };
 }
 
+/** how far something is moved aside to let people past, mm */
+const ASIDE_MM = 3000;
+const ASIDE_STEP_MM = 100;
+/** walks tried for one finding */
+const WALKS = 40;
+/** Move what stands in the way aside, a table with its chairs, the least that opens it. */
+function clearWay(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  const blockers = c.x.ids.map((id) => c.d.entities[id]!).filter((e): e is FurnitureEntity => e.kind === 'furniture');
+  if (!blockers.length) return { found, why: 'No single item is in the way: the door, a wall or the room itself has to change.' };
+  if (blockers.every((e) => e.locked)) return { found, why: 'The items it is about are locked. Unlock them, or change the layout yourself.' };
+  const blocked = c.f.rooms.find((r) => r.room.key === c.x.rooms[0]?.key);
+  if (!blocked) return { found };
+  const es = Object.values(c.d.entities);
+  const tries: { set: FurnitureEntity[]; mm: number; swap?: string }[] = [];
+  const seen = new Set<string>();
+  for (const e of blockers) {
+    const r = c.f.rooms.find((q) => q.furniture.some((x) => x.id === e.id));
+    if (!r) continue;
+    const table = /^dining(Table|Chair)/.test(e.type) ? r.furniture.filter((x) => x.type.startsWith('diningTable')).sort((a, b) => dist(furnitureRect(a), furnitureRect(e)) - dist(furnitureRect(b), furnitureRect(e)))[0] : undefined;
+    const set = table ? [table, ...r.furniture.filter((x) => x.type === 'diningChair' && dist(furnitureRect(x), furnitureRect(table)) < 600)] : [e];
+    const key = set.map((x) => x.id).sort().join();
+    if (seen.has(key) || set.some((x) => x.locked)) continue;
+    seen.add(key);
+    const ids = new Set(set.map((x) => x.id));
+    const floor = r.finished?.rects ?? r.room.rects;
+    const lost = (q: Rect) => area(q) - floor.reduce((s, p) => s + intersectionArea(p, q), 0);
+    const spare = Math.max(1, ...set.map((x) => lost(furnitureRect(x))));
+    const fixed = es.flatMap((x) => (x.levelId !== e.levelId || ids.has(x.id) ? [] : x.kind === 'wall' ? [wallObstacle(x, 0)] : x.kind === 'furniture' ? [furnitureRect(x)] : x.kind === 'outdoor' && x.type === 'stairsInterior' ? [entityRect(c.d, x)!] : []));
+    const openings = r.openings.flatMap((o) => (o.o.hostId !== null ? [o.o as HostedOpening] : []));
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+      for (let mm = ASIDE_STEP_MM; mm <= ASIDE_MM; mm += ASIDE_STEP_MM) {
+        const moved = set.map((x) => ({ ...x, cx: Math.round(x.cx + dx * mm), cy: Math.round(x.cy + dy * mm) }));
+        const rects = moved.map((x) => furnitureRect(x));
+        if (rects.some((q) => lost(q) > spare || fixed.some((s) => overlap(s, q)))) continue;
+        if (openings.some((o) => inFrontOf(c.d, o, moved, 0, true).length)) continue;
+        tries.push({ set: moved, mm });
+      }
+  }
+  const was = roomParts(c.d, blocked);
+  let left = WALKS;
+  for (const t of tries.sort((a, b) => a.mm - b.mm)) {
+    if (found.length >= 4 || --left < 0) break;
+    const next = put(c.d, ...t.set);
+    const n = roomParts(next, blocked);
+    if (n === 0 || (was > 0 && n >= was)) continue;
+    const names = [...new Set(t.set.map((x) => FURNITURE_DEFS[x.type].label.toLowerCase()))];
+    found.push({ next, label: `Move the ${t.set.length > 1 ? `${names[0]} and its chairs` : names[0]} ${formatLength(t.mm, c.d.units)} aside`, score: t.mm + (t.set.length - 1) * 50 });
+  }
+  return { found };
+}
+
 /* ------------------------------------------------------------------ doors and windows */
 
 /** Slide an opening along its wall, the least first; a steel wall is then cut elsewhere. */
@@ -773,6 +826,8 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['items.no-room', moveItems],
   ['items.before-opening', beforeOpening],
   ['access.item', moveItems],
+  ['access.room', clearWay],
+  ['access.split', clearWay],
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],
   ['trades.pocket-door-and-plumbing', otherDoor],

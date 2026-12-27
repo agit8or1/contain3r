@@ -978,7 +978,7 @@ function guestHouse(): Design {
   b.box('m', 0, '40hc', 0, 0, 'Main house');
   b.box('h', 0, '20hc', 10000, 0, 'Guest house');
   b.outdoor(g, 'deck', { minX: -6096, maxX: 13029, minY: 1219, maxY: 5500 });
-  b.opening('m', 'N', 1300, 'door');
+  b.opening('m', 'N', 1800, 'door');
   b.opening('m', 'S', -1800, 'slidingDoor');
   b.opening('m', 'S', 4400, 'window');
   b.opening('m', 'N', -1465, 'window');
@@ -988,7 +988,7 @@ function guestHouse(): Design {
   // main: bath at the west end, kitchen and living, a bedroom at the east end
   b.bathroom('m', -3600, 'W');
   b.kitchen('m', 2410, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
-  b.furn('m', 'sofa', 0, 5400, [GAP]);
+  b.furn('m', 'loveseat', 0, 5300, [GAP]);
   b.bedroom('m', 2400, 'E', 'bedQueen');
   // guest house: shower room, bed, armchair
   b.bathroom('h', 8700, 'W');
@@ -1525,7 +1525,7 @@ function courtyardSixGround(b: SampleBuilder, front = true) {
   b.furn('n1', 'sofa', 0, 7452, GAP);
   b.furn('n1', 'armchair', 0, 9886, GAP);
   b.furn('n2', 'tvStand', 0, 7952, [GAP]);
-  b.dining('n2', 1500, 579);
+  b.dining('n2', 2700, 579); // clear of the way to the west wing
   // west wing: main bedroom at the south end, closet and dresser, a door to the courtyard
   b.opening('w', 'W', -900, 'window');
   b.opening('w', 'W', 3500, 'window');
@@ -1550,9 +1550,10 @@ function courtyardSixGround(b: SampleBuilder, front = true) {
   b.opening('e', 'E', -1500, 'window');
   b.opening('e', 'E', 3500, 'window');
   b.opening('e', 'W', -3000, 'frenchDoor');
-  b.furn('e', 'desk', 0, [GAP], 2600);
-  b.furn('e', 'bookshelf', 90, [GAP], 4400);
-  b.furn('e', 'officeChair', 0, [GAP + 762 + 60], 3050);
+  // the desk past the French door: its leaves and a chair would close the way south
+  b.furn('e', 'bookshelf', 90, [GAP], 2600);
+  b.furn('e', 'desk', 0, [GAP], 4400);
+  b.furn('e', 'officeChair', 0, [GAP + 762 + 60], 4850);
   b.furn('e', 'loveseat', 270, [GAP], 7600);
   b.furn('e', 'bookshelf', 90, [GAP], 9300);
   // south wing: two bedrooms at the west end, bath at the east end, family room and laundry between

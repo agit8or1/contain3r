@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, sampleDesign, validateDesign, type Design, type SpaceUse } from '@contain3r/model/v4';
 import { designSnapshot, inferUse, roomKind, roomMix } from '@contain3r/engine';
-import { correctAll, findings } from '../src/index.js';
+import { correctAll, corrections, findings } from '../src/index.js';
 import { designFacts } from '../src/checks/facts.js';
 
 /**
@@ -88,4 +88,30 @@ describe('rooms reached only by going outdoors', () => {
     delete d.outdoorRoutes;
     expect(outdoors(d)).toEqual([]);
   });
+});
+
+describe('ways closed by furniture', () => {
+  const closed = (d: Design) => findings(d).filter((x) => /^access\.(room|split)$/.test(x.rule));
+  const moved = (d: Design, id: string, at: { cx: number; cy: number }): Design => ({ ...d, entities: { ...d.entities, [id]: { ...d.entities[id]!, ...at } as never } });
+  it('the chairs before the hall of the west wing cut the great room in two, although the courtyard leads there; moving the table with its chairs opens it', () => {
+    let d = sampleDesign('courtyard-six')!;
+    for (const e of Object.values(d.entities)) if (e.kind === 'furniture' && e.type.startsWith('dining')) d = moved(d, e.id, { cx: e.cx - 1200, cy: e.cy });
+    const [x, ...more] = closed(d);
+    expect(more).toEqual([]);
+    expect(x).toMatchObject({ rule: 'access.split', severity: 'warning' });
+    const [p] = corrections(d, x!).proposals;
+    expect(p!.label).toMatch(/^Move the dining \(4\) and its chairs/);
+    expect(p!.changes.filter((c) => c.kind === 'move')).toHaveLength(5);
+    expect(closed(p!.next)).toEqual([]);
+  }, 60_000);
+  it('a bedroom behind a sofa is not reached, although the bed is near on the other side of the wall', () => {
+    const d = sampleDesign('stacked-duplex')!;
+    const sofa = Object.values(d.entities).find((e) => e.kind === 'furniture' && e.type === 'sofa')!;
+    const [x] = closed(moved(d, sofa.id, { cx: -1300, cy: 300 }));
+    expect(x).toMatchObject({ rule: 'access.room', severity: 'critical' });
+    expect(x!.ids).toContain(sofa.id);
+  });
+  it('no sample has a room one cannot get into or that is cut in two', () => {
+    for (const s of SAMPLE_DESIGNS) expect([s.id, closed(sampleDesign(s.id)!).map((x) => x.text)]).toEqual([s.id, []]);
+  }, 120_000);
 });

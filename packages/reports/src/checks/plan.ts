@@ -2,6 +2,7 @@
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, placementProblems, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
 import { designWarnings, devicePlaces, hvacPlan, plumbingPlan } from '@contain3r/engine';
+import { blockedRooms } from './blocked.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, unreachable } from '@contain3r/render3d';
 import { STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
@@ -91,6 +92,14 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       const linked = r.openings.some((o) => o.passage);
       const joined = facts.rooms.filter((x) => x.room.spaceKey === r.room.spaceKey).length === 1 || r.room.containerIds.length > 1;
       if (!linked && !lost.some((id) => r.room.containerIds.includes(id)) && !joined && !es.some((e) => e.kind === 'outdoor' && e.type === 'stairsInterior' && containsPt(r.room.bounds, { x: e.cx, y: e.cy }))) say('fix', 'access.no-door', `${r.name} has no door.`, r.room.wallIds, r.room.levelId, [r.room.key]);
+    }
+    for (const b of blockedRooms(facts)) {
+      if (b.room.room.containerIds.every((id) => lost.includes(id))) continue;
+      const names = [...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))];
+      const what = names.length ? `the ${list(names)} ${b.items.length > 1 ? 'stand' : 'stands'} in the way` : 'there is too little room to get through';
+      const ids = b.items.map((e) => e.id);
+      if (b.kind === 'in') say('fix', 'access.room', `There is no clear way into ${b.room.name}: ${what}.`, ids, b.room.room.levelId, [b.room.room.key]);
+      else say('look', 'access.split', `${b.room.name} is cut in two, and one goes outdoors from one part to the other: ${what}.`, ids, b.room.room.levelId, [b.room.room.key]);
     }
     // the courtyard is no hallway: which rooms hang together indoors
     const { main, apart } = d.outdoorRoutes ? { main: [], apart: [] } : outdoorsOnly(facts);
