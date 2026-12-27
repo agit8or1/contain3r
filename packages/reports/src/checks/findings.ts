@@ -308,7 +308,7 @@ function toiletClearances(d: Design, f: Facts, o: FindingOptions) {
     toiletsIn(r).flatMap((e) => {
       const c = clearAround(f, r, e);
       const one = (rule: string, mm: number, need: number, source: FindingSource, name: string, method: string) =>
-        mm + TOL >= need ? [] : [{ rule, severity: 'warning' as const, area: 'Fixture clearances', text: `${r.name}: ${len(mm)} ${name}, where ${len(need)} is planned for.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy }, source, measured: { what: `${what}: ${name}`, mm, requiredMm: need, shortMm: need - mm, method } }];
+        mm + TOL >= need ? [] : [{ rule, severity: 'warning' as const, area: 'Fixture clearances', text: `${r.name}: ${len(mm) === len(need) ? `${len(mm)} less ${(need - mm).toFixed(1)} mm` : len(mm)} ${name}, where ${len(need)} is planned for.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy }, source, measured: { what: `${what}: ${name}`, mm, requiredMm: need, shortMm: need - mm, method } }];
       return [
         ...one('fixture.toilet-side', c.sideMm, lim.sideMm, lim.side, 'from the middle of the toilet to the nearest side', 'From the middle of the toilet, square to its sides, to the nearest finished wall, partition or other item over the depth of the toilet'),
         ...one('fixture.toilet-front', c.frontMm, lim.frontMm, lim.front, 'free in front of the toilet', 'From the front edge of the toilet, over its width, to the nearest finished wall, partition or other item'),

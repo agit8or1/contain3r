@@ -183,7 +183,7 @@ export class PlanInteraction {
       dragIds: this.dragIds,
       spaces: ed.derived.spaces,
       rooms: ed.derived.rooms,
-      roomNames: ed.derived.roomNames,
+      roomLabels: ed.derived.roomLabels,
       showGrid: s.grid,
       showDimensions: s.showDimensions,
       units: st.doc.units,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, sampleDesign, type Design } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
-import { DRAWING_ATTRIBUTION, PAPER, chooseScale, planSheet, sheetToSvg, textBox, type Prim } from '../src/drawing.js';
+import { DRAWING_ATTRIBUTION, PAPER, acrossBoxes, chooseScale, planSheet, sheetToSvg, textBox, type Prim } from '../src/drawing.js';
 
 function home(): Design {
   const d = emptyDesign();
@@ -113,7 +113,10 @@ describe('vector plan sheets', () => {
     // door o: facing the north side from outside its middle is 3,000 mm from the north-east corner: 9'-10 1/8" and 30'-1 7/8"
     expect(all()).toEqual(expect.arrayContaining([`9'-10 1/8"`, `30'-1 7/8"`]));
     expect(all({ openingDims: false })).not.toContain(`9'-10 1/8"`);
-    expect(all({ precision: 16 })).toContain(`15'-11 15/16"`);
+    // two 8 ft boxes are 16 ft at every precision; the precision still decides the other sizes
+    expect(all({ precision: 16 })).toContain(`16'-0"`);
+    expect(all({ precision: 16 })).not.toContain(`15'-11 15/16"`);
+    expect(all({ precision: 1 })).toContain(`9'-10"`);
   });
   it.each(['pinwheel-eight', 'demonstration-home', 'kitchen-theater-six'])('%s, large lettering: no dimension or room label covers another', (id) => {
     const d = sampleDesign(id)!;
@@ -130,5 +133,17 @@ describe('vector plan sheets', () => {
       }
       expect(rooms.filter((r) => r.levelId === l.id && r.areaMm2 > 8e6).length).toBeLessThanOrEqual(t.filter((p) => /sq ft$/.test(p.text)).length);
     }
+  });
+});
+
+describe('overall sizes over boxes stored in whole millimetres', () => {
+  it('seven 8 ft boxes are 56 ft; a real gap stays', () => {
+    expect(acrossBoxes(7 * 2438, 7)).toBeCloseTo(56 * 304.8, 6);
+    expect(acrossBoxes(2 * 2438, 2)).toBeCloseTo(16 * 304.8, 6);
+    // 3 mm short over one box, or 10 mm over seven, is no rounding
+    expect(acrossBoxes(12189, 1)).toBe(12189);
+    expect(acrossBoxes(7 * 2438 - 10, 7)).toBe(7 * 2438 - 10);
+    // a 20 ft box is 19'-10 1/2\", never 20 ft
+    expect(acrossBoxes(6058, 1)).toBe(6058);
   });
 });

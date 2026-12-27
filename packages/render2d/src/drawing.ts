@@ -309,7 +309,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     const bb = unionRect(rs)!;
     const gap = 2 * (1.2 + DIM_TEXT * L) + 0.4;
     const first = gap + (o.clear ?? 0);
-    const chain = (vals: number[], axis: 'x' | 'y', at: number, out: 1 | -1) => dimChain(prims, vals, (v) => (axis === 'x' ? P(v, 0).x : P(0, v).y), at, axis, d.units, { letters: L, precision: o.precision, out });
+    const chain = (vals: number[], axis: 'x' | 'y', at: number, out: 1 | -1, boxes = 0) => dimChain(prims, vals, (v) => (axis === 'x' ? P(v, 0).x : P(0, v).y), at, axis, d.units, { letters: L, precision: o.precision, out, boxes });
     for (const [axis, lo, hi] of [['x', bb.minX, bb.maxX], ['y', bb.minY, bb.maxY]] as const) {
       const face = (r: Rect, low: boolean) => (axis === 'x' ? (low ? r.minY : r.maxY) : low ? r.minX : r.maxX);
       let row = 0;
@@ -332,7 +332,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
       const edges = uniqueSorted(rs.flatMap((r) => (axis === 'x' ? [r.minX, r.maxX] : [r.minY, r.maxY])));
       // one box long: its edges are the overall size, written once
       if (edges.length > 2 && edges.length <= 41) chain(edges, axis, at - first - gap * row++, -1);
-      chain([lo, hi], axis, at - first - gap * row, -1);
+      chain([lo, hi], axis, at - first - gap * row, -1, edges.length - 1);
     }
   }
   // north arrow (plan north = up) and scale bar, bottom-left of the drawing area
@@ -431,6 +431,17 @@ export interface DimStyle {
   precision?: DrawingPrecision | undefined;
   /** which side of the line is away from the building: -1 up or left (default), 1 down or right */
   out?: 1 | -1;
+  /** an overall size over this many box edges: see acrossBoxes */
+  boxes?: number;
+}
+/**
+ * A box is stored in whole millimetres: 2438 for 8 ft, which is 2438.4. Seven side by side come to 2.8 mm
+ * less than 56 ft, and that is no real difference. An overall size within that rounding of a whole foot is
+ * that foot; anything further off is printed as it is.
+ */
+export function acrossBoxes(mm: number, boxes: number): number {
+  const whole = Math.round(mm / 304.8) * 304.8;
+  return Math.abs(mm - whole) <= 0.4 * boxes + 0.01 ? whole : mm;
 }
 /**
  * A string of dimensions. Text that is wider than its gap goes beyond the end of the string, or on the
@@ -454,7 +465,8 @@ function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number,
   const gaps = seq.map((i) => ({ i, a: Math.min(ps[i]!, ps[i + 1]!), b: Math.max(ps[i]!, ps[i + 1]!) })).filter((g) => g.b - g.a >= 1);
   const used: Record<1 | -1, number> = { 1: -Infinity, [-1]: -Infinity };
   for (const [n, { i, a, b }] of gaps.entries()) {
-    const s = formatDimension(Math.abs(vals[i + 1]! - vals[i]!), units, o.precision ?? DEFAULT_PRECISION);
+    const mm = Math.abs(vals[i + 1]! - vals[i]!);
+    const s = formatDimension(o.boxes && units !== 'metric' ? acrossBoxes(mm, o.boxes) : mm, units, o.precision ?? DEFAULT_PRECISION);
     const w = textWidthMm(s, size);
     const fits = w + 0.8 <= b - a;
     const end = !fits && gaps.length > 1 ? (n === 0 ? -1 : n === gaps.length - 1 ? 1 : 0) : 0;

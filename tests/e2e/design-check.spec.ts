@@ -166,7 +166,10 @@ test('before the plans are made: what is open is listed, with four ways on, and 
 
 test('the 2D plan names rooms as the build plans do', async ({ page }) => {
   await open(page);
-  const names = await page.evaluate(() => [...(window as any).__contain3r.editor.derived.roomNames.values()] as string[]);
+  const names = await page.evaluate(() => [...(window as any).__contain3r.editor.derived.snapRooms.values()].map((r: any) => r.name) as string[]);
   expect(names).toEqual(expect.arrayContaining(['Great room', 'Primary bedroom', 'Bathroom 1', 'Laundry']));
   expect(names).not.toContain('Room');
+  // and with the finished size, not the one inside the bare steel
+  const bedroom = await page.evaluate(() => [...(window as any).__contain3r.editor.derived.roomLabels.values()].find((l: any) => l[0] === 'Primary bedroom'));
+  expect(bedroom[2]).toContain(`7'-5 3/4"`);
 });

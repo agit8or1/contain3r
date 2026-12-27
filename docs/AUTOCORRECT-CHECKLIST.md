@@ -30,7 +30,7 @@ that a design is approved, compliant or ready to build.
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 7 | 0 | 6 | 1 | 0 |
-| 6 | Finished dimension engine | 0 | 0 | 0 | 0 | 14 | 0 |
+| 6 | Finished dimension engine | 0 | 11 | 0 | 3 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 0 | 0 | 0 | 13 | 0 |
 | 8 | Bathroom autocorrection | 0 | 11 | 0 | 3 | 0 | 0 |
 | 9 | Electrical design completion | 0 | 0 | 0 | 0 | 12 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 0 | 0 | 0 | 7 | 0 |
 | D | Final deliverables | 0 | 0 | 0 | 0 | 8 | 0 |
 | C | Implementation and completion requirements | 0 | 0 | 0 | 0 | 15 | 0 |
-| | **All** | **23** | **60** | **1** | **31** | **328** | **0** |
+| | **All** | **23** | **71** | **1** | **34** | **314** | **0** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -161,20 +161,20 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 6.1 | Create one authoritative dimensional model. | Pending |  |
-| 6.2 | Differentiate: | Pending |  |
-| 6.3 | - Nominal container dimensions - Actual external dimensions - Published internal dimensions - Measured internal dimensions - Corrugated wall depth - Structural reinforcement - Insulation - Furring - Framing - Drywall - Finished flooring - Ceiling finishes - Service cavities - Ducts - Beams - Finished clear dimensions | Pending |  |
-| 6.4 | All clearance and room usability measurements must use the applicable finished surfaces. | Pending |  |
-| 6.5 | The reference report shows bedroom widths around 7 feet 5-3/4 inches in one section and 7 feet 8-5/16 inches in another section. | Pending |  |
-| 6.6 | Identify whether this difference results from legitimate finish allowances or inconsistent calculations. | Pending |  |
-| 6.7 | Label both values clearly when appropriate. | Pending |  |
-| 6.8 | Recalculate all affected measurements whenever an assembly, insulation thickness or finish changes. | Pending |  |
-| 6.9 | Do not apply finish allowances twice. | Pending |  |
-| 6.10 | Keep internal geometric precision. | Pending |  |
-| 6.11 | Improve displayed dimensions using appropriate architectural rounding and tolerance rules. | Pending |  |
-| 6.12 | Do not display a nominal 56-foot dimension as 55 feet 11-15/16 inches unless actual geometry requires it. | Pending |  |
-| 6.13 | Distinguish real dimensional differences from floating-point artifacts and nominal ISO dimensions. | Pending |  |
-| 6.14 | Never round a failing clearance into a passing value. | Pending |  |
+| 6.1 | Create one authoritative dimensional model. | Tested | one snapshot (packages/engine/src/snapshot.ts) for plans, checks, schedules, the 2D plan and Spaces |
+| 6.2 | Differentiate: | In progress | see the next row |
+| 6.3 | - Nominal container dimensions - Actual external dimensions - Published internal dimensions - Measured internal dimensions - Corrugated wall depth - Structural reinforcement - Insulation - Furring - Framing - Drywall - Finished flooring - Ceiling finishes - Service cavities - Ducts - Beams - Finished clear dimensions | In progress | nominal, outside, inside the steel and finished are apart; the finish is one build-up per wall. Measured (as built) sizes, ducts and beams under the ceiling are missing |
+| 6.4 | All clearance and room usability measurements must use the applicable finished surfaces. | In progress | fixtures, halls and rooms: yes. The lining in the 3D view keeps its assumed depth when insulation is chosen |
+| 6.5 | The reference report shows bedroom widths around 7 feet 5-3/4 inches in one section and 7 feet 8-5/16 inches in another section. | Tested | one is inside the steel, one between the finishes |
+| 6.6 | Identify whether this difference results from legitimate finish allowances or inconsistent calculations. | Tested | a true difference: one wall lining of 64 mm, taken off once |
+| 6.7 | Label both values clearly when appropriate. | Tested | finished sizes everywhere; inside the steel in the hint of Spaces and in the container table |
+| 6.8 | Recalculate all affected measurements whenever an assembly, insulation thickness or finish changes. | Tested | packages/engine/test, generated-wizard.test.ts; the 2D plan and Spaces are worked out again on every change |
+| 6.9 | Do not apply finish allowances twice. | Tested | the build-up of each wall is taken off once (snapshot tests) |
+| 6.10 | Keep internal geometric precision. | Tested | sizes are rounded only in print |
+| 6.11 | Improve displayed dimensions using appropriate architectural rounding and tolerance rules. | Tested | packages/render2d/test/drawing.test.ts |
+| 6.12 | Do not display a nominal 56-foot dimension as 55 feet 11-15/16 inches unless actual geometry requires it. | Tested | packages/render2d/test/drawing.test.ts |
+| 6.13 | Distinguish real dimensional differences from floating-point artifacts and nominal ISO dimensions. | Tested | packages/render2d/test/drawing.test.ts |
+| 6.14 | Never round a failing clearance into a passing value. | Tested | half a millimetre of storage rounding, no more (findings.test.ts) |
 
 ## Phase 7: Furniture, fixture and accessibility corrections
 

@@ -71,8 +71,8 @@ export interface RenderState {
   spaces: readonly Space[] | null;
   /** rooms (spaces split by interior walls): labelled with use, net area and size */
   rooms?: readonly Room[] | null;
-  /** name of each room by its key, as in the build plans; container names then go small into a corner */
-  roomNames?: ReadonlyMap<string, string> | null;
+  /** what is written in each room by its key, as in the build plans: name, finished area, finished size; container names then go small into a corner */
+  roomLabels?: ReadonlyMap<string, readonly [string, string, string]> | null;
   showGrid: boolean;
   showDimensions: boolean;
   units: 'imperial' | 'metric';
@@ -401,7 +401,7 @@ export class PlanRenderer {
         const vertical = c.rot === 90 || c.rot === 270;
         const label = containerLabel(c);
         ctx.save();
-        if (s.roomNames) {
+        if (s.roomLabels) {
           // along the lower long side, from the corner: the middle belongs to the rooms
           const [long, short] = vertical ? [r.maxY - r.minY, r.maxX - r.minX] : [r.maxX - r.minX, r.maxY - r.minY];
           ctx.translate(p.x, p.y);
@@ -799,17 +799,18 @@ export class PlanRenderer {
       const h = r.depthMm * k;
       if (w < 46 || h < 22) continue;
       const lines: string[] = [];
-      const given = s.roomNames?.get(r.key);
-      if (given) lines.push(given);
+      const given = s.roomLabels?.get(r.key);
+      if (given) lines.push(given[0]);
       else if (r.tag.name || r.tag.use !== 'unassigned') lines.push(r.tag.name || r.tag.use[0]!.toUpperCase() + r.tag.use.slice(1));
-      lines.push(formatArea(r.areaMm2, s.units));
-      if (r.rectangular && w > 110 && h > 34) lines.push(`${formatLength(r.widthMm, s.units)} × ${formatLength(r.depthMm, s.units)}`);
+      lines.push(given ? given[1] : formatArea(r.areaMm2, s.units));
+      if (given && w > 110 && h > 34) lines.push(given[2]);
+      else if (!given && r.rectangular && w > 110 && h > 34) lines.push(`${formatLength(r.widthMm, s.units)} × ${formatLength(r.depthMm, s.units)}`);
       const p = toScreen(this.view, r.labelAt.x, r.labelAt.y);
       const lh = 13;
-      const y0 = p.y + (s.roomNames ? 0 : 15) - ((lines.length - 1) * lh) / 2;
+      const y0 = p.y + (s.roomLabels ? 0 : 15) - ((lines.length - 1) * lh) / 2;
       lines.forEach((t, i) => {
         ctx.font = i === 0 && (given || lines.length === 3) ? '600 11px Inter, system-ui, sans-serif' : '500 10px Inter, system-ui, sans-serif';
-        if (s.roomNames) {
+        if (s.roomLabels) {
           // readable over furniture and lines
           ctx.lineWidth = 3;
           ctx.lineJoin = 'round';

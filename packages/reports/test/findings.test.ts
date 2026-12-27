@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EditorStore } from '@contain3r/editor-core';
-import { FURNITURE_DEFS, sampleDesign, validateDesign, wizardDesign, type Design, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, furnitureFront, sampleDesign, validateDesign, wizardDesign, type Design, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { CORRECTABLE, applyCorrection, costDifference, planCost, solvedRules, corrections, correctAll, findings, fixtureLimits, newProblems, planCheck, ruleInfo, type Finding } from '../src/index.js';
-import { designFacts, noStanding } from '../src/checks/facts.js';
+import { clearAround, designFacts, noStanding } from '../src/checks/facts.js';
 
 /** the seven-container pinwheel home the owner reported (build 71): as the wizard made it then */
 const load = () => JSON.parse(readFileSync(new URL('./fixtures/reference-pinwheel.json', import.meta.url), 'utf8')) as Design;
@@ -36,6 +36,23 @@ describe('findings', () => {
     const names = (x: readonly Finding[]) => by(x, 'fixture.toilet-side').map((q) => q.id).sort();
     expect(names(findings(other))).toEqual(names(fs));
     expect(findings({ ...d, entities: Object.fromEntries(Object.entries(d.entities).reverse()) }).map((x) => x.id).sort()).toEqual(fs.map((x) => x.id).sort());
+  });
+  it('a clearance 0.7 mm short is a finding and does not read like a pass; exactly enough is none', () => {
+    const home = wizardDesign({ bedrooms: 2 }, new Date(0));
+    const f = designFacts(home);
+    const room = f.rooms.find((r) => r.furniture.some((e) => e.type === 'toilet'))!;
+    const e = room.furniture.find((x) => x.type === 'toilet')!;
+    const need = fixtureLimits({}).frontMm;
+    const dir = furnitureFront(e.type, e.rot);
+    const at = (front: number) => {
+      const by = clearAround(f, room, e).frontMm - front;
+      return findings(put(home, { ...e, cx: e.cx + dir.x * by, cy: e.cy + dir.y * by })).filter((x) => x.rule === 'fixture.toilet-front');
+    };
+    expect(at(need)).toEqual([]);
+    const short = at(need - 0.7);
+    expect(short).toHaveLength(1);
+    expect(short[0]!.measured!.shortMm).toBeCloseTo(0.7, 3);
+    expect(short[0]!.text).toMatch(/less 0\.7 mm/);
   });
   it('says everything the plan check says', () => {
     for (const i of planCheck(d)) if (i.status !== 'clear') expect(fs.some((x) => x.text === i.text), i.text).toBe(true);

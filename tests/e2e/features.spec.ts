@@ -324,7 +324,8 @@ test.describe('Floors and 3D', () => {
     await open(page);
     await page.setInputFiles('#file-load', resolve(FIXTURES, 'demo-v2.json'));
     await page.keyboard.press('2');
-    await page.waitForTimeout(300);
+    // the file is read and drawn in its own time: wait for both floors, not for a fixed moment
+    await page.waitForFunction(() => typeof current3D !== 'undefined' && current3D?.itemsRoot?.children.length === 2);
     const r = await page.evaluate(() => {
       const c = current3D;
       c.renderer.render(c.scene, c.camera);

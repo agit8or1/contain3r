@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, finishesFor, formatArea, formatLength, isFinishId, type SpaceUse } from '@contain3r/model/v4';
 import { addLevel, deleteLevel, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
-import { openingSchedule } from '@contain3r/engine';
+import { openingSchedule, printed, roomSize } from '@contain3r/engine';
 import { focusItem } from '../actions';
 import { money } from '../export';
 import { Icon } from './Icons';
@@ -106,7 +106,9 @@ export function SpacesPanel() {
   const rooms = derived.rooms.filter((r) => r.levelId === s.activeLevelId);
   const spaces = derived.spaces.filter((sp) => sp.levelId === s.activeLevelId);
   const diagonal = derived.diagonalWallIds.filter((id) => doc.entities[id]?.levelId === s.activeLevelId).length;
-  const total = rooms.reduce((a, r) => a + r.areaMm2, 0);
+  const known = derived.snapRooms;
+  const total = rooms.reduce((a, r) => a + (known.get(r.key)?.usableMm2 ?? 0), 0);
+  const len = printed(doc);
   const floorChoices = finishesFor('floor').filter((id) => FINISHES[id].category !== 'site');
   return (
     <div className="section" id="spaces-pane">
@@ -126,7 +128,7 @@ export function SpacesPanel() {
             <tr key={r.key} data-room={r.key}>
               <td>
                 <button className="btn ghost small" onClick={() => focusItem(ed, plan.current, r.containerIds)} title="Select the containers of this room">
-                  {r.tag.name || `Room ${i + 1}`}
+                  {known.get(r.key)?.name || `Room ${i + 1}`}
                 </button>
               </td>
               <td>
@@ -158,10 +160,9 @@ export function SpacesPanel() {
                 </select>
               </td>
               <td className="n">
-                <div>{formatArea(r.areaMm2, u)}</div>
-                <div className="room-size" title={r.rectangular ? 'Rectangular room: width × depth' : 'Irregular room: bounding width × depth'}>
-                  {formatLength(r.widthMm, u)} × {formatLength(r.depthMm, u)}
-                  {!r.rectangular && ' (irregular)'}
+                <div>{formatArea(known.get(r.key)?.usableMm2 ?? 0, u)}</div>
+                <div className="room-size" title={`Between the finished walls. Inside the bare steel: ${formatArea(r.areaMm2, u)}, ${len(r.widthMm)} × ${len(r.depthMm)}${r.rectangular ? '' : ' around it'}`}>
+                  {known.get(r.key) ? roomSize(known.get(r.key)!, len) : ''}
                 </div>
               </td>
             </tr>
@@ -196,8 +197,8 @@ export function SpacesPanel() {
       </table>
       <p className="fine">
         A space is a container, or containers combined by removing a shared wall. Horizontal and vertical interior walls split spaces into rooms;
-        doors do not join rooms. *Net areas and sizes are measured inside the container walls using typical published interior sizes (unverified;
-        varies by manufacturer) and exclude interior wall thickness. Wall ends within 100 mm of another wall or a container's inner face are treated as closed.
+        doors do not join rooms. *Net areas and sizes are between the finished walls, as in the build plans: typical published interior sizes (unverified;
+        varies by manufacturer) less {doc.insulation ? 'the build-up of the insulation design' : 'an assumed wall lining of 64 mm (2 1/2 in), until insulation is chosen'}. They exclude interior wall thickness. Wall ends within 100 mm of another wall or a container's inner face are treated as closed.
       </p>
     </div>
   );

@@ -101,7 +101,8 @@ const unitAtLeast = (size: number, limit: number): false | null => (size + TOL <
 const isFixed = (o: OpeningEntity) => o.type === 'picWindow';
 const isDoor = (o: OpeningEntity) => OPENING_DEFS[o.type].kind === 'door';
 /** drawn sizes are rounded to the millimetre */
-const TOL = 1;
+/** sizes are stored in whole millimetres: half of one is rounding, more is a real shortfall */
+const TOL = 0.5;
 
 const habitable = (r: RoomFacts) => ['living', 'bedroom', 'kitchen', 'theater'].includes(r.kind) || (r.kind === 'other' && !['storage', 'utility', 'circulation', 'laundry', 'bathroom'].includes(r.room.tag.use));
 
