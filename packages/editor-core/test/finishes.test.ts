@@ -1,8 +1,8 @@
 /** Finish choices (realistic-renderer directive §4, §9, §14): validated, undoable, saved, and never a quantity change. */
 import { describe, expect, it } from 'vitest';
-import { FINISHES, FINISH_IDS, WALL_DEFS, emptyDesign, finishesFor, parseDesignFile, serializeDesignV4, validateDesign, type ContainerEntity, type Design } from '@contain3r/model/v4';
+import { EXTERIOR_LOOKS, FINISHES, FINISH_IDS, WALL_DEFS, emptyDesign, finishesFor, parseDesignFile, serializeDesignV4, validateDesign, wizardDesign, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { computeTakeoff, computeTakeoffV2 } from '@contain3r/engine';
-import { EditorStore, finishSurfacesOf, setFinish, setSiteGround } from '../src/index.js';
+import { EditorStore, finishSurfacesOf, setFinish, setFinishOnAll, setSiteGround } from '../src/index.js';
 
 function store() {
   const d = emptyDesign('finishes');
@@ -120,5 +120,23 @@ describe('site ground (§8)', () => {
     if (!v.ok) return;
     expect(v.design.site).toBeUndefined();
     expect(v.issues.some((i) => i.path === 'site')).toBe(true);
+  });
+});
+
+describe('setFinishOnAll', () => {
+  it('every ready-made look is valid; it goes on all containers, in one undo step', () => {
+    for (const [name, look] of EXTERIOR_LOOKS) {
+      const s = new EditorStore(wizardDesign({ bedrooms: 1 }));
+      const before = JSON.stringify(s.doc.entities);
+      expect(s.execute(setFinishOnAll('exterior', look)).ok, name).toBe(true);
+      const boxes = Object.values(s.doc.entities).filter((e) => e.kind === 'container');
+      expect(boxes.length).toBeGreaterThan(1);
+      for (const b of boxes) expect((b as { finishes?: { exterior?: unknown } }).finishes?.exterior, name).toEqual(look);
+      s.undo();
+      expect(JSON.stringify(s.doc.entities)).toBe(before);
+    }
+  });
+  it('refuses when there are no containers', () => {
+    expect(new EditorStore(emptyDesign('x')).execute(setFinishOnAll('exterior', { id: 'brick' })).ok).toBe(false);
   });
 });

@@ -148,6 +148,7 @@ export const DEFAULT_BUCKET_FINISH: Readonly<Record<Bucket | 'gable', FinishId>>
   window: 'glass',
   furniture: 'plastic',
   device: 'plastic',
+  overhead: 'plastic',
   deck: 'timber-cladding',
   stair: 'concrete',
   site: 'plastic',
@@ -310,3 +311,9 @@ export function createFinishMaterial(id: FinishId, bucket: Bucket | 'gable', opt
   if (used.length) worldUv(m, used);
   return m;
 }
+
+/** Mean colour of a finish's ground, sRGB hex: what its texture averages to. */
+export const groundMean = (id: FinishId): number => {
+  const sp = MATERIAL_SPECS[id];
+  return (sp.texture && sp.maps?.includes('color') ? TEXTURE_MEAN[sp.texture] : undefined) ?? sp.color;
+};

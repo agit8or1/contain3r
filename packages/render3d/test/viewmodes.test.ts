@@ -47,9 +47,11 @@ describe('view settings', () => {
     expect(normaliseView3D({ lockEdits: true }).lockEdits).toBe(true);
     expect(normaliseView3D({ lockEdits: 'yes' }).lockEdits).toBe(false);
   });
-  it('every scene bucket belongs to exactly one category; presets are recognised', () => {
+  it('every scene bucket belongs to one category (what hangs from a ceiling: to Ceilings and Electrical); presets are recognised', () => {
     const seen = VIEW_CATEGORIES.flatMap((c) => c.buckets);
-    expect(new Set(seen).size).toBe(seen.length);
+    const twice = seen.filter((b, i) => seen.indexOf(b) !== i);
+    expect(twice).toEqual(['overhead']);
+    for (const c of ['ceilings', 'electrical'] as const) expect(hiddenBuckets([c]).has('overhead'), c).toBe(true);
     for (const b of BUCKETS) expect(seen, b).toContain(b);
     expect(hiddenBuckets(['roofs'])).toEqual(new Set(['roof', 'gable']));
     expect(presetOf([])).toBe('full');

@@ -80,6 +80,15 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
     laundry: true,
     style: 'industrial',
   }),
+  /* @__PURE__ */ home('e-shaped-three-bedroom', 'E-shaped three-bedroom home', 'Eight 40′ high cubes in an E round two courtyards, on one level: great room, three bedrooms, a bathroom, study and laundry.', {
+    layout: 'e',
+    containers: 8,
+    bedrooms: 3,
+    bathrooms: 1,
+    study: true,
+    laundry: true,
+    style: 'modern',
+  }),
 ];
 
 export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(WIZARD_SAMPLES);

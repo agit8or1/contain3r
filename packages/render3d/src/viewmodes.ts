@@ -11,12 +11,12 @@ export type ViewCategory = 'roofs' | 'ceilings' | 'walls' | 'floors' | 'openings
 /** Categories in toolbar order, with the scene buckets each one shows or hides. */
 export const VIEW_CATEGORIES: readonly { id: ViewCategory; label: string; buckets: readonly (Bucket | 'gable')[] }[] = [
   { id: 'roofs', label: 'Roofs', buckets: ['roof', 'gable'] },
-  { id: 'ceilings', label: 'Ceilings', buckets: ['ceiling'] },
+  { id: 'ceilings', label: 'Ceilings', buckets: ['ceiling', 'overhead'] },
   { id: 'walls', label: 'Walls', buckets: ['container', 'frame', 'lining', 'wall'] },
   { id: 'floors', label: 'Floors and decks', buckets: ['floor', 'deck'] },
   { id: 'openings', label: 'Doors and windows', buckets: ['door', 'window', 'trim'] },
   { id: 'furniture', label: 'Furniture', buckets: ['furniture'] },
-  { id: 'electrical', label: 'Electrical', buckets: ['device'] },
+  { id: 'electrical', label: 'Electrical', buckets: ['device', 'overhead'] },
   { id: 'stairs', label: 'Stairs', buckets: ['stair'] },
   { id: 'site', label: 'Landscaping', buckets: ['site', 'paving', 'fence'] },
 ];

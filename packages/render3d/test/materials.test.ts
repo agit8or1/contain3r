@@ -222,11 +222,11 @@ describe('rendering modes, quality and sun', () => {
     expect(modeConfig({ mode: 'presentation', shadows: true }, 'low').environmentMap).toBe(true);
   });
 
-  it('ambient occlusion: Presentation at High and Ultra, Realistic only at Ultra, never Design or Low; the setting turns it off', () => {
+  it('ambient occlusion: Presentation at High and Ultra, Realistic at High and Ultra, never Design or Low; the setting turns it off', () => {
     const ao = (mode: 'design' | 'realistic' | 'presentation', q: 'low' | 'medium' | 'high' | 'ultra', on?: boolean) =>
       modeConfig({ mode, shadows: true, ...(on === undefined ? {} : { ambientOcclusion: on }) }, q).ao;
     expect([ao('presentation', 'low'), ao('presentation', 'medium'), ao('presentation', 'high'), ao('presentation', 'ultra')]).toEqual([false, false, true, true]);
-    expect([ao('realistic', 'high'), ao('realistic', 'ultra')]).toEqual([false, true]);
+    expect([ao('realistic', 'medium'), ao('realistic', 'high'), ao('realistic', 'ultra')]).toEqual([false, true, true]);
     expect(ao('design', 'ultra')).toBe(false);
     expect(ao('presentation', 'ultra', false)).toBe(false);
     expect(DEFAULT_RENDER.ambientOcclusion).toBe(true);

@@ -13,6 +13,7 @@
  * item's box (parts.ts). Sizes of handles, knobs and trims are drawing values, not product data.
  */
 import * as THREE from 'three';
+import { leafMaterial, type LeafKind } from './foliage.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FURNITURE_DEFS, type FurnitureType } from '@contain3r/model/v4';
@@ -56,7 +57,14 @@ export type MatKey =
   | 'edging'
   | 'bloomA'
   | 'bloomB'
-  | 'lantern';
+  | 'lantern'
+  // leaf cards (foliage.ts)
+  | 'sprayLeaf'
+  | 'sprayLight'
+  | 'sprayNeedle'
+  | 'sprayBlade'
+  | 'sprayBloomA'
+  | 'sprayBloomB';
 
 /** Material specs: colour (linear workflow, sRGB hex), roughness, metalness, extras. */
 const MATS: Record<MatKey, { color: number; roughness: number; metalness: number; opacity?: number; physical?: boolean }> = {
@@ -98,10 +106,23 @@ const MATS: Record<MatKey, { color: number; roughness: number; metalness: number
   bloomA: { color: 0xc2416b, roughness: 0.7, metalness: 0 },
   bloomB: { color: 0xe8c547, roughness: 0.7, metalness: 0 },
   lantern: { color: 0xfff1d6, roughness: 0.2, metalness: 0 },
+  sprayLeaf: { color: 0x4d6a2f, roughness: 0.82, metalness: 0 },
+  sprayLight: { color: 0x68823b, roughness: 0.82, metalness: 0 },
+  sprayNeedle: { color: 0x3f5a3c, roughness: 0.88, metalness: 0 },
+  sprayBlade: { color: 0x62793a, roughness: 0.9, metalness: 0 },
+  sprayBloomA: { color: 0xd46a8c, roughness: 0.8, metalness: 0 },
+  sprayBloomB: { color: 0xf0d060, roughness: 0.8, metalness: 0 },
 };
+const SPRAYS: Partial<Record<MatKey, LeafKind>> = { sprayLeaf: 'broad', sprayLight: 'broad', sprayNeedle: 'needle', sprayBlade: 'blade', sprayBloomA: 'bloom', sprayBloomB: 'bloom' };
 
 function makeMaterial(k: MatKey): THREE.Material {
   const s = MATS[k];
+  const spray = SPRAYS[k];
+  if (spray) {
+    const l = leafMaterial(spray, s.color);
+    l.name = `furnishing:${k}`;
+    return l;
+  }
   const m =
     k === 'glass' || k === 'darkGlass'
       ? new THREE.MeshPhysicalMaterial({ color: s.color, roughness: s.roughness, metalness: s.metalness, ior: 1.5, reflectivity: 0.5 })

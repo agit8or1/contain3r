@@ -19,6 +19,7 @@ import { BUCKETS, COLORS, doorAmountOf, entityParts, isInteriorStair, partsConte
 import { containerVisualParts, openingVisualParts, type Shape, type VisualPart } from './detail.js';
 import { ShapeLibrary } from './shapes.js';
 import { interiorLightSpots, type LightSpot } from './fixtures.js';
+import { IndoorLight } from './indoor.js';
 import { disposeModel, furnitureModelParts, isModelShape, modelShape, siteModelParts, type FurnitureModel } from './models.js';
 import { DEFAULT_BUCKET_FINISH, createFinishMaterial, doorLeafFinish, finishForBucket, finishInstanceColor, siteDefaultFinish, type MaterialOptions } from './materials.js';
 import { hasSiteModel } from './landscape.js';
@@ -212,6 +213,33 @@ export class DesignScene {
   private matOpts: MaterialOptions = { textures: null, procedural: null, useTextures: true, envIntensity: 1, onTextureLoad: () => {} };
   lastSyncMs = 0;
 
+  /** light inside rooms (indoor.ts), given to every material of the design */
+  readonly indoor = new IndoorLight();
+  private indoorStale = true;
+  /** Bring the rooms' light up to date before a frame. `measure` false (a drag): keep the last one. */
+  updateIndoor(on: boolean, measure = true) {
+    this.indoor.uniforms.inOn.value = on ? 1 : 0;
+    this.root.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (m) for (const x of Array.isArray(m) ? m : [m]) this.indoor.apply(x);
+    });
+    if (!on || !this.doc) return;
+    if (this.indoorStale && measure) {
+      this.indoor.update(this.doc);
+      this.indoorStale = false;
+    }
+    const top = this.openLevel;
+    this.indoor.uniforms.inOpen.value = this.hidden.has('ceiling') || this.hidden.has('roof') || top ? 1 : 0;
+    this.indoor.setHeights(
+      this.doc.levels.map((l) => {
+        const n = this.levels.get(l.id);
+        if (!n?.group.visible) return [1e6, 1e6] as const;
+        const y = n.group.position.y;
+        return [y - 0.05, y + (this.heights.get(l.id) ?? 2896) * M - 0.1] as const;
+      }),
+    );
+  }
+
   constructor() {
     this.root.name = 'design';
   }
@@ -382,6 +410,8 @@ export class DesignScene {
       if (hs2) for (const o of hs2) ids.add(o);
     }
     for (const id of ids) this.rebuildEntity(doc, id);
+    const lit = (e: Entity | undefined) => !!e && (e.kind === 'container' || e.kind === 'wall' || e.kind === 'opening' || e.kind === 'join');
+    if (!dirty || !prev || levelsChanged || [...ids].some((id) => lit(doc.entities[id]) || lit(prev.entities[id]))) this.indoorStale = true;
     // recolour items whose flags changed
     if (oldFlags !== this.flags) {
       const re = new Set<string>();
@@ -731,6 +761,9 @@ export class DesignScene {
     this.entityLevel.set(id, e.levelId);
     const slots: Slot[] = [];
     const finishes = 'finishes' in e ? (e.finishes as Finishes | undefined) : undefined;
+    // painted steel is one coat: rails, posts and castings have the colour of the walls
+    const coat = e.kind === 'container' ? finishes?.exterior : undefined;
+    const steel = coat?.id === 'painted-steel' && coat.color ? finishInstanceColor(coat, 0) : undefined;
     for (const p of parts) {
       if (p.bucket === 'gable') {
         const choice = finishForBucket('gable', finishes, e.kind);
@@ -746,7 +779,7 @@ export class DesignScene {
         continue;
       }
       const choice = (p.bucket === 'door' && doorLeafFinish(e)) || finishForBucket(p.bucket, finishes, e.kind, siteDefaultFinish(e));
-      const color = finishInstanceColor(choice, p.color);
+      const color = steel !== undefined && p.bucket === 'frame' && p.shape !== 'bar' ? steel : finishInstanceColor(choice, p.color);
       const bm = this.bucket(e.levelId, p.bucket, p.shape, choice.id);
       const index = bm.add(id, partMatrix(p, tmpMat), color, this.shownColor(id, color));
       const key = meshKey(p.bucket, p.shape, choice.id);
@@ -808,12 +841,34 @@ export class DesignScene {
   private openLevel: string | null = null;
   /** whether a bucket on a level is drawn: not hidden, and not a roof or ceiling of the open level */
   private shown(b: Bucket | 'gable', levelId: string): boolean {
-    return !this.hidden.has(b) && !(levelId === this.openLevel && (b === 'roof' || b === 'gable' || b === 'ceiling'));
+    return !this.hidden.has(b) && !(levelId === this.openLevel && (b === 'roof' || b === 'gable' || b === 'ceiling' || b === 'overhead'));
   }
   private applyBucketVisibility() {
-    for (const [lid, n] of this.levels) for (const bm of n.buckets.values()) bm.visible = bm.mesh.visible = this.shown(bm.bucket, lid);
+    for (const [lid, n] of this.levels)
+      for (const bm of n.buckets.values()) {
+        bm.visible = this.shown(bm.bucket, lid);
+        this.applyShade(bm);
+      }
     for (const [id, ms] of this.own) for (const m of ms) m.visible = this.shown('gable', this.entityLevel.get(id) ?? '');
     for (const [lid, ms] of this.fixtureLevels) for (const m of ms) m.visible = this.shown('ceiling', lid);
+  }
+  private keepShade = false;
+  private readonly shadeMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  /** Roofs and ceilings that are hidden still keep the sun out (they cast shadows and are not drawn). */
+  setKeepRoofShade(on: boolean) {
+    if (on === this.keepShade) return;
+    this.keepShade = on;
+    this.applyBucketVisibility();
+  }
+  private applyShade(bm: BucketMesh) {
+    const shade = this.keepShade && !bm.visible && (bm.bucket === 'roof' || bm.bucket === 'ceiling');
+    bm.mesh.visible = bm.visible || shade;
+    if (shade !== (bm.mesh.material === this.shadeMat)) bm.mesh.material = shade ? this.shadeMat : isModelShape(bm.shape) ? bm.mesh.material : this.material(bm.bucket, bm.finish);
+  }
+  /** Meshes that only cast a shadow: left out of passes that draw depth or normals. */
+  shadeOnly(): THREE.Object3D[] {
+    if (!this.keepShade) return [];
+    return [...this.levels.values()].flatMap((n) => [...n.buckets.values()].filter((b) => b.mesh.material === this.shadeMat).map((b) => b.mesh));
   }
   isBucketHidden(b: Bucket | 'gable') {
     return this.hidden.has(b);
@@ -965,6 +1020,8 @@ export class DesignScene {
     this.own.clear();
     for (const { m } of this.mats.values()) m.dispose();
     this.selected?.dispose();
+    this.shadeMat.dispose();
+    this.indoor.dispose();
     this.shapes.dispose();
     this.box.dispose();
   }

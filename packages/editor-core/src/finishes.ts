@@ -34,6 +34,18 @@ export function setFinish(id: string, surface: FinishSurface, choice: FinishChoi
   };
 }
 
+/** The same finish on every container that has the surface. One undo step. */
+export function setFinishOnAll(surface: FinishSurface, choice: FinishChoice | null): Mutation {
+  return {
+    label: choice ? `Finish on all containers: ${FINISHES[choice.id]?.label ?? choice.id}` : 'Default finish on all containers',
+    recipe: (d) => {
+      const ids = Object.values(d.entities).filter((e) => e.kind === 'container' && finishSurfacesOf(e as Entity).includes(surface)).map((e) => e.id);
+      if (!ids.length) throw new CommandError('there are no containers with this surface');
+      for (const id of ids) setFinish(id, surface, choice).recipe(d);
+    },
+  };
+}
+
 /** Ground surface of the site around the design (null: grass, the default). One undo step. */
 export function setSiteGround(ground: SiteGroundFinish | null): Mutation {
   return {

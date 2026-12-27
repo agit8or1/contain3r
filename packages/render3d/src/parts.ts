@@ -36,8 +36,8 @@ import {
 import { entityRect, interiorRect, joinCut, openingHost, openingPlacement, type OpeningPlacement, type Rect } from '@contain3r/geometry';
 import { LINING_MM, containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
-export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair' | 'site' | 'paving' | 'fence' | 'device';
-export const BUCKETS: readonly Bucket[] = ['container', 'frame', 'lining', 'floor', 'ceiling', 'trim', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair', 'site', 'paving', 'fence', 'device'];
+export type Bucket = 'container' | 'frame' | 'lining' | 'floor' | 'ceiling' | 'trim' | 'door' | 'window' | 'wall' | 'furniture' | 'deck' | 'roof' | 'stair' | 'site' | 'paving' | 'fence' | 'device' | 'overhead';
+export const BUCKETS: readonly Bucket[] = ['container', 'frame', 'lining', 'floor', 'ceiling', 'trim', 'door', 'window', 'wall', 'furniture', 'deck', 'roof', 'stair', 'site', 'paving', 'fence', 'device', 'overhead'];
 
 export interface Part {
   bucket: Bucket;
@@ -513,6 +513,46 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
 }
 
 /** Parts of one entity. `levelHeightMm` is the floor-to-floor height of the entity's level. */
+const holds = (r: Rect, x: number, y: number) => x > r.minX && x < r.maxX && y > r.minY && y < r.maxY;
+/** The container a point is in on a level, if any. */
+function containerAt(doc: Pick<Design, 'entities'>, levelId: string, x: number, y: number): ContainerEntity | null {
+  for (const e of Object.values(doc.entities)) if (e.kind === 'container' && e.levelId === levelId && holds(entityRect(doc, e)!, x, y)) return e;
+  return null;
+}
+/**
+ * Where along its length an interior wall is drawn. Walls are placed to the outside line of a
+ * container; built, they stop at the lining, so an end at an outside face is drawn up to the
+ * lining's middle and never through the steel. Ends at another container are left alone.
+ */
+function wallEnds(doc: Pick<Design, 'entities'>, w: WallEntity, len: number, ux: number, uy: number): [number, number] {
+  const trim = (x: number, y: number, dx: number, dy: number) => {
+    const c = containerAt(doc, w.levelId, x + dx * 2, y + dy * 2);
+    if (!c || containerAt(doc, w.levelId, x - dx * 100, y - dy * 100)) return 0;
+    const i = interiorRect(c);
+    const inner = { minX: i.minX + LINING_MM / 2, minY: i.minY + LINING_MM / 2, maxX: i.maxX - LINING_MM / 2, maxY: i.maxY - LINING_MM / 2 };
+    // along an outside wall rather than up to it: nothing to trim
+    for (let t = 0; t <= 200 && t < len / 2; t += 2) if (holds(inner, x + dx * t, y + dy * t)) return t;
+    return 0;
+  };
+  return [trim(w.x1, w.y1, ux, uy), len - trim(w.x2, w.y2, -ux, -uy)];
+}
+/** devices that belong outside */
+const OUTSIDE_DEVICES: ReadonlySet<string> = new Set(['outletOutdoor', 'lightOutdoor', 'heatPump']);
+/** An indoor wall device that would stick out through the steel is drawn on the lining it is fixed to. */
+function deviceSpot(doc: Pick<Design, 'entities'>, e: { type: string; levelId: string; cx: number; cy: number }, sx: number, sz: number): { cx: number; cz: number } {
+  const at = { cx: e.cx, cz: e.cy };
+  if (OUTSIDE_DEVICES.has(e.type)) return at;
+  const c = containerAt(doc, e.levelId, e.cx, e.cy);
+  if (!c) return at;
+  const [i, l] = [interiorRect(c), shellDims(c).clear];
+  const open = (x: number, y: number) => containerAt(doc, e.levelId, x, y) !== null;
+  if (e.cx - sx / 2 < i.minX && !open(i.minX - 200, e.cy)) at.cx = l.minX + sx / 2;
+  else if (e.cx + sx / 2 > i.maxX && !open(i.maxX + 200, e.cy)) at.cx = l.maxX - sx / 2;
+  if (e.cy - sz / 2 < i.minY && !open(e.cx, i.minY - 200)) at.cz = l.minY + sz / 2;
+  else if (e.cy + sz / 2 > i.maxY && !open(e.cx, i.maxY + 200)) at.cz = l.maxY - sz / 2;
+  return at;
+}
+
 export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels'>>, e: Entity, levelHeightMm: number, ctx: PartsContext = partsContext(doc)): (Part | GablePart)[] {
   switch (e.kind) {
     case 'container': {
@@ -558,7 +598,8 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       const ux = len ? (e.x2 - e.x1) / len : 1;
       const uy = len ? (e.y2 - e.y1) / len : 0;
       const rotY = -Math.atan2(e.y2 - e.y1, e.x2 - e.x1);
-      return solidSegments(0, len, base, top, holes).map((s) => ({
+      const [from, to] = wallEnds(doc, e, len, ux, uy);
+      return solidSegments(from, to, base, top, holes).map((s) => ({
         bucket: 'wall' as const,
         cx: e.x1 + ux * ((s.a + s.b) / 2),
         cz: e.y1 + uy * ((s.a + s.b) / 2),
@@ -614,10 +655,11 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       const y0 = def.mount === 'ceiling' ? ceiling - h : floor + e.heightMm - h / 2;
       const q = e.rot === 90 || e.rot === 270;
       const color = parseInt(def.color.slice(1), 16);
-      const box = (sx: number, sz: number, y: number, sy: number, c = color): Part => ({ bucket: 'device', cx: e.cx, cz: e.cy, y0: y, sx, sy, sz, rotY: 0, color: c });
+      const box = (sx: number, sz: number, y: number, sy: number, c = color): Part => ({ bucket: def.mount === 'ceiling' ? 'overhead' : 'device', cx: e.cx, cz: e.cy, y0: y, sx, sy, sz, rotY: 0, color: c });
       // a ceiling fan: rod, motor, four blades and the light under them, not the box they sweep
       if (e.type === 'ceilingFan') return [box(50, 50, y0 + 170, h - 170), box(230, 230, y0 + 70, 100), box(w, 130, y0 + 110, 14), box(130, d, y0 + 110, 14), box(170, 170, y0, 70, 0xf5f5f4)];
-      return [box(q ? d : w, q ? w : d, y0, h)];
+      const [sx, sz] = q ? [d, w] : [w, d];
+      return [{ ...box(sx, sz, y0, h), ...(def.mount === 'wall' ? deviceSpot(doc, e, sx, sz) : {}) }];
     }
     case 'join':
       return [];

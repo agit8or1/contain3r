@@ -4,8 +4,8 @@
  * same way as the procedural furnishings (furnishings.ts): each model is built at the catalog size
  * of its type (metres; width along x, depth along z, front towards +z, ground at y = 0) and
  * returned as a THREE.Group for `normaliseModel`, so it is drawn inside the instanced meshes,
- * baked into the item's box. Canopies are jittered low-poly clusters with flat shading; the
- * jitter comes from a fixed seed per type, so a model is the same on every load.
+ * baked into the item's box. Crowns are cut-out leaf cards shaded as soft volumes (foliage.ts); their
+ * places come from a fixed seed per type, so a model is the same on every load.
  *
  * Fences, driveways and walkways are not models: they are drawn from parts (site.ts), so a fence
  * of any length keeps its post spacing and a paved area its texture scale. Drawing only: never a
@@ -13,19 +13,8 @@
  */
 import * as THREE from 'three';
 import { OUTDOOR_DEFS, type OutdoorType } from '@contain3r/model/v4';
-import { Kit, type MatKey } from './furnishings.js';
-
-/** Small deterministic random numbers (mulberry32). */
-function rng(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { Kit } from './furnishings.js';
+import { crownPoints, leafCards, rng } from './foliage.js';
 
 /** Catalog size in metres: width (x), depth (z), height (y). */
 function size(t: OutdoorType) {
@@ -33,41 +22,12 @@ function size(t: OutdoorType) {
   return { w: d.widthMm / 1000, d: d.depthMm / 1000, h: d.heightMm / 1000 };
 }
 
-/**
- * A lumpy blob: an icosahedron whose vertices are pushed in and out by a smooth function of
- * their direction (so shared corners stay together and there are no cracks), scaled to (rx, ry, rz).
- */
-function blob(rx: number, ry: number, rz: number, seed: number, detail = 1, amount = 0.22): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(1, detail);
-  const p = g.getAttribute('position') as THREE.BufferAttribute;
-  const a = 3 + (seed % 5);
-  const b = (seed * 0.37) % 6.28;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    const y = p.getY(i);
-    const z = p.getZ(i);
-    const n = 1 + amount * (0.55 * Math.sin(a * x + b) * Math.cos(a * z - b) + 0.45 * Math.sin(a * 1.7 * y + b * 2));
-    p.setXYZ(i, x * n * rx, y * n * ry, z * n * rz);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-/** A cluster of blobs filling an ellipsoid centred at (0, cy, 0) with radii (rx, ry, rz). */
-function canopy(k: Kit, mats: readonly MatKey[], cy: number, rx: number, ry: number, rz: number, count: number, seed: number) {
-  const r = rng(seed);
-  // one core blob, then lobes around it towards the surface
-  k.add(mats[0]!, blob(rx * 0.72, ry * 0.72, rz * 0.72, seed), 0, cy, 0);
-  for (let i = 0; i < count; i++) {
-    const th = r() * Math.PI * 2;
-    const ph = Math.acos(1 - 2 * (0.15 + r() * 0.75)); // keep lobes off the very bottom
-    const dist = 0.45 + r() * 0.2;
-    const s = 0.38 + r() * 0.18;
-    const x = Math.sin(ph) * Math.cos(th) * rx * dist;
-    const y = Math.cos(ph) * ry * dist;
-    const z = Math.sin(ph) * Math.sin(th) * rz * dist;
-    k.add(mats[i % mats.length]!, blob(rx * s, ry * s, rz * s, seed + i + 1), x, cy + y, z);
-  }
+/** A crown of leaf cards in two greens, filling an ellipsoid centred at (x, cy, z). */
+function crown(k: Kit, c: readonly [number, number, number], r: readonly [number, number, number], count: number, lobes: number, card: number, seed: number) {
+  const pts = crownPoints(count, lobes, c, r, card, seed);
+  const heart = [c[0], c[1] - r[1] * 0.35, c[2]] as const;
+  k.add('sprayLeaf', leafCards(pts.filter((_, i) => i % 5 < 3), heart, seed + 1), 0, 0, 0);
+  k.add('sprayLight', leafCards(pts.filter((_, i) => i % 5 >= 3), heart, seed + 2), 0, 0, 0);
 }
 
 /* ------------------------------------------------------------------------------- trees */
@@ -75,38 +35,41 @@ function canopy(k: Kit, mats: readonly MatKey[], cy: number, rx: number, ry: num
 function shadeTree() {
   const { w, d, h } = size('treeShade');
   const k = new Kit();
-  const trunkH = h * 0.42;
-  k.cyl('bark', 0, 0, 0, 0.16, trunkH, 0.24, 12);
-  // root flare and a few limbs into the crown
-  k.cyl('bark', 0, 0, 0, 0.24, 0.25, 0.36, 12);
+  const trunkH = h * 0.4;
+  k.cyl('bark', 0, 0, 0, 0.15, trunkH, 0.22, 14);
+  k.cyl('bark', 0, 0, 0, 0.22, 0.3, 0.38, 14);
   const r = rng(11);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + r() * 0.6;
-    const len = w * (0.16 + r() * 0.08);
-    k.rod('bark', [0, trunkH * 0.85, 0], [Math.cos(a) * len, trunkH + h * (0.12 + r() * 0.1), Math.sin(a) * len], 0.07, 7);
+  // limbs, each with two branches, reaching into the crown
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + r() * 0.6;
+    const len = w * (0.15 + r() * 0.07);
+    const y0 = trunkH * (0.8 + r() * 0.18);
+    const end: [number, number, number] = [Math.cos(a) * len, trunkH + h * (0.12 + r() * 0.12), Math.sin(a) * len];
+    k.rod('bark', [0, y0, 0], end, 0.065, 7);
+    for (const s of [-0.5, 0.5]) k.rod('bark', end, [end[0] + Math.cos(a + s) * len * 0.8, end[1] + h * (0.06 + r() * 0.08), end[2] + Math.sin(a + s) * len * 0.8], 0.035, 5);
   }
-  canopy(k, ['leaf', 'leafLight', 'leaf'], h * 0.68, w * 0.4, h * 0.3, d * 0.4, 16, 101);
+  crown(k, [0, h * 0.66, 0], [w * 0.47, h * 0.33, d * 0.47], 1500, 13, w * 0.1, 101);
   return k;
 }
 
 function conifer() {
   const { w, h } = size('treeConifer');
   const k = new Kit();
-  k.cyl('bark', 0, 0, 0, 0.1, h * 0.3, 0.16, 10);
-  const tiers = 6;
+  k.cyl('bark', 0, 0, 0, 0.03, h * 0.94, 0.15, 10);
   const r = rng(23);
-  for (let i = 0; i < tiers; i++) {
-    const t = i / tiers;
-    const base = h * (0.1 + t * 0.66);
-    const rad = (w / 2) * (1 - t * 0.78);
-    const g = new THREE.ConeGeometry(rad, h * 0.3, 9, 1);
-    g.rotateY(r() * Math.PI);
-    // jitter the rim so the tiers do not read as perfect cones
-    const p = g.getAttribute('position') as THREE.BufferAttribute;
-    for (let j = 0; j < p.count; j++) if (p.getY(j) < 0) p.setXYZ(j, p.getX(j) * (0.88 + 0.24 * Math.abs(Math.sin(j * 2.3 + i))), p.getY(j) + 0.06 * Math.sin(j * 1.7), p.getZ(j) * (0.88 + 0.24 * Math.abs(Math.cos(j * 1.9 + i))));
-    g.computeVertexNormals();
-    k.add('needle', g, 0, base + h * 0.15, 0);
+  const pts: { x: number; y: number; z: number; s: number }[] = [];
+  // whorls of drooping boughs, shorter towards the top
+  for (let i = 0; i < 26; i++) {
+    const t = i / 25;
+    const y = h * (0.1 + 0.86 * t);
+    const rad = (w / 2) * (1 - t) ** 0.85 * (0.88 + r() * 0.2) + 0.08;
+    const n = Math.max(3, Math.round(15 * (1 - t * 0.6)));
+    for (let j = 0; j < n; j++) {
+      const a = (j / n) * Math.PI * 2 + i * 1.3 + r() * 0.3;
+      for (const u of rad > 0.7 ? [0.35, 0.65, 0.92] : [0.6]) pts.push({ x: Math.cos(a) * rad * u, y: y - rad * u * 0.32, z: Math.sin(a) * rad * u, s: Math.max(0.62, rad * 0.62) * (0.85 + r() * 0.3) });
+    }
   }
+  k.add('sprayNeedle', leafCards(pts, [0, h * 0.25, 0], 24), 0, 0, 0);
   return k;
 }
 
@@ -158,20 +121,29 @@ function palm() {
 function shrub() {
   const { w, d, h } = size('shrub');
   const k = new Kit();
-  canopy(k, ['leaf', 'leafLight'], h * 0.5, w * 0.42, h * 0.48, d * 0.42, 7, 53);
+  for (let i = 0; i < 7; i++) k.rod('bark', [0, 0, 0], [Math.cos(i * 0.9) * w * 0.22, h * 0.5, Math.sin(i * 0.9) * d * 0.22], 0.012, 5);
+  crown(k, [0, h * 0.5, 0], [w * 0.5, h * 0.5, d * 0.5], 260, 6, w * 0.24, 53);
   return k;
 }
 
 function hedge() {
   const { w, d, h } = size('hedge');
   const k = new Kit();
-  // a trimmed core with soft lumps along its length
-  k.box('leaf', -w / 2 + 0.1, w / 2 - 0.1, 0.05, h - 0.08, -d / 2 + 0.08, d / 2 - 0.08, 0.2);
-  const n = Math.max(3, Math.round(w / 0.7));
-  for (let i = 0; i < n; i++) {
-    const x = -w / 2 + d * 0.45 + ((w - d * 0.9) * i) / (n - 1);
-    k.add(i % 2 ? 'leafLight' : 'leaf', blob(d * 0.48, h * 0.48, d * 0.5, 70 + i, 1, 0.12), x, h * 0.5, 0);
-  }
+  // a dark core, and leaves over its trimmed faces
+  k.box('leaf', -w / 2 + 0.12, w / 2 - 0.12, 0.03, h - 0.12, -d / 2 + 0.12, d / 2 - 0.12, 0.1);
+  const r = rng(71);
+  const faces = [w * h, w * h, w * d, d * h, d * h];
+  const total = faces.reduce((a, b) => a + b, 0);
+  const pts = faces.flatMap((area, f) =>
+    Array.from({ length: Math.round((620 * area) / total) }, () => {
+      const [u, v] = [r() - 0.5, r()];
+      const at = 0.42;
+      const p = f < 2 ? [u * w * 0.94, v * h * 0.94, (f ? 1 : -1) * d * at] : f === 2 ? [u * w * 0.94, h * 0.93, (v - 0.5) * d * 0.85] : [(f === 3 ? 1 : -1) * (w / 2 - d * 0.08), v * h * 0.94, u * d * 0.85];
+      return { x: p[0]!, y: p[1]!, z: p[2]!, s: 0.26 * (0.8 + r() * 0.4) };
+    }),
+  );
+  k.add('sprayLeaf', leafCards(pts.filter((_, i) => i % 3), [0, h * 0.3, 0], 72), 0, 0, 0);
+  k.add('sprayLight', leafCards(pts.filter((_, i) => i % 3 === 0), [0, h * 0.3, 0], 73), 0, 0, 0);
   return k;
 }
 
@@ -186,20 +158,15 @@ function gardenBed() {
   k.box('edging', -w / 2, -w / 2 + t, 0, eh, -d / 2 + t, d / 2 - t);
   k.box('edging', w / 2 - t, w / 2, 0, eh, -d / 2 + t, d / 2 - t);
   k.box('mulch', -w / 2 + t, w / 2 - t, 0, eh - 0.03, -d / 2 + t, d / 2 - t);
-  // a back row of low shrubs, a front row of flowering perennials
+  // a back row of low shrubs, a front row of grasses and flowering perennials
   const r = rng(89);
   const nBack = Math.max(2, Math.round(w / 0.75));
-  for (let i = 0; i < nBack; i++) {
-    const x = -w / 2 + (w * (i + 0.5)) / nBack;
-    const rad = 0.24 + r() * 0.08;
-    k.add(i % 2 ? 'leafLight' : 'leaf', blob(rad, (h - eh) * 0.5, rad, 90 + i), x, eh + (h - eh) * 0.45, -d * 0.18);
-  }
+  for (let i = 0; i < nBack; i++) crown(k, [-w / 2 + (w * (i + 0.5)) / nBack, eh + (h - eh) * 0.42, -d * 0.18], [0.34, (h - eh) * 0.44, 0.32], 90, 4, 0.24, 90 + i * 5);
   const nFront = Math.max(3, Math.round(w / 0.45));
-  for (let i = 0; i < nFront; i++) {
-    const x = -w / 2 + (w * (i + 0.5)) / nFront;
-    k.add('leafLight', blob(0.15, 0.13, 0.15, 120 + i), x, eh + 0.12, d * 0.2);
-    for (let j = 0; j < 4; j++) k.sphere(i % 2 ? 'bloomA' : 'bloomB', x + (r() - 0.5) * 0.2, eh + 0.2 + r() * 0.08, d * 0.2 + (r() - 0.5) * 0.2, 0.035);
-  }
+  const row = Array.from({ length: nFront }, (_, i) => ({ x: -w / 2 + (w * (i + 0.5)) / nFront, y: eh - 0.03, z: d * 0.2 }));
+  k.add('sprayBlade', leafCards(row.flatMap((p) => [0, 1, 2].map(() => ({ x: p.x + (r() - 0.5) * 0.14, y: p.y, z: p.z + (r() - 0.5) * 0.14, s: 0.26 + r() * 0.08 }))), [0, -1, 0], 120, true), 0, 0, 0);
+  for (const [m, odd] of [['sprayBloomA', 0], ['sprayBloomB', 1]] as const)
+    k.add(m, leafCards(row.filter((_, i) => i % 2 === odd).flatMap((p) => [0, 1, 2].map(() => ({ x: p.x + (r() - 0.5) * 0.12, y: eh + 0.2 + r() * 0.05, z: p.z + (r() - 0.5) * 0.12, s: 0.18 }))), [0, -1, 0], 130 + odd), 0, 0, 0);
   return k;
 }
 

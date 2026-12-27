@@ -137,6 +137,23 @@ export const PAINT_COLORS: readonly (readonly [string, string])[] = [
   ['#c58b6b', 'Terracotta'],
   ['#e2c27a', 'Ochre'],
 ];
+/** Named exterior looks: a finish of the catalog in one step (a drawing choice, not a paint product). */
+export const EXTERIOR_LOOKS: readonly (readonly [string, FinishChoice])[] = [
+  ['Architectural Graphite', { id: 'painted-steel', color: '#3b3f44' }],
+  ['Charcoal', { id: 'painted-steel', color: '#2c2f33' }],
+  ['Satin black', { id: 'painted-steel', color: '#17191b' }],
+  ['White', { id: 'painted-steel', color: '#eef0f0' }],
+  ['Navy', { id: 'painted-steel', color: '#1f3550' }],
+  ['Forest green', { id: 'painted-steel', color: '#2f4a38' }],
+  ['Beige', { id: 'painted-steel', color: '#cdbfa5' }],
+  ['Weathered steel', { id: 'weathered-steel' }],
+  ['Corten', { id: 'corten' }],
+  ['Wood cladding', { id: 'timber-cladding' }],
+  ['Fibre cement siding', { id: 'fibre-cement', color: '#b9bcb6' }],
+  ['Stucco', { id: 'stucco', color: '#e8e2d6' }],
+  ['Stone', { id: 'stone' }],
+  ['Brick', { id: 'brick' }],
+];
 
 /** The finish chosen for a surface: a catalog id and, for paintable finishes, a colour. */
 export interface FinishChoice {
