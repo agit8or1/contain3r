@@ -1,6 +1,7 @@
 /** Faults the owner found in the plans of a six-container courtyard home (directive 2026-12-27 in 32 sections: 5, 9, 11). */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseCorrection, sampleDesign, type Design, type DeviceEntity, type Entity } from '@contain3r/model/v4';
+import { parseCorrection, sampleDesign, validateDesign, type Design, type DeviceEntity, type Entity } from '@contain3r/model/v4';
 import { circuits, withElectrical, withHvac } from '@contain3r/engine';
 import { FLORIDA_PACKS, ruleKey, ruleStamp, codeCheck, correctAll, correctionRecord, corrections, findings, planCheck, stateSections, exportState } from '../src/index.js';
 
@@ -83,4 +84,19 @@ describe('the history says what was done and what is still open', () => {
     }
     expect(plan.steps.some((s) => s.finding.rule === 'plumbing.no-heater')).toBe(true);
   }, 60_000);
+});
+
+describe('the owner’s courtyard home, revision 2', () => {
+  const v = validateDesign(JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')));
+  const plan = correctAll((v as { design: Design }).design);
+  const did = Object.fromEntries(plan.steps.map((s) => [s.finding.rule, s.proposal.label]));
+  it('every step is named for what it answers', () => {
+    expect(did['plumbing.no-heater']).toMatch(/^Add the .*water heater/);
+    expect(did['electrical.none']).toMatch(/electrical/);
+    expect(did['hvac.none']).toMatch(/heating, cooling/);
+    expect(did['hvac.airless']).toBeUndefined();
+  });
+  it('a second run changes nothing', () => {
+    expect(correctAll(plan.next).steps).toEqual([]);
+  });
 });
