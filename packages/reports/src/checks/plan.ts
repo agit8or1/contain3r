@@ -1,13 +1,15 @@
 /** Will it work as drawn? (types.ts) */
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, placementProblems, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
-import { designWarnings, hvacPlan, plumbingPlan } from '@contain3r/engine';
+import { designWarnings, devicePlaces, hvacPlan, plumbingPlan } from '@contain3r/engine';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, unreachable } from '@contain3r/render3d';
 import { designFacts, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
 
 /** appliances that want an outlet or a wired connection of their own */
 const NEEDS_POWER: Readonly<Record<string, string>> = { stove: 'range', fridge: 'refrigerator', dishwasher: 'dishwasher', washer: 'washer', dryer: 'dryer', waterHeater: 'water heater', sauna: 'sauna', hvac: 'HVAC unit' };
+/** and those an ordinary outlet does not serve */
+const OWN_OUTLET: Readonly<Record<string, DeviceEntity['type']>> = { stove: 'outletRange', dryer: 'outletDryer' };
 /** warnings of warnings.ts this check repeats; the structural ones are in the structural check */
 const LAYOUT: Readonly<Record<string, CheckStatus>> = { overlap: 'fix', 'join-broken': 'fix', 'opening-in-removal': 'fix', 'removal-overlap': 'fix', 'opening-blocked': 'fix', 'cutout-outdoors': 'fix', 'product-fit': 'fix', 'product-orphaned': 'look' };
 
@@ -140,11 +142,24 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
         const what = NEEDS_POWER[f.type];
         if (!what || (f.type === 'waterHeater' && !electrical.some((e) => e.type === 'connection240'))) continue;
         const reach: Rect = expand(furnitureRect(f), 1200);
-        if (!r.devices.some((e) => (deviceDef(e.type).group === 'outlet' || e.type === 'connection240') && e.type !== 'network' && containsPt(reach, { x: e.cx, y: e.cy }))) say('look', 'electrical.appliance', `No outlet or connection within reach of the ${what} in ${r.name}.`, [f.id], f.levelId);
+        const near = r.devices.filter((e) => (deviceDef(e.type).group === 'outlet' || e.type === 'connection240') && e.type !== 'network' && containsPt(reach, { x: e.cx, y: e.cy }));
+        const own = OWN_OUTLET[f.type];
+        if (!near.length) say('look', 'electrical.appliance', `No outlet or connection within reach of the ${what} in ${r.name}.`, [f.id], f.levelId);
+        else if (own && !near.some((e) => e.type === own || e.type === 'connection240')) say('look', 'electrical.appliance', `The ${what} in ${r.name} has only an ordinary outlet near it: an electric one needs its own 240 V circuit.`, [f.id], f.levelId);
       }
     const runs = new Map(d.levels.map((l) => [l.id, wallRuns(d, l.id)]));
     const adrift = devices.filter((e) => deviceDef(e.type).mount === 'wall' && e.type !== 'heatPump' && !['outletFloor', 'lightOutdoor', 'outletOutdoor'].includes(e.type) && !nearestRun(runs.get(e.levelId) ?? [], { x: e.cx, y: e.cy }, 260) && !boxes.some((c) => nearEdge(containerRect(c), e.cx, e.cy)));
     if (adrift.length) say('fix', 'electrical.adrift', `${plural(adrift.length, 'wall-mounted device hangs', 'wall-mounted devices hang')} on no wall: ${list(adrift.map((e) => label(e.id)))}. Lay out electrical again, or move them.`, adrift.map((e) => e.id));
+    // one by one: each is moved by itself
+    const loose = new Set(adrift.map((e) => e.id));
+    for (const { device: e, fault, by } of devicePlaces(d)) {
+      if (loose.has(e.id)) continue;
+      const what = `The ${label(e.id)}`;
+      const it = by ? label(by) : '';
+      if (fault === 'opening' || fault === 'pocket') say('fix', 'electrical.in-opening', fault === 'pocket' ? `${what} is in the wall the ${it} slides into: no box can be put there.` : `${what} is where the ${it} is: there is no wall to hold it.`, [e.id], e.levelId);
+      else if (fault === 'hidden') say('look', 'electrical.hidden', `${what} is behind the ${it}: it cannot be reached.`, [e.id], e.levelId);
+      else say('look', 'electrical.off-surface', `${what} is not wholly on ${deviceDef(e.type).mount === 'ceiling' ? 'a ceiling' : 'its wall'}.`, [e.id], e.levelId);
+    }
   });
 
   area('Water and drains', 'Fixtures that need hot water have a water heater.', (say) => {

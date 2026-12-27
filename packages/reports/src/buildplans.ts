@@ -22,6 +22,9 @@ import {
   designSnapshot,
   designSteelCuts,
   electricalMaterials,
+  PROTECTION_PLACES,
+  circuitProtection,
+  loadInventory,
   hvacPlan,
   isHvac,
   openCircuits,
@@ -758,6 +761,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       return;
     }
     const cs = circuits(d);
+    const guard = circuitProtection(d, cs);
     const no = new Map(cs.map((c, n) => [c.name, n + 1]));
     const wiring = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => devices.filter((e) => e.levelId === levelId && e.circuit && no.has(e.circuit)).map((e) => {
       const f = e.rot === 0 ? [0, 1] : e.rot === 90 ? [-1, 0] : e.rot === 180 ? [0, -1] : [1, 0];
@@ -774,14 +778,24 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: 'Panel schedule',
       level: 2,
-      paragraphs: [`${cs.length} circuits, ${breakerSpaces(cs)} breaker spaces. The electrician sizes the panel and the service from a load calculation, and decides where ground-fault and arc-fault protection is needed. Cable lengths follow a schematic route with 15% added: they are for budgeting, not for cutting.`],
+      paragraphs: [`${cs.length} circuits, ${breakerSpaces(cs)} breaker spaces. The electrician sizes the panel and the service from a load calculation, and decides where ground-fault and arc-fault protection is needed: the column “Protection to decide” says where the devices are, not what the code asks for. Cable lengths follow a schematic route with 15% added: they are for budgeting, not for cutting.`],
       table: {
-        columns: [col('n', 'No.', 5, 'number'), col('c', 'Circuit', 28), col('b', 'Breaker', 14), col('w', 'Usual cable (copper)', 16), col('d', 'Devices', 46), col('l', 'Cable', 12)],
+        columns: [col('n', 'No.', 5, 'number'), col('c', 'Circuit', 28), col('b', 'Breaker', 14), col('w', 'Usual cable (copper)', 16), col('d', 'Devices', 38), col('p', 'Protection to decide', 24), col('l', 'Cable', 12)],
         rows: cs.map((c, n) => {
+          const g = guard.get(c.name)!;
           const by = new Map<string, number>();
           for (const e of c.devices) by.set(deviceDef(e.type).label, (by.get(deviceDef(e.type).label) ?? 0) + 1);
-          return [n + 1, c.name, `${c.amps} A, ${c.poles === 2 ? '240 V' : '120 V'}`, c.cable, [...by].map(([k, q]) => `${q} ${k.toLowerCase()}`).join(', '), `about ${len(Math.round(c.cableMm / 304.8) * 304.8)}`];
+          return [n + 1, c.name, `${c.amps} A, ${c.poles === 2 ? '240 V' : '120 V'}`, c.cable, [...by].map(([k, q]) => `${q} ${k.toLowerCase()}`).join(', '), [...(g.ground.length ? [`ground fault: ${g.ground.map((p) => PROTECTION_PLACES[p]).join(', ')}`] : []), ...(g.arc ? ['arc fault: rooms'] : [])].join('; ') || '-', `about ${len(Math.round(c.cableMm / 304.8) * 304.8)}`];
         }),
+      },
+    });
+    sections.push({
+      heading: 'Load inventory',
+      level: 2,
+      paragraphs: [`What the electrician’s load calculation has to take in, for ${Math.round(designSnapshot(d).rooms.reduce((s, r) => s + r.usableMm2, 0) / 92903.04).toLocaleString('en-US')} sq ft of finished floor. This is not a load calculation: no ratings are entered, so none are given and the service is not sized.`],
+      table: {
+        columns: [col('c', 'Circuit', 30), col('w', 'What it feeds', 44), col('q', 'Count', 8, 'number'), col('v', 'Voltage', 10), col('r', 'Rating', 30)],
+        rows: loadInventory(d, cs).map((x) => [x.circuit, x.what, x.count, `${x.volts} V`, x.plate ? 'Not entered: from the data plate' : 'By the method of the code']),
       },
     });
     const loose = openCircuits(d);

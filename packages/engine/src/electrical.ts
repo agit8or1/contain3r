@@ -8,8 +8,10 @@
  * not calculated, and breaker and wire sizes are the usual ones for such circuits. A licensed
  * electrician designs, sizes and approves the installation.
  */
-import { DEVICE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type FurnitureType, type Rotation } from '@contain3r/model/v4';
+import { DEVICE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type Design, type DeviceEntity, type DeviceType, type Entity, type FurnitureEntity, type FurnitureType, type Rotation } from '@contain3r/model/v4';
 import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, roomAt, openingHost, openingPlacement, runPoint, wallObstacle, runsClearOfPockets, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
+import { placeTest } from './device-places.js';
+import { designSnapshot } from './snapshot.js';
 
 export const ELECTRICAL_NOTICE =
   'Preliminary electrical plan. Placement, circuits, breakers and wire sizes follow common planning practice, not a code edition; no load calculation was made. A licensed electrician must design, size and approve the work.';
@@ -31,7 +33,7 @@ export type RoomKind = 'bathroom' | 'bedroom' | 'kitchen' | 'laundry' | 'theater
 const BEDS = new Set<FurnitureType>(['bedQueen', 'bedKing', 'bedTwin']);
 const BATHS = new Set<FurnitureType>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding'] as FurnitureType[]);
 /** nothing is placed on the wall behind these */
-const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen']);
+const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
 
 export function roomKind(room: Room, furniture: readonly FurnitureEntity[]): RoomKind {
   const has = (f: (t: string) => boolean) => furniture.some((x) => f(x.type));
@@ -51,16 +53,26 @@ const roomName = (r: Room, kind: RoomKind) => r.tag.name || { bathroom: 'Bathroo
 /** The room a point is in, by the room's exact floor (a point in a wall: the nearest room). */
 export const roomOf = (rooms: readonly Room[], levelId: string, p: Pt): Room | null => roomAt(rooms, levelId, p);
 
-/** The devices of a full layout. Deterministic: the same design gives the same devices and ids. */
+/** where the layout looks for a place along the wall when the first one is taken, in a window or behind a cupboard, mm */
+const SHIFTS = [0, ...Array.from({ length: 24 }, (_, i) => (i + 1) * 100).flatMap((s) => [s, -s])];
+
+/**
+ * The devices of a full layout. Deterministic: the same design gives the same devices and ids. A device is
+ * named after what it serves (an appliance, a door) or where it is on its wall or ceiling, so an edit
+ * elsewhere in the home does not rename it.
+ */
 export function electricalLayout(d: Design): DeviceEntity[] {
   const P = ELECTRICAL_PLAN;
   const out: DeviceEntity[] = [];
   const { rooms } = detectRooms(d, detectSpaces(d));
   const all = Object.values(d.entities);
-  let n = 0;
-  const put = (type: DeviceType, levelId: string, p: Pt, rot: Rotation, circuit?: string, heightMm: number = DEVICE_DEFS[type].heightMm) => {
-    let id = `elec-${++n}`;
-    while (d.entities[id] && !(d.entities[id]!.kind === 'device' && (d.entities[id] as DeviceEntity).auto)) id = `elec-${++n}`;
+  const names = new Map(designSnapshot(d).rooms.map((r) => [r.key, r.name]));
+  const used = new Set<string>();
+  const put = (type: DeviceType, levelId: string, p: Pt, rot: Rotation, circuit?: string, heightMm: number = DEVICE_DEFS[type].heightMm, serves?: string) => {
+    const stem = `elec-${type}-${serves ?? placeName(all, levelId, p)}`;
+    let id = stem;
+    for (let n = 2; used.has(id) || (d.entities[id] && !(d.entities[id]!.kind === 'device' && (d.entities[id] as DeviceEntity).auto)); n++) id = `${stem}-${n}`;
+    used.add(id);
     const e: DeviceEntity = { id, levelId, kind: 'device', type, cx: Math.round(p.x), cy: Math.round(p.y), rot, heightMm, ...(circuit ? { circuit } : {}), auto: true };
     out.push(e);
     return e;
@@ -117,6 +129,19 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       return furniture.filter((x) => containsPt(rects.get(x.id)!, q));
     };
     const taken = (p: Pt, min: number) => out.some((e) => e.levelId === L && deviceDef(e.type).mount === 'wall' && Math.hypot(e.cx - p.x, e.cy - p.y) < min);
+    const test = placeTest(d, L);
+    /** the nearest place to `t` on a wall where a device can be built, seen and reached */
+    const placeOn = (type: DeviceType, w: WallRunPiece, t: number, heightMm: number = DEVICE_DEFS[type].heightMm): number | null => {
+      const half = DEVICE_DEFS[type].size[0] / 2;
+      const ok = (x: number) => {
+        const p = runPoint(w, x);
+        return x - half >= w.from && x + half <= w.to && !test({ type, cx: Math.round(p.x), cy: Math.round(p.y), rot: w.rot, heightMm }) && !out.some((e) => e.levelId === L && deviceDef(e.type).mount === 'wall' && Math.hypot(e.cx - p.x, e.cy - p.y) < 90 && Math.abs(e.heightMm - heightMm) < 150);
+      };
+      const s = SHIFTS.find((x) => ok(t + x));
+      return s === undefined ? null : t + s;
+    };
+    /** there, or at `t` itself when the wall has no such place: the checks say so */
+    const putOn = (type: DeviceType, w: WallRunPiece, t: number, circuit?: string, heightMm: number = DEVICE_DEFS[type].heightMm, serves?: string) => put(type, L, runPoint(w, placeOn(type, w, t, heightMm) ?? t), w.rot, circuit, heightMm, serves);
     const spotFor = (w: WallRunPiece, t0: number, ok: (t: number) => boolean): number | null => {
       for (const s of [0, 200, -200, 400, -400, 600, -600, 900, -900, 1200, -1200]) {
         const t = t0 + s;
@@ -136,9 +161,9 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       const fs = inRoom.get(room.key)!;
       const rs = runsOf.get(room.key)!;
       const kind = roomKind(room, fs);
-      const name = roomName(room, kind);
+      const name = names.get(room.key) ?? roomName(room, kind);
       if (!rs.length) continue;
-      const bath = kind === 'bathroom' ? own(`${name === 'Bathroom' ? 'Bathroom' : name} outlets`) : '';
+      const bath = kind === 'bathroom' ? own(`${name} outlets`) : '';
 
       /* fixtures and appliances with outlets of their own */
       let counters = 0;
@@ -146,28 +171,28 @@ export function electricalLayout(d: Design): DeviceEntity[] {
         const b = behind(f);
         const at = b ? runPoint(b.run, b.t) : null;
         if (f.type === 'counter' || f.type === 'sink') {
-          if (b && at && !taken(at, P.counterSpacing * 0.7)) put('outletGfci', L, at, b.run.rot, `Kitchen counter ${1 + (counters++ % 2)}`);
-        } else if (f.type === 'island') put('outletFloor', L, { x: f.cx, y: f.cy }, f.rot, 'Kitchen counter 2');
+          if (b && at && !taken(at, P.counterSpacing * 0.7)) putOn('outletGfci', b.run, b.t, `Kitchen counter ${1 + (counters++ % 2)}`, undefined, f.id);
+        } else if (f.type === 'island') put('outletFloor', L, { x: f.cx, y: f.cy }, f.rot, 'Kitchen counter 2', undefined, f.id);
         else if (!b || !at) continue;
-        else if (f.type === 'stove') put('outletRange', L, at, b.run.rot, own('Range'));
-        else if (f.type === 'fridge') put('outletAppliance', L, at, b.run.rot, own('Refrigerator'), 1219);
-        else if (f.type === 'dishwasher') put('outletAppliance', L, at, b.run.rot, own('Dishwasher'), 450);
-        else if (f.type === 'washer') put('outletAppliance', L, at, b.run.rot, own('Washer'), 1067);
-        else if (f.type === 'hvac') put('connection240', L, at, b.run.rot, own('Heating and cooling'));
-        else if (f.type === 'dryer') put('outletDryer', L, at, b.run.rot, own('Dryer'));
-        else if (f.type === 'waterHeater') put('connection240', L, at, b.run.rot, own('Water heater'));
-        else if (f.type === 'sauna') put('connection240', L, at, b.run.rot, own('Sauna'));
+        else if (f.type === 'stove') putOn('outletRange', b.run, b.t, own('Range'), undefined, f.id);
+        else if (f.type === 'fridge') putOn('outletAppliance', b.run, b.t, own('Refrigerator'), 1219, f.id);
+        else if (f.type === 'dishwasher') putOn('outletAppliance', b.run, b.t, own('Dishwasher'), 450, f.id);
+        else if (f.type === 'washer') putOn('outletAppliance', b.run, b.t, own('Washer'), 1067, f.id);
+        else if (f.type === 'hvac') putOn('connection240', b.run, b.t, own('Heating and cooling'), undefined, f.id);
+        else if (f.type === 'dryer') putOn('outletDryer', b.run, b.t, own('Dryer'), undefined, f.id);
+        else if (f.type === 'waterHeater') putOn('connection240', b.run, b.t, own('Water heater'), undefined, f.id);
+        else if (f.type === 'sauna') putOn('connection240', b.run, b.t, own('Sauna'), undefined, f.id);
         else if (f.type.startsWith('vanity')) {
-          put('wallLight', L, at, b.run.rot, shared('Lights', P.lightsPerCircuit));
+          putOn('wallLight', b.run, b.t, shared('Lights', P.lightsPerCircuit), undefined, f.id);
           const r = rects.get(f.id)!;
           const half = (b.run.horiz ? r.maxX - r.minX : r.maxY - r.minY) / 2;
           for (const s of f.type === 'vanityDouble' ? [half - 80, 80 - half] : [half - 80]) {
             const t = Math.max(b.run.from + 60, Math.min(b.run.to - 60, b.t + s));
-            put('outletGfci', L, runPoint(b.run, t), b.run.rot, bath);
+            putOn('outletGfci', b.run, t, bath, undefined, f.id);
           }
         } else if (f.type === 'tvStand' || f.type === 'theaterScreen') {
-          put('network', L, runPoint(b.run, Math.min(b.run.to - 60, b.t + 200)), b.run.rot);
-          put('outlet', L, at, b.run.rot, f.type === 'theaterScreen' ? own('Theater equipment') : shared('General outlets', P.outletsPerCircuit));
+          putOn('network', b.run, Math.min(b.run.to - 60, b.t + 200), undefined, undefined, f.id);
+          putOn('outlet', b.run, b.t, f.type === 'theaterScreen' ? own('Theater equipment') : shared('General outlets', P.outletsPerCircuit), undefined, f.id);
         }
       }
 
@@ -179,7 +204,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
           const k = Math.ceil(len / P.outletSpacing);
           for (let i = 0; i < k; i++) {
             const t = spotFor(w, w.from + (len * (i + 0.5)) / k, (x) => !against(w, x).some((f) => NO_OUTLET.has(f.type)) && !w.windows.some((v) => v.sillMm < 500 && x > v.from - 60 && x < v.to + 60) && !taken(runPoint(w, x), 600));
-            if (t !== null) put('outlet', L, runPoint(w, t), w.rot, kind === 'laundry' ? 'Laundry outlets' : shared('General outlets', P.outletsPerCircuit));
+            if (t !== null) putOn('outlet', w, t, kind === 'laundry' ? 'Laundry outlets' : shared('General outlets', P.outletsPerCircuit));
           }
         }
 
@@ -236,29 +261,34 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       }
       const two = ways.length > 1 && kind !== 'bathroom';
       const chosen = ways.slice(0, two ? 2 : 1);
-      for (const c of chosen) put(two ? 'switch3' : kind === 'theater' || kind === 'living' ? 'dimmer' : 'switch', L, runPoint(c.w, c.t), c.w.rot, lights);
+      for (const c of chosen) putOn(two ? 'switch3' : kind === 'theater' || kind === 'living' ? 'dimmer' : 'switch', c.w, c.t, lights);
       if (kind === 'bathroom' && !fs.some((f) => f.type.startsWith('vanity'))) {
         // no vanity drawn: one outlet on the clearest wall
         for (const w of [...rs].sort((a, b) => b.to - b.from - (a.to - a.from))) {
           const t = spotFor(w, (w.from + w.to) / 2, (x) => !against(w, x).length && !taken(runPoint(w, x), 200));
           if (t === null) continue;
-          put('outletGfci', L, runPoint(w, t), w.rot, bath);
+          putOn('outletGfci', w, t, bath);
           break;
         }
       }
       if (kind === 'bathroom') {
         const c = chosen[0]!;
         const s = c.w.to - c.t > c.t - c.w.from ? 1 : -1;
-        put('switch', L, runPoint(c.w, c.t + s * 110), c.w.rot, lights); // the fan's own switch
+        putOn('switch', c.w, c.t + s * 110, lights); // the fan's own switch
         const wet = fs.find((f) => /shower|tub/i.test(f.type)) ?? fs[0];
         const p = wet ? { x: (wet.cx + room.labelAt.x) / 2, y: (wet.cy + room.labelAt.y) / 2 } : room.labelAt;
         put('exhaustFan', L, p, 0, lights);
       }
       if (kind === 'bedroom') put('smokeAlarm', L, { x: room.labelAt.x + 500, y: room.labelAt.y + 300 }, 0, 'Smoke alarms');
       if (!thermostat && (kind === 'living' || kind === 'kitchen')) {
-        const w = rs.filter((x) => x.to - x.from > 700).sort((x, y) => y.to - y.from - (x.to - x.from)).find((x) => d.entities[x.hostId]?.kind === 'wall') ?? rs[0]!;
-        put('thermostat', L, runPoint(w, w.from + Math.min(500, (w.to - w.from) / 2)), w.rot);
-        thermostat = true;
+        // an inner wall before an outside one, the longest first
+        const inner = (x: WallRunPiece) => Number(d.entities[x.hostId]?.kind === 'wall');
+        const start = (x: WallRunPiece) => x.from + Math.min(500, (x.to - x.from) / 2);
+        const w = [...rs].sort((x, y) => inner(y) - inner(x) || y.to - y.from - (x.to - x.from)).find((x) => placeOn('thermostat', x, start(x)) !== null);
+        if (w) {
+          putOn('thermostat', w, start(w));
+          thermostat = true;
+        }
       }
     }
 
@@ -275,8 +305,17 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       if (boxes.some((c) => c.kind === 'container' && containsPt(containerRect(c), outside))) continue;
       const rot: Rotation = p.normal.y < -0.5 ? 0 : p.normal.x > 0.5 ? 90 : p.normal.y > 0.5 ? 180 : 270;
       const side = (s: number): Pt => ({ x: p.center.x + p.dir.x * s, y: p.center.y + p.dir.y * s });
-      put('lightOutdoor', L, side(o.widthMm / 2 + 250), rot, shared('Lights', P.lightsPerCircuit));
-      if (outdoorOutlets++ < 3) put('outletOutdoor', L, side(-o.widthMm / 2 - 250), rot, 'Outdoor outlets');
+      // beside the door, on the other side of it or further along when a window or the corner is there
+      const beside = (type: DeviceType, s: 1 | -1) => {
+        const free = (x: number) => {
+          const q = side(x);
+          return !test({ type, cx: Math.round(q.x), cy: Math.round(q.y), rot, heightMm: DEVICE_DEFS[type].heightMm }) && !taken(q, 200);
+        };
+        const tries = [250, 450, 650].flatMap((m) => [s, -s].map((k) => k * (o.widthMm / 2 + m)));
+        return side(tries.find(free) ?? tries[0]!);
+      };
+      put('lightOutdoor', L, beside('lightOutdoor', 1), rot, shared('Lights', P.lightsPerCircuit), undefined, o.id);
+      if (outdoorOutlets++ < 3) put('outletOutdoor', L, beside('outletOutdoor', -1), rot, 'Outdoor outlets', undefined, o.id);
     }
 
     /* the panel: a clear stretch of wall on the lowest storey, a utility room or hall before a living room */
@@ -321,6 +360,15 @@ export function electricalLayout(d: Design): DeviceEntity[] {
   }
   return out;
 }
+/** “c3-24-11”: the container a place is in or on, and how far into it in decimetres, along its own sides */
+function placeName(all: readonly Entity[], levelId: string, p: Pt): string {
+  for (const c of all) {
+    if (c.kind !== 'container' || c.levelId !== levelId) continue;
+    const r = containerRect(c);
+    if (containsPt(r, p, 1)) return `${c.id}-${Math.round((p.x - r.minX) / 100)}-${Math.round((p.y - r.minY) / 100)}`;
+  }
+  return `${levelId}-${Math.round(p.x / 100)}-${Math.round(p.y / 100)}`;
+}
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
@@ -354,6 +402,8 @@ export interface Circuit {
   wire: '14' | '12' | '10' | '8' | '6';
   cable: string;
   devices: DeviceEntity[];
+  /** the order the cable is measured in, from the panel on: a schematic route */
+  route: DeviceEntity[];
   /** cable from the panel through the devices, with slack, mm */
   cableMm: number;
 }
@@ -388,6 +438,7 @@ export function circuits(d: Design): Circuit[] {
     // from the panel to the nearest device, on to the next nearest: along the walls, over the ceiling
     let cable = 0;
     let at = panel ?? devices[0]!;
+    const route = panel ? [] : [at];
     const left = new Set(devices.filter((e) => e !== at));
     const hop = (a: DeviceEntity, b: DeviceEntity) => Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy) + Math.abs((level.get(a.levelId) ?? 0) - (level.get(b.levelId) ?? 0)) * STOREY;
     while (left.size) {
@@ -396,10 +447,11 @@ export function circuits(d: Design): Circuit[] {
       const drop = (e: DeviceEntity) => (deviceDef(e.type).mount === 'ceiling' ? 0 : Math.max(0, 2400 - e.heightMm));
       cable += hop(at, next!) + drop(at) + drop(next!);
       left.delete(next!);
+      route.push(next!);
       at = next!;
     }
     const lights3 = devices.some((e) => e.type === 'switch3') || name === 'Smoke alarms';
-    out.push({ name, amps, poles, wire: w[1], cable: lights3 && poles === 1 ? `${w[2].split('/')[0]}/3` : w[2], devices, cableMm: Math.round(cable * (1 + ELECTRICAL_PLAN.cableSlack)) });
+    out.push({ name, amps, poles, wire: w[1], cable: lights3 && poles === 1 ? `${w[2].split('/')[0]}/3` : w[2], devices, route, cableMm: Math.round(cable * (1 + ELECTRICAL_PLAN.cableSlack)) });
   }
   return out.sort((a, b) => b.poles - a.poles || a.name.localeCompare(b.name, 'en', { numeric: true }));
 }
@@ -452,4 +504,86 @@ export function electricalMaterials(d: Design): ElectricalItem[] {
   for (const [b, q] of [...breakers].sort()) add(`breaker.${b}`, `Breaker, ${b}`, q);
   for (const [k, mm] of [...cable].sort()) add(`cable.${k}`, `Copper cable ${k} with ground`, Math.ceil(mm / 304.8), 'ft');
   return out;
+}
+
+/* ------------------------------------------------------------------ protection and loads */
+
+export type ProtectionPlace = 'bathroom' | 'kitchen' | 'laundry' | 'outdoors' | 'sink' | 'living';
+export const PROTECTION_PLACES: Readonly<Record<ProtectionPlace, string>> = {
+  bathroom: 'bathroom',
+  kitchen: 'kitchen',
+  laundry: 'laundry',
+  outdoors: 'outdoors, wet',
+  sink: 'near water',
+  living: 'living and sleeping rooms',
+};
+/** an outlet this near to a basin or tub is said to be near water: a planning distance, mm */
+const NEAR_WATER = 1829;
+const WATER = new Set<string>(['sink', 'vanity', 'vanityDouble', 'vanitySmall', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'washer']);
+export interface CircuitProtection {
+  /** places of its devices where ground-fault protection is usually asked for */
+  ground: ProtectionPlace[];
+  /** it serves living or sleeping rooms, where arc-fault protection is usually asked for */
+  arc: boolean;
+}
+/**
+ * Where protection has to be decided, by circuit name. It says what the electrician has to look at and
+ * why; whether a device or breaker is required follows from the adopted electrical code, which this
+ * program does not hold.
+ */
+export function circuitProtection(d: Design, cs: readonly Circuit[] = circuits(d)): Map<string, CircuitProtection> {
+  const rooms = designSnapshot(d).rooms.map((r) => r.room);
+  const furniture = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture');
+  const kinds = new Map<string, RoomKind>();
+  const inRoom = new Map<string, FurnitureEntity[]>();
+  for (const f of furniture) {
+    const r = roomOf(rooms, f.levelId, { x: f.cx, y: f.cy });
+    if (r) inRoom.set(r.key, [...(inRoom.get(r.key) ?? []), f]);
+  }
+  for (const r of rooms) kinds.set(r.key, roomKind(r, inRoom.get(r.key) ?? []));
+  const water = furniture.filter((f) => WATER.has(f.type)).map((f) => ({ levelId: f.levelId, r: furnitureRect(f) }));
+  const out = new Map<string, CircuitProtection>();
+  for (const c of cs) {
+    const ground = new Set<ProtectionPlace>();
+    let arc = false;
+    for (const e of c.devices) {
+      const g = deviceDef(e.type).group;
+      if (e.type === 'outletOutdoor' || e.type === 'lightOutdoor' || e.type === 'heatPump') {
+        ground.add('outdoors');
+        continue;
+      }
+      const f = deviceDef(e.type).mount === 'wall' ? facing(e.rot) : { x: 0, y: 0 };
+      const r = roomOf(rooms, e.levelId, { x: e.cx + f.x * 150, y: e.cy + f.y * 150 });
+      const kind = r ? kinds.get(r.key)! : 'other';
+      if (c.poles === 1 && kind !== 'bathroom') arc = true;
+      if (g !== 'outlet') continue;
+      if (kind === 'bathroom' || kind === 'laundry') ground.add(kind);
+      else if (e.type === 'outletFloor' || e.circuit?.startsWith('Kitchen counter') || e.type === 'outletRange') ground.add('kitchen');
+      else if (water.some((w) => w.levelId === e.levelId && containsPt(w.r, { x: e.cx, y: e.cy }, NEAR_WATER))) ground.add('sink');
+    }
+    out.set(c.name, { ground: [...ground], arc });
+  }
+  return out;
+}
+
+export interface LoadLine {
+  circuit: string;
+  /** what draws the power */
+  what: string;
+  volts: 120 | 240;
+  count: number;
+  /** equipment with a data plate: its rating is not known to the program */
+  plate: boolean;
+}
+/**
+ * What the electrician's load calculation has to take in: every circuit with what is on it. No watts are
+ * given: ratings come from the data plates of the equipment chosen, and the rest from the code's method.
+ */
+export function loadInventory(d: Design, cs: readonly Circuit[] = circuits(d)): LoadLine[] {
+  const PLATE = new Set<DeviceType>(['outletRange', 'outletDryer', 'outletAppliance', 'connection240', 'heatPump', 'rangeHood', 'exhaustFan', 'ceilingFan']);
+  return cs.flatMap((c) => {
+    const by = new Map<DeviceType, number>();
+    for (const e of c.devices) if (deviceDef(e.type).group !== 'switch') by.set(e.type, (by.get(e.type) ?? 0) + 1);
+    return [...by].map(([t, count]): LoadLine => ({ circuit: c.name, what: deviceDef(t).label, volts: c.poles === 2 ? 240 : 120, count, plate: PLATE.has(t) }));
+  });
 }
