@@ -42,6 +42,11 @@ Contain3r uses full version numbers from here on; there is no `-dev` suffix any 
 - **Homes from the design wizard and the samples are checked and corrected before they open.**
 - **3D walls follow the insulation**: the lining, floor and ceiling in the 3D view and on walks are as deep as the chosen insulation
   design makes them, so a room is as wide to walk through as it is printed. Without insulation the assumed lining is drawn as before.
+- **Electrical devices where they can be built and reached**: not in a door, window or pocket, not behind a cupboard, wholly on their wall.
+  Each misplaced device can be moved by its own correction, and missing ones added without laying everything out again; a device placed by hand
+  is moved only after a yes. Plans say where ground-fault and arc-fault protection has to be decided and list the loads. Planning only: an
+  electrician decides circuits, sizes and what the local code asks for.
+- **Version and build on every plan sheet**: title block and page footer name the version and build that made the document.
 - **Furniture stays out of deeper walls**: with 4 in of foam the finished walls stand further into the room, and furniture could end up inside
   them. New wizard homes place it at the finished wall. In an existing design it is a finding, with one correction for a room or the home; nothing
   moves by itself. Sliding a window clear of a low bed now tries both directions.
