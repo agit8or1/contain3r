@@ -2,7 +2,7 @@
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, placementProblems, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
 import { designWarnings, devicePlaces, hvacPlan, plumbingPlan } from '@contain3r/engine';
-import { bedsWithoutWindow, furnitureClashes, homeProblems, unreachable } from '@contain3r/render3d';
+import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, unreachable } from '@contain3r/render3d';
 import { STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
 
@@ -77,7 +77,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     }
   });
 
-  area('Getting around', 'With the doors open, every room and item can be reached on foot from the front door.', (say) => {
+  area('Getting around', 'With the doors open, every room and item can be reached on foot from the front door, and every room from every other without going outdoors.', (say) => {
     const ground = d.levels[0]!.id;
     const ways = facts.openings.filter((o) => o.outside && o.passage);
     if (!ways.some((o) => o.o.levelId === ground)) say('fix', 'access.no-exit', 'There is no door to the outside on the ground floor.');
@@ -91,6 +91,14 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       const linked = r.openings.some((o) => o.passage);
       const joined = facts.rooms.filter((x) => x.room.spaceKey === r.room.spaceKey).length === 1 || r.room.containerIds.length > 1;
       if (!linked && !lost.some((id) => r.room.containerIds.includes(id)) && !joined && !es.some((e) => e.kind === 'outdoor' && e.type === 'stairsInterior' && containsPt(r.room.bounds, { x: e.cx, y: e.cy }))) say('fix', 'access.no-door', `${r.name} has no door.`, r.room.wallIds, r.room.levelId, [r.room.key]);
+    }
+    // the courtyard is no hallway: which rooms hang together indoors
+    const parts = roomsIndoors(facts);
+    const main = parts[0];
+    for (const p of parts.slice(1)) {
+      const names = list(p.map((r) => r.name));
+      const one = p.length === 1;
+      say('look', 'access.outdoors', `${names} ${one ? 'is' : 'are'} reached from ${main!.length > 1 ? 'the rest of the home' : main![0]!.name} only by going outdoors.`, undefined, p[0]!.room.levelId, p.map((r) => r.room.key));
     }
     for (const o of ways) {
       if (o.o.levelId === ground || !o.beyond) continue;
@@ -191,4 +199,20 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
 function nearEdge(r: Rect, x: number, y: number): boolean {
   if (!containsPt(expand(r, 200), { x, y })) return false;
   return Math.min(Math.abs(x - r.minX), Math.abs(x - r.maxX), Math.abs(y - r.minY), Math.abs(y - r.maxY)) < 260;
+}
+
+/** The rooms in groups that are connected indoors, the group with the kitchen first (else the largest). Rooms nobody can stand in are left out. */
+export function roomsIndoors(f: Facts): RoomFacts[][] {
+  const groups = indoorParts(f.d).map((p) => f.rooms.filter((r) => p.spots.some((s) => s.levelId === r.room.levelId && r.room.rects.some((q) => containsPt(q, s)))));
+  // a room cut in two by its furniture is in the first of its groups; groups that share a room are one
+  const out: RoomFacts[][] = [];
+  for (const g of groups) {
+    if (!g.length) continue;
+    const at = out.find((o) => o.some((r) => g.includes(r)));
+    if (at) at.push(...g.filter((r) => !at.includes(r)));
+    else out.push([...g]);
+  }
+  const area = (g: readonly RoomFacts[]) => g.reduce((s, r) => s + r.areaMm2, 0);
+  const cook = (g: readonly RoomFacts[]) => Number(g.some((r) => r.kind === 'kitchen'));
+  return out.sort((a, b) => cook(b) - cook(a) || area(b) - area(a));
 }

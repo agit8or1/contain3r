@@ -133,6 +133,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'access.no-exit': { category: 'access', correction: 'redesign', why: 'People have to get in, and out in a fire.' },
   'access.container': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
   'access.item': { category: 'access', correction: 'auto', why: 'An item nobody can reach is no use.' },
+  'access.outdoors': { category: 'access', correction: 'redesign', why: 'People would go through rain and dark to reach it. A door or a corridor indoors, or moving the room, solves it; a new opening in steel is designed by an engineer.' },
   'access.no-door': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
   'access.drop': { category: 'access', correction: 'redesign', why: 'Someone would step out into the air.' },
   'items.through': { category: 'furniture', correction: 'auto', why: 'Two things cannot stand in the same place.' },

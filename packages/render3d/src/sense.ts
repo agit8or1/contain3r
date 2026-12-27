@@ -163,19 +163,26 @@ export function bedsWithoutWindow(d: Design): string[] {
 }
 
 /** the answers for the last few designs: a plan with only its outlets changed is walked the same way */
-const walked: { levels: Design['levels']; solids: readonly Entity[]; missing: string[] }[] = [];
+const walked: { levels: Design['levels']; solids: readonly Entity[]; missing: string[]; indoors: IndoorPart[] }[] = [];
 const WALKED = 12;
+/** Floor inside the containers a person can walk all over without stepping outdoors: where they can stand, by level. */
+export interface IndoorPart {
+  spots: { levelId: string; x: number; y: number }[];
+}
 /** Containers and furniture the walker cannot reach on foot from the walk start, doors open. */
-export function unreachable(d: Design): string[] {
+export const unreachable = (d: Design): string[] => [...walkThrough(d).missing];
+/** The parts of a home that are connected indoors, the largest first. Two parts: one goes outdoors between them. */
+export const indoorParts = (d: Design): readonly IndoorPart[] => walkThrough(d).indoors;
+function walkThrough(d: Design): { missing: string[]; indoors: IndoorPart[] } {
   const solids = Object.values(d.entities).filter((e) => e.kind !== 'device'); // plates and lights never stop a walk
   const known = walked.find((w) => w.levels === d.levels && w.solids.length === solids.length && w.solids.every((e, i) => e === solids[i]));
-  if (known) return [...known.missing];
-  const missing = walkedPast(d);
-  walked.unshift({ levels: d.levels, solids, missing });
+  if (known) return known;
+  const found = walkedPast(d);
+  walked.unshift({ levels: d.levels, solids, ...found });
   walked.length = Math.min(walked.length, WALKED);
-  return [...missing];
+  return found;
 }
-function walkedPast(d: Design): string[] {
+function walkedPast(d: Design): { missing: string[]; indoors: IndoorPart[] } {
   const w = buildCollisionWorld(d, { openDoors: allDoors(d) });
   const pts = reachable(w, d);
   const elev = levelElevationsMm(d);
@@ -198,7 +205,47 @@ function walkedPast(d: Design): string[] {
       if (!hit) missing.push(e.id);
     }
   }
-  return missing;
+  return { missing, indoors: connected(d, pts) };
+}
+/** Spots of the walk inside containers, in parts that hang together without a step outdoors. */
+function connected(d: Design, pts: readonly { x: number; z: number; feet: number }[], gridMm = 125): IndoorPart[] {
+  if (!pts.length) return [];
+  const elev = levelElevationsMm(d);
+  const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [{ levelId: e.levelId, r: containerRect(e), base: elev[d.levels.findIndex((l) => l.id === e.levelId)] ?? 0, h: containerDims(e).heightMm }] : []));
+  // standing in a doorway of an outside wall is neither in nor out: the walk ends there
+  const box = (p: { x: number; z: number; feet: number }) => boxes.find((b) => p.x >= b.r.minX - 1 && p.x <= b.r.maxX + 1 && p.z >= b.r.minY - 1 && p.z <= b.r.maxY + 1 && p.feet >= b.base - 50 && p.feet < b.base + b.h - 200);
+  const [x0, z0] = [pts[0]!.x, pts[0]!.z];
+  const key = (i: number, j: number) => `${i},${j}`;
+  const at = new Map<string, { levelId: string; x: number; y: number; feet: number; i: number; j: number; seen: boolean }[]>();
+  const all: { levelId: string; x: number; y: number; feet: number; i: number; j: number; seen: boolean }[] = [];
+  for (const p of pts) {
+    const b = box(p);
+    if (!b) continue;
+    const s = { levelId: b.levelId, x: p.x, y: p.z, feet: p.feet, i: Math.round((p.x - x0) / gridMm), j: Math.round((p.z - z0) / gridMm), seen: false };
+    all.push(s);
+    const k = key(s.i, s.j);
+    const l = at.get(k);
+    if (l) l.push(s);
+    else at.set(k, [s]);
+  }
+  const parts: IndoorPart[] = [];
+  for (const s of all) {
+    if (s.seen) continue;
+    s.seen = true;
+    const todo = [s];
+    const spots: IndoorPart['spots'] = [];
+    while (todo.length) {
+      const c = todo.pop()!;
+      spots.push({ levelId: c.levelId, x: c.x, y: c.y });
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+        for (const n of at.get(key(c.i + a, c.j + b)) ?? []) if (!n.seen && Math.abs(n.feet - c.feet) <= DEFAULT_WALK.stepMm) {
+          n.seen = true;
+          todo.push(n);
+        }
+    }
+    parts.push({ spots });
+  }
+  return parts.sort((a, b) => b.spots.length - a.spots.length);
 }
 
 const BED = /^bed/;
