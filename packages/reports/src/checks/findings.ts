@@ -9,7 +9,7 @@ import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { designSnapshot, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts } from './conflicts.js';
-import { clearAround, designFacts, type Facts, type RoomFacts } from './facts.js';
+import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
 import { planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import type { CheckItem } from './types.js';
@@ -136,6 +136,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'access.no-door': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
   'access.drop': { category: 'access', correction: 'redesign', why: 'Someone would step out into the air.' },
   'items.through': { category: 'furniture', correction: 'auto', why: 'Two things cannot stand in the same place.' },
+  'items.no-room': { category: 'furniture', correction: 'auto', why: 'A closet, bed, appliance or basin nobody can stand at cannot be used. The free floor is a planning value of this program; a door that opens further is in the data sheet of the product.' },
+  'items.bed-foot': { category: 'furniture', correction: 'note', why: 'There is too little floor beside it to stand. A smaller bed, or one turned, may suit better.' },
   'items.before-opening': { category: 'furniture', correction: 'auto', why: 'A window or doorway behind furniture cannot be used, also in a fire.' },
   'fixture.toilet-side': { category: 'fixtures', correction: 'auto', why: 'A toilet needs elbow room on both sides.' },
   'fixture.toilet-front': { category: 'fixtures', correction: 'auto', why: 'A toilet needs knee room in front.' },
@@ -171,7 +173,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
+export const CORRECTABLE = ['layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
 /** the longest name in the table that a rule starts with */
 export function ruleInfo(rule: string): RuleInfo | null {
@@ -261,6 +263,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   };
   items(planCheck(d, f));
   for (const t of toiletClearances(d, f, o)) add(t);
+  for (const r of f.rooms) for (const e of standing(f, r).foot) add({ rule: 'items.bed-foot', severity: 'info', area: 'Furniture and fixtures', text: `The ${FURNITURE_DEFS[e.type].label.toLowerCase()} in ${r.name} can be got into from its foot only: less than ${formatLength(STAND_MM, d.units)} is free on both sides.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy } });
   // furniture through furniture and in front of openings is the plan check's already
   for (const c of conflicts(d)) {
     if (['Furniture and door', 'Items through each other', 'Cabinet or furniture and window', 'Furniture and doorway'].includes(c.kind)) continue;

@@ -769,6 +769,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['openings.overlap', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.too-high', tooHigh],
   ['items.through', outOfTheWall],
+  ['items.no-room', moveItems],
   ['items.before-opening', beforeOpening],
   ['access.item', moveItems],
   ['fixture', moveItems],

@@ -3,7 +3,7 @@ import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, 
 import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
 import { designWarnings, devicePlaces, hvacPlan, plumbingPlan } from '@contain3r/engine';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, unreachable } from '@contain3r/render3d';
-import { designFacts, type Facts, type RoomFacts } from './facts.js';
+import { STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
 
 /** appliances that want an outlet or a wired connection of their own */
@@ -106,6 +106,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       pairs.set([m[1]!, m[2]!].sort().join('|'), [m[1]!, m[2]!, m[3]!]);
     }
     for (const [a, b, part] of pairs.values()) say('fix', 'items.through', part === 'lining' ? `The ${label(a)} stands in the finished wall of ${label(b)}.` : `The ${label(a)} stands through the ${label(b)}.`, [a, b], d.entities[a]!.levelId);
+    for (const r of facts.rooms) for (const e of noStanding(facts, r)) say('look', 'items.no-room', `Nowhere to stand at the ${label(e.id)}: it needs ${formatLength(STAND_MM, d.units)} of free floor ${/^bed/.test(e.type) ? 'beside it or at its foot' : 'in front'}.`, [e.id], e.levelId);
     const by = new Map<string, string[]>();
     for (const p of placementProblems(d)) by.set(p.openingId, [...(by.get(p.openingId) ?? []), p.furnitureId]);
     for (const [o, fs] of by) say('look', 'items.before-opening', `In front of the ${label(o)}: ${list(fs.map(label))}.`, [o, ...fs], d.entities[o]!.levelId);
