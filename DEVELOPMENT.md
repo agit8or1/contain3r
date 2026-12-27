@@ -1,10 +1,9 @@
 # Development Guide
 
-## Current state (platform foundation, 2026-12-13)
+## Current state
 
-Work is on the local branch `platform-foundation` (ROADMAP.md, phase F1). `packages/catalog` holds
-the product, pricing and purchasing domain (TypeScript + Zod, no UI yet). There is no git
-remote: do not add one, push or publish without the owner's approval.
+Start with [docs/HANDOFF.md](docs/HANDOFF.md) (where things are, what is next) and
+[docs/DEVELOPMENT-WORKFLOW.md](docs/DEVELOPMENT-WORKFLOW.md). The version is in `release.json`.
 
 ## Editors (Phase 3)
 

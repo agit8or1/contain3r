@@ -5,7 +5,7 @@ Keep this current at each milestone. Read it first in a new session.
 ## Where things are (2026-12-14)
 
 - Version and phase: `release.json`; progress: `npm run status` (docs/status/acceptance.json).
-- Repository: private GitHub `agit8or1/contain3r`, branch `main`; workflow in
+- Repository: public GitHub `agit8or1/contain3r`, branch `main`; workflow in
   [DEVELOPMENT-WORKFLOW.md](DEVELOPMENT-WORKFLOW.md); requirements in
   [requirements/MASTER-DIRECTIVE-2026-12-14.md](requirements/MASTER-DIRECTIVE-2026-12-14.md),
   [requirements/DATA-SOURCES-DIRECTIVE-2026-12-14.md](requirements/DATA-SOURCES-DIRECTIVE-2026-12-14.md) and
@@ -13,8 +13,6 @@ Keep this current at each milestone. Read it first in a new session.
 - Upstream licence evidence: [legal/upstream/oasis-engineering/](legal/upstream/oasis-engineering/README.md)
   (append-only; `npm run check:notices` guards it and the notices).
 - Runtime data, secrets and backups: `$CONTAIN3R_HOME` (default `~/contain3r-data`), never in Git.
-- Local backups of the repository before GitHub migration: `~/contain3r-backups/<timestamp>/`
-  (git bundle of all refs, uncommitted patch, untracked files, checksums).
 
 ## Now in progress (2026-12-27, branch `feature/realistic-threejs-renderer`, version 1.0.0)
 

@@ -41,8 +41,8 @@ container layouts and multiple stories.
 - **Read docs/HANDOFF.md first.** Workflow: docs/DEVELOPMENT-WORKFLOW.md. Requirements of the
   2026-12-14 master directive: docs/requirements/MASTER-DIRECTIVE-2026-12-14.md (earlier
   directives: ROADMAP.md ground rules and S9 table).
-- GitHub: private repo `agit8or1/contain3r` (origin), branch `main`. Authorised: push reviewed
-  commits, branches, milestone tags, free CI. NOT authorised: making it public, purchases, paid
+- GitHub: public repo `agit8or1/contain3r` (origin; public confirmed by the owner 2026-12-27), branch `main`. Authorised: push reviewed
+  commits, branches, milestone tags, free CI. NOT authorised: purchases, paid
   services or API charges, external communications, orders. Never connect to the original Oasis
   repository (tag `oasis-original-import`). Scan for secrets before every push.
 - Version: release.json; `npm run deploy` assigns build numbers (state in ~/contain3r-data).

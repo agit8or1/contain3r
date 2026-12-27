@@ -1,6 +1,5 @@
 # Secret scanning, dependency audit, licence compliance, SBOM and workflow linting.
-# Uses only free tools: CodeQL and dependency review need GitHub Advanced Security on private
-# repositories (docs/security/GITHUB-SECURITY.md).
+# Uses only free tools (docs/security/GITHUB-SECURITY.md).
 name: Security
 
 on:

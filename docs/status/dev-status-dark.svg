@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="776" viewBox="0 0 900 776" role="img" aria-labelledby="t d">
 <title id="t">Contain3r development status</title>
-<desc id="d">Development 65%, testing 62%, release readiness 45%. Core platform 94%, Backend and database 95%, 2D design 70%, 3D design 76%, Architectural components 56%, Structural design tools 40%, Interior design 50%, Electrical 83%, Plumbing 67%, HVAC 50%, Product catalog 75%, Product intelligence (optional AI) 60%, Supplier integrations 50%, Material takeoffs 71%, Cost estimation 35%, Procurement 43%, Construction scheduling 0%, Building code screening 50%, Reporting and exports 100%, Security 63%, Testing and quality assurance 81%, Installation and administration 40%, Data sources and product discovery 71%, Provider management 50%, Credential security 33%, Provider permissions 63%, API usage monitoring and spending limits 75%, Document generation 60%, PDF exports 50%, DOCX exports 100%, Excel exports 50%, Furniture and fixture library 25%, Real product 3D models 0%, Construction estimating (directive 2026-12-18) 96%, Visual redesign and rendering (directive 2026-12-26) 50%, Blueprint accuracy (directive 2026-12-26) 50%, Validation and autocorrection (directive 2026-12-27) 64%.</desc>
+<desc id="d">Development 67%, testing 65%, release readiness 40%. Core platform 94%, Backend and database 95%, 2D design 75%, 3D design 79%, Architectural components 69%, Structural design tools 71%, Interior design 58%, Electrical 75%, Plumbing 60%, HVAC 50%, Product catalog 80%, Product intelligence (optional AI) 60%, Supplier integrations 69%, Material takeoffs 88%, Cost estimation 83%, Procurement 43%, Construction scheduling 10%, Building code screening 67%, Reporting and exports 80%, Security 75%, Testing and quality assurance 88%, Installation and administration 50%, Data sources and product discovery 71%, Provider management 50%, Credential security 33%, Provider permissions 63%, API usage monitoring and spending limits 75%, Document generation 70%, PDF exports 75%, DOCX exports 100%, Excel exports 100%, Furniture and fixture library 75%, Real product 3D models 0%, Construction estimating (directive 2026-12-18) 96%, Visual redesign and rendering (directive 2026-12-26) 55%, Blueprint accuracy (directive 2026-12-26) 50%, Validation and autocorrection (directive 2026-12-27) 26%.</desc>
 <rect x="0.5" y="0.5" width="899" height="775" rx="12" fill="#0d1117" stroke="#30363d"/>
 <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
 <text x="28" y="38" font-size="18" font-weight="700" fill="#e6edf3">Development status</text>
-<text x="872" y="38" font-size="12" fill="#9da7b3" text-anchor="end">v1.0.0 · 264 acceptance criteria · updated 2026-12-27</text>
+<text x="872" y="38" font-size="12" fill="#9da7b3" text-anchor="end">v1.0.0 · 308 acceptance criteria · updated 2026-12-27</text>
 <rect x="28" y="54" width="273.3333333333333" height="74" rx="10" fill="#161b22" stroke="#30363d"/>
 <text x="44" y="78" font-size="12" fill="#9da7b3">Development</text>
-<text x="44" y="108" font-size="28" font-weight="700" fill="#58a6ff">65%</text>
-<text x="285.3333333333333" y="108" font-size="11" fill="#9da7b3" text-anchor="end">135 met · 71 partial · 58 open</text>
+<text x="44" y="108" font-size="28" font-weight="700" fill="#58a6ff">67%</text>
+<text x="285.3333333333333" y="108" font-size="11" fill="#9da7b3" text-anchor="end">161 met · 91 partial · 56 open</text>
 <rect x="44" y="116" width="241.33333333333331" height="5" rx="2.5" fill="#21262d"/>
-<rect x="44" y="116" width="156.86666666666667" height="5" rx="2.5" fill="#58a6ff"/>
+<rect x="44" y="116" width="161.69333333333333" height="5" rx="2.5" fill="#58a6ff"/>
 <rect x="313.3333333333333" y="54" width="273.3333333333333" height="74" rx="10" fill="#161b22" stroke="#30363d"/>
 <text x="329.3333333333333" y="78" font-size="12" fill="#9da7b3">Testing</text>
-<text x="329.3333333333333" y="108" font-size="28" font-weight="700" fill="#2dd4bf">62%</text>
+<text x="329.3333333333333" y="108" font-size="28" font-weight="700" fill="#2dd4bf">65%</text>
 <text x="570.6666666666666" y="108" font-size="11" fill="#9da7b3" text-anchor="end">proven by automated tests</text>
 <rect x="329.3333333333333" y="116" width="241.33333333333331" height="5" rx="2.5" fill="#21262d"/>
-<rect x="329.3333333333333" y="116" width="149.62666666666667" height="5" rx="2.5" fill="#2dd4bf"/>
+<rect x="329.3333333333333" y="116" width="156.86666666666667" height="5" rx="2.5" fill="#2dd4bf"/>
 <rect x="598.6666666666666" y="54" width="273.3333333333333" height="74" rx="10" fill="#161b22" stroke="#30363d"/>
 <text x="614.6666666666666" y="78" font-size="12" fill="#9da7b3">Release readiness</text>
-<text x="614.6666666666666" y="108" font-size="28" font-weight="700" fill="#b392f0">45%</text>
-<text x="856" y="108" font-size="11" fill="#9da7b3" text-anchor="end">4 of 10 release criteria met</text>
+<text x="614.6666666666666" y="108" font-size="28" font-weight="700" fill="#b392f0">40%</text>
+<text x="856" y="108" font-size="11" fill="#9da7b3" text-anchor="end">3 of 10 release criteria met</text>
 <rect x="614.6666666666666" y="116" width="241.33333333333331" height="5" rx="2.5" fill="#21262d"/>
-<rect x="614.6666666666666" y="116" width="108.6" height="5" rx="2.5" fill="#b392f0"/>
+<rect x="614.6666666666666" y="116" width="96.53333333333332" height="5" rx="2.5" fill="#b392f0"/>
 <text x="28" y="163" font-size="12.5" fill="#e6edf3">Core platform</text>
 <rect x="228" y="153" width="164" height="12" rx="6" fill="#21262d"/>
 <rect x="228" y="153" width="154.16" height="12" rx="6" fill="#58a6ff"/>
@@ -35,39 +35,39 @@
 <text x="438" y="193" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">95%</text>
 <text x="28" y="223" font-size="12.5" fill="#e6edf3">2D design</text>
 <rect x="228" y="213" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="213" width="114.8" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="213" width="123" height="12" rx="6" fill="#58a6ff"/>
 <rect x="228" y="222" width="114.8" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="223" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">70%</text>
+<text x="438" y="223" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">75%</text>
 <text x="28" y="253" font-size="12.5" fill="#e6edf3">3D design</text>
 <rect x="228" y="243" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="243" width="124.64" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="252" width="121.36" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="253" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">76%</text>
+<rect x="228" y="243" width="129.56" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="252" width="124.64" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="253" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">79%</text>
 <text x="28" y="283" font-size="12.5" fill="#e6edf3">Architectural components</text>
 <rect x="228" y="273" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="273" width="91.84" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="282" width="91.84" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="283" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">56%</text>
+<rect x="228" y="273" width="113.16" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="282" width="113.16" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="283" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">69%</text>
 <text x="28" y="313" font-size="12.5" fill="#e6edf3">Structural design tools</text>
 <rect x="228" y="303" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="303" width="65.6" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="312" width="65.6" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="313" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">40%</text>
+<rect x="228" y="303" width="116.44" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="312" width="116.44" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="313" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">71%</text>
 <text x="28" y="343" font-size="12.5" fill="#e6edf3">Interior design</text>
 <rect x="228" y="333" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="333" width="82" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="342" width="82" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="343" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
+<rect x="228" y="333" width="95.12" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="342" width="95.12" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="343" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">58%</text>
 <text x="28" y="373" font-size="12.5" fill="#e6edf3">Electrical</text>
 <rect x="228" y="363" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="363" width="136.12" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="372" width="136.12" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="373" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">83%</text>
+<rect x="228" y="363" width="123" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="372" width="123" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="373" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">75%</text>
 <text x="28" y="403" font-size="12.5" fill="#e6edf3">Plumbing</text>
 <rect x="228" y="393" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="393" width="109.88" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="402" width="109.88" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="403" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">67%</text>
+<rect x="228" y="393" width="98.4" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="402" width="98.4" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="403" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">60%</text>
 <text x="28" y="433" font-size="12.5" fill="#e6edf3">HVAC</text>
 <rect x="228" y="423" width="164" height="12" rx="6" fill="#21262d"/>
 <rect x="228" y="423" width="82" height="12" rx="6" fill="#58a6ff"/>
@@ -75,9 +75,9 @@
 <text x="438" y="433" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
 <text x="28" y="463" font-size="12.5" fill="#e6edf3">Product catalog</text>
 <rect x="228" y="453" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="453" width="123" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="462" width="123" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="463" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">75%</text>
+<rect x="228" y="453" width="131.2" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="462" width="131.2" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="463" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">80%</text>
 <text x="28" y="493" font-size="12.5" fill="#e6edf3">Product intelligence (AI)</text>
 <rect x="228" y="483" width="164" height="12" rx="6" fill="#21262d"/>
 <rect x="228" y="483" width="98.4" height="12" rx="6" fill="#58a6ff"/>
@@ -85,19 +85,19 @@
 <text x="438" y="493" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">60%</text>
 <text x="28" y="523" font-size="12.5" fill="#e6edf3">Supplier integrations</text>
 <rect x="228" y="513" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="513" width="82" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="522" width="62.32" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="523" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
+<rect x="228" y="513" width="113.16" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="522" width="91.84" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="523" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">69%</text>
 <text x="28" y="553" font-size="12.5" fill="#e6edf3">Material takeoffs</text>
 <rect x="228" y="543" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="543" width="116.44" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="552" width="116.44" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="553" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">71%</text>
+<rect x="228" y="543" width="144.32" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="552" width="144.32" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="553" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">88%</text>
 <text x="28" y="583" font-size="12.5" fill="#e6edf3">Cost estimation</text>
 <rect x="228" y="573" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="573" width="57.4" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="582" width="57.4" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="583" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">35%</text>
+<rect x="228" y="573" width="136.12" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="582" width="136.12" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="583" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">83%</text>
 <text x="28" y="613" font-size="12.5" fill="#e6edf3">Procurement</text>
 <rect x="228" y="603" width="164" height="12" rx="6" fill="#21262d"/>
 <rect x="228" y="603" width="70.52" height="12" rx="6" fill="#58a6ff"/>
@@ -105,32 +105,34 @@
 <text x="438" y="613" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">43%</text>
 <text x="28" y="643" font-size="12.5" fill="#e6edf3">Construction scheduling</text>
 <rect x="228" y="633" width="164" height="12" rx="6" fill="#21262d"/>
-<text x="438" y="643" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">0%</text>
+<rect x="228" y="633" width="16.4" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="642" width="16.4" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="643" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">10%</text>
 <text x="28" y="673" font-size="12.5" fill="#e6edf3">Building code screening</text>
 <rect x="228" y="663" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="663" width="82" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="672" width="82" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="673" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
+<rect x="228" y="663" width="109.88" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="672" width="109.88" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="673" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">67%</text>
 <text x="28" y="703" font-size="12.5" fill="#e6edf3">Reporting and exports</text>
 <rect x="228" y="693" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="228" y="693" width="164" height="12" rx="6" fill="#58a6ff"/>
-<rect x="228" y="702" width="164" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="438" y="703" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">100%</text>
+<rect x="228" y="693" width="131.2" height="12" rx="6" fill="#58a6ff"/>
+<rect x="228" y="702" width="131.2" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="438" y="703" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">80%</text>
 <text x="462" y="163" font-size="12.5" fill="#e6edf3">Security</text>
 <rect x="662" y="153" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="153" width="103.32" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="162" width="82" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="163" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">63%</text>
+<rect x="662" y="153" width="123" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="162" width="103.32" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="163" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">75%</text>
 <text x="462" y="193" font-size="12.5" fill="#e6edf3">Automated testing</text>
 <rect x="662" y="183" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="183" width="132.84" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="183" width="144.32" height="12" rx="6" fill="#58a6ff"/>
 <rect x="662" y="192" width="103.32" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="193" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">81%</text>
+<text x="872" y="193" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">88%</text>
 <text x="462" y="223" font-size="12.5" fill="#e6edf3">Installation and admin</text>
 <rect x="662" y="213" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="213" width="65.6" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="222" width="65.6" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="223" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">40%</text>
+<rect x="662" y="213" width="82" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="222" width="82" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="223" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
 <text x="462" y="253" font-size="12.5" fill="#e6edf3">Data sources and product discovery</text>
 <rect x="662" y="243" width="164" height="12" rx="6" fill="#21262d"/>
 <rect x="662" y="243" width="116.44" height="12" rx="6" fill="#58a6ff"/>
@@ -158,14 +160,14 @@
 <text x="872" y="373" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">75%</text>
 <text x="462" y="403" font-size="12.5" fill="#e6edf3">Document generation</text>
 <rect x="662" y="393" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="393" width="98.4" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="402" width="98.4" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="403" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">60%</text>
+<rect x="662" y="393" width="114.8" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="402" width="114.8" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="403" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">70%</text>
 <text x="462" y="433" font-size="12.5" fill="#e6edf3">PDF exports</text>
 <rect x="662" y="423" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="423" width="82" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="432" width="82" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="433" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
+<rect x="662" y="423" width="123" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="432" width="123" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="433" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">75%</text>
 <text x="462" y="463" font-size="12.5" fill="#e6edf3">DOCX exports</text>
 <rect x="662" y="453" width="164" height="12" rx="6" fill="#21262d"/>
 <rect x="662" y="453" width="164" height="12" rx="6" fill="#58a6ff"/>
@@ -173,14 +175,14 @@
 <text x="872" y="463" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">100%</text>
 <text x="462" y="493" font-size="12.5" fill="#e6edf3">Excel exports</text>
 <rect x="662" y="483" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="483" width="82" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="492" width="82" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="493" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
+<rect x="662" y="483" width="164" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="492" width="164" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="493" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">100%</text>
 <text x="462" y="523" font-size="12.5" fill="#e6edf3">Furniture and fixture library</text>
 <rect x="662" y="513" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="513" width="41" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="522" width="41" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="523" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">25%</text>
+<rect x="662" y="513" width="123" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="522" width="123" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="523" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">75%</text>
 <text x="462" y="553" font-size="12.5" fill="#e6edf3">Real product 3D models</text>
 <rect x="662" y="543" width="164" height="12" rx="6" fill="#21262d"/>
 <text x="872" y="553" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">0%</text>
@@ -191,9 +193,9 @@
 <text x="872" y="583" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">96%</text>
 <text x="462" y="613" font-size="12.5" fill="#e6edf3">Visual redesign and rendering (directive 2026-12-26)</text>
 <rect x="662" y="603" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="603" width="82" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="612" width="82" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="613" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
+<rect x="662" y="603" width="90.2" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="612" width="90.2" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="613" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">55%</text>
 <text x="462" y="643" font-size="12.5" fill="#e6edf3">Blueprint accuracy (directive 2026-12-26)</text>
 <rect x="662" y="633" width="164" height="12" rx="6" fill="#21262d"/>
 <rect x="662" y="633" width="82" height="12" rx="6" fill="#58a6ff"/>
@@ -201,9 +203,9 @@
 <text x="872" y="643" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">50%</text>
 <text x="462" y="673" font-size="12.5" fill="#e6edf3">Validation and autocorrection (directive 2026-12-27)</text>
 <rect x="662" y="663" width="164" height="12" rx="6" fill="#21262d"/>
-<rect x="662" y="663" width="104.96" height="12" rx="6" fill="#58a6ff"/>
-<rect x="662" y="672" width="104.96" height="3" rx="1.5" fill="#2dd4bf"/>
-<text x="872" y="673" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">64%</text>
+<rect x="662" y="663" width="42.64" height="12" rx="6" fill="#58a6ff"/>
+<rect x="662" y="672" width="42.64" height="3" rx="1.5" fill="#2dd4bf"/>
+<text x="872" y="673" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="end">26%</text>
 <rect x="28" y="745" width="14" height="8" rx="3" fill="#58a6ff"/>
 <text x="48" y="753" font-size="11" fill="#9da7b3">development (met = 1, partial = ½)</text>
 <rect x="262" y="748" width="14" height="3" rx="1.5" fill="#2dd4bf"/>

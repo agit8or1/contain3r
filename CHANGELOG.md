@@ -2,7 +2,7 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [1.0.0] — in progress
+## [1.0.0] — 2026-12-27
 
 Contain3r uses full version numbers from here on; there is no `-dev` suffix any more.
 
