@@ -8,6 +8,9 @@ const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), '
 test('the lint compiler stays separate from the native project compiler', () => {
   const { packages } = read('../../package-lock.json');
   const local = read('package.json').devDependencies.typescript;
+  const workspace = read('package.json');
+  assert.match(workspace.version, /^[0-9]+[.][0-9]+[.][0-9]+$/);
+  assert.equal(packages['tools/typecheck'].version, workspace.version);
   const compiler = packages['tools/typecheck/node_modules/typescript'];
   assert.match(packages['node_modules/typescript'].version, /^6[.]0[.]/);
   assert.match(local, /^7[.]/);

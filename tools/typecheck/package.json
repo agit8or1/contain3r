@@ -1,5 +1,6 @@
 {
   "name": "@contain3r/typecheck",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "scripts": {
