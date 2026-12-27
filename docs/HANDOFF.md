@@ -36,6 +36,9 @@ Three owner directives of 2026-12-26 are being worked through together. Read the
   Part 2 (phases 21–35): [requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-PART-2-2026-12-27.md](requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-PART-2-2026-12-27.md).
   **Status of every requirement and how to go on: [AUTOCORRECT-CHECKLIST.md](AUTOCORRECT-CHECKLIST.md).** Done so far: the
   correction engine (phases 1–3 and 8, nearly) and the shared step for generated homes (part of 4 and 21).
+- Newest: the 32 sections of [WHOLE-HOUSE-CHECKLIST.md](WHOLE-HOUSE-CHECKLIST.md) (the owner's courtyard home), ahead of the 35 phases. A room's kind comes
+  from `engine/src/room-use.ts`; walks from `render3d/src/sense.ts` and `routes.ts` (125 mm steps miss gaps under 625 mm: confirm with
+  `indoorPartsFine` before calling a way closed). What the web app takes from the reports script is listed in `scripts/build-web.mjs`.
 - `reports/src/checks/`: `findings.ts` (rules, stable ids), `correct.ts` (one solver per rule), `correct-all.ts`, `generate.ts`
   (`finishHome`: every home the program makes goes through it; `tests/unit/generators.test.ts` fails on a bypass), `check.ts`
   (what is drawn and what it costs), `furnish.ts` (furniture for large empty rooms of generated homes), `packages/geometry/src/floor-use.ts` (halls and places inside open rooms, exact), `export-state.ts` (what the export dialog and the first pages of the plans say). The page part is `apps/web/src/ui/DesignCheckContent.tsx`.

@@ -5,6 +5,14 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Show walking routes** (Checks): the way from every bed to a toilet, the kitchen, the laundry and out, on the plan and in
+  3D, green indoors and amber outdoors, with a list that says how long each is and through which rooms.
+- **Rooms reached only by going outdoors** are reported; a courtyard or deck no longer counts as a hallway. *This is intended*
+  keeps such a design as it is, and says so.
+- **Rooms closed or cut in two by furniture** are found, and Auto-Correct moves what stands in the way, a table with its chairs.
+- **A door or an opening is suggested** where rooms do not connect indoors or a room has no door. It is never made by itself,
+  and an opening in steel stays preliminary until an engineer has designed it.
+- Room to stand at appliances, closets, basins and beds; bedrooms that cannot be closed; bedrooms with nowhere to keep clothes.
 - **Build plans fill their sheets**: a 3/8 in scale (metric 1:25 and 1:75), sheets that stand upright when the home is
   drawn larger that way, and trees, paths and fences on a site plan of their own (A-001).
 - **Heating, cooling and air**: which unit serves which room and which rooms have none, where exhaust air and condensate
@@ -14,6 +22,13 @@ All notable changes to Contain3r. Dates are ISO 8601.
   still waits for a product or a professional.
 
 ### Fixed
+- One bed made a “Primary bedroom” of a whole connected house. A room is now named by everything in it: people cook, sit or eat
+  there, so it is a great room, with a bed standing in the open to look at. A use you chose yourself always comes first.
+- A bedroom was told it has no dining table. The home is, once.
+- An item behind a wall counted as reached. Three samples (both large courtyard homes, and the main house with a guest house)
+  had a way closed by furniture and are drawn anew.
+- Closets, desks, dressers, tubs and vanities were measured with width and depth swapped.
+- Findings about rooms had no *Show*, and warnings could start in a closed group.
 - The electrical check passed although a water heater had no circuit. It now says so until the product is chosen.
 - The draft code check counted kitchen sinks as bathroom basins, and islands as kitchen sinks. Basins are counted in each
   bathroom.

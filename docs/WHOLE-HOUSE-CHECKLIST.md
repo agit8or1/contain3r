@@ -10,9 +10,9 @@ where both ask for the same, it is built once and noted in both.
 | # | Section | Line | Status | What works, and what is missing |
 |---|---|---|---|---|
 | 1 | Replace object-only auto correct with whole-house validation | A | Pending |  |
-| 2 | Fix room detection and classification | A | Pending |  |
-| 3 | Implement real indoor circulation validation | A | Pending |  |
-| 4 | Improve bedroom and privacy design | A | Pending |  |
+| 2 | Fix room detection and classification | A | In progress | A room is named by everything in it (`engine/src/room-use.ts`); beds in the open are said, studios known, a chosen use comes first; `packages/reports/test/courtyard-r2.test.ts`. Open: guest rooms and mudrooms as types, zones of an open room drawn, a test that the rooms add up to the finished floor. |
+| 3 | Implement real indoor circulation validation | A | In progress | Indoor routes apart from outdoor ones, routes drawn and listed, rooms closed or cut in two by furniture found and opened, doors and openings suggested (`render3d/src/routes.ts`, `checks/blocked.ts`, `checks/connect.ts`). Open: narrow places and door swings in the drawing, escape and mechanical service routes, corridors and extra bathrooms as proposals. |
+| 4 | Improve bedroom and privacy design | A | In progress | Beds in the open, bedrooms that cannot be closed or lie behind another, room beside beds, storage for clothes; the dining table is asked of the home. Open: the number of bedrooms chosen in the wizard compared with the rooms, bunk and shared rooms, partitions as proposals. |
 | 5 | Fix bathroom generation and validation | B | In progress | Bathroom basins are counted by room and a kitchen sink is none of them. Open: utility, laundry and bar sinks as types, combined tub and shower, fixture groups, a proposed basin, the second bathroom. |
 | 6 | Improve structural awareness | - | Pending |  |
 | 7 | Foundation and site coordination | - | Pending |  |
