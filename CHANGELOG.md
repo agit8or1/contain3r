@@ -40,6 +40,10 @@ Contain3r uses full version numbers from here on; there is no `-dev` suffix any 
   changes until you apply it, and it is one step to undo. *Auto-Correct All* shows a list you can leave parts out of. Locked
   items stay, nothing you placed is deleted, and what needs a choice, an engineer or a contractor says so.
 - **Homes from the design wizard and the samples are checked and corrected before they open.**
+- **Room names on the 2D plan**: every room has the name it has in the build plans; the names of the containers stand small in a corner.
+  A toilet room without a bath or shower is called a half bathroom.
+- **Upper floors of wizard homes are furnished**: seats, a desk and shelves where the stairs arrive, placed clear of doors, windows and
+  stairs and kept only when the check of the home finds nothing new. A room you asked to be left open stays empty.
 - **Halls and places inside open rooms**: the build plans say how the floor of an open room is used: kitchen, dining and living areas,
   halls with their narrowest width past the furniture, open floor and corners too narrow to use. No wall is invented. The code check
   now measures these halls. The room the stairs arrive in is called a landing.

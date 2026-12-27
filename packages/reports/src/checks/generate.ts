@@ -8,6 +8,7 @@ import { presetDesign, starterFoundation, starterRoofing, starterWeatherproofing
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { correctAll } from './correct-all.js';
 import { canCorrect, findings, type Finding } from './findings.js';
+import { furnishEmptyRooms } from './furnish.js';
 
 export interface HomeSystems {
   electrical: boolean;
@@ -48,7 +49,7 @@ const HARD: ReadonlySet<Finding['severity']> = new Set<Finding['severity']>(['cr
 
 export function finishHome(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): FinishedHome {
   // first what decides the sizes of the rooms, then what is placed in them
-  let design = withConstruction(d, systems);
+  let design = furnishEmptyRooms(withConstruction(d, systems));
   if (systems.electrical) design = withElectrical(design);
   if (systems.hvac) design = withHvac(design);
   // a system left out on purpose is not put back

@@ -163,3 +163,10 @@ test('before the plans are made: what is open is listed, with four ways on, and 
   const text = await pdfText(readFileSync(await (await dl).path()));
   for (const t of ['Preliminary. Not approved', 'What is still open', 'Corrections made', 'Move the toilet', 'Bathroom 1']) expect(text, t).toContain(t);
 });
+
+test('the 2D plan names rooms as the build plans do', async ({ page }) => {
+  await open(page);
+  const names = await page.evaluate(() => [...(window as any).__contain3r.editor.derived.roomNames.values()] as string[]);
+  expect(names).toEqual(expect.arrayContaining(['Great room', 'Primary bedroom', 'Bathroom 1', 'Laundry']));
+  expect(names).not.toContain('Room');
+});

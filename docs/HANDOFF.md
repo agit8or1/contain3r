@@ -40,7 +40,7 @@ Three owner directives of 2026-12-26 are being worked through together. Read the
   correction engine (phases 1–3 and 8, nearly) and the shared step for generated homes (part of 4 and 21).
 - `reports/src/checks/`: `findings.ts` (rules, stable ids), `correct.ts` (one solver per rule), `correct-all.ts`, `generate.ts`
   (`finishHome`: every home the program makes goes through it; `tests/unit/generators.test.ts` fails on a bypass), `check.ts`
-  (what is drawn and what it costs), `packages/geometry/src/floor-use.ts` (halls and places inside open rooms, exact), `export-state.ts` (what the export dialog and the first pages of the plans say). The page part is `apps/web/src/ui/DesignCheckContent.tsx`.
+  (what is drawn and what it costs), `furnish.ts` (furniture for large empty rooms of generated homes), `packages/geometry/src/floor-use.ts` (halls and places inside open rooms, exact), `export-state.ts` (what the export dialog and the first pages of the plans say). The page part is `apps/web/src/ui/DesignCheckContent.tsx`.
 - `model/src/v4/clearances.ts` keeps windows, doorways and pocket doors of generated homes clear; it never runs on the owner's designs.
 - Build `apps/web/dist` in the checkout that is deployed: script names depend on the folder.
 - `geometry/src/supports.ts` works out posts and guards of porches, balconies and upper decks for 3D and the elevations; never stored.

@@ -32,4 +32,11 @@ describe('open rooms', () => {
     expect(s.rooms.filter((r) => r.use === 'circulation').map((r) => [r.name.replace(/ \(.*/, ''), r.basis])).toEqual([['Landing', 'inferred']]);
     expect(s.rooms.some((r) => r.name === 'Room')).toBe(false);
   });
+  it('a toilet room without a bath or shower is a half bathroom', () => {
+    const bath = designSnapshot(d).rooms.find((r) => r.name === 'Bathroom 1')!;
+    const entities = Object.fromEntries(Object.entries(d.entities).filter(([, e]) => !(e.kind === 'furniture' && bath.furniture.some((f) => f.id === e.id) && /^(bathtub|shower)/i.test(e.type))));
+    const names = designSnapshot({ ...d, entities }).rooms.map((r) => r.name);
+    expect(names).toContain('Half bathroom');
+    expect(names).toContain('Bathroom');
+  });
 });

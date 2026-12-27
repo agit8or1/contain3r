@@ -692,6 +692,9 @@ function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, fl
   // a room for watching films is a living space with a name of its own
   const theater = rooms.filter((r) => !r.name && r.use === 'living' && r.furniture.some((f) => /^theater/.test(f.type)));
   theater.forEach((r, i) => (r.name = theater.length > 1 ? `Theater ${i + 1}` : 'Theater'));
+  // a toilet and no place to wash oneself: a half bathroom (a room with neither says too little)
+  const half = rooms.filter((r) => !r.name && r.use === 'bathroom' && r.furniture.some((f) => /^toilet/i.test(f.type)) && !r.furniture.some((f) => /^(bathtub|shower|tubFreestanding)/i.test(f.type)));
+  half.forEach((r, i) => (r.name = half.length > 1 ? `Half bathroom ${i + 1}` : 'Half bathroom'));
   const groups = new Map<SpaceUse, SnapRoom[]>();
   for (const r of rooms) if (!r.name) (groups.get(r.use) ?? groups.set(r.use, []).get(r.use)!).push(r);
   for (const [use, rs] of groups) {

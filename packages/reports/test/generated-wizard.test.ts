@@ -1,7 +1,7 @@
 /** Every kind of building and every layout of the design wizard, found through its own lists. */
 import { describe, expect, it } from 'vitest';
 import { DESIGN_TYPES, WIZARD_LAYOUTS, WIZARD_LENGTHS, WIZARD_LIMITS, normaliseWizardOptions, wizardContainerCounts, wizardDesign, type WizardOptions } from '@contain3r/model/v4';
-import { computeTakeoffV2 } from '@contain3r/engine';
+import { computeTakeoffV2, designSnapshot } from '@contain3r/engine';
 import { finishHome, findings, withConstruction, type HomeSystems } from '../src/index.js';
 import { expectFinished } from './generated-homes.js';
 
@@ -48,4 +48,16 @@ describe('wizard homes are finished homes', () => {
     expect(slab.foundation?.system).toBe('slab');
     expect(slab.foundation?.engineered?.documented).toBe(false);
   }, 30_000);
+  it('upper floors are furnished, also three of them', () => {
+    for (const o of [{ storeys: 2 }, { storeys: 3, bedrooms: 2 }, { storeys: 3, bedrooms: 6, bathrooms: 3, layout: 'line' as const }]) {
+      const h = expectFinished(JSON.stringify(o), make(o), USUAL);
+      expect(Object.keys(h.design.entities).some((id) => id.startsWith('furnish-')), JSON.stringify(o)).toBe(true);
+    }
+  }, 90_000);
+  it('a room the owner wants open stays empty, and the check still says so', () => {
+    const h = finishHome(make({ openRoom: 3, storeys: 2 }), USUAL);
+    expect(h.left.map((x) => x.rule)).toEqual(['rooms.large-and-nearly-empty']);
+    const open = designSnapshot(h.design).rooms.find((r) => r.key === h.left[0]!.rooms[0]!.key);
+    expect(open?.furniture).toEqual([]);
+  }, 60_000);
 });

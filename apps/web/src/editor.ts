@@ -18,7 +18,7 @@ import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, typ
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
 import { DEFAULT_WALK_SETTINGS, normaliseRenderSettings, normaliseView3D, normaliseWalkSettings, type RenderSettings, type View3DSettings, type WalkSettings } from '@contain3r/render3d';
-import { TakeoffEngine, TakeoffV2Engine, designWarnings, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
+import { TakeoffEngine, TakeoffV2Engine, designSnapshot, designWarnings, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
 
 export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'cut' } | { kind: 'walk-start' };
 export type ViewMode = '2d' | '3d' | 'split';
@@ -75,6 +75,8 @@ export interface Derived {
   spaces: Space[];
   /** spaces split by interior walls (net areas from typical interior sizes — unverified) */
   rooms: Room[];
+  /** room key → the name used in the plans, schedules and checks */
+  roomNames: ReadonlyMap<string, string>;
   /** walls that are not orthogonal (they do not split rooms yet) */
   diagonalWallIds: string[];
   elevationsMm: number[];
@@ -261,7 +263,8 @@ export class Editor {
       if (w.code === 'overlap') for (const id of w.ids) errorIds.add(id);
       else if (w.engineering) for (const id of w.ids) engineeringIds.add(id);
     }
-    return { takeoff, takeoff2, warnings, spaces, rooms, diagonalWallIds, elevationsMm: levelElevationsMm(doc), errorIds, engineeringIds, recalcMs: performance.now() - t0, revision };
+    const roomNames = new Map(designSnapshot(doc).rooms.map((r) => [r.key, r.name]));
+    return { takeoff, takeoff2, warnings, spaces, rooms, roomNames, diagonalWallIds, elevationsMm: levelElevationsMm(doc), errorIds, engineeringIds, recalcMs: performance.now() - t0, revision };
   }
 
   /* ------------------------------------------------------------ commands */

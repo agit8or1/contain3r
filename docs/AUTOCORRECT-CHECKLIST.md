@@ -16,7 +16,7 @@ that a design is approved, compliant or ready to build.
 ## How to go on
 
 1. Read [HANDOFF.md](HANDOFF.md), then the phase's own text in the directive.
-2. Order: the open rows of 4 (wizard options for the other systems, furniture on upper floors with 5), then 5 onwards. Look at PDF pages as pictures: `pdfjs-dist` is installed and draws them in Chromium.
+2. Order: the open rows of 4 (wizard options for the other systems), then the open rows of 5, then 6 onwards. Look at PDF pages as pictures: `pdfjs-dist` is installed and draws them in Chromium.
 3. The engine is `packages/reports/src/checks/`: `findings.ts` (rules), `correct.ts` (solvers), `correct-all.ts`, `check.ts`
    (what is drawn and what it costs). A new rule needs an entry in `FINDING_RULES`; one that can be corrected also a solver.
 4. Change the status here together with the test that proves it, and the counts with it.
@@ -146,8 +146,8 @@ that a design is approved, compliant or ready to build.
 | 5.2 | The reference PDF identifies every scheduled space as "Room", even though the validation engine recognizes individual bedrooms, bathrooms, kitchen and laundry. | Tested | packages/reports/test/open-rooms.test.ts |
 | 5.3 | Use persistent room identifiers and semantic room classifications. | In progress | uses are kept and rooms have keys and marks; a key changes when the walls round the room change |
 | 5.4 | Support: | In progress | see the next row |
-| 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | In progress | landing and entry hall (inside an open room) added; half bathroom is not told apart from a bathroom |
-| 5.6 | Maintain correct room names across all reports and views. | In progress | plans, schedules and checks use one list; the names on the 2D plan are still those of the containers |
+| 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | In progress | landing, entry hall and half bathroom are told apart; a utility room only when the owner says so |
+| 5.6 | Maintain correct room names across all reports and views. | In progress | plans, schedules, checks and the 2D plan use one list (tests/e2e/design-check.spec.ts); circuits and air units still say “Bathroom” without its number |
 | 5.7 | Differentiate enclosed rooms from functional zones inside open-plan spaces. | Tested | packages/geometry/test/floor-use.test.ts |
 | 5.8 | The reference design contains a 1,691.9-square-foot combined space. Identify its functional zones and circulation areas without inventing physical walls. | Tested | packages/reports/test/open-rooms.test.ts |
 | 5.9 | Detect and measure hallways even when they are part of a larger open-plan area. | Tested | packages/reports/test/open-rooms.test.ts |
