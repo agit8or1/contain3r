@@ -62,6 +62,11 @@ export const FRONT_TURNED: ReadonlySet<FurnitureType> = new Set<FurnitureType>([
   'vanity',
   'desk',
 ]);
+/** The size of an item as seen from its front: across it, and from front to back. */
+export function frontSize(type: FurnitureType): { acrossMm: number; deepMm: number } {
+  const d = FURNITURE_DEFS[type];
+  return FRONT_TURNED.has(type) ? { acrossMm: d.depthMm, deepMm: d.widthMm } : { acrossMm: d.widthMm, deepMm: d.depthMm };
+}
 /** Within this distance of a wall on its front axis, an item faces away from that wall. */
 const FACE_AWAY_MM = 600;
 
@@ -1534,8 +1539,9 @@ function courtyardSixGround(b: SampleBuilder, front = true) {
   b.wall(g, -6096, -6096, -4640, -6096);
   b.wall(g, -6096, -2900, -4640, -2900);
   b.furn('w', 'shower', 0, GAP, 60);
-  b.furn('w', 'toilet', 90, TOILET_BACK, 60 + 914 + TOILET_SIDE);
-  b.furn('w', 'vanitySmall', 90, GAP, 60 + 914 + PAST_TOILET);
+  // the toilet past the floor one stands on to step into the shower
+  b.furn('w', 'toilet', 90, TOILET_BACK, 60 + 914 + 540);
+  b.furn('w', 'vanitySmall', 90, GAP, 60 + 914 + 540 + 518 + TOILET_SIDE);
   b.furn('w', 'armchair', 0, GAP, 3400);
   b.furn('w', 'bookshelf', 90, GAP, 5700);
   const wd = b.wall(g, -6096, 1200, -3658, 1200);

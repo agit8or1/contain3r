@@ -1,5 +1,5 @@
 /** What the checks need to know about each room, measured once from the design. */
-import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, furnitureFront, resolveDoor, DOOR_STYLES, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, frontSize, furnitureFront, resolveDoor, DOOR_STYLES, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, facing, finishedRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
 import { designSnapshot, faceBuilds, roomKind, roomOf, type RoomKind, type SnapHall } from '@contain3r/engine';
 
@@ -127,7 +127,7 @@ export const STAND_AT: Readonly<Partial<Record<FurnitureEntity['type'], 'middle'
 export function standingPlaces(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, deepMm = STAND_MM): Rect[] {
   const at = STAND_AT[e.type];
   if (!at) return [];
-  const { widthMm: w, depthMm: dp } = FURNITURE_DEFS[e.type];
+  const { acrossMm: w, deepMm: dp } = frontSize(e.type);
   const f = furnitureFront(e.type, e.rot);
   const half = STAND_MM / 2;
   if (at === 'round') {
@@ -172,10 +172,9 @@ export function standing(f: Facts, r: RoomFacts): { none: FurnitureEntity[]; foo
 
 /** Free distance from a fixture's middle to each side, and from its front, to walls, linings and other items. */
 export function clearAround(f: Facts, r: RoomFacts, e: FurnitureEntity): { sideMm: number; frontMm: number } {
-  const def = FURNITURE_DEFS[e.type];
   const front = furnitureFront(e.type, e.rot);
   const across = { x: Math.abs(front.y), y: Math.abs(front.x) };
-  const [w, dp] = [def.widthMm, def.depthMm];
+  const { acrossMm: w, deepMm: dp } = frontSize(e.type);
   const solids: Rect[] = [
     ...Object.values(f.d.entities).flatMap((x) => (x.kind === 'wall' && x.levelId === e.levelId ? [wallObstacle(x, 0)] : x.kind === 'furniture' && x.id !== e.id && x.levelId === e.levelId ? [entityRect(f.d, x)!] : [])),
   ];

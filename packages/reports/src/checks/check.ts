@@ -1,5 +1,5 @@
 /** One look at a design for the Checks panel: what was found, what was looked at and in order, and what to draw for it. */
-import { FURNITURE_DEFS, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, frontSize, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
 import { entityRect, expand, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import type { ConstructionOverlay, OverlayPart } from '@contain3r/render3d';
 import { planCost } from '../costs.js';
@@ -69,7 +69,7 @@ export function findingOverlay(d: Design, x: Finding): ConstructionOverlay {
   const e = d.entities[x.ids[0] ?? ''];
   if (x.category === 'fixtures' && x.measured && e?.kind === 'furniture') {
     const f = furnitureFront(e.type, e.rot);
-    const { widthMm: w, depthMm: dp } = FURNITURE_DEFS[e.type];
+    const { acrossMm: w, deepMm: dp } = frontSize(e.type);
     const need = x.measured.requiredMm;
     const z = levelElevationsMm(d)[d.levels.findIndex((l) => l.id === e.levelId)] ?? 0;
     const front = x.rule === 'fixture.toilet-front';

@@ -9,6 +9,7 @@
 import { offTheWalls } from './off-walls.js';
 import {
   UNDER_WINDOW,
+  frontSize,
   placementProblems,
   FURNITURE_DEFS,
   OPENING_DEFS,
@@ -422,7 +423,8 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     for (const rot of TURNS) {
       if (rot !== e.rot && !c.w.otherWall) continue;
       const f = furnitureFront(type, rot);
-      const [w, dp] = f.x ? [def.depthMm, def.widthMm] : [def.widthMm, def.depthMm];
+      const { acrossMm, deepMm } = frontSize(type);
+      const [w, dp] = f.x ? [deepMm, acrossMm] : [acrossMm, deepMm];
       for (const k of floor) {
         const ax = f.x ? (f.x > 0 ? k.minX + w / 2 : k.maxX - w / 2) : 0;
         const ay = f.y ? (f.y > 0 ? k.minY + dp / 2 : k.maxY - dp / 2) : 0;
