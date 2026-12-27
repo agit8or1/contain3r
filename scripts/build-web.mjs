@@ -45,7 +45,7 @@ const zodEnglishOnly = {
 // design gets a fixed id and dates so the build stays deterministic (opening one gives it a new id).
 async function sampleData() {
   const r = await build({
-    stdin: { contents: `export { SAMPLE_DESIGNS, containerDims, sampleDesign } from './packages/model/src/v4/index.ts'; export { withElectrical, withHvac } from './packages/engine/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { SAMPLE_DESIGNS, containerDims, sampleDesign } from './packages/model/src/v4/index.ts'; export { finishHome } from './packages/reports/src/checks/generate.ts';`, resolveDir: ROOT, loader: 'ts' },
     bundle: true,
     format: 'esm',
     platform: 'neutral',
@@ -58,7 +58,7 @@ async function sampleData() {
   const designs = {};
   const index = [];
   for (const x of mod.SAMPLE_DESIGNS) {
-    const d = mod.withHvac(mod.withElectrical(mod.sampleDesign(x.id)));
+    const d = mod.finishHome(mod.sampleDesign(x.id)).design;
     d.id = `sample-${x.id}`;
     d.createdAt = d.updatedAt = '2026-01-01T00:00:00.000Z';
     designs[x.id] = d;
@@ -88,7 +88,7 @@ let samples = await sampleData();
 // first report (apps/web/src/reportsLoader.ts), which keeps the editor under its size budget.
 async function reportsData() {
   const r = await build({
-    stdin: { contents: `export { isHvac, withElectrical, withHvac } from './packages/engine/src/index.ts'; export { CONTAINER_PACK, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, readiness, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { isHvac, withElectrical, withHvac } from './packages/engine/src/index.ts'; export { CONTAINER_PACK, applyCorrection, correcting, corrections, designCheck, findingOverlay, changeOverlay, costDifference, finishHome, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, readiness, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
     bundle: true,
     format: 'iife',
     globalName: '__contain3rReports',

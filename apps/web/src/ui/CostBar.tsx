@@ -10,7 +10,7 @@ import { ESTIMATE_LIMITS } from '@contain3r/model/v4';
 import { saveAlternative } from '@contain3r/editor-core';
 import { estimateOf, useEstimate, useLastChange } from '../estimates';
 import { ChangeDetails, Completeness, pct, signed, usd } from './CostParts';
-import { useEditor, useStore } from './hooks';
+import { useEditor, useStore, useUi } from './hooks';
 
 export function CostBar() {
   const ed = useEditor();
@@ -18,6 +18,7 @@ export function CostBar() {
   const { est, prices, doc } = useEstimate();
   const last = useLastChange(est, doc.id);
   const [open, setOpen] = useState(false);
+  const { ui } = useUi();
   const base = s.trialBase;
   const change = useMemo(() => (base ? compareEstimates(estimateOf(base, prices), est) : null), [base, prices, est]);
 
@@ -33,6 +34,18 @@ export function CostBar() {
     if (ed.run(saveAlternative(name, tried, same ? { id: same.id } : {})).ok) ed.toast(`Kept as “${name}”; your design is as it was`);
   };
 
+  // a correction on trial has its Apply and Cancel in the Checks tab; on a phone that is a closed drawer
+  if (ui.correcting)
+    return (
+      <div className="cost-strip trying mobile-only" id="correct-strip" role="region" aria-label="Correction on trial">
+        <span>
+          <b>Correction on trial</b> <span className="fine">not saved until applied</span>
+        </span>
+        <button className="btn sm primary" id="btn-correct-back" onClick={() => ed.setUi({ panelAsked: ui.panelAsked + 1 })}>
+          Apply or cancel…
+        </button>
+      </div>
+    );
   if (!change)
     return (
       <div className="cost-strip" id="cost-strip" role="status">

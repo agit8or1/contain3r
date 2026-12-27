@@ -105,6 +105,8 @@ const NARROW_MM = 610;
 /** a container's corner post */
 const EDGE_MM = 180;
 const STEP_MM = 20;
+/** between a window and the hood over a stove */
+const HOOD_MM = 60;
 
 const isHosted = (e: Entity): e is Opening => e.kind === 'opening' && e.hostId !== null;
 const isWindow = (e: Entity): e is Opening => isHosted(e) && OPENING_DEFS[e.type].kind === 'window';
@@ -171,6 +173,9 @@ export function clearWindows(d: Pick<Design, 'entities'>) {
         }
       }
       if (others.some((o) => Math.abs(o.offsetMm! - (w.offsetMm! + shift)) < (o.widthMm + width) / 2 + 150)) return true;
+      // the wall behind a stove holds its hood, which is as wide as the stove
+      const wall = { ...p, nx: -p.nx, ny: -p.ny };
+      if (mine.some((f) => f.type === 'stove' && ((b) => b.gap < 300 && b.far > 0 && b.to > shift - width / 2 - HOOD_MM && b.from < shift + width / 2 + HOOD_MM)(beside(f, wall, 1, WALL_DEPTH_MM)))) return true;
       return inFrontOf(d, { ...w, widthMm: width }, furniture, shift, true).some((b) => {
         const f = d.entities[b.furnitureId] as FurnitureEntity;
         return !spare.has(f.id) && !(under && UNDER_WINDOW.has(f.type));
@@ -233,5 +238,90 @@ export function clearDoorways(d: Pick<Design, 'entities'>) {
       if (pocket && pocketSide(o.offsetMm) === 'end') o.door = { ...o.door, hinge: 'end' };
       break;
     }
+  }
+}
+
+/** what has pipes in the wall or floor beside it */
+const PIPED: ReadonlySet<FurnitureType> = new Set<FurnitureType>(['toilet', 'vanity', 'vanitySmall', 'vanityDouble', 'shower', 'showerWalkIn', 'showerLarge', 'bathtub', 'tubFreestanding', 'sink', 'dishwasher', 'washer', 'waterHeater']);
+/** nearer than this to a wall's face, an item is served through that wall */
+const PIPES_NEAR_MM = 95;
+/** a barn door's leaf and track stand off the wall */
+const BARN_DEEP_MM = 130;
+
+/**
+ * Pocket doors that slide into a wall with pipes in it (a toilet, basin or shower stands against
+ * that part), or past the end of their wall: the door slides the other way where that part of the wall is dry; else it hangs on the wall
+ * as a barn door, where a face beside it is free; else it is hinged, where its leaf can swing. Changes `d`.
+ */
+export function clearPockets(d: Pick<Design, 'entities'>) {
+  const all = Object.values(d.entities);
+  const furniture = all.filter((e): e is FurnitureEntity => e.kind === 'furniture');
+  /** true when the door is all right, or has been made so */
+  const clear = (o: Opening): boolean => {
+    const w = d.entities[o.hostId];
+    const p = openingFrame(d, o);
+    if (w?.kind !== 'wall' || !p || doorOperation(o.type) !== 'pocket') return true;
+    const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+    const near = furniture.filter((f) => f.levelId === o.levelId);
+    /** the stretch beside the door a leaf slides over or into: +1 towards the wall's end */
+    const span = (s: 1 | -1) => (s > 0 ? [o.widthMm / 2, o.widthMm * 1.5] : [-o.widthMm * 1.5, -o.widthMm / 2]) as [number, number];
+    const against = (s: 1 | -1, side: 1 | -1, deep: number, items = near) => {
+      const [a, b] = span(s);
+      return items.some((f) => {
+        const q = beside(f, p, side, w.thicknessMm / 2);
+        return q.to > a + 5 && q.from < b - 5 && q.gap < deep && q.far > 0;
+      });
+    };
+    const piped = near.filter((f) => PIPED.has(f.type));
+    const wet = (s: 1 | -1) => ([1, -1] as const).some((side) => against(s, side, PIPES_NEAR_MM, piped));
+    const room = (s: 1 | -1) => {
+      const [a, b] = span(s).map((t) => o.offsetMm + t) as [number, number];
+      return a >= 105 && b <= len - 105 && !all.some((e) => isHosted(e) && e.id !== o.id && e.hostId === o.hostId && e.offsetMm + e.widthMm / 2 > a - 20 && e.offsetMm - e.widthMm / 2 < b + 20);
+    };
+    const now: 1 | -1 = o.door?.hinge === 'end' ? 1 : -1;
+    const [from, to] = span(now).map((t) => o.offsetMm + t) as [number, number];
+    if (!wet(now) && from >= -2 && to <= len + 2) return true;
+    const other = now === 1 ? -1 : 1;
+    const hinge = (s: 1 | -1): DoorHinge => (s > 0 ? 'end' : 'start');
+    if (room(other) && !wet(other)) {
+      o.door = { ...o.door, hinge: hinge(other) };
+      return true;
+    }
+    // walls that meet this one beside the door, on a face
+    const meets = (s: 1 | -1, side: 1 | -1) => {
+      const [a, b] = span(s);
+      return all.some((e) => e.kind === 'wall' && e.id !== w.id && e.levelId === w.levelId && [[e.x1, e.y1, e.x2, e.y2], [e.x2, e.y2, e.x1, e.y1]].some(([x, y, fx, fy]) => {
+        const t = (x! - p.cx) * p.dx + (y! - p.cy) * p.dy;
+        const near0 = Math.abs((x! - p.cx) * p.nx + (y! - p.cy) * p.ny) < w.thicknessMm / 2 + 80;
+        return near0 && t > a - e.thicknessMm / 2 && t < b + e.thicknessMm / 2 && ((fx! - p.cx) * p.nx + (fy! - p.cy) * p.ny) * side > 200;
+      }));
+    };
+    // the dry side of the wall first: outside the bathroom
+    const faces = ([1, -1] as const).slice().sort((x, y) => Number(piped.some((f) => beside(f, p, x, w.thicknessMm / 2).gap > -1 && Math.hypot(f.cx - p.cx, f.cy - p.cy) < 3000)) - Number(piped.some((f) => beside(f, p, y, w.thicknessMm / 2).gap > -1 && Math.hypot(f.cx - p.cx, f.cy - p.cy) < 3000)));
+    const barn = faces.flatMap((side) => ([now, other] as const).map((s) => ({ side, s }))).find((x) => room(x.s) && !against(x.s, x.side, BARN_DEEP_MM) && !meets(x.s, x.side));
+    if (barn) {
+      o.type = 'barnDoor';
+      o.side = barn.side > 0 ? 'N' : 'S';
+      o.door = { ...o.door, hinge: hinge(barn.s) };
+      return true;
+    }
+    const swings = (side: 1 | -1) => !near.some((f) => {
+      const q = beside(f, p, side, w.thicknessMm / 2);
+      return q.to > -o.widthMm / 2 - 20 && q.from < o.widthMm / 2 + 20 && q.gap < o.widthMm + 20 && q.far > 0;
+    });
+    const side = faces.slice().reverse().find(swings);
+    if (side) {
+      o.type = 'door';
+      o.side = side > 0 ? 'N' : 'S';
+      o.door = { ...o.door, hinge: 'start' };
+    }
+    return !!side;
+  };
+  const narrow = Math.round(OPENING_DEFS.pocketDoor.widthMm);
+  for (const o of all.filter(isHosted)) {
+    const width = o.widthMm;
+    if (clear(o) || width <= narrow) continue;
+    o.widthMm = narrow;
+    if (!clear(o)) o.widthMm = width;
   }
 }

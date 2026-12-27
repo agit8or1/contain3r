@@ -39,6 +39,8 @@ interface Wing {
   /** another hall meets the inner side where the garden door, or the seat, would be */
   noDoor?: true;
   noSeat?: true;
+  /** where the garden door goes when a wing stands in its usual place */
+  doorX?: number;
 }
 
 interface Variant {
@@ -85,7 +87,7 @@ function shapes(shape: ShapeId, L: number): Variant[] {
   const right: Wing = { cx: side, cy: down, rot: 90, free: ['E'] };
   const left: Wing = { cx: -side, cy: down, rot: 270, free: ['W'] };
   if (shape === 't') return [{ wings: [front, { ...stem, free: ['E'] }], links: [[0, 1]] }];
-  if (shape === 'h') return [{ wings: [front, stem, { cx: 0, cy: L + W, rot: 180, free: ['W', 'E'], noSeat: true }], links: [[0, 1], [1, 2]] }];
+  if (shape === 'h') return [{ wings: [front, stem, { cx: 0, cy: L + W, rot: 180, free: ['W', 'E'], noSeat: true, doorX: -3200 }], links: [[0, 1], [1, 2]] }];
   if (shape === 'e') return [{ wings: [front, right, { ...stem, free: ['E'] }, left], links: [[0, 1], [0, 2], [0, 3]] }];
   if (shape === 'z') return [{ wings: [a, { ...right, free: [] }, { cx: L - W, cy: L + W, rot: 180, free: ['W', 'E'] }], links: [[0, 1], [1, 2]] }];
   if (shape === 'l') return [{ wings: [a, { cx: side, cy: down, rot: 90, free: ['E'] }], links: [[0, 1]] }];
@@ -299,7 +301,7 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
       if (wing.free.includes('W')) b.opening(hallId(f, w, 0), 'W', 0, 'window');
       if (wing.free.includes('E')) b.opening(hallId(f, w, end), 'E', 0, 'window');
       // the inner side: a garden door on the ground floor, a window above
-      if (!wing.noDoor) b.opening(hallAt(GARDEN_DOOR_X), 'S', GARDEN_DOOR_X, f === 0 ? 'slidingDoor' : 'window');
+      if (!wing.noDoor) b.opening(hallAt(wing.doorX ?? GARDEN_DOOR_X), 'S', wing.doorX ?? GARDEN_DOOR_X, f === 0 ? 'slidingDoor' : 'window');
       if (f === 0 && w > 0 && !wing.noSeat) b.furn(hallAt(1), 'loveseat', 0, 900 - b.room(hallAt(1)).minX, [10]);
 
       if (f === 0 && w === 0) {

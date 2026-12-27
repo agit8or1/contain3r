@@ -35,7 +35,8 @@ function RightPanel() {
   const had = useRef(false);
   useEffect(() => {
     const has = s.selection.size > 0;
-    if (has && !had.current) setTab('props');
+    // “Show” in the Checks tab selects what it shows: the list stays open
+    if (has && !had.current) setTab((t) => (t === 'checks' ? t : 'props'));
     had.current = has;
   }, [s.selection]);
   // count problems only; per-join "engineer must design the opening" notices are informational
@@ -320,6 +321,9 @@ function Shell() {
   useEffect(() => {
     if (ui.tool.kind !== 'select') setLeft(false);
   }, [ui.tool]);
+  useEffect(() => {
+    if (ui.panelAsked) setRight(true);
+  }, [ui.panelAsked]);
   useEffect(() => {
     const h = () => {
       void ed.saver.flush();

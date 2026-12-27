@@ -10,7 +10,9 @@ import { MaterialMatchingSection } from './Matching';
 import { ConstructionPanel } from '../constructionPanelsLoader';
 import { AiPriceCheckSection } from './AiPriceCheck';
 import { ReportsSection } from './Reports';
-import { useEditor, usePlan, useStore, useUi } from './hooks';
+import { designCheckActions } from '../buildPlans';
+import { DialogPanel } from '../dialogsLoader';
+import { useEditor, usePlan, useStore, useUi, useView3D } from './hooks';
 
 export function LevelsPanel() {
   const ed = useEditor();
@@ -299,9 +301,11 @@ export function ChecksPanel() {
   const { derived } = useUi();
   const s = useStore();
   const lv = new Map(s.doc.levels.map((l) => [l.id, l.name]));
+  const v3 = useView3D();
   return (
     <div className="section" id="checks-pane">
-      <h2>Design checks</h2>
+      <DialogPanel name="DesignCheckContent" actions={designCheckActions(ed, plan.current, () => v3.current?.vp ?? null)} />
+      <h2>While you draw</h2>
       {!derived.warnings.length && <p className="fine">No overlaps, unsupported corners or wall removals found.</p>}
       <ul className="warn-list">
         {derived.warnings.map((w, i) => (

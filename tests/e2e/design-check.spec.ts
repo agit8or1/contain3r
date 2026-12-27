@@ -1,0 +1,132 @@
+/**
+ * Checking and correcting a design (directive 2026-12-27, phases 1–3): the reference pinwheel home of build 71.
+ * Every button does its work, a correction is on trial until it is applied, and undo takes it back.
+ */
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const URL = '/apps/web/dist/index.html';
+const HOME = JSON.parse(readFileSync('packages/reports/test/fixtures/reference-pinwheel.json', 'utf8'));
+test.beforeEach(async ({ page }) => {
+  const bad: string[] = [];
+  (page as any)._bad = bad;
+  page.on('pageerror', (e) => bad.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && bad.push(m.text()));
+});
+test.afterEach(({ page }) => expect((page as any)._bad, 'no page errors').toEqual([]));
+
+const entities = (page: Page) => page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities));
+const overlay = (page: Page) => page.evaluate(() => ((window as any).__contain3r.editor.ui.overlay?.parts ?? []).map((p: any) => p.id as string));
+async function open(page: Page, d: unknown = HOME) {
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate((x) => (window as any).__contain3r.editor.openNewDesign(x, 'Opened'), d);
+  await page.locator('#rtab-checks').click();
+  await page.locator('#btn-check').click();
+  await expect(page.locator('#design-check [data-finding]').first()).toBeVisible({ timeout: 30_000 });
+}
+const side = (page: Page) => page.locator('#design-check [data-rule="fixture.toilet-side"]').filter({ hasText: 'Bathroom 1' });
+
+test('one finding: show, try, next, cancel, apply, undo', async ({ page }) => {
+  await open(page);
+  const before = await entities(page);
+  await expect(side(page)).toContainText('0\'-10 3/16"');
+  await side(page).locator('[data-do="details"]').click();
+  await expect(side(page).locator('.find-details')).toContainText('Not compared by a person');
+
+  await side(page).locator('[data-do="show"]').click();
+  await expect.poll(() => overlay(page)).toHaveLength(2);
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBe(1);
+  await expect(page.locator('#design-check')).toBeVisible();
+
+  await side(page).locator('[data-do="correct"]').click();
+  const trial = page.locator('#correct-trial');
+  await expect(trial).toBeVisible({ timeout: 40_000 });
+  await expect(trial.locator('[data-role="measure"]')).toContainText('0\'-10 3/16"');
+  expect((await overlay(page)).some((p: string) => p.startsWith('was-'))).toBe(true);
+  expect((await overlay(page)).some((p: string) => p.startsWith('new-'))).toBe(true);
+  // on trial: nothing of it is saved
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.committedDoc.entities))).toBe(before);
+
+  const first = await trial.locator('h3').textContent();
+  await page.locator('#btn-correct-next').click();
+  await expect(trial.locator('h3')).not.toHaveText(first!, { timeout: 20_000 });
+  await page.locator('#btn-correct-cancel').click();
+  await expect(trial).toBeHidden();
+  expect(await entities(page)).toBe(before);
+  expect(await overlay(page)).toEqual([]);
+
+  await side(page).locator('[data-do="correct"]').click();
+  await expect(trial).toBeVisible({ timeout: 40_000 });
+  await page.locator('#btn-correct-apply').click();
+  await expect(page.locator('#correct-said')).toContainText('Applied and checked again', { timeout: 30_000 });
+  await expect(side(page)).toHaveCount(0);
+  await expect(page.locator('#check-history')).toContainText('1');
+  await page.locator('#btn-correct-undo').click();
+  await expect(side(page)).toHaveCount(1, { timeout: 30_000 });
+  expect(await entities(page)).toBe(before);
+});
+
+test('Auto-Correct All: leave one out, apply as one step, saved with the project', async ({ page }) => {
+  await open(page);
+  const before = await entities(page);
+  await page.locator('#btn-correct-all').click();
+  const steps = page.locator('#correct-steps > li');
+  await expect(steps.first()).toBeVisible({ timeout: 60_000 });
+  const n = await steps.count();
+  expect(n).toBeGreaterThanOrEqual(3);
+  await steps.filter({ hasText: 'range hood' }).or(steps.filter({ hasText: 'outlets, switches' })).last().locator('input').click();
+  await expect(page.locator('#correct-steps [data-left-out]')).toHaveCount(1, { timeout: 60_000 });
+  await page.locator('#correct-steps [data-left-out] input').click();
+  await expect(steps).toHaveCount(n, { timeout: 60_000 });
+  await expect(page.locator('#correct-trial [data-role="cost"]')).toContainText('$');
+  await page.locator('#btn-correct-apply').click();
+  await expect(page.locator('#correct-said')).toContainText('Applied and checked again', { timeout: 30_000 });
+  await expect(page.locator('#design-check [data-severity="critical"], #design-check [data-rule^="electrical"]')).toHaveCount(0);
+  // Bathroom 1 has no place for its toilet beside the tub and vanity it has: which one to replace is the owner's choice
+  await expect(page.locator('#design-check [data-rule^="fixture"]')).toHaveCount(1);
+  await expect(page.locator('#design-check [data-rule^="fixture"]')).toContainText('Bathroom 1');
+  const kept = await page.evaluate(() => {
+    const d = (window as any).__contain3r.editor.store.doc;
+    return { n: d.corrections.length, fans: Object.values(d.entities).filter((e: any) => e.type === 'exhaustFan').length };
+  });
+  expect(kept).toEqual({ n, fans: 2 });
+  await page.locator('#btn-correct-undo').click();
+  await expect.poll(() => entities(page)).toBe(before);
+});
+
+test('from Build plans, and nothing to correct is said', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'build-plans' }));
+  await page.locator('#btn-plans-correct-all').click();
+  await expect(page.locator('#correct-trial')).toBeVisible({ timeout: 60_000 });
+  await page.locator('#btn-correct-apply').click();
+  await expect(page.locator('#correct-said')).toContainText('Applied', { timeout: 30_000 });
+  await page.locator('#btn-correct-all').click();
+  await expect(page.locator('#correct-said')).toContainText(/Nothing/, { timeout: 60_000 });
+});
+
+test('on a phone: Build plans opens the checks, and a correction on trial has its way back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(URL);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate(async (x) => {
+    const ed = (window as any).__contain3r.editor;
+    await ed.openNewDesign(x, 'Opened');
+    ed.setUi({ modal: 'build-plans' });
+  }, HOME);
+  await page.locator('#btn-plans-review').click();
+  const panel = page.locator('.app.show-right');
+  await expect(panel).toBeVisible();
+  await side(page).locator('[data-do="correct"]').click({ timeout: 40_000 });
+  await expect(page.locator('#correct-trial')).toBeVisible({ timeout: 40_000 });
+  await page.mouse.click(12, 400); // beside the drawer: a look at the plan
+  await expect(panel).toHaveCount(0);
+  await page.locator('#btn-correct-back').click();
+  await expect(panel).toBeVisible();
+  const before = await entities(page);
+  await page.locator('#btn-correct-cancel').click();
+  await expect(page.locator('#correct-strip')).toHaveCount(0);
+  expect(await entities(page)).not.toBe(before);
+});

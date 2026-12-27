@@ -41,6 +41,7 @@ export function ReadinessContent({ load }: ReadinessActions) {
   };
   const go = (where: string) => {
     ed.setSettings({ rightOff: false });
+    ed.setUi({ panelAsked: ed.ui.panelAsked + 1 });
     ed.setUi({ modal: null });
     // the tab opens first, then its section exists
     requestAnimationFrame(() => {

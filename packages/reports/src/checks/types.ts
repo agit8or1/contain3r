@@ -18,6 +18,10 @@ export interface CheckItem {
   /** what was looked at: “Doors and access” */
   area: string;
   text: string;
+  /** which test found it: “items.through”; the same text may come from one test only */
+  rule?: string;
+  /** keys of the rooms it is about */
+  rooms?: string[];
   /** the items it is about, to show them in the plan */
   ids?: string[];
   levelId?: string;

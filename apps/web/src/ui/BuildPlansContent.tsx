@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { BUILD_PLAN_PARTS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
+import { openDesignCheck } from './DesignCheckContent';
 import { useEditor, useStore } from './hooks';
 
 export interface BuildPlansActions {
@@ -164,6 +165,12 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check }: BuildPlan
         <p>
           <button className="btn small" id="btn-check-design" disabled={empty || busy !== null || !(plan || structure || code) || (code && !okDate)} onClick={() => void runChecks()}>
             {busy === 'check' ? 'Checking…' : 'Check now'}
+          </button>{' '}
+          <button className="btn small" id="btn-plans-review" disabled={empty || busy !== null} onClick={() => openDesignCheck(ed, 'check')}>
+            Review and correct
+          </button>{' '}
+          <button className="btn small" id="btn-plans-correct-all" disabled={empty || busy !== null} onClick={() => openDesignCheck(ed, 'all')}>
+            Auto-Correct All
           </button>{' '}
           <span className="fine">The checks you tick are also printed in the PDF.</span>
         </p>

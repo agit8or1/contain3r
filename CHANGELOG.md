@@ -35,12 +35,20 @@ Contain3r uses full version numbers from here on; there is no `-dev` suffix any 
   designs you already have. They are drawn only: their number, size and footings are for an engineer, and quantities do
   not change.
 - **Roof plan** with drainage and courtyards, and **riser diagrams** for water and drains, in the build plans.
+- **Check and correct** (Checks tab, also from Build plans): every finding has *Show*, *Auto-Correct*, *Alternatives* and
+  *Details*. A correction is drawn first, red as it was and green as it would be, with its measurements and cost; nothing
+  changes until you apply it, and it is one step to undo. *Auto-Correct All* shows a list you can leave parts out of. Locked
+  items stay, nothing you placed is deleted, and what needs a choice, an engineer or a contractor says so.
+- **Homes from the design wizard and the samples are checked and corrected before they open.**
 
 ### Fixed
 - Measurements on plans, schedules, checks and costs came from different places and could disagree. They now share one.
 - A door's or window's unit size no longer counts as its clear opening in the code check: that is missing information.
 - The electrical layout put switches and outlets where a pocket door slides. Sample and wizard homes had pocket doors
   without enough wall beside them; designs you saved are not changed, the check points them out.
+- Sample and wizard homes: pocket doors no longer slide into a wall with pipes in it (many are barn doors now), every stove
+  against a wall has room for its hood, and H-shaped homes no longer have a garden door behind another container.
+- The electrical panel is only placed where there is room to stand in front of it; without such a wall it goes outside.
 - The roofing panel named the north side of the plan south, and the other way round. Which way a roof drains is unchanged.
 - The construction report numbers doors, windows and wall openings as the drawings do.
 - Insulation that nobody chose was listed as measured; it is now an allowance.

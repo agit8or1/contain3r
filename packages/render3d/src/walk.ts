@@ -234,7 +234,7 @@ function pushOut(c: Collider, x: number, z: number, r: number): { px: number; pz
 }
 
 /** Is the body circle over a box (for standing on it or hitting it with the head)? */
-function under(c: Collider, x: number, z: number, r: number): boolean {
+export function onBox(c: Collider, x: number, z: number, r: number): boolean {
   const dx = x - c.cx;
   const dz = z - c.cz;
   const lx = dx * c.c - dz * c.s;
@@ -249,7 +249,7 @@ export const footOf = (p: Pick<WalkParams, 'radiusMm' | 'footMm'>) => p.footMm ?
 /** Highest surface under the body at most `maxTop` (the ground is 0). */
 export function groundAt(w: CollisionWorld, x: number, z: number, maxTop: number, r: number): number {
   let g = 0;
-  for (const c of w.query(x, z, r)) if (c.y1 <= maxTop && c.y1 > g && under(c, x, z, r)) g = c.y1;
+  for (const c of w.query(x, z, r)) if (c.y1 <= maxTop && c.y1 > g && onBox(c, x, z, r)) g = c.y1;
   return g;
 }
 
@@ -326,7 +326,7 @@ export function walkStep(w: CollisionWorld, st: WalkState, input: WalkInput, dt:
       s.grounded = true;
     } else s.grounded = false;
     for (const c of w.query(s.x, s.z, foot)) {
-      if (c.y0 <= feet + p.stepMm || c.y0 >= feet + p.heightMm || !under(c, s.x, s.z, foot)) continue;
+      if (c.y0 <= feet + p.stepMm || c.y0 >= feet + p.heightMm || !onBox(c, s.x, s.z, foot)) continue;
       feet = Math.max(ground, c.y0 - p.heightMm);
       if (s.vy > 0) s.vy = 0;
     }

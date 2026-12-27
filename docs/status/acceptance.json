@@ -2735,6 +2735,76 @@
           "note": "Conflicts and readiness are in; stairs headroom, proposed fixes and the setup wizard are open."
         }
       ]
+    },
+    {
+      "id": "autocorrect",
+      "name": "Validation and autocorrection (directive 2026-12-27)",
+      "criteria": [
+        {
+          "id": "ac-1",
+          "text": "One engine finds problems with stable identifiers, measurements, sources and what can be done about each",
+          "source": "Validation and autocorrection directive 2026-12-27 §1",
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/findings.test.ts"
+          ],
+          "note": "The takeoff and the PDF do not read it yet."
+        },
+        {
+          "id": "ac-2",
+          "text": "Show, Auto-Correct, Alternatives and Details on every finding; a preview before anything changes; one step to undo",
+          "source": "Validation and autocorrection directive 2026-12-27 §2",
+          "status": "met",
+          "evidence": [
+            "packages/reports/test/findings.test.ts",
+            "tests/e2e/design-check.spec.ts"
+          ]
+        },
+        {
+          "id": "ac-3",
+          "text": "Auto-Correct All with exclusions, preferences and locks; a second run changes nothing",
+          "source": "Validation and autocorrection directive 2026-12-27 §3",
+          "status": "met",
+          "evidence": [
+            "packages/reports/test/findings.test.ts",
+            "tests/e2e/design-check.spec.ts"
+          ]
+        },
+        {
+          "id": "ac-4",
+          "text": "Wizard and sample homes come out complete, checked and without avoidable problems; wizard options for every system",
+          "source": "Validation and autocorrection directive 2026-12-27 §4, 21",
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/generated-samples.test.ts",
+            "packages/reports/test/generated-wizard.test.ts",
+            "tests/unit/generators.test.ts"
+          ],
+          "note": "Wizard options exist for electrical and for heating, cooling and hot water; upper floors can be nearly empty."
+        },
+        {
+          "id": "ac-5",
+          "text": "Bathroom clearances measured from finished walls and corrected by moving, turning or replacing fixtures",
+          "source": "Validation and autocorrection directive 2026-12-27 §8",
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/findings.test.ts"
+          ],
+          "note": "Moving a partition is not proposed; the limits are planning values no person has compared."
+        },
+        {
+          "id": "ac-6",
+          "text": "Check before export with the state of the design on the first page of the plans",
+          "source": "Validation and autocorrection directive 2026-12-27 §18",
+          "status": "open"
+        },
+        {
+          "id": "ac-7",
+          "text": "The other phases of the directive (rooms, systems, structure, code registry, plans, estimate, optimisation, revisions, stress tests)",
+          "source": "Validation and autocorrection directive 2026-12-27 §5-7, 9-16, 22-35",
+          "status": "open"
+        }
+      ]
     }
   ],
   "limitations": [

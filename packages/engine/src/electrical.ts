@@ -285,12 +285,12 @@ export function electricalLayout(d: Design): DeviceEntity[] {
         const k = roomKind(r, inRoom.get(r.key)!);
         return r.tag.use === 'utility' || k === 'laundry' ? 0 : r.tag.use === 'circulation' ? 1 : k === 'other' ? 2 : k === 'living' ? 3 : k === 'kitchen' ? 4 : k === 'theater' ? 5 : k === 'bedroom' ? 6 : 9;
       };
-      // clear floor in front of it; failing that, at least a clear wall
-      outer: for (const deep of [800, 200]) for (const r of [...here].sort((x, y) => rank(x) - rank(y)))
+      // with clear floor in front of it: a panel behind a bed cannot be worked on
+      outer: for (const r of [...here].sort((x, y) => rank(x) - rank(y)))
         for (const w of runsOf.get(r.key)!) {
           if (rank(r) === 9) continue;
           for (let t = w.from + 480; t <= w.to - 480; t += 200) {
-            const clear = [-380, 0, 380].every((s) => !against(w, t + s, 200).length && !against(w, t + s, deep).length);
+            const clear = [-380, -190, 0, 190, 380].every((s) => [200, 500, 920].every((deep) => !against(w, t + s, deep).length));
             if (!clear || w.windows.some((v) => t > v.from - 480 && t < v.to + 480) || taken(runPoint(w, t), 300)) continue;
             panel = put('panel', L, runPoint(w, t), w.rot);
             break outer;
@@ -298,13 +298,26 @@ export function electricalLayout(d: Design): DeviceEntity[] {
         }
     }
   }
-  // no clear wall anywhere: outside, on the end of the first container
+  // no clear wall anywhere: outside, where the ground in front of it is free and no door or window is near
   if (!panel) {
-    const c = all.find((e) => e.kind === 'container' && e.levelId === d.levels[0]?.id);
-    if (c?.kind === 'container') {
-      const r = containerRect(c);
-      put('panel', c.levelId, { x: r.minX, y: r.maxY - 600 }, 270);
-    }
+    const ground = all.flatMap((e) => (e.kind === 'container' && e.levelId === d.levels[0]?.id ? [e] : []));
+    const taken0 = ground.map(containerRect);
+    const holes = all.flatMap((o) => {
+      const p = o.kind === 'opening' && o.levelId === d.levels[0]?.id && o.hostId !== null ? openingPlacement(o, openingHost(d, o)) : null;
+      return p ? [{ at: p.center, half: o.kind === 'opening' ? o.widthMm / 2 : 0 }] : [];
+    });
+    outside: for (const [i, r] of taken0.entries())
+      for (const [rot, fx, fy] of [[270, -1, 0], [90, 1, 0], [0, 0, -1], [180, 0, 1]] as const) {
+        const [lo, hi] = fx ? [r.minY, r.maxY] : [r.minX, r.maxX];
+        for (let t = hi - 600; t >= lo + 600; t -= 300) {
+          const p = fx ? { x: fx < 0 ? r.minX : r.maxX, y: t } : { x: t, y: fy < 0 ? r.minY : r.maxY };
+          const front = [-380, 0, 380].map((s) => ({ x: p.x + fx * 920 + (fx ? 0 : s), y: p.y + fy * 920 + (fx ? s : 0) }));
+          if (taken0.some((q) => front.some((f) => containsPt(q, f)) || containsPt(q, { x: p.x + fx * 50, y: p.y + fy * 50 }))) continue;
+          if (holes.some((h) => dist(h.at, p) < h.half + 500)) continue;
+          put('panel', ground[i]!.levelId, p, rot);
+          break outside;
+        }
+      }
   }
   return out;
 }

@@ -3,10 +3,10 @@
  * plan check (owner request 2026-12-23): what the walker can reach with every door open, furniture
  * through walls, stairs or door leaves, and rooms that make no sense. Pure; drawn geometry only.
  */
-import { OPENING_DEFS, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { OPENING_DEFS, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
 import { roomOf } from '@contain3r/engine';
-import { DEFAULT_WALK, blockedAt, buildCollisionWorld, findStart, groundAt, type Collider, type CollisionWorld } from './walk.js';
+import { DEFAULT_WALK, buildCollisionWorld, findStart, onBox, type Collider, type CollisionWorld } from './walk.js';
 
 export interface HomeProblem {
   text: string;
@@ -40,23 +40,66 @@ export function allDoors(d: Design) {
 export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
   const p = DEFAULT_WALK;
   const s = findStart(w, d);
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (const e of Object.values(d.entities))
-    if ('cx' in e) {
-      xs.push(e.cx);
-      ys.push(e.cy);
+  // past everything solid the ground is open all the way round: a strip of it is enough to walk about
+  const OPEN = 1500;
+  let [minX, maxX, minZ, maxZ] = [s.x, s.x, s.z, s.z];
+  for (const id of w.entityIds())
+    for (const c of w.colliders(id)) {
+      minX = Math.min(minX, c.minX);
+      maxX = Math.max(maxX, c.maxX);
+      minZ = Math.min(minZ, c.minZ);
+      maxZ = Math.max(maxZ, c.maxZ);
     }
-  const minX = Math.min(...xs) - 12000;
-  const maxX = Math.max(...xs) + 12000;
-  const minZ = Math.min(...ys) - 8000;
-  const maxZ = Math.max(...ys) + 8000;
-  const seen = new Set<string>();
+  minX -= OPEN;
+  maxX += OPEN;
+  minZ -= OPEN;
+  maxZ += OPEN;
+  // the solids near each spot of the walk, and near the points halfway between two spots, found once:
+  // most spots are open ground with nothing near them
+  const half = gridMm / 2;
+  const r = p.radiusMm;
+  const i0 = Math.ceil((minX - s.x) / half) - 2;
+  const j0 = Math.ceil((minZ - s.z) / half) - 2;
+  const W = Math.floor((maxX - s.x) / half) - i0 + 3;
+  const H = Math.floor((maxZ - s.z) / half) - j0 + 3;
+  const near: (Collider[] | undefined)[] = new Array<Collider[] | undefined>(W * H);
+  for (const id of w.entityIds())
+    for (const c of w.colliders(id)) {
+      const [x0, x1] = [Math.max(0, Math.floor((c.minX - r - s.x) / half) - i0), Math.min(W - 1, Math.ceil((c.maxX + r - s.x) / half) - i0)];
+      const [z0, z1] = [Math.max(0, Math.floor((c.minZ - r - s.z) / half) - j0), Math.min(H - 1, Math.ceil((c.maxZ + r - s.z) / half) - j0)];
+      for (let j = z0; j <= z1; j++)
+        for (let i = x0; i <= x1; i++) {
+          if ((i + i0) & 1 && (j + j0) & 1) continue; // never stood on and never passed
+          const x = s.x + (i + i0) * half;
+          const z = s.z + (j + j0) * half;
+          if (!onBox(c, x, z, r)) continue;
+          const k = j * W + i;
+          (near[k] ??= []).push(c);
+        }
+    }
+  const spot = (x: number, z: number) => (Math.round((z - s.z) / half) - j0) * W + Math.round((x - s.x) / half) - i0;
+  const ground = (x: number, z: number, maxTop: number) => {
+    let g = 0;
+    for (const c of near[spot(x, z)] ?? []) if (c.y1 <= maxTop && c.y1 > g) g = c.y1;
+    return g;
+  };
+  const blocked = (x: number, z: number, feet: number) => {
+    for (const c of near[spot(x, z)] ?? []) if (c.y1 > feet + p.stepMm && c.y0 < feet + p.heightMm) return true;
+    return false;
+  };
+  const seen = new Map<number, Uint8Array>();
+  const visit = (x: number, z: number, feet: number) => {
+    const f = Math.round(feet / 40);
+    let m = seen.get(f);
+    if (!m) seen.set(f, (m = new Uint8Array(W * H)));
+    const k = spot(x, z);
+    if (m[k]) return false;
+    m[k] = 1;
+    return true;
+  };
   const out: { x: number; z: number; feet: number }[] = [];
-  const key = (x: number, z: number, f: number) =>
-    `${Math.round(x / gridMm)},${Math.round(z / gridMm)},${Math.round(f / 40)}`;
   const queue: { x: number; z: number; feet: number }[] = [{ x: s.x, z: s.z, feet: s.feet }];
-  seen.add(key(s.x, s.z, s.feet));
+  visit(s.x, s.z, s.feet);
   while (queue.length) {
     const c = queue.pop()!;
     out.push(c);
@@ -69,14 +112,11 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
       const x = c.x + dx;
       const z = c.z + dz;
       if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
-      const feet = groundAt(w, x, z, c.feet + p.stepMm, p.radiusMm);
-      if (blockedAt(w, x, z, feet, p)) continue;
+      const feet = ground(x, z, c.feet + p.stepMm);
+      if (blocked(x, z, feet)) continue;
       // head room over the whole move (a ceiling between the two points)
-      if (blockedAt(w, (x + c.x) / 2, (z + c.z) / 2, Math.max(feet, c.feet), p)) continue;
-      const k = key(x, z, feet);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      queue.push({ x, z, feet });
+      if (blocked((x + c.x) / 2, (z + c.z) / 2, Math.max(feet, c.feet))) continue;
+      if (visit(x, z, feet)) queue.push({ x, z, feet });
     }
   }
   return out;
@@ -122,8 +162,20 @@ export function bedsWithoutWindow(d: Design): string[] {
   });
 }
 
+/** the answers for the last few designs: a plan with only its outlets changed is walked the same way */
+const walked: { levels: Design['levels']; solids: readonly Entity[]; missing: string[] }[] = [];
+const WALKED = 12;
 /** Containers and furniture the walker cannot reach on foot from the walk start, doors open. */
 export function unreachable(d: Design): string[] {
+  const solids = Object.values(d.entities).filter((e) => e.kind !== 'device'); // plates and lights never stop a walk
+  const known = walked.find((w) => w.levels === d.levels && w.solids.length === solids.length && w.solids.every((e, i) => e === solids[i]));
+  if (known) return [...known.missing];
+  const missing = walkedPast(d);
+  walked.unshift({ levels: d.levels, solids, missing });
+  walked.length = Math.min(walked.length, WALKED);
+  return [...missing];
+}
+function walkedPast(d: Design): string[] {
   const w = buildCollisionWorld(d, { openDoors: allDoors(d) });
   const pts = reachable(w, d);
   const elev = levelElevationsMm(d);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, deviceDef, validateDesign, type DeviceEntity, type Entity } from '@contain3r/model/v4';
-import { detectRooms, detectSpaces, facing, openingHost, openingPlacement, wallRuns } from '@contain3r/geometry';
+import { containerRect, containsPt, detectRooms, detectSpaces, facing, openingHost, openingPlacement, wallRuns } from '@contain3r/geometry';
 import { ELECTRICAL_PLAN, breakerSpaces, circuits, electricalMaterials, roomOf, withElectrical } from '../src/index.js';
 
 const devicesOf = (d: { entities: Record<string, unknown> }) => Object.values(d.entities).filter((e): e is DeviceEntity => (e as DeviceEntity).kind === 'device');
@@ -21,7 +21,11 @@ describe.each(SAMPLE_DESIGNS.map((s) => [s.id, s] as const))('electrical layout:
         const def = deviceDef(e.type);
         if (e.levelId !== level.id || def.mount !== 'wall' || e.type === 'outletFloor' || e.type.endsWith('Outdoor')) continue;
         // a home with no clear wall inside has its panel on the outside of a container
-        if (e.type === 'panel' && !roomOf(detectRooms(d, detectSpaces(d)).rooms, e.levelId, { x: e.cx, y: e.cy })) continue;
+        if (e.type === 'panel') {
+          const [fx, fy] = ({ 0: [0, -1], 90: [1, 0], 180: [0, 1], 270: [-1, 0] } as const)[e.rot];
+          const front = { x: e.cx + fx * 300, y: e.cy + fy * 300 };
+          if (!Object.values(d.entities).some((c) => c.kind === 'container' && c.levelId === e.levelId && containsPt(containerRect(c), front))) continue;
+        }
         const on = runs.some((w) => w.rot === e.rot && Math.abs((w.horiz ? e.cy : e.cx) - w.at) < 2 && (w.horiz ? e.cx : e.cy) >= w.from - 1 && (w.horiz ? e.cx : e.cy) <= w.to + 1);
         expect(on, `${e.type} ${e.id} at ${e.cx},${e.cy} rot ${e.rot}`).toBe(true);
       }

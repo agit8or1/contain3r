@@ -35,6 +35,14 @@ Three owner directives of 2026-12-26 are being worked through together. Read the
   change a design in place.
 - Newest owner directive (2026-12-27, after build 71): wizard, validation, autocorrection, blueprints and estimating, 20 phases, in
   [requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-2026-12-27.md](requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-2026-12-27.md).
+  Part 2 (phases 21–35): [requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-PART-2-2026-12-27.md](requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-PART-2-2026-12-27.md).
+  **Status of every requirement and how to go on: [AUTOCORRECT-CHECKLIST.md](AUTOCORRECT-CHECKLIST.md).** Done so far: the
+  correction engine (phases 1–3 and 8, nearly) and the shared step for generated homes (part of 4 and 21).
+- `reports/src/checks/`: `findings.ts` (rules, stable ids), `correct.ts` (one solver per rule), `correct-all.ts`, `generate.ts`
+  (`finishHome`: every home the program makes goes through it; `tests/unit/generators.test.ts` fails on a bypass), `check.ts`
+  (what is drawn and what it costs). The page part is `apps/web/src/ui/DesignCheckContent.tsx`.
+- `model/src/v4/clearances.ts` keeps windows, doorways and pocket doors of generated homes clear; it never runs on the owner's designs.
+- Build `apps/web/dist` in the checkout that is deployed: script names depend on the folder.
 - `geometry/src/supports.ts` works out posts and guards of porches, balconies and upper decks for 3D and the elevations; never stored.
 - `model/src/v4/wizard-doors.ts` finds where a door fits in a furnished home's outside wall (balconies, side decks).
 - `reports/src/roofsheet.ts` (A-151) and `riser.ts` (P-201, P-202) draw the roof plan and the riser diagrams.

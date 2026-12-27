@@ -45,7 +45,6 @@ import {
   type WizardOptions,
   type WizardStyle,
 } from '@contain3r/model/v4';
-import { withElectrical, withHvac } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 import { FloorSketch, LayoutDiagram } from './WizardSketch';
 
@@ -65,7 +64,7 @@ export function WizardContent() {
   const span = (c: readonly number[]) => (!c.length ? 'does not fit' : c.length === 1 ? `${c[0]}` : `${c[0]} to ${c.at(-1)}`);
   const [electrical, setElectrical] = useState(true);
   const [hvac, setHvac] = useState(true);
-  const finished = (d: ReturnType<typeof wizardDesign>) => (hvac ? withHvac(electrical ? withElectrical(d) : d) : electrical ? withElectrical(d) : d);
+  const [busy, setBusy] = useState(false);
   const kinds = wizardRoomTypes(o);
   // no number of containers holds these rooms in this layout
   const none = counts.length === 0;
@@ -501,8 +500,19 @@ export function WizardContent() {
         <button className="btn" onClick={() => ed.setUi({ modal: null })}>
           Cancel
         </button>
-        <button className="btn primary" id="btn-wizard-create" disabled={!design} onClick={() => design && void ed.openNewDesign(finished(wizardDesign(o)), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`)}>
-          Create design
+        <button
+          className="btn primary"
+          id="btn-wizard-create"
+          disabled={!design || busy}
+          onClick={async () => {
+            setBusy(true);
+            // the button says so before the work starts
+            await new Promise((r) => setTimeout(r, 30));
+            const open = await ed.openGenerated(wizardDesign(o), { electrical, hvac }, `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
+            if (!open) setBusy(false);
+          }}
+        >
+          {busy ? 'Building and checking…' : 'Create design'}
         </button>
       </div>
     </>

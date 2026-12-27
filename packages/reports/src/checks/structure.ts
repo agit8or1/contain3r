@@ -82,7 +82,7 @@ export function structureCheck(d: Design, takeoff: Pick<TakeoffV2, 'records'>): 
   const out: CheckItem[] = [];
   const boxes = Object.values(d.entities).filter((e): e is ContainerEntity => e.kind === 'container');
   if (!boxes.length) return [{ status: 'unknown', area: 'Structure', text: 'There are no containers yet: nothing to check.' }];
-  const say = (status: CheckStatus, area: string, text: string, ids?: string[], levelId?: string) => out.push({ status, area, text, ...(ids?.length ? { ids } : {}), ...(levelId ? { levelId } : {}) });
+  const say = (status: CheckStatus, rule: string, area: string, text: string, ids?: string[], levelId?: string) => out.push({ status, area, rule, text, ...(ids?.length ? { ids } : {}), ...(levelId ? { levelId } : {}) });
   const name = (id: string) => {
     const c = d.entities[id];
     const level = d.levels.length > 1 && c ? d.levels.find((l) => l.id === c.levelId)?.name : undefined;
@@ -101,11 +101,11 @@ export function structureCheck(d: Design, takeoff: Pick<TakeoffV2, 'records'>): 
     const none = s.corners.filter((c) => c === 'none').length;
     const roof = s.corners.filter((c) => c === 'roof').length;
     const lvl = d.entities[s.id]!.levelId;
-    if (none) say('fix', 'What stands on what', `${name(s.id)}: ${none} of its 4 corners have nothing below. Move it onto the containers below, or have a frame designed to carry it.`, [s.id], lvl);
-    if (roof) say('professional', 'What stands on what', `${name(s.id)}: ${roof} of its 4 corners stand on a container roof, not on a corner casting. A container carries weight at its corners, so this needs a designed frame.`, [s.id], lvl);
+    if (none) say('fix', 'structure.support.none', 'What stands on what', `${name(s.id)}: ${none} of its 4 corners have nothing below. Move it onto the containers below, or have a frame designed to carry it.`, [s.id], lvl);
+    if (roof) say('professional', 'structure.support.roof', 'What stands on what', `${name(s.id)}: ${roof} of its 4 corners stand on a container roof, not on a corner casting. A container carries weight at its corners, so this needs a designed frame.`, [s.id], lvl);
     if (!none && !roof) sound++;
   }
-  if (sound) say('clear', 'What stands on what', `${sound} of ${upper.length} upper container${upper.length === 1 ? '' : 's'} stand${sound === 1 ? 's' : ''} with all four corners on corner castings below. Loads and connections were not calculated.`);
+  if (sound) say('clear', 'structure.support.sound', 'What stands on what', `${sound} of ${upper.length} upper container${upper.length === 1 ? '' : 's'} stand${sound === 1 ? 's' : ''} with all four corners on corner castings below. Loads and connections were not calculated.`);
 
   /* steel cut away */
   const walls = wallCuts(d);
@@ -118,37 +118,37 @@ export function structureCheck(d: Design, takeoff: Pick<TakeoffV2, 'records'>): 
     seen.add(w.containerId);
     say(
       'professional',
-      AREA,
+      'structure.cuts.wall', AREA,
       `${name(w.containerId)}, ${w.side} ${w.long ? 'long' : 'end'} wall: openings over ${len(w.cutMm)} of its ${len(w.lengthMm)} (${pct}%)${w.goneMm > 1 ? `, ${len(w.goneMm)} of it floor to ceiling` : ''}. Widest: ${len(w.widestMm)}. Longest whole stretch left: ${len(w.wholeMm)}.${above ? ` ${above} container${above === 1 ? ' stands' : 's stand'} on this one.` : ''}`,
       [w.containerId, ...w.ids],
       c.levelId,
     );
   }
   const both = boxes.filter((c) => walls.filter((w) => w.containerId === c.id && w.long && w.cutMm / w.lengthMm > 0.5).length === 2);
-  if (both.length) say('professional', AREA, `More than half of both long walls is open in ${list(both.map((c) => name(c.id)))}. Little of the box’s own bracing is left, so the engineer will have to replace it: expect a steel frame.`, both.map((c) => c.id));
-  if (!walls.length) say('clear', AREA, 'No steel is cut.');
-  else say('professional', AREA, `${seen.size} of ${boxes.length} containers have steel cut away. Nothing may be cut until an engineer has designed the framing around each opening.`);
+  if (both.length) say('professional', 'structure.cuts.both-sides', AREA, `More than half of both long walls is open in ${list(both.map((c) => name(c.id)))}. Little of the box’s own bracing is left, so the engineer will have to replace it: expect a steel frame.`, both.map((c) => c.id));
+  if (!walls.length) say('clear', 'structure.cuts.none', AREA, 'No steel is cut.');
+  else say('professional', 'structure.cuts.any', AREA, `${seen.size} of ${boxes.length} containers have steel cut away. Nothing may be cut until an engineer has designed the framing around each opening.`);
 
   /* floors and roofs */
   const stairs = Object.values(d.entities).filter((e) => e.kind === 'outdoor' && e.type === 'stairsInterior');
-  if (stairs.length) say('professional', 'Floors and roofs', `${stairs.length} inside stair${stairs.length === 1 ? ' needs' : 's need'} a hole through a container roof and the floor above it. The cut roof and floor beams need designed framing.`, stairs.map((e) => e.id));
+  if (stairs.length) say('professional', 'structure.cuts.stairs', 'Floors and roofs', `${stairs.length} inside stair${stairs.length === 1 ? ' needs' : 's need'} a hole through a container roof and the floor above it. The cut roof and floor beams need designed framing.`, stairs.map((e) => e.id));
   const decks = Object.values(d.entities).filter((e) => e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' && order.get(e.levelId)! > 0);
-  if (decks.length) say('professional', 'Floors and roofs', `${decks.length} upper deck${decks.length === 1 ? '' : 's'} or balcon${decks.length === 1 ? 'y' : 'ies'}: the posts, the fixing to the containers and the guards need design.`, decks.map((e) => e.id));
+  if (decks.length) say('professional', 'structure.deck.design', 'Floors and roofs', `${decks.length} upper deck${decks.length === 1 ? '' : 's'} or balcon${decks.length === 1 ? 'y' : 'ies'}: the posts, the fixing to the containers and the guards need design.`, decks.map((e) => e.id));
   const tops = Object.values(d.entities).filter((e) => e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'roof');
-  if (tops.length) say('professional', 'Floors and roofs', `${tops.length} roof${tops.length === 1 ? '' : 's'} over the containers catch wind: the framing and the tie-downs need design.`, tops.map((e) => e.id));
+  if (tops.length) say('professional', 'structure.roof.design', 'Floors and roofs', `${tops.length} roof${tops.length === 1 ? '' : 's'} over the containers catch wind: the framing and the tie-downs need design.`, tops.map((e) => e.id));
 
   /* foundation */
-  if (!d.foundation) say('unknown', 'Foundation', 'No foundation is chosen. It depends on the soil and the loads: choose a type under Construction, then have it designed.');
-  else for (const w of foundationWarnings(d)) say(w.severity === 'warning' ? 'professional' : 'look', 'Foundation', w.message, w.containerId ? [w.containerId] : undefined);
-  say('unknown', 'Loads', 'Wind, flood, seismic and soil loads were not checked. In Florida, wind usually decides the tie-downs and the framing.');
+  if (!d.foundation) say('unknown', 'structure.foundation.none', 'Foundation', 'No foundation is chosen. It depends on the soil and the loads: choose a type under Construction, then have it designed.');
+  else for (const w of foundationWarnings(d)) say(w.severity === 'warning' ? 'professional' : 'look', 'structure.foundation.warning', 'Foundation', w.message, w.containerId ? [w.containerId] : undefined);
+  say('unknown', 'structure.loads', 'Loads', 'Wind, flood, seismic and soil loads were not checked. In Florida, wind usually decides the tie-downs and the framing.');
 
   /* what has been entered of the engineer's design */
   const flags = structureReport(d, takeoff).flags;
   const count = (code: string) => new Set(flags.filter((f) => f.code === code).map((f) => f.elementId)).size;
   const missing = count('missing-reinforcement');
-  if (missing) say('professional', 'Engineer’s design', `${missing} opening${missing === 1 ? ' has' : 's have'} no reinforcement entered. Enter the members from the engineer’s drawings under Construction → Structure.`);
-  for (const f of flags) if (['corner-casting', 'rail-modified', 'approval-invalidated'].includes(f.code)) say('professional', 'Engineer’s design', f.message, f.elementId ? [f.elementId] : undefined);
+  if (missing) say('professional', 'structure.engineer.no-reinforcement', 'Engineer’s design', `${missing} opening${missing === 1 ? ' has' : 's have'} no reinforcement entered. Enter the members from the engineer’s drawings under Construction → Structure.`);
+  for (const f of flags) if (['corner-casting', 'rail-modified', 'approval-invalidated'].includes(f.code)) say('professional', 'structure.engineer.flag', 'Engineer’s design', f.message, f.elementId ? [f.elementId] : undefined);
   const undocumented = count('no-document');
-  if (undocumented) say('professional', 'Engineer’s design', `${undocumented} opening${undocumented === 1 ? ' has' : 's have'} reinforcement but no engineering document recorded.`);
+  if (undocumented) say('professional', 'structure.engineer.no-document', 'Engineer’s design', `${undocumented} opening${undocumented === 1 ? ' has' : 's have'} reinforcement but no engineering document recorded.`);
   return sortItems(out);
 }

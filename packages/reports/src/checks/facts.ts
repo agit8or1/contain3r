@@ -1,6 +1,6 @@
 /** What the checks need to know about each room, measured once from the design. */
-import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, resolveDoor, DOOR_STYLES, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
-import { containerRect, containsPt, entityRect, facing, finishedRect, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
+import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, furnitureFront, resolveDoor, DOOR_STYLES, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { containerRect, containsPt, entityRect, facing, finishedRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
 import { designSnapshot, faceBuilds, roomKind, roomOf, type RoomKind } from '@contain3r/engine';
 
 export interface OpeningFacts {
@@ -17,6 +17,8 @@ export interface OpeningFacts {
 }
 export interface RoomFacts {
   room: Room;
+  /** the room between its finished faces; null when they leave no floor */
+  finished: Room | null;
   name: string;
   kind: RoomKind;
   furniture: FurnitureEntity[];
@@ -36,6 +38,8 @@ export interface Facts {
   levelName(id: string): string;
   /** floor areas outside the containers a person can stand on, by level */
   decks: { levelId: string; rect: Rect; roof: boolean }[];
+  /** clearAround of this design */
+  around(r: RoomFacts, e: FurnitureEntity): { sideMm: number; frontMm: number };
 }
 
 export function designFacts(d: Design): Facts {
@@ -71,6 +75,7 @@ export function designFacts(d: Design): Facts {
     const kind = roomKind(room, furniture);
     return {
       room,
+      finished: sr.finished,
       name: sr.name,
       kind,
       furniture,
@@ -83,13 +88,15 @@ export function designFacts(d: Design): Facts {
   });
   if (d.levels.length > 1) for (const r of list) if (!r.name.endsWith(`(${levelNames.get(r.room.levelId)})`)) r.name = `${r.name} (${levelNames.get(r.room.levelId)})`;
 
-  return {
+  const facts: Facts = {
+    around: (r, e) => clearAround(facts, r, e),
     d,
     rooms: list,
     openings,
     levelName: (id) => levelNames.get(id) ?? '',
     decks: es.flatMap((e) => (e.kind === 'outdoor' && ['deck', 'stairs'].includes(OUTDOOR_DEFS[e.type].kind) ? [{ levelId: e.levelId, rect: entityRect(d, e)!, roof: false }] : [])),
   };
+  return facts;
 }
 
 /** a hinged door to walk out of */
@@ -102,10 +109,38 @@ export function glassMm2(o: OpeningEntity): number {
   return g === 'none' ? 0 : o.widthMm * o.heightMm * (g === 'half' ? 0.5 : 1);
 }
 
+/** a person standing at a fixture, mm: a planning value of this program */
+export const STAND_MM = 533;
+/** Fixtures people stand at, by where: at the middle (a basin, a shower's way in) or anywhere along the front (a tub). */
+export const STAND_AT: Readonly<Partial<Record<FurnitureEntity['type'], 'middle' | 'along'>>> = { vanity: 'middle', vanitySmall: 'middle', vanityDouble: 'middle', shower: 'middle', showerWalkIn: 'middle', showerLarge: 'middle', bathtub: 'along' };
+/** The floor in front of a fixture where someone stands to use it, for each place along its front that will do. */
+export function standingPlaces(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, deepMm = STAND_MM): Rect[] {
+  const at = STAND_AT[e.type];
+  if (!at) return [];
+  const { widthMm: w, depthMm: dp } = FURNITURE_DEFS[e.type];
+  const f = furnitureFront(e.type, e.rot);
+  const half = STAND_MM / 2;
+  const across = { x: Math.abs(f.y), y: Math.abs(f.x) };
+  const free = Math.max(0, w / 2 - half);
+  const steps = at === 'middle' || !free ? [0] : [0, -free, free, -free / 2, free / 2];
+  return steps.map((s) => {
+    const c = { x: e.cx + (f.x * (dp + deepMm)) / 2 + across.x * s, y: e.cy + (f.y * (dp + deepMm)) / 2 + across.y * s };
+    const [hx, hy] = f.x ? [deepMm / 2, half] : [half, deepMm / 2];
+    return { minX: c.x - hx, maxX: c.x + hx, minY: c.y - hy, maxY: c.y + hy };
+  });
+}
+/** Fixtures of a room with nowhere to stand in front of them. */
+export function noStanding(f: Facts, r: RoomFacts): FurnitureEntity[] {
+  const floor = r.finished?.rects ?? r.room.rects;
+  const solids = [...r.furniture.map((e) => ({ id: e.id, r: entityRect(f.d, e)! })), ...Object.values(f.d.entities).flatMap((x) => (x.kind === 'wall' && x.levelId === r.room.levelId ? [{ id: x.id, r: wallObstacle(x, 0) }] : []))];
+  const clear = (q: Rect, id: string) => floor.reduce((s, p) => s + intersectionArea(p, q), 0) >= STAND_MM * STAND_MM - 1000 && !solids.some((s) => s.id !== id && intersectionArea(s.r, q) > 1000);
+  return r.furniture.filter((e) => STAND_AT[e.type] && !standingPlaces(e).some((q) => clear(q, e.id)));
+}
+
 /** Free distance from a fixture's middle to each side, and from its front, to walls, linings and other items. */
 export function clearAround(f: Facts, r: RoomFacts, e: FurnitureEntity): { sideMm: number; frontMm: number } {
   const def = FURNITURE_DEFS[e.type];
-  const front = facing(e.rot);
+  const front = furnitureFront(e.type, e.rot);
   const across = { x: Math.abs(front.y), y: Math.abs(front.x) };
   const [w, dp] = [def.widthMm, def.depthMm];
   const solids: Rect[] = [

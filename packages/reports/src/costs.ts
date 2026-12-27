@@ -76,6 +76,7 @@ export function planCost(d: Design): PlanCost {
   put('plan.doorInside', inside('door'));
   put('plan.doorPocket', inside('pocketDoor'));
   put('plan.doorBifold', inside('bifoldDoor'));
+  put('plan.doorBarn', inside('barnDoor'));
 
   const wired = left('electrical').length > 0;
   if (wired) {
@@ -157,7 +158,7 @@ export function planCost(d: Design): PlanCost {
   const things = es.filter((e) => e.kind === 'furniture' && !fixtures.has(e.id) && !priced.has(e.type)).length;
   if (things) no('Furniture', `${count(things, 'item')} on the plans`);
   for (const c of ['containers', 'openings', 'walls', 'outdoor', 'finish'] as const) {
-    const l = left(c).filter((x) => !((x.key === 'opening.pocketDoor' || x.key === 'opening.bifoldDoor') && x.quantity <= inside(x.key.slice(8))));
+    const l = left(c).filter((x) => !((x.key === 'opening.pocketDoor' || x.key === 'opening.bifoldDoor' || x.key === 'opening.barnDoor') && x.quantity <= inside(x.key.slice(8))));
     if (l.length) no(`${GROUPS[c]} without a rate`, l.map((x) => `${x.label} (${Math.round(x.quantity * 10) / 10} ${x.unit})`).join(', '));
   }
   no('Extra steel from the engineer', 'columns, beams and connections beyond the openings above');

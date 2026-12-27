@@ -11,6 +11,8 @@
 import { noteProblem } from './problems';
 import type { ConstructionOverlay } from '@contain3r/render3d';
 import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, levelElevationsMm, newId, parseDesignFile, validateDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import type { HomeSystems } from '@contain3r/reports';
+import { loadReports } from './reportsLoader';
 import { loadSample } from './samples';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
@@ -111,6 +113,10 @@ export interface UiState {
   walkStart: { x: number; y: number; levelId: string } | null;
   /** construction layers drawn over the plan and the 3D view (ui/ConstructionInspector.tsx) */
   overlay: ConstructionOverlay | null;
+  /** a correction from the Checks tab is on trial: it has its own Apply and Cancel, so the cost bar steps back */
+  correcting: boolean;
+  /** counts the times something asked for the panel on the right: on a phone it is a drawer that has to open */
+  panelAsked: number;
   /** an item of the materials list to show in the model, for the inspector */
   inspectItem: string | null;
 }
@@ -186,6 +192,8 @@ export class Editor {
       walkStart: null,
       overlay: null,
       inspectItem: null,
+      correcting: false,
+      panelAsked: 0,
     };
     this.store.autoTrial = this.ui.settings.tryEdits;
     this.store.onChange((e) => this.onChange(e));
@@ -378,7 +386,25 @@ export class Editor {
     if (d) await this.openNewDesign(d, `Opened sample: ${d.name}`);
   }
 
-  /** Open a design built in the browser (sample, design wizard) as a new project, after validating it. */
+  /**
+   * Open a home the program made in the browser: finished, checked and corrected first (finishHome).
+   * True once it is open; otherwise nothing has changed.
+   */
+  async openGenerated(design: Design, systems: HomeSystems, message: string): Promise<boolean> {
+    if (this.trialOpen()) return false;
+    try {
+      const { finishHome } = await loadReports();
+      const home = finishHome(design, systems);
+      const n = home.left.length;
+      await this.openNewDesign(home.design, `${message}. ${n ? `Checked: ${n} ${n === 1 ? 'point' : 'points'} left to look at in the Checks tab` : 'Checked: nothing found that would not work. An engineer and the building department still have to look at it'}`);
+      return true;
+    } catch (e) {
+      this.toast(e instanceof Error ? e.message : 'The home could not be checked, so it was not opened.');
+      return false;
+    }
+  }
+
+  /** Open a design as a new project, after validating it. What the program makes itself goes through openGenerated. */
   async openNewDesign(design: Design, message: string) {
     if (this.trialOpen()) return;
     const v = validateDesign(JSON.parse(JSON.stringify(design)));

@@ -32,7 +32,7 @@
  * `preliminary-engineering`; no products or prices are attached.
  */
 import { OUTDOOR_DEFAULTS, balconies, builtSideDoors, trimPorchRoofs, decks, normaliseOutdoor, roofOver, sideDecks, yard, type OutdoorOptions } from './wizard-outdoor.js';
-import { clearWindows } from './clearances.js';
+import { clearPockets, clearWindows } from './clearances.js';
 import { SampleBuilder } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import type { Finishes } from './finishes.js';
@@ -541,6 +541,7 @@ function buildDesign(o: WizardOptions, now: Date, freeEnd: boolean): Design {
   const name = o.name?.trim() || defaultName(o);
   const finish = (b: SampleBuilder, doors: readonly number[]) => {
     clearWindows(b.d);
+    clearPockets(b.d);
     const boxes = Object.keys(b.d.entities).filter((id) => b.d.entities[id]!.kind === 'container');
     // each home of a pair has its own balconies
     for (const home of [boxes.filter((id) => !id.startsWith('b-')), boxes.filter((id) => id.startsWith('b-'))]) balconies(b, o, new Set(home));

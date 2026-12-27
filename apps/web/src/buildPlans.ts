@@ -3,6 +3,11 @@
  * script (reportsLoader.ts); this file gives them the open design and hands the result on.
  */
 import { setAutoDevices } from '@contain3r/editor-core';
+import { entityRect, unionRect } from '@contain3r/geometry';
+import { fitRect } from '@contain3r/render2d';
+import type { PlanInteraction } from './plan/interaction';
+import type { DesignCheckActions } from './ui/DesignCheckContent';
+import type { Viewport3D } from './view3d/Viewport3D';
 import type { BuildPlanPart, CheckItem, CodeRow, PlanChecks, Readiness, RulePack, RuleReviews } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
 import { getMatching } from './matchingStore';
@@ -49,6 +54,77 @@ export async function checkDesign(ed: Editor, c: PlanChecks & { reviews: RuleRev
     ...(c.plan ? { plan: r.planCheck(doc) } : {}),
     ...(c.structure ? { structure: r.structureCheck(doc, ed.derived.takeoff2), containers: { pack: r.CONTAINER_PACK, rows: r.codeCheck(doc, r.CONTAINER_PACK, c.reviews) } } : {}),
     ...(c.code && pack ? { code: { pack, rows: r.codeCheck(doc, pack, c.reviews), permitDate: c.code.permitDate } } : {}),
+  };
+}
+
+/** a short pause, so the page can draw and take clicks between two pieces of work */
+const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/** Checking and correcting the open design, for the Checks panel. The work is done by the reports script. */
+export function designCheckActions(ed: Editor, plan: PlanInteraction | null, view: () => Viewport3D | null): DesignCheckActions {
+  const options = (reviews: RuleReviews) => ({ takeoff: ed.derived.takeoff2, reviews });
+  const frame = (ids: readonly string[]) => {
+    const doc = ed.store.doc;
+    const found = ids.filter((id) => doc.entities[id]);
+    if (!found.length) return;
+    const level = doc.entities[found[0]!]!.levelId;
+    ed.store.setActiveLevel(level);
+    const here = found.filter((id) => doc.entities[id]!.levelId === level);
+    ed.store.setSelection(here.filter((id) => doc.entities[id]!.kind !== 'join'));
+    const r = unionRect(here.flatMap((id) => entityRect(doc, doc.entities[id]!) ?? []));
+    if (plan && r) plan.setView(fitRect(plan.view, { minX: r.minX - 1200, minY: r.minY - 1200, maxX: r.maxX + 1200, maxY: r.maxY + 1200 }));
+    view()?.fitSelection(here);
+  };
+  return {
+    async check(reviews) {
+      const r = await loadReports();
+      await breathe();
+      return r.designCheck(ed.store.doc, options(reviews));
+    },
+    async correct(x, prefer, before, reviews) {
+      const r = await loadReports();
+      await breathe();
+      return r.corrections(ed.store.doc, x, { ...options(reviews), prefer }, before);
+    },
+    async correctAll(o, reviews, step, stopped) {
+      const r = await loadReports();
+      const run = r.correcting(ed.store.doc, { ...options(reviews), ...o });
+      for (;;) {
+        await breathe();
+        if (stopped()) return null;
+        const s = run.next();
+        if (s.done) return s.value;
+        step(s.value);
+      }
+    },
+    async cost(base, next) {
+      const r = await loadReports();
+      return r.costDifference(base, next);
+    },
+    async show(x) {
+      const r = await loadReports();
+      frame(x.ids.length ? x.ids : x.containerIds);
+      ed.setUi({ overlay: r.findingOverlay(ed.store.doc, x) });
+    },
+    async preview(base, next, label, records) {
+      const r = await loadReports();
+      if (ed.store.doc !== base) return 'The design has changed since this correction was worked out. Check it again.';
+      if (!ed.store.startTrial()) return 'You are trying other changes. Apply or cancel them first.';
+      const done = ed.store.execute(r.applyCorrection(base, next, label, records));
+      if (!done.ok) {
+        ed.store.cancelTrial();
+        return done.error ?? 'The correction could not be shown.';
+      }
+      const overlay = r.changeOverlay(base, next);
+      const moved = [...new Set(overlay.parts.map((p) => p.id.slice(4)))];
+      if (moved.length > 6) {
+        plan?.fit();
+        view()?.fitSelection([]);
+      } else frame(moved.filter((id) => next.entities[id]));
+      ed.setUi({ overlay, correcting: true });
+      return null;
+    },
+    clear: () => ed.setUi({ overlay: null, correcting: false }),
   };
 }
 

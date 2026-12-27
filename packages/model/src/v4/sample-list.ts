@@ -3,7 +3,7 @@
  * (owner request 2026-12-22: "6 containers, large open 2 container kitchen and large open home
  * theater room … add to designs").
  */
-import { clearDoorways, clearWindows } from './clearances.js';
+import { clearDoorways, clearPockets, clearWindows } from './clearances.js';
 import { DRAWN_SAMPLES, type SampleDesign } from './samples.js';
 import type { FurnitureType } from './catalog.js';
 import type { Design, Rotation } from './types.js';
@@ -100,6 +100,7 @@ export function sampleDesign(id: string, now = new Date()): Design | null {
   const d = s.build();
   clearDoorways(d);
   clearWindows(d);
+  clearPockets(d);
   d.createdAt = d.updatedAt = now.toISOString();
   return d;
 }
