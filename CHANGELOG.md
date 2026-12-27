@@ -2,6 +2,11 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
+## Unreleased
+
+- Check both the web and API projects with TypeScript 7 in an isolated developer workspace.
+  Keep the TypeScript 6 checks and ESLint integration until the parser supports the native compiler.
+
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-16 (Builds 11–25)
 
 ### Added

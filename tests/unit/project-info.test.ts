@@ -130,6 +130,16 @@ describe('release', () => {
 });
 
 describe('changelog', () => {
+  it('ships the current changelog in the referenced web bundle', () => {
+    const dist = resolve(ROOT, 'apps/web/dist');
+    const build = JSON.parse(readFileSync(resolve(dist, 'build-info.json'), 'utf8'));
+    expect(build.projectInfo).toMatch(/^project-info\.[A-F0-9]{8}\.js$/);
+    const details = readFileSync(resolve(dist, build.projectInfo), 'utf8');
+    const changelog = parseChangelog(readFileSync(resolve(ROOT, 'CHANGELOG.md'), 'utf8'));
+    expect(details).toContain('"changelog":' + JSON.stringify(changelog));
+    expect(readFileSync(resolve(dist, build.app), 'utf8')).toContain(build.projectInfo);
+  });
+
   it('parses titles, dates, groups and wrapped items, stripping markdown', () => {
     const md =
       '# Changelog\n\n## [X] First — 2026-12-13 (local)\n\n### Added\n- **Bold** `code` item\n  continued\n- [link](u) two\n\n### Fixed\n- three\n\n## Second — 2026-12-01\n- loose\n\n## Third — 2026-11-01\n';
