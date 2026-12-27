@@ -6,7 +6,8 @@
   "license": "MIT",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "tools/typecheck"
   ],
   "engines": {
     "node": ">=20"
@@ -21,7 +22,7 @@
     "audit": "node tests/audit/audit.js",
     "lint": "eslint .",
     "format": "prettier --write \"packages/**/*.ts\" \"tests/**/*.{ts,mjs}\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit && npm run check --workspace @contain3r/typecheck",
     "ci": "npm run lint && npm run typecheck && npm test && npm run check:bundle && npm run check:web && npm run e2e && npm run perf && npm run audit",
     "build:web": "node scripts/build-web.mjs",
     "dev": "node scripts/build-web.mjs --watch",
@@ -40,22 +41,22 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.66.0",
-    "@types/node": "^24.19.5",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
     "@types/rbush": "^4.0.0",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-plugin-no-unsanitized": "^4.1.5",
     "fake-indexeddb": "^6.2.9",
     "fast-check": "^4.11.0",
-    "globals": "^17.15.0",
-    "prettier": "^3.10.2",
-    "typescript": "^7.1.2",
-    "typescript-eslint": "^8.75.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"
   }
 }

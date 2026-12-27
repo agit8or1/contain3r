@@ -1,0 +1,11 @@
+{
+  "name": "@contain3r/typecheck",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "check": "node --test compiler.test.mjs && tsc --version && tsc -p ../../tsconfig.json --noEmit && tsc -p ../../apps/api/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}
