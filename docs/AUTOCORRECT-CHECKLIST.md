@@ -33,7 +33,7 @@ that a design is approved, compliant or ready to build.
 | 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 0 | 0 | 0 | 13 | 0 |
 | 8 | Bathroom autocorrection | 0 | 11 | 0 | 3 | 0 | 0 |
-| 9 | Electrical design completion | 0 | 0 | 0 | 0 | 12 | 0 |
+| 9 | Electrical design completion | 0 | 7 | 1 | 3 | 0 | 1 |
 | 10 | Hvac and ventilation completion | 0 | 0 | 0 | 0 | 16 | 0 |
 | 11 | Plumbing and water systems | 0 | 0 | 0 | 0 | 10 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 0 | 0 | 0 | 21 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 0 | 0 | 0 | 7 | 0 |
 | D | Final deliverables | 0 | 0 | 0 | 0 | 8 | 0 |
 | C | Implementation and completion requirements | 0 | 0 | 0 | 0 | 15 | 0 |
-| | **All** | **23** | **72** | **1** | **33** | **314** | **0** |
+| | **All** | **23** | **79** | **2** | **36** | **302** | **1** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -217,18 +217,18 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 9.1 | The current reference PDF contains an empty electrical section. | Pending |  |
-| 9.2 | Implement and integrate preliminary electrical generation for all residential wizard designs. | Pending |  |
-| 9.3 | Include: | Pending |  |
-| 9.4 | - Main electrical panel - Receptacles - Switches - Lighting - Exterior lighting - Exterior receptacles - Kitchen receptacles - Bathroom receptacles - Laundry connections - Dedicated appliance circuits - HVAC electrical connections - Water heater connection - Smoke alarms - Conditional carbon monoxide alarms - Exhaust fan connections - Range hood connection - Preliminary circuit assignments - Preliminary panel schedule - Preliminary load inventory - Estimated wiring routes - Material quantities - Estimated cost | Pending |  |
-| 9.5 | Use verified jurisdiction-specific requirements and adopted electrical code editions. | Pending |  |
-| 9.6 | Account for appropriate GFCI, AFCI and wet-location requirements where applicable. | Pending |  |
-| 9.7 | Avoid placing devices: | Pending |  |
-| 9.8 | - Inside door openings - Inside pocket door cavities - Behind permanently obstructing objects - Inside windows - In inaccessible locations - Outside their supporting surfaces | Pending |  |
-| 9.9 | Preserve existing user-placed electrical equipment. | Pending |  |
-| 9.10 | Use stable identifiers to prevent duplicate devices. | Pending |  |
-| 9.11 | Provide individual automatic corrections for missing devices and incomplete electrical coverage. | Pending |  |
-| 9.12 | Distinguish preliminary electrical planning from engineered circuit sizing, service sizing and installation approval. | Pending |  |
+| 9.1 | The current reference PDF contains an empty electrical section. | Tested | electrical sheets, symbols, panel schedule: reports/test/buildplans.test.ts |
+| 9.2 | Implement and integrate preliminary electrical generation for all residential wizard designs. | Tested | finishHome lays it out by default: generated-wizard.test.ts, generated-samples.test.ts |
+| 9.3 | Include: | In progress | see the next row |
+| 9.4 | - Main electrical panel - Receptacles - Switches - Lighting - Exterior lighting - Exterior receptacles - Kitchen receptacles - Bathroom receptacles - Laundry connections - Dedicated appliance circuits - HVAC electrical connections - Water heater connection - Smoke alarms - Conditional carbon monoxide alarms - Exhaust fan connections - Range hood connection - Preliminary circuit assignments - Preliminary panel schedule - Preliminary load inventory - Estimated wiring routes - Material quantities - Estimated cost | In progress | all listed devices, circuits, panel schedule, load inventory, materials: electrical.test.ts, device-places.test.ts. Missing: routes are measured but not drawn; cost is by published averages per area, not from the devices |
+| 9.5 | Use verified jurisdiction-specific requirements and adopted electrical code editions. | Blocked | no electrical code edition is held, and a person has to compare rules with their source |
+| 9.6 | Account for appropriate GFCI, AFCI and wet-location requirements where applicable. | In progress | circuitProtection lists wet places and rooms per circuit for the electrician to decide; no code requirement is applied |
+| 9.7 | Avoid placing devices: | Tested | see the next row |
+| 9.8 | - Inside door openings - Inside pocket door cavities - Behind permanently obstructing objects - Inside windows - In inaccessible locations - Outside their supporting surfaces | Tested | doors, windows, pockets, fixed items, supporting surface; all samples clean: device-places.test.ts |
+| 9.9 | Preserve existing user-placed electrical equipment. | Tested | electrical.test.ts, electrical-layout.test.ts, electrical-corrections.test.ts |
+| 9.10 | Use stable identifiers to prevent duplicate devices. | Tested | ids from what a device serves or its place: device-places.test.ts |
+| 9.11 | Provide individual automatic corrections for missing devices and incomplete electrical coverage. | Tested | adds only what is missing, moves only the misplaced device: electrical-corrections.test.ts |
+| 9.12 | Distinguish preliminary electrical planning from engineered circuit sizing, service sizing and installation approval. | Implemented | notices on sheets, schedule and load inventory; no test of the new wording |
 
 ## Phase 10: Hvac and ventilation completion
 
