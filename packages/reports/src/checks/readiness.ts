@@ -5,7 +5,7 @@
  * moves it, and nothing here says that a design is safe, engineered or permitted.
  */
 import { constructionChecklist, designSnapshot, hvacPlan, openCircuits, plumbingPlan, projectEstimate, supportPlan, type PriceBook, type TakeoffV2 } from '@contain3r/engine';
-import { deviceDef, type Design } from '@contain3r/model/v4';
+import { CONDITIONS, CONDITION_IDS, conditionProblems, deviceDef, type Design } from '@contain3r/model/v4';
 import { codeCheck, editionFor, type RuleReviews } from './code.js';
 import { conflicts, type Conflict } from './conflicts.js';
 import { designFacts } from './facts.js';
@@ -35,6 +35,7 @@ export const READY_AREAS = {
   geometry: 'Geometry',
   architecture: 'Architecture',
   structure: 'Structural information',
+  site: 'Building site',
   foundation: 'Foundation',
   roofing: 'Roofing',
   weatherproofing: 'Weatherproofing',
@@ -144,7 +145,14 @@ export function readiness(i: ReadinessInput): Readiness {
   else entered('foundation', 'foundation-design', true, 'foundation design');
   if (sp.unplaced) needs.foundation.push({ state: 'missing', text: `${plural(sp.unplaced, 'extra support')} entered by number only: where they stand is not known.`, where: 'foundation' });
   say('foundation', sp.basis === 'documented', 'An engineer’s foundation document is recorded.', 'missing', 'No engineered foundation document is recorded.', { where: 'foundation' });
-  needs.foundation.push({ state: 'missing', text: 'Soil, flood, wind, frost and grade at the site have no place in the program yet: give them to the engineer.' });
+  for (const id of CONDITION_IDS) {
+    const c = d.conditions?.[id];
+    const label = CONDITIONS[id].label;
+    const ref = { where: 'site-conditions' };
+    if (!c) needs.site.push({ state: 'missing', text: `${label}: not entered.`, ...ref });
+    else say('site', c.source !== 'own', `${label}: entered with its source.`, 'assumed', `${label}: your own entry, not verified.`, ref);
+  }
+  for (const text of conditionProblems(d.conditions ?? {})) needs.site.push({ state: 'warning', text, where: 'site-conditions' });
 
   /* envelope */
   entered('roofing', 'roofing', !!d.roofing, 'roofing design');
@@ -185,7 +193,7 @@ export function readiness(i: ReadinessInput): Readiness {
   /* drawings: what a full set holds, and whether this design can fill it */
   const draw = (label: string, ok: boolean, open: string, more: Partial<Need> = {}) => say('drawings', ok, `${label}: drawn.`, 'missing', `${label}: ${open}`, more);
   draw('Floor plans, elevations, sections and schedules', true, '');
-  draw('Site plan', false, 'the lot, setbacks and grade are not in the design.');
+  draw('Site plan', false, 'the shape of the lot is not in the design.');
   draw('Foundation plan', sp.basis !== 'assumed', 'drawn from assumed supports only.', { where: 'foundation' });
   draw('Structural details', snap.structural.every((x) => x.engineering === 'documented'), 'they come from the engineer.', { where: 'structure' });
   draw('Roof plan', !!d.roofing, 'drawn from the factory roofs only: no slope or drainage is entered.', { where: 'roofing' });

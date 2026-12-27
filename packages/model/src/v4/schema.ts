@@ -22,6 +22,7 @@ import { insulationDesignSchema, insulationProblem, type InsulationDesign } from
 import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
+import { parseCondition, type SiteConditions } from './conditions.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
 import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
 
@@ -639,6 +640,18 @@ export function validateDesign(input: unknown): ValidateResult {
     else foundation = p.data as FoundationDesign;
   }
 
+  // site conditions: each stands alone, so one bad entry does not take the others with it
+  const conditions: SiteConditions = {};
+  if (root.conditions !== undefined) {
+    if (!root.conditions || typeof root.conditions !== 'object' || Array.isArray(root.conditions)) warn('conditions', 'removed: not a set of entries');
+    else
+      for (const [k, v] of Object.entries(root.conditions)) {
+        const p = parseCondition(k, v);
+        if (p.ok) conditions[k as keyof SiteConditions] = p.value;
+        else warn(`conditions.${k.slice(0, 40)}`, `removed: ${p.error}`);
+      }
+  }
+
   // frozen estimate: dropped as a whole when invalid (a partial estimate would mislead)
   let frozenEstimate: Design['frozenEstimate'];
   if (root.frozenEstimate !== undefined) {
@@ -684,6 +697,7 @@ export function validateDesign(input: unknown): ValidateResult {
   if (weatherproofing) design.weatherproofing = weatherproofing;
   if (roofing) design.roofing = roofing;
   if (foundation) design.foundation = foundation;
+  if (Object.keys(conditions).length) design.conditions = conditions;
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;

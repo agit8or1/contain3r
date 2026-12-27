@@ -337,6 +337,8 @@ export interface Design {
   roofing?: import('./roofing.js').RoofingDesign;
   /** Foundations and floor connections (foundation.ts). */
   foundation?: import('./foundation.js').FoundationDesign;
+  /** Conditions at the building site, as entered (conditions.ts); never change quantities. */
+  conditions?: import('./conditions.js').SiteConditions;
   /** The frozen estimate of approved products (pricing update controls). */
   frozenEstimate?: FrozenEstimateRecord;
   /** Takeoff settings: parameter overrides, assembly choices, custom assemblies (T1). */

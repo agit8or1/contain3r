@@ -132,7 +132,7 @@ test('what do I need to finish: areas, a way to each open point, approval kept a
   await page.click('#btn-file-menu');
   await page.click('#menu-readiness');
   await expect(page.locator('#readiness-counts')).toContainText('Missing information');
-  await expect(page.locator('#readiness [data-area]')).toHaveCount(15);
+  await expect(page.locator('#readiness [data-area]')).toHaveCount(16);
   await expect(page.locator('[data-area=professional] .ready-pct')).toHaveText('0%');
   // straight to where the foundation is entered
   await page.click('[data-area=foundation] .ready-row');
@@ -145,6 +145,17 @@ test('what do I need to finish: areas, a way to each open point, approval kept a
   await page.click('[data-area=structure] .ready-row');
   await page.locator('[data-area=structure] button', { hasText: 'Show' }).first().click();
   expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBeGreaterThan(0);
+  // the building site: enter a value, then say where it comes from
+  await page.click('#btn-file-menu');
+  await page.click('#menu-readiness');
+  await page.click('[data-area=site] .ready-row');
+  await page.locator('[data-area=site] button', { hasText: 'Open' }).first().click();
+  await page.locator('#site-conditions [data-group=ground] summary').click();
+  const frost = page.locator('[data-condition=frostIn]');
+  await frost.locator('input').first().fill('36');
+  await frost.locator('input').first().blur();
+  await frost.getByLabel('Frost depth: source').selectOption('official');
+  expect((await doc(page)).conditions).toEqual({ frostIn: { value: 36, source: 'official' } });
   // looking changes nothing in the design
   expect((await doc(page)).entities).toEqual(before.entities);
 });

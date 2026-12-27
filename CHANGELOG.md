@@ -24,6 +24,16 @@ Contain3r uses full version numbers from here on; there is no `-dev` suffix any 
   to each open point. Approval by professionals is counted apart.
 - **Build plans**: foundation support plan with grid lines, area and container-size schedules, a schedule of every opening in
   container steel and of what is left of each wall, conflicts between trades, and a choice of dimension precision.
+- **Building site** (Quantities tab): location, building department, soil, frost, wind, snow, earthquake, flood, setbacks and
+  utilities, each with where it comes from. Printed with the foundation plan and counted in *What do I need to finish?*.
+  Nothing is looked up and no size is worked out from it.
+- **Balconies in the design wizard**: at the front, the back or both, on every upper floor, with their width and depth and a
+  door each. A covered porch's roof stops where a balcony is over it.
+- **Doors onto the side decks** in the design wizard. Where beds, closets or a bathroom leave no room for a door or a
+  balcony, the wizard says so.
+- **Posts under porch roofs, balconies and upper decks, and guards round upper decks**, in 3D and in the elevations, also in
+  designs you already have. They are drawn only: their number, size and footings are for an engineer, and quantities do
+  not change.
 - **Roof plan** with drainage and courtyards, and **riser diagrams** for water and drains, in the build plans.
 
 ### Fixed

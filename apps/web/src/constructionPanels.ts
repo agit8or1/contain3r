@@ -9,6 +9,7 @@ export { InsulationSection } from './ui/Insulation';
 export { StructureSection } from './ui/Structure';
 export { WeatherproofingSection } from './ui/Weatherproofing';
 export { RoofingSection } from './ui/Roofing';
+export { SiteSection } from './ui/Site';
 export { FoundationSection } from './ui/Foundation';
 export { ContractorsSection } from './ui/Contractors';
 export { RatesSection } from './ui/Rates';

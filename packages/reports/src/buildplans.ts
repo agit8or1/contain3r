@@ -42,7 +42,7 @@ import {
   type Snapshot,
   type StockResult,
 } from '@contain3r/engine';
-import { DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
 import { DRAWING_NOTICE, PAPER, blankSheet, designExtents, deviceSymbol, dimensionString, planSheet, type Prim, type Sheet } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -702,7 +702,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: BUILD_PLAN_PARTS.foundation,
       pageBreak: true,
-      paragraphs: [status, 'Positions come from the containers alone and are measured. Footing or pier size, depth, reinforcement, anchors and soil bearing are not given: the engineer designs them for the site. Finished floor height, grade, utility entries and site drainage are not in the design.', ...(sp.unplaced ? [`${sp.unplaced} extra support${sp.unplaced === 1 ? ' is' : 's are'} entered by number only and cannot be drawn.`] : [])],
+      paragraphs: [status, 'Positions come from the containers alone and are measured. Footing or pier size, depth, reinforcement, anchors and soil bearing are not given: the engineer designs them for the site. Utility entries and site drainage are not drawn.', ...(sp.unplaced ? [`${sp.unplaced} extra support${sp.unplaced === 1 ? ' is' : 's are'} entered by number only and cannot be drawn.`] : [])],
       figures: [figure('foundation', planSheet(boxesOnly, ground.id, { ...plan, openingDims: false, clear: 4, paper, extents: low, date, sheetNumber: 'S-201', title: `Foundation support plan, conceptual${assumed ? ' (assumed)' : ''}`, notice: 'Conceptual: positions only. Sizes, depth, reinforcement and anchors by a licensed engineer.', overlay }))],
     });
     sections.push({
@@ -714,6 +714,20 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         rows: sp.points.map((p) => [p.mark, `${letter(near(gy, p.y))}-${near(gx, p.x) + 1}`, p.kind === 'corner' ? (p.containers.length > 1 ? 'corner castings that meet' : 'corner casting') : 'long side, evenly spaced', p.containers.map((c) => cNo.get(c)).join(', '), len(p.x - snap.datum.x), len(p.y - snap.datum.y), 'By the engineer']),
       },
     });
+    sections.push(siteTable());
+  }
+  function siteTable(): (typeof sections)[number] {
+    const c = d.conditions ?? {};
+    const open = CONDITION_IDS.filter((id) => !c[id]).length;
+    return {
+      heading: 'Conditions at the site',
+      level: 2,
+      paragraphs: [`As entered in this design; the program looks none of it up and derives no size from it. ${open} of ${CONDITION_IDS.length} are not entered. The engineer and the building department decide the values to design for.`, ...conditionProblems(c)],
+      table: {
+        columns: [col('g', 'Subject', 20), col('k', 'Condition', 28), col('v', 'Entered', 30), col('s', 'Source', 36)],
+        rows: CONDITION_IDS.map((id) => [CONDITION_GROUPS[CONDITIONS[id].group], CONDITIONS[id].label, c[id] ? conditionText(id, c[id]) : 'Not entered', c[id] ? [CONDITION_SOURCE_LABELS[c[id].source], c[id].reference].filter(Boolean).join(': ') : '']),
+      },
+    };
   }
   function electrical() {
     const devices = es.flatMap((e) => (e.kind === 'device' && (!isHvac(e) || e.circuit) ? [e] : []));

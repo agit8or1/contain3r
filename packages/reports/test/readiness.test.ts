@@ -40,6 +40,30 @@ describe('foundation support points', () => {
   });
 });
 
+describe('building site', () => {
+  const site: Design['conditions'] = { frostIn: { value: 36, source: 'own' }, windMph: { value: 115, source: 'official', reference: 'County table 3' } };
+  it('nothing entered counts as missing; an own entry is an assumption; a source makes it met', () => {
+    const d = make(box('a', 0, 0));
+    const none = area(d, 'site');
+    expect([none.met, none.needs.every((n) => n.state === 'missing')]).toEqual([0, true]);
+    const some = area({ ...d, conditions: site }, 'site');
+    expect(some.total).toBe(none.total);
+    expect([some.met, some.needs.filter((n) => n.state === 'assumed').length]).toEqual([1, 1]);
+  });
+  it('a floor below the flood elevation is pointed out', () => {
+    const d = { ...make(box('a', 0, 0)), conditions: { floorFt: { value: 10, source: 'own' }, floodFt: { value: 12, source: 'official' } } } as Design;
+    expect(area(d, 'site').needs.filter((n) => n.state === 'warning').map((n) => n.text)).toEqual(['The finished floor is below the design flood elevation.']);
+  });
+  it('the plans print every condition with its source; quantities stay the same', () => {
+    const d = { ...sampleDesign('demonstration-home')!, conditions: site };
+    const p = buildPlans({ project: { name: 'x', revision: 1, appVersion: '1' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: ['foundation'] } as never);
+    const rows = p.doc.sections.find((s) => s.heading === 'Conditions at the site')!.table!.rows;
+    expect(rows.find((r) => r[1] === 'Design wind speed')).toEqual(['Wind, snow and earthquake', 'Design wind speed', '115 mph', 'Building department, survey or utility: County table 3']);
+    expect(rows.find((r) => r[1] === 'Soil')![2]).toBe('Not entered');
+    expect(computeTakeoffV2(d).items).toEqual(computeTakeoffV2(sampleDesign('demonstration-home')!).items);
+  });
+});
+
 describe('circuits that are open', () => {
   it('a tankless heater is listed, not given a breaker', () => {
     const d = full(sampleDesign('demonstration-home')!);

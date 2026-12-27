@@ -2434,3 +2434,11 @@ input[type='range']:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* building site: label, value, unit; the source under a value that is entered */
+#site-conditions summary { padding: 8px 0 4px; font-weight: 600; cursor: pointer; }
+.site-row { padding: 3px 0; }
+.site-row label { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.site-row label i { min-width: 24px; font-style: normal; opacity: 0.75; }
+.site-row input, .site-row select { width: 100%; min-width: 0; box-sizing: border-box; color: inherit; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: 4px; padding: 3px 6px; }
+.site-source { display: grid; gap: 4px; margin: 4px 0 6px 126px; }

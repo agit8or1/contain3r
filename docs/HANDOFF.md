@@ -33,7 +33,12 @@ Three owner directives of 2026-12-26 are being worked through together. Read the
 - `engine/src/snapshot.ts` is the one measured description of a design. Plans, schedules, checks and costs read it; takeoff,
   services layouts and the sizes in the construction report's opening table (only its marks do) do not yet. It is remembered per design object: never
   change a design in place.
+- Newest owner directive (2026-12-27, after build 71): wizard, validation, autocorrection, blueprints and estimating, 20 phases, in
+  [requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-2026-12-27.md](requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-2026-12-27.md).
+- `geometry/src/supports.ts` works out posts and guards of porches, balconies and upper decks for 3D and the elevations; never stored.
+- `model/src/v4/wizard-doors.ts` finds where a door fits in a furnished home's outside wall (balconies, side decks).
 - `reports/src/roofsheet.ts` (A-151) and `riser.ts` (P-201, P-202) draw the roof plan and the riser diagrams.
+- `model/src/v4/conditions.ts` is the one list of site conditions: the form, the plan table and the readiness check all follow it.
 - `reports/src/checks/`: `conflicts.ts` and `readiness.ts` are new; a new requirement goes into `readiness.ts`.
 
 ## Recently completed

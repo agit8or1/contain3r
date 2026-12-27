@@ -31,6 +31,8 @@ import {
   starterFoundation,
   foundationDesignSchema,
   foundationProblem,
+  parseCondition,
+  CONDITIONS,
   weatherproofingDesignSchema,
   weatherproofingProblem,
   type CorrugationProfile,
@@ -49,6 +51,8 @@ import {
   type RoofOverride,
   type RoofOpening,
   type FoundationDesign,
+  type Condition,
+  type ConditionId,
   INSULATION_LIMITS,
   insulationDesignSchema,
   insulationProblem,
@@ -1965,6 +1969,23 @@ export function setFoundation(patch: { [K in keyof FoundationDesign]?: Foundatio
       } else r[k] = JSON.parse(JSON.stringify(v));
     }
   });
+}
+/** Enter one condition of the building site, or take it out with null. */
+export function setCondition(id: ConditionId, c: Condition | null): Mutation {
+  return {
+    label: `Site: ${CONDITIONS[id]?.label ?? id}`,
+    recipe: (d) => {
+      if (c === null) {
+        if (!d.conditions?.[id]) return;
+        delete d.conditions[id];
+        if (!Object.keys(d.conditions).length) delete d.conditions;
+        return;
+      }
+      const p = parseCondition(id, c);
+      if (!p.ok) throw new CommandError(`${CONDITIONS[id]?.label ?? id}: ${p.error}`);
+      (d.conditions ??= {})[id] = p.value;
+    },
+  };
 }
 /** One container's intermediate supports or floor treatment; null clears its changes. */
 export function setFoundationContainer(containerId: string, o: FoundationDesign['containers'][string] | null): Mutation {

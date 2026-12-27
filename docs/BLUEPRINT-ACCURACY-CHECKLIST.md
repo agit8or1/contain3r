@@ -15,7 +15,7 @@ Progress on [requirements/BLUEPRINT-ACCURACY-DIRECTIVE-2026-12-26.md](requiremen
 - [~] **5 Structural openings**: S marks on the layout, container elevations and schedule; openings told apart from cuts; what is left of each wall;
   rails; status. Open: marks in the cut list; documents per modification.
 - [~] **6 Foundation and site**: `supportPlan` in `engine/src/foundation.ts`; sheet S-201 with grid and support schedule, marked assumed,
-  preliminary or documented; no size given. Open: site inputs, utility entries, grade, drainage.
+  preliminary or documented; no size given. Site conditions with their source (`model/src/v4/conditions.ts`). Open: utility entries and drainage on the drawing.
 - [~] **7 Roofing and drainage**: sheet A-151 (`roofsheet.ts`): roofs, slope, drainage, gutters, courtyards; says so when nothing is designed.
   Open: downspouts and openings have no place, roof sections, flashing details.
 - [~] **8 Insulation and envelope**: default foam and board are an allowance, not measured. Open: envelope sections and details.
