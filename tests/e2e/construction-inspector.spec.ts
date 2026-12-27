@@ -72,7 +72,8 @@ test('3D: a click chooses the part under the pointer, and the layers follow the 
   await page.locator('#inspect-on').check();
   await page.locator('[data-preset="compare"]').click();
   await page.evaluate(() => (window as any).__contain3r.editor.setUi({ view: '3d' }));
-  await page.waitForFunction(() => (window as any).__contain3r3d);
+  // the 3D engine loads now: wait for the drawn model, then for the opening view to settle
+  await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0, null, { timeout: 30_000 });
   await page.waitForTimeout(1500);
   const box = (await page.locator('#view3d-canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
