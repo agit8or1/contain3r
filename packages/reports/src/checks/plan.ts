@@ -136,7 +136,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     if (dark.length) say('look', 'electrical.no-light', `No light in ${names(dark)}.`, undefined, undefined, keys(dark));
     const unswitched = no((e) => deviceDef(e.type).group === 'switch', used.filter((r) => r.devices.some((e) => deviceDef(e.type).group === 'light')));
     if (unswitched.length) say('look', 'electrical.no-switch', `Lights but no switch in ${names(unswitched)}.`, undefined, undefined, keys(unswitched));
-    const quiet = no((e) => e.type === 'smokeAlarm', facts.rooms.filter((r) => r.kind === 'bedroom'));
+    const quiet = no((e) => e.type === 'smokeAlarm', facts.rooms.filter((r) => r.sleeps));
     if (quiet.length) say('look', 'electrical.no-smoke-alarm', `No smoke alarm in ${names(quiet)}.`, undefined, undefined, keys(quiet));
     for (const r of facts.rooms)
       for (const f of r.furniture) {

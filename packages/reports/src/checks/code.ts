@@ -112,7 +112,8 @@ function measures(f: Facts): Record<string, () => Measure[]> {
   const area = (mm2: number) => formatArea(mm2, d.units);
   const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
   const rooms = f.rooms;
-  const bedrooms = rooms.filter((r) => r.kind === 'bedroom');
+  // wherever people sleep: the way out and the alarm are needed there, bedroom or not
+  const bedrooms = rooms.filter((r) => r.sleeps);
   const outside = (r: RoomFacts) => r.openings.filter((o) => o.outside && o.o.type !== 'cutout').map((o) => o.o);
   const all = Object.values(d.entities);
   const name = (o: OpeningEntity) => OPENING_DEFS[o.type].label.toLowerCase();
@@ -168,7 +169,7 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       return [
         ...bedrooms.map((r) => ({ text: `${r.name}: ${has(r) ? 'alarm placed' : 'no alarm'}`, ok: () => has(r) })),
         ...levels.map((l) => {
-          const n = rooms.filter((r) => r.room.levelId === l && r.kind !== 'bedroom' && has(r)).length;
+          const n = rooms.filter((r) => r.room.levelId === l && !r.sleeps && has(r)).length;
           return { text: `${f.levelName(l)}: ${n || 'no'} alarm${n === 1 ? '' : 's'} outside the bedrooms`, ok: () => n > 0 };
         }),
       ];

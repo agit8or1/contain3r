@@ -1,0 +1,871 @@
+{
+ "schema": "contain3r/design",
+ "schemaVersion": 4,
+ "id": "01MAWS2YY6NBYKG7PQA39X9WKF",
+ "name": "Courtyard home (six 40′ high cubes)",
+ "units": "imperial",
+ "createdAt": "2026-12-27T22:14:09.094Z",
+ "updatedAt": "2026-12-27T22:14:09.094Z",
+ "levels": [
+  {
+   "id": "ground",
+   "name": "Ground"
+  }
+ ],
+ "entities": {
+  "n1": {
+   "id": "n1",
+   "levelId": "ground",
+   "kind": "container",
+   "spec": "40hc",
+   "cx": 0,
+   "cy": -9753,
+   "rot": 0,
+   "label": "Kitchen and living",
+   "finishes": {
+    "exterior": {
+     "id": "stucco",
+     "color": "#efe6d8"
+    },
+    "floor": {
+     "id": "tile-porcelain"
+    },
+    "roof": {
+     "id": "membrane"
+    }
+   }
+  },
+  "n2": {
+   "id": "n2",
+   "levelId": "ground",
+   "kind": "container",
+   "spec": "40hc",
+   "cx": 0,
+   "cy": -7315,
+   "rot": 0,
+   "label": "Dining and living",
+   "finishes": {
+    "exterior": {
+     "id": "stucco",
+     "color": "#efe6d8"
+    },
+    "floor": {
+     "id": "tile-porcelain"
+    },
+    "roof": {
+     "id": "membrane"
+    }
+   }
+  },
+  "w": {
+   "id": "w",
+   "levelId": "ground",
+   "kind": "container",
+   "spec": "40hc",
+   "cx": -4877,
+   "cy": 0,
+   "rot": 90,
+   "label": "Main bedroom wing",
+   "finishes": {
+    "exterior": {
+     "id": "timber-cladding"
+    },
+    "floor": {
+     "id": "hardwood"
+    },
+    "roof": {
+     "id": "membrane"
+    }
+   }
+  },
+  "e": {
+   "id": "e",
+   "levelId": "ground",
+   "kind": "container",
+   "spec": "40hc",
+   "cx": 4877,
+   "cy": 0,
+   "rot": 90,
+   "label": "Study and guest wing",
+   "finishes": {
+    "exterior": {
+     "id": "timber-cladding"
+    },
+    "floor": {
+     "id": "hardwood"
+    },
+    "roof": {
+     "id": "membrane"
+    }
+   }
+  },
+  "s2": {
+   "id": "s2",
+   "levelId": "ground",
+   "kind": "container",
+   "spec": "40hc",
+   "cx": 0,
+   "cy": 7315,
+   "rot": 0,
+   "label": "Family room and bedroom",
+   "finishes": {
+    "exterior": {
+     "id": "stucco",
+     "color": "#efe6d8"
+    },
+    "floor": {
+     "id": "tile-porcelain"
+    },
+    "roof": {
+     "id": "membrane"
+    }
+   }
+  },
+  "s1": {
+   "id": "s1",
+   "levelId": "ground",
+   "kind": "container",
+   "spec": "40hc",
+   "cx": 0,
+   "cy": 9753,
+   "rot": 0,
+   "label": "Bedroom, laundry and bath",
+   "finishes": {
+    "exterior": {
+     "id": "stucco",
+     "color": "#efe6d8"
+    },
+    "floor": {
+     "id": "tile-porcelain"
+    },
+    "roof": {
+     "id": "membrane"
+    }
+   }
+  },
+  "join-n1-n2": {
+   "id": "join-n1-n2",
+   "levelId": "ground",
+   "kind": "join",
+   "a": "n1",
+   "b": "n2",
+   "status": "preliminary-engineering"
+  },
+  "join-n2-w": {
+   "id": "join-n2-w",
+   "levelId": "ground",
+   "kind": "join",
+   "a": "n2",
+   "b": "w",
+   "status": "preliminary-engineering"
+  },
+  "join-n2-e": {
+   "id": "join-n2-e",
+   "levelId": "ground",
+   "kind": "join",
+   "a": "n2",
+   "b": "e",
+   "status": "preliminary-engineering"
+  },
+  "join-s1-s2": {
+   "id": "join-s1-s2",
+   "levelId": "ground",
+   "kind": "join",
+   "a": "s1",
+   "b": "s2",
+   "status": "preliminary-engineering"
+  },
+  "deck-1": {
+   "id": "deck-1",
+   "levelId": "ground",
+   "kind": "outdoor",
+   "type": "deck",
+   "cx": 0,
+   "cy": 0,
+   "rot": 0,
+   "widthMm": 7316,
+   "depthMm": 12192
+  },
+  "door-2": {
+   "id": "door-2",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "door",
+   "hostId": "n1",
+   "side": "N",
+   "offsetMm": 6596,
+   "widthMm": 914.4,
+   "heightMm": 2032,
+   "sillMm": 0
+  },
+  "window-3": {
+   "id": "window-3",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "n1",
+   "side": "N",
+   "offsetMm": 2296,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "window-4": {
+   "id": "window-4",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "n1",
+   "side": "N",
+   "offsetMm": 11396,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "window-5": {
+   "id": "window-5",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "n1",
+   "side": "E",
+   "offsetMm": 1219,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "door-6": {
+   "id": "door-6",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "slidingDoor",
+   "hostId": "n2",
+   "side": "S",
+   "offsetMm": 6096,
+   "widthMm": 1828.8,
+   "heightMm": 2032,
+   "sillMm": 0
+  },
+  "fridge-7": {
+   "id": "fridge-7",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "fridge",
+   "cx": -5485,
+   "cy": -10474,
+   "rot": 180
+  },
+  "counter-8": {
+   "id": "counter-8",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "counter",
+   "cx": -3798,
+   "cy": -10550,
+   "rot": 180
+  },
+  "stove-9": {
+   "id": "stove-9",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "stove",
+   "cx": -2188,
+   "cy": -10474,
+   "rot": 180
+  },
+  "sink-10": {
+   "id": "sink-10",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "sink",
+   "cx": -1416,
+   "cy": -10550,
+   "rot": 180
+  },
+  "dishwasher-11": {
+   "id": "dishwasher-11",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "dishwasher",
+   "cx": -720,
+   "cy": -10550,
+   "rot": 180
+  },
+  "sofa-12": {
+   "id": "sofa-12",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "sofa",
+   "cx": 2567,
+   "cy": -10398,
+   "rot": 180
+  },
+  "armchair-13": {
+   "id": "armchair-13",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "armchair",
+   "cx": 4391,
+   "cy": -10398,
+   "rot": 180
+  },
+  "tvStand-14": {
+   "id": "tvStand-14",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "tvStand",
+   "cx": 2762,
+   "cy": -6442,
+   "rot": 0
+  },
+  "diningTable4-15": {
+   "id": "diningTable4-15",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "diningTable4",
+   "cx": -3690,
+   "cy": -7315,
+   "rot": 270
+  },
+  "diningChair-16": {
+   "id": "diningChair-16",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "diningChair",
+   "cx": -4073,
+   "cy": -8086,
+   "rot": 180
+  },
+  "diningChair-17": {
+   "id": "diningChair-17",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "diningChair",
+   "cx": -4073,
+   "cy": -6542,
+   "rot": 0
+  },
+  "diningChair-18": {
+   "id": "diningChair-18",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "diningChair",
+   "cx": -3316,
+   "cy": -8086,
+   "rot": 180
+  },
+  "diningChair-19": {
+   "id": "diningChair-19",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "diningChair",
+   "cx": -3316,
+   "cy": -6542,
+   "rot": 0
+  },
+  "window-20": {
+   "id": "window-20",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "w",
+   "side": "S",
+   "offsetMm": 8096,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "window-21": {
+   "id": "window-21",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "w",
+   "side": "S",
+   "offsetMm": 2636,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "door-22": {
+   "id": "door-22",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "frenchDoor",
+   "hostId": "w",
+   "side": "N",
+   "offsetMm": 3096,
+   "widthMm": 1524,
+   "heightMm": 2032,
+   "sillMm": 0
+  },
+  "bedKing-23": {
+   "id": "bedKing-23",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "bedKing",
+   "cx": -4879,
+   "cy": 4921,
+   "rot": 0
+  },
+  "closet-24": {
+   "id": "closet-24",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "closet",
+   "cx": -5674,
+   "cy": 2238,
+   "rot": 0
+  },
+  "dresser-25": {
+   "id": "dresser-25",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "dresser",
+   "cx": -4034,
+   "cy": 2238,
+   "rot": 180
+  },
+  "armchair-26": {
+   "id": "armchair-26",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "armchair",
+   "cx": -5522,
+   "cy": -3095,
+   "rot": 0
+  },
+  "window-27": {
+   "id": "window-27",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "e",
+   "side": "N",
+   "offsetMm": 5896,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "window-28": {
+   "id": "window-28",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "e",
+   "side": "N",
+   "offsetMm": 9596,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "door-29": {
+   "id": "door-29",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "frenchDoor",
+   "hostId": "e",
+   "side": "S",
+   "offsetMm": 9096,
+   "widthMm": 1524,
+   "heightMm": 2032,
+   "sillMm": 0
+  },
+  "desk-30": {
+   "id": "desk-30",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "desk",
+   "cx": 5598,
+   "cy": -2590,
+   "rot": 180
+  },
+  "bookshelf-31": {
+   "id": "bookshelf-31",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "bookshelf",
+   "cx": 5827,
+   "cy": -1095,
+   "rot": 270
+  },
+  "bedQueen-32": {
+   "id": "bedQueen-32",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "bedQueen",
+   "cx": 4537,
+   "cy": 4921,
+   "rot": 0
+  },
+  "nightstand-33": {
+   "id": "nightstand-33",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "nightstand",
+   "cx": 5720,
+   "cy": 5683,
+   "rot": 0
+  },
+  "door-34": {
+   "id": "door-34",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "slidingDoor",
+   "hostId": "s2",
+   "side": "N",
+   "offsetMm": 6096,
+   "widthMm": 1828.8,
+   "heightMm": 2032,
+   "sillMm": 0
+  },
+  "window-35": {
+   "id": "window-35",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "s2",
+   "side": "N",
+   "offsetMm": 2896,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "window-36": {
+   "id": "window-36",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "s1",
+   "side": "S",
+   "offsetMm": 10296,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "window-37": {
+   "id": "window-37",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "window",
+   "hostId": "s1",
+   "side": "S",
+   "offsetMm": 6096,
+   "widthMm": 914.4,
+   "heightMm": 1219.2,
+   "sillMm": 914.4
+  },
+  "wall-38": {
+   "id": "wall-38",
+   "levelId": "ground",
+   "kind": "wall",
+   "type": "interior",
+   "x1": -2400,
+   "y1": 6096,
+   "x2": -2400,
+   "y2": 8534,
+   "thicknessMm": 102
+  },
+  "door-39": {
+   "id": "door-39",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "door",
+   "hostId": "wall-38",
+   "side": "S",
+   "offsetMm": 1219,
+   "widthMm": 864,
+   "heightMm": 2032,
+   "sillMm": 0
+  },
+  "wall-40": {
+   "id": "wall-40",
+   "levelId": "ground",
+   "kind": "wall",
+   "type": "interior",
+   "x1": -2400,
+   "y1": 8534,
+   "x2": -6096,
+   "y2": 8534,
+   "thicknessMm": 102
+  },
+  "bedQueen-41": {
+   "id": "bedQueen-41",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "bedQueen",
+   "cx": -4921,
+   "cy": 6975,
+   "rot": 90
+  },
+  "nightstand-42": {
+   "id": "nightstand-42",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "nightstand",
+   "cx": -5683,
+   "cy": 8158,
+   "rot": 0
+  },
+  "wall-43": {
+   "id": "wall-43",
+   "levelId": "ground",
+   "kind": "wall",
+   "type": "interior",
+   "x1": -2400,
+   "y1": 8534,
+   "x2": -2400,
+   "y2": 10972,
+   "thicknessMm": 102
+  },
+  "door-44": {
+   "id": "door-44",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "door",
+   "hostId": "wall-43",
+   "side": "S",
+   "offsetMm": 1139,
+   "widthMm": 864,
+   "heightMm": 2032,
+   "sillMm": 0
+  },
+  "bedTwin-45": {
+   "id": "bedTwin-45",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "bedTwin",
+   "cx": -4997,
+   "cy": 9154,
+   "rot": 90
+  },
+  "nightstand-46": {
+   "id": "nightstand-46",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "nightstand",
+   "cx": -5683,
+   "cy": 10596,
+   "rot": 0
+  },
+  "closet-47": {
+   "id": "closet-47",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "closet",
+   "cx": -3737,
+   "cy": 9413,
+   "rot": 0
+  },
+  "wall-48": {
+   "id": "wall-48",
+   "levelId": "ground",
+   "kind": "wall",
+   "type": "interior",
+   "x1": 3600,
+   "y1": 8534,
+   "x2": 3600,
+   "y2": 10972,
+   "thicknessMm": 102
+  },
+  "door-49": {
+   "id": "door-49",
+   "levelId": "ground",
+   "kind": "opening",
+   "type": "door",
+   "hostId": "wall-48",
+   "side": "N",
+   "offsetMm": 1219,
+   "widthMm": 864,
+   "heightMm": 2032,
+   "sillMm": 0
+  },
+  "wall-50": {
+   "id": "wall-50",
+   "levelId": "ground",
+   "kind": "wall",
+   "type": "interior",
+   "x1": 3600,
+   "y1": 8534,
+   "x2": 6096,
+   "y2": 8534,
+   "thicknessMm": 102
+  },
+  "toilet-51": {
+   "id": "toilet-51",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "toilet",
+   "cx": 5683,
+   "cy": 9032,
+   "rot": 180
+  },
+  "shower-52": {
+   "id": "shower-52",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "shower",
+   "cx": 5485,
+   "cy": 10398,
+   "rot": 0
+  },
+  "sofa-53": {
+   "id": "sofa-53",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "sofa",
+   "cx": 2367,
+   "cy": 6670,
+   "rot": 180
+  },
+  "washer-54": {
+   "id": "washer-54",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "washer",
+   "cx": -1501,
+   "cy": 10474,
+   "rot": 0
+  },
+  "dryer-55": {
+   "id": "dryer-55",
+   "levelId": "ground",
+   "kind": "furniture",
+   "type": "dryer",
+   "cx": -790,
+   "cy": 10474,
+   "rot": 0
+  }
+ },
+ "spaces": {
+  "n1+n2": {
+   "use": "living",
+   "name": "Kitchen, dining and living"
+  },
+  "w": {
+   "use": "bedroom",
+   "name": "Main bedroom"
+  },
+  "e": {
+   "use": "office",
+   "name": "Study and guest room"
+  },
+  "s1+s2": {
+   "use": "bedroom",
+   "name": "South wing"
+  }
+ },
+ "allowances": {
+  "container.20std": {
+   "label": "20' Standard",
+   "unit": "ea",
+   "rateCents": 350000,
+   "source": "market-average"
+  },
+  "container.20hc": {
+   "label": "20' High Cube",
+   "unit": "ea",
+   "rateCents": 385000,
+   "source": "market-average"
+  },
+  "container.40std": {
+   "label": "40' Standard",
+   "unit": "ea",
+   "rateCents": 495000,
+   "source": "market-average"
+  },
+  "container.40hc": {
+   "label": "40' High Cube",
+   "unit": "ea",
+   "rateCents": 500000,
+   "source": "market-average"
+  },
+  "opening.door": {
+   "label": "Door",
+   "unit": "ea",
+   "rateCents": 135000,
+   "source": "market-average"
+  },
+  "opening.doubleDoor": {
+   "label": "Double Door",
+   "unit": "ea",
+   "rateCents": 240000,
+   "source": "market-average"
+  },
+  "opening.slidingDoor": {
+   "label": "Sliding Door",
+   "unit": "ea",
+   "rateCents": 195000,
+   "source": "market-average"
+  },
+  "opening.window": {
+   "label": "Window",
+   "unit": "ea",
+   "rateCents": 57500,
+   "source": "market-average"
+  },
+  "opening.largeWindow": {
+   "label": "Large Window",
+   "unit": "ea",
+   "rateCents": 90000,
+   "source": "market-average"
+  },
+  "opening.picWindow": {
+   "label": "Picture Window",
+   "unit": "ea",
+   "rateCents": 130000,
+   "source": "market-average"
+  },
+  "wall.interior": {
+   "label": "Interior Wall (4\")",
+   "unit": "lf",
+   "rateCents": 3500,
+   "source": "market-average"
+  },
+  "wall.partition": {
+   "label": "Partition (2\")",
+   "unit": "lf",
+   "rateCents": 2800,
+   "source": "market-average"
+  },
+  "outdoor.deck": {
+   "label": "Deck",
+   "unit": "sf",
+   "rateCents": 4200,
+   "source": "market-average"
+  },
+  "outdoor.patio": {
+   "label": "Patio",
+   "unit": "sf",
+   "rateCents": 800,
+   "source": "market-average"
+  },
+  "outdoor.stairs": {
+   "label": "Stairs",
+   "unit": "ea",
+   "rateCents": 475000,
+   "source": "market-average"
+  },
+  "outdoor.roofFlat": {
+   "label": "Flat Roof",
+   "unit": "sf",
+   "rateCents": 800,
+   "source": "market-average"
+  },
+  "outdoor.roofPitched": {
+   "label": "Pitched Roof",
+   "unit": "sf",
+   "rateCents": 850,
+   "source": "market-average"
+  },
+  "finish.interior": {
+   "label": "Interior finish (per sf of container footprint)",
+   "unit": "sf",
+   "rateCents": 4000,
+   "source": "market-average"
+  }
+ },
+ "site": {
+  "ground": "grass"
+ }
+}

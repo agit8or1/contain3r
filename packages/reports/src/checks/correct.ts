@@ -398,7 +398,6 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     return Infinity;
   };
   const gap = back(now, e.rot);
-  const def = FURNITURE_DEFS[type];
   const out: Pose[] = [];
   const at = (cx: number, cy: number, rot: Rotation, cost: number) => {
     const p = { ...e, type, cx, cy, rot };

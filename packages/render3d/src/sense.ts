@@ -5,7 +5,7 @@
  */
 import { OPENING_DEFS, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
-import { roomOf } from '@contain3r/engine';
+import { roomMix, roomOf } from '@contain3r/engine';
 import { DEFAULT_WALK, buildCollisionWorld, findStart, onBox, type Collider, type CollisionWorld } from './walk.js';
 
 export interface HomeProblem {
@@ -203,8 +203,6 @@ function walkedPast(d: Design): string[] {
 
 const BED = /^bed/;
 const SEAT = /^(sofa|loveseat|armchair|theaterSeats)$/;
-/** a bed in a room larger than this stands in the open: it wants walls */
-const BEDROOM_MAX_MM2 = 26e6;
 
 /**
  * Does the home make sense to live in? (owner request 2026-12-23) Rooms by their furniture and how
@@ -225,7 +223,13 @@ export function homeProblems(d: Design): HomeProblem[] {
 
   for (const r of toilets) if (!has(r, /^vanity/)) say(`toilet without a basin`, r);
   for (const r of rooms) if (has(r, 'stove') || has(r, 'fridge')) for (const t of ['stove', 'fridge', 'sink']) if (!has(r, t)) say(`kitchen without ${t}`, r);
-  for (const r of beds) if (r.areaMm2 > BEDROOM_MAX_MM2 || (has(r, 'stove') && r.areaMm2 > 15e6)) say(`bed standing in the open`, r);
+  const mix = new Map(rooms.map((r) => [r, roomMix(inside.get(r)!, r.areaMm2)]));
+  // a small home of one room is a studio: its bed belongs there
+  const studio = beds.length === 1 && beds[0]!.areaMm2 <= 15e6;
+  for (const r of beds) if (mix.get(r)!.openBeds && r.tag.use !== 'bedroom' && !studio) say(`bed standing in the open`, r);
+  for (const r of rooms) if (mix.get(r)!.openToilet) say(`toilet without a room of its own`, r);
+  // one place to eat for the whole home, whichever room it is in
+  if (beds.length && rooms.some((r) => mix.get(r)!.cooks) && rooms.reduce((s, r) => s + r.areaMm2, 0) > 30e6 && !rooms.some((r) => has(r, /^diningTable|^barStool/))) say(`no table or bar to eat at in this home`, null);
   if (toilets.length < Math.ceil(beds.length / 3)) say(`${toilets.length} toilets for ${beds.length} bedrooms`, null);
 
   // a TV has a seat in front of it, neither pressed against it nor across the house
@@ -277,7 +281,6 @@ export function homeProblems(d: Design): HomeProblem[] {
   for (const r of beds) {
     const home = from([r], () => true);
     if (![...home].some((x) => has(x, 'toilet'))) say(`no toilet without going outdoors`, r);
-    if ([...home].filter((x) => has(x, BED)).length > 1 && ![...home].some((x) => has(x, /^diningTable|^barStool/))) say(`no table or bar to eat at`, r);
     if (entries.has(r) && home.size > 1) continue;
     const doors = [...entries].filter((x) => home.has(x) && !has(x, BED));
     if (home.size > 1 && doors.length && !from(doors, (x) => !has(x, BED) && !has(x, 'toilet')).has(r)) say(`reached only through another bedroom or a bathroom`, r);

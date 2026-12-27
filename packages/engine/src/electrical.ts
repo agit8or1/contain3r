@@ -8,8 +8,9 @@
  * not calculated, and breaker and wire sizes are the usual ones for such circuits. A licensed
  * electrician designs, sizes and approves the installation.
  */
-import { DEVICE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type Design, type DeviceEntity, type DeviceType, type Entity, type FurnitureEntity, type FurnitureType, type Rotation } from '@contain3r/model/v4';
+import { DEVICE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type Design, type DeviceEntity, type DeviceType, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, roomAt, openingHost, openingPlacement, runPoint, wallObstacle, runsClearOfPockets, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
+import { roomMix } from './room-use.js';
 import { placeTest } from './device-places.js';
 import { designSnapshot } from './snapshot.js';
 
@@ -30,18 +31,22 @@ export const ELECTRICAL_PLAN = {
 } as const;
 
 export type RoomKind = 'bathroom' | 'bedroom' | 'kitchen' | 'laundry' | 'theater' | 'living' | 'other';
-const BEDS = new Set<FurnitureType>(['bedQueen', 'bedKing', 'bedTwin']);
-const BATHS = new Set<FurnitureType>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding'] as FurnitureType[]);
 /** nothing is placed on the wall behind these */
 const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
 
+/** uses a person chose that settle it, whatever stands in the room */
+const SAID: Readonly<Partial<Record<string, RoomKind>>> = { bathroom: 'bathroom', bedroom: 'bedroom', kitchen: 'kitchen', laundry: 'laundry' };
+
 export function roomKind(room: Room, furniture: readonly FurnitureEntity[]): RoomKind {
   const has = (f: (t: string) => boolean) => furniture.some((x) => f(x.type));
-  if (room.tag.use === 'bathroom' || has((t) => BATHS.has(t as FurnitureType))) return 'bathroom';
-  if (room.tag.use === 'bedroom' || has((t) => BEDS.has(t as FurnitureType))) return 'bedroom';
+  const said = SAID[room.tag.use];
+  if (said) return said;
+  const mix = roomMix(furniture, room.areaMm2);
+  if (mix.bath) return 'bathroom';
+  if (mix.beds && !mix.openBeds) return 'bedroom';
   if (has((t) => t === 'theaterSeats' || t === 'theaterScreen')) return 'theater';
-  if (room.tag.use === 'kitchen' || has((t) => t === 'stove')) return 'kitchen';
-  if (room.tag.use === 'living' || room.tag.use === 'dining' || has((t) => t === 'sofa' || t === 'loveseat')) return 'living';
+  if (has((t) => t === 'stove')) return 'kitchen';
+  if (['living', 'dining', 'great'].includes(room.tag.use) || mix.openBeds || has((t) => t === 'sofa' || t === 'loveseat')) return 'living';
   if (room.tag.use === 'utility' || has((t) => t === 'washer' || t === 'dryer')) return 'laundry';
   return 'other';
 }
@@ -279,7 +284,8 @@ export function electricalLayout(d: Design): DeviceEntity[] {
         const p = wet ? { x: (wet.cx + room.labelAt.x) / 2, y: (wet.cy + room.labelAt.y) / 2 } : room.labelAt;
         put('exhaustFan', L, p, 0, lights);
       }
-      if (kind === 'bedroom') put('smokeAlarm', L, { x: room.labelAt.x + 500, y: room.labelAt.y + 300 }, 0, 'Smoke alarms');
+      // where people sleep, also in the open
+      if (kind === 'bedroom' || roomMix(fs, room.areaMm2).beds) put('smokeAlarm', L, { x: room.labelAt.x + 500, y: room.labelAt.y + 300 }, 0, 'Smoke alarms');
       if (!thermostat && (kind === 'living' || kind === 'kitchen')) {
         // an inner wall before an outside one, the longest first
         const inner = (x: WallRunPiece) => Number(d.entities[x.hostId]?.kind === 'wall');
