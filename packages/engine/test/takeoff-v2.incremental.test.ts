@@ -3,7 +3,7 @@
  * - a design edit changes exactly the affected records;
  * - incremental results equal a full recompute after any sequence of edits.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, type ProductRef } from '@contain3r/model/v4';
 import {

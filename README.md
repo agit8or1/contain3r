@@ -169,3 +169,9 @@ imports use the internet only when you configure them.
 [MIT](LICENSE). Copyright (c) 2025 Oasis Engineering; Copyright (c) 2026 Dewey Straughn.
 Third-party components keep their own licences: see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSES.md](LICENSES.md).
+
+## Security assurance
+
+[![Security checks](https://github.com/agit8or1/contain3r/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/agit8or1/contain3r/actions/workflows/security.yml) [![Source security evidence](https://github.com/agit8or1/contain3r/actions/workflows/msz-source-evidence.yml/badge.svg?branch=main)](https://github.com/agit8or1/contain3r/actions/workflows/msz-source-evidence.yml)
+
+See the [secure development standard](SECURITY-ASSURANCE.md), [vulnerability disclosure policy](SECURITY.md), and [CI evidence](https://github.com/agit8or1/contain3r/actions). Workflow badges report actual runs, not a guarantee of security or certification. Source SBOMs and attestations apply to their identified source snapshot, not separate release binaries.

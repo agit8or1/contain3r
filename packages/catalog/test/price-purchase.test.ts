@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { calculatePurchase, currentPrice, deliveryQuoteSchema, describePrice, money, orderTotal, packPriceFor, perPackIn, priceChange, priceHistory, priceObservationSchema, priceState, taxRateSchema, isCurrentAt } from '../src/index.js';
 import type { SourceKind } from '../src/index.js';
 import { NOW, obs, offer, ver } from './fixtures.js';

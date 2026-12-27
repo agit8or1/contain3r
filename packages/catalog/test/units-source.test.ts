@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { UNITS, UNIT_KEYS, clean, convert, dimensionOf, isStale, toBase, verificationSchema, weakestLevel, LEVEL_LABEL } from '../src/index.js';
 import { NOW, ver } from './fixtures.js';
 

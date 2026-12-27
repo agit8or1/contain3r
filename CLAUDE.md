@@ -102,3 +102,7 @@ container layouts and multiple stories.
 - Upstream licence evidence (docs/legal/upstream/oasis-engineering/) is append-only: never edit
   a snapshot; add one with `npm run evidence:capture -- --archive <dir>` and append index.json.
   `npm run check:notices` must pass (CI enforces it).
+
+## Security assurance
+
+Follow [MSZ-SDS v1.0](SECURITY-ASSURANCE.md) alongside existing project engineering requirements. Do not weaken security gates or accept findings without documented scope, compensating controls and expiry. Treat AI-generated changes as untrusted until reviewed and tested. Record commit-specific evidence and disclose limitations; never claim independent certification or binary provenance from a source-only scan.

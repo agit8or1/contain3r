@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CONTAINER_SPECS, emptyDesign, type Design, type Entity } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces, interiorRect, spaceFloor, unionArea, wallObstacle, WALL_CLOSE_MM, type Rect } from '../src/index.js';

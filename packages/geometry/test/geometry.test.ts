@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { unionArea as legacyUnionArea } from '../../model/src/legacy/geometry.js';
 import { emptyDesign, type ContainerEntity, type Design, type Entity, type Rotation, type SpecId } from '@contain3r/model/v4';

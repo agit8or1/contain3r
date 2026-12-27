@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { applyPatches, enablePatches, produceWithPatches } from 'immer';
 import { CONTAINER_SPECS, emptyDesign, levelElevationsMm, stairRisers, type Design, type Entity, type Rotation, type SpecId } from '@contain3r/model/v4';

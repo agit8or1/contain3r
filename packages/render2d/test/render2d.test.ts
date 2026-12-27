@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { emptyDesign } from '@contain3r/model/v4';
 import { SpatialIndex } from '@contain3r/geometry';
 import { makeContainer, makeFurniture, makeHostedOpening, makeOutdoor, makeWall } from '@contain3r/editor-core';
