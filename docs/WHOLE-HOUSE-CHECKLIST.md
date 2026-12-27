@@ -21,7 +21,7 @@ where both ask for the same, it is built once and noted in both.
 | 10 | Hvac, insulation and building envelope | B | In progress | Rooms served and not served, exhaust and condensate ends, measures for a load calculation. Open: envelope options, service cavities, thermal bridges. |
 | 11 | Fix auto correct history and reporting | B | In progress | Each entry holds the parts, their places before and after, the changes, the state and what is still open. Open: cost of each step of a run, undo of one entry. |
 | 12 | Improve floor plan and blueprint presentation | B | In progress | 3/8 in scale, upright sheets, landscaping on a sheet of its own. Open: other paper sizes, enlarged details, match lines, collision test for all lettering (two switches side by side still print over each other). |
-| 13 | Reduce pdf bloat | B | Pending |  |
+| 13 | Reduce pdf bloat | B | In progress | Same design, same content: 81 → 63 pages (20 drawings in both). Profiles, summary, notes apart, bookmarks by part, sheets named with their page; `build-plans.spec.ts` checks page use and every bookmark. Open: the same openings are listed in three schedules, engineering points in three lists; the revision is on the cover, not on each sheet. |
 | 14 | Improve estimate accuracy | B | Pending |  |
 | 15 | Add design health dashboard | - | Pending |  |
 | 16 | Improve the six-container courtyard template | A | Pending |  |

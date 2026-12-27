@@ -47,7 +47,7 @@ import {
   type Snapshot,
   type StockResult,
 } from '@contain3r/engine';
-import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { type SpaceUse, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
 import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designExtents, isSite, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -56,9 +56,9 @@ import { riserSheet } from './riser.js';
 import { roofSection, roofSheet } from './roofsheet.js';
 import { CUT, INK, STEEL, box, floorOf, line, pickScale, text } from './sheetparts.js';
 import { checkSections, type PlanChecks } from './checks/sections.js';
-import { exportState, stateLines, stateSections } from './checks/export-state.js';
+import { exportState, stateLines, stateSections, stateSummary, type ExportState } from './checks/export-state.js';
 import { CONFLICT_NOTICE, CONFLICT_SEVERITY, conflicts } from './checks/conflicts.js';
-import { about, costSections, planCost } from './costs.js';
+import { about, costSections, planCost, type PlanCost } from './costs.js';
 import type { Column, Figure, ReportDoc, Section } from './doc.js';
 
 export const BUILD_PLAN_PARTS = {
@@ -80,6 +80,14 @@ export const BUILD_PLAN_PARTS = {
   steps: 'Outstanding engineering and construction checklist',
 } as const;
 export type BuildPlanPart = keyof typeof BUILD_PLAN_PARTS;
+/** Sets for one reader each. The summary, what is still open and the corrections made are in every one of them. */
+export const BUILD_PLAN_PROFILES: Readonly<Record<string, { label: string; parts: readonly BuildPlanPart[] }>> = {
+  full: { label: 'Full technical package', parts: Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[] },
+  owner: { label: 'Owner overview', parts: ['costs', 'views', 'plans'] },
+  concept: { label: 'Architectural concept', parts: ['views', 'plans', 'roof', 'elevations', 'schedules'] },
+  budget: { label: 'Contractor budgeting', parts: ['costs', 'plans', 'elevations', 'electrical', 'plumbing', 'hvac', 'schedules', 'cuts', 'materials'] },
+  engineering: { label: 'Engineering coordination', parts: ['plans', 'foundation', 'roof', 'elevations', 'containers', 'framing', 'electrical', 'plumbing', 'hvac', 'systems', 'steps'] },
+};
 
 /** A 3D picture for the set: where from (x east, y up, z south) and what is left out. The app draws it. */
 export interface PlanView {
@@ -373,6 +381,32 @@ const AREAS: readonly [AreaKey, string, string][] = [
   ['deckMm2', 'Decks and patios', 'Outside'],
   ['coveredMm2', 'Under separate roofs', 'Outside, may lie over a deck'],
 ];
+/** One page for a reader with no time: what it is, what it costs and what is open. */
+function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | null): Section {
+  const area = (n: number) => formatArea(n, d.units);
+  const rooms = (use: SpaceUse) => s.rooms.filter((r) => r.use === use);
+  const count = (use: SpaceUse) => {
+    const r = rooms(use);
+    return r.length ? `${r.length}: ${r.map((x) => x.name).join(', ')}` : 'None found in the drawing';
+  };
+  const left = cost ? cost.excluded.map((x) => x.label.toLowerCase()) : [];
+  return {
+    heading: 'Summary',
+    pageBreak: true,
+    table: {
+      columns: [col('a', 'Subject', 22), col('t', 'In this design', 100)],
+      rows: [
+        ['Design', `${d.name}: ${s.containers.length} container${s.containers.length === 1 ? '' : 's'}, ${s.levels.filter((l) => l.grossMm2 > 0).length} floor(s)`],
+        ['Bedrooms', count('bedroom')],
+        ['Bathrooms', count('bathroom')],
+        ['Finished floor', area(s.total.finishedMm2)],
+        ['Outside', s.total.courtyardMm2 + s.total.deckMm2 + s.total.coveredMm2 > 0.5 ? [s.total.courtyardMm2 > 0.5 ? `courtyards ${area(s.total.courtyardMm2)}` : '', s.total.deckMm2 > 0.5 ? `decks and patios ${area(s.total.deckMm2)}${s.total.courtyardMm2 > 0.5 ? ' (a deck in a courtyard is in both)' : ''}` : '', s.total.coveredMm2 > 0.5 ? `under separate roofs ${area(s.total.coveredMm2)}` : ''].filter(Boolean).join(', ') : 'Nothing drawn'],
+        ...(cost?.rows.length ? [['Estimated cost', `${about(cost.totalCents)}, range ${about(cost.lowCents)} to ${about(cost.highCents)}: published averages, not a quote.${left.length ? ` Not in it: ${left.join('; ')}.` : ''}`]] : []),
+        ...stateSummary(state),
+      ],
+    },
+  };
+}
 /** Areas, container sizes and what the consistency check of the geometry found. */
 function measured(s: Snapshot, d: Design, len: (mm: number) => string): Section[] {
   if (!s.containers.length) return [];
@@ -440,9 +474,10 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const sheets = new Map<string, Sheet>();
   // from the same design object as everything below: it cannot be about another state of the design
   const state = exportState(d, { takeoff: i.takeoff, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) });
-  const sections: Section[] = [...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
-  const len = printed(d, i.precision);
   const snap = designSnapshot(d);
+  const cost = parts.has('costs') ? planCost(d) : null;
+  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost)] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
+  const len = printed(d, i.precision);
   const es = Object.values(d.entities);
   const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');
   const walls = es.filter((e): e is WallEntity => e.kind === 'wall');
@@ -469,7 +504,6 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       ...(found.length ? { table: { columns: [col('i', 'No.', 8), col('s', 'Kind', 12), col('l', 'Floor', 11), col('t', 'Found', 48), col('n', 'To find out', 28), col('f', 'Way out', 34), col('d', 'Sheets', 11)], rows: found.map((c) => [c.id, CONFLICT_SEVERITY[c.severity], levelName.get(c.levelId) ?? '', c.text, c.need, c.fix, c.sheets.join(', ')]) } } : {}),
     });
   }
-  const cost = parts.has('costs') ? planCost(d) : null;
   if (cost) sections.push(...costSections(cost, projectEstimate({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, rooms: i.rooms }), BUILD_PLAN_PARTS.costs));
 
   const views = parts.has('views') ? planViews(d) : [];

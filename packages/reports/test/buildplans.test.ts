@@ -4,7 +4,7 @@ import { computeTakeoffV2, plumbingPlan, withElectrical, withHvac } from '@conta
 import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
 import { planSheet, type Prim, type Sheet } from '@contain3r/render2d';
 import { elevationSheets, gableAt, sectionCuts, sectionSheet } from '../src/elevations.js';
-import { BUILD_PLAN_PARTS, buildPlans, contentsEntries, openingMarks, planViews, wallFraming } from '../src/index.js';
+import { finishHome, BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, buildPlans, contentsEntries, openingMarks, planViews, wallFraming } from '../src/index.js';
 
 const at = new Date('2026-12-22T00:00:00Z');
 const plans = (d: Design, parts?: Parameters<typeof buildPlans>[0]['parts']) =>
@@ -119,8 +119,8 @@ describe('build plans', () => {
     const r = plans(d, ['views']);
     expect(r.views).toEqual(v);
     // the state of the design comes first, always
-    expect(r.doc.sections.slice(0, 2).map((s) => s.heading)).toEqual(['What is still open', 'Corrections made']);
-    expect(r.doc.sections[2]!.figures!.map((f) => f.ref)).toEqual(v.map((x) => x.ref));
+    expect(r.doc.sections.slice(0, 3).map((s) => s.heading)).toEqual(['Summary', 'What is still open', 'Corrections made']);
+    expect(r.doc.sections.find((x) => x.heading === BUILD_PLAN_PARTS.views)!.figures!.map((f) => f.ref)).toEqual(v.map((x) => x.ref));
     // one floor: nothing to pull apart; none without the part, or without containers
     expect(planViews(sampleDesign('garden-studio')!).some((x) => x.explode)).toBe(false);
     expect(plans(d, ['cuts']).views).toEqual([]);
@@ -131,7 +131,7 @@ describe('build plans', () => {
     const d = sampleDesign('garden-studio')!;
     const r = plans(d, ['cuts']);
     expect([...r.sheets.keys()]).toEqual([]);
-    expect(r.doc.sections.slice(0, 3).map((s) => s.heading)).toEqual(['What is still open', 'Corrections made', BUILD_PLAN_PARTS.cuts]);
+    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes').slice(0, 4)).toEqual(['Summary', 'What is still open', 'Corrections made', BUILD_PLAN_PARTS.cuts]);
     expect(() => plans(emptyDesign('Empty'))).not.toThrow();
   });
 
@@ -236,3 +236,27 @@ function touches(pts: readonly { x: number; y: number }[], at: { x: number; y: n
     return Math.hypot(x - at.x, y - at.y) < 400;
   });
 }
+
+describe('the summary and the sets for one reader', () => {
+  const d = finishHome(sampleDesign('courtyard-six')!).design;
+  it('the summary says what the home is, what it costs and what is open', () => {
+    const rows = new Map(plans(d).doc.sections[0]!.table!.rows.map((r) => [r[0], String(r[1])]));
+    expect(rows.get('Design')).toContain('6 containers');
+    expect(rows.get('Bedrooms')).toMatch(/^\d+: /);
+    expect(rows.get('Bathrooms')).toMatch(/^\d+: /);
+    expect(rows.get('Finished floor')).toContain('sq ft');
+    expect(rows.get('Outside')).toContain('courtyard');
+    expect(rows.get('Estimated cost')).toMatch(/not a quote.*Not in it: /);
+    for (const k of ['Critical and unresolved', 'For the owner to decide', 'The program can correct', 'For professionals to review', 'Changed by corrections']) expect(rows.get(k), k).toBeTruthy();
+    // a set without costs does not give them away on its first page
+    expect(JSON.stringify(plans(d, ['plans']).doc.sections[0])).not.toContain('$');
+  });
+  it('notes are not listed as open points', () => {
+    const s = plans(d).doc.sections;
+    expect(s.find((x) => x.heading === 'What is still open')!.table!.rows.some((r) => r[1] === 'Information')).toBe(false);
+  });
+  it('every set names parts that exist; the full one has them all', () => {
+    for (const p of Object.values(BUILD_PLAN_PROFILES)) for (const x of p.parts) expect(BUILD_PLAN_PARTS[x]).toBeTruthy();
+    expect(BUILD_PLAN_PROFILES.full!.parts).toHaveLength(Object.keys(BUILD_PLAN_PARTS).length);
+  });
+});

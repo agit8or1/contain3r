@@ -67,7 +67,7 @@ describe('the history says what was done and what is still open', () => {
     expect(q!.before).toBeUndefined();
     expect(q!.after).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
     expect(parseCorrection(JSON.parse(JSON.stringify(r)))).toEqual(r);
-    const row = stateSections(exportState({ ...p.next, corrections: [r] })).at(-1)!.table!.rows[0]!.join(' | ');
+    const row = stateSections(exportState({ ...p.next, corrections: [r] })).find((x) => x.heading === 'Corrections made')!.table!.rows[0]!.join(' | ');
     expect(row).toMatch(/Waits for the choice of equipment/);
     expect(row).not.toMatch(/Lay out heating/);
   });
