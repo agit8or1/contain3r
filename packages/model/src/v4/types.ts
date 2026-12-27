@@ -349,6 +349,8 @@ export interface Design {
   walkthrough?: WalkthroughData;
   /** The site around the design: ground surface (realistic-renderer §8); never changes quantities. */
   site?: SiteSettings;
+  /** The owner means some rooms to be reached by going outdoors (separate buildings, an outdoor stair); absent: not said. */
+  outdoorRoutes?: true;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }

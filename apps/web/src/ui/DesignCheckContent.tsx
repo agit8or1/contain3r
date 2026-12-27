@@ -22,6 +22,7 @@ import {
   type Proposal,
   type RuleReview,
 } from '@contain3r/reports';
+import { setOutdoorRoutes } from '@contain3r/editor-core';
 import { formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { loadReviews } from './BuildPlansContent';
 import { useEditor, useStore, useUi } from './hooks';
@@ -377,6 +378,12 @@ export function DesignCheckContent(a: DesignCheckActions) {
     </div>
   );
 
+  /** the owner's word on rooms reached outdoors: one undo step, then the list again */
+  function meant(yes: boolean) {
+    if (!ed.run(setOutdoorRoutes(yes)).ok) return;
+    void check();
+  }
+
   function row(x: Finding) {
     const open = v.open.has(x.id);
     const reason = v.reasons[x.id];
@@ -403,6 +410,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
           {can && !['electrical', 'hvac'].includes(x.category) && (
             <button className="btn small" data-do="alternatives" disabled={busy} title="Start with the second way, when there is one" onClick={() => void correct(x, 1)}>
               Alternatives
+            </button>
+          )}
+          {/^access\.outdoors/.test(x.rule) && (
+            <button className="btn small" data-do="outdoor-routes" disabled={busy || !!trying} onClick={() => meant(x.rule === 'access.outdoors')}>
+              {x.rule === 'access.outdoors' ? 'This is intended' : 'Should connect indoors'}
             </button>
           )}
           {x.action && (

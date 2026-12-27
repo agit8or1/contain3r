@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Design, SpaceUse } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, sampleDesign, validateDesign, type Design, type SpaceUse } from '@contain3r/model/v4';
 import { designSnapshot, inferUse, roomKind, roomMix } from '@contain3r/engine';
 import { correctAll, findings } from '../src/index.js';
 import { designFacts } from '../src/checks/facts.js';
@@ -64,4 +64,28 @@ describe('the courtyard home of export R2', () => {
     expect(r.after.some((x) => /without going outdoors/.test(x.text))).toBe(true);
     expect(correctAll(r.next).steps).toEqual([]);
   }, 60_000);
+});
+
+describe('rooms reached only by going outdoors', () => {
+  const outdoors = (d: Design) => findings(d).filter((x) => x.rule.startsWith('access.outdoors'));
+  it('the courtyard does not count as a hallway', () => {
+    const [x, ...more] = outdoors(load());
+    expect(more).toEqual([]);
+    expect(x).toMatchObject({ rule: 'access.outdoors', severity: 'warning', text: 'Primary bedroom, Bedroom 2, Living room and Bathroom are reached from Great room only by going outdoors.' });
+  });
+  it('is information once the owner says it is meant so; the bed without an indoor toilet stays a warning, and the choice is saved', () => {
+    const d: Design = { ...load(), outdoorRoutes: true };
+    expect(outdoors(d).map((x) => [x.rule, x.severity])).toEqual([['access.outdoors-meant', 'info']]);
+    expect(findings(d).some((x) => x.severity === 'warning' && /no toilet without going outdoors/.test(x.text))).toBe(true);
+    const r = validateDesign(JSON.parse(JSON.stringify(d)));
+    expect(r.ok && r.design.outdoorRoutes).toBe(true);
+  });
+  it('no sample is warned about: those with separate buildings or outdoor stairs say so', () => {
+    for (const s of SAMPLE_DESIGNS) expect([s.id, outdoors(sampleDesign(s.id)!).filter((x) => x.severity === 'warning').map((x) => x.text)]).toEqual([s.id, []]);
+  }, 60_000);
+  it('the other half of a duplex is a home of its own', () => {
+    const d = sampleDesign('side-by-side-duplex')!;
+    delete d.outdoorRoutes;
+    expect(outdoors(d)).toEqual([]);
+  });
 });

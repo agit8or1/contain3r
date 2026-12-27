@@ -77,7 +77,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     }
   });
 
-  area('Getting around', 'With the doors open, every room and item can be reached on foot from the front door, and every room from every other without going outdoors.', (say) => {
+  area('Getting around', 'With the doors open, every room and item can be reached on foot from the front door' + (d.outdoorRoutes ? '.' : ', and the rooms of each home from one another without going outdoors.'), (say) => {
     const ground = d.levels[0]!.id;
     const ways = facts.openings.filter((o) => o.outside && o.passage);
     if (!ways.some((o) => o.o.levelId === ground)) say('fix', 'access.no-exit', 'There is no door to the outside on the ground floor.');
@@ -93,12 +93,11 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       if (!linked && !lost.some((id) => r.room.containerIds.includes(id)) && !joined && !es.some((e) => e.kind === 'outdoor' && e.type === 'stairsInterior' && containsPt(r.room.bounds, { x: e.cx, y: e.cy }))) say('fix', 'access.no-door', `${r.name} has no door.`, r.room.wallIds, r.room.levelId, [r.room.key]);
     }
     // the courtyard is no hallway: which rooms hang together indoors
-    const parts = roomsIndoors(facts);
-    const main = parts[0];
-    for (const p of parts.slice(1)) {
+    const { main, apart } = d.outdoorRoutes ? { main: [], apart: [] } : outdoorsOnly(facts);
+    for (const p of apart) {
       const names = list(p.map((r) => r.name));
       const one = p.length === 1;
-      say('look', 'access.outdoors', `${names} ${one ? 'is' : 'are'} reached from ${main!.length > 1 ? 'the rest of the home' : main![0]!.name} only by going outdoors.`, undefined, p[0]!.room.levelId, p.map((r) => r.room.key));
+      say('look', 'access.outdoors', `${names} ${one ? 'is' : 'are'} reached from ${main.length > 1 ? 'the rest of the home' : main[0]!.name} only by going outdoors.`, undefined, p[0]!.room.levelId, p.map((r) => r.room.key));
     }
     for (const o of ways) {
       if (o.o.levelId === ground || !o.beyond) continue;
@@ -199,6 +198,15 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
 function nearEdge(r: Rect, x: number, y: number): boolean {
   if (!containsPt(expand(r, 200), { x, y })) return false;
   return Math.min(Math.abs(x - r.minX), Math.abs(x - r.maxX), Math.abs(y - r.minY), Math.abs(y - r.maxY)) < 260;
+}
+
+/** a group of rooms with its own bed, kitchen and toilet */
+const ownHome = (g: readonly RoomFacts[]) => g.some((r) => r.sleeps) && g.some((r) => r.furniture.some((e) => e.type === 'stove')) && g.some((r) => r.furniture.some((e) => e.type === 'toilet'));
+
+/** The main group of rooms, and those one reaches from it only by going outdoors. A guest house or the other half of a duplex is a home of its own and is not among them. */
+export function outdoorsOnly(f: Facts): { main: RoomFacts[]; apart: RoomFacts[][] } {
+  const [main = [], ...rest] = roomsIndoors(f);
+  return { main, apart: rest.filter((g) => !(ownHome(g) && ownHome(main))) };
 }
 
 /** The rooms in groups that are connected indoors, the group with the kitchen first (else the largest). Rooms nobody can stand in are left out. */

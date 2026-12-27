@@ -94,10 +94,14 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
 export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(WIZARD_SAMPLES);
 
 /** A fresh copy of a sample (new design id and dates). */
+/** drawn as separate buildings or units, or with an outdoor stair, as their descriptions say */
+const OUTDOOR_ROUTES: ReadonlySet<string> = new Set(['demonstration-home', 'courtyard', 'office-guest', 'cantilever', 'workshop-cabin', 'u-shaped-courtyard', 'guest-house', 'side-by-side-duplex', 'stacked-duplex', 'live-work', 'cabin-loft', 'studio-roof-deck']);
+
 export function sampleDesign(id: string, now = new Date()): Design | null {
   const s = SAMPLE_DESIGNS.find((x) => x.id === id);
   if (!s) return null;
   const d = s.build();
+  if (OUTDOOR_ROUTES.has(id)) d.outdoorRoutes = true;
   clearDoorways(d);
   clearWindows(d);
   clearPockets(d);

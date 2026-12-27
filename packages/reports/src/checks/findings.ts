@@ -10,7 +10,7 @@ import { designSnapshot, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts } from './conflicts.js';
 import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
-import { planCheck } from './plan.js';
+import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import type { CheckItem } from './types.js';
 
@@ -134,6 +134,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'access.container': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
   'access.item': { category: 'access', correction: 'auto', why: 'An item nobody can reach is no use.' },
   'access.outdoors': { category: 'access', correction: 'redesign', why: 'People would go through rain and dark to reach it. A door or a corridor indoors, or moving the room, solves it; a new opening in steel is designed by an engineer.' },
+  'access.outdoors-meant': { category: 'access', correction: 'note', why: 'The design says that some rooms are reached outdoors. Take that back if they should connect indoors.' },
   'access.no-door': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
   'access.drop': { category: 'access', correction: 'redesign', why: 'Someone would step out into the air.' },
   'items.through': { category: 'furniture', correction: 'auto', why: 'Two things cannot stand in the same place.' },
@@ -264,6 +265,8 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   };
   items(planCheck(d, f));
   for (const t of toiletClearances(d, f, o)) add(t);
+  // meant so by the owner: still said, no longer a problem
+  if (d.outdoorRoutes) for (const p of outdoorsOnly(f).apart) add({ rule: 'access.outdoors-meant', severity: 'info', area: 'Getting around', text: `Reached by going outdoors, as chosen for this design: ${p.map((r) => r.name).join(', ')}.`, levelId: p[0]!.room.levelId, rooms: p.map((r) => r.room.key) });
   for (const r of f.rooms) for (const e of standing(f, r).foot) add({ rule: 'items.bed-foot', severity: 'info', area: 'Furniture and fixtures', text: `The ${FURNITURE_DEFS[e.type].label.toLowerCase()} in ${r.name} can be got into from its foot only: less than ${formatLength(STAND_MM, d.units)} is free on both sides.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy } });
   // furniture through furniture and in front of openings is the plan check's already
   for (const c of conflicts(d)) {
