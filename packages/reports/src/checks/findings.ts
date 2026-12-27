@@ -178,7 +178,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
+export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
 /** the longest name in the table that a rule starts with */
 export function ruleInfo(rule: string): RuleInfo | null {

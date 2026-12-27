@@ -115,3 +115,34 @@ describe('ways closed by furniture', () => {
     for (const s of SAMPLE_DESIGNS) expect([s.id, closed(sampleDesign(s.id)!).map((x) => x.text)]).toEqual([s.id, []]);
   }, 120_000);
 });
+
+describe('a way indoors is suggested, never made by itself', () => {
+  const outdoors = (d: Design) => findings(d).find((x) => x.rule === 'access.outdoors')!;
+  const without = (d: Design, drop: (e: Design['entities'][string]) => boolean): Design => ({ ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => !drop(e))) });
+  it('in R2 the beds stand where a doorway could go: that is said', () => {
+    const d = load();
+    const r = corrections(d, outdoors(d));
+    expect(r.proposals).toEqual([]);
+    expect(r.reason).toMatch(/share a wall where a doorway could go, but the .*bed.* there/);
+  });
+  it('without the bed in the study wing a doorway in steel is offered: preliminary, for the owner to accept, and it solves both findings', () => {
+    const d = without(load(), (e) => e.kind === 'furniture' && e.cx > 3658 && e.cy > 3000 && e.cy < 6096);
+    const [p] = corrections(d, outdoors(d)).proposals;
+    expect(p).toMatchObject({ asks: true });
+    expect(p!.label).toMatch(/^Open a 3'-0" doorway between /);
+    expect(p!.affects.join(' ')).toMatch(/structural engineer/);
+    const made = Object.values(p!.next.entities).filter((e) => !d.entities[e.id]);
+    expect(made).toMatchObject([{ kind: 'join', status: 'preliminary-engineering', removal: { widthMm: 914, sillMm: 0 } }]);
+    expect(findings(p!.next).filter((x) => /without going outdoors|by going outdoors/.test(x.text))).toEqual([]);
+    // “correct all” leaves it to the owner
+    expect(Object.values(correctAll(d).next.entities).filter((e) => e.kind === 'join')).toHaveLength(Object.values(d.entities).filter((e) => e.kind === 'join').length);
+  }, 60_000);
+  it('a room without a door is offered one in its inner wall', () => {
+    const d = without(sampleDesign('one-bedroom')!, (e) => e.kind === 'opening' && e.type === 'door' && e.hostId !== null && e.hostId.startsWith('wall') && e.offsetMm > 1250);
+    const x = findings(d).find((q) => q.rule === 'access.no-door' || q.rule === 'access.container' || q.rule === 'access.room');
+    expect(x?.rule).toBe('access.no-door');
+    const [p] = corrections(d, x!).proposals;
+    expect(p!.label).toMatch(/^Put a door between /);
+    expect(findings(p!.next).some((q) => q.rule === 'access.no-door')).toBe(false);
+  });
+});

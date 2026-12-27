@@ -344,6 +344,8 @@ export function homeProblems(d: Design): HomeProblem[] {
     }
     return seen;
   };
+  // a common room with a bed in the open is no private room: one may walk through it
+  const bedroom = (r: Room) => has(r, BED) && !mix.get(r)!.openBeds;
   // one place to eat for a home of more than 30 m2 with more than one bed, whichever room it is in; a guest house is not part of it
   const kitchen = rooms.find((r) => mix.get(r)!.cooks);
   const indoors = kitchen ? [...from([kitchen], () => true)] : [];
@@ -352,13 +354,13 @@ export function homeProblems(d: Design): HomeProblem[] {
     const home = from([r], () => true);
     if (![...home].some((x) => has(x, 'toilet'))) say(`no toilet without going outdoors`, r);
     if (entries.has(r) && home.size > 1) continue;
-    const doors = [...entries].filter((x) => home.has(x) && !has(x, BED));
-    if (home.size > 1 && doors.length && !from(doors, (x) => !has(x, BED) && !has(x, 'toilet')).has(r)) say(`reached only through another bedroom or a bathroom`, r);
+    const doors = [...entries].filter((x) => home.has(x) && !bedroom(x));
+    if (home.size > 1 && doors.length && !from(doors, (x) => !bedroom(x) && !has(x, 'toilet')).has(r)) say(`reached only through another bedroom or a bathroom`, r);
   }
   // a bathroom shared by several bedrooms is not inside one of them
   if (beds.length > 1) for (const r of beds) {
     const home = from([r], () => true);
-    const free = from([r], (x) => x === r || !has(x, BED));
+    const free = from([r], (x) => x === r || !bedroom(x));
     if ([...home].some((x) => has(x, 'toilet')) && ![...free].some((x) => has(x, 'toilet'))) say(`its toilet is through another bedroom`, r);
   }
   return out;

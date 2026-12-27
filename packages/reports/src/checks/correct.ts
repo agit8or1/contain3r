@@ -7,6 +7,8 @@
  * deterministic: the same design and preference always give the same proposals in the same order.
  */
 import { roomParts } from './blocked.js';
+import { connectionsBetween } from './connect.js';
+import { roomsIndoors } from './plan.js';
 import { offTheWalls } from './off-walls.js';
 import {
   UNDER_WINDOW,
@@ -114,7 +116,7 @@ export interface CorrectionOptions extends FindingOptions {
 const HARD = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
 /** one entry for every rule and part: “no light in A and B” is two problems */
 const covers = (a: Finding, b: Finding) =>
-  a.rule === b.rule && b.ids.every((id) => a.ids.includes(id)) && (b.ids.length > 0 || b.rooms.every((r) => a.rooms.some((x) => x.key === r.key)));
+  a.rule === b.rule && b.ids.every((id) => a.ids.includes(id)) && (b.ids.length > 0 || b.rooms.every((r) => a.rooms.some((x) => x.key === r.key || x.name === r.name))); // joined to a neighbour a room gets another key
 
 /** what a home without the system lacks anyway: once part of it is laid out, the rest is said one by one, and is not new */
 const IMPLIED: Readonly<Record<string, readonly string[]>> = {
@@ -653,6 +655,35 @@ function clearWay(c: Ctx): { found: Candidate[]; why?: string } {
   return { found };
 }
 
+/** A door or an opening that joins the rooms a finding is about with the rest of the home. Always the owner's choice. */
+function connect(c: Ctx): { found: Candidate[]; why?: string } {
+  const keys = new Set(c.x.rooms.map((r) => r.key));
+  const mine = c.f.rooms.filter((r) => keys.has(r.room.key));
+  const groups = roomsIndoors(c.f);
+  const own = groups.filter((g) => g.some((r) => mine.includes(r))).flat();
+  const from = own.length ? own : mine;
+  const rest = c.f.rooms.filter((r) => !from.includes(r));
+  // where there is a toilet, when it is a toilet that is missed
+  const to = c.x.rule.startsWith('rooms.') ? groups.filter((g) => !g.some((r) => from.includes(r)) && g.some((r) => r.furniture.some((e) => e.type === 'toilet'))).flat() : rest;
+  const { ways, blocked } = connectionsBetween(c.f, from, to);
+  const found = ways.slice(0, 10).map((w, i): Candidate => {
+    const [a, b] = w.between.map((r) => r.name);
+    return {
+      next: w.next,
+      label: `${w.steel ? `Open a ${formatLength(914, c.d.units)} doorway` : 'Put a door'} between ${a} and ${b}`,
+      score: (w.private ? 5000 : 0) + (w.steel ? c.w.steel : 0) + i,
+      asks: true,
+      affects: [
+        ...(w.steel ? ['It cuts the steel side walls of both containers. It stays marked as preliminary until a structural engineer has designed the frame around it.'] : []),
+        ...(w.private ? [`People would walk through ${w.between.filter((r) => r.kind === 'bedroom' || r.kind === 'bathroom').map((r) => r.name).join(' and ')} to get there.`] : []),
+      ],
+    };
+  });
+  const [b] = blocked;
+  if (!found.length && b) return { found, why: `${b.between[0].name} and ${b.between[1].name} share a wall where a doorway could go, but the ${list([...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))])} ${b.items.length > 1 ? 'stand' : 'stands'} there. Move ${b.items.length > 1 ? 'them' : 'it'} and check again: a doorway is then offered.` };
+  return { found, ...(found.length ? {} : { why: 'The rooms do not share a wall with free floor on both sides. A corridor, another place for a container, or a second bathroom would be needed: that is yours to decide.' }) };
+}
+
 /* ------------------------------------------------------------------ doors and windows */
 
 /** Slide an opening along its wall, the least first; a steel wall is then cut elsewhere. */
@@ -842,6 +873,9 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['items.no-room', moveItems],
   ['items.before-opening', beforeOpening],
   ['access.item', moveItems],
+  ['access.outdoors', connect],
+  ['access.no-door', connect],
+  ['rooms.no-toilet-without-going-outdoors', connect],
   ['access.room', clearWay],
   ['access.split', clearWay],
   ['fixture', moveItems],
@@ -860,7 +894,6 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
 const NO_SOLVER: Readonly<Record<string, string>> = {
   'access.no-exit': 'Where the front door goes is yours to decide: place a door on an outside wall.',
   'access.container': 'Which wall to open is yours to decide: add a door or a cut-out to the container, or combine it with the one beside it.',
-  'access.no-door': 'Which wall gets the door is yours to decide: place a door on one of the walls of the room.',
   'access.drop': 'Whether this becomes a window or gets a balcony is yours to decide.',
   'rooms.no-window': 'No window can be added without cutting steel: choose an outside wall for it, or use the room for something else.',
 };

@@ -531,7 +531,7 @@ function Trial({ t, units, changed, busy, apply, next, cancel, without }: { t: T
             ))}
           </ul>
           {p.resolves.length > 1 && <p>Also corrects {plural(p.resolves.length - 1, 'other finding')}.</p>}
-          {p.asks && <p className="note warn">This replaces something you chose. Apply it only if that is all right.</p>}
+          {p.asks && <p className="note warn">This changes something that is yours to decide. Apply it only if that is all right.</p>}
           {p.affects.map((x) => (
             <p key={x} className="fine">
               {x}
