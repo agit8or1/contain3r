@@ -77,8 +77,8 @@ describe('units: parsing typed lengths', () => {
     expect(parseLength('1.5', 'm')).toBe(1500);
   });
   it.each(['', 'abc', `12'x`, '1/0"', '--3', `5'6`])('rejects %j', (s) => expect(parseLength(s)).toBeNull());
-  it('parse(format(x)) is within 1/32" of x', () => {
-    fc.assert(
+  it('parse(format(x)) is within 1/32" of x', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: -1e6, max: 1e6, noNaN: true }), (mm) => Math.abs(parseLength(formatFtIn(mm))! - mm) <= 25.4 / 32 + 1e-6),
       { numRuns: 5000 },
     );

@@ -9,8 +9,8 @@ const RUNS = Number(process.env.PROP_RUNS ?? 2000);
 const V: View = { scale: 0.05, panX: 13, panY: -7, width: 1200, height: 800 };
 
 describe('view transforms', () => {
-  it('toWorld inverts toScreen', () => {
-    fc.assert(
+  it('toWorld inverts toScreen', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: -1e6, max: 1e6, noNaN: true }), fc.double({ min: -1e6, max: 1e6, noNaN: true }), fc.double({ min: MIN_SCALE, max: MAX_SCALE, noNaN: true }), (x, y, scale) => {
         const v = { ...V, scale };
         const s = toScreen(v, x, y);
@@ -21,8 +21,8 @@ describe('view transforms', () => {
       { numRuns: RUNS },
     );
   });
-  it('zoomAt keeps the point under the cursor fixed and clamps the scale', () => {
-    fc.assert(
+  it('zoomAt keeps the point under the cursor fixed and clamps the scale', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 1200, noNaN: true }), fc.double({ min: 0, max: 800, noNaN: true }), fc.double({ min: 0.01, max: 100, noNaN: true }), (sx, sy, f) => {
         const before = toWorld(V, sx, sy);
         const z = zoomAt(V, sx, sy, f);

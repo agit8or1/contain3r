@@ -155,8 +155,8 @@ function geometries(root: THREE.Object3D): number {
 }
 
 describe('incremental scene updates', () => {
-  it('incremental sync gives the same scene as a full rebuild over random edit sequences', () => {
-    fc.assert(
+  it('incremental sync gives the same scene as a full rebuild over random edit sequences', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 2 ** 31 }), (seed) => {
         let state = seed;
         const rnd = () => ((state = (state * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);

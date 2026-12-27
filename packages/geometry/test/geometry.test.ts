@@ -79,8 +79,8 @@ const rectArb = fc
   .map(([x, y, w, h]): Rect => ({ minX: x, minY: y, maxX: x + w, maxY: y + h }));
 
 describe('union area', () => {
-  it('matches the legacy implementation and is bounded', () => {
-    fc.assert(
+  it('matches the legacy implementation and is bounded', async () => {
+    await fc.assert(
       fc.property(fc.array(rectArb, { maxLength: 12 }), (rs) => {
         const u = unionArea(rs);
         expect(u).toBeCloseTo(legacyUnionArea(rs), 6);
@@ -90,8 +90,8 @@ describe('union area', () => {
       { numRuns: RUNS },
     );
   });
-  it('inclusion-exclusion for two rects', () => {
-    fc.assert(
+  it('inclusion-exclusion for two rects', async () => {
+    await fc.assert(
       fc.property(rectArb, rectArb, (a, b) => Math.abs(unionArea([a, b]) - ((a.maxX - a.minX) * (a.maxY - a.minY) + (b.maxX - b.minX) * (b.maxY - b.minY) - intersectionArea(a, b))) < 1e-9),
       { numRuns: RUNS },
     );
@@ -129,8 +129,8 @@ const brute = (d: Design) => {
 const key = (pairs: [string, string][]) => pairs.map((p) => [...p].sort().join('|')).sort();
 
 describe('collision, adjacency (property-based)', () => {
-  it('collisions equal brute force and are translation-invariant', () => {
-    fc.assert(
+  it('collisions equal brute force and are translation-invariant', async () => {
+    await fc.assert(
       fc.property(layoutArb, fc.integer({ min: -1e6, max: 1e6 }), fc.integer({ min: -1e6, max: 1e6 }), (layout, dx, dy) => {
         const a = build(layout);
         const b = build(layout, dx, dy);
@@ -141,8 +141,8 @@ describe('collision, adjacency (property-based)', () => {
       { numRuns: RUNS },
     );
   });
-  it('collisions and adjacency are rotation-invariant (whole layout turned 90° about the origin)', () => {
-    fc.assert(
+  it('collisions and adjacency are rotation-invariant (whole layout turned 90° about the origin)', async () => {
+    await fc.assert(
       fc.property(layoutArb, (layout) => {
         const a = build(layout);
         const b = build(layout.map((c) => ({ ...c, gx: -c.gy, gy: c.gx, rot: (((c.rot + 90) % 360) as Rotation) })));
@@ -153,8 +153,8 @@ describe('collision, adjacency (property-based)', () => {
       { numRuns: RUNS },
     );
   });
-  it('shared faces are symmetric', () => {
-    fc.assert(
+  it('shared faces are symmetric', async () => {
+    await fc.assert(
       fc.property(rectArb, rectArb, (a, b) => {
         // tolerance below the smallest rect size, as with real containers (TOUCH_TOL 2 mm ≪ 2438 mm)
         const f = sharedFace(a, b, 0.5);
@@ -177,8 +177,8 @@ describe('collision, adjacency (property-based)', () => {
 });
 
 describe('spatial index', () => {
-  it('incremental updates equal a rebuild', () => {
-    fc.assert(
+  it('incremental updates equal a rebuild', async () => {
+    await fc.assert(
       fc.property(layoutArb, fc.array(fc.tuple(fc.nat(9), fc.integer({ min: -5000, max: 5000 }), fc.boolean()), { maxLength: 8 }), (layout, ops) => {
         let d = build(layout, 0, 0, 2);
         const inc = idx(d);

@@ -40,14 +40,14 @@ function rasterArea(rs: Rect[]): number {
 }
 
 describe('unionArea properties', () => {
-  it('equals an exact raster count (independent oracle)', () => {
-    fc.assert(
+  it('equals an exact raster count (independent oracle)', async () => {
+    await fc.assert(
       fc.property(fc.array(intRect, { maxLength: 12 }), (rs) => unionArea(rs) === rasterArea(rs)),
       { numRuns: RUNS },
     );
   });
-  it('is bounded by max(single) and sum, and unchanged by duplicates or order', () => {
-    fc.assert(
+  it('is bounded by max(single) and sum, and unchanged by duplicates or order', async () => {
+    await fc.assert(
       fc.property(fc.array(intRect, { minLength: 1, maxLength: 12 }), (rs) => {
         const areas = rs.map((r) => (r.maxX - r.minX) * (r.maxY - r.minY));
         const u = unionArea(rs);
@@ -61,8 +61,8 @@ describe('unionArea properties', () => {
       { numRuns: RUNS },
     );
   });
-  it('is translation invariant', () => {
-    fc.assert(
+  it('is translation invariant', async () => {
+    await fc.assert(
       fc.property(
         fc.array(intRect, { maxLength: 10 }),
         fc.integer({ min: -1000, max: 1000 }),
@@ -84,8 +84,8 @@ describe('unionArea properties', () => {
 });
 
 describe('overlappingPairs', () => {
-  it('matches brute force', () => {
-    fc.assert(
+  it('matches brute force', async () => {
+    await fc.assert(
       fc.property(fc.array(intRect, { maxLength: 14 }), (rs) => {
         const brute: [number, number][] = [];
         for (let i = 0; i < rs.length; i++)
@@ -104,8 +104,8 @@ describe('overlappingPairs', () => {
 });
 
 describe('clampOpeningPosition', () => {
-  it('keeps any opening that fits fully on its wall', () => {
-    fc.assert(
+  it('keeps any opening that fits fully on its wall', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ noNaN: false }),
         fc.double({ min: 1, max: 60, noNaN: true }),
@@ -168,10 +168,12 @@ const anyDesign = fc.record({
 });
 
 describe('importDesign properties', () => {
-  it('generator exercises the success path (guards against vacuous properties)', () => {
+  it('generator exercises the success path (guards against vacuous properties)', async () => {
     // fixed seed: the thresholds are statistical (openings ranged 16–43 per 1,000 unseeded draws),
     // so an unseeded sample failed now and then; a seed keeps the guard and makes it deterministic
-    const samples = fc.sample(anyDesign, { numRuns: 1000, seed: 20261214 }).map((d) => importDesign(d));
+    const designs = await fc.sample(anyDesign, { numRuns: 1000, seed: 20261214 });
+    expect(designs).toHaveLength(1000);
+    const samples = designs.map((d) => importDesign(d));
     const withItems = samples.filter((r) => r.ok && r.design.floors.some((f) => f.items.length > 0)).length;
     const withOpenings = samples.filter(
       (r) => r.ok && r.design.floors.some((f) => f.items.some((i) => i.kind === 'opening')),
@@ -180,8 +182,8 @@ describe('importDesign properties', () => {
     expect(withOpenings).toBeGreaterThan(20);
   });
 
-  it('never throws, on arbitrary JSON values or strings', () => {
-    fc.assert(
+  it('never throws, on arbitrary JSON values or strings', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(fc.anything(), fc.string(), fc.json(), anyDesign),
         (x) => typeof importDesign(x).ok === 'boolean',
@@ -190,8 +192,8 @@ describe('importDesign properties', () => {
     );
   });
 
-  it('output always satisfies the model invariants', () => {
-    fc.assert(
+  it('output always satisfies the model invariants', async () => {
+    await fc.assert(
       fc.property(anyDesign, (raw) => {
         const r = importDesign(raw);
         if (!r.ok) return true;
@@ -230,8 +232,8 @@ describe('importDesign properties', () => {
     );
   });
 
-  it('is idempotent: re-importing a serialised result changes nothing and reports nothing', () => {
-    fc.assert(
+  it('is idempotent: re-importing a serialised result changes nothing and reports nothing', async () => {
+    await fc.assert(
       fc.property(anyDesign, (raw) => {
         const r = importDesign(raw);
         if (!r.ok) return true;

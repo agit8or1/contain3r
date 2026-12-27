@@ -334,7 +334,7 @@ describe('commands', () => {
 });
 
 describe('undo/redo (property-based)', () => {
-  it('undoing every step of a random edit session returns the original design; redoing returns the final one', () => {
+  it('undoing every step of a random edit session returns the original design; redoing returns the final one', async () => {
     const op = fc.oneof(
       fc.record({ t: fc.constant('add' as const), x: fc.integer({ min: -20_000, max: 20_000 }), y: fc.integer({ min: -20_000, max: 20_000 }) }),
       fc.record({ t: fc.constant('move' as const), i: fc.nat(), dx: fc.integer({ min: -5000, max: 5000 }) }),
@@ -345,7 +345,7 @@ describe('undo/redo (property-based)', () => {
       fc.record({ t: fc.constant('level' as const) }),
       fc.record({ t: fc.constant('door' as const), i: fc.nat(), off: fc.integer({ min: -1000, max: 15_000 }) }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(op, { maxLength: 25 }), (ops) => {
         const { store, L } = fresh();
         const initial = store.doc;

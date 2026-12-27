@@ -19,8 +19,8 @@ describe('units', () => {
     expect(convert(1, 'sf', 'ft')).toBeNull();
     expect(convert(1, 'ea', 'lb')).toBeNull();
   });
-  it('round-trips every same-dimension pair', () => {
-    fc.assert(
+  it('round-trips every same-dimension pair', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...UNIT_KEYS), fc.constantFrom(...UNIT_KEYS), fc.double({ min: -1e6, max: 1e6, noNaN: true }), (a, b, v) => {
         const there = convert(v, a, b);
         if (dimensionOf(a) !== dimensionOf(b)) return there === null;
