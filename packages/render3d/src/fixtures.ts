@@ -11,6 +11,7 @@
 import { deviceDef, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { entityRect, interiorRect, type Rect } from '@contain3r/geometry';
 import { isInteriorStair } from './parts.js';
+import { buildsOf } from './builds.js';
 import { shellDims } from './shell.js';
 
 export interface LightSpot {
@@ -32,7 +33,8 @@ const CLEAR_MM = 350;
 const inside = (r: Rect, x: number, y: number, pad = 0) => x > r.minX - pad && x < r.maxX + pad && y > r.minY - pad && y < r.maxY + pad;
 
 /** Ceiling light spots of a design, in record order of its containers. */
-export function interiorLightSpots(doc: Pick<Design, 'entities'>): LightSpot[] {
+export function interiorLightSpots(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels' | 'insulation'>>): LightSpot[] {
+  const buildOf = buildsOf(doc);
   const stairs = new Map<string, Rect[]>();
   const walls = new Map<string, { x1: number; y1: number; x2: number; y2: number; t: number }[]>();
   for (const id in doc.entities) {
@@ -56,7 +58,7 @@ export function interiorLightSpots(doc: Pick<Design, 'entities'>): LightSpot[] {
     const c = doc.entities[id]!;
     if (c.kind !== 'container') continue;
     const r = interiorRect(c as ContainerEntity);
-    const s = shellDims(c as ContainerEntity);
+    const s = shellDims(c as ContainerEntity, buildOf(id));
     const alongX = r.maxX - r.minX >= r.maxY - r.minY;
     const len = alongX ? r.maxX - r.minX : r.maxY - r.minY;
     if (len <= 0) continue;

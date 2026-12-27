@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { containerDims, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { CASTING_TOL, containerCorners, containerRect, joinCut, type SupportResult } from '@contain3r/geometry';
+import { buildsOf } from './builds.js';
 import { shellDims } from './shell.js';
 import { M } from './scene.js';
 
@@ -136,6 +137,7 @@ export function buildStructureOverlay(doc: Design, support: readonly SupportResu
   const removals = new THREE.Group();
   removals.name = 'wall-removals';
   group.add(removals);
+  const buildOf = buildsOf(doc);
   for (const id in doc.entities) {
     const j = doc.entities[id]!;
     if (j.kind !== 'join') continue;
@@ -148,7 +150,7 @@ export function buildStructureOverlay(doc: Design, support: readonly SupportResu
     summary.engineeringItems++;
     // the outline of what is removed: the whole wall, or the partial removal from its sill to its head
     const full = Math.min(containerDims(a).heightMm, containerDims(b).heightMm);
-    const floor = Math.max(shellDims(a).floorTopMm, shellDims(b).floorTopMm);
+    const floor = Math.max(shellDims(a, buildOf(a.id)).floorTopMm, shellDims(b, buildOf(b.id)).floorTopMm);
     const y0 = f.full ? 0 : floor + (f.sillMm ?? 0);
     const y1 = f.full ? full : Math.min(full, floor + (f.headMm ?? full));
     const h = y1 - y0;

@@ -30,7 +30,7 @@ that a design is approved, compliant or ready to build.
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 7 | 0 | 6 | 1 | 0 |
-| 6 | Finished dimension engine | 0 | 11 | 0 | 3 | 0 | 0 |
+| 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 0 | 0 | 0 | 13 | 0 |
 | 8 | Bathroom autocorrection | 0 | 11 | 0 | 3 | 0 | 0 |
 | 9 | Electrical design completion | 0 | 0 | 0 | 0 | 12 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 0 | 0 | 0 | 7 | 0 |
 | D | Final deliverables | 0 | 0 | 0 | 0 | 8 | 0 |
 | C | Implementation and completion requirements | 0 | 0 | 0 | 0 | 15 | 0 |
-| | **All** | **23** | **71** | **1** | **34** | **314** | **0** |
+| | **All** | **23** | **72** | **1** | **33** | **314** | **0** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -164,7 +164,7 @@ that a design is approved, compliant or ready to build.
 | 6.1 | Create one authoritative dimensional model. | Tested | one snapshot (packages/engine/src/snapshot.ts) for plans, checks, schedules, the 2D plan and Spaces |
 | 6.2 | Differentiate: | In progress | see the next row |
 | 6.3 | - Nominal container dimensions - Actual external dimensions - Published internal dimensions - Measured internal dimensions - Corrugated wall depth - Structural reinforcement - Insulation - Furring - Framing - Drywall - Finished flooring - Ceiling finishes - Service cavities - Ducts - Beams - Finished clear dimensions | In progress | nominal, outside, inside the steel and finished are apart; the finish is one build-up per wall. Measured (as built) sizes, ducts and beams under the ceiling are missing |
-| 6.4 | All clearance and room usability measurements must use the applicable finished surfaces. | In progress | fixtures, halls and rooms: yes. The lining in the 3D view keeps its assumed depth when insulation is chosen |
+| 6.4 | All clearance and room usability measurements must use the applicable finished surfaces. | Tested | fixtures, halls, rooms, and the walls of the 3D view and walks (packages/render3d/test/builds.test.ts) |
 | 6.5 | The reference report shows bedroom widths around 7 feet 5-3/4 inches in one section and 7 feet 8-5/16 inches in another section. | Tested | one is inside the steel, one between the finishes |
 | 6.6 | Identify whether this difference results from legitimate finish allowances or inconsistent calculations. | Tested | a true difference: one wall lining of 64 mm, taken off once |
 | 6.7 | Label both values clearly when appropriate. | Tested | finished sizes everywhere; inside the steel in the hint of Spaces and in the container table |

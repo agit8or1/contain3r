@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { OUTDOOR_DEFS, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
 import { containerRect, entityRect, hasSupports, interiorRect, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { WALL_BUCKETS } from './viewmodes.js';
+import { changedBuilds } from './builds.js';
 import { BUCKETS, COLORS, doorAmountOf, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
 import { containerVisualParts, openingVisualParts, type Shape, type VisualPart } from './detail.js';
 import { ShapeLibrary } from './shapes.js';
@@ -401,6 +402,13 @@ export class DesignScene {
         for (const id in doc.entities) if (hasSupports(doc.entities[id]!)) ids.add(id);
       if (detailChanged)
         for (const id in doc.entities) if (doc.entities[id]!.kind === 'container') ids.add(id);
+      // another insulation, or a neighbour that came or went: the finished walls stand elsewhere, and what is fixed to them follows
+      const lined = new Set(changedBuilds(prev, doc).map((id) => doc.entities[id]!.levelId));
+      if (lined.size)
+        for (const id in doc.entities) {
+          const e = doc.entities[id]!;
+          if (e.kind !== 'join' && lined.has(e.levelId)) ids.add(id);
+        }
       if (heightChanged.size)
         for (const id in doc.entities) {
           const e = doc.entities[id]!;
