@@ -95,6 +95,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- The check of a backup no longer fails now and then because the database server was cleaning up its temporary copy.
 - A design without any price was shown as $0.00, and as a saving beside another; it now says that there are no prices yet.
 - A new door or opening collided with an outlet placed by the program; those are placed again around it.
 - **Pipes no longer cross a courtyard.** Water and drain runs stay within the outline of the home where there is a way, on the
