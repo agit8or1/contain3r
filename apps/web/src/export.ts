@@ -104,7 +104,7 @@ export const render3DImage = async (doc: Design, w: number, h: number): Promise<
 /** Pictures of the design for the build plans (view3d/pictures.ts). */
 export const render3DViews = async (doc: Design, views: readonly PlanView[], render: RenderSettings, w: number, h: number): Promise<string[] | null> => (views.length ? (await loadView3D()).render3DViews(doc, views, render, w, h) : null);
 
-export const safeFileName = (s: string) => s.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'design';
+export { safeFileName } from './format';
 
 const PT = 72 / 25.4;
 /** paper size in points, rounded to 0.001 pt (431.8 mm is exactly 1224 pt) */

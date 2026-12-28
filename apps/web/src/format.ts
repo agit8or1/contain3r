@@ -18,3 +18,5 @@ export function parseDollars(v: string): number | undefined | false {
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return false;
   return Math.round(Number(t) * 100);
 }
+/** a design's name as part of a file name */
+export const safeFileName = (s: string) => s.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'design';

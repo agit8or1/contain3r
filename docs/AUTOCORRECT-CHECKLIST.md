@@ -26,7 +26,7 @@ that a design is approved, compliant or ready to build.
 | Phase | Subject | Verified | Tested | Implemented | In progress | Pending | Blocked |
 |---|---|---|---|---|---|---|---|
 | 1 | Universal finding and correction engine | 0 | 5 | 0 | 2 | 0 | 0 |
-| 2 | Manual auto-correct buttons | 11 | 5 | 0 | 2 | 0 | 0 |
+| 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 9 | 2 | 3 | 0 | 0 |
@@ -38,7 +38,7 @@ that a design is approved, compliant or ready to build.
 | 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 11 | 0 | 10 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
-| 14 | Building code validation overhaul | 0 | 7 | 0 | 14 | 1 | 0 |
+| 14 | Building code validation overhaul | 0 | 8 | 0 | 13 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 5 | 2 | 6 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **229** | **28** | **153** | **7** | **3** |
+| | **All** | **23** | **232** | **28** | **150** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -84,8 +84,8 @@ that a design is approved, compliant or ready to build.
 | 2.1 | Every individual actionable finding must have contextual buttons. | Verified | tests/e2e/design-check.spec.ts |
 | 2.2 | Provide: | Verified | tests/e2e/design-check.spec.ts |
 | 2.3 | [Show] [Auto-Correct] [Alternatives] [Details] | Verified | tests/e2e/design-check.spec.ts |
-| 2.4 | For findings that cannot legitimately be automatically corrected, replace Auto-Correct with an appropriate working action: | In progress | Enter, choose and review buttons work (FindingAction in findings.ts). No action for layout.product-fit, layout.product-orphaned or for what an engineer decides in water, gas and air |
-| 2.5 | [Enter Missing Information] [Select Product] [Choose Foundation] [Redesign Opening] [Review Structural Options] [Request Engineering Review] [Review Source] [Configure System] | In progress | Enter Missing Information, Choose Foundation, Review Structural Options, Configure (choose insulation, roof) exist; source is a link in Details. Missing: Select Product, Redesign Opening, Request Engineering Review |
+| 2.4 | For findings that cannot legitimately be automatically corrected, replace Auto-Correct with an appropriate working action: | Tested | Every rule that needs an entry leads to it, and what a professional decides leads to its options or to a list of questions, in every sample (packages/reports/test/next-steps.test.ts); buttons in the browser (tests/e2e/design-check.spec.ts) |
+| 2.5 | [Enter Missing Information] [Select Product] [Choose Foundation] [Redesign Opening] [Review Structural Options] [Request Engineering Review] [Review Source] [Configure System] | Tested | Enter Missing Information, Select Product, Choose Foundation, Redesign Opening, Review Structural Options, Configure (insulation, roof), Questions for the engineer (a file to send, nothing is sent), source as a link in Details (next-steps.test.ts, design-check.spec.ts) |
 | 2.6 | No dead buttons, placeholder functionality or fake corrections. | Verified | tests/e2e/design-check.spec.ts |
 | 2.7 | Show must: | Verified | tests/e2e/design-check.spec.ts |
 | 2.8 | - Select the correct level - Open the appropriate editor - Zoom to the affected object - Highlight all affected geometry - Highlight obstructions - Display clearance envelopes - Show the actual measurement - Show the required measurement - Work in 2D, 3D and split view | Verified | tests/e2e/design-check.spec.ts |
@@ -333,7 +333,7 @@ that a design is approved, compliant or ready to build.
 | 14.18 | Never use nominal door dimensions as verified clear opening dimensions. | Tested | An exit door large enough by its unit size stays "missing information": checks/code.ts, packages/reports/test/checks.test.ts |
 | 14.19 | Never use total window area as verified glazing or openable area. | Tested | Window share can fail, never pass, for light and air; picture windows never open: checks/code.ts, packages/reports/test/checks.test.ts |
 | 14.20 | Add product specification fields for actual clear dimensions, glazing area, operable area and relevant product ratings. | In progress | Catalog has net clear area, U-factor, SHGC, pressure (catalog/src/spec-keys.ts). Missing: clear width and height, glass and opening area; ProductRef carries only unit and rough size, so checks see none |
-| 14.21 | Provide correction actions for missing product data. | In progress | Readiness names each opening without a product (checks/readiness.ts). Missing: a button on code rows and product findings that leads to the entry; layout.product-fit has no action (findings.ts) |
+| 14.21 | Provide correction actions for missing product data. | Tested | Select product and Remove the product on findings about products (next-steps.test.ts, design-check.spec.ts); readiness names each opening without one (checks/readiness.ts) |
 | 14.22 | Preserve all professional-review and permitting disclaimers. | Tested | Notices in the app, on the cover and in each check, never "approved": packages/reports/test/checks.test.ts, export-state.test.ts, buildplans.test.ts, tests/e2e/checks.spec.ts |
 
 ## Phase 15: Blueprint and pdf quality overhaul

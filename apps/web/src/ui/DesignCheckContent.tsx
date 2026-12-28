@@ -12,6 +12,8 @@ import {
   CORRECTION_CLASSES,
   CORRECTION_PREFERENCES,
   EXTRA_ROOM_MM,
+  engineerQuestions,
+  forProfessionals,
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
   STATEMENTS,
@@ -40,13 +42,15 @@ import {
   type Proposal,
   type RuleReview,
 } from '@contain3r/reports';
-import { saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/editor-core';
+import { clearProductSelection, saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/editor-core';
 import { containerLabel, formatArea, formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { designSnapshot } from '@contain3r/engine';
 import type { Room } from '@contain3r/geometry';
 import { loadReviews } from './BuildPlansContent';
 import { HealthGrid } from './HealthGrid';
 import { FloorSketch } from './WizardSketch';
+import { download, safeFileName } from '../format';
+import { goToSection } from './goto';
 import { useEditor, useStore, useUi } from './hooks';
 import { LastPlansNote } from './LastPlansNote';
 import { fmtQty } from './Takeoff';
@@ -449,6 +453,13 @@ export function DesignCheckContent(a: DesignCheckActions) {
             </summary>
             <HealthGrid areas={v.check.health} picked={v.part} pick={(id) => set({ part: id, filter: 'all' })} />
           </details>
+          {forProfessionals(v.check.findings).length > 0 && (
+            <p>
+              <button className="btn small" id="btn-engineer-questions" title="A text file of what a professional decides, with the site entries. Nothing is sent." onClick={() => questions(v.check!.findings)}>
+                Save questions for the engineer ({forProfessionals(v.check.findings).length})
+              </button>
+            </p>
+          )}
           {part && (
             <p className="note" role="status" id="health-part">
               <b>{part.label}.</b> {part.text}{' '}
@@ -714,8 +725,13 @@ export function DesignCheckContent(a: DesignCheckActions) {
               {x.rule === 'access.outdoors' ? 'This is intended' : 'Should connect indoors'}
             </button>
           )}
+          {x.rule === 'layout.product-orphaned' && (
+            <button className="btn small" data-do="drop-product" title="Takes the choice away; the product stays in the catalog" disabled={busy || !!trying} onClick={dropProducts}>
+              Remove the product
+            </button>
+          )}
           {x.action && (
-            <button className="btn small" data-do="action" onClick={() => go(x.action!.open)}>
+            <button className="btn small" data-do="action" onClick={() => go(x.action!.open, x)}>
               {x.action.label}
             </button>
           )}
@@ -779,7 +795,20 @@ export function DesignCheckContent(a: DesignCheckActions) {
       </li>
     );
   }
-  function go(where: NonNullable<Finding['action']>['open']) {
+  function dropProducts() {
+    for (const q of Object.values(doc.selections ?? {})) if (!doc.entities[q.entityId]) ed.run(clearProductSelection(q.id));
+    void check();
+  }
+  function questions(list: readonly Finding[]) {
+    download(`${safeFileName(doc.name)}-questions-for-the-engineer.txt`, new Blob([engineerQuestions(doc, list, { version: ed.ui.deployment?.version ?? '', date: new Date().toISOString().slice(0, 10) })], { type: 'text/plain' }));
+  }
+  function go(where: NonNullable<Finding['action']>['open'], x: Finding) {
+    if (where === 'engineer') return questions([x]);
+    if (where === 'product' || where === 'opening') {
+      const id = x.ids.find((q) => doc.entities[q]?.kind === 'opening');
+      if (id) ed.store.setSelection([id]);
+      return goToSection(ed, 'props', where === 'product' ? 'product-section' : undefined);
+    }
     if (where === 'wizard') return ed.setUi({ modal: 'wizard' });
     if (where === 'code') return ed.setUi({ modal: 'build-plans' });
     document.getElementById('rtab-qty')?.click();
@@ -793,7 +822,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
   }
 }
 /** where a next step is taken, in the Quantities tab */
-const SECTIONS: Readonly<Record<Exclude<NonNullable<Finding['action']>['open'], 'code' | 'wizard'>, string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions', insulation: 'insulation', roofing: 'roofing', weatherproofing: 'weatherproofing' };
+const SECTIONS: Readonly<Record<Exclude<NonNullable<Finding['action']>['open'], 'code' | 'wizard' | 'product' | 'opening' | 'engineer'>, string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions', insulation: 'insulation', roofing: 'roofing', weatherproofing: 'weatherproofing' };
 
 /** the problems in each part of the design, before and after the corrections being tried */
 function Difference({ plan }: { plan: CorrectionPlan }) {

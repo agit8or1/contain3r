@@ -30,6 +30,7 @@ export * from './background.js';
 export * from './checks/traits.js';
 export * from './checks/optimize.js';
 export * from './checks/foundation-options.js';
+export * from './checks/engineer-questions.js';
 export * from './checks/summary.js';
 export * from './checks/steel.js';
 export * from './checks/rule-facts.js';

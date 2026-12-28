@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **A next step for every finding** that is not corrected by the program: *Select product*, *Remove the product*, *Redesign opening*, and *Questions for the engineer*, a text file of what a professional decides, with plan marks and site entries. Nothing is sent.
 - **Compare foundations** (Quantities → Foundation and floors): piers, footings, slab, grade beams and piles side by side, by the drawing and the site entries: supports to count, how far the ground falls over the home, flood water, frost, average prices where a rate is on record. It recommends none: an engineer decides.
 - **Doors over stairs**: a door that swings over the floor at the foot or head of inside stairs is named, with corrections to try.
 - **Versions on the server can be compared on the plan** without opening them, with this design or with each other.

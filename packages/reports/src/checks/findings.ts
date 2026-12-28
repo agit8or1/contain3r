@@ -63,8 +63,8 @@ export type FindingCategory = keyof typeof FINDING_CATEGORIES;
 /** a working next step for what the program cannot correct itself: where to enter or choose it */
 export interface FindingAction {
   label: string;
-  /** section of the Quantities tab, a dialog, or the layout wizard */
-  open: 'foundation' | 'structure' | 'site' | 'insulation' | 'roofing' | 'weatherproofing' | 'code' | 'wizard';
+  /** section of the Quantities tab, a dialog, the layout wizard, the opening itself, or the list for the engineer */
+  open: 'foundation' | 'structure' | 'site' | 'insulation' | 'roofing' | 'weatherproofing' | 'code' | 'wizard' | 'product' | 'opening' | 'engineer';
 }
 
 export interface Measurement {
@@ -131,6 +131,10 @@ const STRUCTURE: FindingAction = { label: 'Review structural options', open: 'st
 const SITE: FindingAction = { label: 'Enter missing information', open: 'site' };
 const ENERGY: FindingAction = { label: 'Choose electric or gas', open: 'site' };
 const INSULATION: FindingAction = { label: 'Choose insulation', open: 'insulation' };
+const PRODUCT: FindingAction = { label: 'Select product', open: 'product' };
+const OPENING: FindingAction = { label: 'Redesign opening', open: 'opening' };
+/** for what only a professional decides and nothing in the program can be entered for */
+const ENGINEER: FindingAction = { label: 'Questions for the engineer', open: 'engineer' };
 const ROOFING: FindingAction = { label: 'Choose the roof', open: 'roofing' };
 const WEATHER: FindingAction = { label: 'Plan weatherproofing', open: 'weatherproofing' };
 const WIZARD: FindingAction = { label: 'Try another layout', open: 'wizard' };
@@ -142,8 +146,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'layout.opening-in-removal': { category: 'openings', correction: 'auto', why: 'There is no wall left there to hold the door or window.' },
   'layout.removal-overlap': { category: 'layout', correction: 'redesign', why: 'The same steel would be cut twice.' },
   'layout.opening-blocked': { category: 'openings', correction: 'auto', why: 'It opens against the wall of another container.' },
-  'layout.cutout-outdoors': { category: 'openings', correction: 'redesign', why: 'Rain and people come in through an open hole.' },
-  'layout.product-fit': { category: 'openings', correction: 'information', why: 'The chosen product does not match the opening drawn.' },
+  'layout.cutout-outdoors': { category: 'openings', correction: 'redesign', action: OPENING, why: 'Rain and people come in through an open hole.' },
+  'layout.product-fit': { category: 'openings', correction: 'information', action: PRODUCT, why: 'The chosen product does not match the opening drawn.' },
   'layout.product-orphaned': { category: 'openings', correction: 'information', why: 'A product was chosen for an opening that is gone.' },
   'walls.outside': { category: 'layout', correction: 'redesign', why: 'A wall needs a floor to stand on.' },
   'openings.loose': { category: 'openings', correction: 'redesign', why: 'A door or window needs a wall.' },
@@ -159,7 +163,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'access.outdoors': { category: 'access', correction: 'redesign', why: 'People would go through rain and dark to reach it. A door or a corridor indoors, or moving the room, solves it; a new opening in steel is designed by an engineer.' },
   'access.outdoors-meant': { category: 'access', correction: 'note', why: 'The design says that some rooms are reached outdoors. Take that back if they should connect indoors.' },
   'access.no-door': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
-  'access.drop': { category: 'access', correction: 'redesign', why: 'Someone would step out into the air.' },
+  'access.drop': { category: 'access', correction: 'redesign', action: OPENING, why: 'Someone would step out into the air.' },
   'items.through': { category: 'furniture', correction: 'auto', why: 'Two things cannot stand in the same place.' },
   'items.no-room': { category: 'furniture', correction: 'auto', why: 'A closet, bed, appliance or basin nobody can stand at cannot be used. The free floor is a planning value of this program; a door that opens further is in the data sheet of the product.' },
   'items.bed-foot': { category: 'furniture', correction: 'note', why: 'There is too little floor beside it to stand. A smaller bed, or one turned, may suit better.' },
@@ -343,7 +347,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
       why: info.why,
       correction: x.severity === 'professional' ? 'engineer' : info.correction,
       professional: x.severity === 'professional' || info.correction === 'engineer',
-      action: info.action ?? null,
+      action: info.action ?? (x.severity === 'professional' || info.correction === 'engineer' ? ENGINEER : null),
       ...(OF_SLEEPERS.has(x.rule) ? { beds: rooms.flatMap((r) => roomNames.get(r.key)!.furniture.filter((e) => /^bed/.test(e.type)).map((e) => e.id)) } : {}),
     });
   };
