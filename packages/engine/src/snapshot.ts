@@ -122,10 +122,13 @@ export const USE_LABELS: Readonly<Record<SpaceUse, string>> = {
   pantry: 'Pantry',
   storage: 'Storage',
   circulation: 'Hallway',
+  guest: 'Guest bedroom',
+  mudroom: 'Mudroom',
+  multi: 'Multi-purpose room',
 };
 /** living, sleeping, eating and cooking; baths, halls, closets, storage and utility spaces are not */
-const HABITABLE: ReadonlySet<SpaceUse> = new Set(['living', 'great', 'bedroom', 'kitchen', 'dining', 'office']);
-const SERVICE: ReadonlySet<SpaceUse> = new Set(['storage', 'mechanical', 'utility', 'closet', 'pantry']);
+const HABITABLE: ReadonlySet<SpaceUse> = new Set(['living', 'great', 'bedroom', 'kitchen', 'dining', 'office', 'guest', 'multi']);
+const SERVICE: ReadonlySet<SpaceUse> = new Set(['storage', 'mechanical', 'utility', 'closet', 'pantry', 'mudroom']);
 
 /** what a piece of furniture says about where it stands, strongest first */
 const SIGNS: readonly [SpaceUse, RegExp][] = [
@@ -165,7 +168,7 @@ export interface SnapZone {
   areaMm2: number;
 }
 /** rooms people walk through on their way to others; the strip beside a bed is no hall */
-const SHARED: ReadonlySet<SpaceUse> = new Set(['unassigned', 'living', 'great', 'kitchen', 'dining', 'circulation']);
+const SHARED: ReadonlySet<SpaceUse> = new Set(['unassigned', 'living', 'great', 'kitchen', 'dining', 'circulation', 'mudroom', 'multi']);
 export interface SnapHall extends FloorHall {
   /** “Entry hall”, “Hall 2” */
   name: string;
@@ -666,7 +669,7 @@ function measure(d: Design): Snapshot {
   for (const r of rooms) {
     if (r.usableMm2 > r.rawMm2 + 1) issues.push({ code: 'area', severity: 'error', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished floor is larger than the space inside the steel.` });
     if (HABITABLE.has(r.use) && r.ceilingMm < 2134) issues.push({ code: 'low-ceiling', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished ceiling is only ${Math.round(r.ceilingMm)} mm (${(r.ceilingMm / 304.8).toFixed(1)} ft) above the floor with this build-up.` });
-    if (r.basis !== 'none' && ['bedroom', 'living', 'great', 'office'].includes(r.use) && r.narrowMm > 0 && r.narrowMm < 2000) issues.push({ code: 'narrow', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: only ${Math.round(r.narrowMm)} mm (${(r.narrowMm / 304.8).toFixed(1)} ft) clear between finishes at its narrowest.` });
+    if (r.basis !== 'none' && ['bedroom', 'guest', 'living', 'great', 'office', 'multi'].includes(r.use) && r.narrowMm > 0 && r.narrowMm < 2000) issues.push({ code: 'narrow', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: only ${Math.round(r.narrowMm)} mm (${(r.narrowMm / 304.8).toFixed(1)} ft) clear between finishes at its narrowest.` });
   }
   for (const [k, v] of Object.entries(total)) if (typeof v === 'number' && !Number.isFinite(v)) issues.push({ code: 'number', severity: 'error', levelId: null, ids: [], text: `The ${k} could not be measured.` });
 

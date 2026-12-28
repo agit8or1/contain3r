@@ -1,6 +1,6 @@
 /** What the checks need to know about each room, measured once from the design. */
 import { OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, frontSize, furnitureFront, resolveDoor, DOOR_STYLES, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
-import { containerRect, containsPt, entityRect, facing, finishedRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
+import { closetDoor, containerRect, containsPt, entityRect, facing, finishedRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
 import { designSnapshot, faceBuilds, roomKind, roomMix, roomOf, type RoomKind, type SnapHall } from '@contain3r/engine';
 
 export interface OpeningFacts {
@@ -167,10 +167,24 @@ export function standing(f: Facts, r: RoomFacts): { none: FurnitureEntity[]; foo
     if (!STAND_AT[e.type]) continue;
     const places = standingPlaces(e);
     const k = places.findIndex((q) => clear(q, e.id));
-    if (k < 0) none.push(e);
+    if (k < 0) {
+      if (!throughItsDoor(f, r, e)) none.push(e);
+    }
     else if (STAND_AT[e.type] === 'round' && k === places.length - 1) foot.push(e);
   }
   return { none, foot };
+}
+
+/** An item in a shallow closet, with free floor for someone in front of the closet's door. */
+function throughItsDoor(f: Facts, r: RoomFacts, e: FurnitureEntity): boolean {
+  const c = closetDoor(f.d, e, STAND_MM);
+  if (!c) return false;
+  return f.rooms.some((q) => {
+    if (q === r || q.room.levelId !== e.levelId) return false;
+    const floor = q.finished?.rects ?? q.room.rects;
+    if (floor.reduce((n, p) => n + intersectionArea(p, c.place), 0) < STAND_MM * STAND_MM - 1000) return false;
+    return !q.furniture.some((x) => !LIGHT.has(x.type) && intersectionArea(entityRect(f.d, x)!, c.place) > 1000);
+  });
 }
 
 /** Free distance from a fixture's middle to each side, and from its front, to walls, linings and other items. */

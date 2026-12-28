@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, finishesFor, formatArea, formatLength, isFinishId, type SpaceUse } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, spaceUseWord, finishesFor, formatArea, formatLength, isFinishId, type SpaceUse } from '@contain3r/model/v4';
 import { addLevel, deleteLevel, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
 import { openingSchedule, printed, roomSize } from '@contain3r/engine';
 import { focusItem } from '../actions';
@@ -135,7 +135,7 @@ export function SpacesPanel() {
                 <select aria-label={`Use of room ${i + 1}`} value={r.tag.use} onChange={(e) => ed.run(setSpaceTag(r.key, { ...r.tag, use: e.target.value as SpaceUse }))} className="input room-use">
                   {SPACE_USES.map((x) => (
                     <option key={x} value={x}>
-                      {x}
+                      {x === 'unassigned' ? 'Not said' : spaceUseWord(x)}
                     </option>
                   ))}
                 </select>

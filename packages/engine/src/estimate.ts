@@ -17,7 +17,7 @@
  */
 import { itemScope, type PriceSource } from '@contain3r/catalog';
 import { containerRect, detectRooms, detectSpaces, openingNeighbour, type Room } from '@contain3r/geometry';
-import {
+import { spaceUseWord,
   CONTRACTOR_TRADES,
   COST_CATEGORY_IDS,
   COST_PHASE_IDS,
@@ -676,7 +676,7 @@ function allocate(doc: Design, records: readonly QuantityRecord[], lines: readon
     const x = roomOf.get(k);
     if (!x) return k;
     const t = x.r.tag;
-    const name = t?.name || (t?.use && t.use !== 'unassigned' ? t.use[0]!.toUpperCase() + t.use.slice(1) : `Room ${x.i + 1}`);
+    const name = t?.name || (t?.use && t.use !== 'unassigned' ? spaceUseWord(t.use) : `Room ${x.i + 1}`);
     return `${name}${doc.levels.length > 1 ? ` (${levelName.get(x.r.levelId)})` : ''}`;
   };
   const openLabel = (id: string) => {

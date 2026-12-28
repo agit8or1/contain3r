@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Guest bedroom, mudroom and multi-purpose room** can be chosen as the use of a room in the Spaces tab. A guest bedroom counts as a bedroom everywhere; a multi-purpose room with a bed does not.
 - **Before you apply a correction**: the original and the proposed plan side by side with the changes marked, and everything that changes listed by kind. The design as it was is now also kept before a single correction and before a plan of Optimize Design is applied.
 - **Optimize Design**, next to Auto-Correct in the Checks tab: say what matters to you and how much (cost, floor space, steel, privacy, short walks, plumbing, light, easy access, storage, energy and more), and compare up to three other plans with your design, side by side, with what gets better and what gets worse. Your design stays as it is until you try a plan and apply it.
 - **Quality gate for templates**: every ready-made home and wizard layout goes through the same fifteen checks, up to its PDF, and `docs/TEMPLATE-QUALITY.md` says how each one did.
@@ -118,6 +119,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- A washer, dryer, pantry or closet right behind folding, sliding, pocket or barn doors is used from the room in front: it is no longer reported as having nowhere to stand, and the walking routes lead to it.
 - The copy kept before Auto-Correct was lost when the project was closed and opened again; it now stays.
 - The check of a backup no longer fails now and then because the database server was cleaning up its temporary copy.
 - A design without any price was shown as $0.00, and as a saving beside another; it now says that there are no prices yet.

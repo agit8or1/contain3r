@@ -104,7 +104,7 @@ const isDoor = (o: OpeningEntity) => OPENING_DEFS[o.type].kind === 'door';
 /** sizes are stored in whole millimetres: half of one is rounding, more is a real shortfall */
 const TOL = 0.5;
 
-const habitable = (r: RoomFacts) => ['living', 'bedroom', 'kitchen', 'theater'].includes(r.kind) || (r.kind === 'other' && !['storage', 'utility', 'circulation', 'laundry', 'bathroom'].includes(r.room.tag.use));
+const habitable = (r: RoomFacts) => ['living', 'bedroom', 'kitchen', 'theater'].includes(r.kind) || (r.kind === 'other' && !['storage', 'utility', 'circulation', 'laundry', 'bathroom', 'mudroom'].includes(r.room.tag.use));
 
 function measures(f: Facts): Record<string, () => Measure[]> {
   const d = f.d;

@@ -189,7 +189,10 @@ export type SpaceUse =
   | 'laundry'
   | 'mechanical'
   | 'closet'
-  | 'pantry';
+  | 'pantry'
+  | 'guest'
+  | 'mudroom'
+  | 'multi';
 
 export interface SpaceTag {
   use: SpaceUse;
@@ -379,4 +382,11 @@ export const SPACE_USES: SpaceUse[] = [
   'mechanical',
   'closet',
   'pantry',
+  'guest',
+  'mudroom',
+  'multi',
 ];
+/** what a room is called by its use alone, on a drawing or in a list */
+export const spaceUseWord = (use: SpaceUse): string => ({ guest: 'Guest bedroom', mudroom: 'Mudroom', multi: 'Multi-purpose room' } as Partial<Record<SpaceUse, string>>)[use] ?? use[0]!.toUpperCase() + use.slice(1);
+/** a person said people sleep in it, behind a door */
+export const isBedroomUse = (use: SpaceUse): boolean => use === 'bedroom' || use === 'guest';

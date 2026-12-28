@@ -5,8 +5,8 @@
  * built parts. An empty list means none of these tests found anything, not that there is none.
  */
 import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, type PipeRun, type PlumbingPlan } from '@contain3r/engine';
-import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, formatLength, placementProblems, resolveDoor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
-import { containerRect, containsPt, entityRect, expand, facing, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
+import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, formatLength, resolveDoor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
+import { containerRect, containsPt, entityRect, expand, facing, furnitureRect, hostSpan, inTheWay, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
 import { furnitureClashes } from '@contain3r/render3d';
 
 export const CONFLICT_SEVERITY = { error: 'Error', warning: 'Warning', note: 'For the trades' } as const;
@@ -174,7 +174,7 @@ export function conflicts(d: Design): Conflict[] {
     say({ on: 'A', severity: 'error', kind: b.kind === 'opening' ? 'Furniture and door' : 'Items through each other', ids: [a.id, b.id], levelId: a.levelId, at: { x: a.cx, y: a.cy }, text: `The ${name(a)}${where(a.levelId, { x: a.cx, y: a.cy })} stands through the ${name(b)}${b.kind === 'opening' ? ' when it is open' : ''}.`, need: 'Which of the two moves', fix: 'Move or turn one of them.' });
   }
   const front = new Map<string, string[]>();
-  for (const p of placementProblems(d)) front.set(p.openingId, [...(front.get(p.openingId) ?? []), p.furnitureId]);
+  for (const p of inTheWay(d)) front.set(p.openingId, [...(front.get(p.openingId) ?? []), p.furnitureId]);
   for (const [o, fs] of front) {
     const e = d.entities[o]!;
     const at = e.kind === 'opening' ? openingPlacement(e, openingHost(d, e))?.center : undefined;
