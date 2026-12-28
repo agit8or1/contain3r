@@ -112,7 +112,8 @@ function measures(f: Facts): Record<string, () => Measure[]> {
   const area = (mm2: number) => formatArea(mm2, d.units);
   const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
   const rooms = f.rooms;
-  const bedrooms = rooms.filter((r) => r.kind === 'bedroom');
+  // wherever people sleep: the way out and the alarm are needed there, bedroom or not
+  const bedrooms = rooms.filter((r) => r.sleeps);
   const outside = (r: RoomFacts) => r.openings.filter((o) => o.outside && o.o.type !== 'cutout').map((o) => o.o);
   const all = Object.values(d.entities);
   const name = (o: OpeningEntity) => OPENING_DEFS[o.type].label.toLowerCase();
@@ -168,7 +169,7 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       return [
         ...bedrooms.map((r) => ({ text: `${r.name}: ${has(r) ? 'alarm placed' : 'no alarm'}`, ok: () => has(r) })),
         ...levels.map((l) => {
-          const n = rooms.filter((r) => r.room.levelId === l && r.kind !== 'bedroom' && has(r)).length;
+          const n = rooms.filter((r) => r.room.levelId === l && !r.sleeps && has(r)).length;
           return { text: `${f.levelName(l)}: ${n || 'no'} alarm${n === 1 ? '' : 's'} outside the bedrooms`, ok: () => n > 0 };
         }),
       ];
@@ -182,13 +183,25 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       return { text: `${r.name}: ${len(b[0])} × ${len(b[1])} outside`, ids: [e.id], ok: (p) => b[0] * b[1] >= p.minSqin! * IN * IN && Math.min(...b) + TOL >= p.minIn! * IN };
     }),
     fixtures: () => {
-      const n = (t: RegExp) => furniture(t).length;
-      const [a, b, c] = [n(/^toilet$/), n(/^(sink|vanity|bathSink|doubleVanity|basin|pedestalSink)/i), n(/^(tub|bathtub|shower)/i)];
-      return [{ text: `${a} toilet${a === 1 ? '' : 's'}, ${b} basin${b === 1 ? '' : 's'}, ${c} tub${c === 1 ? '' : 's'} or showers`, ok: () => a > 0 && b > 0 && c > 0 }];
+      // a basin is a bathroom's own: a kitchen sink never stands in for it
+      const count = (rs: readonly RoomFacts[], t: RegExp) => rs.reduce((s, r) => s + r.furniture.filter((e) => t.test(e.type)).length, 0);
+      const baths = rooms.filter((r) => r.furniture.some((e) => /^(toilet|vanity|bathtub|tub|shower)/.test(e.type)));
+      const said = (a: number, b: number, c: number) => `${a} toilet${a === 1 ? '' : 's'}, ${b} bathroom basin${b === 1 ? '' : 's'}, ${c} tub${c === 1 ? '' : 's'} or shower${c === 1 ? '' : 's'}`;
+      const of = (rs: readonly RoomFacts[]) => [count(rs, /^toilet$/), count(rs, /^vanity/), count(rs, /^(tub|bathtub|shower)/)] as const;
+      const [a, b, c] = of(baths);
+      return [
+        { text: `The home: ${said(a, b, c)}`, ok: () => a > 0 && b > 0 && c > 0 },
+        // each room with a toilet needs its own basin; a tub or shower is only needed once
+        ...baths.filter((r) => count([r], /^toilet$/) > 0).map((r) => {
+          const q = of([r]);
+          return { text: `${r.name}: ${said(...q)}`, ids: r.furniture.filter((e) => e.type === 'toilet').map((e) => e.id), ok: () => q[1] > 0 };
+        }),
+      ];
     },
     'kitchen-sink': () => rooms.filter((r) => r.furniture.some((e) => e.type === 'stove') || r.kind === 'kitchen').map((r) => {
-      const has = r.furniture.some((e) => /kitchen/i.test(e.type) || /^(sink|island)/i.test(e.type));
-      return { text: `${r.name}: ${has ? 'sink or kitchen counter with sink drawn' : 'no sink drawn'}`, ok: () => has };
+      // an island is drawn without a sink
+      const has = r.furniture.some((e) => e.type === 'sink');
+      return { text: `${r.name}: ${has ? 'sink drawn' : 'no sink drawn'}`, ok: () => has };
     }),
     light: () => rooms.filter(habitable).map((r) => {
       const g = outside(r).reduce((s, o) => s + glassMm2(o), 0) / Math.max(1, r.areaMm2);

@@ -1,7 +1,7 @@
 /** One look at a design for the Checks panel: what was found, what was looked at and in order, and what to draw for it. */
-import { FURNITURE_DEFS, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, frontSize, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
 import { entityRect, expand, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
-import type { ConstructionOverlay, OverlayPart } from '@contain3r/render3d';
+import { ROUTE_ENDS, walkingRoutes, type ConstructionOverlay, type OverlayPart, type Route, type RouteEnd } from '@contain3r/render3d';
 import { planCost } from '../costs.js';
 import { codeCheck, editionFor } from './code.js';
 import { designFacts } from './facts.js';
@@ -69,14 +69,51 @@ export function findingOverlay(d: Design, x: Finding): ConstructionOverlay {
   const e = d.entities[x.ids[0] ?? ''];
   if (x.category === 'fixtures' && x.measured && e?.kind === 'furniture') {
     const f = furnitureFront(e.type, e.rot);
-    const { widthMm: w, depthMm: dp } = FURNITURE_DEFS[e.type];
+    const { acrossMm: w, deepMm: dp } = frontSize(e.type);
     const need = x.measured.requiredMm;
     const z = levelElevationsMm(d)[d.levels.findIndex((l) => l.id === e.levelId)] ?? 0;
     const front = x.rule === 'fixture.toilet-front';
     const [along, half, across] = front ? [dp / 2 + need / 2, need / 2, w / 2] : [0, dp / 2, need];
     parts.push({ id: `needs-${e.id}`, levelId: e.levelId, color: AMBER, boxes: [{ cx: e.cx + f.x * along, cy: e.cy + f.y * along, hx: f.x ? half : across, hy: f.x ? across : half, rot: 0, z0: z, z1: z + 20 }] });
   }
-  return { parts, selected: [], opacity: 0.45 };
+  // rooms and ways: how one walks from there now
+  const ends = ROUTED.find(([re]) => re.test(x.rule))?.[1];
+  if (ends) parts.push(...walkingRoutes(d, x.rooms.map((r) => r.key), ends).flatMap(routeParts));
+  return { parts, selected: [], opacity: parts.some((p) => p.id.startsWith('route-')) ? 0.7 : 0.45 };
+}
+const ROUTED: readonly [RegExp, readonly RouteEnd[]][] = [
+  [/^access\.(outdoors|split)/, ['kitchen', 'toilet']],
+  [/^rooms\..*toilet/, ['toilet']],
+  [/^rooms\.reached-only-through/, ['out']],
+];
+/** A way as a dotted line on the floor: green indoors, amber outdoors. */
+function routeParts(r: Route): OverlayPart[] {
+  if (!r.points) return [];
+  const out: OverlayPart[] = [];
+  for (const outdoors of [false, true])
+    for (const levelId of new Set(r.points.map((p) => p.levelId))) {
+      const boxes = r.points.filter((p, i) => i % 2 === 0 && p.levelId === levelId && p.outdoors === outdoors).map((p) => ({ cx: p.x, cy: p.y, hx: 60, hy: 60, rot: 0, z0: p.feetMm + 5, z1: p.feetMm + 25 }));
+      if (boxes.length) out.push({ id: `route-${outdoors ? 'out' : 'in'}-${r.to}-${levelId}-${r.from.key}`, levelId, color: outdoors ? AMBER : GREEN, boxes });
+    }
+  return out;
+}
+
+export interface RouteLine {
+  from: string;
+  to: string;
+  /** null: no way */
+  lengthMm: number | null;
+  outdoors: boolean;
+  through: string[];
+}
+/** The ways from every room someone sleeps in to a toilet, the kitchen, the laundry and out, as a list and to draw. */
+export function routesOf(d: Design): { lines: RouteLine[]; overlay: ConstructionOverlay } {
+  const names = new Map(designFacts(d).rooms.map((r) => [r.room.key, r.name]));
+  const routes = walkingRoutes(d);
+  return {
+    lines: routes.map((r) => ({ from: names.get(r.from.key) ?? '', to: ROUTE_ENDS[r.to], lengthMm: r.points ? r.lengthMm : null, outdoors: r.outdoors, through: r.through.map((q) => names.get(q.key) ?? '').filter(Boolean) })),
+    overlay: { parts: routes.flatMap(routeParts), selected: [], opacity: 0.7 },
+  };
 }
 
 /** Where parts were in red, where they are in the corrected design in green. */

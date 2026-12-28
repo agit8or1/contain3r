@@ -5,7 +5,7 @@ Keep this current at each milestone. Read it first in a new session.
 ## Where things are (2026-12-14)
 
 - Version and phase: `release.json`; progress: `npm run status` (docs/status/acceptance.json).
-- Repository: private GitHub `agit8or1/contain3r`, branch `main`; workflow in
+- Repository: public GitHub `agit8or1/contain3r`, branch `main`; workflow in
   [DEVELOPMENT-WORKFLOW.md](DEVELOPMENT-WORKFLOW.md); requirements in
   [requirements/MASTER-DIRECTIVE-2026-12-14.md](requirements/MASTER-DIRECTIVE-2026-12-14.md),
   [requirements/DATA-SOURCES-DIRECTIVE-2026-12-14.md](requirements/DATA-SOURCES-DIRECTIVE-2026-12-14.md) and
@@ -13,8 +13,6 @@ Keep this current at each milestone. Read it first in a new session.
 - Upstream licence evidence: [legal/upstream/oasis-engineering/](legal/upstream/oasis-engineering/README.md)
   (append-only; `npm run check:notices` guards it and the notices).
 - Runtime data, secrets and backups: `$CONTAIN3R_HOME` (default `~/contain3r-data`), never in Git.
-- Local backups of the repository before GitHub migration: `~/contain3r-backups/<timestamp>/`
-  (git bundle of all refs, uncommitted patch, untracked files, checksums).
 
 ## Now in progress (2026-12-27, branch `feature/realistic-threejs-renderer`, version 1.0.0)
 
@@ -38,6 +36,9 @@ Three owner directives of 2026-12-26 are being worked through together. Read the
   Part 2 (phases 21–35): [requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-PART-2-2026-12-27.md](requirements/WIZARD-VALIDATION-AUTOCORRECT-DIRECTIVE-PART-2-2026-12-27.md).
   **Status of every requirement and how to go on: [AUTOCORRECT-CHECKLIST.md](AUTOCORRECT-CHECKLIST.md).** Done so far: the
   correction engine (phases 1–3 and 8, nearly) and the shared step for generated homes (part of 4 and 21).
+- Newest: the 32 sections of [WHOLE-HOUSE-CHECKLIST.md](WHOLE-HOUSE-CHECKLIST.md) (the owner's courtyard home), ahead of the 35 phases. A room's kind comes
+  from `engine/src/room-use.ts`; walks from `render3d/src/sense.ts` and `routes.ts` (125 mm steps miss gaps under 625 mm: confirm with
+  `indoorPartsFine` before calling a way closed). What the web app takes from the reports script is listed in `scripts/build-web.mjs`.
 - `reports/src/checks/`: `findings.ts` (rules, stable ids), `correct.ts` (one solver per rule), `correct-all.ts`, `generate.ts`
   (`finishHome`: every home the program makes goes through it; `tests/unit/generators.test.ts` fails on a bypass), `check.ts`
   (what is drawn and what it costs), `furnish.ts` (furniture for large empty rooms of generated homes), `packages/geometry/src/floor-use.ts` (halls and places inside open rooms, exact), `export-state.ts` (what the export dialog and the first pages of the plans say). The page part is `apps/web/src/ui/DesignCheckContent.tsx`.
@@ -83,7 +84,7 @@ Three owner directives of 2026-12-26 are being worked through together. Read the
   container shells with cut openings, joins and stair openings (`packages/render3d/src/shell.ts`);
   grounded first-person walk with collisions, doors that open, stairs between levels
   (`walk.ts`); fly mode. Checklist: [3D-WALKTHROUGH-CHECKLIST.md](3D-WALKTHROUGH-CHECKLIST.md).
-- Sample designs (top-bar Samples button, the empty-plan start card, or File → Sample designs, `packages/model/src/v4/samples.ts`): eleven furnished
+- Sample designs (top-bar Samples button, the empty-plan start card, or File → Sample designs, `packages/model/src/v4/samples.ts`): 39 furnished
   layouts including the demonstration home, built with `SampleBuilder` room kits; each is checked
   for overlaps and walk reachability (`packages/render3d/test/samples.test.ts`).
 - Walkthrough controls: pointer lock, touch joystick, walk settings (`Settings.walk`, pure logic

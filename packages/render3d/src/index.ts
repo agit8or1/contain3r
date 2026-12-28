@@ -26,3 +26,4 @@ export * from './indoor.js';
 export * from './surroundings.js';
 export * from './site.js';
 export * from './constructionLayers.js';
+export * from './routes.js';

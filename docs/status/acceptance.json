@@ -272,8 +272,11 @@
           "id": "2d-8",
           "text": "Draggable, resizable and collapsible tool panels",
           "source": "Phase 3 list #18; Phase 2 follow-up",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "apps/web/src/ui/App.tsx"
+          ],
+          "note": "Both side panels resize by their edge and fold away; no automated test does it. They cannot be dragged elsewhere."
         },
         {
           "id": "2d-9",
@@ -362,8 +365,13 @@
           "id": "3d-7",
           "text": "Roof design and editing (pitch, overhang)",
           "source": "Phase 3 list #8",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/roofing.test.ts",
+            "packages/editor-core/test/roofing.test.ts",
+            "tests/e2e/roofing.spec.ts"
+          ],
+          "note": "Roofing design per roof with pitch, overhang, drainage side, layers and quantities; drainage arrows in 2D and 3D. The designed pitch and overhang are not drawn: the pitched roof item in 3D always has the same slope."
         },
         {
           "id": "3d-8",
@@ -423,7 +431,7 @@
             "packages/render3d/test/viewmodes.test.ts",
             "tests/e2e/viewmodes.spec.ts"
           ],
-          "note": "Levels can be isolated or exploded; roofs, ceilings, walls, floors and decks, doors and windows, furniture and stairs can each be hidden (and are then not clickable). Building systems (electrical, plumbing, HVAC) have no 3D geometry yet, so they cannot be shown or hidden"
+          "note": "Levels can be isolated or exploded; roofs, ceilings, walls, floors and decks, doors and windows, furniture, stairs, landscaping, and electrical devices together with heating and cooling units can each be hidden (and are then not clickable). Heating and cooling have no switch of their own, and pipes, ducts and cables have no 3D geometry."
         },
         {
           "id": "3d-12",
@@ -482,7 +490,7 @@
             "packages/render3d/test/samples.test.ts",
             "tests/e2e/samples.spec.ts"
           ],
-          "note": "33 samples (11 two-storey, 2 three-storey; courtyard homes of 6, 8, 10 and 16 containers up to about 5,100 sf, 2026-12-18; a great-room home with a spa bath, 2026-12-21; File → Sample designs, filter by storeys), each checked for valid data, furniture clear of walls, stairs, door leaves and other furniture, and every container and furniture item reachable on foot from the front door, and furniture facing away from the wall behind it. Open: lighting and finishes in the demonstration home (needs PBR materials, §10), the 22-step journey, screenshots and a recording"
+          "note": "39 samples in one, two and three storeys, among them courtyard homes of 6 to 16 containers; each is checked for valid data, clear furniture, windows and doorways, whole kitchens and bathrooms, and every container and item reachable on foot. Open: the 22-step journey, screenshots and a recording."
         }
       ]
     },
@@ -514,18 +522,27 @@
           "id": "arch-3",
           "text": "Interior and exterior wall editing",
           "source": "Phase 3 list #5",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "tests/e2e/editor.spec.ts"
+            "tests/e2e/editor.spec.ts",
+            "tests/e2e/checks.spec.ts",
+            "packages/editor-core/test/cut-walls.test.ts",
+            "tests/e2e/construction.spec.ts"
           ],
-          "note": "Interior walls only; container walls are not editable as walls"
+          "note": "Interior walls are drawn, resized and cut; sections are cut out of outside and shared container walls, and shared-wall openings are edited by offset, width, sill and head. Container walls themselves follow the container. Choosing a container wall in 3D is open (con-3)."
         },
         {
           "id": "arch-4",
           "text": "Component library: railings, balconies, cabinets, fixtures, appliances, MEP devices, ceilings, flooring",
           "source": "ROADMAP D1",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "tests/unit/thumbnails.test.ts",
+            "tests/e2e/build-plans.spec.ts",
+            "packages/editor-core/test/finishes.test.ts",
+            "packages/geometry/test/supports.test.ts"
+          ],
+          "note": "Cabinets, plumbing fixtures, appliances, electrical and heating devices, floor and ceiling finishes are in the library; balconies come with the design wizard, and guards are drawn round them. Railings, garage doors and countertops are not items of their own."
         },
         {
           "id": "arch-5",
@@ -548,7 +565,7 @@
             "packages/catalog/test/requirements-fit-alt.test.ts",
             "tests/e2e/products.spec.ts"
           ],
-          "note": "Rough-opening fit; installation clearances are not modelled"
+          "note": "Rough-opening fit. Clearances round toilets, pocket doors, the electrical panel and range hoods are checked; the installation clearances of a chosen product are not modelled."
         },
         {
           "id": "arch-7",
@@ -557,9 +574,10 @@
           "status": "partial",
           "evidence": [
             "packages/editor-core/test/products.test.ts",
-            "packages/editor-core/test/doors.test.ts"
+            "packages/editor-core/test/doors.test.ts",
+            "packages/reports/test/buildplans.test.ts"
           ],
-          "note": "Door and window schedule only; doors list their style, finish, colour and side (2026-12-18)"
+          "note": "Door, window, container-opening and plumbing fixture schedules are in the build plans. Appliances are only counted, without a product."
         },
         {
           "id": "arch-8",
@@ -605,20 +623,54 @@
           "id": "st-3",
           "text": "Loads, beams, headers, columns and connections as engineer inputs",
           "source": "ROADMAP E1",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/structure.test.ts",
+            "packages/editor-core/test/structure.test.ts",
+            "tests/e2e/structure.spec.ts"
+          ],
+          "note": "Beams, headers, columns, plates and connections are entered from the engineer’s design, never sized. Roof and floor loads and load paths cannot be entered."
         },
         {
           "id": "st-4",
           "text": "Foundation planning",
           "source": "ROADMAP E1",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/roofing.test.ts",
+            "packages/reports/test/readiness.test.ts",
+            "tests/e2e/roofing.spec.ts"
+          ],
+          "note": "Piers, footings, slab, grade beams and piles with quantities from entered sizes, and a conceptual support plan in the build plans. An engineer has to design the foundation."
         },
         {
           "id": "st-5",
           "text": "Four labelled verification levels with an engineering review checklist",
           "source": "ROADMAP E1",
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/structure.test.ts",
+            "packages/engine/test/checklist.test.ts",
+            "packages/editor-core/test/structure.test.ts"
+          ],
+          "note": "Preliminary, engineer-specified and approved-with-document are told apart, approval lapses when the design changes, and a checklist lists the engineering reviews with their missing inputs. The four levels are not shown as one labelled scale."
+        },
+        {
+          "id": "st-6",
+          "text": "Conditions at the building site (soil, frost, wind, snow, earthquake, flood, setbacks, utilities) entered with their source and printed with the plans",
+          "source": "Blueprint accuracy directive 2026-12-26 §6",
+          "status": "met",
+          "evidence": [
+            "packages/editor-core/test/conditions.test.ts",
+            "packages/reports/test/readiness.test.ts",
+            "tests/e2e/checks.spec.ts"
+          ],
+          "note": "Nothing is looked up, and no size is worked out from them."
+        },
+        {
+          "id": "st-7",
+          "text": "Fewer and smaller steel cuts: structural preferences, alternatives with before and after steel, combined openings",
+          "source": "Validation and autocorrection directive 2026-12-27 §12",
           "status": "open",
           "evidence": []
         }
@@ -689,15 +741,41 @@
             "packages/model/test/clearances.test.ts",
             "packages/render3d/test/wizard.test.ts",
             "packages/render3d/test/wizard-suite.ts",
-            "tests/e2e/samples.spec.ts"
+            "tests/e2e/samples.spec.ts",
+            "packages/model/test/wizard-open-spaces.test.ts",
+            "packages/reports/test/generated-wizard.test.ts"
           ],
-          "note": "Family home, tiny home, two homes, or a home with a guest house, office or workshop; side by side, in a line, L, T, Z, U, H, E, square or pinwheel, roof terrace; 1–3 storeys with interior stairs, 20′, 40′ or 45′, standard or high cube, 1–8 bedrooms, 1–5 bathrooms, each of a chosen kind or the wizard's choice, study, laundry, front, rear and side decks with doors, balconies, landscaping, four finish styles, the number of containers automatic or chosen. 816 combinations checked like the samples: valid, furniture clear of walls and door swings, everything reachable on foot, nothing facing a wall. Not offered: 10′ containers, a chosen site."
+          "note": "Family home, tiny home, two homes, or a home with a guest house, office or workshop; side by side, in a line, L, T, Z, U, H, E, square or pinwheel, roof terrace; 1–3 storeys with interior stairs, 20′, 40′ or 45′, standard or high cube, 1–8 bedrooms, 1–5 bathrooms, each of a chosen kind and size, large open kitchen, living room, theater or empty room, study, laundry, finish styles, the number of containers automatic or chosen. Every listed combination is checked: valid, furniture clear of walls and door swings, everything reachable on foot, nothing facing a wall."
+        },
+        {
+          "id": "int-7",
+          "text": "Design wizard: porch, decks, balconies, roof and yard with their sizes, each with a door where one fits",
+          "source": "Owner request 2026-12-22",
+          "status": "met",
+          "evidence": [
+            "packages/model/test/wizard-outdoor.test.ts",
+            "tests/e2e/wizard-outdoor.spec.ts"
+          ]
+        },
+        {
+          "id": "int-8",
+          "text": "Design wizard: accessibility and structural preferences, mixed container sizes, 10′ containers, several candidates compared",
+          "source": "Validation and autocorrection directive 2026-12-27 §4, 12, 21; Owner request 2026-12-21",
+          "status": "open",
+          "evidence": []
         },
         {
           "id": "int-90",
           "text": "Interior 2D editor: room types, wall assemblies, net usable areas after insulation and finishes, guides, grouping, copy/paste",
           "source": "Docs/interior/access directive 2026-12-14 §9",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/geometry/test/rooms.test.ts",
+            "packages/engine/test/snapshot.test.ts",
+            "packages/engine/test/insulation.test.ts",
+            "tests/e2e/editor.spec.ts"
+          ],
+          "note": "Room uses, wall assemblies, net areas between the finished walls, and grouping and duplicating. No guides of your own and no copy and paste between designs."
         },
         {
           "id": "int-91",
@@ -726,7 +804,13 @@
           "id": "int-93",
           "text": "Clearance and design checks classified (geometric, manufacturer, recommendation, jurisdiction, engineering) and navigable in 2D and 3D",
           "source": "Docs/interior/access directive 2026-12-14 §14",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/findings.test.ts",
+            "packages/reports/test/checks.test.ts",
+            "tests/e2e/design-check.spec.ts"
+          ],
+          "note": "Each finding says whether it is a planning rule of the program, a code rule with its edition, missing information or an engineer’s decision, and Show leads to it. Manufacturer clearances are missing, and the highlight in 3D has no automated test."
         },
         {
           "id": "int-94",
@@ -772,9 +856,37 @@
           "source": "Master directive 2026-12-14 §13 (T2)",
           "status": "partial",
           "evidence": [
-            "packages/engine/test/electrical.test.ts"
+            "packages/engine/test/electrical.test.ts",
+            "packages/engine/test/device-places.test.ts"
           ],
-          "note": "Boxes, plates, breakers and cable counted in the build plans; cable is measured by a rule (along walls and over the ceiling), not routed. No conduit."
+          "note": "Boxes, plates, breakers and cable counted in the build plans; cable passes each device of its circuit once, measured by a rule (along walls and over the ceiling), not routed. No conduit."
+        },
+        {
+          "id": "el-4",
+          "text": "Devices only where they can be built and reached; missing or misplaced ones found and corrected one by one, those placed by hand only after a yes",
+          "source": "Validation and autocorrection directive 2026-12-27 §9",
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/device-places.test.ts",
+            "packages/reports/test/electrical-corrections.test.ts"
+          ]
+        },
+        {
+          "id": "el-5",
+          "text": "Panel schedule says where ground-fault and arc-fault protection has to be decided, and lists every load without a rating",
+          "source": "Validation and autocorrection directive 2026-12-27 §9",
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/device-places.test.ts"
+          ],
+          "note": "Planning only: an electrician decides circuits and protection."
+        },
+        {
+          "id": "el-6",
+          "text": "Load calculation, service size, subpanels, bonding and conduit, with adopted code editions",
+          "source": "Blueprint accuracy directive 2026-12-26 §10; Validation and autocorrection directive 2026-12-27 §9",
+          "status": "open",
+          "evidence": []
         }
       ]
     },
@@ -811,6 +923,22 @@
             "packages/reports/test/buildplans.test.ts"
           ],
           "note": "Pipe lengths and fittings (elbows, tees, stops, traps, toilet flanges) by usual size, counted from the schematic runs; no vents, cleanouts, couplings or reducers."
+        },
+        {
+          "id": "pl-4",
+          "text": "Water and drain riser diagrams in the build plans, with what is not designed marked on them",
+          "source": "Blueprint accuracy directive 2026-12-26 §11",
+          "status": "met",
+          "evidence": [
+            "packages/reports/test/readiness.test.ts"
+          ]
+        },
+        {
+          "id": "pl-5",
+          "text": "Vents, cleanouts, fall of drains, pipe sizes, and finding disconnected or impossible runs",
+          "source": "Blueprint accuracy directive 2026-12-26 §11; Validation and autocorrection directive 2026-12-27 §11",
+          "status": "open",
+          "evidence": []
         }
       ]
     },
@@ -849,6 +977,24 @@
             "packages/reports/test/buildplans.test.ts"
           ],
           "note": "Schematic line-set, duct and exhaust lengths; condensate is part of the line set. Runs cannot be edited."
+        },
+        {
+          "id": "hv-4",
+          "text": "Bathroom fans and range hoods laid out; missing heating, fans or hoods found and added on request",
+          "source": "Owner request 2026-12-23; Validation and autocorrection directive 2026-12-27 §10",
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/hvac.test.ts",
+            "packages/reports/test/findings.test.ts",
+            "tests/e2e/design-check.spec.ts"
+          ]
+        },
+        {
+          "id": "hv-5",
+          "text": "Load estimate, unit and duct sizing, condensate routes, and a check that every exhaust ends outdoors",
+          "source": "Blueprint accuracy directive 2026-12-26 §12; Validation and autocorrection directive 2026-12-27 §10",
+          "status": "open",
+          "evidence": []
         }
       ]
     },
@@ -886,7 +1032,7 @@
             "apps/api/test/catalog-search.test.ts",
             "apps/api/test/energystar-live.test.ts"
           ],
-          "note": "Six ENERGY STAR datasets. On the server an administrator starts the import (Suppliers → ENERGY STAR, accepting the terms)."
+          "note": "13 ENERGY STAR datasets. On the server an administrator starts the import (Suppliers → ENERGY STAR, accepting the terms)."
         },
         {
           "id": "cat-4",
@@ -923,8 +1069,12 @@
           "id": "cat-7",
           "text": "Manufacturer specification documents attached to products",
           "source": "C1",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/product-page.test.ts",
+            "apps/web/src/ui/DataSources.tsx"
+          ],
+          "note": "Links to data sheets, installation and warranty papers are kept when a product is imported from its web page. They cannot be uploaded or added to other products, and the catalog does not show them."
         },
         {
           "id": "cat-8",
@@ -941,9 +1091,10 @@
           "source": "Master directive 2026-12-14 §9/§12",
           "status": "partial",
           "evidence": [
-            "packages/catalog/test/product-identity.test.ts"
+            "packages/catalog/test/product-identity.test.ts",
+            "packages/catalog/test/requirements-fit-alt.test.ts"
           ],
-          "note": "Identity and offers exist; compatible and approximate match classes are not implemented."
+          "note": "Identity, offers and the classes exact, equivalent and approximate exist and are tested in the catalog package; no screen uses the classes yet."
         },
         {
           "id": "cat-10",
@@ -1086,18 +1237,25 @@
           "id": "sup-8",
           "text": "Home Depot: official programme research and an optional SearchAPI connector; third-party observed prices labelled",
           "source": "Master directive 2026-12-14 §7/§10",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "apps/api/test/datasources.test.ts",
+            "apps/api/test/product-page.test.ts",
+            "tests/e2e/server.spec.ts",
+            "docs/design/PROVIDER-RESEARCH.md"
+          ],
+          "note": "Researched; the SearchAPI connector is built and tested against made-up responses, and stays off until the owner’s key and budget. Never tested live."
         },
         {
           "id": "sup-9",
           "text": "ENERGY STAR imports across HVAC, heat pumps, water heaters, appliances, lighting and other categories",
           "source": "Master directive 2026-12-14 §7/§10",
-          "status": "partial",
+          "status": "met",
           "evidence": [
             "packages/catalog/test/energystar-more.test.ts",
-            "packages/catalog/src/sources/energystar.ts"
+            "packages/catalog/test/energystar-appliances.test.ts"
           ],
-          "note": "Six datasets (heat pumps, water heaters, dehumidifiers, ventilating fans, ceiling fans, storm windows); refrigerators, other appliances, lighting and the remaining categories are not imported yet."
+          "note": "13 datasets: heat pumps, room air conditioners, water heaters, dehumidifiers, ventilating and ceiling fans, thermostats, downlights, storm windows, refrigerators, dishwashers, clothes washers and dryers. Insulation records carry no model and are not imported (ds-4)."
         },
         {
           "id": "sup-10",
@@ -1115,26 +1273,34 @@
           "source": "Master directive 2026-12-14 §7/§10",
           "status": "partial",
           "evidence": [
-            "docs/design/SUPPLIER-SOURCES.md"
+            "docs/design/SUPPLIER-SOURCES.md",
+            "docs/design/PROVIDER-RESEARCH.md"
           ],
-          "note": "Grainger, Fastenal, HD Supply, McMaster-Carr, Menards, Alibaba, Amazon Business and equipment rental are not yet covered."
+          "note": "Grainger, Fastenal, HD Supply, Alibaba and Amazon Business are covered now. McMaster-Carr, Menards and equipment rental are not."
         },
         {
           "id": "sup-12",
           "text": "Settings → Integrations → Suppliers with the six status classes, test, schedule, usage, quota and cost",
           "source": "Master directive 2026-12-14 §8/§11",
-          "status": "partial",
+          "status": "met",
           "evidence": [
             "tests/e2e/server.spec.ts",
-            "apps/api/test/suppliers.test.ts"
+            "apps/api/test/suppliers.test.ts",
+            "apps/api/test/datasources.test.ts"
           ],
-          "note": "Status, last sync, product count, pricing coverage and errors exist; status classes, usage, quota and cost do not."
+          "note": "In Data Sources & Integrations: how far each provider is built, whether it is enabled, test, schedule, requests today and this month, limits and estimated cost."
         },
         {
           "id": "sup-13",
           "text": "Product URL import (schema.org/JSON-LD) with SSRF, DNS-rebinding, redirect and size protection and a review step",
           "source": "Master directive 2026-12-14 §9/§12",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "apps/api/test/safe-fetch.test.ts",
+            "apps/api/test/product-page.test.ts",
+            "apps/api/test/datasources.test.ts"
+          ],
+          "note": "Same work as ds-9. The connection is pinned to the checked address; a second, different DNS answer is not tested by itself."
         },
         {
           "id": "sup-14",
@@ -1152,7 +1318,13 @@
           "id": "sup-16",
           "text": "Price history: current and previous price, change %, notifications, frozen and current-market estimates",
           "source": "Master directive 2026-12-14 §11/§14",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/catalog/test/price-purchase.test.ts",
+            "packages/catalog/test/estimate-compare.test.ts",
+            "tests/e2e/server.spec.ts"
+          ],
+          "note": "Price history per offer, frozen estimate and comparison with today’s prices. The history shows no change in percent, and there are no notifications."
         }
       ]
     },
@@ -1202,7 +1374,7 @@
             "packages/engine/test/takeoff-v2.golden.test.ts",
             "docs/status/takeoff-golden-check.md"
           ],
-          "note": "32 golden fixtures (G01–G32), recomputed independently: 76 values agree."
+          "note": "32 golden fixtures (G01–G32), recomputed independently: 76 values agree. Floors (F01–F12), doors (D01–D10), cut lists and steel cutting were checked the same way later."
         },
         {
           "id": "to-5",
@@ -1251,20 +1423,35 @@
           "id": "to-9",
           "text": "Independently hand-checked golden fixtures for the v2 additions (coatings, trim, tile, cabinets, hardware, gutters)",
           "source": "Master directive 2026-12-14 §16",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/takeoff-v2.floors.test.ts",
+            "packages/engine/test/takeoff-v2.doors.test.ts",
+            "docs/status/takeoff-golden-check.md"
+          ],
+          "note": "Floor tile, door hardware and on-site door finishing were recomputed independently. Wall coatings, trim quantities, cabinets and gutters were not."
         },
         {
           "id": "to-10",
           "text": "Foundations, concrete, rebar and structural steel as preliminary-engineering quantities",
           "source": "Master directive 2026-12-14 §16",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/roofing.test.ts",
+            "packages/engine/test/structure.test.ts"
+          ],
+          "note": "Concrete, forms, rebar, mesh, plates and bolts from entered foundation sizes; steel members, plates and welds from entered members. Preliminary until an engineer’s document covers them."
         },
         {
           "id": "to-11",
           "text": "Site preparation, landscaping, tools and equipment",
           "source": "Master directive 2026-12-14 §16",
-          "status": "open",
-          "note": "Landscaping can be drawn (site catalog, realistic-renderer §8) but is deliberately not quantified: no site preparation, planting or fencing takeoff yet."
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/cutting.test.ts",
+            "packages/engine/test/rates-takeoff.test.ts"
+          ],
+          "note": "Cutting, grinding and handling equipment with hours and consumables. Site preparation is only a price you enter, and landscaping is drawn but deliberately not counted."
         },
         {
           "id": "to-12",
@@ -1273,10 +1460,11 @@
           "status": "partial",
           "evidence": [
             "packages/engine/test/sheets.test.ts",
+            "packages/engine/test/linear.test.ts",
             "tests/e2e/takeoff.spec.ts",
             "docs/screenshots/sheet-sizes/"
           ],
-          "note": "Gypsum board: sheet layout per surface for each stock size, proven optimal where the count reaches the area lower bound, heuristic otherwise (MATERIAL-ESTIMATING.md §10). Not yet: cutting diagrams, linear stock, other sheet goods."
+          "note": "Gypsum board per surface with cutting diagrams, and linear stock with cut lists; each result says proven or heuristic (MATERIAL-ESTIMATING.md §10, §17). Not yet: other sheet goods."
         }
       ]
     },
@@ -1300,50 +1488,83 @@
           "id": "cost-2",
           "text": "Delivery and tax included with explicit gaps",
           "source": "S9 test 6",
-          "status": "partial",
+          "status": "met",
           "evidence": [
-            "packages/catalog/test/price-purchase.test.ts"
+            "packages/catalog/test/price-purchase.test.ts",
+            "packages/catalog/test/delivered.test.ts",
+            "apps/api/test/matching.test.ts",
+            "tests/e2e/server.spec.ts"
           ],
-          "note": "Domain logic only"
+          "note": "Delivered cost per supplier order from the recorded delivery terms and tax rate; unknown parts keep the total open."
         },
         {
           "id": "cost-3",
           "text": "Supplier prices update estimates",
           "source": "S9 test 4",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/estimate.test.ts",
+            "tests/e2e/server.spec.ts"
+          ],
+          "note": "An approved product’s newer price changes the estimate at the next check, shown against the frozen one. Prices are those entered or imported: no live supplier price exists yet (ds-5)."
         },
         {
           "id": "cost-4",
           "text": "Project estimate with labour, contractors, engineering, permits, crane, contingency",
           "source": "ROADMAP P2",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/estimate.test.ts",
+            "packages/editor-core/test/rates.test.ts",
+            "packages/reports/test/costs.test.ts",
+            "tests/e2e/cost-dashboard.spec.ts"
+          ],
+          "note": "From your own rates and contractors’ prices in the cost dashboard; from published averages in the build plans. The averages have no contingency: it is listed as not included."
         },
         {
           "id": "cost-5",
           "text": "Alternative design and cost scenarios",
           "source": "ROADMAP P2",
-          "status": "open",
-          "evidence": []
+          "status": "met",
+          "evidence": [
+            "packages/editor-core/test/estimating.test.ts",
+            "packages/engine/test/estimate.test.ts",
+            "tests/e2e/cost-dashboard.spec.ts"
+          ]
         },
         {
           "id": "cost-6",
           "text": "Budget and Estimating workspace: all cost categories, cost per sf, conditioned and unconditioned area",
           "source": "Master directive 2026-12-14 §17/§20",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/estimate.test.ts",
+            "tests/e2e/cost-dashboard.spec.ts"
+          ],
+          "note": "Cost dashboard with every category, budget and cost per square foot of living area. Conditioned and unconditioned area are not told apart."
         },
         {
           "id": "cost-7",
           "text": "Pricing coverage and material coverage shown separately; incomplete estimates never shown as complete",
           "source": "Master directive 2026-12-14 §17/§20",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "packages/engine/test/estimate.test.ts",
+            "packages/reports/test/readiness.test.ts",
+            "tests/e2e/cost-dashboard.spec.ts",
+            "tests/e2e/checks.spec.ts"
+          ],
+          "note": "The dashboard says how many items are priced and marks the total incomplete; What do I need to finish counts takeoff and cost apart."
         },
         {
           "id": "cost-8",
           "text": "Charts with drill-down; actuals, remaining budget and variance",
           "source": "Master directive 2026-12-14 §17/§20",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "tests/e2e/cost-dashboard.spec.ts"
+          ],
+          "note": "Bars per category, container, room, opening, phase and trade that open to their lines; budget and what is left of it. No actual costs, so no variance."
         },
         {
           "id": "cost-9",
@@ -1369,6 +1590,24 @@
             "tests/e2e/contractors.spec.ts"
           ],
           "note": "20 trades; no default rates (unpriced lines make the total incomplete, never $0). MATERIAL-ESTIMATING.md §15."
+        },
+        {
+          "id": "cost-11",
+          "text": "Estimated cost of the whole build in the build plans, from published averages with range, scope and sources, and a list of what is not in it",
+          "source": "Owner request 2026-12-23",
+          "status": "met",
+          "evidence": [
+            "packages/reports/test/costs.test.ts",
+            "tests/e2e/checks.spec.ts"
+          ],
+          "note": "Averages, not quotes; the owner’s own rates replace them."
+        },
+        {
+          "id": "cost-12",
+          "text": "Averages that follow the region and the insulation, roof covering and sealing chosen; overhead, profit and taxes in one all-in range",
+          "source": "Validation and autocorrection directive 2026-12-27 §4, 16",
+          "status": "open",
+          "evidence": []
         }
       ]
     },
@@ -1456,8 +1695,12 @@
           "id": "sch-1",
           "text": "Construction phases, sequencing and timelines",
           "source": "ROADMAP M1",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/checklist.test.ts",
+            "tests/e2e/checklist.spec.ts"
+          ],
+          "note": "Construction checklist in six phases with what each task waits for. No dates, durations or timeline."
         },
         {
           "id": "sch-2",
@@ -1521,7 +1764,7 @@
           "evidence": [
             "packages/reports/test/checks.test.ts"
           ],
-          "note": "Room sizes, escape, exits, stairs, alarms, bathrooms, light and air (draft rules). No wind, flood, energy, accessibility or Jacksonville rules."
+          "note": "Room sizes, escape, exits, halls, stairs, alarms, bathrooms, light and air for Florida homes, and the model code’s container limits: all draft rules nobody has compared with the source. No wind, flood, energy, accessibility or Jacksonville rules."
         },
         {
           "id": "code-4",
@@ -1534,18 +1777,25 @@
           "id": "code-5",
           "text": "Design issues highlighted in 2D and 3D",
           "source": "Directive 2026-12-12",
-          "status": "partial",
+          "status": "met",
           "evidence": [
             "tests/e2e/editor.spec.ts",
-            "tests/e2e/view3d.spec.ts"
+            "tests/e2e/view3d.spec.ts",
+            "tests/e2e/checks.spec.ts",
+            "tests/e2e/design-check.spec.ts"
           ],
-          "note": "Geometric design checks highlighted; no code rules yet"
+          "note": "Show on a finding of the plan, structural or code check selects its parts, which 2D and 3D share, and draws the measurement."
         },
         {
           "id": "code-6",
           "text": "Readiness dashboard: missing materials, products, prices, engineering, code issues, each linked to the component",
           "source": "Master directive 2026-12-14 §19/§22",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/readiness.test.ts",
+            "tests/e2e/checks.spec.ts"
+          ],
+          "note": "File → What do I need to finish: 16 areas with every open point, most with a button to the part or the place where it is entered. Missing quantities and prices are listed without a link."
         }
       ]
     },
@@ -1582,7 +1832,7 @@
             "packages/reports/test/buildplans.test.ts",
             "tests/e2e/build-plans.spec.ts"
           ],
-          "note": "Four building elevations and two sections in the build plans, beside container sides and wall framing. Ground, foundation and roof structure are not in the design and not drawn."
+          "note": "Four building elevations and two sections in the build plans, beside container sides and wall framing. Ground, foundation and roof structure are not drawn on them."
         },
         {
           "id": "rep-4",
@@ -1595,6 +1845,13 @@
             "tests/e2e/server.spec.ts"
           ],
           "note": "CSV, XLSX, DOCX and PDF of the bill of materials keep the product (manufacturer, name, model), supplier, SKU, quantities, purchase packs, unit and extended prices with their source and date."
+        },
+        {
+          "id": "rep-5",
+          "text": "DXF export",
+          "source": "ROADMAP D1",
+          "status": "open",
+          "evidence": []
         }
       ]
     },
@@ -1630,7 +1887,7 @@
             "apps/api/test/suppliers.test.ts",
             "apps/api/test/ops.test.ts"
           ],
-          "note": "Databases, credentials and backups are outside the web directory (~/contain3r-data, mode 700). nginx still serves the repository until the owner runs deploy/install-root.sh, which moves it to /srv/contain3r/www with only built files."
+          "note": "Databases, credentials and backups are outside the web directory (~/contain3r-data, mode 700). deploy/install-root.sh serves only built files from a folder of their own; checked on the development server 2026-12-27 (repository paths return 404)."
         },
         {
           "id": "sec-4",
@@ -1671,7 +1928,12 @@
           "id": "sec-8",
           "text": "Safe outbound fetching (private networks, metadata, rebinding, redirects, size and time limits)",
           "source": "Master directive 2026-12-14 §9/§12",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            "apps/api/test/safe-fetch.test.ts",
+            "apps/api/test/datasources.test.ts"
+          ],
+          "note": "Private, loopback and metadata addresses, redirects, size, time and content type are tested. The connection is pinned to the checked address; a second, different DNS answer is not tested by itself."
         }
       ]
     },
@@ -1683,10 +1945,12 @@
           "id": "qa-1",
           "text": "Unit coverage ≥ 90% lines / 85% branches",
           "source": "TESTING.md",
-          "status": "met",
+          "status": "partial",
           "evidence": [
-            "vitest.config.mts"
-          ]
+            "vitest.config.mts",
+            "docs/PHASE3-REPORT.md"
+          ],
+          "note": "The limits are set, but the usual test run and CI do not measure coverage. Last recorded in Phase 3: 94.2% lines, 86.2% branches; the code has grown much since."
         },
         {
           "id": "qa-2",
@@ -1751,7 +2015,12 @@
           "id": "qa-8",
           "text": "GitHub Actions: build, typecheck, lint, unit, browser, migration, backup-restore, gitleaks, SBOM, licences, actionlint",
           "source": "Master directive 2026-12-14 §6/§9",
-          "status": "open"
+          "status": "met",
+          "evidence": [
+            ".github/workflows/ci.yml",
+            ".github/workflows/security.yml"
+          ],
+          "note": "Performance is measured there but does not fail the run."
         }
       ]
     },
@@ -1773,7 +2042,12 @@
           "id": "ins-2",
           "text": "Setup wizard: location, suppliers, units, currency, AI, estimating defaults (optional steps deferrable)",
           "source": "Master directive 2026-12-14 §20/§24",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "tests/e2e/server.spec.ts",
+            "apps/api/test/datasources.test.ts"
+          ],
+          "note": "The data sources wizard asks for location, units, currency, tax, stores and free or paid sources, now or later. Estimating defaults are not asked for, and AI is only explained."
         },
         {
           "id": "ins-3",
@@ -2166,7 +2440,12 @@
           "id": "doc-5",
           "text": "Financial reports with charts and scenario comparison; installation and maintenance binder",
           "source": "Docs/interior/access directive 2026-12-14 §5, §6",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/construction.test.ts",
+            "tests/e2e/checklist.spec.ts"
+          ],
+          "note": "Cost breakdown and comparison of alternatives in the contractor documents. No charts, and no installation and maintenance binder."
         }
       ]
     },
@@ -2176,24 +2455,45 @@
       "criteria": [
         {
           "id": "pdf-1",
-          "text": "Plan sheets as vector PDF with title block (existing export)",
+          "text": "Plan sheets as vector PDF with title block",
           "source": "Docs/interior/access directive 2026-12-14 §1",
-          "status": "partial",
-          "note": "Plan sheet PDF export exists; reports are not yet in PDF.",
+          "status": "met",
           "evidence": [
-            "tests/e2e/features.spec.ts"
+            "tests/e2e/editor.spec.ts",
+            "packages/reports/test/buildplans.test.ts",
+            "tests/e2e/build-plans.spec.ts"
           ]
         },
         {
           "id": "pdf-2",
           "text": "Multi-page professional report PDF with bookmarks and page numbers",
           "source": "Docs/interior/access directive 2026-12-14 §2",
-          "status": "partial",
-          "note": "Bill of materials PDF: title block, a bookmark per section, header rows repeated on each page, page numbers and attribution on every page. Not yet: the complete project report with drawings and a contents page.",
+          "status": "met",
           "evidence": [
             "apps/web/src/reportPdf.ts",
+            "packages/reports/test/project.test.ts",
             "tests/e2e/server.spec.ts"
-          ]
+          ],
+          "note": "Complete project report with cover, contents, bookmarks, page numbers and vector plan sheets (doc-2)."
+        },
+        {
+          "id": "pdf-3",
+          "text": "Build plans: one PDF with floor plans, elevations, sections, container cuts, framing, foundation support plan, roof, electrical, plumbing and heating plans, schedules, cut lists, materials and 3D views",
+          "source": "Owner requests 2026-12-22 and 2026-12-23",
+          "status": "met",
+          "evidence": [
+            "packages/reports/test/buildplans.test.ts",
+            "packages/reports/test/readiness.test.ts",
+            "tests/e2e/build-plans.spec.ts"
+          ],
+          "note": "A planning set for professionals to work from: not approved drawings."
+        },
+        {
+          "id": "pdf-4",
+          "text": "Finished PDFs inspected independently: scale, counts, page references, overlapping text and contradictions, with a quality report",
+          "source": "Validation and autocorrection directive 2026-12-27 §33",
+          "status": "open",
+          "evidence": []
         }
       ]
     },
@@ -2222,12 +2522,13 @@
           "id": "xlsx-1",
           "text": "XLSX bill of materials and cost workbooks; CSV exports",
           "source": "Docs/interior/access directive 2026-12-14 §1",
-          "status": "partial",
-          "note": "Bill of materials workbook: a sheet per section, numeric money cells with a currency format, frozen header rows; CSV with formula-injection protection. Not yet: cost workbooks (budget, actuals).",
+          "status": "met",
           "evidence": [
             "packages/reports/src/xlsx.ts",
-            "packages/reports/test/reports.test.ts"
-          ]
+            "packages/reports/test/reports.test.ts",
+            "packages/reports/test/construction.test.ts"
+          ],
+          "note": "Bill of materials, and contractor schedules with the cost breakdown, a sheet per section with money as numbers; CSV with formula-injection protection. Actual costs do not exist yet (cost-8)."
         }
       ]
     },
@@ -2239,17 +2540,24 @@
           "id": "fur-1",
           "text": "Dimensioned generic planning objects in categories (existing furniture set)",
           "source": "Docs/interior/access directive 2026-12-14 §11",
-          "status": "partial",
-          "note": "About 40 generic furniture items from the original tool, dimensioned; categories and kitchen/bath/utility coverage are incomplete.",
+          "status": "met",
           "evidence": [
-            "packages/engine/test/takeoff-v2.settings.test.ts"
-          ]
+            "packages/render3d/test/render3d.test.ts",
+            "packages/render3d/test/furnishings.test.ts",
+            "tests/unit/thumbnails.test.ts"
+          ],
+          "note": "42 generic items for bedroom, living, dining, kitchen, bath, office and utility rooms, each with its size, on the plan, in 3D and as a picture in the library."
         },
         {
           "id": "fur-2",
           "text": "Complete categorised library (living, bedroom, kitchen, bath, utility, other, custom), generic objects replaceable by catalog products",
           "source": "Docs/interior/access directive 2026-12-14 §11",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "tests/unit/thumbnails.test.ts",
+            "tests/e2e/redesign.spec.ts"
+          ],
+          "note": "Library by category with search, favourites and recent items. No custom items, and a generic item cannot be replaced by a catalog product."
         }
       ]
     },
@@ -2425,9 +2733,11 @@
           "status": "partial",
           "evidence": [
             "packages/engine/test/insulation.test.ts",
-            "tests/e2e/insulation.spec.ts"
+            "tests/e2e/insulation.spec.ts",
+            "packages/render3d/test/builds.test.ts",
+            "packages/reports/test/off-walls.test.ts"
           ],
-          "note": "Finished width, length, ceiling height, usable floor and floor lost per container; preset A vs B by usable floor. Open: furniture, door and walkway clearances, finished floor elevations, the 3D model at the finished faces, cost comparison (milestones 9 and 10)."
+          "note": "Finished width, length, ceiling height, usable floor and floor lost per container; preset A vs B by usable floor; the 3D walls stand at the finished faces, and furniture inside a deeper wall is found and moved on request. Open: finished floor elevations, door and walkway clearances from the finished faces for every item."
         },
         {
           "id": "con-15",
@@ -2635,7 +2945,13 @@
           "id": "rd-8",
           "text": "Doors, windows, furniture and devices in finer detail",
           "source": "Visual redesign directive 2026-12-26 §11-12",
-          "status": "open"
+          "status": "partial",
+          "evidence": [
+            "packages/render3d/test/detail.test.ts",
+            "packages/render3d/test/door-options.test.ts",
+            "packages/render3d/test/furnishings.test.ts"
+          ],
+          "note": "Doors with styles, frames, hinges and handles, and built-in models for beds, kitchen, bath and laundry exist from earlier work. Devices and some appliances are still plain shapes, and the finer pass over doors and windows is open."
         },
         {
           "id": "rd-9",
@@ -2663,9 +2979,10 @@
           "status": "partial",
           "evidence": [
             "packages/engine/test/snapshot.test.ts",
-            "packages/reports/test/buildplans.test.ts"
+            "packages/reports/test/buildplans.test.ts",
+            "packages/render3d/test/builds.test.ts"
           ],
-          "note": "Material takeoff, services layouts, sizes in the construction report's opening table (only its marks do) and the 3D linings do not read it yet."
+          "note": "Plans, schedules, checks, costs, the 2D plan and the 3D linings read it. Material takeoff, services layouts and the sizes in the construction report’s opening table (only its marks do) do not yet."
         },
         {
           "id": "bp-2",
@@ -2684,7 +3001,7 @@
           "evidence": [
             "packages/render2d/test/drawing.test.ts"
           ],
-          "note": "Tested on the floor plans; the elevations and service plans are checked by eye only."
+          "note": "Tested on the floor plans of three homes; the elevations and service plans are checked by eye only."
         },
         {
           "id": "bp-4",
@@ -2703,9 +3020,10 @@
           "source": "Blueprint accuracy directive 2026-12-26 §7-12",
           "status": "partial",
           "evidence": [
-            "packages/reports/test/readiness.test.ts"
+            "packages/reports/test/readiness.test.ts",
+            "packages/engine/test/device-places.test.ts"
           ],
-          "note": "Electrical: open circuits listed, layouts keep off pocket doors. Roof plan and riser diagrams are in; roof sections, envelope details, vents, falls and HVAC open."
+          "note": "Electrical: open circuits, loads and protection to decide are listed, and devices keep off doors, windows, pockets and fixed items. Roof plan and riser diagrams are in; roof sections, envelope details, vents, falls and HVAC corrections are open."
         },
         {
           "id": "bp-6",
@@ -2730,9 +3048,28 @@
           "status": "partial",
           "evidence": [
             "packages/reports/test/readiness.test.ts",
-            "tests/e2e/checks.spec.ts"
+            "tests/e2e/checks.spec.ts",
+            "packages/reports/test/findings.test.ts"
           ],
-          "note": "Conflicts and readiness are in; stairs headroom, proposed fixes and the setup wizard are open."
+          "note": "Conflicts, readiness and corrections for many findings are in. Stairs headroom, roof penetrations and the setup wizard are open."
+        },
+        {
+          "id": "bp-9",
+          "text": "Areas, room schedule and dimensions add up, with a chosen precision and nominal sizes printed as such",
+          "source": "Blueprint accuracy directive 2026-12-26 §2-3",
+          "status": "met",
+          "evidence": [
+            "packages/reports/test/buildplans.test.ts",
+            "packages/engine/test/snapshot.test.ts",
+            "packages/render2d/test/drawing.test.ts"
+          ]
+        },
+        {
+          "id": "bp-10",
+          "text": "Envelope sections and details, revision block, detail references, packages by discipline and the final 15-item report",
+          "source": "Blueprint accuracy directive 2026-12-26 §8, 14-15, 23",
+          "status": "open",
+          "evidence": []
         }
       ]
     },
@@ -2748,7 +3085,7 @@
           "evidence": [
             "packages/reports/test/findings.test.ts"
           ],
-          "note": "The takeoff and the PDF do not read it yet."
+          "note": "Checks tab, Build plans and all views use it. The takeoff does not, and the code edition is not given for every finding."
         },
         {
           "id": "ac-2",
@@ -2780,7 +3117,7 @@
             "packages/reports/test/generated-wizard.test.ts",
             "tests/unit/generators.test.ts"
           ],
-          "note": "Wizard options exist for electrical and for heating, cooling and hot water; upper floors can be nearly empty."
+          "note": "Electrical, heating, cooling, hot water, insulation, roof covering and sealing are started with the home; upper floors are furnished. Several candidates are not compared, and accessibility and structural preferences are missing."
         },
         {
           "id": "ac-5",
@@ -2803,25 +3140,249 @@
           ]
         },
         {
-          "id": "ac-7",
-          "text": "The other phases of the directive (rooms, systems, structure, code registry, plans, estimate, optimisation, revisions, stress tests)",
-          "source": "Validation and autocorrection directive 2026-12-27 §5-7, 9-16, 22-35",
-          "status": "open"
+          "id": "ac-8",
+          "text": "Rooms known by name; halls and places inside open rooms measured without inventing walls",
+          "source": "Validation and autocorrection directive 2026-12-27 §5",
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/open-rooms.test.ts",
+            "packages/geometry/test/floor-use.test.ts",
+            "tests/e2e/design-check.spec.ts"
+          ],
+          "note": "Circuits and air units still say Bathroom without its number; no suggestions for wasted space."
+        },
+        {
+          "id": "ac-9",
+          "text": "One finished-size model for plans, checks, schedules, the 2D plan and 3D, following the insulation chosen",
+          "source": "Validation and autocorrection directive 2026-12-27 §6",
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/snapshot.test.ts",
+            "packages/render3d/test/builds.test.ts",
+            "packages/reports/test/off-walls.test.ts",
+            "packages/render2d/test/drawing.test.ts"
+          ],
+          "note": "Sizes measured on site, and ducts or beams under the ceiling, are missing."
+        },
+        {
+          "id": "ac-10",
+          "text": "Furniture, door, appliance and access clearances checked and corrected",
+          "source": "Validation and autocorrection directive 2026-12-27 §7",
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/findings.test.ts",
+            "packages/reports/test/off-walls.test.ts"
+          ],
+          "note": "Items through each other, in walls, or in front of windows and doorways are found and moved. Appliance and cabinet doors, turning and mirroring, and wall changes are open."
+        },
+        {
+          "id": "ac-11",
+          "text": "Preliminary electrical design complete, with its own corrections",
+          "source": "Validation and autocorrection directive 2026-12-27 §9",
+          "status": "partial",
+          "evidence": [
+            "packages/engine/test/device-places.test.ts",
+            "packages/reports/test/electrical-corrections.test.ts"
+          ],
+          "note": "Placement, circuits, loads and corrections are in. Code editions, real wiring routes and conduit are open."
+        },
+        {
+          "id": "ac-12",
+          "text": "Heating, cooling and ventilation completed: zones, condensate, terminations, load estimates, maintenance room",
+          "source": "Validation and autocorrection directive 2026-12-27 §10",
+          "status": "open",
+          "evidence": [],
+          "note": "Not started under this directive; the earlier layouts count in the HVAC area."
+        },
+        {
+          "id": "ac-13",
+          "text": "Plumbing completed: disconnected fixtures, impossible routes, vents, counted against uncounted fittings",
+          "source": "Validation and autocorrection directive 2026-12-27 §11",
+          "status": "open",
+          "evidence": [],
+          "note": "Not started under this directive; the earlier plans count in the Plumbing area."
+        },
+        {
+          "id": "ac-14",
+          "text": "Structural screening with assisted redesign",
+          "source": "Validation and autocorrection directive 2026-12-27 §12",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-15",
+          "text": "Foundation selection assistant and complete envelope and roofing information",
+          "source": "Validation and autocorrection directive 2026-12-27 §13",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-16",
+          "text": "Versioned code rule registry compared with the adopted sources, useful before every rule is verified",
+          "source": "Validation and autocorrection directive 2026-12-27 §14",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-17",
+          "text": "Blueprint quality: no overlapping text on any sheet, enlarged plans, sheets by system, scale proven",
+          "source": "Validation and autocorrection directive 2026-12-27 §15",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-18",
+          "text": "Estimate with every category, low, expected and high, completeness and regional prices",
+          "source": "Validation and autocorrection directive 2026-12-27 §16",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-19",
+          "text": "Findings grouped, filtered and kept with a history",
+          "source": "Validation and autocorrection directive 2026-12-27 §17",
+          "status": "partial",
+          "evidence": [
+            "tests/e2e/design-check.spec.ts"
+          ],
+          "note": "Repeated findings are not gathered under one heading; no count of passed checks, no Resolved filter, no cost in the history."
+        },
+        {
+          "id": "ac-20",
+          "text": "Regression tests on the reference home and every wizard and sample",
+          "source": "Validation and autocorrection directive 2026-12-27 §19",
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/findings.test.ts",
+            "packages/reports/test/generated-samples.test.ts",
+            "packages/reports/test/generated-wizard.test.ts",
+            "tests/unit/generators.test.ts"
+          ],
+          "note": "Deliberately invalid layouts, limits for every rule, metric units and PDF pages compared as pictures are missing."
+        },
+        {
+          "id": "ac-21",
+          "text": "Checking stays fast and safe on large designs",
+          "source": "Validation and autocorrection directive 2026-12-27 §20",
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/findings.test.ts",
+            "tests/e2e/design-check.spec.ts"
+          ],
+          "note": "Searches are limited and can be cancelled. No background thread and no measurements on large projects."
+        },
+        {
+          "id": "ac-22",
+          "text": "Live validation while editing, with clear and blocked places shown during a drag",
+          "source": "Validation and autocorrection directive 2026-12-27 §22",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-23",
+          "text": "Corrections take what depends on them along",
+          "source": "Validation and autocorrection directive 2026-12-27 §23",
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/findings.test.ts"
+          ],
+          "note": "Runs, clearances and cost follow a moved fixture. No dependency graph; moved walls and windows are not followed."
+        },
+        {
+          "id": "ac-24",
+          "text": "Optimize Design with objectives and side-by-side alternatives",
+          "source": "Validation and autocorrection directive 2026-12-27 §24",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-25",
+          "text": "Redesign this area",
+          "source": "Validation and autocorrection directive 2026-12-27 §25",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-26",
+          "text": "Clash detection between services, structure and finishes in 3D",
+          "source": "Validation and autocorrection directive 2026-12-27 §26",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-27",
+          "text": "Multistorey validation: headroom, landings, guards, vertical alignment",
+          "source": "Validation and autocorrection directive 2026-12-27 §27",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-28",
+          "text": "Construction feasibility: transport, crane, access, what fits through which opening",
+          "source": "Validation and autocorrection directive 2026-12-27 §28",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-29",
+          "text": "Usability for chosen occupants, wheelchairs included",
+          "source": "Validation and autocorrection directive 2026-12-27 §29",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-30",
+          "text": "Design and material choices driven by a target budget",
+          "source": "Validation and autocorrection directive 2026-12-27 §30",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-31",
+          "text": "Preliminary energy analysis with improvements and payback",
+          "source": "Validation and autocorrection directive 2026-12-27 §31",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-32",
+          "text": "Automatic revisions before large changes, compared side by side",
+          "source": "Validation and autocorrection directive 2026-12-27 §32",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-33",
+          "text": "Stress tests: at least 1,000 random designs through to the PDF, failures kept",
+          "source": "Validation and autocorrection directive 2026-12-27 §34",
+          "status": "open",
+          "evidence": []
+        },
+        {
+          "id": "ac-34",
+          "text": "One guided workflow from design to export for every project",
+          "source": "Validation and autocorrection directive 2026-12-27 §35",
+          "status": "open",
+          "evidence": []
         }
       ]
     }
   ],
   "limitations": [
-    "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. Distance level of detail and landscaping models are not measured on a GPU; there are no interior point lights; beds, kitchen, bath and laundry items are procedural models built in code, not scanned products.",
-    "No DXF export. Building elevations and sections are in the build plans; they show no ground, foundation or roof structure.",
+    "Realistic 3D is drawn on top of plain boxes used for collision and quantities: visual detail (corrugation, hardware, furniture models) never changes the takeoff. Nothing was measured on a real graphics card. Light from windows and lamps is an approximation worked out per room, not ray tracing. Beds, kitchen, bath and laundry items are procedural models built in code, not scanned products.",
+    "No DXF export. The building elevations and sections show no ground, foundation or roof structure.",
     "Level heights follow the tallest container below; no custom floor-to-floor heights.",
-    "Rooms ignore diagonal walls; net areas use typical, unverified container interior sizes.",
+    "Rooms ignore diagonal walls. Finished sizes follow the insulation design, or an assumed lining without one, and use typical, unverified container interior sizes.",
     "The structural overlay is geometric screening only, not engineering.",
-    "Panels are fixed; they cannot be moved or resized.",
+    "The side panels can be resized and folded, but not moved.",
     "The server (accounts, projects, suppliers, catalog) runs on the development host; the browser reaches it once deploy/install-root.sh has connected nginx to it. Saving to the server is manual.",
     "The catalog has no live supplier prices: only quotes and price files you enter, and certified specifications from ENERGY STAR (no open dataset exists for primary windows and doors; those come from data sheets). Anything without a price record shows \"No price\".",
     "The building code check has draft rules for Florida homes only; none is verified by the project. Nothing in Contain3r is a permit approval or an engineering approval.",
-    "Electrical, plumbing and HVAC plans are planning layouts: no load calculation, pipe or duct sizing, vents or equipment selection."
+    "Electrical, plumbing and HVAC plans are planning layouts: no load calculation, pipe or duct sizing, vents or equipment selection. Pipes, ducts and cables are not drawn in 3D.",
+    "A bed in an open room makes the program call the whole room a bedroom, kitchen and living area included, and bedroom counts follow from that.",
+    "The electrical check does not notice a tankless water heater without a circuit (the panel schedule lists it as open). The draft code check counts kitchen sinks as bathroom basins.",
+    "Check and correct works when you start it, not while you edit. It moves, adds and replaces items, but does not move walls or decide anything structural.",
+    "The estimated cost in the build plans uses published US averages, not quotes; it does not follow your region or the insulation, roof covering and sealing chosen."
   ],
   "release": {
     "$comment": "Release readiness: what must be true before a formal release. Not part of the development percentage.",
@@ -2870,11 +3431,12 @@
         "id": "rel-6",
         "text": "Accessibility and performance budgets pass",
         "source": "TESTING.md",
-        "status": "met",
+        "status": "partial",
         "evidence": [
           "tests/e2e/editor.spec.ts",
           "tests/e2e/perf.spec.ts"
-        ]
+        ],
+        "note": "Accessibility is tested. The last recorded performance results are from 2026-12-14 (editing) and 2026-12-17 (3D), before most of this version was built, and CI does not fail on performance: it has to be measured again for the release."
       },
       {
         "id": "rel-7",

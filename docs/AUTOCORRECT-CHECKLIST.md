@@ -31,7 +31,7 @@ that a design is approved, compliant or ready to build.
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 7 | 0 | 6 | 1 | 0 |
 | 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
-| 7 | Furniture, fixture and accessibility corrections | 0 | 0 | 0 | 0 | 13 | 0 |
+| 7 | Furniture, fixture and accessibility corrections | 0 | 6 | 0 | 4 | 3 | 0 |
 | 8 | Bathroom autocorrection | 0 | 11 | 0 | 3 | 0 | 0 |
 | 9 | Electrical design completion | 0 | 7 | 1 | 3 | 0 | 1 |
 | 10 | Hvac and ventilation completion | 0 | 0 | 0 | 0 | 16 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 0 | 0 | 0 | 7 | 0 |
 | D | Final deliverables | 0 | 0 | 0 | 0 | 8 | 0 |
 | C | Implementation and completion requirements | 0 | 0 | 0 | 0 | 15 | 0 |
-| | **All** | **23** | **79** | **2** | **36** | **302** | **1** |
+| | **All** | **23** | **85** | **2** | **40** | **292** | **1** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -183,16 +183,16 @@ that a design is approved, compliant or ready to build.
 | 7.1 | Implement accurate collision and clearance calculations. | Pending |  |
 | 7.2 | Use oriented geometry and actual object footprints. | Pending |  |
 | 7.3 | Support arbitrary rotations and mirrored objects. | Pending |  |
-| 7.4 | Check: | Pending |  |
-| 7.5 | - Door swings - Sliding door operation - Pocket door cavities - Window access - Emergency escape access - Furniture approach zones - Cabinet doors - Refrigerator doors - Dishwasher doors - Oven doors - Washer and dryer access - Appliance maintenance space - Toilet clearances - Shower access - Bathtub access - Vanity access - Bed access - Closet operation - Hallway circulation - Exterior door approach - Mechanical equipment service access | Pending |  |
-| 7.6 | The reference design has a closet obstructing both a pocket door and a window in Bedroom 2. | Pending |  |
-| 7.7 | Provide a correction that searches valid positions and orientations for the closet while preserving its purpose. | Pending |  |
-| 7.8 | Try corrections in this order where appropriate: | Pending |  |
-| 7.9 | 1. Move the conflicting item. 2. Rotate it. 3. Reposition adjacent movable objects. 4. Offer an equivalent smaller product. 5. Offer an alternative door configuration. 6. Offer an interior wall adjustment. 7. Offer a larger layout revision. | Pending |  |
-| 7.10 | Do not resize real products arbitrarily. | Pending |  |
-| 7.11 | Preserve minimum functional clearances. | Pending |  |
-| 7.12 | Validate actual walkable routes from the entrance to rooms, fixtures, appliances and required exits. | Pending |  |
-| 7.13 | Account for body-width clearance instead of testing a zero-width path through geometry. | Pending |  |
+| 7.4 | Check: | In progress | see the next row |
+| 7.5 | - Door swings - Sliding door operation - Pocket door cavities - Window access - Emergency escape access - Furniture approach zones - Cabinet doors - Refrigerator doors - Dishwasher doors - Oven doors - Washer and dryer access - Appliance maintenance space - Toilet clearances - Shower access - Bathtub access - Vanity access - Bed access - Closet operation - Hallway circulation - Exterior door approach - Mechanical equipment service access | In progress | door swings, pocket cavities, windows, room to stand at appliances, basins, closets and beds are checked. How far a product’s own door opens is not known; exterior approach and equipment service are missing |
+| 7.6 | The reference design has a closet obstructing both a pocket door and a window in Bedroom 2. | Tested | fixture reference-pinwheel.json; packages/reports/test/findings.test.ts |
+| 7.7 | Provide a correction that searches valid positions and orientations for the closet while preserving its purpose. | Tested | packages/reports/test/findings.test.ts |
+| 7.8 | Try corrections in this order where appropriate: | In progress | see the next row |
+| 7.9 | 1. Move the conflicting item. 2. Rotate it. 3. Reposition adjacent movable objects. 4. Offer an equivalent smaller product. 5. Offer an alternative door configuration. 6. Offer an interior wall adjustment. 7. Offer a larger layout revision. | In progress | move, rotate, move what is beside it, a smaller fixture, another kind of door; no partition changes, no smaller furniture |
+| 7.10 | Do not resize real products arbitrarily. | Tested | sizes come from the library; only another item is offered |
+| 7.11 | Preserve minimum functional clearances. | Tested | packages/reports/test/findings.test.ts |
+| 7.12 | Validate actual walkable routes from the entrance to rooms, fixtures, appliances and required exits. | Tested | packages/reports/test/courtyard-r2.test.ts, packages/render3d/test/samples.test.ts |
+| 7.13 | Account for body-width clearance instead of testing a zero-width path through geometry. | Tested | a person is 500 mm wide; a closed way is confirmed in 50 mm steps |
 
 ## Phase 8: Bathroom autocorrection
 

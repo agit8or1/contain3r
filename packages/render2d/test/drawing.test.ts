@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, sampleDesign, type Design } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
-import { DRAWING_ATTRIBUTION, PAPER, acrossBoxes, chooseScale, planSheet, sheetToSvg, textBox, type Prim } from '../src/drawing.js';
+import { DRAWING_ATTRIBUTION, PAPER, acrossBoxes, bestSheet, chooseScale, planSheet, sheetToSvg, textBox, textWidthMm, wrapMm, type Prim } from '../src/drawing.js';
 
 function home(): Design {
   const d = emptyDesign();
@@ -145,5 +145,30 @@ describe('overall sizes over boxes stored in whole millimetres', () => {
     expect(acrossBoxes(7 * 2438 - 10, 7)).toBe(7 * 2438 - 10);
     // a 20 ft box is 19'-10 1/2\", never 20 ft
     expect(acrossBoxes(6058, 1)).toBe(6058);
+  });
+});
+
+describe('a plan fills its sheet', () => {
+  const ft = 304.8;
+  const ext = (w: number, h: number) => ({ minX: 0, minY: 0, maxX: w * ft, maxY: h * ft });
+  it('a home deeper than it is wide stands upright, at a larger scale', () => {
+    const p = bestSheet(ext(40, 56), PAPER.ansiD!, 'imperial', 1.6);
+    expect(p.heightMm).toBeGreaterThan(p.widthMm);
+    expect(p.label).toContain('upright');
+  });
+  it('a long one, and one that gains nothing, keep the long side across', () => {
+    expect(bestSheet(ext(80, 24), PAPER.ansiD!, 'imperial', 1.6)).toBe(PAPER.ansiD);
+    expect(bestSheet(ext(10, 10), PAPER.ansiD!, 'imperial', 1.6)).toBe(PAPER.ansiD);
+    expect(bestSheet(null, PAPER.ansiD!, 'imperial')).toBe(PAPER.ansiD);
+  });
+});
+
+describe('the notice in the title block', () => {
+  it('is broken into lines that stay in their column, with every word kept', () => {
+    const s = 'Preliminary heating, cooling and ventilation plan. A licensed HVAC contractor must calculate the loads, choose the equipment and design the work.';
+    const lines = wrapMm(s, 90, 1.9);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join(' ')).toBe(s);
+    for (const l of lines) expect(textWidthMm(l, 1.9, true)).toBeLessThanOrEqual(90);
   });
 });

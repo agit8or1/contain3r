@@ -85,9 +85,10 @@ test('Auto-Correct All: leave one out, apply as one step, saved with the project
   await page.locator('#btn-correct-apply').click();
   await expect(page.locator('#correct-said')).toContainText('Applied and checked again', { timeout: 30_000 });
   await expect(page.locator('#design-check [data-severity="critical"], #design-check [data-rule^="electrical"]')).toHaveCount(0);
-  // Bathroom 1 has no place for its toilet beside the tub and vanity it has: which one to replace is the owner's choice
-  await expect(page.locator('#design-check [data-rule^="fixture"]')).toHaveCount(1);
-  await expect(page.locator('#design-check [data-rule^="fixture"]')).toContainText('Bathroom 1');
+  // every fixture finds its place, and none is replaced by another: that would be the owner's choice
+  await expect(page.locator('#design-check [data-rule^="fixture"]')).toHaveCount(0);
+  const types = (json: string) => Object.values(JSON.parse(json) as Record<string, any>).filter((e) => e.kind === 'furniture' && e.type !== 'waterHeater').map((e) => `${e.id}:${e.type}`).sort();
+  expect(types(await entities(page))).toEqual(types(before));
   const kept = await page.evaluate(() => {
     const d = (window as any).__contain3r.editor.store.doc;
     return { n: d.corrections.length, fans: Object.values(d.entities).filter((e: any) => e.type === 'exhaustFan').length };
@@ -172,4 +173,30 @@ test('the 2D plan names rooms as the build plans do', async ({ page }) => {
   // and with the finished size, not the one inside the bare steel
   const bedroom = await page.evaluate(() => [...(window as any).__contain3r.editor.derived.roomLabels.values()].find((l: any) => l[0] === 'Primary bedroom'));
   expect(bedroom[2]).toContain(`7'-5 3/4"`);
+});
+
+test('walking routes: outdoor ways are found, drawn, and can be meant so', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
+  const outdoors = page.locator('#design-check [data-rule="access.outdoors"]');
+  await expect(outdoors).toContainText('Bathroom are reached from Great room only by going outdoors');
+  await outdoors.locator('[data-do="show"]').click();
+  await expect.poll(async () => (await overlay(page)).filter((p: string) => p.startsWith('route-out-kitchen')).length, { timeout: 20_000 }).toBeGreaterThan(0);
+
+  await page.locator('#btn-routes').click();
+  const routes = page.locator('#check-routes');
+  await expect(routes).toContainText('Great room to the toilet', { timeout: 20_000 });
+  await expect(routes.locator('li', { hasText: 'Great room to the toilet' })).toContainText('Outdoors');
+  await expect(routes.locator('li', { hasText: 'Primary bedroom to the toilet' })).toContainText('Indoors');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.locator('#btn-check-unmark').click();
+  expect(await overlay(page)).toEqual([]);
+
+  await outdoors.locator('[data-do="outdoor-routes"]').click();
+  const meant = page.locator('#design-check [data-rule="access.outdoors-meant"]');
+  await expect(meant).toHaveCount(1, { timeout: 30_000 });
+  // for information only: its group starts closed
+  if (!(await meant.isVisible())) await page.locator('#design-check details.find-group', { has: page.locator('[data-rule="access.outdoors-meant"]') }).locator('> summary').click();
+  await expect(outdoors).toHaveCount(0);
+  await meant.locator('[data-do="outdoor-routes"]').click();
+  await expect(outdoors).toHaveCount(1, { timeout: 30_000 });
 });

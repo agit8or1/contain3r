@@ -10,6 +10,8 @@ import {
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
   canCorrect,
+  CORRECTION_STATUS,
+  correctionRecord,
   type CorrectAllOptions,
   type CorrectionPlan,
   type CorrectionPreference,
@@ -18,10 +20,12 @@ import {
   type DesignCheck,
   type Finding,
   type FindingCategory,
+  type RouteLine,
   type FindingSeverity,
   type Proposal,
   type RuleReview,
 } from '@contain3r/reports';
+import { setOutdoorRoutes } from '@contain3r/editor-core';
 import { formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { loadReviews } from './BuildPlansContent';
 import { useEditor, useStore, useUi } from './hooks';
@@ -35,6 +39,8 @@ export interface DesignCheckActions {
   cost(base: Design, next: Design): Promise<CostDifference>;
   /** select, zoom to and mark what a finding is about, in the plan and in 3D */
   show(x: Finding): Promise<void>;
+  /** draw the ways people walk from where they sleep, and list them */
+  routes(): Promise<RouteLine[]>;
   /** try a corrected design; what stands in the way, or null */
   preview(base: Design, next: Design, label: string, records: readonly CorrectionRecord[]): Promise<string | null>;
   clear(): void;
@@ -70,10 +76,12 @@ interface Session {
   filter: Filter;
   group: Group;
   prefer: CorrectionPreference;
+  /** the ways that are drawn, and the design they were worked out for */
+  routes: { doc: Design; lines: RouteLine[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', group: 'system', prefer: 'balanced', request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', group: 'system', prefer: 'balanced', routes: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -147,18 +155,10 @@ export function DesignCheckContent(a: DesignCheckActions) {
   const check = () => run('Checking…', async () => void (await look()));
   const fresh = async () => (session.check && session.check.doc === ed.store.doc ? session.check : look());
 
-  const record = (x: Finding, p: Proposal | null, label: string, cents: number | null): CorrectionRecord => ({
-    at: new Date().toISOString(),
-    finding: x.text,
-    findingId: x.id,
-    label,
-    ...(p?.measured ? { beforeMm: p.measured.beforeMm, afterMm: p.measured.afterMm, requiredMm: p.measured.requiredMm } : {}),
-    ...(cents !== null ? { costCents: cents } : {}),
-  });
   const tryOne = async (x: Finding, proposals: Proposal[], at: number) => {
     const p = proposals[at]!;
     const cost = await a.cost(p.base, p.next);
-    const no = await a.preview(p.base, p.next, PREFIX + p.label, [record(x, p, p.label, cost.cents)]);
+    const no = await a.preview(p.base, p.next, PREFIX + p.label, [correctionRecord(x, p, p.label, p.after, cost.cents)]);
     if (no) return set({ said: { text: no, bad: true } });
     set({ trying: { doc: ed.store.doc, base: p.base, finding: x, proposals, at, all: null, cost } });
   };
@@ -183,7 +183,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
       if (!plan.steps.length) return set({ said: { text: plan.stays.some((q) => HARD.has(q.finding.severity)) ? 'Nothing here can be corrected without you. The reasons are in the list.' : 'Nothing to correct.' } });
       const cost = await a.cost(plan.base, plan.next);
       const label = `${PREFIX}${plural(plan.steps.length, 'correction')}`;
-      const no = await a.preview(plan.base, plan.next, label, plan.steps.map((q) => record(q.finding, q.proposal, q.proposal.label, null)));
+      const no = await a.preview(plan.base, plan.next, label, plan.steps.map((q) => correctionRecord(q.finding, q.proposal, q.proposal.label, plan.after, null)));
       if (no) return set({ said: { text: no, bad: true } });
       set({ trying: { doc: ed.store.doc, base: plan.base, finding: null, proposals: [], at: 0, all: plan, cost } });
     });
@@ -244,6 +244,9 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-correct-undo" disabled={busy || !undoable} onClick={() => ed.store.undo() && void check()}>
           Undo last correction
         </button>
+        <button className="btn small" id="btn-routes" disabled={busy || !!trying} title="From every room someone sleeps in to a toilet, the kitchen, the laundry and the way out" onClick={() => void run('Walking through the home…', async () => { const lines = await a.routes(); set({ routes: { doc: ed.store.doc, lines } }); })}>
+          Show walking routes
+        </button>
       </div>
       <label className="line">
         Prefer{' '}
@@ -298,7 +301,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
           </label>
           {!fs.length && <p>Nothing was found. That does not mean the design is safe, complete or allowed.</p>}
           {groups.map((g) => (
-            <details key={g.key} className="find-group" data-group={g.key} open={g.list.some((x) => x.severity === 'critical' || fixable(x)) || v.filter !== 'all'}>
+            <details key={g.key} className="find-group" data-group={g.key} open={g.list.some((x) => x.severity === 'critical' || x.severity === 'warning' || fixable(x)) || v.filter !== 'all'}>
               <summary>
                 <b>{g.name}</b> <span className="fine">{g.list.length}</span>
                 {v.group === 'system' && g.list.some(fixable) && (
@@ -360,6 +363,14 @@ export function DesignCheckContent(a: DesignCheckActions) {
                 <br />
                 {h.finding}
                 {h.beforeMm !== undefined && h.afterMm !== undefined && ` Now ${formatLength(h.afterMm, units)}.`}
+                {h.status && (
+                  <>
+                    <br />
+                    <b>{CORRECTION_STATUS[h.status]}</b>
+                    {h.remaining?.length ? `: ${h.remaining.join(' ')}` : ''}
+                  </>
+                )}
+                {h.changes?.length ? <span className="fine"> Changed: {h.changes.join('; ')}.</span> : null}
                 {h.costCents !== undefined && <span className="fine"> Cost: {money(h.costCents)}</span>}
               </li>
             ))}
@@ -367,15 +378,42 @@ export function DesignCheckContent(a: DesignCheckActions) {
           <p className="fine">Undo takes back the last one. Earlier ones can be undone in turn while the design is open.</p>
         </details>
       )}
-      {ui.overlay && !trying && ui.overlay.parts.some((p) => /^(now|needs)-/.test(p.id)) && (
+      {ui.overlay && !trying && ui.overlay.parts.some((p) => /^(now|needs|route)-/.test(p.id)) && (
         <p>
           <button className="btn small" id="btn-check-unmark" onClick={a.clear}>
             Remove the marks from the drawing
           </button>
         </p>
       )}
+      {v.routes && v.routes.doc === doc && !trying && (
+        <details className="find-group" id="check-routes" open>
+          <summary>
+            <b>Walking routes</b> <span className="fine">{v.routes.lines.length}</span>
+          </summary>
+          {v.routes.lines.length ? (
+            <ul className="checks">
+              {v.routes.lines.map((r, i) => (
+                <li key={i}>
+                  <span className={`chip ${r.lengthMm === null ? 'bad' : r.outdoors ? 'partial' : 'met'}`}>{r.lengthMm === null ? 'No way' : r.outdoors ? 'Outdoors' : 'Indoors'}</span> {r.from} to the {r.to}
+                  {r.lengthMm !== null && `: ${formatLength(r.lengthMm, units)}`}
+                  {r.through.length > 0 && <span className="fine"> through {r.through.join(', ')}</span>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="fine">There is no bed in this design to walk from.</p>
+          )}
+          <p className="fine">Green is indoors, amber outdoors, with every door open. Lengths follow the dots, to about a foot.</p>
+        </details>
+      )}
     </div>
   );
+
+  /** the owner's word on rooms reached outdoors: one undo step, then the list again */
+  function meant(yes: boolean) {
+    if (!ed.run(setOutdoorRoutes(yes)).ok) return;
+    void check();
+  }
 
   function row(x: Finding) {
     const open = v.open.has(x.id);
@@ -390,7 +428,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
           </span>
         </label>
         <span className="row wrap">
-          {(x.ids.length > 0 || x.containerIds.length > 0) && (
+          {(x.ids.length > 0 || x.containerIds.length > 0 || x.rooms.length > 0) && (
             <button className="btn small" data-do="show" onClick={() => void a.show(x)}>
               Show
             </button>
@@ -403,6 +441,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
           {can && !['electrical', 'hvac'].includes(x.category) && (
             <button className="btn small" data-do="alternatives" disabled={busy} title="Start with the second way, when there is one" onClick={() => void correct(x, 1)}>
               Alternatives
+            </button>
+          )}
+          {/^access\.outdoors/.test(x.rule) && (
+            <button className="btn small" data-do="outdoor-routes" disabled={busy || !!trying} onClick={() => meant(x.rule === 'access.outdoors')}>
+              {x.rule === 'access.outdoors' ? 'This is intended' : 'Should connect indoors'}
             </button>
           )}
           {x.action && (
@@ -488,7 +531,7 @@ function Trial({ t, units, changed, busy, apply, next, cancel, without }: { t: T
             ))}
           </ul>
           {p.resolves.length > 1 && <p>Also corrects {plural(p.resolves.length - 1, 'other finding')}.</p>}
-          {p.asks && <p className="note warn">This replaces something you chose. Apply it only if that is all right.</p>}
+          {p.asks && <p className="note warn">This changes something that is yours to decide. Apply it only if that is all right.</p>}
           {p.affects.map((x) => (
             <p key={x} className="fine">
               {x}

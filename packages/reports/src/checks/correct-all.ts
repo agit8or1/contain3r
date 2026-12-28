@@ -38,6 +38,9 @@ export interface CorrectAllOptions extends CorrectionOptions {
 const ORDER: readonly FindingCategory[] = ['layout', 'openings', 'access', 'fixtures', 'furniture', 'rooms', 'trades', 'plumbing', 'hvac', 'electrical', 'structure', 'foundation'];
 const MAX_STEPS = 200;
 
+/** A home with nothing electrical gets that first: its layout brings the bathroom fans, and is named for what it answers. */
+const rank = (x: Finding) => (x.rule === 'electrical.none' ? ORDER.indexOf('hvac') - 0.5 : ORDER.indexOf(x.category));
+
 /** The whole of it at once. */
 export function correctAll(d: Design, o: CorrectAllOptions = {}): CorrectionPlan {
   const run = correcting(d, o);
@@ -65,7 +68,7 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
   for (let n = 0; n < MAX_STEPS; n++) {
     const next = now
       .filter((x) => !failed.has(x.id) && !o.exclude?.has(x.id) && rules.has(x.rule) && canCorrect(x.rule) && !['professional', 'info'].includes(x.severity) && (wanted(x) || !before.some((b) => b.id === x.id)))
-      .sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || a.id.localeCompare(b.id))[0];
+      .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))[0];
     if (!next) {
       // something may fit now that did not before: what failed gets one more try after the last change
       if (steps.length === retried || !failed.size) break;

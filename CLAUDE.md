@@ -41,8 +41,8 @@ container layouts and multiple stories.
 - **Read docs/HANDOFF.md first.** Workflow: docs/DEVELOPMENT-WORKFLOW.md. Requirements of the
   2026-12-14 master directive: docs/requirements/MASTER-DIRECTIVE-2026-12-14.md (earlier
   directives: ROADMAP.md ground rules and S9 table).
-- GitHub: private repo `agit8or1/contain3r` (origin), branch `main`. Authorised: push reviewed
-  commits, branches, milestone tags, free CI. NOT authorised: making it public, purchases, paid
+- GitHub: public repo `agit8or1/contain3r` (origin; public confirmed by the owner 2026-12-27), branch `main`. Authorised: push reviewed
+  commits, branches, milestone tags, free CI. NOT authorised: purchases, paid
   services or API charges, external communications, orders. Never connect to the original Oasis
   repository (tag `oasis-original-import`). Scan for secrets before every push.
 - Version: release.json; `npm run deploy` assigns build numbers (state in ~/contain3r-data).
@@ -102,3 +102,7 @@ container layouts and multiple stories.
 - Upstream licence evidence (docs/legal/upstream/oasis-engineering/) is append-only: never edit
   a snapshot; add one with `npm run evidence:capture -- --archive <dir>` and append index.json.
   `npm run check:notices` must pass (CI enforces it).
+
+## Security assurance
+
+Follow [MSZ-SDS v1.0](SECURITY-ASSURANCE.md) alongside existing project engineering requirements. Do not weaken security gates or accept findings without documented scope, compensating controls and expiry. Treat AI-generated changes as untrusted until reviewed and tested. Record commit-specific evidence and disclose limitations; never claim independent certification or binary provenance from a source-only scan.

@@ -275,7 +275,8 @@ test('design wizard: two storeys of 20′ standard containers, from the top bar,
   await page.selectOption('#wizard-bedrooms', '4');
   await expect(page.locator('#wizard-plan')).toContainText('(2 storeys)');
   await page.click('#btn-wizard-create');
-  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  // furnishing and checking the largest homes takes seconds, more on a busy computer
+  await expect(page.locator('#wizard-modal')).toHaveCount(0, { timeout: 20_000 });
   const d = await doc(page);
   const es = Object.values(d.entities) as any[];
   expect(d.levels.length).toBe(2);

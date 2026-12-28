@@ -5,12 +5,12 @@ Progress on [requirements/BLUEPRINT-ACCURACY-DIRECTIVE-2026-12-26.md](requiremen
 
 - [~] **1 One source of geometry**: `engine/src/snapshot.ts`. Read by the floor plans, all schedules, container elevations' marks, the plan and
   code checks, cost per square foot and the 3D linings' thickness. Open: takeoff, electrical and HVAC layouts find rooms themselves (same
-  function, inside the steel); the 3D lining does not follow an insulation design.
+  function, inside the steel).
 - [x] **2 Dimensions and rounding**: 1/8 in on drawings and schedules (metric: whole mm), exact positions in every string, openings from a named
   corner in the schedule and along the outer walls on the plan. The precision is chosen in the Build plans dialog.
 - [x] **3 Areas and rooms**: area schedule, room schedule with finished and inside-steel areas, names and where they come from, zones of open rooms,
   narrowest width, courtyards outside every area, cost per square foot of footprint and of finished floor.
-- [~] **4 Finished interior sizes**: `geometry/src/finish.ts`; schedules say when the lining is assumed. Open: 3D with an insulation design; local
+- [~] **4 Finished interior sizes**: `geometry/src/finish.ts`; schedules say when the lining is assumed. Open: local
   ceiling reductions.
 - [~] **5 Structural openings**: S marks on the layout, container elevations and schedule; openings told apart from cuts; what is left of each wall;
   rails; status. Open: marks in the cut list; documents per modification.

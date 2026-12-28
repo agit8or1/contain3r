@@ -2,7 +2,41 @@
 
 All notable changes to Contain3r. Dates are ISO 8601.
 
-## [1.0.0] — in progress
+## [Unreleased]
+
+### Added
+- **Show walking routes** (Checks): the way from every bed to a toilet, the kitchen, the laundry and out, on the plan and in
+  3D, green indoors and amber outdoors, with a list that says how long each is and through which rooms.
+- **Rooms reached only by going outdoors** are reported; a courtyard or deck no longer counts as a hallway. *This is intended*
+  keeps such a design as it is, and says so.
+- **Rooms closed or cut in two by furniture** are found, and Auto-Correct moves what stands in the way, a table with its chairs.
+- **A door or an opening is suggested** where rooms do not connect indoors or a room has no door. It is never made by itself,
+  and an opening in steel stays preliminary until an engineer has designed it.
+- Room to stand at appliances, closets, basins and beds; bedrooms that cannot be closed; bedrooms with nowhere to keep clothes.
+- **Build plans fill their sheets**: a 3/8 in scale (metric 1:25 and 1:75), sheets that stand upright when the home is
+  drawn larger that way, and trees, paths and fences on a site plan of their own (A-001).
+- **Heating, cooling and air**: which unit serves which room and which rooms have none, where exhaust air and condensate
+  leave the building, and what the design gives for a load calculation. No load is worked out.
+- **One missing unit, hood, fan or water heater can be added by itself**; the rest of the layout stays as it is.
+- **History of corrections**: what was changed, where each part stood and stands, and whether the problem is resolved or
+  still waits for a product or a professional.
+
+### Fixed
+- One bed made a “Primary bedroom” of a whole connected house. A room is now named by everything in it: people cook, sit or eat
+  there, so it is a great room, with a bed standing in the open to look at. A use you chose yourself always comes first.
+- A bedroom was told it has no dining table. The home is, once.
+- An item behind a wall counted as reached. Three samples (both large courtyard homes, and the main house with a guest house)
+  had a way closed by furniture and are drawn anew.
+- Closets, desks, dressers, tubs and vanities were measured with width and depth swapped.
+- Findings about rooms had no *Show*, and warnings could start in a closed group.
+- The electrical check passed although a water heater had no circuit. It now says so until the product is chosen.
+- The draft code check counted kitchen sinks as bathroom basins, and islands as kitchen sinks. Basins are counted in each
+  bathroom.
+- A missing water heater was “corrected” by laying out all heating and cooling again.
+- The plans described ductless units in homes that have none.
+- Marks on the heating sheet covered their own symbols, and its notice ran into the next column.
+
+## [1.0.0] — 2026-12-27
 
 Contain3r uses full version numbers from here on; there is no `-dev` suffix any more.
 
@@ -87,6 +121,11 @@ Contain3r uses full version numbers from here on; there is no `-dev` suffix any 
   ray tracing. Trees, shrubs and grass have leaves; the sky turns with the sun.
 - The 3D engine loads when the 3D view is first opened, so the editor itself starts with a smaller script.
 - *Dark mode*, units and *About* moved into *Settings*; less used 3D tools moved into the "..." menu above the view.
+
+### Development
+- Both the web and API projects are also checked with TypeScript 7, in an isolated developer workspace. The TypeScript 6
+  checks and ESLint stay until the parser supports the native compiler.
+- Dependencies updated. three.js stays at 0.187: 0.188 no longer has the pass the ambient occlusion is made with.
 
 ## [0.10.0-dev] — 2026-12-14 to 2026-12-17 (Builds 11–25)
 

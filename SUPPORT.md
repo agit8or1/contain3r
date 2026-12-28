@@ -1,6 +1,6 @@
 # Support
 
-Contain3r is in active development and has no formal release yet.
+Contain3r is in active development. The current release is on the [releases page](https://github.com/agit8or1/contain3r/releases).
 
 - **Questions and ideas:** open a GitHub issue or discussion on the repository.
 - **Bugs:** open an issue with the version and build shown in the app (click the version in the

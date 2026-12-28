@@ -6,9 +6,13 @@
  * placed is never deleted, and nothing is changed until the caller applies the design. Pure and
  * deterministic: the same design and preference always give the same proposals in the same order.
  */
+import { roomParts } from './blocked.js';
+import { connectionsBetween } from './connect.js';
+import { roomsIndoors } from './plan.js';
 import { offTheWalls } from './off-walls.js';
 import {
   UNDER_WINDOW,
+  frontSize,
   placementProblems,
   FURNITURE_DEFS,
   OPENING_DEFS,
@@ -91,6 +95,8 @@ export interface Proposal {
   measured: { what: string; beforeMm: number; afterMm: number; requiredMm: number } | null;
   /** what follows from it on site or in the design */
   affects: string[];
+  /** what the checks find in `next` */
+  after: readonly Finding[];
   /** needs the owner's yes: it replaces or resizes something a person chose, or cuts steel elsewhere */
   asks: boolean;
 }
@@ -110,12 +116,13 @@ export interface CorrectionOptions extends FindingOptions {
 const HARD = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
 /** one entry for every rule and part: “no light in A and B” is two problems */
 const covers = (a: Finding, b: Finding) =>
-  a.rule === b.rule && b.ids.every((id) => a.ids.includes(id)) && (b.ids.length > 0 || b.rooms.every((r) => a.rooms.some((x) => x.key === r.key)));
+  a.rule === b.rule && b.ids.every((id) => a.ids.includes(id)) && (b.ids.length > 0 || b.rooms.every((r) => a.rooms.some((x) => x.key === r.key || x.name === r.name))); // joined to a neighbour a room gets another key
 
 /** what a home without the system lacks anyway: once part of it is laid out, the rest is said one by one, and is not new */
 const IMPLIED: Readonly<Record<string, readonly string[]>> = {
-  'electrical.none': ['electrical.no-panel', 'electrical.no-outlet', 'electrical.no-light', 'electrical.no-switch', 'electrical.no-smoke-alarm', 'electrical.appliance'],
-  'hvac.none': ['hvac.unserved', 'hvac.no-outdoor', 'hvac.airless', 'hvac.no-fan', 'hvac.no-hood'],
+  'electrical.none': ['electrical.no-panel', 'electrical.no-outlet', 'electrical.no-light', 'electrical.no-switch', 'electrical.no-smoke-alarm', 'electrical.appliance', 'electrical.no-circuit'],
+  'hvac.none': ['hvac.unserved', 'hvac.no-outdoor', 'hvac.airless', 'hvac.no-fan', 'hvac.no-hood', 'electrical.no-circuit'],
+  'plumbing.no-heater': ['electrical.no-circuit'],
 };
 /** What is wrong in `after` that was not wrong before, or got worse. */
 export function newProblems(before: readonly Finding[], after: readonly Finding[]): Finding[] {
@@ -261,6 +268,7 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
       leaves: same.map((s) => s.id),
       measured: x.measured ? { what: x.measured.what, beforeMm: x.measured.mm, afterMm: measureAgain(next, x), requiredMm: x.measured.requiredMm } : null,
       affects: [...(c.affects ?? []), ...affected(d, next)],
+      after,
       asks: !!c.asks,
     });
   }
@@ -397,7 +405,6 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     return Infinity;
   };
   const gap = back(now, e.rot);
-  const def = FURNITURE_DEFS[type];
   const out: Pose[] = [];
   const at = (cx: number, cy: number, rot: Rotation, cost: number) => {
     const p = { ...e, type, cx, cy, rot };
@@ -422,7 +429,8 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     for (const rot of TURNS) {
       if (rot !== e.rot && !c.w.otherWall) continue;
       const f = furnitureFront(type, rot);
-      const [w, dp] = f.x ? [def.depthMm, def.widthMm] : [def.widthMm, def.depthMm];
+      const { acrossMm, deepMm } = frontSize(type);
+      const [w, dp] = f.x ? [deepMm, acrossMm] : [acrossMm, deepMm];
       for (const k of floor) {
         const ax = f.x ? (f.x > 0 ? k.minX + w / 2 : k.maxX - w / 2) : 0;
         const ay = f.y ? (f.y > 0 ? k.minY + dp / 2 : k.maxY - dp / 2) : 0;
@@ -595,6 +603,87 @@ function moveItems(c: Ctx): { found: Candidate[]; why?: string } {
   return { found };
 }
 
+/** how far something is moved aside to let people past, mm */
+const ASIDE_MM = 3000;
+const ASIDE_STEP_MM = 100;
+/** walks tried for one finding */
+const WALKS = 40;
+/** Move what stands in the way aside, a table with its chairs, the least that opens it. */
+function clearWay(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  const blockers = c.x.ids.map((id) => c.d.entities[id]!).filter((e): e is FurnitureEntity => e.kind === 'furniture');
+  if (!blockers.length) return { found, why: 'No single item is in the way: the door, a wall or the room itself has to change.' };
+  if (blockers.every((e) => e.locked)) return { found, why: 'The items it is about are locked. Unlock them, or change the layout yourself.' };
+  const blocked = c.f.rooms.find((r) => r.room.key === c.x.rooms[0]?.key);
+  if (!blocked) return { found };
+  const es = Object.values(c.d.entities);
+  const tries: { set: FurnitureEntity[]; mm: number; swap?: string }[] = [];
+  const seen = new Set<string>();
+  for (const e of blockers) {
+    const r = c.f.rooms.find((q) => q.furniture.some((x) => x.id === e.id));
+    if (!r) continue;
+    const table = /^dining(Table|Chair)/.test(e.type) ? r.furniture.filter((x) => x.type.startsWith('diningTable')).sort((a, b) => dist(furnitureRect(a), furnitureRect(e)) - dist(furnitureRect(b), furnitureRect(e)))[0] : undefined;
+    const set = table ? [table, ...r.furniture.filter((x) => x.type === 'diningChair' && dist(furnitureRect(x), furnitureRect(table)) < 600)] : [e];
+    const key = set.map((x) => x.id).sort().join();
+    if (seen.has(key) || set.some((x) => x.locked)) continue;
+    seen.add(key);
+    const ids = new Set(set.map((x) => x.id));
+    const floor = r.finished?.rects ?? r.room.rects;
+    const lost = (q: Rect) => area(q) - floor.reduce((s, p) => s + intersectionArea(p, q), 0);
+    const spare = Math.max(1, ...set.map((x) => lost(furnitureRect(x))));
+    const fixed = es.flatMap((x) => (x.levelId !== e.levelId || ids.has(x.id) ? [] : x.kind === 'wall' ? [wallObstacle(x, 0)] : x.kind === 'furniture' ? [furnitureRect(x)] : x.kind === 'outdoor' && x.type === 'stairsInterior' ? [entityRect(c.d, x)!] : []));
+    const openings = r.openings.flatMap((o) => (o.o.hostId !== null ? [o.o as HostedOpening] : []));
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+      for (let mm = ASIDE_STEP_MM; mm <= ASIDE_MM; mm += ASIDE_STEP_MM) {
+        const moved = set.map((x) => ({ ...x, cx: Math.round(x.cx + dx * mm), cy: Math.round(x.cy + dy * mm) }));
+        const rects = moved.map((x) => furnitureRect(x));
+        if (rects.some((q) => lost(q) > spare || fixed.some((s) => overlap(s, q)))) continue;
+        if (openings.some((o) => inFrontOf(c.d, o, moved, 0, true).length)) continue;
+        tries.push({ set: moved, mm });
+      }
+  }
+  const was = roomParts(c.d, blocked);
+  let left = WALKS;
+  for (const t of tries.sort((a, b) => a.mm - b.mm)) {
+    if (found.length >= 4 || --left < 0) break;
+    const next = put(c.d, ...t.set);
+    const n = roomParts(next, blocked);
+    if (n === 0 || (was > 0 && n >= was)) continue;
+    const names = [...new Set(t.set.map((x) => FURNITURE_DEFS[x.type].label.toLowerCase()))];
+    found.push({ next, label: `Move the ${t.set.length > 1 ? `${names[0]} and its chairs` : names[0]} ${formatLength(t.mm, c.d.units)} aside`, score: t.mm + (t.set.length - 1) * 50 });
+  }
+  return { found };
+}
+
+/** A door or an opening that joins the rooms a finding is about with the rest of the home. Always the owner's choice. */
+function connect(c: Ctx): { found: Candidate[]; why?: string } {
+  const keys = new Set(c.x.rooms.map((r) => r.key));
+  const mine = c.f.rooms.filter((r) => keys.has(r.room.key));
+  const groups = roomsIndoors(c.f);
+  const own = groups.filter((g) => g.some((r) => mine.includes(r))).flat();
+  const from = own.length ? own : mine;
+  const rest = c.f.rooms.filter((r) => !from.includes(r));
+  // where there is a toilet, when it is a toilet that is missed
+  const to = c.x.rule.startsWith('rooms.') ? groups.filter((g) => !g.some((r) => from.includes(r)) && g.some((r) => r.furniture.some((e) => e.type === 'toilet'))).flat() : rest;
+  const { ways, blocked } = connectionsBetween(c.f, from, to);
+  const found = ways.slice(0, 10).map((w, i): Candidate => {
+    const [a, b] = w.between.map((r) => r.name);
+    return {
+      next: w.next,
+      label: `${w.steel ? `Open a ${formatLength(914, c.d.units)} doorway` : 'Put a door'} between ${a} and ${b}`,
+      score: (w.private ? 5000 : 0) + (w.steel ? c.w.steel : 0) + i,
+      asks: true,
+      affects: [
+        ...(w.steel ? ['It cuts the steel side walls of both containers. It stays marked as preliminary until a structural engineer has designed the frame around it.'] : []),
+        ...(w.private ? [`People would walk through ${w.between.filter((r) => r.kind === 'bedroom' || r.kind === 'bathroom').map((r) => r.name).join(' and ')} to get there.`] : []),
+      ],
+    };
+  });
+  const [b] = blocked;
+  if (!found.length && b) return { found, why: `${b.between[0].name} and ${b.between[1].name} share a wall where a doorway could go, but the ${list([...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))])} ${b.items.length > 1 ? 'stand' : 'stands'} there. Move ${b.items.length > 1 ? 'them' : 'it'} and check again: a doorway is then offered.` };
+  return { found, ...(found.length ? {} : { why: 'The rooms do not share a wall with free floor on both sides. A corridor, another place for a container, or a second bathroom would be needed: that is yours to decide.' }) };
+}
+
 /* ------------------------------------------------------------------ doors and windows */
 
 /** Slide an opening along its wall, the least first; a steel wall is then cut elsewhere. */
@@ -709,11 +798,23 @@ const LACKS: Readonly<Record<string, (e: DeviceEntity) => boolean>> = {
   'electrical.no-smoke-alarm': (e) => e.type === 'smokeAlarm',
   'electrical.appliance': (e) => (deviceDef(e.type).group === 'outlet' && e.type !== 'network') || e.type === 'connection240',
 };
+/** the same for heating, cooling and ventilation; bathroom fans come with the electrical layout */
+const LACKS_AIR: Readonly<Record<string, (e: DeviceEntity) => boolean>> = {
+  'hvac.unserved': (e) => e.type === 'miniSplit' || e.type === 'supplyGrille',
+  'hvac.no-outdoor': (e) => e.type === 'heatPump',
+  'hvac.no-hood': (e) => e.type === 'rangeHood',
+  'hvac.airless': (e) => e.type === 'exhaustFan',
+  'hvac.no-fan': (e) => e.type === 'exhaustFan',
+  'plumbing.no-heater': (e) => e.type === 'tanklessHeater',
+};
 /** Only the devices a finding is short of, from the full layout; everything already there stays as it is. */
 function missingDevices(c: Ctx): Candidate[] {
-  const lacks = LACKS[c.x.rule];
+  const air = LACKS_AIR[c.x.rule];
+  const lacks = LACKS[c.x.rule] ?? air;
   if (!lacks) return [];
-  const full = laidOut(c.d, false);
+  // a fan alone, where nothing electrical is laid out yet, would only hide that everything else is missing
+  if (/airless|no-fan/.test(c.x.rule) && !Object.values(c.d.entities).some((e) => e.kind === 'device' && deviceDef(e.type).group !== 'hvac')) return [];
+  const full = laidOut(c.d, !!air && !/airless|no-fan/.test(c.x.rule));
   const rooms = c.f.rooms.filter((r) => c.x.rooms.some((x) => x.key === r.room.key)).map((r) => r.room);
   const reach = c.x.ids.flatMap((id) => { const e = c.d.entities[id]; return e?.kind === 'furniture' ? [{ levelId: e.levelId, r: expand(furnitureRect(e), 1200) }] : []; });
   const add = Object.values(full.entities).filter((e): e is DeviceEntity => {
@@ -725,7 +826,7 @@ function missingDevices(c: Ctx): Candidate[] {
   });
   if (!add.length) return [];
   const n = add.length;
-  return [{ next: put(c.d, ...add), label: `Add the ${n === 1 ? deviceDef(add[0]!.type).label.toLowerCase() : `${n} missing devices`}`, score: 0, affects: ['Placed by planning habit: an electrician confirms places, circuits and sizes.'] }];
+  return [{ next: put(c.d, ...add), label: `Add the ${n === 1 ? deviceDef(add[0]!.type).label.toLowerCase() : `${n} missing devices`}`, score: 0, affects: [c.x.rule === 'plumbing.no-heater' ? 'Electric or gas is not decided, so its circuit or gas pipe, its vent and its size stay open.' : air ? 'Sizes stay open: a contractor calculates them.' : 'Placed by planning habit: an electrician confirms places, circuits and sizes.'] }];
 }
 /** A device in a door, behind a cupboard or off its wall: along the walls near it to where it can be used. */
 function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
@@ -758,7 +859,7 @@ function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
   return { found, why: 'No free piece of wall was found near it in the same room. Move it yourself, or lay out electrical again.' };
 }
 /** first the least that helps, then the whole layout again */
-const electrical = (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...layout(false)(c).found.map((x) => ({ ...x, score: 100 }))] });
+const least = (...full: boolean[]) => (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...full.flatMap((h) => layout(h)(c).found.map((x) => ({ ...x, score: 100 })))] });
 
 /** made when asked for, so a page that only reads names from here does not carry the engine */
 const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]; why?: string }])[] => [
@@ -769,25 +870,30 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['openings.overlap', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.too-high', tooHigh],
   ['items.through', outOfTheWall],
+  ['items.no-room', moveItems],
   ['items.before-opening', beforeOpening],
   ['access.item', moveItems],
+  ['access.outdoors', connect],
+  ['access.no-door', connect],
+  ['rooms.no-toilet-without-going-outdoors', connect],
+  ['access.room', clearWay],
+  ['access.split', clearWay],
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],
   ['trades.pocket-door-and-plumbing', otherDoor],
   // the electrical layout places bathroom fans
-  ['hvac.airless', (c) => ({ found: [...layout(true)(c).found, ...layout(false)(c).found] })],
-  ['hvac.no-fan', (c) => ({ found: [...layout(true)(c).found, ...layout(false)(c).found] })],
+  ['hvac.airless', least(true, false)],
+  ['hvac.no-fan', least(true, false)],
   ['electrical.in-opening', moveDevice],
   ['electrical.hidden', moveDevice],
   ['electrical.off-surface', moveDevice],
-  ['electrical', electrical],
-  ['hvac', layout(true)],
-  ['plumbing.no-heater', layout(true)],
+  ['electrical', least(false)],
+  ['hvac', least(true)],
+  ['plumbing.no-heater', least()],
 ];
 const NO_SOLVER: Readonly<Record<string, string>> = {
   'access.no-exit': 'Where the front door goes is yours to decide: place a door on an outside wall.',
   'access.container': 'Which wall to open is yours to decide: add a door or a cut-out to the container, or combine it with the one beside it.',
-  'access.no-door': 'Which wall gets the door is yours to decide: place a door on one of the walls of the room.',
   'access.drop': 'Whether this becomes a window or gets a balcony is yours to decide.',
   'rooms.no-window': 'No window can be added without cutting steel: choose an outside wall for it, or use the room for something else.',
 };

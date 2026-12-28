@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { escapeHtml, html, SafeHtml, setHtml } from '../src/index.js';
 
@@ -15,8 +15,8 @@ describe('html`` escaping', () => {
   it('renders null/undefined/false as empty, numbers as text', () => {
     expect(String(html`${null}${undefined}${false}${0}${1.5}`)).toBe('01.5');
   });
-  it('escaped output never contains a raw markup character from the input', () => {
-    fc.assert(
+  it('escaped output never contains a raw markup character from the input', async () => {
+    await fc.assert(
       fc.property(
         fc.string(),
         (s) => !/[<>"'`]/.test(escapeHtml(s)) && !/&(?!amp;|lt;|gt;|quot;|#39;|#96;)/.test(escapeHtml(s)),

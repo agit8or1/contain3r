@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEVICE_DEFS, SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type Design, type DeviceEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, facing, furnitureRect, openingHost, openingPlacement } from '@contain3r/geometry';
-import { circuits, electricalMaterials, hvacPlan, isHvac, outsideRuns, withElectrical, withHvac } from '../src/index.js';
+import { circuits, electricalMaterials, hvacPlan, hvacSummary, isHvac, loadInputs, outsideRuns, withElectrical, withHvac } from '../src/index.js';
 
 const units = (d: Design) => Object.values(d.entities).filter((e): e is DeviceEntity => e.kind === 'device' && isHvac(e));
 const full = (d: Design) => withHvac(withElectrical(d));
@@ -81,5 +81,35 @@ describe('HVAC layout', () => {
     expect(outsideRuns(d, L).filter((r) => !r.horiz)).toHaveLength(4);
     expect(units(withHvac(emptyDesign()))).toEqual([]);
     expect(hvacPlan(emptyDesign()).units).toEqual([]);
+  });
+  it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s: exhaust and condensate end on an outside wall, every room is served or named as not, ids are by place', (id) => {
+    const d = full(sampleDesign(id)!);
+    const p = hvacPlan(d);
+    for (const e of p.ends) {
+      const on = outsideRuns(d, e.levelId).some((w) => Math.abs((w.horiz ? e.at.y : e.at.x) - w.at) < 1 && (w.horiz ? e.at.x : e.at.y) >= w.from && (w.horiz ? e.at.x : e.at.y) <= w.to);
+      expect(on, `${e.mark} ${e.what}`).toBe(true);
+    }
+    for (const u of p.units) if (['exhaustFan', 'rangeHood', 'dryer'].includes(u.type)) expect(p.ends.filter((e) => e.mark === u.mark && e.what === 'exhaust'), u.mark).toHaveLength(1);
+    for (const u of p.units) if (u.type === 'miniSplit') expect(p.ends.filter((e) => e.mark === u.mark && e.what === 'condensate'), u.mark).toHaveLength(1);
+    const keys = [...p.zones, ...p.indirect].map((z) => `${z.room.levelId} ${z.room.key}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const u of units(d)) expect(u.id).toMatch(/^hvac-[a-zA-Z]+-/);
+  });
+  it('says only what is there: a dryer vent is no heating, cooling or ventilation', () => {
+    const d = wizardDesign({});
+    const p = hvacPlan(d);
+    expect(p.units.some((u) => u.type === 'miniSplit' || u.type === 'heatPump')).toBe(false);
+    const text = hvacSummary(p).join(' ');
+    expect(text).toMatch(/No heating or cooling equipment/);
+    expect(text).not.toMatch(/ductless|air handler/i);
+    expect(hvacSummary(hvacPlan(full(d))).join(' ')).toMatch(/ductless/);
+  });
+  it('gives the measures for a load calculation and no load', () => {
+    const d = full(wizardDesign({}));
+    const l = loadInputs(d);
+    expect(l.length).toBeGreaterThan(2);
+    for (const r of l) expect(r.areaMm2 > 0 && r.ceilingMm > 1800, r.name).toBe(true);
+    expect(l.some((r) => Object.values(r.outsideOpenings).some((a) => a > 0))).toBe(true);
+    expect(Object.keys(l[0]!).some((k) => /btu|load|watt/i.test(k))).toBe(false);
   });
 });

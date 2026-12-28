@@ -9,8 +9,8 @@ import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { designSnapshot, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts } from './conflicts.js';
-import { clearAround, designFacts, type Facts, type RoomFacts } from './facts.js';
-import { planCheck } from './plan.js';
+import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
+import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import type { CheckItem } from './types.js';
 
@@ -133,12 +133,20 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'access.no-exit': { category: 'access', correction: 'redesign', why: 'People have to get in, and out in a fire.' },
   'access.container': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
   'access.item': { category: 'access', correction: 'auto', why: 'An item nobody can reach is no use.' },
+  'access.room': { category: 'access', correction: 'auto', why: 'A room nobody can enter is no use, and nobody gets out of it in a fire. Doors are taken as open; a way narrower than about 550 mm (1′-10″) counts as closed.' },
+  'access.split': { category: 'access', correction: 'auto', why: 'People would go through rain and dark from one part of a room to the other. Doors are taken as open; a way narrower than about 550 mm (1′-10″) counts as closed.' },
+  'access.outdoors': { category: 'access', correction: 'redesign', why: 'People would go through rain and dark to reach it. A door or a corridor indoors, or moving the room, solves it; a new opening in steel is designed by an engineer.' },
+  'access.outdoors-meant': { category: 'access', correction: 'note', why: 'The design says that some rooms are reached outdoors. Take that back if they should connect indoors.' },
   'access.no-door': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
   'access.drop': { category: 'access', correction: 'redesign', why: 'Someone would step out into the air.' },
   'items.through': { category: 'furniture', correction: 'auto', why: 'Two things cannot stand in the same place.' },
+  'items.no-room': { category: 'furniture', correction: 'auto', why: 'A closet, bed, appliance or basin nobody can stand at cannot be used. The free floor is a planning value of this program; a door that opens further is in the data sheet of the product.' },
+  'items.bed-foot': { category: 'furniture', correction: 'note', why: 'There is too little floor beside it to stand. A smaller bed, or one turned, may suit better.' },
   'items.before-opening': { category: 'furniture', correction: 'auto', why: 'A window or doorway behind furniture cannot be used, also in a fire.' },
   'fixture.toilet-side': { category: 'fixtures', correction: 'auto', why: 'A toilet needs elbow room on both sides.' },
   'fixture.toilet-front': { category: 'fixtures', correction: 'auto', why: 'A toilet needs knee room in front.' },
+  'rooms.bedroom-open': { category: 'rooms', correction: 'redesign', why: 'A bedroom without a door gives no privacy, and nothing holds back noise or smoke.' },
+  'rooms.no-storage': { category: 'rooms', correction: 'note', why: 'There is no closet or dresser in it. Add one from Furniture where there is room, or plan storage elsewhere.' },
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   rooms: { category: 'rooms', correction: 'redesign', action: WIZARD, why: 'The home would be awkward to live in.' },
@@ -149,6 +157,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'electrical.no-switch': { category: 'electrical', correction: 'auto', why: 'A light needs a switch by the door.' },
   'electrical.no-smoke-alarm': { category: 'electrical', correction: 'auto', why: 'People asleep do not smell smoke.' },
   'electrical.appliance': { category: 'electrical', correction: 'auto', why: 'The appliance could not be plugged in or connected.' },
+  'electrical.no-circuit': { category: 'electrical', correction: 'information', why: 'Equipment without its supply does not work, and its circuit can decide the size of the panel and the service.' },
   'electrical.adrift': { category: 'electrical', correction: 'auto', why: 'A wall device needs a wall.' },
   'electrical.in-opening': { category: 'electrical', correction: 'auto', why: 'A box needs solid wall around it.' },
   'electrical.hidden': { category: 'electrical', correction: 'auto', why: 'An outlet or switch nobody can reach is no use, and its connections have to stay accessible.' },
@@ -171,7 +180,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
+export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
 /** the longest name in the table that a rule starts with */
 export function ruleInfo(rule: string): RuleInfo | null {
@@ -261,6 +270,12 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   };
   items(planCheck(d, f));
   for (const t of toiletClearances(d, f, o)) add(t);
+  const CLOTHES = /^(closet|dresser|wardrobe)/i;
+  const bare = f.rooms.filter((r) => r.kind === 'bedroom' && !r.furniture.some((e) => CLOTHES.test(e.type)));
+  if (bare.length) add({ rule: 'rooms.no-storage', severity: 'info', area: 'Rooms', text: `Nowhere to keep clothes: ${bare.map((r) => r.name).join(', ')}.`, levelId: bare[0]!.room.levelId, rooms: bare.map((r) => r.room.key) });
+  // meant so by the owner: still said, no longer a problem
+  if (d.outdoorRoutes) for (const p of outdoorsOnly(f).apart) add({ rule: 'access.outdoors-meant', severity: 'info', area: 'Getting around', text: `Reached by going outdoors, as chosen for this design: ${p.map((r) => r.name).join(', ')}.`, levelId: p[0]!.room.levelId, rooms: p.map((r) => r.room.key) });
+  for (const r of f.rooms) for (const e of standing(f, r).foot) add({ rule: 'items.bed-foot', severity: 'info', area: 'Furniture and fixtures', text: `The ${FURNITURE_DEFS[e.type].label.toLowerCase()} in ${r.name} can be got into from its foot only: less than ${formatLength(STAND_MM, d.units)} is free on both sides.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy } });
   // furniture through furniture and in front of openings is the plan check's already
   for (const c of conflicts(d)) {
     if (['Furniture and door', 'Items through each other', 'Cabinet or furniture and window', 'Furniture and doorway'].includes(c.kind)) continue;

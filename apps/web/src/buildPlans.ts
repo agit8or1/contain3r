@@ -103,8 +103,25 @@ export function designCheckActions(ed: Editor, plan: PlanInteraction | null, vie
     },
     async show(x) {
       const r = await loadReports();
-      frame(x.ids.length ? x.ids : x.containerIds);
-      ed.setUi({ overlay: r.findingOverlay(ed.store.doc, x) });
+      const overlay = r.findingOverlay(ed.store.doc, x);
+      if (x.ids.length || x.containerIds.length) frame(x.ids.length ? x.ids : x.containerIds);
+      else {
+        // rooms only: the floor they are on, and all that is drawn for them
+        if (x.levelId) ed.store.setActiveLevel(x.levelId);
+        ed.store.setSelection([]);
+        const b = unionRect(overlay.parts.flatMap((p) => p.boxes.map((q) => ({ minX: q.cx - q.hx, maxX: q.cx + q.hx, minY: q.cy - q.hy, maxY: q.cy + q.hy }))));
+        if (b && plan) plan.setView(fitRect(plan.view, { minX: b.minX - 1200, minY: b.minY - 1200, maxX: b.maxX + 1200, maxY: b.maxY + 1200 }));
+        else plan?.fit();
+        view()?.fitSelection([]);
+      }
+      ed.setUi({ overlay });
+    },
+    async routes() {
+      const r = await loadReports();
+      await breathe();
+      const { lines, overlay } = r.routesOf(ed.store.doc);
+      ed.setUi({ overlay });
+      return lines;
     },
     async preview(base, next, label, records) {
       const r = await loadReports();

@@ -61,6 +61,7 @@ import {
   type Rect,
   type Room,
 } from '@contain3r/geometry';
+import { roomMix } from './room-use.js';
 import { insulationSurvey } from './insulation.js';
 import { designSteelCuts } from './structure-plan.js';
 
@@ -144,9 +145,12 @@ const signs = (fs: readonly FurnitureEntity[]) => SIGNS.filter(([, re]) => fs.so
 /** What a space is used for, from what stands in it and its shape; `unassigned` when nothing says. */
 export function inferUse(fs: readonly FurnitureEntity[], areaMm2: number, narrowMm: number, longMm: number): SpaceUse {
   const s = signs(fs);
-  if (s.includes('bathroom')) return 'bathroom';
-  if (s.includes('bedroom')) return 'bedroom';
+  const mix = roomMix(fs, areaMm2);
+  if (mix.openBeds) return 'great';
+  if (mix.beds) return 'bedroom';
+  if (s.includes('bathroom') && !mix.cooks) return 'bathroom';
   if (s.includes('living') && s.includes('kitchen')) return 'great';
+  if (mix.cooks) return s.includes('dining') ? 'great' : 'kitchen';
   if (s.length) return s[0]!;
   if (areaMm2 < 3.2e6 && fs.length && fs.every((f) => /closet|wardrobe|shelf|bookshelf/i.test(f.type))) return 'closet';
   if (!fs.length && narrowMm < 1700 && longMm > 2 * narrowMm) return 'circulation';
@@ -692,6 +696,9 @@ function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, fl
   // a room for watching films is a living space with a name of its own
   const theater = rooms.filter((r) => !r.name && r.use === 'living' && r.furniture.some((f) => /^theater/.test(f.type)));
   theater.forEach((r, i) => (r.name = theater.length > 1 ? `Theater ${i + 1}` : 'Theater'));
+  // the only room people live in, with their bed in it: a studio
+  const lived = rooms.filter((r) => HABITABLE.has(r.use) || r.use === 'unassigned');
+  if (lived.length === 1 && !lived[0]!.name && lived[0]!.use === 'great' && roomMix(lived[0]!.furniture, lived[0]!.rawMm2).openBeds) lived[0]!.name = 'Studio';
   // a toilet and no place to wash oneself: a half bathroom (a room with neither says too little)
   const half = rooms.filter((r) => !r.name && r.use === 'bathroom' && r.furniture.some((f) => /^toilet/i.test(f.type)) && !r.furniture.some((f) => /^(bathtub|shower|tubFreestanding)/i.test(f.type)));
   half.forEach((r, i) => (r.name = half.length > 1 ? `Half bathroom ${i + 1}` : 'Half bathroom'));

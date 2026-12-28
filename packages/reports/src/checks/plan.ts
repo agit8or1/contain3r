@@ -1,9 +1,10 @@
 /** Will it work as drawn? (types.ts) */
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, placementProblems, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
-import { designWarnings, devicePlaces, hvacPlan, plumbingPlan } from '@contain3r/engine';
-import { bedsWithoutWindow, furnitureClashes, homeProblems, unreachable } from '@contain3r/render3d';
-import { designFacts, type Facts, type RoomFacts } from './facts.js';
+import { designWarnings, devicePlaces, hvacPlan, openCircuits, plumbingPlan } from '@contain3r/engine';
+import { blockedRooms } from './blocked.js';
+import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
+import { STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
 
 /** appliances that want an outlet or a wired connection of their own */
@@ -77,7 +78,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     }
   });
 
-  area('Getting around', 'With the doors open, every room and item can be reached on foot from the front door.', (say) => {
+  area('Getting around', 'With the doors open, every room and item can be reached on foot from the front door' + (d.outdoorRoutes ? '.' : ', and the rooms of each home from one another without going outdoors.'), (say) => {
     const ground = d.levels[0]!.id;
     const ways = facts.openings.filter((o) => o.outside && o.passage);
     if (!ways.some((o) => o.o.levelId === ground)) say('fix', 'access.no-exit', 'There is no door to the outside on the ground floor.');
@@ -91,6 +92,21 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       const linked = r.openings.some((o) => o.passage);
       const joined = facts.rooms.filter((x) => x.room.spaceKey === r.room.spaceKey).length === 1 || r.room.containerIds.length > 1;
       if (!linked && !lost.some((id) => r.room.containerIds.includes(id)) && !joined && !es.some((e) => e.kind === 'outdoor' && e.type === 'stairsInterior' && containsPt(r.room.bounds, { x: e.cx, y: e.cy }))) say('fix', 'access.no-door', `${r.name} has no door.`, r.room.wallIds, r.room.levelId, [r.room.key]);
+    }
+    for (const b of blockedRooms(facts)) {
+      if (b.room.room.containerIds.every((id) => lost.includes(id))) continue;
+      const names = [...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))];
+      const what = names.length ? `the ${list(names)} ${b.items.length > 1 ? 'stand' : 'stands'} in the way` : 'there is too little room to get through';
+      const ids = b.items.map((e) => e.id);
+      if (b.kind === 'in') say('fix', 'access.room', `There is no clear way into ${b.room.name}: ${what}.`, ids, b.room.room.levelId, [b.room.room.key]);
+      else say('look', 'access.split', `${b.room.name} is cut in two, and one goes outdoors from one part to the other: ${what}.`, ids, b.room.room.levelId, [b.room.room.key]);
+    }
+    // the courtyard is no hallway: which rooms hang together indoors
+    const { main, apart } = d.outdoorRoutes ? { main: [], apart: [] } : outdoorsOnly(facts);
+    for (const p of apart) {
+      const names = list(p.map((r) => r.name));
+      const one = p.length === 1;
+      say('look', 'access.outdoors', `${names} ${one ? 'is' : 'are'} reached from ${main.length > 1 ? 'the rest of the home' : main[0]!.name} only by going outdoors.`, undefined, p[0]!.room.levelId, p.map((r) => r.room.key));
     }
     for (const o of ways) {
       if (o.o.levelId === ground || !o.beyond) continue;
@@ -106,6 +122,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       pairs.set([m[1]!, m[2]!].sort().join('|'), [m[1]!, m[2]!, m[3]!]);
     }
     for (const [a, b, part] of pairs.values()) say('fix', 'items.through', part === 'lining' ? `The ${label(a)} stands in the finished wall of ${label(b)}.` : `The ${label(a)} stands through the ${label(b)}.`, [a, b], d.entities[a]!.levelId);
+    for (const r of facts.rooms) for (const e of noStanding(facts, r)) say('look', 'items.no-room', `Nowhere to stand at the ${label(e.id)}: it needs ${formatLength(STAND_MM, d.units)} of free floor ${/^bed/.test(e.type) ? 'beside it or at its foot' : 'in front'}.`, [e.id], e.levelId);
     const by = new Map<string, string[]>();
     for (const p of placementProblems(d)) by.set(p.openingId, [...(by.get(p.openingId) ?? []), p.furnitureId]);
     for (const [o, fs] of by) say('look', 'items.before-opening', `In front of the ${label(o)}: ${list(fs.map(label))}.`, [o, ...fs], d.entities[o]!.levelId);
@@ -116,13 +133,19 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       const r = facts.rooms.find((x) => x.room.levelId === p.room?.levelId && x.room.key === p.room?.key);
       say('look', `rooms.${p.text.replace(/\d+ /g, '').replace(/\W+/g, '-').toLowerCase()}`, `${r ? `${r.name}: ` : ''}${p.text}.`, undefined, p.room?.levelId, p.room ? [p.room.key] : undefined);
     }
+    // a bedroom closes with a door; a cut-out or a removed wall to another room leaves it open
+    for (const r of facts.rooms) {
+      if (r.kind !== 'bedroom' || facts.rooms.length < 2) continue;
+      const open = r.openings.filter((o) => o.o.type === 'cutout' && !o.outside && o.a !== o.b);
+      if (open.length) say('look', 'rooms.bedroom-open', `${r.name} cannot be closed: a cut-out without a door leads into it.`, open.map((o) => o.o.id), r.room.levelId, [r.room.key]);
+    }
     const dark = bedsWithoutWindow(d).map((id) => d.entities[id]!);
     for (const r of new Set(dark.map((e) => facts.rooms.find((x) => x.furniture.some((f) => f.id === e.id))))) if (r && !r.openings.some((o) => o.outside)) say('fix', 'rooms.no-window', `${r.name} has no window and no door to the outside: no daylight, and no way out in a fire.`, undefined, r.room.levelId, [r.room.key]);
   });
 
   const devices = es.filter((e): e is DeviceEntity => e.kind === 'device');
   const electrical = devices.filter((e) => deviceDef(e.type).group !== 'hvac');
-  area('Electrical', 'Every room has outlets and a light, appliances have their connections, bedrooms and floors have alarms, and there is a panel.', (say) => {
+  area('Electrical', 'Every room has outlets and a light, appliances have an outlet or connection near them, every device is on a circuit, bedrooms and floors have alarms, and there is a panel.', (say) => {
     if (!electrical.length) return say('unknown', 'electrical.none', 'No outlets, switches or lights are placed: choose “Lay out electrical”, or place them from the library.');
     if (!electrical.some((e) => e.type === 'panel')) say('fix', 'electrical.no-panel', 'There is no electrical panel.');
     const used = facts.rooms.filter((r) => r.room.areaMm2 > 3e6 && !['storage', 'circulation'].includes(r.room.tag.use));
@@ -135,18 +158,22 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     if (dark.length) say('look', 'electrical.no-light', `No light in ${names(dark)}.`, undefined, undefined, keys(dark));
     const unswitched = no((e) => deviceDef(e.type).group === 'switch', used.filter((r) => r.devices.some((e) => deviceDef(e.type).group === 'light')));
     if (unswitched.length) say('look', 'electrical.no-switch', `Lights but no switch in ${names(unswitched)}.`, undefined, undefined, keys(unswitched));
-    const quiet = no((e) => e.type === 'smokeAlarm', facts.rooms.filter((r) => r.kind === 'bedroom'));
+    const quiet = no((e) => e.type === 'smokeAlarm', facts.rooms.filter((r) => r.sleeps));
     if (quiet.length) say('look', 'electrical.no-smoke-alarm', `No smoke alarm in ${names(quiet)}.`, undefined, undefined, keys(quiet));
     for (const r of facts.rooms)
       for (const f of r.furniture) {
         const what = NEEDS_POWER[f.type];
-        if (!what || (f.type === 'waterHeater' && !electrical.some((e) => e.type === 'connection240'))) continue;
+        if (!what) continue;
         const reach: Rect = expand(furnitureRect(f), 1200);
         const near = r.devices.filter((e) => (deviceDef(e.type).group === 'outlet' || e.type === 'connection240') && e.type !== 'network' && containsPt(reach, { x: e.cx, y: e.cy }));
         const own = OWN_OUTLET[f.type];
-        if (!near.length) say('look', 'electrical.appliance', `No outlet or connection within reach of the ${what} in ${r.name}.`, [f.id], f.levelId);
+        if (f.type === 'waterHeater' && !near.length) say('unknown', 'electrical.no-circuit', `The ${label(f.id)} has no electrical connection, and the design does not say that it burns gas: choose the product, then give it its supply.`, [f.id], f.levelId);
+        else if (!near.length) say('look', 'electrical.appliance', `No outlet or connection within reach of the ${what} in ${r.name}.`, [f.id], f.levelId);
         else if (own && !near.some((e) => e.type === own || e.type === 'connection240')) say('look', 'electrical.appliance', `The ${what} in ${r.name} has only an ordinary outlet near it: an electric one needs its own 240 V circuit.`, [f.id], f.levelId);
       }
+    for (const { device: e, why } of openCircuits(d))
+      if (why === 'product') say('unknown', 'electrical.no-circuit', `The ${label(e.id)} has no circuit: whether it is electric or gas, and the supply it needs, depend on the product. An electric one can need a larger panel and service.`, [e.id], e.levelId);
+      else say('look', 'electrical.no-circuit', `The ${label(e.id)} is on no circuit of the panel schedule.`, [e.id], e.levelId);
     const runs = new Map(d.levels.map((l) => [l.id, wallRuns(d, l.id)]));
     const adrift = devices.filter((e) => deviceDef(e.type).mount === 'wall' && e.type !== 'heatPump' && !['outletFloor', 'lightOutdoor', 'outletOutdoor'].includes(e.type) && !nearestRun(runs.get(e.levelId) ?? [], { x: e.cx, y: e.cy }, 260) && !boxes.some((c) => nearEdge(containerRect(c), e.cx, e.cy)));
     if (adrift.length) say('fix', 'electrical.adrift', `${plural(adrift.length, 'wall-mounted device hangs', 'wall-mounted devices hang')} on no wall: ${list(adrift.map((e) => label(e.id)))}. Lay out electrical again, or move them.`, adrift.map((e) => e.id));
@@ -181,7 +208,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     if (airless.length) say('fix', 'hvac.airless', `No window and no exhaust fan in ${list(airless.map((r) => r.name))}: moisture stays inside a steel box.`, undefined, undefined, airless.map((r) => r.room.key));
     if (fanless.length > airless.length) say('look', 'hvac.no-fan', `No exhaust fan in ${list(fanless.filter((r) => !airless.includes(r)).map((r) => r.name))}.`, undefined, undefined, fanless.filter((r) => !airless.includes(r)).map((r) => r.room.key));
     const hoodless = h.unvented.filter((v) => v.what === 'range');
-    if (hoodless.length) say('look', 'hvac.no-hood', `${plural(hoodless.length, 'stove has', 'stoves have')} no range hood to the outside.`);
+    if (hoodless.length) say('look', 'hvac.no-hood', `${plural(hoodless.length, 'stove has', 'stoves have')} no range hood to the outside.`, undefined, undefined, hoodless.map((v) => v.roomKey));
     say('professional', 'hvac.design', 'Unit sizes are not checked: a contractor sizes them from a load calculation (ACCA Manual J) with the insulation chosen.');
   });
   return sortItems(out);
@@ -190,4 +217,32 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
 function nearEdge(r: Rect, x: number, y: number): boolean {
   if (!containsPt(expand(r, 200), { x, y })) return false;
   return Math.min(Math.abs(x - r.minX), Math.abs(x - r.maxX), Math.abs(y - r.minY), Math.abs(y - r.maxY)) < 260;
+}
+
+/** a group of rooms with its own bed, kitchen and toilet */
+const ownHome = (g: readonly RoomFacts[]) => g.some((r) => r.sleeps) && g.some((r) => r.furniture.some((e) => e.type === 'stove')) && g.some((r) => r.furniture.some((e) => e.type === 'toilet'));
+
+/** The main group of rooms, and those one reaches from it only by going outdoors. A guest house or the other half of a duplex is a home of its own and is not among them. */
+export function outdoorsOnly(f: Facts): { main: RoomFacts[]; apart: RoomFacts[][] } {
+  const [main = [], ...rest] = roomsIndoors(f);
+  return { main, apart: rest.filter((g) => !(ownHome(g) && ownHome(main))) };
+}
+
+/** The rooms in groups that are connected indoors, the group with the kitchen first (else the largest). Rooms nobody can stand in are left out. */
+export function roomsIndoors(f: Facts): RoomFacts[][] {
+  const grouped = (home: ReturnType<typeof indoorParts>) => home.map((p) => f.rooms.filter((r) => p.spots.some((s) => s.levelId === r.room.levelId && r.room.rects.some((q) => containsPt(q, s)))));
+  let groups = grouped(indoorParts(f.d));
+  // a tight bathroom the usual steps miss still belongs to its home
+  if (f.rooms.some((r) => r.room.areaMm2 >= 1.5e6 && !groups.some((g) => g.includes(r)))) groups = grouped(indoorPartsFine(f.d));
+  // a room cut in two by its furniture is in the first of its groups; groups that share a room are one
+  const out: RoomFacts[][] = [];
+  for (const g of groups) {
+    if (!g.length) continue;
+    const at = out.find((o) => o.some((r) => g.includes(r)));
+    if (at) at.push(...g.filter((r) => !at.includes(r)));
+    else out.push([...g]);
+  }
+  const area = (g: readonly RoomFacts[]) => g.reduce((s, r) => s + r.areaMm2, 0);
+  const cook = (g: readonly RoomFacts[]) => Number(g.some((r) => r.kind === 'kitchen'));
+  return out.sort((a, b) => cook(b) - cook(a) || area(b) - area(a));
 }

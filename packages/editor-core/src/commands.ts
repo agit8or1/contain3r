@@ -940,6 +940,17 @@ export function setSpaceTag(key: string, tag: SpaceTag | null): Mutation {
   };
 }
 
+/** Say that rooms reached only by going outdoors are meant so, or take that back. */
+export function setOutdoorRoutes(meant: boolean): Mutation {
+  return {
+    label: meant ? 'Rooms reached outdoors are intended' : 'Rooms should connect indoors',
+    recipe: (d) => {
+      if (meant) d.outdoorRoutes = true;
+      else delete d.outdoorRoutes;
+    },
+  };
+}
+
 export function setAllowanceRate(key: string, rateCents: number, at = new Date()): Mutation {
   return {
     label: 'Edit allowance',

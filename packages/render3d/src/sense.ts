@@ -3,9 +3,9 @@
  * plan check (owner request 2026-12-23): what the walker can reach with every door open, furniture
  * through walls, stairs or door leaves, and rooms that make no sense. Pure; drawn geometry only.
  */
-import { OPENING_DEFS, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { OPENING_DEFS, isSiteItem, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
-import { roomOf } from '@contain3r/engine';
+import { roomMix, roomOf } from '@contain3r/engine';
 import { DEFAULT_WALK, buildCollisionWorld, findStart, onBox, type Collider, type CollisionWorld } from './walk.js';
 
 export interface HomeProblem {
@@ -41,10 +41,12 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
   const p = DEFAULT_WALK;
   const s = findStart(w, d);
   // past everything solid the ground is open all the way round: a strip of it is enough to walk about
-  const OPEN = 1500;
+  // the garden is not walked: trees and fences still stand in the way, and there is room to go round them
+  const garden = (id: string) => { const e = d.entities[id]; return !!e && isSiteItem(e); };
+  const OPEN = [...w.entityIds()].some(garden) ? 3000 : 1500;
   let [minX, maxX, minZ, maxZ] = [s.x, s.x, s.z, s.z];
   for (const id of w.entityIds())
-    for (const c of w.colliders(id)) {
+    if (!garden(id)) for (const c of w.colliders(id)) {
       minX = Math.min(minX, c.minX);
       maxX = Math.max(maxX, c.maxX);
       minZ = Math.min(minZ, c.minZ);
@@ -163,48 +165,135 @@ export function bedsWithoutWindow(d: Design): string[] {
 }
 
 /** the answers for the last few designs: a plan with only its outlets changed is walked the same way */
-const walked: { levels: Design['levels']; solids: readonly Entity[]; missing: string[] }[] = [];
+const walked: { levels: Design['levels']; solids: readonly Entity[]; missing: string[]; indoors: IndoorPart[]; spots: WalkSpot[] }[] = [];
 const WALKED = 12;
+/** Floor inside the containers a person can walk all over without stepping outdoors: where they can stand, by level. */
+export interface IndoorPart {
+  spots: { levelId: string; x: number; y: number }[];
+}
+/** a place the walk reached; levelId: the floor it is on inside a container, null outdoors */
+export interface WalkSpot {
+  x: number;
+  z: number;
+  feet: number;
+  levelId: string | null;
+}
+/** Everywhere one can stand, 125 mm apart, starting in front of the home. */
+export const walkSpots = (d: Design): readonly WalkSpot[] => walkThrough(d).spots;
 /** Containers and furniture the walker cannot reach on foot from the walk start, doors open. */
-export function unreachable(d: Design): string[] {
+export const unreachable = (d: Design): string[] => [...walkThrough(d).missing];
+/** The parts of a home that are connected indoors, the largest first. Two parts: one goes outdoors between them. */
+export const indoorParts = (d: Design): readonly IndoorPart[] => walkThrough(d).indoors;
+/** The step of a walk that finds every gap a person fits through with 50 mm to spare; the usual one, 125 mm, may miss gaps up to 625 mm wide. */
+export const FINE_MM = 50;
+const fine: { of: { indoors: IndoorPart[] }; indoors: IndoorPart[] }[] = [];
+/** The same found with small steps: slow, for making sure before a way is called closed. */
+export function indoorPartsFine(d: Design): readonly IndoorPart[] {
+  const of = walkThrough(d);
+  const known = fine.find((x) => x.of === of);
+  if (known) return known.indoors;
+  const indoors = connected(placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d) }), d, FINE_MM)), FINE_MM);
+  fine.unshift({ of, indoors });
+  fine.length = Math.min(fine.length, 4);
+  return indoors;
+}
+function walkThrough(d: Design): { missing: string[]; indoors: IndoorPart[]; spots: WalkSpot[] } {
   const solids = Object.values(d.entities).filter((e) => e.kind !== 'device'); // plates and lights never stop a walk
   const known = walked.find((w) => w.levels === d.levels && w.solids.length === solids.length && w.solids.every((e, i) => e === solids[i]));
-  if (known) return [...known.missing];
-  const missing = walkedPast(d);
-  walked.unshift({ levels: d.levels, solids, missing });
+  if (known) return known;
+  const found = walkedPast(d);
+  const entry = { levels: d.levels, solids, ...found };
+  walked.unshift(entry);
   walked.length = Math.min(walked.length, WALKED);
-  return [...missing];
+  return entry;
 }
-function walkedPast(d: Design): string[] {
+function walkedPast(d: Design): { missing: string[]; indoors: IndoorPart[]; spots: WalkSpot[] } {
   const w = buildCollisionWorld(d, { openDoors: allDoors(d) });
   const pts = reachable(w, d);
   const elev = levelElevationsMm(d);
   const lvl = new Map(d.levels.map((l, i) => [l.id, elev[i]!]));
   const missing: string[] = [];
+  // spots by half metre: an item is looked for near it, not in the whole yard
+  const CELL = 500;
+  const cells = new Map<number, typeof pts>();
+  for (const q of pts) {
+    const k = Math.floor(q.x / CELL) * 65536 + Math.floor(q.z / CELL);
+    const l = cells.get(k);
+    if (l) l.push(q);
+    else cells.set(k, [q]);
+  }
+  const near = (x0: number, x1: number, z0: number, z1: number, ok: (q: (typeof pts)[number]) => boolean) => {
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) if (cells.get(i * 65536 + j)?.some(ok)) return true;
+    return false;
+  };
   for (const e of Object.values(d.entities)) {
     const base = lvl.get(e.levelId)!;
     const onFloor = (f: number) => f >= base && f < base + 600;
     if (e.kind === 'container') {
       const s = containerDims(e);
       const [sx, sy] = e.rot === 90 || e.rot === 270 ? [s.widthMm, s.lengthMm] : [s.lengthMm, s.widthMm];
-      const hit = pts.some((q) => onFloor(q.feet) && Math.abs(q.x - e.cx) < sx / 2 - 300 && Math.abs(q.z - e.cy) < sy / 2 - 300);
+      const hit = near(e.cx - sx / 2, e.cx + sx / 2, e.cy - sy / 2, e.cy + sy / 2, (q) => onFloor(q.feet) && Math.abs(q.x - e.cx) < sx / 2 - 300 && Math.abs(q.z - e.cy) < sy / 2 - 300);
       if (!hit) missing.push(e.id);
     }
     if (e.kind === 'furniture') {
       const c = w.colliders(e.id)[0];
       if (!c) continue;
       const reach = 600;
-      const hit = pts.some((q) => onFloor(q.feet) && q.x > c.minX - reach && q.x < c.maxX + reach && q.z > c.minZ - reach && q.z < c.maxZ + reach);
+      const hit = near(c.minX - reach, c.maxX + reach, c.minZ - reach, c.maxZ + reach, (q) => onFloor(q.feet) && q.x > c.minX - reach && q.x < c.maxX + reach && q.z > c.minZ - reach && q.z < c.maxZ + reach);
       if (!hit) missing.push(e.id);
     }
   }
-  return missing;
+  const spots = placed(d, pts);
+  return { missing, indoors: connected(spots), spots };
+}
+/** Which floor each spot of the walk is on, inside a container; standing on a roof or in a yard is outdoors. */
+function placed(d: Design, pts: readonly { x: number; z: number; feet: number }[]): WalkSpot[] {
+  const elev = levelElevationsMm(d);
+  const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [{ levelId: e.levelId, r: containerRect(e), base: elev[d.levels.findIndex((l) => l.id === e.levelId)] ?? 0, h: containerDims(e).heightMm }] : []));
+  const all = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (const { r } of boxes) [all.minX, all.maxX, all.minY, all.maxY] = [Math.min(all.minX, r.minX), Math.max(all.maxX, r.maxX), Math.min(all.minY, r.minY), Math.max(all.maxY, r.maxY)];
+  const floorAt = (p: { x: number; z: number; feet: number }): string | null => {
+    if (p.x < all.minX - 1 || p.x > all.maxX + 1 || p.z < all.minY - 1 || p.z > all.maxY + 1) return null; // in the yard, as most are
+    for (const b of boxes) if (p.x >= b.r.minX - 1 && p.x <= b.r.maxX + 1 && p.z >= b.r.minY - 1 && p.z <= b.r.maxY + 1 && p.feet >= b.base - 50 && p.feet < b.base + b.h - 200) return b.levelId;
+    return null;
+  };
+  return pts.map((p) => ({ x: p.x, z: p.z, feet: p.feet, levelId: floorAt(p) }));
+}
+/** Spots of the walk inside containers, in parts that hang together without a step outdoors. */
+function connected(pts: readonly WalkSpot[], gridMm = 125): IndoorPart[] {
+  if (!pts.length) return [];
+  const [x0, z0] = [pts[0]!.x, pts[0]!.z];
+  // cells as one number: far more than a lot is wide
+  const key = (i: number, j: number) => i * 65536 + j;
+  const all = pts.flatMap((p) => (p.levelId ? [{ levelId: p.levelId, x: p.x, y: p.z, feet: p.feet, i: Math.round((p.x - x0) / gridMm), j: Math.round((p.z - z0) / gridMm), seen: false }] : []));
+  const at = new Map<number, typeof all>();
+  for (const s of all) {
+    const l = at.get(key(s.i, s.j));
+    if (l) l.push(s);
+    else at.set(key(s.i, s.j), [s]);
+  }
+  const parts: IndoorPart[] = [];
+  for (const s of all) {
+    if (s.seen) continue;
+    s.seen = true;
+    const todo = [s];
+    const spots: IndoorPart['spots'] = [];
+    while (todo.length) {
+      const c = todo.pop()!;
+      spots.push({ levelId: c.levelId, x: c.x, y: c.y });
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+        for (const n of at.get(key(c.i + a, c.j + b)) ?? []) if (!n.seen && Math.abs(n.feet - c.feet) <= DEFAULT_WALK.stepMm) {
+          n.seen = true;
+          todo.push(n);
+        }
+    }
+    parts.push({ spots });
+  }
+  return parts.sort((a, b) => b.spots.length - a.spots.length);
 }
 
 const BED = /^bed/;
 const SEAT = /^(sofa|loveseat|armchair|theaterSeats)$/;
-/** a bed in a room larger than this stands in the open: it wants walls */
-const BEDROOM_MAX_MM2 = 26e6;
 
 /**
  * Does the home make sense to live in? (owner request 2026-12-23) Rooms by their furniture and how
@@ -225,7 +314,11 @@ export function homeProblems(d: Design): HomeProblem[] {
 
   for (const r of toilets) if (!has(r, /^vanity/)) say(`toilet without a basin`, r);
   for (const r of rooms) if (has(r, 'stove') || has(r, 'fridge')) for (const t of ['stove', 'fridge', 'sink']) if (!has(r, t)) say(`kitchen without ${t}`, r);
-  for (const r of beds) if (r.areaMm2 > BEDROOM_MAX_MM2 || (has(r, 'stove') && r.areaMm2 > 15e6)) say(`bed standing in the open`, r);
+  const mix = new Map(rooms.map((r) => [r, roomMix(inside.get(r)!, r.areaMm2)]));
+  // a small home of one room is a studio: its bed belongs there
+  const studio = beds.length === 1 && beds[0]!.areaMm2 <= 15e6;
+  for (const r of beds) if (mix.get(r)!.openBeds && r.tag.use !== 'bedroom' && !studio) say(`bed standing in the open`, r);
+  for (const r of rooms) if (mix.get(r)!.openToilet) say(`toilet without a room of its own`, r);
   if (toilets.length < Math.ceil(beds.length / 3)) say(`${toilets.length} toilets for ${beds.length} bedrooms`, null);
 
   // a TV has a seat in front of it, neither pressed against it nor across the house
@@ -274,18 +367,23 @@ export function homeProblems(d: Design): HomeProblem[] {
     }
     return seen;
   };
+  // a common room with a bed in the open is no private room: one may walk through it
+  const bedroom = (r: Room) => has(r, BED) && !mix.get(r)!.openBeds;
+  // one place to eat for a home of more than 30 m2 with more than one bed, whichever room it is in; a guest house is not part of it
+  const kitchen = rooms.find((r) => mix.get(r)!.cooks);
+  const indoors = kitchen ? [...from([kitchen], () => true)] : [];
+  if (indoors.flatMap((r) => inside.get(r)!).filter((e) => BED.test(e.type)).length > 1 && indoors.reduce((t, r) => t + r.areaMm2, 0) > 30e6 && !rooms.some((r) => has(r, /^diningTable|^barStool/))) say(`no table or bar to eat at in this home`, null);
   for (const r of beds) {
     const home = from([r], () => true);
     if (![...home].some((x) => has(x, 'toilet'))) say(`no toilet without going outdoors`, r);
-    if ([...home].filter((x) => has(x, BED)).length > 1 && ![...home].some((x) => has(x, /^diningTable|^barStool/))) say(`no table or bar to eat at`, r);
     if (entries.has(r) && home.size > 1) continue;
-    const doors = [...entries].filter((x) => home.has(x) && !has(x, BED));
-    if (home.size > 1 && doors.length && !from(doors, (x) => !has(x, BED) && !has(x, 'toilet')).has(r)) say(`reached only through another bedroom or a bathroom`, r);
+    const doors = [...entries].filter((x) => home.has(x) && !bedroom(x));
+    if (home.size > 1 && doors.length && !from(doors, (x) => !bedroom(x) && !has(x, 'toilet')).has(r)) say(`reached only through another bedroom or a bathroom`, r);
   }
   // a bathroom shared by several bedrooms is not inside one of them
   if (beds.length > 1) for (const r of beds) {
     const home = from([r], () => true);
-    const free = from([r], (x) => x === r || !has(x, BED));
+    const free = from([r], (x) => x === r || !bedroom(x));
     if ([...home].some((x) => has(x, 'toilet')) && ![...free].some((x) => has(x, 'toilet'))) say(`its toilet is through another bedroom`, r);
   }
   return out;

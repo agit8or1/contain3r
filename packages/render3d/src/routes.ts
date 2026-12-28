@@ -1,0 +1,134 @@
+/**
+ * The ways people walk through a home (directive R2 2026-12-27, section 3): from the rooms they sleep in to
+ * a toilet, the kitchen, the laundry and the way out. A way indoors is taken whenever there is one, however
+ * long; one that goes outdoors is said to. Same walk as sense.ts: doors open, a person's width clear.
+ */
+import type { Design } from '@contain3r/model/v4';
+import { roomMix, roomOf } from '@contain3r/engine';
+import { detectRooms, detectSpaces, type Room } from '@contain3r/geometry';
+import { DEFAULT_WALK } from './walk.js';
+import { walkSpots, type WalkSpot } from './sense.js';
+
+export const ROUTE_ENDS = { toilet: 'toilet', kitchen: 'kitchen', laundry: 'laundry', out: 'way out' } as const;
+export type RouteEnd = keyof typeof ROUTE_ENDS;
+export interface RoutePoint {
+  levelId: string;
+  x: number;
+  y: number;
+  /** above the ground, mm */
+  feetMm: number;
+  outdoors: boolean;
+}
+export interface Route {
+  /** the room it starts in */
+  from: Room;
+  to: RouteEnd;
+  /** null: there is no way at all */
+  points: RoutePoint[] | null;
+  /** part of it is outdoors (never said of the way out itself) */
+  outdoors: boolean;
+  /** rooms walked through on the way, without the first and the last */
+  through: Room[];
+  lengthMm: number;
+}
+
+const GRID = 125;
+/** a step outdoors counts as this many indoors: longer than any way through a house */
+const OUTDOORS = 2000;
+const TYPES: Readonly<Record<Exclude<RouteEnd, 'out'>, RegExp>> = { toilet: /^toilet/, kitchen: /^stove$/, laundry: /^washer$/ };
+
+/** The ways from each room someone sleeps in, or from the rooms given by key. Ends the home does not have are left out. */
+export function walkingRoutes(d: Design, from?: readonly string[], ends: readonly RouteEnd[] = ['toilet', 'kitchen', 'laundry', 'out']): Route[] {
+  const spots = walkSpots(d);
+  if (!spots.length) return [];
+  const rooms = detectRooms(d, detectSpaces(d)).rooms;
+  const items = Object.values(d.entities).flatMap((e) => (e.kind === 'furniture' ? [e] : []));
+  const inRoom = (r: Room) => items.filter((e) => roomOf(rooms, e.levelId, { x: e.cx, y: e.cy }) === r);
+  const starts = rooms.filter((r) => (from ? from.includes(r.key) : roomMix(inRoom(r), r.areaMm2).beds));
+  const [x0, z0] = [spots[0]!.x, spots[0]!.z];
+  const cell = (s: WalkSpot) => [Math.round((s.x - x0) / GRID), Math.round((s.z - z0) / GRID)] as const;
+  const at = new Map<string, number[]>();
+  spots.forEach((s, n) => {
+    const k = cell(s).join();
+    const l = at.get(k);
+    if (l) l.push(n);
+    else at.set(k, [n]);
+  });
+  const next = spots.map((s) => {
+    const [i, j] = cell(s);
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([a, b]) => (at.get(`${i + a!},${j + b!}`) ?? []).filter((n) => Math.abs(spots[n]!.feet - s.feet) <= DEFAULT_WALK.stepMm));
+  });
+  const room = spots.map((s) => (s.levelId ? (roomOf(rooms, s.levelId, { x: s.x, y: s.z }) ?? null) : null));
+  const goals = new Map<RouteEnd, Set<number>>();
+  for (const end of ends) {
+    const hit = new Set<number>();
+    if (end === 'out') spots.forEach((s, n) => void (!s.levelId && hit.add(n)));
+    else for (const e of items.filter((x) => TYPES[end].test(x.type))) {
+      const r = roomOf(rooms, e.levelId, { x: e.cx, y: e.cy });
+      // beside it, in its own room: not through the wall behind it
+      spots.forEach((s, n) => void (r && room[n] === r && Math.hypot(s.x - e.cx, s.z - e.cy) < 1100 && hit.add(n)));
+    }
+    if (end === 'out' || items.some((x) => TYPES[end].test(x.type))) goals.set(end, hit);
+  }
+
+  return starts.flatMap((r) => {
+    // the cheapest way to every spot, in whole steps: a list of spots for each cost
+    const cost = new Int32Array(spots.length).fill(-1);
+    const back = new Int32Array(spots.length).fill(-1);
+    const done = new Uint8Array(spots.length);
+    const lists = new Map<number, number[]>([[0, []]]);
+    const beds = inRoom(r).filter((e) => /^bed/.test(e.type));
+    // from the bedside, where there is one
+    const near = (n: number) => !beds.length || beds.some((b) => Math.hypot(spots[n]!.x - b.cx, spots[n]!.z - b.cy) < 1700);
+    const mine = spots.flatMap((_, n) => (room[n] === r ? [n] : []));
+    const first = mine.some(near) ? mine.filter(near) : mine;
+    for (const n of first) {
+      cost[n] = 0;
+      lists.get(0)!.push(n);
+    }
+    const keys = [0];
+    while (keys.length) {
+      let low = 0;
+      for (let i = 1; i < keys.length; i++) if (keys[i]! < keys[low]!) low = i;
+      const c = keys.splice(low, 1)[0]!;
+      const list = lists.get(c)!;
+      lists.delete(c);
+      for (const n of list) {
+        if (done[n] || cost[n] !== c) continue;
+        done[n] = 1;
+        for (const m of next[n]!) {
+          const to = c + (spots[m]!.levelId ? 1 : OUTDOORS);
+          if (done[m] || (cost[m]! >= 0 && cost[m]! <= to)) continue;
+          cost[m] = to;
+          back[m] = n;
+          const l = lists.get(to);
+          if (l) l.push(m);
+          else {
+            lists.set(to, [m]);
+            keys.push(to);
+          }
+        }
+      }
+    }
+    return [...goals].map(([to, hit]): Route => {
+      let best = -1;
+      for (const n of hit) if (cost[n]! >= 0 && (best < 0 || cost[n]! < cost[best]!)) best = n;
+      if (best < 0) return { from: r, to, points: null, outdoors: false, through: [], lengthMm: 0 };
+      const way: number[] = [];
+      for (let n = best; n >= 0; n = back[n]!) way.unshift(n);
+      const last = room[best];
+      // spots in a doorway may lie in no room or touch one in passing: a room is walked through from half a metre on
+      const steps = new Map<Room, number>();
+      for (const n of way) { const q = room[n]; if (q && q !== r && q !== last) steps.set(q, (steps.get(q) ?? 0) + 1); }
+      let level = r.levelId;
+      return {
+        from: r,
+        to,
+        points: way.map((n) => { const s = spots[n]!; level = s.levelId ?? level; return { levelId: level, x: s.x, y: s.z, feetMm: s.feet, outdoors: !s.levelId }; }),
+        outdoors: to !== 'out' && way.some((n) => !spots[n]!.levelId),
+        through: [...steps].filter(([, n]) => n * GRID >= 500).map(([q]) => q),
+        lengthMm: (way.length - 1) * GRID,
+      };
+    });
+  });
+}

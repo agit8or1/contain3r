@@ -26,6 +26,11 @@ npx playwright install chromium
 npm run ci        # lint, typecheck, unit tests, bundle checks, browser tests, performance, audit
 ```
 
+Run `npm run typecheck` from the root. Both compiler passes must succeed for the web and API projects.
+The root compiler remains on 6.0 for typescript-eslint. The private `tools/typecheck` workspace
+uses TypeScript 7 from the same lockfile. Run `npm ci` with workspaces enabled and normal peer
+dependency checks. The native platform packages are development dependencies only.
+
 Useful scripts: `npm test`, `npm run e2e`, `npm run build:web`, `npm run status`
 (development status), `npm run status:graphics` (regenerate the README graphics after
 changing `docs/status/acceptance.json`). See [DEVELOPMENT.md](DEVELOPMENT.md) and

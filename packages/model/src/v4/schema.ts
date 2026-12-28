@@ -707,6 +707,8 @@ export function validateDesign(input: unknown): ValidateResult {
   if (frozenEstimate) design.frozenEstimate = frozenEstimate;
   if (takeoff && Object.keys(takeoff).length) design.takeoff = takeoff;
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;
+  if (root.outdoorRoutes === true) design.outdoorRoutes = true;
+  else if (root.outdoorRoutes !== undefined && root.outdoorRoutes !== false) warn('outdoorRoutes', 'ignored: not true or false');
   if (root.site !== undefined) {
     const g = root.site && typeof root.site === 'object' ? (root.site as Record<string, unknown>).ground : undefined;
     if (isSiteGround(g)) design.site = { ground: g };
