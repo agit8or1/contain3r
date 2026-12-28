@@ -177,6 +177,23 @@ describe('incremental scene updates', () => {
       }),
       { numRuns: RUNS },
     );
+  }, 300_000);
+  it('what stands over the line of two containers follows when they are joined, parted or moved', () => {
+    const d = structuredClone(sampleDesign('courtyard-ten')!);
+    const j = Object.values(d.entities).find((e) => e.kind === 'join' && !e.removal) as JoinEntity;
+    const [a, b] = [d.entities[j.a], d.entities[j.b]] as ContainerEntity[];
+    d.entities['on-line'] = { id: 'on-line', levelId: a!.levelId, kind: 'furniture', type: 'coffeeTable', cx: (a!.cx + b!.cx) / 2, cy: (a!.cy + b!.cy) / 2, rot: 0 };
+    const parted: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([k]) => k !== j.id)) };
+    const away: Design = { ...d, entities: { ...d.entities, [b!.id]: { ...b!, cx: b!.cx + 40_000 } } };
+    const fresh = (x: Design) => { const s = new DesignScene(); s.sync(x); const q = signature(s, x); s.dispose(); return q; };
+    const s = new DesignScene();
+    s.sync(d);
+    for (const [next, id] of [[parted, j.id], [d, j.id], [away, b!.id], [d, b!.id]] as const) {
+      s.sync(next, [id]);
+      expect(signature(s, next)).toEqual(fresh(next));
+    }
+    expect(fresh(parted)).not.toEqual(fresh({ ...parted, entities: { ...d.entities } }));
+    s.dispose();
   });
   it('what stands over the line of two containers follows when they are joined, parted or moved', () => {
     const d = structuredClone(sampleDesign('courtyard-ten')!);

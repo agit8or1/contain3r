@@ -1,6 +1,6 @@
 {
   "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
-  "updated": "2026-12-27",
+  "updated": "2026-12-28",
   "areas": [
     {
       "id": "core",
@@ -2999,9 +2999,10 @@
           "source": "Blueprint accuracy directive 2026-12-26 §14",
           "status": "partial",
           "evidence": [
-            "packages/render2d/test/drawing.test.ts"
+            "packages/render2d/test/drawing.test.ts",
+            "packages/reports/test/sheet-layout.test.ts"
           ],
-          "note": "Tested on the floor plans of three homes; the elevations and service plans are checked by eye only."
+          "note": "Every sheet of every sample on the standard paper is tested; small paper chosen by hand still has a few labels that touch."
         },
         {
           "id": "bp-4",
@@ -3227,8 +3228,12 @@
           "id": "ac-17",
           "text": "Blueprint quality: no overlapping text on any sheet, enlarged plans, sheets by system, scale proven",
           "source": "Validation and autocorrection directive 2026-12-27 §15",
-          "status": "open",
-          "evidence": []
+          "status": "partial",
+          "evidence": [
+            "packages/reports/test/sheet-layout.test.ts",
+            "tests/e2e/pdf-look.spec.ts"
+          ],
+          "note": "Every sample home and wizard layout on the standard paper; on small paper chosen by hand a few labels still touch."
         },
         {
           "id": "ac-18",
