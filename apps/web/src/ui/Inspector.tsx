@@ -850,8 +850,9 @@ function PlacedProps({ e, doc }: { e: Extract<Entity, { kind: 'furniture' | 'out
       {e.kind === 'outdoor' && (
         <>
           <LengthInput id="prop-w" label={OUTDOOR_DEFS[e.type].site === 'fence' || OUTDOOR_DEFS[e.type].site === 'hedge' ? 'Length' : 'Width'} mm={e.widthMm} units={u} min={OUTDOOR_DEFS[e.type].kind === 'site' ? 100 : 300} max={100000} onCommit={(v) => set({ widthMm: v }, 'Resize')} />
-          <LengthInput id="prop-d" label={OUTDOOR_DEFS[e.type].kind === 'stairs' ? 'Run (depth)' : OUTDOOR_DEFS[e.type].site === 'fence' ? 'Thickness' : 'Depth'} mm={e.depthMm} units={u} min={OUTDOOR_DEFS[e.type].kind === 'site' ? 100 : 300} max={100000} onCommit={(v) => set({ depthMm: v }, 'Resize')} />
+          <LengthInput id="prop-d" label={OUTDOOR_DEFS[e.type].kind === 'stairs' || OUTDOOR_DEFS[e.type].site === 'ramp' ? 'Run (depth)' : OUTDOOR_DEFS[e.type].site === 'fence' ? 'Thickness' : 'Depth'} mm={e.depthMm} units={u} min={OUTDOOR_DEFS[e.type].kind === 'site' ? 100 : 300} max={100000} onCommit={(v) => set({ depthMm: v }, 'Resize')} />
           {OUTDOOR_DEFS[e.type].kind === 'site' && <p className="fine">Landscaping is drawn in plan and 3D only: it is not a takeoff quantity, a foundation or a grading plan.</p>}
+          {e.type === 'ramp' && <p className="fine">It rises the way its arrow points. How high it has to climb comes from the finished floor and ground elevations under Building site; Checks compares its length with that when a level of access is chosen. It is not in the material list.</p>}
         </>
       )}
       {e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'stairs' && <StairFields e={e} doc={doc} />}

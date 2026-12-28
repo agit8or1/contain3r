@@ -277,13 +277,40 @@ test('getting about: chosen in the panel, checked with the rest, and the plan st
   await page.locator('#access-level').selectOption('wheelchair');
   await expect(page.locator('#access-list')).toContainText('Turning circle: at least');
   await page.locator('#btn-check').click();
-  await expect(page.locator('#design-check')).toContainText('A way in without steps is not designed', { timeout: 30_000 });
+  await expect(page.locator('#design-check')).toContainText('Whether there is a way in without steps is not known', { timeout: 30_000 });
   await page.locator('#access-level').selectOption('custom');
   await expect(page.locator('#access-doorMm')).toBeVisible();
   await page.locator('#access-level').selectOption('none');
   await page.locator('#btn-check').click();
-  await expect(page.locator('#design-check')).not.toContainText('A way in without steps', { timeout: 30_000 });
+  await expect(page.locator('#design-check')).not.toContainText('a way in without steps', { timeout: 30_000 });
   expect(await entities(page)).toBe(before);
+});
+
+test('a ramp: offered from the elevations entered, tried, accepted, drawn, and taken back in one step', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/ramp-home.json', 'utf8')));
+  const before = await entities(page);
+  const row = page.locator('#design-check [data-rule="accessible.entry"]');
+  await expect(row).toContainText('The floor is 1\'-6" above the ground, and no ramp is drawn');
+  await row.locator('[data-do="correct"]').click();
+  await expect(page.locator('#correct-trial')).toContainText('Put a ramp 18\'-0" long', { timeout: 60_000 });
+  await page.locator('#btn-correct-cancel').click();
+  expect(await entities(page)).toBe(before);
+  await row.locator('[data-do="correct"]').click();
+  await page.locator('#btn-correct-apply').click({ timeout: 60_000 });
+  await expect(page.locator('#design-check [data-rule="accessible.ramp"]')).toContainText('For the designer of the ramp', { timeout: 30_000 });
+  await expect(row).toHaveCount(0);
+  const drawn = await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).filter((e: any) => e.type === 'ramp' || e.type === 'deck').length);
+  expect(drawn).toBe(2);
+  if (process.env.SHOTS) {
+    await page.keyboard.press('Escape');
+    await page.screenshot({ path: `${process.env.SHOTS}/ramp-plan.png` });
+    await page.click('#view-3d');
+    await page.waitForTimeout(6000);
+    await page.screenshot({ path: `${process.env.SHOTS}/ramp-3d.png` });
+    await page.click('#view-2d');
+  }
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => Object.keys(JSON.parse(await entities(page))).sort().join()).toBe(Object.keys(JSON.parse(before)).sort().join());
 });
 
 test('advice on living in the home: a kind is put aside for the project, and shown again', async ({ page }) => {

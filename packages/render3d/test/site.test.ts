@@ -29,7 +29,7 @@ const site = (type: OutdoorType, extra: Partial<OutdoorEntity> = {}): OutdoorEnt
 
 describe('site catalog', () => {
   it('trees, shrubs, hedge, bed, fences, paving and a post light, all drawn only', () => {
-    expect([...SITE_TYPES].sort()).toEqual(['driveway', 'fencePicket', 'fencePrivacy', 'gardenBed', 'hedge', 'postLight', 'shrub', 'treeConifer', 'treePalm', 'treeShade', 'walkway']);
+    expect([...SITE_TYPES].sort()).toEqual(['driveway', 'fencePicket', 'fencePrivacy', 'gardenBed', 'hedge', 'postLight', 'ramp', 'shrub', 'treeConifer', 'treePalm', 'treeShade', 'walkway']);
     for (const t of SITE_TYPES) {
       expect(OUTDOOR_DEFS[t].kind).toBe('site');
       expect(OUTDOOR_DEFS[t].site).toBeTruthy();
