@@ -200,6 +200,12 @@ function explore(w: CollisionWorld, d: Design, gridMm: number, inside?: readonly
   };
 }
 
+/**
+ * Where containers are joined, the bottom rails stay in the floor, their tops a little above the plywood: the
+ * floor is levelled over them (the floor bridge of the foundation design), so things stand across the line.
+ * Posts and walls are higher and stay in the way.
+ */
+const LEVELLED_MM = 25;
 /** Furniture that overlaps a wall, stair, open door leaf or other furniture ("a × b (bucket)"). */
 export function furnitureClashes(d: Design): string[] {
   const w = buildCollisionWorld(d, { openDoors: allDoors(d) });
@@ -208,7 +214,7 @@ export function furnitureClashes(d: Design): string[] {
     if (e.kind !== 'furniture') continue;
     for (const c of w.colliders(e.id))
       for (const o of w.query((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2, Math.max(c.maxX - c.minX, c.maxZ - c.minZ)))
-        if (o.entityId !== e.id && SOLID.has(o.bucket) && overlaps(c, o)) bad.push(`${e.id} × ${o.entityId} (${o.bucket})`);
+        if (o.entityId !== e.id && SOLID.has(o.bucket) && !(o.bucket === 'frame' && o.y1 - c.y0 <= LEVELLED_MM) && overlaps(c, o)) bad.push(`${e.id} × ${o.entityId} (${o.bucket})`);
   }
   return bad;
 }

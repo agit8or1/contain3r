@@ -33,7 +33,7 @@ import {
   type OutdoorEntity,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { ASSUMED_BUILD, GUARD_HEIGHT_MM, POST_MM, entityRect, interiorRect, joinCut, openingHost, openingPlacement, outdoorSupports, rampRuns, supportIndex, type FaceBuild, type OpeningPlacement, type Rect, type RampRuns, type SupportIndex, type Supports } from '@contain3r/geometry';
+import { ASSUMED_BUILD, GUARD_HEIGHT_MM, POST_MM, entityRect, containerRect, interiorRect, joinCut, openingHost, openingPlacement, outdoorSupports, rampRuns, supportIndex, type FaceBuild, type OpeningPlacement, type Rect, type RampRuns, type SupportIndex, type Supports } from '@contain3r/geometry';
 import { buildsOf } from './builds.js';
 import { containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
@@ -221,6 +221,13 @@ export function partsContext(
           const s = shellDims(c, buildOf(c.id));
           return { floor: s.floorTopMm, ceiling: s.ceilingMm };
         }
+      }
+      // over the line where containers are joined the floor goes on from one to the other
+      for (const c of boxes!.get(lid) ?? []) {
+        const r = containerRect(c);
+        if (x < r.minX || x > r.maxX || y < r.minY || y > r.maxY || !(joins ?? (build(), joins!)).get(c.id)?.length) continue;
+        const s = shellDims(c, buildOf(c.id));
+        return { floor: s.floorTopMm, ceiling: s.ceilingMm };
       }
       return null;
     },

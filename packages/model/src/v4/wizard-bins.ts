@@ -26,6 +26,14 @@ const rectOf = (e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>): Rect =>
   const s = SampleBuilder.furnSize(e.type, e.rot);
   return { minX: e.cx - s.x / 2, maxX: e.cx + s.x / 2, minY: e.cy - s.y / 2, maxY: e.cy + s.y / 2 };
 };
+/** the steel corner posts stay where containers are joined end to end, and stand further in than the lining */
+const POST_MM = 180;
+const OUT_MM = 70;
+const postsOf = (c: ContainerEntity): Rect[] => {
+  const s = CONTAINER_SPECS[c.spec as SpecId].external;
+  const [hx, hy] = c.rot === 90 || c.rot === 270 ? [s.widthMm / 2, s.lengthMm / 2] : [s.lengthMm / 2, s.widthMm / 2];
+  return [c.cx - hx, c.cx + hx - POST_MM].flatMap((x) => [c.cy - hy, c.cy + hy - POST_MM].map((y) => ({ minX: x, maxX: x + POST_MM, minY: y, maxY: y + POST_MM })));
+};
 /** between the linings of a container where it stands now: a wing may have been turned since it was built */
 const roomIn = (c: ContainerEntity): Rect => {
   const s = CONTAINER_SPECS[c.spec as SpecId].interior;
@@ -57,6 +65,7 @@ export function kitchenBins(b: SampleBuilder): void {
     // on into a container joined end to end with it: the wall behind goes on
     const own = roomIn(box);
     const room = { ...own };
+    const posts = on.flatMap((e) => (e.kind === 'container' ? postsOf(e) : []));
     for (const e of all) {
       if (e.kind !== 'join' || e.removal || (e.a !== box.id && e.b !== box.id)) continue;
       const r = roomIn(d.entities[e.a === box.id ? e.b : e.a] as ContainerEntity);
@@ -87,7 +96,7 @@ export function kitchenBins(b: SampleBuilder): void {
     const free = (bins: FurnitureEntity): boolean => {
       const r = rectOf(bins);
       if (r.minX < room.minX || r.maxX > room.maxX || r.minY < room.minY || r.maxY > room.maxY) return false;
-      if (walls.some((w) => meets(w, r)) || furniture.some((e) => meets(rectOf(e), r) || meets(rectOf(e), before(bins)) || (!RUN.test(e.type) && meets(before(e), r)))) return false;
+      if ([...walls, ...posts].some((w) => meets(w, r)) || furniture.some((e) => meets(rectOf(e), r) || meets(rectOf(e), before(bins)) || (!RUN.test(e.type) && meets(before(e), r)))) return false;
       return openings.every(({ e, p }) => {
         // clear of doors and cut walls with the floor a leaf swings over; windows are moved clear of furniture afterwards
         const [ux, uy] = [bins.cx - p.cx, bins.cy - p.cy];
@@ -100,17 +109,19 @@ export function kitchenBins(b: SampleBuilder): void {
     const places = run
       .flatMap((e) => {
         const r = rectOf(e);
-        return [1, -1].map((s): FurnitureEntity => ({
+        // back at the wall, or before the corner posts of two containers joined there: still shallower than the counter
+        return [1, -1].flatMap((s) => [0, OUT_MM].map((out): FurnitureEntity => ({
           id: '',
           levelId: stove.levelId,
           kind: 'furniture',
           type: 'trashBins',
-          cx: Math.round(f.x ? (f.x > 0 ? r.minX + deep / 2 : r.maxX - deep / 2) : s > 0 ? r.maxX + GAP + wide / 2 : r.minX - GAP - wide / 2),
-          cy: Math.round(f.y ? (f.y > 0 ? r.minY + deep / 2 : r.maxY - deep / 2) : s > 0 ? r.maxY + GAP + wide / 2 : r.minY - GAP - wide / 2),
+          cx: Math.round(f.x ? (f.x > 0 ? r.minX + out + deep / 2 : r.maxX - out - deep / 2) : s > 0 ? r.maxX + GAP + wide / 2 : r.minX - GAP - wide / 2),
+          cy: Math.round(f.y ? (f.y > 0 ? r.minY + out + deep / 2 : r.maxY - out - deep / 2) : s > 0 ? r.maxY + GAP + wide / 2 : r.minY - GAP - wide / 2),
           rot,
-        }));
+        })));
       })
       .filter(free)
+      .filter((p, _, all) => { const back = (e: FurnitureEntity) => e.cx * f.x + e.cy * f.y; const least = Math.min(...all.map(back)); return back(p) < least + OUT_MM / 2; })
       // near where food is cut and washed
       .sort((p, q) => Math.hypot(p.cx - stove.cx, p.cy - stove.cy) - Math.hypot(q.cx - stove.cx, q.cy - stove.cy) || p.cx - q.cx || p.cy - q.cy);
     if (places[0]) b.add({ ...places[0], id: b.next('trashBins') });
