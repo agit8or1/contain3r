@@ -9,24 +9,36 @@ import type { Pt, Rect } from '@contain3r/geometry';
 const EDGE_MM = 50;
 /** what comes in stands this far outside the wall */
 const OUT_MM = 150;
+/** where pipes come in keeps this far from the middle of a support: the clear way of a drain and the width of the three pipes, mm */
+const ENTRY_CLEAR_MM = 450;
 /** pipes beside each other from there through the wall: the connection itself, not a run outdoors */
 export const atService = (p: Pt): Rect => ({ minX: p.x - 250, minY: p.y - 250, maxX: p.x + 250, maxY: p.y + 250 });
 
 /**
  * The nearest place just outside the walls that is open to the lot: not in the joint between two containers, nor in
- * a yard with the home all around it, where nothing can come in from the street.
+ * a yard with the home all around it, where nothing can come in from the street. It keeps beside the `supports`:
+ * a footing stands there.
  */
-export function outsideNear(boxes: readonly Rect[], p: Pt): Pt | null {
-  const mid = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+export function outsideNear(boxes: readonly Rect[], p: Pt, supports: readonly Pt[] = []): Pt | null {
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+  /** the place on a wall from a to b nearest to v that is clear of the supports along it */
+  const mid = (v: number, a: number, b: number, taken: readonly number[]) => {
+    const want = clamp(v, a, b);
+    const clear = (x: number) => taken.every((s) => Math.abs(s - x) >= ENTRY_CLEAR_MM);
+    if (clear(want)) return want;
+    return taken.flatMap((s) => [s - ENTRY_CLEAR_MM, s + ENTRY_CLEAR_MM]).filter((x) => x >= a && x <= b && clear(x)).sort((x, y) => Math.abs(x - want) - Math.abs(y - want))[0] ?? want;
+  };
+  const beside = (of: 'x' | 'y', line: number) => supports.filter((s) => Math.abs((of === 'x' ? s.x : s.y) - line) < ENTRY_CLEAR_MM).map((s) => (of === 'x' ? s.y : s.x));
   // nothing of the home between the wall and the edge of the lot
   const free = (r: Rect) => !boxes.some((q) => q.maxX > r.minX && q.minX < r.maxX && q.maxY > r.minY && q.minY < r.maxY);
   const all = boxes.flatMap((r) => {
-    const [x, y] = [mid(p.x, r.minX, r.maxX), mid(p.y, r.minY, r.maxY)];
+    const [west, east] = [r.minX, r.maxX].map((v) => mid(p.y, r.minY, r.maxY, beside('x', v))) as [number, number];
+    const [north, south] = [r.minY, r.maxY].map((v) => mid(p.x, r.minX, r.maxX, beside('y', v))) as [number, number];
     return [
-      { at: { x: r.minX - OUT_MM, y }, way: { minX: -Infinity, maxX: r.minX - 1, minY: y - 1, maxY: y + 1 } },
-      { at: { x: r.maxX + OUT_MM, y }, way: { minX: r.maxX + 1, maxX: Infinity, minY: y - 1, maxY: y + 1 } },
-      { at: { x, y: r.minY - OUT_MM }, way: { minY: -Infinity, maxY: r.minY - 1, minX: x - 1, maxX: x + 1 } },
-      { at: { x, y: r.maxY + OUT_MM }, way: { minY: r.maxY + 1, maxY: Infinity, minX: x - 1, maxX: x + 1 } },
+      { at: { x: r.minX - OUT_MM, y: west }, way: { minX: -Infinity, maxX: r.minX - 1, minY: west - 1, maxY: west + 1 } },
+      { at: { x: r.maxX + OUT_MM, y: east }, way: { minX: r.maxX + 1, maxX: Infinity, minY: east - 1, maxY: east + 1 } },
+      { at: { x: north, y: r.minY - OUT_MM }, way: { minY: -Infinity, maxY: r.minY - 1, minX: north - 1, maxX: north + 1 } },
+      { at: { x: south, y: r.maxY + OUT_MM }, way: { minY: r.maxY + 1, maxY: Infinity, minX: south - 1, maxX: south + 1 } },
     ];
   });
   return all.filter((q) => free(q.way)).map((q) => q.at).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? null;

@@ -21,7 +21,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Two-storey courtyard home (10 containers) (`sample:courtyard-ten`) | Passed | 6 | 0 | 0 | 30 | 9 | `electrical.no-circuit` | 48 |
 | Demonstration home (`sample:demonstration-home`) | Passed | 7 | 1 | 0 | 18 | 8 | `electrical.no-circuit` | 41 |
 | E-shaped three-bedroom home (`sample:e-shaped-three-bedroom`) | Passed | 5 | 1 | 0 | 29 | 8 | `electrical.no-circuit` | 23 |
-| Entertainer’s two-storey home (`sample:entertainer-two-storey`) | Passed | 6 | 2 | 0 | 27 | 8 | `electrical.no-circuit` | 30 |
+| Entertainer’s two-storey home (`sample:entertainer-two-storey`) | Passed | 5 | 1 | 0 | 27 | 8 | `electrical.no-circuit` | 30 |
 | Four-bedroom two-storey family home (`sample:family-four-bedroom`) | Passed | 6 | 0 | 0 | 14 | 8 | `electrical.no-circuit` | 24 |
 | Four-bedroom single-storey home (`sample:four-bedroom-ranch`) | Passed | 7 | 1 | 0 | 16 | 8 | `electrical.no-circuit` | 19 |
 | Garden studio (`sample:garden-studio`) | Passed | 5 | 0 | 0 | 6 | 8 | `electrical.no-circuit` | 15 |
@@ -59,7 +59,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Wizard, l, two floors (`wizard:l-2`) | Passed | 6 | 1 | 0 | 24 | 6 | `electrical.no-circuit` | 26 |
 | Wizard, line, one floor (`wizard:line-1`) | Passed | 5 | 1 | 0 | 17 | 6 | `electrical.no-circuit` | 27 |
 | Wizard, line, two floors (`wizard:line-2`) | Passed | 6 | 1 | 0 | 23 | 6 | `electrical.no-circuit` | 42 |
-| Wizard, pinwheel, one floor (`wizard:pinwheel-1`) | Passed | 6 | 1 | 0 | 25 | 6 | `electrical.no-circuit`, `trades.drain-and-foundation` | 21 |
+| Wizard, pinwheel, one floor (`wizard:pinwheel-1`) | Passed | 5 | 1 | 0 | 25 | 6 | `electrical.no-circuit` | 21 |
 | Wizard, pinwheel, two floors (`wizard:pinwheel-2`) | Passed | 6 | 1 | 0 | 31 | 6 | `electrical.no-circuit` | 28 |
 | Wizard, side, one floor (`wizard:side-1`) | Passed | 4 | 0 | 0 | 14 | 6 | `electrical.no-circuit` | 18 |
 | Wizard, side, two floors (`wizard:side-2`) | Passed | 7 | 1 | 0 | 21 | 6 | `electrical.no-circuit` | 27 |
@@ -67,7 +67,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Wizard, square, two floors (`wizard:square-2`) | Passed | 6 | 1 | 0 | 33 | 6 | `electrical.no-circuit` | 40 |
 | Wizard, t, one floor (`wizard:t-1`) | Passed | 5 | 1 | 0 | 17 | 6 | `electrical.no-circuit` | 19 |
 | Wizard, t, two floors (`wizard:t-2`) | Passed | 6 | 1 | 0 | 23 | 6 | `electrical.no-circuit` | 26 |
-| Wizard, Two homes (`wizard:type-duplex`) | Passed | 5 | 0 | 0 | 23 | 7 | `electrical.no-circuit`, `trades.drain-and-foundation` | 30 |
+| Wizard, Two homes (`wizard:type-duplex`) | Passed | 4 | 0 | 0 | 23 | 7 | `electrical.no-circuit` | 30 |
 | Wizard, Home and guest house (`wizard:type-guest`) | Passed | 5 | 0 | 0 | 17 | 6 | `electrical.no-circuit` | 27 |
 | Wizard, Family home (`wizard:type-home`) | Passed | 4 | 0 | 0 | 14 | 6 | `electrical.no-circuit` | 18 |
 | Wizard, Home and separate office (`wizard:type-office`) | Passed | 5 | 0 | 0 | 17 | 6 | `electrical.no-circuit` | 27 |

@@ -49,6 +49,8 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   type PlumbingPlan,
   type Snapshot,
   type StockResult,
+  SERVICE_POINT_LABELS,
+  servicePoints,
 } from '@contain3r/engine';
 import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room, type Rect } from '@contain3r/geometry';
@@ -963,6 +965,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       return;
     }
     const ground = w.fixtures[0]!.levelId;
+    const reach = servicePoints(d, w);
     const pipes = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => {
       const out: Prim[] = [];
       for (const r of w.runs) if (r.levelId === levelId) out.push({ t: 'poly', pts: r.pts.map((q) => P(q.x, q.y)), closed: false, w: r.system === 'drain' ? 0.5 : 0.35, stroke: PIPE[r.system], ...(r.outdoorsMm ? { dash: [0.6, 0.9] } : r.system === 'hot' ? { dash: [2, 1] } : {}) });
@@ -971,9 +974,20 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         const p = P(w.service.x, w.service.y);
         out.push(...badge(p, 'IN', COLD));
       }
+      // valves and cleanouts stand beside the marks that are there, with a line to their place
+      const marks = [...w.fixtures.filter((f) => f.levelId === levelId).map((f) => P(f.at.x, f.at.y)), ...(w.service && levelId === ground ? [P(w.service.x, w.service.y)] : [])];
+      for (const r of reach) {
+        if (r.levelId !== levelId || r.kind === 'filter') continue;
+        const p = P(r.at.x, r.at.y);
+        const at = [8, 12, 16].flatMap((far) => Array.from({ length: 8 }, (_, k) => ({ x: p.x + Math.cos((k * Math.PI) / 4) * far, y: p.y + Math.sin((k * Math.PI) / 4) * far }))).find((q) => marks.every((m) => Math.hypot(m.x - q.x, m.y - q.y) > 7)) ?? p;
+        marks.push(at);
+        const color = r.kind === 'shutoff' ? COLD : WASTE;
+        out.unshift({ t: 'poly', pts: [p, at], closed: false, w: 0.18, stroke: color });
+        out.push(...badge(at, r.mark, color));
+      }
       return out;
     };
-    const legend = (s: Sheet): Sheet => lineKey(s, [...(['cold', 'hot', 'drain'] as const).map((k) => ({ label: SYSTEM[k], w: k === 'drain' ? 0.5 : 0.35, color: PIPE[k], dash: k === 'hot' ? [2, 1] : undefined })), { label: 'IN: water in and drain out, place to be confirmed' }], LETTERS);
+    const legend = (s: Sheet): Sheet => lineKey(s, [...(['cold', 'hot', 'drain'] as const).map((k) => ({ label: SYSTEM[k], w: k === 'drain' ? 0.5 : 0.35, color: PIPE[k], dash: k === 'hot' ? [2, 1] : undefined })), { label: 'IN: water in and drain out, place to be confirmed' }, { label: 'V: shut-off valve   C: drain cleanout, places proposed' }], LETTERS);
     sections.push({
       heading: BUILD_PLAN_PARTS.plumbing,
       pageBreak: true,
@@ -1039,6 +1053,16 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         },
       });
     }
+    if (reach.length)
+      sections.push({
+        heading: 'Places to keep reachable',
+        level: 2,
+        paragraphs: ['What somebody has to get at once walls and cabinets are up. V and C are on the plumbing plans; a filter is at its unit. The places are proposed by this program from the runs that are drawn: the plumber, the code and the product instructions decide where and how many. The meters are where the utilities put them and are not drawn.'],
+        table: {
+          columns: [col('m', 'Mark', 7), col('k', 'Kind', 16), col('w', 'What', 44), col('l', 'Floor', 14), col('r', 'To keep', 56)],
+          rows: reach.map((r) => [r.mark, SERVICE_POINT_LABELS[r.kind], r.what, levelName.get(r.levelId) ?? '', r.keep]),
+        },
+      });
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
     sections.push({
       heading: 'Fittings and valves',

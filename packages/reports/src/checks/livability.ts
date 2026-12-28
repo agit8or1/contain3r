@@ -6,6 +6,7 @@
 import { formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
+import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
 import { indoorWay } from './indoor-way.js';
 import type { Remark } from './surroundings.js';
 
@@ -86,7 +87,19 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   const without = far.filter((r) => !toilets.some((t) => t.r.room.levelId === r.room.levelId));
   const long = far.filter((r) => !without.includes(r) && walk.get(r) !== Infinity);
   const cut = far.filter((r) => !without.includes(r) && walk.get(r) === Infinity);
-  if (far.length) say('toilet-far', `${[...(without.length ? [`No toilet on the floor of ${names(without)}`] : []), ...(long.length ? [`The nearest toilet is a walk of ${long.map((r) => `about ${len(Math.round(walk.get(r)! / 304.8) * 304.8)} from ${r.name}`).join(', ')}`] : []), ...(cut.length ? [`From ${names(cut)} no toilet is reached without going outside or through another bedroom`] : [])].join('. ')}. One more bathroom there, or a door to one, would help at night.`, far);
+  /** where one would fit, floor by floor */
+  const another = () => {
+    const floors = d.levels.map((l) => far.filter((r) => r.room.levelId === l.id)).filter((x) => x.length);
+    const need = `${len(SMALL_BATH.shortMm)} by ${len(SMALL_BATH.longMm)}`;
+    return floors.map((rs) => {
+      const p = bathroomPlace(d, f, rs, TOILET_FAR_MM);
+      const on = floors.length > 1 ? ` on the ${f.levelName(rs[0]!.room.levelId)} floor` : '';
+      return p
+        ? ` As drawn, a shower room of ${need} fits${on} in the ${p.corner} of ${p.room.name}${p.toPipesMm === null ? '' : `, about ${len(Math.round(p.toPipesMm / 304.8) * 304.8)} from the nearest drain`}.`
+        : ` No free corner of ${need} is left${on} for a shower room: furniture would have to move, or a room give up floor.`;
+    }).join('');
+  };
+  if (far.length) say('toilet-far', `${[...(without.length ? [`No toilet on the floor of ${names(without)}`] : []), ...(long.length ? [`The nearest toilet is a walk of ${long.map((r) => `about ${len(Math.round(walk.get(r)! / 304.8) * 304.8)} from ${r.name}`).join(', ')}`] : []), ...(cut.length ? [`From ${names(cut)} no toilet is reached without going outside or through another bedroom`] : [])].join('. ')}. One more bathroom there, or a door to one, would help at night.${another()}`, far);
   const tables = of(/^(diningTable|barStool)/);
   const stoves = of(/^stove$/);
   if (tables.length && stoves.length && !tables.some((t) => stoves.some((s) => s.e.levelId === t.e.levelId && gap(box(s.e), box(t.e)) <= DINING_FAR_MM))) say('dining-far', `The table stands more than ${len(DINING_FAR_MM)} from the stove: every meal is carried there and back.`, [tables[0]!.r], [tables[0]!.e.id]);

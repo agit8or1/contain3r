@@ -406,6 +406,7 @@ function place(o: WizardOptions, floors: readonly number[]): Layout | null {
       rooms.set(key, swap[1]);
       rooms.set(swap[0], k);
     }
+  groupWetRooms(rooms, blocks, first, rows);
   const lounges: Slot[] = [];
   const open: Slot[] = [];
   if (o.containers !== null || hasBig(o))
@@ -414,6 +415,62 @@ function place(o: WizardOptions, floors: readonly number[]): Layout | null {
       (lounges.some((l) => l.floor === x.floor) ? open : lounges).push(x);
     }
   return { rows, first, rooms, blocks, lounges, open };
+}
+
+const isWet = (k: RoomSpec) => isBathroom(k.type) || k.type === 'laundry';
+/**
+ * Rooms with water change places with others of their floor while that brings them nearer to each other, to the
+ * kitchen (front row, west) and, upstairs, to the water below. Bedrooms stay at an outside wall, and the first
+ * bathroom beside the main bedroom.
+ */
+function groupWetRooms(rooms: Map<string, RoomSpec>, blocks: readonly Block[], first: readonly number[], rows: number) {
+  const at = (key: string) => { const [f, r, end] = key.split(':'); return { f: Number(f), r: Number(r), x: end === 'W' ? -1 : 1 }; };
+  type Place = ReturnType<typeof at>;
+  // rows are 2.4 m apart, the ends of a row about 9 m
+  const apart = (a: Place, b: Place) => Math.abs(a.r - b.r) * ROW_W + (a.x === b.x ? 0 : 9000);
+  const main = [...rooms.values()].find((k) => k.main);
+  const bath = [...rooms.values()].find((k) => isBathroom(k.type));
+  const cost = () => {
+    let sum = 0;
+    let below: Place[] = [{ f: 0, r: 0, x: -1 }];
+    for (let f = 0; f < first.length; f++) {
+      const left = [...[...rooms].filter(([, k]) => isWet(k)).map(([key]) => at(key)), ...blocks.filter((b) => isWet(b.room)).map((b) => ({ f: b.floor, r: b.row, x: b.end === 'W' ? -1 : 1 }))].filter((p) => p.f === f);
+      if (!left.length) continue;
+      // the shortest tree that joins them, from what is below (on the ground floor: the kitchen)
+      const tree = [...below];
+      const here: Place[] = f === 0 ? [...below] : [];
+      while (left.length) {
+        let best = { i: 0, d: Infinity };
+        left.forEach((p, i) => { const d = Math.min(...(here.length ? here : tree).map((q) => apart(p, q))); if (d < best.d) best = { i, d }; });
+        sum += best.d;
+        here.push(...left.splice(best.i, 1));
+      }
+      below = here;
+    }
+    return sum;
+  };
+  const outside = (p: Place) => p.r === first[p.f] || p.r === rows - 1;
+  /** rows between the main bedroom and the first bathroom; 0 when they are on different floors */
+  const rowsApart = () => {
+    const [m, b] = [main, bath].map((k) => [...rooms].find(([, x]) => x === k)?.[0]);
+    return m && b && at(m).f === at(b).f ? Math.abs(at(m).r - at(b).r) : 0;
+  };
+  const near = Math.max(1, rowsApart());
+  const keys = [...rooms.keys()];
+  for (let now = cost(), better = true; better; ) {
+    better = false;
+    for (const a of keys)
+      for (const b of keys) {
+        const [p, q, k, l] = [at(a), at(b), rooms.get(a)!, rooms.get(b)!];
+        if (p.f !== q.f || !isWet(k) || isWet(l)) continue;
+        if (isBedroom(l.type) && outside(q) && !outside(p)) continue;
+        rooms.set(a, l);
+        rooms.set(b, k);
+        const then = cost();
+        if (then < now - 1 && rowsApart() <= near) [now, better] = [then, true];
+        else { rooms.set(a, k); rooms.set(b, l); }
+      }
+  }
 }
 
 /** Rows per floor and the room in each end slot. */
