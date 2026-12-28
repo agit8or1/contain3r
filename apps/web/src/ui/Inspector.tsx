@@ -35,6 +35,7 @@ import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, 
   setFinishOnAll, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
 import { SIDES, selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
+import { ClearSizes } from './ClearSizes';
 import { CatalogPicker } from './CatalogPicker';
 import { MaterialBrowser, swatchStyle } from './MaterialBrowser';
 import { ItemAssemblies } from './TakeoffSettings';
@@ -1038,6 +1039,7 @@ export function PropertiesPanel() {
       {e.kind === 'opening' && <OpeningProps e={e} doc={doc} />}
       {e.kind === 'opening' && <DoorOptionsSection e={e} />}
       {e.kind === 'opening' && <ProductSection e={e} doc={doc} />}
+      {e.kind === 'opening' && <ClearSizes e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
       {e.kind === 'device' && <DeviceProps e={e} doc={doc} />}

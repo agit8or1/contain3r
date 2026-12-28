@@ -38,7 +38,7 @@ that a design is approved, compliant or ready to build.
 | 11 | Plumbing and water systems | 0 | 3 | 2 | 5 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
-| 14 | Building code validation overhaul | 0 | 16 | 1 | 5 | 0 | 0 |
+| 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 8 | 3 | 2 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **285** | **34** | **97** | **1** | **3** |
+| | **All** | **23** | **286** | **34** | **96** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -332,7 +332,7 @@ that a design is approved, compliant or ready to build.
 | 14.17 | Never use nominal window dimensions as verified net clear egress dimensions. | Tested | A unit's size can fail, never prove, an escape opening: checks/code.ts unitAtLeast, packages/reports/test/checks.test.ts |
 | 14.18 | Never use nominal door dimensions as verified clear opening dimensions. | Tested | An exit door large enough by its unit size stays "missing information": checks/code.ts, packages/reports/test/checks.test.ts |
 | 14.19 | Never use total window area as verified glazing or openable area. | Tested | Window share can fail, never pass, for light and air; picture windows never open: checks/code.ts, packages/reports/test/checks.test.ts |
-| 14.20 | Add product specification fields for actual clear dimensions, glazing area, operable area and relevant product ratings. | In progress | Catalog has net clear area, U-factor, SHGC, pressure (catalog/src/spec-keys.ts). Missing: clear width and height, glass and opening area; ProductRef carries only unit and rough size, so checks see none |
+| 14.20 | Add product specification fields for actual clear dimensions, glazing area, operable area and relevant product ratings. | Tested | Clear width and height, where the opening part starts and glass are entered per opening from its data sheet (model opening-clear.ts, ClearSizes.tsx), used by the code check, door widths and light (opening-clear.test.ts, products.spec.ts); lost when the unit changes |
 | 14.21 | Provide correction actions for missing product data. | Tested | Select product and Remove the product on findings about products (next-steps.test.ts, design-check.spec.ts); readiness names each opening without one (checks/readiness.ts) |
 | 14.22 | Preserve all professional-review and permitting disclaimers. | Tested | Notices in the app, on the cover and in each check, never "approved": packages/reports/test/checks.test.ts, export-state.test.ts, buildplans.test.ts, tests/e2e/checks.spec.ts |
 

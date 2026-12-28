@@ -5,7 +5,7 @@
  */
 import { FURNITURE_DEFS, OPENING_DEFS, formatLength, furnitureFront, type Design, type OutdoorEntity } from '@contain3r/model/v4';
 import { entityRect } from '@contain3r/geometry';
-import { clearThrough, edges, freeBefore, type AccessRemark } from './accessible.js';
+import { clearDoor, edges, freeBefore, type AccessRemark } from './accessible.js';
 import type { Facts } from './facts.js';
 import { stairSpace } from './stair-space.js';
 
@@ -47,7 +47,7 @@ export function bodyRemarks(d: Design, f: Facts): AccessRemark[] {
     const need = b.shoulderMm + ELBOW_MM;
     for (const o of f.openings) {
       if (!o.passage || o.o.hostId === null) continue;
-      const mm = clearThrough(o.o.type, o.o.widthMm);
+      const mm = clearDoor(o.o);
       if (mm < need) say('door', `The ${OPENING_DEFS[o.o.type].label.toLowerCase()} of ${places(o)} leaves about ${len(mm)} to pass: tight for the widest person.`, 'Clear width, estimated', mm, need, { ids: [o.o.id], levelId: o.o.levelId });
     }
     for (const r of f.rooms) for (const [i, h] of r.halls.entries()) if (h.widthMm < need) say('hall', `The hall in ${r.name} is ${len(h.widthMm)} wide at its narrowest: tight for the widest person.`, 'Narrowest clear width', h.widthMm, need, { key: `${r.room.key}|${i}`, rooms: [r.room.key], levelId: r.room.levelId });

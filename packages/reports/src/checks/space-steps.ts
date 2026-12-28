@@ -6,7 +6,7 @@
 import { FURNITURE_DEFS, formatArea, formatLength, type Design, type Entity } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import type { Cell, ReportDoc } from '../doc.js';
-import { clearThrough, turningCircle } from './accessible.js';
+import { clearDoor, turningCircle } from './accessible.js';
 import { RECOVERY_KINDS, recovering, type RecoveryKind } from '../space/recover.js';
 import { spaceReport, type SpaceReport, type SpaceScore } from '../space/score.js';
 import { costDifference } from './check.js';
@@ -67,7 +67,7 @@ const STORE = /^(closet|pantry|dresser|bookshelf|filingCab)/;
 export function spaceFigures(d: Design, r: SpaceReport = spaceReport(d)): SpaceFigures {
   const storageMm2 = Object.values(d.entities).reduce((n, e) => n + (e.kind === 'furniture' && STORE.test(e.type) ? FURNITURE_DEFS[e.type].widthMm * FURNITURE_DEFS[e.type].depthMm : 0), 0);
   const f = r.floor.facts;
-  const doors = f.rooms.flatMap((q) => q.openings.filter((o) => o.passage && !o.outside).map((o) => clearThrough(o.o.type, o.o.widthMm)));
+  const doors = f.rooms.flatMap((q) => q.openings.filter((o) => o.passage && !o.outside).map((o) => clearDoor(o.o)));
   const turn = f.rooms.filter((q) => turningCircle((q.finished ?? q.room).rects, q.furniture.map((e) => entityRect(d, e)!)).acrossMm >= TURN_MM).length;
   return {
     access: { doorMm: doors.length ? Math.min(...doors) : null, turn, of: f.rooms.length },

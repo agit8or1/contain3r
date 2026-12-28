@@ -101,3 +101,23 @@ test('enter a product from its data sheet: fit is checked, nothing is resized, s
   });
   expect((await doc(page)).selections).toBeUndefined();
 });
+
+test('clear sizes from a data sheet: refused when larger than the unit, saved with their source, gone once the unit changes', async ({ page }) => {
+  await boxWithDoor(page);
+  const box = page.locator('#clear-sizes');
+  await box.locator('summary').click();
+  await page.fill('#clear-width', '90');
+  await page.fill('#clear-height', '76');
+  await page.fill('#clear-source', 'Synthetic data sheet, p.3');
+  await page.click('#clear-save');
+  await expect(page.locator('#clear-error')).toContainText('larger than the unit');
+  await page.fill('#clear-width', '33.5');
+  await page.click('#clear-save');
+  await expect(page.locator('#clear-now')).toContainText('Synthetic data sheet, p.3');
+  const saved = (await doc(page)).entities.D.clear;
+  expect(saved.widthMm).toBeCloseTo(33.5 * 25.4, 3);
+  await box.scrollIntoViewIfNeeded();
+  await page.locator('#inspector, aside').filter({ has: box }).last().screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/clear-sizes.png` });
+  await page.evaluate(() => (window as any).__contain3r.editor.store.execute({ label: 'narrower', recipe: (d: any) => void (d.entities.D.widthMm = 1500) }));
+  await expect(box).toContainText('were for another unit');
+});

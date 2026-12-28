@@ -6,7 +6,7 @@
  * measurements, and says beside them how they look against the unverified limit: a provisional screening that
  * shows where to look, never a result. Missing data is never a pass.
  */
-import { ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
+import { clearOf, ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
 import fl8 from '../../../../data/rules/us-fl/fbc-residential/8th-2023.json';
 import fl9 from '../../../../data/rules/us-fl/fbc-residential/9th-2026.json';
 import ibc from '../../../../data/rules/us/ibc/2024-containers.json';
@@ -117,6 +117,10 @@ const unitAtLeast = (size: number, limit: number): false | null => (size + TOL <
 /** glass that does not open: never a way out, never fresh air */
 const isFixed = (o: OpeningEntity) => o.type === 'picWindow';
 const isDoor = (o: OpeningEntity) => OPENING_DEFS[o.type].kind === 'door';
+/** what is clear when it stands open: from the data sheet when entered, else the whole unit, which proves only a shortfall */
+const opens = (o: OpeningEntity) => { const c = clearOf(o); return c?.widthMm && c.heightMm ? { w: c.widthMm, h: c.heightMm, known: true } : { w: o.widthMm, h: o.heightMm, known: false }; };
+const atLeast = (known: boolean, size: number, limit: number): boolean | null => (known ? size + TOL >= limit : unitAtLeast(size, limit));
+const both = (a: boolean | null, b: boolean | null): boolean | null => (a === false || b === false ? false : a === null || b === null ? null : true);
 /** drawn sizes are rounded to the millimetre */
 /** sizes are stored in whole millimetres: half of one is rounding, more is a real shortfall */
 const TOL = 0.5;
@@ -149,8 +153,10 @@ function measures(f: Facts): Record<string, () => Measure[]> {
   /** each bedroom's best opening for a measure */
   const best = (score: (o: OpeningEntity) => number, say: (o: OpeningEntity) => string, ok: (o: OpeningEntity, p: Record<string, number>) => boolean | null): Measure[] =>
     bedrooms.map((r) => {
-      const o = windows(r).filter((x) => !isFixed(x)).sort((a, b) => score(b) - score(a))[0];
-      return o ? { text: `${r.name}, ${name(o)}: ${say(o)}`, ids: [o.id], ok: (p) => ok(o, p) } : { text: `${r.name}: no door to the outside and no window that could open`, ok: () => false };
+      const ways = windows(r).filter((x) => !isFixed(x)).sort((a, b) => Number(opens(b).known) - Number(opens(a).known) || score(b) - score(a));
+      const o = ways[0];
+      // one that is enough is enough, and one nobody knows may be
+      return o ? { text: `${r.name}, ${name(o)}: ${say(o)}`, ids: [o.id], ok: (p) => { const all = ways.map((x) => ok(x, p)); return all.includes(true) ? true : all.includes(null) ? null : false; } } : { text: `${r.name}: no door to the outside and no window that could open`, ok: () => false };
     });
   const steel = wallCuts(d);
   const boxName = (id: string) => {
@@ -167,10 +173,10 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       const doors = ways.filter(isDoor).length;
       return { text: `${r.name}: ${ways.length} window${ways.length === 1 ? '' : 's'} or doors to the outside${fixed ? `, and ${fixed} picture window${fixed === 1 ? '' : 's'} that cannot open` : ''}${doors ? '' : '; whether a window opens is not in the design'}`, ok: (p) => (ways.length < p.min! ? false : doors >= p.min! ? true : null) };
     }),
-    'escape-area': () => best((o) => o.widthMm * o.heightMm, (o) => `${area(o.widthMm * o.heightMm)} whole unit; its clear opening is not in the design`, (o, p) => unitAtLeast(o.widthMm * o.heightMm, (o.levelId === ground ? p.gradeSqft! : p.minSqft!) * SF)),
-    'escape-size': () => best((o) => Math.min(o.widthMm / 20, o.heightMm / 24), (o) => `${len(o.widthMm)} wide × ${len(o.heightMm)} high, whole unit; its clear opening is not in the design`, (o, p) => unitAtLeast(o.widthMm, p.minWideIn! * IN) ?? unitAtLeast(o.heightMm, p.minHighIn! * IN)),
-    'escape-sill': () => best((o) => -o.sillMm, (o) => `bottom of the ${isDoor(o) ? 'door' : 'unit; its opening part starts higher,'} ${len(o.sillMm)} above the floor`, (o, p) => (o.sillMm > p.maxIn! * IN + TOL ? false : isDoor(o) ? true : null)),
-    'exit-door': () => (exits.length ? exits.map((o) => ({ text: `${OPENING_DEFS[o.type].label}: ${len(o.widthMm)} × ${len(o.heightMm)}, whole unit; its clear width is not in the design`, ids: [o.id], ok: (p: Record<string, number>) => unitAtLeast(o.widthMm, p.minWideIn! * IN) ?? unitAtLeast(o.heightMm, p.minHighIn! * IN) })) : [{ text: 'No side-hinged door to the outside on the ground floor', ok: () => false }]),
+    'escape-area': () => best((o) => opens(o).w * opens(o).h, (o) => (opens(o).known ? `${area(opens(o).w * opens(o).h)} clear, by its data sheet` : `${area(o.widthMm * o.heightMm)} whole unit; its clear opening is not in the design`), (o, p) => atLeast(opens(o).known, opens(o).w * opens(o).h, (o.levelId === ground ? p.gradeSqft! : p.minSqft!) * SF)),
+    'escape-size': () => best((o) => Math.min(opens(o).w / 20, opens(o).h / 24), (o) => `${len(opens(o).w)} wide × ${len(opens(o).h)} high, ${opens(o).known ? 'clear, by its data sheet' : 'whole unit; its clear opening is not in the design'}`, (o, p) => both(atLeast(opens(o).known, opens(o).w, p.minWideIn! * IN), atLeast(opens(o).known, opens(o).h, p.minHighIn! * IN))),
+    'escape-sill': () => best((o) => -o.sillMm - (clearOf(o)?.fromMm ?? 0), (o) => (clearOf(o)?.fromMm !== undefined ? `opening part starts ${len(o.sillMm + clearOf(o)!.fromMm!)} above the floor, by its data sheet` : `bottom of the ${isDoor(o) ? 'door' : 'unit; its opening part starts higher,'} ${len(o.sillMm)} above the floor`), (o, p) => (o.sillMm + (clearOf(o)?.fromMm ?? 0) > p.maxIn! * IN + TOL ? false : isDoor(o) || clearOf(o)?.fromMm !== undefined ? true : null)),
+    'exit-door': () => (exits.length ? exits.map((o) => ({ text: `${OPENING_DEFS[o.type].label}: ${len(opens(o).w)} × ${len(opens(o).h)}, ${opens(o).known ? 'clear, by its data sheet' : 'whole unit; its clear width is not in the design'}`, ids: [o.id], ok: (p: Record<string, number>) => both(atLeast(opens(o).known, opens(o).w, p.minWideIn! * IN), atLeast(opens(o).known, opens(o).h, p.minHighIn! * IN)) })) : [{ text: 'No side-hinged door to the outside on the ground floor', ok: () => false }]),
     hall: () => [
       ...rooms.filter((r) => r.room.tag.use !== 'circulation').flatMap((r) => r.halls.map((h) => ({ text: `${h.name} in ${r.name}, past the furniture: ${len(h.widthMm)}`, ok: (p: Record<string, number>) => h.widthMm + TOL >= p.minIn! * IN }))),
       ...rooms.filter((r) => r.room.tag.use === 'circulation').map((r) => ({ text: `${r.name}: ${r.narrowMm === null ? 'no floor left between the finishes' : len(r.narrowMm)}`, ok: (p: Record<string, number>) => (r.narrowMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN) })),
@@ -243,12 +249,18 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       return { text: `${r.name}: ${has ? 'sink drawn' : 'no sink drawn'}`, ok: () => has };
     }),
     light: () => rooms.filter(habitable).map((r) => {
-      const g = outside(r).reduce((s, o) => s + glassMm2(o), 0) / Math.max(1, r.areaMm2);
-      return { text: `${r.name}: windows and glass doors are ${pct(g)} of the floor area, whole units; the glass alone is less`, ok: (p) => (g * 100 >= p.minPct! ? null : false) };
+      const panes = outside(r).filter((o) => glassMm2(o) > 0 || clearOf(o)?.glassMm2);
+      const g = panes.reduce((s, o) => s + (clearOf(o)?.glassMm2 ?? glassMm2(o)), 0) / Math.max(1, r.areaMm2);
+      // glass on record counts by itself, whatever the others turn out to have
+      const sure = panes.reduce((s, o) => s + (clearOf(o)?.glassMm2 ?? 0), 0) / Math.max(1, r.areaMm2);
+      const known = panes.length > 0 && panes.every((o) => clearOf(o)?.glassMm2);
+      return { text: known ? `${r.name}: glass is ${pct(g)} of the floor area, by the data sheets` : `${r.name}: windows and glass doors are ${pct(g)} of the floor area, whole units; the glass alone is less`, ok: (p) => (g * 100 < p.minPct! ? false : sure * 100 >= p.minPct! ? true : null) };
     }),
     air: () => rooms.filter(habitable).map((r) => {
-      const g = outside(r).reduce((s, o) => s + (OPENING_DEFS[o.type].kind === 'door' ? o.widthMm * o.heightMm : isFixed(o) ? 0 : glassMm2(o)), 0) / Math.max(1, r.areaMm2);
-      return { text: `${r.name}: windows and doors that could open are ${pct(g)} of the floor area, whole units; how far they open is not in the design`, ok: (p) => (g * 100 >= p.minPct! ? null : false) };
+      const ways = outside(r).filter((o) => !isFixed(o));
+      const share = (of: OpeningEntity[]) => of.reduce((s, o) => s + opens(o).w * opens(o).h, 0) / Math.max(1, r.areaMm2);
+      const [g, sure] = [share(ways), share(ways.filter((o) => opens(o).known))];
+      return { text: ways.length && ways.every((o) => opens(o).known) ? `${r.name}: windows and doors open ${pct(g)} of the floor area, by the data sheets` : `${r.name}: windows and doors that could open are ${pct(g)} of the floor area, whole units; how far they open is not in the design`, ok: (p) => (g * 100 < p.minPct! ? false : sure * 100 >= p.minPct! ? true : null) };
     }),
     'bath-air': () => rooms.filter((r) => r.kind === 'bathroom').map((r) => {
       const fan = r.devices.some((e) => e.type === 'exhaustFan');

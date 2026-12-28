@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Windows and doors can carry their clear opening and glass from the maker’s data sheet; the code check, widths through doors and light use them in place of the size of the unit.
 - Each cut steel wall says how much wall is left to the nearest corner post and up to the top rail, and how many containers bear down through it.
 - Foundation: a closed crawlspace on continuous footings, with its walls, openings for air and ways in counted.
 - The share of each room under furniture, under Rooms.

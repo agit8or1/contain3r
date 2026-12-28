@@ -5,7 +5,7 @@
  * that a home complies.
  */
 import { RAMP, floorAboveGround, ramps } from './ramps.js';
-import { ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, deviceDef, doorOperation, formatLength, furnitureFront, usedByHand, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, clearOf, deviceDef, doorOperation, formatLength, furnitureFront, usedByHand, type OpeningEntity, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, RoomFacts } from './facts.js';
 import type { Finding, FindingSource, Measurement } from './findings.js';
@@ -33,6 +33,9 @@ export function clearThrough(type: Parameters<typeof doorOperation>[0], widthMm:
   if (op === 'double-swing' || op === 'bypass') return widthMm / 2 - LEAF_MM;
   return widthMm - (op === 'bifold' ? 2 : 1) * LEAF_MM;
 }
+
+/** the same for a door in the design: from its data sheet when that was entered */
+export const clearDoor = (o: OpeningEntity): number => clearOf(o)?.widthMm ?? clearThrough(o.type, o.widthMm);
 
 /** the edges of a floor made of rectangles, without those where two of them meet */
 export function edges(floor: readonly Rect[]): Rect[] {
@@ -159,7 +162,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
   if (lim.doorMm)
     for (const o of f.openings) {
       if (!o.passage || o.o.hostId === null) continue;
-      const mm = clearThrough(o.o.type, o.o.widthMm);
+      const mm = clearDoor(o.o);
       if (mm + 0.5 >= lim.doorMm) continue;
       const where = f.rooms.filter((r) => r.openings.includes(o)).map((r) => r.name);
       say('door', `The ${OPENING_DEFS[o.o.type].label.toLowerCase()}${where.length ? ` of ${where.join(' and ')}` : ''} leaves about ${len(mm)} to pass; ${len(lim.doorMm)} is asked for.`, { ids: [o.o.id], levelId: o.o.levelId, source: source('doorMm'), measured: short('Clear width of the open door', mm, lim.doorMm, 'Its width less the leaf and stop: the product decides') });

@@ -129,7 +129,7 @@ import {
   type JoinRemoval,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, freeSpanForRemoval, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
-import type { DeviceEntity } from '@contain3r/model/v4';
+import { clearProblem, type DeviceEntity, type OpeningClear } from '@contain3r/model/v4';
 import { CommandError, type Mutation } from './store.js';
 
 type D = Draft<Design>;
@@ -1263,6 +1263,21 @@ export function replaceProduct(selectionId: string, product: ProductRef, opts: {
       sel.selectedAt = (opts.at ?? new Date()).toISOString();
       if (opts.offerId) sel.offerId = opts.offerId;
       else delete sel.offerId;
+    },
+  };
+}
+
+/** Clear sizes and glass of a window or door from its data sheet; null takes them away. */
+export function setOpeningClear(entityId: string, c: Omit<OpeningClear, 'unit'> | null): Mutation {
+  return {
+    label: 'Sizes from the data sheet',
+    recipe: (d) => {
+      const e = get(d, entityId);
+      if (e.kind !== 'opening' || e.type === 'cutout') throw new CommandError('only windows and doors have a data sheet');
+      if (!c) return void delete e.clear;
+      const wrong = clearProblem(e, c);
+      if (wrong) throw new CommandError(wrong);
+      e.clear = { ...c, source: c.source.trim().slice(0, 300), unit: { type: e.type, widthMm: e.widthMm, heightMm: e.heightMm } };
     },
   };
 }
