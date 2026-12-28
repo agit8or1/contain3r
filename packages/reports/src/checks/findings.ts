@@ -242,6 +242,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.fridge-counter': { category: 'living', correction: 'note', why: 'Bags are unpacked and dishes set down beside it. This is advice of this program, not a rule of a building code.' },
   'livable.kitchen-way': { category: 'living', correction: 'note', why: 'It is walked many times a day. This is advice of this program, not a rule of a building code.' },
   'livable.appliance-doors': { category: 'living', correction: 'note', why: 'Only one of them can be open at a time. This is advice of this program, not a rule of a building code.' },
+  'livable.door-appliance': { category: 'living', correction: 'note', why: 'Who comes in hits the open oven or machine, or the one who stands there. This is advice of this program, not a rule of a building code.' },
   'livable.chairs': { category: 'living', correction: 'note', why: 'People have to get in and out while others sit. This is advice of this program, not a rule of a building code.' },
   'livable.noise': { category: 'living', correction: 'note', why: 'Machines hum and shake the steel floor. This is advice of this program, not a rule of a building code.' },
   'livable.entry': { category: 'living', correction: 'note', why: 'A home needs a place to arrive. This is advice of this program, not a rule of a building code.' },

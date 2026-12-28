@@ -94,7 +94,7 @@ export interface SwingClash {
   at: Pt[];
 }
 /** The floor each leaf of a hinged door swings over, as a test for a point; empty for doors that slide. */
-function leaves(d: Design, o: OpeningEntity): { box: Rect; on: (p: Pt) => boolean }[] {
+export function leaves(d: Design, o: OpeningEntity): { box: Rect; on: (p: Pt) => boolean }[] {
   const door = resolveDoor(o);
   const host = openingHost(d, o);
   const p = openingPlacement(o, host);
@@ -117,6 +117,12 @@ function leaves(d: Design, o: OpeningEntity): { box: Rect; on: (p: Pt) => boolea
     };
   });
 }
+/** Floor of a rectangle that the leaves of a door swing over, mm². */
+export function sweptMm2(ls: ReturnType<typeof leaves>, r: Rect): number {
+  let n = 0;
+  if (ls.length) for (let x = r.minX + GRID_MM / 2; x < r.maxX; x += GRID_MM) for (let y = r.minY + GRID_MM / 2; y < r.maxY; y += GRID_MM) if (ls.some((l) => l.on({ x, y }))) n++;
+  return n * GRID_MM * GRID_MM;
+}
 export interface StairSwing {
   levelId: string;
   door: string;
@@ -131,9 +137,7 @@ export function stairSwings(f: Facts): StairSwing[] {
     const ls = zones.some((z) => z.levelId === o.levelId) ? leaves(f.d, o) : [];
     return zones.filter((z) => {
       if (z.levelId !== o.levelId) return false;
-      let n = 0;
-      for (let x = z.rect.minX + GRID_MM / 2; x < z.rect.maxX; x += GRID_MM) for (let y = z.rect.minY + GRID_MM / 2; y < z.rect.maxY; y += GRID_MM) if (ls.some((l) => l.on({ x, y }))) n++;
-      return n * GRID_MM * GRID_MM >= HIT_MM2;
+      return sweptMm2(ls, z.rect) >= HIT_MM2;
     }).map((z) => ({ levelId: z.levelId, door: o.id, stair: z.stair, end: z.end }));
   });
 }
