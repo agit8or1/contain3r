@@ -11,14 +11,14 @@
 import { noteProblem } from './problems';
 import type { ConstructionOverlay } from '@contain3r/render3d';
 import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, formatArea, levelElevationsMm, newId, parseDesignFile, validateDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
-import type { HomeSystems } from '@contain3r/reports';
+import type { HealthArea, HomeSystems } from '@contain3r/reports';
 import { loadReports } from './reportsLoader';
 import { loadSample } from './samples';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
 import { DEFAULT_WALK_SETTINGS, normaliseRenderSettings, normaliseView3D, normaliseWalkSettings, type RenderSettings, type View3DSettings, type WalkSettings } from '@contain3r/render3d';
-import { TakeoffEngine, TakeoffV2Engine, designSnapshot, designWarnings, printed, roomSize, type SnapRoom, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
+import { computeTakeoffV2, TakeoffEngine, TakeoffV2Engine, designSnapshot, designWarnings, printed, roomSize, type SnapRoom, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
 
 export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'cut' } | { kind: 'walk-start' };
 export type ViewMode = '2d' | '3d' | 'split';
@@ -409,6 +409,13 @@ export class Editor {
       this.toast(e instanceof Error ? e.message : 'The home could not be checked, so it was not opened.');
       return false;
     }
+  }
+
+  /** The design health of a home the wizard would make, finished and corrected as it would be; nothing is opened. */
+  async healthOfGenerated(design: Design, systems: HomeSystems): Promise<HealthArea[]> {
+    const { designHealth, finishHome } = await loadReports();
+    const home = finishHome(design, systems).design;
+    return designHealth(home, { takeoff: computeTakeoffV2(home) });
   }
 
   /** Open a design as a new project, after validating it. What the program makes itself goes through openGenerated. */

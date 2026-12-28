@@ -17,7 +17,9 @@ import {
   type CorrectionPreference,
   type CorrectionResult,
   type CostDifference,
+  healthChange,
   type DesignCheck,
+  type HealthAreaId,
   type Finding,
   type FindingCategory,
   type RouteLine,
@@ -28,6 +30,7 @@ import {
 import { saveSnapshot, setOutdoorRoutes } from '@contain3r/editor-core';
 import { formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { loadReviews } from './BuildPlansContent';
+import { HealthGrid } from './HealthGrid';
 import { useEditor, useStore, useUi } from './hooks';
 
 type Reviews = Record<string, RuleReview>;
@@ -74,6 +77,8 @@ interface Session {
   reasons: Readonly<Record<string, string>>;
   open: ReadonlySet<string>;
   filter: Filter;
+  /** the part of the design health whose findings are listed */
+  part: HealthAreaId | null;
   group: Group;
   prefer: CorrectionPreference;
   /** the ways that are drawn, and the design they were worked out for */
@@ -81,7 +86,7 @@ interface Session {
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', group: 'system', prefer: 'balanced', routes: null, request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', part: null, group: 'system', prefer: 'balanced', routes: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -233,7 +238,9 @@ export function DesignCheckContent(a: DesignCheckActions) {
 
   const fs = v.check?.findings ?? [];
   const count = (f: Filter) => fs.filter((x) => pass(x, f)).length;
-  const listed = fs.filter((x) => pass(x, v.filter));
+  const part = v.check?.health.find((h) => h.id === v.part);
+  const mine = part && new Set(part.findings);
+  const listed = fs.filter((x) => pass(x, v.filter) && (!mine || mine.has(x.id)));
   const groups = grouped(listed, v.group, doc);
   const chosen = [...v.selected].filter((id) => fs.some((x) => x.id === id && fixable(x)));
   const history = [...(doc.corrections ?? [])].reverse();
@@ -291,6 +298,20 @@ export function DesignCheckContent(a: DesignCheckActions) {
           {stale && !busy && (
             <p className="note warn" role="status">
               The design has changed since this check. Check it again.
+            </p>
+          )}
+          <details className="find-group" id="design-health" open>
+            <summary>
+              <b>Design health</b>
+            </summary>
+            <HealthGrid areas={v.check.health} picked={v.part} pick={(id) => set({ part: id, filter: 'all' })} />
+          </details>
+          {part && (
+            <p className="note" role="status" id="health-part">
+              <b>{part.label}.</b> {part.text}{' '}
+              <button className="btn small" onClick={() => set({ part: null })}>
+                Show every part
+              </button>
             </p>
           )}
           <div className="chips" role="group" aria-label="Which findings to list" id="check-filters">
@@ -519,6 +540,33 @@ export function DesignCheckContent(a: DesignCheckActions) {
 /** where a next step is taken, in the Quantities tab */
 const SECTIONS: Readonly<Record<Exclude<NonNullable<Finding['action']>['open'], 'code' | 'wizard'>, string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions', insulation: 'insulation', roofing: 'roofing', weatherproofing: 'weatherproofing' };
 
+/** the problems in each part of the design, before and after the corrections being tried */
+function Difference({ plan }: { plan: CorrectionPlan }) {
+  const rows = healthChange(plan.before, plan.after, plan.base, plan.next);
+  if (!rows.length) return null;
+  return (
+    <table id="correct-difference">
+      <caption>Problems before and after</caption>
+      <thead>
+        <tr>
+          <th scope="col">Part</th>
+          <th scope="col">Before</th>
+          <th scope="col">After</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id}>
+            <th scope="row">{r.label}</th>
+            <td>{r.before}</td>
+            <td>{r.after}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void; accept(id: string, on: boolean): void }) {
   const p = t.proposals[t.at];
   const m = p?.measured;
@@ -555,6 +603,7 @@ function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }
       )}
       {t.all && (
         <>
+          <Difference plan={t.all} />
           <ul className="checks" id="correct-steps">
             {t.all.steps.map((q) => (
               <li key={q.finding.id} data-finding={q.finding.id}>

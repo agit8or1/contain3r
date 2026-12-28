@@ -37,6 +37,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   still waits for a product or a professional.
 - **Electric or gas** for the water heater, range and dryer is chosen once (Quantities → Building site). The electrical layout, the
   equipment list, the plumbing schedule, the checks and the costs all follow it. Not chosen is shown as not chosen.
+- **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
+  Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
+  the problems of each part before and after.
 - **Checks for the surroundings of the rooms**: room to service water heaters, air handlers and outdoor units; insulation, roof,
   weatherproofing and courtyard drainage that are not designed are listed as missing, and what a design leaves open is listed too.
 - **Light, air and sun** in the plans: windows and glass doors by room and side, their share of the floor, air from two sides. Enter

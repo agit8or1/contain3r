@@ -54,6 +54,7 @@ import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHo
 import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designExtents, isSite, sheetRoom, lettersFor, lineKey, planParts, upright, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
+import { designHealth, healthSection } from './checks/health.js';
 import { lightSection } from './checks/surroundings.js';
 import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
 import { riserSheet } from './riser.js';
@@ -482,7 +483,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const state = exportState(d, { takeoff: i.takeoff, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) });
   const snap = designSnapshot(d);
   const cost = parts.has('costs') ? planCost(d) : null;
-  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost)] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
+  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) }))] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
   const len = printed(d, i.precision);
   const es = Object.values(d.entities);
   const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');

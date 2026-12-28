@@ -47,6 +47,8 @@ import {
   type WizardOptions,
   type WizardStyle,
 } from '@contain3r/model/v4';
+import type { HealthArea } from '@contain3r/reports';
+import { HealthGrid } from './HealthGrid';
 import { useEditor, useStore } from './hooks';
 import { FloorSketch, LayoutDiagram } from './WizardSketch';
 
@@ -71,6 +73,18 @@ export function WizardContent() {
   const [sealing, setSealing] = useState(true);
   const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
   const [busy, setBusy] = useState(false);
+  /** the health of the home as it would be built, for the answers it was worked out from */
+  const [health, setHealth] = useState<{ of: string; areas: HealthArea[] } | { of: string; error: string } | null>(null);
+  const systems = () => ({
+    electrical,
+    hvac,
+    weatherproofing: sealing,
+    roofing: covering,
+    ...(insulation ? { insulation } : {}),
+    ...(foundation ? { foundation } : {}),
+  });
+  const answers = JSON.stringify([o, systems()]);
+  const known = health?.of === answers ? health : null;
   const kinds = wizardRoomTypes(o);
   // no number of containers holds these rooms in this layout
   const none = counts.length === 0;
@@ -533,9 +547,37 @@ export function WizardContent() {
         )}
       </p>
       {design && <FloorSketch design={design} />}
+      {known && 'areas' in known && (
+        <section id="wizard-health" aria-label="Design health of this home">
+          <h3>Design health</h3>
+          <HealthGrid areas={known.areas} />
+        </section>
+      )}
+      {known && 'error' in known && (
+        <p className="note bad" role="alert">
+          {known.error}
+        </p>
+      )}
       <div className="actions">
         <button className="btn" onClick={() => ed.setUi({ modal: null })}>
           Cancel
+        </button>
+        <button
+          className="btn"
+          id="btn-wizard-health"
+          disabled={!design || busy}
+          onClick={async () => {
+            setBusy(true);
+            await new Promise((r) => setTimeout(r, 30));
+            try {
+              setHealth({ of: answers, areas: await ed.healthOfGenerated(wizardDesign(o), systems()) });
+            } catch (e) {
+              setHealth({ of: answers, error: (e as Error).message });
+            }
+            setBusy(false);
+          }}
+        >
+          Check this home
         </button>
         <button
           className="btn primary"
@@ -545,15 +587,7 @@ export function WizardContent() {
             setBusy(true);
             // the button says so before the work starts
             await new Promise((r) => setTimeout(r, 30));
-            const systems = {
-              electrical,
-              hvac,
-              weatherproofing: sealing,
-              roofing: covering,
-              ...(insulation ? { insulation } : {}),
-              ...(foundation ? { foundation } : {}),
-            };
-            const open = await ed.openGenerated(wizardDesign(o), systems, `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
+            const open = await ed.openGenerated(wizardDesign(o), systems(), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
             if (!open) setBusy(false);
           }}
         >
