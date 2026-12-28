@@ -10,6 +10,9 @@ import panels from 'contain3r:construction-panels';
 import * as api from './ui/api';
 import * as hooks from './ui/hooks';
 import * as matching from './matchingStore';
+import * as samples from './samples';
+import * as reports from './reportsLoader';
+import * as version from './version';
 import { scriptUrl } from './version';
 
 export type ConstructionPanelName = 'InsulationSection' | 'StructureSection' | 'WeatherproofingSection' | 'RoofingSection' | 'SiteSection' | 'FoundationSection' | 'ContractorsSection' | 'RatesSection' | 'CostDashboardSection' | 'AlternativesSection' | 'ChecklistSection' | 'InspectorSection' | 'CostBar';
@@ -20,7 +23,7 @@ let loading: Promise<Panels> | null = null;
 export function loadConstructionPanels(): Promise<Panels> {
   const w = globalThis as unknown as Global;
   if (w.__contain3rConstructionPanels) return Promise.resolve(w.__contain3rConstructionPanels);
-  w.__contain3rShared = { ...w.__contain3rShared, react: React, 'react/jsx-runtime': jsxRuntime, hooks, api, matching };
+  w.__contain3rShared = { ...w.__contain3rShared, react: React, 'react/jsx-runtime': jsxRuntime, hooks, api, matching, samples, reports, version };
   loading ??= new Promise<Panels>((resolve, reject) => {
     const s = document.createElement('script');
     s.src = scriptUrl(panels.file);

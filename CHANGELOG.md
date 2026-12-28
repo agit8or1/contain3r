@@ -5,6 +5,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Two new six-container courtyard homes**, with three and with four bedrooms: two full baths, a private main suite, laundry,
+  and every room reached indoors, with less steel cut away than in the first one. The first one stays, and saved projects are
+  not changed.
+- **Compare with a ready-made home** (*Quantities*, *Try changes and compare alternatives*): beside your design, with bedrooms,
+  baths and where they are, narrowest hall, steel cut away, floor and the estimate of the build plans.
 - **Auto-Correct All asks before it changes the layout**: what is yours to decide, such as a doorway through steel, is listed
   under *Needs your yes* and made only when ticked. What stays is sorted: information from you, a professional, the rest.
 - The design as it was before *Auto-Correct All* is kept under *Try changes and compare alternatives* (the last three).
@@ -32,6 +37,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
   still waits for a product or a professional.
 
 ### Fixed
+- A design without any price was shown as $0.00, and as a saving beside another; it now says that there are no prices yet.
 - A new door or opening collided with an outlet placed by the program; those are placed again around it.
 - One bed made a “Primary bedroom” of a whole connected house. A room is now named by everything in it: people cook, sit or eat
   there, so it is a great room, with a bed standing in the open to look at. A use you chose yourself always comes first.

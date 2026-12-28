@@ -24,7 +24,7 @@ where both ask for the same, it is built once and noted in both.
 | 13 | Reduce pdf bloat | B | In progress | Same design, same content: 81 → 63 pages (20 drawings in both). Profiles, summary, notes apart, bookmarks by part, sheets named with their page; `build-plans.spec.ts` checks page use and every bookmark. Open: the same openings are listed in three schedules, engineering points in three lists; the revision is on the cover, not on each sheet. |
 | 14 | Improve estimate accuracy | B | Pending |  |
 | 15 | Add design health dashboard | - | Pending |  |
-| 16 | Improve the six-container courtyard template | A | Pending |  |
+| 16 | Improve the six-container courtyard template | A | In progress | Samples `courtyard-six-three` and `courtyard-six-four` (`packages/reports/test/courtyard-planned.test.ts`); R2 is a fixture; trade-offs side by side and a redesign preview through *Compare with a ready-made home*; saved projects are untouched. Open: laundry of the four-bedroom home stands in the gallery without a door. |
 | 17 | Automated testing and regression prevention | - | Pending |  |
 | 18 | Final acceptance requirements | - | Pending |  |
 | 19 | Intelligent whole-house layout optimization | A | Pending |  |

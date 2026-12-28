@@ -88,7 +88,7 @@ let samples = await sampleData();
 // first report (apps/web/src/reportsLoader.ts), which keeps the editor under its size budget.
 async function reportsData() {
   const r = await build({
-    stdin: { contents: `export { isHvac, withElectrical, withHvac } from './packages/engine/src/index.ts'; export { CONTAINER_PACK, applyCorrection, correcting, corrections, designCheck, findingOverlay, routesOf, changeOverlay, costDifference, finishHome, exportState, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, readiness, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { isHvac, withElectrical, withHvac } from './packages/engine/src/index.ts'; export { CONTAINER_PACK, applyCorrection, correcting, corrections, designCheck, findingOverlay, routesOf, changeOverlay, costDifference, finishHome, homeTraits, exportState, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, readiness, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from './packages/reports/src/index.ts';`, resolveDir: ROOT, loader: 'ts' },
     bundle: true,
     format: 'iife',
     globalName: '__contain3rReports',
@@ -111,12 +111,12 @@ let reports = await reportsData();
 // into a separate script loaded with the first one (apps/web/src/serverPanelsLoader.tsx), which
 // keeps the editor under its size budget. React, the editor hooks and the server client are the
 // editor's own (globalThis.__contain3rShared), so both use one React, one context, one session.
-const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api', [join(WEB, 'src/matchingStore')]: 'matching', [join(WEB, 'src/samples')]: 'samples', [join(WEB, 'src/version')]: 'version', [join(WEB, 'src/problems')]: 'problems', [join(WEB, 'src/view3dLoader')]: 'view3d' };
+const SHARED = { react: 'react', 'react/jsx-runtime': 'react/jsx-runtime', [join(WEB, 'src/ui/hooks')]: 'hooks', [join(WEB, 'src/ui/api')]: 'api', [join(WEB, 'src/matchingStore')]: 'matching', [join(WEB, 'src/samples')]: 'samples', [join(WEB, 'src/reportsLoader')]: 'reports', [join(WEB, 'src/version')]: 'version', [join(WEB, 'src/problems')]: 'problems', [join(WEB, 'src/view3dLoader')]: 'view3d' };
 const fromEditor = {
   name: 'from-editor',
   setup(b) {
     b.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, (args) => ({ path: SHARED[args.path], namespace: 'c3shared' }));
-    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api|matchingStore|samples|version|problems|view3dLoader)$/ }, (args) => {
+    b.onResolve({ filter: /^\.\.?\/(ui\/)?(hooks|api|matchingStore|samples|reportsLoader|version|problems|view3dLoader)$/ }, (args) => {
       const key = SHARED[join(args.resolveDir, args.path)];
       return key ? { path: key, namespace: 'c3shared' } : undefined;
     });

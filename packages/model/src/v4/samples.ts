@@ -22,7 +22,7 @@ import {
 import { emptyDesign } from './schema.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import type { Finishes, SiteGroundFinish } from './finishes.js';
-import type { Design, Entity, Rotation, Side, SpaceUse } from './types.js';
+import type { Design, Entity, JoinRemoval, Rotation, Side, SpaceUse } from './types.js';
 
 /** Finished lining inside the steel (render3d shell.ts LINING_MM); the clear room is inset by it. */
 const LINING_MM = 64;
@@ -119,7 +119,8 @@ export class SampleBuilder {
   boxNS(id: string, level: number, spec: SpecId, cx: number, cy: number, label?: string): string {
     return this.box(id, level, spec, cx, cy, label, 90);
   }
-  join(a: string, b: string): string {
+  /** `removal`: a doorway through both walls instead of the whole shared wall */
+  join(a: string, b: string, removal?: JoinRemoval): string {
     return this.add({
       id: `join-${a}-${b}`,
       levelId: this.boxes.get(a)!.level,
@@ -127,6 +128,7 @@ export class SampleBuilder {
       a,
       b,
       status: 'preliminary-engineering',
+      ...(removal ? { removal } : {}),
     });
   }
   levelOf(box: string): string {
@@ -1583,6 +1585,131 @@ function courtyardSix(): Design {
   return b.d;
 }
 
+/**
+ * The improved six-box courtyard (directive R2 2026-12-27, section 16): the same boxes and courtyard. The
+ * north wing is kitchen, dining and living. West of it lies the main suite: bedroom, wardrobes, bath, one
+ * behind the other, so it needs no corridor. The gallery to the east leads to a hall along the courtyard with
+ * the other bedrooms. Only the two double wings lose their shared wall; doorways join them to the rest.
+ */
+function courtyardSixPlanned(bedrooms: 3 | 4): Design {
+  const b = new SampleBuilder(`Courtyard home, ${bedrooms === 3 ? 'three' : 'four'} bedrooms (six 40′ high cubes)`);
+  const g = b.lvl(0);
+  b.box('n1', 0, '40hc', 0, -9753, 'Kitchen and living');
+  b.box('n2', 0, '40hc', 0, -7315, 'Dining and living');
+  b.boxNS('w', 0, '40hc', -4877, 0, 'Main suite');
+  b.boxNS('e', 0, '40hc', 4877, 0, bedrooms === 3 ? 'Gallery and study' : 'Gallery and laundry');
+  b.box('s2', 0, '40hc', 0, 7315, 'Hall and bedrooms');
+  b.box('s1', 0, '40hc', 0, 9753, 'Bedrooms and bath');
+  b.join('n1', 'n2');
+  b.join('s1', 's2');
+  const doorway = (from: number, widthMm: number) => ({ offsetMm: from, widthMm, sillMm: 0, headMm: 2134 });
+  b.join('n2', 'w', doorway(1390, 914));
+  b.join('n2', 'e', doorway(250, 1220));
+  b.join('e', 's2', doorway(250, 1220));
+  b.outdoor(g, 'deck', { minX: -3658, maxX: 3658, minY: -6096, maxY: 6096 });
+  /** an item by its corner in the world and the way its front faces */
+  const put = (box: string, type: FurnitureType, faces: Side, x: number, y: number) => {
+    const want = ({ N: 0, E: 90, S: 180, W: 270 } as const)[faces];
+    const rot = ((want + (FRONT_TURNED.has(type) ? 270 : 0)) % 360) as Rotation;
+    const r = b.room(box);
+    return b.furn(box, type, rot, x - r.minX, y - r.minY, true);
+  };
+  const R = { n1: b.room('n1'), n2: b.room('n2'), w: b.room('w'), e: b.room('e'), s1: b.room('s1'), s2: b.room('s2') };
+  const deep = (t: FurnitureType) => frontSize(t).deepMm;
+  const wide = (t: FurnitureType) => frontSize(t).acrossMm;
+
+  // ---- north: living to the west, kitchen to the east, dining before it
+  b.opening('n1', 'N', -1200, 'door');
+  b.opening('n1', 'N', 1500, 'window');
+  b.opening('n1', 'N', 4400, 'window');
+  b.opening('n1', 'N', -4900, 'window');
+  b.opening('n1', 'W', -9753, 'window');
+  b.opening('n2', 'S', 0, 'slidingDoor');
+  b.kitchen('n1', 5500, 'N');
+  b.furn('n1', 'sofa', 0, 1950, GAP);
+  b.furn('n1', 'armchair', 0, 900, GAP);
+  b.furn('n2', 'tvStand', 0, 2500, [GAP]);
+  b.dining('n2', 7700, 579);
+
+  // ---- west: the main suite
+  const entry = b.wall(g, -6096, -6000, -3658, -6000);
+  b.wallDoor(entry, 6096 - 4249, 'S', 864);
+  // a headboard wall the width of the bed: beside it the way on to the wardrobes and the bath
+  b.wall(g, -6096, -1000, -4465, -1000);
+  const bath = b.wall(g, -6096, 2181, -3658, 2181);
+  b.wallDoor(bath, 6096 - 4249, 'S', 864);
+  b.opening('w', 'E', -4200, 'slidingDoor');
+  b.opening('w', 'W', -5000, 'window');
+  const wx = R.w.minX + GAP;
+  put('w', 'dresser', 'E', wx, -5800);
+  put('w', 'bedQueen', 'N', R.w.minX, -1051 - GAP - deep('bedQueen'));
+  put('w', 'closet', 'E', wx, -939);
+  put('w', 'closet', 'E', wx, -939 + wide('closet') + GAP);
+  put('w', 'vanity', 'E', wx, 2242);
+  put('w', 'toilet', 'E', R.w.minX + TOILET_BACK, 2242 + wide('vanity') + TOILET_SIDE);
+  put('w', 'shower', 'E', wx, 2242 + wide('vanity') + PAST_TOILET);
+  put('w', 'bathtub', 'N', wx, R.w.maxY - GAP - deep('bathtub'));
+
+  // ---- south: a hall along the courtyard, the rooms behind it
+  const hallY = R.s2.minY + 1000 + 51;
+  const hall = b.wall(g, -6096, hallY, 6096, hallY);
+  const top = hallY + 51;
+  const cut = bedrooms === 3 ? [-2700, -500, 2850] : [-2850, -650, 2560];
+  for (const x of cut) b.wall(g, x, hallY, x, 10972);
+  const door = (x: number, type: OpeningType = 'door') => b.wallDoor(hall, x + 6096, 'S', 864, type);
+  b.opening('s2', 'N', 0, 'slidingDoor');
+  b.opening('s2', 'N', -4000, 'window');
+  /** head at the west wall, the closet at the hall wall, the door at the other end of it */
+  const sleep = (x0: number, x1: number, type: FurnitureType) => {
+    put('s2', 'closet', 'S', x0 + GAP, top + GAP);
+    put('s1', type, 'E', x0 + GAP, (R.s1.minY + R.s1.maxY - wide(type)) / 2);
+    door(x1 - 560);
+    b.opening('s1', 'S', x1 - 700, 'window');
+  };
+  sleep(R.s1.minX, cut[0]! - 51, 'bedQueen');
+  sleep(cut[1]! + 51, cut[2]! - 51, 'bedQueen');
+  // the bathroom between them
+  const [bx0, bx1] = [cut[0]! + 51, cut[1]! - 51];
+  door(bx1 - 500);
+  put('s1', 'bathtub', 'N', bx0 + 200, R.s1.maxY - GAP - deep('bathtub'));
+  put('s1', 'toilet', 'E', bx0 + TOILET_BACK, R.s1.maxY - deep('bathtub') - 900);
+  put('s2', 'vanitySmall', 'S', bx0 + GAP, top + GAP);
+  const [ux0, ux1] = [cut[2]! + 51, R.s1.maxX];
+  if (bedrooms === 4) sleep(ux0, ux1, 'bedTwin');
+  else {
+    // laundry and utility: machines, water heater, a shelf wall for storage
+    door(ux0 + 700);
+    b.opening('s1', 'S', ux0 + 1000, 'window');
+    put('s1', 'washer', 'W', ux1 - GAP - deep('washer'), R.s1.minY + GAP);
+    put('s1', 'dryer', 'W', ux1 - GAP - deep('dryer'), R.s1.minY + 2 * GAP + wide('washer'));
+    put('s1', 'waterHeater', 'W', ux1 - GAP - deep('waterHeater'), R.s1.maxY - GAP - wide('waterHeater'));
+    put('s2', 'closet', 'S', ux1 - GAP - wide('closet'), top + GAP);
+  }
+
+  // ---- east: the gallery, wide enough to pass what stands along its outer wall
+  b.opening('e', 'W', 2200, 'slidingDoor');
+  put('e', 'pantry', 'W', R.e.maxX - GAP - deep('pantry'), -5000);
+  if (bedrooms === 3) {
+    b.opening('e', 'E', -600, 'window');
+    b.opening('e', 'E', 3600, 'window');
+    put('e', 'desk', 'W', R.e.maxX - GAP - deep('desk'), -1300);
+    b.furn('e', 'officeChair', 270, [GAP + deep('desk') + 30], -1300 - R.e.minY + 450);
+    put('e', 'bookshelf', 'W', R.e.maxX - GAP - deep('bookshelf'), 700);
+    put('e', 'loveseat', 'W', R.e.maxX - GAP - deep('loveseat'), 2700);
+  } else {
+    b.opening('e', 'E', 3600, 'window');
+    put('e', 'washer', 'W', R.e.maxX - GAP - deep('washer'), -2600);
+    put('e', 'dryer', 'W', R.e.maxX - GAP - deep('dryer'), -2600 + wide('washer') + GAP);
+    put('e', 'waterHeater', 'W', R.e.maxX - GAP - deep('waterHeater'), -700);
+    put('e', 'closet', 'W', R.e.maxX - GAP - deep('closet'), 300);
+    put('e', 'bookshelf', 'W', R.e.maxX - GAP - deep('bookshelf'), 3000);
+  }
+  b.finishAll({ exterior: { id: 'stucco', color: '#efe6d8' }, floor: { id: 'tile-porcelain' }, roof: { id: 'membrane' } });
+  b.finish(['w', 'e'], { exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
+  b.ground('grass');
+  return b.d;
+}
+
 /** The six-box courtyard with four more upstairs over the north and south wings, each reached by an interior stair. */
 function courtyardTen(): Design {
   const b = new SampleBuilder('Two-storey courtyard home (ten 40′ high cubes)', ['Ground', 'Upper']);
@@ -2041,6 +2168,20 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     description:
       'Six 40′ high cubes (about 1,900 sf) round a 24 × 40 ft courtyard deck: kitchen, dining and living to the north, the main suite to the west, a study and library to the east leading to two bedrooms, family room and bath to the south.',
     build: courtyardSix,
+  },
+  {
+    id: 'courtyard-six-three',
+    name: 'Courtyard home, three bedrooms (6 containers)',
+    description:
+      'Six 40′ high cubes round a courtyard, every room reached indoors: a private main suite with wardrobes and its own bath to the west, two bedrooms, a bathroom and a laundry and utility room along a hall to the south, and a study in the gallery to the east. Doorways join the wings, so more of the steel walls stays.',
+    build: () => courtyardSixPlanned(3),
+  },
+  {
+    id: 'courtyard-six-four',
+    name: 'Courtyard home, four bedrooms (6 containers)',
+    description:
+      'The same home with a fourth bedroom in place of the utility room; laundry and water heater stand along the gallery. The bedrooms are a little narrower than with three, and there is no study.',
+    build: () => courtyardSixPlanned(4),
   },
   {
     id: 'pinwheel-eight',

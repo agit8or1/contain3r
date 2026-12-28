@@ -9,6 +9,9 @@ export const pct = (p: number | null) => (p === null ? '' : ` (${p > 0 ? '+' : p
 export const sf = (n: number) => `${Math.round(n).toLocaleString('en-US')} sf`;
 export const qty = (n: number | null, unit: string) => (n === null ? 'no quantity' : `${n.toLocaleString('en-US', { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ''}`);
 
+/** nothing in it has a price: an amount would read as free */
+export const unpricedAll = (e: ProjectEstimate) => e.toPrice > 0 && e.priced === 0;
+
 export function Completeness({ e }: { e: ProjectEstimate }) {
   return e.complete ? <span className="chip met">complete</span> : <span className="chip partial">incomplete: {e.priced} of {e.toPrice} priced</span>;
 }

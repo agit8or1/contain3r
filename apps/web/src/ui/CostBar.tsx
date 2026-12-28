@@ -9,7 +9,7 @@ import { compareEstimates } from '@contain3r/engine';
 import { ESTIMATE_LIMITS } from '@contain3r/model/v4';
 import { saveAlternative } from '@contain3r/editor-core';
 import { estimateOf, useEstimate, useLastChange } from '../estimates';
-import { ChangeDetails, Completeness, pct, signed, usd } from './CostParts';
+import { ChangeDetails, Completeness, pct, signed, unpricedAll, usd } from './CostParts';
 import { useEditor, useStore, useUi } from './hooks';
 
 export function CostBar() {
@@ -20,6 +20,7 @@ export function CostBar() {
   const [open, setOpen] = useState(false);
   const { ui } = useUi();
   const base = s.trialBase;
+  const bare = base ? [unpricedAll(estimateOf(base, prices)), unpricedAll(est)] : [];
   const change = useMemo(() => (base ? compareEstimates(estimateOf(base, prices), est) : null), [base, prices, est]);
 
   const keep = () => {
@@ -50,7 +51,7 @@ export function CostBar() {
     return (
       <div className="cost-strip" id="cost-strip" role="status">
         <span>
-          Estimate <b data-role="total">{usd(est.totals.totalCents)}</b> <Completeness e={est} />
+          Estimate <b data-role="total">{unpricedAll(est) ? 'no prices yet' : usd(est.totals.totalCents)}</b> <Completeness e={est} />
         </span>
         {last && (
           <span data-role="last">
@@ -66,12 +67,12 @@ export function CostBar() {
         <b>Trying changes</b> <span className="fine">not saved until applied</span>
       </span>
       <span>
-        <span data-role="before">{usd(change.beforeCents)}</span> → <b data-role="after">{usd(change.afterCents)}</b>
+        <span data-role="before">{bare[0] ? 'no prices yet' : usd(change.beforeCents)}</span> → <b data-role="after">{bare[1] ? 'no prices yet' : usd(change.afterCents)}</b>
       </span>
-      <span>
+      {!bare.includes(true) && <span>
         {change.deltaCents > 0 ? 'Additional cost' : change.deltaCents < 0 ? 'Savings' : 'No cost change'} <b data-role="delta">{signed(change.deltaCents)}</b>
         {pct(change.percent)}
-      </span>
+      </span>}
       {!change.complete && <span className="chip partial" title="Items without a price are not in these figures">incomplete</span>}
       <span className="row">
         <button className="btn small" id="btn-trial-details" aria-expanded={open} onClick={() => setOpen(!open)}>

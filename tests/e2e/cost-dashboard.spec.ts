@@ -177,3 +177,29 @@ test('alternatives: kept from a trial, compared side by side, opened, removed; t
   await page.locator('#alternatives-list [data-role="remove"]').click();
   await expect(page.locator('#alternatives')).toContainText('No alternatives yet');
 });
+
+test('alternatives: a ready-made home beside the design, with what each layout gives up; the design stays', async ({ page }) => {
+  await open(page);
+  const entities = () => page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities));
+  const before = await entities();
+  await page.selectOption('#alternative-ready', 'courtyard-six-three');
+  await expect(page.locator('#alternatives-list li')).toHaveCount(1);
+  const t = page.locator('#alternatives-table');
+  await expect(t.locator('tr[data-role="rooms"] td').nth(1)).toHaveText('3, 2', { timeout: 30_000 });
+  // the owner's prices come along, and what they do not cover is estimated: never shown as free
+  await expect(t.locator('tr[data-role="total"] td').nth(1)).not.toHaveText('$0.00');
+  await expect(t.locator('tr[data-role="averages"] td').nth(1)).toContainText(/^\$\d{2,3},\d{3}\.\d{2} \(/);
+  await expect(t.locator('tr[data-role="baths-in"] td').nth(1)).toHaveText('Main suite; Bedrooms and bath');
+  await expect(t.locator('tr[data-role="outdoors"] td').nth(1)).toHaveText('nothing');
+  await expect(t.locator('tr[data-role="steel"] td').nth(1)).toContainText('sf');
+  if (process.env.SHOT) await t.screenshot({ path: `${process.env.SHOT}-table.png` });
+  expect(await entities()).toBe(before);
+  await page.locator('#alternatives-list [data-role="edit"]').click();
+  await expect(page.locator('#cost-strip')).toContainText('Trying changes');
+  if (process.env.SHOT) {
+    await page.keyboard.press('f');
+    await page.screenshot({ path: `${process.env.SHOT}-plan.png` });
+  }
+  await page.click('#btn-trial-cancel');
+  expect(await entities()).toBe(before);
+});

@@ -3,12 +3,15 @@
  * and compared with it on quantities, cost, living area, insulation, engineering and price
  * coverage. Comparing never changes the design; editing one happens as a trial.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { HomeTraits } from '@contain3r/reports';
 import { compareEstimates, type ProjectEstimate } from '@contain3r/engine';
-import { ESTIMATE_LIMITS, type AlternativeDesign, type Design, type DesignAlternative } from '@contain3r/model/v4';
+import { ESTIMATE_LIMITS, formatLength, type AlternativeDesign, type Design, type DesignAlternative } from '@contain3r/model/v4';
 import { applyAlternative, removeAlternative, renameAlternative, saveAlternative } from '@contain3r/editor-core';
+import { loadReports } from '../reportsLoader';
+import { SAMPLES, loadSample, preloadSamples } from '../samples';
 import { estimateOf, useEstimate } from '../estimates';
-import { ChangeDetails, pct, sf, signed, usd } from './CostParts';
+import { ChangeDetails, pct, sf, signed, unpricedAll, usd } from './CostParts';
 import { useEditor, useStore, useUi } from './hooks';
 
 const SURFACE = { 'exterior-wall': 'walls', roof: 'roof', floor: 'floor' } as Record<string, string>;
@@ -22,7 +25,30 @@ function withPricesOf(a: AlternativeDesign, d: Design): AlternativeDesign {
   }
   return c;
 }
+const amount = (e: ProjectEstimate, cents: number) => (unpricedAll(e) ? '–' : usd(cents));
 const samePrices = (a: AlternativeDesign, d: Design) => PRICES.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(d[k] ?? null));
+
+const MM2_PER_SF = 92903.04;
+const known = new WeakMap<object, HomeTraits>();
+/** what each layout gives up for another, worked out after the table is on screen */
+function useTraits(designs: readonly (Design | AlternativeDesign)[]) {
+  const [, again] = useState(0);
+  useEffect(() => {
+    let on = true;
+    void (async () => {
+      const r = await loadReports().catch(() => null);
+      for (const d of designs) {
+        if (!r || !on) return;
+        if (known.has(d)) continue;
+        known.set(d, r.homeTraits(d as Design));
+        again((n) => n + 1);
+        await new Promise((ok) => setTimeout(ok));
+      }
+    })();
+    return () => void (on = false);
+  }, [designs]);
+  return (d: object) => known.get(d);
+}
 
 export function AlternativesSection() {
   const ed = useEditor();
@@ -38,6 +64,32 @@ export function AlternativesSection() {
   const rows = useMemo(
     () => alts.map((a) => ({ a, own: samePrices(a.design, base), e: estimateOf(shared ? withPricesOf(a.design, base) : a.design, prices) })).map((x) => ({ ...x, c: compareEstimates(baseEst, x.e) })),
     [alts, shared, base, baseEst, prices],
+  );
+  const layouts = useMemo(() => (alts.length ? [base, ...alts.map((a) => a.design)] : []), [alts, base]);
+  const traits = useTraits(layouts);
+  const [failed, setFailed] = useState('');
+  const ready = async (id: string) => {
+    try {
+      const d = await loadSample(id);
+      // at the owner's own prices: the difference is then the layout's
+      if (d) ed.run(saveAlternative(d.name, withPricesOf(d, base)));
+      setFailed('');
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const layout = (label: string, f: (t: HomeTraits) => string, role: string) => (
+    <tr data-role={role}>
+      <th scope="row">{label}</th>
+      {layouts.map((d, i) => {
+        const t = traits(d);
+        return (
+          <td className="n" key={i}>
+            {t ? f(t) : '…'}
+          </td>
+        );
+      })}
+    </tr>
   );
   const tryIt = () => ed.store.startTrial();
   const copy = () => {
@@ -73,6 +125,19 @@ export function AlternativesSection() {
           Keep this design as an alternative…
         </button>
       </div>
+      <label>
+        Compare with a ready-made home{' '}
+        <select id="alternative-ready" value="" disabled={alts.length >= ESTIMATE_LIMITS.maxAlternatives} onFocus={preloadSamples} onChange={(e) => void ready(e.target.value)}>
+          <option value="">Choose…</option>
+          {SAMPLES.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="fine">It is kept beside your design, which stays as it is. Ready-made homes come with outlets and heating laid out; a design without them looks cheaper than it will be.</p>
+      {failed && <p className="note warn">{failed}</p>}
       <label className="check" style={{ display: 'block' }}>
         <input type="checkbox" id="trial-auto" checked={ui.settings.tryEdits} onChange={(e) => ed.setSettings({ tryEdits: e.target.checked })} /> Always preview the cost before a design change is applied
       </label>
@@ -99,23 +164,36 @@ export function AlternativesSection() {
                 </tr>
               </thead>
               <tbody>
-                {metric('Total installed cost', (e) => usd(e.totals.totalCents), 'total')}
+                {metric('Total installed cost', (e) => (unpricedAll(e) ? 'no prices yet' : usd(e.totals.totalCents)), 'total')}
                 <tr data-role="delta">
                   <th scope="row">Difference</th>
                   <td />
                   {rows.map((r) => (
                     <td className="n" key={r.a.id}>
-                      <b>{signed(r.c.deltaCents)}</b>
-                      {pct(r.c.percent)}
-                      {!r.c.complete && <div className="fine warn">incomplete comparison</div>}
+                      {unpricedAll(r.e) || unpricedAll(baseEst) ? (
+                        'cannot be compared'
+                      ) : (
+                        <>
+                          <b>{signed(r.c.deltaCents)}</b>
+                          {pct(r.c.percent)}
+                          {!r.c.complete && <div className="fine warn">incomplete comparison</div>}
+                        </>
+                      )}
                     </td>
                   ))}
                 </tr>
-                {metric('Materials', (e) => usd(e.totals.materialCents))}
-                {metric('Labour', (e) => usd(e.totals.labourCents))}
-                {metric('Equipment', (e) => usd(e.totals.equipmentCents))}
-                {metric('Contractors, fees, tax', (e) => usd(e.totals.contractCents + e.totals.otherCents))}
+                {metric('Materials', (e) => amount(e, e.totals.materialCents))}
+                {metric('Labour', (e) => amount(e, e.totals.labourCents))}
+                {metric('Equipment', (e) => amount(e, e.totals.equipmentCents))}
+                {metric('Contractors, fees, tax', (e) => amount(e, e.totals.contractCents + e.totals.otherCents))}
+                {layout('Estimate of the build plans, at published averages or your rates', (t) => `${usd(t.cost.cents)} (${usd(t.cost.lowCents)} to ${usd(t.cost.highCents)})`, 'averages')}
                 {metric('Living area', (e) => sf(e.livingSf), 'area')}
+                {layout('Bedrooms, bathrooms', (t) => `${t.counts.bedrooms}, ${t.counts.bathrooms}`, 'rooms')}
+                {layout('Bathrooms are in', (t) => t.bathroomsIn.join('; ') || 'none', 'baths-in')}
+                {layout('Finished floor', (t) => sf(t.floorMm2 / MM2_PER_SF), 'floor')}
+                {layout('Narrowest hall', (t) => (t.hallMm === null ? 'no hall' : formatLength(t.hallMm, base.units)), 'hall')}
+                {layout('Steel wall cut away', (t) => sf(t.steelMm2 / MM2_PER_SF), 'steel')}
+                {layout('Reached only outdoors', (t) => t.outdoors.join(', ') || 'nothing', 'outdoors')}
                 {metric('Nominal R-value', (e) => (e.insulation.length ? e.insulation.map((i) => `${SURFACE[i.surface] ?? i.surface} ${i.nominalR === null ? 'not one value' : `R-${i.nominalR}`}`).join(', ') : 'no insulation design'))}
                 {metric('Engineering outstanding', (e) => String(e.engineering.items.length + e.engineering.flags.length), 'engineering')}
                 {metric('Priced', (e) => `${e.priced} of ${e.toPrice}`, 'priced')}
