@@ -9,6 +9,7 @@ import { alternativesFull, saveAlternative, saveSnapshot } from '@contain3r/edit
 import { formatArea, formatLength } from '@contain3r/model/v4';
 import { inBackground } from '../background';
 import { useEditor, useStore } from './hooks';
+import { PlansIn3D } from './PlansIn3D';
 import { FloorSketch } from './WizardSketch';
 
 const money = (c: number) => (Math.abs(c) < 50 ? 'no change' : `${c > 0 ? '+' : '−'}$${Math.round(Math.abs(c) / 100).toLocaleString('en-US')}`);
@@ -198,6 +199,7 @@ export function SpaceContent() {
                       <FloorSketch design={result.next} furnished marks={changedIds(plan.base, result.next)} id="space-now" />
                     </td>
                   </tr>
+                  <PlansIn3D designs={[plan.base, result.next]} id="space-3d" />
                   {row('Score', (x) => (x.score.value === null ? 'not measured' : `${x.score.value.toFixed(1)} of 100`), 'score')}
                   {plan.was.score.parts.filter((p) => p.value !== null).map((p) => row(p.label, (x) => `${Math.round(x.score.parts.find((q) => q.part === p.part)?.value ?? 0)}`, `part-${p.part}`))}
                   {row('Floor of no use', (x) => area(x.spareMm2), 'spare')}

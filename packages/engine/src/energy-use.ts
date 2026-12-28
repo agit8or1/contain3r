@@ -13,6 +13,8 @@ export const AIR_FILMS_R = 0.85;
 /** heat held by a cubic foot of air, Btu/ft³·°F */
 const AIR_HEAT = 0.018;
 const BTU_PER_KWH = 3412.14;
+/** inside, °F: what load calculations usually take */
+export const INSIDE_F = { heat: 70, cool: 75 } as const;
 const FT2 = 92903.04;
 const FT3 = 28316846.592;
 
@@ -32,6 +34,8 @@ export interface EnergyUse {
   heat: YearOf | null;
   /** through surfaces and leaks only: sun, people, cooking and damp air come on top and are often the larger part */
   cool: YearOf | null;
+  /** Btu/h at the design temperatures entered; null without them. A size to talk about, never one to buy by. */
+  peak: { heatBtuh: number | null; coolBtuh: number | null };
   /** the rated insulation is taken as working in full */
   atBest: boolean;
   /** what makes this design's figures too high or too low */
@@ -81,7 +85,7 @@ export function energyOf(d: Design): EnergyUse {
     for (const o of Object.values(d.entities)) if (o.kind === 'opening' && o.hostId === c.id && !openingNeighbour(o, box, others)) holes += o.widthMm * o.heightMm;
     volume += c.finished.finished.L * c.finished.finished.W * c.finished.finished.H;
   }
-  if (!survey.containers.some((c) => c.conditioned)) return { missing: [], parts: [], ua: null, heat: null, cool: null, atBest: false, notes: [] };
+  if (!survey.containers.some((c) => c.conditioned)) return { missing: [], parts: [], ua: null, heat: null, cool: null, peak: { heatBtuh: null, coolBtuh: null }, atBest: false, notes: [] };
   if (!d.insulation) missing.push({ id: 'insulation', text: 'An insulation design' });
   if (unknown.size) missing.push({ id: 'r-values', text: `Rated R-values of the layers in: ${[...unknown].sort().join(', ')}` });
   if (holes) need('windowU');
@@ -101,13 +105,17 @@ export function energyOf(d: Design): EnergyUse {
     const electricKwh = cop ? kwh / cop : null;
     return { kwh, electricKwh, dollars: electricKwh !== null && f.priceKwh !== undefined ? electricKwh * f.priceKwh : null };
   };
+  const peak = {
+    heatBtuh: ua === null || f.coldF === undefined ? null : ua * Math.max(0, INSIDE_F.heat - f.coldF),
+    coolBtuh: ua === null || f.hotF === undefined ? null : ua * Math.max(0, f.hotF - INSIDE_F.cool),
+  };
   const notes: string[] = [];
   if (parts.some((p) => p.key === 'floor')) {
     if (d.foundation?.system === 'slab') notes.push('The floor stands on a slab: it loses far less than open air under it would take, so its share here is too high.');
     else if (survey.containers.some((c) => c.conditioned && c.surfaces.floorIn > 0 && !(d.insulation && systemFor(d.insulation, c.id, 'floor')))) notes.push('No insulation is chosen for the floor. It is counted with open air under it and without its plywood, which holds a little: its share is somewhat too high.');
   }
   if (f.worksPct === undefined) notes.push('The rated insulation is taken as working in full. Steel ribs, rails and posts carry heat past it, so what passes the insulated surfaces is really more.');
-  return { missing, parts, ua, heat: year(f.hdd, f.heatCop), cool: year(f.cdd, f.coolCop), atBest: f.worksPct === undefined, notes };
+  return { missing, parts, ua, heat: year(f.hdd, f.heatCop), cool: year(f.cdd, f.coolCop), peak, atBest: f.worksPct === undefined, notes };
 }
 
 export interface EnergyIdea {

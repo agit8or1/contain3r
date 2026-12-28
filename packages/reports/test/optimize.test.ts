@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, validateDesign, wizardDesign, type Design } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { MAX_PLANS, MEASURES, MEASURE_IDS, intentGaps, measureText, optimizeDesign, optimizing } from '../src/index.js';
+import { bedroomsFor } from '../src/checks/optimize.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 
@@ -100,3 +102,11 @@ describe('Optimize Design', () => {
     expect(JSON.stringify(home)).toBe(copy);
   });
 }, 300_000);
+it('every bed that is drawn keeps its place: the reference home has two in its open room', () => {
+  const d = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
+  expect(bedroomsFor(designFacts(d))).toEqual(['king', 'queen', 'queen', 'twin']);
+  const beds = homeCounts(designFacts(d)).beds;
+  const r = optimizeDesign(d, { cost: 5, structure: 3 });
+  expect(r.plans.length).toBeGreaterThan(0);
+  for (const p of r.plans) expect(homeCounts(designFacts(p.next)).beds, p.name).toBeGreaterThanOrEqual(beds);
+}, 240_000);

@@ -26,6 +26,8 @@ export const ENERGY_FIGURES = {
   worksPct: { label: 'Share of the rated insulation that works', unit: '%', min: 10, max: 100, step: 1, from: 'A thermal analysis: steel ribs and rails carry heat past the insulation. Not entered, 100 % is taken, which is too good' },
   heatCop: { label: 'Heat for each unit of electricity', unit: 'times', min: 0.5, max: 6, step: 0.1, from: 'The seasonal COP on the data sheet of the heat pump, or its HSPF2 ÷ 3.412; 1 for electric heaters' },
   coolCop: { label: 'Cooling for each unit of electricity', unit: 'times', min: 0.5, max: 12, step: 0.1, from: 'The seasonal COP, or SEER2 ÷ 3.412' },
+  coldF: { label: 'Winter design temperature outside', unit: '°F', min: -60, max: 65, step: 1, from: 'The building department, or the 99 % heating temperature of the nearest station (ASHRAE, ACCA Manual J)' },
+  hotF: { label: 'Summer design temperature outside', unit: '°F', min: 75, max: 130, step: 1, from: 'The 1 % cooling temperature of the nearest station (ASHRAE, ACCA Manual J)' },
   priceKwh: { label: 'Price of electricity', unit: '$ per kWh', min: 0.01, max: 2, step: 0.001, from: 'Your utility’s bill or rate sheet' },
 } as const;
 export type EnergyFigure = keyof typeof ENERGY_FIGURES;

@@ -81,6 +81,14 @@ describe('what would lower it', () => {
   });
   it('none before heat can be worked out', () => expect(energyIdeas(box({ energyFigures: {} }))).toEqual([]));
 });
+it('heat needed at the design temperatures, only when they are entered', () => {
+  expect(energyOf(box()).peak).toEqual({ heatBtuh: null, coolBtuh: null });
+  const e = energyOf(box({ energyFigures: { ...all, coldF: 20, hotF: 95 } }));
+  expect(e.peak.heatBtuh).toBeCloseTo(e.ua! * 50, 6);
+  expect(e.peak.coolBtuh).toBeCloseTo(e.ua! * 20, 6);
+  // no figure is made up for what is not known
+  expect(energyOf(box({ energyFigures: { coldF: 20 } })).peak.heatBtuh).toBeNull();
+});
 it('figures are saved with the design, and one out of its range is left out', () => {
   const r = validateDesign(JSON.parse(JSON.stringify(box({ energyFigures: { ...all, priceKwh: 99, more: 1 } as never }))));
   expect(r.ok && r.design.energyFigures).toEqual({ hdd: 1000, windowU: 0.3, airChanges: 0.5, heatCop: 3 });

@@ -36,6 +36,9 @@ test('priorities, up to three plans side by side, kept or tried; the design stay
   expect(plans).toBeLessThanOrEqual(3);
   for (const role of ['rooms', 'space', 'cost', 'structure', 'plumbing', 'circulation', 'hall', 'electrical', 'simple', 'steel-share', 'problems']) await expect(page.locator(`#optimize-table [data-role="${role}"] td`)).toHaveCount(plans + 1);
   await expect(page.locator('#optimize-table .wizard-sketch svg').first()).toBeVisible();
+  await page.locator('#optimize-3d-inside').click();
+  await expect(page.locator('#optimize-3d img')).toHaveCount(plans + 1, { timeout: 120_000 });
+  if (process.env.SHOTS) await page.locator('#optimize-3d').scrollIntoViewIfNeeded();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/optimize.png` });
   expect(await doc(page)).toBe(before);
   await page.locator('[data-keep="0"]').click();

@@ -12,9 +12,11 @@ import {
   WIZARD_LIMITS,
   WIZARD_LENGTHS,
   accessLimits,
+  bedsIn,
   deviceDef,
   wizardContainerCounts,
   wizardDesign,
+  type BedroomType,
   type ContainerEntity,
   type Design,
   type SpecId,
@@ -258,6 +260,7 @@ const alike = (a: Measures, b: Measures) => MEASURE_IDS.every((id) => id === 'ch
 function unfit(d: Design, base: MeasuredPlan, plan: MeasuredPlan): string | null {
   const [m, n] = [base.traits.counts, plan.traits.counts];
   for (const [k, label] of [['bedrooms', 'bedrooms'], ['bathrooms', 'bathrooms'], ['floors', 'floors']] as const) if (n[k] < m[k]) return `It has fewer ${label}: ${n[k]} instead of ${m[k]}.`;
+  if (n.beds < m.beds) return `It has fewer beds: ${n.beds} instead of ${m.beds}.`;
   if (plan.traits.floorMm2 < base.traits.floorMm2 * SMALLER) return 'It is a much smaller home, with less than three fifths of the floor.';
   const worse = plan.problems.critical > base.problems.critical || plan.problems.critical + plan.problems.warning > base.problems.critical + base.problems.warning;
   return worse ? `It has more problems than ${d.name || 'the design'}, for example: ${plan.problems.texts[0]}` : null;
@@ -268,6 +271,24 @@ const givenUp = (d: Design, next: Design): string | null => {
   return intentGaps(designFacts({ ...next, ...(d.intent ? { intent: d.intent } : {}) })).find((g) => g.must && !had.has(g.key) && g.key !== 'conflict')?.text ?? null;
 };
 
+/**
+ * A bedroom for every bed that is drawn, the largest bed first: one standing in an open room gets a room of its own,
+ * two single beds may share one. A home without any bedroom is a studio on purpose.
+ */
+export function bedroomsFor(f: Facts): BedroomType[] {
+  const kind = (t: string): BedroomType => (t === 'bedKing' ? 'king' : t === 'bedBunk' ? 'twoTwins' : /^bed(Queen|Full)$/.test(t) ? 'queen' : 'twin');
+  if (!f.rooms.some((r) => r.kind === 'bedroom')) return [];
+  const rooms = f.rooms.flatMap((r): BedroomType[] => {
+    const desk = r.kind === 'bedroom' && r.furniture.some((e) => e.type === 'desk');
+    const beds = r.furniture.filter((e) => bedsIn(e.type) > 0).map((e) => kind(e.type)).map((t) => (desk && t === 'queen' ? 'queenDesk' : t));
+    const singles = beds.filter((t) => t === 'twin').length;
+    const own = r.kind === 'bedroom' ? Math.floor(singles / 2) : 0;
+    return [...beds.filter((t) => t !== 'twin'), ...Array<BedroomType>(own).fill('twoTwins'), ...Array<BedroomType>(singles - 2 * own).fill('twin')];
+  });
+  const size: BedroomType[] = ['king', 'queen', 'queenDesk', 'twoTwins', 'twin'];
+  return rooms.sort((a, b) => size.indexOf(a) - size.indexOf(b));
+}
+
 /** The wizard's answers for this home: those that were given, brought up to what is drawn or asked for now. */
 function wishes(d: Design, f: Facts): { options: Partial<WizardOptions> } | { why: string } {
   const c = homeCounts(f);
@@ -276,7 +297,8 @@ function wishes(d: Design, f: Facts): { options: Partial<WizardOptions> } | { wh
   const type = given.type ?? 'home';
   if (type === 'tiny') return { why: 'A tiny home is one container: there is no other arrangement of it to make.' };
   const homes = type === 'duplex' ? 2 : 1;
-  const bedrooms = Math.ceil(Math.max(needs.bedrooms?.want ?? 0, c.bedrooms) / homes);
+  const drawn = bedroomsFor(f);
+  const bedrooms = Math.ceil(Math.max(needs.bedrooms?.want ?? 0, c.bedrooms, drawn.length) / homes);
   const bathrooms = Math.ceil(Math.max(needs.bathrooms?.want ?? 0, c.bathrooms) / homes);
   const storeys = Math.max(needs.floors?.want ?? 0, c.floors);
   if (!bedrooms || !bathrooms) return { why: 'New plans are made for homes with a bedroom and a bathroom.' };
@@ -290,6 +312,8 @@ function wishes(d: Design, f: Facts): { options: Partial<WizardOptions> } | { wh
       ...(d.intent?.wizard ? given : { length: usual, highCube: boxes.some((b) => /hc$/.test(b.spec)) }),
       type,
       bedrooms,
+      // the beds that are drawn; two homes share them out as the wizard does
+      ...(homes === 1 && drawn.length ? { bedroomTypes: drawn } : {}),
       bathrooms,
       storeys,
       laundry: !!needs.laundry || has(/^washer/),

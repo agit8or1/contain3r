@@ -1,7 +1,7 @@
 /** Heat through the outside of the home in a year, and what less of it would save (directive R1 2026-12-27, phase 31). */
 import { useMemo, useState } from 'react';
 import { ENERGY_FIGURES, ENERGY_FIGURE_IDS, type EnergyFigure } from '@contain3r/model/v4';
-import { ENERGY_NOTICE, energyIdeas, energyOf, type YearOf } from '@contain3r/engine';
+import { ENERGY_NOTICE, INSIDE_F, energyIdeas, energyOf, type YearOf } from '@contain3r/engine';
 import { setEnergyFigure } from '@contain3r/editor-core';
 import { goToSection } from './goto';
 import { useEditor, useStore } from './hooks';
@@ -100,6 +100,24 @@ export function EnergySection() {
             {e.heat && row('Heating', e.heat)}
             {e.cool && row('Cooling, through surfaces and leaks only', e.cool)}
           </dl>
+          {(e.peak.heatBtuh !== null || e.peak.coolBtuh !== null) && (
+            <dl className="find-details" id="energy-peak">
+              {e.peak.heatBtuh !== null && (
+                <>
+                  <dt>Heating at {doc.energyFigures!.coldF} °F outside, {INSIDE_F.heat} °F inside</dt>
+                  <dd>about {n(Math.round(e.peak.heatBtuh / 100) * 100)} Btu/h for the whole home, before ducts and reheating after a cold night</dd>
+                </>
+              )}
+              {e.peak.coolBtuh !== null && (
+                <>
+                  <dt>Cooling at {doc.energyFigures!.hotF} °F outside, {INSIDE_F.cool} °F inside</dt>
+                  <dd>about {n(Math.round(e.peak.coolBtuh / 100) * 100)} Btu/h through surfaces and leaks. Sun, people, cooking and damp air come on top and are often more than this</dd>
+                </>
+              )}
+              <dt>Preliminary</dt>
+              <dd>An HVAC contractor sizes the units room by room (ACCA Manual J and S). Do not buy equipment by these numbers.</dd>
+            </dl>
+          )}
           {e.notes.map((t) => (
             <p className="fine" key={t}>
               {t}

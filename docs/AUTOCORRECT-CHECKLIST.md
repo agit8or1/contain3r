@@ -34,7 +34,7 @@ that a design is approved, compliant or ready to build.
 | 7 | Furniture, fixture and accessibility corrections | 0 | 7 | 0 | 6 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 1 | 2 | 0 | 2 |
-| 10 | Hvac and ventilation completion | 0 | 9 | 1 | 6 | 0 | 0 |
+| 10 | Hvac and ventilation completion | 0 | 10 | 1 | 5 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 14 | 0 | 7 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
@@ -48,7 +48,7 @@ that a design is approved, compliant or ready to build.
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
-| 24 | Intelligent design optimization | 0 | 5 | 0 | 3 | 0 | 0 |
+| 24 | Intelligent design optimization | 0 | 7 | 0 | 1 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 1 | 3 | 1 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **254** | **26** | **134** | **3** | **3** |
+| | **All** | **23** | **257** | **26** | **131** | **3** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -243,7 +243,7 @@ that a design is approved, compliant or ready to build.
 | 10.7 | - Indoor units - Outdoor units - Zone assignments - Refrigerant line routes - Drainage routes - Ventilation equipment - Exterior termination points - Electrical dependencies - Maintenance clearances - Equipment schedule - Preliminary material quantities - Estimated cost | In progress | Units, zones, line sets, drains, ends, circuits, service room, schedule, lengths work. Missing: cost of a central system, no rate on record (packages/reports/src/costs.ts) |
 | 10.8 | Consider room connectivity, exterior exposure, windows, orientation, climate, insulation, ceiling heights and closed bedroom doors. | In progress | Outside walls, windows, room size and closed doors are used; ceiling, openings by side are listed. Missing: climate, insulation and orientation do not influence the layout (engine/src/hvac.ts) |
 | 10.9 | Do not assume that one indoor unit conditions every enclosed room through closed doors. | Tested | Rooms without a unit are named as not served behind a closed door: zones and indirect in hvac.test.ts; hvac.unserved in hvac-corrections.test.ts |
-| 10.10 | Provide preliminary load estimates only where sufficient data is available. | In progress | Measures for a load calculation are listed and no load is given (hvac.test.ts). Missing: a preliminary estimate when climate, insulation and window values are entered |
+| 10.10 | Provide preliminary load estimates only where sufficient data is available. | Tested | With insulation, windows, leaks and design temperatures entered, heat needed at the coldest hour and gained through surfaces at the hottest (Quantities → Heating and cooling in a year; engine/src/energy-use.ts, energy-use.test.ts); nothing without them. Sun, people and damp air are named as missing |
 | 10.11 | Clearly distinguish preliminary estimates from completed Manual J, Manual S and applicable duct design calculations. | Implemented | Plans say no Manual J, S or D was made (packages/reports/src/buildplans.ts, hvacDetails; finding hvac.design). No test reads this wording |
 | 10.12 | Add individual correction actions: | Tested | as 10.13 |
 | 10.13 | [Add Heating and Cooling] [Add Bathroom Exhaust] [Add Range Hood] [Connect Outdoor Unit] [Route Condensate] [Complete Ventilation] | Tested | One correction each for unit, fan, hood, outdoor unit (hvac-corrections.test.ts), whole layout (courtyard-faults.test.ts); condensate is always routed. The buttons read Auto-Correct, not these names |
@@ -499,8 +499,8 @@ that a design is approved, compliant or ready to build.
 | 24.2 | Provide selectable optimization objectives: | Tested | Eighteen goals (packages/reports/src/checks/optimize.ts), among them least hallway, furniture usability, electrical runs and simplest construction (packages/reports/test/optimize.test.ts, tests/e2e/optimize.spec.ts) |
 | 24.3 | - Lowest construction cost - Maximum usable interior space - Minimum steel removal - Minimum wasted hallway space - Maximum natural lighting - Maximum privacy - Best furniture usability - Improved accessibility - Reduced plumbing runs - Reduced electrical runs - Improved energy efficiency - Simplest construction - Balanced optimization | Tested | Eighteen goals (packages/reports/src/checks/optimize.ts), among them least hallway, furniture usability, electrical runs and simplest construction (packages/reports/test/optimize.test.ts, tests/e2e/optimize.spec.ts) |
 | 24.4 | Generate multiple valid alternatives when feasible. | Tested | packages/reports/test/optimize.test.ts |
-| 24.5 | Display side-by-side comparisons containing: | In progress | apps/web/src/ui/OptimizeContent.tsx: no 3D previews, circulation share, steel share (only area) or electrical lengths |
-| 24.6 | - 2D floor plans - 3D previews - Estimated construction cost - Usable square footage - Circulation percentage - Structural modifications - Steel removal percentage - Plumbing lengths - Electrical lengths - Energy performance assumptions - Outstanding validation findings | In progress | 2D plans, cost, floor, hall share, steel cut (area and share), pipe and cable lengths, surface for energy and findings side by side (tests/e2e/optimize.spec.ts). Missing: 3D previews side by side |
+| 24.5 | Display side-by-side comparisons containing: | Tested | 3D pictures, hall share, share of the steel cut away and cable length are in the table (optimize.spec.ts) |
+| 24.6 | - 2D floor plans - 3D previews - Estimated construction cost - Usable square footage - Circulation percentage - Structural modifications - Steel removal percentage - Plumbing lengths - Electrical lengths - Energy performance assumptions - Outstanding validation findings | Tested | Floor plans and 3D pictures of every plan side by side, inside or outside (PlansIn3D.tsx, optimize.spec.ts) |
 | 24.7 | Allow users to lock existing rooms, furniture, containers, construction selections and exterior appearance. | In progress | locked items stay only in "your plan, corrected"; new plans keep nothing drawn; rooms and exterior look cannot be locked |
 | 24.8 | Preserve the original design and save alternatives as separate revisions. | Tested | tests/e2e/optimize.spec.ts: kept as alternatives, the design is unchanged |
 

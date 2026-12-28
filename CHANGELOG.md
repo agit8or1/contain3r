@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Optimize Design and “Find a better use of the floor” show the plans **side by side in 3D**, inside or outside.
+- **Heating and cooling at the design temperatures**, a preliminary size, once insulation, windows, leaks and the temperatures of the place are entered.
 - **Your wishes** in the design wizard, all optional: who will live there (with bedrooms and bathrooms to match), what counts most, seats for meals, storage, the widest and deepest the lot allows, most containers and storeys, and a budget. When the home does not keep a limit the wizard says so and offers other homes for the same rooms; it never leaves out a bedroom or a bathroom.
 - **Storage** (Checks → Use of the floor): what is kept where, whether a person can stand before it, and places where a pantry or closets would fit, added with one click.
 - Advice on kitchens (room between an island and the stove, people walking past the cook, a counter by the refrigerator) and on a toilet in view of the sofa or table.
@@ -169,6 +171,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Optimize Design no longer offers a new plan with fewer beds than you drew: beds standing in open rooms were not counted.
 - Exhaust ducts and condensate drains were drawn leaving through a container's corner post in some homes; they now leave beside it.
 - The bill of materials counts the shut-off valves of dishwasher, refrigerator, washer and water heater, as the plumbing plan does, and lists the washer and the water heater themselves.
 - A circuit named after a room gets the new name when the use of that room is changed.
