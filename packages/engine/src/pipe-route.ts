@@ -5,8 +5,32 @@
  */
 import type { Pt, Rect } from '@contain3r/geometry';
 
-/** containers side by side leave a joint, and the service stands just outside the wall, its pipes beside each other: still at the home */
-const EDGE_MM = 300;
+/** containers side by side leave a joint: still at the home. A pipe along the outside of a wall is not */
+const EDGE_MM = 50;
+/** what comes in stands this far outside the wall */
+const OUT_MM = 150;
+/** pipes beside each other from there through the wall: the connection itself, not a run outdoors */
+export const atService = (p: Pt): Rect => ({ minX: p.x - 250, minY: p.y - 250, maxX: p.x + 250, maxY: p.y + 250 });
+
+/**
+ * The nearest place just outside the walls that is open to the lot: not in the joint between two containers, nor in
+ * a yard with the home all around it, where nothing can come in from the street.
+ */
+export function outsideNear(boxes: readonly Rect[], p: Pt): Pt | null {
+  const mid = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+  // nothing of the home between the wall and the edge of the lot
+  const free = (r: Rect) => !boxes.some((q) => q.maxX > r.minX && q.minX < r.maxX && q.maxY > r.minY && q.minY < r.maxY);
+  const all = boxes.flatMap((r) => {
+    const [x, y] = [mid(p.x, r.minX, r.maxX), mid(p.y, r.minY, r.maxY)];
+    return [
+      { at: { x: r.minX - OUT_MM, y }, way: { minX: -Infinity, maxX: r.minX - 1, minY: y - 1, maxY: y + 1 } },
+      { at: { x: r.maxX + OUT_MM, y }, way: { minX: r.maxX + 1, maxX: Infinity, minY: y - 1, maxY: y + 1 } },
+      { at: { x, y: r.minY - OUT_MM }, way: { minY: -Infinity, maxY: r.minY - 1, minX: x - 1, maxX: x + 1 } },
+      { at: { x, y: r.maxY + OUT_MM }, way: { minY: r.maxY + 1, maxY: Infinity, minX: x - 1, maxX: x + 1 } },
+    ];
+  });
+  return all.filter((q) => free(q.way)).map((q) => q.at).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? null;
+}
 /** a bend costs as much as this much pipe, so a run does not climb in steps */
 const BEND_MM = 400;
 /** one metre outdoors is taken only to save this many indoors */

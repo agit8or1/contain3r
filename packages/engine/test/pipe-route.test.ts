@@ -1,8 +1,8 @@
 /** Pipes go around open ground, not over it (owner's directive of 2026-12-27, section 8). */
 import { describe, expect, it } from 'vitest';
-import type { Pt, Rect } from '@contain3r/geometry';
+import { containerRect, type Pt, type Rect } from '@contain3r/geometry';
 import { SAMPLE_DESIGNS, sampleDesign } from '@contain3r/model/v4';
-import { outdoorsMm, pipeRoute } from '../src/pipe-route.js';
+import { outdoorsMm, outsideNear, pipeRoute } from '../src/pipe-route.js';
 import { DRAIN_SLOPE, plumbingPlan } from '../src/index.js';
 
 const box = (minX: number, minY: number, maxX: number, maxY: number): Rect => ({ minX, minY, maxX, maxY });
@@ -67,6 +67,47 @@ describe('the plumbing plan', () => {
       }
       if (w.drain) expect(w.drain.fallMm).toBeCloseTo(w.drain.longestMm / 48, -1);
     }
+  });
+});
+
+describe('along the outside of a wall', () => {
+  /** measured apart from the program's own count: points every 20 mm that lie in no container, away from the connection */
+  const outside = (id: string) => {
+    const d = sampleDesign(id)!;
+    const w = plumbingPlan(d);
+    const n = new Map(d.levels.map((l, i) => [l.id, i]));
+    const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [{ n: n.get(e.levelId)!, r: containerRect(e) }] : []));
+    let mm = 0;
+    for (const r of w.runs)
+      r.pts.slice(1).forEach((b, i) => {
+        const a = r.pts[i]!;
+        const steps = Math.max(1, Math.ceil(length([a, b]) / 20));
+        for (let k = 0; k < steps; k++) {
+          const p = { x: a.x + ((b.x - a.x) * (k + 0.5)) / steps, y: a.y + ((b.y - a.y) * (k + 0.5)) / steps };
+          const l = n.get(r.levelId)!;
+          if (w.service && Math.max(Math.abs(p.x - w.service.x), Math.abs(p.y - w.service.y)) < 440) continue;
+          if (!boxes.some((q) => (q.n === l || q.n === l - 1) && p.x > q.r.minX - 60 && p.x < q.r.maxX + 60 && p.y > q.r.minY - 60 && p.y < q.r.maxY + 60)) mm += length([a, b]) / steps;
+        }
+      });
+    return { mm, said: w.runs.reduce((t, r) => t + (r.outdoorsMm ?? 0), 0), service: w.service, boxes: boxes.filter((q) => q.n === 0).map((q) => q.r) };
+  };
+  it('no pipe runs there unsaid, in any sample', () => {
+    const wrong = SAMPLE_DESIGNS.flatMap((s) => { const o = outside(s.id); return o.mm > o.said + 100 ? [`${s.id}: ${Math.round(o.mm)} mm, said ${o.said}`] : []; });
+    expect(wrong).toEqual([]);
+  });
+  it('homes whose containers touch have none at all', () => {
+    for (const id of ['townhouse', 'two-bedroom', 'tiny-home', 'one-bedroom', 'courtyard-ten', 'studio-roof-deck']) expect(outside(id), id).toMatchObject({ mm: 0, said: 0 });
+  });
+  it('the connection stands at a wall, on the side of the lot', () => {
+    for (const s of SAMPLE_DESIGNS) {
+      const o = outside(s.id);
+      if (!o.service) continue;
+      const away = Math.min(...o.boxes.map((r) => Math.hypot(Math.max(r.minX - o.service!.x, 0, o.service!.x - r.maxX), Math.max(r.minY - o.service!.y, 0, o.service!.y - r.maxY))));
+      expect(away, s.id).toBeCloseTo(150, 0);
+    }
+    // nearest to the middle of the yard's north wall is the yard itself: nothing comes in there
+    const p = outsideNear(ring, { x: 5000, y: 1900 })!;
+    expect(p).toEqual({ x: 5000, y: -150 });
   });
 });
 

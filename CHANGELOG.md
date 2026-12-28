@@ -46,6 +46,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
   Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
   the problems of each part before and after.
+- **Pipes along the outside of a wall**: runs within 300 mm of the home counted as inside it, so in many homes the main pipes were drawn just outside the steel while the plans said none ran outdoors. They now stay inside, and what cannot is counted. The connection stands at a real outside wall, never in an enclosed courtyard.
 - **Where utilities come in**: marked on the foundation plan and listed, with what is entered for the lot and what is still to settle.
 - **Two problems that were missed**: a door or window with a steel wall less than 300 mm in front of it, and a bedroom with an outside door but no glass.
 - **Enlarged heating and cooling plans**, as for the other trades; a correction that waits for a choice of the owner's says so.

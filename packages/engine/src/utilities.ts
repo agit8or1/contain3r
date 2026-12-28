@@ -4,8 +4,11 @@
  * trades decide the real points, their depth and their distances from each other.
  */
 import type { Design } from '@contain3r/model/v4';
-import { containerRect, type Pt, type Rect } from '@contain3r/geometry';
+import { containerRect, type Pt } from '@contain3r/geometry';
+import { outsideNear } from './pipe-route.js';
 import { plumbingPlan } from './plumbing.js';
+
+export { outsideNear };
 
 export type Utility = 'water' | 'drain' | 'power' | 'gas';
 export const UTILITY_LABELS: Readonly<Record<Utility, string>> = { water: 'Water', drain: 'Drain to sewer or septic', power: 'Electricity', gas: 'Gas' };
@@ -20,18 +23,7 @@ export interface UtilityEntry {
   /** what is open about it */
   open: string;
 }
-const OUT_MM = 150;
 
-/** The nearest point just outside the ground floor's walls. */
-export function outsideNear(boxes: readonly Rect[], p: Pt): Pt | null {
-  const inside = (q: Pt) => boxes.some((r) => q.x > r.minX - 1 && q.x < r.maxX + 1 && q.y > r.minY - 1 && q.y < r.maxY + 1);
-  const mid = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-  const all = boxes.flatMap((r) => {
-    const [x, y] = [mid(p.x, r.minX, r.maxX), mid(p.y, r.minY, r.maxY)];
-    return [{ x: r.minX - OUT_MM, y }, { x: r.maxX + OUT_MM, y }, { x, y: r.minY - OUT_MM }, { x, y: r.maxY + OUT_MM }];
-  });
-  return all.filter((q) => !inside(q)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? null;
-}
 export function utilityEntries(d: Design): UtilityEntry[] {
   const base = d.levels[0]?.id;
   const es = Object.values(d.entities);
