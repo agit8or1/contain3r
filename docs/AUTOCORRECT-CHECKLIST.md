@@ -188,7 +188,7 @@ that a design is approved, compliant or ready to build.
 | 7.6 | The reference design has a closet obstructing both a pocket door and a window in Bedroom 2. | Tested | fixture reference-pinwheel.json; packages/reports/test/findings.test.ts |
 | 7.7 | Provide a correction that searches valid positions and orientations for the closet while preserving its purpose. | Tested | packages/reports/test/findings.test.ts |
 | 7.8 | Try corrections in this order where appropriate: | In progress | see the next row |
-| 7.9 | 1. Move the conflicting item. 2. Rotate it. 3. Reposition adjacent movable objects. 4. Offer an equivalent smaller product. 5. Offer an alternative door configuration. 6. Offer an interior wall adjustment. 7. Offer a larger layout revision. | In progress | move, rotate, move what is beside it, a smaller fixture, another kind of door; no partition changes, no smaller furniture |
+| 7.9 | 1. Move the conflicting item. 2. Rotate it. 3. Reposition adjacent movable objects. 4. Offer an equivalent smaller product. 5. Offer an alternative door configuration. 6. Offer an interior wall adjustment. 7. Offer a larger layout revision. | In progress | move, rotate, move what is beside it, a smaller fixture, another kind of door, an interior wall moved (packages/reports/test/move-wall.test.ts); no smaller furniture |
 | 7.10 | Do not resize real products arbitrarily. | Tested | sizes come from the library; only another item is offered |
 | 7.11 | Preserve minimum functional clearances. | Tested | packages/reports/test/findings.test.ts |
 | 7.12 | Validate actual walkable routes from the entrance to rooms, fixtures, appliances and required exits. | Tested | packages/reports/test/courtyard-r2.test.ts, packages/render3d/test/samples.test.ts |
@@ -207,7 +207,7 @@ that a design is approved, compliant or ready to build.
 | 8.7 | Correct the geometry measurement engine to account for: | Tested | packages/reports/test/findings.test.ts |
 | 8.8 | - Actual toilet centerline - Fixture orientation - Finished wall surfaces - Adjacent fixtures - Vanities - Door operation - Shower enclosures - Usable front space | Tested | packages/reports/test/findings.test.ts |
 | 8.9 | Implement automatic correction through fixture repositioning, rotation and alternative layout generation. | Tested | packages/reports/test/findings.test.ts |
-| 8.10 | If fixture movement alone cannot resolve the problem, propose changes to partitions or fixture selections. | In progress | other fixtures are proposed; moving partitions is not |
+| 8.10 | If fixture movement alone cannot resolve the problem, propose changes to partitions or fixture selections. | Tested | packages/reports/test/move-wall.test.ts: other fixtures first, then the smallest move of an interior wall, for the owner to decide |
 | 8.11 | Recheck every fixture after every proposed change. | Tested | packages/reports/test/findings.test.ts |
 | 8.12 | Do not solve one toilet clearance by violating shower, vanity, doorway or hallway clearance. | Tested | packages/reports/test/findings.test.ts |
 | 8.13 | Add optional recommended design margins above minimum requirements to accommodate construction tolerances. | In progress | a margin is used in ranking places; the owner cannot set it yet |
