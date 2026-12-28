@@ -17,6 +17,7 @@ import type { Editor } from './editor';
 import { download, render3DViews, safeFileName } from './export';
 import { reportPdf, type PdfFigure } from './reportPdf';
 import { loadReports } from './reportsLoader';
+import { keepLastPlans } from './lastPlans';
 import { madeBy } from './version';
 
 /** Place outlets, switches, lights and the rest in every room, as one step that can be undone; how many. */
@@ -82,6 +83,7 @@ export function designCheckActions(ed: Editor, plan: PlanInteraction | null, vie
     async correct(x, wish, before, reviews) {
       return (await inBackground('correct', ed.store.doc, [{ reviews, ...wish }, x, before]))!;
     },
+    redesign: (rooms, wish, before, reviews, step, stopped) => inBackground('redesign', ed.store.doc, [{ reviews, ...wish }, rooms, before], step, stopped),
     correctAll: (o, reviews, step, stopped) => inBackground('correctAll', ed.store.doc, [{ reviews, ...o }], step, stopped),
     async cost(base, next) {
       const r = await loadReports();
@@ -184,5 +186,7 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
   (await render3DViews(doc, views, ed.ui.settings.render, w, h))?.forEach((dataUrl, n) => figures.set(views[n]!.ref, { kind: 'image', dataUrl, format: 'JPEG', widthPx: w, heightPx: h }));
   const file = `${safeFileName(name)}-build-plans-r${t.designRevision}.pdf`;
   download(file, await reportPdf(report, figures));
+  // the design as it was when it was started: what was changed meanwhile is not in the file
+  keepLastPlans(doc, { file, at: new Date().toISOString(), version: madeBy(ed.ui.deployment).appVersion });
   return { name: file, sheets: sheets.size };
 }

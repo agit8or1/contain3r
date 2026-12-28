@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Redesign this area** (*Checks*, and *Properties* of what is selected): up to three other layouts of a room, of all rooms in a container or of a floor. Everything outside stays, locked items stay, and each layout passes the same checks as a correction before it is shown. Also offered where a correction finds no way. A smaller fixture or a moved wall is proposed only when the room as it is allows no other layout.
+- **Build plans that are out of date**: the program remembers the last PDF it made of each project on this device, and says when the design has changed since.
+- **Usable floor and materials** that change are listed before a correction or layout is applied.
 - **Walking routes show what is tight**: places on the way less than 2′-6″ wide, and hinged doors that swing into another door or into furniture, drawn in red and listed under Show walking routes.
 - **Floor of no use**: advice where a hall goes on past its last door to nothing (4 ft or more), and where half a square metre or more of a room is in corners too narrow to stand in. Like all advice it can be put aside.
 - **Trash and recycling bins** in the library.

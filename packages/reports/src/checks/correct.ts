@@ -207,14 +207,14 @@ export function changesBetween(a: Design, b: Design, f: Facts): CorrectionChange
 
 /* ------------------------------------------------------------------ one finding */
 
-interface Candidate {
+export interface Candidate {
   next: Design;
   label: string;
   /** lower is better */
   score: number;
   asks?: boolean;
-  /** the interior wall it moves: the smallest move that works is enough */
-  wall?: string;
+  /** what one candidate is enough for, such as the interior wall it moves: the first that works is offered */
+  once?: string;
   /** a layout: how often parts without a good place may be left out, and which were */
   trims?: number;
   without?: string[];
@@ -275,15 +275,36 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
   if (!solve) return none(NO_SOLVER[x.rule] ?? 'The program cannot correct this by itself: it needs a change to the layout that you decide.');
   const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);
   const { found, why } = solve(ctx);
+  const { work, out, worst } = judging(ctx, list0);
+  work(found.sort((a, b) => a.score - b.score), TRIES);
+  const tight = x.rooms.map((r) => f.rooms.find((q) => q.room.key === r.key)).find((r) => r);
+  if (!out.length && o.walls && TIGHT.test(x.rule) && tight) {
+    const affects = ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'];
+    // something that stands through a container or another item is not helped by an interior wall
+    if (x.rule !== 'items.through' || x.ids.some((id) => d.entities[id]?.kind === 'wall'))
+      work(wallMoves(d, f, tight).map((m) => ({ next: m.next, label: m.label, score: m.mm, asks: true, affects, once: m.wall })), WALL_TRIES);
+  }
+  if (out.length) return { proposals: out, reason: null };
+  if (locked.length) return none(`${locked.length === 1 ? 'An item' : `${locked.length} items`} it would have to move ${locked.length === 1 ? 'is' : 'are'} locked. Unlock ${locked.length === 1 ? 'it' : 'them'}, or change the layout yourself.`);
+  return none(why ?? (worst() ? `Every correction tried would cause another problem, for example: ${worst()}` : 'No place was found where it fits with the walls, doors and windows as they are.'));
+}
+
+/**
+ * Whole designs, each checked again in full: `out` gets those in which the finding is gone, nothing new is wrong and
+ * nobody loses a room. `worst`: what stood in the way of the first that failed.
+ */
+export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x'>, list0: readonly Finding[]): { work(queue: Candidate[], most: number): void; out: Proposal[]; worst(): string | null } {
+  const { d, f, o, x } = c0;
   const counts = homeCounts(f);
   const seen = new Set<string>();
   const out: Proposal[] = [];
-  let tries = 0;
   let worst: string | null = null;
+  /** the first of a queue that hold, at most `most` of them tried */
   const work = (queue: Candidate[], most: number) => {
+    let tries = 0;
     for (const c of queue) {
       if (out.length >= (o.max ?? 3) || tries >= most) break;
-      if (seen.has(c.label) || (c.wall && seen.has(c.wall))) continue;
+      if (seen.has(c.label) || (c.once && seen.has(c.once))) continue;
       // one already offered, with something more moved for nothing
       if (out.some((p) => changed(d, p.next).every((e) => (e.kind === 'device' && e.auto) || JSON.stringify(c.next.entities[e.id]) === JSON.stringify(e)))) continue;
       tries++;
@@ -321,7 +342,7 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
         continue;
       }
       seen.add(c.label);
-      if (c.wall) seen.add(c.wall);
+      if (c.once) seen.add(c.once);
       const gone = list0.filter((b) => HARD.has(b.severity) && b.id !== x.id && !after.some((a) => a.id === b.id || covers(b, a)));
       const same = after.filter((a) => HARD.has(a.severity) && a.category === x.category);
       out.push({
@@ -339,18 +360,7 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
       });
     }
   };
-  work(found.sort((a, b) => a.score - b.score), TRIES);
-  const tight = x.rooms.map((r) => f.rooms.find((q) => q.room.key === r.key)).find((r) => r);
-  if (!out.length && o.walls && TIGHT.test(x.rule) && tight) {
-    tries = 0;
-    const affects = ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'];
-    // something that stands through a container or another item is not helped by an interior wall
-    if (x.rule !== 'items.through' || x.ids.some((id) => d.entities[id]?.kind === 'wall'))
-      work(wallMoves(d, f, tight).map((m) => ({ next: m.next, label: m.label, score: m.mm, asks: true, affects, wall: m.wall })), WALL_TRIES);
-  }
-  if (out.length) return { proposals: out, reason: null };
-  if (locked.length) return none(`${locked.length === 1 ? 'An item' : `${locked.length} items`} it would have to move ${locked.length === 1 ? 'is' : 'are'} locked. Unlock ${locked.length === 1 ? 'it' : 'them'}, or change the layout yourself.`);
-  return none(why ?? (worst ? `Every correction tried would cause another problem, for example: ${worst}` : 'No place was found where it fits with the walls, doors and windows as they are.'));
+  return { work, out, worst: () => worst };
 }
 
 /** A fixture that could be stood at before and not after. */
@@ -439,7 +449,7 @@ const awkward = (a: Pose, b: Pose) => Number(a.easy.length > 0 && a.easy.every((
 const STEP = 25;
 const POSES = 800;
 
-function zonesOf(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, sideMm: number, frontMm: number): Rect[] {
+export function zonesOf(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, sideMm: number, frontMm: number): Rect[] {
   if (e.type !== 'toilet') return [];
   const { widthMm: w, depthMm: dp } = FURNITURE_DEFS[e.type];
   const f = furnitureFront(e.type, e.rot);
@@ -452,7 +462,7 @@ function zonesOf(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, sideMm:
 }
 
 /** smaller fixtures that do the same, for when moving alone is not enough: the owner has to agree */
-const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], FurnitureEntity['type'][]>>> = {
+export const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], FurnitureEntity['type'][]>>> = {
   vanityDouble: ['vanity', 'vanitySmall'],
   vanity: ['vanitySmall', 'vanityWall'],
   vanitySmall: ['vanityWall'],
@@ -680,7 +690,7 @@ function arrange(c: Ctx, r: RoomFacts, items: readonly { e: FurnitureEntity; typ
 }
 
 /** the floor a hinged door swings over, on the side it opens to; null when it slides */
-function swingRect(d: Design, o: HostedOpening): Rect | null {
+export function swingRect(d: Design, o: HostedOpening): Rect | null {
   const op = resolveDoor(o)?.operation ?? doorOperation(o.type);
   if (op !== 'swing' && op !== 'double-swing') return null;
   const host = openingHost(d, o);

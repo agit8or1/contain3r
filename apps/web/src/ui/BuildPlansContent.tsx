@@ -9,6 +9,7 @@ import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
 import { openDesignCheck } from './DesignCheckContent';
 import { useEditor, useStore } from './hooks';
+import { LastPlansNote } from './LastPlansNote';
 
 export interface BuildPlansActions {
   /** makes and downloads the PDF; its name and number of drawings */
@@ -234,6 +235,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
           {results.code && <Rules id="check-results-code" title={`Code check: ${packTitle(results.code.pack)}`} notice={CODE_CHECK_NOTICE} {...results.code} reviewer={reviewer} setReviewer={setReviewer} review={review} show={show} />}
         </div>
       )}
+      <LastPlansNote />
       {empty && <p role="status">Place at least one container first.</p>}
       {said && (
         <div className={`note${said.bad ? ' bad' : ''}`} role={said.bad ? 'alert' : 'status'} id="build-plans-status">

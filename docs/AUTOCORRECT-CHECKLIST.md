@@ -26,7 +26,7 @@ that a design is approved, compliant or ready to build.
 | Phase | Subject | Verified | Tested | Implemented | In progress | Pending | Blocked |
 |---|---|---|---|---|---|---|---|
 | 1 | Universal finding and correction engine | 0 | 5 | 0 | 2 | 0 | 0 |
-| 2 | Manual auto-correct buttons | 11 | 3 | 0 | 4 | 0 | 0 |
+| 2 | Manual auto-correct buttons | 11 | 5 | 0 | 2 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 8 | 2 | 4 | 0 | 0 |
@@ -40,7 +40,7 @@ that a design is approved, compliant or ready to build.
 | 13 | Foundation, envelope and roofing | 0 | 10 | 0 | 2 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 7 | 0 | 14 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 4 | 1 | 14 | 0 | 0 |
-| 16 | Cost estimator and material takeoff | 0 | 4 | 2 | 7 | 0 | 0 |
+| 16 | Cost estimator and material takeoff | 0 | 5 | 2 | 6 | 0 | 0 |
 | 17 | Validation user interface | 2 | 6 | 3 | 6 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 13 | 1 | 8 | 0 | 0 |
@@ -49,7 +49,7 @@ that a design is approved, compliant or ready to build.
 | 22 | Live design validation | 0 | 0 | 0 | 5 | 3 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 3 | 0 | 5 | 0 | 0 |
-| 25 | Redesign this area | 0 | 0 | 0 | 5 | 6 | 0 |
+| 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 1 | 0 | 5 | 1 | 0 |
 | 27 | Advanced multistory validation | 0 | 0 | 1 | 4 | 1 | 0 |
 | 28 | Construction feasibility simulation | 0 | 1 | 0 | 6 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **182** | **26** | **191** | **18** | **3** |
+| | **All** | **23** | **191** | **26** | **188** | **12** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -93,11 +93,11 @@ that a design is approved, compliant or ready to build.
 | 2.10 | Do not silently change existing user designs. | Verified | tests/e2e/design-check.spec.ts |
 | 2.11 | When clicked, calculate one or more valid solutions. | Tested | packages/reports/test/findings.test.ts |
 | 2.12 | Display a visual preview showing: | Verified | tests/e2e/design-check.spec.ts |
-| 2.13 | - Existing geometry in red - Proposed geometry in green - Objects being moved - Before and after dimensions - Additional materials - Estimated cost difference - New dependencies - Related findings that will be resolved - Remaining limitations | In progress | Red/green, sizes, cost, dependencies, what is solved and stays: DesignCheckContent.tsx, checks/summary.ts. Missing: list of added materials (only the cost and the added devices) |
+| 2.13 | - Existing geometry in red - Proposed geometry in green - Objects being moved - Before and after dimensions - Additional materials - Estimated cost difference - New dependencies - Related findings that will be resolved - Remaining limitations | Tested | Red/green, sizes, cost, materials that change, usable floor, dependencies, what is solved and stays: DesignCheckContent.tsx, checks/summary.ts, packages/reports/test/findings.test.ts |
 | 2.14 | Provide: | Verified | tests/e2e/design-check.spec.ts |
 | 2.15 | [Apply Correction] [Next Alternative] [Cancel] | Verified | tests/e2e/design-check.spec.ts |
 | 2.16 | After applying a correction: | Tested | tests/e2e/design-check.spec.ts |
-| 2.17 | - Update the actual project model - Update 2D and 3D geometry - Recalculate dependent quantities - Refresh pricing - Refresh construction information - Revalidate the entire affected design - Update all warning counts - Invalidate stale PDF exports - Preserve undo and redo - Persist the corrected state through normal project saving | In progress | Model, 2D, 3D, quantities, checks, undo, saving work; plans carry a revision (same-revision.test.ts). Missing: nothing tells that an earlier exported PDF is out of date |
+| 2.17 | - Update the actual project model - Update 2D and 3D geometry - Recalculate dependent quantities - Refresh pricing - Refresh construction information - Revalidate the entire affected design - Update all warning counts - Invalidate stale PDF exports - Preserve undo and redo - Persist the corrected state through normal project saving | Tested | Model, 2D, 3D, quantities, checks, undo, saving; plans carry a revision (same-revision.test.ts); the last PDF made on this device is called out of date when the design differs (tests/unit/last-plans.test.ts, tests/e2e/redesign-area.spec.ts). A copy printed or made on another device cannot be known |
 | 2.18 | Only mark a finding resolved after the validator confirms that the underlying condition has genuinely been corrected. | Tested | packages/reports/test/findings.test.ts |
 
 ## Phase 3: Auto-correct all
@@ -375,7 +375,7 @@ that a design is approved, compliant or ready to build.
 | 16.9 | Do not present unsupported regional pricing as current verified supplier pricing. | Tested | packages/reports/test/costs.test.ts: averages are named as not quotes, with dated sources |
 | 16.10 | Add regional pricing configuration with source dates. | In progress | own rates have date and location (packages/model/src/v4/rates.ts), averages have dated sources for one region; no choice of a region that changes the averages |
 | 16.11 | Correct duplicate quantities and inconsistent waste factors. | Tested | packages/reports/test/costs.test.ts (each thing once), packages/engine/test/takeoff-v2.settings.test.ts and takeoff-v2.golden.test.ts (waste) |
-| 16.12 | When a correction is proposed, calculate the incremental material and cost difference. | In progress | cost difference shown and tested (packages/reports/test/findings.test.ts); the difference in material quantities is not shown for a correction |
+| 16.12 | When a correction is proposed, calculate the incremental material and cost difference. | Tested | Cost and each quantity that differs, before and after; packages/reports/test/findings.test.ts |
 | 16.13 | When a correction is accepted, update every affected estimate and material schedule. | Tested | packages/reports/test/same-revision.test.ts, packages/engine/test/takeoff-v2.incremental.test.ts |
 
 ## Phase 17: Validation user interface
@@ -508,17 +508,17 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 25.1 | Add a contextual Redesign This Area button. | Pending | nothing exists: not found, searched for redesign, regenerate and boundary in apps/web/src and packages |
-| 25.2 | Support independent regeneration of: | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.3 | - Bathrooms - Kitchens - Bedrooms - Living rooms - Laundry rooms - Mechanical rooms - Hallways - Staircases - Individual container interiors - Entire levels - Entire structures | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.4 | Allow users to select an individual room or draw a boundary around an area requiring redesign. | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.5 | Preserve everything outside the selected area unless dependent changes are explicitly approved. | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.6 | Generate multiple layout alternatives. | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.7 | When individual autocorrection cannot resolve a problem, offer assisted redesign automatically as an option. | In progress | a wall move is offered when furniture alone fails (move-wall.test.ts); otherwise only the reason is given, no redesign is offered |
+| 25.1 | Add a contextual Redesign This Area button. | Tested | Checks tab, and Properties of a selected item or container; tests/e2e/redesign-area.spec.ts |
+| 25.2 | Support independent regeneration of: | In progress | Rooms, all rooms of a container and of a floor are arranged again on their own (packages/reports/src/checks/redesign.ts, packages/reports/test/redesign.test.ts); see 25.3 |
+| 25.3 | - Bathrooms - Kitchens - Bedrooms - Living rooms - Laundry rooms - Mechanical rooms - Hallways - Staircases - Individual container interiors - Entire levels - Entire structures | In progress | Rooms with furniture or fixtures, container interiors and levels. Missing: hallways and staircases (nothing in them to arrange, their walls and flight stay), a whole home of several floors at once |
+| 25.4 | Allow users to select an individual room or draw a boundary around an area requiring redesign. | Tested | A room from the list, or the rooms of what is selected, a box drawn around items included; tests/e2e/redesign-area.spec.ts |
+| 25.5 | Preserve everything outside the selected area unless dependent changes are explicitly approved. | Tested | packages/reports/test/redesign.test.ts: nothing outside the room differs except devices the program placed itself; a wall moves only as a proposal to agree to |
+| 25.6 | Generate multiple layout alternatives. | Tested | Up to three: close to how it is, open floor, as different as possible; packages/reports/test/redesign.test.ts |
+| 25.7 | When individual autocorrection cannot resolve a problem, offer assisted redesign automatically as an option. | Tested | Where a correction finds no way, a button redesigns that room (DesignCheckContent.tsx, data-do=redesign); the redesign itself in tests/e2e/redesign-area.spec.ts; the button after a failed correction has no browser test of its own |
 | 25.8 | Identify conflicting constraints and explain the smallest practical changes needed. | In progress | the reason names what each try would break, checks/intent.ts names wishes that clash; the smallest change needed is not worked out in general |
 | 25.9 | Possible alternatives include: | In progress | moves, turns, other fixtures, partitions and doors exist; turning or adding a container and changing room counts are not offered |
 | 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | In progress | moves, turns, other fixtures, partitions and doors exist; turning or adding a container and changing room counts are not offered |
-| 25.11 | Display cost differences, usable space differences and remaining validation findings before applying changes. | In progress | cost, problems before and after are shown; the difference in usable floor is not (apps/web/src/ui/DesignCheckContent.tsx) |
+| 25.11 | Display cost differences, usable space differences and remaining validation findings before applying changes. | Tested | Cost, usable floor, materials, open floor and problems before and after; packages/reports/test/findings.test.ts, tests/e2e/redesign-area.spec.ts |
 
 ## Phase 26: Three-dimensional system clash detection
 

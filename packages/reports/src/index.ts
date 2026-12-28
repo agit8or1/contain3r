@@ -17,6 +17,7 @@ export * from './checks/conflicts.js';
 export * from './checks/readiness.js';
 export * from './checks/findings.js';
 export * from './checks/correct.js';
+export { REDESIGN_AIMS, redesign, roomLayouts, type RedesignResult } from './checks/redesign.js';
 export * from './checks/correct-all.js';
 export * from './checks/history.js';
 export * from './checks/generate.js';
