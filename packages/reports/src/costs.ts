@@ -111,7 +111,11 @@ export function planCost(d: Design): PlanCost {
     if (lights) no('Light fixtures', `${count(lights, 'light')}. One of the wiring sources includes ordinary fixtures, the others do not`);
   } else if (boxes) no('Electrical work', 'no outlets, lights or panel are on the plans yet');
 
-  const fixtures = new Set(plumbingPlan(d).fixtures.map((f) => f.id));
+  const water = plumbingPlan(d);
+  const fixtures = new Set(water.fixtures.map((f) => f.id));
+  // the averages are for a bathroom or a kitchen, however far its pipes run; a rate by the foot on top would count pipe twice
+  const pipeMm = (drain: boolean) => sum(water.pipe.filter((q) => (q.system === 'drain') === drain).map((q) => q.lengthMm));
+  if (water.pipe.length) no('Extra for long pipe runs', `about ${Math.round(pipeMm(false) / 304.8)} ft of water pipe and ${Math.round(pipeMm(true) / 304.8)} ft of drain as drawn. The averages are by the room, not by length: ask the plumber to price these runs`);
   put('plan.roughBath', kindOf('toilet').length);
   put('plan.roughKitchen', kindOf('sink').length);
   const small = kindOf('sinkLaundry', 'sinkUtility', 'sinkBar').length;

@@ -52,6 +52,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
   Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
   the problems of each part before and after.
+- **Costs name the length of the pipes**: plumbing averages are by the room, so long runs are listed as not in the total.
 - **Auto-Correct is faster**, by a quarter or more in four of the five homes measured, with the same results: walks, pipe plans and places for furniture are not worked out again for what has not changed.
 - **The way to a toilet at night** is measured on foot through the doorways, not in a straight line, and never through another bedroom.
 - **Pipes along the outside of a wall**: runs within 300 mm of the home counted as inside it, so in many homes the main pipes were drawn just outside the steel while the plans said none ran outdoors. They now stay inside, and what cannot is counted. The connection stands at a real outside wall, never in an enclosed courtyard.
