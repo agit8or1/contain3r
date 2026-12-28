@@ -4,7 +4,7 @@
  * it can be tried. The design stays as it is until the trial is applied.
  */
 import { useRef, useState } from 'react';
-import { RECOVERY_KINDS, SPACE_LEVELS, applyCorrection, changedIds, spaceComparison, spaceRows, stepsAt, type RecoveryKind, type SpaceChoice, type SpaceLevel, type SpacePlan } from '@contain3r/reports';
+import { RECOVERY_KINDS, SPACE_LEVELS, applyCorrection, changedIds, spaceComparison, spaceFalls, spaceRows, stepsAt, type RecoveryKind, type SpaceChoice, type SpaceLevel, type SpacePlan } from '@contain3r/reports';
 import { alternativesFull, saveAlternative, saveSnapshot } from '@contain3r/editor-core';
 import { inBackground } from '../background';
 import { planSheets, safeFileName } from '../export';
@@ -243,6 +243,11 @@ export function SpaceContent() {
                   </tr>
                 </tbody>
               </table>
+              {spaceFalls(plan.was, result.now).length > 0 && (
+                <p id="space-falls" role="note">
+                  <strong>Gets worse with these changes:</strong> {spaceFalls(plan.was, result.now).join('; ')}. The total score does not show this. Leave changes out above to see which one does it.
+                </p>
+              )}
               <div className="row">
                 <button className="btn primary" id="btn-space-try" disabled={stale || s.trialBase !== null || none} onClick={tryIt} title="Shows it in place of your design until you apply or cancel it">
                   Try it in the drawing

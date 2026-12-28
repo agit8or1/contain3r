@@ -1,7 +1,7 @@
 /** Colours of the floor, and improvements taken one by one (space-planning directive 2026-12-28, sections 18 to 20). */
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
-import { HEAT, HEATS, choosingSpace, spaceComparison, spaceRows, stepsAt, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
+import { HEAT, HEATS, choosingSpace, spaceComparison, spaceFalls, spaceRows, stepsAt, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
 import { newProblems } from '../src/checks/correct.js';
 
 const NOW = new Date(0);
@@ -96,6 +96,13 @@ describe('improvements one by one', () => {
     const doc = spaceComparison(plan, wanted, c, { meta: [], pictures: true });
     expect(doc.sections[0]!.table!.rows).toHaveLength(plan.steps.length);
     expect(doc.sections[0]!.table!.rows.slice(1).every((r) => r[2] === 'left out')).toBe(true);
+    // a part that falls is said in words, whatever the total does; a small fall is not
+    const lower = (by: number) => ({ ...plan.was, score: { ...plan.was.score, value: 100, parts: plan.was.score.parts.map((p, i) => (i === first ? { ...p, value: p.value! - by } : p)) } });
+    const first = plan.was.score.parts.findIndex((p) => p.value !== null && p.value > 30);
+    expect(spaceFalls(plan.was, plan.was)).toEqual([]);
+    expect(spaceFalls(plan.was, lower(5))).toEqual([]);
+    expect(spaceFalls(plan.was, lower(25))).toEqual([expect.stringMatching(/: from \d+ to \d+$/)]);
+    expect(JSON.stringify(spaceComparison(plan, wanted, { ...c, now: lower(25) }, { meta: [], pictures: false }))).toContain('Gets worse with the changes');
     const rows = spaceRows(plan.was, c.now, d.units);
     expect(doc.sections[1]!.table!.rows).toHaveLength(rows.length + 1);
     expect(rows.find((r) => r.role === 'turn')!.was).toMatch(/^\d+ of \d+$/);

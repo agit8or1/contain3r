@@ -173,12 +173,26 @@ export function spaceRows(was: SpaceFigures, now: SpaceFigures, units: Design['u
   ];
 }
 
+/** a part of the score that falls by this much is pointed out, whatever the total does */
+export const FALL = 10;
+/** The parts of the score the changes make clearly worse, the largest fall first: a total can rise and hide them. */
+export function spaceFalls(was: SpaceFigures, now: SpaceFigures): string[] {
+  return was.score.parts
+    .flatMap((p) => {
+      const v = now.score.parts.find((q) => q.part === p.part)?.value;
+      return p.value === null || v === null || v === undefined || Math.round(p.value) - Math.round(v) < FALL ? [] : [{ by: p.value - v, text: `${p.label}: from ${Math.round(p.value)} to ${Math.round(v)}` }];
+    })
+    .sort((a, b) => b.by - a.by)
+    .map((x) => x.text);
+}
+
 /** The comparison as a report; the plans and pictures come from the page, by their names. */
 export function spaceComparison(plan: SpacePlan, wanted: ReadonlySet<number>, result: SpaceChoice, o: { meta: [string, string][]; pictures: boolean }): ReportDoc {
   const { base } = plan;
   const col = (key: string, label: string, width: number) => ({ key, label, kind: 'text' as const, width });
   const skipped = new Map(result.skipped.map((x) => [x.step, x.why]));
   const cost = (c: number) => (Math.abs(c) < 50 ? 'no change' : `${c > 0 ? '+' : '-'}$${Math.round(Math.abs(c) / 100).toLocaleString('en-US')}`);
+  const falls = spaceFalls(plan.was, result.now);
   const plans = (d: Design, which: string, name: string) => d.levels.map((l, i) => ({ ref: `${which}-${i + 1}`, caption: `${name}, ${l.name}` }));
   return {
     title: 'A better use of the floor: before and after',
@@ -195,6 +209,7 @@ export function spaceComparison(plan: SpacePlan, wanted: ReadonlySet<number>, re
       },
       {
         heading: 'Measured',
+        ...(falls.length ? { paragraphs: [`Gets worse with the changes: ${falls.join('; ')}. The total score does not show this.`] } : {}),
         table: {
           columns: [col('w', 'What', 46), col('a', 'Your design', 30), col('b', 'With the changes', 30)],
           rows: [...spaceRows(plan.was, result.now, base.units).map((r): Cell[] => [r.label, r.was, r.now]), ['Estimated cost', '', `${cost(result.cents)}; furniture is not in the estimate`]],
