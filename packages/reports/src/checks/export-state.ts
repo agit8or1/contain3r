@@ -97,8 +97,8 @@ export function stateSections(s: ExportState): Section[] {
       ...(done.length
         ? {
             table: {
-              columns: [{ key: 'd', label: 'Date', kind: 'text', width: 11 }, { key: 'i', label: 'No.', kind: 'text', width: 10 }, { key: 'f', label: 'Was found', kind: 'text', width: 52 }, { key: 'c', label: 'What was done', kind: 'text', width: 36 }, { key: 's', label: 'State', kind: 'text', width: 34 }, { key: 'b', label: 'Before', kind: 'text', width: 12 }, { key: 'a', label: 'After', kind: 'text', width: 12 }],
-              rows: done.map((c) => [c.at.slice(0, 10), c.findingId, c.finding, [c.label, ...(c.changes ?? [])].join('. '), c.status ? [CORRECTION_STATUS[c.status], ...(c.remaining ?? [])].join(': ') : 'Not recorded', len(c.beforeMm), len(c.afterMm)]),
+              columns: [{ key: 'd', label: 'Date', kind: 'text', width: 15 }, { key: 'i', label: 'No.', kind: 'text', width: 14 }, { key: 'f', label: 'Was found', kind: 'text', width: 46 }, { key: 'c', label: 'What was done', kind: 'text', width: 36 }, { key: 's', label: 'State', kind: 'text', width: 30 }, { key: 'b', label: 'Before', kind: 'text', width: 12 }, { key: 'a', label: 'After', kind: 'text', width: 12 }, { key: 'e', label: 'Added to the estimate', kind: 'money', width: 14, empty: 'Not recorded' }],
+              rows: done.map((c) => [c.at.slice(0, 10), c.findingId, c.finding, [c.label, ...(c.changes ?? [])].join('. '), c.status ? [CORRECTION_STATUS[c.status], ...(c.remaining ?? [])].join(': ') : 'Not recorded', len(c.beforeMm), len(c.afterMm), c.costCents ?? null]),
             },
           }
         : {}),

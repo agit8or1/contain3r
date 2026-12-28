@@ -22,7 +22,7 @@ where both ask for the same, it is built once and noted in both.
 | 11 | Fix auto correct history and reporting | B | In progress | Each entry holds the parts, their places before and after, the changes, the state and what is still open. Open: cost of each step of a run, undo of one entry. |
 | 12 | Improve floor plan and blueprint presentation | B | In progress | 3/8 in scale, upright sheets, landscaping on a sheet of its own. Open: other paper sizes, enlarged details, match lines, collision test for all lettering (two switches side by side still print over each other). |
 | 13 | Reduce pdf bloat | B | In progress | Same design, same content: 81 → 63 pages (20 drawings in both). Profiles, summary, notes apart, bookmarks by part, sheets named with their page; `build-plans.spec.ts` checks page use and every bookmark. Open: the same openings are listed in three schedules, engineering points in three lists; the revision is on the cover, not on each sheet. |
-| 14 | Improve estimate accuracy | B | Pending |  |
+| 14 | Improve estimate accuracy | B | Tested in parts | Counted, provisional, added and unpriced costs apart (`reports/src/costs.ts`), confidence as shares that can be checked, cost of each correction in the plans, the owner's percentages from Rates; `costs.test.ts`. Open: allowances for site work, drainage, exterior finishes and reinforcement have no published rate here and no field of their own; sales tax needs materials apart from work. |
 | 15 | Add design health dashboard | - | Pending |  |
 | 16 | Improve the six-container courtyard template | A | Pending |  |
 | 17 | Automated testing and regression prevention | - | Pending |  |
