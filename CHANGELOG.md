@@ -8,6 +8,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Walking routes show what is tight**: places on the way less than 2′-6″ wide, and hinged doors that swing into another door or into furniture, drawn in red and listed under Show walking routes.
 - **The way out and the way to equipment**: the list of walking routes says when the way out of a bedroom passes the stove and what else leads out of the room, and shows the way from a water heater or HVAC unit to the door. Facts of the drawing, not an approval of an escape route.
 - **Floor of no use**: advice where a hall goes on past its last door to nothing (4 ft or more), and where half a square metre or more of a room is in corners too narrow to stand in. Like all advice it can be put aside.
+- **A wall for a bed in the open**: where beds stand in a common room, Auto-Correct offers inner walls with doors that make bedrooms of those places, clear of furniture, doors and windows. It says how many bedrooms the home then has and waits for a yes.
 - **Bunk bed and full bed** in the library. A bunk bed counts as two beds, so that no correction takes away a place to sleep; a room with several beds stays one bedroom.
 - **Trash and recycling bins** in the library.
 - **Guest bedroom, mudroom and multi-purpose room** can be chosen as the use of a room in the Spaces tab. A guest bedroom counts as a bedroom everywhere; a multi-purpose room with a bed does not.
@@ -125,6 +126,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Enough toilets: beds standing in the open count one by one, as bedrooms do.
 - A washer, dryer, pantry or closet right behind folding, sliding, pocket or barn doors is used from the room in front: it is no longer reported as having nowhere to stand, and the walking routes lead to it.
 - The copy kept before Auto-Correct was lost when the project was closed and opened again; it now stays.
 - The check of a backup no longer fails now and then because the database server was cleaning up its temporary copy.

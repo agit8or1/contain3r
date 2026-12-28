@@ -7,6 +7,7 @@
  * deterministic: the same design and preference always give the same proposals in the same order.
  */
 import { roomParts } from './blocked.js';
+import { closedOff } from './new-wall.js';
 import { connectionsBetween } from './connect.js';
 import { countChanges, homeCounts } from './counts.js';
 import { roomsIndoors } from './plan.js';
@@ -137,7 +138,7 @@ function findingsOnce(next: Design, o: CorrectionOptions): readonly Finding[] {
 const HARD = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
 /** one entry for every rule and part: “no light in A and B” is two problems */
 const covers = (a: Finding, b: Finding) =>
-  a.rule === b.rule && b.ids.every((id) => a.ids.includes(id)) && (b.ids.length > 0 || b.rooms.every((r) => a.rooms.some((x) => x.key === r.key || x.name === r.name))); // joined to a neighbour a room gets another key
+  a.rule === b.rule && ((!!b.beds?.length && b.beds.every((id) => !!a.beds?.includes(id))) || (b.ids.every((id) => a.ids.includes(id)) && (b.ids.length > 0 || b.rooms.every((r) => a.rooms.some((x) => x.key === r.key || x.name === r.name))))); // joined to a neighbour a room gets another key
 
 /** what a home without the system lacks anyway: once part of it is laid out, the rest is said one by one, and is not new */
 const IMPLIED: Readonly<Record<string, readonly string[]>> = {
@@ -1026,6 +1027,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['access.room', clearWay],
   ['access.split', clearWay],
   ['rooms.toilet-without-a-basin', addBasin],
+  ['rooms.bed-standing-in-the-open', closeOff],
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],
   ['trades.pocket-door-and-plumbing', otherDoor],
@@ -1039,6 +1041,19 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['hvac', least(true)],
   ['plumbing.no-heater', least()],
 ];
+/** a wall with a door across the container, between a bed and the room it stands open in */
+function closeOff(c: Ctx): { found: Candidate[]; why?: string } {
+  const rooms = c.f.rooms.filter((r) => c.x.rooms.some((q) => q.key === r.room.key));
+  const found = rooms.flatMap((r) => closedOff(c.f, r).map((w): Candidate => ({
+    next: w.next,
+    label: `Put ${w.walls.length === 1 ? 'a wall with a door' : `${w.walls.length} walls with doors`} across ${r.name}: ${w.walls.map((q) => `a bedroom ${formatLength(q.depthMm - q.wall.thicknessMm / 2, c.d.units)} long for the ${FURNITURE_DEFS[q.bed.type].label.toLowerCase()}`).join(' and ')}`,
+    score: w.score,
+    asks: true,
+    affects: ['A bedroom needs a second way out in a fire: whether its window is large enough and opens far enough depends on the product.', 'The wall is an inner partition: no steel is cut and it carries nothing.'],
+  })));
+  return { found, ...(found.length ? {} : { why: 'There is no place for a wall with a door across the container that leaves room for a bedroom and is clear of furniture, doors and windows. Move furniture away beside the bed, or choose Multi-purpose room as the use of the room in Spaces if the bed is meant to stand there.' }) };
+}
+
 /** a basin where a bathroom has none: against a wall, with somewhere to stand, near the pipes that are there */
 function addBasin(c: Ctx): { found: Candidate[]; why?: string } {
   const found: Candidate[] = [];
