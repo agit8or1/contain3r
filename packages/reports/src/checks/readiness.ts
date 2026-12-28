@@ -180,7 +180,7 @@ export function readiness(i: ReadinessInput): Readiness {
   for (const r of rows) {
     if (r.result === 'none') continue;
     const what = `${r.rule.section}, ${r.rule.topic}`;
-    needs.code.push(r.result === 'meets' ? { state: 'met', text: `${what}: meets the rule as compared.` } : { state: r.result === 'below' ? 'error' : r.result === 'confirm' ? 'review' : 'missing', text: `${what}: ${{ below: 'does not meet it', unknown: 'information is missing', confirm: 'a professional has to confirm it', compare: 'nobody has compared the rule with its source', outside: 'the design is outside this method, which is for one container' }[r.result]}.` });
+    needs.code.push(r.result === 'meets' ? { state: 'met', text: `${what}: meets the rule as compared.` } : { state: r.result === 'below' ? 'error' : r.result === 'confirm' ? 'review' : 'missing', text: `${what}: ${{ below: 'does not meet it', unknown: 'information is missing', product: 'product data is missing', confirm: 'a professional has to confirm it', compare: 'nobody has compared the rule with its source', outside: 'the design is outside this method, which is for one container' }[r.result]}.` });
   }
 
   /* quantities and money */

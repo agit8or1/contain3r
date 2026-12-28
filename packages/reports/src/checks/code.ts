@@ -3,7 +3,8 @@
  *
  * A rule gives a result only when a person has compared its transcription with the source and is on
  * record for it (`verified`). Until then it is a draft: the check shows the rule and the
- * measurements and leaves the comparison to the reader. Missing data is never a pass.
+ * measurements, and says beside them how they look against the unverified limit: a provisional screening that
+ * shows where to look, never a result. Missing data is never a pass.
  */
 import { ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
 import fl8 from '../../../../data/rules/us-fl/fbc-residential/8th-2023.json';
@@ -71,6 +72,7 @@ export function reviewOf(p: RulePack, r: CodeRule, reviews: RuleReviews): { by: 
 export const CODE_RESULTS = {
   below: 'Fail: does not meet the rule',
   unknown: 'Missing information',
+  product: 'Missing product data: the drawn size of a unit does not say it',
   confirm: 'Professional review required',
   compare: 'Not verified: nobody has compared the rule with its source',
   meets: 'Pass: the drawn sizes meet the rule',
@@ -78,6 +80,16 @@ export const CODE_RESULTS = {
   outside: 'Not applicable: the design is outside this method',
 } as const;
 export type CodeResult = keyof typeof CODE_RESULTS;
+/** How a design looks against a rule nobody has compared with its source. */
+export const SCREENING = {
+  short: 'Provisional: looks short of it',
+  product: 'Provisional: product data decides',
+  open: 'Provisional: the design does not say',
+  enough: 'Provisional: nothing short found',
+} as const;
+export type Screening = keyof typeof SCREENING;
+/** what a window, door, shower or fan has to say itself */
+const BY_PRODUCT: ReadonlySet<string> = new Set(['escape-count', 'escape-area', 'escape-size', 'escape-sill', 'exit-door', 'light', 'air', 'bath-air', 'exhaust']);
 
 interface Measure {
   /** “Bedroom 2: 6 ft 10 in” */
@@ -90,7 +102,9 @@ export interface CodeRow {
   rule: CodeRule;
   review: { by: string; at: string } | null;
   result: CodeResult;
-  measured: { text: string; ids?: string[]; below?: boolean }[];
+  /** only without a review: what the measurements look like against the limits as copied */
+  screening: Screening | null;
+  measured: { text: string; ids?: string[]; below?: boolean; short?: boolean }[];
 }
 
 const IN = 25.4;
@@ -259,11 +273,13 @@ export function codeCheck(d: Design, pack: RulePack, reviews: RuleReviews = {}, 
   return pack.rules.map((rule): CodeRow => {
     const review = reviewOf(pack, rule, reviews);
     const found = m[rule.id]?.() ?? [];
-    // a draft rule never runs: its limits are not applied to anything
     // the limits of a method for one container say nothing about several
     const outside = rule.id.startsWith('ibc-') && rule.id !== 'ibc-single' && containers !== 1;
-    const oks = review && !outside ? found.map((x) => x.ok(rule.params)) : [];
-    const result: CodeResult = outside && found.length ? 'outside' : !found.length ? 'none' : !review ? 'compare' : oks.includes(false) ? 'below' : oks.includes(null) ? 'unknown' : rule.automation === 'automated' ? 'meets' : 'confirm';
-    return { rule, review, result, measured: found.map((x, i) => ({ text: x.text, ...(x.ids ? { ids: x.ids } : {}), ...(oks[i] === false ? { below: true } : {}) })) };
+    const oks = outside ? [] : found.map((x) => x.ok(rule.params));
+    const open = BY_PRODUCT.has(rule.id) ? 'product' : 'unknown';
+    // a draft rule gives no result: how it looks is said apart, as provisional
+    const screening: Screening | null = review || !oks.length ? null : oks.includes(false) ? 'short' : oks.includes(null) ? (open === 'product' ? 'product' : 'open') : 'enough';
+    const result: CodeResult = outside && found.length ? 'outside' : !found.length ? 'none' : !review ? 'compare' : oks.includes(false) ? 'below' : oks.includes(null) ? open : rule.automation === 'automated' ? 'meets' : 'confirm';
+    return { rule, review, result, screening, measured: found.map((x, i) => ({ text: x.text, ...(x.ids ? { ids: x.ids } : {}), ...(oks[i] === false ? (review ? { below: true } : { short: true }) : {}) })) };
   });
 }

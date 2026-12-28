@@ -4,7 +4,7 @@
  * In the on-demand dialogs script; the checks themselves run in the reports script.
  */
 import { useState } from 'react';
-import { BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, PLAN_PAPERS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
+import { BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, PLAN_PAPERS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, SCREENING, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
 import { openDesignCheck } from './DesignCheckContent';
@@ -60,7 +60,7 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const CHIP: Readonly<Record<CheckStatus, string>> = { fix: 'bad', professional: 'partial', look: 'partial', unknown: 'open', clear: 'met' };
-const CODE_CHIP: Readonly<Record<CodeResult, string>> = { below: 'bad', unknown: 'open', confirm: 'partial', compare: 'open', meets: 'met', none: 'open', outside: 'open' };
+const CODE_CHIP: Readonly<Record<CodeResult, string>> = { below: 'bad', unknown: 'open', product: 'open', confirm: 'partial', compare: 'open', meets: 'met', none: 'open', outside: 'open' };
 
 /** kept while the page is open, so results survive a look at the plan */
 const memo: { made: (MadePlans & { doc: string }) | null; results: CheckResults | null; plan: boolean; structure: boolean; code: boolean; date: string | null } = { made: null, results: null, plan: true, structure: false, code: false, date: null };
@@ -395,7 +395,7 @@ function Rules({ id, title, notice, pack, rows, reviewer, setReviewer, review, s
       {pack.note && <p className="fine">{pack.note}</p>}
       {drafts > 0 && (
         <p>
-          {drafts} of {rows.length} rules were copied from their source by a computer and not yet compared by a person, so they give no result: compare the rule with your design yourself. To switch a rule on, open its source, compare the text and the
+          {drafts} of {rows.length} rules were copied from their source by a computer and not yet compared by a person, so they give no result. “Provisional” says how the drawing looks against the limits as copied, so that you know where to look first. To switch a rule on, open its source, compare the text and the
           numbers, and tick it.{' '}
           <label>
             Your name <input id={`${id}-reviewer`} value={reviewer} maxLength={80} onChange={(e) => setReviewer(e.target.value)} />
@@ -404,16 +404,16 @@ function Rules({ id, title, notice, pack, rows, reviewer, setReviewer, review, s
       )}
       <ul className="checks">
         {rows.map((r) => {
-          const ids = [...new Set((r.measured.some((m) => m.below) ? r.measured.filter((m) => m.below) : r.measured).flatMap((m) => m.ids ?? []))];
+          const ids = [...new Set((r.measured.some((m) => m.below || m.short) ? r.measured.filter((m) => m.below || m.short) : r.measured).flatMap((m) => m.ids ?? []))];
           return (
             <li key={r.rule.id} data-rule={r.rule.id} data-result={r.result}>
-              <span className={`chip ${CODE_CHIP[r.result]}`}>{CODE_RESULTS[r.result]}</span> <b>{r.rule.topic}</b> ({r.rule.section}), in short: {r.rule.text}. {r.rule.exceptions}
+              <span className={`chip ${CODE_CHIP[r.result]}`}>{CODE_RESULTS[r.result]}</span>{r.screening && <span className={`chip ${r.screening === 'short' ? 'partial' : 'open'}`} data-screening={r.screening}>{SCREENING[r.screening]}</span>} <b>{r.rule.topic}</b> ({r.rule.section}), in short: {r.rule.text}. {r.rule.exceptions}
               {r.measured.length > 0 && (
                 <ul>
                   {r.measured.map((m, k) => (
-                    <li key={k} className={m.below ? 'below' : undefined}>
+                    <li key={k} className={m.below || m.short ? 'below' : undefined}>
                       {m.text}
-                      {m.below ? ': does not meet it' : ''}
+                      {m.below ? ': does not meet it' : m.short ? ': looks short' : ''}
                     </li>
                   ))}
                 </ul>

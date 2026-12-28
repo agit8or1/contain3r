@@ -24,14 +24,14 @@ export interface DesignCheck {
   /** what the owner asked for, and what there is of it */
   needs: AskedState[];
   /** code rules by what they gave; draft rules give no result */
-  rules: { unverified: number; meets: number; none: number };
+  rules: { unverified: number; meets: number; none: number; short: { section: string; topic: string; text: string; url: string; places: { text: string; ids: string[] }[] }[] };
 }
 export function designCheck(d: Design, o: FindingOptions = {}): DesignCheck {
   const facts = designFacts(d);
   const rows = codeCheck(d, editionFor(o.permitDate ?? '9999-12-31'), o.reviews, facts);
   const n = (r: string) => rows.filter((x) => x.result === r).length;
   const list = findings(d, { ...o, facts });
-  return { doc: d, needs: needStates(facts), findings: list, health: designHealth(d, { ...o, facts, findings: list }), passed: planCheck(d, facts).filter((i) => i.status === 'clear'), rules: { unverified: n('compare'), meets: n('meets'), none: n('none') } };
+  return { doc: d, needs: needStates(facts), findings: list, health: designHealth(d, { ...o, facts, findings: list }), passed: planCheck(d, facts).filter((i) => i.status === 'clear'), rules: { unverified: n('compare'), meets: n('meets'), none: n('none'), short: rows.filter((r) => r.screening === 'short').map((r) => ({ section: r.rule.section, topic: r.rule.topic, text: r.rule.text, url: r.rule.sourceUrl, places: r.measured.filter((m) => m.short).map((m) => ({ text: m.text, ids: m.ids ?? [] })) })) } };
 }
 
 export interface CostDifference {

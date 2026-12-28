@@ -592,6 +592,38 @@ export function DesignCheckContent(a: DesignCheckActions) {
               Building code: {plural(v.check.rules.unverified, 'rule gives', 'rules give')} no result because nobody has compared {v.check.rules.unverified === 1 ? 'it' : 'them'} with the source yet; {v.check.rules.meets} met; {v.check.rules.none} not applicable. The rules are under Build plans.
             </p>
           </details>
+          {v.check.rules.short.length > 0 && (
+            <details className="find-group" id="check-screening">
+              <summary>
+                <b>Building code, provisional</b> <span className="fine">{plural(v.check.rules.short.length, 'rule', 'rules')} to look at</span>
+              </summary>
+              <p className="fine">
+                These sizes look short of limits that a computer copied from the Florida code and that nobody has verified yet. It is a place to look first, not a result and not a statement that the rest complies. Compare the source before you change anything.
+              </p>
+              <ul className="checks">
+                {v.check.rules.short.map((r) => (
+                  <li key={r.section + r.topic} data-screened={r.topic}>
+                    <b>{r.topic}</b> ({r.section}), in short: {r.text}.{' '}
+                    <a href={r.url} target="_blank" rel="noopener noreferrer">
+                      Source
+                    </a>
+                    <ul>
+                      {r.places.map((q) => (
+                        <li key={q.text}>
+                          {q.text}{' '}
+                          {q.ids.length > 0 && (
+                            <button className="btn small" onClick={() => { const e = doc.entities[q.ids[0]!]; if (e) { ed.store.setActiveLevel(e.levelId); ed.store.setSelection(q.ids.filter((id) => doc.entities[id]?.levelId === e.levelId)); } }}>
+                              Show
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </>
       )}
       {history.length > 0 && !trying && (

@@ -451,3 +451,16 @@ test('building it: each step of the work on site, with who settles it', async ({
   expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBe(1);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/building.png` });
 });
+
+test('the building code is screened as provisional: what looks short is listed with its source, never as a result', async ({ page }) => {
+  await open(page);
+  const list = page.locator('#check-screening');
+  await list.locator('summary').first().click();
+  const n = await list.locator('[data-screened]').count();
+  expect(n).toBeGreaterThan(0);
+  await expect(list).toContainText('not a result and not a statement that the rest complies');
+  await expect(list.locator('a').first()).toHaveAttribute('href', /^https:/);
+  await list.getByRole('button', { name: 'Show' }).first().click();
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBeGreaterThan(0);
+  if (process.env.SHOTS) await list.screenshot({ path: `${process.env.SHOTS}/screening.png` });
+});

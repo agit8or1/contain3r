@@ -38,7 +38,7 @@ that a design is approved, compliant or ready to build.
 | 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 14 | 0 | 7 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
-| 14 | Building code validation overhaul | 0 | 8 | 0 | 13 | 1 | 0 |
+| 14 | Building code validation overhaul | 0 | 13 | 0 | 8 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 7 | 2 | 4 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **257** | **26** | **131** | **3** | **3** |
+| | **All** | **23** | **262** | **26** | **126** | **3** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -314,7 +314,7 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 14.1 | The current application reports that all 27 Florida code rules and all four model structural comparison rules are unverified. | In progress | Context for 14.3. Still true: 27 Florida rules in each of 2 editions and 4 container rules are drafts (data/rules, verifiedBy null) |
-| 14.2 | This substantially reduces the usefulness of the checker. | In progress | Context for 14.3. Toilet limits are used as planning values now; the other rules give no result until a person reviews them |
+| 14.2 | This substantially reduces the usefulness of the checker. | Tested | Every rule is screened as provisional while nobody has compared it (checks/code.ts, checks.test.ts): what looks short is listed with its source in Checks, in the export dialog and in the plans |
 | 14.3 | Build a maintainable versioned rules registry. | In progress | Rule packs by jurisdiction and edition, editionFor, review stamps: data/rules, checks/code.ts, checks.test.ts. Missing: several fields of 14.5 and a schema check of the packs |
 | 14.4 | Every rule must include: | In progress | See 14.5 |
 | 14.5 | - Jurisdiction - Code family - Edition - Effective date - Applicable permit date range - Section - Authoritative source URL - Source provenance - Applicability conditions - Measurement method - Units - Thresholds - Exceptions - Required model inputs - Verification status - Last review date - Regression tests | In progress | Have: jurisdiction, code, edition, dates, section, URL, how read, limits, some exceptions, status. Missing: applicability, method, units (only in names), inputs, review date per rule, a test for each rule |
@@ -323,10 +323,10 @@ that a design is approved, compliant or ready to build.
 | 14.8 | Account for local amendments where supported. | Pending | No local amendment exists in data/rules; checks/sections.ts prints that they are not included. BUILDING-CODES.md only plans for them |
 | 14.9 | Do not rely on search engine excerpts as authoritative verification. | Tested | Rules read in excerpts are labelled so and are never verified without a person: checks/code.ts READ_LABELS, packages/reports/test/checks.test.ts |
 | 14.10 | Do not automatically mark computer-extracted rules as human-reviewed. | Tested | Every pack is a draft with verifiedBy null; a review needs a name and the same text: packages/reports/test/checks.test.ts, tests/e2e/checks.spec.ts |
-| 14.11 | Do not require every ordinary homeowner to independently verify every code rule before the application can provide useful preliminary screening. | In progress | Works for toilet clearances (findings.ts fixtureLimits). Missing: other code rules show measurements only, and give no screening result until the owner ticks them (code.ts codeCheck) |
-| 14.12 | Separate: | In progress | See 14.13: no class for provisional design screening of code rules, or for unknown applicability |
-| 14.13 | - Verified deterministic checks - Provisional design screening - Unverified source transcriptions - Missing product information - Unknown applicability - Not applicable - Professional review required | In progress | code.ts tells apart pass or fail, not verified, missing information, not applicable, professional. Missing: provisional screening, unknown applicability, missing product data as its own class |
-| 14.14 | Allow provisional measurements and improvement suggestions without representing them as definitive code compliance. | In progress | Toilets, access goal and room advice work, as planning values (findings.test.ts, accessible.test.ts). Missing: provisional comparison and suggestions for room area, width, ceiling, escape, halls and stairs |
+| 14.11 | Do not require every ordinary homeowner to independently verify every code rule before the application can provide useful preliminary screening. | Tested | Provisional screening for all 27 rules without anyone ticking them; a result still needs a person (code.ts screening, checks.test.ts, design-check.spec.ts) |
+| 14.12 | Separate: | Tested | See 14.13 |
+| 14.13 | - Verified deterministic checks - Provisional design screening - Unverified source transcriptions - Missing product information - Unknown applicability - Not applicable - Professional review required | Tested | Results: pass or fail, not verified, missing information, missing product data, not applicable, outside the method, professional; and apart from them the provisional screening (code.ts CODE_RESULTS, SCREENING, checks.test.ts) |
+| 14.14 | Allow provisional measurements and improvement suggestions without representing them as definitive code compliance. | Tested | Screening names each room, stair, opening or alarm that looks short, never as compliance; corrections come from the design findings (checks.test.ts, design-check.spec.ts) |
 | 14.15 | Improve screening for: | In progress | See 14.16 |
 | 14.16 | - Habitable room area - Finished minimum widths - Ceiling height - Emergency escape openings - Exit doors - Hallway widths - Stairways - Guards - Handrails - Smoke alarms - Carbon monoxide alarms - Plumbing fixture clearances - Shower dimensions - Natural light - Ventilation - Bathroom exhaust - Heating - Applicable energy requirements - Other supported residential requirements | In progress | Measured in code.ts, checks.test.ts, stair-space.test.ts (also headroom, landings, carbon monoxide alarms by what burns fuel). Missing: energy rules; rail and guard heights; fan and heating ratings |
 | 14.17 | Never use nominal window dimensions as verified net clear egress dimensions. | Tested | A unit's size can fail, never prove, an escape opening: checks/code.ts unitAtLeast, packages/reports/test/checks.test.ts |
