@@ -192,6 +192,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- A room keeps its name and use when a wall or container beside it is added, taken away or replaced; a name no longer jumps to a neighbouring room.
 - A window moved as a correction no longer ends up where the range hood goes.
 - Optimize Design no longer offers a new plan with fewer beds than you drew: beds standing in open rooms were not counted.
 - Exhaust ducts and condensate drains were drawn leaving through a container's corner post in some homes; they now leave beside it.

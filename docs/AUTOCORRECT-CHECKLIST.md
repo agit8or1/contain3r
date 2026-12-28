@@ -29,7 +29,7 @@ that a design is approved, compliant or ready to build.
 | 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
-| 5 | Room detection and space optimization | 0 | 9 | 2 | 3 | 0 | 0 |
+| 5 | Room detection and space optimization | 0 | 10 | 2 | 2 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 9 | 0 | 4 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **279** | **32** | **105** | **1** | **3** |
+| | **All** | **23** | **280** | **32** | **104** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -144,7 +144,7 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 5.1 | Correct room identification throughout the application. | Tested | packages/engine snapshot rooms, one source for plans, checks and schedules |
 | 5.2 | The reference PDF identifies every scheduled space as "Room", even though the validation engine recognizes individual bedrooms, bathrooms, kitchen and laundry. | Tested | packages/reports/test/open-rooms.test.ts |
-| 5.3 | Use persistent room identifiers and semantic room classifications. | In progress | Uses are kept when furniture moves (courtyard-r2.test.ts). Missing: the key is made of wall ids (packages/geometry/src/rooms.ts), so adding or replacing a wall round a room changes it |
+| 5.3 | Use persistent room identifiers and semantic room classifications. | Tested | Name, use and floor of a room follow its floor when a wall or container beside it is added, taken away or replaced, in the same undo step (editor-core room-names.ts and test); uses are kept when furniture moves (courtyard-r2.test.ts) |
 | 5.4 | Support: | Implemented | as 5.5 |
 | 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | Implemented | All listed kinds are uses with names: USE_LABELS and nameRooms in packages/engine/src/snapshot.ts; great room, half bath, landing, bedroom tested (open-rooms.test.ts), not office, pantry, closet, mechanical |
 | 5.6 | Maintain correct room names across all reports and views. | Tested | Names come from the snapshot everywhere; circuits named after a room follow when its use is changed under Spaces (renamedCircuits, plumbing-lists.test.ts) |

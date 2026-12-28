@@ -13,6 +13,7 @@
  * - Selection and the active level are UI state: not saved in the design, not undoable on their
  *   own, but restored with the undo step that changed the design.
  */
+import { keptRooms } from './room-names.js';
 import { applyPatches, enablePatches, produceWithPatches, type Draft, type Patch } from 'immer';
 import type { Design } from '@contain3r/model/v4';
 
@@ -194,12 +195,19 @@ export class EditorStore {
 
   /** what `alongside` adds to the step from `before` to the design as it is now */
   private withAlongside(before: Design): [Patch[], Patch[]] {
+    const all: [Patch[], Patch[]] = [[], []];
+    const add = (recipe: Mutation['recipe']) => {
+      const [next, patches, inverse] = this.produce(recipe, false);
+      this._doc = next;
+      all[0].push(...patches);
+      all[1].unshift(...inverse);
+    };
+    const kept = keptRooms(before, this._doc);
+    if (Object.keys(kept).length) add((d) => { for (const [k, tag] of Object.entries(kept)) if (tag) d.spaces[k] = tag; else delete d.spaces[k]; });
     // a trial can be given up as a whole: it counts as one step, when it is applied
     const m = this.trial ? null : this.alongside?.(before, this._doc, this.now());
-    if (!m) return [[], []];
-    const [next, patches, inverse] = this.produce(m.recipe, false);
-    this._doc = next;
-    return [patches, inverse];
+    if (m) add(m.recipe);
+    return all;
   }
 
   /** Run one command as one undo step. */
