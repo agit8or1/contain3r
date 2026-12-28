@@ -3,10 +3,11 @@
  * of a building code, and never in the way of an export: each kind is said once, and the owner can put a kind
  * aside for a project (`Design.quietAdvice`). Distances are planning values of this program.
  */
-import { formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
+import { deadEnds } from './dead-ends.js';
 import { indoorWay } from './indoor-way.js';
 import type { Remark } from './surroundings.js';
 
@@ -14,6 +15,8 @@ import type { Remark } from './surroundings.js';
 const ONTO_MM = 1524;
 /** more of the floor than this in halls is a lot */
 const HALL_SHARE = 0.15;
+/** a room with this much floor in corners nobody can use loses something worth having */
+const CORNERS_MM2 = 500_000;
 /** on foot, from the middle of the bedroom through the doorways */
 const TOILET_FAR_MM = 15_240;
 const DINING_FAR_MM = 7925;
@@ -81,6 +84,11 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   const halls = f.rooms.flatMap((r) => r.halls).reduce((n, h) => n + h.areaMm2, 0);
   if (floor > 40e6 && halls > floor * HALL_SHARE) say('halls', `${Math.round((100 * halls) / floor)} % of the floor is hall. It has to stay clear for people to pass.`);
 
+  const ends = deadEnds(f);
+  if (ends.length) say('dead-end', `Past its last door a hall goes on to nothing: ${ends.map((e) => `${len(e.lengthMm)} long and ${len(e.widthMm)} wide in ${e.r.name}`).join(', ')}. A closet, a seat or a desk would make use of it, or the room beside it could have it.`, [...new Set(ends.map((e) => e.r))]);
+  const lost = f.rooms.filter((r) => r.cornersMm2 >= CORNERS_MM2);
+  if (lost.length) say('corners', `Floor too narrow to stand on or to walk through: ${lost.map((r) => `${formatArea(r.cornersMm2, d.units)} in ${r.name}`).join(', ')}. Moving furniture together or against a wall gives it back.`, lost);
+
   const toilets = of(/^toilet/);
   const walk = new Map(sleeping.map((r) => [r, Math.min(...toilets.filter((t) => t.r.room.levelId === r.room.levelId).map((t) => indoorWay(f, r, r.room.labelAt, t.r, middle(box(t.e))) ?? Infinity))]));
   const far = toilets.length ? sleeping.filter((r) => walk.get(r)! > TOILET_FAR_MM) : [];
@@ -107,7 +115,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   // where things are kept
   const closets = of(/^(closet|dresser|bookshelf)/).filter((q) => q.r.kind !== 'bedroom');
   const missing = [...(stoves.length && !of(/^pantry/).length ? ['food (a pantry cabinet)'] : []), ...(sleeping.length && !closets.some((q) => q.e.type === 'closet') ? ['linen, coats and cleaning things (a closet outside the bedrooms)'] : [])];
-  if (missing.length) say('storage', `No place is drawn for ${missing.join(', nor for ')}. Plan one for trash and recycling as well: the library has no item for it.`);
+  if (missing.length) say('storage', `No place is drawn for ${missing.join(', nor for ')}.${of(/^trashBins$/).length ? '' : ' Plan one for the trash and recycling bins as well.'}`);
 
   for (const r of f.rooms) {
     const has = (t: RegExp) => r.furniture.filter((e) => t.test(e.type));

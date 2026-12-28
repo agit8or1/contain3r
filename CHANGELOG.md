@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Floor of no use**: advice where a hall goes on past its last door to nothing (4 ft or more), and where half a square metre or more of a room is in corners too narrow to stand in. Like all advice it can be put aside.
+- **Trash and recycling bins** in the library.
 - **Guest bedroom, mudroom and multi-purpose room** can be chosen as the use of a room in the Spaces tab. A guest bedroom counts as a bedroom everywhere; a multi-purpose room with a bed does not.
 - **Before you apply a correction**: the original and the proposed plan side by side with the changes marked, and everything that changes listed by kind. The design as it was is now also kept before a single correction and before a plan of Optimize Design is applied.
 - **Optimize Design**, next to Auto-Correct in the Checks tab: say what matters to you and how much (cost, floor space, steel, privacy, short walks, plumbing, light, easy access, storage, energy and more), and compare up to three other plans with your design, side by side, with what gets better and what gets worse. Your design stays as it is until you try a plan and apply it.

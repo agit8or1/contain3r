@@ -31,6 +31,8 @@ export interface RoomFacts {
   /** narrowest way through between the finishes; null when the finishes leave no floor */
   /** halls in it, also those of an open room */
   halls: readonly SnapHall[];
+  /** free floor too narrow to use */
+  cornersMm2: number;
   narrowMm: number | null;
   /** finished floor to finished ceiling, mm; the lowest where containers differ */
   ceilingMm: number;
@@ -90,6 +92,7 @@ export function designFacts(d: Design): Facts {
       narrowMm: sr.narrowMm || null,
       ceilingMm: sr.ceilingMm,
       halls: sr.floor?.halls ?? [],
+      cornersMm2: sr.floor?.cornersMm2 ?? 0,
     };
   });
   if (d.levels.length > 1) for (const r of list) if (!r.name.endsWith(`(${levelNames.get(r.room.levelId)})`)) r.name = `${r.name} (${levelNames.get(r.room.levelId)})`;

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EditorStore, setAdviceQuiet } from '@contain3r/editor-core';
 import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { designFacts } from '../src/checks/facts.js';
+import { deadEnds } from '../src/checks/dead-ends.js';
 import { findings } from '../src/checks/findings.js';
 import { indoorWay } from '../src/checks/indoor-way.js';
 import { livabilityRemarks } from '../src/checks/livability.js';
@@ -20,7 +21,7 @@ describe('advice', () => {
   });
   it('misses a place for food and for linen, and says nothing where both are drawn', () => {
     expect(rules(planned)).not.toContain('storage');
-    expect(advice(without(planned, /^pantry/)).find((x) => x.rule === 'livable.storage')!.text).toMatch(/food \(a pantry cabinet\)\. Plan one for trash/);
+    expect(advice(without(planned, /^pantry/)).find((x) => x.rule === 'livable.storage')!.text).toMatch(/food \(a pantry cabinet\)\. Plan one for the trash/);
     expect(advice(without(planned, /^(pantry|closet)/)).find((x) => x.rule === 'livable.storage')!.text).toMatch(/food .*nor for linen/);
   });
   it('counts the counter, and the way round a kitchen', () => {
@@ -43,6 +44,42 @@ describe('advice', () => {
   it('a home of halls, and a bedroom without a toilet on its floor', () => {
     expect(rules(wizardDesign({ layout: 'line', bedrooms: 4, bathrooms: 2 }))).toContain('halls');
     expect(advice(sampleDesign('townhouse')!).find((x) => x.rule === 'livable.toilet-far')!.text).toMatch(/^No toilet on the floor of Bedroom/);
+  });
+});
+
+describe('floor of no use', () => {
+  const find = (d: Design, rule: string) => advice(d).find((x) => x.rule === `livable.${rule}`);
+  it('a hall that goes on past its last door, until something stands there', () => {
+    const [e] = deadEnds(designFacts(planned));
+    expect(find(planned, 'dead-end')!.text).toMatch(/^Past its last door a hall goes on to nothing: 7'-4 9\/16" long .* in Great room\. A closet/);
+    expect(e!.lengthMm).toBe(2250);
+    // a closet at the west end of the south hall
+    const add = { id: 'linen', levelId: 'ground', kind: 'furniture', type: 'closet', cx: -5600, cy: 6550, rot: 0 } as FurnitureEntity;
+    expect(find({ ...planned, entities: { ...planned.entities, linen: add } }, 'dead-end')).toBeUndefined();
+  });
+  it('is not seen where a kitchen, a chair or the stairs are', () => {
+    expect(find(sampleDesign('courtyard')!, 'dead-end')).toBeUndefined();
+    expect(find(sampleDesign('demonstration-home')!, 'dead-end')).toBeUndefined();
+  });
+  it('in corners too narrow to stand in, from half a square metre in one room', () => {
+    const f = designFacts(planned);
+    const room = f.rooms.find((r) => r.kind === 'bedroom')!;
+    const text = (mm2: number) => livabilityRemarks(planned, { ...f, rooms: f.rooms.map((r) => (r === room ? { ...r, cornersMm2: mm2 } : r)) }).find((x) => x.rule === 'livable.corners')?.text;
+    expect(text(0)).toBeUndefined();
+    expect(text(499_000)).toBeUndefined();
+    expect(text(1_000_000)).toMatch(new RegExp(`^Floor too narrow .*: .* in ${room.name}\\.`));
+  });
+});
+
+describe('bins for trash and recycling', () => {
+  it('are asked for with the other places to keep things, until they are drawn', () => {
+    const d = without(planned, /^pantry/);
+    expect(advice(d).find((x) => x.rule === 'livable.storage')!.text).toContain('trash and recycling bins');
+    const add = { id: 'bins', levelId: 'ground', kind: 'furniture', type: 'trashBins', cx: 0, cy: -8000, rot: 0 } as FurnitureEntity;
+    const e = { ...d, entities: { ...d.entities, bins: add } };
+    expect(advice(e).find((x) => x.rule === 'livable.storage')!.text).not.toContain('bins');
+    const v = validateDesign(JSON.parse(JSON.stringify(e)));
+    expect(v.ok && v.design.entities.bins).toEqual(add);
   });
 });
 

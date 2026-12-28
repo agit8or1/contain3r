@@ -32,6 +32,7 @@ const V4_FURN = {
   tubFreestanding: { label: 'Freestanding Tub', widthFt: 5.6, lengthFt: 2.6, heightFt: 2, color: '#e5e7eb', cat: 'bath' },
   sauna: { label: 'Sauna', widthFt: 5, lengthFt: 4, heightFt: 7, color: '#b45309', cat: 'bath' },
   pantry: { label: 'Pantry Cabinet', widthFt: 3, lengthFt: 2, heightFt: 7, color: '#a16207', cat: 'kitchen' },
+  trashBins: { label: 'Trash and Recycling Bins', widthFt: 2, lengthFt: 1.25, heightFt: 2.2, color: '#6b7280', cat: 'kitchen' },
   barStool: { label: 'Bar Stool', widthFt: 1.3, lengthFt: 1.3, heightFt: 2.5, color: '#9ca3af', cat: 'dining' },
   theaterSeats: { label: 'Theater Seats (3)', widthFt: 8, lengthFt: 3.2, heightFt: 3.4, color: '#7f1d1d', cat: 'living' },
   theaterScreen: { label: 'Theater Screen', widthFt: 9, lengthFt: 0.5, heightFt: 7, color: '#d1d5db', cat: 'living' },
