@@ -31,6 +31,8 @@ export interface DesignWarning {
 
 const what = (o: { type: OpeningType }) => (o.type === 'cutout' ? 'cut-out' : OPENING_DEFS[o.type].kind);
 
+/** a steel wall this close in front of a door or window leaves it without light, air or a way through, mm */
+const NEAR_WALL_MM = 300;
 export function designWarnings(d: Design, index: SpatialIndex): DesignWarning[] {
   const out: DesignWarning[] = [];
   const lvlName = new Map(d.levels.map((l) => [l.id, l.name]));
@@ -105,6 +107,13 @@ function blockedOpenings(d: Design, index: SpatialIndex, name: (id: string) => s
       }
       out.push({ code: 'opening-blocked', severity: 'warning', levelId: o.levelId, ids: [id, host.id, it.id], message: `A ${what(o)} on ${name(host.id)} (${lvlName.get(o.levelId)}) faces ${name(it.id)}, which touches that wall. Move the opening or the container.`, engineering: false });
       break;
+    }
+    // not touching, and still nothing but a steel wall to look at or walk into
+    if (o.type !== 'cutout' && !beyond && !out.some((w) => w.ids[0] === id && (w.code === 'opening-shared-wall' || w.code === 'opening-blocked'))) {
+      const far = [0.5, 0.1, 0.9].map((t) => ({ x: p.a.x + (p.b.x - p.a.x) * t + p.normal.x * NEAR_WALL_MM, y: p.a.y + (p.b.y - p.a.y) * t + p.normal.y * NEAR_WALL_MM }));
+      const r = { minX: Math.min(...far.map((x) => x.x)) - 1, minY: Math.min(...far.map((x) => x.y)) - 1, maxX: Math.max(...far.map((x) => x.x)) + 1, maxY: Math.max(...far.map((x) => x.y)) + 1 };
+      const near = [...index.search(o.levelId, r)].find((it) => it.kind === 'container' && it.id !== host.id && far.some((x) => x.x > it.minX && x.x < it.maxX && x.y > it.minY && x.y < it.maxY));
+      if (near) out.push({ code: 'opening-blocked', severity: 'warning', levelId: o.levelId, ids: [id, host.id, near.id], message: `A ${what(o)} on ${name(host.id)} (${lvlName.get(o.levelId)}) faces the wall of ${name(near.id)} less than ${NEAR_WALL_MM} mm away. Move the opening or one of the containers.`, engineering: false });
     }
     if (o.type === 'cutout' && !beyond)
       out.push({ code: 'cutout-outdoors', severity: 'warning', levelId: o.levelId, ids: [id, host.id], message: `The cut-out in ${name(host.id)} (${lvlName.get(o.levelId)}) is open to the weather. Put a door or window there (Properties, Type), or build the room beyond it.`, engineering: false });
