@@ -3,8 +3,10 @@
  * 2026-12-28, sections 18 and 20): what each changes and costs, and a design with only those that are wanted,
  * checked again in full. Works on copies; the design given is never changed.
  */
-import type { Design, Entity } from '@contain3r/model/v4';
-import { FURNITURE_DEFS } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, formatArea, formatLength, type Design, type Entity } from '@contain3r/model/v4';
+import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
+import type { Cell, ReportDoc } from '../doc.js';
+import { clearThrough, turningCircle } from './accessible.js';
 import { RECOVERY_KINDS, recovering, type RecoveryKind } from '../space/recover.js';
 import { spaceReport, type SpaceReport, type SpaceScore } from '../space/score.js';
 import { costDifference } from './check.js';
@@ -30,7 +32,17 @@ export interface SpaceFigures {
   /** share of the steel walls cut away */
   steel: number;
   rooms: { key: string; name: string; areaMm2: number; narrowMm: number | null }[];
+  /** for people who use a wheelchair or walk with aids, as drawn; no finding of compliance */
+  access: {
+    /** the narrowest way through a door indoors, an estimate; null without one */
+    doorMm: number | null;
+    /** rooms with a free circle to turn in, of all rooms */
+    turn: number;
+    of: number;
+  };
 }
+/** a free circle a wheelchair turns in: 60 in, 2010 ADA Standards 304.3.1 */
+const TURN_MM = 1524;
 export interface SpaceStep {
   kind: RecoveryKind;
   label: string;
@@ -54,7 +66,11 @@ export interface SpacePlan {
 const STORE = /^(closet|pantry|dresser|bookshelf|filingCab)/;
 export function spaceFigures(d: Design, r: SpaceReport = spaceReport(d)): SpaceFigures {
   const storageMm2 = Object.values(d.entities).reduce((n, e) => n + (e.kind === 'furniture' && STORE.test(e.type) ? FURNITURE_DEFS[e.type].widthMm * FURNITURE_DEFS[e.type].depthMm : 0), 0);
+  const f = r.floor.facts;
+  const doors = f.rooms.flatMap((q) => q.openings.filter((o) => o.passage && !o.outside).map((o) => clearThrough(o.o.type, o.o.widthMm)));
+  const turn = f.rooms.filter((q) => turningCircle((q.finished ?? q.room).rects, q.furniture.map((e) => entityRect(d, e)!)).acrossMm >= TURN_MM).length;
   return {
+    access: { doorMm: doors.length ? Math.min(...doors) : null, turn, of: f.rooms.length },
     score: r.score, totalMm2: r.floor.totalMm2, spareMm2: r.floor.spareMm2, hallMm2: r.floor.hallMm2, storageMm2, steel: steelImpact(d).share,
     rooms: r.floor.rooms.map((q) => ({ key: q.room.room.key, name: q.room.name, areaMm2: q.room.areaMm2, narrowMm: Number.isFinite(q.narrowMm) ? q.narrowMm : null })),
   };
@@ -116,4 +132,77 @@ export function* choosingSpace(plan: Pick<SpacePlan, 'base' | 'steps'>, wanted: 
   }
   yield 'the result';
   return { next: cur, now: spaceFigures(cur, spaceReport(cur, { findings: list })), cents: cur === base ? 0 : costDifference(base, cur).cents, skipped };
+}
+
+/** The steps that change something on a part of the floor, by their place in the list. */
+export function stepsAt(steps: readonly SpaceStep[], levelId: string, rects: readonly Rect[]): number[] {
+  const on = (d: Design, id: string) => {
+    const e = d.entities[id];
+    if (!e || laid(e) || e.kind === 'join' || e.levelId !== levelId) return false;
+    const q = entityRect(d, e);
+    return !!q && rects.some((r) => intersectionArea(q, r) > 1e4);
+  };
+  return steps.flatMap((s, i) => ([...new Set([...Object.keys(s.before.entities), ...Object.keys(s.next.entities)])].some((id) => !same(s.before.entities[id], s.next.entities[id]) && (on(s.before, id) || on(s.next, id))) ? [i] : []));
+}
+
+export interface SpaceRow {
+  role: string;
+  label: string;
+  was: string;
+  now: string;
+}
+/** The two designs measure by measure, the same in the dialog and on paper; rooms only where they differ. */
+export function spaceRows(was: SpaceFigures, now: SpaceFigures, units: Design['units']): SpaceRow[] {
+  const area = (mm2: number) => formatArea(mm2, units);
+  const row = (role: string, label: string, f: (x: SpaceFigures) => string): SpaceRow => ({ role, label, was: f(was), now: f(now) });
+  const room = (q: SpaceFigures['rooms'][number]) => `${area(q.areaMm2)}${q.narrowMm ? `, ${formatLength(q.narrowMm, units)} at its narrowest` : ''}`;
+  return [
+    row('score', 'Score', (x) => (x.score.value === null ? 'not measured' : `${x.score.value.toFixed(1)} of 100`)),
+    ...was.score.parts.filter((p) => p.value !== null).map((p) => row(`part-${p.part}`, p.label, (x) => { const v = x.score.parts.find((q) => q.part === p.part)?.value; return v === null || v === undefined ? 'not measured' : `${Math.round(v)}`; })),
+    row('spare', 'Floor of no use', (x) => area(x.spareMm2)),
+    row('halls', 'Halls', (x) => `${area(x.hallMm2)}, ${Math.round((100 * x.hallMm2) / Math.max(1, x.totalMm2))} %`),
+    row('storage', 'Floor under closets, dressers and shelves', (x) => area(x.storageMm2)),
+    row('steel', 'Share of the steel walls cut away', (x) => `${(100 * x.steel).toFixed(1)} %`),
+    row('turn', `Rooms with a free circle of ${formatLength(TURN_MM, units)} to turn a wheelchair`, (x) => `${x.access.turn} of ${x.access.of}`),
+    row('door', 'Narrowest way through a door indoors, about', (x) => (x.access.doorMm === null ? 'no door' : formatLength(x.access.doorMm, units))),
+    row('must', 'Has to be solved whatever the score', (x) => String(x.score.mustSolve.length)),
+    ...was.rooms.flatMap((r): SpaceRow[] => {
+      const n = now.rooms.find((q) => q.key === r.key);
+      return n && Math.abs(n.areaMm2 - r.areaMm2) < 5e4 ? [] : [{ role: 'room', label: r.name, was: room(r), now: n ? room(n) : 'changed with its walls' }];
+    }),
+  ];
+}
+
+/** The comparison as a report; the plans and pictures come from the page, by their names. */
+export function spaceComparison(plan: SpacePlan, wanted: ReadonlySet<number>, result: SpaceChoice, o: { meta: [string, string][]; pictures: boolean }): ReportDoc {
+  const { base } = plan;
+  const col = (key: string, label: string, width: number) => ({ key, label, kind: 'text' as const, width });
+  const skipped = new Map(result.skipped.map((x) => [x.step, x.why]));
+  const cost = (c: number) => (Math.abs(c) < 50 ? 'no change' : `${c > 0 ? '+' : '-'}$${Math.round(Math.abs(c) / 100).toLocaleString('en-US')}`);
+  const plans = (d: Design, which: string, name: string) => d.levels.map((l, i) => ({ ref: `${which}-${i + 1}`, caption: `${name}, ${l.name}` }));
+  return {
+    title: 'A better use of the floor: before and after',
+    subtitle: base.name,
+    meta: o.meta,
+    sections: [
+      {
+        heading: 'What changes',
+        paragraphs: ['A comparison for planning. The sizes are comfort values of this program or your own, not limits of a code, and the score says nothing about safety or the structure. The design itself has not been changed by this comparison.'],
+        table: {
+          columns: [col('n', 'No.', 5), col('c', 'Change', 60), col('t', 'Taken', 34), col('m', 'Building cost', 16)],
+          rows: plan.steps.map((s, i): Cell[] => [String(i + 1), s.label, !wanted.has(i) ? 'left out' : skipped.has(i) ? `not taken: ${skipped.get(i)}` : 'yes', cost(s.cents)]),
+        },
+      },
+      {
+        heading: 'Measured',
+        table: {
+          columns: [col('w', 'What', 46), col('a', 'Your design', 30), col('b', 'With the changes', 30)],
+          rows: [...spaceRows(plan.was, result.now, base.units).map((r): Cell[] => [r.label, r.was, r.now]), ['Estimated cost', '', `${cost(result.cents)}; furniture is not in the estimate`]],
+        },
+      },
+      { heading: 'Your design', figures: [...plans(base, 'was', 'Floor plan before'), ...(o.pictures ? [{ ref: 'was-3d', caption: 'Inside, before (not to scale)' }] : [])] },
+      { heading: 'With the changes', figures: [...plans(result.next, 'now', 'Floor plan after'), ...(o.pictures ? [{ ref: 'now-3d', caption: 'Inside, after (not to scale)' }] : [])] },
+    ],
+    footer: 'Preliminary, for planning only. Not for construction.',
+  };
 }

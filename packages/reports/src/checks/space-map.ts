@@ -9,6 +9,7 @@ import type { ConstructionOverlay } from '@contain3r/render3d';
 import { AREA_KINDS, type AreaKind } from '../space/floor.js';
 import { spaceReport, type SpaceReport, type SpaceScore } from '../space/score.js';
 import { floorOf } from '../sheetparts.js';
+import { planCost } from '../costs.js';
 import { findings, type Finding } from './findings.js';
 
 export const HEAT = {
@@ -55,6 +56,8 @@ export interface SpaceMap {
   sums: Record<Heat, number>;
   totalMm2: number;
   score: SpaceScore;
+  /** the estimated cost of the whole design per mm² of its floor, an average */
+  centsPerMm2: number;
 }
 
 export function spaceMap(d: Design, list: readonly Finding[] = findings(d), r: SpaceReport = spaceReport(d, { findings: list })): SpaceMap {
@@ -84,7 +87,7 @@ export function spaceMap(d: Design, list: readonly Finding[] = findings(d), r: S
   }
   const sums = Object.fromEntries(HEATS.map((h) => [h, 0])) as Record<Heat, number>;
   for (const a of areas) if (a.counted) sums[a.heat] += a.areaMm2;
-  return { areas, sums, totalMm2: r.floor.totalMm2, score: r.score };
+  return { areas, sums, totalMm2: r.floor.totalMm2, score: r.score, centsPerMm2: r.floor.totalMm2 > 0 ? planCost(d).totalCents / r.floor.totalMm2 : 0 };
 }
 
 /** The colours for the plan and 3D, of the kinds that are shown. */

@@ -127,6 +127,8 @@ export interface UiState {
   walkStart: { x: number; y: number; levelId: string } | null;
   /** construction layers drawn over the plan and the 3D view (ui/ConstructionInspector.tsx) */
   overlay: ConstructionOverlay | null;
+  /** the part of the floor for which a better use is looked for (ui/SpaceContent.tsx); null: the whole home */
+  spaceAt: { name: string; levelId: string; rects: { minX: number; maxX: number; minY: number; maxY: number }[] } | null;
   /** a correction from the Checks tab is on trial: it has its own Apply and Cancel, so the cost bar steps back */
   correcting: boolean;
   /** counts the times something asked for the panel on the right: on a phone it is a drawer that has to open */
@@ -207,6 +209,7 @@ export class Editor {
       updateDismissed: false,
       walkStart: null,
       overlay: null,
+      spaceAt: null,
       inspectItem: null,
       correcting: false,
       panelAsked: 0,

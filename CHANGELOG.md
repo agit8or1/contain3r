@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **The comparison as a PDF** (*Find a better use of the floor*): each change, all measures, and the plans and pictures before and after. It also counts rooms with space to turn a wheelchair and the narrowest door.
+- **One area at a time**: click a coloured part of the floor to see its share of the estimated cost and look for a better use of that part only.
 - **A door through the steel** where a bedroom or bathroom can be reached only by going outdoors, also when the furniture has to stand another way for it. When nothing fits, the reason says so and names a place for a second shower room if there is one.
 - [The owner's reference home before and after Auto-Correct All](docs/REFERENCE-HOME.md), measured by a test, with its plans.
 - Outlets, switches and the panel stay clear of a door that goes through the walls of two containers, on both sides; lights over an island hang beside the beam line of a removed wall.
