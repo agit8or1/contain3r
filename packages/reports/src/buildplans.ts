@@ -53,6 +53,8 @@ import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, C
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
 import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designExtents, isSite, sheetRoom, lettersFor, lineKey, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
+import { designFacts } from './checks/facts.js';
+import { lightSection } from './checks/surroundings.js';
 import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
 import { riserSheet } from './riser.js';
 import { roofSection, roofSheet } from './roofsheet.js';
@@ -616,6 +618,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   let water: PlumbingPlan | null = null;
   if (parts.has('plumbing')) plumbing();
   if (parts.has('hvac')) hvac();
+  if (parts.has('hvac') && containers.length) sections.push(lightSection(d, designFacts(d), 'Light, air and sun'));
 
   if (parts.has('schedules')) {
     const openings = [...snap.openings].sort((a, b) => a.mark.localeCompare(b.mark, 'en', { numeric: true }));

@@ -517,7 +517,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
   }
 }
 /** where a next step is taken, in the Quantities tab */
-const SECTIONS: Readonly<Record<'foundation' | 'structure' | 'site', string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions' };
+const SECTIONS: Readonly<Record<Exclude<NonNullable<Finding['action']>['open'], 'code' | 'wizard'>, string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions', insulation: 'insulation', roofing: 'roofing', weatherproofing: 'weatherproofing' };
 
 function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void; accept(id: string, on: boolean): void }) {
   const p = t.proposals[t.at];

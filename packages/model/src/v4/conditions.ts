@@ -25,6 +25,7 @@ const choice = (group: ConditionGroup, label: string, ...options: string[]) => (
 export const CONDITIONS = {
   location: text('place', 'Location', 'Town, county and state; no street address is needed'),
   jurisdiction: text('place', 'Building department', 'City or county that gives the permit'),
+  facingDeg: number('place', 'Where the top of the plan faces, clockwise from true north', '°', 0, 359),
   soil: text('ground', 'Soil', 'As the soil report or survey names it'),
   geotech: text('ground', 'Soil report', 'Report number and date'),
   frostIn: number('ground', 'Frost depth', 'in', 0, 120),

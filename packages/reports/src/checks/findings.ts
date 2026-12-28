@@ -12,6 +12,7 @@ import { conflicts } from './conflicts.js';
 import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
 import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
+import { envelopeRemarks, lightRemarks, serviceRemarks } from './surroundings.js';
 import type { CheckItem } from './types.js';
 
 export const FINDING_SEVERITY = {
@@ -44,6 +45,9 @@ export const FINDING_CATEGORIES = {
   electrical: 'Electrical',
   plumbing: 'Water and drains',
   hvac: 'Heating, cooling and air',
+  service: 'Room to service equipment',
+  envelope: 'Insulation, roof and weather',
+  light: 'Light and air',
   trades: 'Conflicts between trades',
   structure: 'Structure',
   foundation: 'Foundation',
@@ -54,7 +58,7 @@ export type FindingCategory = keyof typeof FINDING_CATEGORIES;
 export interface FindingAction {
   label: string;
   /** section of the Quantities tab, a dialog, or the layout wizard */
-  open: 'foundation' | 'structure' | 'site' | 'code' | 'wizard';
+  open: 'foundation' | 'structure' | 'site' | 'insulation' | 'roofing' | 'weatherproofing' | 'code' | 'wizard';
 }
 
 export interface Measurement {
@@ -114,6 +118,9 @@ const FOUNDATION: FindingAction = { label: 'Choose foundation', open: 'foundatio
 const STRUCTURE: FindingAction = { label: 'Review structural options', open: 'structure' };
 const SITE: FindingAction = { label: 'Enter missing information', open: 'site' };
 const ENERGY: FindingAction = { label: 'Choose electric or gas', open: 'site' };
+const INSULATION: FindingAction = { label: 'Choose insulation', open: 'insulation' };
+const ROOFING: FindingAction = { label: 'Choose the roof', open: 'roofing' };
+const WEATHER: FindingAction = { label: 'Plan weatherproofing', open: 'weatherproofing' };
 const WIZARD: FindingAction = { label: 'Try another layout', open: 'wizard' };
 
 /** every rule a check may name; the tests fail when a check names one that is not here */
@@ -178,6 +185,16 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'hvac.no-fan': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
   'hvac.no-hood': { category: 'hvac', correction: 'auto', why: 'Grease and moisture from cooking stay indoors.' },
   'hvac.design': { category: 'hvac', correction: 'engineer', why: 'A unit too large or too small does not dry the air.' },
+  'service.room': { category: 'service', correction: 'redesign', why: 'Equipment is serviced and one day replaced. The free floor is a planning value of this program; the manual of the product says what it really needs.' },
+  'service.wall-hung': { category: 'service', correction: 'note', why: 'No wall of a room with water has free floor in front of it here. Another place, or a unit made for outdoors, may suit better.' },
+  'envelope.insulation-none': { category: 'envelope', correction: 'information', action: INSULATION, why: 'The build-up decides the inside sizes, the comfort and whether water condenses on the steel.' },
+  envelope: { category: 'envelope', correction: 'information', action: INSULATION, why: 'Heat, damp and rust find the weak place of a build-up. The designer of the envelope decides it for the climate.' },
+  'roof.uplift': { category: 'envelope', correction: 'engineer', action: ROOFING, why: 'Wind lifts roofs at their edges and corners first.' },
+  roof: { category: 'envelope', correction: 'information', action: ROOFING, why: 'Water that stands on a roof finds a way in, and its weight is not planned for.' },
+  'weather.outfall': { category: 'envelope', correction: 'information', action: SITE, why: 'A drain needs a place to lead to.' },
+  weather: { category: 'envelope', correction: 'information', action: WEATHER, why: 'Cut steel rusts, and every joint and opening lets water in until it is flashed and sealed.' },
+  'light.facing': { category: 'light', correction: 'information', action: SITE, why: 'Sun, shade and the size of the air conditioning depend on it.' },
+  light: { category: 'light', correction: 'note', why: 'Daylight and moving air make a steel box pleasant to live in.' },
   trades: { category: 'trades', correction: 'redesign', why: 'Two trades would meet at the same place on site.' },
   'trades.panel-and-furniture': { category: 'trades', correction: 'auto', why: 'An electrician has to be able to stand at the panel.' },
   'structure.foundation.none': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation decides heights, tie-downs and a large part of the cost.' },
@@ -294,7 +311,12 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
     if (['Furniture and door', 'Items through each other', 'Cabinet or furniture and window', 'Furniture and doorway'].includes(c.kind)) continue;
     add({ rule: `trades.${c.kind.toLowerCase().replace(/\W+/g, '-')}`, severity: c.severity === 'error' ? 'critical' : c.severity === 'warning' ? 'warning' : 'info', area: c.kind, text: `${c.text} ${c.fix}`, ids: c.ids, levelId: c.levelId, at: c.at });
   }
-  if (o.takeoff) items(structureCheck(d, o.takeoff));
+  for (const x of serviceRemarks(d, f)) add(x);
+  if (o.takeoff) {
+    items(structureCheck(d, o.takeoff));
+    // what is not designed is missing, never in order
+    for (const x of [...envelopeRemarks(d), ...lightRemarks(d, f)]) add(x);
+  }
   return [...out.values()].sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
 }
 
