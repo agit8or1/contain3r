@@ -176,3 +176,17 @@ it('long pipe runs are named with their length, apart from the total', () => {
   expect(JSON.stringify(planCost(d))).toContain(`and ${ft} ft of drain as drawn`);
   expect(JSON.stringify(planCost(two()))).not.toContain('Extra for long pipe runs');
 });
+
+it('an opening between containers wider than 8 ft costs what a removed wall costs: both need a beam', () => {
+  const d = sampleDesign('two-bedroom')!;
+  const id = Object.values(d.entities).find((e) => e.kind === 'join')!.id;
+  const n = (widthMm: number | null) => {
+    const { removal: _r, ...j } = d.entities[id] as Extract<Design['entities'][string], { kind: 'join' }>;
+    void _r;
+    const c = planCost({ ...d, entities: { ...d.entities, [id]: widthMm === null ? j : { ...j, removal: { offsetMm: 600, widthMm, sillMm: 0, headMm: 2134 } } } });
+    return ['plan.wallRemoved', 'plan.cutLarge'].map((k) => c.rows.find((r) => r.key === k)?.quantity ?? 0);
+  };
+  const [walls, large] = n(null) as [number, number];
+  expect(n(5000)).toEqual([walls, large]);
+  expect(n(1829)).toEqual([walls - 1, large + 1]);
+});

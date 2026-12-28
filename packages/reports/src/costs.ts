@@ -48,6 +48,8 @@ export interface PlanCost {
   excluded: { label: string; what: string }[];
 }
 const LARGE_CUT_MM = 1524;
+/** an opening between two containers wider than this is priced like a wall that is gone: it needs a beam, which the rate of a large opening does not have */
+const BEAM_CUT_MM = 2438;
 const rateOf = (key: string): MarketAverage | undefined => MARKET_AVERAGES[key] ?? (PLAN_AVERAGES as Readonly<Record<string, MarketAverage>>)[key];
 const GROUPS: Readonly<Record<string, string>> = { containers: 'Containers', openings: 'Doors and windows', walls: 'Interior walls', outdoor: 'Decks, stairs and roofs', finish: 'Interior finish' };
 /** what the site, an engineer or an authority decides: the quantity or the rate is an assumption, whatever is drawn */
@@ -169,16 +171,16 @@ export function planCost(d: Design): PlanCost {
   put('plan.washer', kindOf('washer').length);
   put('plan.dryer', kindOf('dryer').length);
 
-  const cut = { door: 0, window: 0, large: 0 };
+  const cut = { door: 0, window: 0, large: 0, beam: 0 };
   for (const e of es) {
-    if (e.kind === 'join' && e.removal) cut.large++;
+    if (e.kind === 'join') cut[!e.removal || e.removal.widthMm > BEAM_CUT_MM ? 'beam' : 'large']++;
     if (e.kind !== 'opening' || e.hostId === null || d.entities[e.hostId]?.kind !== 'container') continue;
     cut[e.widthMm >= LARGE_CUT_MM ? 'large' : OPENING_DEFS[e.type].kind === 'window' ? 'window' : 'door']++;
   }
   put('plan.cutDoor', cut.door);
   put('plan.cutWindow', cut.window);
   put('plan.cutLarge', cut.large);
-  put('plan.wallRemoved', es.filter((e) => e.kind === 'join' && !e.removal).length);
+  put('plan.wallRemoved', cut.beam);
 
   if (boxes) {
     const system = d.foundation?.system ?? 'piers';
