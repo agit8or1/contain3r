@@ -3,10 +3,11 @@
  * 22). The sizes are those of this program's library: a product differs, and its box is larger. So this finds
  * what will not work and what to measure; it never calls a delivery verified.
  */
-import { FURNITURE_DEFS, formatLength, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OUTDOOR_DEFS, formatLength, levelHeightsMm, stairUp, type Design, type FurnitureEntity, type FurnitureType, type OutdoorEntity } from '@contain3r/model/v4';
 import { entityRect } from '@contain3r/geometry';
-import { deliveries, type Carry, type Deliveries, type Fit, type Stage } from '@contain3r/render3d';
-import { designFacts } from './facts.js';
+import { deliveries, partsContext, type Carry, type Deliveries, type Fit, type Stage } from '@contain3r/render3d';
+import { designFacts, type Facts } from './facts.js';
+import { stairSpace } from './stair-space.js';
 
 /** carried standing up only: compressors, tanks and drums */
 const UPRIGHT = /^(fridge|stove|dishwasher|washer|dryer|waterHeater|hvac)$/;
@@ -34,13 +35,15 @@ export function carryWays(type: FurnitureType): CarryWay[] {
   return [way('upright', w, dp, h), way('on its side', long, h, short), way('on end', short, h, long)];
 }
 
-export type DeliveryState = 'fits' | 'tight' | 'before-fittings' | 'before-walls' | 'no' | 'stairs';
+export type DeliveryState = 'fits' | 'up' | 'lift' | 'tight' | 'before-fittings' | 'before-walls' | 'no' | 'stairs';
 export const DELIVERY_STATES: Readonly<Record<DeliveryState, string>> = {
   no: 'Does not go in',
+  lift: 'Not up the stairs in one piece',
   'before-walls': 'Only before the walls inside are built',
   'before-fittings': 'Only before cabinets and fixtures are fitted',
   tight: 'Too close to tell: measure it',
-  stairs: 'Goes to another floor: not checked',
+  stairs: 'On another floor without a flight up to it: not checked',
+  up: 'Goes up the stairs by the drawing: measure between the handrails',
   fits: 'Goes in, at the size of the library',
 };
 export interface DeliveryRow {
@@ -55,23 +58,25 @@ export interface DeliveryRow {
 }
 
 export function* delivering(d: Design): Generator<string, DeliveryRow[]> {
-  const rooms = designFacts(d).rooms;
+  const facts = designFacts(d);
+  const rooms = facts.rooms;
   const ground = d.levels[0]?.id;
   const items = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && carryWays(e.type).length > 0 && rooms.some((r) => r.furniture.some((q) => q.id === e.id)));
   // like things one after another: they share the search
   items.sort((a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id));
   const out: DeliveryRow[] = [];
-  let ways: Deliveries | null = null;
+  const floors = new Map<string, Deliveries | null>();
   for (const e of items) {
     const label = FURNITURE_DEFS[e.type].label;
     const room = rooms.find((r) => r.furniture.some((q) => q.id === e.id))!.name;
     yield `${label}, ${room}`;
     const row = (state: DeliveryState, how: CarryWay | null) => out.push({ id: e.id, label, room, levelId: e.levelId, state, how: how?.how ?? null, text: say(d, e, state, how) });
-    if (e.levelId !== ground) {
+    if (!floors.has(e.levelId)) floors.set(e.levelId, e.levelId === ground ? deliveries(d, ground) : upstairs(facts, e.levelId));
+    const ways = floors.get(e.levelId)!;
+    if (!ways) {
       row('stairs', null);
       continue;
     }
-    ways ??= deliveries(d, ground);
     const target = { ...entityRect(d, e)!, id: e.id };
     let found = best(ways, target, carryWays(e.type), /^bed/.test(e.type) || SEAT.test(e.type) ? ['finished'] : STAGES);
     // a mattress bends or comes rolled, and what it does then is not known here
@@ -84,10 +89,68 @@ export function* delivering(d: Design): Generator<string, DeliveryRow[]> {
       const t = best(ways, target, tilted, ['finished']);
       found = t.state === 'no' ? best(ways, target, carryWays(e.type), STAGES) : { state: 'tight', way: t.way };
     }
-    row(found.state, found.way);
+    row(e.levelId === ground ? found.state : found.state === 'fits' ? 'up' : found.state === 'no' ? 'lift' : found.state, found.way);
   }
   const order = Object.keys(DELIVERY_STATES) as DeliveryState[];
   return out.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.room.localeCompare(b.room) || a.id.localeCompare(b.id));
+}
+const worse = (a: Fit, b: Fit): Fit => (a === 'no' || b === 'no' ? 'no' : a === 'tight' || b === 'tight' ? 'tight' : 'yes');
+/** to spare on a flight before it counts as passing: hands, and a handrail that is not drawn */
+const SPARE_MM = 100;
+/**
+ * A stiff box on a straight flight, its long side in line with it and lying on the steps: beside it, over it, and
+ * over the last edge, where it is tipped level again.
+ */
+export function onFlight(c: Carry, s: { wideMm: number; runMm: number; riseMm: number; headMm: number | null; ceilingMm: number | null }): Fit {
+  const slope = Math.atan2(s.riseMm, s.runMm);
+  const over = c.tallMm / Math.cos(slope);
+  const tipped = (c.longMm / 2) * Math.sin(slope) + c.tallMm * Math.cos(slope);
+  const spare = Math.min(s.wideMm - c.shortMm, (s.headMm ?? Infinity) - over, (s.ceilingMm ?? Infinity) - tipped);
+  return spare >= SPARE_MM ? 'yes' : spare >= 0 ? 'tight' : 'no';
+}
+/** From a place on an upper floor down to the open ground, over the flights that are drawn; null when none leads up there. */
+function upstairs(f: Facts, levelId: string): Deliveries | null {
+  const d = f.d;
+  const hs = levelHeightsMm(d);
+  const ctx = partsContext(d);
+  const flights = Object.values(d.entities).filter((e): e is OutdoorEntity => e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'stairs').sort((a, b) => a.id.localeCompare(b.id));
+  const from = (li: number): Deliveries | null => {
+    if (li === 0) return deliveries(d, d.levels[0]!.id);
+    const lower = d.levels[li - 1]!.id;
+    const legs = flights.filter((s) => s.levelId === lower).map((s) => {
+      const rect = entityRect(d, s)!;
+      const up = stairUp(s.rot);
+      const [runMm, wideMm] = up.x ? [rect.maxX - rect.minX, rect.maxY - rect.minY] : [rect.maxY - rect.minY, rect.maxX - rect.minX];
+      const mid = { x: (rect.minX + rect.maxX) / 2, y: (rect.minY + rect.maxY) / 2 };
+      const edge = (n: number) => ({ x: mid.x + up.x * n, y: mid.y + up.y * n });
+      const past = edge(runMm / 2 + 200);
+      const room = ctx.floorAt(d.levels[li]!.id, past.x, past.y);
+      const size = { wideMm, runMm, riseMm: hs[li - 1]!, headMm: stairSpace(f, s)?.headMm ?? null, ceilingMm: room ? room.ceiling - room.floor : null };
+      // an outside flight starts on the ground itself
+      const outdoors = li === 1 && s.type !== 'stairsInterior';
+      return { size, foot: (n: number) => edge(-runMm / 2 - n), top: deliveries(d, d.levels[li]!.id, { at: edge(runMm / 2), up, runMm, wideMm, rect }), outdoors };
+    });
+    if (!legs.length) return null;
+    const below = legs.every((l) => l.outdoors) ? null : from(li - 1);
+    return {
+      fit(target, carry, stage) {
+        let found: Fit = 'no';
+        for (const l of legs) {
+          let fit = onFlight(carry, l.size);
+          if (fit !== 'no') fit = worse(fit, l.top.fit(target, carry, stage));
+          if (fit !== 'no' && !l.outdoors) {
+            // the box as it stands at the foot, before it goes up
+            const p = l.foot(carry.longMm / 2);
+            fit = below ? worse(fit, below.fit({ id: '', minX: p.x, maxX: p.x, minY: p.y, maxY: p.y }, carry, stage)) : 'no';
+          }
+          if (fit === 'yes') return fit;
+          if (fit === 'tight') found = fit;
+        }
+        return found;
+      },
+    };
+  };
+  return from(d.levels.findIndex((l) => l.id === levelId));
 }
 /** The whole of it at once. */
 export function deliveryCheck(d: Design): DeliveryRow[] {
@@ -135,7 +198,11 @@ function say(d: Design, e: FurnitureEntity, state: DeliveryState, way: CarryWay 
       return `Has to come in before the walls inside are built.${later}`;
     case 'no':
       return `No door or way inside takes it in one piece (library size ${size}). ${EQUIPMENT.test(e.type) ? 'Choose a smaller one or a wider door.' : 'Choose one that comes in parts, a smaller one, or a wider door.'}`;
+    case 'up':
+      return `Passes the rooms and the flight ${way!.how} (library size ${size}). Handrails are not drawn and take some of the width: measure between them, and the product in its box.`;
+    case 'lift':
+      return `The flight, or the way to it, does not take it in one piece (library size ${size}). ${EQUIPMENT.test(e.type) ? 'Choose a smaller one, or plan how it is lifted in from outside, now and when it is replaced.' : 'Choose one that comes in parts, or lift it in from outside through a door or window large enough: that is not checked here.'}`;
     case 'stairs':
-      return 'It goes up or down: width, turns and headroom of the stairs, or lifting it in from outside, are not checked by this program.';
+      return 'No flight is drawn up to this floor. Lifting it in from outside is not checked by this program.';
   }
 }

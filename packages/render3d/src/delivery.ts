@@ -2,10 +2,11 @@
  * Can a large thing be carried from outdoors to where it stands (directive R2 2026-12-27, section 22)? It is
  * moved as a stiff box over the plan, turning as it goes, between the walls, linings and frames that are drawn.
  * Leaves of hinged doors count as lifted off, loose furniture as moved aside. Pure; plan geometry of one floor:
- * stairs, slopes and lifting over things are not looked at, and are said not to be.
+ * out to the open ground, or on an upper floor to the head of a flight. The flight itself is looked at elsewhere;
+ * slopes and lifting over things are not, and are said not to be.
  */
-import { doorOperation, frontSize, furnitureFront, levelElevationsMm, type Design } from '@contain3r/model/v4';
-import { containerRect, type Rect } from '@contain3r/geometry';
+import { OUTDOOR_DEFS, doorOperation, frontSize, furnitureFront, levelElevationsMm, type Design } from '@contain3r/model/v4';
+import { containerRect, entityRect, type Rect } from '@contain3r/geometry';
 import { allDoors } from './sense.js';
 import { buildCollisionWorld, onBox, type Collider } from './walk.js';
 
@@ -44,13 +45,23 @@ export interface Deliveries {
   fit(target: Rect & { id: string }, carry: Carry, stage: Stage): Fit;
 }
 
-/** The deliveries of one floor that has the ground outside it. */
-export function deliveries(d: Design, levelId: string): Deliveries {
+/** The head of a flight that comes up to a floor: the middle of its last edge, the way it rises, its size, and its outline. */
+export interface FlightHead {
+  at: { x: number; y: number };
+  up: { x: number; y: number };
+  runMm: number;
+  wideMm: number;
+  rect: Rect;
+}
+/** The deliveries of one floor: out to the ground outside it, or to the head of a flight, with the long side in line with it. */
+export function deliveries(d: Design, levelId: string, to?: FlightHead): Deliveries {
   const world = buildCollisionWorld(d, { openDoors: allDoors(d) });
   // the floor things stand on, with its finish
   const stands = Object.values(d.entities).flatMap((e) => (e.kind === 'furniture' && e.levelId === levelId ? world.colliders(e.id).map((c) => c.y0) : []));
   const z = stands.length ? Math.max(...stands) : (levelElevationsMm(d)[d.levels.findIndex((l) => l.id === levelId)] ?? 0);
-  const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' && e.levelId === levelId ? [containerRect(e)] : []));
+  // above the ground there is floor only in containers and on decks; the flight comes up through an opening
+  const floor = !to ? [] : Object.values(d.entities).flatMap((e) => (e.levelId !== levelId ? [] : e.kind === 'container' ? [containerRect(e)] : e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' ? [entityRect(d, e)!] : []));
+  const boxes = [...Object.values(d.entities).flatMap((e) => (e.kind === 'container' && e.levelId === levelId ? [containerRect(e)] : [])), ...floor, ...(to ? [to.rect] : [])];
   const margin = 3000;
   const area: Rect = { minX: Math.min(...boxes.map((r) => r.minX)) - margin, maxX: Math.max(...boxes.map((r) => r.maxX)) + margin, minY: Math.min(...boxes.map((r) => r.minY)) - margin, maxY: Math.max(...boxes.map((r) => r.maxY)) + margin };
   const solids: { c: Collider; kind: 'shell' | 'wall' | 'fitting' }[] = [];
@@ -62,6 +73,8 @@ export function deliveries(d: Design, levelId: string): Deliveries {
     const hinged = e.kind === 'opening' && ['swing', 'double-swing'].includes(doorOperation(e.type) ?? '');
     for (const c of world.colliders(id)) if (SOLID.has(c.bucket) && !(hinged && c.bucket === 'door')) solids.push({ c, kind: e.kind === 'furniture' ? 'fitting' : inWall ? 'wall' : 'shell' });
   }
+
+  const inside = (r: Rect, x: number, y: number, by = 0) => x >= r.minX - by && x <= r.maxX + by && y >= r.minY - by && y <= r.maxY + by;
 
   const rasters = new Map<string, Raster>();
   const raster = (tallMm: number, stage: Stage, strict: boolean, own: string | null): Raster => {
@@ -79,6 +92,13 @@ export function deliveries(d: Design, levelId: string): Deliveries {
       for (let j = Math.max(0, Math.floor((c.minZ - r - area.minY) / CELL)); j < Math.min(h, Math.ceil((c.maxZ + r - area.minY) / CELL)); j++)
         for (let i = Math.max(0, Math.floor((c.minX - r - area.minX) / CELL)); i < Math.min(w, Math.ceil((c.maxX + r - area.minX) / CELL)); i++) if (!bits[j * w + i] && onBox(c, area.minX + (i + 0.5) * CELL, area.minY + (j + 0.5) * CELL, r)) bits[j * w + i] = 1;
     }
+    if (to)
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w; i++) {
+          const [x, y] = [area.minX + (i + 0.5) * CELL, area.minY + (j + 0.5) * CELL];
+          // strict: nothing is held over the opening; else it may be, on its way to the first step
+          if (!floor.some((r) => inside(r, x, y, 30)) || (strict && inside(to.rect, x, y))) bits[j * w + i] = 1;
+        }
     // chamfer distance, made short enough never to overstate
     const far = new Float32Array(w * h).fill(1e6);
     for (let k = 0; k < far.length; k++) if (bits[k]) far[k] = 0;
@@ -96,10 +116,24 @@ export function deliveries(d: Design, levelId: string): Deliveries {
   };
 
   /** steps to open ground for a round thing as wide as the box is narrow; -1: not even that gets out */
-  const ways = new Map<Raster, Map<number, Int32Array>>();
-  const wayOut = (r: Raster, short: number): Int32Array => {
+  const ways = new Map<Raster, Map<string, Int32Array>>();
+  /** the cells its middle has to come to at the head of the flight. strict: all of it is past the last edge; else it is about to tip over it */
+  const heads = (r: Raster, long: number, short: number, strict: boolean): number[] => {
+    if (!to) return [];
+    const aside = (to.wideMm - short) / 2;
+    const [from, till] = strict ? [long / 2 + CELL, long / 2 + 3 * CELL] : [-Math.min(long, to.runMm) / 2, long / 2 + 3 * CELL];
+    const out: number[] = [];
+    for (let k = 0; k < r.w * r.h; k++) {
+      const [x, y] = [r.x0 + ((k % r.w) + 0.5) * CELL - to.at.x, r.z0 + (Math.floor(k / r.w) + 0.5) * CELL - to.at.y];
+      const [on, off] = [x * to.up.x + y * to.up.y, Math.abs(x * to.up.y - y * to.up.x)];
+      if (on >= from && on <= till && off <= aside + (strict ? 0 : CELL)) out.push(k);
+    }
+    return out;
+  };
+  const wayOut = (r: Raster, long: number, short: number, strict: boolean): Int32Array => {
     const byWidth = ways.get(r) ?? ways.set(r, new Map()).get(r)!;
-    const had = byWidth.get(short);
+    const key = to ? `${long}|${short}` : `${short}`;
+    const had = byWidth.get(key);
     if (had) return had;
     const { w, h, far } = r;
     const least = short / 2 / CELL - 1.5;
@@ -107,7 +141,8 @@ export function deliveries(d: Design, levelId: string): Deliveries {
     const queue = new Int32Array(w * h);
     let [head, tail] = [0, 0];
     const add = (k: number, n: number) => { if (steps[k] === -1 && far[k]! >= least) { steps[k] = n; queue[tail++] = k; } };
-    add(0, 0);
+    if (to) for (const k of heads(r, long, short, strict)) add(k, 0);
+    else add(0, 0);
     while (head < tail) {
       const k = queue[head++]!;
       const i = k % w;
@@ -117,15 +152,15 @@ export function deliveries(d: Design, levelId: string): Deliveries {
       if (k >= w) add(k - w, n);
       if (k < w * (h - 1)) add(k + w, n);
     }
-    byWidth.set(short, steps);
+    byWidth.set(key, steps);
     return steps;
   };
   /** From where it stands to open ground: a way out is a way in. The turn and place nearest the way out is tried first. */
   // places joined to one another share their answer: like things are asked about one after another
   const known: { key: string; seen: Uint8Array; out: boolean }[] = [];
-  const leaves = (key: string, r: Raster, long: number, short: number, starts: readonly number[]): boolean => {
+  const leaves = (key: string, r: Raster, long: number, short: number, starts: readonly number[], strict: boolean): boolean => {
     const { w, h, bits, far } = r;
-    const out = wayOut(r, short);
+    const out = wayOut(r, long, short, strict);
     const [hl, hs] = [long / 2 / CELL, short / 2 / CELL];
     const around = Math.hypot(hl, hs);
     // the rim, points no further apart than a cell, for every half turn: nothing gets inside but over the rim
@@ -180,7 +215,7 @@ export function deliveries(d: Design, levelId: string): Deliveries {
       const i = c % w;
       const j = (c - i) / w;
       // outside the outline of the home, with room to turn
-      if (out[c]! < 10) return done(true);
+      if (to ? out[c] === 0 && t === (to.up.x ? 0 : TURNS / 2) : out[c]! < 10) return done(true);
       if (i > 0 && !seen[k - TURNS] && free(i - 1, j, 2 * t)) push(c - 1, t);
       if (i < w - 1 && !seen[k + TURNS] && free(i + 1, j, 2 * t)) push(c + 1, t);
       if (j > 0 && !seen[k - w * TURNS] && free(i, j - 1, 2 * t)) push(c - w, t);
@@ -209,7 +244,7 @@ export function deliveries(d: Design, levelId: string): Deliveries {
     }
     // the lenient pass takes the thing a cell smaller: what still does not fit then does not fit
     const less = strict ? 0 : CELL;
-    return leaves(`${carry.tallMm}|${stage}|${strict}|${own ?? ''}|${carry.longMm}|${carry.shortMm}`, r, carry.longMm - less, carry.shortMm - less, starts);
+    return leaves(`${carry.tallMm}|${stage}|${strict}|${own ?? ''}|${carry.longMm}|${carry.shortMm}`, r, carry.longMm - less, carry.shortMm - less, starts, strict);
   };
   return { fit: (target, carry, stage) => (can(target, carry, stage, true) ? 'yes' : can(target, carry, stage, false) ? 'tight' : 'no') };
 }

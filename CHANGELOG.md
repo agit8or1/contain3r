@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Deliveries to upper floors**: *Check deliveries* now carries large items from the ground over the flights that are drawn, and says what does not go up the stairs in one piece. Handrails are not drawn, so even what passes is to be measured between them.
 - **Ramps and a way in without steps**: with a level of access chosen, Checks compares the finished floor with the ground, by the elevations entered, and says how long a ramp has to be. *Correct* offers one with a level landing up to an outside door, for a yes. A ramp in the library can be placed by hand; one too short, too narrow, without a landing or leading to no door is said. Without the elevations the height is unknown and nothing is offered. The ramp is not in the material list or the estimate, and its structure and handrails stay with its designer.
 - **Walking routes show what is tight**: places on the way less than 2′-6″ wide, and hinged doors that swing into another door or into furniture, drawn in red and listed under Show walking routes.
 - **The way out and the way to equipment**: the list of walking routes says when the way out of a bedroom passes the stove and what else leads out of the room, and shows the way from a water heater or HVAC unit to the door. Facts of the drawing, not an approval of an escape route.
