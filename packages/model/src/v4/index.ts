@@ -36,6 +36,7 @@ export { escapeHtml } from '../html.js';
 export * from './samples.js';
 export * from './sample-list.js';
 export * from './wizard.js';
+export * from './wizard-wishes.js';
 export { BALCONIES, BALCONY_DEPTHS, builtBalconies, builtSideDoors, missingOutdoors, type Balcony, DECK_DEPTHS, DECK_KINDS, DECK_WIDTHS, FENCES, ROOF_KINDS, SIDE_DECKS, YARD_ITEMS, builtDecks, type DeckKind, type Fence, type OutdoorOptions, type RoofKind, type SideDeck, type YardItem } from './wizard-outdoor.js';
 export { DESIGN_TYPES, type DesignType } from './wizard-buildings.js';
 export { BATHROOM_SIZES, BATHROOM_TYPES, BEDROOM_TYPES, bathroomSizes, type BathroomSize, type BathroomType, type BedroomType } from './wizard-rooms.js';

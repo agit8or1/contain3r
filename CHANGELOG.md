@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Your wishes** in the design wizard, all optional: who will live there (with bedrooms and bathrooms to match), what counts most, seats for meals, storage, the widest and deepest the lot allows, most containers and storeys, and a budget. When the home does not keep a limit the wizard says so and offers other homes for the same rooms; it never leaves out a bedroom or a bathroom.
+- **Storage** (Checks → Use of the floor): what is kept where, whether a person can stand before it, and places where a pantry or closets would fit, added with one click.
+- Advice on kitchens (room between an island and the stove, people walking past the cook, a counter by the refrigerator) and on a toilet in view of the sofa or table.
 - **Use of the floor** (Checks): every part of the floor coloured on the plan and in 3D by its use, with a letter for each colour, its size, the reason and what could be made of it; a room can be left open on purpose.
 - **Find a better use of the floor**: furniture, closets, interior walls and beds changed one step at a time, side by side with your design; take or leave each change, and what you chose is checked again in full before you try it.
 - **Gate width and lowest wire** (Building site): compared with the size of the containers in *Check building it*.
@@ -199,6 +202,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - Marks on the heating sheet covered their own symbols, and its notice ran into the next column.
 
 ### Changed
+- The kitchen islands of three samples and of the wizard's kitchens stand 3 ft 6 in from the stove instead of about 2 ft.
 - **Auto-Correct is quicker** on homes with many problems, by up to a quarter in the designs measured: it stops at the first correction it can use and searches for rearrangements only when simpler ways fail. The corrections are the same.
 
 ## [1.0.0] — 2026-12-27

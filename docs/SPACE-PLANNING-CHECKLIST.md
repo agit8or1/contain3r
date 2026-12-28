@@ -17,15 +17,15 @@ One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and
 | 10 | Getting around | [~] | Share, width and length of halls, rooms reached outdoors. Walks between all rooms exist in the design check and are not in the score. |
 | 11 | Several floors | [ ] | |
 | 12 | Courtyards | [ ] | |
-| 13 | Storage | [~] | Measured for the people who live there; closets are added. |
-| 14 | Kitchen and bathroom | [~] | Clearances are measured; the design check has more. |
+| 13 | Storage | [~] | Measured for the people who live there; what nobody can stand before is not counted; places for a pantry, clothes, coats and linen are found and checked (`checks/storage.ts`, `storage.test.ts`, `space.spec.ts`). Missing: garage and outdoor storage, shelves and drawers one by one. |
+| 14 | Kitchen and bathroom | [~] | Clearances are measured; the design check has counters, ways, doors, bins, room at an island, people crossing before the stove, a counter by the refrigerator, a toilet in view (`livability.ts`). Missing: several cooks at once, towels, cleaning. |
 | 15 | Systems and cost | [~] | Pipe for each room with water and steel cut away count in the score. |
 | 16 | Score | [x] | `score.ts`: 0 to 100 with each missing point in words, shares to set, what has to be solved listed apart from it. |
 | 17 | Several plans | [ ] | Optimize Design makes up to three; they are not measured by this engine yet. |
 | 18 | Auto-Correct | [~] | Checks → Find a better use of the floor: two levels and four kinds to choose (`checks/space-steps.ts`, `SpaceContent.tsx`); whole new plans are Optimize Design. Missing: the other categories in the same place, doors, laundry and stairs. |
 | 19 | Heatmap | [~] | Checks → Use of the floor: seven colours with letters, on the plan and in 3D, each switched on its own; size, reason, ideas and “leave it on purpose” for the area clicked (`checks/space-map.ts`, `tests/e2e/space.spec.ts`). Missing: cost and correction of one area from there. |
 | 20 | Before and after | [~] | Side by side with marked changes, score by part, floor, halls, storage, steel, cost and rooms; each change taken or left out and checked again; tried, applied in one undo step or kept as an alternative (`space-map.test.ts`, `space.spec.ts`). Missing: a PDF of the comparison, accessibility. |
-| 21 | Wizard | [ ] | |
+| 21 | Wizard | [~] | “Your wishes”: people, rooms to match, priorities, seats, storage, lot, containers, storeys, budget; other homes for the same rooms when a limit is not kept (`wizard-wishes.ts`, `wizard-wishes.test.ts`, `wizard-wishes.spec.ts`). Missing: own bedroom sizes, a closed floor plan, the space engine run before the home opens. |
 | 22 | One source of truth | [~] | Every step is made on a copy, checked in full and kept only when nothing new is wrong. |
 | 23 | Every design and template | [~] | All samples are measured in the tests; no test yet that a template cannot go round the engine. |
 | 24 | Speed | [~] | Runs step by step and can be stopped. It is not in a background worker yet and takes about a minute for ten containers. |

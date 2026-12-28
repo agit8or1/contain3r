@@ -425,7 +425,7 @@ export class Editor {
   }
 
   /** The design health of a home the wizard would make, finished and corrected as it would be; nothing is opened. */
-  async healthOfGenerated(design: Design, systems: HomeSystems): Promise<HealthArea[]> {
+  async healthOfGenerated(design: Design, systems: HomeSystems): Promise<{ areas: HealthArea[]; cents: number; seats: number }> {
     return (await inBackground('health', design, [systems]))!;
   }
 

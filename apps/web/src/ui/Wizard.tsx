@@ -52,11 +52,14 @@ import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type Energ
   type WizardLength,
   type WizardOptions,
   type WizardStyle,
+  type WizardWishes,
+  briefOf,
 } from '@contain3r/model/v4';
 import type { HealthArea } from '@contain3r/reports';
 import { HealthGrid } from './HealthGrid';
 import { useEditor, useStore } from './hooks';
 import { FloorSketch, LayoutDiagram } from './WizardSketch';
+import { WizardWishesForm, WizardWishesMet } from './WizardWishes';
 
 const YARD = Object.keys(YARD_ITEMS) as YardItem[];
 const range = ([lo, hi]: readonly [number, number]) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
@@ -79,6 +82,14 @@ export function WizardContent() {
   const [sealing, setSealing] = useState(true);
   const [steel, setSteel] = useState<'keep' | ''>('');
   const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
+  const [wishes, setWishes] = useState<WizardWishes>({});
+  /** what counts most answers questions further down that are still as they started */
+  const wish = (p: Partial<WizardWishes>) => {
+    setWishes((x) => Object.fromEntries(Object.entries({ ...x, ...p }).filter(([, v]) => v !== undefined)) as WizardWishes);
+    if (p.first === 'steel' || p.first === 'cost') setSteel('keep');
+    if (p.first === 'outdoors' && !o.rearDeck) set({ rearDeck: true, rearKind: 'deck' });
+    if (p.first === 'storage') setWishes((x) => ({ ...x, storage: true }));
+  };
   const [energy, setEnergy] = useState<EnergyChoices>({});
   const [busy, setBusy] = useState(false);
   /** what is known about the place, as typed; an empty answer is no answer */
@@ -93,11 +104,13 @@ export function WizardContent() {
   ) as SiteConditions;
   const siteBad = [...(Object.keys(site) as ConditionId[]).filter((id) => !entered[id]).map((id) => `${conditionDef(id).label}: this number is out of range and is left out.`), ...conditionProblems(entered)];
   const made = () => {
-    const d = wizardDesign(o);
+    const plain = wizardDesign(o);
+    const brief = briefOf(wishes);
+    const d = { ...plain, ...(brief ? { space: brief } : {}), ...(wishes.budgetCents ? { budget: { totalCents: wishes.budgetCents } } : {}) };
     return Object.keys(entered).length ? { ...d, conditions: { ...d.conditions, ...entered } } : d;
   };
   /** the health of the home as it would be built, for the answers it was worked out from */
-  const [health, setHealth] = useState<{ of: string; areas: HealthArea[] } | { of: string; error: string } | null>(null);
+  const [health, setHealth] = useState<{ of: string; areas: HealthArea[]; cents: number; seats: number } | { of: string; error: string } | null>(null);
   const systems = () => ({
     electrical,
     hvac,
@@ -106,9 +119,10 @@ export function WizardContent() {
     ...(insulation ? { insulation } : {}),
     ...(foundation ? { foundation } : {}),
     ...(steel ? { steel } : {}),
+    ...(wishes.storage ? { storage: true } : {}),
     ...(Object.keys(energy).length ? { energy } : {}),
   });
-  const answers = JSON.stringify([o, systems(), site]);
+  const answers = JSON.stringify([o, systems(), site, wishes]);
   const known = health?.of === answers ? health : null;
   const kinds = wizardRoomTypes(o);
   // no number of containers holds these rooms in this layout
@@ -216,6 +230,7 @@ export function WizardContent() {
         </label>
       </div>
       <p className="fine">{DESIGN_TYPES[o.type].about}</p>
+      <WizardWishesForm w={wishes} set={wish} setRooms={set} metric={metric} tiny={tiny} />
       <fieldset className="wizard-layouts" id="wizard-layouts" hidden={tiny}>
         <legend>Layout</legend>
         {(Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).map((k) => (
@@ -667,6 +682,7 @@ export function WizardContent() {
           </span>
         )}
       </p>
+      <WizardWishesMet w={wishes} o={o} design={design} metric={metric} setRooms={set} cents={known && 'areas' in known ? known.cents : null} seats={known && 'areas' in known ? known.seats : null} />
       {design && <FloorSketch design={design} />}
       {known && 'areas' in known && (
         <section id="wizard-health" aria-label="Design health of this home">
@@ -691,7 +707,7 @@ export function WizardContent() {
             setBusy(true);
             await new Promise((r) => setTimeout(r, 30));
             try {
-              setHealth({ of: answers, areas: await ed.healthOfGenerated(made(), systems()) });
+              setHealth({ of: answers, ...(await ed.healthOfGenerated(made(), systems())) });
             } catch (e) {
               setHealth({ of: answers, error: (e as Error).message });
             }

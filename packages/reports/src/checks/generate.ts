@@ -10,7 +10,9 @@ import { withElectrical, withHvac } from '@contain3r/engine';
 import { correctAll } from './correct-all.js';
 import { canCorrect, findings, type Finding } from './findings.js';
 import { furnishEmptyRooms } from './furnish.js';
+import { follow } from './correct.js';
 import { keepingSteel } from './steel.js';
+import { storagePlan } from './storage.js';
 
 export interface HomeSystems {
   electrical: boolean;
@@ -27,6 +29,8 @@ export interface HomeSystems {
   foundation?: FoundationSystem;
   /** 'keep': a wide opening in place of each whole removed wall where nothing stops working; missing: as the layout has it */
   steel?: 'keep';
+  /** a pantry, and closets for clothes, coats and linen, where they fit and cause nothing */
+  storage?: boolean;
 }
 /**
  * The construction choices a home starts with. They are the starting points of the Construction panels:
@@ -55,7 +59,7 @@ export interface FinishedHome {
 const HARD: ReadonlySet<Finding['severity']> = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
 
 export function finishHome(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): FinishedHome {
-  const home = finished(d, systems);
+  const home = systems.storage ? withStorage(finished(d, systems)) : finished(d, systems);
   if (systems.steel !== 'keep') return home;
   // last, on the home as it is lived in: an opening has to leave every way, outlet and duct working
   const steps = keepingSteel(home.design);
@@ -64,6 +68,12 @@ export function finishHome(d: Design, systems: HomeSystems = { electrical: true,
   if (!s.value) return home;
   const design = s.value.next;
   return { design, corrected: [...home.corrected, ...s.value.changes], left: findings(design).filter((x) => HARD.has(x.severity)) };
+}
+function withStorage(home: FinishedHome): FinishedHome {
+  const { places } = storagePlan(home.design);
+  if (!places.length) return home;
+  const design = follow(home.design, { ...home.design, entities: { ...home.design.entities, ...Object.fromEntries(places.map((p) => [p.item.id, p.item])) } });
+  return { design, corrected: [...home.corrected, ...places.map((p) => p.label)], left: findings(design).filter((x) => HARD.has(x.severity)) };
 }
 function finished(d: Design, systems: HomeSystems): FinishedHome {
   // first what decides the sizes of the rooms, then what is placed in them

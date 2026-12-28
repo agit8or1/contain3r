@@ -3,7 +3,7 @@
  * the script of a worker: it gets a design, works on its own copy, reports each step, and sends the result. The
  * page can end it at any moment; nothing it does reaches the design until the page applies a result.
  */
-import type { Design, Entity } from '@contain3r/model/v4';
+import { seatsOf, type Design, type Entity } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { designCheck } from './checks/check.js';
 import { correcting, type CorrectAllOptions } from './checks/correct-all.js';
@@ -11,6 +11,7 @@ import { corrections, type CorrectionOptions } from './checks/correct.js';
 import type { Finding } from './checks/findings.js';
 import { finishHome, type HomeSystems } from './checks/generate.js';
 import { designHealth } from './checks/health.js';
+import { planCost } from './costs.js';
 import { spaceMap } from './checks/space-map.js';
 import { choosingSpace, improvingSpace, type SpacePlan } from './checks/space-steps.js';
 import { storing } from './checks/storage.js';
@@ -42,12 +43,14 @@ export const JOBS = {
     yield 'the home';
     return finishHome(d, systems);
   },
-  /** the design health of such a home; nothing is opened */
+  /** the design health and the estimated cost of such a home; nothing is opened */
   *health(d: Design, systems: HomeSystems) {
     yield 'the home';
     const home = finishHome(d, systems).design;
     yield 'its design health';
-    return designHealth(home, { takeoff: computeTakeoffV2(home) });
+    const areas = designHealth(home, { takeoff: computeTakeoffV2(home) });
+    yield 'its cost';
+    return { areas, cents: planCost(home).totalCents, seats: seatsOf(home) };
   },
   *keepSteel(d: Design) {
     return yield* keepingSteel(d);
