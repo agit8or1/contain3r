@@ -131,6 +131,17 @@ export class SampleBuilder {
       ...(removal ? { removal } : {}),
     });
   }
+  /** Leave the steel between two joined containers standing from a cross wall to their `end`: rooms on both sides need a wall there anyway. */
+  keepSteel(a: string, b: string, end: 'W' | 'E', x: number) {
+    const j = this.d.entities[`join-${a}-${b}`];
+    if (j?.kind !== 'join') return;
+    const r = this.ext(b);
+    const at = end === 'W' ? -x : x;
+    const now = j.removal ?? { offsetMm: 0, widthMm: r.maxX - r.minX, sillMm: 0, headMm: CONTAINER_SPECS[this.boxes.get(b)!.spec].interior.heightMm };
+    const [from, to] = [r.minX + now.offsetMm, r.minX + now.offsetMm + now.widthMm];
+    const [lo, hi] = end === 'W' ? [Math.max(from, at), to] : [from, Math.min(to, at)];
+    this.d.entities[j.id] = { ...j, removal: { ...now, offsetMm: Math.round(lo - r.minX), widthMm: Math.round(hi - lo) } };
+  }
   levelOf(box: string): string {
     return this.boxes.get(box)!.level;
   }
