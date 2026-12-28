@@ -171,6 +171,7 @@ export function HelpContent() {
     ['Shift while dragging', 'Constrain to horizontal/vertical'],
     ['Arrow keys', 'Nudge 1" (Shift: 1 ft) — metric: 10 mm / 100 mm'],
     ['R / Shift+R', 'Rotate 90° clockwise / counter-clockwise'],
+    ['M / Shift+M', 'Mirror left to right / top to bottom'],
     ['D', 'Duplicate'],
     ['Delete / Backspace', 'Delete'],
     ['Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z)', 'Undo / redo'],

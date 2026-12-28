@@ -285,6 +285,14 @@ test.describe('editing', () => {
     await page.locator('#plan').focus();
     await page.keyboard.press('r');
     expect((await entities(page, 'container'))[0].rot).toBe(90);
+    // its door end looks down the plan: top to bottom it looks up, left to right it stays
+    await page.keyboard.press('m');
+    expect((await entities(page, 'container'))[0].rot).toBe(90);
+    await page.keyboard.press('Shift+M');
+    expect((await entities(page, 'container'))[0].rot).toBe(270);
+    await page.locator('#act-mirror').click({ modifiers: ['Shift'] });
+    expect((await entities(page, 'container'))[0].rot).toBe(90);
+    await page.locator('#plan').focus();
     await page.keyboard.press('d');
     expect(await entities(page, 'container')).toHaveLength(2);
     await page.keyboard.press('Control+a');

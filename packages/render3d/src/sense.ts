@@ -197,16 +197,20 @@ export const unreachable = (d: Design): string[] => [...walkThrough(d).missing];
 export const indoorParts = (d: Design): readonly IndoorPart[] => walkThrough(d).indoors;
 /** The step of a walk that finds every gap a person fits through with 50 mm to spare; the usual one, 125 mm, may miss gaps up to 625 mm wide. */
 export const FINE_MM = 50;
-const fine: { of: { indoors: IndoorPart[] }; indoors: IndoorPart[] }[] = [];
+const fine: { of: { indoors: IndoorPart[] }; indoors: IndoorPart[]; spots: WalkSpot[] }[] = [];
 /** The same found with small steps: slow, for making sure before a way is called closed. */
-export function indoorPartsFine(d: Design): readonly IndoorPart[] {
+export const indoorPartsFine = (d: Design): readonly IndoorPart[] => finely(d).indoors;
+/** Everywhere one can stand, 50 mm apart: slow, as above. */
+export const walkSpotsFine = (d: Design): readonly WalkSpot[] => finely(d).spots;
+function finely(d: Design): { indoors: IndoorPart[]; spots: WalkSpot[] } {
   const of = walkThrough(d);
   const known = fine.find((x) => x.of === of);
-  if (known) return known.indoors;
-  const indoors = connected(placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d) }), d, FINE_MM)), FINE_MM);
-  fine.unshift({ of, indoors });
+  if (known) return known;
+  const spots = placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d) }), d, FINE_MM));
+  const found = { of, indoors: connected(spots, FINE_MM), spots };
+  fine.unshift(found);
   fine.length = Math.min(fine.length, 4);
-  return indoors;
+  return found;
 }
 function walkThrough(d: Design): { missing: string[]; indoors: IndoorPart[]; spots: WalkSpot[] } {
   const solids = Object.values(d.entities).filter((e) => e.kind !== 'device'); // plates and lights never stop a walk
