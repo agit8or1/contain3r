@@ -13,3 +13,23 @@ export type EnergyChoices = Partial<Record<EnergyUse, Energy>>;
 export const energyUse = (type: string): EnergyUse | null => (type === 'waterHeater' || type === 'tanklessHeater' ? 'water' : type === 'stove' ? 'range' : type === 'dryer' ? 'dryer' : null);
 export const isEnergy = (v: unknown): v is Energy => typeof v === 'string' && Object.hasOwn(ENERGIES, v);
 export const isEnergyUse = (v: string): v is EnergyUse => Object.hasOwn(ENERGY_USES, v);
+
+/**
+ * What a person enters to have heating compared (directive R1 2026-12-27, phase 31). None of it is looked up or
+ * filled in: the program names what is missing.
+ */
+export const ENERGY_FIGURES = {
+  hdd: { label: 'Heating degree days a year (base 65 °F)', unit: '°F·days', min: 0, max: 20000, step: 1, from: 'The weather service’s normals for the nearest station' },
+  cdd: { label: 'Cooling degree days a year (base 65 °F)', unit: '°F·days', min: 0, max: 10000, step: 1, from: 'The weather service’s normals for the nearest station' },
+  windowU: { label: 'U-factor of windows and outside doors', unit: 'Btu/h·ft²·°F', min: 0.05, max: 1.5, step: 0.01, from: 'The label on the window or its data sheet' },
+  airChanges: { label: 'Air changes an hour through leaks', unit: 'per hour', min: 0.02, max: 5, step: 0.01, from: 'A blower door test, or what your energy rater plans with' },
+  worksPct: { label: 'Share of the rated insulation that works', unit: '%', min: 10, max: 100, step: 1, from: 'A thermal analysis: steel ribs and rails carry heat past the insulation. Not entered, 100 % is taken, which is too good' },
+  heatCop: { label: 'Heat for each unit of electricity', unit: 'times', min: 0.5, max: 6, step: 0.1, from: 'The seasonal COP on the data sheet of the heat pump, or its HSPF2 ÷ 3.412; 1 for electric heaters' },
+  coolCop: { label: 'Cooling for each unit of electricity', unit: 'times', min: 0.5, max: 12, step: 0.1, from: 'The seasonal COP, or SEER2 ÷ 3.412' },
+  priceKwh: { label: 'Price of electricity', unit: '$ per kWh', min: 0.01, max: 2, step: 0.001, from: 'Your utility’s bill or rate sheet' },
+} as const;
+export type EnergyFigure = keyof typeof ENERGY_FIGURES;
+export type EnergyFigures = Partial<Record<EnergyFigure, number>>;
+export const ENERGY_FIGURE_IDS = Object.keys(ENERGY_FIGURES) as EnergyFigure[];
+export const energyFigureOk = (id: string, v: unknown): v is number =>
+  Object.hasOwn(ENERGY_FIGURES, id) && typeof v === 'number' && Number.isFinite(v) && v >= ENERGY_FIGURES[id as EnergyFigure].min && v <= ENERGY_FIGURES[id as EnergyFigure].max;

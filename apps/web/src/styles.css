@@ -2533,7 +2533,7 @@ input[type='range']:disabled {
 }
 
 /* building site: label, value, unit; the source under a value that is entered */
-#site-conditions summary { padding: 8px 0 4px; font-weight: 600; cursor: pointer; }
+#site-conditions summary, #energy-use summary { padding: 8px 0 4px; font-weight: 600; cursor: pointer; }
 .site-row { padding: 3px 0; }
 .site-row label { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .site-row label i { min-width: 24px; font-style: normal; opacity: 0.75; }

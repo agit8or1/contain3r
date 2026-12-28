@@ -22,7 +22,7 @@ import { insulationDesignSchema, insulationProblem, type InsulationDesign } from
 import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
-import { isEnergy, isEnergyUse, type EnergyChoices } from './energy.js';
+import { energyFigureOk, isEnergy, isEnergyUse, type EnergyChoices, type EnergyFigure, type EnergyFigures } from './energy.js';
 import { parseIntent } from './intent.js';
 import { parseAccess } from './access.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
@@ -722,6 +722,16 @@ export function validateDesign(input: unknown): ValidateResult {
         else warn(`energy.${k.slice(0, 40)}`, 'removed: not electric or gas');
       }
     if (Object.keys(energy).length) design.energy = energy;
+  }
+  if (root.energyFigures !== undefined) {
+    const figures: EnergyFigures = {};
+    if (!root.energyFigures || typeof root.energyFigures !== 'object' || Array.isArray(root.energyFigures)) warn('energyFigures', 'removed: not a set of figures');
+    else
+      for (const [k, v] of Object.entries(root.energyFigures)) {
+        if (energyFigureOk(k, v)) figures[k as EnergyFigure] = v;
+        else warn(`energyFigures.${k.slice(0, 40)}`, 'removed: not a figure in its range');
+      }
+    if (Object.keys(figures).length) design.energyFigures = figures;
   }
   if (root.quietAdvice !== undefined) {
     const all = Array.isArray(root.quietAdvice) ? root.quietAdvice : [];

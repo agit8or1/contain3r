@@ -358,6 +358,8 @@ export interface Design {
   outdoorRoutes?: true;
   /** Electric or gas (energy.ts); what is absent is undecided. */
   energy?: import('./energy.js').EnergyChoices;
+  /** Climate, window, leak and price figures a person entered to compare heating (energy.ts). */
+  energyFigures?: import('./energy.js').EnergyFigures;
   /** Kinds of advice the owner has put aside for this project, by rule (`livable.…`). */
   quietAdvice?: string[];
   /** How easy the home has to be to get about in (access.ts); without it: not looked at. */

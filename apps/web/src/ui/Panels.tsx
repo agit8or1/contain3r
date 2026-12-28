@@ -247,6 +247,7 @@ export function QuantitiesPanel() {
       <ConstructionPanel name="WeatherproofingSection" />
       <ConstructionPanel name="RoofingSection" />
       <ConstructionPanel name="SiteSection" />
+      <ConstructionPanel name="EnergySection" />
       <ConstructionPanel name="FoundationSection" />
       <ConstructionPanel name="ChecklistSection" />
       <MaterialTakeoffSection />

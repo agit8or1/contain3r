@@ -36,7 +36,7 @@ import {
   foundationProblem,
   parseCondition,
   MAX_NEED, NEEDS, isNumberNeed, type Need, type NeedKey,
-  CONDITIONS, ENERGIES, ENERGY_USES, type Energy, type EnergyUse,
+  CONDITIONS, ENERGIES, ENERGY_FIGURES, ENERGY_USES, energyFigureOk, type Energy, type EnergyFigure, type EnergyUse,
   weatherproofingDesignSchema,
   weatherproofingProblem,
   type CorrugationProfile,
@@ -1060,6 +1060,23 @@ export function setEnergy(use: EnergyUse, energy: Energy | null): Mutation {
       else if (d.energy) {
         delete d.energy[use];
         if (!Object.keys(d.energy).length) delete d.energy;
+      }
+    },
+  };
+}
+
+/** A climate, window, leak or price figure for comparing heating; null: not entered. */
+export function setEnergyFigure(id: EnergyFigure, value: number | null): Mutation {
+  const f = ENERGY_FIGURES[id];
+  return {
+    label: `${f.label}: ${value === null ? 'not entered' : `${value} ${f.unit}`}`,
+    recipe: (d) => {
+      if (value !== null) {
+        if (!energyFigureOk(id, value)) throw new CommandError(`from ${f.min} to ${f.max}`);
+        (d.energyFigures ??= {})[id] = value;
+      } else if (d.energyFigures) {
+        delete d.energyFigures[id];
+        if (!Object.keys(d.energyFigures).length) delete d.energyFigures;
       }
     },
   };

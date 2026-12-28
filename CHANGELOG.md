@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Heating and cooling in a year** (Quantities): heat through walls, roof, floor, windows and leaks, from the drawing and the climate, window, leak and price figures you enter; what is missing is named, and what thicker insulation, an insulated floor, better windows or fewer leaks would save. A comparison, not a load calculation.
 - **Keep more of the steel** (wizard, *Walls between containers*): a wide opening in place of each whole removed wall, in every layout, where all rooms, doors and ways still work.
 - **How each quantity was got**: the estimate in the build plans says of each line whether it was counted, measured, worked out, assumed or entered.
 - **Waste and savings apart** (Quantities): measured, to buy, waste, rests long enough to use again, and what the best sheet size or length saves.
