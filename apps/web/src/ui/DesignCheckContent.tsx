@@ -286,6 +286,9 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-correct-all" disabled={busy || !!trying} onClick={() => void all({})}>
           Auto-Correct All
         </button>
+        <button className="btn small" id="btn-optimize" disabled={busy || !!trying} title="Compare other plans for what matters to you; your design stays as it is" onClick={() => ed.setUi({ modal: 'optimize' })}>
+          Optimize Design…
+        </button>
         <button className="btn small" id="btn-correct-selected" disabled={busy || !!trying || !chosen.length} onClick={() => void all({ only: new Set(chosen) })}>
           Correct selected{chosen.length ? ` (${chosen.length})` : ''}
         </button>

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Optimize Design**, next to Auto-Correct in the Checks tab: say what matters to you and how much (cost, floor space, steel, privacy, short walks, plumbing, light, easy access, storage, energy and more), and compare up to three other plans with your design, side by side, with what gets better and what gets worse. Your design stays as it is until you try a plan and apply it.
 - **Quality gate for templates**: every ready-made home and wizard layout goes through the same fifteen checks, up to its PDF, and `docs/TEMPLATE-QUALITY.md` says how each one did.
 - **Getting about with a walker or wheelchair** (*Checks* and the wizard): walker-friendly, wheelchair-friendly, aging in place or
   your own limits. Doors, halls, room to turn, the toilet, kitchen aisles, the bed, switches and the way in are then checked

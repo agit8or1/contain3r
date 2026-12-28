@@ -2149,6 +2149,45 @@ tr.ts-missing td {
   stroke: currentColor;
   stroke-width: 110;
 }
+.wizard-sketch .item {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.55;
+  stroke-width: 35;
+}
+.dialog#optimize-modal {
+  width: min(1240px, 100%);
+}
+.optimize-weights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 4px 16px;
+  margin: 0 0 10px;
+}
+.optimize-weight {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 26px;
+}
+.optimize-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 900px;
+}
+.optimize-table thead th:first-child {
+  width: 130px;
+}
+.optimize-table thead th,
+.optimize-table td {
+  text-align: left;
+  vertical-align: top;
+}
+.optimize-table ul {
+  margin: 0;
+  padding-left: 16px;
+}
 .wizard-sketch .stair {
   fill: currentColor;
   fill-opacity: 0.35;
