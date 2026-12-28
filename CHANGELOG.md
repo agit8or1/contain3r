@@ -57,7 +57,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
   the problems of each part before and after.
 - **What shades the glass**: for each window, how high the building opposite stands and how far down the shade of an overhang comes.
 - **Survey and soil report as files**: attach them to the entries under Building site. The plans list them with a fingerprint; a project on the server keeps the file itself for download.
-- **Shorter plumbing in wizard homes**: bathrooms and the laundry are placed near each other and the kitchen, in homes of containers side by side. Bedrooms keep their outside walls and the main bathroom stays by the main bedroom.
+- **Shorter plumbing in wizard homes**: bathrooms and the laundry are placed near each other and the kitchen, in homes of containers side by side, and next to each other in the wings of the other shapes. Bedrooms keep their outside walls and the main bathroom stays by the main bedroom.
 - **Where water and drain come in** keeps clear of the foundation supports.
 - **Pipes between floors**: upstairs pipes no longer run through the opening over a stair. Where they cross a beam or a duct in the ceiling below, or cannot avoid the stair, the conflicts between trades say so.
 - **Water pipes across drains**: the plumbing pages say for each drain how many water pipes cross it, whether they fit over it or pass under, and how low they hang.

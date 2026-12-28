@@ -15,7 +15,7 @@
 import { SampleBuilder } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import type { Rotation } from './types.js';
-import { cellMin, hallRoom, isBedroom, roomName, type RoomSpec } from './wizard-rooms.js';
+import { cellMin, hallRoom, isBathroom, isBedroom, roomName, type RoomSpec } from './wizard-rooms.js';
 
 export type ShapeId = 'line' | 'l' | 't' | 'z' | 'u' | 'h' | 'e' | 'square' | 'pinwheel';
 
@@ -183,7 +183,14 @@ function pack(i: ShapeInput, floors: readonly Floor[], len: number): Map<string,
   };
   for (const r of i.ground) if (!put(r, down)) return null;
   for (const r of i.upper) if (!put(r, up) && !put(r, down)) return null;
+  for (const p of placed.values()) p.rooms = wetTogether(p.rooms);
   return placed;
+}
+/** The rooms along a container with those that have water next to each other, from where the first of them is: one wall serves two. */
+function wetTogether(rooms: readonly RoomSpec[]): RoomSpec[] {
+  const wet = (r: RoomSpec) => isBathroom(r.type) || r.type === 'laundry';
+  const n = rooms.findIndex(wet);
+  return n < 0 ? [...rooms] : [...rooms.slice(0, n), ...rooms.filter(wet), ...rooms.slice(n).filter((r) => !wet(r))];
 }
 
 /** The best layout for every number of containers the rooms can be built with (at most `max` in all). */
