@@ -98,6 +98,18 @@ describe('walking through the demonstration layout', () => {
     expect(s.feet).toBe(0);
   });
 
+  it('cannot walk through appliances, cabinets, a bathtub or a corner post', () => {
+    for (const type of ['fridge', 'stove', 'counter', 'washer', 'waterHeater', 'bathtub'] as const) {
+      const q = home();
+      q.entities.sofa = { ...q.entities.sofa!, type } as Entity;
+      const s = run(buildCollisionWorld(q, { openDoors: open }), at(-1000, 0, 148), WEST, 4);
+      expect(s.x, type).toBeGreaterThan(-3000);
+    }
+    // straight at the north-west post of the first container, from the west
+    const post = run(w, at(-8000, -1150, 0), EAST, 4);
+    expect(post.x).toBeLessThan(-6096);
+  });
+
   it('cannot walk through the sofa', () => {
     // sofa in a at x = −3000: walking west along y = 0 from x = −1000 stops before it
     const s = run(w, at(-1000, 0, 148), WEST, 3);

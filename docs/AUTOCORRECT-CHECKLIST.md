@@ -53,17 +53,17 @@ that a design is approved, compliant or ready to build.
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 1 | 3 | 1 | 0 |
 | 28 | Construction feasibility simulation | 0 | 1 | 1 | 5 | 0 | 0 |
-| 29 | Realistic human usability simulation | 0 | 3 | 1 | 6 | 0 | 0 |
+| 29 | Realistic human usability simulation | 0 | 4 | 0 | 6 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 5 | 0 | 5 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 0 | 1 | 5 | 2 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
-| 33 | Independent blueprint quality control | 0 | 6 | 2 | 0 | 0 | 0 |
-| 34 | Automated template and design stress testing | 0 | 5 | 3 | 4 | 1 | 0 |
-| 35 | Unified product workflow | 0 | 6 | 0 | 1 | 0 | 0 |
+| 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
+| 34 | Automated template and design stress testing | 0 | 6 | 4 | 3 | 0 | 0 |
+| 35 | Unified product workflow | 0 | 7 | 0 | 0 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **236** | **28** | **147** | **6** | **3** |
+| | **All** | **23** | **240** | **27** | **145** | **5** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -565,7 +565,7 @@ that a design is approved, compliant or ready to build.
 | 29.4 | Simulate whether occupants can: | In progress | Context of 29.5 |
 | 29.5 | - Enter every room - Access beds - Open cabinets - Open appliances - Operate doors - Use toilets - Enter showers - Reach sinks - Access closets - Sit at dining tables - Move through furnished rooms - Reach required exits | In progress | Works: rooms, beds, appliances, toilets, showers, sinks, closets, dining chairs, furnished ways, door leaves clear of furniture, way out. Missing: cabinet doors opening, doors against each other, fit to a person's size |
 | 29.6 | Improve first-person walkthrough collision detection. | Tested | packages/render3d/test/walk.test.ts and nav.test.ts: sliding along walls, no tunnelling at 5 fps, stairs, openings, start points |
-| 29.7 | Prevent walking through walls, appliances, furniture, closed doors and structural objects. | Implemented | packages/render3d/src/walk.ts makes every drawn part solid; walk.test.ts proves wall, closed door, window and sofa only, not appliances, posts or beams |
+| 29.7 | Prevent walking through walls, appliances, furniture, closed doors and structural objects. | Tested | Walls, closed doors, windows, sofa, appliances, cabinets, bathtub and corner posts stop the walker (packages/render3d/test/walk.test.ts) |
 | 29.8 | Allow supported doors to open during walkthrough mode. | Tested | tests/e2e/view3d.spec.ts (E opens a closed door and the walker steps in), packages/render3d/test/walk.test.ts and doors.test.ts |
 | 29.9 | Highlight areas that are technically reachable but impractical for everyday use. | In progress | Dead ends, narrow corners and blocked rooms are named (checks/dead-ends.ts, blocked.ts); narrow but passable places are not marked on the plan or in 3D |
 | 29.10 | Separate comfort recommendations from mandatory rules. | Tested | packages/reports/test/livability.test.ts: advice is always a note, never a warning, and can be put aside; kinds of statement kept apart in rule-facts.test.ts |
@@ -621,7 +621,7 @@ that a design is approved, compliant or ready to build.
 | 33.5 | Compare exported PDF content against the immutable source project snapshot. | Tested | The file is compared with the design it was made from; a design changed since is noticed (pdf-look.spec.ts) |
 | 33.6 | Generate a blueprint quality report. | Tested | List under the finished PDF in the Build plans dialog, can be saved as text (pdf-look.spec.ts) |
 | 33.7 | Automatically regenerate correctable presentation errors. | Implemented | If text collides or leaves the paper and no paper was chosen, the set is made once more on larger sheets and the better file is kept (apps/web/src/buildPlans.ts). No test makes this happen: no sample has such a fault any more |
-| 33.8 | Never modify actual building geometry to accommodate PDF formatting limitations. | Implemented | Sheets are made from the design by packages/reports/src/buildplans.ts, which has no command that changes it; no test compares the design before and after an export |
+| 33.8 | Never modify actual building geometry to accommodate PDF formatting limitations. | Tested | Making the plans leaves the design as it was, byte for byte (packages/reports/test/buildplans.test.ts) |
 
 ## Phase 34: Automated template and design stress testing
 
@@ -629,11 +629,11 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 34.1 | Automatically enumerate every available wizard and template during testing. | Tested | packages/reports/test/templates.ts finds them by the program's own lists; tests/unit/template-quality.test.ts and generators.test.ts fail for one that is missing |
 | 34.2 | Test all supported discrete combinations where practical. | Tested | packages/render3d/test/wizard-suite.ts runs all of wizardCombinations in six parts |
-| 34.3 | Use boundary-value, pairwise, property-based and randomized testing for larger configuration spaces. | In progress | Property tests (fast-check), seeded random designs and limits just under, at and over for toilets. Missing: pairwise choice of options, and boundary tests for the other limits |
+| 34.3 | Use boundary-value, pairwise, property-based and randomized testing for larger configuration spaces. | Tested | Limits (limits.test.ts), every pair of wizard and construction choices (packages/reports/test/pairwise.test.ts: 62 homes, a quarter on every run, all with PAIRS=all), property tests and seeded random designs |
 | 34.4 | Include combinations of: | In progress | Context of 34.5 |
-| 34.5 | - Container lengths - Container heights - Container counts - Bedroom counts - Bathroom counts - Number of levels - Orientation - Foundation selections - Insulation thicknesses - Interior assemblies - Exterior finishes - HVAC systems - Electrical options - Plumbing options - Furniture packages - Accessibility preferences - Imperial and metric units | In progress | Works: lengths, heights, counts, rooms, storeys, insulation. Missing in the combinations: foundation, inside build-ups, outside finishes, electric or gas, plumbing, accessibility, metric |
+| 34.5 | - Container lengths - Container heights - Container counts - Bedroom counts - Bathroom counts - Number of levels - Orientation - Foundation selections - Insulation thicknesses - Interior assemblies - Exterior finishes - HVAC systems - Electrical options - Plumbing options - Furniture packages - Accessibility preferences - Imperial and metric units | In progress | Lengths, heights, counts, rooms, storeys, layouts, kitchens, access, foundations, insulation, roofing, gas or electric and units in pairs (pairwise.test.ts). Missing in the pairs: inside build-ups, outside finishes, furniture packages, plumbing options |
 | 34.6 | Create a reduced regression suite for every pull request. | Implemented | .github/workflows/ci.yml runs npm test (17 quick random seeds of random-designs.test.ts) and the browser tests on every pull request |
-| 34.7 | Create a comprehensive scheduled regression suite. | Pending | No scheduled run: .github/workflows/ci.yml has only push, pull request and manual; the timers there are for security checks |
+| 34.7 | Create a comprehensive scheduled regression suite. | Implemented | Weekly run of 1,000 random designs in eight parts and of every pair of choices (.github/workflows/long-checks.yml); it starts once it is on the main branch |
 | 34.8 | Run at least 1,000 randomized generated designs in extended testing where computationally practical. | Implemented | RANDOM_DESIGNS=1000 in packages/reports/test/random-designs.test.ts; a run of 2026-12-28 is noted in docs/WHOLE-HOUSE-CHECKLIST.md (21 of them needed more than 180 s); no stored result file |
 | 34.9 | Preserve failed designs and random seeds as reproducible regression fixtures. | Implemented | random-designs.test.ts names seed and history of a failure and keeps failed seeds in FAILED, which is empty so far; the owner's faulty homes are fixtures |
 | 34.10 | Test every correction handler independently and in combination with other correction handlers. | In progress | Many solvers have their own test and correct-twice and random runs mix them. No test by name for: pocket door and plumbing, low reach; most layout and opening solvers are tested for finding, not for solving |
@@ -649,7 +649,7 @@ that a design is approved, compliant or ready to build.
 | 35.2 | 1. Create design. 2. Configure preferences. 3. Generate preliminary layout. 4. Validate design. 5. Review findings. 6. Auto-correct selected findings. 7. Optimize design. 8. Compare alternatives. 9. Complete construction selections. 10. Review costs. 11. Verify blueprint quality. 12. Export preliminary build plans. | Tested | All twelve steps with where the design stands on each and a button to each part (apps/web/src/steps.ts, tests/unit/steps.test.ts, tests/e2e/steps.spec.ts). Checks and Optimize are known only since the page was opened |
 | 35.3 | Make this workflow available to manually created designs and existing saved projects. | Tested | Read from the design itself, so any design has it: tests/unit/steps.test.ts with a wizard home, a drawn sample and an empty design |
 | 35.4 | Keep the interface professional, responsive and consistent with the existing Contain3r design system. | Tested | tests/e2e/redesign.spec.ts (sizes, no control cut off or covered) and design-check.spec.ts on a phone |
-| 35.5 | Provide contextual explanations suitable for homeowners, contractors and experienced designers. | In progress | The twelve steps are explained for homeowner, contractor or experienced designer (tests/unit/steps.test.ts); findings have one explanation for all |
+| 35.5 | Provide contextual explanations suitable for homeowners, contractors and experienced designers. | Tested | Steps (tests/unit/steps.test.ts) and every kind of finding (tests/unit/finding-words.test.ts, design-check.spec.ts) are explained for homeowner, contractor or experienced designer |
 | 35.6 | Avoid overwhelming users with repetitive warnings. | Tested | packages/reports/test/rule-facts.test.ts (no problem said twice, causes before what follows), repeats.test.ts, livability.test.ts (put aside) |
 | 35.7 | Retain detailed technical information through expandable sections. | Tested | tests/e2e/design-check.spec.ts: details of a finding open and close; groups fold in apps/web/src/ui/DesignCheckContent.tsx |
 

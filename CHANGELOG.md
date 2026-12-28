@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Findings explained for who reads them**: homeowner, contractor or experienced designer (Checks → *Explain for*), the same choice as in the steps.
+- **More checks of the program itself**: a home for every pair of wizard and construction choices, and a weekly run of 1,000 random designs.
 - **Six more goals in Optimize Design**: least hallway, best furniture usability, shortest electrical runs, fewest whole walls taken out, open floor plan, simplest construction. The comparison also shows the share of the steel walls that is cut away.
 - **Conflicts between trades**: *Show* marks the pipe or duct itself; a duct in the way of a beam or a stair opening is offered another outside wall, and a fan or lamp another place in its room. The outside wall of a fan, hood or indoor unit can be chosen in its properties.
 - **A next step for every finding** that is not corrected by the program: *Select product*, *Remove the product*, *Redesign opening*, and *Questions for the engineer*, a text file of what a professional decides, with plan marks and site entries. Nothing is sent.

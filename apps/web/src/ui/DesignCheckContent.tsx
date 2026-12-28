@@ -50,6 +50,8 @@ import { loadReviews } from './BuildPlansContent';
 import { HealthGrid } from './HealthGrid';
 import { FloorSketch } from './WizardSketch';
 import { download, safeFileName } from '../format';
+import { wordsFor } from '../findingWords';
+import { READERS, isReader, type Reader } from '../steps';
 import { goToSection } from './goto';
 import { useEditor, useStore, useUi } from './hooks';
 import { LastPlansNote } from './LastPlansNote';
@@ -185,6 +187,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
   const ed = useEditor();
   const s = useStore();
   const { ui, derived } = useUi();
+  const reader: Reader = isReader(ui.settings.reader) ? ui.settings.reader : 'owner';
   const v = useSession();
   const doc = s.doc;
   const units = doc.units;
@@ -501,6 +504,16 @@ export function DesignCheckContent(a: DesignCheckActions) {
               ))}
             </select>
           </label>
+          <label className="line">
+            Explain for{' '}
+            <select id="check-reader" value={reader} onChange={(e) => isReader(e.target.value) && ed.setSettings({ reader: e.target.value })}>
+              {(Object.keys(READERS) as Reader[]).map((r) => (
+                <option key={r} value={r}>
+                  {READERS[r]}
+                </option>
+              ))}
+            </select>
+          </label>
           {!!doc.quietAdvice?.length && (
             <p className="fine" id="advice-quiet">
               {plural(doc.quietAdvice.length, 'kind')} of advice put aside.{' '}
@@ -739,6 +752,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
             Details
           </button>
         </span>
+        {reader === 'designer' && !open && (
+          <p className="fine" data-role="for-reader">
+            {wordsFor(x, reader, (mm) => formatLength(mm, units))}
+          </p>
+        )}
         {reason && (
           <p className="note">
             {reason}{' '}
@@ -751,6 +769,8 @@ export function DesignCheckContent(a: DesignCheckActions) {
         )}
         {open && (
           <dl className="find-details">
+            <dt>For {READERS[reader].toLowerCase()}s</dt>
+            <dd data-role="for-reader">{wordsFor(x, reader, (mm) => formatLength(mm, units))}</dd>
             <dt>Kind</dt>
             <dd>{STATEMENTS[statementOf(x)]}</dd>
             <dt>Why</dt>

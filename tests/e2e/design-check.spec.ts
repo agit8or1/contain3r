@@ -417,6 +417,13 @@ test('next steps for what is not corrected: the opening itself, the product, and
   const saved = page.waitForEvent('download');
   await page.click('#btn-engineer-questions');
   expect((await saved).suggestedFilename()).toMatch(/questions-for-the-engineer\.txt$/);
+  // the same finding, for who reads it
+  const first = page.locator('[data-finding]').first();
+  await first.locator('[data-do="details"]').click();
+  await expect(first.locator('[data-role="for-reader"]')).not.toContainText('Rule ');
+  await page.locator('#check-reader').selectOption('designer');
+  await expect(first.locator('[data-role="for-reader"]')).toContainText('Rule ');
+  await page.locator('#check-reader').selectOption('owner');
   // the product of a window that is gone
   await page.locator('[data-do="drop-product"]').first().click();
   await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.selections ?? null)).toBeNull();
