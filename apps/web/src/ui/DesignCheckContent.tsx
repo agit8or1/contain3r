@@ -15,6 +15,7 @@ import {
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
   STATEMENTS,
+  CUT_WALL,
   canCorrect,
   ruleFacts,
   statementOf,
@@ -691,6 +692,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
           {can && (
             <button className="btn small primary" data-do="correct" disabled={busy} onClick={() => void correct(x)}>
               Auto-Correct
+            </button>
+          )}
+          {x.rule === CUT_WALL && !reason && x.ids.some((id) => doc.entities[id]?.kind === 'join') && (
+            <button className="btn small" data-do="keep-steel" title="Shorter openings in place of this one, to compare. An engineer still designs each of them." disabled={busy} onClick={() => void correct(x)}>
+              Options to keep more steel
             </button>
           )}
           {can && !['electrical', 'hvac'].includes(x.category) && (

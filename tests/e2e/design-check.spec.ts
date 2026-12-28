@@ -369,3 +369,29 @@ test('the list by place, with the marks of the plans, and what is resolved since
   await page.locator('#btn-check').click();
   await expect(done).toHaveCount(0, { timeout: 40_000 });
 });
+
+test('a cut wall offers shorter openings, tried and cancelled like any correction', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate(() => (window as any).__contain3r.editor.openSample('three-bedroom'));
+  const joins = () => page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).filter((e: any) => e.kind === 'join').length);
+  const before = await joins();
+  await page.locator('#rtab-checks').click();
+  await page.locator('#btn-check').click();
+  const wall = page.locator('[data-rule="structure.cuts.wall"]').filter({ has: page.locator('[data-do="keep-steel"]') }).first();
+  await expect(page.locator('#check-place')).toBeVisible({ timeout: 90_000 });
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+  await expect(wall).toContainText(/C\d+ /);
+  await wall.locator('[data-do="keep-steel"]').click();
+  await expect(page.locator('#correct-both')).toBeVisible({ timeout: 90_000 });
+  await page.locator('#correct-both summary').click();
+  await expect(page.locator('#correct-proposed')).toBeVisible();
+  await expect(page.locator('#rpanel-checks')).toContainText('an engineer designs the framing');
+  await expect(page.locator('#correct-trial')).toContainText('was the whole shared wall');
+  await expect(page.locator('#correct-trial')).not.toContainText('Item added');
+  expect(await joins()).toBe(before + 1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/keep-steel.png` });
+  await page.evaluate(() => (window as any).__contain3r.editor.store.cancelTrial());
+  expect(await joins()).toBe(before);
+});

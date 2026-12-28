@@ -5,7 +5,7 @@
  */
 import { OUTDOOR_DEFS, containerDims, containerLabel, formatLength, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { SpatialIndex, containerRect, interiorRect, intersectionArea, supportCheck, type WallRect } from '@contain3r/geometry';
-import { designSteelCuts, foundationWarnings, interiorSize, structureReport, type TakeoffV2 } from '@contain3r/engine';
+import { designSnapshot, designSteelCuts, foundationWarnings, interiorSize, structureReport, type TakeoffV2 } from '@contain3r/engine';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
 import { list } from './plan.js';
 
@@ -83,10 +83,11 @@ export function structureCheck(d: Design, takeoff: Pick<TakeoffV2, 'records'>): 
   const boxes = Object.values(d.entities).filter((e): e is ContainerEntity => e.kind === 'container');
   if (!boxes.length) return [{ status: 'unknown', area: 'Structure', text: 'There are no containers yet: nothing to check.' }];
   const say = (status: CheckStatus, rule: string, area: string, text: string, ids?: string[], levelId?: string) => out.push({ status, area, rule, text, ...(ids?.length ? { ids } : {}), ...(levelId ? { levelId } : {}) });
+  const marks = designSnapshot(d).marks.containers;
   const name = (id: string) => {
     const c = d.entities[id];
     const level = d.levels.length > 1 && c ? d.levels.find((l) => l.id === c.levelId)?.name : undefined;
-    return c?.kind === 'container' ? `${containerLabel(c)}${level ? ` on ${level}` : ''}` : id;
+    return c?.kind === 'container' ? `${marks.get(id) ?? ''} ${containerLabel(c)}${level ? ` on ${level}` : ''}`.trim() : id;
   };
   const len = (mm: number) => formatLength(mm, d.units);
   const index = new SpatialIndex();
