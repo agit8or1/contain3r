@@ -216,6 +216,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.bedroom-door': { category: 'living', correction: 'note', why: 'A bedroom should be a quiet place while others are up. This is advice of this program, not a rule of a building code.' },
   'livable.halls': { category: 'living', correction: 'note', why: 'Hall costs as much to build as a room. This is advice of this program, not a rule of a building code.' },
   'livable.dead-end': { category: 'living', correction: 'note', why: 'It is built, heated and cleaned, and used for nothing. This is advice of this program, not a rule of a building code.' },
+  'livable.stair-landing': { category: 'living', correction: 'note', why: 'People stop and turn there, often carrying something. This is advice of this program, not a rule of a building code.' },
   'livable.corners': { category: 'living', correction: 'note', why: 'It is built, heated and cleaned, and used for nothing. This is advice of this program, not a rule of a building code.' },
   'livable.toilet-far': { category: 'living', correction: 'note', why: 'It is walked in the dark. This is advice of this program, not a rule of a building code.' },
   'livable.dining-far': { category: 'living', correction: 'note', why: 'Things are carried there several times a day. This is advice of this program, not a rule of a building code.' },

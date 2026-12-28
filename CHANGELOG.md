@@ -11,6 +11,12 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **A wall for a bed in the open**: where beds stand in a common room, Auto-Correct offers inner walls with doors that make bedrooms of those places, clear of furniture, doors and windows. It says how many bedrooms the home then has and waits for a yes.
 - **Bunk bed and full bed** in the library. A bunk bed counts as two beds, so that no correction takes away a place to sleep; a room with several beds stays one bedroom.
 - **Trash and recycling bins** in the library.
+- **Lock any item**: walls, doors, windows, furniture and devices, not only containers, one or several at once. A locked item is not moved, turned or deleted, by hand or by *Auto-Correct*.
+- **The project as it was before repairs**: when a stored project is not right and is opened with repairs, that is now said at the start as well, and the project as it was stays available as a file under *File → Projects*.
+- **Extra room at toilets** beyond the minimum can be chosen for corrections; where only the minimum fits, that is offered and said.
+- **Stairs**: headroom over the flight and the free floor at its foot and head are measured, next to the building code sections about them (read in a county’s handout, marked so), and less than 3 ft of floor there is advice that names what stands in the way.
+- **Carbon monoxide alarms** are checked against the electric or gas choices and the distance to each bedroom, no longer always “not known”.
+- **Moving an interior wall** is proposed when no arrangement of the furniture solves a room that is too tight: the smallest move that works for each wall, with the walls and doors on it. Only when you ask about that one problem, and never by *Auto-Correct* itself.
 - **Guest bedroom, mudroom and multi-purpose room** can be chosen as the use of a room in the Spaces tab. A guest bedroom counts as a bedroom everywhere; a multi-purpose room with a bed does not.
 - **Before you apply a correction**: the original and the proposed plan side by side with the changes marked, and everything that changes listed by kind. The design as it was is now also kept before a single correction and before a plan of Optimize Design is applied.
 - **Optimize Design**, next to Auto-Correct in the Checks tab: say what matters to you and how much (cost, floor space, steel, privacy, short walks, plumbing, light, easy access, storage, energy and more), and compare up to three other plans with your design, side by side, with what gets better and what gets worse. Your design stays as it is until you try a plan and apply it.
@@ -127,6 +133,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ### Fixed
 - Enough toilets: beds standing in the open count one by one, as bedrooms do.
+- The model code’s limits for a single container are no longer applied to homes of several; the check says that such a home is outside that method and needs a full structural analysis.
+- Two ready-made homes had a chair or a sofa close to the foot or head of the stairs.
+- The list of materials in the build plans said that fittings and valves are not counted, while the plumbing part counted them. Both now show the same list.
 - A washer, dryer, pantry or closet right behind folding, sliding, pocket or barn doors is used from the room in front: it is no longer reported as having nowhere to stand, and the walking routes lead to it.
 - The copy kept before Auto-Correct was lost when the project was closed and opened again; it now stays.
 - The check of a backup no longer fails now and then because the database server was cleaning up its temporary copy.

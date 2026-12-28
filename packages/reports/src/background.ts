@@ -23,7 +23,7 @@ export const JOBS = {
   },
   *correct(d: Design, o: Without<CorrectionOptions>, x: Finding, before: readonly Finding[]) {
     yield x.area;
-    return corrections(d, x, { ...o, takeoff: computeTakeoffV2(d) }, before);
+    return corrections(d, x, { ...o, walls: true, takeoff: computeTakeoffV2(d) }, before);
   },
   *correctAll(d: Design, o: Without<CorrectAllOptions>) {
     return yield* correcting(d, { ...o, takeoff: computeTakeoffV2(d) });

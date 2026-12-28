@@ -79,8 +79,8 @@ export function designCheckActions(ed: Editor, plan: PlanInteraction | null, vie
     async check(reviews) {
       return (await inBackground('check', ed.store.doc, [{ reviews }]))!;
     },
-    async correct(x, prefer, before, reviews) {
-      return (await inBackground('correct', ed.store.doc, [{ reviews, prefer }, x, before]))!;
+    async correct(x, wish, before, reviews) {
+      return (await inBackground('correct', ed.store.doc, [{ reviews, ...wish }, x, before]))!;
     },
     correctAll: (o, reviews, step, stopped) => inBackground('correctAll', ed.store.doc, [{ reviews, ...o }], step, stopped),
     async cost(base, next) {

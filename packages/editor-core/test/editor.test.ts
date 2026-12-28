@@ -8,6 +8,7 @@ import {
   EditorStore,
   IdbRepository,
   MemoryRepository,
+  storedBeforeRepairs,
   addEntities,
   addLevel,
   alignEntities,
@@ -418,8 +419,15 @@ describe('persistence', () => {
       t.objectStore('designs').put(JSON.stringify({ ...d, entities: { x: { kind: 'evil' } } }), d.id);
       t.oncomplete = () => res();
     });
+    expect(await storedBeforeRepairs(repo, d.id)).toBeNull();
     const r2 = await repo.load(d.id);
     expect(r2.ok && r2.issues).toHaveLength(1);
+    // saving writes the repaired project; as it was is still there, also after opening it again
+    if (r2.ok) await repo.save(r2.design);
+    expect((await repo.load(d.id)) as object).toMatchObject({ ok: true, issues: [] });
+    expect(await storedBeforeRepairs(repo, d.id)).toContain('evil');
+    await repo.delete(d.id);
+    expect(await storedBeforeRepairs(repo, d.id)).toBeNull();
   });
   it('autosave: debounced, skips drag previews, saves once on commit, reports status, retries on error', async () => {
     vi.useFakeTimers();

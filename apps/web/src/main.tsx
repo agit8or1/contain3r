@@ -5,7 +5,7 @@
  * project (the classic data itself is left untouched).
  */
 import { createRoot } from 'react-dom/client';
-import { emptyDesign, parseDesignFile, type Design } from '@contain3r/model/v4';
+import { emptyDesign, parseDesignFile, type Design, type Issue } from '@contain3r/model/v4';
 import { Editor, createRepository } from './editor';
 import { App } from './ui/App';
 import { fetchDeployment, ownDeployment, watchForUpdates } from './version';
@@ -21,17 +21,23 @@ async function boot() {
   let doc: Design | null = null;
   const issues: string[] = [];
   let importedClassic = false;
+  let repaired: { issues: Issue[]; raw?: string } | null = null;
   const last = await repo.getSetting('lastProject').catch(() => null);
   if (last) {
     const r = await repo.load(last).catch((e: Error) => ({ ok: false as const, error: e.message }));
-    if (r.ok) doc = r.design;
-    else issues.push(`The last project could not be opened (${r.error}). It is still listed under Projects.`);
+    if (r.ok) {
+      doc = r.design;
+      if (r.issues.length) repaired = r;
+    } else issues.push(`The last project could not be opened (${r.error}). It is still listed under Projects.`);
   }
   if (!doc) {
     const list = await repo.list().catch(() => []);
     if (list[0]) {
       const r = await repo.load(list[0].id).catch(() => null);
-      if (r?.ok) doc = r.design;
+      if (r?.ok) {
+        doc = r.design;
+        if (r.issues.length) repaired = r;
+      }
     }
     if (!list.length && !(await repo.getSetting('classicImported').catch(() => null))) {
       for (const key of CLASSIC_KEYS) {
@@ -56,7 +62,8 @@ async function boot() {
   const editor = new Editor(doc ?? emptyDesign('Untitled design'), repo);
   if (!last || !doc || importedClassic) editor.saver.markDirty();
   await repo.setSetting('lastProject', editor.store.doc.id).catch(() => {});
-  if (importedClassic) editor.setUi({ notice: { title: 'Classic design imported', body: 'Your design from the classic studio was copied into a new project. The classic studio still has its own copy.', items: editor.store.doc.provenance?.notes, tone: 'info' } });
+  if (repaired) editor.showRepairs(repaired.issues, editor.store.doc.name, repaired.raw);
+  else if (importedClassic) editor.setUi({ notice: { title: 'Classic design imported', body: 'Your design from the classic studio was copied into a new project. The classic studio still has its own copy.', items: editor.store.doc.provenance?.notes, tone: 'info' } });
   else if (issues.length) editor.setUi({ notice: { title: 'Notice', body: issues.join(' '), tone: 'warn' } });
   if (!repo.persistent) editor.toast('Browser storage is unavailable — use File → Save to file to keep your work');
   setProblemContext(() => {

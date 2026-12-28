@@ -11,6 +11,7 @@ import { closedOff } from './new-wall.js';
 import { connectionsBetween } from './connect.js';
 import { countChanges, homeCounts } from './counts.js';
 import { roomsIndoors } from './plan.js';
+import { wallMoves } from './move-wall.js';
 import { offTheWalls } from './off-walls.js';
 import {
   UNDER_WINDOW,
@@ -111,10 +112,17 @@ export interface CorrectionResult {
   /** why there is none */
   reason: string | null;
 }
+/** extra room at a toilet the owner can ask for, mm; the preference has its own when nothing is chosen */
+export const EXTRA_ROOM_MM = [0, 13, 25, 51, 76] as const;
+
 export interface CorrectionOptions extends FindingOptions {
   prefer?: CorrectionPreference;
+  /** room to keep beyond the planned clearances of a toilet, for building tolerances: a wish, never part of the rule */
+  marginMm?: number;
   /** at most this many proposals */
   max?: number;
+  /** when nothing else helps, propose moving an interior wall: for one finding a person asks about, never for many at once */
+  walls?: boolean;
   /** what was found in designs already tried in this run; see `findingsOnce` */
   tried?: Map<string, readonly Finding[]>;
 }
@@ -188,7 +196,7 @@ export function changesBetween(a: Design, b: Design, f: Facts): CorrectionChange
     } else if ('cx' in x && 'cx' in y) {
       if (x.cx !== y.cx || x.cy !== y.cy) out.push({ kind: 'move', id, text: `${label}: ${way(y.cx - x.cx, y.cy - x.cy)}` });
       if (x.rot !== y.rot) out.push({ kind: 'turn', id, text: `${label}: turned ${(y.rot - x.rot + 360) % 360}°` });
-    } else if (x.kind === 'wall' && y.kind === 'wall') out.push({ kind: 'move', id, text: `${label}: ${way(y.x1 - x.x1, y.y1 - x.y1)}` });
+    } else if (x.kind === 'wall' && y.kind === 'wall') out.push({ kind: 'move', id, text: (x.x1 - y.x1 === x.x2 - y.x2 && x.y1 - y.y1 === x.y2 - y.y2) ? `${label}: ${way(y.x1 - x.x1, y.y1 - x.y1)}` : `${label}: ${len(Math.hypot(y.x2 - y.x1, y.y2 - y.y1))} long, was ${len(Math.hypot(x.x2 - x.x1, x.y2 - x.y1))}` });
   }
   for (const [k, ids] of added) out.push({ kind: 'add', id: ids[0]!, text: ids.length > 1 ? `${ids.length} × ${k.toLowerCase()} added` : `${k} added` });
   const gone = Object.keys(a.entities).filter((id) => !b.entities[id]);
@@ -206,6 +214,8 @@ interface Candidate {
   /** lower is better */
   score: number;
   asks?: boolean;
+  /** the interior wall it moves: the smallest move that works is enough */
+  wall?: string;
   /** a layout: how often parts without a good place may be left out, and which were */
   trims?: number;
   without?: string[];
@@ -237,9 +247,23 @@ const list = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.s
 
 /** at most this many whole designs are checked for one finding */
 const TRIES = 14;
+/** and this many with a wall moved: most fail at once on the room beyond */
+const WALL_TRIES = 30;
+/** a room too tight for what stands in it */
+const TIGHT = /^(fixture|items\.no-room|items\.through)/;
 
 /** Designs in which a finding is gone, best first. `before` is the list `findings` gave for this design. */
 export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, before?: readonly Finding[]): CorrectionResult {
+  const own = WEIGHTS[o.prefer ?? 'balanced'].marginMm;
+  const marginMm = Number.isFinite(o.marginMm) ? Math.min(150, Math.max(0, o.marginMm!)) : own;
+  const r = correctionsWith(d, x, o, marginMm, before);
+  // extra room is a wish: what fits only without it is still a correction, and it is said
+  if (r.proposals.length || !marginMm || !x.rule.startsWith('fixture')) return r;
+  const less = correctionsWith(d, x, o, 0, before);
+  const said = `The minimum is kept, but not the ${formatLength(marginMm, d.units)} of extra room: there is no place for it here.`;
+  return less.proposals.length ? { ...less, proposals: less.proposals.map((p) => ({ ...p, affects: [...p.affects, said] })) } : r;
+}
+function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: number, before?: readonly Finding[]): CorrectionResult {
   const none = (reason: string): CorrectionResult => ({ proposals: [], reason });
   if (x.correction === 'engineer' || x.severity === 'professional') return none('A licensed professional has to decide this. The program does not propose a structural or system design.');
   if (x.correction === 'information') return none('The program does not know this: enter or choose it, and check again.');
@@ -247,7 +271,7 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
   const f = o.facts ?? designFacts(d);
   const list0 = before ?? findings(d, { ...o, facts: f });
   if (!list0.some((b) => b.id === x.id)) return none('The design has changed: this finding is gone.');
-  const ctx: Ctx = { d, f, o, w: WEIGHTS[o.prefer ?? 'balanced'], x, spots: new Map() };
+  const ctx: Ctx = { d, f, o, w: { ...WEIGHTS[o.prefer ?? 'balanced'], marginMm }, x, spots: new Map() };
   const solve = solvers().find(([rule]) => x.rule === rule || x.rule.startsWith(`${rule}.`))?.[1];
   if (!solve) return none(NO_SOLVER[x.rule] ?? 'The program cannot correct this by itself: it needs a change to the layout that you decide.');
   const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);
@@ -257,62 +281,73 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
   const out: Proposal[] = [];
   let tries = 0;
   let worst: string | null = null;
-  const queue = found.sort((a, b) => a.score - b.score);
-  for (const c of queue) {
-    if (out.length >= (o.max ?? 3) || tries >= TRIES) break;
-    if (seen.has(c.label)) continue;
-    // one already offered, with something more moved for nothing
-    if (out.some((p) => changed(d, p.next).every((e) => (e.kind === 'device' && e.auto) || JSON.stringify(c.next.entities[e.id]) === JSON.stringify(e)))) continue;
-    tries++;
-    const next = follow(d, c.next);
-    // most candidates fail on something that shows without walking through the home
-    if (!c.trims && !o.tried?.has(JSON.stringify(next.entities))) {
-      const seen0 = findings(next, { ...o, facts: undefined, still: true });
-      if (seen0.some((a) => covers(x, a) || a.id === x.id)) continue;
-      const bad = newProblems(list0, seen0);
-      if (bad.length) {
-        worst ??= bad[0]!.text;
+  const work = (queue: Candidate[], most: number) => {
+    for (const c of queue) {
+      if (out.length >= (o.max ?? 3) || tries >= most) break;
+      if (seen.has(c.label) || (c.wall && seen.has(c.wall))) continue;
+      // one already offered, with something more moved for nothing
+      if (out.some((p) => changed(d, p.next).every((e) => (e.kind === 'device' && e.auto) || JSON.stringify(c.next.entities[e.id]) === JSON.stringify(e)))) continue;
+      tries++;
+      const next = follow(d, c.next);
+      // most candidates fail on something that shows without walking through the home
+      if (!c.trims && !o.tried?.has(JSON.stringify(next.entities))) {
+        const seen0 = findings(next, { ...o, facts: undefined, still: true });
+        if (seen0.some((a) => covers(x, a) || a.id === x.id)) continue;
+        const bad = newProblems(list0, seen0);
+        if (bad.length) {
+          worst ??= bad[0]!.text;
+          continue;
+        }
+      }
+      const after = findingsOnce(next, o);
+      if (after.some((a) => covers(x, a) || a.id === x.id)) continue;
+      const bad = newProblems(list0, after);
+      const crowded = crowding(f, next);
+      if (bad.length || crowded) {
+        // a layout is not lost for one part that has no good place: the same without that part
+        const parts = [...new Set(bad.flatMap((b) => b.ids))].map((id) => next.entities[id]).filter((e): e is DeviceEntity => e?.kind === 'device' && !!e.auto && !d.entities[e.id]);
+        if (c.trims && parts.length) {
+          const entities = { ...c.next.entities };
+          for (const e of parts) delete entities[e.id];
+          const without = [...new Set([...(c.without ?? []), ...parts.map((e) => deviceDef(e.type).label.toLowerCase())])];
+          queue.push({ ...c, next: { ...c.next, entities }, label: `${c.label.split(', without')[0]}, without the ${without.join(' and the ')}`, without, trims: c.trims - 1 });
+        }
+        worst ??= bad[0]?.text ?? crowded!;
         continue;
       }
-    }
-    const after = findingsOnce(next, o);
-    if (after.some((a) => covers(x, a) || a.id === x.id)) continue;
-    const bad = newProblems(list0, after);
-    const crowded = crowding(f, next);
-    if (bad.length || crowded) {
-      // a layout is not lost for one part that has no good place: the same without that part
-      const parts = [...new Set(bad.flatMap((b) => b.ids))].map((id) => next.entities[id]).filter((e): e is DeviceEntity => e?.kind === 'device' && !!e.auto && !d.entities[e.id]);
-      if (c.trims && parts.length) {
-        const entities = { ...c.next.entities };
-        for (const e of parts) delete entities[e.id];
-        const without = [...new Set([...(c.without ?? []), ...parts.map((e) => deviceDef(e.type).label.toLowerCase())])];
-        queue.push({ ...c, next: { ...c.next, entities }, label: `${c.label.split(', without')[0]}, without the ${without.join(' and the ')}`, without, trims: c.trims - 1 });
+      // nobody loses a bedroom, a bed or a bathroom without being asked
+      const differ = countChanges(counts, homeCounts(designFacts(next)));
+      if (differ.length && !c.asks) {
+        worst ??= `the home would change: ${differ.join(' ')}`;
+        continue;
       }
-      worst ??= bad[0]?.text ?? crowded!;
-      continue;
+      seen.add(c.label);
+      if (c.wall) seen.add(c.wall);
+      const gone = list0.filter((b) => HARD.has(b.severity) && b.id !== x.id && !after.some((a) => a.id === b.id || covers(b, a)));
+      const same = after.filter((a) => HARD.has(a.severity) && a.category === x.category);
+      out.push({
+        id: `P-${hash(`${x.id}|${c.label}|${JSON.stringify(changed(d, next))}`)}`,
+        label: c.label,
+        next,
+        base: d,
+        changes: changesBetween(d, next, f),
+        resolves: [x.id, ...gone.map((g) => g.id)],
+        leaves: same.map((s) => s.id),
+        measured: x.measured ? { what: x.measured.what, beforeMm: x.measured.mm, afterMm: measureAgain(next, x), requiredMm: x.measured.requiredMm } : null,
+        affects: [...(c.affects ?? []), ...differ, ...affected(d, next)],
+        after,
+        asks: !!c.asks,
+      });
     }
-    // nobody loses a bedroom, a bed or a bathroom without being asked
-    const differ = countChanges(counts, homeCounts(designFacts(next)));
-    if (differ.length && !c.asks) {
-      worst ??= `the home would change: ${differ.join(' ')}`;
-      continue;
-    }
-    seen.add(c.label);
-    const gone = list0.filter((b) => HARD.has(b.severity) && b.id !== x.id && !after.some((a) => a.id === b.id || covers(b, a)));
-    const same = after.filter((a) => HARD.has(a.severity) && a.category === x.category);
-    out.push({
-      id: `P-${hash(`${x.id}|${c.label}|${JSON.stringify(changed(d, next))}`)}`,
-      label: c.label,
-      next,
-      base: d,
-      changes: changesBetween(d, next, f),
-      resolves: [x.id, ...gone.map((g) => g.id)],
-      leaves: same.map((s) => s.id),
-      measured: x.measured ? { what: x.measured.what, beforeMm: x.measured.mm, afterMm: measureAgain(next, x), requiredMm: x.measured.requiredMm } : null,
-      affects: [...(c.affects ?? []), ...differ, ...affected(d, next)],
-      after,
-      asks: !!c.asks,
-    });
+  };
+  work(found.sort((a, b) => a.score - b.score), TRIES);
+  const tight = x.rooms.map((r) => f.rooms.find((q) => q.room.key === r.key)).find((r) => r);
+  if (!out.length && o.walls && TIGHT.test(x.rule) && tight) {
+    tries = 0;
+    const affects = ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'];
+    // something that stands through a container or another item is not helped by an interior wall
+    if (x.rule !== 'items.through' || x.ids.some((id) => d.entities[id]?.kind === 'wall'))
+      work(wallMoves(d, f, tight).map((m) => ({ next: m.next, label: m.label, score: m.mm, asks: true, affects, wall: m.wall })), WALL_TRIES);
   }
   if (out.length) return { proposals: out, reason: null };
   if (locked.length) return none(`${locked.length === 1 ? 'An item' : `${locked.length} items`} it would have to move ${locked.length === 1 ? 'is' : 'are'} locked. Unlock ${locked.length === 1 ? 'it' : 'them'}, or change the layout yourself.`);

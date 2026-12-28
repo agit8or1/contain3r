@@ -179,6 +179,32 @@
       "exceptions": "Measured nosing to nosing. Winders have their own rules."
     },
     {
+      "id": "stair-head",
+      "section": "R311.7.2",
+      "topic": "Headroom at stairs",
+      "text": "not less than 6 feet 8 inches in all parts of the stairway, from the sloped plane at the tread nosing or the floor of the landing",
+      "sourceUrl": "https://www.putnam-fl.gov/wp-content/uploads/2026/03/FBCR-Residential-Stair.pdf",
+      "read": "handout",
+      "params": {
+        "minIn": 80
+      },
+      "automation": "automated",
+      "exceptions": "The section has exceptions; the handout does not list them."
+    },
+    {
+      "id": "stair-landing",
+      "section": "R311.7.6",
+      "topic": "Landings at stairs",
+      "text": "a landing at least 36 inches wide and 36 inches deep",
+      "sourceUrl": "https://www.putnam-fl.gov/wp-content/uploads/2026/03/FBCR-Residential-Stair.pdf",
+      "read": "handout",
+      "params": {
+        "minIn": 36
+      },
+      "automation": "automated",
+      "exceptions": "The section has more conditions, also about doors; the handout does not list them. The handout does not name the edition of the code."
+    },
+    {
       "id": "handrail",
       "section": "R311.7.8",
       "topic": "Handrails",

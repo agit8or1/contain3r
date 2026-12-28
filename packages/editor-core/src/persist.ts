@@ -21,7 +21,8 @@ export interface ProjectMeta {
   bytes: number;
 }
 
-export type LoadResult = { ok: true; design: Design; issues: Issue[] } | { ok: false; error: string; raw?: string };
+/** `raw`: the project as it was stored, when opening it changed something */
+export type LoadResult = { ok: true; design: Design; issues: Issue[]; raw?: string } | { ok: false; error: string; raw?: string };
 
 export interface ProjectRepository {
   readonly persistent: boolean;
@@ -48,7 +49,18 @@ function parseStored(json: string): LoadResult {
   }
   const r = validateDesign(raw);
   if (!r.ok) return { ok: false, error: r.issues.map((i) => i.message).join('; '), raw: json };
-  return { ok: true, design: r.design, issues: r.issues };
+  return { ok: true, design: r.design, issues: r.issues, ...(r.issues.length ? { raw: json } : {}) };
+}
+
+/** where the stored text of a project is kept before repairs are saved over it */
+const beforeRepairs = (id: string) => `before-repairs:${id}`;
+/** The project as it was stored before it was last opened with repairs, or null. */
+export const storedBeforeRepairs = (repo: ProjectRepository, id: string): Promise<string | null> => repo.getSetting(beforeRepairs(id)).then((v) => v || null);
+/** The next save would write the repaired project over the stored one, so that one is put aside first. */
+async function keeping(repo: ProjectRepository, id: string, r: LoadResult): Promise<LoadResult> {
+  // without room for a copy the project still opens, and the page offers the copy as a file
+  if (r.ok && r.raw) await repo.setSetting(beforeRepairs(id), r.raw).catch(() => {});
+  return r;
 }
 
 export class MemoryRepository implements ProjectRepository {
@@ -60,7 +72,7 @@ export class MemoryRepository implements ProjectRepository {
   }
   async load(id: string): Promise<LoadResult> {
     const v = this.data.get(id);
-    return v ? parseStored(v.json) : { ok: false, error: 'project not found' };
+    return v ? keeping(this, id, parseStored(v.json)) : { ok: false, error: 'project not found' };
   }
   async save(doc: Design) {
     const json = serializeDesignV4(doc);
@@ -70,6 +82,7 @@ export class MemoryRepository implements ProjectRepository {
   }
   async delete(id: string) {
     this.data.delete(id);
+    this.settings.delete(beforeRepairs(id));
   }
   async getSetting(k: string) {
     return this.settings.get(k) ?? null;
@@ -126,7 +139,7 @@ export class IdbRepository implements ProjectRepository {
   async load(id: string): Promise<LoadResult> {
     const db = await this.open();
     const json = await req(db.transaction('designs').objectStore('designs').get(id));
-    return typeof json === 'string' ? parseStored(json) : { ok: false, error: 'project not found' };
+    return typeof json === 'string' ? keeping(this, id, parseStored(json)) : { ok: false, error: 'project not found' };
   }
   async save(doc: Design): Promise<ProjectMeta> {
     const db = await this.open();
@@ -140,9 +153,10 @@ export class IdbRepository implements ProjectRepository {
   }
   async delete(id: string): Promise<void> {
     const db = await this.open();
-    const t = db.transaction(['designs', 'meta'], 'readwrite');
+    const t = db.transaction(['designs', 'meta', 'settings'], 'readwrite');
     t.objectStore('designs').delete(id);
     t.objectStore('meta').delete(id);
+    t.objectStore('settings').delete(beforeRepairs(id));
     await done(t);
   }
   async getSetting(k: string): Promise<string | null> {

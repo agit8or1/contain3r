@@ -114,7 +114,7 @@ describe('code check', () => {
   });
   it('a rule nobody compared never gives a result', () => {
     for (const p of [p8, p9, CONTAINER_PACK]) for (const r of codeCheck(HOME(), p)) {
-      expect(['compare', 'none'], r.rule.id).toContain(r.result);
+      expect(['compare', 'none', 'outside'], r.rule.id).toContain(r.result);
       expect(r.measured.some((m) => m.below)).toBe(false);
     }
   });
@@ -162,13 +162,18 @@ describe('code check', () => {
     expect(tally(codeCheck(HOME(), p8))).toMatch(/^\d+ rules looked at: .*not verified.*not a finding that the design complies\.$/);
   });
   it('what the design does not say stays unknown', () => {
-    for (const id of ['handrail', 'guards', 'co', 'exhaust', 'heat', 'air']) expect(row(HOME(), p8, id).result, id).toMatch(/unknown|below/);
+    for (const id of ['handrail', 'guards', 'exhaust', 'heat', 'air']) expect(row(HOME(), p8, id).result, id).toMatch(/unknown|below/);
+    // an alarm at every bedroom is enough whatever burns fuel; a person confirms it
+    expect(row(HOME(), p8, 'co').result).toBe('confirm');
     expect(row(HOME(), p8, 'exhaust').result).toBe('unknown');
   });
   it('the model code’s container limits: one uncut-frame container alone', () => {
     const d = HOME();
     expect(row(d, CONTAINER_PACK, 'ibc-single').result).toBe('below');
-    expect(row(d, CONTAINER_PACK, 'ibc-half').result).toBe('below');
+    // with several containers its limits for one say nothing
+    for (const id of ['ibc-frame', 'ibc-half', 'ibc-four']) expect(row(d, CONTAINER_PACK, id).result).toBe('outside');
+    expect(row(d, CONTAINER_PACK, 'ibc-half').measured.some((m) => m.below)).toBe(false);
+    expect(row(d, CONTAINER_PACK, 'ibc-single').measured[0]!.text).toMatch(/full analysis by an engineer/);
     const s = full(sampleDesign('garden-studio')!);
     expect(row(s, CONTAINER_PACK, 'ibc-single').result).toBe('meets');
     expect(row(s, CONTAINER_PACK, 'ibc-half').result).toBe('meets');
