@@ -4,7 +4,7 @@
  * Nothing here is an energy, moisture, drainage or HVAC calculation, and what is not designed is
  * said to be missing: it is never counted as in order.
  */
-import { CLIMATE_LABELS, FURNITURE_DEFS, OUTDOOR_DEFS, containerLabel, formatArea, formatLength, type Design } from '@contain3r/model/v4';
+import { CLIMATE_LABELS, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, formatArea, formatLength, openingFrame, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { containerJoints, containerRect, entityRect, envelope, type Rect } from '@contain3r/geometry';
 import { SERVICE_MM, designSteelCuts, insulationSurvey, insulationWarnings, loadInputs, roofingWarnings, serviceZones, weatherproofingWarnings } from '@contain3r/engine';
 import type { Facts, RoomFacts } from './facts.js';
@@ -71,7 +71,35 @@ export function envelopeRemarks(d: Design): Remark[] {
     if (yards.length) say('weather.courtyard-drainage', 'missing', 'Weatherproofing', `${count(yards.length, 'courtyard')} enclosed by containers: rain that falls there has no way out in this design. Plan drains, an overflow and a floor lower than the doors.`);
   } else for (const w of weatherproofingWarnings(d)) say(`weather.${w.code}`, w.severity === 'warning' ? 'warning' : 'info', 'Weatherproofing', w.message, { key: `${w.code}|${w.message}` });
   if (yards.length && d.weatherproofing?.drainage?.courtyards && !d.conditions?.drainage) say('weather.outfall', 'missing', 'Weatherproofing', 'Courtyard drains are planned, but where rain water goes is not entered under Building site.');
+
+  /* water on and under decks */
+  const { onRoof, atWall } = wetDecks(d);
+  const doors = (ids: readonly string[]) => (ids.length ? ` ${count(ids.length, 'door opens', 'doors open')} onto it: the sill has to stay above the water when a drain is blocked.` : '');
+  for (const k of onRoof) say('weather.deck-on-roof', 'professional', 'Weatherproofing', `The ${k.name} lies on the roof of ${k.over.map((id) => containerLabel(d.entities[id] as ContainerEntity)).join(', ')} (${formatArea(k.areaMm2, d.units)}). Rain runs between its boards onto that roof: it needs waterproofing with a fall and a drain under the deck, feet that do not pierce it, and boards that lift for cleaning.${doors(k.doors)}`, { ids: [k.id, ...k.over], key: k.id });
+  if (atWall.length) say('weather.deck-at-wall', 'info', 'Weatherproofing', `${count(atWall.length, 'deck or porch stands', 'decks and porches stand')} against the outside walls. A closed floor has to fall away from the wall, a boarded one needs ground below that does; where it is fixed to the steel, the joint is flashed so that no water stays behind it.`, { ids: atWall });
   return out;
+}
+
+/** Decks that rain runs through onto a container's roof, and decks that stand against an outside wall. A roof drawn over a whole deck keeps it dry. */
+export function wetDecks(d: Design): { onRoof: { id: string; name: string; over: string[]; areaMm2: number; doors: string[] }[]; atWall: string[] } {
+  const level = new Map(d.levels.map((l, i) => [l.id, i]));
+  const all = Object.values(d.entities);
+  const boxes = all.flatMap((e) => (e.kind === 'container' ? [{ id: e.id, n: level.get(e.levelId)!, r: containerRect(e) }] : []));
+  const outs = all.flatMap((e) => (e.kind === 'outdoor' ? [{ e, kind: OUTDOOR_DEFS[e.type].kind, n: level.get(e.levelId)!, r: entityRect(d, e)! }] : []));
+  const shared = (a: Rect, b: Rect) => Math.max(0, Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX)) * Math.max(0, Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY));
+  const size = (r: Rect) => (r.maxX - r.minX) * (r.maxY - r.minY);
+  // a framed floor is a room's; a porch has its own roof
+  const decks = outs.filter((k) => k.kind === 'deck' && k.e.type !== 'framedFloor' && k.e.type !== 'porch' && !outs.some((o) => o.kind === 'roof' && o.n === k.n && shared(o.r, k.r) > 0.95 * size(k.r)));
+  const openings = all.flatMap((o) => (o.kind === 'opening' && o.hostId && OPENING_DEFS[o.type].kind === 'door' ? [o] : []));
+  const near = (r: Rect, x: number, y: number, by: number) => x > r.minX - by && x < r.maxX + by && y > r.minY - by && y < r.maxY + by;
+  const onRoof = decks.flatMap((k) => {
+    const under = boxes.filter((b) => b.n === k.n - 1 && shared(b.r, k.r) > 0.1e6);
+    if (!under.length) return [];
+    const doors = openings.filter((o) => o.levelId === k.e.levelId && d.entities[o.hostId!]?.kind === 'container').filter((o) => { const f = openingFrame(d, o); return f && near(k.r, f.cx, f.cy, 300); }).map((o) => o.id);
+    return [{ id: k.e.id, name: OUTDOOR_DEFS[k.e.type].label.toLowerCase(), over: under.map((b) => b.id), areaMm2: under.reduce((s, b) => s + shared(b.r, k.r), 0), doors }];
+  });
+  const touching = (a: Rect, b: Rect) => shared({ minX: a.minX - 50, maxX: a.maxX + 50, minY: a.minY - 50, maxY: a.maxY + 50 }, b) > 50 * 500;
+  return { onRoof, atWall: decks.filter((k) => boxes.some((b) => b.n === k.n && touching(k.r, b.r))).map((k) => k.e.id) };
 }
 
 /** Outside doors that rain reaches: nothing over them, on the plan. */

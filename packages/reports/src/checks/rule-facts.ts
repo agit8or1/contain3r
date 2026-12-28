@@ -52,6 +52,8 @@ const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
   'hvac.no-fan': { applies: 'Bathrooms.' },
   'hvac.no-hood': { applies: 'Rooms with a range.' },
   'access.drop': { applies: 'Outside doors above the ground floor.' },
+  'weather.deck-on-roof': { applies: 'Open decks that lie on a container below.', needs: 'The decks, the roofs over them and the containers below.' },
+  'weather.deck-at-wall': { applies: 'Open decks beside a container on the same floor.', needs: 'The decks, the roofs over them and the containers.' },
   'weather.courtyard-drainage': { applies: 'Designs that enclose a courtyard.' },
   'site.open': { needs: 'Nothing: it lists what was not entered.' },
 };
