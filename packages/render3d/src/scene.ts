@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three';
 import { OUTDOOR_DEFS, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
-import { containerRect, entityRect, hasSupports, interiorRect, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
+import { containerRect, entityRect, hasSupports, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { WALL_BUCKETS } from './viewmodes.js';
 import { changedBuilds } from './builds.js';
 import { BUCKETS, COLORS, doorAmountOf, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
