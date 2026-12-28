@@ -243,6 +243,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
     // of another design nothing is kept, and what came back is no longer resolved
     const resolved = same ? [...was!.findings, ...(session.resolved.of === c.doc.id ? session.resolved.list : [])].filter((x, i, l) => !now.has(x.id) && l.findIndex((q) => q.id === x.id) === i) : [];
     set({ ...(same ? {} : { place: '', ...(session.filter === 'resolved' ? { filter: 'all' as const } : {}) }), resolved: { of: c.doc.id, list: resolved }, check: c, selected: new Set([...session.selected].filter((id) => c.findings.some((x) => x.id === id))), reasons: {} });
+    ed.setUi({ found: { doc: c.doc, list: c.findings.map((x) => ({ text: x.text, ids: x.ids, word: FINDING_SEVERITY[x.severity], tone: x.severity === 'critical' ? 'bad' : x.severity === 'warning' || x.severity === 'missing' ? 'partial' : 'none' })) } });
     return c;
   };
   const check = () => run('Checking…', async () => void (await look()));

@@ -236,6 +236,20 @@ test('wiring: every circuit is listed with its cable and drawn in its colour; wa
   await expect(page.locator('#check-wiring')).toHaveCount(0);
 });
 
+test('the properties of an item say what the check found about it, until the design changes', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
+  const toilet = await page.evaluate(() => (Object.values((window as any).__contain3r.editor.store.doc.entities) as any[]).find((e) => e.type === 'toilet').id);
+  const select = () => page.evaluate((id) => { const ed = (window as any).__contain3r.editor; ed.store.setSelection([id]); }, toilet);
+  await page.locator('#btn-check').click();
+  await expect(page.locator('#design-check')).toContainText('toilet', { timeout: 30_000 });
+  await select();
+  await page.locator('#rtab-props').click();
+  await expect(page.locator('#props-found')).toContainText(/toilet/i);
+  if (process.env.SHOTS) await page.locator('#props-found').screenshot({ path: `${process.env.SHOTS}/found.png` });
+  await page.locator('#prop-lock').check();
+  await expect(page.locator('#props-found')).toContainText('has changed since it was checked');
+});
+
 test('walking routes: narrow doors on the way are listed and drawn', async ({ page }) => {
   const d = JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8'));
   for (const e of Object.values(d.entities) as any[]) if (e.kind === 'opening' && d.entities[e.hostId]?.kind === 'wall' && /door/i.test(e.type)) e.widthMm = 700;

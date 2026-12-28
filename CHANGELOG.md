@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The properties of an item list what the last check found about it.
+- Corrections can offer a bed one size smaller for as many people, or a loveseat for a sofa, after every other way; they wait for your yes.
 - **Other shapes for a stair** (its properties): straight, with a quarter turn, and back beside itself, with steps, floor taken and whether it fits in the container.
 - **Show wiring** (Checks): every circuit drawn over the ceiling from the panel to its devices, in plan and 3D, with its cable and length; where cables go from container to container through steel is on the list for the trades.
 - **Size of the people who live here** (Checks): the tallest and the widest person and a bed reached from both sides are compared with doors, stairs, ceilings, halls and beds; a door that is too narrow has a correction.

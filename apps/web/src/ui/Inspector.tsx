@@ -57,6 +57,7 @@ import {
 } from '../actions';
 import { Icon } from './Icons';
 import { useEditor, useStore, useUi } from './hooks';
+import { goToSection } from './goto';
 
 /** A length field that accepts feet-inches or metric input and commits on Enter/blur. */
 export function LengthInput({ id, label, mm, units, onCommit, min, max }: { id: string; label: string; mm: number; units: 'imperial' | 'metric'; onCommit: (mm: number) => boolean; min?: number; max?: number }) {
@@ -949,6 +950,35 @@ function MoveBy({ ids }: { ids: string[] }) {
   );
 }
 
+/** What the last check said about the selected items: only while the design is still the one that was checked. */
+function Found({ ids, doc }: { ids: string[]; doc: Design }) {
+  const ed = useEditor();
+  const { found } = useUi().ui;
+  if (!found) return null;
+  const list = found.doc === doc ? found.list.filter((x) => x.ids.some((id) => ids.includes(id))) : null;
+  return (
+    <div className="section" id="props-found">
+      <h2>What the check found here</h2>
+      {!list ? (
+        <p className="fine">The design has changed since it was checked.</p>
+      ) : list.length ? (
+        <ul className="checks">
+          {list.map((x, i) => (
+            <li key={i}>
+              <span className={`chip ${x.tone}`}>{x.word}</span> {x.text}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="fine">Nothing about this item.</p>
+      )}
+      <button className="btn small" onClick={() => goToSection(ed, 'checks')}>
+        {list?.length ? 'Correct it in Checks' : 'Open Checks'}
+      </button>
+    </div>
+  );
+}
+
 export function PropertiesPanel() {
   const ed = useEditor();
   const s = useStore();
@@ -996,6 +1026,7 @@ export function PropertiesPanel() {
           <h2>{ids.length} items selected</h2>
           <div className="fine">{Object.entries(ids.reduce<Record<string, number>>((a, id) => ({ ...a, [doc.entities[id]!.kind]: (a[doc.entities[id]!.kind] ?? 0) + 1 }), {})).map(([k, n]) => `${n} ${k}`).join(' · ')}</div>
         </div>
+        <Found ids={ids} doc={doc} />
         <Actions ids={ids} doc={doc} />
       </div>
     );
@@ -1010,6 +1041,7 @@ export function PropertiesPanel() {
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
       {e.kind === 'device' && <DeviceProps e={e} doc={doc} />}
+      <Found ids={ids} doc={doc} />
       <ItemAssemblies entityId={e.id} slots={slotsFor(e, doc)} />
       <Actions ids={ids} doc={doc} />
     </div>

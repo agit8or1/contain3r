@@ -129,6 +129,8 @@ export interface UiState {
   overlay: ConstructionOverlay | null;
   /** the part of the floor for which a better use is looked for (ui/SpaceContent.tsx); null: the whole home */
   spaceAt: { name: string; levelId: string; rects: { minX: number; maxX: number; minY: number; maxY: number }[] } | null;
+  /** what the last check found, for the properties of an item; `doc`: the design it was made of */
+  found: { doc: Design; list: { text: string; ids: readonly string[]; tone: 'bad' | 'partial' | 'none'; word: string }[] } | null;
   /** a correction from the Checks tab is on trial: it has its own Apply and Cancel, so the cost bar steps back */
   correcting: boolean;
   /** counts the times something asked for the panel on the right: on a phone it is a drawer that has to open */
@@ -210,6 +212,7 @@ export class Editor {
       walkStart: null,
       overlay: null,
       spaceAt: null,
+      found: null,
       inspectItem: null,
       correcting: false,
       panelAsked: 0,

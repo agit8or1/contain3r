@@ -561,6 +561,11 @@ export const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], Furniture
   showerWalkIn: ['shower'],
   bathtub: ['shower'],
   bathtubShower: ['shower'],
+  // for as many people
+  bedKing: ['bedQueen', 'bedFull'],
+  bedQueen: ['bedFull'],
+  // one place less to sit
+  sofa: ['loveseat'],
 };
 
 /** all the floor that any of the places asks about */
