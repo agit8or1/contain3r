@@ -7,6 +7,7 @@
 import { CommandError, type Mutation } from '@contain3r/editor-core';
 import { MAX_CORRECTIONS, type CorrectionRecord, type Design, type Entity } from '@contain3r/model/v4';
 import { corrections, newProblems, type CorrectionOptions, type Proposal } from './correct.js';
+import { stateOf } from './counts.js';
 import { canCorrect, findings, type Finding, type FindingCategory } from './findings.js';
 
 export interface CorrectionStep {
@@ -21,6 +22,10 @@ export interface CorrectionPlan {
   steps: CorrectionStep[];
   /** corrections left out on request: their findings stay */
   excluded: Finding[];
+  /** corrections that change something the owner decides: shown, and made only when accepted */
+  offers: CorrectionStep[];
+  /** all: nothing more can be corrected. repeat: a design came back that was there before. limit: too many steps */
+  ended: 'all' | 'repeat' | 'limit';
   /** what stays and could not be corrected, with why */
   stays: { finding: Finding; reason: string }[];
 }
@@ -32,6 +37,8 @@ export interface CorrectAllOptions extends CorrectionOptions {
   category?: FindingCategory;
   /** also use corrections that replace or resize something; without it they are left for the owner */
   allowAsks?: boolean;
+  /** the same for these findings only, by id: the owner said yes to them */
+  accept?: ReadonlySet<string>;
 }
 
 /** what others depend on comes first: containers, then walls and openings, then items, then the systems laid out around them */
@@ -40,6 +47,9 @@ const MAX_STEPS = 200;
 
 /** A home with nothing electrical gets that first: its layout brings the bathroom fans, and is named for what it answers. */
 const rank = (x: Finding) => (x.rule === 'electrical.none' ? ORDER.indexOf('hvac') - 0.5 : ORDER.indexOf(x.category));
+
+/** one yes for one change: what another offer solves as well is not asked again */
+const distinct = (offers: readonly CorrectionStep[]) => offers.filter((q, i) => !offers.some((o, j) => j < i && o.proposal.resolves.includes(q.finding.id)));
 
 /** The whole of it at once. */
 export function correctAll(d: Design, o: CorrectAllOptions = {}): CorrectionPlan {
@@ -59,6 +69,9 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
   const excluded = before.filter((x) => wanted(x) && o.exclude?.has(x.id));
   const steps: CorrectionStep[] = [];
   const failed = new Map<string, string>();
+  const offers = new Map<string, CorrectionStep>();
+  const states = new Set([stateOf(d)]);
+  let ended: CorrectionPlan['ended'] = 'limit';
   // findings that come up in place of one that was asked for (“no light in A” after “no light in A and B”)
   const rules = new Set(before.filter((x) => wanted(x) && !o.exclude?.has(x.id)).map((x) => x.rule));
   let cur = d;
@@ -71,27 +84,41 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
       .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))[0];
     if (!next) {
       // something may fit now that did not before: what failed gets one more try after the last change
-      if (steps.length === retried || !failed.size) break;
+      if (steps.length === retried || !failed.size) {
+        ended = 'all';
+        break;
+      }
       retried = steps.length;
       failed.clear();
+      offers.clear();
       continue;
     }
     yield next.text;
     const r = corrections(cur, next, opts, now);
     // a correction may not take away a finding the owner wants left alone
-    const p = r.proposals.find((q) => (o.allowAsks || !q.asks) && !excluded.some((e) => q.resolves.includes(e.id)));
+    const p = r.proposals.find((q) => (o.allowAsks || o.accept?.has(next.id) || !q.asks) && !excluded.some((e) => q.resolves.includes(e.id)));
     if (!p) {
+      const asks = r.proposals.find((q) => q.asks && !excluded.some((e) => q.resolves.includes(e.id)));
+      if (asks) offers.set(next.id, { finding: next, proposal: asks });
       failed.set(next.id, r.reason ?? (r.proposals.some((q) => q.asks) ? `Needs your choice: ${r.proposals.find((q) => q.asks)!.label.toLowerCase()}.` : 'Correcting it would also change something you left out.'));
       continue;
     }
+    // two rules that undo each other would go on for ever
+    const state = stateOf(p.next);
+    if (states.has(state)) {
+      ended = 'repeat';
+      failed.set(next.id, 'Correcting it leads back to a design that was there before: two things here want the opposite. Choose one yourself.');
+      break;
+    }
+    states.add(state);
     steps.push({ finding: next, proposal: p });
     cur = p.next;
     now = findings(cur, opts);
   }
   // the whole against the start once more: steps are checked one by one, the result as one edit
-  if (newProblems(before, now).length) return { base: d, next: d, before, after: before, steps: [], excluded, stays: before.map((finding) => ({ finding, reason: 'The corrections together would cause another problem. Correct them one at a time.' })) };
+  if (newProblems(before, now).length) return { base: d, next: d, before, after: before, steps: [], excluded, offers: [], ended, stays: before.map((finding) => ({ finding, reason: 'The corrections together would cause another problem. Correct them one at a time.' })) };
   const stays = now.map((finding) => ({ finding, reason: failed.get(finding.id) ?? (o.exclude?.has(finding.id) ? 'Left out by you.' : (corrections(cur, finding, { ...opts, max: 0 }, now).reason ?? 'Not looked at in this run.')) }));
-  return { base: d, next: cur, before, after: now, steps, excluded, stays };
+  return { base: d, next: cur, before, after: now, steps, excluded, offers: distinct([...offers.values()].filter((q) => now.some((x) => x.id === q.finding.id))), ended, stays };
 }
 
 /**

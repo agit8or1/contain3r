@@ -8,6 +8,7 @@
  */
 import { roomParts } from './blocked.js';
 import { connectionsBetween } from './connect.js';
+import { countChanges, homeCounts } from './counts.js';
 import { roomsIndoors } from './plan.js';
 import { offTheWalls } from './off-walls.js';
 import {
@@ -225,6 +226,7 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
   if (!solve) return none(NO_SOLVER[x.rule] ?? 'The program cannot correct this by itself: it needs a change to the layout that you decide.');
   const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);
   const { found, why } = solve(ctx);
+  const counts = homeCounts(f);
   const seen = new Set<string>();
   const out: Proposal[] = [];
   let tries = 0;
@@ -255,6 +257,12 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
       worst ??= bad[0]?.text ?? crowded!;
       continue;
     }
+    // nobody loses a bedroom, a bed or a bathroom without being asked
+    const differ = countChanges(counts, homeCounts(designFacts(next)));
+    if (differ.length && !c.asks) {
+      worst ??= `the home would change: ${differ.join(' ')}`;
+      continue;
+    }
     seen.add(c.label);
     const gone = list0.filter((b) => HARD.has(b.severity) && b.id !== x.id && !after.some((a) => a.id === b.id || covers(b, a)));
     const same = after.filter((a) => HARD.has(a.severity) && a.category === x.category);
@@ -267,7 +275,7 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
       resolves: [x.id, ...gone.map((g) => g.id)],
       leaves: same.map((s) => s.id),
       measured: x.measured ? { what: x.measured.what, beforeMm: x.measured.mm, afterMm: measureAgain(next, x), requiredMm: x.measured.requiredMm } : null,
-      affects: [...(c.affects ?? []), ...affected(d, next)],
+      affects: [...(c.affects ?? []), ...differ, ...affected(d, next)],
       after,
       asks: !!c.asks,
     });
@@ -309,9 +317,10 @@ function affected(a: Design, b: Design): string[] {
 }
 
 const HOLDS = new Set(['outletGfci', 'outletRange', 'outletAppliance', 'outletDryer', 'connection240']);
-/** Lay the automatic devices out again after something they serve has moved; those placed by hand stay. */
+/** Lay the automatic devices out again after something they serve has moved or a wall is opened; those placed by hand stay. */
 function follow(a: Design, b: Design): Design {
-  const moved = changed(a, b).some((e) => a.entities[e.id] && e.kind !== 'device');
+  // a new door or opening takes wall away that outlets and switches stand on
+  const moved = changed(a, b).some((e) => (a.entities[e.id] || e.kind === 'opening' || e.kind === 'join') && e.kind !== 'device');
   if (!moved) return b;
   const auto = Object.values(a.entities).filter((e): e is DeviceEntity => e.kind === 'device' && !!e.auto);
   let next = b;

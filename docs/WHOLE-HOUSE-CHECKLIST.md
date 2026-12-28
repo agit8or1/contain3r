@@ -9,7 +9,7 @@ where both ask for the same, it is built once and noted in both.
 
 | # | Section | Line | Status | What works, and what is missing |
 |---|---|---|---|---|
-| 1 | Replace object-only auto correct with whole-house validation | A | Pending |  |
+| 1 | Replace object-only auto correct with whole-house validation | A | In progress | Several candidates, each checked against the whole home; counts of rooms and beds kept (`checks/counts.ts`); the owner's decisions asked one by one; rounds noticed; a copy kept (`packages/reports/test/correct-whole.test.ts`). Open: limits the owner sets, other than locked items. |
 | 2 | Fix room detection and classification | A | In progress | A room is named by everything in it (`engine/src/room-use.ts`); beds in the open are said, studios known, a chosen use comes first; `packages/reports/test/courtyard-r2.test.ts`. Open: guest rooms and mudrooms as types, zones of an open room drawn, a test that the rooms add up to the finished floor. |
 | 3 | Implement real indoor circulation validation | A | In progress | Indoor routes apart from outdoor ones, routes drawn and listed, rooms closed or cut in two by furniture found and opened, doors and openings suggested (`render3d/src/routes.ts`, `checks/blocked.ts`, `checks/connect.ts`). Open: narrow places and door swings in the drawing, escape and mechanical service routes, corridors and extra bathrooms as proposals. |
 | 4 | Improve bedroom and privacy design | A | In progress | Beds in the open, bedrooms that cannot be closed or lie behind another, room beside beds, storage for clothes; the dining table is asked of the home. Open: the number of bedrooms chosen in the wizard compared with the rooms, bunk and shared rooms, partitions as proposals. |
@@ -35,7 +35,7 @@ where both ask for the same, it is built once and noted in both.
 | 24 | Natural lighting, ventilation and energy efficiency | B | Pending |  |
 | 25 | Roof, waterproofing and drainage coordination | B | Pending |  |
 | 26 | Accessibility and aging-in-place options | A | Pending |  |
-| 27 | Auto correct preview and version control | A | Pending |  |
+| 27 | Auto correct preview and version control | A | In progress | Before and after on the plan and in 3D, changes, cost, what is solved and what stays, single yes or no, alternatives, a copy before every run of Auto-Correct All. Open: original and proposed side by side, assumptions named, a copy before a single correction. |
 | 28 | Prevent false positives and false passes | B | Pending |  |
 | 29 | Automated randomized design testing | A | Pending |  |
 | 30 | Automatic wizard template quality gate | A | Pending |  |

@@ -25,7 +25,7 @@ import {
   type Proposal,
   type RuleReview,
 } from '@contain3r/reports';
-import { setOutdoorRoutes } from '@contain3r/editor-core';
+import { saveSnapshot, setOutdoorRoutes } from '@contain3r/editor-core';
 import { formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { loadReviews } from './BuildPlansContent';
 import { useEditor, useStore, useUi } from './hooks';
@@ -197,6 +197,8 @@ export function DesignCheckContent(a: DesignCheckActions) {
     const t = session.trying!;
     set({ trying: null });
     a.clear();
+    // the design as it was, beside the project: undo is gone when the page is closed, this is not
+    const kept = t.all ? ed.store.execute(saveSnapshot(`Before Auto-Correct, ${new Date().toLocaleString()}`, t.base)).ok : false;
     const label = t.all ? `${PREFIX}${plural(t.all.steps.length, 'correction')}` : PREFIX + t.proposals[t.at]!.label;
     if (!ed.store.applyTrial(label)) return;
     void run('Checking the result…', async () => {
@@ -204,7 +206,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
       const c = await look();
       const n = (fs: readonly Finding[]) => fs.filter((x) => HARD.has(x.severity)).length;
       const gone = t.finding ? !c.findings.some((x) => x.id === t.finding!.id) : true;
-      set({ said: gone ? { text: `Applied and checked again: ${plural(n(before), 'problem')} before, ${n(c.findings)} now.` } : { text: 'Applied, but the check still finds this problem. Undo takes it back.', bad: true } });
+      set({ said: gone ? { text: `Applied and checked again: ${plural(n(before), 'problem')} before, ${n(c.findings)} now.${kept ? ' The design as it was is kept under “Try changes and compare alternatives”.' : t.all ? ' No copy of the design as it was could be kept: remove an alternative first. Undo still takes the corrections back.' : ''}` } : { text: 'Applied, but the check still finds this problem. Undo takes it back.', bad: true } });
     });
   };
   const next = () => {
@@ -218,6 +220,15 @@ export function DesignCheckContent(a: DesignCheckActions) {
     else exclude.add(id);
     leave();
     void all({ ...session.all, exclude });
+  };
+
+  /** the owner's yes or no to one correction that is theirs to decide */
+  const accept = (id: string, on: boolean) => {
+    const yes = new Set(session.all.accept ?? []);
+    if (on) yes.add(id);
+    else yes.delete(id);
+    leave();
+    void all({ ...session.all, accept: yes });
   };
 
   const fs = v.check?.findings ?? [];
@@ -273,7 +284,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
           {v.said.text}
         </p>
       )}
-      {trying && <Trial t={trying} units={units} changed={doc !== trying.doc} busy={busy} apply={apply} next={next} cancel={leave} without={without} />}
+      {trying && <Trial t={trying} units={units} changed={doc !== trying.doc} busy={busy} apply={apply} next={next} cancel={leave} without={without} accept={accept} />}
       {!v.check && !busy && <p className="fine">Looks through the whole design, says what will not work, and offers corrections. Nothing changes until you apply one.</p>}
       {v.check && !trying && (
         <>
@@ -508,10 +519,13 @@ export function DesignCheckContent(a: DesignCheckActions) {
 /** where a next step is taken, in the Quantities tab */
 const SECTIONS: Readonly<Record<'foundation' | 'structure' | 'site', string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions' };
 
-function Trial({ t, units, changed, busy, apply, next, cancel, without }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void }) {
+function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void; accept(id: string, on: boolean): void }) {
   const p = t.proposals[t.at];
   const m = p?.measured;
-  const left = t.all?.stays.filter((q) => HARD.has(q.finding.severity)) ?? [];
+  const left = t.all?.stays.filter((q) => HARD.has(q.finding.severity) && !t.all!.offers.some((o) => o.finding.id === q.finding.id)) ?? [];
+  const experts = t.all?.stays.filter((q) => q.finding.severity === 'professional') ?? [];
+  const facts = left.filter((q) => q.finding.correction === 'information');
+  const rest = left.filter((q) => q.finding.correction !== 'information');
   return (
     <section id="correct-trial" aria-label="Correction being tried">
       <h3>{t.all ? plural(t.all.steps.length, 'correction') : p!.label}</h3>
@@ -545,9 +559,9 @@ function Trial({ t, units, changed, busy, apply, next, cancel, without }: { t: T
             {t.all.steps.map((q) => (
               <li key={q.finding.id} data-finding={q.finding.id}>
                 <label className="find-text">
-                  <input type="checkbox" checked disabled={busy} onChange={() => without(q.finding.id, false)} />
+                  <input type="checkbox" checked disabled={busy} onChange={() => (q.proposal.asks ? accept(q.finding.id, false) : without(q.finding.id, false))} />
                   <span>
-                    <b>{q.proposal.label}.</b> {q.finding.text}
+                    <b>{q.proposal.label}.</b> {q.finding.text} {q.proposal.asks && <span className="fine">Accepted by you.</span>}
                   </span>
                 </label>
               </li>
@@ -561,17 +575,40 @@ function Trial({ t, units, changed, busy, apply, next, cancel, without }: { t: T
               </li>
             ))}
           </ul>
-          {left.length > 0 && (
-            <details>
-              <summary>{plural(left.length, 'problem')} would stay</summary>
-              <ul className="checks">
-                {left.map((q) => (
-                  <li key={q.finding.id}>
-                    {q.finding.text} <span className="fine">{q.reason}</span>
+          {t.all.offers.length > 0 && (
+            <>
+              <h4>Needs your yes</h4>
+              <ul className="checks" id="correct-offers">
+                {t.all.offers.map((q) => (
+                  <li key={q.finding.id} data-finding={q.finding.id}>
+                    <label className="find-text">
+                      <input type="checkbox" checked={false} disabled={busy} onChange={() => accept(q.finding.id, true)} />
+                      <span>
+                        <b>{q.proposal.label}.</b> {q.finding.text} <span className="fine">{q.proposal.affects.join(' ')}</span>
+                      </span>
+                    </label>
                   </li>
                 ))}
               </ul>
-            </details>
+            </>
+          )}
+          {t.all.ended !== 'all' && <p className="note warn">{t.all.ended === 'repeat' ? 'Stopped: two things here want the opposite, and correcting one brings the other back.' : 'Stopped after a very large number of steps. Apply these and run it again.'}</p>}
+          {([['stay', 'would stay', rest], ['information', 'need information from you', facts], ['professional', 'need a professional', experts]] as const).map(
+            ([key, what, qs]) =>
+              qs.length > 0 && (
+                <details key={key} data-stays={key}>
+                  <summary>
+                    {plural(qs.length, 'point')} {qs.length === 1 ? what.replace(/^need/, 'needs') : what}
+                  </summary>
+                  <ul className="checks">
+                    {qs.map((q) => (
+                      <li key={q.finding.id}>
+                        {q.finding.text} <span className="fine">{q.reason}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ),
           )}
         </>
       )}

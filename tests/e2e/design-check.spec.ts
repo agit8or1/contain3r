@@ -200,3 +200,29 @@ test('walking routes: outdoor ways are found, drawn, and can be meant so', async
   await meant.locator('[data-do="outdoor-routes"]').click();
   await expect(outdoors).toHaveCount(1, { timeout: 30_000 });
 });
+
+test('Auto-Correct All: a doorway in steel waits for a yes; the design as it was is kept', async ({ page }) => {
+  const d = JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8'));
+  // the end of the study wing free, where a doorway could go
+  for (const [id, e] of Object.entries<any>(d.entities)) if (e.kind === 'furniture' && e.cx > 3658 && e.cy > 3000 && e.cy < 6096) delete d.entities[id];
+  await open(page, d);
+  const before = await entities(page);
+  const joins = () => page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).filter((e: any) => e.kind === 'join').length);
+  const n = await joins();
+  await page.locator('#btn-correct-all').click();
+  const offers = page.locator('#correct-offers > li');
+  await expect(offers.filter({ hasText: 'doorway' }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(offers.filter({ hasText: 'doorway' }).first()).toContainText('structural engineer');
+  expect(await joins()).toBe(n);
+  await expect(page.locator('#correct-trial [data-stays="professional"]')).toHaveCount(1);
+  await offers.filter({ hasText: 'doorway' }).first().locator('input').click();
+  await expect(page.locator('#correct-steps')).toContainText('Accepted by you', { timeout: 60_000 });
+  expect(await joins()).toBe(n + 1);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.locator('#btn-correct-apply').click();
+  await expect(page.locator('#correct-said')).toContainText('The design as it was is kept', { timeout: 30_000 });
+  const kept = await page.evaluate(() => Object.values<any>((window as any).__contain3r.editor.store.doc.alternatives).map((x) => ({ name: x.name, entities: JSON.stringify(x.design.entities) })));
+  expect(kept).toEqual([{ name: expect.stringMatching(/^Before Auto-Correct/), entities: before }]);
+  await page.locator('#btn-correct-undo').click();
+  await expect.poll(() => entities(page)).toBe(before);
+});

@@ -81,6 +81,22 @@ export function saveAlternative(name: string, design: Design | AlternativeDesign
     },
   };
 }
+/** copies made by the program before it corrects a design as a whole: the newest ones are kept beside the owner's own */
+const SNAPSHOT = 'before-correct-';
+const SNAPSHOTS = 3;
+export function saveSnapshot(name: string, design: Design, at = new Date()): Mutation {
+  return {
+    label: 'Keep a copy',
+    recipe: (d) => {
+      const all = (d.alternatives ??= {});
+      const mine = Object.values(all).filter((a) => a.id.startsWith(SNAPSHOT)).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+      while (mine.length && (mine.length >= SNAPSHOTS || Object.keys(all).length >= ESTIMATE_LIMITS.maxAlternatives)) delete all[mine.shift()!.id];
+      if (Object.keys(all).length >= ESTIMATE_LIMITS.maxAlternatives) throw new CommandError(`at most ${ESTIMATE_LIMITS.maxAlternatives} alternatives: remove one first`);
+      const id = `${SNAPSHOT}${newId()}`;
+      all[id] = { id, name: cleanName(name), createdAt: at.toISOString(), design: alternativeDesign(design) as Draft<AlternativeDesign> };
+    },
+  };
+}
 export function renameAlternative(id: string, name: string): Mutation {
   return {
     label: 'Rename alternative',

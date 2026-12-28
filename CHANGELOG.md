@@ -5,6 +5,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Auto-Correct All asks before it changes the layout**: what is yours to decide, such as a doorway through steel, is listed
+  under *Needs your yes* and made only when ticked. What stays is sorted: information from you, a professional, the rest.
+- The design as it was before *Auto-Correct All* is kept under *Try changes and compare alternatives* (the last three).
+- No correction changes the number of containers, floors, bedrooms, bathrooms or beds by itself, and corrections that undo
+  each other are noticed.
 - **Show walking routes** (Checks): the way from every bed to a toilet, the kitchen, the laundry and out, on the plan and in
   3D, green indoors and amber outdoors, with a list that says how long each is and through which rooms.
 - **Rooms reached only by going outdoors** are reported; a courtyard or deck no longer counts as a hallway. *This is intended*
@@ -27,6 +32,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
   still waits for a product or a professional.
 
 ### Fixed
+- A new door or opening collided with an outlet placed by the program; those are placed again around it.
 - One bed made a “Primary bedroom” of a whole connected house. A room is now named by everything in it: people cook, sit or eat
   there, so it is a great room, with a bed standing in the open to look at. A use you chose yourself always comes first.
 - A bedroom was told it has no dining table. The home is, once.
