@@ -437,8 +437,12 @@ function measure(d: Design): Snapshot {
     taken.add(f);
   };
   const byKey = new Map(between.map((r) => [r.key, r]));
-  for (const r of raw) pair(r, byKey.get(r.key));
   const common = (a: Room, b: Room) => a.rects.reduce((t, p) => t + b.rects.reduce((u, q) => u + intersectionArea(p, q), 0), 0);
+  // keys count the parts of a space in order: another part that comes first gives a neighbour's key, so the floor has to agree
+  for (const r of raw) {
+    const f = byKey.get(r.key);
+    if (f && common(r, f) > f.areaMm2 / 2) pair(r, f);
+  }
   for (const r of raw) {
     if (fin.has(r.key)) continue;
     const near = between.filter((f) => !taken.has(f) && f.levelId === r.levelId).map((f) => ({ f, a: common(r, f) })).sort((x, y) => y.a - x.a)[0];

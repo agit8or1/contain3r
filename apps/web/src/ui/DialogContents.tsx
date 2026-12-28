@@ -5,8 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, allowanceSourceText, type MarketAverage } from '@contain3r/model/v4';
-import { PLAN_AVERAGES, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanRateKey } from '@contain3r/reports';
-import { resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
+import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanRateKey } from '@contain3r/reports';
+import { resetAllowances, clearAllowance, setAllowanceRate } from '@contain3r/editor-core';
 import { SAMPLES, preloadSamples, type SampleInfo } from '../samples';
 import { money } from '../format';
 import { useEditor, useStore } from './hooks';
@@ -293,6 +293,45 @@ export function AllowancesContent() {
                     </details>
                   )}
                 </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <h3>Your own sums</h3>
+      <p className="fine">No published average is on record for these. Enter what a quote says, or your own guess. An empty field stays on the list of what is not in the total.</p>
+      <table className="qty" id="own-sums">
+        <tbody>
+          {OWN_SUM_KEYS.map((k) => {
+            const own = s.doc.allowances[k];
+            return (
+              <tr key={k}>
+                <th scope="row">{OWN_SUMS[k].label}</th>
+                <td className="n">
+                  <input
+                    className="input"
+                    style={{ width: 110, textAlign: 'right' }}
+                    data-key={k}
+                    aria-label={`${OWN_SUMS[k].label}, sum in dollars`}
+                    aria-invalid={bad === k}
+                    placeholder="not entered"
+                    defaultValue={own ? (own.rateCents / 100).toFixed(2) : ''}
+                    key={`${k}:${own?.rateCents}`}
+                    onBlur={(e) => {
+                      const typed = e.target.value.replace(/[$,\s]/g, '');
+                      const v = Number(typed);
+                      if (typed && (!Number.isFinite(v) || v < 0)) return setBad(k);
+                      setBad(null);
+                      const cents = typed ? Math.round(v * 100) : null;
+                      if (cents !== (own?.rateCents ?? null)) ed.run(cents === null ? clearAllowance(k) : setAllowanceRate(k, cents));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                      e.stopPropagation();
+                    }}
+                  />
+                </td>
+                <td className="fine">{OWN_SUMS[k].what}</td>
               </tr>
             );
           })}

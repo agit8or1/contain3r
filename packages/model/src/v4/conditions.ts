@@ -49,6 +49,8 @@ export const CONDITIONS = {
 } as const satisfies Record<string, Def>;
 export type ConditionId = keyof typeof CONDITIONS;
 export const CONDITION_IDS = Object.keys(CONDITIONS) as ConditionId[];
+/** asked when a home is started: what decides the foundation, the tie-downs, and where pipes and wires come in */
+export const FIRST_CONDITIONS = ['location', 'soil', 'slopePct', 'gradeFt', 'floorFt', 'floodZone', 'windMph', 'exposure', 'drainage', 'waterSupply', 'sewer', 'power', 'access', 'facingDeg'] as const satisfies readonly ConditionId[];
 export const conditionDef = (id: ConditionId): Def => CONDITIONS[id];
 
 export interface Condition {

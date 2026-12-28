@@ -5,6 +5,13 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Quality gate for templates**: every ready-made home and wizard layout goes through the same fifteen checks, up to its PDF, and `docs/TEMPLATE-QUALITY.md` says how each one did.
+- **Getting about with a walker or wheelchair** (*Checks* and the wizard): walker-friendly, wheelchair-friendly, aging in place or
+  your own limits. Doors, halls, room to turn, the toilet, kitchen aisles, the bed, switches and the way in are then checked
+  with limits of the 2010 ADA Standards, and a wider door is offered. It never says that a home complies.
+- **Check deliveries** (*Checks*): whether refrigerators, washers, water heaters, sofas, mattresses, tables and cabinets can be
+  carried in and out again, turning through the doors and halls as drawn; what has to come in before cabinets or walls, and
+  what is too close to tell. At library sizes, and never as proof; other floors are named as not checked.
 - **Advice on living in the home** (*Checks*, *Living in it*): doors of bathrooms and bedrooms beside the table or the sofa, too much
   hall, far toilets and tables, no place for food or linen, little counter, long ways in the kitchen, appliance doors that
   meet, tight dining chairs, machines beside beds, no proper entry. It is advice, not code, and each kind can be put aside for a project.
@@ -43,6 +50,34 @@ All notable changes to Contain3r. Dates are ISO 8601.
   still waits for a product or a professional.
 - **Electric or gas** for the water heater, range and dryer is chosen once (Quantities → Building site). The electrical layout, the
   equipment list, the plumbing schedule, the checks and the costs all follow it. Not chosen is shown as not chosen.
+- **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
+  Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
+  the problems of each part before and after.
+- **Pipes along the outside of a wall**: runs within 300 mm of the home counted as inside it, so in many homes the main pipes were drawn just outside the steel while the plans said none ran outdoors. They now stay inside, and what cannot is counted. The connection stands at a real outside wall, never in an enclosed courtyard.
+- **Where utilities come in**: marked on the foundation plan and listed, with what is entered for the lot and what is still to settle.
+- **Two problems that were missed**: a door or window with a steel wall less than 300 mm in front of it, and a bedroom with an outside door but no glass.
+- **Enlarged heating and cooling plans**, as for the other trades; a correction that waits for a choice of the owner's says so.
+- **Heights of the drains**: how far each hangs below the steel frame at the usual slope, in the plans; compared with the floor and ground
+  elevations when they are entered.
+- **Electric or gas in the wizard**: for the water heater, the range and the dryer; circuits, plans, checks and costs follow the choice.
+- **Rotating a home** keeps its stairs rising the right way and partly removed walls open in the same place; before, a turned stair
+  rose the other way and the floor above counted as out of reach. An arrow on the plan shows which way a stair rises.
+- **Drains keep clear of supports**: under the ground floor they take the bend, or the way around, that misses every footing.
+- **Room areas**: a bedroom could be given the finished floor of the one beside it when both were in one open space.
+- **Shorter plans**: doors and windows are listed once, with the product; engineering points are written out once and then named by number.
+- **What each check is about**: when it applies, what it looks at, what kind of statement it makes and which problem it only follows
+  from, in the details of a finding; all rules are listed in docs/CHECK-RULES.md.
+- **Checks, corrections and new homes of the wizard are worked out in the background**: the page can be used meanwhile, Stop ends them at once, and one that hangs is ended
+  after two minutes. Opened as a file, the page does the work itself, step by step, as before.
+- **Fixtures told apart**: wall-hung basin, tub with shower, laundry, utility and bar sinks in the library, with pipes, circuits,
+  materials and 3D. A bathroom without a basin is offered one that fits; only a basin counts as a basin.
+- **Take back one correction** from the history of the Checks tab, while its parts are as it left them; every step of a run has its cost.
+- **Your own sums** in the allowances: extra steel, site work, drainage, outside finishes, fees and sales tax. Until one is entered it
+  stays on the list of what is not in the total.
+- **Keep more steel**: Quantities → Try changes and compare alternatives can work out a version with openings in place of whole
+  removed walls, with the same rooms and no new problem, and compares how much steel each layout takes out.
+- **Building site in the wizard**: soil, slope, flood zone, wind, utilities and more can be entered or left for later; what is open is
+  listed in the Checks tab and the plans.
 - **Checks for the surroundings of the rooms**: room to service water heaters, air handlers and outdoor units; insulation, roof,
   weatherproofing and courtyard drainage that are not designed are listed as missing, and what a design leaves open is listed too.
 - **Light, air and sun** in the plans: windows and glass doors by room and side, their share of the floor, air from two sides. Enter
@@ -59,6 +94,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- The check of a backup no longer fails now and then because the database server was cleaning up its temporary copy.
 - A design without any price was shown as $0.00, and as a saving beside another; it now says that there are no prices yet.
 - A new door or opening collided with an outlet placed by the program; those are placed again around it.
 - **Pipes no longer cross a courtyard.** Water and drain runs stay within the outline of the home where there is a way, on the

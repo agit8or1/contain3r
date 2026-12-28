@@ -4,7 +4,7 @@
  * (packages/model/src/v4/wizard.ts) and opens it as a new project. In the on-demand wizard script (scripts/build-web.mjs).
  */
 import { useMemo, useState } from 'react';
-import {
+import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type EnergyChoices, type EnergyUse,
   BATHROOM_SIZES,
   BATHROOM_TYPES,
   bathroomSizes,
@@ -35,6 +35,12 @@ import {
   type SideDeck,
   type YardItem,
   WIZARD_STYLES,
+  FIRST_CONDITIONS,
+  conditionDef,
+  conditionProblems,
+  type Condition,
+  type ConditionId,
+  type SiteConditions,
   wizardContainerCounts,
   wizardDesign,
   wizardPlan,
@@ -47,6 +53,8 @@ import {
   type WizardOptions,
   type WizardStyle,
 } from '@contain3r/model/v4';
+import type { HealthArea } from '@contain3r/reports';
+import { HealthGrid } from './HealthGrid';
 import { useEditor, useStore } from './hooks';
 import { FloorSketch, LayoutDiagram } from './WizardSketch';
 
@@ -70,7 +78,36 @@ export function WizardContent() {
   const [covering, setCovering] = useState(true);
   const [sealing, setSealing] = useState(true);
   const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
+  const [energy, setEnergy] = useState<EnergyChoices>({});
   const [busy, setBusy] = useState(false);
+  /** what is known about the place, as typed; an empty answer is no answer */
+  const [site, setSite] = useState<Partial<Record<ConditionId, string>>>({});
+  const entered = Object.fromEntries(
+    (Object.entries(site) as [ConditionId, string][]).flatMap(([id, v]): [ConditionId, Condition][] => {
+      const q = conditionDef(id);
+      if (q.type !== 'number') return [[id, { value: v.trim(), source: 'own' }]];
+      const x = Number(v);
+      return Number.isFinite(x) && x >= q.min && x <= q.max ? [[id, { value: x, source: 'own' }]] : [];
+    }),
+  ) as SiteConditions;
+  const siteBad = [...(Object.keys(site) as ConditionId[]).filter((id) => !entered[id]).map((id) => `${conditionDef(id).label}: this number is out of range and is left out.`), ...conditionProblems(entered)];
+  const made = () => {
+    const d = wizardDesign(o);
+    return Object.keys(entered).length ? { ...d, conditions: { ...d.conditions, ...entered } } : d;
+  };
+  /** the health of the home as it would be built, for the answers it was worked out from */
+  const [health, setHealth] = useState<{ of: string; areas: HealthArea[] } | { of: string; error: string } | null>(null);
+  const systems = () => ({
+    electrical,
+    hvac,
+    weatherproofing: sealing,
+    roofing: covering,
+    ...(insulation ? { insulation } : {}),
+    ...(foundation ? { foundation } : {}),
+    ...(Object.keys(energy).length ? { energy } : {}),
+  });
+  const answers = JSON.stringify([o, systems(), site]);
+  const known = health?.of === answers ? health : null;
   const kinds = wizardRoomTypes(o);
   // no number of containers holds these rooms in this layout
   const none = counts.length === 0;
@@ -343,6 +380,20 @@ export function WizardContent() {
           <input type="checkbox" id="wizard-hvac" checked={hvac} onChange={(e) => setHvac(e.target.checked)} /> Heating, cooling and hot water
         </label>
       </div>
+      <div className="row wrap">
+        <label className="line">
+          Getting about{' '}
+          <select id="wizard-access" value={o.access} onChange={(e) => set({ access: e.target.value as WizardOptions['access'] })}>
+            <option value="none">Like any other home</option>
+            {(['walker', 'wheelchair', 'aging'] as const).map((k) => (
+              <option key={k} value={k}>
+                {ACCESS_LEVELS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {o.access !== 'none' && <p className="fine">The plan starts the same. Check design then lists what has to change for it: doors, room to turn, the bathroom, the way in.</p>}
+      </div>
       <fieldset id="wizard-outdoor">
         <legend>Outside</legend>
         {place('porch', 'At the front door', o.porch ? o.porchKind : 'none', (k) => set(k === 'none' ? { porch: false } : { porch: true, porchKind: k }), 'porchWidth', 'porchDepth')}
@@ -437,6 +488,56 @@ export function WizardContent() {
           </label>
         </div>
       </fieldset>
+      <details id="wizard-site">
+        <summary>
+          <b>Building site</b>{' '}
+          <span className="fine">
+            {Object.keys(site).length} of {FIRST_CONDITIONS.length} entered; the rest is left for later
+          </span>
+        </summary>
+        <p className="fine">
+          What you know about the place. The program looks nothing up and works out no size from it. What stays empty is listed in the Checks tab and the plans as missing, and can be entered later under
+          Quantities → Building site.
+        </p>
+        {FIRST_CONDITIONS.map((id) => {
+          const q = conditionDef(id);
+          const value = site[id] ?? '';
+          const put = (v: string) => setSite((x) => {
+              const next = { ...x };
+              if (v.trim()) next[id] = v;
+              else delete next[id];
+              return next;
+            });
+          return (
+            <label className="line" key={id}>
+              {q.label}
+              {q.type === 'number' ? ` (${q.unit})` : ''}{' '}
+              {q.type === 'choice' ? (
+                <select id={`wizard-site-${id}`} value={value} onChange={(e) => put(e.target.value)}>
+                  <option value="">Not known yet</option>
+                  {q.options.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id={`wizard-site-${id}`}
+                  type={q.type === 'number' ? 'number' : 'text'}
+                  {...(q.type === 'number' ? { min: q.min, max: q.max, step: q.step } : { maxLength: 200 })}
+                  value={value}
+                  placeholder="Not known yet"
+                  onChange={(e) => put(e.target.value)}
+                />
+              )}
+            </label>
+          );
+        })}
+        {siteBad.length > 0 && (
+          <p className="note warn" role="status">
+            {siteBad.join(' ')}
+          </p>
+        )}
+      </details>
       <fieldset id="wizard-construction">
         <legend>Construction</legend>
         <label className="line">
@@ -466,6 +567,28 @@ export function WizardContent() {
             <input type="checkbox" id="wizard-sealing" checked={sealing} onChange={(e) => setSealing(e.target.checked)} /> Sealing of joints, windows and doors
           </label>
         </div>
+        {(Object.keys(ENERGY_USES) as EnergyUse[]).map((u) => (
+          <label className="line" key={u}>
+            {ENERGY_USES[u]}{' '}
+            <select
+              id={`wizard-energy-${u}`}
+              value={energy[u] ?? ''}
+              onChange={(e) => {
+                const next = { ...energy };
+                if (isEnergy(e.target.value)) next[u] = e.target.value;
+                else delete next[u];
+                setEnergy(next);
+              }}
+            >
+              <option value="">Not decided yet</option>
+              {(Object.keys(ENERGIES) as Energy[]).map((k) => (
+                <option key={k} value={k}>
+                  {ENERGIES[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
         <p className="fine">These are starting points. Products, sizes and the engineering stay open, and the Checks tab and the build plans list them. Change them under Quantities. The estimated cost in the build plans uses averages for a usual build-up: it does not change yet with the insulation, roof covering or sealing chosen here.</p>
       </fieldset>
       <div className="row wrap">
@@ -533,9 +656,37 @@ export function WizardContent() {
         )}
       </p>
       {design && <FloorSketch design={design} />}
+      {known && 'areas' in known && (
+        <section id="wizard-health" aria-label="Design health of this home">
+          <h3>Design health</h3>
+          <HealthGrid areas={known.areas} />
+        </section>
+      )}
+      {known && 'error' in known && (
+        <p className="note bad" role="alert">
+          {known.error}
+        </p>
+      )}
       <div className="actions">
         <button className="btn" onClick={() => ed.setUi({ modal: null })}>
           Cancel
+        </button>
+        <button
+          className="btn"
+          id="btn-wizard-health"
+          disabled={!design || busy}
+          onClick={async () => {
+            setBusy(true);
+            await new Promise((r) => setTimeout(r, 30));
+            try {
+              setHealth({ of: answers, areas: await ed.healthOfGenerated(made(), systems()) });
+            } catch (e) {
+              setHealth({ of: answers, error: (e as Error).message });
+            }
+            setBusy(false);
+          }}
+        >
+          Check this home
         </button>
         <button
           className="btn primary"
@@ -545,15 +696,7 @@ export function WizardContent() {
             setBusy(true);
             // the button says so before the work starts
             await new Promise((r) => setTimeout(r, 30));
-            const systems = {
-              electrical,
-              hvac,
-              weatherproofing: sealing,
-              roofing: covering,
-              ...(insulation ? { insulation } : {}),
-              ...(foundation ? { foundation } : {}),
-            };
-            const open = await ed.openGenerated(wizardDesign(o), systems, `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
+            const open = await ed.openGenerated(made(), systems(), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
             if (!open) setBusy(false);
           }}
         >

@@ -954,3 +954,21 @@ export function sheetToSvg(s: Sheet): string {
   return out.join('\n');
 }
 
+/** What is wrong with the lettering of a sheet: words over words, words off the paper. The same test looks at every sheet size. */
+export function drawingFaults(ref: string, s: Sheet): string[] {
+  const out: string[] = [];
+  const t = s.prims.flatMap((p) => (p.t === 'text' && p.text.trim() ? [{ s: p.text, b: textBox(p) }] : []));
+  t.forEach((a, i) => {
+    if (a.b.minX < 10 || a.b.maxX > s.widthMm - 10 || a.b.minY < 10 || a.b.maxY > s.heightMm - 10) out.push(`${ref}: “${a.s}” leaves the sheet`);
+    for (const c of t.slice(0, i)) {
+      const w = Math.min(a.b.maxX, c.b.maxX) - Math.max(a.b.minX, c.b.minX);
+      const h = Math.min(a.b.maxY, c.b.maxY) - Math.max(a.b.minY, c.b.minY);
+      const small = Math.min(...[a.b, c.b].map((q) => (q.maxX - q.minX) * (q.maxY - q.minY)));
+      if (w > 0 && h > 0 && w * h > small * 0.15) out.push(`${ref}: “${a.s}” over “${c.s}”`);
+    }
+  });
+  // a mark of the plan is not drawn into the title block
+  const ring = s.prims.flatMap((p) => (p.t === 'text' && /^[AB]$/.test(p.text) ? [textBox(p)] : []));
+  if (/^plan-/.test(ref)) for (const b of ring) if (b.maxY > s.heightMm - 40) out.push(`${ref}: a section mark is in the title block`);
+  return out;
+}

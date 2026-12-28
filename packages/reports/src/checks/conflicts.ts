@@ -4,7 +4,7 @@
  * pipes and ducts are schematic, so what is found on them is a warning to settle, not a clash of
  * built parts. An empty list means none of these tests found anything, not that there is none.
  */
-import { circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, type PlumbingPlan } from '@contain3r/engine';
+import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, type PlumbingPlan } from '@contain3r/engine';
 import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, placementProblems, resolveDoor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, expand, facing, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
 import { furnitureClashes } from '@contain3r/render3d';
@@ -33,7 +33,7 @@ export const CONFLICT_NOTICE =
 /** planning clearance in front of an electrical panel, mm; the electrician confirms the code’s */
 const PANEL_SPACE = { widthMm: 762, deepMm: 914 } as const;
 const JOIN_NEAR = 120;
-const SUPPORT_NEAR = 300;
+const SUPPORT_NEAR = SUPPORT_CLEAR_MM;
 
 const hash = (s: string) => {
   let h = 0x811c9dc5;

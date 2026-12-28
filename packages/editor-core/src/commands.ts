@@ -5,6 +5,9 @@
  */
 import type { Draft } from 'immer';
 import {
+  ACCESS_LEVELS,
+  parseAccess,
+  type AccessGoal,
   CONNECTION_METHOD_LABELS,
   MEMBER_ROLE_LABELS,
   ROLE_LENGTH,
@@ -91,6 +94,7 @@ import {
   defaultAllowances,
   newId,
   normaliseRotation,
+  turnedRot,
   type ContainerEntity,
   type Design,
   type Entity,
@@ -582,6 +586,13 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
         const p = rotateQ(x - px, y - py, turn);
         return { x: px + p.x, y: py + p.y };
       };
+      // a partial wall removal is measured from the lower end of the shared wall, which may be its other end afterwards
+      const turning = new Set(movable);
+      const removals = Object.values(d.entities).flatMap((j) => {
+        if (j.kind !== 'join' || !j.removal || !turning.has(j.a) || !turning.has(j.b)) return [];
+        const face = sharedFace(containerRect(d.entities[j.a] as ContainerEntity), containerRect(d.entities[j.b] as ContainerEntity));
+        return face && face.axis === (ccw ? 'y' : 'x') ? [[j, face.to - face.from - j.removal.offsetMm - j.removal.widthMm] as const] : [];
+      });
       for (const id of withContents(d, movable)) {
         const e = d.entities[id]!;
         if (e.kind === 'wall') {
@@ -592,9 +603,10 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
           const c = rp(e.cx, e.cy);
           e.cx = c.x;
           e.cy = c.y;
-          e.rot = normaliseRotation(e.rot + turn);
+          e.rot = turnedRot(e, turn);
         }
       }
+      for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;
     },
   };
 }
@@ -971,6 +983,22 @@ export function setNeed(key: NeedKey, need: Need | null): Mutation {
   };
 }
 
+/** How easy the home has to be to get about in; null: like any other home. */
+export function setAccess(access: AccessGoal | null): Mutation {
+  return {
+    label: access ? `Getting about: ${ACCESS_LEVELS[access.level].toLowerCase()}` : 'Getting about: not looked at',
+    recipe: (d) => {
+      if (!access) {
+        delete d.access;
+        return;
+      }
+      const r = parseAccess(access);
+      if (!r.access || r.bad.length) throw new CommandError('enter lengths from 0 to 5000 mm');
+      d.access = r.access;
+    },
+  };
+}
+
 /** Put one kind of advice aside for this project, or hear it again; null: hear all of it again. */
 export function setAdviceQuiet(rule: string | null, quiet: boolean): Mutation {
   return {
@@ -1010,6 +1038,16 @@ export function setAllowanceRate(key: string, rateCents: number, at = new Date()
   };
 }
 
+/** Forget a rate or sum the owner entered for the build plans: the published average, or nothing, is back. */
+export function clearAllowance(key: string): Mutation {
+  return {
+    label: 'Clear amount',
+    recipe: (d) => {
+      if (!key.startsWith('plan.')) throw new CommandError('only amounts of the build plans can be cleared');
+      delete d.allowances[key];
+    },
+  };
+}
 export function resetAllowances(): Mutation {
   return {
     label: 'Reset allowances',

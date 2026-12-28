@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MARKET_AVERAGES, defaultAllowances, emptyDesign, sampleDesign, validateDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, projectEstimate, withElectrical, withHvac } from '@contain3r/engine';
 import { EditorStore, resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
-import { PLAN_AVERAGES, PLAN_RATE_KEYS } from '../src/cost-averages.js';
+import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS } from '../src/cost-averages.js';
 import { costConfidence, costSections, planCost } from '../src/costs.js';
 import { buildPlans } from '../src/index.js';
 
@@ -143,7 +143,7 @@ describe('estimated cost in the build plans', () => {
     const takeoff = computeTakeoffV2(d);
     const r = buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date('2026-12-23'), doc: d, takeoff, rooms: [], parts: ['costs'] });
     expect(r.doc.meta.find((m) => m[0] === 'Estimated cost')![1]).toMatch(/^\$[\d,]+, range \$[\d,]+ to \$[\d,]+\. Published averages, not a quote/);
-    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes')).toEqual(['Summary', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'Counted, provisional and added', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources']);
+    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes')).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'Counted, provisional and added', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources']);
     for (const s of r.doc.sections.filter((x) => x.table)) for (const row of [...s.table!.rows, ...(s.table!.total ? [s.table!.total] : [])]) expect(row.length, s.heading).toBe(s.table!.columns.length);
     const e = projectEstimate({ doc: d, takeoff, prices: null, now: new Date('2026-12-23') });
     const entered = { ...e, totals: { ...e.totals, contractCents: 500000, totalCents: 500000 } };
@@ -151,5 +151,20 @@ describe('estimated cost in the build plans', () => {
     expect(s.at(-1)!.heading).toBe('From the prices entered in this project');
     expect(s.at(-1)!.paragraphs!.join(' ')).toMatch(/Do not add it/);
     expect(s[0]!.table!.total![2]).toBe(planCost(d).totalCents);
+  });
+  it('the owner’s own sums: missing until entered, then provisional and counted once', () => {
+    const d = sampleDesign('garden-studio')!;
+    const none = planCost(d);
+    for (const k of OWN_SUM_KEYS) expect(none.excluded.map((x) => x.label)).toContain(OWN_SUMS[k].label);
+    const own = (rateCents: number) => ({ label: 'plan.sumSite', unit: 'ea' as const, rateCents, source: 'user' as const, updatedAt: '2026-12-28T00:00:00.000Z' });
+    const some = planCost({ ...d, allowances: { ...d.allowances, 'plan.sumSite': own(1_250_000) } });
+    expect(some.totalCents - none.totalCents).toBe(1_250_000);
+    expect(some.provisionalCents - none.provisionalCents).toBe(1_250_000);
+    expect(some.excluded.map((x) => x.label)).not.toContain('Soil test and site work');
+    expect(some.rows.find((r) => r.key === 'plan.sumSite')).toMatchObject({ own: true, provisional: 'your own allowance' });
+    // nothing entered is not nothing to pay
+    const zero = planCost({ ...d, allowances: { ...d.allowances, 'plan.sumSite': own(0) } });
+    expect(zero.totalCents).toBe(none.totalCents);
+    expect(zero.excluded.find((x) => x.label === 'Soil test and site work')!.what).toMatch(/nobody has confirmed/);
   });
 });

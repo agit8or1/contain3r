@@ -3,11 +3,12 @@
  * and compared with it on quantities, cost, living area, insulation, engineering and price
  * coverage. Comparing never changes the design; editing one happens as a trial.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HomeTraits } from '@contain3r/reports';
 import { compareEstimates, type ProjectEstimate } from '@contain3r/engine';
 import { ESTIMATE_LIMITS, formatLength, type AlternativeDesign, type Design, type DesignAlternative } from '@contain3r/model/v4';
 import { applyAlternative, removeAlternative, renameAlternative, saveAlternative } from '@contain3r/editor-core';
+import { inBackground } from '../background';
 import { loadReports } from '../reportsLoader';
 import { SAMPLES, loadSample, preloadSamples } from '../samples';
 import { estimateOf, useEstimate } from '../estimates';
@@ -78,6 +79,24 @@ export function AlternativesSection() {
       setFailed(e instanceof Error ? e.message : String(e));
     }
   };
+  const [steel, setSteel] = useState<{ busy: boolean; text: string } | null>(null);
+  const stop = useRef(false);
+  /** a version with more of the walls left, kept beside the design; nothing of the design changes */
+  const keepSteel = async () => {
+    stop.current = false;
+    setSteel({ busy: true, text: 'Looking for walls that can stay…' });
+    try {
+      const doc = ed.store.doc;
+      const a = await inBackground('keepSteel', doc, [], (t) => setSteel({ busy: true, text: `Trying ${t}…` }), () => stop.current);
+      if (stop.current) return setSteel({ busy: false, text: 'Stopped. Nothing was changed.' });
+      if (ed.store.doc !== doc) return setSteel({ busy: false, text: 'The design changed meanwhile. Try it again.' });
+      if (!a) return setSteel({ busy: false, text: 'No removed wall can stay without giving up something that works now.' });
+      const r = ed.run(saveAlternative(`${doc.name}: more steel kept`.slice(0, 80), a.next));
+      setSteel({ busy: false, text: r.ok ? `Kept as an alternative. ${a.changes.join('. ')}. More steel left does not mean that it is strong enough: an engineer designs every opening.` : (r.error ?? 'It could not be kept.') });
+    } catch (e) {
+      setSteel({ busy: false, text: e instanceof Error ? e.message : String(e) });
+    }
+  };
   const layout = (label: string, f: (t: HomeTraits) => string, role: string) => (
     <tr data-role={role}>
       <th scope="row">{label}</th>
@@ -125,6 +144,21 @@ export function AlternativesSection() {
           Keep this design as an alternative…
         </button>
       </div>
+      <div className="row">
+        <button className="btn small" id="btn-alternative-steel" disabled={!!steel?.busy || s.trialBase !== null || alts.length >= ESTIMATE_LIMITS.maxAlternatives} onClick={() => void keepSteel()}>
+          Suggest a version that keeps more steel
+        </button>
+        {steel?.busy && (
+          <button className="btn small" onClick={() => (stop.current = true)}>
+            Stop
+          </button>
+        )}
+      </div>
+      {steel && (
+        <p className="note" role="status" id="alternative-steel">
+          {steel.text}
+        </p>
+      )}
       <label>
         Compare with a ready-made home{' '}
         <select id="alternative-ready" value="" disabled={alts.length >= ESTIMATE_LIMITS.maxAlternatives} onFocus={preloadSamples} onChange={(e) => void ready(e.target.value)}>
@@ -192,7 +226,12 @@ export function AlternativesSection() {
                 {layout('Bathrooms are in', (t) => t.bathroomsIn.join('; ') || 'none', 'baths-in')}
                 {layout('Finished floor', (t) => sf(t.floorMm2 / MM2_PER_SF), 'floor')}
                 {layout('Narrowest hall', (t) => (t.hallMm === null ? 'no hall' : formatLength(t.hallMm, base.units)), 'hall')}
-                {layout('Steel wall cut away', (t) => sf(t.steelMm2 / MM2_PER_SF), 'steel')}
+                {layout('Steel wall cut away', (t) => `${sf(t.steel.removedMm2 / MM2_PER_SF)} (${Math.round(t.steel.share * 100)}%)`, 'steel')}
+                {layout('Containers cut', (t) => `${t.steel.affected} of ${t.steel.containers}`, 'steel-containers')}
+                {layout('Openings of 5 ft or more', (t) => String(t.steel.major), 'steel-major')}
+                {layout('Longest opening in one line', (t) => formatLength(t.steel.longestMm, base.units), 'steel-longest')}
+                {layout('Open on both long sides', (t) => String(t.steel.opposite.length), 'steel-opposite')}
+                {layout('Cut and carrying another container', (t) => String(t.steel.carrying.length), 'steel-carrying')}
                 {layout('Reached only outdoors', (t) => t.outdoors.join(', ') || 'nothing', 'outdoors')}
                 {metric('Nominal R-value', (e) => (e.insulation.length ? e.insulation.map((i) => `${SURFACE[i.surface] ?? i.surface} ${i.nominalR === null ? 'not one value' : `R-${i.nominalR}`}`).join(', ') : 'no insulation design'))}
                 {metric('Engineering outstanding', (e) => String(e.engineering.items.length + e.engineering.flags.length), 'engineering')}

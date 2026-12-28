@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, sampleDesign, starterRoofing, starterWeatherproofing, type Design, type FurnitureEntity } from '@contain3r/model/v4';
-import { computeTakeoffV2, serviceZones } from '@contain3r/engine';
+import { computeTakeoffV2, plumbingPlan, serviceZones } from '@contain3r/engine';
+import { drainSpace } from '../src/checks/drain-space.js';
 import { designFacts } from '../src/checks/facts.js';
 import { FINDING_RULES, findings, ruleInfo } from '../src/checks/findings.js';
 import { envelopeRemarks, lightRemarks, lightSection, openDoors, roomLight, trueSide } from '../src/checks/surroundings.js';
@@ -103,4 +104,21 @@ describe('light and air', () => {
 it('every rule named here is in the table, with a reason', () => {
   for (const r of ['service.room', 'envelope.condensation', 'roof.none', 'roof.valley', 'weather.cut-edges', 'light.west']) expect(ruleInfo(r)!.why.length, r).toBeGreaterThan(20);
   expect(Object.keys(FINDING_RULES)).toContain('light.facing');
+});
+
+describe('room for the drains', () => {
+  const at = (floorFt?: number, gradeFt?: number) => {
+    const d = structuredClone(sampleDesign('two-bedroom')!);
+    d.conditions = { ...(floorFt === undefined ? {} : { floorFt: { value: floorFt, source: 'own' as const } }), ...(gradeFt === undefined ? {} : { gradeFt: { value: gradeFt, source: 'own' as const } }) };
+    return drainSpace(d, plumbingPlan(d))!;
+  };
+  it('is compared only when both elevations are entered, and never called enough for the sewer', () => {
+    expect(at().spaceMm).toBeNull();
+    expect(at(12).text).toContain('not known');
+    expect(at(14, 10).text).toContain('hangs clear');
+    expect(at(10.6, 10).text).toContain('in the ground');
+    expect(at(10.1, 10).text).toContain('below the ground');
+    for (const x of [at(), at(14, 10)]) expect(x.text).toContain('sewer or septic inlet decides the rest');
+    expect(at().deepestMm).toBeGreaterThan(114);
+  });
 });

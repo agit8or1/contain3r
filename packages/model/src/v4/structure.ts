@@ -283,6 +283,8 @@ export const LARGE_OPENING_FT = 6;
 
 /* ------------------------------------------------------------------ fingerprints and approvals */
 
+/** A short name for what a value holds, whatever the order of its keys. */
+export const fingerprint = (v: unknown): string => fnv(canonical(v));
 function canonical(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
   if (v && typeof v === 'object')

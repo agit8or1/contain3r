@@ -4,7 +4,7 @@ import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpa
 import { designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
-import { STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
+import { glassMm2, STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
 
 /** appliances that want an outlet or a wired connection of their own */
@@ -24,7 +24,8 @@ export function list(xs: readonly string[], max = 6): string {
   return all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 }
 
-export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[] {
+/** `still`: without walking through the home, which takes most of the time; nothing is said then that the whole check would not say. */
+export function planCheck(d: Design, facts: Facts = designFacts(d), still = false): CheckItem[] {
   const out: CheckItem[] = [];
   const es = Object.values(d.entities);
   const boxes = es.filter((e) => e.kind === 'container');
@@ -82,18 +83,18 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     const ground = d.levels[0]!.id;
     const ways = facts.openings.filter((o) => o.outside && o.passage);
     if (!ways.some((o) => o.o.levelId === ground)) say('fix', 'access.no-exit', 'There is no door to the outside on the ground floor.');
-    const cut = unreachable(d);
+    const cut = still ? [] : unreachable(d);
     const lost = cut.filter((id) => d.entities[id]!.kind === 'container');
     for (const id of lost) say('fix', 'access.container', `Nobody can walk into ${label(id)}: add a door, a cut-out or stairs, or clear the way.`, [id], d.entities[id]!.levelId);
     const shut = cut.filter((id) => d.entities[id]!.kind === 'furniture' && !lost.some((c) => containsPt(containerRect(d.entities[c] as never), d.entities[id] as never)));
     if (shut.length) say('fix', 'access.item', `Out of reach on foot: ${list(shut.map(label))}. Make room beside it, or add a door.`, shut);
-    for (const r of facts.rooms) {
+    for (const r of still ? [] : facts.rooms) {
       if (r.room.areaMm2 < 1.5e6) continue;
       const linked = r.openings.some((o) => o.passage);
       const joined = facts.rooms.filter((x) => x.room.spaceKey === r.room.spaceKey).length === 1 || r.room.containerIds.length > 1;
       if (!linked && !lost.some((id) => r.room.containerIds.includes(id)) && !joined && !es.some((e) => e.kind === 'outdoor' && e.type === 'stairsInterior' && containsPt(r.room.bounds, { x: e.cx, y: e.cy }))) say('fix', 'access.no-door', `${r.name} has no door.`, r.room.wallIds, r.room.levelId, [r.room.key]);
     }
-    for (const b of blockedRooms(facts)) {
+    for (const b of still ? [] : blockedRooms(facts)) {
       if (b.room.room.containerIds.every((id) => lost.includes(id))) continue;
       const names = [...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))];
       const what = names.length ? `the ${list(names)} ${b.items.length > 1 ? 'stand' : 'stands'} in the way` : 'there is too little room to get through';
@@ -102,7 +103,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       else say('look', 'access.split', `${b.room.name} is cut in two, and one goes outdoors from one part to the other: ${what}.`, ids, b.room.room.levelId, [b.room.room.key]);
     }
     // the courtyard is no hallway: which rooms hang together indoors
-    const { main, apart } = d.outdoorRoutes ? { main: [], apart: [] } : outdoorsOnly(facts);
+    const { main, apart } = still || d.outdoorRoutes ? { main: [], apart: [] } : outdoorsOnly(facts);
     for (const p of apart) {
       const names = list(p.map((r) => r.name));
       const one = p.length === 1;
@@ -140,7 +141,12 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
       if (open.length) say('look', 'rooms.bedroom-open', `${r.name} cannot be closed: a cut-out without a door leads into it.`, open.map((o) => o.o.id), r.room.levelId, [r.room.key]);
     }
     const dark = bedsWithoutWindow(d).map((id) => d.entities[id]!);
-    for (const r of new Set(dark.map((e) => facts.rooms.find((x) => x.furniture.some((f) => f.id === e.id))))) if (r && !r.openings.some((o) => o.outside)) say('fix', 'rooms.no-window', `${r.name} has no window and no door to the outside: no daylight, and no way out in a fire.`, undefined, r.room.levelId, [r.room.key]);
+    for (const r of new Set(dark.map((e) => facts.rooms.find((x) => x.furniture.some((f) => f.id === e.id))))) {
+      if (!r) continue;
+      const out = r.openings.filter((o) => o.outside);
+      if (!out.length) say('fix', 'rooms.no-window', `${r.name} has no window and no door to the outside: no daylight, and no way out in a fire.`, undefined, r.room.levelId, [r.room.key]);
+      else if (!out.some((o) => glassMm2(o.o) > 0)) say('look', 'rooms.no-daylight', `${r.name} has a door to the outside and no glass: no daylight while the door is shut.`, out.map((o) => o.o.id), r.room.levelId, [r.room.key]);
+    }
   });
 
   const devices = es.filter((e): e is DeviceEntity => e.kind === 'device');

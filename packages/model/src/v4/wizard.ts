@@ -38,6 +38,7 @@ import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import type { Finishes } from './finishes.js';
 import type { Design, SpaceUse } from './types.js';
 import type { DesignIntent, WizardAnswer } from './intent.js';
+import { isAccessLevel, type AccessLevel } from './access.js';
 import { BATHROOM_SIZES, BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, bathroomSizes, endRoom, isLargeBath, kitchenRow, largeBathRow, livingRow, smallLength, theaterRow, type BigRoom, isBedroom, isBathroom, roomName, type BathroomSize, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 import { DESIGN_TYPES, mergeBuilding, smallBuilding, smallRooms, type DesignType, type SmallBuilding, type SmallInput } from './wizard-buildings.js';
 import { FRONT_DOOR_X, buildShape, shapeBounds, shapeLayouts, shapeRooms, type ShapeId, type ShapeInput, type ShapeLayout } from './wizard-shapes.js';
@@ -103,6 +104,8 @@ export interface WizardOptions extends OutdoorOptions {
   openRoom: number;
   /** side by side on two or three storeys: the upper floors set back, with a deck on the roof in front of them */
   roofTerrace: boolean;
+  /** how easy it has to be to get about in: written down in the design and checked there; the plan is the same */
+  access: 'none' | Exclude<AccessLevel, 'custom'>;
   style: WizardStyle;
 }
 
@@ -132,6 +135,7 @@ export const WIZARD_DEFAULTS: WizardOptions = {
   openRoom: 0,
   ...OUTDOOR_DEFAULTS,
   roofTerrace: false,
+  access: 'none',
   style: 'modern',
 };
 
@@ -220,6 +224,7 @@ export function normaliseWizardOptions(options: Partial<WizardOptions>): WizardO
     openRoom: bigSize(m.openRoom, WIZARD_LIMITS.openRoom),
     bedrooms,
     bathrooms,
+    access: isAccessLevel(m.access) && (m.access as string) !== 'custom' ? m.access : 'none',
     style: m.style in WIZARD_STYLES ? m.style : 'modern',
   };
   if (typeof m.containers === 'number' && Number.isFinite(m.containers)) {
@@ -533,6 +538,7 @@ export function wizardDesign(options: Partial<WizardOptions>, now = new Date()):
   const o = normaliseWizardOptions(options);
   const d = furnishedDesign(o, now);
   d.intent = wizardIntent(o, !!options.containers);
+  if (o.access !== 'none') d.access = { level: o.access };
   return d;
 }
 /** What the answers ask for. Only what was chosen: a number of containers the wizard worked out is not a wish. */

@@ -183,7 +183,7 @@ describe('checks in the build plans', () => {
     expect(make().map((s) => s.heading).join()).not.toMatch(/plan check|structural check|code check/i);
     const all = make({ plan: true, structure: true, code: { permitDate: '2027-01-05', reviews: {} } });
     // the state of the design first, then the checks that were asked for
-    expect(all.slice(0, 3).map((x) => x.heading)).toEqual(['Summary', 'What is still open', 'Corrections made']);
+    expect(all.slice(0, 4).map((x) => x.heading)).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made']);
     const s = all.slice(all.findIndex((x) => x.heading.startsWith('Plan check')));
     expect(s.map((x) => x.heading).slice(0, 4)).toEqual(['Plan check: will it work as drawn?', 'Structural check', 'Compared with the model code’s limits for containers', 'Code check: Florida Building Code, Residential, 9th Edition (2026)']);
     expect(s[3]!.paragraphs![0]).toBe(CODE_CHECK_NOTICE);

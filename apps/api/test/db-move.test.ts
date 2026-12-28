@@ -14,6 +14,7 @@ import { emptyDesign } from '@contain3r/model/v4';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addUser, Client, createEnv, DB_OK, type Env } from './support.js';
+import { dropDatabase } from '../src/backup.js';
 import { guardPool } from '../src/db.js';
 
 const d = describe.skipIf(!DB_OK);
@@ -55,7 +56,7 @@ d('database move rehearsal (deploy/install-root.sh)', () => {
   afterAll(async () => {
     if (env) {
       const a = admin();
-      await a.query(`DROP DATABASE IF EXISTS ${target} WITH (FORCE)`);
+      await dropDatabase(a, target);
       await a.end();
       await env.close();
     }

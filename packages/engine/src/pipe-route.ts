@@ -5,8 +5,32 @@
  */
 import type { Pt, Rect } from '@contain3r/geometry';
 
-/** containers side by side leave a joint, and the service stands just outside the wall, its pipes beside each other: still at the home */
-const EDGE_MM = 300;
+/** containers side by side leave a joint: still at the home. A pipe along the outside of a wall is not */
+const EDGE_MM = 50;
+/** what comes in stands this far outside the wall */
+const OUT_MM = 150;
+/** pipes beside each other from there through the wall: the connection itself, not a run outdoors */
+export const atService = (p: Pt): Rect => ({ minX: p.x - 250, minY: p.y - 250, maxX: p.x + 250, maxY: p.y + 250 });
+
+/**
+ * The nearest place just outside the walls that is open to the lot: not in the joint between two containers, nor in
+ * a yard with the home all around it, where nothing can come in from the street.
+ */
+export function outsideNear(boxes: readonly Rect[], p: Pt): Pt | null {
+  const mid = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+  // nothing of the home between the wall and the edge of the lot
+  const free = (r: Rect) => !boxes.some((q) => q.maxX > r.minX && q.minX < r.maxX && q.maxY > r.minY && q.minY < r.maxY);
+  const all = boxes.flatMap((r) => {
+    const [x, y] = [mid(p.x, r.minX, r.maxX), mid(p.y, r.minY, r.maxY)];
+    return [
+      { at: { x: r.minX - OUT_MM, y }, way: { minX: -Infinity, maxX: r.minX - 1, minY: y - 1, maxY: y + 1 } },
+      { at: { x: r.maxX + OUT_MM, y }, way: { minX: r.maxX + 1, maxX: Infinity, minY: y - 1, maxY: y + 1 } },
+      { at: { x, y: r.minY - OUT_MM }, way: { minY: -Infinity, maxY: r.minY - 1, minX: x - 1, maxX: x + 1 } },
+      { at: { x, y: r.maxY + OUT_MM }, way: { minY: r.maxY + 1, maxY: Infinity, minX: x - 1, maxX: x + 1 } },
+    ];
+  });
+  return all.filter((q) => free(q.way)).map((q) => q.at).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? null;
+}
 /** a bend costs as much as this much pipe, so a run does not climb in steps */
 const BEND_MM = 400;
 /** one metre outdoors is taken only to save this many indoors */
@@ -17,6 +41,18 @@ const SHARED = 0.75;
 const BESIDE_MM = 260;
 
 const within = (boxes: readonly Rect[], x: number, y: number) => boxes.some((r) => x > r.minX - EDGE_MM && x < r.maxX + EDGE_MM && y > r.minY - EDGE_MM && y < r.maxY + EDGE_MM);
+
+/** a drain keeps this far from the middle of a support: footings and piers stand there */
+export const SUPPORT_CLEAR_MM = 300;
+/** past a support only to save this much pipe */
+const SUPPORT_MM = 6000;
+const passes = (s: Pt, a: Pt, b: Pt) => {
+  const dx = Math.max(Math.min(a.x, b.x) - s.x, 0, s.x - Math.max(a.x, b.x));
+  const dy = Math.max(Math.min(a.y, b.y) - s.y, 0, s.y - Math.max(a.y, b.y));
+  return Math.hypot(dx, dy) < SUPPORT_CLEAR_MM;
+};
+/** how many supports a run comes too near to */
+export const supportsNear = (supports: readonly Pt[], pts: readonly Pt[]): number => supports.filter((s) => pts.some((p, i) => i > 0 && passes(s, pts[i - 1]!, p))).length;
 
 /** how much of a square run lies on open ground, mm */
 export function outdoorsMm(boxes: readonly Rect[], pts: readonly Pt[]): number {
@@ -38,13 +74,13 @@ export function outdoorsMm(boxes: readonly Rect[], pts: readonly Pt[]): number {
  * The cheapest square run from anywhere on the pipes there are to a point, corners only; null when there is none.
  * `beside`: pipes of other systems it had better follow; `lane`: how far this system keeps from the line of the others.
  */
-export function pipeRoute(boxes: readonly Rect[], from: readonly (readonly [Pt, Pt])[], to: Pt, beside: readonly (readonly [Pt, Pt])[] = [], lane = 0): Pt[] | null {
+export function pipeRoute(boxes: readonly Rect[], from: readonly (readonly [Pt, Pt])[], to: Pt, beside: readonly (readonly [Pt, Pt])[] = [], lane = 0, supports: readonly Pt[] = []): Pt[] | null {
   const shared = (p: Pt, q: Pt) => {
     const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
     return beside.some(([a, b]) => (p.x === q.x ? a.x === b.x && Math.abs(a.x - m.x) <= BESIDE_MM && m.y >= Math.min(a.y, b.y) && m.y <= Math.max(a.y, b.y) : a.y === b.y && Math.abs(a.y - m.y) <= BESIDE_MM && m.x >= Math.min(a.x, b.x) && m.x <= Math.max(a.x, b.x)));
   };
   const lines = (of: (p: Pt) => number, lo: (r: Rect) => number, hi: (r: Rect) => number) =>
-    [...new Set([of(to), ...from.flatMap(([a, b]) => [of(a), of(b)]), ...beside.flatMap(([a, b]) => (of(a) === of(b) ? [of(a) + (lane || 80)] : [])), ...boxes.flatMap((r) => [lo(r) - EDGE_MM, lo(r) + INSET_MM + lane, hi(r) - INSET_MM - lane, hi(r) + EDGE_MM])])].sort((a, b) => a - b);
+    [...new Set([of(to), ...from.flatMap(([a, b]) => [of(a), of(b)]), ...beside.flatMap(([a, b]) => (of(a) === of(b) ? [of(a) + (lane || 80)] : [])), ...supports.flatMap((s) => [of(s) - SUPPORT_CLEAR_MM - 20, of(s) + SUPPORT_CLEAR_MM + 20]), ...boxes.flatMap((r) => [lo(r) - EDGE_MM, lo(r) + INSET_MM + lane, hi(r) - INSET_MM - lane, hi(r) + EDGE_MM])])].sort((a, b) => a - b);
   const xs = lines((p) => p.x, (r) => r.minX, (r) => r.maxX);
   const ys = lines((p) => p.y, (r) => r.minY, (r) => r.maxY);
   const W = xs.length;
@@ -119,7 +155,7 @@ export function pipeRoute(boxes: readonly Rect[], from: readonly (readonly [Pt, 
       if (m < 0) continue;
       const q = at(m);
       const len = Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
-      const next = c + len * (outdoors(n, m, dir) ? 1 + OUTDOORS : beside.length && shared(p, q) ? SHARED : 1) + (dir === (s & 1) || prev[s] === -1 ? 0 : BEND_MM);
+      const next = c + len * (outdoors(n, m, dir) ? 1 + OUTDOORS : beside.length && shared(p, q) ? SHARED : 1) + (dir === (s & 1) || prev[s] === -1 ? 0 : BEND_MM) + (supports.length ? supports.filter((z) => passes(z, p, q)).length * SUPPORT_MM : 0);
       const k = m * 2 + dir;
       if (next < cost[k]!) {
         cost[k] = next;

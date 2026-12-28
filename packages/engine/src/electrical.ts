@@ -8,7 +8,7 @@
  * not calculated, and breaker and wire sizes are the usual ones for such circuits. A licensed
  * electrician designs, sizes and approves the installation.
  */
-import { DEVICE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type Design, type DeviceEntity, type DeviceType, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
+import { DEVICE_DEFS, OPENING_DEFS, deviceDef, withinReach, furnitureFront, type Design, type DeviceEntity, type DeviceType, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, roomAt, openingHost, openingPlacement, runPoint, wallObstacle, runsClearOfPockets, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
 import { roomMix } from './room-use.js';
 import { placeTest } from './device-places.js';
@@ -32,7 +32,7 @@ export const ELECTRICAL_PLAN = {
 
 export type RoomKind = 'bathroom' | 'bedroom' | 'kitchen' | 'laundry' | 'theater' | 'living' | 'other';
 /** nothing is placed on the wall behind these */
-const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
+const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
 
 /** uses a person chose that settle it, whatever stands in the room */
 const SAID: Readonly<Partial<Record<string, RoomKind>>> = { bathroom: 'bathroom', bedroom: 'bedroom', kitchen: 'kitchen', laundry: 'laundry' };
@@ -396,7 +396,7 @@ export function withElectrical(d: Design): Design {
   for (const e of electricalLayout(base)) {
     if (e.type === 'panel' && kept.some((k) => k.type === 'panel')) continue;
     if (kept.some((k) => k.levelId === e.levelId && deviceDef(k.type).group === deviceDef(e.type).group && Math.hypot(k.cx - e.cx, k.cy - e.cy) < 450)) continue;
-    entities[e.id] = e;
+    entities[e.id] = withinReach(d.access, e);
   }
   return base;
 }
@@ -528,7 +528,7 @@ export const PROTECTION_PLACES: Readonly<Record<ProtectionPlace, string>> = {
 };
 /** an outlet this near to a basin or tub is said to be near water: a planning distance, mm */
 const NEAR_WATER = 1829;
-const WATER = new Set<string>(['sink', 'vanity', 'vanityDouble', 'vanitySmall', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'washer']);
+const WATER = new Set<string>(['sink', 'vanity', 'vanityDouble', 'vanitySmall', 'vanityWall', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'washer']);
 export interface CircuitProtection {
   /** places of its devices where ground-fault protection is usually asked for */
   ground: ProtectionPlace[];

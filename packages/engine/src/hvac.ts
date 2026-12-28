@@ -8,7 +8,7 @@
  * in HVAC_PLAN, which are not a statement of any code or of a manufacturer's instructions.
  */
 import { SERVICE_MM, heaterZone, zoneFree } from './service.js';
-import { DEVICE_DEFS, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, levelHeightsMm, type ContainerEntity, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
+import { DEVICE_DEFS, FURNITURE_DEFS, withinReach, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, levelHeightsMm, type ContainerEntity, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, facing, furnitureRect, nearestRun, openingHost, openingPlacement, runPoint, runsClearOfPockets, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
 import { placeName, roomKind, roomOf } from './electrical.js';
 import { plumbingPlan } from './plumbing.js';
@@ -305,7 +305,7 @@ export function withHvac(d: Design): Design {
     // a unit placed by hand in a room (outdoors: anywhere) stands in for one of the layout's
     const i = kept.findIndex((k) => k.type === e.type && (e.type === 'heatPump' || (k.levelId === e.levelId && room(k) === room(e))));
     if (i >= 0) kept.splice(i, 1);
-    else entities[e.id] = e;
+    else entities[e.id] = withinReach(d.access, e);
   }
   return base;
 }

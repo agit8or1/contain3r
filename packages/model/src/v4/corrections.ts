@@ -2,13 +2,20 @@
  * Corrections applied to a design (directive 2026-12-27, phase 17): a record of what was found, what was
  * done about it and when. Information only: it changes no quantity, and undoing a correction removes it.
  */
-export type CorrectionStatus = 'resolved' | 'partial' | 'equipment' | 'professional';
-const STATUSES: readonly string[] = ['resolved', 'partial', 'equipment', 'professional'];
+export type CorrectionStatus = 'resolved' | 'partial' | 'equipment' | 'owner' | 'professional';
+const STATUSES: readonly string[] = ['resolved', 'partial', 'equipment', 'owner', 'professional'];
 /** where a part stood and stands: mm on the plan, or along its wall for doors and windows; absent when it was not there */
 export interface CorrectionPlace {
   id: string;
   before?: { x?: number; y?: number; rot?: number; along?: number } | undefined;
   after?: { x?: number; y?: number; rot?: number; along?: number } | undefined;
+}
+/** what takes one changed part back: the part as it was (JSON; absent when it was added), and what the correction made of it */
+export interface CorrectionUndo {
+  id: string;
+  was?: string;
+  /** fingerprint of the part afterwards; absent when it was removed */
+  left?: string;
 }
 export interface CorrectionRecord {
   at: string;
@@ -32,6 +39,8 @@ export interface CorrectionRecord {
   places?: CorrectionPlace[];
   /** what is still open about the parts that were changed */
   remaining?: string[];
+  /** absent when it is too much to keep; undoing in order always works while the design is open */
+  undo?: CorrectionUndo[];
 }
 export const MAX_CORRECTIONS = 200;
 
@@ -40,6 +49,8 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && Math
 
 /** at most this many parts, changes or open points are kept of one correction */
 const MAX_PARTS = 300;
+/** characters of undo information kept with one correction */
+export const MAX_UNDO = 60_000;
 const spot = (v: unknown): CorrectionPlace['before'] => {
   if (!v || typeof v !== 'object') return undefined;
   const out: NonNullable<CorrectionPlace['before']> = {};
@@ -78,6 +89,16 @@ export function parseCorrection(v: unknown): CorrectionRecord | null {
       return [{ id: name, ...(b ? { before: b } : {}), ...(a ? { after: a } : {}) }];
     });
     if (places.length) out.places = places;
+  }
+  if (Array.isArray(o.undo) && o.undo.length <= MAX_PARTS && JSON.stringify(o.undo).length <= MAX_UNDO * 1.5) {
+    const undo = o.undo.flatMap((q: unknown): CorrectionUndo[] => {
+      if (!q || typeof q !== 'object') return [];
+      const { id, was, left } = q as Record<string, unknown>;
+      const name = text(id, 200);
+      return name ? [{ id: name, ...(typeof was === 'string' ? { was } : {}), ...(typeof left === 'string' ? { left: left.slice(0, 40) } : {}) }] : [];
+    });
+    // half of it would leave a half-corrected design
+    if (undo.length && undo.length === o.undo.length) out.undo = undo;
   }
   return out;
 }

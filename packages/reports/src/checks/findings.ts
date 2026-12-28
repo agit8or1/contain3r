@@ -5,15 +5,18 @@
  * code.ts; the corrections are in correct.ts. Pure: the same design always gives the same list.
  */
 import { intentGaps } from './intent.js';
-import { FURNITURE_DEFS, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { CONDITIONS, FIRST_CONDITIONS, FURNITURE_DEFS, conditionProblems, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts } from './conflicts.js';
+import { rootCauses } from './rule-facts.js';
+import { drainSpace } from './drain-space.js';
 import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
 import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import { livabilityRemarks } from './livability.js';
+import { accessRemarks } from './accessible.js';
 import { envelopeRemarks, lightRemarks, serviceRemarks } from './surroundings.js';
 import type { CheckItem } from './types.js';
 
@@ -108,6 +111,8 @@ export interface Finding {
   /** a professional has to decide it, whatever is changed here */
   professional: boolean;
   action: FindingAction | null;
+  /** the finding this one only follows from: with that corrected it goes too */
+  follows?: string;
 }
 
 interface RuleInfo {
@@ -161,6 +166,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   intent: { category: 'rooms', correction: 'redesign', why: 'It is written down with this project as something you asked for. No correction gives it up.' },
+  'rooms.toilet-without-a-basin': { category: 'rooms', correction: 'auto', why: 'Hands are washed where the toilet is. A kitchen or laundry sink does not stand in for it.' },
   rooms: { category: 'rooms', correction: 'redesign', action: WIZARD, why: 'The home would be awkward to live in.' },
   'electrical.none': { category: 'electrical', correction: 'auto', why: 'Without outlets, lights and alarms there is nothing to price or to show an electrician.' },
   'electrical.no-panel': { category: 'electrical', correction: 'auto', why: 'Every circuit starts at a panel.' },
@@ -189,6 +195,18 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'hvac.no-fan': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
   'hvac.no-hood': { category: 'hvac', correction: 'auto', why: 'Grease and moisture from cooking stay indoors.' },
   'hvac.design': { category: 'hvac', correction: 'engineer', why: 'A unit too large or too small does not dry the air.' },
+  'accessible.door': { category: 'access', correction: 'auto', why: 'A wheelchair or walker has to pass, with hands at its sides.' },
+  'accessible.hall': { category: 'access', correction: 'redesign', why: 'A wheelchair or walker has to pass, with hands at its sides.' },
+  'accessible.turn': { category: 'access', correction: 'redesign', why: 'Who cannot turn has to leave the room backwards.' },
+  'accessible.toilet': { category: 'access', correction: 'redesign', why: 'One moves from the chair onto the toilet from beside or in front of it.' },
+  'accessible.aisle': { category: 'access', correction: 'redesign', why: 'Cooking needs room to pass and to turn towards the counter.' },
+  'accessible.bed': { category: 'access', correction: 'redesign', why: 'One gets into bed from a chair or walker standing beside it.' },
+  'accessible.shower': { category: 'access', correction: 'redesign', why: 'The rim of a tub is hard to climb over.' },
+  'accessible.one-floor': { category: 'access', correction: 'redesign', why: 'Stairs shut out who cannot climb them, now or after an accident.' },
+  'accessible.reach-low': { category: 'access', correction: 'auto', why: 'It has to be used sitting, or without bending down.' },
+  'accessible.reach-high': { category: 'access', correction: 'auto', why: 'It has to be used sitting.' },
+  'accessible.entry': { category: 'access', correction: 'information', why: 'One step at the door is enough to shut someone out.' },
+  'accessible.grab-bars': { category: 'access', correction: 'note', why: 'Backing costs little while the walls are open.' },
   'livable.bath-door': { category: 'living', correction: 'note', why: 'Smells, sounds and looks go both ways. This is advice of this program, not a rule of a building code.' },
   'livable.bedroom-door': { category: 'living', correction: 'note', why: 'A bedroom should be a quiet place while others are up. This is advice of this program, not a rule of a building code.' },
   'livable.halls': { category: 'living', correction: 'note', why: 'Hall costs as much to build as a room. This is advice of this program, not a rule of a building code.' },
@@ -213,13 +231,15 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   light: { category: 'light', correction: 'note', why: 'Daylight and moving air make a steel box pleasant to live in.' },
   trades: { category: 'trades', correction: 'redesign', why: 'Two trades would meet at the same place on site.' },
   'trades.panel-and-furniture': { category: 'trades', correction: 'auto', why: 'An electrician has to be able to stand at the panel.' },
+  'site.open': { category: 'foundation', correction: 'information', action: SITE, why: 'The foundation, the tie-downs and the connections for water, drains and power are designed from these. Until they are known, everything drawn for them is an assumption.' },
+  'site.heights': { category: 'foundation', correction: 'information', action: SITE, why: 'A floor below the ground or below flood water gets wet, and drains may not leave by their own fall.' },
   'structure.foundation.none': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation decides heights, tie-downs and a large part of the cost.' },
   'structure.foundation.warning': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation entered does not fit the containers.' },
   'structure.loads': { category: 'structure', correction: 'information', action: SITE, why: 'An engineer needs the loads of the site.' },
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater'] as const;
+export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'accessible.reach-low', 'accessible.reach-high'] as const;
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
 /** the longest name in the table that a rule starts with */
 export function ruleInfo(rule: string): RuleInfo | null {
@@ -244,6 +264,8 @@ export interface FindingOptions {
   permitDate?: string;
   reviews?: RuleReviews;
   facts?: Facts;
+  /** without walking through the home: a first look that leaves out findings, and adds none */
+  still?: boolean;
 }
 
 /** Every problem found in a design, worst first; what was looked at and found in order is not in the list. */
@@ -307,13 +329,14 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   const items = (list: readonly CheckItem[]) => {
     for (const i of list) if (i.status !== 'clear') add({ rule: i.rule ?? 'unnamed', severity: SEVERITY[i.status], area: i.area, text: i.text, ...(i.ids ? { ids: i.ids } : {}), ...(i.rooms ? { rooms: i.rooms } : {}), levelId: i.levelId });
   };
-  items(planCheck(d, f));
+  items(planCheck(d, f, o.still));
   for (const t of toiletClearances(d, f, o)) add(t);
   const CLOTHES = /^(closet|dresser|wardrobe)/i;
   const bare = f.rooms.filter((r) => r.kind === 'bedroom' && !r.furniture.some((e) => CLOTHES.test(e.type)));
   if (bare.length) add({ rule: 'rooms.no-storage', severity: 'info', area: 'Rooms', text: `Nowhere to keep clothes: ${bare.map((r) => r.name).join(', ')}.`, levelId: bare[0]!.room.levelId, rooms: bare.map((r) => r.room.key) });
-  const drain = plumbingPlan(d).drain;
-  if (drain) add({ rule: 'plumbing.fall', severity: 'info', area: 'Water and drains', text: `The longest drain is about ${formatLength(drain.longestMm, d.units)}: at the usual 1/4 in per foot it falls ${formatLength(drain.fallMm, d.units)} before it leaves the home. The room under the floor and the depth of the sewer have to allow for that.` });
+  const water = plumbingPlan(d);
+  const drain = water.drain;
+  if (drain) add({ rule: 'plumbing.fall', severity: 'info', area: 'Water and drains', text: `The longest drain is about ${formatLength(drain.longestMm, d.units)}: at the usual 1/4 in per foot it falls ${formatLength(drain.fallMm, d.units)} before it leaves the home. ${drainSpace(d, water)?.text ?? 'The room under the floor and the depth of the sewer have to allow for that.'}` });
   const gear = equipment(d);
   const either = gear.filter((q) => q.energy === 'undecided' && q.supply?.volts === 240 && ['Range', 'Dryer'].includes(q.supply.circuit.replace(/ \d+$/, '')));
   if (either.length) add({ rule: 'electrical.undecided', severity: 'info', area: 'Electrical', text: `Electric or gas is not chosen for ${[...new Set(either.map((q) => q.label.toLowerCase()))].join(' and ')}: drawn as electric, with a 240 V outlet.`, ids: either.map((q) => q.id), levelId: either[0]!.levelId });
@@ -329,12 +352,21 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
     add({ rule: `trades.${c.kind.toLowerCase().replace(/\W+/g, '-')}`, severity: c.severity === 'error' ? 'critical' : c.severity === 'warning' ? 'warning' : 'info', area: c.kind, text: `${c.text} ${c.fix}`, ids: c.ids, levelId: c.levelId, at: c.at });
   }
   for (const x of serviceRemarks(d, f)) add(x);
+  for (const x of accessRemarks(d, f)) add(x);
+  if (o.takeoff && f.rooms.length) {
+    const open = FIRST_CONDITIONS.filter((id) => id !== 'facingDeg' && !d.conditions?.[id]);
+    if (open.length) add({ rule: 'site.open', severity: 'missing', area: 'Building site', text: `Not entered for the building site: ${open.map((id) => CONDITIONS[id].label.toLowerCase()).join(', ')}.` });
+    for (const [n, text] of conditionProblems(d.conditions ?? {}).entries()) add({ rule: 'site.heights', severity: 'warning', area: 'Building site', text, key: `${n}` });
+  }
   if (o.takeoff) {
     items(structureCheck(d, o.takeoff));
     // what is not designed is missing, never in order
     for (const x of [...envelopeRemarks(d), ...lightRemarks(d, f), ...livabilityRemarks(d, f)]) add(x);
   }
-  return [...out.values()].sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
+  const roots = rootCauses([...out.values()]);
+  for (const [id, root] of roots) out.set(id, { ...out.get(id)!, follows: root });
+  // the cause before what follows from it
+  return [...out.values()].sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || Number(!!a.follows) - Number(!!b.follows) || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
 }
 
 function middle(rs: readonly Rect[]): Pt | null {
