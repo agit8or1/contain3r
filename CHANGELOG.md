@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Other shapes for a stair** (its properties): straight, with a quarter turn, and back beside itself, with steps, floor taken and whether it fits in the container.
 - **Show wiring** (Checks): every circuit drawn over the ceiling from the panel to its devices, in plan and 3D, with its cable and length; where cables go from container to container through steel is on the list for the trades.
 - **Size of the people who live here** (Checks): the tallest and the widest person and a bed reached from both sides are compared with doors, stairs, ceilings, halls and beds; a door that is too narrow has a correction.
 - **What else a correction touches**: the preview lists every system that depends on what moved (pipes, holes, wiring, steel, insulation, daylight, escape …), why, with figures and quantities before and after.

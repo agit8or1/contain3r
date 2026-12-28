@@ -159,6 +159,9 @@ test.describe('stairs and offset', () => {
     await expect(page.locator('#stair-riser')).toHaveText(`0'-7 5/8"`); // 2,896 / 15 = 193.1 mm
     expect((await doc(page)).entities.S.risers).toBe(15);
     await expect(page.locator('#right-panel')).toContainText('not code-compliant values');
+    await page.locator('#stair-shapes > summary').click();
+    await expect(page.locator('#stair-shapes li')).toHaveCount(3);
+    await expect(page.locator('#stair-shapes [data-shape="half"]')).toContainText('7 + 6 steps and a landing');
   });
 
   test('move by: typed offsets move the selection exactly (one undo step each)', async ({ page }) => {

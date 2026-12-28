@@ -30,7 +30,7 @@ import {
   type JoinRemoval,
   type Side,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, joinCut, openingHost, sharedFace, supportCheck, wallLength } from '@contain3r/geometry';
+import { STAIR_SHAPES, containerRect, entityRect, joinCut, openingHost, sharedFace, stairOptions, supportCheck, wallLength } from '@contain3r/geometry';
 import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, lockEntities, moveEntities, moveToLevel, selectProduct, setFinish,
   setFinishOnAll, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
 import { SIDES, selectionStatuses } from '@contain3r/engine';
@@ -907,8 +907,20 @@ function StairFields({ e, doc }: { e: Extract<Entity, { kind: 'outdoor' }>; doc:
       </div>
       <p className="fine">
         {g.userSet ? 'Riser count set by you.' : 'Riser count is a drawing default.'} Design values to check, not code-compliant values: stair
-        rules depend on the applicable code (screening is a later phase) and the stair manufacturer.
+        rules depend on the applicable code (Check design compares them with rules nobody has confirmed yet) and the stair manufacturer.
       </p>
+      <details id="stair-shapes">
+        <summary>Other shapes for this height</summary>
+        <ul className="checks">
+          {stairOptions(doc, e, h).map((o) => (
+            <li key={o.shape} data-shape={o.shape}>
+              <b>{STAIR_SHAPES[o.shape]}</b>: {o.flights.join(' + ')} steps{o.flights.length > 1 ? ' and a landing' : ''}, {formatLength(o.shortMm, u)} × {formatLength(o.longMm, u)} of floor, {formatArea(o.shortMm * o.longMm, u)}
+              {o.fits !== null && <span className="fine"> {o.fits ? 'Fits in the width of this container.' : 'Does not fit in one container.'}</span>}
+            </li>
+          ))}
+        </ul>
+        <p className="fine">For comparing. The floor above needs an opening of about the same size, and free floor at both ends. The program draws straight flights; a stair maker works out the others.</p>
+      </details>
     </>
   );
 }
