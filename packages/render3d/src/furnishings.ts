@@ -788,6 +788,21 @@ function pantry() {
   return k;
 }
 
+/** Two pedal bins side by side: one for trash, one for recycling. */
+function trashBins() {
+  const { w, d, h } = size('trashBins');
+  const k = new Kit();
+  const z1 = d / 2;
+  for (const s of [-1, 1]) {
+    const [x0, x1] = s < 0 ? [-w / 2, -0.01] : [0.01, w / 2];
+    k.box(s < 0 ? 'stainless' : 'plastic', x0, x1, 0.03, h - 0.06, -d / 2, z1 - 0.03, 0.02);
+    k.box('kick', x0 + 0.01, x1 - 0.01, 0, 0.03, -d / 2 + 0.01, z1 - 0.04);
+    k.box('kick', x0, x1, h - 0.055, h, -d / 2, z1 - 0.03, 0.015);
+    k.box('brushed', (x0 + x1) / 2 - 0.05, (x0 + x1) / 2 + 0.05, 0.02, 0.035, z1 - 0.03, z1, 0.004);
+  }
+  return k;
+}
+
 function barStool() {
   const { w, d, h } = size('barStool');
   const k = new Kit();
@@ -978,6 +993,7 @@ const BUILDERS: Partial<Record<FurnitureType, () => Kit>> = {
   tubFreestanding,
   sauna,
   pantry,
+  trashBins,
   barStool,
   theaterSeats,
   theaterScreen,
