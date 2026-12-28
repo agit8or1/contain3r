@@ -36,7 +36,7 @@ that a design is approved, compliant or ready to build.
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 10 | 1 | 5 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 2 | 5 | 0 | 0 |
-| 12 | Structural design screening and assisted redesign | 0 | 16 | 0 | 5 | 0 | 0 |
+| 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 16 | 1 | 5 | 0 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **283** | **34** | **99** | **1** | **3** |
+| | **All** | **23** | **285** | **34** | **97** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -276,8 +276,8 @@ that a design is approved, compliant or ready to build.
 | 12.4 | Implement structural modification minimization in the wizard. | Tested | Side by side by itself; in every layout with Walls between containers → Keep more of the steel in the wizard (packages/reports/test/wizard-steel.test.ts: 6 to 12 points less wall cut, same rooms, no new problem) |
 | 12.5 | Provide structural layout preferences: | Tested | In the wizard (as laid out, or keep more of the steel; tests/e2e/wizard-steel.spec.ts), in Auto-Correct and as goals of Optimize Design |
 | 12.6 | - Preserve maximum original steel - Minimize full-length wall removals - Minimize reinforcement cost - Preserve open floor plan - Balanced | Tested | Wizard: keep more steel (wizard-steel.test.ts). Least steel cut, fewest whole walls, lowest cost, open floor plan and balanced are goals of Optimize Design (optimize.test.ts) |
-| 12.7 | Analyze: | In progress | See 12.8: most items are measured; distance to structural members and a load path down to the foundation are missing |
-| 12.8 | - Individual opening dimensions - Combined opening intervals - Overlapping openings - Remaining uninterrupted wall segments - Corner posts - Top and bottom rails - Corner castings - Adjacent structural modifications - Stacked container support - Unsupported offsets - Load path continuity indicators - Opening proximity to structural members | In progress | Openings, overlaps, whole stretches, castings, rails, stacking and offsets work (structure.ts, steel.ts, tests). Missing: distance to posts and rails before they are reached; load path over all floors |
+| 12.7 | Analyze: | Tested | as 12.8 |
+| 12.8 | - Individual opening dimensions - Combined opening intervals - Overlapping openings - Remaining uninterrupted wall segments - Corner posts - Top and bottom rails - Corner castings - Adjacent structural modifications - Stacked container support - Unsupported offsets - Load path continuity indicators - Opening proximity to structural members | Tested | Openings, overlaps, whole stretches, castings, rails, stacking, offsets, the wall left to the nearest corner post and up to the top rail, and all containers that come down through one (structure.ts, steel.ts, checks.test.ts). Geometry only: no loads |
 | 12.9 | Offer assisted design alternatives: | Tested | See 12.10 |
 | 12.10 | - Smaller connecting openings - Retained wall sections - Multiple shorter openings - Repositioned openings - Alternative room arrangements - Alternative container arrangements - Reduced structural modification layouts | Tested | Two shorter openings or one narrower one for each removed wall, a door or window slid along its wall so that a longer stretch stays whole (cut-walls.test.ts), narrower windows (budget.test.ts), other room and container plans (optimize.ts) |
 | 12.11 | Display before and after steel removal percentages. | Tested | Steel area and percent of this design beside each alternative: apps/web/src/ui/Alternatives.tsx; tests/e2e/health.spec.ts, packages/reports/test/steel.test.ts |

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Each cut steel wall says how much wall is left to the nearest corner post and up to the top rail, and how many containers bear down through it.
 - Foundation: a closed crawlspace on continuous footings, with its walls, openings for air and ways in counted.
 - The share of each room under furniture, under Rooms.
 - Findings of their own for vents that are not drawn, and for drains that hang lower than the space under the home.

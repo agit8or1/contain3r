@@ -85,6 +85,18 @@ describe('structural check', () => {
     const [w] = wallCuts(d);
     expect(w).toMatchObject({ side: 'north', long: true, cutMm: 3000, goneMm: 0, widestMm: 3000 });
     expect(w!.ids.sort()).toEqual(['a', 'b']);
+    // 40 ft standard: 12,192 mm outside and 12,032 inside, so 80 mm of post at each end; the cut starts 2,000 mm from the outside corner
+    expect(w!.postMm).toBeCloseTo(1920, 0);
+    // the wall is 2,393 mm high inside
+    expect(w!.headMm).toBeCloseTo(2393 - 2032, 0);
+    const text = () => structureCheck(d, computeTakeoffV2(d)).find((x) => x.rule === 'structure.cuts.wall' && x.ids?.includes('c'))!.text;
+    expect(text()).toMatch(/Nearest to a corner post: .*; wall left over the highest opening: /);
+    // two floors above: one stands on it, two come down through it
+    d.levels = [...d.levels, { id: 'l2', name: 'Second' }, { id: 'l3', name: 'Third' }];
+    for (const l of ['l2', 'l3']) d.entities[l] = { id: l, levelId: l, kind: 'container', spec: '40std', cx: 0, cy: 0, rot: 0 };
+    d.entities.a = cut('a', 1000, 2000);
+    expect(text()).toMatch(/An opening reaches a corner post/);
+    expect(text()).toMatch(/1 container stands on this one, and 2 in all bear down through it\./);
   });
 });
 
