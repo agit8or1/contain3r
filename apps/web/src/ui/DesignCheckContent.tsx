@@ -580,20 +580,21 @@ export function DesignCheckContent(a: DesignCheckActions) {
       {v.routes && v.routes.doc === doc && !trying && (
         <details className="find-group" id="check-routes" open>
           <summary>
-            <b>Walking routes</b> <span className="fine">{v.routes.lines.length}</span>
+            <b>Walking routes</b> <span className="fine">{v.routes.lines.length + v.routes.service.length}</span>
           </summary>
-          {v.routes.lines.length ? (
+          {v.routes.lines.length + v.routes.service.length ? (
             <ul className="checks">
-              {v.routes.lines.map((r, i) => (
+              {[...v.routes.lines, ...v.routes.service].map((r, i) => (
                 <li key={i}>
                   <span className={`chip ${r.lengthMm === null ? 'bad' : r.outdoors ? 'partial' : 'met'}`}>{r.lengthMm === null ? 'No way' : r.outdoors ? 'Outdoors' : 'Indoors'}</span> {r.from} to the {r.to}
                   {r.lengthMm !== null && `: ${formatLength(r.lengthMm, units)}`}
                   {r.through.length > 0 && <span className="fine"> through {r.through.join(', ')}</span>}
+                  {r.notes.length > 0 && <span className="fine">; {r.notes.join('; ')}</span>}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="fine">There is no bed in this design to walk from.</p>
+            <p className="fine">There is no bed and no water heater or HVAC unit in this design to walk from.</p>
           )}
           {(v.routes.narrow.length > 0 || v.routes.swings.length > 0) && (
             <ul className="checks" id="check-tight">

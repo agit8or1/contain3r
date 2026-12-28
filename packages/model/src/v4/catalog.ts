@@ -20,6 +20,9 @@ export type OpeningType = keyof typeof OPENINGS | keyof typeof V4_OPENINGS;
 export type WallType = keyof typeof WALLS;
 /** Furniture and fixtures of the v4 editor only. All have their long side along x, so rotation 0 faces plan north. */
 const V4_FURN = {
+  bedFull: { label: 'Full Bed', widthFt: 4.5, lengthFt: 6.4, heightFt: 2, color: '#a78bfa', cat: 'bedroom' },
+  /** two twin mattresses, one above the other: two people sleep in it */
+  bedBunk: { label: 'Bunk Bed', widthFt: 3.4, lengthFt: 6.5, heightFt: 5.4, color: '#8b5cf6', cat: 'bedroom' },
   showerWalkIn: { label: 'Walk-in Shower', widthFt: 5, lengthFt: 3, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
   showerLarge: { label: 'Large Walk-in Shower', widthFt: 6, lengthFt: 4, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
   vanityDouble: { label: 'Double Vanity', widthFt: 5, lengthFt: 1.8, heightFt: 2.8, color: '#e5e7eb', cat: 'bath' },
@@ -151,6 +154,8 @@ export function siteItemHeightMm(e: { type: OutdoorType; widthMm: number; depthM
   return Math.round(d.heightMm * Math.min(3, Math.max(0.4, k)));
 }
 
+/** How many beds an item is: a bunk bed is two. */
+export const bedsIn = (type: string): number => (type === 'bedBunk' ? 2 : /^(bed|crib|bunk)/i.test(type) ? 1 : 0);
 export const FURNITURE_CATEGORIES = [...new Set(Object.values(FURNITURE_DEFS).map((f) => f.category))];
 
 /** Default level height when a level has no containers (9'-6", one high cube). */

@@ -238,7 +238,7 @@ function size(t: FurnitureType, longAlongX = false) {
 
 /* ------------------------------------------------------------------------------- bedroom */
 
-function bed(t: 'bedQueen' | 'bedKing' | 'bedTwin', duvet: number) {
+function bed(t: 'bedQueen' | 'bedKing' | 'bedTwin' | 'bedFull', duvet: number) {
   const { w, d } = size(t);
   const k = new Kit({ duvet });
   const hw = w / 2;
@@ -269,6 +269,26 @@ function bed(t: 'bedQueen' | 'bedKing' | 'bedTwin', duvet: number) {
     k.box('linen', cx - pw / 2, cx + pw / 2, 0.53, 0.68, m0 + 0.04, m0 + 0.44, 0.07);
   }
   if (t !== 'bedTwin') k.box('throw', -0.22, 0.22, 0.56, 0.72, m0 + 0.42, m0 + 0.54, 0.06); // cushion
+  return k;
+}
+
+/** Two twin beds on four posts, a guard rail along both sides of the upper one and a ladder at the foot. */
+function bunkBed() {
+  const { w, d, h } = size('bedBunk');
+  const k = new Kit({ duvet: 0x7f9cb0 });
+  const [hw, hd, post] = [w / 2, d / 2, 0.07];
+  for (const x of [-1, 1]) for (const z of [-1, 1]) k.box('oak', x > 0 ? hw - post : -hw, x > 0 ? hw : -hw + post, 0, h, z > 0 ? hd - post : -hd, z > 0 ? hd : -hd + post, 0.008);
+  for (const y of [0.24, 1.08]) {
+    k.box('oak', -hw, hw, y, y + 0.12, -hd + 0.01, hd - 0.01, 0.006);
+    k.box('linen', -hw + 0.05, hw - 0.05, y + 0.1, y + 0.27, -hd + 0.07, hd - 0.07, 0.04);
+    k.box('duvet', -hw + 0.04, hw - 0.04, y + 0.2, y + 0.3, -hd + 0.62, hd - 0.07, 0.03);
+    k.box('linen', -0.3, 0.3, y + 0.26, y + 0.38, -hd + 0.1, -hd + 0.46, 0.05);
+  }
+  for (const x of [-1, 1]) for (const y of [h - 0.09, h - 0.22]) k.box('oak', x > 0 ? hw - 0.03 : -hw, x > 0 ? hw : -hw + 0.03, y, y + 0.06, -hd + post, hd - post, 0.004);
+  for (const y of [h - 0.09, 0.62]) k.box('oak', -hw + post, hw - post, y, y + 0.06, -hd, -hd + 0.03, 0.004);
+  // ladder at the foot, within the posts
+  for (const x of [-0.2, 0.2]) k.box('oak', x - 0.02, x + 0.02, 0, h - 0.02, hd - 0.035, hd, 0.004);
+  for (let y = 0.3; y < h - 0.3; y += 0.28) k.box('oak', -0.2, 0.2, y, y + 0.035, hd - 0.035, hd - 0.005, 0.004);
   return k;
 }
 
@@ -968,6 +988,8 @@ const BUILDERS: Partial<Record<FurnitureType, () => Kit>> = {
   bedQueen: () => bed('bedQueen', 0xb9c3cb),
   bedKing: () => bed('bedKing', 0xc9b8a4),
   bedTwin: () => bed('bedTwin', 0x8fa79a),
+  bedFull: () => bed('bedFull', 0xa9b3a0),
+  bedBunk: bunkBed,
   closet,
   fridge,
   stove,

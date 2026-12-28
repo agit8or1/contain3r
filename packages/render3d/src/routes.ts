@@ -37,20 +37,23 @@ const STEP_MM = 125;
 const OUTDOORS = 2000;
 const TYPES: Readonly<Record<Exclude<RouteEnd, 'out'>, RegExp>> = { toilet: /^toilet/, kitchen: /^stove$/, laundry: /^washer$/ };
 
-/** The ways from each room someone sleeps in, or from the rooms given by key. Ends the home does not have are left out. */
-export function walkingRoutes(d: Design, from?: readonly string[], ends: readonly RouteEnd[] = ['toilet', 'kitchen', 'laundry', 'out']): Route[] {
-  const usual = routesOver(d, walkSpots(d), STEP_MM, from, ends);
+/**
+ * The ways from each room someone sleeps in, or from the rooms given by key. Ends the home does not have are
+ * left out. A way starts beside what `beside` names, where the room has it.
+ */
+export function walkingRoutes(d: Design, from?: readonly string[], ends: readonly RouteEnd[] = ['toilet', 'kitchen', 'laundry', 'out'], beside: RegExp = /^bed/): Route[] {
+  const usual = routesOver(d, walkSpots(d), STEP_MM, from, ends, beside);
   // the usual steps miss a tight way, and a tight way is a way: made sure of before one is called closed or outdoors
   const doubt = usual.filter((r) => !r.points || r.outdoors);
   if (!doubt.length) return usual;
-  const sure = routesOver(d, walkSpotsFine(d), FINE_MM, [...new Set(doubt.map((r) => r.from.key))], ends);
+  const sure = routesOver(d, walkSpotsFine(d), FINE_MM, [...new Set(doubt.map((r) => r.from.key))], ends, beside);
   return usual.map((r) => {
     if (r.points && !r.outdoors) return r;
     const s = sure.find((x) => x.from.key === r.from.key && x.to === r.to);
     return s?.points && (!r.points || !s.outdoors) ? s : r;
   });
 }
-function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: readonly string[] | undefined, ends: readonly RouteEnd[]): Route[] {
+function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: readonly string[] | undefined, ends: readonly RouteEnd[], beside: RegExp): Route[] {
   if (!spots.length) return [];
   const rooms = detectRooms(d, detectSpaces(d)).rooms;
   const items = Object.values(d.entities).flatMap((e) => (e.kind === 'furniture' ? [e] : []));
@@ -91,7 +94,7 @@ function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: r
     const back = new Int32Array(spots.length).fill(-1);
     const done = new Uint8Array(spots.length);
     const lists = new Map<number, number[]>([[0, []]]);
-    const beds = inRoom(r).filter((e) => /^bed/.test(e.type));
+    const beds = inRoom(r).filter((e) => beside.test(e.type));
     // from the bedside, where there is one
     const near = (n: number) => !beds.length || beds.some((b) => Math.hypot(spots[n]!.x - b.cx, spots[n]!.z - b.cy) < 1700);
     const mine = spots.flatMap((_, n) => (room[n] === r ? [n] : []));

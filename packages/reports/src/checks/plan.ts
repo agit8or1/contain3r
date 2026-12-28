@@ -132,7 +132,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
   area('Rooms', 'The rooms have what they need to be lived in.', (say) => {
     for (const p of homeProblems(d)) {
       const r = facts.rooms.find((x) => x.room.levelId === p.room?.levelId && x.room.key === p.room?.key);
-      say('look', `rooms.${p.text.replace(/\d+ /g, '').replace(/\W+/g, '-').toLowerCase()}`, `${r ? `${r.name}: ` : ''}${p.text}.`, undefined, p.room?.levelId, p.room ? [p.room.key] : undefined);
+      say('look', `rooms.${p.rule ?? p.text.replace(/\d+ /g, '').replace(/\W+/g, '-').toLowerCase()}`, `${r ? `${r.name}: ` : ''}${p.text}.`, undefined, p.room?.levelId, p.room ? [p.room.key] : undefined);
     }
     // a bedroom closes with a door; a cut-out or a removed wall to another room leaves it open
     for (const r of facts.rooms) {

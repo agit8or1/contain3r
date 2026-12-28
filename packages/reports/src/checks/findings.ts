@@ -113,7 +113,11 @@ export interface Finding {
   action: FindingAction | null;
   /** the finding this one only follows from: with that corrected it goes too */
   follows?: string;
+  /** beds of the people it is about: behind a new wall it is still the same problem of the same people */
+  beds?: string[];
 }
+/** what is wrong for whoever sleeps in a room, wherever its walls are */
+const OF_SLEEPERS: ReadonlySet<string> = new Set(['rooms.no-toilet-without-going-outdoors']);
 
 interface RuleInfo {
   category: FindingCategory;
@@ -161,6 +165,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'items.before-opening': { category: 'furniture', correction: 'auto', why: 'A window or doorway behind furniture cannot be used, also in a fire.' },
   'fixture.toilet-side': { category: 'fixtures', correction: 'auto', why: 'A toilet needs elbow room on both sides.' },
   'fixture.toilet-front': { category: 'fixtures', correction: 'auto', why: 'A toilet needs knee room in front.' },
+  'rooms.bed-standing-in-the-open': { category: 'rooms', correction: 'auto', why: 'Who sleeps there has no door to close: no quiet, and nothing between them and the smoke of a fire in the kitchen. A small home of one room is a studio and is not named.' },
   'rooms.bedroom-open': { category: 'rooms', correction: 'redesign', why: 'A bedroom without a door gives no privacy, and nothing holds back noise or smoke.' },
   'rooms.no-storage': { category: 'rooms', correction: 'note', why: 'There is no closet or dresser in it. Add one from Furniture where there is room, or plan storage elsewhere.' },
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
@@ -244,7 +249,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'accessible.reach-low', 'accessible.reach-high'] as const;
+export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'accessible.reach-low', 'accessible.reach-high'] as const;
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
 /** the longest name in the table that a rule starts with */
 export function ruleInfo(rule: string): RuleInfo | null {
@@ -329,6 +334,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
       correction: x.severity === 'professional' ? 'engineer' : info.correction,
       professional: x.severity === 'professional' || info.correction === 'engineer',
       action: info.action ?? null,
+      ...(OF_SLEEPERS.has(x.rule) ? { beds: rooms.flatMap((r) => roomNames.get(r.key)!.furniture.filter((e) => /^bed/.test(e.type)).map((e) => e.id)) } : {}),
     });
   };
   const items = (list: readonly CheckItem[]) => {

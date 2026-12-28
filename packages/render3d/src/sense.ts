@@ -12,6 +12,8 @@ export interface HomeProblem {
   text: string;
   /** the room it is about; null for the whole home */
   room: Room | null;
+  /** its name, where the text has numbers in it that change */
+  rule?: string;
 }
 
 const SOLID = new Set(['container', 'frame', 'lining', 'trim', 'door', 'window', 'wall', 'stair', 'furniture']);
@@ -414,7 +416,9 @@ export function homeProblems(d: Design): HomeProblem[] {
   const studio = beds.length === 1 && beds[0]!.areaMm2 <= 15e6;
   for (const r of beds) if (mix.get(r)!.openBeds && !isBedroomUse(r.tag.use) && r.tag.use !== 'multi' && !studio) say(`bed standing in the open`, r);
   for (const r of rooms) if (mix.get(r)!.openToilet) say(`toilet without a room of its own`, r);
-  if (toilets.length < Math.ceil(beds.length / 3)) say(`${toilets.length} toilets for ${beds.length} bedrooms`, null);
+  // people who sleep apart: a room for each bedroom, and each bed that stands in the open
+  const sleepers = beds.reduce((n, r) => n + (mix.get(r)!.openBeds ? inside.get(r)!.filter((e) => BED.test(e.type)).length : 1), 0);
+  if (toilets.length < Math.ceil(sleepers / 3)) out.push({ text: `${toilets.length} ${toilets.length === 1 ? 'toilet' : 'toilets'} for ${sleepers} ${sleepers === beds.length ? 'bedrooms' : 'bedrooms and beds in the open'}`, room: null, rule: 'toilets-for-bedrooms' });
 
   // a TV has a seat in front of it, neither pressed against it nor across the house
   for (const [r, fs] of inside)

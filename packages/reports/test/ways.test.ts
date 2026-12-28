@@ -72,3 +72,37 @@ it('the list and the drawing agree', () => {
   expect(ids.filter((i) => i.startsWith('swing-'))).toHaveLength(r.swings.length);
   expect(ids.filter((i) => i.startsWith('narrow-'))).toHaveLength(r.narrow.length);
 });
+
+describe('the way out, and the way to equipment', () => {
+  const heater = { heater: { kind: 'furniture', type: 'waterHeater', cx: -5700, cy: 800, rot: 0 } };
+  it('says what else leads out of a bedroom', () => {
+    const out = (more: Record<string, object>, drop: string[] = []) => {
+      const d = home({ way: { kind: 'opening', type: 'door', hostId: 'c', side: 'N', offsetMm: 10000, widthMm: 914, heightMm: 2032, sillMm: 0 }, ...more });
+      for (const id of drop) delete d.entities[id];
+      return routesOf(d).lines.find((l) => l.to === 'way out')!;
+    };
+    expect(out({}).notes).toEqual(['no other way out of the room is drawn']);
+    expect(out({ win: { kind: 'opening', type: 'window', hostId: 'c', side: 'N', offsetMm: 3000, widthMm: 914, heightMm: 1219, sillMm: 914 } }).notes[0]).toMatch(/^the room has a window as well; whether one gets out/);
+    expect(out({ stove: { kind: 'furniture', type: 'stove', cx: 3000, cy: 800, rot: 180 } }).notes[0]).toBe('past the stove');
+    expect(routesOf(home()).lines.find((l) => l.to === 'way out')!.notes).toEqual(expect.arrayContaining([expect.stringMatching(/no other|has a door/)]));
+  });
+  it('leads from a water heater to the door, also in a home without a bed', () => {
+    const d = home(heater);
+    const [s, ...more] = routesOf(d).service;
+    expect(more).toEqual([]);
+    expect(s!.from).toMatch(/^Water Heater in /);
+    expect(s!.lengthMm).toBe(2000);
+    delete d.entities.bed;
+    const r = routesOf(d);
+    expect(r.lines).toEqual([]);
+    expect(r.service).toHaveLength(1);
+    expect(r.overlay.parts.some((p) => p.id.startsWith('route-service-'))).toBe(true);
+    expect(routesOf(home()).service).toEqual([]);
+  });
+  it('is no way when the equipment is walled in', () => {
+    const d = home(heater);
+    delete d.entities.door;
+    d.entities.way = { ...d.entities.way!, side: 'N', offsetMm: 10000 } as never;
+    expect(routesOf(d).service[0]!.lengthMm).toBeNull();
+  });
+});

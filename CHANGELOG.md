@@ -9,7 +9,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Build plans that are out of date**: the program remembers the last PDF it made of each project on this device, and says when the design has changed since.
 - **Usable floor and materials** that change are listed before a correction or layout is applied.
 - **Walking routes show what is tight**: places on the way less than 2′-6″ wide, and hinged doors that swing into another door or into furniture, drawn in red and listed under Show walking routes.
+- **The way out and the way to equipment**: the list of walking routes says when the way out of a bedroom passes the stove and what else leads out of the room, and shows the way from a water heater or HVAC unit to the door. Facts of the drawing, not an approval of an escape route.
 - **Floor of no use**: advice where a hall goes on past its last door to nothing (4 ft or more), and where half a square metre or more of a room is in corners too narrow to stand in. Like all advice it can be put aside.
+- **A wall for a bed in the open**: where beds stand in a common room, Auto-Correct offers inner walls with doors that make bedrooms of those places, clear of furniture, doors and windows. It says how many bedrooms the home then has and waits for a yes.
+- **Bunk bed and full bed** in the library. A bunk bed counts as two beds, so that no correction takes away a place to sleep; a room with several beds stays one bedroom.
 - **Trash and recycling bins** in the library.
 - **Lock any item**: walls, doors, windows, furniture and devices, not only containers, one or several at once. A locked item is not moved, turned or deleted, by hand or by *Auto-Correct*.
 - **The project as it was before repairs**: when a stored project is not right and is opened with repairs, that is now said at the start as well, and the project as it was stays available as a file under *File → Projects*.
@@ -132,6 +135,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Enough toilets: beds standing in the open count one by one, as bedrooms do.
 - The model code’s limits for a single container are no longer applied to homes of several; the check says that such a home is outside that method and needs a full structural analysis.
 - Two ready-made homes had a chair or a sofa close to the foot or head of the stairs.
 - The list of materials in the build plans said that fittings and valves are not counted, while the plumbing part counted them. Both now show the same list.

@@ -202,6 +202,8 @@ test('walking routes: outdoor ways are found, drawn, and can be meant so', async
   await expect(routes.locator('li', { hasText: 'Great room to the toilet' })).toContainText('Outdoors');
   await expect(routes.locator('li', { hasText: 'Primary bedroom to the toilet' })).toContainText('Indoors');
   await expect(page.locator('#check-tight')).toHaveCount(0);
+  // the way out of a bedroom says what else leads out of it
+  await expect(routes.locator('li', { hasText: 'Primary bedroom to the way out' })).toContainText(/window as well|no other way out|door to the outside/);
   await page.locator('#btn-check-unmark').click();
   expect(await overlay(page)).toEqual([]);
 

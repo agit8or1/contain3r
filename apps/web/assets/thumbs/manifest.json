@@ -53,6 +53,8 @@
  "pal-dryer": "b690375c",
  "pal-waterHeater": "eb9f2cc6",
  "pal-hvac": "556fffef",
+ "pal-bedFull": "9a09b82a",
+ "pal-bedBunk": "51b2b8c3",
  "pal-showerWalkIn": "0a789fa4",
  "pal-showerLarge": "6936c7ce",
  "pal-vanityDouble": "90c97b43",
