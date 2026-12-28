@@ -239,6 +239,9 @@ export function AlternativesSection() {
               </tbody>
             </table>
           </div>
+          <button className="btn small" id="btn-versions" onClick={() => ed.setUi({ modal: 'versions' })}>
+            Compare two versions on the plan…
+          </button>
           <ul className="fine" id="alternatives-list">
             {rows.map(({ a, own }) => (
               <li key={a.id} data-alternative={a.id}>
@@ -260,6 +263,9 @@ export function AlternativesSection() {
                     }}
                   >
                     rename
+                  </button>
+                  <button className="linklike" data-role="duplicate" disabled={alts.length >= ESTIMATE_LIMITS.maxAlternatives} onClick={() => ed.run(saveAlternative(`${a.name.slice(0, 70)}, copy`, a.design))}>
+                    duplicate
                   </button>
                   <button className="linklike" data-role="remove" onClick={() => ed.run(removeAlternative(a.id))}>
                     remove

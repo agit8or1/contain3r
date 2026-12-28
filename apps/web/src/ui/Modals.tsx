@@ -241,6 +241,11 @@ export function Modals() {
           <DialogPanel name="OptimizeContent" />
         </Dialog>
       )}
+      {ui.modal === 'versions' && (
+        <Dialog title="Compare two versions" onClose={() => ed.setUi({ modal: null })} wide id="versions-modal">
+          <DialogPanel name="VersionsContent" />
+        </Dialog>
+      )}
       {ui.modal === 'wizard' && (
         <Dialog title="Design wizard" onClose={() => ed.setUi({ modal: null })} id="wizard-modal">
           <WizardPanel />

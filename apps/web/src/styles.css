@@ -2164,6 +2164,26 @@ tr.ts-missing td {
   stroke-opacity: 1;
   stroke-width: 120;
 }
+.wizard-sketch .was :is(.box, .wall, .item, .gap) {
+  fill: none;
+  stroke: var(--bad);
+  stroke-opacity: 1;
+  stroke-width: 70;
+  stroke-dasharray: 220 140;
+}
+#versions-overlay .mark {
+  stroke: #16a34a;
+}
+#versions-overlay .was :is(.box, .wall, .item, .gap) {
+  stroke: #dc2626;
+}
+#versions-overlay figure {
+  max-width: none;
+  flex-basis: 420px;
+}
+#versions-overlay svg {
+  max-height: 460px;
+}
 .sketch-pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

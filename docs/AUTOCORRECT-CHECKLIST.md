@@ -56,14 +56,14 @@ that a design is approved, compliant or ready to build.
 | 29 | Realistic human usability simulation | 0 | 3 | 1 | 6 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 4 | 0 | 6 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 0 | 1 | 5 | 2 | 0 |
-| 32 | Complete design revision management | 0 | 2 | 0 | 5 | 0 | 0 |
+| 32 | Complete design revision management | 0 | 3 | 0 | 4 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 6 | 2 | 0 | 0 | 0 |
 | 34 | Automated template and design stress testing | 0 | 5 | 3 | 4 | 1 | 0 |
 | 35 | Unified product workflow | 0 | 3 | 0 | 4 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **208** | **27** | **175** | **7** | **3** |
+| | **All** | **23** | **209** | **27** | **174** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -605,8 +605,8 @@ that a design is approved, compliant or ready to build.
 | 32.1 | Automatically create recoverable revisions before: | In progress | See 32.2 |
 | 32.2 | - Auto-Correct All - Major layout optimization - Assisted redesign - Container arrangement changes - Major construction assembly changes - Project migrations | In progress | Copies before Auto-Correct, single corrections and Optimize plans (correct-whole.test.ts). Missing: before moving containers, before changing assemblies, before a project of an older format is converted |
 | 32.3 | Support: | In progress | Context of 32.4 |
-| 32.4 | - Named revisions - Automatic revision snapshots - Revision comparison - Restore previous revision - Duplicate revision - Compare construction costs - Compare geometry - Compare outstanding findings - Compare material quantities | In progress | Works: names, copies, restore, costs, rooms and steel, quantity changes. Missing: open findings side by side, duplicating a copy, comparing server revisions (apps/web/src/ui/Alternatives.tsx, Server.tsx) |
-| 32.5 | Provide visual overlays showing differences between two project revisions. | In progress | Marked before and after only for a correction or a plan of Optimize (apps/web/src/ui/DesignCheckContent.tsx); not between any two kept versions or server revisions |
+| 32.4 | - Named revisions - Automatic revision snapshots - Revision comparison - Restore previous revision - Duplicate revision - Compare construction costs - Compare geometry - Compare outstanding findings - Compare material quantities | In progress | Works: names, copies, restore, duplicate, costs, quantities, geometry over each other, open findings side by side (versions.spec.ts). Missing: comparing server revisions directly (apps/web/src/ui/Server.tsx) |
+| 32.5 | Provide visual overlays showing differences between two project revisions. | Tested | Any two versions kept with the design are drawn over each other: Quantities → Compare two versions on the plan (apps/web/src/ui/VersionsContent.tsx, tests/e2e/versions.spec.ts). Revisions kept only on the server have to be opened and kept as an alternative first |
 | 32.6 | Preserve project ownership and access permissions. | Tested | apps/api/test/accounts.test.ts (owner, designer, viewer) and platform.test.ts (each route by role) |
 | 32.7 | Never silently overwrite the original design. | Tested | apps/api/test/platform.test.ts (stale save refused, restore is a new revision) and packages/reports/test/correct-whole.test.ts |
 

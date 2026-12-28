@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Compare two versions**: any two kept versions of a design drawn over each other, with every change by kind and the open findings only one of them has. A kept version can be duplicated.
 - **The finished PDF is checked**: after making build plans the program opens the file again and compares it with the design: pages, lettering, contents, scale measured on the paper, containers, doors, rooms, fixtures, equipment, schedules and cost. The result is listed under the file and can be saved. If text does not fit, larger sheets are tried once.
 - **While you place or drag something** the plan says whether it fits there: green, yellow or red with a sign and words, the floor it needs, and in blue the nearest place where it fits. In the settings it can be switched off, or made to keep items from places where they do not fit (Alt puts them there anyway). It is a quick look; *Check design* says more.
 - **Redesign this area** (*Checks*, and *Properties* of what is selected): up to three other layouts of a room, of all rooms in a container or of a floor. Everything outside stays, locked items stay, and each layout passes the same checks as a correction before it is shown. Also offered where a correction finds no way. A smaller fixture or a moved wall is proposed only when the room as it is allows no other layout.
