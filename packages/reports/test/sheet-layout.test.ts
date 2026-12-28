@@ -7,12 +7,13 @@ import { drawingFaults, primBox, type Sheet } from '@contain3r/render2d';
 import { buildPlans, finishHome, picturePages } from '../src/index.js';
 
 const make = (d: Design, paper?: string) => buildPlans({ project: { name: d.name, revision: 1, appVersion: '1.0.0' }, at: new Date('2026-12-28'), doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms, ...(paper ? { paper } : {}) });
-/** how much of the width or height inside the frame the drawing takes, whichever is more */
-function use(s: Sheet) {
+/** how much of the width and of the height inside the frame the drawing takes */
+function taken(s: Sheet) {
   const b = s.prims.slice(1).map((p) => primBox(p, 1)).filter((q) => q.maxY < s.heightMm - 40.5);
   const over = (lo: number[], hi: number[], room: number) => (Math.max(...hi) - Math.min(...lo)) / room;
-  return Math.max(over(b.map((q) => q.minX), b.map((q) => q.maxX), s.widthMm - 20), over(b.map((q) => q.minY), b.map((q) => q.maxY), s.heightMm - 50));
+  return { wide: over(b.map((q) => q.minX), b.map((q) => q.maxX), s.widthMm - 20), high: over(b.map((q) => q.minY), b.map((q) => q.maxY), s.heightMm - 50) };
 }
+const use = (s: Sheet) => Math.max(taken(s).wide, taken(s).high);
 function look(d: Design, paper?: string) {
   const { sheets, doc } = make(d, paper);
   for (const [k, s] of sheets) {
@@ -25,6 +26,14 @@ function look(d: Design, paper?: string) {
   }
   // a plan that cannot be read easily has its enlarged parts, and only such a plan
   for (const [k, s] of sheets) if (/^(plan|electrical|plumbing|hvac)-\d+$/.test(k)) expect([...sheets.keys()].some((x) => x.startsWith(`${k}-part-`)), k).toBe(s.scale.ratio > 50);
+  // floors of a trade that would go on one sheet as they are, are on one
+  for (const [k, s] of sheets) {
+    const m = /^(plan|electrical|plumbing|hvac)-(\d+)$/.exec(k);
+    const next = m && sheets.get(`${m[1]}-${Number(m[2]) + 1}`);
+    if (!next || next.scale.ratio !== s.scale.ratio || next.widthMm !== s.widthMm || next.heightMm !== s.heightMm) continue;
+    const [a, b] = [taken(s), taken(next)];
+    expect(Math.min(a.high + b.high, a.wide + b.wide), `${k} and the next one`).toBeGreaterThan(0.85);
+  }
   // every sheet is named in the text once
   const refs = doc.sections.flatMap((s) => s.figures ?? []).map((f) => f.ref).filter((r) => sheets.has(r));
   expect(refs.sort()).toEqual([...sheets.keys()].sort());

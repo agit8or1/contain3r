@@ -5,7 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
-- **Sheets that use their paper**: the plans choose the way round of the sheet, the largest standard scale and the arrangement by what is drawn. Enlarged plans are made only where a plan cannot be read easily, and are always at least 1.5 times as large, with a key plan. Wall framing, container sides, elevations, sections and pipe diagrams share sheets. 3D pictures are cut to the building; the first fills a page. The ten-container sample went from 48 drawing sheets to 17.
+- **Sheets that use their paper**: the plans choose the way round of the sheet, the largest standard scale and the arrangement by what is drawn. Enlarged plans are made only where a plan cannot be read easily, and are always at least 1.5 times as large, with a key plan. Wall framing, container sides, elevations, sections and pipe diagrams share sheets. 3D pictures are cut to the building; the first fills a page. The ten-container sample went from 48 drawing sheets to 17. Floors that fit on one sheet at the same scale share it.
 - **The check of the finished PDF** also looks at how each sheet is used, the scale of enlarged plans, the smallest lettering, drawings that cross their frame, repeated sheets and nearly empty pages, and lays the set out again where that helps.
 - **Ramps of two runs**: where a straight ramp does not fit, or the floor is more than 30 in above the ground, *Correct* offers two runs with a level landing between them: one after the other, round a corner, or side by side. Ramps of several runs drawn by hand are measured as one, their landings too, and in 3D each run and landing stands at its own height.
 - **The wizard gives trash and recycling bins a place**: at an end of the kitchen counter, clear of doors, in every layout. The dining table stands a little further away where that is needed.
@@ -149,6 +149,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Things that stand over the line of two joined containers sank a few inches into the floor in 3D, and were said to stand through the steel. The floor now goes on from one container to the other; corner posts still stand in the way.
+- Trash and recycling bins of the wizard stand clear of the corner posts of 20 ft containers.
+- An outdoor light beside a door between two close windows no longer lands on a window.
 - The bill of materials counts the shut-off valves of dishwasher, refrigerator, washer and water heater, as the plumbing plan does, and lists the washer and the water heater themselves.
 - A circuit named after a room gets the new name when the use of that room is changed.
 - Comparing versions says when a bathroom has no toilet.
