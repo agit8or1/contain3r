@@ -2,7 +2,7 @@
  * What a correction really achieved, for the history of a design. A problem is only “resolved” when nothing that
  * depends on the parts it touched is still open: a water heater without a circuit is placed, not finished.
  */
-import type { CorrectionPlace, CorrectionRecord, CorrectionStatus, Design, Entity } from '@contain3r/model/v4';
+import { MAX_UNDO, fingerprint, validateDesign, type CorrectionPlace, type CorrectionRecord, type CorrectionStatus, type CorrectionUndo, type Design, type Entity } from '@contain3r/model/v4';
 import type { Finding } from './findings.js';
 
 export const CORRECTION_STATUS: Readonly<Record<CorrectionStatus, string>> = {
@@ -47,6 +47,39 @@ export function correctionPlaces(base: Design, next: Design): CorrectionPlace[] 
   });
 }
 
+/** What takes a correction back later, or nothing when it is too much to keep. */
+function undoOf(base: Design, next: Design, ids: readonly string[]): CorrectionUndo[] | null {
+  const out = ids.map((id): CorrectionUndo => ({ id, ...(base.entities[id] ? { was: JSON.stringify(base.entities[id]) } : {}), ...(next.entities[id] ? { left: fingerprint(next.entities[id]) } : {}) }));
+  return out.length && JSON.stringify(out).length <= MAX_UNDO ? out : null;
+}
+/**
+ * The design without one correction of its history, or why that cannot be done. Only while every part is still
+ * as the correction left it: what was changed since is the owner's, or belongs to a later correction.
+ */
+export function withoutCorrection(d: Design, index: number): { next: Design } | { error: string } {
+  const r = d.corrections?.[index];
+  if (!r?.undo) return { error: 'This correction was made before single corrections could be undone, or it changed too many parts.' };
+  const entities: Record<string, Entity> = { ...d.entities };
+  for (const u of r.undo) {
+    const now = entities[u.id];
+    if ((now ? fingerprint(now) : undefined) !== u.left) return { error: 'What it changed has been changed again since. Undo the later correction first, or change it by hand.' };
+    if (now?.locked) return { error: 'A part it changed is locked. Unlock it first.' };
+    if (u.was === undefined) delete entities[u.id];
+    else
+      try {
+        entities[u.id] = JSON.parse(u.was) as Entity;
+      } catch {
+        return { error: 'How it was before could not be read.' };
+      }
+  }
+  const next: Design = { ...d, entities, corrections: d.corrections!.filter((_, i) => i !== index) };
+  // what comes out of a file is not trusted: the result has to be a design like any other
+  const v = validateDesign(JSON.parse(JSON.stringify(next)));
+  if (!v.ok) return { error: `Without it the design would not be valid: ${v.issues[0]?.message ?? 'a part is missing'}.` };
+  if (r.undo.some((u) => u.was !== undefined && !v.design.entities[u.id])) return { error: 'Something it stood on is no longer in the design.' };
+  return { next };
+}
+
 /** The entry for the history. `after` as above; for one of several corrections, the findings of the finished design. */
 export function correctionRecord(
   x: Finding,
@@ -58,6 +91,7 @@ export function correctionRecord(
 ): CorrectionRecord {
   const places = correctionPlaces(p.base, p.next);
   const o = correctionOutcome(x, places.map((q) => q.id), after);
+  const undo = undoOf(p.base, p.next, places.map((q) => q.id));
   return {
     at,
     finding: x.text,
@@ -70,5 +104,6 @@ export function correctionRecord(
     changes: p.changes.map((c) => c.text),
     places,
     ...(o.remaining.length ? { remaining: o.remaining } : {}),
+    ...(undo ? { undo } : {}),
   };
 }

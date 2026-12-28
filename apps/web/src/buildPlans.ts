@@ -123,6 +123,14 @@ export function designCheckActions(ed: Editor, plan: PlanInteraction | null, vie
       ed.setUi({ overlay });
       return lines;
     },
+    async takeBack(index) {
+      const r = await loadReports();
+      const base = ed.store.doc;
+      const x = r.withoutCorrection(base, index);
+      if ('error' in x) return x.error;
+      const done = ed.store.execute(r.undoCorrection(base, index, x.next));
+      return done.ok ? null : (done.error ?? 'It could not be taken back.');
+    },
     async preview(base, next, label, records) {
       const r = await loadReports();
       if (ed.store.doc !== base) return 'The design has changed since this correction was worked out. Check it again.';

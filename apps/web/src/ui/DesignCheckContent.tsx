@@ -48,6 +48,8 @@ export interface DesignCheckActions {
   routes(): Promise<RouteLine[]>;
   /** try a corrected design; what stands in the way, or null */
   preview(base: Design, next: Design, label: string, records: readonly CorrectionRecord[]): Promise<string | null>;
+  /** take one correction of the history back; what stands in the way, or null */
+  takeBack(index: number): Promise<string | null>;
   clear(): void;
 }
 
@@ -189,8 +191,10 @@ export function DesignCheckContent(a: DesignCheckActions) {
       set({ all: o, reasons: { ...session.reasons, ...Object.fromEntries(plan.stays.filter((q) => HARD.has(q.finding.severity)).map((q) => [q.finding.id, q.reason])) } });
       if (!plan.steps.length) return set({ said: { text: plan.stays.some((q) => HARD.has(q.finding.severity)) ? 'Nothing here can be corrected without you. The reasons are in the list.' : 'Nothing to correct.' } });
       const cost = await a.cost(plan.base, plan.next);
+      const each: number[] = [];
+      for (const q of plan.steps) each.push((await a.cost(q.proposal.base, q.proposal.next)).cents);
       const label = `${PREFIX}${plural(plan.steps.length, 'correction')}`;
-      const no = await a.preview(plan.base, plan.next, label, plan.steps.map((q) => correctionRecord(q.finding, q.proposal, q.proposal.label, plan.after, null)));
+      const no = await a.preview(plan.base, plan.next, label, plan.steps.map((q, i) => correctionRecord(q.finding, q.proposal, q.proposal.label, plan.after, each[i]!)));
       if (no) return set({ said: { text: no, bad: true } });
       set({ trying: { doc: ed.store.doc, base: plan.base, finding: null, proposals: [], at: 0, all: plan, cost } });
     });
@@ -237,6 +241,14 @@ export function DesignCheckContent(a: DesignCheckActions) {
     leave();
     void all({ ...session.all, accept: yes });
   };
+
+  const takeBack = (index: number) =>
+    run('Taking it back…', async () => {
+      const no = await a.takeBack(index);
+      if (no) return set({ said: { text: no, bad: true } });
+      await look();
+      set({ said: { text: 'Taken back and checked again.' } });
+    });
 
   const fs = v.check?.findings ?? [];
   const count = (f: Filter) => fs.filter((x) => pass(x, f)).length;
@@ -414,11 +426,16 @@ export function DesignCheckContent(a: DesignCheckActions) {
                   </>
                 )}
                 {h.changes?.length ? <span className="fine"> Changed: {h.changes.join('; ')}.</span> : null}
-                {h.costCents !== undefined && <span className="fine"> Cost: {money(h.costCents)}</span>}
+                {h.costCents !== undefined && <span className="fine"> Cost: {money(h.costCents)}</span>}{' '}
+                {h.undo && (
+                  <button className="btn small" data-take-back="" disabled={busy || !!s.trialBase} onClick={() => takeBack(history.length - 1 - i)}>
+                    Take back
+                  </button>
+                )}
               </li>
             ))}
           </ul>
-          <p className="fine">Undo takes back the last one. Earlier ones can be undone in turn while the design is open.</p>
+          <p className="fine">“Take back” undoes one correction on its own, as long as nothing has changed the same parts since.</p>
         </details>
       )}
       {ui.overlay && !trying && ui.overlay.parts.some((p) => /^(now|needs|route)-/.test(p.id)) && (

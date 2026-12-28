@@ -4,7 +4,7 @@
  */
 import reports from 'contain3r:reports';
 import type { isHvac, withElectrical, withHvac } from '@contain3r/engine';
-import type { CONTAINER_PACK, applyCorrection, correcting, corrections, designCheck, designHealth, keepingSteel, findingOverlay, routesOf, changeOverlay, costDifference, finishHome, homeTraits, exportState, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, readiness, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from '@contain3r/reports';
+import type { CONTAINER_PACK, applyCorrection, correcting, corrections, designCheck, designHealth, keepingSteel, undoCorrection, withoutCorrection, findingOverlay, routesOf, changeOverlay, costDifference, finishHome, homeTraits, exportState, bomReport, buildPlans, codeCheck, constructionReport, editionFor, planCheck, readiness, structureCheck, projectReport, quoteRequest, shoppingReport, toDocx, toXlsx } from '@contain3r/reports';
 import { scriptUrl } from './version';
 
 export interface ReportWriters {
@@ -14,6 +14,8 @@ export interface ReportWriters {
   designCheck: typeof designCheck;
   designHealth: typeof designHealth;
   keepingSteel: typeof keepingSteel;
+  undoCorrection: typeof undoCorrection;
+  withoutCorrection: typeof withoutCorrection;
   findingOverlay: typeof findingOverlay;
   routesOf: typeof routesOf;
   changeOverlay: typeof changeOverlay;
