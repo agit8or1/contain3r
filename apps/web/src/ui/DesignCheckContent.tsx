@@ -10,7 +10,10 @@ import {
   CORRECTION_PREFERENCES,
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
+  STATEMENTS,
   canCorrect,
+  ruleFacts,
+  statementOf,
   isAdvice,
   CORRECTION_STATUS,
   correctionRecord,
@@ -480,6 +483,8 @@ export function DesignCheckContent(a: DesignCheckActions) {
     const open = v.open.has(x.id);
     const reason = v.reasons[x.id];
     const can = fixable(x) && !reason;
+    const about = ruleFacts(x.rule, x.category);
+    const root = x.follows ? fs.find((q) => q.id === x.follows) : undefined;
     return (
       <li key={x.id} data-finding={x.id} data-rule={x.rule} data-severity={x.severity}>
         <label className="find-text">
@@ -526,8 +531,20 @@ export function DesignCheckContent(a: DesignCheckActions) {
         {reason && <p className="note">{reason}</p>}
         {open && (
           <dl className="find-details">
+            <dt>Kind</dt>
+            <dd>{STATEMENTS[statementOf(x)]}</dd>
             <dt>Why</dt>
             <dd>{x.why}</dd>
+            {root && (
+              <>
+                <dt>Follows from</dt>
+                <dd>{root.text}</dd>
+              </>
+            )}
+            <dt>Applies to</dt>
+            <dd>{about.applies}</dd>
+            <dt>Looks at</dt>
+            <dd>{about.needs}</dd>
             {x.measured && (
               <>
                 <dt>Measured</dt>

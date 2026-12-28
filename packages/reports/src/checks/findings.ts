@@ -10,6 +10,7 @@ import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts } from './conflicts.js';
+import { rootCauses } from './rule-facts.js';
 import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
 import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
@@ -108,6 +109,8 @@ export interface Finding {
   /** a professional has to decide it, whatever is changed here */
   professional: boolean;
   action: FindingAction | null;
+  /** the finding this one only follows from: with that corrected it goes too */
+  follows?: string;
 }
 
 interface RuleInfo {
@@ -342,7 +345,10 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
     // what is not designed is missing, never in order
     for (const x of [...envelopeRemarks(d), ...lightRemarks(d, f), ...livabilityRemarks(d, f)]) add(x);
   }
-  return [...out.values()].sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
+  const roots = rootCauses([...out.values()]);
+  for (const [id, root] of roots) out.set(id, { ...out.get(id)!, follows: root });
+  // the cause before what follows from it
+  return [...out.values()].sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || Number(!!a.follows) - Number(!!b.follows) || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
 }
 
 function middle(rs: readonly Rect[]): Pt | null {
