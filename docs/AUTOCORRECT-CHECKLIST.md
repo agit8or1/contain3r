@@ -27,7 +27,7 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|---|---|---|---|
 | 1 | Universal finding and correction engine | 0 | 5 | 1 | 1 | 0 | 0 |
 | 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
-| 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
+| 3 | Auto-correct all | 2 | 13 | 0 | 1 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 12 | 2 | 0 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
@@ -48,13 +48,13 @@ that a design is approved, compliant or ready to build.
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
-| 24 | Intelligent design optimization | 0 | 7 | 0 | 1 | 0 | 0 |
+| 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 3 | 2 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 4 | 0 | 3 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 8 | 0 | 2 | 0 | 0 |
-| 30 | Budget-driven design and material optimization | 0 | 6 | 0 | 4 | 0 | 0 |
+| 30 | Budget-driven design and material optimization | 0 | 8 | 0 | 2 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 5 | 3 | 0 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **288** | **37** | **91** | **1** | **3** |
+| | **All** | **23** | **291** | **38** | **87** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -114,7 +114,7 @@ that a design is approved, compliant or ready to build.
 | 3.8 | Provide correction preferences: | Tested | packages/reports/test/findings.test.ts |
 | 3.9 | - Minimal changes - Preserve current layout - Lowest estimated cost - Maximum usable space - Minimize structural modifications - Maximize accessibility - Balanced | Tested | packages/reports/test/findings.test.ts |
 | 3.10 | Respect user locks on: | Tested | packages/reports/test/findings.test.ts |
-| 3.11 | - Containers - Walls - Doors - Windows - Furniture - Fixtures - Appliances - Electrical devices - Plumbing - HVAC equipment - Structural information - Room boundaries | In progress | any item can be locked in its properties and stays as it is (packages/editor-core/test/lock.test.ts); room boundaries and structural information have no lock |
+| 3.11 | - Containers - Walls - Doors - Windows - Furniture - Fixtures - Appliances - Electrical devices - Plumbing - HVAC equipment - Structural information - Room boundaries | Tested | Any item can be locked in its properties (lock.test.ts); a whole room under Rooms, with its size, furniture, doors and windows (locked-rooms.test.ts); walls marked as engineer-specified are left alone |
 | 3.12 | Do not delete user-created objects to make a validation warning disappear without specific user approval. | Tested | packages/reports/test/findings.test.ts |
 | 3.13 | Prevent recursive correction loops, oscillating solutions, duplicate equipment, stale previews and infinite retries. | Tested | packages/reports/test/findings.test.ts |
 | 3.14 | Corrections must be deterministic and idempotent. | Tested | packages/reports/test/findings.test.ts |
@@ -501,7 +501,7 @@ that a design is approved, compliant or ready to build.
 | 24.4 | Generate multiple valid alternatives when feasible. | Tested | packages/reports/test/optimize.test.ts |
 | 24.5 | Display side-by-side comparisons containing: | Tested | 3D pictures, hall share, share of the steel cut away and cable length are in the table (optimize.spec.ts) |
 | 24.6 | - 2D floor plans - 3D previews - Estimated construction cost - Usable square footage - Circulation percentage - Structural modifications - Steel removal percentage - Plumbing lengths - Electrical lengths - Energy performance assumptions - Outstanding validation findings | Tested | Floor plans and 3D pictures of every plan side by side, inside or outside (PlansIn3D.tsx, optimize.spec.ts) |
-| 24.7 | Allow users to lock existing rooms, furniture, containers, construction selections and exterior appearance. | In progress | locked items stay only in "your plan, corrected"; new plans keep nothing drawn; rooms and exterior look cannot be locked |
+| 24.7 | Allow users to lock existing rooms, furniture, containers, construction selections and exterior appearance. | Implemented | Items, containers and whole rooms are kept by every correction, saving and better use of the floor (locked-rooms.test.ts); new plans draw a new home and keep nothing drawn. The exterior look changes only by hand |
 | 24.8 | Preserve the original design and save alternatives as separate revisions. | Tested | tests/e2e/optimize.spec.ts: kept as alternatives, the design is unchanged |
 
 ## Phase 25: Redesign this area
@@ -579,8 +579,8 @@ that a design is approved, compliant or ready to build.
 | 30.3 | Provide optional cost-saving redesign alternatives: | Tested | Optimize Design by cost, with the budget as an optional limit (packages/reports/test/budget.test.ts, tests/e2e/steps.spec.ts) |
 | 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements, narrower windows and hinged doors in place of pocket or barn doors with what each saves (checks/savings.ts, budget.test.ts). Missing: shared wet walls as a proposal on the own plan, framing, drywall and flooring waste, cheaper finishes |
 | 30.5 | Implement material cutting optimization. | Tested | packages/engine/test/linear.test.ts and sheets.test.ts, on hand-worked cases and the demonstration home |
-| 30.6 | Account for: | In progress | Context of 30.7 |
-| 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | In progress | Stock sizes, kerf on lengths, orientation, offcuts, smallest rest kept for boards and lengths, waste, packs, purchase (sheets.test.ts, linear.test.ts); gypsum board is scored, so it loses no width. Missing: flooring, and boards that are sawn |
+| 30.6 | Account for: | Tested | as 30.7 |
+| 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | Tested | Stock sizes, kerf on lengths and on sawn floor sheets, orientation, offcuts, smallest rest kept, waste, packs, purchase (sheets, linear, floor-sheets tests); gypsum board is scored, so it loses no width. Finish flooring is bought by area |
 | 30.8 | Generate optimized cutting diagrams for supported linear and sheet materials. | In progress | Board diagrams and stick bars are drawn in the Quantities tab (takeoff.spec.ts for boards); the diagrams are not in the PDF, which has the cut list as a table; none for flooring or plywood |
 | 30.9 | Display measured quantities, purchase quantities, estimated waste and potential savings separately. | Tested | Measured, to buy, waste, rests to use again and potential saving apart for boards and lengths (packages/engine/test/sheets.test.ts, linear.test.ts, tests/e2e/takeoff.spec.ts) |
 | 30.10 | Never compromise required safety provisions to meet a construction budget. | Tested | packages/reports/test/optimize.test.ts: no plan with a further critical problem, fewer rooms or a lost must is offered, also when cost is what matters |

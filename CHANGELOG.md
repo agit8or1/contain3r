@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Lock a room** under Rooms: no correction, saving or better use of the floor changes it, its furniture, doors or windows.
+- Cutting plan for replacement floor sheets, with the width of the saw blade taken off at every cut.
 - **Fresh air unit with heat recovery** in the library: its two ducts to outdoors are drawn and measured, with the air taken in away from every exhaust, and it is listed with the equipment.
 - Heating and cooling in a year counts the sun through the glass once its two figures are entered.
 - A bathroom, laundry or kitchen upstairs that stands over a room without a drain is said.

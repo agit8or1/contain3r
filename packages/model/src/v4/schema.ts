@@ -444,6 +444,7 @@ export function validateDesign(input: unknown): ValidateResult {
       if (k.length > 4096 || !SPACE_USES.includes(vo.use as never)) continue;
       spaces[k] = { use: vo.use as Design['spaces'][string]['use'] };
       if (typeof vo.name === 'string' && vo.name.trim()) spaces[k].name = vo.name.trim().slice(0, V4_LIMITS.maxNameLength);
+      if (vo.locked === true) spaces[k].locked = true;
       if (vo.floor !== undefined) {
         const f = finishChoice.safeParse(vo.floor);
         if (f.success && (FINISHES[f.data.id as keyof typeof FINISHES].surfaces as readonly string[]).includes('floor')) spaces[k].floor = f.data as FinishChoice;

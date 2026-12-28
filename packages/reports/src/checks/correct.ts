@@ -11,7 +11,7 @@ import { closedOff } from './new-wall.js';
 import { connectionsBetween, type Connections } from './connect.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
 import { arrangeBedroom, resettled } from '../space/arrange.js';
-import { countChanges, homeCounts } from './counts.js';
+import { countChanges, homeCounts, lockedChanges } from './counts.js';
 import { roomsIndoors } from './plan.js';
 import { wallMoves } from './move-wall.js';
 import { RAMP, RUNS_MOST, floorAboveGround, longer, rampPlaces, ramps } from './ramps.js';
@@ -439,7 +439,13 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: r
         continue;
       }
       // nobody loses a bedroom, a bed or a bathroom without being asked
-      const differ = countChanges(counts, homeCounts(designFacts(next)));
+      const then = homeCounts(designFacts(next));
+      const kept = lockedChanges(counts, then);
+      if (kept.length) {
+        worst ??= kept[0]!;
+        continue;
+      }
+      const differ = countChanges(counts, then);
       if (differ.length && !c.asks) {
         worst ??= `the home would change: ${differ.join(' ')}`;
         continue;

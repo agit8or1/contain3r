@@ -1040,16 +1040,33 @@ export function setSpaceTag(key: string, tag: SpaceTag | null, circuits?: (after
       if (key.length > 4096) throw new CommandError('invalid space');
       if (tag?.floor && (!isFinishId(tag.floor.id) || !(FINISHES[tag.floor.id].surfaces as readonly string[]).includes('floor'))) throw new CommandError('not a floor finish');
       if (tag?.floor?.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(tag.floor.color)) throw new CommandError('invalid colour');
-      if (!tag || (tag.use === 'unassigned' && !tag.name && !tag.floor)) delete d.spaces[key];
+      if (!tag || (tag.use === 'unassigned' && !tag.name && !tag.floor && !tag.locked)) delete d.spaces[key];
       else
         d.spaces[key] = {
           use: tag.use,
           ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}),
           ...(tag.floor ? { floor: { id: tag.floor.id, ...(tag.floor.color ? { color: tag.floor.color } : {}) } } : {}),
+          ...(tag.locked ? { locked: true } : {}),
         };
       for (const [id, name] of circuits?.(current(d) as Design) ?? []) {
         const e = d.entities[id];
         if (e?.kind === 'device') e.circuit = name;
+      }
+    },
+  };
+}
+
+/** Keep a room as it is, with the furniture and walls in it (`ids`), or let it change again. */
+export function lockRoom(key: string, tag: SpaceTag, ids: readonly string[], on: boolean): Mutation {
+  return {
+    label: on ? 'Lock room' : 'Unlock room',
+    recipe: (d) => {
+      setSpaceTag(key, { ...tag, locked: on }).recipe(d);
+      for (const id of ids) {
+        const e = d.entities[id];
+        if (!e || e.kind === 'join') continue;
+        if (on) e.locked = true;
+        else delete e.locked;
       }
     },
   };

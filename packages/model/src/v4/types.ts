@@ -209,6 +209,8 @@ export interface SpaceTag {
    * on the room's area and takes that area off the containers' floors.
    */
   floor?: FinishChoice;
+  /** the owner wants this room as it is: no correction, saving or better use of the floor changes it */
+  locked?: boolean;
 }
 
 /**

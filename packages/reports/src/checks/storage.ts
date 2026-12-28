@@ -127,6 +127,7 @@ export function* storing(d: Design): Generator<string, StoragePlan> {
     let found: StoragePlace | null = null;
     for (const q of w.rooms) {
       const r = facts.rooms.find((x) => x.room.key === q.room.key) ?? q;
+      if (r.room.tag.locked) continue;
       const id = `store-${w.id.replace(/[^a-z0-9]+/gi, '-')}`;
       if (d.entities[id]) continue;
       const item = placed(cur, r, w.type, id, w.near(r));

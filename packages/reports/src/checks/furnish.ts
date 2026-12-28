@@ -173,7 +173,7 @@ export function furnishEmptyRooms(d: Design): Design {
     const seats = room()?.furniture.some((f) => /^(sofa|loveseat|sectional)/.test(f.type));
     for (const group of [...(seats ? [] : [seating, small]), work, reading, shelves, reading, shelves]) {
       const r = room();
-      if (!r || r.furniture.filter((f) => counted(f.type)).length >= Math.floor(r.room.areaMm2 / 14e6)) break;
+      if (!r || r.room.tag.locked || r.furniture.filter((f) => counted(f.type)).length >= Math.floor(r.room.areaMm2 / 14e6)) break;
       if (group === small && r.furniture.some((f) => f.type === 'sofa')) continue;
       const all = places(design, r, group, `furnish-${++made}`);
       // the best place, and a spread of the others
