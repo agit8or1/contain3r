@@ -1,7 +1,7 @@
 /** Will it work as drawn? (types.ts) */
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, placementProblems, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
-import { designWarnings, devicePlaces, hvacPlan, openCircuits, plumbingPlan } from '@contain3r/engine';
+import { designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
 import { STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
@@ -167,13 +167,22 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
         const reach: Rect = expand(furnitureRect(f), 1200);
         const near = r.devices.filter((e) => (deviceDef(e.type).group === 'outlet' || e.type === 'connection240') && e.type !== 'network' && containsPt(reach, { x: e.cx, y: e.cy }));
         const own = OWN_OUTLET[f.type];
-        if (f.type === 'waterHeater' && !near.length) say('unknown', 'electrical.no-circuit', `The ${label(f.id)} has no electrical connection, and the design does not say that it burns gas: choose the product, then give it its supply.`, [f.id], f.levelId);
-        else if (!near.length) say('look', 'electrical.appliance', `No outlet or connection within reach of the ${what} in ${r.name}.`, [f.id], f.levelId);
-        else if (own && !near.some((e) => e.type === own || e.type === 'connection240')) say('look', 'electrical.appliance', `The ${what} in ${r.name} has only an ordinary outlet near it: an electric one needs its own 240 V circuit.`, [f.id], f.levelId);
+        // its supply depends on the energy chosen: said below, once
+        if (f.type === 'waterHeater') continue;
+        if (!near.length) say('look', 'electrical.appliance', `No outlet or connection within reach of the ${what} in ${r.name}.`, [f.id], f.levelId);
+        else if (own && d.energy?.[f.type === 'dryer' ? 'dryer' : 'range'] !== 'gas' && !near.some((e) => e.type === own || e.type === 'connection240')) say('look', 'electrical.appliance', `The ${what} in ${r.name} has only an ordinary outlet near it: an electric one needs its own 240 V circuit.`, [f.id], f.levelId);
       }
     for (const { device: e, why } of openCircuits(d))
-      if (why === 'product') say('unknown', 'electrical.no-circuit', `The ${label(e.id)} has no circuit: whether it is electric or gas, and the supply it needs, depend on the product. An electric one can need a larger panel and service.`, [e.id], e.levelId);
+      if (why === 'product') continue;
       else say('look', 'electrical.no-circuit', `The ${label(e.id)} is on no circuit of the panel schedule.`, [e.id], e.levelId);
+    for (const q of equipment(d)) {
+      const type = d.entities[q.id]!;
+      const heater = (type.kind === 'furniture' && type.type === 'waterHeater') || (type.kind === 'device' && type.type === 'tanklessHeater');
+      if (heater && q.energy === 'undecided') say('unknown', 'electrical.no-circuit', `The ${label(q.id)} ${q.supply ? 'has a 240 V circuit drawn as for an electric one, but' : 'has no circuit:'} whether it is electric or gas is not chosen. The supply it needs depends on that and on the product; an electric one can need a larger panel and service.`, [q.id], q.levelId);
+      else if (heater && q.energy === 'electric' && type.kind === 'device') say('unknown', 'electrical.no-circuit', `The ${label(q.id)} is electric and has no circuit yet: breaker and wire follow from the data plate of the product, and it can need a larger panel and service.`, [q.id], q.levelId);
+      else if (heater && q.energy === 'electric' && !q.supply) say('look', 'electrical.appliance', `No outlet or connection within reach of the water heater in ${q.place}.`, [q.id], q.levelId);
+      if (q.mismatch && q.energy === 'gas') say('look', 'electrical.energy', `The ${label(q.id)} burns gas, and a 240 V circuit is drawn for it.`, [q.id], q.levelId);
+    }
     const runs = new Map(d.levels.map((l) => [l.id, wallRuns(d, l.id)]));
     const adrift = devices.filter((e) => deviceDef(e.type).mount === 'wall' && e.type !== 'heatPump' && !['outletFloor', 'lightOutdoor', 'outletOutdoor'].includes(e.type) && !nearestRun(runs.get(e.levelId) ?? [], { x: e.cx, y: e.cy }, 260) && !boxes.some((c) => nearEdge(containerRect(c), e.cx, e.cy)));
     if (adrift.length) say('fix', 'electrical.adrift', `${plural(adrift.length, 'wall-mounted device hangs', 'wall-mounted devices hang')} on no wall: ${list(adrift.map((e) => label(e.id)))}. Lay out electrical again, or move them.`, adrift.map((e) => e.id));

@@ -90,14 +90,15 @@ const RISER_MM = 2896;
 const isHeater = (f: PlumbingFixture) => f.type === 'waterHeater' || f.type === 'tanklessHeater';
 
 export function plumbingPlan(d: Design): PlumbingPlan {
+  const heat = d.energy?.water === 'gas' ? 'Gas, as chosen: gas pipe, vent and size by the licensed trades' : d.energy?.water === 'electric' ? 'Electric, as chosen: sized by the plumber' : 'Electric or gas is not chosen; sized by the plumber';
   const level = new Map(d.levels.map((l, i) => [l.id, i]));
   const furniture = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type in PLUMBING_NEEDS);
   furniture.sort((a, b) => (level.get(a.levelId) ?? 0) - (level.get(b.levelId) ?? 0) || a.cy - b.cy || a.cx - b.cx);
-  const fixtures = furniture.map((f, i): PlumbingFixture => ({ ...PLUMBING_NEEDS[f.type]!, id: f.id, mark: `P${i + 1}`, levelId: f.levelId, label: FURNITURE_DEFS[f.type].label, type: f.type, at: { x: f.cx, y: f.cy } }));
+  const fixtures = furniture.map((f, i): PlumbingFixture => ({ ...PLUMBING_NEEDS[f.type]!, id: f.id, mark: `P${i + 1}`, levelId: f.levelId, label: FURNITURE_DEFS[f.type].label, type: f.type, at: { x: f.cx, y: f.cy }, ...(f.type === 'waterHeater' ? { note: `${heat}. ${PLUMBING_NEEDS.waterHeater!.note}` } : {}) }));
   // a wall-hung heater is a device (hvac.ts places it)
   for (const e of Object.values(d.entities))
     if (e.kind === 'device' && e.type === 'tanklessHeater' && fixtures.length)
-      fixtures.push({ ...PLUMBING_NEEDS.waterHeater!, note: 'Electric or gas, sized by the plumber', id: e.id, mark: `P${fixtures.length + 1}`, levelId: e.levelId, label: DEVICE_DEFS[e.type].label, type: e.type, at: { x: e.cx, y: e.cy } });
+      fixtures.push({ ...PLUMBING_NEEDS.waterHeater!, note: heat, id: e.id, mark: `P${fixtures.length + 1}`, levelId: e.levelId, label: DEVICE_DEFS[e.type].label, type: e.type, at: { x: e.cx, y: e.cy } });
   const runs: PipeRun[] = [];
   const total = new Map<string, { system: PipeSystem; sizeIn: number; lengthMm: number }>();
   const count = (system: PipeSystem, sizeIn: number, mm: number) => {

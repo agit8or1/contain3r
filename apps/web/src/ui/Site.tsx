@@ -3,13 +3,14 @@
  * program looks nothing up and derives no size from it. Every edit is one undo step.
  */
 import { useState } from 'react';
-import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCES, CONDITION_SOURCE_LABELS, conditionDef, conditionProblems, type Condition, type ConditionGroup, type ConditionId } from '@contain3r/model/v4';
-import { setCondition } from '@contain3r/editor-core';
+import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCES, CONDITION_SOURCE_LABELS, conditionDef, conditionProblems, ENERGIES, ENERGY_USES, type Energy, type EnergyUse, type Condition, type ConditionGroup, type ConditionId } from '@contain3r/model/v4';
+import { setCondition, setEnergy } from '@contain3r/editor-core';
 import { useEditor, useStore } from './hooks';
 
 export function SiteSection() {
   const ed = useEditor();
-  const c = useStore().doc.conditions ?? {};
+  const doc = useStore().doc;
+  const c = doc.conditions ?? {};
   const [err, setErr] = useState<string | null>(null);
   const save = (id: ConditionId, v: Condition | null) => {
     const r = ed.run(setCondition(id, v));
@@ -19,6 +20,29 @@ export function SiteSection() {
   const problems = conditionProblems(c);
   return (
     <div className="section" id="site-conditions">
+      <h2>Electric or gas</h2>
+      <p className="fine">Plans, schedules, checks and costs all follow this choice. After a change, lay out electrical again.</p>
+      {(Object.keys(ENERGY_USES) as EnergyUse[]).map((u) => (
+        <div className="site-row" key={u} data-energy={u}>
+          <label>
+            <span>{ENERGY_USES[u]}</span>
+            <select
+              value={doc.energy?.[u] ?? ''}
+              onChange={(e) => {
+                const r = ed.run(setEnergy(u, (e.target.value || null) as Energy | null));
+                setErr(r.ok ? null : `Not changed: ${r.error}`);
+              }}
+            >
+              <option value="">Not chosen</option>
+              {(Object.keys(ENERGIES) as Energy[]).map((k) => (
+                <option key={k} value={k}>
+                  {ENERGIES[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ))}
       <h2>Building site</h2>
       <p className="fine">
         What the survey, the building department and the engineer say about the place. Contain3r looks none of it up and works out

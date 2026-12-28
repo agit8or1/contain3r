@@ -25,6 +25,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   that ask for nothing are listed apart from what is open. Bookmarks are grouped by part, and sheets are named with their page.
 - **History of corrections**: what was changed, where each part stood and stands, and whether the problem is resolved or
   still waits for a product or a professional.
+- **Electric or gas** for the water heater, range and dryer is chosen once (Quantities → Building site). The electrical layout, the
+  equipment list, the plumbing schedule, the checks and the costs all follow it. Not chosen is shown as not chosen.
+- **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
 - One bed made a “Primary bedroom” of a whole connected house. A room is now named by everything in it: people cook, sit or eat

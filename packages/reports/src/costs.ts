@@ -96,8 +96,17 @@ export function planCost(d: Design): PlanCost {
   put('plan.shower', kindOf('shower', 'showerWalkIn', 'showerLarge').length);
   put('plan.bathtub', kindOf('bathtub', 'tubFreestanding').length);
   put('plan.kitchenSink', kindOf('sink').length);
-  put('plan.heaterTank', kindOf('waterHeater').length);
-  put('plan.heaterTankless', device('tanklessHeater'));
+  // the published averages are for electric heaters: a gas one is not priced with them
+  const heat = d.energy?.water;
+  const heaters = kindOf('waterHeater').length + device('tanklessHeater');
+  if (heat === 'gas') {
+    if (heaters) no('Gas water heater', 'get a quote: the averages on record are for electric ones');
+  } else {
+    const as = heat ? '' : ' (electric or gas is not chosen: priced as electric)';
+    put('plan.heaterTank', kindOf('waterHeater').length, `${PLAN_AVERAGES['plan.heaterTank'].label}${as}`);
+    put('plan.heaterTankless', device('tanklessHeater'), `${PLAN_AVERAGES['plan.heaterTankless'].label}${as}`);
+  }
+  if ((heat === 'gas' && heaters) || (d.energy?.range === 'gas' && kindOf('stove').length) || (d.energy?.dryer === 'gas' && kindOf('dryer').length)) no('Gas pipe and connection', 'from the meter or tank to each appliance, with vents; not designed yet');
   if (fixtures.size && !kindOf('waterHeater').length && !device('tanklessHeater')) no('Water heater', 'none is on the plans');
 
   const heads = device('miniSplit');

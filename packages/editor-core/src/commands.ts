@@ -32,7 +32,7 @@ import {
   foundationDesignSchema,
   foundationProblem,
   parseCondition,
-  CONDITIONS,
+  CONDITIONS, ENERGIES, ENERGY_USES, type Energy, type EnergyUse,
   weatherproofingDesignSchema,
   weatherproofingProblem,
   type CorrugationProfile,
@@ -936,6 +936,20 @@ export function setSpaceTag(key: string, tag: SpaceTag | null): Mutation {
           ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}),
           ...(tag.floor ? { floor: { id: tag.floor.id, ...(tag.floor.color ? { color: tag.floor.color } : {}) } } : {}),
         };
+    },
+  };
+}
+
+/** Electric or gas for one kind of appliance; null: undecided again. */
+export function setEnergy(use: EnergyUse, energy: Energy | null): Mutation {
+  return {
+    label: `${ENERGY_USES[use]}: ${energy ? ENERGIES[energy].toLowerCase() : 'not chosen'}`,
+    recipe: (d) => {
+      if (energy) (d.energy ??= {})[use] = energy;
+      else if (d.energy) {
+        delete d.energy[use];
+        if (!Object.keys(d.energy).length) delete d.energy;
+      }
     },
   };
 }

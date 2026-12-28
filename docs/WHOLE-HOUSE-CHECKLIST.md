@@ -17,7 +17,7 @@ where both ask for the same, it is built once and noted in both.
 | 6 | Improve structural awareness | - | Pending |  |
 | 7 | Foundation and site coordination | - | Pending |  |
 | 8 | Plumbing routing and coordination | B | Pending |  |
-| 9 | Electrical and equipment coordination | B | In progress | A device without a circuit, or a water heater without a supply, keeps the electrical check from passing. Open: an equipment record with energy type, voltage and clearances; the same answer in the estimate and every schedule. |
+| 9 | Electrical and equipment coordination | B | Tested in parts | One choice of electric or gas (`Design.energy`) and one equipment list (`engine/src/equipment.ts`) for plans, schedules, checks and costs; `equipment.test.ts` compares them on the owner's home. An undecided water heater keeps the electrical check open, also when a circuit is drawn. Open: clearances and ratings from a chosen product, panel space as drawn, pumps (none in the library), the choice in the wizard. |
 | 10 | Hvac, insulation and building envelope | B | In progress | Rooms served and not served, exhaust and condensate ends, measures for a load calculation. Open: envelope options, service cavities, thermal bridges. |
 | 11 | Fix auto correct history and reporting | B | In progress | Each entry holds the parts, their places before and after, the changes, the state and what is still open. Open: cost of each step of a run, undo of one entry. |
 | 12 | Improve floor plan and blueprint presentation | B | In progress | 3/8 in scale, upright sheets, landscaping on a sheet of its own. Open: other paper sizes, enlarged details, match lines, collision test for all lettering (two switches side by side still print over each other). |
