@@ -799,7 +799,7 @@ export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, pap
   text({ x: MARGIN + 4, y: tbY + 7 }, d.name, fit(d.name, 4, left, true), 'start', true);
   text({ x: MARGIN + 4, y: tbY + 13 }, t.title, fit(t.title, 3, left), 'start');
   for (const [i, s] of wrapMm(t.notice ?? DRAWING_NOTICE, (c1 - MARGIN - 8) * 0.95, 1.9 * (t.letters ?? 1)).entries()) text({ x: MARGIN + 4, y: tbY + 18 + i * 1.3 * 1.9 * (t.letters ?? 1) }, s, 1.9, 'start', i === 0);
-  text({ x: MARGIN + 4, y: H - MARGIN - 2.5 }, DRAWING_ATTRIBUTION, fit(DRAWING_ATTRIBUTION, 1.7, left), 'start');
+  text({ x: MARGIN + 4, y: H - MARGIN - 2.5 }, DRAWING_ATTRIBUTION, fit(DRAWING_ATTRIBUTION, 1.7, left * 1.04), 'start');
   const mid = c2 - c1 - 5;
   text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${t.scale}`, fit(`Scale  ${t.scale}`, 2.4, mid), 'start');
   text({ x: c1 + 3, y: tbY + 11 }, `Sheet size  ${paper.label}`, fit(`Sheet size  ${paper.label}`, 2, mid), 'start');

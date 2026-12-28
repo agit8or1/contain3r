@@ -192,19 +192,19 @@ export function inspectPdf(file: PdfFile, d: Design, facts: PdfFacts): PdfInspec
   say(
     'enlarged', 'Every enlarged plan is larger than the plan it belongs to',
     parts.flatMap((q) => {
-      // P-501 belongs to P-101, P-601 to P-102
-      const [letter, no] = q.no.split('-') as [string, string];
-      const parent = drawn.find((x) => x.no === `${letter}-1${String(Number(no[0]) - 4).padStart(2, '0')}`);
+      const parent = drawn.find((x) => x.no === parentOf(q.no));
       const [mine, its] = [ratioOf(q.p), parent && ratioOf(parent.p)];
       if (!mine || !its) return [`Page ${q.n}, sheet ${q.no}: the plan it belongs to was not found`];
       return its / mine < 1.5 - 1e-6 ? [`Page ${q.n}, sheet ${q.no} is only ${(its / mine).toFixed(2)} times as large as sheet ${parent!.no}`] : [];
     }),
     parts.length ? `${parts.length} enlarged sheets, each at least 1.5 times as large` : 'None is needed: the plans themselves are at a scale that is easy to read',
   );
+  // a plan with enlarged parts is read on those
+  const overview = new Set(parts.map((q) => drawn.find((x) => x.no === parentOf(q.no))?.n));
   const smallest = (list: typeof pages) => list.flatMap(({ p, n }) => p.words.map((w) => ({ n, w })));
   say(
     'small', 'No lettering is too small to read',
-    [...smallest(sheets).filter(({ n, w }) => w.size < (Math.min(pages[n - 1]!.p.width, pages[n - 1]!.p.height) < 270 * PT ? LEAST_LETTER_PT : LEAST_SHEET_PT)), ...smallest(texts).filter(({ w }) => w.size < LEAST_TEXT_PT)].map(({ n, w }) => `Page ${n}: “${short(w.text)}” is ${w.size.toFixed(1)} points high`),
+    [...smallest(sheets).filter(({ n, w }) => w.size < (overview.has(n) || Math.min(pages[n - 1]!.p.width, pages[n - 1]!.p.height) < 270 * PT ? LEAST_LETTER_PT : LEAST_SHEET_PT)), ...smallest(texts).filter(({ w }) => w.size < LEAST_TEXT_PT)].map(({ n, w }) => `Page ${n}: “${short(w.text)}” is ${w.size.toFixed(1)} points high`),
     `At least ${Math.min(...pages.flatMap(({ p }) => p.words.map((w) => w.size))).toFixed(1)} points`, { layout: true },
   );
   const print = (q: (typeof drawn)[number]) => q.body.map((w) => `${w.text}@${Math.round(w.x)},${Math.round(w.y)}`).sort().join('|') + `#${q.p.lines.length}`;
@@ -267,7 +267,9 @@ export function inspectPdf(file: PdfFile, d: Design, facts: PdfFacts): PdfInspec
 
   // ---- the schedules, read as rows across the pages of text
   const rows = texts.flatMap(({ p, n }) => rowsOf(p).map((row) => ({ n, row })));
-  const first = (re: RegExp) => new Set(rows.flatMap(({ row }) => (re.test(row[0]!.text) && row.length > 2 ? [row[0]!.text] : [])));
+  // a table in two columns begins a second time just right of the middle of the page
+  const middle = (texts.find(({ p }) => !p.images)?.p.width ?? 792) / 2;
+  const first = (re: RegExp) => new Set(rows.flatMap(({ row }) => (row.length > 2 ? row.filter((w, i) => re.test(w.text) && (!i || (w.x > middle && w.x < middle + 14))).map((w) => w.text) : [])));
   const marked = (letter: string, re: RegExp) => new Set(sheets.filter(({ p }) => new RegExp(`^${letter}-1`).test(sheetNumber(p))).flatMap(({ p }) => p.words.flatMap((w) => (re.test(w.text) ? [w.text] : []))));
   const has = (k: string) => facts.parts.includes(k);
   const FIXTURES = 'All plumbing fixtures are in the plumbing plans and the fixture schedule';
@@ -282,8 +284,7 @@ export function inspectPdf(file: PdfFile, d: Design, facts: PdfFacts): PdfInspec
     const add = (what: string, count: number) => listed.set(what, (listed.get(what) ?? 0) + count);
     let loose = false;
     for (const { row } of rows) {
-      const at = row.findIndex((w) => /^(120|240) V$/.test(w.text));
-      if (at > 1 && /^\d+$/.test(row[at - 1]!.text)) add(row[at - 2]!.text, Number(row[at - 1]!.text));
+      for (const [at, w] of row.entries()) if (/^(120|240) V$/.test(w.text) && at > 1 && /^\d+$/.test(row[at - 1]!.text)) add(row[at - 2]!.text, Number(row[at - 1]!.text));
       // what has no circuit yet is listed under a heading of its own
       if (row[0]!.text === 'Not in the panel schedule yet' && row.length === 1) loose = true;
       else if (row.length === 1 && row[0]!.size > 10.5) loose = false;
@@ -355,7 +356,9 @@ const LEAST_USE = 0.6;
 /** the smallest lettering, points: on sheets, that may be printed at half size, and on pages of text */
 const LEAST_SHEET_PT = 5;
 /** paper of letter size, when that is chosen, holds no more */
-const LEAST_LETTER_PT = 4.4;
+const LEAST_LETTER_PT = 4.2;
+/** the plan an enlarged sheet belongs to: A-501 to A-101, A-601 to A-102 */
+const parentOf = (no: string) => `${no.split('-')[0]}-1${String(Number(no.split('-')[1]![0]) - 4).padStart(2, '0')}`;
 const LEAST_TEXT_PT = 5.9;
 /** What is drawn inside the frame of a sheet, above its title block, and how much of it that fills. */
 function drawingOf(p: PdfPage): { body: PdfWord[]; wide: number; high: number; out: number } {

@@ -344,7 +344,9 @@ const framedWall = (d: Design, w: ReturnType<typeof wallFraming>, marks: Readonl
 
 const badge = (p: Pt, s: string, color: string): Prim[] => {
   const r = 3.3;
-  return [{ t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: p.x + Math.cos((i / 8) * Math.PI) * r, y: p.y + Math.sin((i / 8) * Math.PI) * r })), closed: true, w: 0.18, stroke: color, fill: '#ffffff' }, text(p.x, p.y + 0.9, s, s.length > 3 ? 1.3 : 1.6, 'middle', true, color)];
+  // a long mark in a wider ring, so that it is not written smaller
+  const wide = Math.max(1, s.length / 3.1);
+  return [{ t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: p.x + Math.cos((i / 8) * Math.PI) * r * wide, y: p.y + Math.sin((i / 8) * Math.PI) * r })), closed: true, w: 0.18, stroke: color, fill: '#ffffff' }, text(p.x, p.y + 0.9, s, s.length > 3 ? 1.5 : 1.6, 'middle', true, color)];
 };
 
 /** One symbol of each device used, with its name: a key that finds room beside a plan. */

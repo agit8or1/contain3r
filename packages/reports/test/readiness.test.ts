@@ -34,9 +34,10 @@ describe('foundation support points', () => {
     const d = sampleDesign('demonstration-home')!;
     const p = buildPlans({ project: { name: 'x', revision: 1, appVersion: '1' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: ['foundation'] } as never);
     expect(p.sheets.get('foundation-0')!.title).toMatch(/conceptual \(assumed\)/);
-    const table = p.doc.sections.find((s) => s.heading === 'Support points')!.table!;
+    const points = p.doc.sections.find((s) => s.heading === 'Support points')!;
+    const table = points.table!;
     expect(table.rows).toHaveLength(supportPlan(d).points.length);
-    expect(new Set(table.rows.map((r) => r.at(-1)))).toEqual(new Set(['By the engineer']));
+    expect(points.paragraphs!.join(' ')).toMatch(/In every row: .*Size and depth: By the engineer/);
   });
 });
 

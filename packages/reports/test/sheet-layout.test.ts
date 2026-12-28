@@ -18,6 +18,8 @@ function look(d: Design, paper?: string) {
   for (const [k, s] of sheets) {
     if (!paper) expect(drawingFaults(k, s), k).toEqual([]);
     expect(use(s), `${k} fills its sheet`).toBeGreaterThan(0.6);
+    // points on the paper
+    expect(Math.min(...s.prims.flatMap((p) => (p.t === 'text' ? [(p.size * 72) / 25.4] : []))), `${k} can be read`).toBeGreaterThanOrEqual(sheets.has(`${k}-part-0`) || sheets.has(`${k}-part-1`) ? 4.2 : 5);
     const parent = /^(.*)-part-\d+$/.exec(k)?.[1];
     if (parent) expect(sheets.get(parent)!.scale.ratio / s.scale.ratio, `${k} against ${parent}`).toBeGreaterThanOrEqual(1.5);
   }

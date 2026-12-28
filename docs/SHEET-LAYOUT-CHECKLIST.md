@@ -18,7 +18,19 @@ Nothing here is tied to one design: scales, paper and arrangement are worked out
 
 The same design with wiring, plumbing and heating, all parts, letter and 34 × 22 or 17 × 11 in paper. Every page of both files was rendered and looked at.
 
-@@TABLE@@
+| | Build 91 | Now |
+|---|---|---|
+| Pages | 110 | 71 |
+| Drawing sheets | 48 | 17 |
+| Enlarged plans smaller than the plan they belong to | all of them (0.67 times) | none; the plans themselves are at 3/8 in to the foot |
+| Sheets whose drawing takes under 75 % of both width and height | 17 | 0 |
+| Width or height taken by the drawing, average (least) | 83 % (30 %) | 95 % (87 %) |
+| Area of the sheet taken by the drawing and its notes, average | 56 % | 82 % |
+| Smallest lettering on a sheet | 4.3 points | 5.9 points |
+| Dimensions measured on the paper that agree with the scale | 357 of 357 | 357 of 357 |
+| Text over text, drawings across the frame | 0, 0 | 0, 0 |
+
+Measured on the finished files with 34 × 22 in and 17 × 11 in paper. The owner's own file had 119 pages; the 110 are the same home made again with build 91.
 
 ## Known limits
 
