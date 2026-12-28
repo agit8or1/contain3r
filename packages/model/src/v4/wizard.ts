@@ -779,8 +779,8 @@ function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): S
     if (side) b.opening(box, side, x.end === 'W' ? -sx : sx, 'window');
     if (open.includes(x)) b.opening(box, x.end, x.row * ROW_W, 'window'); // the sitting room's TV stands at the end wall
   }
-  // walls along the joined long sides that close the end rooms off from the neighbouring row
-  // (one wall per shared side: row r's north side, when a room is on either side of it)
+  // the end rooms are closed off from the neighbouring row by the steel that is there: it is cut only
+  // between the cross walls (one wall per shared side: row r's north side, when a room is on either side of it)
   for (let f = 0; f < o.storeys; f++)
     for (let r = first[f]! + 1; r < rows; r++)
       for (const end of ['W', 'E'] as const) {
@@ -791,7 +791,7 @@ function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): S
         const box = end === 'W' ? boxW(f, r) : boxE(f, r);
         const at = [r - 1, r].flatMap((q) => (blockAt(f, q, end) ? [WALL_X] : room(f, q, end) ? [Math.abs(roomX(box, end, room(f, q, end)))] : []));
         const from = Math.min(...at);
-        b.sideWall(box, 'N', end === 'W' ? -from : from, end === 'W' ? -rowHalf : rowHalf);
+        b.keepSteel(end === 'W' ? boxW(f, r - 1) : boxE(f, r - 1), box, end, from);
       }
 
   // dining in the ground floor's second row; the back door in the last row

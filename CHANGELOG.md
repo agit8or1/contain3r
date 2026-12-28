@@ -64,6 +64,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Where water and drain come in** keeps clear of the foundation supports.
 - **Where one more bathroom would fit**: when a bedroom is far from a toilet, the advice names a free corner for a small shower room and how far the nearest drain is, or says that there is none.
 - **Shut-offs, cleanouts and filters**: the plumbing plans mark proposed places for the valves and drain cleanouts, and a table lists what has to stay reachable.
+- **Wizard homes keep more steel**: in homes of containers side by side the steel between two rows of rooms stays, and only the open middle is cut. It was removed whole before, with a stud wall built in its place. Every opening still needs an engineer.
+- **Dimensions are easier to read**: no line of the drawing runs through a dimension any more, also where it is wider than the space it measures.
+- **Wide openings between containers** (over 8 ft) are priced like a removed wall, with a beam, and no longer like a cut for a sliding door. Estimates of homes with such openings go up.
+- **Faster checks** of homes whose rooms are reached outdoors: about a third less time, with the same results.
 - **Pipes between floors**: upstairs pipes no longer run through the opening over a stair. Where they cross a beam or a duct in the ceiling below, or cannot avoid the stair, the conflicts between trades say so.
 - **Water pipes across drains**: the plumbing pages say for each drain how many water pipes cross it, whether they fit over it or pass under, and how low they hang.
 - **Water on decks**: an open deck on a container’s roof is named with the waterproofing and drain it needs and the doors onto it; decks against outside walls with the fall and flashing they need.

@@ -100,7 +100,7 @@ export const PLAN_AVERAGES = {
   'plan.cutDoor': a('steel', 'Door opening in a container wall', 'ea', 400, 2500, 1085, 'Cut and framed. The door is not included.', '1,000; 600; 1,650', [HAMMERIO, YES, COMPASS]),
   'plan.cutWindow': a('steel', 'Window opening in a container wall', 'ea', 300, 2000, 965, 'Cut and framed. The window is not included.', '1,400; 500; 1,000', [HAMMERIO, YES, COMPASS]),
   'plan.cutLarge': a('steel', 'Large opening in a container wall', 'ea', 600, 5000, 2600, 'Cut and framed, for sliding doors, picture windows and other openings 5 ft wide or more.', '3,500; 1,050; 3,250', [HAMMERIO, YES, s('Container Reference', 'containerreference.com/modifications', '2026-08')], DISAGREE),
-  'plan.wallRemoved': a('steel', 'Wall removed between two containers', 'ea', 3000, 20000, 9750, 'Cutting, with a beam. The engineer’s design decides the steel.', '14,000; 5,500', [HAMMERIO, COMPASS], DISAGREE),
+  'plan.wallRemoved': a('steel', 'Wall removed between two containers', 'ea', 3000, 20000, 9750, 'Cutting, with a beam. Openings wider than 8 ft count as one. The engineer’s design decides the steel.', '14,000; 5,500', [HAMMERIO, COMPASS], DISAGREE),
 
   'plan.pier': a('base', 'Concrete pier', 'ea', 350, 1000, 745, 'Pier large enough to carry a container corner.', '800; 687', [lc('concrete-pier-foundation-cost-installation-pricing', '2026-10-22'), lc('shipping-container-home-foundation-cost-2', '2026-10-15'), YES], 'Two of the inputs are job totals divided by the number of piers.'),
   'plan.slab': a('base', 'Slab foundation', 'sf', 4, 22, 11.8, 'Poured slab, per square foot.', '9; 13; 9.60; 15.60', [fixr('concrete-foundation', '2026-02-13'), lc('shipping-container-home-foundation-cost-2', '2026-10-15'), BV_CONT, HAMMERIO]),
