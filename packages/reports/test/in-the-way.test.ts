@@ -1,6 +1,6 @@
 /** Walls across stairs and against windows, things over no floor, and improvements that keep clear of all three. */
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, WIZARD_LAYOUTS, sampleDesign, wizardDesign, type Design, type FurnitureEntity, type WallEntity, type WizardLayout } from '@contain3r/model/v4';
+import { OPENING_DEFS, SAMPLE_DESIGNS, WIZARD_LAYOUTS, sampleDesign, wizardDesign, type Design, type FurnitureEntity, type WallEntity, type WizardLayout } from '@contain3r/model/v4';
 import { findings, finishHome, recover } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
@@ -89,6 +89,14 @@ function kept(d: Design, next: Design) {
   // no door to the outside has become one of a bedroom
   const doors = (x: Design) => designFacts(x).rooms.filter((r) => r.kind === 'bedroom').flatMap((r) => r.openings.filter((o) => o.outside && o.passage).map((o) => o.o.id)).sort();
   expect(doors(next)).toEqual(doors(d));
+  // an outer door stays; a window may go along its own wall, as large and as high as it was
+  for (const e of Object.values(d.entities)) if (e.kind === 'opening' && e.hostId !== null && d.entities[e.hostId]?.kind === 'container') {
+    const to = next.entities[e.id]!;
+    expect(OPENING_DEFS[e.type].kind === 'window' ? { ...to, offsetMm: 0 } : to, e.id).toEqual(OPENING_DEFS[e.type].kind === 'window' ? { ...e, offsetMm: 0 } : e);
+  }
+  // and no room has lost its daylight
+  const dark = (x: Design) => findings(x, { still: true }).filter((q) => q.rule === 'rooms.no-window').length;
+  expect(dark(next)).toBeLessThanOrEqual(dark(d));
 }
 
 describe('improved homes', () => {
@@ -108,8 +116,8 @@ describe('improved homes', () => {
     const beds = (x: Design) => designFacts(x).rooms.filter((q) => q.kind === 'bedroom').map((q) => q.areaMm2 / 92903).sort((a, b) => b - a);
     expect(beds(r.next)).toHaveLength(6);
     const all = (xs: number[]) => xs.reduce((n, a) => n + a, 0);
-    expect(all(beds(r.next))).toBeGreaterThan(all(beds(d)) * 1.15);
-    expect(beds(r.next)[0]).toBeGreaterThan(150);
+    expect(all(beds(r.next))).toBeGreaterThan(all(beds(d)) * 1.25);
+    expect(beds(r.next).slice(0, 2).every((a) => a > 130)).toBe(true);
     // none pays for another
     expect(beds(r.next).at(-1)!).toBeGreaterThan(beds(d).at(-1)! - 1);
     const [a, b] = [homeCounts(designFacts(d)), homeCounts(designFacts(r.next))];

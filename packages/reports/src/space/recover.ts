@@ -4,10 +4,10 @@
  * its bedrooms, bathrooms, beds, floors and containers. The score only ever rises, so it always comes to an
  * end; the design passed in is never changed; the same design always gives the same steps.
  */
-import { bedsIn, formatLength, type Design, type FurnitureEntity, type WallEntity } from '@contain3r/model/v4';
+import { OPENING_DEFS, bedsIn, formatLength, type Design, type FurnitureEntity, type WallEntity } from '@contain3r/model/v4';
 import { crowding, follow, newProblems } from '../checks/correct.js';
 import { countChanges, homeCounts } from '../checks/counts.js';
-import { containerRect, containsPt, entityRect, expand, intersectionArea } from '@contain3r/geometry';
+import { containerRect, containsPt, entityRect, hostSpan, openingPlacement, expand, intersectionArea } from '@contain3r/geometry';
 import { coveredWindows, dividedOpenings, wallsAtStairs } from '../checks/in-the-way.js';
 import { designFacts, type Facts, type RoomFacts } from '../checks/facts.js';
 import { findings, type Finding } from '../checks/findings.js';
@@ -104,6 +104,47 @@ function withoutShellWall(d: Design, was: WallEntity, away: number): Design | nu
   return { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([id]) => !ids.has(id))) };
 }
 
+const SLIDE_MM = 100;
+const SLIDE_MOST_MM = 1500;
+/** between two openings in one wall of steel, as the program lays them out */
+const PIER_MM = 200;
+/**
+ * A window a wall would now end on goes along its own outer wall, as little as that takes, and stays in the room it
+ * lit: same size, same height, in the same side of the same container. A door stays; so does a locked window.
+ */
+function windowsAside(was: Design, d: Design): { next: Design; moved: number } | null {
+  const before = new Set(dividedOpenings(was).map((x) => x.opening.id));
+  let next = d;
+  let moved = 0;
+  for (const { opening: o, wall } of dividedOpenings(d)) {
+    if (before.has(o.id)) continue;
+    if (o.hostId === null) continue;
+    const host = d.entities[o.hostId];
+    if (OPENING_DEFS[o.type].kind !== 'window' || o.locked || host?.kind !== 'container') return null;
+    const old = was.entities[wall.id] as WallEntity;
+    const at = openingPlacement(o, host)!;
+    const flat = Math.abs(at.normal.x) > 0.5;
+    const line = (w: WallEntity) => (flat ? w.y1 : w.x1);
+    const [here, dir] = flat ? [at.center.y, at.dir.y] : [at.center.x, at.dir.x];
+    // the side of the wall it was on
+    const side = Math.sign(here - line(old)) || 1;
+    const [lo, hi] = hostSpan(host, o.side);
+    const others = Object.values(d.entities).flatMap((q) => (q.kind === 'opening' && q.id !== o.id && q.hostId !== null && q.hostId === o.hostId && q.side === o.side ? [q] : []));
+    let found: Design | null = null;
+    for (let mm = SLIDE_MM; mm <= SLIDE_MOST_MM && !found; mm += SLIDE_MM) {
+      const offsetMm = o.offsetMm + mm * side * Math.sign(dir);
+      if (offsetMm - o.widthMm / 2 < lo || offsetMm + o.widthMm / 2 > hi) break;
+      if (others.some((q) => Math.abs(q.offsetMm - offsetMm) < (q.widthMm + o.widthMm) / 2 + PIER_MM)) continue;
+      const to = { ...next, entities: { ...next.entities, [o.id]: { ...o, offsetMm } } };
+      if (!dividedOpenings(to).some((x) => x.opening.id === o.id)) found = to;
+    }
+    if (!found) return null;
+    next = found;
+    moved++;
+  }
+  return { next, moved };
+}
+
 /** The wall beside the one that moved gets longer with it. Where it would then close off the stairs it goes back towards its own room, as little as that takes. */
 function clearOfStairs(was: Design, d: Design, w: WallEntity, r: RoomFacts, most: number): Design | null {
   const before = new Set(wallsAtStairs(was).map((x) => x.wall.id));
@@ -117,7 +158,7 @@ function clearOfStairs(was: Design, d: Design, w: WallEntity, r: RoomFacts, most
   const back = Math.sign(x ? c.y - v.y1 : c.x - v.x1);
   for (const mm of [150, 300, 450, 600, 750, 900]) {
     const next = lineMoved(d, v, back * mm);
-    if (next && wallsAtStairs(next).length <= most && dividedOpenings(next).length <= dividedOpenings(was).length) return next;
+    if (next && wallsAtStairs(next).length <= most && windowsAside(was, next)) return next;
   }
   return null;
 }
@@ -142,7 +183,7 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
   const space = base.floor.rooms.find((q) => q.room === r);
   if (!kinds.has('wall') || !space || roomComfort(space, d.units).met > 0.98) return;
   const done = new Set<string>();
-  const [atStairs, covered, divided] = [wallsAtStairs(d).length, coveredWindows(d).length, dividedOpenings(d).length];
+  const [atStairs, covered] = [wallsAtStairs(d).length, coveredWindows(d).length];
   for (const w of Object.values(d.entities)) {
     if (w.kind !== 'wall' || w.type !== 'interior' || w.locked || w.levelId !== r.room.levelId) continue;
     const x = Math.abs(w.y1 - w.y2) < 1;
@@ -197,8 +238,10 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
       const pushedOn = lineMoved(d, w, away * mm, along ? near : []);
       if (!pushedOn) continue;
       const alone = withoutShellWall(pushedOn, w, away);
-      const shifted = alone && clearOfStairs(d, alone, w, r, atStairs);
-      if (!shifted || coveredWindows(shifted).length > covered || dividedOpenings(shifted).length > divided) continue;
+      const past = alone && clearOfStairs(d, alone, w, r, atStairs);
+      const aside = past && windowsAside(d, past);
+      if (!aside || coveredWindows(aside.next).length > covered) continue;
+      const shifted = aside.next;
       let moved = shifted;
       if (!along && near.length) {
         const there = sameFloor(designFacts(shifted), other);
@@ -214,7 +257,7 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
       if (!grown || !place || g.rooms.length !== f.rooms.length || grown.areaMm2 <= r.areaMm2 || !other.furniture.every((e) => place.furniture.some((q) => q.id === e.id))) continue;
       // the way out of a room people share does not become the door of a bedroom
       if (waysOut(grown) > waysOut(r)) continue;
-      const words = `${formatLength(mm, d.units)} into ${other.name}${near.length ? (along ? ', with what stands at it' : ', and find new places for what stands there') : ''}`;
+      const words = `${formatLength(mm, d.units)} into ${other.name}${near.length ? (along ? ', with what stands at it' : ', and find new places for what stands there') : ''}${aside.moved ? `, and a window aside` : ''}`;
       const plain = [...arrangeBedroom(moved, g, grown, null, 1), ...(add ? arrangeBedroom(moved, g, grown, add, 1) : [])];
       for (const a of plain) yield { kind: 'wall', label: `Move the wall of ${r.name} ${words}${a.items.length > r.furniture.length ? ' and add a closet' : ''}`, next: put(moved, a.items), rooms: [r, other], guess: a.worth - now + 1 };
       if (!plain.length) yield { kind: 'wall', label: `Move the wall of ${r.name} ${words}`, next: moved, rooms: [r, other], guess: 0.5 };

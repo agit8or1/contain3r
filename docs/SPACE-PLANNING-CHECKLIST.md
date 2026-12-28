@@ -42,9 +42,10 @@ The bedrooms are what is wrong: five of six are 86 sq ft, the king bed of the pr
 and no room is wider than one container, though the containers beside them are joined.
 
 What recovery makes of it (2026-12-28, `in-the-way.test.ts`; every plan looked at): the upper south bedroom with the king bed
-grows from 86 to 176 sq ft over two containers, the ground bedroom in the west wing from 113 to 127, two more from 86 to 93
-with a closet. The score goes from 71.5 to 74.6. Two bedrooms stay at 86 sq ft. The upper north-east one could have 138 sq ft
-if its window moved with the wall: windows are not moved yet.
+grows from 86 to 176 sq ft and the upper north-east one from 86 to 138, each over two containers with a closet; the ground
+bedroom in the west wing from 113 to 127 and the south-west one from 86 to 93. All six together have 30 % more floor. The
+score goes from 71.5 to 74.2. Two bedrooms stay at 86 sq ft: one is shut in by a bathroom, the other by the stairs. A window goes
+along its own wall where a moved wall would end on it: same size, same room; outer doors stay.
 
 Looking at the plans showed what scores and checks had let through: walls at the head of the stairs, against a window and in
 the middle of a door, and a sofa in the air beside the upper floor. These four are rules of the design check now, for every
