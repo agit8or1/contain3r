@@ -4,7 +4,7 @@
  */
 import { OPENING_DEFS, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, type Pt, type Rect } from '@contain3r/geometry';
-import { FINE_MM, indoorParts, indoorPartsFine, type IndoorPart } from '@contain3r/render3d';
+import { FINE_MM, indoorParts, indoorPartsFine, indoorPartsWithout, type IndoorPart } from '@contain3r/render3d';
 import type { Facts, RoomFacts } from './facts.js';
 
 export interface Blocked {
@@ -28,12 +28,14 @@ const partsOf = (d: Design, r: RoomFacts, home: readonly IndoorPart[] = indoorPa
 const places = (d: Design, r: RoomFacts) => partsOf(d, r).filter((s) => s.length * SPOT_MM2 >= PART_MM2);
 
 /** In how many places the floor of a room lies apart: 0 when nobody can stand in it. For trying a move before the whole home is checked. */
-export const roomParts = (d: Design, r: RoomFacts): number => (partsOf(d, r).length ? Math.max(1, places(d, r).length) : 0);
+export const roomParts = (d: Design, r: RoomFacts, home: readonly IndoorPart[] = indoorParts(d)): number => {
+  const parts = partsOf(d, r, home);
+  return parts.length ? Math.max(1, parts.filter((s) => s.length * SPOT_MM2 >= PART_MM2).length) : 0;
+};
 
 export function blockedRooms(f: Facts): Blocked[] {
   const { d } = f;
   const items = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture');
-  const without = (es: readonly FurnitureEntity[]): Design => ({ ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([id]) => !es.some((e) => e.id === id))) });
   return f.rooms.flatMap((r): Blocked[] => {
     if (r.room.areaMm2 < 1.5e6) return [];
     const all = partsOf(d, r);
@@ -54,7 +56,7 @@ export function blockedRooms(f: Facts): Blocked[] {
       if (touches.length > 1) between.set(touches.join(), [...(between.get(touches.join()) ?? []), e]);
     }
     const opens = (es: readonly FurnitureEntity[]) => {
-      const n = roomParts(without(es), r);
+      const n = roomParts(d, r, indoorPartsWithout(d, es.map((e) => e.id)));
       return kind === 'in' ? n > 0 : n > 0 && n < parts.length;
     };
     const out: Blocked[] = [];
