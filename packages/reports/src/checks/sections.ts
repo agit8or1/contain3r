@@ -2,7 +2,7 @@
 import type { TakeoffV2 } from '@contain3r/engine';
 import type { Design } from '@contain3r/model/v4';
 import type { Section } from '../doc.js';
-import { CODE_RESULTS, SCREENING, CONTAINER_PACK, READ_LABELS, codeCheck, editionFor, type CodeRow, type RulePack, type RuleReviews } from './code.js';
+import { CODE_RESULTS, SCREENING, CONTAINER_PACK, READ_LABELS, RESIDENTIAL_STORIES, codeCheck, editionFor, packApplies, storiesOf, type CodeRow, type RulePack, type RuleReviews } from './code.js';
 import { planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import { CHECK_STATUS, CODE_CHECK_NOTICE, PLAN_CHECK_NOTICE, STRUCTURE_CHECK_NOTICE, type CheckItem } from './types.js';
@@ -47,6 +47,13 @@ const codeSection = (heading: string, level: 1 | 2, pack: RulePack, list: readon
   },
 });
 
+/** what the owner wrote down about local changes to the code, said as theirs and never applied by itself */
+export function localCode(d: Design): string {
+  const c = d.conditions?.localCode;
+  const said = String(c?.value ?? '').trim();
+  return said ? `Local changes to the code, as entered for this project${c!.reference ? ` (${c!.reference})` : ''}: ${said.replace(/\.$/, '')}. They are not applied to the results below: compare them.` : 'Local changes to the code are not included and none are written down: ask the building department.';
+}
+
 export function checkSections(d: Design, takeoff: Pick<TakeoffV2, 'records'>, c: PlanChecks): Section[] {
   const out: Section[] = [];
   if (c.plan) out.push(items('Plan check: will it work as drawn?', PLAN_CHECK_NOTICE, planCheck(d)));
@@ -56,7 +63,7 @@ export function checkSections(d: Design, takeoff: Pick<TakeoffV2, 'records'>, c:
   }
   if (c.code) {
     const pack = editionFor(c.code.permitDate);
-    out.push(codeSection(`Code check: ${packTitle(pack)}`, 1, pack, codeCheck(d, pack, c.code.reviews), [CODE_CHECK_NOTICE, `For one- and two-family homes in Florida, with a permit application dated ${c.code.permitDate}. Local amendments are not included. Only the sections listed were looked at.`, 'A rule gives a result only after a person has compared its text with the source. The others show what the design measures, for you to compare.']));
+    out.push(codeSection(`Code check: ${packTitle(pack)}`, 1, pack, codeCheck(d, pack, c.code.reviews), [CODE_CHECK_NOTICE, `For one- and two-family homes in Florida, with a permit application dated ${c.code.permitDate}. ${localCode(d)} Only the sections listed were looked at.`, ...(packApplies(d, pack) ? [] : [`This home has ${storiesOf(d)} stories with containers. The residential code is for up to ${RESIDENTIAL_STORIES}: a taller home follows the building code, which is not in this program, so no rule below is applied.`]), 'A rule gives a result only after a person has compared its text with the source. The others show what the design measures, for you to compare.']));
   }
   return out;
 }

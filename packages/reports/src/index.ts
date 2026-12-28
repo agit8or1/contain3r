@@ -35,6 +35,7 @@ export * from './checks/engineer-questions.js';
 export * from './checks/feasibility.js';
 export * from './checks/space-map.js';
 export * from './checks/space-steps.js';
+export { RULE_METHOD, limitsOf, unitOf } from './checks/rule-method.js';
 export { dependents, type Dependent } from './checks/dependents.js';
 export * from './checks/storage.js';
 export * from './checks/summary.js';

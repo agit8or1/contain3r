@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **How each code rule is looked at**: what it applies to, how the drawing is measured, what it needs and its limits with their units, beside the rule in Build plans.
+- Local changes to the building code can be written down with the site conditions and are printed with the code check. A home of more than three stories is said to be outside the residential code.
 - The properties of an item list what the last check found about it.
 - Corrections can offer a bed one size smaller for as many people, or a loveseat for a sofa, after every other way; they wait for your yes.
 - **Other shapes for a stair** (its properties): straight, with a quarter turn, and back beside itself, with steps, floor taken and whether it fits in the container.

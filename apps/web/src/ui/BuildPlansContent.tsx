@@ -4,7 +4,7 @@
  * In the on-demand dialogs script; the checks themselves run in the reports script.
  */
 import { useState } from 'react';
-import { BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, PLAN_PAPERS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, SCREENING, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
+import { BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, PLAN_PAPERS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, SCREENING, PLAN_CHECK_NOTICE, READ_LABELS, RULE_METHOD, limitsOf, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
 import { openDesignCheck } from './DesignCheckContent';
@@ -417,6 +417,13 @@ function Rules({ id, title, notice, pack, rows, reviewer, setReviewer, review, s
                     </li>
                   ))}
                 </ul>
+              )}
+              {RULE_METHOD[r.rule.id] && (
+                <details className="fine rule-method">
+                  <summary>How it is looked at</summary>
+                  Applies to: {RULE_METHOD[r.rule.id]!.applies}. Measured: {RULE_METHOD[r.rule.id]!.measured}. Needs: {RULE_METHOD[r.rule.id]!.inputs}.{limitsOf(r.rule) && ` Limits as copied: ${limitsOf(r.rule)}.`} Copied on {pack.transcribedAt}
+                  {r.review ? `, compared on ${r.review.at}` : ', never compared by a person'}.
+                </details>
               )}
               <div className="fine">
                 <a href={r.rule.sourceUrl} target="_blank" rel="noopener noreferrer">

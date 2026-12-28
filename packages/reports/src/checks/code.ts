@@ -267,14 +267,21 @@ function measures(f: Facts): Record<string, () => Measure[]> {
   };
 }
 
+/** The residential code is for homes of one or two families of up to this many stories; taller ones follow the building code. */
+export const RESIDENTIAL_STORIES = 3;
+export const storiesOf = (d: Design) => d.levels.filter((l) => Object.values(d.entities).some((e) => e.kind === 'container' && e.levelId === l.id)).length;
+/** whether this code is for a building like this one, before any of its rules is looked at */
+export const packApplies = (d: Design, pack: Pick<RulePack, 'code'>) => !/Residential/.test(pack.code) || storiesOf(d) <= RESIDENTIAL_STORIES;
+
 export function codeCheck(d: Design, pack: RulePack, reviews: RuleReviews = {}, facts: Facts = designFacts(d)): CodeRow[] {
   const m = measures(facts);
   const containers = Object.values(d.entities).filter((e) => e.kind === 'container').length;
+  const applies = packApplies(d, pack);
   return pack.rules.map((rule): CodeRow => {
     const review = reviewOf(pack, rule, reviews);
     const found = m[rule.id]?.() ?? [];
     // the limits of a method for one container say nothing about several
-    const outside = rule.id.startsWith('ibc-') && rule.id !== 'ibc-single' && containers !== 1;
+    const outside = !applies || (rule.id.startsWith('ibc-') && rule.id !== 'ibc-single' && containers !== 1);
     const oks = outside ? [] : found.map((x) => x.ok(rule.params));
     const open = BY_PRODUCT.has(rule.id) ? 'product' : 'unknown';
     // a draft rule gives no result: how it looks is said apart, as provisional

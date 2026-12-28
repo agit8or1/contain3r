@@ -36,9 +36,9 @@ that a design is approved, compliant or ready to build.
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 10 | 1 | 5 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
-| 12 | Structural design screening and assisted redesign | 0 | 15 | 0 | 6 | 0 | 0 |
+| 12 | Structural design screening and assisted redesign | 0 | 16 | 0 | 5 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
-| 14 | Building code validation overhaul | 0 | 13 | 0 | 8 | 1 | 0 |
+| 14 | Building code validation overhaul | 0 | 16 | 1 | 5 | 0 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 8 | 3 | 2 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **275** | **31** | **109** | **2** | **3** |
+| | **All** | **23** | **279** | **32** | **105** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -289,7 +289,7 @@ that a design is approved, compliant or ready to build.
 | 12.17 | Do not present conceptual reinforcement as approved. | Tested | Reinforcement stays preliminary until a document is approved, and a change ends it: packages/engine/test/structure.test.ts; steel table says UNRESOLVED: packages/reports/test/buildplans.test.ts |
 | 12.18 | Do not remove or suppress structural review requirements. | Tested | Every cut stays a professional point and nothing says approved: packages/reports/test/checks.test.ts (structural check), health.test.ts, readiness.test.ts |
 | 12.19 | Separate the IBC simplified container comparison from actual jurisdiction-specific adopted building code requirements. | Tested | Own rule pack data/rules/us/ibc/2024-containers.json, own section, marked not adopted in Florida: checks/sections.ts, packages/reports/test/checks.test.ts |
-| 12.20 | Determine applicability before evaluating individual rules. | In progress | Edition by date, “not applicable” when nothing alike is drawn, and the limits for one container only for one (packages/reports/test/checks.test.ts). Missing: the type of building is not checked |
+| 12.20 | Determine applicability before evaluating individual rules. | Tested | Edition by date, homes above three stories outside the residential code, limits for one container only for one, “not applicable” when nothing alike is drawn (rule-method.test.ts, checks.test.ts) |
 | 12.21 | A multi-container structure outside a simplified method's scope must be identified as requiring the appropriate structural analysis. | Tested | packages/reports/test/checks.test.ts: the check says that several containers are outside the simplified method and need a full analysis |
 
 ## Phase 13: Foundation, envelope and roofing
@@ -315,12 +315,12 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 14.1 | The current application reports that all 27 Florida code rules and all four model structural comparison rules are unverified. | In progress | Context for 14.3. Still true: 27 Florida rules in each of 2 editions and 4 container rules are drafts (data/rules, verifiedBy null) |
 | 14.2 | This substantially reduces the usefulness of the checker. | Tested | Every rule is screened as provisional while nobody has compared it (checks/code.ts, checks.test.ts): what looks short is listed with its source in Checks, in the export dialog and in the plans |
-| 14.3 | Build a maintainable versioned rules registry. | In progress | Rule packs by jurisdiction and edition, editionFor, review stamps: data/rules, checks/code.ts, checks.test.ts. Missing: several fields of 14.5 and a schema check of the packs |
-| 14.4 | Every rule must include: | In progress | See 14.5 |
-| 14.5 | - Jurisdiction - Code family - Edition - Effective date - Applicable permit date range - Section - Authoritative source URL - Source provenance - Applicability conditions - Measurement method - Units - Thresholds - Exceptions - Required model inputs - Verification status - Last review date - Regression tests | In progress | Have: jurisdiction, code, edition, dates, section, URL, how read, limits, some exceptions, status. Missing: applicability, method, units (only in names), inputs, review date per rule, a test for each rule |
+| 14.3 | Build a maintainable versioned rules registry. | Tested | Rule packs by jurisdiction and edition, editionFor, review stamps: data/rules, checks/code.ts, checks.test.ts; every field of every pack checked by rule-method.test.ts |
+| 14.4 | Every rule must include: | Tested | See 14.5 |
+| 14.5 | - Jurisdiction - Code family - Edition - Effective date - Applicable permit date range - Section - Authoritative source URL - Source provenance - Applicability conditions - Measurement method - Units - Thresholds - Exceptions - Required model inputs - Verification status - Last review date - Regression tests | Tested | Jurisdiction, code, edition, dates, section, URL, how read, limits, exceptions and status in data/rules; applicability, measuring method, inputs and units in checks/rule-method.ts, shown beside each rule; review date per rule once a person compares it (rule-method.test.ts: every rule has them, and every measured rule tells short from enough) |
 | 14.6 | Inspect the actual adopted authoritative sources. | In progress | 8th Edition: 19 of 27 rules read on up.codes, not the official site; 8 from excerpts. 9th: 6 from the state supplement, 21 carried over. Missing: the official texts, opened and compared |
 | 14.7 | Verify edition selection against the permit application date. | Tested | editionFor(date) switches on 2026-12-31: packages/reports/test/checks.test.ts, tests/e2e/checks.spec.ts |
-| 14.8 | Account for local amendments where supported. | Pending | No local amendment exists in data/rules; checks/sections.ts prints that they are not included. BUILDING-CODES.md only plans for them |
+| 14.8 | Account for local amendments where supported. | Implemented | Local changes are entered with their source as a site condition and printed with the code check, never applied by themselves (rule-method.test.ts). The program holds no local amendment itself |
 | 14.9 | Do not rely on search engine excerpts as authoritative verification. | Tested | Rules read in excerpts are labelled so and are never verified without a person: checks/code.ts READ_LABELS, packages/reports/test/checks.test.ts |
 | 14.10 | Do not automatically mark computer-extracted rules as human-reviewed. | Tested | Every pack is a draft with verifiedBy null; a review needs a name and the same text: packages/reports/test/checks.test.ts, tests/e2e/checks.spec.ts |
 | 14.11 | Do not require every ordinary homeowner to independently verify every code rule before the application can provide useful preliminary screening. | Tested | Provisional screening for all 27 rules without anyone ticking them; a result still needs a person (code.ts screening, checks.test.ts, design-check.spec.ts) |
