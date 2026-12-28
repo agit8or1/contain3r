@@ -936,8 +936,10 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const wires = electricalMaterials(d);
     if (wires.length) sections.push({ heading: 'Electrical material', level: 2, paragraphs: ['Counted from the electrical plan. Cable is measured along the walls and over the ceiling, with 15% added.'], table: { columns: [col('i', 'Item', 50), col('q', 'Quantity', 10, 'quantity'), col('u', 'Unit', 8)], rows: wires.map((m) => [m.label, m.qty, m.unit]) } });
     const { pipe, fittings } = water ?? plumbingPlan(d);
-    if (pipe.length) sections.push({ heading: 'Pipe', level: 2, paragraphs: ['Measured on the schematic runs, with a drop at each supply. Vents are not in these lengths.'], table: pipeTable(pipe) });
-    if (fittings.length) sections.push(fittingsTable(fittings));
+    // not a second time in a set that has the plumbing pages
+    if (water && (pipe.length || fittings.length)) sections.push({ heading: 'Pipe, fittings and valves', level: 2, paragraphs: ['Listed once in this set, under Plumbing plans and fixture schedule: “Pipe lengths” and “Fittings and valves”.'] });
+    else if (pipe.length) sections.push({ heading: 'Pipe', level: 2, paragraphs: ['Measured on the schematic runs, with a drop at each supply. Vents are not in these lengths.'], table: pipeTable(pipe) });
+    if (!water && fittings.length) sections.push(fittingsTable(fittings));
   }
   if (parts.has('systems')) sections.push({ heading: BUILD_PLAN_PARTS.systems, pageBreak: true }, ...report(['structure', 'welding', 'waterproofing', 'insulation', 'roofing']).map((s): Section => ({ ...s, level: 2 })));
   if (parts.has('steps')) sections.push({ heading: BUILD_PLAN_PARTS.steps, pageBreak: true }, ...report(['engineering', 'checklist']).map((s): Section => ({ ...s, level: 2 })));

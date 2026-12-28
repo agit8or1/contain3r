@@ -24,12 +24,13 @@ export function render3DImage(doc: Design, w: number, h: number): string | null 
   }
 }
 
+export interface ViewPicture { dataUrl: string; widthPx: number; heightPx: number }
 /**
  * Pictures of the design for the build plans, one per view, from one temporary preview; null without WebGL.
  * Realistic, at least at medium quality, in midday light from behind the camera so that the sides shown are
  * lit (an illustration, not a sun study). Views without the site are on white paper.
  */
-export async function render3DViews(doc: Design, views: readonly PlanView[], render: RenderSettings, w: number, h: number): Promise<string[] | null> {
+export async function render3DViews(doc: Design, views: readonly PlanView[], render: RenderSettings, pixels: number): Promise<ViewPicture[] | null> {
   if (!views.length || !webglAvailable()) return null;
   const canvas = document.createElement('canvas');
   const p = new Viewport3D(canvas, false);
@@ -38,18 +39,23 @@ export async function render3DViews(doc: Design, views: readonly PlanView[], ren
     const light: RenderSettings = { ...withLightPreset(render, 'midday'), mode: 'realistic', style: 'realistic', sun: 'manual', sunElevationDeg: 48 };
     p.setRenderSettings(light);
     if (p.quality === 'low') p.setRenderSettings(Object.assign(light, { quality: 'medium' }));
-    p.resize(w, h, 1);
+    p.resize(1600, 1000, 1);
     p.sync(doc);
     await p.settled();
-    const out: string[] = [];
-    for (const v of views) {
+    const out: ViewPicture[] = [];
+    for (const [n, v] of views.entries()) {
       p.setViewSettings({ ...DEFAULT_VIEW3D, hidden: [...v.hidden], wallOpacity: v.wallOpacity ?? 1, explode: !!v.explode });
       p.setLevels(v.floor ? 'activeOnly' : 'all', v.floor ?? doc.levels[0]!.id);
       // compass direction of the camera (north is up the plan, -z), the sun 35° to its side
       p.setRenderSettings({ ...light, sunAzimuthDeg: ((Math.atan2(v.from[0], -v.from[2]) * 180) / Math.PI + 325) % 360 });
+      // as wide and as high as the building is from there; the first one goes over a whole page
+      const shape = p.stillShape([...v.from]);
+      const size = pixels * (n ? 1 : 2);
+      const [w, h] = [Math.round(Math.sqrt(size * shape)), Math.round(Math.sqrt(size / shape))];
+      p.resize(w, h, 1);
       p.stillView([...v.from], v.hidden.includes('site'));
       p.renderNow();
-      out.push(canvas.toDataURL('image/jpeg', 0.9));
+      out.push({ dataUrl: canvas.toDataURL('image/jpeg', 0.9), widthPx: w, heightPx: h });
       await new Promise((r) => setTimeout(r)); // the page stays alive between pictures
     }
     return out;

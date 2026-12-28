@@ -15,7 +15,7 @@ import { getMatching } from './matchingStore';
 import { priceBook } from './priceBook';
 import type { Editor } from './editor';
 import { download, render3DViews, safeFileName } from './export';
-import { reportPdf, type PdfFigure } from './reportPdf';
+import { PICTURE_PAGE, reportPdf, type PdfFigure } from './reportPdf';
 import { loadReports } from './reportsLoader';
 import type { PdfInspection } from '@contain3r/reports';
 import type { MadePlans } from './ui/BuildPlansContent';
@@ -187,13 +187,13 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
     ...(on ? { paper: on } : {}),
   });
   let set = lay(paper);
-  const [w, h] = [1600, 1000];
-  const pictures = await render3DViews(doc, set.views, ed.ui.settings.render, w, h);
+  // 200 dots to the inch at the size they are printed
+  const pictures = await render3DViews(doc, set.views, ed.ui.settings.render, 1_600_000);
   /** the file, and what is found when it is opened again and compared with the design */
   const make = async (s: typeof set) => {
     const figures = new Map<string, PdfFigure>([...s.sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
-    pictures?.forEach((dataUrl, n) => figures.set(s.views[n]!.ref, { kind: 'image', dataUrl, format: 'JPEG', widthPx: w, heightPx: h }));
-    const blob = await reportPdf(s.doc, figures);
+    pictures?.forEach((q, n) => figures.set(s.views[n]!.ref, { kind: 'image', format: 'JPEG', ...q }));
+    const blob = await reportPdf(s.doc, figures, PICTURE_PAGE[doc.units]);
     try {
       return { blob, look: inspectPdf(await readPdf(new Uint8Array(await blob.arrayBuffer())), doc, { revision: t.designRevision, parts }), unread: null };
     } catch (e) {
