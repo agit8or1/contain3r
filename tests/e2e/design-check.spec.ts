@@ -247,6 +247,22 @@ test('what was asked for: written down, compared after a check, and a lack of it
   expect(await entities(page)).toBe(before);
 });
 
+test('getting about: chosen in the panel, checked with the rest, and the plan stays as it is', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
+  const before = await entities(page);
+  await page.locator('#getting-about > summary').click();
+  await page.locator('#access-level').selectOption('wheelchair');
+  await expect(page.locator('#access-list')).toContainText('Turning circle: at least');
+  await page.locator('#btn-check').click();
+  await expect(page.locator('#design-check')).toContainText('A way in without steps is not designed', { timeout: 30_000 });
+  await page.locator('#access-level').selectOption('custom');
+  await expect(page.locator('#access-doorMm')).toBeVisible();
+  await page.locator('#access-level').selectOption('none');
+  await page.locator('#btn-check').click();
+  await expect(page.locator('#design-check')).not.toContainText('A way in without steps', { timeout: 30_000 });
+  expect(await entities(page)).toBe(before);
+});
+
 test('advice on living in the home: a kind is put aside for the project, and shown again', async ({ page }) => {
   await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
   await page.locator('#btn-check').click();

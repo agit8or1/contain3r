@@ -34,10 +34,10 @@ where both ask for the same, it is built once and noted in both.
 | 23 | Maintenance and service access | B | Tested in parts | Free floor in front of water heaters, air handlers and outdoor units, one definition for layouts and checks (`engine/src/service.ts`); panels through the trade conflicts; corrections may not fill it. `surroundings.test.ts`. Open: shutoffs, cleanouts, filters and meters are not drawn; clearances from a chosen product. |
 | 24 | Natural lighting, ventilation and energy efficiency | B | Tested in parts | Direction of the home, openings by room and true side, air from two sides, rooms without a window, west glass, humid climate (`checks/surroundings.ts`), a table in the plans. Open: shade of courtyards and overhangs is not worked out. |
 | 25 | Roof, waterproofing and drainage coordination | B | Tested in parts | Ponding, valleys, walls, courtyards, overflow, uplift, flashing, cut edges, penetrations and thresholds from the roof and weatherproofing designs; not designed is missing, never passed. Open: deck drainage, downspout places on the plan. |
-| 26 | Accessibility and aging-in-place options | A | Pending |  |
+| 26 | Accessibility and aging-in-place options | A | In progress | `packages/model/src/v4/access.ts`, `packages/reports/src/checks/accessible.ts`, panel *Getting about*, wizard choice, wider doors and reachable switches offered (`packages/reports/test/accessible.test.ts`). Open: ramps and entry heights are not in the model; routes to outdoor spaces beyond doors; the wizard's plan itself does not change; T-shaped turning space and knee space. |
 | 27 | Auto correct preview and version control | A | In progress | Before and after on the plan and in 3D, changes, cost, what is solved and what stays, single yes or no, alternatives, a copy before every run of Auto-Correct All. Open: original and proposed side by side, assumptions named, a copy before a single correction. |
 | 28 | Prevent false positives and false passes | B | Pending |  |
-| 29 | Automated randomized design testing | A | Pending |  |
+| 29 | Automated randomized design testing | A | In progress | `packages/reports/test/random-designs.ts` (seeded designs), `misdeeds.ts` (what Auto-Correct must never do), `random-designs.test.ts`; `RANDOM_DESIGNS=1000` for the long run. Open: the first run of 1,000 has not finished; no scheduled run. |
 | 30 | Automatic wizard template quality gate | A | Pending |  |
 | 31 | Performance and reliability | - | Pending |  |
 | 32 | Final release and verification requirements | - | Pending |  |

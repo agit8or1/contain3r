@@ -4,6 +4,7 @@
  * where they would be, the cost beside it) and kept only when it is applied. In the on-demand dialogs script.
  */
 import { AskedFor } from './AskedFor';
+import { GettingAbout } from './GettingAbout';
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   CORRECTION_CLASSES,
@@ -302,6 +303,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
       )}
       {trying && <Trial t={trying} units={units} changed={doc !== trying.doc} busy={busy} apply={apply} next={next} cancel={leave} without={without} accept={accept} />}
       {!trying && <AskedFor states={v.check?.needs ?? null} disabled={busy} />}
+      {!trying && <GettingAbout disabled={busy} />}
       {!v.check && !busy && <p className="fine">Looks through the whole design, says what will not work, and offers corrections. Nothing changes until you apply one.</p>}
       {v.check && !trying && (
         <>

@@ -14,6 +14,7 @@ import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFact
 import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import { livabilityRemarks } from './livability.js';
+import { accessRemarks } from './accessible.js';
 import { envelopeRemarks, lightRemarks, serviceRemarks } from './surroundings.js';
 import type { CheckItem } from './types.js';
 
@@ -189,6 +190,18 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'hvac.no-fan': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
   'hvac.no-hood': { category: 'hvac', correction: 'auto', why: 'Grease and moisture from cooking stay indoors.' },
   'hvac.design': { category: 'hvac', correction: 'engineer', why: 'A unit too large or too small does not dry the air.' },
+  'accessible.door': { category: 'access', correction: 'auto', why: 'A wheelchair or walker has to pass, with hands at its sides.' },
+  'accessible.hall': { category: 'access', correction: 'redesign', why: 'A wheelchair or walker has to pass, with hands at its sides.' },
+  'accessible.turn': { category: 'access', correction: 'redesign', why: 'Who cannot turn has to leave the room backwards.' },
+  'accessible.toilet': { category: 'access', correction: 'redesign', why: 'One moves from the chair onto the toilet from beside or in front of it.' },
+  'accessible.aisle': { category: 'access', correction: 'redesign', why: 'Cooking needs room to pass and to turn towards the counter.' },
+  'accessible.bed': { category: 'access', correction: 'redesign', why: 'One gets into bed from a chair or walker standing beside it.' },
+  'accessible.shower': { category: 'access', correction: 'redesign', why: 'The rim of a tub is hard to climb over.' },
+  'accessible.one-floor': { category: 'access', correction: 'redesign', why: 'Stairs shut out who cannot climb them, now or after an accident.' },
+  'accessible.reach-low': { category: 'access', correction: 'auto', why: 'It has to be used sitting, or without bending down.' },
+  'accessible.reach-high': { category: 'access', correction: 'auto', why: 'It has to be used sitting.' },
+  'accessible.entry': { category: 'access', correction: 'information', why: 'One step at the door is enough to shut someone out.' },
+  'accessible.grab-bars': { category: 'access', correction: 'note', why: 'Backing costs little while the walls are open.' },
   'livable.bath-door': { category: 'living', correction: 'note', why: 'Smells, sounds and looks go both ways. This is advice of this program, not a rule of a building code.' },
   'livable.bedroom-door': { category: 'living', correction: 'note', why: 'A bedroom should be a quiet place while others are up. This is advice of this program, not a rule of a building code.' },
   'livable.halls': { category: 'living', correction: 'note', why: 'Hall costs as much to build as a room. This is advice of this program, not a rule of a building code.' },
@@ -331,6 +344,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
     add({ rule: `trades.${c.kind.toLowerCase().replace(/\W+/g, '-')}`, severity: c.severity === 'error' ? 'critical' : c.severity === 'warning' ? 'warning' : 'info', area: c.kind, text: `${c.text} ${c.fix}`, ids: c.ids, levelId: c.levelId, at: c.at });
   }
   for (const x of serviceRemarks(d, f)) add(x);
+  for (const x of accessRemarks(d, f)) add(x);
   if (o.takeoff) {
     items(structureCheck(d, o.takeoff));
     // what is not designed is missing, never in order

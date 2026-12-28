@@ -5,6 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import {
+  ACCESS_LEVELS,
   BATHROOM_SIZES,
   BATHROOM_TYPES,
   bathroomSizes,
@@ -342,6 +343,20 @@ export function WizardContent() {
         <label title="A planning layout for a contractor to check">
           <input type="checkbox" id="wizard-hvac" checked={hvac} onChange={(e) => setHvac(e.target.checked)} /> Heating, cooling and hot water
         </label>
+      </div>
+      <div className="row wrap">
+        <label className="line">
+          Getting about{' '}
+          <select id="wizard-access" value={o.access} onChange={(e) => set({ access: e.target.value as WizardOptions['access'] })}>
+            <option value="none">Like any other home</option>
+            {(['walker', 'wheelchair', 'aging'] as const).map((k) => (
+              <option key={k} value={k}>
+                {ACCESS_LEVELS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {o.access !== 'none' && <p className="fine">The plan starts the same. Check design then lists what has to change for it: doors, room to turn, the bathroom, the way in.</p>}
       </div>
       <fieldset id="wizard-outdoor">
         <legend>Outside</legend>

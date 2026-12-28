@@ -355,6 +355,8 @@ export interface Design {
   energy?: import('./energy.js').EnergyChoices;
   /** Kinds of advice the owner has put aside for this project, by rule (`livable.…`). */
   quietAdvice?: string[];
+  /** How easy the home has to be to get about in (access.ts); without it: not looked at. */
+  access?: import('./access.js').AccessGoal;
   /** What the owner asked for (intent.ts); never changes the drawing. */
   intent?: import('./intent.js').DesignIntent;
   /** Where the design came from, e.g. imported legacy file version. */

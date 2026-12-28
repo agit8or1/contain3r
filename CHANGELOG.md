@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Getting about with a walker or wheelchair** (*Checks* and the wizard): walker-friendly, wheelchair-friendly, aging in place or
+  your own limits. Doors, halls, room to turn, the toilet, kitchen aisles, the bed, switches and the way in are then checked
+  with limits of the 2010 ADA Standards, and a wider door is offered. It never says that a home complies.
 - **Check deliveries** (*Checks*): whether refrigerators, washers, water heaters, sofas, mattresses, tables and cabinets can be
   carried in and out again, turning through the doors and halls as drawn; what has to come in before cabinets or walls, and
   what is too close to tell. At library sizes, and never as proof; other floors are named as not checked.

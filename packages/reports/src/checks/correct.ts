@@ -22,7 +22,9 @@ import {
   doorOperation,
   formatLength,
   furnitureFront,
-  inFrontOf, openingFrame,
+  accessLimits,
+  inFrontOf,
+  openingFrame,
   resolveDoor,
   type ContainerEntity,
   type Design,
@@ -32,6 +34,7 @@ import {
   type HostedOpening,
   type Rotation,
 } from '@contain3r/model/v4';
+import { clearThrough } from './accessible.js';
 import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
@@ -923,8 +926,38 @@ function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
 const least = (...full: boolean[]) => (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...full.flatMap((h) => layout(h)(c).found.map((x) => ({ ...x, score: 100 })))] });
 
 /** made when asked for, so a page that only reads names from here does not carry the engine */
+/** A wider door in the same wall: as wide as is asked for, moved along the wall if it has to be. The owner decides, as it is another door to buy. */
+function widerDoor(c: Ctx): { found: Candidate[]; why?: string } {
+  if (!c.d.access) return { found: [] };
+  const need = accessLimits(c.d.access).doorMm;
+  return {
+    found: openingsOf(c).flatMap((o) => {
+      for (const inch of [32, 34, 36, 38, 40, 42, 48, 60, 64, 72, 80, 96]) {
+        const widthMm = Math.ceil(inch * 25.4);
+        if (widthMm <= o.widthMm || clearThrough(o.type, widthMm) + 0.5 < need) continue;
+        const wide = { ...o, widthMm };
+        const what = `Use a ${formatLength(widthMm, c.d.units)} ${OPENING_DEFS[o.type].label.toLowerCase()}`;
+        return slide({ ...c, d: put(c.d, wide) }, wide, true).map((q) => ({ ...q, label: q.score < 1 || /^Slide the .* 0/.test(q.label) ? what : `${what}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}`, asks: true }));
+      }
+      return [];
+    }),
+  };
+}
+/** Switches and outlets at a height within reach. */
+function withinReach(c: Ctx): { found: Candidate[]; why?: string } {
+  if (!c.d.access) return { found: [] };
+  const lim = accessLimits(c.d.access);
+  const es = c.x.ids.map((id) => c.d.entities[id]).filter((e): e is DeviceEntity => e?.kind === 'device' && !e.locked);
+  if (!es.length) return { found: [] };
+  const next = es.map((e) => ({ ...e, heightMm: Math.round(Math.min(lim.highMm || Infinity, Math.max(lim.lowMm, e.heightMm))) }));
+  return { found: [{ next: put(c.d, ...next), label: `Set ${es.length === 1 ? `the ${deviceDef(es[0]!.type).label.toLowerCase()}` : `${es.length} outlets and switches`} at a height within reach`, score: 0 }] };
+}
+
 const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]; why?: string }])[] => [
   ['layout.overlap', apart],
+  ['accessible.door', widerDoor],
+  ['accessible.reach-low', withinReach],
+  ['accessible.reach-high', withinReach],
   ['layout.opening-blocked', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
   ['layout.opening-in-removal', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
   ['openings.wall-end', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
