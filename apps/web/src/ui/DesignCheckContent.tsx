@@ -11,6 +11,7 @@ import {
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
   canCorrect,
+  isAdvice,
   CORRECTION_STATUS,
   correctionRecord,
   type CorrectAllOptions,
@@ -26,7 +27,7 @@ import {
   type Proposal,
   type RuleReview,
 } from '@contain3r/reports';
-import { saveSnapshot, setOutdoorRoutes } from '@contain3r/editor-core';
+import { saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/editor-core';
 import { formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { loadReviews } from './BuildPlansContent';
 import { useEditor, useStore, useUi } from './hooks';
@@ -312,6 +313,14 @@ export function DesignCheckContent(a: DesignCheckActions) {
               ))}
             </select>
           </label>
+          {!!doc.quietAdvice?.length && (
+            <p className="fine" id="advice-quiet">
+              {plural(doc.quietAdvice.length, 'kind')} of advice put aside.{' '}
+              <button className="linklike" disabled={busy} onClick={() => ed.run(setAdviceQuiet(null, false)).ok && void check()}>
+                Show again
+              </button>
+            </p>
+          )}
           {!fs.length && <p>Nothing was found. That does not mean the design is safe, complete or allowed.</p>}
           {groups.map((g) => (
             <details key={g.key} className="find-group" data-group={g.key} open={g.list.some((x) => x.severity === 'critical' || x.severity === 'warning' || fixable(x)) || v.filter !== 'all'}>
@@ -454,6 +463,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
           {can && !['electrical', 'hvac'].includes(x.category) && (
             <button className="btn small" data-do="alternatives" disabled={busy} title="Start with the second way, when there is one" onClick={() => void correct(x, 1)}>
               Alternatives
+            </button>
+          )}
+          {isAdvice(x.rule) && (
+            <button className="btn small" data-do="quiet" title="This kind of advice is not given again for this project" disabled={busy || !!trying} onClick={() => ed.run(setAdviceQuiet(x.rule, true)).ok && void check()}>
+              Not for this project
             </button>
           )}
           {/^access\.outdoors/.test(x.rule) && (

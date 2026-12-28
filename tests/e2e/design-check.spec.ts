@@ -246,3 +246,17 @@ test('what was asked for: written down, compared after a check, and a lack of it
   await expect(page.locator('#design-check')).toContainText('Bedrooms: 3 asked for, 2 in the design', { timeout: 30_000 });
   expect(await entities(page)).toBe(before);
 });
+
+test('advice on living in the home: a kind is put aside for the project, and shown again', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
+  await page.locator('#btn-check').click();
+  await page.locator('[data-group="living"] > summary').click({ timeout: 30_000 });
+  const advice = page.locator('#design-check', { hasText: 'No place is drawn for' });
+  await expect(advice).toBeVisible();
+  await page.locator('[data-group="living"] li', { hasText: 'No place is drawn for' }).locator('[data-do="quiet"]').click();
+  await expect(page.locator('#advice-quiet')).toContainText('1 kind of advice put aside', { timeout: 30_000 });
+  await expect(page.locator('#design-check')).not.toContainText('No place is drawn for');
+  await page.locator('#advice-quiet button').click();
+  await expect(page.locator('#advice-quiet')).toHaveCount(0);
+  await expect(page.locator('#design-check')).toContainText('No place is drawn for', { timeout: 30_000 });
+});

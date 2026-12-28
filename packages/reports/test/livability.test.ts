@@ -1,0 +1,63 @@
+/** Advice on living in the home (directive R2 2026-12-27, section 21). */
+import { describe, expect, it } from 'vitest';
+import { EditorStore, setAdviceQuiet } from '@contain3r/editor-core';
+import { SAMPLE_DESIGNS, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { designFacts } from '../src/checks/facts.js';
+import { findings } from '../src/checks/findings.js';
+import { livabilityRemarks } from '../src/checks/livability.js';
+
+const advice = (d: Design) => livabilityRemarks(d, designFacts(d));
+const rules = (d: Design) => advice(d).map((x) => x.rule.replace('livable.', ''));
+const without = (d: Design, t: RegExp): Design => ({ ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => !(e.kind === 'furniture' && t.test(e.type)))) });
+const planned = sampleDesign('courtyard-six-three')!;
+const item = (d: Design, t: string) => Object.values(d.entities).find((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === t)!;
+const move = (d: Design, id: string, by: Partial<FurnitureEntity>): Design => ({ ...d, entities: { ...d.entities, [id]: { ...d.entities[id]!, ...by } as FurnitureEntity } });
+
+describe('advice', () => {
+  it('is always a note: each kind once for the whole home or once for a room, never a warning', () => {
+    for (const s of SAMPLE_DESIGNS) for (const x of advice(sampleDesign(s.id)!)) expect(x.severity, x.text).toBe('info');
+  });
+  it('misses a place for food and for linen, and says nothing where both are drawn', () => {
+    expect(rules(planned)).not.toContain('storage');
+    expect(advice(without(planned, /^pantry/)).find((x) => x.rule === 'livable.storage')!.text).toMatch(/food \(a pantry cabinet\)\. Plan one for trash/);
+    expect(advice(without(planned, /^(pantry|closet)/)).find((x) => x.rule === 'livable.storage')!.text).toMatch(/food .*nor for linen/);
+  });
+  it('counts the counter, and the way round a kitchen', () => {
+    expect(rules(planned)).not.toContain('worktop');
+    expect(advice(without(planned, /^counter/)).find((x) => x.rule === 'livable.worktop')!.text).toMatch(/no counter/);
+    const fridge = item(planned, 'fridge');
+    expect(rules(planned)).not.toContain('kitchen-way');
+    expect(rules(move(planned, fridge.id, { cx: fridge.cx - 5000 }))).toContain('kitchen-way');
+  });
+  it('hears a washer beside a bed', () => {
+    const bed = item(planned, 'bedQueen');
+    expect(rules(move(planned, item(planned, 'washer').id, { cx: bed.cx, cy: bed.cy + 1800 }))).toContain('noise');
+  });
+  it('a dining chair against the wall cannot be used', () => {
+    expect(rules(planned)).not.toContain('chairs');
+    const table = item(planned, 'diningTable4');
+    const d = Object.values(planned.entities).filter((e) => e.kind === 'furniture' && /^dining/.test(e.type)).reduce((x, e) => move(x, e.id, { cx: (e as FurnitureEntity).cx + 2200 }), planned);
+    expect(rules(d), `table at ${table.cx}`).toContain('chairs');
+  });
+  it('a home of halls, and a bedroom without a toilet on its floor', () => {
+    expect(rules(wizardDesign({ layout: 'line', bedrooms: 4, bathrooms: 2 }))).toContain('halls');
+    expect(advice(sampleDesign('townhouse')!).find((x) => x.rule === 'livable.toilet-far')!.text).toMatch(/^No toilet on the floor of Bedroom/);
+  });
+});
+
+it('a kind of advice is put aside for the project, saved with it, and heard again', () => {
+  const store = new EditorStore(without(planned, /^pantry/));
+  expect(store.execute(setAdviceQuiet('livable.storage', true)).ok).toBe(true);
+  expect(rules(store.doc)).not.toContain('storage');
+  const v = validateDesign(JSON.parse(JSON.stringify(store.doc)));
+  expect(v.ok && v.design.quietAdvice).toEqual(['livable.storage']);
+  // a problem cannot be put aside
+  expect(store.execute(setAdviceQuiet('items.through', true)).ok).toBe(false);
+  store.execute(setAdviceQuiet(null, false));
+  expect(rules(store.doc)).toContain('storage');
+  expect(store.doc.quietAdvice).toBeUndefined();
+});
+it('is in the whole check, apart from the problems', () => {
+  const d = without(planned, /^pantry/);
+  expect(findings(d, { takeoff: { records: [] } }).filter((x) => x.rule.startsWith('livable.')).every((x) => x.category === 'living' && x.source.verified === false)).toBe(true);
+});

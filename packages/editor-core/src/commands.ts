@@ -971,6 +971,20 @@ export function setNeed(key: NeedKey, need: Need | null): Mutation {
   };
 }
 
+/** Put one kind of advice aside for this project, or hear it again; null: hear all of it again. */
+export function setAdviceQuiet(rule: string | null, quiet: boolean): Mutation {
+  return {
+    label: quiet ? 'Advice put aside' : 'Advice shown again',
+    recipe: (d) => {
+      if (rule !== null && !/^livable\.[a-z-]{1,40}$/.test(rule)) throw new CommandError('only advice can be put aside');
+      const rest = rule === null ? [] : (d.quietAdvice ?? []).filter((r) => r !== rule);
+      if (rule !== null && quiet) rest.push(rule);
+      if (rest.length) d.quietAdvice = rest;
+      else delete d.quietAdvice;
+    },
+  };
+}
+
 /** Say that rooms reached only by going outdoors are meant so, or take that back. */
 export function setOutdoorRoutes(meant: boolean): Mutation {
   return {

@@ -1629,7 +1629,12 @@ function courtyardSixPlanned(bedrooms: 3 | 4): Design {
   b.furn('n1', 'sofa', 0, 1950, GAP);
   b.furn('n1', 'armchair', 0, 900, GAP);
   b.furn('n2', 'tvStand', 0, 2500, [GAP]);
-  b.dining('n2', 7700, 579);
+  // the table along the room's depth: room to pull out the chairs on both sides
+  b.furn('n2', 'diningTable4', 0, 7930, 350);
+  for (const y of [500, 1260]) {
+    b.furn('n2', 'diningChair', 90, 7930 - GAP - 457, y);
+    b.furn('n2', 'diningChair', 270, 7930 + 1067 + GAP, y);
+  }
 
   // ---- west: the main suite
   // clear of the end wall and its lining

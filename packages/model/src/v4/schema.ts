@@ -721,6 +721,12 @@ export function validateDesign(input: unknown): ValidateResult {
       }
     if (Object.keys(energy).length) design.energy = energy;
   }
+  if (root.quietAdvice !== undefined) {
+    const all = Array.isArray(root.quietAdvice) ? root.quietAdvice : [];
+    const rules = [...new Set(all.filter((x): x is string => typeof x === 'string' && /^livable\.[a-z-]{1,40}$/.test(x)))].slice(0, 50);
+    if (!Array.isArray(root.quietAdvice) || rules.length !== all.length) warn('quietAdvice', 'entries that could not be read were removed');
+    if (rules.length) design.quietAdvice = rules;
+  }
   if (root.intent !== undefined) {
     const { intent, bad } = parseIntent(root.intent);
     if (intent) design.intent = intent;

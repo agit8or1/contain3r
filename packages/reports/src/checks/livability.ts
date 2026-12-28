@@ -1,0 +1,133 @@
+/**
+ * How it is to live in the home (directive R2 2026-12-27, section 21). Advice of this program, never a rule
+ * of a building code, and never in the way of an export: each kind is said once, and the owner can put a kind
+ * aside for a project (`Design.quietAdvice`). Distances are planning values of this program.
+ */
+import { formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { containsPt, entityRect, intersectionArea, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
+import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
+import type { Remark } from './surroundings.js';
+
+/** as near as this, a door opens onto what stands there */
+const ONTO_MM = 1524;
+/** more of the floor than this in halls is a lot */
+const HALL_SHARE = 0.15;
+/** in a straight line; the way on foot is longer */
+const TOILET_FAR_MM = 12_192;
+const DINING_FAR_MM = 7925;
+/** free counter for a home with more than one bed, and for a small one */
+const WORKTOP_MM = 1219;
+const WORKTOP_SMALL_MM = 610;
+/** sink to stove to refrigerator and back, between the middles of their fronts; a few inches more are not worth a word */
+const TRIANGLE_MM = 8230;
+/** an open dishwasher, an open refrigerator */
+const FLAP_MM = 610;
+const FRIDGE_DOOR_MM = 800;
+/** behind a chair, to sit down */
+const CHAIR_MM = 457;
+/** a machine this near a pillow is heard */
+const NOISE_MM = 1524;
+
+export const isAdvice = (rule: string) => rule.startsWith('livable.');
+
+const middle = (r: Rect): Pt => ({ x: (r.minX + r.maxX) / 2, y: (r.minY + r.maxY) / 2 });
+const apart = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+const gap = (a: Rect, b: Rect) => Math.hypot(Math.max(a.minX - b.maxX, b.minX - a.maxX, 0), Math.max(a.minY - b.maxY, b.minY - a.maxY, 0));
+const toRect = (p: Pt, r: Rect) => gap({ minX: p.x, maxX: p.x, minY: p.y, maxY: p.y }, r);
+const names = (xs: readonly RoomFacts[]) => [...new Set(xs.map((r) => r.name))].join(', ');
+/** the floor before an item, as deep as given and as wide as the item */
+function front(e: FurnitureEntity, deep: number): Rect {
+  const { acrossMm: w, deepMm: dp } = frontSize(e.type);
+  const f = furnitureFront(e.type, e.rot);
+  const c = { x: e.cx + (f.x * (dp + deep)) / 2, y: e.cy + (f.y * (dp + deep)) / 2 };
+  const [hx, hy] = f.x ? [deep / 2, w / 2] : [w / 2, deep / 2];
+  return { minX: c.x - hx, maxX: c.x + hx, minY: c.y - hy, maxY: c.y + hy };
+}
+
+export function livabilityRemarks(d: Design, f: Facts): Remark[] {
+  const out: Remark[] = [];
+  const quiet = new Set(d.quietAdvice ?? []);
+  const say = (rule: string, text: string, rooms: readonly RoomFacts[] = [], ids: readonly string[] = []) => {
+    if (!quiet.has(`livable.${rule}`)) out.push({ rule: `livable.${rule}`, severity: 'info', area: 'Living in it', text, rooms: rooms.map((r) => r.room.key), ids: [...ids], key: rule, ...(rooms[0] ? { levelId: rooms[0].room.levelId } : {}) });
+  };
+  const len = (mm: number) => formatLength(mm, d.units);
+  const box = (e: FurnitureEntity) => entityRect(d, e)!;
+  const all = f.rooms.flatMap((r) => r.furniture.map((e) => ({ r, e })));
+  const of = (t: RegExp) => all.filter((q) => t.test(q.e.type));
+  const beds = of(/^(bed|bunk|crib)/);
+  const sleeping = f.rooms.filter((r) => r.kind === 'bedroom');
+  const cooking = of(/^(stove|sink|fridge)$/);
+  if (!cooking.length && !beds.length) return out;
+
+  // doors of private rooms that open onto the table, the stove or the sofa
+  const onto = (kind: string, near: RegExp): { r: RoomFacts; o: OpeningFacts }[] =>
+    f.rooms.filter((r) => r.kind === kind).flatMap((r) => {
+      const doors = r.openings.filter((o) => o.passage && !o.outside);
+      const seen = doors.filter((o) => {
+        const other = f.rooms.find((x) => x !== r && (x.room === o.a || x.room === o.b));
+        if (!other || other.halls.some((h) => h.rects.some((q) => toRect(o.at, q) < 700))) return false;
+        return other.furniture.some((e) => near.test(e.type) && toRect(o.at, box(e)) < ONTO_MM);
+      });
+      return doors.length && seen.length === doors.length ? [{ r, o: seen[0]! }] : [];
+    });
+  const bath = onto('bathroom', /^(diningTable|stove|counter|sink$|island)/);
+  if (bath.length) say('bath-door', `The door of ${names(bath.map((q) => q.r))} opens right beside where people cook or eat. A door around a corner or off a hall is more private.`, bath.map((q) => q.r), bath.map((q) => q.o.o.id));
+  const room = onto('bedroom', /^(sofa|sectional|tvStand|diningTable|stove)/);
+  if (room.length) say('bedroom-door', `The door of ${names(room.map((q) => q.r))} opens right beside where people sit, eat or cook: noise and little privacy.`, room.map((q) => q.r), room.map((q) => q.o.o.id));
+
+  const floor = f.rooms.reduce((n, r) => n + r.areaMm2, 0);
+  const halls = f.rooms.flatMap((r) => r.halls).reduce((n, h) => n + h.areaMm2, 0);
+  if (floor > 40e6 && halls > floor * HALL_SHARE) say('halls', `${Math.round((100 * halls) / floor)} % of the floor is hall. It has to stay clear for people to pass.`);
+
+  const toilets = of(/^toilet/);
+  const far = toilets.length ? sleeping.filter((r) => !toilets.some((t) => t.r.room.levelId === r.room.levelId && apart(r.room.labelAt, middle(box(t.e))) <= TOILET_FAR_MM)) : [];
+  const without = far.filter((r) => !toilets.some((t) => t.r.room.levelId === r.room.levelId));
+  const long = far.filter((r) => !without.includes(r));
+  if (far.length) say('toilet-far', `${[...(without.length ? [`No toilet on the floor of ${names(without)}`] : []), ...(long.length ? [`No toilet within ${len(TOILET_FAR_MM)}, in a straight line, of ${names(long)}`] : [])].join('. ')}: a long way at night.`, far);
+  const tables = of(/^(diningTable|barStool)/);
+  const stoves = of(/^stove$/);
+  if (tables.length && stoves.length && !tables.some((t) => stoves.some((s) => s.e.levelId === t.e.levelId && gap(box(s.e), box(t.e)) <= DINING_FAR_MM))) say('dining-far', `The table stands more than ${len(DINING_FAR_MM)} from the stove: every meal is carried there and back.`, [tables[0]!.r], [tables[0]!.e.id]);
+
+  // where things are kept
+  const closets = of(/^(closet|dresser|bookshelf)/).filter((q) => q.r.kind !== 'bedroom');
+  const missing = [...(stoves.length && !of(/^pantry/).length ? ['food (a pantry cabinet)'] : []), ...(sleeping.length && !closets.some((q) => q.e.type === 'closet') ? ['linen, coats and cleaning things (a closet outside the bedrooms)'] : [])];
+  if (missing.length) say('storage', `No place is drawn for ${missing.join(', nor for ')}. Plan one for trash and recycling as well: the library has no item for it.`);
+
+  for (const r of f.rooms) {
+    const has = (t: RegExp) => r.furniture.filter((e) => t.test(e.type));
+    const [stove, sink, fridge] = [has(/^stove$/)[0], has(/^sink$/)[0], has(/^fridge$/)[0]];
+    if (stove && sink) {
+      const top = has(/^(counter|island)/).reduce((n, e) => n + frontSize(e.type).acrossMm, 0);
+      const need = beds.length > 1 ? WORKTOP_MM : WORKTOP_SMALL_MM;
+      if (top < need) say('worktop', `${r.name}: ${top ? `${len(top)} of` : 'no'} counter beside the appliances. ${len(need)} or more is comfortable for this home.`, [r]);
+      if (fridge) {
+        const [a, b, c] = [stove, sink, fridge].map((e) => middle(front(e, 0))) as [Pt, Pt, Pt];
+        const way = apart(a, b) + apart(b, c) + apart(c, a);
+        if (way > TRIANGLE_MM) say('kitchen-way', `${r.name}: from sink to stove to refrigerator and back is ${len(way)}. Under ${len(TRIANGLE_MM)} saves steps.`, [r], [stove.id, sink.id, fridge.id]);
+      }
+    }
+    const washers = has(/^dishwasher$/);
+    const clash = fridge ? washers.filter((e) => intersectionArea(front(e, FLAP_MM), front(fridge, FRIDGE_DOOR_MM)) > 10_000) : [];
+    if (clash.length) say('appliance-doors', `${r.name}: the open dishwasher and the open refrigerator meet. Which way the refrigerator door opens depends on the product.`, [r], [clash[0]!.id, fridge!.id]);
+
+    // room to sit down: behind each chair, away from its table
+    const solid = [...r.furniture.filter((e) => !/Chair$|^barStool/.test(e.type)).map(box), ...Object.values(d.entities).flatMap((e) => (e.kind === 'wall' && e.levelId === r.room.levelId ? [wallObstacle(e, 0)] : []))];
+    const ground = r.finished?.rects ?? r.room.rects;
+    const tight = has(/^diningChair$/).filter((e) => {
+      const g = furnitureFront(e.type, e.rot);
+      const back = front({ ...e, rot: ((e.rot + 180) % 360) as FurnitureEntity['rot'] }, CHAIR_MM);
+      const p = { x: e.cx - g.x * (frontSize(e.type).deepMm / 2 + CHAIR_MM), y: e.cy - g.y * (frontSize(e.type).deepMm / 2 + CHAIR_MM) };
+      return !ground.some((q) => containsPt(q, p)) || solid.some((q) => intersectionArea(q, back) > 20_000);
+    });
+    if (tight.length) say('chairs', `${r.name}: less than ${len(CHAIR_MM)} behind ${tight.length === 1 ? 'a dining chair' : `${tight.length} dining chairs`} to sit down and get up.`, [r], tight.map((e) => e.id));
+  }
+
+  const loud = of(/^(washer|dryer|hvac)$/).filter((q) => beds.some((b) => b.e.levelId === q.e.levelId && gap(box(b.e), box(q.e)) < NOISE_MM));
+  if (loud.length) say('noise', `A machine stands within ${len(NOISE_MM)} of a bed, in ${names(loud.map((q) => q.r))}: it is heard at night, through a wall as well.`, loud.map((q) => q.r), loud.map((q) => q.e.id));
+
+  const first = d.levels[0]?.id;
+  const ways = f.openings.filter((o) => o.outside && o.passage && o.o.levelId === first);
+  const into = ways.map((o) => f.rooms.find((r) => r.room === o.a || r.room === o.b));
+  if (f.rooms.length > 1 && ways.length && into.every((r) => r && (r.kind === 'bedroom' || r.kind === 'bathroom'))) say('entry', 'Every door from outside leads into a bedroom or a bathroom: guests walk through it.', into.filter((r) => !!r), ways.map((o) => o.o.id));
+  return out;
+}
