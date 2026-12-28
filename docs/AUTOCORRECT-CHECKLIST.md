@@ -29,7 +29,7 @@ that a design is approved, compliant or ready to build.
 | 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
-| 5 | Room detection and space optimization | 0 | 10 | 2 | 2 | 0 | 0 |
+| 5 | Room detection and space optimization | 0 | 12 | 2 | 0 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 9 | 0 | 4 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
@@ -37,7 +37,7 @@ that a design is approved, compliant or ready to build.
 | 10 | Hvac and ventilation completion | 0 | 10 | 1 | 5 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 2 | 5 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 16 | 0 | 5 | 0 | 0 |
-| 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
+| 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 16 | 1 | 5 | 0 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 8 | 3 | 2 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **280** | **34** | **102** | **1** | **3** |
+| | **All** | **23** | **283** | **34** | **99** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -152,8 +152,8 @@ that a design is approved, compliant or ready to build.
 | 5.8 | The reference design contains a 1,691.9-square-foot combined space. Identify its functional zones and circulation areas without inventing physical walls. | Tested | packages/reports/test/open-rooms.test.ts |
 | 5.9 | Detect and measure hallways even when they are part of a larger open-plan area. | Tested | packages/reports/test/open-rooms.test.ts |
 | 5.10 | The existing report incorrectly states that no hallway exists despite multiple circulation corridors. | Tested | packages/reports/test/open-rooms.test.ts |
-| 5.11 | Implement: | In progress | as 5.12 |
-| 5.12 | - Finished room area - Gross room area - Usable floor area - Narrowest usable width - Clear ceiling height - Circulation area - Furniture utilization - Dead space - Unusable corners - Obstructed floor area - Exterior versus interior space - Courtyard exclusion - Accurate polygon calculations with holes | In progress | All others work (snapshot.test.ts, open-rooms.test.ts, floor-use.test.ts). Missing: share of the floor used by furniture as a figure; how the floor is used is listed only for open rooms (buildplans.ts) |
+| 5.11 | Implement: | Tested | as 5.12 |
+| 5.12 | - Finished room area - Gross room area - Usable floor area - Narrowest usable width - Clear ceiling height - Circulation area - Furniture utilization - Dead space - Unusable corners - Obstructed floor area - Exterior versus interior space - Courtyard exclusion - Accurate polygon calculations with holes | Tested | All work (snapshot.test.ts, open-rooms.test.ts, floor-use.test.ts); the floor under furniture and its share per room are in the snapshot and under Rooms |
 | 5.13 | Offer optional layout optimization suggestions for excessive circulation space and poorly utilized areas. | Tested | Advice on too much hall, dead ends and unusable corners (checks/livability.ts, livability.test.ts); Optimize Design offers other plans (optimize.test.ts). Never applied by itself |
 | 5.14 | Do not automatically shrink intentional open spaces. | Tested | nothing changes a room without being asked |
 
@@ -297,7 +297,7 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 13.1 | Add a foundation selection assistant supporting applicable preliminary options such as: | Tested | Compare foundations sets the kinds side by side by the drawing and the site entries, names what is not entered, and chooses in one step (packages/reports/test/foundation-options.test.ts, tests/e2e/foundations.spec.ts) |
-| 13.2 | - Slab on grade - Engineered piers - Continuous footing systems - Crawlspace - Other supported systems | In progress | Slab, piers, continuous footings, grade beams, piles: packages/model/src/v4/foundation.ts, packages/engine/test/roofing.test.ts, tests/e2e/build-plans.spec.ts. Missing: crawlspace |
+| 13.2 | - Slab on grade - Engineered piers - Continuous footing systems - Crawlspace - Other supported systems | Tested | Slab, piers, continuous footings with or without a closed crawlspace, grade beams, piles: packages/model/src/v4/foundation.ts, packages/engine/test/crawlspace.test.ts, roofing.test.ts, tests/e2e/build-plans.spec.ts |
 | 13.3 | Collect: | Tested | See 13.4: packages/editor-core/test/conditions.test.ts, tests/e2e/health.spec.ts |
 | 13.4 | - Site location - Soil information - Flood information - Grade - Wind exposure - Container configuration - Available engineering information | Tested | Location, soil, report, flood, grade, wind, exposure with source: model/src/v4/conditions.ts; editor-core/test/conditions.test.ts, reports/test/readiness.test.ts, e2e/health.spec.ts. Containers are in the drawing |
 | 13.5 | Allow users to select planning assumptions. | Tested | Own entry marked "not verified", wizard starting points for foundation and roof: packages/reports/test/readiness.test.ts, tests/e2e/build-plans.spec.ts |

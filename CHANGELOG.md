@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Foundation: a closed crawlspace on continuous footings, with its walls, openings for air and ways in counted.
+- The share of each room under furniture, under Rooms.
 - Findings of their own for vents that are not drawn, and for drains that hang lower than the space under the home.
 - Rooms can be given a name of your own under Rooms; plans, circuits and reports use it.
 - **How each code rule is looked at**: what it applies to, how the drawing is measured, what it needs and its limits with their units, beside the rule in Build plans.

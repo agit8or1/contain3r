@@ -83,6 +83,8 @@ export interface FoundationDesign {
   pier?: { shape: 'round' | 'square'; sizeIn?: number; depthIn?: number; formTube?: boolean; barsPerPier?: number; barLengthFt?: number };
   footing?: ConcreteRuns;
   gradeBeam?: ConcreteRuns;
+  /** walls on the footings that close the space below; only with continuous footings */
+  crawlspace?: { enclosed: boolean; wallHeightIn?: number; wallThicknessIn?: number; /** openings for air, and ways in, as designed */ vents?: number; accesses?: number };
   slab?: {
     thicknessIn?: number;
     baseDepthIn?: number;
@@ -158,6 +160,7 @@ export const foundationDesignSchema = z.object({
   pier: z.optional(z.object({ shape: z.enum(['round', 'square']), sizeIn: z.optional(pos(240)), depthIn: z.optional(pos(1200)), formTube: z.optional(z.boolean()), barsPerPier: z.optional(int(0, 40)), barLengthFt: z.optional(pos(100)) })),
   footing: z.optional(runsSchema),
   gradeBeam: z.optional(runsSchema),
+  crawlspace: z.optional(z.object({ enclosed: z.boolean(), wallHeightIn: z.optional(pos(240)), wallThicknessIn: z.optional(pos(48)), vents: z.optional(int(0, 200)), accesses: z.optional(int(0, 20)) })),
   slab: z.optional(
     z.object({
       thicknessIn: z.optional(pos(48)),
