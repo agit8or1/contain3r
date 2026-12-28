@@ -6,14 +6,15 @@
 import { formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
+import { indoorWay } from './indoor-way.js';
 import type { Remark } from './surroundings.js';
 
 /** as near as this, a door opens onto what stands there */
 const ONTO_MM = 1524;
 /** more of the floor than this in halls is a lot */
 const HALL_SHARE = 0.15;
-/** in a straight line; the way on foot is longer */
-const TOILET_FAR_MM = 12_192;
+/** on foot, from the middle of the bedroom through the doorways */
+const TOILET_FAR_MM = 15_240;
 const DINING_FAR_MM = 7925;
 /** free counter for a home with more than one bed, and for a small one */
 const WORKTOP_MM = 1219;
@@ -80,10 +81,12 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   if (floor > 40e6 && halls > floor * HALL_SHARE) say('halls', `${Math.round((100 * halls) / floor)} % of the floor is hall. It has to stay clear for people to pass.`);
 
   const toilets = of(/^toilet/);
-  const far = toilets.length ? sleeping.filter((r) => !toilets.some((t) => t.r.room.levelId === r.room.levelId && apart(r.room.labelAt, middle(box(t.e))) <= TOILET_FAR_MM)) : [];
+  const walk = new Map(sleeping.map((r) => [r, Math.min(...toilets.filter((t) => t.r.room.levelId === r.room.levelId).map((t) => indoorWay(f, r, r.room.labelAt, t.r, middle(box(t.e))) ?? Infinity))]));
+  const far = toilets.length ? sleeping.filter((r) => walk.get(r)! > TOILET_FAR_MM) : [];
   const without = far.filter((r) => !toilets.some((t) => t.r.room.levelId === r.room.levelId));
-  const long = far.filter((r) => !without.includes(r));
-  if (far.length) say('toilet-far', `${[...(without.length ? [`No toilet on the floor of ${names(without)}`] : []), ...(long.length ? [`No toilet within ${len(TOILET_FAR_MM)}, in a straight line, of ${names(long)}`] : [])].join('. ')}: a long way at night.`, far);
+  const long = far.filter((r) => !without.includes(r) && walk.get(r) !== Infinity);
+  const cut = far.filter((r) => !without.includes(r) && walk.get(r) === Infinity);
+  if (far.length) say('toilet-far', `${[...(without.length ? [`No toilet on the floor of ${names(without)}`] : []), ...(long.length ? [`The nearest toilet is a walk of ${long.map((r) => `about ${len(Math.round(walk.get(r)! / 304.8) * 304.8)} from ${r.name}`).join(', ')}`] : []), ...(cut.length ? [`From ${names(cut)} no toilet is reached without going outside or through another bedroom`] : [])].join('. ')}. One more bathroom there, or a door to one, would help at night.`, far);
   const tables = of(/^(diningTable|barStool)/);
   const stoves = of(/^stove$/);
   if (tables.length && stoves.length && !tables.some((t) => stoves.some((s) => s.e.levelId === t.e.levelId && gap(box(s.e), box(t.e)) <= DINING_FAR_MM))) say('dining-far', `The table stands more than ${len(DINING_FAR_MM)} from the stove: every meal is carried there and back.`, [tables[0]!.r], [tables[0]!.e.id]);

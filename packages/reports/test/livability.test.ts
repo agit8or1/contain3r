@@ -4,6 +4,7 @@ import { EditorStore, setAdviceQuiet } from '@contain3r/editor-core';
 import { SAMPLE_DESIGNS, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
+import { indoorWay } from '../src/checks/indoor-way.js';
 import { livabilityRemarks } from '../src/checks/livability.js';
 
 const advice = (d: Design) => livabilityRemarks(d, designFacts(d));
@@ -42,6 +43,27 @@ describe('advice', () => {
   it('a home of halls, and a bedroom without a toilet on its floor', () => {
     expect(rules(wizardDesign({ layout: 'line', bedrooms: 4, bathrooms: 2 }))).toContain('halls');
     expect(advice(sampleDesign('townhouse')!).find((x) => x.rule === 'livable.toilet-far')!.text).toMatch(/^No toilet on the floor of Bedroom/);
+  });
+});
+
+describe('the way to a toilet at night', () => {
+  const text = (d: Design) => advice(d).find((x) => x.rule === 'livable.toilet-far')?.text;
+  const second = Object.values(planned.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === 'toilet').find((e) => e.cy > 7000)!;
+  it('is not through another bedroom, however near the toilet is in a straight line', () => {
+    expect(text(planned)).toBeUndefined();
+    const { [second.id]: _, ...entities } = planned.entities;
+    expect(text({ ...planned, entities })).toMatch(/^From (Bedroom 3, Bedroom 2|Bedroom 2, Bedroom 3) no toilet is reached without going outside or through another bedroom/);
+  });
+  it('is measured from doorway to doorway', () => {
+    const d = move(planned, second.id, { cx: 5500, cy: -9500 });
+    expect(text(d)).toMatch(/^The nearest toilet is a walk of about \d+'-0" from Bedroom/);
+    const f = designFacts(d);
+    const bed = f.rooms.find((r) => r.name === 'Bedroom 3')!;
+    const great = f.rooms.find((r) => r.kind === 'kitchen')!;
+    const door = bed.openings.find((o) => o.passage && !o.outside)!.at;
+    const end = { x: 5500, y: -9500 };
+    const by = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    expect(indoorWay(f, bed, bed.room.labelAt, great, end)).toBeCloseTo(by(bed.room.labelAt, door) + by(door, end), 3);
   });
 });
 
