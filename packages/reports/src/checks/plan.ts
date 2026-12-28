@@ -3,6 +3,7 @@ import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, 
 import { inTheWay, SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
 import { designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
+import { coveredWindows, overNothing, wallsAtStairs } from './in-the-way.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
 import { glassMm2, STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
@@ -57,6 +58,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
   area('Doors and windows', 'Every door and window is in a wall, inside its wall, and clear of the others.', (say) => {
     const loose = es.filter((e) => e.kind === 'opening' && (e.hostId === null || !d.entities[e.hostId]));
     if (loose.length) say('fix', 'openings.loose', `${plural(loose.length, 'door or window is', 'doors or windows are')} not in any wall. Drag each onto a wall.`, loose.map((e) => e.id));
+    for (const { window, wall } of coveredWindows(d)) say('fix', 'openings.covered', `An interior wall stands against the ${label(window.id)}: no light comes in and it cannot be opened.`, [window.id, wall.id], window.levelId);
     const byWall = new Map<string, { o: OpeningEntity; from: number; to: number }[]>();
     for (const o of es) {
       if (o.kind !== 'opening' || o.hostId === null) continue;
@@ -80,6 +82,8 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
   });
 
   area('Getting around', 'With the doors open, every room and item can be reached on foot from the front door' + (d.outdoorRoutes ? '.' : ', and the rooms of each home from one another without going outdoors.'), (say) => {
+    for (const { stair, wall, levelId, at } of wallsAtStairs(d)) say('fix', 'access.stair-wall', `A wall on ${facts.levelName(levelId)} stands ${at}${at === 'over the steps' ? '' : `: less than ${formatLength(600, d.units)} is left to step onto`}.`, [wall.id, stair.id], levelId);
+    for (const e of overNothing(d)) say('fix', 'access.no-floor', `The ${label(e.id)} stands in the air: no floor is under it.`, [e.id], e.levelId);
     const ground = d.levels[0]!.id;
     const ways = facts.openings.filter((o) => o.outside && o.passage);
     if (!ways.some((o) => o.o.levelId === ground)) say('fix', 'access.no-exit', 'There is no door to the outside on the ground floor.');
