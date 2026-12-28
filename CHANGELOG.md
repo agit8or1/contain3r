@@ -69,6 +69,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Dimensions are easier to read**: no line of the drawing runs through a dimension any more, also where it is wider than the space it measures.
 - **Wide openings between containers** (over 8 ft) are priced like a removed wall, with a beam, and no longer like a cut for a sliding door. Estimates of homes with such openings go up.
 - **Faster checks** of homes whose rooms are reached outdoors: about a third less time, with the same results.
+- **Faster Auto-Correct** where rooms are cut off from each other: and where furniture blocks a room: the slowest cases measured take a third to two thirds less time, with the same result.
 - **Pipes between floors**: upstairs pipes no longer run through the opening over a stair. Where they cross a beam or a duct in the ceiling below, or cannot avoid the stair, the conflicts between trades say so.
 - **Water pipes across drains**: the plumbing pages say for each drain how many water pipes cross it, whether they fit over it or pass under, and how low they hang.
 - **Water on decks**: an open deck on a container’s roof is named with the waterproofing and drain it needs and the doors onto it; decks against outside walls with the fall and flashing they need.

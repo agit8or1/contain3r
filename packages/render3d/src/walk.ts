@@ -336,7 +336,8 @@ export function walkStep(w: CollisionWorld, st: WalkState, input: WalkInput, dt:
 }
 
 /** A free spot to start: in front of the first ground-floor exterior door, else beside the design. */
-export function findStart(w: CollisionWorld, doc: Design, p: WalkParams = DEFAULT_WALK): { x: number; z: number; feet: number; yaw: number } {
+/** where a walk may start: before each outside door of the ground floor, near it first */
+export function* startPlaces(doc: Design): Generator<{ x: number; z: number; yaw: number }> {
   const ground = doc.levels[0]?.id;
   for (const id in doc.entities) {
     const e = doc.entities[id]!;
@@ -348,9 +349,14 @@ export function findStart(w: CollisionWorld, doc: Design, p: WalkParams = DEFAUL
     for (const d of [1500, 2500, 3500]) {
       const x = pl.center.x + pl.normal.x * d;
       const z = pl.center.y + pl.normal.y * d;
-      const feet = groundAt(w, x, z, p.stepMm, footOf(p));
-      if (!blockedAt(w, x, z, feet, p)) return { x, z, feet, yaw: Math.atan2(pl.normal.x, pl.normal.y) };
+      yield { x, z, yaw: Math.atan2(pl.normal.x, pl.normal.y) };
     }
+  }
+}
+export function findStart(w: CollisionWorld, doc: Design, p: WalkParams = DEFAULT_WALK): { x: number; z: number; feet: number; yaw: number } {
+  for (const q of startPlaces(doc)) {
+    const feet = groundAt(w, q.x, q.z, p.stepMm, footOf(p));
+    if (!blockedAt(w, q.x, q.z, feet, p)) return { x: q.x, z: q.z, feet, yaw: q.yaw };
   }
   // beside the design: walk out from the bounds until free
   let minX = Infinity;

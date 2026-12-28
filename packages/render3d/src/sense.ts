@@ -6,7 +6,7 @@
 import { isBedroomUse, OPENING_DEFS, isSiteItem, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
 import { roomMix, roomOf } from '@contain3r/engine';
-import { DEFAULT_WALK, buildCollisionWorld, findStart, onBox, type Collider, type CollisionWorld } from './walk.js';
+import { DEFAULT_WALK, buildCollisionWorld, findStart, startPlaces, onBox, type Collider, type CollisionWorld } from './walk.js';
 
 export interface HomeProblem {
   text: string;
@@ -36,8 +36,20 @@ export function allDoors(d: Design) {
   );
 }
 
-/** Breadth-first search over a plan grid: where can the walker stand, starting from findStart? */
-export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
+/** ground walked around the containers when only the inside is asked for, mm: the way in by a door, and past what stands before it */
+const AROUND_MM = 600;
+/**
+ * Breadth-first search over a plan grid: where can the walker stand, starting from findStart? With `inside`, only the
+ * containers and the ground close around them, and from every spot a walk with larger steps has reached already.
+ */
+export const reachable = (w: CollisionWorld, d: Design, gridMm = 125, inside?: readonly Stood[]): Stood[] => explore(w, d, gridMm, inside).out;
+type Stood = { x: number; z: number; feet: number };
+interface Explored {
+  out: Stood[];
+  /** what is reached besides once these items are gone; null when the walk has to be done anew to know */
+  besides(ids: readonly string[]): Stood[] | null;
+}
+function explore(w: CollisionWorld, d: Design, gridMm: number, inside?: readonly Stood[]): Explored {
   const p = DEFAULT_WALK;
   const s = findStart(w, d);
   // past everything solid the ground is open all the way round: a strip of it is enough to walk about
@@ -67,6 +79,16 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
   // which solids: thousands of spots have the same few beside them, so each different list is kept once, by number
   const lists: Collider[][] = [[]];
   const near = new Int32Array(W * H);
+  /** spots that are left out: far from the home, when only the inside is asked for */
+  const beyond = inside ? new Uint8Array(W * H).fill(1) : null;
+  if (beyond)
+    for (const e of Object.values(d.entities)) {
+      if (e.kind !== 'container') continue;
+      const q = containerRect(e);
+      const [x0, x1] = [Math.max(0, Math.floor((q.minX - AROUND_MM - s.x) / half) - i0), Math.min(W - 1, Math.ceil((q.maxX + AROUND_MM - s.x) / half) - i0)];
+      const [z0, z1] = [Math.max(0, Math.floor((q.minY - AROUND_MM - s.z) / half) - j0), Math.min(H - 1, Math.ceil((q.maxY + AROUND_MM - s.z) / half) - j0)];
+      for (let j = z0; j <= z1; j++) beyond.fill(0, j * W + x0, j * W + x1 + 1);
+    }
   for (const id of w.entityIds())
     for (const c of w.colliders(id)) {
       /** the list with this solid added, by the number of the list without it */
@@ -78,11 +100,12 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
       for (let j = z0; j <= z1; j++)
         for (let i = x0; i <= x1; i++) {
           if ((i + i0) & 1 && (j + j0) & 1) continue; // never stood on and never passed
+          const k = j * W + i;
+          if (beyond && beyond[k]) continue;
           const x = s.x + (i + i0) * half;
           const z = s.z + (j + j0) * half;
           // well inside its box, as most spots over a floor are, there is no distance to measure
           if (!(square && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) && !onBox(c, x, z, r)) continue;
-          const k = j * W + i;
           const n = near[k]!;
           if (n !== last) {
             last = n;
@@ -99,57 +122,80 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
     for (const c of cs) if (c.y1 > feet + p.stepMm && c.y0 < feet + p.heightMm) return true;
     return false;
   };
-  // the same lists come back at thousands of spots: what each means for a walker at a height is worked out once
-  const heights = new Map<number, { stand: Float64Array; head: Uint8Array }>();
-  const at = (feet: number) => {
-    let h = heights.get(feet);
-    if (!h) heights.set(feet, (h = { stand: new Float64Array(lists.length).fill(NaN), head: new Uint8Array(lists.length) }));
-    return h;
-  };
-  /** where the feet are after a step from `was` onto a spot with these solids; -1 when there is no room */
-  const stand = (n: number, was: number, memo: Float64Array) => {
-    const known = memo[n]!;
-    if (!Number.isNaN(known)) return known;
-    let feet = 0;
-    for (const q of lists[n]!) if (q.y1 <= was + p.stepMm && q.y1 > feet) feet = q.y1;
-    return (memo[n] = blocked(lists[n]!, feet) ? -1 : feet);
-  };
-  const headRoom = (n: number, feet: number, memo: Uint8Array) => (memo[n] ||= blocked(lists[n]!, feet) ? 2 : 1) === 1;
-  const seen = new Map<number, Uint8Array>();
-  const visit = (k: number, feet: number) => {
-    const f = Math.round(feet / 40);
-    let m = seen.get(f);
-    if (!m) seen.set(f, (m = new Uint8Array(W * H)));
-    if (m[k]) return false;
-    m[k] = 1;
-    return true;
-  };
-  const out: { x: number; z: number; feet: number }[] = [];
-  const start = -j0 * W - i0;
-  const [spots, feets] = [[start], [s.feet]];
-  visit(start, s.feet);
-  const steps = [1, -1, W, -W];
-  while (spots.length) {
-    const c = spots.pop()!;
-    const was = feets.pop()!;
-    out.push({ x: xOf(c), z: zOf(c), feet: was });
-    const here = at(was);
-    for (const step of steps) {
-      const k = c + 2 * step;
-      const x = xOf(k);
-      const z = zOf(k);
-      if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
-      const feet = stand(near[k]!, was, here.stand);
-      if (feet < 0) continue;
-      // head room over the whole move (a ceiling between the two points)
-      if (!(feet > was ? headRoom(near[c + step]!, feet, at(feet).head) : headRoom(near[c + step]!, was, here.head))) continue;
-      if (visit(k, feet)) {
-        spots.push(k);
-        feets.push(feet);
+  /** walk on from `spots`, past the solids of `gone`; `seen` is what was walked before, by height */
+  const flood = (spots: number[], feets: number[], seen: Map<number, Uint8Array>, gone: ReadonlySet<string> | null) => {
+    // the same lists come back at thousands of spots: what each means for a walker at a height is worked out once
+    const there = gone ? lists.map((l) => (l.some((c) => gone.has(c.entityId)) ? l.filter((c) => !gone.has(c.entityId)) : l)) : lists;
+    const heights = new Map<number, { stand: Float64Array; head: Uint8Array }>();
+    const at = (feet: number) => {
+      let h = heights.get(feet);
+      if (!h) heights.set(feet, (h = { stand: new Float64Array(lists.length).fill(NaN), head: new Uint8Array(lists.length) }));
+      return h;
+    };
+    /** where the feet are after a step from `was` onto a spot with these solids; -1 when there is no room */
+    const stand = (n: number, was: number, memo: Float64Array) => {
+      const known = memo[n]!;
+      if (!Number.isNaN(known)) return known;
+      let feet = 0;
+      for (const q of there[n]!) if (q.y1 <= was + p.stepMm && q.y1 > feet) feet = q.y1;
+      return (memo[n] = blocked(there[n]!, feet) ? -1 : feet);
+    };
+    const headRoom = (n: number, feet: number, memo: Uint8Array) => (memo[n] ||= blocked(there[n]!, feet) ? 2 : 1) === 1;
+    const visit = (k: number, feet: number) => {
+      const f = Math.round(feet / 40);
+      let m = seen.get(f);
+      if (!m) seen.set(f, (m = new Uint8Array(W * H)));
+      if (m[k]) return false;
+      m[k] = 1;
+      return true;
+    };
+    const out: Stood[] = [];
+    spots.forEach((k, i) => visit(k, feets[i]!));
+    const steps = [1, -1, W, -W];
+    while (spots.length) {
+      const c = spots.pop()!;
+      const was = feets.pop()!;
+      out.push({ x: xOf(c), z: zOf(c), feet: was });
+      const here = at(was);
+      for (const step of steps) {
+        const k = c + 2 * step;
+        const x = xOf(k);
+        const z = zOf(k);
+        if (x < minX || x > maxX || z < minZ || z > maxZ || (beyond && beyond[k])) continue;
+        const feet = stand(near[k]!, was, here.stand);
+        if (feet < 0) continue;
+        // head room over the whole move (a ceiling between the two points)
+        if (!(feet > was ? headRoom(near[c + step]!, feet, at(feet).head) : headRoom(near[c + step]!, was, here.head))) continue;
+        if (visit(k, feet)) {
+          spots.push(k);
+          feets.push(feet);
+        }
       }
     }
-  }
-  return out;
+    return out;
+  };
+  const spotOf = (q: Stood) => (Math.round((q.z - s.z) / half) - j0) * W + Math.round((q.x - s.x) / half) - i0;
+  const seen = new Map<number, Uint8Array>();
+  // of a walk with larger steps, the spots that are spots of this one too
+  const from = (inside ?? []).filter((q) => !(((q.x - s.x) / half) % 2 || ((q.z - s.z) / half) % 2 || beyond![spotOf(q)]));
+  const out = flood([-j0 * W - i0, ...from.map(spotOf)], [s.feet, ...from.map((q) => q.feet)], seen, null);
+  return {
+    out,
+    besides(ids) {
+      const cs = ids.flatMap((id) => [...w.colliders(id)]);
+      // the walk could start elsewhere, or be over other ground
+      const reach = r + 2 * gridMm;
+      const beside = (c: Collider, x: number, z: number) => x > c.minX - reach && x < c.maxX + reach && z > c.minZ - reach && z < c.maxZ + reach;
+      if (cs.some((c) => c.minX - OPEN <= minX || c.maxX + OPEN >= maxX || c.minZ - OPEN <= minZ || c.maxZ + OPEN >= maxZ)) return null;
+      for (const q of startPlaces(d)) if (cs.some((c) => beside(c, q.x, q.z))) return null;
+      // taking something away only opens ways: the walk goes on from the spots around it
+      const edge = out.filter((q) => cs.some((c) => beside(c, q.x, q.z)));
+      // but one that is low enough to step on from there carries the walk
+      if (edge.some((q) => cs.some((c) => c.y1 > q.feet - 1 && c.y1 <= q.feet + p.stepMm && beside(c, q.x, q.z)))) return null;
+      const more = flood(edge.map(spotOf), edge.map((q) => q.feet), new Map([...seen].map(([f, m]) => [f, m.slice()])), new Set(ids));
+      return more.filter((q) => !seen.get(Math.round(q.feet / 40))?.[spotOf(q)]);
+    },
+  };
 }
 
 /** Furniture that overlaps a wall, stair, open door leaf or other furniture ("a × b (bucket)"). */
@@ -193,7 +239,8 @@ export function bedsWithoutWindow(d: Design): string[] {
 }
 
 /** the answers for the last few designs: a plan with only its outlets changed is walked the same way */
-const walked: { levels: Design['levels']; solids: readonly Entity[]; missing: string[]; indoors: IndoorPart[]; spots: WalkSpot[] }[] = [];
+interface Walked { missing: string[]; indoors: IndoorPart[]; spots: WalkSpot[]; besides: Explored['besides'] }
+const walked: (Walked & { levels: Design['levels']; solids: readonly Entity[] })[] = [];
 const WALKED = 12;
 /** Floor inside the containers a person can walk all over without stepping outdoors: where they can stand, by level. */
 export interface IndoorPart {
@@ -214,22 +261,38 @@ export const unreachable = (d: Design): string[] => [...walkThrough(d).missing];
 export const indoorParts = (d: Design): readonly IndoorPart[] => walkThrough(d).indoors;
 /** The step of a walk that finds every gap a person fits through with 50 mm to spare; the usual one, 125 mm, may miss gaps up to 625 mm wide. */
 export const FINE_MM = 50;
-const fine: { of: { indoors: IndoorPart[] }; indoors: IndoorPart[]; spots: WalkSpot[] }[] = [];
+const fine: { of: { indoors: IndoorPart[] }; spots: WalkSpot[] }[] = [];
+const fineIn: { of: { indoors: IndoorPart[] }; indoors: IndoorPart[] }[] = [];
 /** The same found with small steps: slow, for making sure before a way is called closed. */
-export const indoorPartsFine = (d: Design): readonly IndoorPart[] => finely(d).indoors;
+export function indoorPartsFine(d: Design): readonly IndoorPart[] {
+  const of = walkThrough(d);
+  const known = fineIn.find((x) => x.of === of);
+  if (known) return known.indoors;
+  const indoors = connected(placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d) }), d, FINE_MM, of.spots)), FINE_MM);
+  fineIn.unshift({ of, indoors });
+  fineIn.length = Math.min(fineIn.length, 4);
+  return indoors;
+}
 /** Everywhere one can stand, 50 mm apart: slow, as above. */
 export const walkSpotsFine = (d: Design): readonly WalkSpot[] => finely(d).spots;
-function finely(d: Design): { indoors: IndoorPart[]; spots: WalkSpot[] } {
+function finely(d: Design): { spots: WalkSpot[] } {
   const of = walkThrough(d);
   const known = fine.find((x) => x.of === of);
   if (known) return known;
   const spots = placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d) }), d, FINE_MM));
-  const found = { of, indoors: connected(spots, FINE_MM), spots };
+  const found = { of, spots };
   fine.unshift(found);
   fine.length = Math.min(fine.length, 4);
   return found;
 }
-function walkThrough(d: Design): { missing: string[]; indoors: IndoorPart[]; spots: WalkSpot[] } {
+/** The parts of the home that would be connected indoors without these items. */
+export function indoorPartsWithout(d: Design, ids: readonly string[]): readonly IndoorPart[] {
+  const now = walkThrough(d);
+  const more = now.besides(ids);
+  if (more) return more.length ? connected([...now.spots, ...placed(d, more)]) : now.indoors;
+  return indoorParts({ ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([id]) => !ids.includes(id))) });
+}
+function walkThrough(d: Design): Walked {
   const solids = Object.values(d.entities).filter((e) => e.kind !== 'device'); // plates and lights never stop a walk
   const known = walked.find((w) => w.levels === d.levels && w.solids.length === solids.length && w.solids.every((e, i) => e === solids[i]));
   if (known) return known;
@@ -239,9 +302,9 @@ function walkThrough(d: Design): { missing: string[]; indoors: IndoorPart[]; spo
   walked.length = Math.min(walked.length, WALKED);
   return entry;
 }
-function walkedPast(d: Design): { missing: string[]; indoors: IndoorPart[]; spots: WalkSpot[] } {
+function walkedPast(d: Design): Walked {
   const w = buildCollisionWorld(d, { openDoors: allDoors(d) });
-  const pts = reachable(w, d);
+  const { out: pts, besides } = explore(w, d, 125);
   const elev = levelElevationsMm(d);
   const lvl = new Map(d.levels.map((l, i) => [l.id, elev[i]!]));
   const missing: string[] = [];
@@ -276,7 +339,7 @@ function walkedPast(d: Design): { missing: string[]; indoors: IndoorPart[]; spot
     }
   }
   const spots = placed(d, pts);
-  return { missing, indoors: connected(spots), spots };
+  return { missing, indoors: connected(spots), spots, besides };
 }
 /** Which floor each spot of the walk is on, inside a container; standing on a roof or in a yard is outdoors. */
 function placed(d: Design, pts: readonly { x: number; z: number; feet: number }[]): WalkSpot[] {
