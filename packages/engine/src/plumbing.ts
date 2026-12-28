@@ -7,7 +7,7 @@
  * a code edition; runs are drawn square to the containers, and slopes, vents, cleanouts and the
  * service connections are left to a licensed plumber.
  */
-import { outdoorsMm, pipeRoute, supportsNear } from './pipe-route.js';
+import { atService, outdoorsMm, outsideNear, pipeRoute, supportsNear } from './pipe-route.js';
 import { supportPlan } from './foundation.js';
 import { DEVICE_DEFS, FURNITURE_DEFS, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, unionRect, type Pt } from '@contain3r/geometry';
@@ -141,13 +141,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   // the service point: outside the wall nearest the ground floor's fixtures
   const low = fixtures.filter((f) => f.levelId === fixtures[0]!.levelId);
   const mid = { x: low.reduce((s, f) => s + f.at.x, 0) / low.length, y: low.reduce((s, f) => s + f.at.y, 0) / low.length };
-  const outs: Pt[] = [
-    { x: bb.minX - 150, y: mid.y },
-    { x: bb.maxX + 150, y: mid.y },
-    { x: mid.x, y: bb.minY - 150 },
-    { x: mid.x, y: bb.maxY + 150 },
-  ];
-  const service = outs.sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y))[0]!;
+  const service = outsideNear(boxes, mid) ?? { x: bb.minX - 150, y: mid.y };
   const heater = fixtures.find(isHeater);
   // pipes of an upper floor may also run over the rooms below it
   const boxesOf = new Map(d.levels.map((l) => [l.id, Object.values(d.entities).flatMap((e) => (e.kind === 'container' && (e.levelId === l.id || e.levelId === d.levels[level.get(l.id)! - 1]?.id) ? [containerRect(e)] : []))]));
@@ -156,7 +150,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   /** join every point to what is already connected by the shortest square run */
   const tree = (system: PipeSystem, levelId: string, root: Pt, to: { at: Pt; sizeIn: number; mark?: string }[], trunkIn: number, shift: number) => {
     const at = (p: Pt): Pt => ({ x: Math.round(p.x + shift), y: Math.round(p.y + shift) });
-    const home = boxesOf.get(levelId)!;
+    const home = [...boxesOf.get(levelId)!, ...(levelId === low[0]!.levelId ? [atService(at(service))] : [])];
     // under the ground floor a drain runs between the supports
     const supports = system === 'drain' && levelId === ground ? supportPlan(d).points : [];
     /** from, to, size, and how far its start is from the root */
