@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **What else a correction touches**: the preview lists every system that depends on what moved (pipes, holes, wiring, steel, insulation, daylight, escape …), why, with figures and quantities before and after.
 - **A better use of the floor** says in words when a part of the score falls by 10 points or more, though the total rises.
 - **Each kind of work in the cost estimate**: a table from containers to contingency that says what each costs, which sum it is part of, or that it is missing. Its sums come to the same total.
 - A window or door whose steel was removed can be taken out as a correction, when it fits nowhere else in that wall.

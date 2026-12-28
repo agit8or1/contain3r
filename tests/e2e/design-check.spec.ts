@@ -57,6 +57,9 @@ test('one finding: show, try, next, cancel, apply, undo', async ({ page }) => {
   await page.locator('#correct-changes summary').click();
   await expect(page.locator('#correct-changes [data-group]')).toHaveCount(5);
   await expect(page.locator('#correct-changes [data-group="walls"]')).toContainText('No change');
+  await page.locator('#correct-dependents summary').click();
+  await expect(page.locator('#correct-dependents [data-system="clearance"]')).toContainText('checked again', { ignoreCase: true });
+  if (process.env.SHOTS) await page.locator('#correct-trial').screenshot({ path: `${process.env.SHOTS}/dependents.png` });
   if (process.env.SHOTS) await trial.screenshot({ path: `${process.env.SHOTS}/correct-both.png` });
 
   const first = await trial.locator('h3').textContent();

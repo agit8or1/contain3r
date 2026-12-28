@@ -47,7 +47,7 @@ that a design is approved, compliant or ready to build.
 | 20 | Performance, compatibility and reliability | 0 | 9 | 0 | 1 | 0 | 0 |
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
-| 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
+| 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 0 | 1 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **265** | **27** | **122** | **3** | **3** |
+| | **All** | **23** | **269** | **27** | **118** | **3** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -484,10 +484,10 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 23.1 | Implement a complete building component dependency graph. | In progress | parts follow by rules in packages/reports/src/checks/correct.ts; there is no dependency graph |
-| 23.2 | When moving a toilet, automatically evaluate affected water lines, drainage, venting, floor penetrations, clearances and material quantities. | In progress | runs, vents and clearances follow and are checked again; the floor hole is only a sentence, pipe length is not priced |
-| 23.3 | When moving a wall, automatically evaluate affected electrical devices, plumbing, HVAC, windows, doors, furniture, framing, insulation, flooring and finishes. | In progress | move-wall.ts takes walls, doors and devices along (move-wall.test.ts), only for a correction; insulation, framing and finishes are not named as affected |
-| 23.4 | When moving a window, reevaluate emergency escape, daylight, ventilation, structural modifications, waterproofing and furniture conflicts. | In progress | a moved window is checked again and the preview names the steel cut; escape, daylight and waterproofing are not named |
+| 23.1 | Implement a complete building component dependency graph. | Tested | checks/dependents.ts: one table from 11 kinds of parts to 20 systems, and from system to system; no loops, every system reached (dependents.test.ts); shown in the correction preview |
+| 23.2 | When moving a toilet, automatically evaluate affected water lines, drainage, venting, floor penetrations, clearances and material quantities. | Tested | water, drain, vent, floor and roof holes, free floor, flooring, with pipe length and quantities before and after (dependents.test.ts); routes and clearances are checked again after every correction. Vents are named, not drawn |
+| 23.3 | When moving a wall, automatically evaluate affected electrical devices, plumbing, HVAC, windows, doors, furniture, framing, insulation, flooring and finishes. | Tested | devices, pipes, air, openings, furniture, framing, insulation, boards and flooring named with the quantities that differ (dependents.test.ts); move-wall.ts takes walls, doors and devices along |
+| 23.4 | When moving a window, reevaluate emergency escape, daylight, ventilation, structural modifications, waterproofing and furniture conflicts. | Tested | escape, daylight, fresh air, steel, sealing and furniture named, with glass and steel cut before and after (dependents.test.ts); clear opening depends on the product |
 | 23.5 | Include dependent corrections in the correction preview. | Tested | tests/e2e/design-check.spec.ts (changes by kind), packages/reports/test/correct-whole.test.ts |
 | 23.6 | Prevent orphaned, disconnected, floating or inaccessible components following any correction. | Tested | packages/reports/test/findings.test.ts |
 

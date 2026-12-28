@@ -8,7 +8,7 @@ import { GettingAbout } from './GettingAbout';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   changeSummary,
-  changedIds,
+  changedIds, dependents,
   CORRECTION_CLASSES,
   CORRECTION_PREFERENCES,
   EXTRA_ROOM_MM,
@@ -940,6 +940,7 @@ function Difference({ plan }: { plan: CorrectionPlan }) {
 function Changes({ base, next, follows }: { base: Design; next: Design; follows: string[] }) {
   const { groups, ids } = useMemo(() => ({ groups: changeSummary(base, next), ids: changedIds(base, next) }), [base, next]);
   const [both, setBoth] = useState(false);
+  const [touched, setTouched] = useState(false);
   return (
     <>
       <details id="correct-both" onToggle={(e) => setBoth(e.currentTarget.open)}>
@@ -968,6 +969,10 @@ function Changes({ base, next, follows }: { base: Design; next: Design; follows:
           ))}
         </dl>
       </details>
+      <details id="correct-dependents" onToggle={(e) => setTouched(e.currentTarget.open)}>
+        <summary>What else it touches: pipes, wiring, steel, insulation, daylight …</summary>
+        {touched && <Dependents base={base} next={next} />}
+      </details>
       {follows.length > 0 && (
         <details id="correct-follows">
           <summary>What this assumes and asks for ({follows.length})</summary>
@@ -979,6 +984,23 @@ function Changes({ base, next, follows }: { base: Design; next: Design; follows:
         </details>
       )}
     </>
+  );
+}
+
+const amount = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-US');
+function Dependents({ base, next }: { base: Design; next: Design }) {
+  const list = useMemo(() => dependents(base, next), [base, next]);
+  if (!list.length) return <p className="fine">Nothing else depends on it.</p>;
+  return (
+    <ul>
+      {list.map((x) => (
+        <li key={x.system} data-system={x.system}>
+          <b>{x.label}</b> <span className="fine">({x.because})</span>
+          {x.figure && `: ${x.figure.what} ${x.figure.before === x.figure.after ? `stays ${x.figure.after}` : `${x.figure.before} → ${x.figure.after}`}`}. <span className="fine">{x.left[0]!.toUpperCase() + x.left.slice(1)}.</span>
+          {x.materials.length > 0 && <span className="fine"> {x.materials.map((m) => `${m.label} ${amount(m.before)} → ${amount(m.after)} ${m.unit}`).join('; ')}.</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
