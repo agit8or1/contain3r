@@ -50,7 +50,7 @@ that a design is approved, compliant or ready to build.
 | 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 3 | 0 | 5 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
-| 26 | Three-dimensional system clash detection | 0 | 1 | 0 | 5 | 1 | 0 |
+| 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 1 | 3 | 1 | 0 |
 | 28 | Construction feasibility simulation | 0 | 1 | 1 | 5 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 3 | 1 | 6 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **232** | **28** | **150** | **7** | **3** |
+| | **All** | **23** | **234** | **28** | **149** | **6** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -524,11 +524,11 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 26.1 | Implement coordinated 3D conflict detection between: | In progress | checks/conflicts.ts lacks wiring, refrigerant and condensate lines, corner posts, ceiling framing, insulation and roof penetrations |
+| 26.1 | Implement coordinated 3D conflict detection between: | In progress | Pipes, drains, ducts, beams, corner posts, stair openings, supports, pocket doors, panel, cabinets, devices are checked (checks/conflicts.ts, trades.test.ts). Missing: wiring, ceiling framing, insulation, roof penetrations |
 | 26.2 | - Plumbing supplies - Sanitary drains - Electrical wiring and conduit - HVAC ducts - Refrigerant lines - Condensate drains - Structural members - Container rails - Corner posts - Floor framing - Ceiling framing - Pocket door cavities - Insulation - Cabinets - Appliances - Roof penetrations - Foundation components | In progress | checks/conflicts.ts lacks wiring, refrigerant and condensate lines, corner posts, ceiling framing, insulation and roof penetrations |
 | 26.3 | Check physical intersections, installation clearances, maintenance access and available cavity depth. | In progress | crossings on plan, panel space and service room are checked; cavity depth and the sizes of ducts and beams are not |
-| 26.4 | Provide assisted rerouting alternatives. | Pending | nothing exists: a conflict has advice in words, no other route to choose |
-| 26.5 | Highlight conflicts in 2D and 3D. | In progress | Show marks the parts in 2D and 3D (checks/check.ts), but not the pipe or duct run itself; no test with a trade conflict found |
+| 26.4 | Provide assisted rerouting alternatives. | Tested | A duct in the way of a beam or stair is offered another outside wall with its length, fans and lamps another place in their room; the wall can be chosen in the inspector and is saved, turned and mirrored (packages/reports/test/trades.test.ts). Pipes follow their fixtures: moving these is the way |
+| 26.5 | Highlight conflicts in 2D and 3D. | Tested | Show marks the parts and the run of the pipe or duct itself, in 2D and 3D (packages/reports/test/trades.test.ts, checks/check.ts) |
 | 26.6 | Include vertical elevations and finished ceiling heights. | In progress | drain depth and water/drain crossings have heights (packages/engine/test/pipe-crossings.test.ts); ceiling and duct heights are not compared |
 | 26.7 | Never introduce unapproved structural penetrations. | Tested | packages/reports/test/correct-whole.test.ts, tests/e2e/design-check.spec.ts: a doorway in steel waits for a yes and names the engineer |
 

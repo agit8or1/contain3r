@@ -476,6 +476,11 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           const s = String(v ?? '').trim().slice(0, 60);
           if (s) e.circuit = s;
           else delete e.circuit;
+        } else if (k === 'outRot') {
+          if (e.kind !== 'device') throw new CommandError('an outside wall is chosen for fans, hoods and units');
+          if (v === null || v === '') delete e.outRot;
+          else if ([0, 90, 180, 270].includes(Number(v))) e.outRot = Number(v) as Rotation;
+          else throw new CommandError('the outside wall must face 0, 90, 180 or 270');
         } else if (k === 'side') {
           if (e.kind !== 'opening' || e.hostId === null) throw new CommandError('side applies to openings on a wall');
           if (!['N', 'E', 'S', 'W'].includes(String(v))) throw new CommandError('side must be N, E, S or W');
@@ -623,6 +628,7 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
           e.cx = c.x;
           e.cy = c.y;
           e.rot = turnedRot(e, turn);
+          if (e.kind === 'device' && e.outRot !== undefined) e.outRot = ((e.outRot + turn) % 360) as Rotation;
         }
       }
       for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;
@@ -688,6 +694,7 @@ export function mirrorEntities(ids: string[], topToBottom = false): Mutation {
           e.cy = my(e.cy);
           e.rot = e.kind === 'container' || (e.kind === 'furniture' && FRONT_TURNED.has(e.type)) ? alongX(e.rot) : alongY(e.rot);
           if (e.kind === 'opening') otherHand(e);
+          if (e.kind === 'device' && e.outRot !== undefined) e.outRot = alongY(e.outRot);
         }
       }
       for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;

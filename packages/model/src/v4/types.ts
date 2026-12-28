@@ -120,6 +120,8 @@ export interface DeviceEntity extends EntityBase {
   heightMm: number;
   /** the circuit's name; devices with the same name share a breaker */
   circuit?: string;
+  /** the way the outside wall faces through which its duct or drain is to leave, as `rot`; the nearest wall without it */
+  outRot?: Rotation;
   /** placed by the automatic layout: laying out again replaces it, unless it was edited since */
   auto?: true;
 }

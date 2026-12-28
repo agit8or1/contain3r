@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Conflicts between trades**: *Show* marks the pipe or duct itself; a duct in the way of a beam or a stair opening is offered another outside wall, and a fan or lamp another place in its room. The outside wall of a fan, hood or indoor unit can be chosen in its properties.
 - **A next step for every finding** that is not corrected by the program: *Select product*, *Remove the product*, *Redesign opening*, and *Questions for the engineer*, a text file of what a professional decides, with plan marks and site entries. Nothing is sent.
 - **Compare foundations** (Quantities → Foundation and floors): piers, footings, slab, grade beams and piles side by side, by the drawing and the site entries: supports to count, how far the ground falls over the home, flood water, frost, average prices where a rate is on record. It recommends none: an engineer decides.
 - **Doors over stairs**: a door that swings over the floor at the foot or head of inside stairs is named, with corrections to try.
@@ -150,6 +151,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Exhaust ducts and condensate drains were drawn leaving through a container's corner post in some homes; they now leave beside it.
 - The bill of materials counts the shut-off valves of dishwasher, refrigerator, washer and water heater, as the plumbing plan does, and lists the washer and the water heater themselves.
 - A circuit named after a room gets the new name when the use of that room is changed.
 - Comparing versions says when a bathroom has no toilet.

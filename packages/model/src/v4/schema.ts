@@ -224,6 +224,7 @@ const SCHEMAS = {
     rot,
     heightMm: z.number().check(z.gte(0), z.lte(6000)),
     circuit: z.optional(text(60)),
+    outRot: z.optional(rot),
     auto: z.optional(z.literal(true)),
   }),
   join: z.object({

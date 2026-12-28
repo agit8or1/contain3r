@@ -11,6 +11,12 @@ import { furnitureClashes } from '@contain3r/render3d';
 
 export const CONFLICT_SEVERITY = { error: 'Error', warning: 'Warning', note: 'For the trades' } as const;
 export type ConflictSeverity = keyof typeof CONFLICT_SEVERITY;
+/** a run of a pipe or duct as it is drawn, in the floor or under the ceiling of its level */
+export interface RunPath {
+  levelId: string;
+  pts: Pt[];
+  high: boolean;
+}
 export interface Conflict {
   /** the same for the same parts, however often it is made: K-1A2B */
   id: string;
@@ -26,6 +32,8 @@ export interface Conflict {
   fix: string;
   /** drawings it shows on */
   sheets: string[];
+  /** the pipes or ducts it is about, as they are drawn */
+  paths?: RunPath[];
 }
 export const CONFLICT_NOTICE =
   'Where parts of different trades want the same space, found from the drawing. Pipe and duct runs are schematic. Hidden framing, member sizes and slopes are not in the design, so conflicts with them cannot be found here.';
@@ -35,6 +43,8 @@ const PANEL_SPACE = { widthMm: 762, deepMm: 914 } as const;
 const JOIN_NEAR = 120;
 /** half a duct and half a drain: both are drawn as lines, and which side of each other they are on is not known, mm */
 const DUCT_NEAR = 150;
+/** a corner post with its weld is about 7 in each way, mm */
+const POST_MM = 178;
 const SUPPORT_NEAR = SUPPORT_CLEAR_MM;
 
 const hash = (s: string) => {
@@ -47,6 +57,9 @@ const meets = (a: Rect, b: Rect) => Math.min(a.maxX, b.maxX) >= Math.max(a.minX,
 /** square runs only: every piece is along x or y */
 const pieces = (pts: readonly Pt[]) => pts.slice(1).map((b, i) => ({ a: pts[i]!, b, rect: around([pts[i]!, b]) })).filter((s) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) > 1);
 const gap = (p: Pt, r: Rect) => Math.hypot(Math.max(r.minX - p.x, 0, p.x - r.maxX), Math.max(r.minY - p.y, 0, p.y - r.maxY));
+
+const high = (rs: readonly { levelId: string; pts: Pt[] }[]): RunPath[] => rs.map((r) => ({ levelId: r.levelId, pts: r.pts, high: true }));
+const low0 = (rs: readonly { levelId: string; pts: Pt[] }[]): RunPath[] => rs.map((r) => ({ levelId: r.levelId, pts: r.pts, high: false }));
 
 export function conflicts(d: Design): Conflict[] {
   const es = Object.values(d.entities);
@@ -125,8 +138,32 @@ export function conflicts(d: Design): Conflict[] {
   const air = hvacPlan(d);
   for (const u of air.units) {
     const runs = air.runs.filter((r) => r.from === u.mark && r.system !== 'lineset' && r.system !== 'condensate');
-    const hit = beams.filter((b) => runs.some((r) => r.levelId === b.x.levelId && pieces(r.pts).some((s) => meets(s.rect, b.rect))));
-    if (hit.length) say({ on: 'MS', severity: 'warning', kind: 'Duct and beam line', ids: [u.id, ...hit.map((b) => b.x.id)], levelId: u.levelId, at: u.at, text: `The duct of ${u.mark} (${u.label.toLowerCase()}) crosses ${hit.map((b) => b.x.mark).join(', ')}, where a wall was removed and a beam is needed.`, need: 'The beam’s depth and whether it may be pierced', fix: 'Run the duct below the beam, or to a nearer outside wall.' });
+    const meet = (r: (typeof runs)[number], b: (typeof beams)[number]) => r.levelId === b.x.levelId && pieces(r.pts).some((s) => meets(s.rect, b.rect));
+    const hit = beams.filter((b) => runs.some((r) => meet(r, b)));
+    if (hit.length) say({ paths: high(runs.filter((r) => hit.some((b) => meet(r, b)))), on: 'MS', severity: 'warning', kind: 'Duct and beam line', ids: [u.id, ...hit.map((b) => b.x.id)], levelId: u.levelId, at: u.at, text: `The duct of ${u.mark} (${u.label.toLowerCase()}) crosses ${hit.map((b) => b.x.mark).join(', ')}, where a wall was removed and a beam is needed.`, need: 'The beam’s depth and whether it may be pierced', fix: 'Run the duct below the beam, or to a nearer outside wall.' });
+  }
+
+  /* what the air conditioning runs through the steel: a corner post carries the container and is never cut, and there is no floor over a stair */
+  const posts = boxes.flatMap((c) => {
+    if (c.kind !== 'container') return [];
+    const r = containerRect(c);
+    return [r.minX, r.maxX - POST_MM].flatMap((x) => [r.minY, r.maxY - POST_MM].map((y) => ({ c, rect: { minX: x, maxX: x + POST_MM, minY: y, maxY: y + POST_MM } })));
+  });
+  for (const u of air.units) {
+    const runs = air.runs.filter((r) => r.from === u.mark);
+    // where it leaves the building: runs along the outside pass in front of the posts
+    for (const end of air.ends) {
+      if (end.mark !== u.mark) continue;
+      const post = posts.find((q) => q.c.levelId === end.levelId && containsPt(expand(q.rect, 1), end.at));
+      if (post) say({ paths: high(runs.filter((r) => r.system === end.what)), on: 'MS', severity: 'warning', kind: 'Air conditioning and corner post', ids: [u.id, post.c.id], levelId: end.levelId, at: end.at, text: `As drawn, the ${end.what === 'exhaust' ? 'exhaust duct' : 'condensate drain'} of ${u.mark} (${u.label.toLowerCase()}) goes out through a corner post of ${name(post.c)}.`, need: 'A way through the wall beside the post', fix: 'Move the unit along its wall: corner posts carry the container and are never cut.' });
+    }
+    const holes = es.filter((e) => {
+      const i = storey.get(e.levelId) ?? -1;
+      const r = e.kind === 'outdoor' && e.type === 'stairsInterior' ? entityRect(d, e) : null;
+      // the ceiling of the floor the stairs start on is open there
+      return !!r && runs.some((q) => q.levelId === d.levels[i]?.id && q.system !== 'lineset' && q.system !== 'condensate' && pieces(q.pts).some((s) => meets(s.rect, r)));
+    });
+    if (holes.length) say({ paths: high(runs.filter((q) => q.system !== 'lineset' && q.system !== 'condensate' && q.levelId === holes[0]!.levelId)), on: 'MA', severity: 'warning', kind: 'Duct and stair opening', ids: [u.id, ...holes.map((e) => e.id)], levelId: holes[0]!.levelId, at: u.at, text: `As drawn, the duct of ${u.mark} (${u.label.toLowerCase()}) runs through the opening over the stairs, where there is no ceiling.`, need: 'A way around the opening', fix: 'Move the unit, or lead the duct to an outside wall on its own side of the stairs.' });
   }
 
   /* pipes of an upper floor hang in the ceiling of the rooms below: its beams, its ducts and the hole of a stair.
@@ -145,18 +182,18 @@ export function conflicts(d: Design): Conflict[] {
       const s = crossing(hit[0]!, b.rect)!;
       const at = { x: Math.max(s.rect.minX, b.rect.minX), y: Math.max(s.rect.minY, b.rect.minY) };
       const low = Math.max(0, ...hit.map((r) => Math.max(r.belowMm?.from ?? 0, r.belowMm?.to ?? 0)));
-      say({ on: 'PS', severity: 'note', kind: 'Pipes and beam line', ids: [b.x.id], levelId: below.id, at, text: `Under the floor above, ${kinds(hit)} ${above} cross${hit.length === 1 && hit[0]!.system === 'drain' ? 'es' : ''} ${b.x.mark}, where a wall was removed and a beam is needed.${low ? ` The drain hangs up to ${formatLength(low, d.units)} below the frame.` : ''}`, need: 'The beam’s depth and whether it may be pierced', fix: 'Keep the fixtures and their drop to one side of the beam, or run the pipes below it in a lowered ceiling.' });
+      say({ paths: low0(hit), on: 'PS', severity: 'note', kind: 'Pipes and beam line', ids: [b.x.id], levelId: below.id, at, text: `Under the floor above, ${kinds(hit)} ${above} cross${hit.length === 1 && hit[0]!.system === 'drain' ? 'es' : ''} ${b.x.mark}, where a wall was removed and a beam is needed.${low ? ` The drain hangs up to ${formatLength(low, d.units)} below the frame.` : ''}`, need: 'The beam’s depth and whether it may be pierced', fix: 'Keep the fixtures and their drop to one side of the beam, or run the pipes below it in a lowered ceiling.' });
     }
     for (const u of air.units) {
       const ducts = air.runs.filter((r) => r.from === u.mark && r.levelId === below.id && r.system !== 'lineset' && r.system !== 'condensate').flatMap((r) => pieces(r.pts));
       const hit = runs.filter((r) => r.system === 'drain' && ducts.some((q) => crossing(r, expand(q.rect, DUCT_NEAR))));
-      if (hit.length) say({ on: 'MP', severity: 'note', kind: 'Drain and duct', ids: [u.id], levelId: below.id, at: u.at, text: `A drain ${above} crosses or touches the duct of ${u.mark} (${u.label.toLowerCase()}) in the ceiling below it.`, need: 'The height of the duct and of the drain, which has to keep its fall', fix: 'Run the duct below the drain, or to another outside wall: the drain cannot go around it upwards.' });
+      if (hit.length) say({ paths: [...low0(hit), ...high(air.runs.filter((r) => r.from === u.mark && r.levelId === below.id && r.system !== 'lineset' && r.system !== 'condensate'))], on: 'MP', severity: 'note', kind: 'Drain and duct', ids: [u.id], levelId: below.id, at: u.at, text: `A drain ${above} crosses or touches the duct of ${u.mark} (${u.label.toLowerCase()}) in the ceiling below it.`, need: 'The height of the duct and of the drain, which has to keep its fall', fix: 'Run the duct below the drain, or to another outside wall: the drain cannot go around it upwards.' });
     }
     for (const e of es) {
       if (e.kind !== 'outdoor' || e.type !== 'stairsInterior' || e.levelId !== below.id) continue;
       const r = entityRect(d, e);
       const hit = r ? runs.filter((x) => crossing(x, r)) : [];
-      if (hit.length) say({ on: 'P', severity: 'warning', kind: 'Pipes and stair opening', ids: [e.id], levelId: below.id, at: { x: e.cx, y: e.cy }, text: `As drawn, ${kinds(hit)} ${above} run through the opening over the stairs, where there is no floor.`, need: 'A way around the opening with enough fall for the drain', fix: 'Move the fixtures to the side of the stairs where the pipes go down, or plan a second drop.' });
+      if (hit.length) say({ paths: low0(hit), on: 'P', severity: 'warning', kind: 'Pipes and stair opening', ids: [e.id], levelId: below.id, at: { x: e.cx, y: e.cy }, text: `As drawn, ${kinds(hit)} ${above} run through the opening over the stairs, where there is no floor.`, need: 'A way around the opening with enough fall for the drain', fix: 'Move the fixtures to the side of the stairs where the pipes go down, or plan a second drop.' });
     }
   });
 
