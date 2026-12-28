@@ -7,6 +7,7 @@
  * a code edition; runs are drawn square to the containers, and slopes, vents, cleanouts and the
  * service connections are left to a licensed plumber.
  */
+import { outdoorsMm, pipeRoute } from './pipe-route.js';
 import { DEVICE_DEFS, FURNITURE_DEFS, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, unionRect, type Pt } from '@contain3r/geometry';
 
@@ -53,6 +54,8 @@ export interface PipeRun {
   levelId: string;
   sizeIn: number;
   pts: Pt[];
+  /** how much of it lies on open ground, mm; absent when all of it is within the home */
+  outdoorsMm?: number;
 }
 export type FittingKind = 'elbow' | 'tee' | 'stop' | 'mainValve' | 'trap' | 'closetFlange';
 export const FITTING_LABELS: Readonly<Record<FittingKind, string>> = {
@@ -80,12 +83,16 @@ export interface PlumbingPlan {
   pipe: { system: PipeSystem; sizeIn: number; lengthMm: number }[];
   /** counted from the runs and fixtures; no vents, cleanouts, couplings or reducers */
   fittings: PipeFitting[];
+  /** the longest way from a fixture of the lowest floor to where the drain leaves, and the fall it needs at the usual slope */
+  drain: { longestMm: number; fallMm: number } | null;
   /** no water heater is drawn: hot water starts at the service point */
   noHeater: boolean;
 }
 /** supply pipe behind each fixture and up to the floor above, mm */
 const DROP_MM = 900;
 const RISER_MM = 2896;
+/** usual planning slope of a drain up to 3 in: 1/4 in a foot */
+export const DRAIN_SLOPE = 1 / 48;
 
 const isHeater = (f: PlumbingFixture) => f.type === 'waterHeater' || f.type === 'tanklessHeater';
 
@@ -117,7 +124,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   const ground = d.levels[0]?.id;
   const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' && e.levelId === ground ? [containerRect(e)] : []));
   const bb = unionRect(boxes);
-  if (!fixtures.length || !bb) return { fixtures, runs, service: null, stack: null, pipe: [], fittings: [], noHeater: true };
+  if (!fixtures.length || !bb) return { fixtures, runs, service: null, stack: null, pipe: [], fittings: [], drain: null, noHeater: true };
 
   // the service point: outside the wall nearest the ground floor's fixtures
   const low = fixtures.filter((f) => f.levelId === fixtures[0]!.levelId);
@@ -130,21 +137,27 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   ];
   const service = outs.sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y))[0]!;
   const heater = fixtures.find(isHeater);
+  // pipes of an upper floor may also run over the rooms below it
+  const boxesOf = new Map(d.levels.map((l) => [l.id, Object.values(d.entities).flatMap((e) => (e.kind === 'container' && (e.levelId === l.id || e.levelId === d.levels[level.get(l.id)! - 1]?.id) ? [containerRect(e)] : []))]));
+  let longest = 0;
 
   /** join every point to what is already connected by the shortest square run */
   const tree = (system: PipeSystem, levelId: string, root: Pt, to: { at: Pt; sizeIn: number }[], trunkIn: number, shift: number) => {
     const at = (p: Pt): Pt => ({ x: Math.round(p.x + shift), y: Math.round(p.y + shift) });
-    const segs: [Pt, Pt, number][] = [[at(root), at(root), trunkIn]];
+    const home = boxesOf.get(levelId)!;
+    /** from, to, size, and how far its start is from the root */
+    const segs: [Pt, Pt, number, number][] = [[at(root), at(root), trunkIn, 0]];
+    const on = (q: Pt, [a, b]: (typeof segs)[number]) => q.x >= Math.min(a.x, b.x) && q.x <= Math.max(a.x, b.x) && q.y >= Math.min(a.y, b.y) && q.y <= Math.max(a.y, b.y);
     const left = [...to];
     let first = true;
     while (left.length) {
       let best: { i: number; from: Pt; len: number; on: number } | null = null;
       left.forEach((t, i) => {
         const p = at(t.at);
-        for (const [a, b, on] of segs) {
+        for (const [a, b, wide] of segs) {
           const q = { x: Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), p.x)), y: Math.max(Math.min(a.y, b.y), Math.min(Math.max(a.y, b.y), p.y)) };
           const len = Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
-          if (!best || len < best.len) best = { i, from: q, len, on };
+          if (!best || len < best.len) best = { i, from: q, len, on: wide };
         }
       });
       const b = best! as { i: number; from: Pt; len: number; on: number };
@@ -154,15 +167,26 @@ export function plumbingPlan(d: Design): PlumbingPlan {
       const sizeIn = first ? Math.max(trunkIn, t.sizeIn) : t.sizeIn;
       const branch = !first;
       first = false;
-      const pts = [b.from, corner, p].filter((q, i, all) => i === 0 || q.x !== all[i - 1]!.x || q.y !== all[i - 1]!.y);
+      let pts = [b.from, corner, p].filter((q, i, all) => i === 0 || q.x !== all[i - 1]!.x || q.y !== all[i - 1]!.y);
+      // not over open ground while there is a way around it
+      if (outdoorsMm(home, pts) > 0) pts = pipeRoute(home, segs.map(([a, c]) => [a, c] as const), p) ?? pts;
+      const start = segs.find((s) => on(pts[0]!, s)) ?? segs[0]!;
+      let far = start[3] + Math.abs(pts[0]!.x - start[0].x) + Math.abs(pts[0]!.y - start[0].y);
+      const len = pts.slice(1).reduce((s, q, i) => s + Math.abs(q.x - pts[i]!.x) + Math.abs(q.y - pts[i]!.y), 0);
+      const outside = Math.round(outdoorsMm(home, pts));
       if (pts.length > 1) {
-        runs.push({ system, levelId, sizeIn, pts });
-        if (branch) fit('tee', system, b.on);
-        if (pts.length > 2) fit('elbow', system, sizeIn);
+        runs.push({ system, levelId, sizeIn, pts, ...(outside > 0 ? { outdoorsMm: outside } : {}) });
+        if (branch) fit('tee', system, start[2]);
+        if (pts.length > 2) fit('elbow', system, sizeIn, pts.length - 2);
       }
       fit('elbow', system, sizeIn); // up to the fixture, or down from it
-      count(system, sizeIn, b.len + (system === 'drain' ? 0 : DROP_MM));
-      segs.push([b.from, corner, sizeIn], [corner, p, sizeIn]);
+      count(system, sizeIn, len + (system === 'drain' ? 0 : DROP_MM));
+      if (pts.length < 2) segs.push([p, p, sizeIn, far]);
+      for (let i = 1; i < pts.length; i++) {
+        segs.push([pts[i - 1]!, pts[i]!, sizeIn, far]);
+        far += Math.abs(pts[i]!.x - pts[i - 1]!.x) + Math.abs(pts[i]!.y - pts[i - 1]!.y);
+      }
+      if (system === 'drain' && levelId === low[0]!.levelId) longest = Math.max(longest, far);
     }
   };
 
@@ -203,5 +227,5 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   const pipe = [...total.values()].sort((a, b) => order.indexOf(a.system) - order.indexOf(b.system) || b.sizeIn - a.sizeIn);
   const kinds = Object.keys(FITTING_LABELS);
   const fittings = [...fits.values()].sort((a, b) => order.indexOf(a.system) - order.indexOf(b.system) || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || b.sizeIn - a.sizeIn);
-  return { fixtures, runs, service, stack, pipe, fittings, noHeater: !heater };
+  return { fixtures, runs, service, stack, pipe, fittings, drain: longest ? { longestMm: Math.round(longest), fallMm: Math.round(longest * DRAIN_SLOPE) } : null, noHeater: !heater };
 }

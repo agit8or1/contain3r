@@ -1,0 +1,122 @@
+/**
+ * Where a pipe can go (owner's directive of 2026-12-27, section 8): square runs that stay within the home. Open
+ * ground between containers, a courtyard for one, is crossed only when there is no way around, by the shortest
+ * crossing, and its length is given so that nobody takes it for a finished route.
+ */
+import type { Pt, Rect } from '@contain3r/geometry';
+
+/** containers side by side leave a joint, and the service stands just outside the wall, its pipes beside each other: still at the home */
+const EDGE_MM = 300;
+/** a bend costs as much as this much pipe, so a run does not climb in steps */
+const BEND_MM = 400;
+/** one metre outdoors is taken only to save this many indoors */
+const OUTDOORS = 25;
+const INSET_MM = 200;
+
+const within = (boxes: readonly Rect[], x: number, y: number) => boxes.some((r) => x > r.minX - EDGE_MM && x < r.maxX + EDGE_MM && y > r.minY - EDGE_MM && y < r.maxY + EDGE_MM);
+
+/** how much of a square run lies on open ground, mm */
+export function outdoorsMm(boxes: readonly Rect[], pts: readonly Pt[]): number {
+  let out = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1]!, pts[i]!];
+    const flat = a.y === b.y;
+    const [lo, hi] = flat ? [Math.min(a.x, b.x), Math.max(a.x, b.x)] : [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    const cuts = [lo, hi, ...boxes.flatMap((r) => (flat ? [r.minX - EDGE_MM, r.maxX + EDGE_MM] : [r.minY - EDGE_MM, r.maxY + EDGE_MM])).filter((v) => v > lo && v < hi)].sort((p, q) => p - q);
+    for (let k = 1; k < cuts.length; k++) {
+      const m = (cuts[k - 1]! + cuts[k]!) / 2;
+      if (!(flat ? within(boxes, m, a.y) : within(boxes, a.x, m))) out += cuts[k]! - cuts[k - 1]!;
+    }
+  }
+  return out;
+}
+
+/** The cheapest square run from anywhere on the pipes there are to a point, corners only; null when there is none. */
+export function pipeRoute(boxes: readonly Rect[], from: readonly (readonly [Pt, Pt])[], to: Pt): Pt[] | null {
+  const lines = (of: (p: Pt) => number, lo: (r: Rect) => number, hi: (r: Rect) => number) =>
+    [...new Set([of(to), ...from.flatMap(([a, b]) => [of(a), of(b)]), ...boxes.flatMap((r) => [lo(r) - EDGE_MM, lo(r) + INSET_MM, hi(r) - INSET_MM, hi(r) + EDGE_MM])])].sort((a, b) => a - b);
+  const xs = lines((p) => p.x, (r) => r.minX, (r) => r.maxX);
+  const ys = lines((p) => p.y, (r) => r.minY, (r) => r.maxY);
+  const W = xs.length;
+  const N = W * ys.length;
+  // two states a place: arrived along x (0) or along y (1)
+  const cost = new Float64Array(N * 2).fill(Infinity);
+  const prev = new Int32Array(N * 2).fill(-1);
+  const heap: [number, number][] = [];
+  const push = (c: number, s: number) => {
+    let i = heap.push([c, s]) - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p]![0] <= heap[i]![0]) break;
+      [heap[p], heap[i]] = [heap[i]!, heap[p]!];
+      i = p;
+    }
+  };
+  const pop = () => {
+    const top = heap[0]!;
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0; ; ) {
+        const l = 2 * i + 1;
+        if (l >= heap.length) break;
+        const m = l + 1 < heap.length && heap[l + 1]![0] < heap[l]![0] ? l + 1 : l;
+        if (heap[i]![0] <= heap[m]![0]) break;
+        [heap[m], heap[i]] = [heap[i]!, heap[m]!];
+        i = m;
+      }
+    }
+    return top;
+  };
+  for (const [a, b] of from)
+    ys.forEach((y, j) => {
+      if (y < Math.min(a.y, b.y) || y > Math.max(a.y, b.y)) return;
+      xs.forEach((x, i) => {
+        if (x < Math.min(a.x, b.x) || x > Math.max(a.x, b.x)) return;
+        for (const s of [0, 1]) {
+          const k = (j * W + i) * 2 + s;
+          if (cost[k] !== 0) {
+            cost[k] = 0;
+            push(0, k);
+          }
+        }
+      });
+    });
+  const goal = ys.indexOf(to.y) * W + xs.indexOf(to.x);
+  // every edge of a container is a line of the grid, so a piece between two lines is indoors or not as a whole
+  const open = new Int8Array(N * 2);
+  const outdoors = (a: number, b: number, dir: number) => {
+    const k = Math.min(a, b) * 2 + dir;
+    if (!open[k]) {
+      const [p, q] = [at(a), at(b)];
+      open[k] = within(boxes, (p.x + q.x) / 2, (p.y + q.y) / 2) ? 1 : 2;
+    }
+    return open[k] === 2;
+  };
+  const at = (n: number): Pt => ({ x: xs[n % W]!, y: ys[Math.floor(n / W)]! });
+  while (heap.length) {
+    const [c, s] = pop();
+    if (c > cost[s]!) continue;
+    const n = s >> 1;
+    if (n === goal) {
+      const path: Pt[] = [];
+      for (let k = s; k >= 0; k = prev[k]!) path.unshift(at(k >> 1));
+      return path.filter((p, i) => i === 0 || i === path.length - 1 || !((path[i - 1]!.x === p.x && p.x === path[i + 1]!.x) || (path[i - 1]!.y === p.y && p.y === path[i + 1]!.y)));
+    }
+    const p = at(n);
+    const i = n % W;
+    for (const [m, dir] of [[i > 0 ? n - 1 : -1, 0], [i < W - 1 ? n + 1 : -1, 0], [n - W, 1], [n + W < N ? n + W : -1, 1]] as const) {
+      if (m < 0) continue;
+      const q = at(m);
+      const len = Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
+      const next = c + len * (outdoors(n, m, dir) ? 1 + OUTDOORS : 1) + (dir === (s & 1) || prev[s] === -1 ? 0 : BEND_MM);
+      const k = m * 2 + dir;
+      if (next < cost[k]!) {
+        cost[k] = next;
+        prev[k] = s;
+        push(next, k);
+      }
+    }
+  }
+  return null;
+}

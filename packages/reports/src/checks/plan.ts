@@ -202,6 +202,8 @@ export function planCheck(d: Design, facts: Facts = designFacts(d)): CheckItem[]
     const w = plumbingPlan(d);
     if (!w.fixtures.length) return say('look', 'plumbing.none', 'There are no fixtures that need water: no kitchen or bathroom.');
     if (w.noHeater && w.fixtures.some((f) => f.hot)) say('fix', 'plumbing.no-heater', `${plural(w.fixtures.filter((f) => f.hot).length, 'fixture needs', 'fixtures need')} hot water, and there is no water heater. Add one from Furniture, or note where hot water comes from.`);
+    const open = Math.max(0, ...(['cold', 'hot', 'drain'] as const).map((k) => w.runs.filter((r) => r.system === k).reduce((s, r) => s + (r.outdoorsMm ?? 0), 0)));
+    if (open > 300) say('professional', 'plumbing.outdoors', `Pipes cross ${formatLength(open, d.units)} of open ground, for there is no way around it within the home: depth, protection from frost and where they pass the steel are not designed.`);
     say('professional', 'plumbing.design', 'Drain slopes, vents, pipe sizes and the connections to water and sewer or septic are not checked: a licensed plumber designs them.');
   });
 

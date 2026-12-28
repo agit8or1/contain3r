@@ -906,7 +906,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const ground = w.fixtures[0]!.levelId;
     const pipes = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => {
       const out: Prim[] = [];
-      for (const r of w.runs) if (r.levelId === levelId) out.push({ t: 'poly', pts: r.pts.map((q) => P(q.x, q.y)), closed: false, w: r.system === 'drain' ? 0.5 : 0.35, stroke: PIPE[r.system], ...(r.system === 'hot' ? { dash: [2, 1] } : {}) });
+      for (const r of w.runs) if (r.levelId === levelId) out.push({ t: 'poly', pts: r.pts.map((q) => P(q.x, q.y)), closed: false, w: r.system === 'drain' ? 0.5 : 0.35, stroke: PIPE[r.system], ...(r.outdoorsMm ? { dash: [0.6, 0.9] } : r.system === 'hot' ? { dash: [2, 1] } : {}) });
       for (const f of w.fixtures) if (f.levelId === levelId) out.push(...badge(P(f.at.x, f.at.y), f.mark, INK));
       if (w.service && levelId === ground) {
         const p = P(w.service.x, w.service.y);
@@ -935,6 +935,27 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       level: 2,
       paragraphs: ['The same pipes as on the plans, seen at an angle with the floors above each other, not to scale. Water and drains are apart. Vents are not designed: every trap needs one, so each drain is marked. Whether the drains have enough fall is not known: the height of the sewer or septic inlet and of the ground is not in the design.'],
       figures: [figure('riser-supply', riserSheet(d, w, 'supply', date, 'P-201')), figure('riser-drain', riserSheet(d, w, 'drain', date, 'P-202'))],
+    });
+    const run = (k: 'cold' | 'hot' | 'drain') => {
+      const all = w.runs.filter((r) => r.system === k);
+      const out = all.reduce((t, r) => t + (r.outdoorsMm ?? 0), 0);
+      return { out, home: all.reduce((t, r) => t + r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0), 0) - out };
+    };
+    const outdoors = (['cold', 'hot', 'drain'] as const).some((k) => run(k).out > 300);
+    sections.push({
+      heading: 'Where the pipes run',
+      level: 2,
+      paragraphs: [
+        `Every run is schematic: its place in the plan is worked out, its height is not. Runs stay within the outline of the home where there is a way${outdoors ? '; those over open ground are drawn dotted' : ', and here all of them do'}.`,
+        ...(w.drain ? [`The longest drain is about ${len(w.drain.longestMm)}. At the usual 1/4 in per foot it falls ${len(w.drain.fallMm)} before it leaves the home.`] : []),
+      ],
+      table: {
+        columns: [col('s', 'System', 14), col('h', 'Within the home', 16), col('o', 'Over open ground', 16), col('u', 'To settle', 76)],
+        rows: (['cold', 'hot', 'drain'] as const).filter((k) => w.runs.some((r) => r.system === k)).map((k) => {
+          const r = run(k);
+          return [SYSTEM[k], len(r.home), r.out > 300 ? len(r.out) : 'none', [k === 'drain' ? 'below the floor or in it; height and slope; vents; cleanouts; where it passes steel rails and supports' : 'in walls, floor or ceiling; insulation; where it passes steel', ...(r.out > 300 ? ['depth and protection from frost outdoors'] : [])].join('; ')];
+        }),
+      },
     });
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
     sections.push({
