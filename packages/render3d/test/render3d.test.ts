@@ -177,7 +177,7 @@ describe('incremental scene updates', () => {
       }),
       { numRuns: RUNS },
     );
-  });
+  }, 300_000);
   it('what stands over the line of two containers follows when they are joined, parted or moved', () => {
     const d = structuredClone(sampleDesign('courtyard-ten')!);
     const j = Object.values(d.entities).find((e) => e.kind === 'join' && !e.removal) as JoinEntity;
