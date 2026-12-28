@@ -32,7 +32,10 @@ describe('the state of a design when its plans are made', () => {
     const s = stateSections(exportState({ ...d, corrections: [c] }));
     // open points and notes together: none is left out, none is in both
     expect([...s[0]!.table!.rows, ...(s.find((x) => x.heading === 'Notes')?.table!.rows ?? [])].map((r) => r[0]).sort()).toEqual(findings(d).map((x) => x.id).sort());
-    expect(s[1]!.table!.rows).toEqual([['2026-12-27', 'F-ABC123', 'Toilet too close', 'Move the toilet', 'Not recorded', '0\'-10 3/16"', '1\'-5 1/4"']]);
+    expect(s[1]!.table!.rows).toEqual([['2026-12-27', 'F-ABC123', 'Toilet too close', 'Move the toilet', 'Not recorded', '0\'-10 3/16"', '1\'-5 1/4"', null]]);
+    // what it added to the estimate: a figure, no change, or not recorded
+    const cost = (costCents?: number) => stateSections(exportState({ ...d, corrections: [{ ...c, ...(costCents === undefined ? {} : { costCents }) }] }))[1]!.table!.rows[0]!.at(-1);
+    expect([cost(12300), cost(0), cost()]).toEqual([12300, 0, null]);
     expect(stateSections(exportState(d))[1]!.table).toBeUndefined();
   });
 });

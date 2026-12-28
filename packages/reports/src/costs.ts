@@ -6,7 +6,7 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
-import { COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, allowanceSourceText, type Design, type FurnitureEntity, type MarketAverage } from '@contain3r/model/v4';
+import { COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type Design, type FurnitureEntity, type MarketAverage } from '@contain3r/model/v4';
 import { PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 
@@ -22,6 +22,10 @@ export interface CostRow {
   highCents: number;
   /** entered by the owner: no range */
   own: boolean;
+  /** why it is a provisional sum and no count from the drawing; absent when the drawing decides it */
+  provisional?: string;
+  /** its published sources are few or disagree widely */
+  weak?: boolean;
   source: string;
 }
 export interface PlanCost {
@@ -30,6 +34,11 @@ export interface PlanCost {
   totalCents: number;
   lowCents: number;
   highCents: number;
+  /** counted from the drawing, and what is a provisional sum until someone decides it */
+  countedCents: number;
+  provisionalCents: number;
+  /** percentages the owner entered under Rates, on the total; not in totalCents */
+  added: { label: string; percent: number; cents: number }[];
   /** floor area the finish and wiring are counted on */
   areaSf: number;
   /** outside faces of the containers, and the usable floor between the finishes */
@@ -41,6 +50,19 @@ export interface PlanCost {
 const LARGE_CUT_MM = 1524;
 const rateOf = (key: string): MarketAverage | undefined => MARKET_AVERAGES[key] ?? (PLAN_AVERAGES as Readonly<Record<string, MarketAverage>>)[key];
 const GROUPS: Readonly<Record<string, string>> = { containers: 'Containers', openings: 'Doors and windows', walls: 'Interior walls', outdoor: 'Decks, stairs and roofs', finish: 'Interior finish' };
+/** what the site, an engineer or an authority decides: the quantity or the rate is an assumption, whatever is drawn */
+const PROVISIONAL: Readonly<Partial<Record<PlanRateKey, string>>> = {
+  'plan.wallRemoved': 'the engineer’s steel decides it',
+  'plan.pier': 'soil and engineer decide it',
+  'plan.slab': 'soil and engineer decide it',
+  'plan.delivery': 'distance and access decide it',
+  'plan.crane': 'one visit is assumed',
+  'plan.engineer': 'a fee to be offered',
+  'plan.permits': 'the building department decides it',
+  'plan.electricService': 'the utility and the lot decide it',
+  'plan.waterService': 'the utility and the lot decide it',
+  'plan.sewerService': 'the utility and the lot decide it',
+};
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
 
@@ -63,7 +85,7 @@ export function planCost(d: Design): PlanCost {
     const own = d.allowances[key];
     const at = (dollars: number) => Math.round(quantity * dollars * 100);
     const cents = own ? Math.round(quantity * own.rateCents) : at(m.mid);
-    rows.push({ key, group: PLAN_GROUPS[m.group], label: label ?? m.label, quantity, unit: m.unit, rateCents: own ? own.rateCents : Math.round(m.mid * 100), cents, lowCents: own ? cents : at(m.low), highCents: own ? cents : at(m.high), own: !!own, source: own ? allowanceSourceText(own) : `published average ${PLAN_RESEARCHED}` });
+    rows.push({ key, group: PLAN_GROUPS[m.group], label: label ?? m.label, quantity, unit: m.unit, rateCents: own ? own.rateCents : Math.round(m.mid * 100), cents, lowCents: own ? cents : at(m.low), highCents: own ? cents : at(m.high), own: !!own, source: own ? allowanceSourceText(own) : `published average ${PLAN_RESEARCHED}`, ...(!own && PROVISIONAL[key] ? { provisional: PROVISIONAL[key] } : {}), ...(!own && m.weak ? { weak: true } : {}) });
   };
   const excluded: PlanCost['excluded'] = [];
   const no = (label: string, what: string) => excluded.push({ label, what });
@@ -71,7 +93,9 @@ export function planCost(d: Design): PlanCost {
   const device = (t: string) => es.filter((e) => e.kind === 'device' && e.type === t).length;
   const boxes = es.filter((e) => e.kind === 'container').length;
   const areaSf = sum(rows.filter((r) => r.key === 'finish.interior').map((r) => r.quantity));
-  const left = (c: QuantityLine['category']) => allowances.unpriced.filter((l) => l.category === c);
+  // French doors outdoors have a rate; those in interior walls do not
+  const left = (c: QuantityLine['category']) => allowances.unpriced.filter((l) => l.category === c).map((l) => (l.key === 'opening.frenchDoor' ? { ...l, quantity: inside('frenchDoor') } : l)).filter((l) => l.quantity > 0);
+  put('plan.doorFrench', sum(allowances.unpriced.filter((l) => l.key === 'opening.frenchDoor').map((l) => l.quantity)) - inside('frenchDoor'));
 
   put('plan.doorInside', inside('door'));
   put('plan.doorPocket', inside('pocketDoor'));
@@ -96,8 +120,17 @@ export function planCost(d: Design): PlanCost {
   put('plan.shower', kindOf('shower', 'showerWalkIn', 'showerLarge').length);
   put('plan.bathtub', kindOf('bathtub', 'tubFreestanding').length);
   put('plan.kitchenSink', kindOf('sink').length);
-  put('plan.heaterTank', kindOf('waterHeater').length);
-  put('plan.heaterTankless', device('tanklessHeater'));
+  // the published averages are for electric heaters: a gas one is not priced with them
+  const heat = d.energy?.water;
+  const heaters = kindOf('waterHeater').length + device('tanklessHeater');
+  if (heat === 'gas') {
+    if (heaters) no('Gas water heater', 'get a quote: the averages on record are for electric ones');
+  } else {
+    const as = heat ? '' : ' (electric or gas is not chosen: priced as electric)';
+    put('plan.heaterTank', kindOf('waterHeater').length, `${PLAN_AVERAGES['plan.heaterTank'].label}${as}`);
+    put('plan.heaterTankless', device('tanklessHeater'), `${PLAN_AVERAGES['plan.heaterTankless'].label}${as}`);
+  }
+  if ((heat === 'gas' && heaters) || (d.energy?.range === 'gas' && kindOf('stove').length) || (d.energy?.dryer === 'gas' && kindOf('dryer').length)) no('Gas pipe and connection', 'from the meter or tank to each appliance, with vents; not designed yet');
   if (fixtures.size && !kindOf('waterHeater').length && !device('tanklessHeater')) no('Water heater', 'none is on the plans');
 
   const heads = device('miniSplit');
@@ -164,20 +197,36 @@ export function planCost(d: Design): PlanCost {
   no('Extra steel from the engineer', 'columns, beams and connections beyond the openings above');
   no('Land, soil test and site work', 'clearing, grading, driveway, planting');
   no('Impact fees and long utility runs', 'they depend on the authority and the lot');
-  no('Contractor’s overhead and profit, and sales tax', 'not added to any figure here');
-  no('A reserve for surprises', 'decide it with your contractor or lender');
+  if (boxes) no('Outside paint or cladding, roof covering and gutters', d.roofing || d.weatherproofing ? 'chosen in this design, and no rate is on record' : 'nothing is chosen yet');
+  const totalCents = sum(rows.map((r) => r.cents));
+  // the owner's own percentages (Rates); those on materials alone cannot be applied, for these rates do not part materials from work
+  const mine = Object.values(d.rates ?? {}).filter((r) => r.include && r.unit === 'percent' && r.percentBp !== undefined);
+  const added = (['overhead', 'markup', 'contingency'] as const).flatMap((c) => mine.filter((r) => r.category === c && (r.percentOf ?? 'costs') === 'costs').map((r) => ({ label: r.label ?? RATE_CATEGORIES[c].label, percent: r.percentBp! / 100, cents: Math.round((totalCents * r.percentBp!) / 10000), category: c })));
+  if (!added.some((x) => x.category !== 'contingency')) no('Contractor’s overhead and profit', 'not added to any figure here; enter a percentage under Quantities → Rates');
+  no('Rain drainage around the home', 'it depends on the lot and the soil');
+  no('Sales tax', 'not added: the rates do not part materials from work');
+  if (!added.some((x) => x.category === 'contingency')) no('A reserve for surprises', 'decide it with your contractor or lender, and enter it under Quantities → Rates');
 
   const groups = [...new Set(rows.map((r) => r.group))].map((label) => {
     const mine = rows.filter((r) => r.group === label);
     return { label, cents: sum(mine.map((r) => r.cents)), lowCents: sum(mine.map((r) => r.lowCents)), highCents: sum(mine.map((r) => r.highCents)) };
   });
   const { total } = designSnapshot(d);
-  return { rows, groups, areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, totalCents: sum(rows.map((r) => r.cents)), lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
+  const provisionalCents = sum(rows.filter((r) => r.provisional).map((r) => r.cents));
+  return { rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added: added.map(({ label, percent, cents }) => ({ label, percent, cents })), areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
 }
 
 /** “$123,190”: an estimate is not shown to the cent */
 export const about = (cents: number) => `$${(Math.round(cents / 1000) * 10).toLocaleString('en-US')}`;
 const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text', empty?: string): Column => ({ key, label, kind, width, ...(empty ? { empty } : {}) });
+
+/** How far the total can be relied on, in shares that can be checked; no grade is given. */
+export function costConfidence(c: PlanCost): string {
+  const share = (n: number) => `${Math.round((n / Math.max(1, c.totalCents)) * 100)}%`;
+  const own = sum(c.rows.filter((r) => r.own).map((r) => r.cents));
+  const weak = sum(c.rows.filter((r) => r.weak).map((r) => r.cents));
+  return `How sure it is: ${share(c.countedCents)} of the total is counted from the drawing, and ${share(c.provisionalCents)} is provisional until the site, the engineer or an authority decides it. ${own ? `${share(own)} is at rates entered in this project. ` : 'None of it is at a price quoted for this home. '}${weak ? `${share(weak)} rests on sources that are few or disagree widely. ` : ''}The range runs from ${Math.round((c.lowCents / Math.max(1, c.totalCents)) * 100)}% to ${Math.round((c.highCents / Math.max(1, c.totalCents)) * 100)}% of the estimate.`;
+}
 
 export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: string): Section[] {
   const out: Section[] = [];
@@ -189,6 +238,8 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
     paragraphs: c.rows.length
       ? [
           `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of the containers’ footprint (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).` : ''}`,
+          costConfidence(c),
+          'Insulation is part of the interior finish. Waste is only in it where a source’s installed price has it: nothing is added for it.',
           'It does not cover everything: what is not in it is listed below. The foundation, crane visit and utility connections are assumptions until the site and the engineer decide them.',
           `${edited ? 'Some rates were entered in this project. The others are published averages. ' : ''}These are NOT quotes or supplier prices. Averages are for ${MARKET_REGION}, from cost guides and dealer price lists: the middle of what they call typical. Local prices differ, and small jobs often cost more per square foot. Get quotes before relying on a total.`,
         ]
@@ -197,12 +248,27 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
       ? {
           table: {
             columns: [col('g', 'Part', 34), col('l', 'Typical low', 14, 'money'), col('t', 'Estimate', 14, 'money'), col('h', 'Typical high', 14, 'money'), col('p', 'Share', 8)],
-            rows: c.groups.map((g): Cell[] => [g.label, g.lowCents, g.cents, g.highCents, c.totalCents ? `${Math.round((g.cents / c.totalCents) * 100)}%` : '—']),
+            rows: c.groups.map((g): Cell[] => [g.label, g.lowCents, g.cents, g.highCents, !c.totalCents ? '—' : g.cents > 0 && g.cents / c.totalCents < 0.005 ? 'under 1%' : `${Math.round((g.cents / c.totalCents) * 100)}%`]),
             total: ['Total estimated cost', c.lowCents, c.totalCents, c.highCents, ''],
           },
         }
       : {}),
   });
+  if (c.rows.length)
+    out.push({
+      heading: 'Counted, provisional and added',
+      level: 2,
+      paragraphs: ['Provisional sums stand for work that is not designed or decided yet. Percentages are those entered under Quantities → Rates; the totals elsewhere are without them.'],
+      table: {
+        columns: [col('k', 'Kind', 34), col('w', 'What it covers', 70), col('a', 'Amount', 16, 'money')],
+        rows: [
+          ['Counted from the drawing', [...new Set(c.rows.filter((r) => !r.provisional).map((r) => r.group))].join(', '), c.countedCents],
+          ...c.rows.filter((r) => r.provisional).map((r): Cell[] => ['Provisional', `${r.label}: ${r.provisional}`, r.cents]),
+          ...c.added.map((x): Cell[] => ['Added', `${x.label}, ${x.percent}% as entered`, x.cents]),
+        ],
+        total: [c.added.length ? 'Total with what was added' : 'Total estimated cost', '', c.totalCents + sum(c.added.map((x) => x.cents))],
+      },
+    });
   out.push({ heading: 'Not in the total', level: 2, paragraphs: ['Get quotes for these.'], table: { columns: [col('i', 'Cost', 34), col('w', 'In this design', 70)], rows: c.excluded.map((x) => [x.label, x.what]) } });
   if (c.rows.length) {
     out.push({

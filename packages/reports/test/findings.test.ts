@@ -135,7 +135,8 @@ describe('corrections', () => {
 });
 
 describe('Auto-Correct All', () => {
-  const d = load();
+  // the owner's choice is made: without it the tank heater, drawn with a 240 V circuit, stays open (equipment.test.ts)
+  const d: Design = { ...load(), energy: { water: 'electric' } };
   const plan = correctAll(d);
   it('the reference home ends without an avoidable problem', () => {
     const left = plan.after.filter((x) => ['critical', 'missing'].includes(x.severity) || x.category === 'fixtures' || x.category === 'furniture' || x.category === 'openings');
@@ -184,7 +185,9 @@ describe('Auto-Correct All', () => {
     expect(stale.execute(applyCorrection(plan.base, plan.next, 'Auto-correct'))).toMatchObject({ ok: false, error: expect.stringMatching(/changed/) });
   });
   it('a complete home needs nothing', () => {
-    const h = withHvac(withElectrical(wizardDesign({ layout: 'pinwheel', bedrooms: 3, bathrooms: 2 }, new Date(0))));
+    const w = wizardDesign({ layout: 'pinwheel', bedrooms: 3, bathrooms: 2 }, new Date(0));
+    const h = withHvac(withElectrical({ ...w, energy: { water: 'electric' } }));
+    expect(findings({ ...h, energy: {} }).filter((x) => x.severity === 'missing').map((x) => x.rule)).toEqual(['electrical.no-circuit']);
     expect(findings(h).filter((x) => ['critical', 'missing'].includes(x.severity) || x.category === 'fixtures').map((x) => x.text)).toEqual([]);
   }, 30_000);
 });

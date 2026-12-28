@@ -22,6 +22,7 @@ import { insulationDesignSchema, insulationProblem, type InsulationDesign } from
 import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
+import { isEnergy, isEnergyUse, type EnergyChoices } from './energy.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
@@ -709,6 +710,16 @@ export function validateDesign(input: unknown): ValidateResult {
   if (walkthrough && (walkthrough.viewpoints.length || walkthrough.tours.length)) design.walkthrough = walkthrough;
   if (root.outdoorRoutes === true) design.outdoorRoutes = true;
   else if (root.outdoorRoutes !== undefined && root.outdoorRoutes !== false) warn('outdoorRoutes', 'ignored: not true or false');
+  if (root.energy !== undefined) {
+    const energy: EnergyChoices = {};
+    if (!root.energy || typeof root.energy !== 'object' || Array.isArray(root.energy)) warn('energy', 'removed: not a set of choices');
+    else
+      for (const [k, v] of Object.entries(root.energy)) {
+        if (isEnergyUse(k) && isEnergy(v)) energy[k] = v;
+        else warn(`energy.${k.slice(0, 40)}`, 'removed: not electric or gas');
+      }
+    if (Object.keys(energy).length) design.energy = energy;
+  }
   if (root.site !== undefined) {
     const g = root.site && typeof root.site === 'object' ? (root.site as Record<string, unknown>).ground : undefined;
     if (isSiteGround(g)) design.site = { ground: g };

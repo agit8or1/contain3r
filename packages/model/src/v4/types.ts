@@ -351,6 +351,8 @@ export interface Design {
   site?: SiteSettings;
   /** The owner means some rooms to be reached by going outdoors (separate buildings, an outdoor stair); absent: not said. */
   outdoorRoutes?: true;
+  /** Electric or gas (energy.ts); what is absent is undecided. */
+  energy?: import('./energy.js').EnergyChoices;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }

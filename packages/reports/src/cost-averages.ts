@@ -9,8 +9,9 @@
 import type { AllowanceUnit, MarketAverage, MarketSource } from '@contain3r/model/v4';
 
 export const PLAN_RESEARCHED = '2026-12-23';
-export type PlanGroup = 'inside' | 'electrical' | 'plumbing' | 'hvac' | 'kitchen' | 'steel' | 'base' | 'fees';
+export type PlanGroup = 'outside' | 'inside' | 'electrical' | 'plumbing' | 'hvac' | 'kitchen' | 'steel' | 'base' | 'fees';
 export const PLAN_GROUPS: Readonly<Record<PlanGroup, string>> = {
+  outside: 'Doors and windows',
   inside: 'Interior doors',
   electrical: 'Electrical',
   plumbing: 'Plumbing and hot water',
@@ -60,6 +61,8 @@ const DISAGREE = 'The sources disagree widely.';
 
 const THUMB = (page: string) => s('Thumbtack', `www.thumbtack.com/p/${page}`, '2026-06-16');
 export const PLAN_AVERAGES = {
+  // looked up 2026-12-28; four other guides give no figure for exterior pairs
+  'plan.doorFrench': a('outside', 'French door, exterior pair', 'ea', 1250, 6500, 3190, 'Exterior French doors, installed in an opening that is ready. The opening in the steel is counted apart.', '3,500; 2,875', [lc('french-door-cost-estimator-typical-prices-installation', '2026-10-04'), s('Bob Vila', 'www.bobvila.com/articles/cost-to-install-french-doors/', '2023-03-28')], 'Two sources only, and one does not say whether its figure is for a pair.'),
   'plan.doorInside': a('inside', 'Interior door, hinged', 'ea', 200, 940, 595, 'Prehung interior door about 30 to 34 × 80 in, installed. Not an exterior door.', '550; 667; 536; 620', [lc('cost-install-interior-prehung-door-complete-price', '2026-08-17'), hw('prehung_door'), fixr('install-interior-door', '2025-01-31'), THUMB('interior-door-installation-cost')]),
   'plan.doorPocket': a('inside', 'Interior door, pocket', 'ea', 345, 4500, 1525, 'Pocket door with its frame, installed in a new wall where the source says so.', '2,800; 1,540; 1,050; 698', [lc('cavity-slider-pocket-door-cost-installation-prices', '2026-11-02'), hw('pocket_door'), fixr('pocket-door-installation', '2025-01-31'), THUMB('price-to-install-pocket-door')], DISAGREE),
   // looked up 2026-12-27

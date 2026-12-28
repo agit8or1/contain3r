@@ -179,13 +179,16 @@ export function electricalLayout(d: Design): DeviceEntity[] {
           if (b && at && !taken(at, P.counterSpacing * 0.7)) putOn('outletGfci', b.run, b.t, `Kitchen counter ${1 + (counters++ % 2)}`, undefined, f.id);
         } else if (f.type === 'island') put('outletFloor', L, { x: f.cx, y: f.cy }, f.rot, 'Kitchen counter 2', undefined, f.id);
         else if (!b || !at) continue;
-        else if (f.type === 'stove') putOn('outletRange', b.run, b.t, own('Range'), undefined, f.id);
+        else if (f.type === 'stove') putOn(d.energy?.range === 'gas' ? 'outletAppliance' : 'outletRange', b.run, b.t, own('Range'), undefined, f.id);
         else if (f.type === 'fridge') putOn('outletAppliance', b.run, b.t, own('Refrigerator'), 1219, f.id);
         else if (f.type === 'dishwasher') putOn('outletAppliance', b.run, b.t, own('Dishwasher'), 450, f.id);
         else if (f.type === 'washer') putOn('outletAppliance', b.run, b.t, own('Washer'), 1067, f.id);
         else if (f.type === 'hvac') putOn('connection240', b.run, b.t, own('Heating and cooling'), undefined, f.id);
-        else if (f.type === 'dryer') putOn('outletDryer', b.run, b.t, own('Dryer'), undefined, f.id);
-        else if (f.type === 'waterHeater') putOn('connection240', b.run, b.t, own('Water heater'), undefined, f.id);
+        else if (f.type === 'dryer') putOn(d.energy?.dryer === 'gas' ? 'outletAppliance' : 'outletDryer', b.run, b.t, own('Dryer'), undefined, f.id);
+        else if (f.type === 'waterHeater') {
+          // one that burns gas gets no 240 V circuit: what its controls need is on its data plate
+          if (d.energy?.water !== 'gas') putOn('connection240', b.run, b.t, own('Water heater'), undefined, f.id);
+        }
         else if (f.type === 'sauna') putOn('connection240', b.run, b.t, own('Sauna'), undefined, f.id);
         else if (f.type.startsWith('vanity')) {
           putOn('wallLight', b.run, b.t, shared('Lights', P.lightsPerCircuit), undefined, f.id);

@@ -160,3 +160,22 @@ test('what do I need to finish: areas, a way to each open point, approval kept a
   // looking changes nothing in the design
   expect((await doc(page)).entities).toEqual(before.entities);
 });
+
+test('electric or gas: chosen once, saved with the project, and the open point is gone', async ({ page }) => {
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.click('#start-sample-garden-studio');
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.name)).toMatch(/^Garden studio/);
+  // the way to it: File, what do I need to finish, building site
+  await page.click('#btn-file-menu');
+  await page.click('#menu-readiness');
+  await page.click('[data-area=site] .ready-row');
+  await page.locator('[data-area=site] button', { hasText: 'Open' }).first().click();
+  const water = page.locator('[data-energy=water] select');
+  await water.scrollIntoViewIfNeeded();
+  await expect(water).toHaveValue('');
+  await water.selectOption('gas');
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.energy)).toEqual({ water: 'gas' });
+  await page.click('#btn-undo');
+  await expect(water).toHaveValue('');
+});

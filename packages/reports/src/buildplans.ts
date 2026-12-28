@@ -29,6 +29,8 @@ import {
   hvacSummary,
   loadInputs,
   isHvac,
+  energyLabel,
+  equipment,
   openCircuits,
   interiorSize,
   planLinear,
@@ -47,7 +49,7 @@ import {
   type Snapshot,
   type StockResult,
 } from '@contain3r/engine';
-import { type SpaceUse, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
 import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designExtents, isSite, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -875,13 +877,24 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         rows: loadInventory(d, cs).map((x) => [x.circuit, x.what, x.count, `${x.volts} V`, x.plate ? 'Not entered: from the data plate' : 'By the method of the code']),
       },
     });
+    const gear = equipment(d);
+    if (gear.length)
+      sections.push({
+        heading: 'Equipment and its connections',
+        level: 2,
+        paragraphs: ['Every appliance and unit on the plans. No product is chosen in this design, so no rating is given: voltage, breaker and the free space around it have to be compared with the data plate and instructions of each one. “To settle” is what is open besides that. “Electric” is only said of what comes in no other kind, or was chosen.'],
+        table: {
+          columns: [col('e', 'Equipment', 26), col('r', 'Where', 20), col('g', 'Energy', 11), col('s', 'Circuit drawn', 24), col('w', 'Water', 14), col('a', 'Air', 18), col('o', 'To settle', 54)],
+          rows: gear.map((q) => [q.label, `${q.place}${levels.length > 1 ? `, ${levelName.get(q.levelId) ?? ''}` : ''}`, energyLabel(q.energy), q.supply ? `${q.supply.circuit}, ${q.supply.amps} A, ${q.supply.volts} V` : 'none', q.water.join(', ') || '—', q.air ?? '—', q.open.join('; ') || 'The product']),
+        },
+      });
     const loose = openCircuits(d);
     if (loose.length)
       sections.push({
         heading: 'Not in the panel schedule yet',
         level: 2,
         paragraphs: ['These are on the plans and have no circuit. The breaker spaces above do not include them.'],
-        table: { columns: [col('d', 'Device', 40), col('l', 'Floor', 14), col('w', 'What is missing', 60)], rows: loose.map(({ device: e, why }) => [deviceDef(e.type).label, levelName.get(e.levelId) ?? '', why === 'product' ? 'The product: electric or gas, its breaker, wire and vent follow from its data plate' : 'A circuit: choose one in its properties, or lay out electrical again']) },
+        table: { columns: [col('d', 'Device', 40), col('l', 'Floor', 14), col('w', 'What is missing', 60)], rows: loose.map(({ device: e, why }) => [deviceDef(e.type).label, levelName.get(e.levelId) ?? '', why === 'product' ? d.energy?.water ? `The product (${ENERGIES[d.energy.water].toLowerCase()}, as chosen): its supply follows from its data plate` : 'The product: electric or gas, its breaker, wire and vent follow from its data plate' : 'A circuit: choose one in its properties, or lay out electrical again']) },
       });
   }
   function plumbing() {
@@ -893,7 +906,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const ground = w.fixtures[0]!.levelId;
     const pipes = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => {
       const out: Prim[] = [];
-      for (const r of w.runs) if (r.levelId === levelId) out.push({ t: 'poly', pts: r.pts.map((q) => P(q.x, q.y)), closed: false, w: r.system === 'drain' ? 0.5 : 0.35, stroke: PIPE[r.system], ...(r.system === 'hot' ? { dash: [2, 1] } : {}) });
+      for (const r of w.runs) if (r.levelId === levelId) out.push({ t: 'poly', pts: r.pts.map((q) => P(q.x, q.y)), closed: false, w: r.system === 'drain' ? 0.5 : 0.35, stroke: PIPE[r.system], ...(r.outdoorsMm ? { dash: [0.6, 0.9] } : r.system === 'hot' ? { dash: [2, 1] } : {}) });
       for (const f of w.fixtures) if (f.levelId === levelId) out.push(...badge(P(f.at.x, f.at.y), f.mark, INK));
       if (w.service && levelId === ground) {
         const p = P(w.service.x, w.service.y);
@@ -922,6 +935,27 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       level: 2,
       paragraphs: ['The same pipes as on the plans, seen at an angle with the floors above each other, not to scale. Water and drains are apart. Vents are not designed: every trap needs one, so each drain is marked. Whether the drains have enough fall is not known: the height of the sewer or septic inlet and of the ground is not in the design.'],
       figures: [figure('riser-supply', riserSheet(d, w, 'supply', date, 'P-201')), figure('riser-drain', riserSheet(d, w, 'drain', date, 'P-202'))],
+    });
+    const run = (k: 'cold' | 'hot' | 'drain') => {
+      const all = w.runs.filter((r) => r.system === k);
+      const out = all.reduce((t, r) => t + (r.outdoorsMm ?? 0), 0);
+      return { out, home: all.reduce((t, r) => t + r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0), 0) - out };
+    };
+    const outdoors = (['cold', 'hot', 'drain'] as const).some((k) => run(k).out > 300);
+    sections.push({
+      heading: 'Where the pipes run',
+      level: 2,
+      paragraphs: [
+        `Every run is schematic: its place in the plan is worked out, its height is not. Runs stay within the outline of the home where there is a way${outdoors ? '; those over open ground are drawn dotted' : ', and here all of them do'}.`,
+        ...(w.drain ? [`The longest drain is about ${len(w.drain.longestMm)}. At the usual 1/4 in per foot it falls ${len(w.drain.fallMm)} before it leaves the home.`] : []),
+      ],
+      table: {
+        columns: [col('s', 'System', 14), col('h', 'Within the home', 16), col('o', 'Over open ground', 16), col('u', 'To settle', 76)],
+        rows: (['cold', 'hot', 'drain'] as const).filter((k) => w.runs.some((r) => r.system === k)).map((k) => {
+          const r = run(k);
+          return [SYSTEM[k], len(r.home), r.out > 300 ? len(r.out) : 'none', [k === 'drain' ? 'below the floor or in it; height and slope; vents; cleanouts; where it passes steel rails and supports' : 'in walls, floor or ceiling; insulation; where it passes steel', ...(r.out > 300 ? ['depth and protection from frost outdoors'] : [])].join('; ')];
+        }),
+      },
     });
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
     sections.push({

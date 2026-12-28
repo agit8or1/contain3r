@@ -6,7 +6,7 @@
  */
 import { FURNITURE_DEFS, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
-import { designSnapshot, type TakeoffV2 } from '@contain3r/engine';
+import { designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts } from './conflicts.js';
 import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
@@ -113,6 +113,7 @@ interface RuleInfo {
 const FOUNDATION: FindingAction = { label: 'Choose foundation', open: 'foundation' };
 const STRUCTURE: FindingAction = { label: 'Review structural options', open: 'structure' };
 const SITE: FindingAction = { label: 'Enter missing information', open: 'site' };
+const ENERGY: FindingAction = { label: 'Choose electric or gas', open: 'site' };
 const WIZARD: FindingAction = { label: 'Try another layout', open: 'wizard' };
 
 /** every rule a check may name; the tests fail when a check names one that is not here */
@@ -157,7 +158,12 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'electrical.no-switch': { category: 'electrical', correction: 'auto', why: 'A light needs a switch by the door.' },
   'electrical.no-smoke-alarm': { category: 'electrical', correction: 'auto', why: 'People asleep do not smell smoke.' },
   'electrical.appliance': { category: 'electrical', correction: 'auto', why: 'The appliance could not be plugged in or connected.' },
-  'electrical.no-circuit': { category: 'electrical', correction: 'information', why: 'Equipment without its supply does not work, and its circuit can decide the size of the panel and the service.' },
+  'electrical.no-circuit': { category: 'electrical', correction: 'information', action: ENERGY, why: 'Equipment without its supply does not work, and its circuit can decide the size of the panel and the service.' },
+  'electrical.energy': { category: 'electrical', correction: 'information', action: ENERGY, why: 'The panel would be made larger than it has to be. Lay out electrical again, or change the choice.' },
+  'electrical.undecided': { category: 'electrical', correction: 'note', action: ENERGY, why: 'The plans draw the 240 V outlet an electric one needs. A gas one needs a gas pipe instead.' },
+  'plumbing.outdoors': { category: 'plumbing', correction: 'engineer', why: 'A pipe in the open freezes or is damaged, and one in the ground cannot be seen or reached.' },
+  'plumbing.fall': { category: 'plumbing', correction: 'note', why: 'A drain works by its fall. The longer it is, the deeper it leaves the home.' },
+  'plumbing.gas': { category: 'plumbing', correction: 'engineer', why: 'Gas can burn, explode and poison. The pipe, the vent and the air for burning are designed and tested by licensed trades.' },
   'electrical.adrift': { category: 'electrical', correction: 'auto', why: 'A wall device needs a wall.' },
   'electrical.in-opening': { category: 'electrical', correction: 'auto', why: 'A box needs solid wall around it.' },
   'electrical.hidden': { category: 'electrical', correction: 'auto', why: 'An outlet or switch nobody can reach is no use, and its connections have to stay accessible.' },
@@ -273,6 +279,13 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   const CLOTHES = /^(closet|dresser|wardrobe)/i;
   const bare = f.rooms.filter((r) => r.kind === 'bedroom' && !r.furniture.some((e) => CLOTHES.test(e.type)));
   if (bare.length) add({ rule: 'rooms.no-storage', severity: 'info', area: 'Rooms', text: `Nowhere to keep clothes: ${bare.map((r) => r.name).join(', ')}.`, levelId: bare[0]!.room.levelId, rooms: bare.map((r) => r.room.key) });
+  const drain = plumbingPlan(d).drain;
+  if (drain) add({ rule: 'plumbing.fall', severity: 'info', area: 'Water and drains', text: `The longest drain is about ${formatLength(drain.longestMm, d.units)}: at the usual 1/4 in per foot it falls ${formatLength(drain.fallMm, d.units)} before it leaves the home. The room under the floor and the depth of the sewer have to allow for that.` });
+  const gear = equipment(d);
+  const either = gear.filter((q) => q.energy === 'undecided' && q.supply?.volts === 240 && ['Range', 'Dryer'].includes(q.supply.circuit.replace(/ \d+$/, '')));
+  if (either.length) add({ rule: 'electrical.undecided', severity: 'info', area: 'Electrical', text: `Electric or gas is not chosen for ${[...new Set(either.map((q) => q.label.toLowerCase()))].join(' and ')}: drawn as electric, with a 240 V outlet.`, ids: either.map((q) => q.id), levelId: either[0]!.levelId });
+  const burns = gear.filter((q) => q.energy === 'gas');
+  if (burns.length) add({ rule: 'plumbing.gas', severity: 'professional', area: 'Water and drains', text: `Gas is chosen for ${burns.map((q) => `${q.label.toLowerCase()} (${q.place})`).join(', ')}: the gas pipe, vents and air for burning are not drawn, sized or priced.`, ids: burns.map((q) => q.id), levelId: burns[0]!.levelId });
   // meant so by the owner: still said, no longer a problem
   if (d.outdoorRoutes) for (const p of outdoorsOnly(f).apart) add({ rule: 'access.outdoors-meant', severity: 'info', area: 'Getting around', text: `Reached by going outdoors, as chosen for this design: ${p.map((r) => r.name).join(', ')}.`, levelId: p[0]!.room.levelId, rooms: p.map((r) => r.room.key) });
   for (const r of f.rooms) for (const e of standing(f, r).foot) add({ rule: 'items.bed-foot', severity: 'info', area: 'Furniture and fixtures', text: `The ${FURNITURE_DEFS[e.type].label.toLowerCase()} in ${r.name} can be got into from its foot only: less than ${formatLength(STAND_MM, d.units)} is free on both sides.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy } });

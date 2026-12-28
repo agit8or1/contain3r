@@ -376,7 +376,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
 
   const title = `${o.title ?? 'Floor plan'} — ${level?.name ?? ''}`;
   const number = o.sheetNumber ?? `A-${101 + Math.max(0, li)}`;
-  titleBlock(prims, d, paper, { title, scale: scale.label, number, date: o.date, notice: o.notice });
+  titleBlock(prims, d, paper, { letters: L, title, scale: scale.label, number, date: o.date, notice: o.notice });
   return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, number, prims: L === 1 ? prims : prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * L } : p)) };
 }
 
@@ -406,6 +406,8 @@ export const makerLabel = (p: { appVersion: string; build?: string | undefined }
 export const stampMaker = <S extends Sheet>(s: S, maker: string): S => ({ ...s, prims: s.prims.map((p) => (p.t === 'text' && p.text === DRAWING_MAKER ? { ...p, text: maker } : p)) });
 
 export interface TitleBlock {
+  /** the lettering is drawn this much larger than laid out (planSheet's `letters`) */
+  letters?: number;
   title: string;
   /** scale label, or a note such as “not to scale” */
   scale: string;
@@ -428,7 +430,7 @@ export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, pap
   line({ x: c2, y: tbY }, { x: c2, y: H - MARGIN }, W_LIGHT);
   text({ x: MARGIN + 4, y: tbY + 7 }, d.name, 4, 'start', true);
   text({ x: MARGIN + 4, y: tbY + 13 }, t.title, 3, 'start');
-  for (const [i, s] of wrapMm(t.notice ?? DRAWING_NOTICE, c1 - MARGIN - 8, 1.9).entries()) text({ x: MARGIN + 4, y: tbY + 18 + i * 2.5 }, s, 1.9, 'start', i === 0);
+  for (const [i, s] of wrapMm(t.notice ?? DRAWING_NOTICE, c1 - MARGIN - 8, 1.9 * (t.letters ?? 1)).entries()) text({ x: MARGIN + 4, y: tbY + 18 + i * 1.3 * 1.9 * (t.letters ?? 1) }, s, 1.9, 'start', i === 0);
   text({ x: MARGIN + 4, y: H - MARGIN - 2.5 }, DRAWING_ATTRIBUTION, 1.7, 'start');
   text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${t.scale}`, 2.4, 'start');
   text({ x: c1 + 3, y: tbY + 11 }, `Sheet size  ${paper.label}`, 2, 'start');
@@ -439,13 +441,13 @@ export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, pap
   text({ x: c2 + 30, y: tbY + 20 }, t.number, 7, 'middle', true);
   text({ x: c2 + 30, y: tbY + 26 }, DRAWING_MAKER, 1.8, 'middle');
 }
-/** Lines no wider than `mm` on paper, measured as bold. */
+/** Lines no wider than `mm` on paper, measured as bold. The widths are estimates: a little is kept free for what they miss. */
 export function wrapMm(s: string, mm: number, size: number): string[] {
   const out: string[] = [];
   let line = '';
   for (const w of s.split(' ')) {
     const next = line ? `${line} ${w}` : w;
-    if (line && textWidthMm(next, size, true) > mm) {
+    if (line && textWidthMm(next, size, true) > mm * 0.96) {
       out.push(line);
       line = w;
     } else line = next;

@@ -35,10 +35,20 @@ All notable changes to Contain3r. Dates are ISO 8601.
   that ask for nothing are listed apart from what is open. Bookmarks are grouped by part, and sheets are named with their page.
 - **History of corrections**: what was changed, where each part stood and stands, and whether the problem is resolved or
   still waits for a product or a professional.
+- **Electric or gas** for the water heater, range and dryer is chosen once (Quantities → Building site). The electrical layout, the
+  equipment list, the plumbing schedule, the checks and the costs all follow it. Not chosen is shown as not chosen.
+- **What the estimate rests on**: what is counted from the drawing, what is provisional until the site, the engineer or an authority
+  decides it, how much rests on weak sources, and what each correction added. Overhead, profit and a reserve entered under Rates
+  are shown on top of the total. Exterior French doors have a rate; exterior finishes, drainage and tax are listed as not priced.
+- **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
 - A design without any price was shown as $0.00, and as a saving beside another; it now says that there are no prices yet.
 - A new door or opening collided with an outlet placed by the program; those are placed again around it.
+- **Pipes no longer cross a courtyard.** Water and drain runs stay within the outline of the home where there is a way, on the
+  plans, the risers, in the lengths and fittings. Where two buildings stand apart, the crossing is dotted, measured and
+  listed as not designed. Pipes share one way where that is hardly longer. The plans say how far the longest drain falls.
+- The notice in the title block of the large sheets ran into the next column.
 - One bed made a “Primary bedroom” of a whole connected house. A room is now named by everything in it: people cook, sit or eat
   there, so it is a great room, with a bed standing in the open to look at. A use you chose yourself always comes first.
 - A bedroom was told it has no dining table. The home is, once.

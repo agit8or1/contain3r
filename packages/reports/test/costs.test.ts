@@ -3,7 +3,7 @@ import { MARKET_AVERAGES, defaultAllowances, emptyDesign, sampleDesign, validate
 import { computeTakeoffV2, projectEstimate, withElectrical, withHvac } from '@contain3r/engine';
 import { EditorStore, resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { PLAN_AVERAGES, PLAN_RATE_KEYS } from '../src/cost-averages.js';
-import { costSections, planCost } from '../src/costs.js';
+import { costConfidence, costSections, planCost } from '../src/costs.js';
 import { buildPlans } from '../src/index.js';
 
 const home = (): Design => withHvac(withElectrical(sampleDesign('demonstration-home')!));
@@ -91,6 +91,50 @@ describe('estimated cost in the build plans', () => {
     expect(text).toMatch(/NOT quotes or supplier prices/);
     expect(text).not.toMatch(/undefined|NaN/);
   });
+  it('parts what is counted from what is provisional, and they add up', () => {
+    const c = planCost(home());
+    expect(c.countedCents + c.provisionalCents).toBe(c.totalCents);
+    expect(c.provisionalCents).toBe(c.rows.filter((r) => r.provisional).reduce((n, r) => n + r.cents, 0));
+    expect(c.rows.find((r) => r.key === 'plan.crane')!.provisional).toBe('one visit is assumed');
+    const s = costSections(c, null, 'x').find((x) => x.heading === 'Counted, provisional and added')!;
+    expect(s.table!.rows.reduce((n, r) => n + Number(r[2]), 0)).toBe(s.table!.total![2]);
+    expect(costConfidence(c)).toMatch(/None of it is at a price quoted for this home/);
+  });
+  it('a rate the owner entered is no longer provisional', () => {
+    const d = home();
+    const was = planCost(d);
+    d.allowances = { ...d.allowances, 'plan.crane': { label: 'Crane', unit: 'ea', rateCents: 90000, source: 'user', updatedAt: '2026-12-01T00:00:00Z' } };
+    const c = planCost(d);
+    expect(c.rows.find((r) => r.key === 'plan.crane')!.provisional).toBeUndefined();
+    expect(was.provisionalCents - c.provisionalCents).toBe(132500);
+    expect(costConfidence(c)).toMatch(/at rates entered in this project/);
+  });
+  it('percentages entered under Rates are shown apart, once, and leave the list of what is missing', () => {
+    const d = home();
+    const line = (id: string, category: 'overhead' | 'contingency' | 'sales-tax', percentBp: number, include = true) => ({ id, category, unit: 'percent' as const, percentBp, percentOf: category === 'sales-tax' ? ('materials' as const) : ('costs' as const), priceClass: 'allowance' as const, diy: false, include });
+    d.rates = { a: line('a', 'overhead', 1500), b: line('b', 'contingency', 1000), c: line('c', 'contingency', 5000, false), t: line('t', 'sales-tax', 700) };
+    const [was, c] = [planCost(home()), planCost(d)];
+    expect(c.totalCents).toBe(was.totalCents);
+    expect(c.added.map((x) => [x.percent, x.cents])).toEqual([[15, Math.round(c.totalCents * 0.15)], [10, Math.round(c.totalCents * 0.1)]]);
+    const labels = (x: typeof c) => x.excluded.map((e) => e.label);
+    expect(labels(was)).toEqual(expect.arrayContaining(['Contractor’s overhead and profit', 'A reserve for surprises', 'Sales tax']));
+    expect(labels(c)).not.toContain('Contractor’s overhead and profit');
+    expect(labels(c)).not.toContain('A reserve for surprises');
+    expect(labels(c), 'tax on materials cannot be worked out here').toContain('Sales tax');
+  });
+  it('French doors outdoors are priced, those in interior walls are said to have no rate', () => {
+    const d = home();
+    const door = Object.values(d.entities).find((e) => e.kind === 'opening' && e.hostId !== null && d.entities[e.hostId]?.kind === 'container')!;
+    const wall = Object.values(d.entities).find((e) => e.kind === 'opening' && e.hostId !== null && d.entities[e.hostId]?.kind === 'wall')!;
+    (door as { type: string }).type = 'frenchDoor';
+    const out = planCost(d);
+    expect(out.rows.find((r) => r.key === 'plan.doorFrench')).toMatchObject({ quantity: 1, cents: 319000, group: 'Doors and windows', weak: true });
+    expect(JSON.stringify(out.excluded)).not.toContain('French');
+    (wall as { type: string }).type = 'frenchDoor';
+    const both = planCost(d);
+    expect(both.rows.find((r) => r.key === 'plan.doorFrench')!.quantity).toBe(1);
+    expect(both.excluded.find((x) => x.label === 'Doors and windows without a rate')!.what).toMatch(/French Door \(pair\) \(1 ea\)/);
+  });
   it('an empty design has no total, not $0', () => {
     expect(JSON.stringify(costSections(planCost(emptyDesign()), null, 'x'))).toMatch(/no total/);
   });
@@ -99,7 +143,7 @@ describe('estimated cost in the build plans', () => {
     const takeoff = computeTakeoffV2(d);
     const r = buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date('2026-12-23'), doc: d, takeoff, rooms: [], parts: ['costs'] });
     expect(r.doc.meta.find((m) => m[0] === 'Estimated cost')![1]).toMatch(/^\$[\d,]+, range \$[\d,]+ to \$[\d,]+\. Published averages, not a quote/);
-    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes')).toEqual(['Summary', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources']);
+    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes')).toEqual(['Summary', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'Counted, provisional and added', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources']);
     for (const s of r.doc.sections.filter((x) => x.table)) for (const row of [...s.table!.rows, ...(s.table!.total ? [s.table!.total] : [])]) expect(row.length, s.heading).toBe(s.table!.columns.length);
     const e = projectEstimate({ doc: d, takeoff, prices: null, now: new Date('2026-12-23') });
     const entered = { ...e, totals: { ...e.totals, contractCents: 500000, totalCents: 500000 } };
