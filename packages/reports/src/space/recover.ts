@@ -11,7 +11,7 @@ import { containsPt, entityRect, expand, intersectionArea } from '@contain3r/geo
 import { designFacts, type Facts, type RoomFacts } from '../checks/facts.js';
 import { findings, type Finding } from '../checks/findings.js';
 import { withWallMoved } from '../checks/move-wall.js';
-import { arrangeBedroom, resettled, roomFit } from './arrange.js';
+import { arrangeBedroom, resettled, roomFit, viewingGroups } from './arrange.js';
 import { roomComfort, spaceReport, type SpaceReport } from './score.js';
 
 export type RecoveryKind = 'furniture' | 'storage' | 'wall' | 'exchange';
@@ -82,6 +82,12 @@ const holds = (r: RoomFacts, x: number, y: number) => r.room.rects.some((q) => c
 /** the room that has most of the things of another one: the same room after a wall has moved */
 const again = (f: Facts, r: RoomFacts) => f.rooms.find((q) => q.room.levelId === r.room.levelId && r.furniture.some((e) => q.furniture.some((x) => x.id === e.id && bedsIn(x.type)))) ?? null;
 
+/** the room that has most of the floor of another one, also when everything in it has to find a new place */
+const sameFloor = (f: Facts, r: RoomFacts): RoomFacts | null => {
+  const shared = (q: RoomFacts) => q.room.rects.reduce((n, a) => n + r.room.rects.reduce((m, b) => m + intersectionArea(a, b), 0), 0);
+  return f.rooms.filter((q) => q.room.levelId === r.room.levelId).map((q) => ({ q, mm2: shared(q) })).filter((x) => x.mm2 > 0).sort((a, b) => b.mm2 - a.mm2)[0]?.q ?? null;
+};
+
 function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<RecoveryKind>, r: RoomFacts): Generator<Try> {
   const now = roomFit(f, r, r.furniture);
   const storage = r.furniture.some((e) => /^(closet|dresser)$/.test(e.type));
@@ -104,9 +110,10 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
     if (done.has(key)) continue;
     done.add(key);
     const other = f.rooms.find((q) => q !== r && q.room.levelId === w.levelId && on(away, q));
-    // a neighbour's own floor is only taken where it has some to give
+    // a neighbour's own floor is only taken where it has some to give; a room people share may get smaller
+    // for a bedroom that is too small, down to the least that works: the score weighs one against the other
     const their = other && base.floor.rooms.find((q) => q.room === other);
-    if (!their || (their.target && their.netMm2 < their.target.good[0] * 1.02)) continue;
+    if (!their || (their.target && their.netMm2 < (other.kind === 'living' ? their.target.leastMm2 * 1.1 : their.target.good[0] * 1.02))) continue;
     /** what stands beyond the wall within a distance of it, with the chair at the desk */
     const beyond = (mm: number) => {
       const line = x ? w.y1 : w.x1;
@@ -118,17 +125,32 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
         const gap = away > 0 ? p0 - line : line - p1;
         return to > lo && from < hi && gap < mm + w.thicknessMm / 2 + 60;
       });
+      for (const g of viewingGroups(d, other!.furniture)) {
+        const all = [g.tv, ...g.with];
+        if (all.some((e) => near.includes(e))) near.push(...all.filter((e) => !near.includes(e)));
+      }
       return [...near, ...other!.furniture.filter((e) => /Chair$/.test(e.type) && !near.includes(e) && near.some((n) => /^(desk|diningTable)/.test(n.type) && intersectionArea(expand(q(n), 300), q(e)) > 0))];
     };
+    /** what goes along pushes what stands behind it, such as the shower the toilet */
+    const pushed = (near: readonly FurnitureEntity[], mm: number) => {
+      const all = [...near];
+      const by = away * mm;
+      for (const e of all) {
+        const c = entityRect(d, e)!;
+        const to = x ? { ...c, minY: Math.min(c.minY, c.minY + by), maxY: Math.max(c.maxY, c.maxY + by) } : { ...c, minX: Math.min(c.minX, c.minX + by), maxX: Math.max(c.maxX, c.maxX + by) };
+        for (const q of other!.furniture) if (!all.includes(q) && intersectionArea(to, entityRect(d, q)!) > 1) all.push(q);
+      }
+      return all;
+    };
     for (const mm of WALL_STEPS) for (const along of [false, true]) {
-      const near = beyond(mm);
+      const near = along ? pushed(beyond(mm), mm) : beyond(mm);
       // with things beyond the wall: they go along with it, or each finds a new place in its room
       if (along && !near.length) continue;
       const shifted = lineMoved(d, w, away * mm, along ? near : []);
       if (!shifted) continue;
       let moved = shifted;
       if (!along && near.length) {
-        const there = designFacts(shifted).rooms.find((q) => q.room.levelId === other.room.levelId && other.furniture.some((e) => !near.includes(e) && q.furniture.some((k) => k.id === e.id)));
+        const there = sameFloor(designFacts(shifted), other);
         const all = there && { ...there, furniture: [...there.furniture.filter((e) => !near.some((k) => k.id === e.id)), ...near] };
         const places = all && resettled(shifted, all, new Set(near.map((e) => e.id)));
         if (!places) continue;
