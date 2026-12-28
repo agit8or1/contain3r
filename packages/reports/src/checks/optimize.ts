@@ -23,7 +23,7 @@ import {
   type WizardOptions,
 } from '@contain3r/model/v4';
 import { envelope, furnitureRect, type Rect } from '@contain3r/geometry';
-import { plumbingPlan } from '@contain3r/engine';
+import { circuits, plumbingPlan } from '@contain3r/engine';
 import { walkingRoutes } from '@contain3r/render3d';
 import { accessRemarks } from './accessible.js';
 import { correctAll } from './correct-all.js';
@@ -51,6 +51,12 @@ export const OPTIMIZE_PRIORITIES = {
   changes: 'Minimal changes to the existing design',
   storage: 'Maximum storage',
   energy: 'Energy efficiency',
+  hall: 'Least hallway',
+  furniture: 'Best furniture usability',
+  electrical: 'Shortest electrical runs',
+  whole: 'Fewest whole walls taken out',
+  together: 'Open floor plan',
+  simple: 'Simplest construction',
 } as const;
 export type OptimizePriority = keyof typeof OPTIMIZE_PRIORITIES;
 export type MeasureId = Exclude<OptimizePriority, 'balanced'>;
@@ -72,6 +78,12 @@ export const MEASURES: Readonly<Record<MeasureId, { label: string; less: boolean
   changes: { label: 'Parts changed', less: true, about: 'Parts of your drawing that are moved, changed or gone, and parts that are new.' },
   storage: { label: 'Storage floor', less: false, about: 'Floor under closets, pantries, dressers and shelves.' },
   energy: { label: 'Outside surface for each floor area', less: true, about: 'Outside walls, roof and floor against the usable floor: a compact home loses less heat. Not an energy calculation.' },
+  hall: { label: 'Hall, share of the floor', less: true, about: 'Floor that has to stay clear for people to pass, also in open rooms.' },
+  furniture: { label: 'Remarks about furniture', less: true, about: 'Points the design check finds about furniture and fixtures: too little room around them, in front of doors or windows, out of reach.' },
+  electrical: { label: 'Electrical cable', less: true, about: 'Length of all planned circuits, by their schematic routes.' },
+  whole: { label: 'Walls taken out whole', less: true, about: 'Shared container walls removed over their whole length. They need the largest beams.' },
+  together: { label: 'Largest open room', less: false, about: 'Finished floor of the largest room.' },
+  simple: { label: 'Pieces of work', less: true, about: 'Containers, floors above the first, walls taken out, openings cut in steel, inner walls and inner doors, counted one by one. Not a measure of time or cost.' },
 };
 export const MEASURE_IDS = Object.keys(MEASURES) as MeasureId[];
 
@@ -150,6 +162,8 @@ function measured(d: Design, base: Design, list: readonly Finding[]): MeasuredPl
   const glass = sum(f.openings.filter((o) => o.outside && lived.some((r) => r.room === o.a || r.room === o.b)).map((o) => glassMm2(o.o)));
   const walks = walkingRoutes(d);
   const pipe = sum(plumbingPlan(d).pipe.map((p) => p.lengthMm));
+  const es = Object.values(d.entities);
+  const cable = sum(circuits(d).map((c) => c.cableMm));
   const of = (s: Finding['severity']) => list.filter((x) => x.severity === s);
   return {
     traits,
@@ -166,6 +180,12 @@ function measured(d: Design, base: Design, list: readonly Finding[]): MeasuredPl
       changes: d === base ? 0 : partsChanged(base, d),
       storage: sum(Object.values(d.entities).flatMap((e) => (e.kind === 'furniture' && STORAGE.test(e.type) ? [rectMm2(furnitureRect(e))] : []))),
       energy: envelopeRatio(d, traits.floorMm2),
+      hall: traits.floorMm2 > 0 ? (100 * sum(f.rooms.flatMap((r) => r.halls.map((h) => h.areaMm2)))) / traits.floorMm2 : null,
+      furniture: list.filter((x) => x.category === 'furniture' || x.category === 'fixtures' || x.rule === 'access.item').length,
+      electrical: cable > 0 ? cable : null,
+      whole: es.filter((e) => e.kind === 'join' && !e.removal).length,
+      together: f.rooms.length ? Math.max(...f.rooms.map((r) => r.areaMm2)) : null,
+      simple: es.filter((e) => e.kind === 'container' || e.kind === 'join' || e.kind === 'wall' || (e.kind === 'opening' && e.hostId !== null)).length + d.levels.slice(1).filter((l) => es.some((e) => e.kind === 'container' && e.levelId === l.id)).length,
     },
     problems: {
       critical: of('critical').length,
@@ -199,8 +219,9 @@ export function measureText(id: MeasureId, v: number | null, units: Design['unit
   const area = (mm2: number) => (units === 'metric' ? `${(mm2 / 1e6).toFixed(1)} m²` : `${Math.round(mm2 / 92903.04).toLocaleString('en-US')} ft²`);
   switch (id) {
     case 'cost': return `$${Math.round(v / 100).toLocaleString('en-US')}`;
-    case 'space': case 'structure': case 'storage': return area(v);
-    case 'circulation': case 'plumbing': return units === 'metric' ? `${(v / 1000).toFixed(1)} m` : `${Math.round(v / 304.8).toLocaleString('en-US')} ft`;
+    case 'space': case 'structure': case 'storage': case 'together': return area(v);
+    case 'hall': return `${v.toFixed(1)} %`;
+    case 'circulation': case 'plumbing': case 'electrical': return units === 'metric' ? `${(v / 1000).toFixed(1)} m` : `${Math.round(v / 304.8).toLocaleString('en-US')} ft`;
     case 'light': return v.toFixed(1);
     case 'energy': return v.toFixed(2);
     default: return String(v);

@@ -48,7 +48,7 @@ that a design is approved, compliant or ready to build.
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
-| 24 | Intelligent design optimization | 0 | 3 | 0 | 5 | 0 | 0 |
+| 24 | Intelligent design optimization | 0 | 5 | 0 | 3 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 1 | 3 | 1 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **234** | **28** | **149** | **6** | **3** |
+| | **All** | **23** | **236** | **28** | **147** | **6** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -275,7 +275,7 @@ that a design is approved, compliant or ready to build.
 | 12.3 | The application reports 24 openings without reinforcement. | In progress | Context for 12.4. Openings without reinforcement are counted (checks/structure.ts); the wizard does not aim for fewer of them |
 | 12.4 | Implement structural modification minimization in the wizard. | In progress | Works for side by side: keepSteel in packages/model/src/v4/wizard.ts, wizard-steel.test.ts. Missing: wizard-shapes.ts (hall, courtyard and other shapes) joins remove whole walls |
 | 12.5 | Provide structural layout preferences: | In progress | See 12.6: a structure preference exists only in Auto-Correct (correct.ts) and Optimize Design (optimize.ts), not as a wizard choice |
-| 12.6 | - Preserve maximum original steel - Minimize full-length wall removals - Minimize reinforcement cost - Preserve open floor plan - Balanced | In progress | Balanced, cost and minimum structural changes exist in optimize.ts (optimize.test.ts). Missing: fewest full-length removals and keep open plan as choices, and any of them in Wizard.tsx |
+| 12.6 | - Preserve maximum original steel - Minimize full-length wall removals - Minimize reinforcement cost - Preserve open floor plan - Balanced | In progress | Least steel cut, fewest whole walls, lowest cost, open floor plan and balanced are goals of Optimize Design (optimize.test.ts). Missing: the same choice in the wizard |
 | 12.7 | Analyze: | In progress | See 12.8: most items are measured; distance to structural members and a load path down to the foundation are missing |
 | 12.8 | - Individual opening dimensions - Combined opening intervals - Overlapping openings - Remaining uninterrupted wall segments - Corner posts - Top and bottom rails - Corner castings - Adjacent structural modifications - Stacked container support - Unsupported offsets - Load path continuity indicators - Opening proximity to structural members | In progress | Openings, overlaps, whole stretches, castings, rails, stacking and offsets work (structure.ts, steel.ts, tests). Missing: distance to posts and rails before they are reached; load path over all floors |
 | 12.9 | Offer assisted design alternatives: | Tested | See 12.10 |
@@ -496,11 +496,11 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 24.1 | Add a user-initiated Optimize Design button. | Tested | tests/e2e/optimize.spec.ts |
-| 24.2 | Provide selectable optimization objectives: | In progress | packages/reports/src/checks/optimize.ts has twelve priorities; missing: least hallway, furniture usability, shorter electrical runs, simplest construction |
-| 24.3 | - Lowest construction cost - Maximum usable interior space - Minimum steel removal - Minimum wasted hallway space - Maximum natural lighting - Maximum privacy - Best furniture usability - Improved accessibility - Reduced plumbing runs - Reduced electrical runs - Improved energy efficiency - Simplest construction - Balanced optimization | In progress | packages/reports/src/checks/optimize.ts has twelve priorities; missing: least hallway, furniture usability, shorter electrical runs, simplest construction |
+| 24.2 | Provide selectable optimization objectives: | Tested | Eighteen goals (packages/reports/src/checks/optimize.ts), among them least hallway, furniture usability, electrical runs and simplest construction (packages/reports/test/optimize.test.ts, tests/e2e/optimize.spec.ts) |
+| 24.3 | - Lowest construction cost - Maximum usable interior space - Minimum steel removal - Minimum wasted hallway space - Maximum natural lighting - Maximum privacy - Best furniture usability - Improved accessibility - Reduced plumbing runs - Reduced electrical runs - Improved energy efficiency - Simplest construction - Balanced optimization | Tested | Eighteen goals (packages/reports/src/checks/optimize.ts), among them least hallway, furniture usability, electrical runs and simplest construction (packages/reports/test/optimize.test.ts, tests/e2e/optimize.spec.ts) |
 | 24.4 | Generate multiple valid alternatives when feasible. | Tested | packages/reports/test/optimize.test.ts |
 | 24.5 | Display side-by-side comparisons containing: | In progress | apps/web/src/ui/OptimizeContent.tsx: no 3D previews, circulation share, steel share (only area) or electrical lengths |
-| 24.6 | - 2D floor plans - 3D previews - Estimated construction cost - Usable square footage - Circulation percentage - Structural modifications - Steel removal percentage - Plumbing lengths - Electrical lengths - Energy performance assumptions - Outstanding validation findings | In progress | apps/web/src/ui/OptimizeContent.tsx: no 3D previews, circulation share, steel share (only area) or electrical lengths |
+| 24.6 | - 2D floor plans - 3D previews - Estimated construction cost - Usable square footage - Circulation percentage - Structural modifications - Steel removal percentage - Plumbing lengths - Electrical lengths - Energy performance assumptions - Outstanding validation findings | In progress | 2D plans, cost, floor, hall share, steel cut (area and share), pipe and cable lengths, surface for energy and findings side by side (tests/e2e/optimize.spec.ts). Missing: 3D previews side by side |
 | 24.7 | Allow users to lock existing rooms, furniture, containers, construction selections and exterior appearance. | In progress | locked items stay only in "your plan, corrected"; new plans keep nothing drawn; rooms and exterior look cannot be locked |
 | 24.8 | Preserve the original design and save alternatives as separate revisions. | Tested | tests/e2e/optimize.spec.ts: kept as alternatives, the design is unchanged |
 
