@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Walking routes show what is tight**: places on the way less than 2′-6″ wide, and hinged doors that swing into another door or into furniture, drawn in red and listed under Show walking routes.
 - **Floor of no use**: advice where a hall goes on past its last door to nothing (4 ft or more), and where half a square metre or more of a room is in corners too narrow to stand in. Like all advice it can be put aside.
 - **Trash and recycling bins** in the library.
 - **Lock any item**: walls, doors, windows, furniture and devices, not only containers, one or several at once. A locked item is not moved, turned or deleted, by hand or by *Auto-Correct*.

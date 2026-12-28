@@ -1,15 +1,16 @@
 /** One look at a design for the Checks panel: what was found, what was looked at and in order, and what to draw for it. */
-import { FURNITURE_DEFS, frontSize, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
-import { entityRect, expand, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
+import { FURNITURE_DEFS, OPENING_DEFS, frontSize, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
+import { containsPt, entityRect, expand, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { ROUTE_ENDS, walkingRoutes, type ConstructionOverlay, type OverlayPart, type Route, type RouteEnd } from '@contain3r/render3d';
 import { planCost } from '../costs.js';
 import { codeCheck, editionFor } from './code.js';
-import { designFacts } from './facts.js';
+import { designFacts, type OpeningFacts } from './facts.js';
 import { findings, type Finding, type FindingOptions } from './findings.js';
 import { designHealth, type HealthArea } from './health.js';
 import { needStates, type AskedState } from './intent.js';
 import { planCheck } from './plan.js';
 import type { CheckItem } from './types.js';
+import { narrowPlaces, swingClashes } from './ways.js';
 
 export interface DesignCheck {
   doc: Design;
@@ -113,13 +114,41 @@ export interface RouteLine {
   outdoors: boolean;
   through: string[];
 }
-/** The ways from every room someone sleeps in to a toilet, the kitchen, the laundry and out, as a list and to draw. */
-export function routesOf(d: Design): { lines: RouteLine[]; overlay: ConstructionOverlay } {
-  const names = new Map(designFacts(d).rooms.map((r) => [r.room.key, r.name]));
+export interface WalkingRoutes {
+  lines: RouteLine[];
+  /** places on them less than NARROW_WAY_MM wide, the narrowest first */
+  narrow: { widthMm: number; room: string | null }[];
+  /** hinged doors that swing into each other or into something, in words */
+  swings: string[];
+  overlay: ConstructionOverlay;
+}
+/** The ways from every room someone sleeps in to a toilet, the kitchen, the laundry and out, with what is tight on them, as a list and to draw. */
+export function routesOf(d: Design): WalkingRoutes {
+  const facts = designFacts(d);
+  const names = new Map(facts.rooms.map((r) => [r.room.key, r.name]));
   const routes = walkingRoutes(d);
+  const narrow = narrowPlaces(facts, routes);
+  const swings = swingClashes(facts);
+  const elevations = levelElevationsMm(d);
+  /** the floor people walk on, on each level */
+  const feet = (id: string) => routes.flatMap((r) => r.points ?? []).find((p) => p.levelId === id && !p.outdoors)?.feetMm ?? elevations[d.levels.findIndex((l) => l.id === id)] ?? 0;
+  const roomAt = (id: string, p: { x: number; y: number }) => facts.rooms.find((r) => r.room.levelId === id && r.room.rects.some((q) => containsPt(q, p)))?.name ?? null;
+  const word = (id: string): string => {
+    const e = d.entities[id]!;
+    if (e.kind === 'furniture') return `the ${FURNITURE_DEFS[e.type].label.toLowerCase()}`;
+    const o = facts.openings.find((x) => x.o.id === id) as OpeningFacts;
+    const sides = [o.a, o.b].flatMap((r) => (r ? [names.get(r.key) ?? ''] : [])).filter(Boolean);
+    return `the ${OPENING_DEFS[o.o.type].label.toLowerCase()}${sides.length > 1 ? ` between ${sides.join(' and ')}` : sides.length ? ` of ${sides[0]}` : ''}`;
+  };
+  const tight: OverlayPart[] = [
+    ...narrow.map((n, i) => ({ id: `narrow-${i}`, levelId: n.levelId, color: RED, boxes: [box(n.rect, feet(n.levelId) + 26, feet(n.levelId) + 40)] })),
+    ...swings.map((s, i) => ({ id: `swing-${i}`, levelId: s.levelId, color: RED, boxes: s.at.map((p) => ({ cx: p.x, cy: p.y, hx: 25, hy: 25, rot: 0, z0: feet(s.levelId) + 26, z1: feet(s.levelId) + 40 })) })),
+  ];
   return {
+    narrow: narrow.map((n) => ({ widthMm: n.widthMm, room: roomAt(n.levelId, n.at) })),
+    swings: swings.map((s) => { const t = `${word(s.ids[0])} swings into ${word(s.ids[1])}`; return `${t[0]!.toUpperCase()}${t.slice(1)}.`; }),
     lines: routes.map((r) => ({ from: names.get(r.from.key) ?? '', to: ROUTE_ENDS[r.to], lengthMm: r.points ? r.lengthMm : null, outdoors: r.outdoors, through: r.through.map((q) => names.get(q.key) ?? '').filter(Boolean) })),
-    overlay: { parts: routes.flatMap(routeParts), selected: [], opacity: 0.7 },
+    overlay: { parts: [...routes.flatMap(routeParts), ...tight], selected: [], opacity: 0.7 },
   };
 }
 
