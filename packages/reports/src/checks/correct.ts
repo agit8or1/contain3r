@@ -866,9 +866,19 @@ function moveItems(c: Ctx): { found: Candidate[]; why?: string } {
     if (near.length > 2) attempt(r, same([e, ...near.slice(0, 3)]));
     // a smaller fixture of the same use
     for (const x of [e, ...near.slice(0, 3)]) for (const t of SMALLER[x.type] ?? []) attempt(r, [...(x === e ? [] : [{ e, type: e.type }]), { e: x, type: t }, ...near.filter((n) => n !== x).slice(0, 1).map((n) => ({ e: n, type: n.type }))]);
+    // what belongs where people sit, and stands in a room of its own use: into that room
+    if (SITTING.test(e.type) && !['living', 'kitchen', 'theater'].includes(r.kind))
+      for (const q of c.f.rooms.filter((x) => x.room.levelId === r.room.levelId && ['living', 'kitchen', 'theater'].includes(x.kind))) {
+        const a = arrange(c, q, [{ e, type: e.type }]);
+        const p = a?.poses[0];
+        if (p) found.push({ next: put(c.d, { ...e, cx: p.cx, cy: p.cy, rot: p.rot }), label: `Move the ${name(e.type)} to ${q.name}`, score: OTHER_ROOM + a.cost });
+      }
   }
   return { found };
 }
+const SITTING = /^(sofa|loveseat|armchair|recliner|coffeeTable|tvStand)/i;
+/** tried after every way to keep it in its room */
+const OTHER_ROOM = 1e5;
 
 /** how far something is moved aside to let people past, mm */
 const ASIDE_MM = 3000;
@@ -1017,6 +1027,7 @@ function slide(c: Ctx, o: HostedOpening, clear: boolean, most = 5): Candidate[] 
   const [lo, hi] = hostSpan(host, o.side);
   const mates = Object.values(c.d.entities).filter((x): x is HostedOpening => x.kind === 'opening' && x.hostId === o.hostId && x.id !== o.id && (host.kind === 'wall' || x.side === o.side));
   const furniture = Object.values(c.d.entities).filter((x): x is FurnitureEntity => x.kind === 'furniture' && x.levelId === o.levelId);
+  const stoves = furniture.filter((x) => x.type === 'stove');
   const joined = Object.values(c.d.entities).filter((x) => x.kind === 'container' && x.id !== o.hostId && x.levelId === o.levelId) as ContainerEntity[];
   const out: Candidate[] = [];
   const what = OPENING_DEFS[o.type].label.toLowerCase();
@@ -1031,6 +1042,8 @@ function slide(c: Ctx, o: HostedOpening, clear: boolean, most = 5): Candidate[] 
       if (mates.some((m) => Math.abs(m.offsetMm - at) < (m.widthMm + o.widthMm) / 2 + 100)) continue;
       const moved = { ...o, offsetMm: at };
       if (clear && inFrontOf(c.d, moved, furniture, 0, true).some((p) => p.kind === 'door' || !UNDER_WINDOW.has((c.d.entities[p.furnitureId] as FurnitureEntity).type))) continue;
+      // a window that reaches over a stove leaves no wall for its hood; a little beside it as well
+      if (clear && stoves.length && inFrontOf(c.d, { ...moved, widthMm: o.widthMm + 100 }, stoves, 0, true).length) continue;
       const p = openingPlacement(moved, host);
       if (!p) continue;
       // not across an inner wall, and in the same room
@@ -1043,6 +1056,13 @@ function slide(c: Ctx, o: HostedOpening, clear: boolean, most = 5): Candidate[] 
       break;
     }
   return out;
+}
+/** The last way for an opening in steel that is gone: take it out as well. The check then says whether a room needed it. */
+function takenOut(c: Ctx, o: HostedOpening): Candidate[] {
+  if (o.locked) return [];
+  const entities = { ...c.d.entities };
+  delete entities[o.id];
+  return [{ next: { ...c.d, entities }, label: `Take the ${OPENING_DEFS[o.type].label.toLowerCase()} out: the steel it was in is removed`, score: 1e6, affects: ['Nothing takes its place. A window or door elsewhere is yours to add.'] }];
 }
 /** a point just inside both places lies in one room */
 function sameRoom(c: Ctx, o: HostedOpening, a: Pt, b: Pt, n: Pt): boolean {
@@ -1299,7 +1319,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['accessible.reach-low', lowered],
   ['accessible.reach-high', lowered],
   ['layout.opening-blocked', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
-  ['layout.opening-in-removal', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
+  ['layout.opening-in-removal', (c) => ({ found: openingsOf(c).flatMap((o) => [...slide(c, o, true), ...takenOut(c, o)]) })],
   ['openings.wall-end', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.overlap', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.too-high', tooHigh],

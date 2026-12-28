@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MARKET_AVERAGES, defaultAllowances, emptyDesign, sampleDesign, starterFoundation, validateDesign, type Design } from '@contain3r/model/v4';
+import { MARKET_AVERAGES, SAMPLE_DESIGNS, defaultAllowances, emptyDesign, sampleDesign, starterFoundation, validateDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, plumbingPlan, projectEstimate, withElectrical, withHvac } from '@contain3r/engine';
 import { EditorStore, resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS } from '../src/cost-averages.js';
-import { costConfidence, costSections, planCost } from '../src/costs.js';
+import { costByWork, costConfidence, costSections, planCost } from '../src/costs.js';
 import { buildPlans } from '../src/index.js';
 
 const home = (): Design => withHvac(withElectrical(sampleDesign('demonstration-home')!));
@@ -114,6 +114,21 @@ describe('estimated cost in the build plans', () => {
     expect(table.rows.every((r) => r.length === table.columns.length && String(r[6]).length > 5)).toBe(true);
     expect(table.total).toHaveLength(table.columns.length);
   });
+  it('by kind of work: the same total, nothing twice, nothing left over, and what is missing is named', () => {
+    for (const s of SAMPLE_DESIGNS) {
+      const c = planCost(sampleDesign(s.id)!);
+      const w = costByWork(c);
+      expect(w.reduce((n, x) => n + (x.cents ?? 0), 0), s.id).toBe(c.totalCents);
+      expect(w.find((x) => x.label === 'Other')?.where, s.id).toBeUndefined();
+      expect(new Set(w.map((x) => x.label)).size).toBe(w.length);
+      expect(w.every((x) => x.where.length > 5)).toBe(true);
+    }
+    const w = costByWork(planCost(home()));
+    const of = (l: string) => w.find((x) => x.label === l)!;
+    expect(of('Insulation')).toMatchObject({ cents: null, where: expect.stringMatching(/^part of the interior finish/) });
+    expect(of('Corrosion protection').where).toMatch(/not in the total/);
+    expect(of('Taxes').where).toMatch(/enter your own sum/);
+  });
   it('a rate the owner entered is no longer provisional', () => {
     const d = home();
     const was = planCost(d);
@@ -157,7 +172,7 @@ describe('estimated cost in the build plans', () => {
     const takeoff = computeTakeoffV2(d);
     const r = buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date('2026-12-23'), doc: d, takeoff, rooms: [], parts: ['costs'] });
     expect(r.doc.meta.find((m) => m[0] === 'Estimated cost')![1]).toMatch(/^\$[\d,]+, range \$[\d,]+ to \$[\d,]+\. Published averages, not a quote/);
-    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes')).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'Counted, provisional and added', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources']);
+    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes')).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'Counted, provisional and added', 'Each kind of work', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources']);
     for (const s of r.doc.sections.filter((x) => x.table)) for (const row of [...s.table!.rows, ...(s.table!.total ? [s.table!.total] : [])]) expect(row.length, s.heading).toBe(s.table!.columns.length);
     const e = projectEstimate({ doc: d, takeoff, prices: null, now: new Date('2026-12-23') });
     const entered = { ...e, totals: { ...e.totals, contractCents: 500000, totalCents: 500000 } };

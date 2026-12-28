@@ -40,7 +40,7 @@ that a design is approved, compliant or ready to build.
 | 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 13 | 0 | 8 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
-| 16 | Cost estimator and material takeoff | 0 | 7 | 2 | 4 | 0 | 0 |
+| 16 | Cost estimator and material takeoff | 0 | 8 | 3 | 2 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 15 | 1 | 6 | 0 | 0 |
@@ -58,12 +58,12 @@ that a design is approved, compliant or ready to build.
 | 31 | Energy efficiency optimization | 0 | 5 | 1 | 2 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
-| 34 | Automated template and design stress testing | 0 | 6 | 4 | 3 | 0 | 0 |
+| 34 | Automated template and design stress testing | 0 | 7 | 4 | 2 | 0 | 0 |
 | 35 | Unified product workflow | 0 | 7 | 0 | 0 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **263** | **26** | **125** | **3** | **3** |
+| | **All** | **23** | **265** | **27** | **122** | **3** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -365,8 +365,8 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 16.1 | The current reference estimate is $322,950 but excludes several major construction systems. | In progress | separate sums for each kind of work: see 16.3 for the missing ones |
-| 16.2 | Create a clearer estimate with separate categories for: | In progress | separate sums for each kind of work: see 16.3 for the missing ones |
-| 16.3 | - Containers - Delivery - Crane and placement - Site preparation - Foundation - Structural modifications - Reinforcement allowances - Welding - Corrosion protection - Roofing - Waterproofing - Insulation - Interior framing - Drywall - Flooring - Painting - Doors - Windows - Electrical - Plumbing - HVAC - Ventilation - Appliances - Cabinetry - Countertops - Bathroom fixtures - Utility connections - Engineering - Permits - Labor - Equipment - Contractor overhead - Contractor profit - Taxes - Contingency - Other project-specific costs | In progress | packages/reports/src/costs.ts: insulation, framing, drywall, flooring, paint are one sum; welding, corrosion, waterproofing not separate; delivery and crane share a part with the foundation |
+| 16.2 | Create a clearer estimate with separate categories for: | Tested | costs.ts costByWork: table “Each kind of work” in the plans; costs.test.ts: same total on every sample, nothing twice |
+| 16.3 | - Containers - Delivery - Crane and placement - Site preparation - Foundation - Structural modifications - Reinforcement allowances - Welding - Corrosion protection - Roofing - Waterproofing - Insulation - Interior framing - Drywall - Flooring - Painting - Doors - Windows - Electrical - Plumbing - HVAC - Ventilation - Appliances - Cabinetry - Countertops - Bathroom fixtures - Utility connections - Engineering - Permits - Labor - Equipment - Contractor overhead - Contractor profit - Taxes - Contingency - Other project-specific costs | Implemented | Every kind listed has a line with its sum, the sum it is part of, or that it is missing. No separate price for insulation, drywall, flooring, paint (one published sum), welding, corrosion protection, labor: the sources do not part them |
 | 16.4 | Distinguish: | Tested | Each line says counted, measured, worked out, assumed or entered; provisional, own rates, added and excluded are apart (packages/reports/test/costs.test.ts) |
 | 16.5 | - Measured quantities - Calculated quantities - Estimated quantities - Allowances - User-entered quotes - Unknown costs - Excluded costs | Tested | Each line says counted, measured, worked out, assumed or entered; provisional, own rates, added and excluded are apart (packages/reports/test/costs.test.ts) |
 | 16.6 | Provide: | Implemented | packages/reports/src/costs.ts: all eight figures; costs.test.ts covers the totals, ranges and missing list, buildplans.test.ts the finished sq ft; no test found for the gross sq ft figure |
@@ -636,7 +636,7 @@ that a design is approved, compliant or ready to build.
 | 34.7 | Create a comprehensive scheduled regression suite. | Implemented | Weekly run of 1,000 random designs in eight parts and of every pair of choices (.github/workflows/long-checks.yml); it starts once it is on the main branch |
 | 34.8 | Run at least 1,000 randomized generated designs in extended testing where computationally practical. | Implemented | RANDOM_DESIGNS=1000 in packages/reports/test/random-designs.test.ts; a run of 2026-12-28 is noted in docs/WHOLE-HOUSE-CHECKLIST.md (21 of them needed more than 180 s); no stored result file |
 | 34.9 | Preserve failed designs and random seeds as reproducible regression fixtures. | Implemented | random-designs.test.ts names seed and history of a failure and keeps failed seeds in FAILED, which is empty so far; the owner's faulty homes are fixtures |
-| 34.10 | Test every correction handler independently and in combination with other correction handlers. | In progress | Many solvers have their own test and correct-twice and random runs mix them. No test by name for: pocket door and plumbing, low reach; most layout and opening solvers are tested for finding, not for solving |
+| 34.10 | Test every correction handler independently and in combination with other correction handlers. | Tested | each-correction.test.ts: 25 faults, each corrected by itself on a finished home, with no new problem and no room or bed lost, and four mixes of four or five faults corrected together; the others in access, conflicts, electrical-corrections, hvac-corrections, routes-corrected; correct-twice and random runs mix them |
 | 34.11 | Test complete generation through final PDF export. | Tested | tests/e2e/build-plans.spec.ts to the downloaded PDF; packages/reports/test/template-gate.ts for all 67 templates, by hand with npm run gate:templates |
 | 34.12 | Add CI protection against regressions involving: | Tested | .github/workflows/ci.yml with the suites of 34.13 |
 | 34.13 | - Geometry - Autocorrection - Wizard generation - PDF generation - Material quantities - Cost calculations - Project persistence - Existing project compatibility | Tested | In CI: geometry.test.ts, findings.test.ts, wizard-suite.ts, build-plans.spec.ts, takeoff-v2.golden.test.ts, costs.test.ts, editor.test.ts, import.test.ts and v4.test.ts |

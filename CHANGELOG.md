@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Each kind of work in the cost estimate**: a table from containers to contingency that says what each costs, which sum it is part of, or that it is missing. Its sums come to the same total.
+- A window or door whose steel was removed can be taken out as a correction, when it fits nowhere else in that wall.
+- A sofa or TV that has no place in a bedroom can be moved to the living room as a correction.
 - **Keep more of a cut wall whole**: for a steel wall with only doors and windows, a place for one of them that leaves a longer whole stretch.
 - Advice when the door of a room swings to where an open oven, dishwasher, washer or dryer is.
 - **Building code, provisional** (Checks): sizes that look short of code limits nobody has verified yet, each with its section, source and place. It is a place to look first, never a result. Missing product data is now told apart from missing information.
@@ -179,6 +182,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- A window moved as a correction no longer ends up where the range hood goes.
 - Optimize Design no longer offers a new plan with fewer beds than you drew: beds standing in open rooms were not counted.
 - Exhaust ducts and condensate drains were drawn leaving through a container's corner post in some homes; they now leave beside it.
 - Things that stand over the line of two joined containers sank a few inches into the floor in 3D, and were said to stand through the steel. The floor now goes on from one container to the other; corner posts still stand in the way.
