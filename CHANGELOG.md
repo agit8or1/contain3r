@@ -161,6 +161,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - The plans described ductless units in homes that have none.
 - Marks on the heating sheet covered their own symbols, and its notice ran into the next column.
 
+### Changed
+- **Auto-Correct is quicker** on homes with many problems, by up to a quarter in the designs measured: it stops at the first correction it can use and searches for rearrangements only when simpler ways fail. The corrections are the same.
+
 ## [1.0.0] — 2026-12-27
 
 Contain3r uses full version numbers from here on; there is no `-dev` suffix any more.
