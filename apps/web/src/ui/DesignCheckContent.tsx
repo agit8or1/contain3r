@@ -5,8 +5,10 @@
  */
 import { AskedFor } from './AskedFor';
 import { GettingAbout } from './GettingAbout';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
+  changeSummary,
+  changedIds,
   CORRECTION_CLASSES,
   CORRECTION_PREFERENCES,
   FINDING_CATEGORIES,
@@ -39,6 +41,7 @@ import { saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/edito
 import { formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { loadReviews } from './BuildPlansContent';
 import { HealthGrid } from './HealthGrid';
+import { FloorSketch } from './WizardSketch';
 import { useEditor, useStore, useUi } from './hooks';
 
 type Reviews = Record<string, RuleReview>;
@@ -218,7 +221,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
     set({ trying: null });
     a.clear();
     // the design as it was, beside the project: undo is gone when the page is closed, this is not
-    const kept = t.all ? ed.store.execute(saveSnapshot(`Before Auto-Correct, ${new Date().toLocaleString()}`, t.base)).ok : false;
+    const kept = ed.store.execute(saveSnapshot(`Before ${t.all ? 'Auto-Correct' : `“${t.proposals[t.at]!.label}”`.slice(0, 80)}, ${new Date().toLocaleString()}`, t.base, new Date(), t.all ? 'all' : 'one')).ok;
     const label = t.all ? `${PREFIX}${plural(t.all.steps.length, 'correction')}` : PREFIX + t.proposals[t.at]!.label;
     if (!ed.store.applyTrial(label)) return;
     void run('Checking the result…', async () => {
@@ -226,7 +229,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
       const c = await look();
       const n = (fs: readonly Finding[]) => fs.filter((x) => HARD.has(x.severity)).length;
       const gone = t.finding ? !c.findings.some((x) => x.id === t.finding!.id) : true;
-      set({ said: gone ? { text: `Applied and checked again: ${plural(n(before), 'problem')} before, ${n(c.findings)} now.${kept ? ' The design as it was is kept under “Try changes and compare alternatives”.' : t.all ? ' No copy of the design as it was could be kept: remove an alternative first. Undo still takes the corrections back.' : ''}` } : { text: 'Applied, but the check still finds this problem. Undo takes it back.', bad: true } });
+      set({ said: gone ? { text: `Applied and checked again: ${plural(n(before), 'problem')} before, ${n(c.findings)} now.${kept ? ' The design as it was is kept under “Try changes and compare alternatives”.' : ' No copy of the design as it was could be kept: remove an alternative first. Undo still takes this back.'}` } : { text: 'Applied, but the check still finds this problem. Undo takes it back.', bad: true } });
     });
   };
   const next = () => {
@@ -663,6 +666,52 @@ function Difference({ plan }: { plan: CorrectionPlan }) {
   );
 }
 
+/** the plan as it is and as it would be, and every kind of change by name */
+function Changes({ base, next, follows }: { base: Design; next: Design; follows: string[] }) {
+  const { groups, ids } = useMemo(() => ({ groups: changeSummary(base, next), ids: changedIds(base, next) }), [base, next]);
+  const [both, setBoth] = useState(false);
+  return (
+    <>
+      <details id="correct-both" onToggle={(e) => setBoth(e.currentTarget.open)}>
+        <summary>Original and proposed plan, side by side</summary>
+        {both && (
+          <div className="sketch-pair">
+            <div>
+              <b>Original</b>
+              <FloorSketch design={base} furnished marks={ids} id="correct-original" />
+            </div>
+            <div>
+              <b>Proposed</b>
+              <FloorSketch design={next} furnished marks={ids} id="correct-proposed" />
+            </div>
+          </div>
+        )}
+      </details>
+      <details id="correct-changes">
+        <summary>What changes, by kind</summary>
+        <dl>
+          {groups.map((g) => (
+            <div key={g.group} data-group={g.group}>
+              <dt>{g.label}</dt>
+              <dd>{g.texts.length ? <ul>{g.texts.map((x, i) => <li key={i}>{x}</li>)}</ul> : <span className="fine">No change</span>}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      {follows.length > 0 && (
+        <details id="correct-follows">
+          <summary>What this assumes and asks for ({follows.length})</summary>
+          <ul>
+            {follows.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+
 function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void; accept(id: string, on: boolean): void }) {
   const p = t.proposals[t.at];
   const m = p?.measured;
@@ -757,6 +806,7 @@ function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }
           )}
         </>
       )}
+      <Changes base={t.base} next={t.all?.next ?? p!.next} follows={t.all ? [...new Set(t.all.steps.flatMap((q) => q.proposal.affects))] : []} />
       <p data-role="cost">
         Estimated cost: <b>{t.cost.cents === 0 ? 'no change in the estimate' : money(t.cost.cents)}</b>
         {t.cost.cents !== 0 && t.cost.lowCents !== t.cost.highCents && ` (${money(t.cost.lowCents)} to ${money(t.cost.highCents)})`} <span className="fine">At published averages or your own rates, as in the build plans.{t.cost.without.length > 0 && ` Not in it: ${t.cost.without.join(', ').toLowerCase()}.`}</span>

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EditorStore, saveAlternative, saveSnapshot } from '@contain3r/editor-core';
-import { sampleDesign, type Design } from '@contain3r/model/v4';
-import { applyCorrection, correctAll } from '../src/index.js';
+import { sampleDesign, validateDesign, type Design } from '@contain3r/model/v4';
+import { CHANGE_GROUPS, applyCorrection, changeSummary, changedIds, correctAll } from '../src/index.js';
 import { countChanges, homeCounts, stateOf } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 
@@ -45,7 +45,45 @@ describe('correcting a home as a whole', () => {
   });
 });
 
+describe('what a correction changes, by kind', () => {
+  it('names every kind, also those without a change, and leaves no changed part out', () => {
+    const r = correctAll(structuredClone(R2) as Design);
+    const g = changeSummary(r.base, r.next);
+    expect(g.map((x) => x.group)).toEqual(Object.keys(CHANGE_GROUPS));
+    expect(g.find((x) => x.group === 'walls')!.texts).toEqual([]);
+    expect(g.some((x) => x.texts.length)).toBe(true);
+    const ids = changedIds(r.base, r.next);
+    for (const q of r.steps) for (const c of q.proposal.changes) if (c.kind === 'add' && r.next.entities[c.id]) expect(ids.has(c.id)).toBe(true);
+    expect(changeSummary(r.base, r.base).every((x) => !x.texts.length)).toBe(true);
+    expect(changedIds(r.base, r.base).size).toBe(0);
+  }, 60_000);
+  it('a wall taken away is a wall, not a device', () => {
+    const wall = Object.values(R2.entities as Design['entities']).find((e) => e.kind === 'wall')!;
+    const next = structuredClone(R2) as Design;
+    delete next.entities[wall.id];
+    expect(changeSummary(R2 as Design, next).find((x) => x.group === 'walls')!.texts).toEqual(['Wall taken away']);
+  });
+});
 describe('a copy of the design as it was', () => {
+  it.each(['all', 'one', 'optimize'] as const)('is still there when the project is saved and opened again (%s)', (of) => {
+    const store = new EditorStore(structuredClone(R2));
+    store.execute(saveSnapshot('Before', store.doc, new Date(0), of));
+    const r = validateDesign(JSON.parse(JSON.stringify(store.doc)));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(Object.values(r.design.alternatives ?? {}).map((a) => a.name)).toEqual(['Before']);
+  });
+  it('copies of single corrections never push out the one from before a whole run', () => {
+    const store = new EditorStore(structuredClone(R2));
+    store.execute(saveSnapshot('All', store.doc, new Date(0)));
+    for (let i = 1; i < 6; i++) expect(store.execute(saveSnapshot(`One ${i}`, store.doc, new Date(i * 1000), 'one')).ok).toBe(true);
+    store.execute(saveSnapshot('Optimize', store.doc, new Date(9000), 'optimize'));
+    const names = () => Object.values(store.doc.alternatives ?? {}).map((a) => a.name).sort();
+    expect(names()).toEqual(['All', 'One 4', 'One 5', 'Optimize']);
+    // no room left: a copy of a single correction goes, never the owner's own
+    for (let i = 0; i < 4; i++) store.execute(saveAlternative(`Mine ${i}`, store.doc));
+    expect(store.execute(saveSnapshot('All 2', store.doc, new Date(10_000))).ok).toBe(true);
+    expect(names()).toEqual(['All', 'All 2', 'Mine 0', 'Mine 1', 'Mine 2', 'Mine 3', 'One 5', 'Optimize']);
+  });
   it('is kept with the corrections in one step, holds the design before them, and goes with undo', () => {
     const store = new EditorStore(structuredClone(R2));
     const base = store.doc;

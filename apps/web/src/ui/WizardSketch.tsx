@@ -2,7 +2,8 @@
  * Pictures of the design wizard: a small diagram of each layout and a floor sketch of the home that
  * would be built, drawn from the design itself.
  */
-import { CONTAINER_SPECS, FURNITURE_DEFS, type Design, type FurnitureEntity, type SpecId, type WizardLayout } from '@contain3r/model/v4';
+import { openingHost, openingPlacement } from '@contain3r/geometry';
+import { CONTAINER_SPECS, FURNITURE_DEFS, OPENING_DEFS, type Design, type FurnitureEntity, type OpeningEntity, type SpecId, type WizardLayout } from '@contain3r/model/v4';
 
 /** container rectangles (x, y, width, height) of each layout's diagram, in a 32 × 24 box */
 const DIAGRAMS: Readonly<Record<WizardLayout, readonly (readonly [number, number, number, number])[]>> = {
@@ -28,18 +29,30 @@ export function LayoutDiagram({ layout }: { layout: WizardLayout }) {
   );
 }
 
-function Item({ e }: { e: FurnitureEntity }) {
+function Item({ e, mark }: { e: FurnitureEntity; mark: boolean }) {
   const f = FURNITURE_DEFS[e.type];
   const [w, h] = e.rot === 90 || e.rot === 270 ? [f.depthMm, f.widthMm] : [f.widthMm, f.depthMm];
   return (
-    <rect x={e.cx - w / 2} y={e.cy - h / 2} width={w} height={h} className="item">
+    <rect x={e.cx - w / 2} y={e.cy - h / 2} width={w} height={h} className={mark ? 'item mark' : 'item'}>
       <title>{f.label}</title>
     </rect>
   );
 }
 
+/** a door, window or opening, as a light line in its wall */
+function Gap({ design, e, mark }: { design: Design; e: OpeningEntity; mark: boolean }) {
+  const p = openingPlacement(e, openingHost(design, e));
+  if (!p) return null;
+  const [x, y] = [(-p.normal.y * e.widthMm) / 2, (p.normal.x * e.widthMm) / 2];
+  return (
+    <line x1={p.center.x - x} y1={p.center.y - y} x2={p.center.x + x} y2={p.center.y + y} className={mark ? 'gap mark' : 'gap'}>
+      <title>{OPENING_DEFS[e.type].label}</title>
+    </line>
+  );
+}
+
 /** Each floor of the design: containers, inner walls and doors. */
-export function FloorSketch({ design, furnished = false, id = 'wizard-sketch' }: { design: Design; furnished?: boolean; id?: string }) {
+export function FloorSketch({ design, furnished = false, id = 'wizard-sketch', marks }: { design: Design; furnished?: boolean; id?: string; marks?: ReadonlySet<string> }) {
   const es = Object.values(design.entities);
   const boxes = es.flatMap((e) => {
     if (e.kind !== 'container') return [];
@@ -65,9 +78,11 @@ export function FloorSketch({ design, furnished = false, id = 'wizard-sketch' }:
               ))}
             {es.map((e) =>
               e.levelId !== l.id ? null : e.kind === 'furniture' ? (
-                furnished && <Item key={e.id} e={e} />
+                furnished && <Item key={e.id} e={e} mark={!!marks?.has(e.id)} />
               ) : e.kind === 'wall' ? (
-                <line key={e.id} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className="wall" />
+                <line key={e.id} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className={marks?.has(e.id) ? 'wall mark' : 'wall'} />
+              ) : e.kind === 'opening' ? (
+                furnished && <Gap key={e.id} design={design} e={e} mark={!!marks?.has(e.id)} />
               ) : e.kind === 'outdoor' && e.type === 'stairsInterior' ? (
                 <rect key={e.id} x={e.cx - (e.rot % 180 ? e.depthMm : e.widthMm) / 2} y={e.cy - (e.rot % 180 ? e.widthMm : e.depthMm) / 2} width={e.rot % 180 ? e.depthMm : e.widthMm} height={e.rot % 180 ? e.widthMm : e.depthMm} className="stair" />
               ) : null,

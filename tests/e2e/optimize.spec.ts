@@ -4,7 +4,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const R2 = JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8'));
-const doc = (page: Page) => page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities));
+/** the parts in the order of their ids: undo puts parts back at the end */
+const sorted = (x: object) => JSON.stringify(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)));
+const doc = async (page: Page) => sorted(await page.evaluate(() => (window as any).__contain3r.editor.store.doc.entities));
 
 test('priorities, up to three plans side by side, kept or tried; the design stays until one is applied', async ({ page }) => {
   test.setTimeout(240_000);
@@ -46,6 +48,16 @@ test('priorities, up to three plans side by side, kept or tried; the design stay
   await page.evaluate(() => (window as any).__contain3r.editor.store.cancelTrial());
   expect(await doc(page)).toBe(before);
   expect(await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.alternatives ?? {}).map((a: any) => a.name))).toHaveLength(1);
+  // applied: the plan is the design now, and the design as it was is among the alternatives
+  await page.locator('#btn-optimize').click();
+  await page.locator('[data-try="0"]').click();
+  await expect(page.locator('#optimize-modal')).toHaveCount(0);
+  await page.evaluate(() => (window as any).__contain3r.editor.store.applyTrial());
+  expect(await doc(page)).not.toBe(before);
+  const kept = await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.alternatives ?? {}).filter((a: any) => a.name.startsWith('Before Optimize')).map((a: any) => a.design.entities));
+  expect(kept.map(sorted)).toEqual([before]);
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  expect(await doc(page)).toBe(before);
   // the result is still there when the dialog is opened again
   await page.locator('#btn-optimize').click();
   await expect(page.locator('#optimize-table')).toBeVisible();

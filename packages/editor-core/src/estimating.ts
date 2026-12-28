@@ -83,16 +83,23 @@ export function saveAlternative(name: string, design: Design | AlternativeDesign
 }
 /** copies made by the program before it corrects a design as a whole: the newest ones are kept beside the owner's own */
 const SNAPSHOT = 'before-correct-';
-const SNAPSHOTS = 3;
-export function saveSnapshot(name: string, design: Design, at = new Date()): Mutation {
+/** how many of each: single corrections come often, and may not push out the copy from before a whole run */
+const SNAPSHOTS = { all: 3, one: 2, optimize: 1 } as const;
+export type SnapshotOf = keyof typeof SNAPSHOTS;
+const kindOf = (id: string): SnapshotOf => (id.startsWith(`${SNAPSHOT}one-`) ? 'one' : id.startsWith(`${SNAPSHOT}optimize-`) ? 'optimize' : 'all');
+export function saveSnapshot(name: string, design: Design, at = new Date(), of: SnapshotOf = 'all'): Mutation {
   return {
     label: 'Keep a copy',
     recipe: (d) => {
       const all = (d.alternatives ??= {});
       const mine = Object.values(all).filter((a) => a.id.startsWith(SNAPSHOT)).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-      while (mine.length && (mine.length >= SNAPSHOTS || Object.keys(all).length >= ESTIMATE_LIMITS.maxAlternatives)) delete all[mine.shift()!.id];
+      const same = mine.filter((a) => kindOf(a.id) === of);
+      while (same.length >= SNAPSHOTS[of]) delete all[same.shift()!.id];
+      // no room beside the owner's own: the oldest copy of a single correction goes first
+      const oldest = mine.filter((a) => all[a.id]).sort((a, b) => Number(kindOf(b.id) === 'one') - Number(kindOf(a.id) === 'one'));
+      while (oldest.length && Object.keys(all).length >= ESTIMATE_LIMITS.maxAlternatives) delete all[oldest.shift()!.id];
       if (Object.keys(all).length >= ESTIMATE_LIMITS.maxAlternatives) throw new CommandError(`at most ${ESTIMATE_LIMITS.maxAlternatives} alternatives: remove one first`);
-      const id = `${SNAPSHOT}${newId()}`;
+      const id = `${SNAPSHOT}${of === 'all' ? '' : `${of}-`}${newId()}`;
       all[id] = { id, name: cleanName(name), createdAt: at.toISOString(), design: alternativeDesign(design) as Draft<AlternativeDesign> };
     },
   };

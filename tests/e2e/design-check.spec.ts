@@ -50,6 +50,15 @@ test('one finding: show, try, next, cancel, apply, undo', async ({ page }) => {
   // on trial: nothing of it is saved
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.committedDoc.entities))).toBe(before);
 
+  // the plan as it is and as it would be, with what differs marked in both, and every kind of change named
+  await page.locator('#correct-both summary').click();
+  await expect(page.locator('#correct-original .mark').first()).toBeVisible();
+  await expect(page.locator('#correct-proposed .mark').first()).toBeVisible();
+  await page.locator('#correct-changes summary').click();
+  await expect(page.locator('#correct-changes [data-group]')).toHaveCount(5);
+  await expect(page.locator('#correct-changes [data-group="walls"]')).toContainText('No change');
+  if (process.env.SHOTS) await trial.screenshot({ path: `${process.env.SHOTS}/correct-both.png` });
+
   const first = await trial.locator('h3').textContent();
   await page.locator('#btn-correct-next').click();
   await expect(trial.locator('h3')).not.toHaveText(first!, { timeout: 20_000 });
@@ -62,6 +71,7 @@ test('one finding: show, try, next, cancel, apply, undo', async ({ page }) => {
   await expect(trial).toBeVisible({ timeout: 40_000 });
   await page.locator('#btn-correct-apply').click();
   await expect(page.locator('#correct-said')).toContainText('Applied and checked again', { timeout: 30_000 });
+  await expect(page.locator('#correct-said')).toContainText('as it was is kept');
   await expect(side(page)).toHaveCount(0);
   await expect(page.locator('#check-history')).toContainText('1');
   await page.locator('#btn-correct-undo').click();

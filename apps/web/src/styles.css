@@ -2155,6 +2155,20 @@ tr.ts-missing td {
   stroke-opacity: 0.55;
   stroke-width: 35;
 }
+.wizard-sketch .gap {
+  stroke: var(--accent);
+  stroke-width: 130;
+}
+.wizard-sketch .mark {
+  stroke: var(--warn);
+  stroke-opacity: 1;
+  stroke-width: 120;
+}
+.sketch-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
 .dialog#optimize-modal {
   width: min(1240px, 100%);
 }
