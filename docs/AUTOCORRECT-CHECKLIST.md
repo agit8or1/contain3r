@@ -43,8 +43,8 @@ that a design is approved, compliant or ready to build.
 | 16 | Cost estimator and material takeoff | 0 | 5 | 2 | 6 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
-| 19 | Testing and regression requirements | 0 | 13 | 1 | 8 | 0 | 0 |
-| 20 | Performance, compatibility and reliability | 0 | 8 | 0 | 2 | 0 | 0 |
+| 19 | Testing and regression requirements | 0 | 15 | 1 | 6 | 0 | 0 |
+| 20 | Performance, compatibility and reliability | 0 | 9 | 0 | 1 | 0 | 0 |
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
@@ -52,18 +52,18 @@ that a design is approved, compliant or ready to build.
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 1 | 0 | 5 | 1 | 0 |
 | 27 | Advanced multistory validation | 0 | 0 | 1 | 4 | 1 | 0 |
-| 28 | Construction feasibility simulation | 0 | 1 | 0 | 6 | 0 | 0 |
+| 28 | Construction feasibility simulation | 0 | 1 | 1 | 5 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 3 | 1 | 6 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 5 | 0 | 5 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 0 | 1 | 5 | 2 | 0 |
-| 32 | Complete design revision management | 0 | 5 | 0 | 2 | 0 | 0 |
+| 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 6 | 2 | 0 | 0 | 0 |
 | 34 | Automated template and design stress testing | 0 | 5 | 3 | 4 | 1 | 0 |
 | 35 | Unified product workflow | 0 | 6 | 0 | 1 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **222** | **27** | **161** | **7** | **3** |
+| | **All** | **23** | **227** | **28** | **155** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -424,8 +424,8 @@ that a design is approved, compliant or ready to build.
 | 19.3 | Reproduce the original findings before correcting them. | Tested | packages/reports/test/findings.test.ts |
 | 19.4 | Test: | Tested | packages/reports/test: electrical-corrections, hvac-corrections, findings, every-rule, open-rooms, costs, same-revision; packages/engine/test: structure, roofing, pipe-route (.test.ts) |
 | 19.5 | - Missing electrical devices - Missing HVAC equipment - Missing exhaust fans - Missing kitchen exhaust - Missing alarms - Both toilet side clearance failures - Bathroom 2 front clearance failure - Bedroom 2 closet and door conflict - Bedroom 2 closet and window conflict - Hallway detection - Finished room dimensions - Generic room name failures - Structural opening calculations - Paired container openings - Missing reinforcement information - Foundation selection - Roofing quantities - Plumbing quantities - Cost exclusions - PDF consistency | Tested | packages/reports/test: electrical-corrections, hvac-corrections, findings, every-rule, open-rooms, costs, same-revision; packages/engine/test: structure, roofing, pipe-route (.test.ts) |
-| 19.6 | Add boundary tests immediately below, equal to and above each supported numeric threshold. | In progress | limits tested for toilet front (findings.test.ts) and clear door width (accessible.test.ts); not for toilet side, turning circle, panel space, closet and hall |
-| 19.7 | Test metric and imperial units. | In progress | metric formats, sheets and scales tested (v4.test.ts, drawing.test.ts, takeoff.spec.ts); no findings, corrections or full build plans in metric |
+| 19.6 | Add boundary tests immediately below, equal to and above each supported numeric threshold. | Tested | Just under, at and just over for doors, halls, turning circle, kitchen aisle, beside the bed, toilet side and panel space (packages/reports/test/limits.test.ts), toilet front (findings.test.ts), door width (accessible.test.ts) |
+| 19.7 | Test metric and imperial units. | Tested | Findings the same in metric and imperial, with metric words, for three homes (packages/reports/test/limits.test.ts); formats, sheets and scales (v4.test.ts, drawing.test.ts, takeoff.spec.ts) |
 | 19.8 | Test rotated containers, mirrored designs, stacked designs, concave spaces, courtyards and irregular layouts. | Tested | packages/reports/test: turned, mirrored, open-rooms, random-designs (.test.ts); packages/geometry/test/rooms.test.ts |
 | 19.9 | Test every available wizard template. | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
 | 19.10 | Generate randomized valid and deliberately invalid layouts with reproducible seeds. | Tested | packages/reports/test/random-designs.test.ts with random-designs.ts: fixed seeds, also designs damaged on purpose |
@@ -446,7 +446,7 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 20.1 | Keep validation responsive on large projects. | In progress | checks run in a worker while the page draws (tests/e2e/health.spec.ts); no test times a design check of a large project (perf.spec.ts measures editing) |
+| 20.1 | Keep validation responsive on large projects. | Tested | Checks run in a worker while the page draws (tests/e2e/health.spec.ts); the two largest homes are checked within a limit (packages/reports/test/check-speed.test.ts) |
 | 20.2 | Use spatial indexing, incremental validation, caching and background processing where appropriate. | In progress | spatial index, caches and worker exist (background.test.ts); findings start over after each change: no incremental validation |
 | 20.3 | Provide progress indicators and cancellation for expensive correction searches. | Tested | tests/e2e/design-check.spec.ts |
 | 20.4 | Validate imported project data and numeric inputs. | Tested | packages/model/test/import.test.ts, v4.test.ts, properties.test.ts |
@@ -553,7 +553,7 @@ that a design is approved, compliant or ready to build.
 | 28.4 | Detect equipment and furniture that cannot reasonably pass through available openings. | In progress | delivery.test.ts covers the ground floor with turns through doors and halls; whatever goes to another floor is only said to be 'not checked' (packages/reports/src/checks/delivery.ts) |
 | 28.5 | Allow users to specify site restrictions, delivery dimensions and equipment sizes. | In progress | Only a free text 'Truck and crane access' (packages/model/src/v4/conditions.ts); no gate or road width, no delivery or box size, no own equipment size in the delivery check, which uses library sizes |
 | 28.6 | Provide a preliminary construction sequence showing dependencies between major installation activities. | Tested | packages/engine/test/checklist.test.ts: tasks from the design with what each waits for; also tests/e2e/checklist.spec.ts |
-| 28.7 | Clearly identify which activities require professional construction planning and engineered lifting procedures. | In progress | Checklist names the professional for engineering, supports, welds and trades; setting the containers by crane names none and nothing says a lifting plan is needed (packages/engine/src/checklist.ts) |
+| 28.7 | Clearly identify which activities require professional construction planning and engineered lifting procedures. | Implemented | Checklist names a crane company with a written lifting plan before the containers are set, and what the program does not check (packages/engine/src/checklist.ts) |
 
 ## Phase 29: Realistic human usability simulation
 
@@ -604,8 +604,8 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 32.1 | Automatically create recoverable revisions before: | Tested | See 32.2 |
 | 32.2 | - Auto-Correct All - Major layout optimization - Assisted redesign - Container arrangement changes - Major construction assembly changes - Project migrations | Tested | Auto-Correct, single corrections and Optimize plans: correct-whole.test.ts. Container moves, insulation, foundation, roof and assembly changes: packages/editor-core/test/big-change.test.ts and tests/e2e/steps.spec.ts, one copy an hour of each kind. Assisted redesign is applied as a correction. Converted and repaired projects keep the text they were read from |
-| 32.3 | Support: | In progress | Context of 32.4 |
-| 32.4 | - Named revisions - Automatic revision snapshots - Revision comparison - Restore previous revision - Duplicate revision - Compare construction costs - Compare geometry - Compare outstanding findings - Compare material quantities | In progress | Works: names, copies, restore, duplicate, costs, quantities, geometry over each other, open findings side by side (versions.spec.ts). Missing: comparing server revisions directly (apps/web/src/ui/Server.tsx) |
+| 32.3 | Support: | Tested | See 32.4 |
+| 32.4 | - Named revisions - Automatic revision snapshots - Revision comparison - Restore previous revision - Duplicate revision - Compare construction costs - Compare geometry - Compare outstanding findings - Compare material quantities | Tested | Names, copies, restore, duplicate, costs, quantities; geometry over each other, changes and open findings of any two versions, also revisions kept on the server without opening them (tests/e2e/versions.spec.ts, with a stand-in for the server) |
 | 32.5 | Provide visual overlays showing differences between two project revisions. | Tested | Any two versions kept with the design are drawn over each other: Quantities → Compare two versions on the plan (apps/web/src/ui/VersionsContent.tsx, tests/e2e/versions.spec.ts). Revisions kept only on the server have to be opened and kept as an alternative first |
 | 32.6 | Preserve project ownership and access permissions. | Tested | apps/api/test/accounts.test.ts (owner, designer, viewer) and platform.test.ts (each route by role) |
 | 32.7 | Never silently overwrite the original design. | Tested | apps/api/test/platform.test.ts (stale save refused, restore is a new revision) and packages/reports/test/correct-whole.test.ts |

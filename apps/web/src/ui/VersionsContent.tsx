@@ -1,13 +1,15 @@
 /**
  * Two versions of a design over each other (directive 2026-12-27, phase 32): this design and the copies kept with
- * it. What was there, what is there now, every change by kind, and the open findings only one of them has.
+ * it, here or on the server. What was there, what is there now, every change by kind, and the open findings only one of them has.
  * Nothing is changed by looking.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FINDING_SEVERITY, changeSummary, changedIds, healthChange, type Finding } from '@contain3r/reports';
-import type { Design } from '@contain3r/model/v4';
+import { validateDesign, type Design } from '@contain3r/model/v4';
 import { inBackground } from '../background';
-import { useStore } from './hooks';
+import { getLink, when, type ServerApi } from '../server';
+import { useApi } from './api';
+import { useEditor, useStore } from './hooks';
 import { FloorSketch } from './WizardSketch';
 
 const THIS = '';
@@ -15,15 +17,60 @@ const THIS = '';
 const known = new WeakMap<object, Finding[]>();
 let last: { a: string; b: string; of: string } = { a: '', b: '', of: '' };
 
+/** a revision on the server: chosen in the list as “rev:3” */
+interface Revision {
+  rev: number;
+  at: string;
+}
+const REV = 'rev:';
+/** revisions fetched while the page is open, by project and number: they never change */
+const fetched = new Map<string, Design>();
+/** the versions of this project on the server; none without a server, an account or a saved project */
+function useRevisions(api: ServerApi | null, id: string): { project: string; list: Revision[] } {
+  const ed = useEditor();
+  const [found, setFound] = useState<{ project: string; list: Revision[] }>({ project: '', list: [] });
+  useEffect(() => {
+    let live = true;
+    setFound({ project: '', list: [] });
+    void (async () => {
+      const link = api && (await getLink(ed.repo, id));
+      const r = link && (await api.req<{ rev: number; created_at: string }[]>('GET', `projects/${link.projectId}/revisions`));
+      if (live && r && r.ok) setFound({ project: link.projectId, list: r.data.map((x) => ({ rev: x.rev, at: x.created_at })).sort((x, y) => y.rev - x.rev) });
+    })().catch(() => {});
+    return () => void (live = false);
+  }, [api, ed, id]);
+  return found;
+}
+
 export function VersionsContent() {
   const s = useStore();
+  const api = useApi();
   const doc = s.trialBase ?? s.doc;
   const kept = Object.values(s.doc.alternatives ?? {}).sort((x, y) => y.createdAt.localeCompare(x.createdAt) || x.id.localeCompare(y.id));
   const [pair, setPair] = useState(() => (last.of === doc.id ? last : { a: kept[0]?.id ?? THIS, b: THIS, of: doc.id }));
   const choose = (p: Partial<typeof last>) => setPair((last = { ...pair, ...p }));
-  const find = (id: string) => (id === THIS ? { name: 'This design', design: doc } : ((x) => x && { name: x.name, design: x.design as Design })(kept.find((k) => k.id === id)));
+  const server = useRevisions(api, doc.id);
+  const [failed, setFailed] = useState('');
+  const [, arrived] = useState(0);
+  const wanted = [pair.a, pair.b].filter((v) => v.startsWith(REV)).map((v) => v.slice(REV.length)).filter((rev) => !fetched.has(`${server.project}/${rev}`)).join(',');
+  useEffect(() => {
+    if (!api || !server.project || !wanted) return;
+    let live = true;
+    setFailed('');
+    void (async () => {
+      for (const rev of wanted.split(',')) {
+        const r = await api.req<{ doc: unknown }>('GET', `projects/${server.project}/revisions/${rev}`);
+        const v = r.ok ? validateDesign(r.data.doc) : null;
+        if (v?.ok) fetched.set(`${server.project}/${rev}`, v.design);
+        else if (live) return setFailed(`Revision ${rev} could not be opened: ${r.ok ? 'it is damaged' : (r.error ?? 'the server did not answer')}.`);
+      }
+      if (live) arrived((n) => n + 1);
+    })();
+    return () => void (live = false);
+  }, [api, server.project, wanted]);
+  const find = (id: string) => (id.startsWith(REV) ? ((x) => x && { name: `Revision ${id.slice(REV.length)}`, design: x })(fetched.get(`${server.project}/${id.slice(REV.length)}`)) : id === THIS ? { name: 'This design', design: doc } : ((x) => x && { name: x.name, design: x.design as Design })(kept.find((k) => k.id === id)));
   const [a, b] = [find(pair.a), find(pair.b)];
-  if (!kept.length)
+  if (!kept.length && !server.list.length)
     return (
       <p id="versions-none">
         There is no other version of this design yet. Keep one under Quantities → Try changes and compare alternatives; Auto-Correct and Optimize Design also keep a copy of the design as it was.
@@ -39,6 +86,15 @@ export function VersionsContent() {
             {k.name} ({k.createdAt.slice(0, 10)})
           </option>
         ))}
+        {server.list.length > 0 && (
+          <optgroup label="On the server">
+            {server.list.map((r) => (
+              <option key={r.rev} value={`${REV}${r.rev}`}>
+                Revision {r.rev} ({when(r.at)})
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
     </label>
   );
@@ -51,7 +107,15 @@ export function VersionsContent() {
           Swap
         </button>
       </div>
-      {!a || !b ? (
+      {failed ? (
+        <p className="note bad" role="alert">
+          {failed}
+        </p>
+      ) : wanted && server.project ? (
+        <p className="fine" role="status">
+          Loading from the server…
+        </p>
+      ) : !a || !b ? (
         <p className="note">That version is no longer kept. Choose another.</p>
       ) : pair.a === pair.b ? (
         <p className="note">Choose two different versions.</p>

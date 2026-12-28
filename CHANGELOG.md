@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Versions on the server can be compared on the plan** without opening them, with this design or with each other.
+- **Plan the lift** in the construction checklist: a written lifting plan by the crane company comes before the containers are set.
 - **Options for each cut wall** (Checks → *Options to keep more steel*): two shorter openings or one narrower one in place of a long one, tried on the plan with the cost difference, wherever nothing that works now stops working. An engineer still designs every opening. The structural findings name each container by its number on the plans.
 - **Steps from idea to plans** (File menu): the twelve steps from a first design to preliminary build plans, where your design stands on each, and a button to each part. Explained for a homeowner, a contractor or an experienced designer.
 - **A budget in Optimize Design**: plans over it are left out, or, when the design itself is over, only cheaper ones are shown, with how far each is over or under. New among the plans: yours with cheaper parts, such as hinged doors for pocket doors and windows under 5 ft, where nothing that works now stops working. No plan gives up a room or gets more problems to cost less.
