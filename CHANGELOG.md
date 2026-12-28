@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Check deliveries** (*Checks*): whether refrigerators, washers, water heaters, sofas, mattresses, tables and cabinets can be
+  carried in and out again, turning through the doors and halls as drawn; what has to come in before cabinets or walls, and
+  what is too close to tell. At library sizes, and never as proof; other floors are named as not checked.
 - **Advice on living in the home** (*Checks*, *Living in it*): doors of bathrooms and bedrooms beside the table or the sofa, too much
   hall, far toilets and tables, no place for food or linen, little counter, long ways in the kitchen, appliance doors that
   meet, tight dining chairs, machines beside beds, no proper entry. It is advice, not code, and each kind can be put aside for a project.

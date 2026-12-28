@@ -260,3 +260,15 @@ test('advice on living in the home: a kind is put aside for the project, and sho
   await expect(page.locator('#advice-quiet')).toHaveCount(0);
   await expect(page.locator('#design-check')).toContainText('No place is drawn for', { timeout: 30_000 });
 });
+
+test('deliveries: what goes in, what does not, and never as proof', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
+  const before = await entities(page);
+  await page.locator('#btn-deliveries').click();
+  const box = page.locator('#check-deliveries');
+  await expect(box).toBeVisible({ timeout: 90_000 });
+  await expect(box).toContainText('This is no proof that a delivery works');
+  await expect(box.locator('li').first()).toBeAttached();
+  await expect(box.locator('[data-delivery="fits"]')).toContainText('Fridge');
+  expect(await entities(page)).toBe(before);
+});

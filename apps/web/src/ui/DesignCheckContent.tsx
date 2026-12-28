@@ -23,6 +23,8 @@ import {
   type Finding,
   type FindingCategory,
   type RouteLine,
+  DELIVERY_STATES,
+  type DeliveryRow,
   type FindingSeverity,
   type Proposal,
   type RuleReview,
@@ -43,6 +45,7 @@ export interface DesignCheckActions {
   show(x: Finding): Promise<void>;
   /** draw the ways people walk from where they sleep, and list them */
   routes(): Promise<RouteLine[]>;
+  deliveries(step: (what: string) => void, stopped: () => boolean): Promise<DeliveryRow[] | null>;
   /** try a corrected design; what stands in the way, or null */
   preview(base: Design, next: Design, label: string, records: readonly CorrectionRecord[]): Promise<string | null>;
   clear(): void;
@@ -80,10 +83,11 @@ interface Session {
   prefer: CorrectionPreference;
   /** the ways that are drawn, and the design they were worked out for */
   routes: { doc: Design; lines: RouteLine[] } | null;
+  deliveries: { doc: Design; rows: DeliveryRow[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', group: 'system', prefer: 'balanced', routes: null, request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', group: 'system', prefer: 'balanced', routes: null, deliveries: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -224,6 +228,13 @@ export function DesignCheckContent(a: DesignCheckActions) {
     void all({ ...session.all, exclude });
   };
 
+  const deliver = () =>
+    run('Carrying things in…', async () => {
+      stop = false;
+      const rows = await a.deliveries((t) => set({ busy: `Carrying in: ${t}` }), () => stop);
+      if (rows) set({ deliveries: { doc: ed.store.doc, rows } });
+      else set({ said: { text: 'Stopped.' } });
+    });
   /** the owner's yes or no to one correction that is theirs to decide */
   const accept = (id: string, on: boolean) => {
     const yes = new Set(session.all.accept ?? []);
@@ -260,6 +271,9 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-routes" disabled={busy || !!trying} title="From every room someone sleeps in to a toilet, the kitchen, the laundry and the way out" onClick={() => void run('Walking through the home…', async () => { const lines = await a.routes(); set({ routes: { doc: ed.store.doc, lines } }); })}>
           Show walking routes
         </button>
+        <button className="btn small" id="btn-deliveries" disabled={busy || !!trying} title="Whether large furniture and equipment can be carried to where it stands, and out again" onClick={deliver}>
+          Check deliveries
+        </button>
       </div>
       <label className="line">
         Prefer{' '}
@@ -274,7 +288,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
       {busy && (
         <p role="status" id="correct-busy">
           {v.busy}{' '}
-          {v.busy!.startsWith('Correcting') && (
+          {/^(Correcting|Carrying in)/.test(v.busy!) && (
             <button className="btn small" onClick={() => (stop = true)}>
               Stop
             </button>
@@ -406,6 +420,32 @@ export function DesignCheckContent(a: DesignCheckActions) {
             Remove the marks from the drawing
           </button>
         </p>
+      )}
+      {v.deliveries && v.deliveries.doc === doc && !trying && (
+        <details className="find-group" id="check-deliveries" open>
+          <summary>
+            <b>Deliveries</b> <span className="fine">{v.deliveries.rows.length}</span>
+          </summary>
+          <p className="fine">At the sizes of the library, on this floor plan as drawn, with door leaves lifted off and loose furniture moved aside. Steps, slopes, the way over your land and the box a product comes in are not looked at. This is no proof that a delivery works.</p>
+          {!v.deliveries.rows.length && <p>Nothing large is drawn.</p>}
+          {(Object.keys(DELIVERY_STATES) as DeliveryRow['state'][]).map((k) => {
+            const rows = v.deliveries!.rows.filter((r) => r.state === k);
+            return rows.length > 0 && (
+              <details key={k} data-delivery={k} open={k !== 'fits' && k !== 'stairs'}>
+                <summary>
+                  {DELIVERY_STATES[k]} <span className="fine">{rows.length}</span>
+                </summary>
+                <ul className="checks">
+                  {rows.map((r) => (
+                    <li key={r.id} data-item={r.id}>
+                      <b>{r.label}</b>, {r.room}. <span className="fine">{r.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            );
+          })}
+        </details>
       )}
       {v.routes && v.routes.doc === doc && !trying && (
         <details className="find-group" id="check-routes" open>

@@ -24,4 +24,5 @@ export * from './checks/export-state.js';
 export * from './checks/check.js';
 export * from './checks/traits.js';
 export * from './checks/intent.js';
+export * from './checks/delivery.js';
 export { isAdvice } from './checks/livability.js';

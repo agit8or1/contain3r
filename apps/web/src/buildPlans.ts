@@ -116,6 +116,17 @@ export function designCheckActions(ed: Editor, plan: PlanInteraction | null, vie
       }
       ed.setUi({ overlay });
     },
+    async deliveries(step, stopped) {
+      const r = await loadReports();
+      const run = r.delivering(ed.store.doc);
+      for (;;) {
+        await breathe();
+        if (stopped()) return null;
+        const s = run.next();
+        if (s.done) return s.value;
+        step(s.value);
+      }
+    },
     async routes() {
       const r = await loadReports();
       await breathe();
