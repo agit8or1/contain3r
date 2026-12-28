@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- A local cost index with its source, among the site conditions: the published averages in the estimate are taken at it, your own rates are not.
 - **Lock a room** under Rooms: no correction, saving or better use of the floor changes it, its furniture, doors or windows.
 - Cutting plan for replacement floor sheets, with the width of the saw blade taken off at every cut.
 - **Fresh air unit with heat recovery** in the library: its two ducts to outdoors are drawn and measured, with the air taken in away from every exhaust, and it is listed with the equipment.

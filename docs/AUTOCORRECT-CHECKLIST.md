@@ -40,7 +40,7 @@ that a design is approved, compliant or ready to build.
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
-| 16 | Cost estimator and material takeoff | 0 | 8 | 3 | 2 | 0 | 0 |
+| 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 15 | 1 | 6 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **291** | **38** | **87** | **1** | **3** |
+| | **All** | **23** | **292** | **38** | **86** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -373,7 +373,7 @@ that a design is approved, compliant or ready to build.
 | 16.7 | - Known subtotal - Preliminary construction estimate - Estimated all-in project cost where supportable - Low, expected and high ranges - Cost per gross square foot - Cost per finished usable square foot - Missing cost categories - Estimate completeness | Implemented | packages/reports/src/costs.ts: all eight figures; costs.test.ts covers the totals, ranges and missing list, buildplans.test.ts the finished sq ft; no test found for the gross sq ft figure |
 | 16.8 | Never represent an unknown cost as zero. | Tested | packages/reports/test/costs.test.ts, packages/engine/test/estimate.test.ts: an unknown cost is listed, never $0 |
 | 16.9 | Do not present unsupported regional pricing as current verified supplier pricing. | Tested | packages/reports/test/costs.test.ts: averages are named as not quotes, with dated sources |
-| 16.10 | Add regional pricing configuration with source dates. | In progress | own rates have date and location (packages/model/src/v4/rates.ts), averages have dated sources for one region; no choice of a region that changes the averages |
+| 16.10 | Add regional pricing configuration with source dates. | Tested | Own rates have date and location (rates.ts); averages have dated sources; a local cost index with its source, entered with the site conditions, is applied to the averages only and printed with the estimate (costs.test.ts). The program holds no index of its own |
 | 16.11 | Correct duplicate quantities and inconsistent waste factors. | Tested | packages/reports/test/costs.test.ts (each thing once), packages/engine/test/takeoff-v2.settings.test.ts and takeoff-v2.golden.test.ts (waste) |
 | 16.12 | When a correction is proposed, calculate the incremental material and cost difference. | Tested | Cost and each quantity that differs, before and after; packages/reports/test/findings.test.ts |
 | 16.13 | When a correction is accepted, update every affected estimate and material schedule. | Tested | packages/reports/test/same-revision.test.ts, packages/engine/test/takeoff-v2.incremental.test.ts |
