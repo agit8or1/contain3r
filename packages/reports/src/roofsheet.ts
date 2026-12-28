@@ -76,8 +76,9 @@ export function roofSheet(d: Design, marks: ReadonlyMap<string, string>, yards: 
     put({ t: 'poly', pts: [{ x: m.x - 1.1, y: m.y - 1.1 }, { x: m.x + 1.1, y: m.y - 1.1 }, { x: m.x + 1.1, y: m.y + 1.1 }, { x: m.x - 1.1, y: m.y + 1.1 }], closed: true, w: 0.35, stroke: q.over ? OPEN : WATER, fill: '#ffffff' });
   }
   // overall sizes, above and to the left
-  dimensionString(s.prims, [all.minX, all.maxX], (v) => P(v, 0).x, oy - 6, 'x', d.units);
-  dimensionString(s.prims, [all.minY, all.maxY], (v) => P(0, v).y, ox - 6, 'y', d.units);
+  const seams = (vs: number[]) => new Set(vs.map(Math.round)).size - 1;
+  dimensionString(s.prims, [all.minX, all.maxX], (v) => P(v, 0).x, oy - 6, 'x', d.units, { boxes: seams(parts.flatMap((p) => [p.bounds.minX, p.bounds.maxX])) });
+  dimensionString(s.prims, [all.minY, all.maxY], (v) => P(0, v).y, ox - 6, 'y', d.units, { boxes: seams(parts.flatMap((p) => [p.bounds.minY, p.bounds.maxY])) });
   // north, as on the plans
   const n = { x: area.minX + 5, y: area.minY + 14 };
   put({ t: 'poly', pts: [{ x: n.x, y: n.y - 7 }, { x: n.x + 2, y: n.y }, { x: n.x, y: n.y - 1.4 }, { x: n.x - 2, y: n.y }], closed: true, w: 0.1, stroke: INK, fill: INK }, text(n.x, n.y - 8, 'N', 3, 'middle', true));

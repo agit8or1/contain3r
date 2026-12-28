@@ -52,6 +52,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
   Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
   the problems of each part before and after.
+- **Downspouts on the roof plan**: as many as the gutter runs need, at places clear of doors and windows.
+- **One size, one number**: the roof plan and the side elevations gave some homes an eighth of an inch less than the floor plans.
 - **Costs name the length of the pipes**: plumbing averages are by the room, so long runs are listed as not in the total.
 - **Auto-Correct is faster**, by a quarter or more in four of the five homes measured, with the same results: walks, pipe plans and places for furniture are not worked out again for what has not changed.
 - **The way to a toilet at night** is measured on foot through the doorways, not in a straight line, and never through another bedroom.
