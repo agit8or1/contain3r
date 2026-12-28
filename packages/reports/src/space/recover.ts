@@ -295,6 +295,9 @@ const comfort = (s: SpaceReport, r: RoomFacts) => {
   return space ? roomComfort(space, s.floor.facts.d.units).met : 0;
 };
 
+/** a room by its floor and its bed, which stay when its name or outline changes */
+const mark = (r: RoomFacts) => `${r.room.levelId}|${r.furniture.filter((e) => /^bed/.test(e.type)).map((e) => e.id).sort().join()}`;
+
 /** Says what it is looking at; stop asking to stop it, and nothing is changed. */
 export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<string, Recovery> {
   yield 'the floor of your design';
@@ -307,6 +310,8 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
   let report = base;
   const steps: RecoveryStep[] = [];
   const stuck = new Map<string, string>();
+  /** rooms without a way whose own floor has not changed since: only a bed of another floor could still help them */
+  const settled = new Map<string, string>();
   const most = o.most ?? 24;
   let again0 = true;
   while (again0 && steps.length < most) {
@@ -323,7 +328,7 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
       const now = value(report);
       const had = comfort(report, r);
       const all: (Try & { score: number; rank: number })[] = [];
-      for (const t of [...tries(cur, f, report, kinds, r), ...(kinds.has('exchange') ? exchanges(cur, f, r) : [])]) {
+      for (const t of [...(settled.has(mark(r)) ? [] : tries(cur, f, report, kinds, r)), ...(kinds.has('exchange') ? exchanges(cur, f, r) : [])]) {
         if (t.guess <= 0.2) continue;
         const like = spaceReport(t.next, { like: report.score });
         const score = value(like);
@@ -365,12 +370,17 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
         [cur, list, report] = [next, after, full];
         why = '';
         again0 = true;
-        // a room next to one that has changed may have a way now
+        // a room next to one that has changed may have a way now; on another floor nothing is different
+        const touched = new Set(t.rooms.map((q) => q.room.levelId));
+        for (const q of f.rooms) if (touched.has(q.room.levelId)) settled.delete(mark(q));
         stuck.clear();
         break;
       }
       if (again0) break;
-      stuck.set(r.room.key, `${r.name}: ${why || 'nothing worth the work was found'}.`);
+      const old = settled.get(mark(r));
+      const text = old && !all.length ? old : why || 'nothing worth the work was found';
+      settled.set(mark(r), text);
+      stuck.set(r.room.key, `${r.name}: ${text}.`);
     }
   }
   return { base, next: cur, report, steps, left: [...stuck.values()] };

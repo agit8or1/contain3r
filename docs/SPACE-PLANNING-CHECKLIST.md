@@ -30,7 +30,7 @@ The engine is on branch `feature/space-12` and not part of a build yet: the app 
 | 21 | Wizard | [ ] | |
 | 22 | One source of truth | [~] | Every step is made on a copy, checked in full and kept only when nothing new is wrong. |
 | 23 | Every design and template | [~] | All samples are measured in the tests; no test yet that a template cannot go round the engine. |
-| 24 | Speed | [~] | Runs step by step and can be stopped. It is not in a background worker yet and takes about a minute and a half for ten containers. |
+| 24 | Speed | [~] | Runs step by step and can be stopped. It is not in a background worker yet and takes well over a minute for ten containers on this machine. |
 | 25 | Acceptance | [ ] | |
 | 26 | Limits said honestly | [x] | Below. |
 
