@@ -1,0 +1,397 @@
+/**
+ * Optimize Design (directive R2 2026-12-27, section 19): other plans for the same wishes, measured beside the
+ * design and never put in its place. Auto-Correct mends what is drawn; this looks for another arrangement:
+ * the design's own plan with changes, and new plans made from what the owner asked for. Every plan is
+ * furnished, laid out, corrected and checked like any other home before it is shown, and is left out, with the
+ * reason, when it gives up something asked for or has a problem more than the design. No score is shown: what
+ * gets better and what gets worse is said in the measures themselves.
+ */
+import {
+  CONTAINER_SPECS,
+  WIZARD_LAYOUTS,
+  WIZARD_LIMITS,
+  WIZARD_LENGTHS,
+  accessLimits,
+  deviceDef,
+  wizardContainerCounts,
+  wizardDesign,
+  type ContainerEntity,
+  type Design,
+  type SpecId,
+  type WizardLayout,
+  type WizardLength,
+  type WizardOptions,
+} from '@contain3r/model/v4';
+import { envelope, furnitureRect, type Rect } from '@contain3r/geometry';
+import { plumbingPlan } from '@contain3r/engine';
+import { walkingRoutes } from '@contain3r/render3d';
+import { accessRemarks } from './accessible.js';
+import { correctAll } from './correct-all.js';
+import type { CorrectionPreference } from './correct.js';
+import { homeCounts, stateOf } from './counts.js';
+import { designFacts, glassMm2, type Facts } from './facts.js';
+import { findings, type Finding } from './findings.js';
+import { finishHome } from './generate.js';
+import { healthArea } from './health.js';
+import { intentGaps } from './intent.js';
+import { keepingSteel } from './steel.js';
+
+import { homeTraits, type HomeTraits } from './traits.js';
+
+export const OPTIMIZE_PRIORITIES = {
+  balanced: 'Balanced',
+  cost: 'Lowest estimated construction cost',
+  space: 'Maximum usable floor space',
+  structure: 'Minimum structural modifications',
+  privacy: 'Best privacy',
+  circulation: 'Best indoor circulation',
+  plumbing: 'Most efficient plumbing',
+  light: 'Best natural lighting',
+  access: 'Accessibility and aging in place',
+  changes: 'Minimal changes to the existing design',
+  storage: 'Maximum storage',
+  energy: 'Energy efficiency',
+} as const;
+export type OptimizePriority = keyof typeof OPTIMIZE_PRIORITIES;
+export type MeasureId = Exclude<OptimizePriority, 'balanced'>;
+/** how much each priority counts, 0 to MOST_WEIGHT; one that is missing does not count */
+export type PriorityWeights = Partial<Record<OptimizePriority, number>>;
+export const MOST_WEIGHT = 5;
+export const MAX_PLANS = 3;
+
+/** what is measured for each priority: a stand-in that can be read off a drawing, and says so */
+export const MEASURES: Readonly<Record<MeasureId, { label: string; less: boolean; about: string }>> = {
+  cost: { label: 'Estimated cost', less: true, about: 'The estimate of the build plans, at published averages or your rates.' },
+  space: { label: 'Usable floor', less: false, about: 'Finished floor of all rooms.' },
+  structure: { label: 'Steel wall cut away', less: true, about: 'Area taken out of container walls. An engineer designs every opening.' },
+  privacy: { label: 'Privacy remarks', less: true, about: 'Points the design check finds about privacy, such as a bedroom reached through another.' },
+  circulation: { label: 'Average walk', less: true, about: 'Mean way from the bedrooms to a toilet, the kitchen, the laundry and out.' },
+  plumbing: { label: 'Water and drain pipe', less: true, about: 'Length of all planned pipes.' },
+  light: { label: 'Glass for each 100 of floor', less: false, about: 'Windows and glass doors of the rooms people live and sleep in, against their floor. Not a daylight calculation.' },
+  access: { label: 'Points against easy access', less: true, about: 'Doors, halls, turning room and reach, by your own access goal, or for a wheelchair without one.' },
+  changes: { label: 'Parts changed', less: true, about: 'Parts of your drawing that are moved, changed or gone, and parts that are new.' },
+  storage: { label: 'Storage floor', less: false, about: 'Floor under closets, pantries, dressers and shelves.' },
+  energy: { label: 'Outside surface for each floor area', less: true, about: 'Outside walls, roof and floor against the usable floor: a compact home loses less heat. Not an energy calculation.' },
+};
+export const MEASURE_IDS = Object.keys(MEASURES) as MeasureId[];
+
+export const OPTIMIZE_NOTICE = 'Plans to compare, made and measured by this program. None is engineered or checked by a professional. Your design is not changed.';
+
+export type Measures = Record<MeasureId, number | null>;
+export interface PlanProblems {
+  critical: number;
+  warning: number;
+  /** a professional or the owner has to answer it */
+  open: number;
+  /** the critical ones and warnings, in words */
+  texts: string[];
+}
+export interface MeasuredPlan {
+  measures: Measures;
+  traits: HomeTraits;
+  problems: PlanProblems;
+}
+export interface OptimizedPlan extends MeasuredPlan {
+  name: string;
+  /** own: your plan with changes. new: made from your wishes, nothing of the drawing kept */
+  kind: 'own' | 'new';
+  next: Design;
+  /** what was done, in words */
+  changes: string[];
+  better: string[];
+  worse: string[];
+}
+export interface OptimizeResult {
+  base: MeasuredPlan;
+  plans: OptimizedPlan[];
+  /** how many were made and measured */
+  tried: number;
+  /** plans that cannot be offered, with why */
+  leftOut: { name: string; why: string }[];
+  /** why there are no new plans, when none could be made */
+  noNew: string | null;
+}
+
+const STORAGE = /^(closet|wardrobe|pantry|dresser|bookshelf|linen|shelf|shelv|storage)/i;
+const LIVED = new Set(['bedroom', 'living', 'kitchen', 'theater']);
+const sum = (xs: readonly number[]) => xs.reduce((n, x) => n + x, 0);
+const rectMm2 = (r: Rect) => (r.maxX - r.minX) * (r.maxY - r.minY);
+
+/** parts of the drawing that are different; what the layouts drew follows from the rest and is not counted */
+function partsChanged(a: Design, b: Design): number {
+  const own = (d: Design) => Object.values(d.entities).filter((e) => !(e.kind === 'device' && e.auto));
+  let n = own(a).filter((e) => !b.entities[e.id]).length;
+  for (const e of own(b)) {
+    const was = a.entities[e.id];
+    if (was !== e && JSON.stringify(was) !== JSON.stringify(e)) n++;
+  }
+  return n;
+}
+function accessPoints(d: Design, f: Facts): number {
+  // the same yardstick for every plan, whether or not the owner set a goal
+  const asked: Design = d.access ? d : { ...d, access: { level: 'wheelchair' } };
+  const lim = accessLimits(asked.access!);
+  return lim ? accessRemarks(asked, asked === d ? f : designFacts(asked)).filter((r) => r.severity !== 'info').reduce((n, r) => n + Math.max(1, r.ids?.length ?? 1), 0) : 0;
+}
+function envelopeRatio(d: Design, floorMm2: number): number | null {
+  if (!(floorMm2 > 0)) return null;
+  const levels = d.levels.map((l) => envelope(d, l.id)).filter((e) => e.grossMm2 > 0);
+  // the roof and the lowest floor: what the largest floor covers
+  return levels.length ? (sum(levels.map((e) => e.exposedWallMm2)) + 2 * Math.max(...levels.map((e) => e.grossMm2))) / floorMm2 : null;
+}
+
+function measured(d: Design, base: Design, list: readonly Finding[]): MeasuredPlan {
+  const f = designFacts(d);
+  const traits = homeTraits(d);
+  const lived = f.rooms.filter((r) => LIVED.has(r.kind));
+  const livedMm2 = sum(lived.map((r) => r.areaMm2));
+  const glass = sum(f.openings.filter((o) => o.outside && lived.some((r) => r.room === o.a || r.room === o.b)).map((o) => glassMm2(o.o)));
+  const walks = walkingRoutes(d);
+  const pipe = sum(plumbingPlan(d).pipe.map((p) => p.lengthMm));
+  const of = (s: Finding['severity']) => list.filter((x) => x.severity === s);
+  return {
+    traits,
+    measures: {
+      cost: traits.cost.cents > 0 ? traits.cost.cents : null,
+      space: traits.floorMm2,
+      structure: traits.steel.removedMm2,
+      privacy: list.filter((x) => healthArea(x, d) === 'privacy').length,
+      // one way that cannot be walked would make the average of the others look good
+      circulation: walks.length && walks.every((r) => r.points) ? sum(walks.map((r) => r.lengthMm)) / walks.length : null,
+      plumbing: pipe > 0 ? pipe : null,
+      light: livedMm2 > 0 ? (100 * glass) / livedMm2 : null,
+      access: accessPoints(d, f),
+      changes: d === base ? 0 : partsChanged(base, d),
+      storage: sum(Object.values(d.entities).flatMap((e) => (e.kind === 'furniture' && STORAGE.test(e.type) ? [rectMm2(furnitureRect(e))] : []))),
+      energy: envelopeRatio(d, traits.floorMm2),
+    },
+    problems: {
+      critical: of('critical').length,
+      warning: of('warning').length,
+      open: of('professional').length + of('missing').length,
+      texts: [...of('critical'), ...of('warning')].map((x) => x.text),
+    },
+  };
+}
+
+/** −1 to 1: how much better a plan is in one measure; 0 where one of the two cannot be measured */
+function gain(id: MeasureId, a: Measures, b: Measures, parts: number): number {
+  const [was, is] = [a[id], b[id]];
+  if (was === null || is === null) return 0;
+  if (id === 'changes') return -Math.min(1, is / Math.max(1, parts));
+  const most = Math.max(Math.abs(was), Math.abs(is));
+  return most ? ((MEASURES[id].less ? was - is : is - was) / most) : 0;
+}
+/** each measure's share; Balanced spreads its weight over all of them */
+function shares(w: PriorityWeights): Record<MeasureId, number> {
+  const clean = (x: number | undefined) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(MOST_WEIGHT, Math.max(0, x)) : 0);
+  const all = clean(w.balanced);
+  const raw = MEASURE_IDS.map((id) => clean(w[id]) + (all * 2) / MEASURE_IDS.length);
+  const total = sum(raw);
+  // nothing chosen is the same as balanced
+  return Object.fromEntries(MEASURE_IDS.map((id, i) => [id, total ? raw[i]! / total : 1 / MEASURE_IDS.length])) as Record<MeasureId, number>;
+}
+
+export function measureText(id: MeasureId, v: number | null, units: Design['units']): string {
+  if (v === null) return id === 'circulation' ? 'no clear way for every walk' : 'not known';
+  const area = (mm2: number) => (units === 'metric' ? `${(mm2 / 1e6).toFixed(1)} m²` : `${Math.round(mm2 / 92903.04).toLocaleString('en-US')} ft²`);
+  switch (id) {
+    case 'cost': return `$${Math.round(v / 100).toLocaleString('en-US')}`;
+    case 'space': case 'structure': case 'storage': return area(v);
+    case 'circulation': case 'plumbing': return units === 'metric' ? `${(v / 1000).toFixed(1)} m` : `${Math.round(v / 304.8).toLocaleString('en-US')} ft`;
+    case 'light': return v.toFixed(1);
+    case 'energy': return v.toFixed(2);
+    default: return String(v);
+  }
+}
+/** differences too small to be told from rounding are not named */
+const WORTH = 0.02;
+function compared(a: MeasuredPlan, b: MeasuredPlan, parts: number, units: Design['units']): { better: string[]; worse: string[] } {
+  const out = { better: [] as string[], worse: [] as string[] };
+  for (const id of MEASURE_IDS) {
+    if (id === 'changes') continue;
+    const g = gain(id, a.measures, b.measures, parts);
+    if (Math.abs(g) >= WORTH) (g > 0 ? out.better : out.worse).push(`${MEASURES[id].label}: ${measureText(id, b.measures[id], units)} instead of ${measureText(id, a.measures[id], units)}`);
+  }
+  const say = (label: string, was: number, is: number) => was !== is && (is < was ? out.better : out.worse).push(`${label}: ${is} instead of ${was}`);
+  say('Critical problems', a.problems.critical, b.problems.critical);
+  say('Warnings', a.problems.warning, b.problems.warning);
+  const [m, n] = [a.traits.counts, b.traits.counts];
+  if (n.bedrooms > m.bedrooms) out.better.push(`Bedrooms: ${n.bedrooms} instead of ${m.bedrooms}`);
+  if (n.bathrooms > m.bathrooms) out.better.push(`Bathrooms: ${n.bathrooms} instead of ${m.bathrooms}`);
+  if (n.beds < m.beds) out.worse.push(`Beds: ${n.beds} instead of ${m.beds}`);
+  if (n.containers !== m.containers) out.worse.push(`Containers: ${n.containers} instead of ${m.containers}`);
+  return out;
+}
+
+/** another size of house is another wish: this many times the containers at most, and at least this part of the floor */
+const LARGER = 1.5;
+const SMALLER = 0.6;
+const tooLarge = (was: number, is: number) => (is > Math.max(was + 1, Math.ceil(was * LARGER)) ? `It is a much larger home: ${is} containers instead of ${was}.` : null);
+/** two plans that differ by less than this in every measure are the same choice */
+const alike = (a: Measures, b: Measures) => MEASURE_IDS.every((id) => id === 'changes' || Math.abs(gain(id, a, b, 1)) < 0.05);
+
+/** Why a plan cannot be offered in place of the design; null when it can. */
+function unfit(d: Design, base: MeasuredPlan, plan: MeasuredPlan): string | null {
+  const [m, n] = [base.traits.counts, plan.traits.counts];
+  for (const [k, label] of [['bedrooms', 'bedrooms'], ['bathrooms', 'bathrooms'], ['floors', 'floors']] as const) if (n[k] < m[k]) return `It has fewer ${label}: ${n[k]} instead of ${m[k]}.`;
+  if (plan.traits.floorMm2 < base.traits.floorMm2 * SMALLER) return 'It is a much smaller home, with less than three fifths of the floor.';
+  const worse = plan.problems.critical > base.problems.critical || plan.problems.critical + plan.problems.warning > base.problems.critical + base.problems.warning;
+  return worse ? `It has more problems than ${d.name || 'the design'}, for example: ${plan.problems.texts[0]}` : null;
+}
+/** what was asked for and is there now, and would not be */
+const givenUp = (d: Design, next: Design): string | null => {
+  const had = new Set(intentGaps(designFacts(d)).map((g) => g.key));
+  return intentGaps(designFacts({ ...next, ...(d.intent ? { intent: d.intent } : {}) })).find((g) => g.must && !had.has(g.key) && g.key !== 'conflict')?.text ?? null;
+};
+
+/** The wizard's answers for this home: those that were given, brought up to what is drawn or asked for now. */
+function wishes(d: Design, f: Facts): { options: Partial<WizardOptions> } | { why: string } {
+  const c = homeCounts(f);
+  const needs = d.intent?.needs ?? {};
+  const given = (d.intent?.wizard ?? {}) as Partial<WizardOptions>;
+  const type = given.type ?? 'home';
+  if (type === 'tiny') return { why: 'A tiny home is one container: there is no other arrangement of it to make.' };
+  const homes = type === 'duplex' ? 2 : 1;
+  const bedrooms = Math.ceil(Math.max(needs.bedrooms?.want ?? 0, c.bedrooms) / homes);
+  const bathrooms = Math.ceil(Math.max(needs.bathrooms?.want ?? 0, c.bathrooms) / homes);
+  const storeys = Math.max(needs.floors?.want ?? 0, c.floors);
+  if (!bedrooms || !bathrooms) return { why: 'New plans are made for homes with a bedroom and a bathroom.' };
+  if (bedrooms > WIZARD_LIMITS.bedrooms[1] || bathrooms > WIZARD_LIMITS.bathrooms[1] || storeys > WIZARD_LIMITS.storeys[1]) return { why: 'This home is larger than the homes the program can lay out by itself.' };
+  const boxes = Object.values(d.entities).filter((e): e is ContainerEntity => e.kind === 'container');
+  const lengths = boxes.map((b) => Math.round(CONTAINER_SPECS[b.spec as SpecId].external.lengthMm / 304.8));
+  const usual = [...WIZARD_LENGTHS].sort((a, b) => lengths.filter((x) => x === b).length - lengths.filter((x) => x === a).length)[0] as WizardLength;
+  const has = (re: RegExp) => Object.values(d.entities).some((e) => e.kind === 'furniture' && re.test(e.type));
+  return {
+    options: {
+      ...(d.intent?.wizard ? given : { length: usual, highCube: boxes.some((b) => /hc$/.test(b.spec)) }),
+      type,
+      bedrooms,
+      bathrooms,
+      storeys,
+      laundry: !!needs.laundry || has(/^washer/),
+      study: !!needs.study || (given.study ?? false),
+      containers: needs.containers?.must ? needs.containers.want : null,
+    },
+  };
+}
+/** The construction, site and rates of the design round another plan; what belongs to single parts of the old one is left behind. */
+function around(d: Design, plan: Design): Design {
+  const next: Design = { ...d, levels: plan.levels, entities: plan.entities, spaces: plan.spaces };
+  for (const k of ['selections', 'structure', 'corrections', 'walkthrough', 'alternatives', 'frozenEstimate', 'outdoorRoutes'] as const) delete next[k];
+  if (plan.outdoorRoutes) next.outdoorRoutes = true;
+  if (d.insulation) {
+    next.insulation = { ...d.insulation };
+    delete next.insulation.containers;
+    delete next.insulation.unconditioned;
+  }
+  if (d.foundation) next.foundation = { ...d.foundation, containers: {} };
+  return next;
+}
+
+/** Auto-Correct's own preference for what counts most here */
+const PREFER: Partial<Record<MeasureId, CorrectionPreference>> = { cost: 'cost', space: 'space', structure: 'structure', access: 'access', changes: 'minimal' };
+
+interface Made {
+  name: string;
+  kind: 'own' | 'new';
+  next: Design;
+  changes: string[];
+}
+
+/** Up to three plans that serve the priorities better than the design; says what it is making. */
+export function* optimizing(d: Design, weights: PriorityWeights = {}): Generator<string, OptimizeResult> {
+  yield 'your design';
+  const share = shares(weights);
+  const parts = Object.values(d.entities).filter((e) => !(e.kind === 'device' && e.auto)).length;
+  const base = measured(d, d, findings(d));
+  const facts = designFacts(d);
+  const leftOut: OptimizeResult['leftOut'] = [];
+  const seen = new Set([stateOf(d)]);
+  const plans: (OptimizedPlan & { worth: number })[] = [];
+  let tried = 0;
+
+  const look = (m: Made) => {
+    if (seen.has(stateOf(m.next))) return;
+    seen.add(stateOf(m.next));
+    tried++;
+    const plan = measured(m.next, d, findings(m.next));
+    const why = givenUp(d, m.next) ?? unfit(d, base, plan);
+    if (why) return void leftOut.push({ name: m.name, why });
+    const worth = sum(MEASURE_IDS.map((id) => share[id] * gain(id, base.measures, plan.measures, parts)));
+    if (worth <= 0) return void leftOut.push({ name: m.name, why: 'It serves what you chose no better than your design.' });
+    plans.push({ ...m, ...plan, ...compared(base, plan, parts, d.units), worth });
+  };
+
+  // your own plan first: what can get better without starting again
+  const first = [...MEASURE_IDS].filter((id) => PREFER[id]).sort((a, b) => share[b] - share[a])[0]!;
+  const prefer = share[first] > 1 / MEASURE_IDS.length ? PREFER[first]! : 'balanced';
+  yield 'your plan, corrected';
+  const mended = correctAll(d, { allowAsks: true, prefer });
+  if (mended.steps.length) look({ name: 'Your plan, corrected', kind: 'own', next: mended.next, changes: mended.steps.map((s) => s.proposal.label) });
+  const steel = keepingSteel(mended.next);
+  for (;;) {
+    const s = steel.next();
+    if (!s.done) {
+      yield `your plan with more steel kept, ${s.value}`;
+      continue;
+    }
+    if (s.value) look({ name: 'Your plan, more steel kept', kind: 'own', next: s.value.next, changes: [...mended.steps.map((q) => q.proposal.label), ...s.value.changes] });
+    break;
+  }
+
+  const w = wishes(d, facts);
+  if ('options' in w) {
+    const has = (hvac: boolean) => Object.values(d.entities).some((e) => e.kind === 'device' && (deviceDef(e.type).group === 'hvac') === hvac);
+    const systems = { electrical: has(false), hvac: has(true) };
+    for (const layout of Object.keys(WIZARD_LAYOUTS) as WizardLayout[]) {
+      const name = WIZARD_LAYOUTS[layout].label;
+      const options = { ...w.options, layout };
+      const counts = wizardContainerCounts(options);
+      if (!counts.length || (w.options.containers && !counts.includes(w.options.containers))) {
+        leftOut.push({ name, why: w.options.containers ? `These rooms cannot be laid out this way with ${w.options.containers} containers.` : 'These rooms do not fit this shape.' });
+        continue;
+      }
+      yield `a new plan, ${name.toLowerCase()}`;
+      const drawn = around(d, wizardDesign(options));
+      const lost = givenUp(d, drawn) ?? tooLarge(base.traits.counts.containers, homeCounts(designFacts(drawn)).containers);
+      if (lost) {
+        leftOut.push({ name, why: lost });
+        continue;
+      }
+      const home = finishHome(drawn, systems);
+      look({ name, kind: 'new', next: home.design, changes: [`A new plan from what you asked for: ${WIZARD_LAYOUTS[layout].about} None of the rooms, furniture and changes you drew are in it.`] });
+    }
+  }
+  // the best first; a tie goes to the one that changes least
+  plans.sort((a, b) => b.worth - a.worth || (a.measures.changes ?? 0) - (b.measures.changes ?? 0) || a.name.localeCompare(b.name));
+  // one place is for the plan that keeps what the owner drew, when it gets better at all
+  const mine = plans.find((p) => p.kind === 'own');
+  if (mine && plans.indexOf(mine) >= MAX_PLANS) plans.splice(MAX_PLANS - 1, 0, ...plans.splice(plans.indexOf(mine), 1));
+  const best: typeof plans = [];
+  for (const p of plans) {
+    const twin = best.find((b) => alike(b.measures, p.measures));
+    if (twin) leftOut.push({ name: p.name, why: `Almost the same in every measure as: ${twin.name}.` });
+    else if (best.length < MAX_PLANS) best.push(p);
+    else leftOut.push({ name: p.name, why: 'Better than your design by what you chose, but less so than the plans shown.' });
+  }
+  return {
+    base,
+    plans: best.map((p) => {
+      const out: OptimizedPlan & { worth?: number } = { ...p };
+      delete out.worth;
+      return out;
+    }),
+    tried,
+    leftOut,
+    noNew: 'why' in w ? w.why : null,
+  };
+}
+/** The whole of it at once. */
+export function optimizeDesign(d: Design, weights: PriorityWeights = {}): OptimizeResult {
+  const run = optimizing(d, weights);
+  for (;;) {
+    const s = run.next();
+    if (s.done) return s.value;
+  }
+}

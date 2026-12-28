@@ -1,0 +1,53 @@
+/** Optimize Design: other plans beside the design, which changes only when one is applied (directive section 19). */
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const R2 = JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8'));
+const doc = (page: Page) => page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities));
+
+test('priorities, up to three plans side by side, kept or tried; the design stays until one is applied', async ({ page }) => {
+  test.setTimeout(240_000);
+  const bad: string[] = [];
+  page.on('pageerror', (e) => bad.push(e.message));
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate((x) => (window as any).__contain3r.editor.openNewDesign(x, 'Opened'), R2);
+  const before = await doc(page);
+  await page.locator('#rtab-checks').click();
+  await page.locator('#btn-optimize').click();
+  await expect(page.locator('#optimize .optimize-weight')).toHaveCount(12);
+  // nothing chosen: nothing to look for
+  await page.locator('#optimize-on-balanced').uncheck();
+  await expect(page.locator('#btn-optimize-go')).toBeDisabled();
+  await page.locator('#optimize-on-cost').check();
+  await page.locator('#optimize-on-structure').check();
+  await page.locator('#optimize-cost').fill('5');
+  // stopped on the way: nothing is changed
+  await page.locator('#btn-optimize-go').click();
+  await page.locator('#btn-optimize-stop').click();
+  await expect(page.locator('#optimize-said')).toContainText('Stopped');
+  await page.locator('#btn-optimize-go').click();
+  await expect(page.locator('#optimize-table')).toBeVisible({ timeout: 180_000 });
+  const plans = await page.locator('#optimize-table [data-try]').count();
+  expect(plans).toBeGreaterThan(0);
+  expect(plans).toBeLessThanOrEqual(3);
+  for (const role of ['rooms', 'space', 'cost', 'structure', 'plumbing', 'circulation', 'problems']) await expect(page.locator(`#optimize-table [data-role="${role}"] td`)).toHaveCount(plans + 1);
+  await expect(page.locator('#optimize-table .wizard-sketch svg').first()).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/optimize.png` });
+  expect(await doc(page)).toBe(before);
+  await page.locator('[data-keep="0"]').click();
+  await expect(page.locator('#optimize-said')).toContainText('is kept');
+  expect(await doc(page)).toBe(before);
+  // tried: on screen, and gone again when cancelled
+  await page.locator('[data-try="0"]').click();
+  await expect(page.locator('#optimize-modal')).toHaveCount(0);
+  await expect.poll(() => doc(page)).not.toBe(before);
+  await page.evaluate(() => (window as any).__contain3r.editor.store.cancelTrial());
+  expect(await doc(page)).toBe(before);
+  expect(await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.alternatives ?? {}).map((a: any) => a.name))).toHaveLength(1);
+  // the result is still there when the dialog is opened again
+  await page.locator('#btn-optimize').click();
+  await expect(page.locator('#optimize-table')).toBeVisible();
+  expect(bad).toEqual([]);
+});

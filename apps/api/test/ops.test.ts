@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emptyDesign } from '@contain3r/model/v4';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { compareManifests, computeManifest, createBackup, pruneBackups, scratchPrefix, verifyBackup } from '../src/backup.js';
+import { compareManifests, computeManifest, createBackup, dropDatabase, pruneBackups, scratchPrefix, verifyBackup } from '../src/backup.js';
 import { claim, enqueue, runOne } from '../src/jobs.js';
 import { capacityWarnings } from '../src/routes/admin.js';
 import { resetLoginLimiter } from '../src/routes/auth.js';
@@ -23,6 +23,19 @@ d('backups and restore', () => {
   beforeAll(async () => (env = await createEnv()));
   afterAll(() => env?.close());
 
+  it('a scratch database is dropped as soon as the server’s own cleaning has left it; other errors are not waited for', async () => {
+    const said = (code: string) => Object.assign(new Error(code), { code });
+    let n = 0;
+    const busy = { query: async () => { if (++n < 3) throw said('42501'); return { rows: [] }; } };
+    await dropDatabase(busy as never, 'x', 1);
+    expect(n).toBe(3);
+    let m = 0;
+    await expect(dropDatabase({ query: async () => { m++; throw said('08006'); } } as never, 'x', 1)).rejects.toThrow('08006');
+    expect(m).toBe(1);
+    let k = 0;
+    await expect(dropDatabase({ query: async () => { k++; throw said('42501'); } } as never, 'x', 1)).rejects.toThrow('42501');
+    expect(k).toBe(20);
+  });
   it('a backup restores into a scratch database with identical projects, revisions and files; tampering is detected', async () => {
     resetLoginLimiter();
     const u = await addUser(env.db, 'member', 'bk@example.test');

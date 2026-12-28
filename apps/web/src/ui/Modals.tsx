@@ -219,6 +219,11 @@ export function Modals() {
           <DialogPanel name="ReadinessContent" actions={{ load: (reviews) => designReadiness(ed, reviews) }} />
         </Dialog>
       )}
+      {ui.modal === 'optimize' && (
+        <Dialog title="Optimize Design" onClose={() => ed.setUi({ modal: null })} wide id="optimize-modal">
+          <DialogPanel name="OptimizeContent" />
+        </Dialog>
+      )}
       {ui.modal === 'wizard' && (
         <Dialog title="Design wizard" onClose={() => ed.setUi({ modal: null })} id="wizard-modal">
           <WizardPanel />

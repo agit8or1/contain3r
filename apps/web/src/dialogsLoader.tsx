@@ -13,17 +13,19 @@ import type { DesignCheckActions } from './ui/DesignCheckContent';
 import type { ReadinessActions } from './ui/ReadinessContent';
 import * as hooks from './ui/hooks';
 import * as samples from './samples';
+import * as reports from './reportsLoader';
+import * as background from './background';
 import * as problems from './problems';
 import * as version from './version';
 
-type Mod = { AboutContent: ComponentType; AllowancesContent: ComponentType; HelpContent: ComponentType; SamplesContent: ComponentType; TakeoffSettingsContent: ComponentType; BuildPlansContent: ComponentType<BuildPlansActions>; ReadinessContent: ComponentType<ReadinessActions>; DesignCheckContent: ComponentType<DesignCheckActions> };
+type Mod = { AboutContent: ComponentType; AllowancesContent: ComponentType; HelpContent: ComponentType; OptimizeContent: ComponentType; SamplesContent: ComponentType; TakeoffSettingsContent: ComponentType; BuildPlansContent: ComponentType<BuildPlansActions>; ReadinessContent: ComponentType<ReadinessActions>; DesignCheckContent: ComponentType<DesignCheckActions> };
 type Global = { __contain3rDialogs?: Mod; __contain3rShared?: Record<string, unknown> };
 
 let loading: Promise<Mod> | null = null;
 function loadDialogs(): Promise<Mod> {
   const w = globalThis as unknown as Global;
   if (w.__contain3rDialogs) return Promise.resolve(w.__contain3rDialogs);
-  w.__contain3rShared = { ...w.__contain3rShared, react: React, 'react/jsx-runtime': jsxRuntime, hooks, api, samples, version, problems };
+  w.__contain3rShared = { ...w.__contain3rShared, react: React, 'react/jsx-runtime': jsxRuntime, hooks, api, samples, reports, background, version, problems };
   loading ??= new Promise<Mod>((resolve, reject) => {
     const s = document.createElement('script');
     s.src = version.scriptUrl(dialogs.file);
@@ -39,7 +41,7 @@ function loadDialogs(): Promise<Mod> {
 }
 
 /** the content of a dialog, loaded on first use */
-export function DialogPanel(p: { name: 'AboutContent' | 'AllowancesContent' | 'HelpContent' | 'SamplesContent' | 'TakeoffSettingsContent' } | { name: 'BuildPlansContent'; actions: BuildPlansActions } | { name: 'ReadinessContent'; actions: ReadinessActions } | { name: 'DesignCheckContent'; actions: DesignCheckActions }) {
+export function DialogPanel(p: { name: 'AboutContent' | 'AllowancesContent' | 'HelpContent' | 'OptimizeContent' | 'SamplesContent' | 'TakeoffSettingsContent' } | { name: 'BuildPlansContent'; actions: BuildPlansActions } | { name: 'ReadinessContent'; actions: ReadinessActions } | { name: 'DesignCheckContent'; actions: DesignCheckActions }) {
   const [mod, setMod] = useState<Mod | null>(() => (globalThis as unknown as Global).__contain3rDialogs ?? null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {

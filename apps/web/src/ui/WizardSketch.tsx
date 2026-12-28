@@ -2,7 +2,7 @@
  * Pictures of the design wizard: a small diagram of each layout and a floor sketch of the home that
  * would be built, drawn from the design itself.
  */
-import { CONTAINER_SPECS, type Design, type SpecId, type WizardLayout } from '@contain3r/model/v4';
+import { CONTAINER_SPECS, FURNITURE_DEFS, type Design, type FurnitureEntity, type SpecId, type WizardLayout } from '@contain3r/model/v4';
 
 /** container rectangles (x, y, width, height) of each layout's diagram, in a 32 × 24 box */
 const DIAGRAMS: Readonly<Record<WizardLayout, readonly (readonly [number, number, number, number])[]>> = {
@@ -28,8 +28,18 @@ export function LayoutDiagram({ layout }: { layout: WizardLayout }) {
   );
 }
 
+function Item({ e }: { e: FurnitureEntity }) {
+  const f = FURNITURE_DEFS[e.type];
+  const [w, h] = e.rot === 90 || e.rot === 270 ? [f.depthMm, f.widthMm] : [f.widthMm, f.depthMm];
+  return (
+    <rect x={e.cx - w / 2} y={e.cy - h / 2} width={w} height={h} className="item">
+      <title>{f.label}</title>
+    </rect>
+  );
+}
+
 /** Each floor of the design: containers, inner walls and doors. */
-export function FloorSketch({ design }: { design: Design }) {
+export function FloorSketch({ design, furnished = false, id = 'wizard-sketch' }: { design: Design; furnished?: boolean; id?: string }) {
   const es = Object.values(design.entities);
   const boxes = es.flatMap((e) => {
     if (e.kind !== 'container') return [];
@@ -42,7 +52,7 @@ export function FloorSketch({ design }: { design: Design }) {
   const w = Math.max(...boxes.map((b) => b.x + b.w)) + 300 - minX;
   const h = Math.max(...boxes.map((b) => b.y + b.h)) + 300 - minY;
   return (
-    <div className="wizard-sketch" id="wizard-sketch">
+    <div className="wizard-sketch" id={id}>
       {design.levels.map((l) => (
         <figure key={l.id}>
           <svg viewBox={`${minX} ${minY} ${w} ${h}`} role="img" aria-label={`${l.name} floor: ${boxes.filter((b) => b.level === l.id).length} containers`}>
@@ -54,7 +64,9 @@ export function FloorSketch({ design }: { design: Design }) {
                 </rect>
               ))}
             {es.map((e) =>
-              e.levelId !== l.id ? null : e.kind === 'wall' ? (
+              e.levelId !== l.id ? null : e.kind === 'furniture' ? (
+                furnished && <Item key={e.id} e={e} />
+              ) : e.kind === 'wall' ? (
                 <line key={e.id} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className="wall" />
               ) : e.kind === 'outdoor' && e.type === 'stairsInterior' ? (
                 <rect key={e.id} x={e.cx - (e.rot % 180 ? e.depthMm : e.widthMm) / 2} y={e.cy - (e.rot % 180 ? e.widthMm : e.depthMm) / 2} width={e.rot % 180 ? e.depthMm : e.widthMm} height={e.rot % 180 ? e.widthMm : e.depthMm} className="stair" />
