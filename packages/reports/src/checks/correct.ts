@@ -378,7 +378,8 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
     work(rest.found.sort((a, b) => a.score - b.score), TRIES - tried);
   }
   const tight = x.rooms.map((r) => f.rooms.find((q) => q.room.key === r.key)).find((r) => r);
-  if (!out.length && o.walls && TIGHT.test(x.rule) && tight) {
+  // a smaller item is for a person to decide, and so is another place for the wall: both are shown
+  if (out.every((p) => p.asks) && o.walls && TIGHT.test(x.rule) && tight) {
     const affects = ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'];
     // something that stands through a container or another item is not helped by an interior wall
     if (x.rule !== 'items.through' || x.ids.some((id) => d.entities[id]?.kind === 'wall'))

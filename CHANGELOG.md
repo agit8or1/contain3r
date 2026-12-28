@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Findings of their own for vents that are not drawn, and for drains that hang lower than the space under the home.
 - Rooms can be given a name of your own under Rooms; plans, circuits and reports use it.
 - **How each code rule is looked at**: what it applies to, how the drawing is measured, what it needs and its limits with their units, beside the rule in Build plans.
 - Local changes to the building code can be written down with the site conditions and are printed with the code check. A home of more than three stories is said to be outside the residential code.

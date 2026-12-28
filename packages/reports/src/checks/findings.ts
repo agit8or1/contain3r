@@ -197,6 +197,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'electrical.undecided': { category: 'electrical', correction: 'note', action: ENERGY, why: 'The plans draw the 240 V outlet an electric one needs. A gas one needs a gas pipe instead.' },
   'plumbing.outdoors': { category: 'plumbing', correction: 'engineer', why: 'A pipe in the open freezes or is damaged, and one in the ground cannot be seen or reached.' },
   'plumbing.fall': { category: 'plumbing', correction: 'note', why: 'A drain works by its fall. The longer it is, the deeper it leaves the home.' },
+  'plumbing.room': { category: 'plumbing', correction: 'redesign', why: 'A drain that hangs lower than the space under the home lies in the ground, where it is dug in, protected and hard to reach. A home set higher, or bathrooms and a kitchen closer to where the drain leaves, need less room.' },
+  'plumbing.vents': { category: 'plumbing', correction: 'engineer', why: 'Without air behind it a trap is sucked empty and lets sewer gas into the home. Vents go up through walls and the roof, so they need a place early.' },
   'plumbing.gas': { category: 'plumbing', correction: 'engineer', why: 'Gas can burn, explode and poison. The pipe, the vent and the air for burning are designed and tested by licensed trades.' },
   'electrical.adrift': { category: 'electrical', correction: 'auto', why: 'A wall device needs a wall.' },
   'electrical.in-opening': { category: 'electrical', correction: 'auto', why: 'A box needs solid wall around it.' },
@@ -388,6 +390,13 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   const water = plumbingPlan(d);
   const drain = water.drain;
   if (drain) add({ rule: 'plumbing.fall', severity: 'info', area: 'Water and drains', text: `The longest drain is about ${formatLength(drain.longestMm, d.units)}: at the usual 1/4 in per foot it falls ${formatLength(drain.fallMm, d.units)} before it leaves the home. ${drainSpace(d, water)?.text ?? 'The room under the floor and the depth of the sewer have to allow for that.'}` });
+  const under = drainSpace(d, water);
+  if (under && under.spaceMm !== null && under.spaceMm < under.deepestMm) add({ rule: 'plumbing.room', severity: 'warning', area: 'Water and drains', text: under.spaceMm < 0 ? 'By the elevations entered, the steel frame is below the ground: there is no room for the drains under the home.' : `The main drain reaches ${formatLength(under.deepestMm, d.units)} below the steel frame, and by the elevations entered there is only ${formatLength(under.spaceMm, d.units)} above the ground.`, levelId: d.levels[0]!.id });
+  const traps = water.fixtures.filter((x) => x.drainIn > 0);
+  if (traps.length) {
+    const at = [...new Set(traps.map((x) => f.rooms.find((r) => r.furniture.some((e) => e.id === x.id))?.name).filter((n) => n !== undefined))];
+    add({ rule: 'plumbing.vents', severity: 'professional', area: 'Water and drains', text: `No vent is drawn for the ${traps.length} ${traps.length === 1 ? 'fixture' : 'fixtures'} with a drain${at.length ? ` (${at.join(', ')})` : ''}: which of them share one, its size and its way up through the walls and the roof are for a licensed plumber.`, ids: traps.map((x) => x.id), levelId: traps[0]!.levelId });
+  }
   const gear = equipment(d);
   const either = gear.filter((q) => q.energy === 'undecided' && q.supply?.volts === 240 && ['Range', 'Dryer'].includes(q.supply.circuit.replace(/ \d+$/, '')));
   if (either.length) add({ rule: 'electrical.undecided', severity: 'info', area: 'Electrical', text: `Electric or gas is not chosen for ${[...new Set(either.map((q) => q.label.toLowerCase()))].join(' and ')}: drawn as electric, with a 240 V outlet.`, ids: either.map((q) => q.id), levelId: either[0]!.levelId });
