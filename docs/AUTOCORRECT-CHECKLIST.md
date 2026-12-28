@@ -26,30 +26,30 @@ that a design is approved, compliant or ready to build.
 | Phase | Subject | Verified | Tested | Implemented | In progress | Pending | Blocked |
 |---|---|---|---|---|---|---|---|
 | 1 | Universal finding and correction engine | 0 | 5 | 0 | 2 | 0 | 0 |
-| 2 | Manual auto-correct buttons | 11 | 3 | 0 | 4 | 0 | 0 |
+| 2 | Manual auto-correct buttons | 11 | 5 | 0 | 2 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
-| 5 | Room detection and space optimization | 0 | 8 | 2 | 4 | 0 | 0 |
+| 5 | Room detection and space optimization | 0 | 9 | 2 | 3 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 7 | 0 | 6 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 1 | 2 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 9 | 1 | 6 | 0 | 0 |
-| 11 | Plumbing and water systems | 0 | 2 | 0 | 8 | 0 | 0 |
+| 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 10 | 0 | 11 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 10 | 0 | 2 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 7 | 0 | 14 | 1 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 4 | 1 | 14 | 0 | 0 |
-| 16 | Cost estimator and material takeoff | 0 | 4 | 2 | 7 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
+| 16 | Cost estimator and material takeoff | 0 | 5 | 2 | 6 | 0 | 0 |
 | 17 | Validation user interface | 2 | 6 | 3 | 6 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 13 | 1 | 8 | 0 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 8 | 0 | 2 | 0 | 0 |
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
-| 22 | Live design validation | 0 | 0 | 0 | 5 | 3 | 0 |
+| 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 3 | 0 | 5 | 0 | 0 |
-| 25 | Redesign this area | 0 | 0 | 0 | 5 | 6 | 0 |
+| 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 1 | 0 | 5 | 1 | 0 |
 | 27 | Advanced multistory validation | 0 | 0 | 1 | 4 | 1 | 0 |
 | 28 | Construction feasibility simulation | 0 | 1 | 0 | 6 | 0 | 0 |
@@ -57,13 +57,13 @@ that a design is approved, compliant or ready to build.
 | 30 | Budget-driven design and material optimization | 0 | 4 | 0 | 6 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 0 | 1 | 5 | 2 | 0 |
 | 32 | Complete design revision management | 0 | 2 | 0 | 5 | 0 | 0 |
-| 33 | Independent blueprint quality control | 0 | 0 | 1 | 5 | 2 | 0 |
+| 33 | Independent blueprint quality control | 0 | 6 | 2 | 0 | 0 | 0 |
 | 34 | Automated template and design stress testing | 0 | 5 | 3 | 4 | 1 | 0 |
 | 35 | Unified product workflow | 0 | 3 | 0 | 4 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **182** | **26** | **191** | **18** | **3** |
+| | **All** | **23** | **208** | **27** | **175** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -93,11 +93,11 @@ that a design is approved, compliant or ready to build.
 | 2.10 | Do not silently change existing user designs. | Verified | tests/e2e/design-check.spec.ts |
 | 2.11 | When clicked, calculate one or more valid solutions. | Tested | packages/reports/test/findings.test.ts |
 | 2.12 | Display a visual preview showing: | Verified | tests/e2e/design-check.spec.ts |
-| 2.13 | - Existing geometry in red - Proposed geometry in green - Objects being moved - Before and after dimensions - Additional materials - Estimated cost difference - New dependencies - Related findings that will be resolved - Remaining limitations | In progress | Red/green, sizes, cost, dependencies, what is solved and stays: DesignCheckContent.tsx, checks/summary.ts. Missing: list of added materials (only the cost and the added devices) |
+| 2.13 | - Existing geometry in red - Proposed geometry in green - Objects being moved - Before and after dimensions - Additional materials - Estimated cost difference - New dependencies - Related findings that will be resolved - Remaining limitations | Tested | Red/green, sizes, cost, materials that change, usable floor, dependencies, what is solved and stays: DesignCheckContent.tsx, checks/summary.ts, packages/reports/test/findings.test.ts |
 | 2.14 | Provide: | Verified | tests/e2e/design-check.spec.ts |
 | 2.15 | [Apply Correction] [Next Alternative] [Cancel] | Verified | tests/e2e/design-check.spec.ts |
 | 2.16 | After applying a correction: | Tested | tests/e2e/design-check.spec.ts |
-| 2.17 | - Update the actual project model - Update 2D and 3D geometry - Recalculate dependent quantities - Refresh pricing - Refresh construction information - Revalidate the entire affected design - Update all warning counts - Invalidate stale PDF exports - Preserve undo and redo - Persist the corrected state through normal project saving | In progress | Model, 2D, 3D, quantities, checks, undo, saving work; plans carry a revision (same-revision.test.ts). Missing: nothing tells that an earlier exported PDF is out of date |
+| 2.17 | - Update the actual project model - Update 2D and 3D geometry - Recalculate dependent quantities - Refresh pricing - Refresh construction information - Revalidate the entire affected design - Update all warning counts - Invalidate stale PDF exports - Preserve undo and redo - Persist the corrected state through normal project saving | Tested | Model, 2D, 3D, quantities, checks, undo, saving; plans carry a revision (same-revision.test.ts); the last PDF made on this device is called out of date when the design differs (tests/unit/last-plans.test.ts, tests/e2e/redesign-area.spec.ts). A copy printed or made on another device cannot be known |
 | 2.18 | Only mark a finding resolved after the validator confirms that the underlying condition has genuinely been corrected. | Tested | packages/reports/test/findings.test.ts |
 
 ## Phase 3: Auto-correct all
@@ -147,7 +147,7 @@ that a design is approved, compliant or ready to build.
 | 5.3 | Use persistent room identifiers and semantic room classifications. | In progress | Uses are kept when furniture moves (courtyard-r2.test.ts). Missing: the key is made of wall ids (packages/geometry/src/rooms.ts), so adding or replacing a wall round a room changes it |
 | 5.4 | Support: | Implemented | as 5.5 |
 | 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | Implemented | All listed kinds are uses with names: USE_LABELS and nameRooms in packages/engine/src/snapshot.ts; great room, half bath, landing, bedroom tested (open-rooms.test.ts), not office, pantry, closet, mechanical |
-| 5.6 | Maintain correct room names across all reports and views. | In progress | Plans, checks, 2D plan, new circuits and air units take names from the snapshot. Missing: a circuit name is stored in its devices (engine/src/electrical.ts), so it stays old when a room is renamed |
+| 5.6 | Maintain correct room names across all reports and views. | Tested | Names come from the snapshot everywhere; circuits named after a room follow when its use is changed under Spaces (renamedCircuits, plumbing-lists.test.ts) |
 | 5.7 | Differentiate enclosed rooms from functional zones inside open-plan spaces. | Tested | packages/geometry/test/floor-use.test.ts |
 | 5.8 | The reference design contains a 1,691.9-square-foot combined space. Identify its functional zones and circulation areas without inventing physical walls. | Tested | packages/reports/test/open-rooms.test.ts |
 | 5.9 | Detect and measure hallways even when they are part of a larger open-plan area. | Tested | packages/reports/test/open-rooms.test.ts |
@@ -261,7 +261,7 @@ that a design is approved, compliant or ready to build.
 | 11.4 | Detect: | In progress | as 11.5 |
 | 11.5 | - Disconnected fixtures - Missing water supplies - Missing drains - Impossible pipe routes - Routing through prohibited structural locations - Missing vent information - Conflicting elevations - Insufficient available routing depth | In progress | Open ground, supports, rails, beams, ducts, stair hole, no heater are found. Missing: shallow space for drains is only a remark (checks/drain-space.ts); missing vents and connections have no finding of their own |
 | 11.6 | Provide correction proposals for missing connections, fixture grouping and conflicting routes. | In progress | Heater and pocket door at pipes have a correction; routes avoid supports by themselves. Missing: proposal to group fixtures in an existing home, or for drains at beams, ducts, stairs (correct.ts) |
-| 11.7 | Reconcile the plumbing fitting schedule with the material takeoff. | In progress | Not reconciled: valves in the plumbing schedule and in engine/src/takeoff2/assemblies.ts are counted apart and differ (dishwasher, refrigerator, washer). No test compares them |
+| 11.7 | Reconcile the plumbing fitting schedule with the material takeoff. | Tested | Stop valves are the same in the plumbing plan and the bill of materials for every sample, washer and water heater included (packages/engine/test/plumbing-lists.test.ts). The main valve where water comes in and the valve of a wall-hung tankless heater are only in the plumbing plan; traps, elbows and tees are not compared |
 | 11.8 | The existing PDF contains a fitting schedule and later claims fittings are not counted. | Tested | packages/reports/test/buildplans.test.ts: the materials part lists the same counted fittings as the plumbing part |
 | 11.9 | Clearly distinguish counted fittings, uncounted fittings, estimated fittings and unknown quantities. | In progress | counted and uncounted fittings are told apart in words above the table; estimated and unknown are not marks per line |
 | 11.10 | Do not invent verified drain slopes, vent sizing or pipe sizing when required data is unavailable. | Tested | Sizes and slope are called usual, not calculated; vents are "not designed", fall "not known": packages/reports/test/readiness.test.ts |
@@ -353,7 +353,7 @@ that a design is approved, compliant or ready to build.
 | 15.11 | Include separate sheets where appropriate for: | In progress | See 15.12 |
 | 15.12 | - Architectural floor plans - Dimensioned floor plans - Furniture plans - Container placement - Container modifications - Interior partitions - Foundation planning - Roof planning - Electrical layouts - Lighting layouts - Plumbing supplies - Drainage - HVAC - Ventilation - Reflected ceiling plans - Door schedules - Window schedules - Room schedules - Material schedules | In progress | Most are in buildplans.ts. Missing sheets: dimensioned plan apart, furniture plan, lighting, reflected ceiling, ventilation apart from HVAC, supply apart from drains (only risers are), finish schedule |
 | 15.13 | Ensure printed drawing geometry matches the stated scale. | Tested | Plan mm map exactly to paper mm (40 ft is 254 mm at 1:48): packages/render2d/test/drawing.test.ts; PDF pages keep the sheet size: tests/e2e/build-plans.spec.ts |
-| 15.14 | Verify physical PDF page size and scale mathematically. | In progress | Sheet scale (drawing.test.ts) and PDF page size (build-plans.spec.ts MediaBox) are tested. Missing: a length measured in the finished PDF against the stated scale |
+| 15.14 | Verify physical PDF page size and scale mathematically. | Tested | Dimension lines in the finished PDF are measured against the scale of their sheet, in feet and metric (pdf-look.spec.ts) |
 | 15.15 | Remove empty or misleading system sheets. | Implemented | A system not laid out gives a notice with the way to add it, never an empty sheet; assumed supports are titled so: packages/reports/src/buildplans.ts (electrical, plumbing, hvac, foundation). No test asserts it |
 | 15.16 | If a requested system is missing, present a clear incomplete system notice and provide the correction action before export. | Tested | Missing systems listed before export, with correct and review buttons: checks/export-state.ts, BuildPlansContent.tsx; export-state.test.ts, tests/e2e/design-check.spec.ts |
 | 15.17 | Improve the 3D export views: | In progress | See 15.18 |
@@ -375,7 +375,7 @@ that a design is approved, compliant or ready to build.
 | 16.9 | Do not present unsupported regional pricing as current verified supplier pricing. | Tested | packages/reports/test/costs.test.ts: averages are named as not quotes, with dated sources |
 | 16.10 | Add regional pricing configuration with source dates. | In progress | own rates have date and location (packages/model/src/v4/rates.ts), averages have dated sources for one region; no choice of a region that changes the averages |
 | 16.11 | Correct duplicate quantities and inconsistent waste factors. | Tested | packages/reports/test/costs.test.ts (each thing once), packages/engine/test/takeoff-v2.settings.test.ts and takeoff-v2.golden.test.ts (waste) |
-| 16.12 | When a correction is proposed, calculate the incremental material and cost difference. | In progress | cost difference shown and tested (packages/reports/test/findings.test.ts); the difference in material quantities is not shown for a correction |
+| 16.12 | When a correction is proposed, calculate the incremental material and cost difference. | Tested | Cost and each quantity that differs, before and after; packages/reports/test/findings.test.ts |
 | 16.13 | When a correction is accepted, update every affected estimate and material schedule. | Tested | packages/reports/test/same-revision.test.ts, packages/engine/test/takeoff-v2.incremental.test.ts |
 
 ## Phase 17: Validation user interface
@@ -471,14 +471,14 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 22.1 | Implement optional real-time validation during editing. | In progress | overlap, support and joins are looked at after each edit (packages/engine/src/warnings.ts); no full live check and no setting to turn it on |
-| 22.2 | Add user-configurable settings: | In progress | only cost while editing and snapping to objects and grid exist; live check, prevent placement, clearances, recommended place, conflicts, nearest valid place missing |
-| 22.3 | - Live validation - Prevent invalid placement - Display clearance envelopes - Display recommended placement - Display construction conflicts - Display cost changes while editing - Snap to nearest valid position | In progress | only cost while editing and snapping to objects and grid exist; live check, prevent placement, clearances, recommended place, conflicts, nearest valid place missing |
-| 22.4 | While dragging or placing objects, display: | Pending | nothing exists: the item being placed has one colour (packages/render2d/src/theme.ts); overlap turns red only after dropping |
-| 22.5 | Green — valid placement Yellow — potential concern Red — confirmed conflict Blue — recommended placement | Pending | nothing exists: the item being placed has one colour (packages/render2d/src/theme.ts); overlap turns red only after dropping |
-| 22.6 | Include accessible icons and text indicators. | Pending | nothing exists: placing shows no state, so there are no icons or words for one |
-| 22.7 | Allow intentional placement overrides while retaining the underlying validation warning. | In progress | anything can be placed and its warning stays; there is no prevention to override and no recorded override |
-| 22.8 | Maintain smooth rendering through incremental calculations, debouncing and background processing. | In progress | index, worker and no recalculation during drags exist; no live validation uses them yet |
+| 22.1 | Implement optional real-time validation during editing. | Tested | On by default, can be switched off; tests/e2e/live-place.spec.ts, packages/reports/test/live-place.test.ts (agrees with the full check on every item of every sample) |
+| 22.2 | Add user-configurable settings: | Tested | Settings menu: liveCheck, keepValid, snapValid, showClearances, showRecommended, costBar, snapping; tests/e2e/live-place.spec.ts |
+| 22.3 | - Live validation - Prevent invalid placement - Display clearance envelopes - Display recommended placement - Display construction conflicts - Display cost changes while editing - Snap to nearest valid position | Tested | Each is a setting; conflicts with walls, items, doors, windows, other containers and support below are named while placing. Pipes, ducts and wires are not looked at live, only by the full check; tests/e2e/live-place.spec.ts |
+| 22.4 | While dragging or placing objects, display: | Tested | Placing and dragging in the plan, in words also in 3D (packages/render2d/src/renderer.ts drawPlacing); tests/e2e/live-place.spec.ts; 3D has no browser test of its own |
+| 22.5 | Green — valid placement Yellow — potential concern Red — confirmed conflict Blue — recommended placement | Tested | Green, yellow, red and blue in both themes (packages/render2d/src/theme.ts); tests/e2e/live-place.spec.ts |
+| 22.6 | Include accessible icons and text indicators. | Tested | A sign and words at the item and in the status line, which is read out (aria-live); outlines differ too; tests/e2e/live-place.spec.ts |
+| 22.7 | Allow intentional placement overrides while retaining the underlying validation warning. | Tested | Alt puts it down anyway and the finding stays in the checks; tests/e2e/live-place.spec.ts |
+| 22.8 | Maintain smooth rendering through incremental calculations, debouncing and background processing. | Tested | About 0.1 ms per item looked at; the level is read once per drag; the nearest place is looked for only when the pointer rests, about 0.1 s in the two-bedroom sample. Not in the background worker |
 
 ## Phase 23: Intelligent dependency corrections
 
@@ -508,17 +508,17 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 25.1 | Add a contextual Redesign This Area button. | Pending | nothing exists: not found, searched for redesign, regenerate and boundary in apps/web/src and packages |
-| 25.2 | Support independent regeneration of: | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.3 | - Bathrooms - Kitchens - Bedrooms - Living rooms - Laundry rooms - Mechanical rooms - Hallways - Staircases - Individual container interiors - Entire levels - Entire structures | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.4 | Allow users to select an individual room or draw a boundary around an area requiring redesign. | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.5 | Preserve everything outside the selected area unless dependent changes are explicitly approved. | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.6 | Generate multiple layout alternatives. | Pending | nothing exists for a room, a floor or a drawn area; Optimize Design makes whole homes only |
-| 25.7 | When individual autocorrection cannot resolve a problem, offer assisted redesign automatically as an option. | In progress | a wall move is offered when furniture alone fails (move-wall.test.ts); otherwise only the reason is given, no redesign is offered |
+| 25.1 | Add a contextual Redesign This Area button. | Tested | Checks tab, and Properties of a selected item or container; tests/e2e/redesign-area.spec.ts |
+| 25.2 | Support independent regeneration of: | In progress | Rooms, all rooms of a container and of a floor are arranged again on their own (packages/reports/src/checks/redesign.ts, packages/reports/test/redesign.test.ts); see 25.3 |
+| 25.3 | - Bathrooms - Kitchens - Bedrooms - Living rooms - Laundry rooms - Mechanical rooms - Hallways - Staircases - Individual container interiors - Entire levels - Entire structures | In progress | Rooms with furniture or fixtures, container interiors and levels. Missing: hallways and staircases (nothing in them to arrange, their walls and flight stay), a whole home of several floors at once |
+| 25.4 | Allow users to select an individual room or draw a boundary around an area requiring redesign. | Tested | A room from the list, or the rooms of what is selected, a box drawn around items included; tests/e2e/redesign-area.spec.ts |
+| 25.5 | Preserve everything outside the selected area unless dependent changes are explicitly approved. | Tested | packages/reports/test/redesign.test.ts: nothing outside the room differs except devices the program placed itself; a wall moves only as a proposal to agree to |
+| 25.6 | Generate multiple layout alternatives. | Tested | Up to three: close to how it is, open floor, as different as possible; packages/reports/test/redesign.test.ts |
+| 25.7 | When individual autocorrection cannot resolve a problem, offer assisted redesign automatically as an option. | Tested | Where a correction finds no way, a button redesigns that room (DesignCheckContent.tsx, data-do=redesign); the redesign itself in tests/e2e/redesign-area.spec.ts; the button after a failed correction has no browser test of its own |
 | 25.8 | Identify conflicting constraints and explain the smallest practical changes needed. | In progress | the reason names what each try would break, checks/intent.ts names wishes that clash; the smallest change needed is not worked out in general |
 | 25.9 | Possible alternatives include: | In progress | moves, turns, other fixtures, partitions and doors exist; turning or adding a container and changing room counts are not offered |
 | 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | In progress | moves, turns, other fixtures, partitions and doors exist; turning or adding a container and changing room counts are not offered |
-| 25.11 | Display cost differences, usable space differences and remaining validation findings before applying changes. | In progress | cost, problems before and after are shown; the difference in usable floor is not (apps/web/src/ui/DesignCheckContent.tsx) |
+| 25.11 | Display cost differences, usable space differences and remaining validation findings before applying changes. | Tested | Cost, usable floor, materials, open floor and problems before and after; packages/reports/test/findings.test.ts, tests/e2e/redesign-area.spec.ts |
 
 ## Phase 26: Three-dimensional system clash detection
 
@@ -614,13 +614,13 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 33.1 | Implement an independent post-generation PDF inspection system. | In progress | Tests read and picture finished PDFs (tests/e2e/build-plans.spec.ts, pictures.spec.ts); the program itself never opens the PDF it made |
-| 33.2 | Do not rely exclusively on the calculations used to generate the drawings. | In progress | The browser tests use pdf.js on the finished file for some points; in the program only drawingFaults looks, at the sheets before they become a PDF |
-| 33.3 | Independently verify: | In progress | Context of 33.4 |
-| 33.4 | - Drawing scale - Dimensional accuracy - Container counts - Opening counts - Fixture counts - Room areas - Equipment counts - Schedule references - Material totals - Cost totals - Page references - Drawing boundaries - Text collisions - Missing labels - Empty drawings - Duplicate objects - Contradictory statements | In progress | Tests cover sheet size, room, door and fixture counts, page references, lettering, near-empty pages. Missing: scale and sizes in the PDF, material and cost totals, doubled parts, contradictions; none run at export |
-| 33.5 | Compare exported PDF content against the immutable source project snapshot. | In progress | same-revision.test.ts compares the plans before the PDF with the design; the exported file is not compared with the project |
-| 33.6 | Generate a blueprint quality report. | Pending | Not found: searched quality, inspection in packages/reports/src and apps/web; docs/TEMPLATE-QUALITY.md is about templates, not about an owner's PDF |
-| 33.7 | Automatically regenerate correctable presentation errors. | Pending | Not found: searched regenerate, retry in apps/web/src/buildPlans.ts and reportPdf.ts by name; faults in lettering are only said in Design health |
+| 33.1 | Implement an independent post-generation PDF inspection system. | Tested | packages/reports/src/pdf-read.ts opens the finished file, pdf-inspect.ts looks through it; makeBuildPlans does this for every PDF it makes; tests/e2e/pdf-look.spec.ts |
+| 33.2 | Do not rely exclusively on the calculations used to generate the drawings. | Tested | Lengths are measured between the ticks on the paper against the stated scale, words are read from the file, counts come from the design and not from the drawing code; room names and the cost come from the same engine as the plans |
+| 33.3 | Independently verify: | Tested | See 33.4 |
+| 33.4 | - Drawing scale - Dimensional accuracy - Container counts - Opening counts - Fixture counts - Room areas - Equipment counts - Schedule references - Material totals - Cost totals - Page references - Drawing boundaries - Text collisions - Missing labels - Empty drawings - Duplicate objects - Contradictory statements | Tested | 20 points in pdf-inspect.ts; pdf-look.spec.ts damages a real file in 19 ways and each is noticed. Room areas as printed are not compared, only the names of rooms; contradictions are looked for in counts, revision and cost, not in sentences |
+| 33.5 | Compare exported PDF content against the immutable source project snapshot. | Tested | The file is compared with the design it was made from; a design changed since is noticed (pdf-look.spec.ts) |
+| 33.6 | Generate a blueprint quality report. | Tested | List under the finished PDF in the Build plans dialog, can be saved as text (pdf-look.spec.ts) |
+| 33.7 | Automatically regenerate correctable presentation errors. | Implemented | If text collides or leaves the paper and no paper was chosen, the set is made once more on larger sheets and the better file is kept (apps/web/src/buildPlans.ts). No test makes this happen: no sample has such a fault any more |
 | 33.8 | Never modify actual building geometry to accommodate PDF formatting limitations. | Implemented | Sheets are made from the design by packages/reports/src/buildplans.ts, which has no command that changes it; no test compares the design before and after an export |
 
 ## Phase 34: Automated template and design stress testing

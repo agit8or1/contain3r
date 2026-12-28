@@ -201,7 +201,16 @@ describe('what a correction costs', () => {
     expect(c.cents).toBeGreaterThan(0);
     expect(c.lowCents).toBeLessThan(c.highCents);
     expect(c.without).toContain('Light fixtures');
-    expect(costDifference(d, d)).toEqual({ cents: 0, lowCents: 0, highCents: 0, without: [] });
+    expect(costDifference(d, d)).toEqual({ cents: 0, lowCents: 0, highCents: 0, without: [], floorMm2: 0, materials: [] });
+  });
+  it('lists the quantities and the floor that differ when a wall is moved', () => {
+    const d = load();
+    const wall = Object.values(d.entities).find((e) => e.kind === 'wall')!;
+    const entities = Object.fromEntries(Object.entries(d.entities).filter(([id]) => id !== wall.id));
+    const c = costDifference({ ...d, entities }, d);
+    expect(c.materials.length).toBeGreaterThan(0);
+    expect(c.materials.some((m) => m.after > m.before)).toBe(true);
+    expect(c.floorMm2).toBeLessThan(0);
   });
 });
 

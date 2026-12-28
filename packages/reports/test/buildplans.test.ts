@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, containerDims, emptyDesign, levelElevationsMm, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, plumbingPlan, withElectrical, withHvac } from '@contain3r/engine';
 import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
 import { planSheet, type Prim, type Sheet } from '@contain3r/render2d';
+import { CUT, STEEL } from '../src/sheetparts.js';
 import { elevationSheets, gableAt, sectionCuts, sectionSheet } from '../src/elevations.js';
 import { finishHome, BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, buildPlans, contentsEntries, openingMarks, planViews, wallFraming } from '../src/index.js';
 
@@ -157,7 +158,21 @@ describe('building elevations and sections', () => {
     }
     const drawn = sheets.flatMap(texts);
     for (const v of ['North', 'South', 'East', 'West']) expect(drawn).toContain(`${v} elevation`);
-    for (const o of Object.values(d.entities)) if (o.kind === 'opening' && o.hostId && d.entities[o.hostId]?.kind === 'container') expect(drawn.filter((t) => t === marks.get(o.id)), marks.get(o.id)).toHaveLength(1);
+    // named once, unless a container of a storey at its height stands in front of it, however far away
+    const base = levelElevationsMm(d);
+    const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [{ id: e.id, r: containerRect(e), from: base[d.levels.findIndex((l) => l.id === e.levelId)]!, high: containerDims(e).heightMm }] : []));
+    for (const o of Object.values(d.entities)) {
+      const host = o.kind === 'opening' && boxes.find((b) => b.id === o.hostId);
+      if (o.kind !== 'opening' || !host) continue;
+      const { center: c, normal: n } = openingPlacement(o, d.entities[host.id] as never)!;
+      const middle = host.from + o.sillMm + o.heightMm / 2;
+      const hidden = boxes.some((b) => {
+        const beside = Math.abs(n.x) > 0.5 ? c.y > b.r.minY && c.y < b.r.maxY : c.x > b.r.minX && c.x < b.r.maxX;
+        const ahead = Math.max((b.r.minX - c.x) * n.x, (b.r.maxX - c.x) * n.x) + Math.max((b.r.minY - c.y) * n.y, (b.r.maxY - c.y) * n.y);
+        return b.id !== host.id && beside && ahead > 100 && middle > b.from && middle < b.from + b.high;
+      });
+      expect(drawn.filter((t) => t === marks.get(o.id)), marks.get(o.id)).toHaveLength(hidden ? 0 : 1);
+    }
     expect(sectionCuts(d)).toHaveLength(2);
   });
   it('shows each side as seen from outside: east is on the left of the north side and on the right of the south side', () => {
@@ -181,11 +196,15 @@ describe('building elevations and sections', () => {
     const w = Object.values(sampleDesign('garden-studio')!.entities).find((e) => e.kind === 'opening')!;
     d.entities.w = { ...w, id: 'w', hostId: 'far', side: 'S' } as never;
     const [s] = elevationSheets(d, new Map([['w', 'W9']]), '2026-12-23');
-    // on the south side the near container is drawn after the window, over it
-    const at = words(s!, 'W9')[0]!;
-    const i = s!.prims.indexOf(at);
-    const over = s!.prims.slice(i + 1).some((p) => p.t === 'poly' && p.fill && Math.min(...p.pts.map((q) => q.x)) < at.x && Math.max(...p.pts.map((q) => q.x)) > at.x && Math.min(...p.pts.map((q) => q.y)) < at.y && Math.max(...p.pts.map((q) => q.y)) > at.y);
-    expect(over).toBe(true);
+    // on the south side the near container is drawn after the door, over it, and the door is not named
+    const boxes = s!.prims.filter((p) => p.t === 'poly' && p.fill === STEEL);
+    const door = s!.prims.findIndex((p) => p.t === 'poly' && p.fill === CUT);
+    expect(door).toBeGreaterThan(-1);
+    expect(boxes.some((p) => s!.prims.indexOf(p) > door)).toBe(true);
+    expect(words(s!, 'W9')).toEqual([]);
+    // with nothing in front of it, it is
+    delete d.entities.near;
+    expect(words(elevationSheets(d, new Map([['w', 'W9']]), '2026-12-23')[0]!, 'W9')).toHaveLength(1);
   });
   it('cuts through both storeys, and dimensions only the storeys it cuts', () => {
     const d = wizardDesign({ layout: 'u', storeys: 2, bedrooms: 4, bathrooms: 3 });

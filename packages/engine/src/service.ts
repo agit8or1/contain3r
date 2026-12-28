@@ -5,12 +5,11 @@
  */
 import { FURNITURE_DEFS, OUTDOOR_DEFS, deviceDef, frontSize, furnitureFront, type ContainerEntity, type Design, type Entity } from '@contain3r/model/v4';
 import { containerRect, entityRect, facing, intersectionArea, type Pt, type Rect } from '@contain3r/geometry';
+import { LIGHT } from './standing.js';
 
 /** free floor planned in front of equipment, mm: a planning value of this program (30 in); the product's manual decides */
 export const SERVICE_MM = 762;
 const SERVICED: ReadonlySet<string> = new Set(['waterHeater', 'hvac']);
-/** pulled away with one hand */
-const LIGHT: ReadonlySet<string> = new Set(['officeChair', 'diningChair', 'barStool']);
 
 export interface ServiceZone {
   id: string;

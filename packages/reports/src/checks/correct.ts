@@ -22,7 +22,6 @@ import {
   OPENING_DEFS,
   containerLabel,
   deviceDef,
-  doorOperation,
   formatLength,
   furnitureFront,
   accessLimits,
@@ -40,7 +39,7 @@ import {
 } from '@contain3r/model/v4';
 import { clearThrough } from './accessible.js';
 import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
+import { swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
 import { designFacts, noStanding, standingPlaces, type Facts, type RoomFacts } from './facts.js';
 import { findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
@@ -211,14 +210,14 @@ export function changesBetween(a: Design, b: Design, f: Facts): CorrectionChange
 
 /* ------------------------------------------------------------------ one finding */
 
-interface Candidate {
+export interface Candidate {
   next: Design;
   label: string;
   /** lower is better */
   score: number;
   asks?: boolean;
-  /** the interior wall it moves: the smallest move that works is enough */
-  wall?: string;
+  /** what one candidate is enough for, such as the interior wall it moves: the first that works is offered */
+  once?: string;
   /** a layout: how often parts without a good place may be left out, and which were */
   trims?: number;
   without?: string[];
@@ -286,16 +285,43 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
   const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);
   const { found, why: why0, more } = solve(ctx);
   let why = why0;
+  const { work, full, out, worst } = judging(ctx, list0);
+  const tried = work(found.sort((a, b) => a.score - b.score), TRIES);
+  // what costs a search comes only when the simple ways are not enough
+  if (more && !full() && tried < TRIES) {
+    const rest = more();
+    why ??= rest.why;
+    work(rest.found.sort((a, b) => a.score - b.score), TRIES - tried);
+  }
+  const tight = x.rooms.map((r) => f.rooms.find((q) => q.room.key === r.key)).find((r) => r);
+  if (!out.length && o.walls && TIGHT.test(x.rule) && tight) {
+    const affects = ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'];
+    // something that stands through a container or another item is not helped by an interior wall
+    if (x.rule !== 'items.through' || x.ids.some((id) => d.entities[id]?.kind === 'wall'))
+      work(wallMoves(d, f, tight).map((m) => ({ next: m.next, label: m.label, score: m.mm, asks: true, affects, once: m.wall })), WALL_TRIES);
+  }
+  if (out.length) return { proposals: out, reason: null };
+  if (locked.length) return none(`${locked.length === 1 ? 'An item' : `${locked.length} items`} it would have to move ${locked.length === 1 ? 'is' : 'are'} locked. Unlock ${locked.length === 1 ? 'it' : 'them'}, or change the layout yourself.`);
+  return none(why ?? (worst() ? `Every correction tried would cause another problem, for example: ${worst()}` : 'No place was found where it fits with the walls, doors and windows as they are.'));
+}
+
+/**
+ * Whole designs, each checked again in full: `out` gets those in which the finding is gone, nothing new is wrong and
+ * nobody loses a room. `worst`: what stood in the way of the first that failed.
+ */
+export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x'>, list0: readonly Finding[]): { work(queue: Candidate[], most: number): number; full(): boolean; out: Proposal[]; worst(): string | null } {
+  const { d, f, o, x } = c0;
   const counts = homeCounts(f);
   const seen = new Set<string>();
   const out: Proposal[] = [];
-  let tries = 0;
   let worst: string | null = null;
   const full = () => out.length >= (o.max ?? 3) || (out.length > 0 && !!o.enough?.(out.at(-1)!));
+  /** the first of a queue that hold, at most `most` of them tried; how many that were */
   const work = (queue: Candidate[], most: number) => {
+    let tries = 0;
     for (const c of queue) {
       if (full() || tries >= most) break;
-      if (seen.has(c.label) || (c.wall && seen.has(c.wall))) continue;
+      if (seen.has(c.label) || (c.once && seen.has(c.once))) continue;
       // one already offered, with something more moved for nothing
       if (out.some((p) => changed(d, p.next).every((e) => (e.kind === 'device' && e.auto) || JSON.stringify(c.next.entities[e.id]) === JSON.stringify(e)))) continue;
       tries++;
@@ -333,7 +359,7 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
         continue;
       }
       seen.add(c.label);
-      if (c.wall) seen.add(c.wall);
+      if (c.once) seen.add(c.once);
       const gone = list0.filter((b) => HARD.has(b.severity) && b.id !== x.id && !after.some((a) => a.id === b.id || covers(b, a)));
       const same = after.filter((a) => HARD.has(a.severity) && a.category === x.category);
       out.push({
@@ -350,25 +376,9 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
         asks: !!c.asks,
       });
     }
+    return tries;
   };
-  work(found.sort((a, b) => a.score - b.score), TRIES);
-  // what costs a search comes only when the simple ways are not enough
-  if (more && !full() && tries < TRIES) {
-    const rest = more();
-    why ??= rest.why;
-    work(rest.found.sort((a, b) => a.score - b.score), TRIES);
-  }
-  const tight = x.rooms.map((r) => f.rooms.find((q) => q.room.key === r.key)).find((r) => r);
-  if (!out.length && o.walls && TIGHT.test(x.rule) && tight) {
-    tries = 0;
-    const affects = ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'];
-    // something that stands through a container or another item is not helped by an interior wall
-    if (x.rule !== 'items.through' || x.ids.some((id) => d.entities[id]?.kind === 'wall'))
-      work(wallMoves(d, f, tight).map((m) => ({ next: m.next, label: m.label, score: m.mm, asks: true, affects, wall: m.wall })), WALL_TRIES);
-  }
-  if (out.length) return { proposals: out, reason: null };
-  if (locked.length) return none(`${locked.length === 1 ? 'An item' : `${locked.length} items`} it would have to move ${locked.length === 1 ? 'is' : 'are'} locked. Unlock ${locked.length === 1 ? 'it' : 'them'}, or change the layout yourself.`);
-  return none(why ?? (worst ? `Every correction tried would cause another problem, for example: ${worst}` : 'No place was found where it fits with the walls, doors and windows as they are.'));
+  return { work, full, out, worst: () => worst };
 }
 
 /** A fixture that could be stood at before and not after. */
@@ -457,20 +467,8 @@ const awkward = (a: Pose, b: Pose) => Number(a.easy.length > 0 && a.easy.every((
 const STEP = 25;
 const POSES = 800;
 
-function zonesOf(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, sideMm: number, frontMm: number): Rect[] {
-  if (e.type !== 'toilet') return [];
-  const { widthMm: w, depthMm: dp } = FURNITURE_DEFS[e.type];
-  const f = furnitureFront(e.type, e.rot);
-  const across = { x: Math.abs(f.y), y: Math.abs(f.x) };
-  const box = (along0: number, along1: number, half: number): Rect => {
-    const ps = [along0, along1].flatMap((a) => [-half, half].map((s) => ({ x: e.cx + f.x * a + across.x * s, y: e.cy + f.y * a + across.y * s })));
-    return { minX: Math.min(...ps.map((p) => p.x)), maxX: Math.max(...ps.map((p) => p.x)), minY: Math.min(...ps.map((p) => p.y)), maxY: Math.max(...ps.map((p) => p.y)) };
-  };
-  return [box(-dp / 2, dp / 2, sideMm), box(dp / 2, dp / 2 + frontMm, w / 2)];
-}
-
 /** smaller fixtures that do the same, for when moving alone is not enough: the owner has to agree */
-const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], FurnitureEntity['type'][]>>> = {
+export const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], FurnitureEntity['type'][]>>> = {
   vanityDouble: ['vanity', 'vanitySmall'],
   vanity: ['vanitySmall', 'vanityWall'],
   vanitySmall: ['vanityWall'],
@@ -723,22 +721,6 @@ function arrange(c: Ctx, r: RoomFacts, items: readonly { e: FurnitureEntity; typ
   };
   go(0, 0);
   return best;
-}
-
-/** the floor a hinged door swings over, on the side it opens to; null when it slides */
-function swingRect(d: Design, o: HostedOpening): Rect | null {
-  const op = resolveDoor(o)?.operation ?? doorOperation(o.type);
-  if (op !== 'swing' && op !== 'double-swing') return null;
-  const host = openingHost(d, o);
-  const p = openingPlacement(o, host);
-  if (!p) return null;
-  // containers: doors open inwards; walls: towards the side they are on. The full check decides; this only saves tries
-  const s = host?.kind === 'container' ? -1 : 1;
-  const leaf = op === 'swing' ? o.widthMm : o.widthMm / 2;
-  const far = { x: p.normal.x * s * leaf, y: p.normal.y * s * leaf };
-  const xs = [p.a.x, p.b.x, p.a.x + far.x, p.b.x + far.x];
-  const ys = [p.a.y, p.b.y, p.a.y + far.y, p.b.y + far.y];
-  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 
 const dist = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX), Math.max(0, a.minY - b.maxY, b.minY - a.maxY));

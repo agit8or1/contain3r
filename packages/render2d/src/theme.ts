@@ -31,6 +31,11 @@ export interface PlanTheme {
   ghost: string;
   join: string;
   spaceLabel: string;
+  /** the place of what is being placed: right, to look at, in conflict, recommended */
+  placeValid: string;
+  placeConcern: string;
+  placeConflict: string;
+  placeRecommended: string;
 }
 
 export const DARK: PlanTheme = {
@@ -64,6 +69,10 @@ export const DARK: PlanTheme = {
   ghost: 'rgba(250,204,21,0.35)',
   join: '#facc15',
   spaceLabel: '#a5f3fc',
+  placeValid: '#22c55e',
+  placeConcern: '#facc15',
+  placeConflict: '#ef4444',
+  placeRecommended: '#38bdf8',
 };
 
 export const LIGHT: PlanTheme = {
@@ -97,4 +106,8 @@ export const LIGHT: PlanTheme = {
   ghost: 'rgba(202,138,4,0.30)',
   join: '#ca8a04',
   spaceLabel: '#0e7490',
+  placeValid: '#15803d',
+  placeConcern: '#a16207',
+  placeConflict: '#dc2626',
+  placeRecommended: '#0369a1',
 };

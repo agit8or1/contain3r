@@ -20,6 +20,8 @@ export * from './layers.js';
 export * from './electrical.js';
 export * from './equipment.js';
 export * from './service.js';
+export * from './standing.js';
+export * from './live-place.js';
 export * from './service-points.js';
 export * from './device-places.js';
 export * from './hvac.js';

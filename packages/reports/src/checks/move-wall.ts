@@ -12,6 +12,8 @@ export interface WallMove {
   label: string;
   /** for the order: the distance, more when other things move along */
   mm: number;
+  /** the distance itself */
+  by: number;
   wall: string;
 }
 /** how far a wall is moved, the least first, mm: 3 in to 2 ft */
@@ -98,7 +100,7 @@ export function wallMoves(d: Design, f: Facts, room: RoomFacts): WallMove[] {
     for (const mm of STEPS)
       for (const take of beyond.length ? [[], beyond] : [[]]) {
         const next = withWallMoved(d, w.id, away * mm, take);
-        if (next) out.push({ next, mm: mm + take.length * 100, wall: w.id, label: `Move the wall${other ? ` between ${room.name} and ${other.name}` : ` of ${room.name}`} ${formatLength(mm, d.units)} ${words}${take.length ? ', with what stands at it on the other side' : ''}` });
+        if (next) out.push({ next, mm: mm + take.length * 100, by: mm, wall: w.id, label: `Move the wall${other ? ` between ${room.name} and ${other.name}` : ` of ${room.name}`} ${formatLength(mm, d.units)} ${words}${take.length ? ', with what stands at it on the other side' : ''}` });
       }
   }
   return out.sort((x, y) => x.mm - y.mm);

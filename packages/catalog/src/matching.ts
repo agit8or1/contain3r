@@ -33,6 +33,7 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'adhesive.construction': ['hardware/general'],
   'adhesive.flooring': ['hardware/general', 'finishes/flooring'],
   'appliance.sauna-connection': { none: 'Depends on the heater chosen; done by the electrician.' },
+  'appliance.water-heater-connection': { none: 'Depends on the water heater chosen; done by the licensed trades.' },
   'appliance.range-connection': {
     none: 'Depends on fuel and the range chosen; priced with the appliance and its connection.',
   },
@@ -134,6 +135,8 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'finish.clear-coat': ['finishes/paint'],
   'plumbing.supply-line': ['plumbing/valves-fittings'],
   'plumbing.supply-stop': ['plumbing/valves-fittings'],
+  'plumbing.main-valve': ['plumbing/valves-fittings'],
+  'plumbing.washer-hose': ['plumbing/valves-fittings'],
   'railing.guard': { none: 'Guard design depends on the height above grade and the code: choose it with the design.' },
   'roofing.area': { none: MEASURE },
   'roofing.container-drainage': { none: ENGINEER },
@@ -270,6 +273,8 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'appliance.dishwasher': ['appliances/kitchen'],
   'appliance.range': ['appliances/kitchen'],
   'appliance.refrigerator': ['appliances/kitchen'],
+  'appliance.washer': ['appliances/laundry'],
+  'appliance.water-heater': ['plumbing/water-heaters'],
 };
 
 /** Items whose key is completed per design ('container.{spec}'; door and window units are by type and size). */

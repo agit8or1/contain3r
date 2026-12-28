@@ -79,6 +79,8 @@ export interface RenderState {
   units: 'imperial' | 'metric';
   /** wall drawing preview (world points) */
   wallPreview?: { x1: number; y1: number; x2: number; y2: number } | null;
+  /** how the place of what is being placed or dragged is: outline and words, the floor it needs, where it would be right */
+  placing?: { state: 'valid' | 'concern' | 'conflict'; text: string; rects: readonly Rect[]; needs: readonly Rect[]; recommended: Rect | null } | null;
   /** roof drainage arrows (roofing design): from each roof's middle toward the sides it drains to */
   drainage?: readonly { levelId: string; x: number; y: number; side: 'minX' | 'maxX' | 'minY' | 'maxY'; bad: boolean }[] | null;
   /** construction layers (inspector) */
@@ -950,6 +952,7 @@ export class PlanRenderer {
       this.drawEntitiesDirect(ctx, s, s.ghost);
       ctx.globalAlpha = 1;
     }
+    if (s.placing) this.drawPlacing(ctx, s.placing);
     if (s.wallPreview) {
       const w = s.wallPreview;
       const a = toScreen(this.view, w.x1, w.y1);
@@ -996,6 +999,52 @@ export class PlanRenderer {
       const e = s.doc.entities[id];
       if (e?.kind === 'container') this.drawContainerDims(ctx, e, s.units);
     }
+  }
+
+  /** Green, yellow or red with a sign and words, never the colour alone; blue is where it would be right. */
+  private drawPlacing(ctx: CanvasRenderingContext2D, p: NonNullable<RenderState['placing']>) {
+    const t = this.theme;
+    const color = { valid: t.placeValid, concern: t.placeConcern, conflict: t.placeConflict }[p.state];
+    const outline = (r: Rect, c: string, dash: number[], width: number, fill: number) => {
+      const a = toScreen(this.view, r.minX, r.minY);
+      const b = toScreen(this.view, r.maxX, r.maxY);
+      const box = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)] as const;
+      ctx.fillStyle = c;
+      ctx.globalAlpha = fill;
+      ctx.fillRect(...box);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = c;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash);
+      ctx.strokeRect(...box);
+      ctx.setLineDash([]);
+      return box;
+    };
+    ctx.save();
+    for (const r of p.needs) outline(r, color, [3, 4], 1, 0.08);
+    if (p.recommended) outline(p.recommended, t.placeRecommended, [8, 4], 2.5, 0.22);
+    let top: readonly [number, number, number, number] | null = null;
+    for (const r of p.rects) {
+      const b = outline(r, color, p.state === 'concern' ? [10, 4] : [], p.state === 'conflict' ? 3.5 : 2.5, 0.25);
+      if (!top || b[1] < top[1]) top = b;
+    }
+    if (top) {
+      const text = `${{ valid: '✓', concern: '!', conflict: '✕' }[p.state]} ${p.text.replace(/\. (Blue|No place).*$/, '')}`;
+      ctx.font = '600 12px Inter, system-ui, sans-serif';
+      const w = ctx.measureText(text).width + 14;
+      const x = Math.max(4, Math.min(this.view.width - w - 4, top[0] + top[2] / 2 - w / 2));
+      const y = top[1] > 30 ? top[1] - 26 : top[1] + top[3] + 6;
+      ctx.fillStyle = t.background;
+      ctx.fillRect(x, y, w, 20);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, w, 20);
+      ctx.fillStyle = t.text;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x + 7, y + 10.5);
+    }
+    ctx.restore();
   }
 
   private drawEntitiesDirect(ctx: CanvasRenderingContext2D, s: RenderState, es: readonly Entity[]) {

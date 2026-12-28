@@ -193,7 +193,10 @@ export function elevationSheets(d: Design, marks: ReadonlyMap<string, string>, d
           const c = f(at.center);
           const [h0, h1] = [floor + o.sillMm, floor + o.sillMm + o.heightMm];
           const m = P(c, (h0 + h1) / 2);
-          s.prims.push(rect(P, c - o.widthMm / 2, c + o.widthMm / 2, h0, h1, 0.25, OPENING_DEFS[o.type].kind === 'door' ? CUT : GLASS), text(m.x, m.y + 0.7, marks.get(o.id) ?? '', 1.9, 'middle', true));
+          s.prims.push(rect(P, c - o.widthMm / 2, c + o.widthMm / 2, h0, h1, 0.25, OPENING_DEFS[o.type].kind === 'door' ? CUT : GLASS));
+          // what a nearer container hides is not named
+          const hidden = items.some((q) => q.e.kind === 'container' && near(q.r) < near(r) - 1 && ((w: [number, number], y: number) => c > w[0] && c < w[1] && (h0 + h1) / 2 > y && (h0 + h1) / 2 < y + containerDims(q.e as ContainerEntity).heightMm)(span(f, q.r), H.at.get(q.e.levelId) ?? 0));
+          if (!hidden) s.prims.push(text(m.x, m.y + 0.7, marks.get(o.id) ?? '', 1.9, 'middle', true));
         }
       }
       const own = span(f, unionRect(boxes)!);

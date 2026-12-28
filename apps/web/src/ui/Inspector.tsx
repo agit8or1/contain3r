@@ -200,6 +200,11 @@ function Actions({ ids, doc }: { ids: string[]; doc: Design }) {
             Ungroup
           </button>
         )}
+        {ids.some((id) => ['furniture', 'container'].includes(doc.entities[id]!.kind)) && (
+          <button className="btn small" id="act-redesign" title="Other layouts of the room or rooms this stands in; chosen in the Checks tab" onClick={() => document.getElementById('rtab-checks')?.click()}>
+            Redesign this area…
+          </button>
+        )}
         <button className="btn small danger" onClick={() => deleteSelection(ed)} id="act-delete">
           <Icon name="trash" /> Delete
         </button>

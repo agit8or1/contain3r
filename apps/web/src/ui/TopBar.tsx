@@ -233,6 +233,11 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
                   ['showDimensions', 'Show dimensions'],
                   ['costBar', 'Show the cost bar'],
                   ['tryEdits', 'Try changes before applying them'],
+                  ['liveCheck', 'Say while placing whether it fits'],
+                  ['showClearances', 'Show the floor an item needs'],
+                  ['showRecommended', 'Show the nearest place that fits'],
+                  ['snapValid', 'Put items at the nearest place that fits'],
+                  ['keepValid', 'Do not put items where they do not fit'],
                 ] as const
               ).map(([k, label]) => (
                 <button key={k} role="menuitemcheckbox" aria-checked={ui.settings[k]} id={`set-${k}`} onClick={() => ed.setSettings({ [k]: !ui.settings[k] })}>

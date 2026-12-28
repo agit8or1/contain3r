@@ -12,6 +12,7 @@ import type { Finding } from './checks/findings.js';
 import { finishHome, type HomeSystems } from './checks/generate.js';
 import { designHealth } from './checks/health.js';
 import { optimizing, type PriorityWeights } from './checks/optimize.js';
+import { redesigning } from './checks/redesign.js';
 import { keepingSteel } from './checks/steel.js';
 
 type Without<T> = Omit<T, 'takeoff' | 'facts'>;
@@ -24,6 +25,10 @@ export const JOBS = {
   *correct(d: Design, o: Without<CorrectionOptions>, x: Finding, before: readonly Finding[]) {
     yield x.area;
     return corrections(d, x, { ...o, walls: true, takeoff: computeTakeoffV2(d) }, before);
+  },
+  /** other layouts of some rooms, everything else as it is */
+  *redesign(d: Design, o: Without<CorrectionOptions>, rooms: readonly string[], before: readonly Finding[]) {
+    return yield* redesigning(d, rooms, { ...o, takeoff: computeTakeoffV2(d) }, before);
   },
   *correctAll(d: Design, o: Without<CorrectAllOptions>) {
     return yield* correcting(d, { ...o, takeoff: computeTakeoffV2(d) });

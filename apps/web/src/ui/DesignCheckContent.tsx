@@ -25,6 +25,7 @@ import {
   type CorrectionPlan,
   type CorrectionPreference,
   type CorrectionResult,
+  type RedesignResult,
   type CostDifference,
   healthChange,
   type DesignCheck,
@@ -39,16 +40,21 @@ import {
   type RuleReview,
 } from '@contain3r/reports';
 import { saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/editor-core';
-import { formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
+import { containerLabel, formatArea, formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
+import type { Room } from '@contain3r/geometry';
 import { loadReviews } from './BuildPlansContent';
 import { HealthGrid } from './HealthGrid';
 import { FloorSketch } from './WizardSketch';
 import { useEditor, useStore, useUi } from './hooks';
+import { LastPlansNote } from './LastPlansNote';
+import { fmtQty } from './Takeoff';
 
 type Reviews = Record<string, RuleReview>;
 export interface DesignCheckActions {
   check(reviews: Reviews): Promise<DesignCheck>;
   correct(x: Finding, wish: { prefer: CorrectionPreference; marginMm?: number }, before: readonly Finding[], reviews: Reviews): Promise<CorrectionResult>;
+  /** other layouts of some rooms; null when it was stopped */
+  redesign(rooms: readonly string[], wish: { prefer: CorrectionPreference; marginMm?: number }, before: readonly Finding[], reviews: Reviews, step: (text: string) => void, stopped: () => boolean): Promise<RedesignResult | null>;
   /** null when it was stopped */
   correctAll(o: CorrectAllOptions, reviews: Reviews, step: (text: string) => void, stopped: () => boolean): Promise<CorrectionPlan | null>;
   cost(base: Design, next: Design): Promise<CostDifference>;
@@ -98,13 +104,15 @@ interface Session {
   prefer: CorrectionPreference;
   /** extra room at a toilet beyond the minimum, mm; null: what goes with the preference */
   margin: number | null;
+  /** the area chosen for a redesign */
+  area: { id: string; of: string } | null;
   /** the ways that are drawn, and the design they were worked out for */
   routes: ({ doc: Design } & Omit<WalkingRoutes, 'overlay'>) | null;
   deliveries: { doc: Design; rows: DeliveryRow[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', part: null, group: 'system', prefer: 'balanced', margin: null, routes: null, deliveries: null, request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, deliveries: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -123,6 +131,31 @@ export function openDesignCheck(ed: ReturnType<typeof useEditor>, request: 'chec
   requestAnimationFrame(() => document.getElementById('rtab-checks')?.click());
 }
 
+/** what can be redesigned: the rooms of what is selected, then each room, container of several rooms, and floor */
+function areasOf(doc: Design, derived: { rooms: readonly Room[]; snapRooms: ReadonlyMap<string, { name: string }> }, selection: ReadonlySet<string>): { id: string; label: string; rooms: string[] }[] {
+  const items = Object.values(doc.entities).filter((e) => e.kind === 'furniture');
+  const inside = (r: Room, p: { levelId: string; cx: number; cy: number }) => p.levelId === r.levelId && r.rects.some((q) => p.cx > q.minX && p.cx < q.maxX && p.cy > q.minY && p.cy < q.maxY);
+  const rooms = derived.rooms.filter((r) => items.some((e) => inside(r, e)));
+  const name = (r: Room) => derived.snapRooms.get(r.key)?.name || 'Room';
+  const out: { id: string; label: string; rooms: string[] }[] = [];
+  const picked = rooms.filter((r) => [...selection].some((id) => {
+    const e = doc.entities[id];
+    return !!e && (e.kind === 'container' ? r.containerIds.includes(id) : 'cx' in e && inside(r, e));
+  }));
+  if (picked.length) out.push({ id: 'selected', label: `Selected: ${picked.map(name).join(', ')}`, rooms: picked.map((r) => r.key) });
+  for (const r of rooms) out.push({ id: r.key, label: name(r), rooms: [r.key] });
+  for (const c of Object.values(doc.entities)) {
+    if (c.kind !== 'container') continue;
+    const mine = rooms.filter((r) => r.containerIds.includes(c.id));
+    if (mine.length > 1) out.push({ id: c.id, label: `Rooms in ${containerLabel(c)}: ${mine.map(name).join(', ')}`, rooms: mine.map((r) => r.key) });
+  }
+  for (const l of doc.levels) {
+    const mine = rooms.filter((r) => r.levelId === l.id);
+    if (mine.length > 1) out.push({ id: l.id, label: `All rooms on ${l.name}`, rooms: mine.map((r) => r.key) });
+  }
+  return out;
+}
+
 const CHIP: Readonly<Record<FindingSeverity, string>> = { critical: 'bad', warning: 'partial', missing: 'open', professional: 'partial', info: 'open' };
 const HARD: ReadonlySet<FindingSeverity> = new Set<FindingSeverity>(['critical', 'warning', 'missing']);
 const fixable = (x: Finding) => HARD.has(x.severity) && canCorrect(x.rule);
@@ -134,7 +167,7 @@ let stop = false;
 export function DesignCheckContent(a: DesignCheckActions) {
   const ed = useEditor();
   const s = useStore();
-  const { ui } = useUi();
+  const { ui, derived } = useUi();
   const v = useSession();
   const doc = s.doc;
   const units = doc.units;
@@ -196,6 +229,16 @@ export function DesignCheckContent(a: DesignCheckActions) {
       const r = await a.correct(now, wish(), c.findings, loadReviews());
       if (!r.proposals.length) return set({ reasons: { ...session.reasons, [x.id]: r.reason ?? '' }, open: new Set([...session.open, x.id]) });
       await tryOne(now, r.proposals, Math.min(from, r.proposals.length - 1));
+    });
+  const redesign = (rooms: readonly string[]) =>
+    run('Working out other layouts…', async () => {
+      if (ed.store.inTrial) return set({ said: { text: 'You are trying other changes. Apply or cancel them first.', bad: true } });
+      stop = false;
+      const c = await fresh();
+      const r = await a.redesign(rooms, wish(), c.findings, loadReviews(), (t) => set({ busy: `Redesigning: ${t}` }), () => stop);
+      if (!r) return set({ said: { text: 'Stopped. Nothing was changed.' } });
+      if (!r.proposals.length || !r.finding) return set({ said: { text: r.reason ?? 'No other layout was found.', bad: true } });
+      await tryOne(r.finding, r.proposals, 0);
     });
   const all = (o: CorrectAllOptions) =>
     run('Working out the corrections…', async () => {
@@ -282,6 +325,10 @@ export function DesignCheckContent(a: DesignCheckActions) {
   const chosen = [...v.selected].filter((id) => fs.some((x) => x.id === id && fixable(x)));
   const history = [...(doc.corrections ?? [])].reverse();
   const undoable = !!s.undoLabel?.startsWith(PREFIX) && !s.trialBase;
+  const areas = areasOf(doc, derived, s.selection);
+  // a new selection is a new choice
+  const picked = [...s.selection].join();
+  const area = areas.find((q) => v.area?.of === picked && q.id === v.area.id) ?? areas[0];
 
   return (
     <div id="design-check">
@@ -330,10 +377,28 @@ export function DesignCheckContent(a: DesignCheckActions) {
           ))}
         </select>
       </label>
+      <LastPlansNote quiet />
+      {areas.length > 0 && (
+        <div className="line row wrap" id="redesign-area" title="Other layouts of the furniture and fixtures there. Everything outside stays as it is, and nothing changes until you apply one.">
+          <label>
+            Redesign this area{' '}
+            <select id="redesign-which" value={area?.id} disabled={busy || !!trying} onChange={(e) => set({ area: { id: e.target.value, of: picked } })}>
+              {areas.map((q) => (
+                <option key={q.id} value={q.id}>
+                  {q.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn small" id="btn-redesign" disabled={busy || !!trying} onClick={() => void redesign(area!.rooms)}>
+            Show other layouts
+          </button>
+        </div>
+      )}
       {busy && (
         <p role="status" id="correct-busy">
           {v.busy}{' '}
-          {/^(Correcting|Carrying in)/.test(v.busy!) && (
+          {/^(Correcting|Carrying in|Redesigning)/.test(v.busy!) && (
             <button className="btn small" onClick={() => (stop = true)}>
               Stop
             </button>
@@ -606,7 +671,16 @@ export function DesignCheckContent(a: DesignCheckActions) {
             Details
           </button>
         </span>
-        {reason && <p className="note">{reason}</p>}
+        {reason && (
+          <p className="note">
+            {reason}{' '}
+            {x.rooms.length > 0 && (
+              <button className="btn small" data-do="redesign" disabled={busy || !!trying} onClick={() => void redesign(x.rooms.slice(0, 1).map((r) => r.key))}>
+                Redesign {x.rooms[0]!.name}
+              </button>
+            )}
+          </p>
+        )}
         {open && (
           <dl className="find-details">
             <dt>Kind</dt>
@@ -841,10 +915,25 @@ function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }
         Estimated cost: <b>{t.cost.cents === 0 ? 'no change in the estimate' : money(t.cost.cents)}</b>
         {t.cost.cents !== 0 && t.cost.lowCents !== t.cost.highCents && ` (${money(t.cost.lowCents)} to ${money(t.cost.highCents)})`} <span className="fine">At published averages or your own rates, as in the build plans.{t.cost.without.length > 0 && ` Not in it: ${t.cost.without.join(', ').toLowerCase()}.`}</span>
       </p>
+      <p data-role="floor">
+        Usable floor: <b>{Math.abs(t.cost.floorMm2) < 5000 ? 'no change' : `${t.cost.floorMm2 > 0 ? '+' : '−'}${formatArea(Math.abs(t.cost.floorMm2), units)}`}</b>
+      </p>
+      {t.cost.materials.length > 0 && (
+        <details id="correct-materials">
+          <summary>Materials that change ({t.cost.materials.length})</summary>
+          <ul>
+            {t.cost.materials.map((m) => (
+              <li key={`${m.label}|${m.unit}`}>
+                {m.label}: {fmtQty(m.before, m.unit)} → <b>{fmtQty(m.after, m.unit)}</b> {m.unit}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {changed && <p className="note warn">You changed more since: applying keeps that as well, cancelling drops it.</p>}
       <div className="row wrap">
         <button className="btn small primary" id="btn-correct-apply" disabled={busy} onClick={apply}>
-          Apply {t.all ? 'corrections' : 'correction'}
+          Apply {t.all ? 'corrections' : t.finding?.rule === 'redesign' ? 'this layout' : 'correction'}
         </button>
         {t.proposals.length > 1 && (
           <button className="btn small" id="btn-correct-next" disabled={busy || changed} onClick={next}>

@@ -371,10 +371,32 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     const bb = unionRect(rs)!;
     const gap = 2 * (1.2 + DIM_TEXT * L) + 0.4;
     const first = gap + (o.clear ?? 0);
-    const chain = (vals: number[], axis: 'x' | 'y', at: number, out: 1 | -1, boxes = 0) => dimChain(prims, vals, (v) => (axis === 'x' ? P(v, 0).x : P(0, v).y), at, axis, d.units, { letters: L, precision: o.precision, out, boxes });
+    let onto = prims;
+    /** draws strings that much farther out until their numbers clear the marks outside the walls, as far as the sheet has room */
+    const clearly = (rows: number, draw: (more: number, over: boolean) => void, other = false) => {
+      const most = Math.max(0, space - first - gap * rows - DIM_TEXT * L - 2);
+      const marks = prims.flatMap((q) => (q.t === 'text' ? [textBox(q, L)] : []));
+      const hits = (q: Prim) => q.t === 'text' && ((b) => marks.some((m) => m.minX < b.maxX && m.maxX > b.minX && m.minY < b.maxY && m.maxY > b.minY))(textBox(q, L));
+      let best: Prim[] | null = null;
+      // farther out, then on the other side of the building
+      const tries = [false, ...(other ? [true] : [])].flatMap((over) => Array.from({ length: Math.floor(most) + 1 }, (_, more) => ({ more, over })));
+      for (const { more, over } of tries) {
+        onto = [...prims];
+        draw(more, over);
+        const made = onto.slice(prims.length);
+        best ??= made;
+        if (made.some(hits)) continue;
+        best = made;
+        break;
+      }
+      onto = prims;
+      prims.push(...(best ?? []));
+    };
+    const chain = (vals: number[], axis: 'x' | 'y', at: number, out: 1 | -1, boxes = 0) => dimChain(onto, vals, (v) => (axis === 'x' ? P(v, 0).x : P(0, v).y), at, axis, d.units, { letters: L, precision: o.precision, out, boxes });
     for (const [axis, lo, hi] of [['x', bb.minX, bb.maxX], ['y', bb.minY, bb.maxY]] as const) {
       const face = (r: Rect, low: boolean) => (axis === 'x' ? (low ? r.minY : r.maxY) : low ? r.minX : r.maxX);
       let row = 0;
+      let far = 0;
       for (const low of [true, false]) {
         const edge = face(bb, low);
         const at = axis === 'x' ? P(0, edge).y : P(edge, 0).x;
@@ -387,14 +409,24 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
         });
         if (!mids.length) continue;
         const corners = rs.filter((r) => Math.abs(face(r, low) - edge) < 1).flatMap((r) => (axis === 'x' ? [r.minX, r.maxX] : [r.minY, r.maxY]));
-        chain(uniqueSorted([...mids, ...corners]), axis, at + (low ? -first : first), low ? -1 : 1);
+        clearly(1, (more) => chain(uniqueSorted([...mids, ...corners]), axis, at + (low ? -first - more : first + more), low ? -1 : 1));
         if (low) row = 1;
+        else far = 1;
       }
       const at = axis === 'x' ? P(0, bb.minY).y : P(bb.minX, 0).x;
       const edges = uniqueSorted(rs.flatMap((r) => (axis === 'x' ? [r.minX, r.maxX] : [r.minY, r.maxY])));
       // one box long: its edges are the overall size, written once
-      if (edges.length > 2 && edges.length <= 41) chain(edges, axis, at - first - gap * row++, -1);
-      chain([lo, hi], axis, at - first - gap * row, -1, edges.length - 1);
+      const end = axis === 'x' ? P(0, bb.maxY).y : P(bb.maxX, 0).x;
+      clearly(row + 1, (more, over) => {
+        let n = over ? far : row;
+        const to = () => (over ? end + first + more + gap * n : at - first - more - gap * n);
+        const out = over ? 1 : -1;
+        if (edges.length > 2 && edges.length <= 41) {
+          chain(edges, axis, to(), out);
+          n++;
+        }
+        chain([lo, hi], axis, to(), out, edges.length - 1);
+      }, true);
     }
   }
   // north arrow (plan north = up) and scale bar, bottom-left of the drawing area

@@ -2,6 +2,8 @@
 import { FURNITURE_DEFS, OPENING_DEFS, frontSize, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
 import { containsPt, entityRect, expand, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { ROUTE_ENDS, walkingRoutes, type ConstructionOverlay, type OverlayPart, type Route, type RouteEnd } from '@contain3r/render3d';
+import { computeTakeoffV2, designSnapshot, type ItemTotal } from '@contain3r/engine';
+import type { TakeoffUnit } from '@contain3r/model/v4';
 import { planCost } from '../costs.js';
 import { codeCheck, editionFor } from './code.js';
 import { designFacts, type OpeningFacts } from './facts.js';
@@ -38,12 +40,25 @@ export interface CostDifference {
   highCents: number;
   /** what one of the two has and the figures do not cover */
   without: string[];
+  /** usable floor between the finished walls gained (or lost), all rooms */
+  floorMm2: number;
+  /** quantities to buy that differ, waste included, as in the takeoff */
+  materials: { label: string; unit: TakeoffUnit; before: number; after: number }[];
+}
+const usableFloor = (d: Design) => designSnapshot(d).rooms.reduce((n, r) => n + r.usableMm2, 0);
+function materialsOf(base: Design, next: Design): CostDifference['materials'] {
+  const [a, b] = [base, next].map((d) => new Map(computeTakeoffV2(d).items.map((i) => [i.itemKey, i]))) as [Map<string, ItemTotal>, Map<string, ItemTotal>];
+  return [...new Set([...a.keys(), ...b.keys()])]
+    .map((k) => ({ label: (b.get(k) ?? a.get(k)!).label, unit: (b.get(k) ?? a.get(k)!).unit, before: a.get(k)?.withWaste ?? 0, after: b.get(k)?.withWaste ?? 0 }))
+    .filter((m) => Math.abs(m.after - m.before) >= 0.05)
+    .sort((p, q) => p.label.localeCompare(q.label));
 }
 /** What a corrected design adds to the estimate of the build plans: the same quantities at the same rates. */
 export function costDifference(base: Design, next: Design): CostDifference {
+  const more = { floorMm2: Math.round(usableFloor(next) - usableFloor(base)), materials: materialsOf(base, next) };
   const [a, b] = [planCost(base), planCost(next)];
   const had = new Set(a.excluded.map((x) => `${x.label}|${x.what}`));
-  return { cents: b.totalCents - a.totalCents, lowCents: b.lowCents - a.lowCents, highCents: b.highCents - a.highCents, without: b.excluded.filter((x) => !had.has(`${x.label}|${x.what}`)).map((x) => x.label) };
+  return { ...more, cents: b.totalCents - a.totalCents, lowCents: b.lowCents - a.lowCents, highCents: b.highCents - a.highCents, without: b.excluded.filter((x) => !had.has(`${x.label}|${x.what}`)).map((x) => x.label) };
 }
 
 /* ------------------------------------------------------------------ what to draw */

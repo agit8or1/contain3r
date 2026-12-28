@@ -7,6 +7,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Added
 - **Deliveries to upper floors**: *Check deliveries* now carries large items from the ground over the flights that are drawn, and says what does not go up the stairs in one piece. Handrails are not drawn, so even what passes is to be measured between them.
 - **Ramps and a way in without steps**: with a level of access chosen, Checks compares the finished floor with the ground, by the elevations entered, and says how long a ramp has to be. *Correct* offers one with a level landing up to an outside door, for a yes. A ramp in the library can be placed by hand; one too short, too narrow, without a landing or leading to no door is said. Without the elevations the height is unknown and nothing is offered. The ramp is not in the material list or the estimate, and its structure and handrails stay with its designer.
+- **The finished PDF is checked**: after making build plans the program opens the file again and compares it with the design: pages, lettering, contents, scale measured on the paper, containers, doors, rooms, fixtures, equipment, schedules and cost. The result is listed under the file and can be saved. If text does not fit, larger sheets are tried once.
+- **While you place or drag something** the plan says whether it fits there: green, yellow or red with a sign and words, the floor it needs, and in blue the nearest place where it fits. In the settings it can be switched off, or made to keep items from places where they do not fit (Alt puts them there anyway). It is a quick look; *Check design* says more.
+- **Redesign this area** (*Checks*, and *Properties* of what is selected): up to three other layouts of a room, of all rooms in a container or of a floor. Everything outside stays, locked items stay, and each layout passes the same checks as a correction before it is shown. Also offered where a correction finds no way. A smaller fixture or a moved wall is proposed only when the room as it is allows no other layout.
+- **Build plans that are out of date**: the program remembers the last PDF it made of each project on this device, and says when the design has changed since.
+- **Usable floor and materials** that change are listed before a correction or layout is applied.
 - **Walking routes show what is tight**: places on the way less than 2′-6″ wide, and hinged doors that swing into another door or into furniture, drawn in red and listed under Show walking routes.
 - **The way out and the way to equipment**: the list of walking routes says when the way out of a bedroom passes the stove and what else leads out of the room, and shows the way from a water heater or HVAC unit to the door. Facts of the drawing, not an approval of an escape route.
 - **Floor of no use**: advice where a hall goes on past its last door to nothing (4 ft or more), and where half a square metre or more of a room is in corners too narrow to stand in. Like all advice it can be put aside.
@@ -134,6 +139,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- The bill of materials counts the shut-off valves of dishwasher, refrigerator, washer and water heater, as the plumbing plan does, and lists the washer and the water heater themselves.
+- A circuit named after a room gets the new name when the use of that room is changed.
+- Dimensions no longer run through the mark of an outdoor unit, the file no longer holds the marks of doors and windows that a nearer container covers on the side views, and a long list of electrical symbols stays on its sheet.
 - Enough toilets: beds standing in the open count one by one, as bedrooms do.
 - The model code’s limits for a single container are no longer applied to homes of several; the check says that such a home is outside that method and needs a full structural analysis.
 - Two ready-made homes had a chair or a sofa close to the foot or head of the stairs.
