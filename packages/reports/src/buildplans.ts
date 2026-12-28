@@ -756,6 +756,25 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       ],
       figures: figuresOf('elevation', compose(elevationSet(d, marks, i.rooms))),
     });
+  const framed = parts.has('framing') ? walls.map((w) => wallFraming(d, w, wNo.get(w.id)!)) : [];
+  const frames = framed.map((f) => framedWall(d, f, marks));
+  // the framing of a few walls has no sheet of its own where the sheets of the containers have room for it
+  let framedOn: string[] = [];
+  const containerFigures = () => {
+    const boxes = containers.map((c) => containerSides(d, c, cNo.get(c.id)!, marks, cNo, sNo, i.precision));
+    const isWall = new Set(frames.map((f) => f.id));
+    const title = (ids: readonly string[]) => {
+      const [cs, ws] = [ids.filter((x) => !isWall.has(x)), ids.filter((x) => isWall.has(x))];
+      const framing = ws.length ? `nterior wall framing, ${listed(ws.map((x) => wNo.get(x)!))}` : '';
+      return cs.length ? `Container${cs.length > 1 ? 's' : ''} ${listed(cs.map((x) => cNo.get(x)!))}: sides from outside${framing && `; i${framing}`}` : `I${framing}`;
+    };
+    const lay = (ps: Part[]) => compose({ parts: ps, readable: EASY, number: (n) => `A-${301 + n}`, title });
+    const alone = lay(boxes);
+    const both = frames.length && frames.length <= 4 ? lay([...boxes, ...frames]) : null;
+    if (!both || both.sheets.length > alone.sheets.length || both.sheets[0]!.scale.ratio > EASY) return figuresOf('container', alone);
+    framedOn = [...new Set(frames.map((f) => `A-${301 + both.on.get(f.id)!}`))];
+    return figuresOf('container', both);
+  };
   if (parts.has('containers') && containers.length)
     sections.push({
       heading: BUILD_PLAN_PARTS.containers,
@@ -764,7 +783,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         'Each container seen from outside. White: steel cut away. Sill: the height of its bottom edge above the floor. Dashed outline: a wall removed between two containers. Heights are from the container floor (dashed line). Cuts and removed walls weaken a container: an engineer must design the framing before any steel is cut.',
         'Sizes are of the design’s openings. Take the rough opening from the door or window ordered before cutting.',
       ],
-      figures: figuresOf('container', compose({ parts: containers.map((c) => containerSides(d, c, cNo.get(c.id)!, marks, cNo, sNo, i.precision)), readable: EASY, number: (n) => `A-${301 + n}`, title: (ids) => `Container${ids.length > 1 ? 's' : ''} ${listed(ids.map((id) => cNo.get(id)!))}: sides from outside` })),
+      figures: containerFigures(),
       table: {
         columns: [col('m', 'Mark', 6), col('t', 'Container', 30), col('l', 'Floor', 12), col('s', 'Outside size (length × width × height)', 40), col('n', 'Openings cut', 10, 'number')],
         rows: containers.map((c) => {
@@ -779,16 +798,15 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       const at = (x: number, y: number) => `${from('x', x)} E, ${from('y', y)} S`;
       return `${at(w.x1, w.y1)} to ${at(w.x2, w.y2)}`;
     };
-    const framed = walls.map((w) => wallFraming(d, w, wNo.get(w.id)!));
     sections.push({
       heading: BUILD_PLAN_PARTS.framing,
       pageBreak: true,
-      paragraphs: ['Typical framing of walls that carry no load. Header and fixing sizes are not designed here. The takeoff counts studs by its own assembly, so its total can differ from these drawings.'],
+      paragraphs: ['Typical framing of walls that carry no load. Header and fixing sizes are not designed here. The takeoff counts studs by its own assembly, so its total can differ from these drawings.', ...(framedOn.length ? [`Drawn beside the sides of the containers, on sheet ${framedOn.join(' and ')}.`] : [])],
       table: {
         columns: [col('m', 'Wall', 7), col('l', 'Floor', 12), col('t', 'Type', 24), col('at', 'Centre line, from the building datum', 34), col('len', 'Length', 12), col('h', 'Height', 12), col('s', 'Full studs', 9, 'number'), col('j', 'Studs beside openings', 11, 'number'), col('c', 'Short studs', 9, 'number')],
         rows: framed.map((f) => [f.mark, levelName.get(f.wall.levelId) ?? '', WALL_DEFS[f.wall.type].label, wallAt(f.wall), len(f.lengthMm), len(f.heightMm), f.studs, f.jacks, f.cripples]),
       },
-      figures: figuresOf('framing', compose({ parts: framed.map((f) => framedWall(d, f, marks)), readable: EASY, number: (n) => `A-${401 + n}`, title: (ids) => `Interior wall framing, ${listed(ids.map((id) => wNo.get(id)!))}` })),
+      ...(framedOn.length ? {} : { figures: figuresOf('framing', compose({ parts: frames, readable: EASY, number: (n) => `A-${401 + n}`, title: (ids) => `Interior wall framing, ${listed(ids.map((id) => wNo.get(id)!))}` })) }),
     });
   }
   if (parts.has('electrical')) electrical();

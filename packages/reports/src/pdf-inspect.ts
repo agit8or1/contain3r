@@ -178,7 +178,8 @@ export function inspectPdf(file: PdfFile, d: Design, facts: PdfFacts): PdfInspec
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   say(
     'use', 'Every drawing fills its sheet',
-    drawn.flatMap((q) => (Math.max(q.wide, q.high) < LEAST_USE ? [`Page ${q.n}, sheet ${q.no}: the drawing takes ${pct(q.wide)} of the width and ${pct(q.high)} of the height`] : [])),
+    // one small detail at the largest scale there is cannot be drawn larger
+    drawn.flatMap((q) => (Math.max(q.wide, q.high) < LEAST_USE && !((scaleOf(plain(titleText(q.p, 'Scale') ?? '')) ?? Infinity) <= 12) ? [`Page ${q.n}, sheet ${q.no}: the drawing takes ${pct(q.wide)} of the width and ${pct(q.high)} of the height`] : [])),
     drawn.length ? `At least ${pct(Math.min(...drawn.map((q) => Math.max(q.wide, q.high))))} of the width or the height on ${drawn.length} sheets, ${pct(drawn.reduce((a, q) => a + Math.max(q.wide, q.high), 0) / drawn.length)} on average` : 'No sheets',
   );
   say(

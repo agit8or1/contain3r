@@ -4,16 +4,20 @@
  * or cancelled in the bar under the drawing.
  */
 import { useRef, useState } from 'react';
-import { MEASURES, MEASURE_IDS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, measureText, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
-import { applyAlternative, saveAlternative, saveSnapshot } from '@contain3r/editor-core';
+import { MEASURES, MEASURE_IDS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, measureText, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
+import { alternativesFull, applyAlternative, saveAlternative, saveSnapshot, setBudget } from '@contain3r/editor-core';
 import { ESTIMATE_LIMITS, type Design } from '@contain3r/model/v4';
+import { parseDollars } from '../format';
 import { inBackground } from '../background';
 import { useEditor, useStore } from './hooks';
 import { FloorSketch } from './WizardSketch';
 
 const WORDS = ['off', 'a little', 'some', 'usual', 'much', 'most'];
 /** kept while the page is open, so that closing the dialog to look at the drawing loses nothing */
-let last: { weights: PriorityWeights; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, of: null, result: null, kept: {} };
+let last: { weights: PriorityWeights; limit: boolean; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, limit: false, of: null, result: null, kept: {} };
+
+/** whether other plans were looked for since the page was opened, for the list of steps */
+export const optimizedFor = (d: Design): boolean => last.of?.id === d.id && !!last.result;
 
 export function OptimizeContent() {
   const ed = useEditor();
@@ -30,8 +34,10 @@ export function OptimizeContent() {
   const { weights, result } = last;
   // keeping a plan changes only the list of alternatives, so the drawing itself is compared
   const stale = !!last.of && (last.of.entities !== doc.entities || last.of.id !== doc.id || last.of.levels !== doc.levels);
-  const full = Object.keys(doc.alternatives ?? {}).length >= ESTIMATE_LIMITS.maxAlternatives;
+  const full = alternativesFull(doc);
   const weigh = (k: OptimizePriority, v: number) => put({ weights: { ...weights, [k]: v } });
+  const budget = doc.budget?.totalCents;
+  const limit = last.limit && budget !== undefined;
   const any = Object.values(weights).some((v) => v > 0);
 
   const go = async () => {
@@ -40,7 +46,7 @@ export function OptimizeContent() {
     setBusy('Starting…');
     try {
       const own = ed.store.doc;
-      const r = await inBackground('optimize', own, [weights], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
+      const r = await inBackground('optimize', own, [weights, { withinBudget: limit }], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
       if (!r) setSaid({ text: 'Stopped. Nothing was changed.' });
       else put({ of: own, result: r, kept: {} });
     } catch (e) {
@@ -104,6 +110,32 @@ export function OptimizeContent() {
           );
         })}
       </fieldset>
+      <fieldset disabled={!!busy} className="optimize-weights">
+        <legend>Budget</legend>
+        <label>
+          Whole project ${' '}
+          <input
+            id="optimize-budget"
+            key={budget ?? 'none'}
+            inputMode="decimal"
+            size={10}
+            placeholder="none"
+            defaultValue={budget === undefined ? '' : (budget / 100).toFixed(2)}
+            onBlur={(e) => {
+              const c = parseDollars(e.target.value);
+              if (c === false) return ed.toast('Enter dollars, for example 180,000');
+              if (c === budget) return;
+              const by = ed.store.doc.budget?.byCategory;
+              ed.run(setBudget({ ...(c !== undefined ? { totalCents: c } : {}), ...(by ? { byCategory: by } : {}) }));
+              if (c !== undefined && budget === undefined) put({ limit: true });
+            }}
+          />
+        </label>{' '}
+        <label className="check">
+          <input type="checkbox" id="optimize-within" checked={limit} disabled={budget === undefined} onChange={(e) => put({ limit: e.target.checked })} /> Leave out plans over it
+        </label>
+        <p className="fine">Compared with the middle of the estimate in the build plans, which has a wide range and does not cover everything. No plan gives up a room you asked for, or gets more problems, to cost less.</p>
+      </fieldset>
       <div className="row wrap">
         <button className="btn primary" id="btn-optimize-go" disabled={!!busy || !any || s.trialBase !== null} onClick={() => void go()}>
           Find other plans
@@ -156,9 +188,10 @@ export function OptimizeContent() {
                       </td>
                     ))}
                   </tr>
-                  {row('Bedrooms, bathrooms', (m) => `${m.traits.counts.bedrooms}, ${m.traits.counts.bathrooms}`, 'rooms')}
+                  {row('Bedrooms, bathrooms', (m) => `${m.traits.counts.bedrooms}, ${m.traits.counts.bathrooms}${m.traits.noToilet.length ? ` (${m.traits.noToilet.length} without a toilet)` : ''}`, 'rooms')}
                   {row('Containers, floors', (m) => `${m.traits.counts.containers}, ${m.traits.counts.floors}`, 'containers')}
                   {MEASURE_IDS.map((id) => row(MEASURES[id].label, (m) => measureText(id, m.measures[id], doc.units), id, MEASURES[id].about))}
+                  {budget !== undefined && row(`Against your budget of ${measureText('cost', budget, doc.units)}`, (m) => budgetText(m.measures.cost, budget), 'budget')}
                   {row('Remaining problems', (m) => (m.problems.critical + m.problems.warning ? `${m.problems.critical} critical, ${m.problems.warning} warnings` : 'none found'), 'problems')}
                   {row('Open for you or a professional', (m) => String(m.problems.open), 'open')}
                   <tr data-role="better">

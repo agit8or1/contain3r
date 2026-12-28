@@ -15,7 +15,7 @@ import type { HealthArea, HomeSystems } from '@contain3r/reports';
 import { inBackground } from './background';
 import { loadSample } from './samples';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
-import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
+import { Autosaver, EditorStore, MemoryRepository, copyBeforeBigChange, keepStoredText, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
 import { DEFAULT_WALK_SETTINGS, normaliseRenderSettings, normaliseView3D, normaliseWalkSettings, type RenderSettings, type View3DSettings, type WalkSettings } from '@contain3r/render3d';
 import { TakeoffEngine, TakeoffV2Engine, designSnapshot, designWarnings, printed, roomSize, type PlaceState, type SnapRoom, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
@@ -64,6 +64,8 @@ export interface Settings {
   /** library items marked as favourites, and the last ones placed (palette ids) */
   favourites: string[];
   recents: string[];
+  /** who the steps are explained for (steps.ts READERS) */
+  reader: string;
 }
 
 export interface Notice {
@@ -108,7 +110,7 @@ export interface UiState {
   zoomPct: number;
   guides: readonly SnapGuide[];
   notice: Notice | null;
-  modal: null | 'projects' | 'samples' | 'build-plans' | 'optimize' | 'readiness' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search' | 'render';
+  modal: null | 'projects' | 'samples' | 'build-plans' | 'optimize' | 'versions' | 'steps' | 'readiness' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search' | 'render';
   /** tab to show when the About dialog opens */
   aboutTab: AboutTab;
   projects: ProjectMeta[];
@@ -140,7 +142,7 @@ export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates
 const SETTINGS_KEY = 'contain3r.settings';
 
 function loadSettings(): Settings {
-  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, structureHidden: [], walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false, liveCheck: true, showClearances: true, showRecommended: true, keepValid: false, snapValid: false, leftW: 287, rightW: 352, leftOff: false, rightOff: false, favourites: [], recents: [] };
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, structureHidden: [], walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false, liveCheck: true, showClearances: true, showRecommended: true, keepValid: false, snapValid: false, leftW: 287, rightW: 352, leftOff: false, rightOff: false, favourites: [], recents: [], reader: 'owner' };
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
     if (raw) {
@@ -211,6 +213,7 @@ export class Editor {
       placing: null,
     };
     this.store.autoTrial = this.ui.settings.tryEdits;
+    this.store.alongside = copyBeforeBigChange;
     this.store.onChange((e) => this.onChange(e));
     this.store.subscribe(() => this.emit());
     this.saver.onStatus((s) => this.setUi({ saveStatus: s, saveError: this.saver.lastError }));
@@ -479,6 +482,8 @@ export class Editor {
     if (existing?.ok) {
       r.design.id = newId(); // never overwrite a stored project with a file of the same id
     }
+    // converted or repaired on the way in: the file as it was stays with the project
+    if (r.format !== 'contain3r-v4' || r.issues.length) await keepStoredText(this.repo, r.design.id, text);
     this.store.load(r.design);
     this.saver.markDirty();
     await this.repo.setSetting('lastProject', r.design.id).catch(() => {});

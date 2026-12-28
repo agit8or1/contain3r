@@ -11,6 +11,8 @@ export interface HomeTraits {
   counts: HomeCounts;
   /** the containers with a bathroom in them, by name */
   bathroomsIn: string[];
+  /** rooms used as a bathroom that have no toilet, by name */
+  noToilet: string[];
   /** narrowest hall, mm; null without one */
   hallMm: number | null;
   /** what it takes out of the containers' steel */
@@ -31,6 +33,7 @@ export function homeTraits(d: Design): HomeTraits {
   return {
     counts: homeCounts(f),
     bathroomsIn: [...new Set(bath.flatMap((e) => boxes.filter((c) => c.levelId === e.levelId && containsPt(containerRect(c), { x: e.cx, y: e.cy })).map((c) => c.label || c.spec)))],
+    noToilet: f.rooms.filter((r) => r.kind === 'bathroom' && !r.furniture.some((e) => e.type.startsWith('toilet'))).map((r) => r.name),
     hallMm: halls.length ? Math.min(...halls) : null,
     steel: steelImpact(d),
     floorMm2: f.rooms.reduce((n, r) => n + r.areaMm2, 0),

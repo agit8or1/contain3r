@@ -14,17 +14,9 @@ import {
   type ContractorTrade,
 } from '@contain3r/model/v4';
 import { removeContractorPrice, setContractorPrice } from '@contain3r/editor-core';
-import { money } from '../format';
+import { money, parseDollars } from '../format';
 import { useMatching } from '../matchingStore';
 import { useEditor, useStore, useUi } from './hooks';
-
-/** "18,500" or "18500.50" → cents; empty → undefined; anything else → false */
-export function parseDollars(v: string): number | undefined | false {
-  const t = v.replace(/[$,\s]/g, '');
-  if (!t) return undefined;
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return false;
-  return Math.round(Number(t) * 100);
-}
 
 export function ContractorsSection() {
   const ed = useEditor();

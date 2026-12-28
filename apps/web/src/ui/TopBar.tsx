@@ -151,6 +151,7 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
             {item('Save to file', 'save', () => saveFile(ed), 'Ctrl+S', 'menu-save-file')}
             <hr />
             {item('Build plans (PDF)…', 'file', () => ed.setUi({ modal: 'build-plans' }), undefined, 'menu-build-plans')}
+            {item('Steps from idea to plans…', 'info', () => ed.setUi({ modal: 'steps' }), undefined, 'menu-steps')}
             {item('What do I need to finish?…', 'info', () => ed.setUi({ modal: 'readiness' }), undefined, 'menu-readiness')}
             {item('Render pictures…', 'play', () => ed.setUi({ modal: 'render' }), undefined, 'menu-render')}
             {item('Export image (PNG)', 'image', () => void exportPng(ed, plan.current, canvas3d()), undefined, 'menu-export-png')}

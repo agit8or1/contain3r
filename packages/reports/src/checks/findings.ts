@@ -257,6 +257,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
 export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'accessible.entry', 'accessible.ramp-length', 'accessible.reach-low', 'accessible.reach-high'] as const;
+/** the wall of a container with steel cut away: other openings can be tried for it, though an engineer decides */
+export const CUT_WALL = 'structure.cuts.wall';
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
 /** the longest name in the table that a rule starts with */
 export function ruleInfo(rule: string): RuleInfo | null {

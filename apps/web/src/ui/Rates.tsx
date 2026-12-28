@@ -30,7 +30,7 @@ import { download, money } from '../format';
 import { itemScope } from '@contain3r/catalog';
 import { useEstimate } from '../estimates';
 import { Completeness } from './CostParts';
-import { parseDollars } from './Contractors';
+import { parseDollars } from '../format';
 import { useEditor, useStore, useUi } from './hooks';
 
 /** a new line's unit and switches, by category */

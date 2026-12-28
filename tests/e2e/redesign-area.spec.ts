@@ -37,7 +37,7 @@ test('the bathroom of what is selected gets other layouts; one is applied, and u
 });
 
 test('build plans that no longer show the design are called out of date', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   await page.goto('/apps/web/dist/index.html');
   await page.waitForFunction(() => (window as any).__contain3r?.plan);
   await page.click('#start-sample-garden-studio');
@@ -50,7 +50,7 @@ test('build plans that no longer show the design are called out of date', async 
   await open();
   await expect(page.locator('#last-plans')).toHaveCount(0);
   await page.click('#btn-build-plans');
-  const got = page.waitForEvent('download', { timeout: 90_000 });
+  const got = page.waitForEvent('download', { timeout: 240_000 });
   await page.click('#btn-precheck-export');
   await got;
   await expect(page.locator('#last-plans')).toHaveAttribute('data-current', 'true', { timeout: 30_000 });

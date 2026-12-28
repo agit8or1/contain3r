@@ -76,33 +76,76 @@ export function saveAlternative(name: string, design: Design | AlternativeDesign
       const n = cleanName(name);
       const all = (d.alternatives ??= {});
       const id = opts.id ?? newId();
-      if (!all[id] && Object.keys(all).length >= ESTIMATE_LIMITS.maxAlternatives) throw new CommandError(`at most ${ESTIMATE_LIMITS.maxAlternatives} alternatives: remove one first`);
+      if (!all[id] && alternativesFull(d)) throw new CommandError(`at most ${ESTIMATE_LIMITS.maxAlternatives} alternatives: remove one first`);
+      // what the owner keeps goes before what the program kept by itself
+      if (!all[id]) for (const old of automaticCopies(all)) if (Object.keys(all).length >= ESTIMATE_LIMITS.maxAlternatives) delete all[old.id];
       all[id] = { ...(all[id]?.notes ? { notes: all[id].notes } : {}), id, name: n, createdAt: (opts.at ?? new Date()).toISOString(), design: alternativeDesign(design as Design) as Draft<AlternativeDesign> };
     },
   };
 }
-/** copies made by the program before it corrects a design as a whole: the newest ones are kept beside the owner's own */
+/** copies made by the program before a big change: the newest ones are kept beside the owner's own */
 const SNAPSHOT = 'before-correct-';
 /** how many of each: single corrections come often, and may not push out the copy from before a whole run */
-const SNAPSHOTS = { all: 3, one: 2, optimize: 1 } as const;
+const SNAPSHOTS = { all: 3, one: 2, optimize: 1, layout: 1, assembly: 1 } as const;
 export type SnapshotOf = keyof typeof SNAPSHOTS;
-const kindOf = (id: string): SnapshotOf => (id.startsWith(`${SNAPSHOT}one-`) ? 'one' : id.startsWith(`${SNAPSHOT}optimize-`) ? 'optimize' : 'all');
+const kindOf = (id: string): SnapshotOf => (['one', 'optimize', 'layout', 'assembly'] as const).find((k) => id.startsWith(`${SNAPSHOT}${k}-`)) ?? 'all';
+type Kept = { id: string; createdAt: string };
+/** the copies the program made, the one to give up first at the front: of single corrections, then the oldest */
+const automaticCopies = <T extends Kept>(all: Record<string, T>): T[] =>
+  Object.values(all)
+    .filter((a) => a.id.startsWith(SNAPSHOT))
+    .sort((a, b) => Number(kindOf(b.id) === 'one') - Number(kindOf(a.id) === 'one') || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+/** No room for another alternative of the owner's: the program's own copies give way, so they do not count. */
+export const alternativesFull = (d: Pick<Design, 'alternatives'>): boolean =>
+  Object.keys(d.alternatives ?? {}).filter((id) => !id.startsWith(SNAPSHOT)).length >= ESTIMATE_LIMITS.maxAlternatives;
 export function saveSnapshot(name: string, design: Design, at = new Date(), of: SnapshotOf = 'all'): Mutation {
   return {
     label: 'Keep a copy',
     recipe: (d) => {
       const all = (d.alternatives ??= {});
-      const mine = Object.values(all).filter((a) => a.id.startsWith(SNAPSHOT)).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+      const mine = automaticCopies(all);
       const same = mine.filter((a) => kindOf(a.id) === of);
       while (same.length >= SNAPSHOTS[of]) delete all[same.shift()!.id];
-      // no room beside the owner's own: the oldest copy of a single correction goes first
-      const oldest = mine.filter((a) => all[a.id]).sort((a, b) => Number(kindOf(b.id) === 'one') - Number(kindOf(a.id) === 'one'));
+      const oldest = mine.filter((a) => all[a.id]);
       while (oldest.length && Object.keys(all).length >= ESTIMATE_LIMITS.maxAlternatives) delete all[oldest.shift()!.id];
       if (Object.keys(all).length >= ESTIMATE_LIMITS.maxAlternatives) throw new CommandError(`at most ${ESTIMATE_LIMITS.maxAlternatives} alternatives: remove one first`);
       const id = `${SNAPSHOT}${of === 'all' ? '' : `${of}-`}${newId()}`;
       all[id] = { id, name: cleanName(name), createdAt: at.toISOString(), design: alternativeDesign(design) as Draft<AlternativeDesign> };
     },
   };
+}
+
+const HOUR = 3_600_000;
+const text = (v: unknown) => JSON.stringify(v ?? null);
+/** What a step changes that a copy is kept for: where the containers stand, or what the home is built of. */
+export function bigChange(before: Design, after: Design): 'layout' | 'assembly' | null {
+  const all = Object.values(before.entities);
+  const boxes = all.filter((e) => e.kind === 'container');
+  // one box, or boxes with nothing in them, are put back as quickly as they were moved
+  if (boxes.length < 2 || boxes.length === all.length) return null;
+  const moved = (a: (typeof boxes)[number]) => {
+    const b = after.entities[a.id];
+    return !b || b.kind !== 'container' || a.cx !== b.cx || a.cy !== b.cy || a.rot !== b.rot || a.levelId !== b.levelId || a.spec !== b.spec;
+  };
+  if (before.entities !== after.entities && boxes.some(moved)) return 'layout';
+  const built = (d: Design) => [d.takeoff?.slots, d.insulation, d.roofing, d.foundation];
+  const now = built(after);
+  return built(before).some((v, i) => v !== now[i] && text(v) !== text(now[i])) ? 'assembly' : null;
+}
+/**
+ * The copy to keep in the same undo step as a big change, or null. One in an hour for each kind:
+ * containers are moved many times in a row, and the state worth having is the one before the first.
+ */
+export function copyBeforeBigChange(before: Design, after: Design, at = new Date()): Mutation | null {
+  // the step keeps a copy itself, or one was made just before it (Auto-Correct, Optimize Design)
+  const kept = Object.values(after.alternatives ?? {}).filter((a) => a.id.startsWith(SNAPSHOT));
+  const since = (a: Kept) => Math.abs(at.getTime() - Date.parse(a.createdAt));
+  if (kept.some((a) => !before.alternatives?.[a.id] || since(a) < 60_000)) return null;
+  const of = bigChange(before, after);
+  if (!of || kept.some((a) => kindOf(a.id) === of && since(a) < HOUR)) return null;
+  // eight of the owner's own leave no room: the change can still be undone
+  if (alternativesFull(after)) return null;
+  return saveSnapshot(`Before ${of === 'layout' ? 'the containers were moved' : 'the construction was changed'}, ${at.toLocaleString()}`, before, at, of);
 }
 export function renameAlternative(id: string, name: string): Mutation {
   return {

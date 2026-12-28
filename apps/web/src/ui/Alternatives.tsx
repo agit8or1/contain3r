@@ -6,8 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HomeTraits } from '@contain3r/reports';
 import { compareEstimates, type ProjectEstimate } from '@contain3r/engine';
-import { ESTIMATE_LIMITS, formatLength, type AlternativeDesign, type Design, type DesignAlternative } from '@contain3r/model/v4';
-import { applyAlternative, removeAlternative, renameAlternative, saveAlternative } from '@contain3r/editor-core';
+import { formatLength, type AlternativeDesign, type Design, type DesignAlternative } from '@contain3r/model/v4';
+import { alternativesFull, applyAlternative, removeAlternative, renameAlternative, saveAlternative } from '@contain3r/editor-core';
 import { inBackground } from '../background';
 import { loadReports } from '../reportsLoader';
 import { SAMPLES, loadSample, preloadSamples } from '../samples';
@@ -110,6 +110,7 @@ export function AlternativesSection() {
       })}
     </tr>
   );
+  const full = alternativesFull(s.doc);
   const tryIt = () => ed.store.startTrial();
   const copy = () => {
     const name = window.prompt('Name of the alternative', `Alternative ${alts.length + 1}`);
@@ -134,18 +135,19 @@ export function AlternativesSection() {
     <div className="section" id="alternatives">
       <h2>Try changes and compare alternatives</h2>
       <p className="fine">
-        Try changes with their cost on screen before they become part of the design, or keep them as an alternative to compare. Your design stays as it is until you apply something.
+        Try changes with their cost on screen before they become part of the design, or keep them as an alternative to compare. Your design stays as it is until you apply something. Before containers are moved or the construction is changed, a copy is kept here by itself, at most
+        one an hour of each; when the list is full, those copies give way to yours.
       </p>
       <div className="row">
         <button className="btn small primary" id="btn-trial-start" disabled={s.trialBase !== null} onClick={tryIt}>
           Try changes
         </button>
-        <button className="btn small" id="btn-alternative-copy" disabled={alts.length >= ESTIMATE_LIMITS.maxAlternatives} onClick={copy}>
+        <button className="btn small" id="btn-alternative-copy" disabled={full} onClick={copy}>
           Keep this design as an alternative…
         </button>
       </div>
       <div className="row">
-        <button className="btn small" id="btn-alternative-steel" disabled={!!steel?.busy || s.trialBase !== null || alts.length >= ESTIMATE_LIMITS.maxAlternatives} onClick={() => void keepSteel()}>
+        <button className="btn small" id="btn-alternative-steel" disabled={!!steel?.busy || s.trialBase !== null || full} onClick={() => void keepSteel()}>
           Suggest a version that keeps more steel
         </button>
         {steel?.busy && (
@@ -161,7 +163,7 @@ export function AlternativesSection() {
       )}
       <label>
         Compare with a ready-made home{' '}
-        <select id="alternative-ready" value="" disabled={alts.length >= ESTIMATE_LIMITS.maxAlternatives} onFocus={preloadSamples} onChange={(e) => void ready(e.target.value)}>
+        <select id="alternative-ready" value="" disabled={full} onFocus={preloadSamples} onChange={(e) => void ready(e.target.value)}>
           <option value="">Choose…</option>
           {SAMPLES.map((x) => (
             <option key={x.id} value={x.id}>
@@ -222,8 +224,8 @@ export function AlternativesSection() {
                 {metric('Contractors, fees, tax', (e) => amount(e, e.totals.contractCents + e.totals.otherCents))}
                 {layout('Estimate of the build plans, at published averages or your rates', (t) => `${usd(t.cost.cents)} (${usd(t.cost.lowCents)} to ${usd(t.cost.highCents)})`, 'averages')}
                 {metric('Living area', (e) => sf(e.livingSf), 'area')}
-                {layout('Bedrooms, bathrooms', (t) => `${t.counts.bedrooms}, ${t.counts.bathrooms}`, 'rooms')}
-                {layout('Bathrooms are in', (t) => t.bathroomsIn.join('; ') || 'none', 'baths-in')}
+                {layout('Bedrooms, bathrooms', (t) => `${t.counts.bedrooms}, ${t.counts.bathrooms}${t.noToilet.length ? ` (${t.noToilet.length} without a toilet)` : ''}`, 'rooms')}
+                {layout('Toilets are in', (t) => t.bathroomsIn.join('; ') || 'no toilet in any container', 'baths-in')}
                 {layout('Finished floor', (t) => sf(t.floorMm2 / MM2_PER_SF), 'floor')}
                 {layout('Narrowest hall', (t) => (t.hallMm === null ? 'no hall' : formatLength(t.hallMm, base.units)), 'hall')}
                 {layout('Steel wall cut away', (t) => `${sf(t.steel.removedMm2 / MM2_PER_SF)} (${Math.round(t.steel.share * 100)}%)`, 'steel')}
@@ -239,6 +241,9 @@ export function AlternativesSection() {
               </tbody>
             </table>
           </div>
+          <button className="btn small" id="btn-versions" onClick={() => ed.setUi({ modal: 'versions' })}>
+            Compare two versions on the plan…
+          </button>
           <ul className="fine" id="alternatives-list">
             {rows.map(({ a, own }) => (
               <li key={a.id} data-alternative={a.id}>
@@ -260,6 +265,9 @@ export function AlternativesSection() {
                     }}
                   >
                     rename
+                  </button>
+                  <button className="linklike" data-role="duplicate" disabled={full} onClick={() => ed.run(saveAlternative(`${a.name.slice(0, 70)}, copy`, a.design))}>
+                    duplicate
                   </button>
                   <button className="linklike" data-role="remove" onClick={() => ed.run(removeAlternative(a.id))}>
                     remove

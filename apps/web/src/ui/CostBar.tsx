@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react';
 import { compareEstimates } from '@contain3r/engine';
 import { ESTIMATE_LIMITS } from '@contain3r/model/v4';
-import { saveAlternative } from '@contain3r/editor-core';
+import { alternativesFull, saveAlternative } from '@contain3r/editor-core';
 import { estimateOf, useEstimate, useLastChange } from '../estimates';
 import { ChangeDetails, Completeness, pct, signed, unpricedAll, usd } from './CostParts';
 import { useEditor, useStore, useUi } from './hooks';
@@ -29,7 +29,7 @@ export function CostBar() {
     if (!name) return;
     const same = all.find((a) => a.name === name);
     // checked before the trial is given up, so nothing tried can be lost
-    if (!same && all.length >= ESTIMATE_LIMITS.maxAlternatives) return ed.toast(`At most ${ESTIMATE_LIMITS.maxAlternatives} alternatives: remove one, or use the name of one to replace it`);
+    if (!same && alternativesFull(s.doc)) return ed.toast(`At most ${ESTIMATE_LIMITS.maxAlternatives} alternatives: remove one, or use the name of one to replace it`);
     const tried = ed.store.doc;
     if (!ed.store.cancelTrial()) return;
     if (ed.run(saveAlternative(name, tried, same ? { id: same.id } : {})).ok) ed.toast(`Kept as “${name}”; your design is as it was`);

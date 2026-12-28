@@ -56,10 +56,12 @@ function parseStored(json: string): LoadResult {
 const beforeRepairs = (id: string) => `before-repairs:${id}`;
 /** The project as it was stored before it was last opened with repairs, or null. */
 export const storedBeforeRepairs = (repo: ProjectRepository, id: string): Promise<string | null> => repo.getSetting(beforeRepairs(id)).then((v) => v || null);
+/** Keep the text a project was read from, when reading it converted or repaired it. Without room it goes on without. */
+export const keepStoredText = (repo: ProjectRepository, id: string, text: string): Promise<void> => repo.setSetting(beforeRepairs(id), text).catch(() => {});
 /** The next save would write the repaired project over the stored one, so that one is put aside first. */
 async function keeping(repo: ProjectRepository, id: string, r: LoadResult): Promise<LoadResult> {
   // without room for a copy the project still opens, and the page offers the copy as a file
-  if (r.ok && r.raw) await repo.setSetting(beforeRepairs(id), r.raw).catch(() => {});
+  if (r.ok && r.raw) await keepStoredText(repo, id, r.raw);
   return r;
 }
 

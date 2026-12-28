@@ -36,12 +36,12 @@ that a design is approved, compliant or ready to build.
 | 9 | Electrical design completion | 0 | 7 | 1 | 2 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 9 | 1 | 6 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
-| 12 | Structural design screening and assisted redesign | 0 | 10 | 0 | 11 | 0 | 0 |
+| 12 | Structural design screening and assisted redesign | 0 | 11 | 0 | 10 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 10 | 0 | 2 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 7 | 0 | 14 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 5 | 2 | 6 | 0 | 0 |
-| 17 | Validation user interface | 2 | 6 | 3 | 6 | 0 | 0 |
+| 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 13 | 1 | 8 | 0 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 8 | 0 | 2 | 0 | 0 |
@@ -54,16 +54,16 @@ that a design is approved, compliant or ready to build.
 | 27 | Advanced multistory validation | 0 | 0 | 1 | 4 | 1 | 0 |
 | 28 | Construction feasibility simulation | 0 | 1 | 0 | 6 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 3 | 1 | 6 | 0 | 0 |
-| 30 | Budget-driven design and material optimization | 0 | 4 | 0 | 6 | 0 | 0 |
+| 30 | Budget-driven design and material optimization | 0 | 5 | 0 | 5 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 0 | 1 | 5 | 2 | 0 |
-| 32 | Complete design revision management | 0 | 2 | 0 | 5 | 0 | 0 |
+| 32 | Complete design revision management | 0 | 5 | 0 | 2 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 6 | 2 | 0 | 0 | 0 |
 | 34 | Automated template and design stress testing | 0 | 5 | 3 | 4 | 1 | 0 |
-| 35 | Unified product workflow | 0 | 3 | 0 | 4 | 0 | 0 |
+| 35 | Unified product workflow | 0 | 6 | 0 | 1 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **208** | **27** | **175** | **7** | **3** |
+| | **All** | **23** | **222** | **27** | **161** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -278,8 +278,8 @@ that a design is approved, compliant or ready to build.
 | 12.6 | - Preserve maximum original steel - Minimize full-length wall removals - Minimize reinforcement cost - Preserve open floor plan - Balanced | In progress | Balanced, cost and minimum structural changes exist in optimize.ts (optimize.test.ts). Missing: fewest full-length removals and keep open plan as choices, and any of them in Wizard.tsx |
 | 12.7 | Analyze: | In progress | See 12.8: most items are measured; distance to structural members and a load path down to the foundation are missing |
 | 12.8 | - Individual opening dimensions - Combined opening intervals - Overlapping openings - Remaining uninterrupted wall segments - Corner posts - Top and bottom rails - Corner castings - Adjacent structural modifications - Stacked container support - Unsupported offsets - Load path continuity indicators - Opening proximity to structural members | In progress | Openings, overlaps, whole stretches, castings, rails, stacking and offsets work (structure.ts, steel.ts, tests). Missing: distance to posts and rails before they are reached; load path over all floors |
-| 12.9 | Offer assisted design alternatives: | In progress | See 12.10: narrower openings and other plans are offered; several shorter openings are not |
-| 12.10 | - Smaller connecting openings - Retained wall sections - Multiple shorter openings - Repositioned openings - Alternative room arrangements - Alternative container arrangements - Reduced structural modification layouts | In progress | keepingSteel tries one narrower opening at 3 places; optimize.ts makes other room and container plans. Missing: multiple shorter openings in one wall; moving doors and windows to save steel |
+| 12.9 | Offer assisted design alternatives: | Tested | See 12.10 |
+| 12.10 | - Smaller connecting openings - Retained wall sections - Multiple shorter openings - Repositioned openings - Alternative room arrangements - Alternative container arrangements - Reduced structural modification layouts | In progress | Two shorter openings or one narrower one for each removed wall (cut-walls.test.ts), narrower windows (budget.test.ts), other room and container plans (optimize.ts). Missing: moving doors and windows to keep a longer whole stretch of wall |
 | 12.11 | Display before and after steel removal percentages. | Tested | Steel area and percent of this design beside each alternative: apps/web/src/ui/Alternatives.tsx; tests/e2e/health.spec.ts, packages/reports/test/steel.test.ts |
 | 12.12 | Show the estimated cost implications of each alternative. | Tested | Estimate and difference of each alternative: Alternatives.tsx, optimize.ts; tests/e2e/cost-dashboard.spec.ts, optimize.test.ts. Coarse: removed walls are priced each, only told apart at 8 ft |
 | 12.13 | Parse and distinguish: | Tested | See 12.14: packages/engine/test/snapshot.test.ts, cutting.test.ts, structure.test.ts |
@@ -386,13 +386,13 @@ that a design is approved, compliant or ready to build.
 | 17.2 | Provide a summary containing: | Implemented | apps/web/src/ui/DesignCheckContent.tsx: counts on the filters, passed count, unverified and not applicable rules; no test of these counts found |
 | 17.3 | - Critical design issues - Correctable issues - Missing information - Engineering review - Recommendations - Unverified rules - Passed checks - Not applicable | Implemented | apps/web/src/ui/DesignCheckContent.tsx: counts on the filters, passed count, unverified and not applicable rules; no test of these counts found |
 | 17.4 | Add filters: | Verified | tests/e2e/design-check.spec.ts |
-| 17.5 | - All - Auto-correctable - Critical - By room - By container - By level - By system - Engineering - Missing information - Resolved | In progress | no Resolved filter (only the history has them); room, container, floor and system are groupings, not filters |
+| 17.5 | - All - Auto-correctable - Critical - By room - By container - By level - By system - Engineering - Missing information - Resolved | Tested | Filters with counts, by room, container and floor (Only in …), by system as grouping, and Resolved: what an earlier check since opening the page found and is gone (tests/e2e/design-check.spec.ts) |
 | 17.6 | Group repeated findings while retaining access to each individual affected object. | Implemented | apps/web/src/ui/DesignCheckContent.tsx runs(): more than 3 of one rule fold into one line, each can be opened; no test found |
-| 17.7 | For example: | In progress | each cut wall is listed with measurements and place; correction options are missing in the row (keeping more steel exists only under Alternatives) |
-| 17.8 | Structural wall modifications — 22 affected walls | In progress | each cut wall is listed with measurements and place; correction options are missing in the row (keeping more steel exists only under Alternatives) |
-| 17.9 | Expand to show every wall, its measurements, its location and available correction options. | In progress | each cut wall is listed with measurements and place; correction options are missing in the row (keeping more steel exists only under Alternatives) |
-| 17.10 | Avoid ambiguous duplicate labels such as "Hall, east wall". | In progress | findings carry room and container marks (packages/reports/src/checks/findings.ts); group headings and the texts of checks/structure.ts use names without the mark; no test found |
-| 17.11 | Always include container IDs and unique room identifiers. | In progress | findings carry room and container marks (packages/reports/src/checks/findings.ts); group headings and the texts of checks/structure.ts use names without the mark; no test found |
+| 17.7 | For example: | Tested | See 17.9 |
+| 17.8 | Structural wall modifications — 22 affected walls | Tested | See 17.9 |
+| 17.9 | Expand to show every wall, its measurements, its location and available correction options. | Tested | Each cut wall is listed with its container number, measurements and place, and Options to keep more steel tries shorter openings with their cost (packages/reports/test/cut-walls.test.ts, tests/e2e/design-check.spec.ts). Walls with only doors or windows name what to do instead |
+| 17.10 | Avoid ambiguous duplicate labels such as "Hall, east wall". | Tested | Places, groups and filters (design-check.spec.ts) and the sentences about cut walls (cut-walls.test.ts, every sample: no two alike) carry room and container numbers |
+| 17.11 | Always include container IDs and unique room identifiers. | Tested | As 17.10 |
 | 17.12 | Add a persistent correction history showing: | Tested | tests/e2e/design-check.spec.ts |
 | 17.13 | - Original finding - Original measurement - Applied correction - Updated measurement - Cost difference - Date - Result - Undo capability | Tested | packages/reports/test/take-back.test.ts, export-state.test.ts, tests/e2e/health.spec.ts |
 | 17.14 | Add a design readiness dashboard showing: | Tested | packages/reports/test/readiness.test.ts, tests/e2e/checks.spec.ts (16 areas; space planning is under Architecture, documentation under Drawings) |
@@ -576,8 +576,8 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 30.1 | Add a user-defined target construction budget. | Tested | packages/editor-core/test/estimating.test.ts (set, saved, cleared) and tests/e2e/cost-dashboard.spec.ts |
 | 30.2 | Display the current estimated amount above or below budget. | Tested | tests/e2e/cost-dashboard.spec.ts shows the amount over the budget; it compares the cost dashboard, not the larger estimate of the build plans |
-| 30.3 | Provide optional cost-saving redesign alternatives: | In progress | Optimize Design by cost (packages/reports/src/checks/optimize.ts); it does not read the budget; see 30.4 |
-| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements. Missing: standard windows and doors, shared wet walls as a proposal, framing, drywall and flooring waste, cheaper finishes |
+| 30.3 | Provide optional cost-saving redesign alternatives: | Tested | Optimize Design by cost, with the budget as an optional limit (packages/reports/test/budget.test.ts, tests/e2e/steps.spec.ts) |
+| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements, narrower windows and hinged doors in place of pocket or barn doors with what each saves (checks/savings.ts, budget.test.ts). Missing: shared wet walls as a proposal on the own plan, framing, drywall and flooring waste, cheaper finishes |
 | 30.5 | Implement material cutting optimization. | Tested | packages/engine/test/linear.test.ts and sheets.test.ts, on hand-worked cases and the demonstration home |
 | 30.6 | Account for: | In progress | Context of 30.7 |
 | 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | In progress | Works: stock sizes, kerf on lengths, orientation, offcuts, smallest usable offcut of boards, waste, packs, purchase. Missing: kerf on boards, smallest usable rest of lengths, flooring (engine/src/sheets.ts, linear.ts) |
@@ -602,11 +602,11 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 32.1 | Automatically create recoverable revisions before: | In progress | See 32.2 |
-| 32.2 | - Auto-Correct All - Major layout optimization - Assisted redesign - Container arrangement changes - Major construction assembly changes - Project migrations | In progress | Copies before Auto-Correct, single corrections and Optimize plans (correct-whole.test.ts). Missing: before moving containers, before changing assemblies, before a project of an older format is converted |
+| 32.1 | Automatically create recoverable revisions before: | Tested | See 32.2 |
+| 32.2 | - Auto-Correct All - Major layout optimization - Assisted redesign - Container arrangement changes - Major construction assembly changes - Project migrations | Tested | Auto-Correct, single corrections and Optimize plans: correct-whole.test.ts. Container moves, insulation, foundation, roof and assembly changes: packages/editor-core/test/big-change.test.ts and tests/e2e/steps.spec.ts, one copy an hour of each kind. Assisted redesign is applied as a correction. Converted and repaired projects keep the text they were read from |
 | 32.3 | Support: | In progress | Context of 32.4 |
-| 32.4 | - Named revisions - Automatic revision snapshots - Revision comparison - Restore previous revision - Duplicate revision - Compare construction costs - Compare geometry - Compare outstanding findings - Compare material quantities | In progress | Works: names, copies, restore, costs, rooms and steel, quantity changes. Missing: open findings side by side, duplicating a copy, comparing server revisions (apps/web/src/ui/Alternatives.tsx, Server.tsx) |
-| 32.5 | Provide visual overlays showing differences between two project revisions. | In progress | Marked before and after only for a correction or a plan of Optimize (apps/web/src/ui/DesignCheckContent.tsx); not between any two kept versions or server revisions |
+| 32.4 | - Named revisions - Automatic revision snapshots - Revision comparison - Restore previous revision - Duplicate revision - Compare construction costs - Compare geometry - Compare outstanding findings - Compare material quantities | In progress | Works: names, copies, restore, duplicate, costs, quantities, geometry over each other, open findings side by side (versions.spec.ts). Missing: comparing server revisions directly (apps/web/src/ui/Server.tsx) |
+| 32.5 | Provide visual overlays showing differences between two project revisions. | Tested | Any two versions kept with the design are drawn over each other: Quantities → Compare two versions on the plan (apps/web/src/ui/VersionsContent.tsx, tests/e2e/versions.spec.ts). Revisions kept only on the server have to be opened and kept as an alternative first |
 | 32.6 | Preserve project ownership and access permissions. | Tested | apps/api/test/accounts.test.ts (owner, designer, viewer) and platform.test.ts (each route by role) |
 | 32.7 | Never silently overwrite the original design. | Tested | apps/api/test/platform.test.ts (stale save refused, restore is a new revision) and packages/reports/test/correct-whole.test.ts |
 
@@ -645,11 +645,11 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 35.1 | Create a unified user experience: | In progress | The steps exist in different places; nothing leads from one to the next (not found: searched stepper, workflow, next step in apps/web/src/ui) |
-| 35.2 | 1. Create design. 2. Configure preferences. 3. Generate preliminary layout. 4. Validate design. 5. Review findings. 6. Auto-correct selected findings. 7. Optimize design. 8. Compare alternatives. 9. Complete construction selections. 10. Review costs. 11. Verify blueprint quality. 12. Export preliminary build plans. | In progress | Steps 1 to 10 and 12 work, each by its own button; step 11, checking the quality of the plans, is missing, and there is no list of steps with where one stands |
-| 35.3 | Make this workflow available to manually created designs and existing saved projects. | In progress | Checks, corrections, Optimize, costs and plans work on any open design; the joined workflow itself does not exist |
+| 35.1 | Create a unified user experience: | Tested | File → Steps from idea to plans (apps/web/src/ui/StepsContent.tsx, tests/e2e/steps.spec.ts) |
+| 35.2 | 1. Create design. 2. Configure preferences. 3. Generate preliminary layout. 4. Validate design. 5. Review findings. 6. Auto-correct selected findings. 7. Optimize design. 8. Compare alternatives. 9. Complete construction selections. 10. Review costs. 11. Verify blueprint quality. 12. Export preliminary build plans. | Tested | All twelve steps with where the design stands on each and a button to each part (apps/web/src/steps.ts, tests/unit/steps.test.ts, tests/e2e/steps.spec.ts). Checks and Optimize are known only since the page was opened |
+| 35.3 | Make this workflow available to manually created designs and existing saved projects. | Tested | Read from the design itself, so any design has it: tests/unit/steps.test.ts with a wizard home, a drawn sample and an empty design |
 | 35.4 | Keep the interface professional, responsive and consistent with the existing Contain3r design system. | Tested | tests/e2e/redesign.spec.ts (sizes, no control cut off or covered) and design-check.spec.ts on a phone |
-| 35.5 | Provide contextual explanations suitable for homeowners, contractors and experienced designers. | In progress | Every rule has a reason in plain words and plan sets differ by reader; explanations in the program are not chosen for homeowner, contractor or designer |
+| 35.5 | Provide contextual explanations suitable for homeowners, contractors and experienced designers. | In progress | The twelve steps are explained for homeowner, contractor or experienced designer (tests/unit/steps.test.ts); findings have one explanation for all |
 | 35.6 | Avoid overwhelming users with repetitive warnings. | Tested | packages/reports/test/rule-facts.test.ts (no problem said twice, causes before what follows), repeats.test.ts, livability.test.ts (put aside) |
 | 35.7 | Retain detailed technical information through expandable sections. | Tested | tests/e2e/design-check.spec.ts: details of a finding open and close; groups fold in apps/web/src/ui/DesignCheckContent.tsx |
 

@@ -14,6 +14,7 @@ import { roomsIndoors } from './plan.js';
 import { wallMoves } from './move-wall.js';
 import { RAMP, RUNS_MOST, floorAboveGround, longer, rampPlaces, ramps } from './ramps.js';
 import { offTheWalls } from './off-walls.js';
+import { steelImpact } from './steel.js';
 import {
   UNDER_WINDOW,
   frontSize,
@@ -35,14 +36,15 @@ import {
   type Entity,
   type FurnitureEntity,
   type HostedOpening,
+  type JoinEntity,
   type Rotation,
 } from '@contain3r/model/v4';
 import { clearThrough } from './accessible.js';
-import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
+import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, joinCut, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
 import { designFacts, noStanding, standingPlaces, type Facts, type RoomFacts } from './facts.js';
-import { findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
+import { CUT_WALL, findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
 
 export const CORRECTION_PREFERENCES = {
   balanced: 'Balanced',
@@ -170,7 +172,7 @@ export function changesBetween(a: Design, b: Design, f: Facts): CorrectionChange
   const out: CorrectionChange[] = [];
   const len = (mm: number) => formatLength(mm, a.units);
   const added = new Map<string, string[]>();
-  const name = (e: Entity) => (e.kind === 'furniture' ? FURNITURE_DEFS[e.type].label : e.kind === 'device' ? deviceDef(e.type).label : e.kind === 'opening' ? OPENING_DEFS[e.type].label : e.kind === 'container' ? containerLabel(e) : e.kind === 'wall' ? 'Interior wall' : 'Item');
+  const name = (e: Entity) => (e.kind === 'furniture' ? FURNITURE_DEFS[e.type].label : e.kind === 'device' ? deviceDef(e.type).label : e.kind === 'opening' ? OPENING_DEFS[e.type].label : e.kind === 'container' ? containerLabel(e) : e.kind === 'wall' ? 'Interior wall' : e.kind === 'join' ? 'Opening between two containers' : 'Item');
   const roomOf = (id: string) => f.rooms.find((r) => r.furniture.some((x) => x.id === id) || r.openings.some((o) => o.o.id === id));
   const where = (e: Entity) => {
     const r = roomOf(e.id);
@@ -199,6 +201,7 @@ export function changesBetween(a: Design, b: Design, f: Facts): CorrectionChange
       if (x.cx !== y.cx || x.cy !== y.cy) out.push({ kind: 'move', id, text: `${label}: ${way(y.cx - x.cx, y.cy - x.cy)}` });
       if (x.rot !== y.rot) out.push({ kind: 'turn', id, text: `${label}: turned ${(y.rot - x.rot + 360) % 360}°` });
     } else if (x.kind === 'wall' && y.kind === 'wall') out.push({ kind: 'move', id, text: (x.x1 - y.x1 === x.x2 - y.x2 && x.y1 - y.y1 === x.y2 - y.y2) ? `${label}: ${way(y.x1 - x.x1, y.y1 - x.y1)}` : `${label}: ${len(Math.hypot(y.x2 - y.x1, y.y2 - y.y1))} long, was ${len(Math.hypot(x.x2 - x.x1, x.y2 - x.y1))}` });
+    else if (x.kind === 'join' && y.kind === 'join') out.push({ kind: 'resize', id, text: `${label}: ${y.removal ? `${len(y.removal.widthMm)} wide` : 'the whole shared wall'}, was ${x.removal ? len(x.removal.widthMm) : 'the whole shared wall'}` });
   }
   for (const [k, ids] of added) out.push({ kind: 'add', id: ids[0]!, text: ids.length > 1 ? `${ids.length} × ${k.toLowerCase()} added` : `${k} added` });
   const gone = Object.keys(a.entities).filter((id) => !b.entities[id]);
@@ -230,6 +233,8 @@ interface Solved {
   more?: () => { found: Candidate[]; why?: string };
 }
 interface Ctx {
+  /** whether what was asked about is still so; without it, whether the finding is still there */
+  stays?: (after: readonly Finding[], next: Design) => boolean;
   d: Design;
   f: Facts;
   o: CorrectionOptions;
@@ -262,6 +267,7 @@ const TIGHT = /^(fixture|items\.no-room|items\.through)/;
 
 /** Designs in which a finding is gone, best first. `before` is the list `findings` gave for this design. */
 export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, before?: readonly Finding[]): CorrectionResult {
+  if (x.rule === CUT_WALL) return steelOptions(d, x, o, before);
   const own = WEIGHTS[o.prefer ?? 'balanced'].marginMm;
   const marginMm = Number.isFinite(o.marginMm) ? Math.min(150, Math.max(0, o.marginMm!)) : own;
   const r = correctionsWith(d, x, o, marginMm, before);
@@ -270,6 +276,56 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
   const less = correctionsWith(d, x, o, 0, before);
   const said = `The minimum is kept, but not the ${formatLength(marginMm, d.units)} of extra room: there is no place for it here.`;
   return less.proposals.length ? { ...less, proposals: less.proposals.map((p) => ({ ...p, affects: [...p.affects, said] })) } : r;
+}
+/** openings tried in place of a longer one, widest first; planning values for walking and sight, not structural ones */
+const OPEN_MM = [3658, 2438, 1829] as const;
+const OPEN_HEAD_MM = 2134;
+/**
+ * Other ways to open one cut wall, with more of its steel left (sections 12.9, 12.10 and 17.9): two shorter
+ * openings, or one narrower one, wherever nothing that works now stops working. Options to compare, never a
+ * structural design: every opening still needs an engineer.
+ */
+function steelOptions(d: Design, x: Finding, o: CorrectionOptions, before?: readonly Finding[]): CorrectionResult {
+  const f = o.facts ?? designFacts(d);
+  const list0 = before ?? findings(d, { ...o, facts: f });
+  if (!list0.some((b) => b.id === x.id)) return { proposals: [], reason: 'The design has changed: this finding is gone.' };
+  const joins = x.ids.map((id) => d.entities[id]).filter((e): e is JoinEntity => e?.kind === 'join');
+  if (!joins.length) return { proposals: [], reason: 'Only doors and windows are cut out of this wall. To keep more of it, make one narrower or move it, or look in Optimize Design.' };
+  if (joins.every((j) => j.locked || j.status === 'engineer-specified')) return { proposals: [], reason: 'What is cut out of this wall is locked or was specified by an engineer.' };
+  const found: Candidate[] = [];
+  const len = (mm: number) => formatLength(mm, d.units);
+  const affects = ['More steel is left, which says nothing about whether it is strong enough: an engineer designs the framing of every opening.', 'The rooms on both sides are less open to each other.'];
+  for (const j of joins) {
+    const [a, b] = [d.entities[j.a], d.entities[j.b]];
+    if (j.locked || j.status === 'engineer-specified' || a?.kind !== 'container' || b?.kind !== 'container') continue;
+    const cut = joinCut(a, b, j);
+    if (!cut) continue;
+    const length = cut.to - cut.from;
+    const start = cut.from - cut.face.from;
+    const headMm = Math.min(OPEN_HEAD_MM, cut.headMm ?? OPEN_HEAD_MM);
+    const opening = (at: number, widthMm: number) => ({ offsetMm: Math.round(start + at), widthMm, sillMm: 0, headMm });
+    const small = OPEN_MM[2];
+    let second = `${j.id}-2`;
+    for (let n = 3; d.entities[second]; n++) second = `${j.id}-${n}`;
+    // a post's width and more is left at the ends and between the two
+    if (length >= small * 2.6)
+      for (const [n, [p, q]] of ([[0.25, 0.75], [0.2, 0.7], [0.3, 0.8]] as const).entries())
+        found.push({
+          next: put(d, { ...j, removal: opening(length * p - small / 2, small) }, { ...j, id: second, removal: opening(length * q - small / 2, small) }),
+          label: `Two openings ${len(small)} wide in place of ${len(length)}`,
+          score: n,
+          once: `two-${j.id}`,
+          affects,
+        });
+    for (const [k, width] of OPEN_MM.entries()) {
+      if (width > length * 0.75) continue;
+      for (const [n, part] of [0.5, 0.25, 0.75].entries()) found.push({ next: put(d, { ...j, removal: opening((length - width) * part, width) }), label: `One opening ${len(width)} wide in place of ${len(length)}`, score: 10 * (k + 1) + n, once: `one-${width}-${j.id}`, affects });
+    }
+  }
+  const was = steelImpact(d).removedMm2;
+  const { work, out, worst } = judging({ d, f, o: { ...o, max: o.max ?? 4 }, x, stays: (_, next) => steelImpact(next).removedMm2 > was - 1e5 }, list0);
+  work(found.sort((p, q) => p.score - q.score), TRIES);
+  return { proposals: out, reason: out.length ? null : worst() ? `Every way tried would cause a problem, for example: ${worst()}` : 'What is cut out of this wall is short already.' };
 }
 function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: number, before?: readonly Finding[]): CorrectionResult {
   const none = (reason: string): CorrectionResult => ({ proposals: [], reason });
@@ -309,8 +365,9 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
  * Whole designs, each checked again in full: `out` gets those in which the finding is gone, nothing new is wrong and
  * nobody loses a room. `worst`: what stood in the way of the first that failed.
  */
-export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x'>, list0: readonly Finding[]): { work(queue: Candidate[], most: number): number; full(): boolean; out: Proposal[]; worst(): string | null } {
+export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: readonly Finding[]): { work(queue: Candidate[], most: number): number; full(): boolean; out: Proposal[]; worst(): string | null } {
   const { d, f, o, x } = c0;
+  const stays = c0.stays ?? ((after: readonly Finding[]) => after.some((a) => covers(x, a) || a.id === x.id));
   const counts = homeCounts(f);
   const seen = new Set<string>();
   const out: Proposal[] = [];
@@ -329,7 +386,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x'>, list0: readonly Fi
       // most candidates fail on something that shows without walking through the home
       if (!c.trims && !o.tried?.has(JSON.stringify(next.entities))) {
         const seen0 = findings(next, { ...o, facts: undefined, still: true });
-        if (seen0.some((a) => covers(x, a) || a.id === x.id)) continue;
+        if (stays(seen0, next)) continue;
         const bad = newProblems(list0, seen0);
         if (bad.length) {
           worst ??= bad[0]!.text;
@@ -337,7 +394,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x'>, list0: readonly Fi
         }
       }
       const after = findingsOnce(next, o);
-      if (after.some((a) => covers(x, a) || a.id === x.id)) continue;
+      if (stays(after, next)) continue;
       const bad = newProblems(list0, after);
       const crowded = crowding(f, next);
       if (bad.length || crowded) {
@@ -368,7 +425,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x'>, list0: readonly Fi
         next,
         base: d,
         changes: changesBetween(d, next, f),
-        resolves: [x.id, ...gone.map((g) => g.id)],
+        resolves: [...(after.some((a) => a.id === x.id) ? [] : [x.id]), ...gone.map((g) => g.id)],
         leaves: same.map((s) => s.id),
         measured: x.measured ? { what: x.measured.what, beforeMm: x.measured.mm, afterMm: measureAgain(next, x), requiredMm: x.measured.requiredMm } : null,
         affects: [...(c.affects ?? []), ...differ, ...affected(d, next)],

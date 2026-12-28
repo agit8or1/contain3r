@@ -462,7 +462,7 @@ test('site and landscaping: placed from the library, drawn in plan and 3D (model
   const id = await page.evaluate((before) => Object.keys((window as any).__contain3r.editor.store.doc.entities).find((k) => !before.includes(k)), ids0) as string;
   expect(await page.evaluate((i) => (window as any).__contain3r.editor.store.doc.entities[i].type, id)).toBe('treePalm');
   await page.evaluate((i) => (window as any).__contain3r.editor.store.setSelection([i]), id);
-  await expect(page.locator('#prop-type option')).toHaveCount(11);
+  await expect(page.locator('#prop-type option')).toHaveCount(12);
   await expect(page.getByText('not a takeoff quantity')).toBeVisible();
   expect(await lines()).toBe(lines0);
 });

@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { NEED_STATES, READINESS_NOTICE, type Need, type NeedState, type Readiness, type ReadyArea, type RuleReview } from '@contain3r/reports';
 import { loadReviews } from './BuildPlansContent';
+import { goToSection } from './goto';
 import { useEditor, useStore } from './hooks';
 
 export interface ReadinessActions {
@@ -39,22 +40,7 @@ export function ReadinessContent({ load }: ReadinessActions) {
     ed.store.setSelection(ids.filter((id) => doc.entities[id]!.levelId === first.levelId));
     ed.setUi({ modal: null });
   };
-  const go = (where: string) => {
-    ed.setSettings({ rightOff: false });
-    ed.setUi({ panelAsked: ed.ui.panelAsked + 1 });
-    ed.setUi({ modal: null });
-    // the tab opens first, then its section exists
-    requestAnimationFrame(() => {
-      document.getElementById('rtab-qty')?.click();
-      let tries = 0;
-      const look = () => {
-        const el = document.getElementById(where);
-        if (el) el.scrollIntoView({ block: 'start' });
-        else if (tries++ < 30) requestAnimationFrame(look);
-      };
-      requestAnimationFrame(look);
-    });
-  };
+  const go = (where: string) => goToSection(ed, 'qty', where);
   const information = r.areas.filter((a) => a.id !== 'professional');
   const people = r.areas.filter((a) => a.id === 'professional');
   const row = (a: ReadyArea) => <Area key={a.id} a={a} open={open === a.id} toggle={() => setOpen(open === a.id ? null : a.id)} show={show} go={go} has={(id) => !!doc.entities[id]} />;

@@ -51,19 +51,41 @@ function Gap({ design, e, mark }: { design: Design; e: OpeningEntity; mark: bool
   );
 }
 
+/** what another version has here and this one has not, or has elsewhere; floors go by their number */
+function Was({ design, floor, boxes, marks }: { design: Design; floor: number; boxes: readonly { id: string; level: string; label: string; x: number; y: number; w: number; h: number }[]; marks?: ReadonlySet<string> }) {
+  const on = design.levels[floor]?.id;
+  return (
+    <g className="was">
+      {boxes.map((b) => b.level === on && marks?.has(b.id) && <rect key={b.id} x={b.x} y={b.y} width={b.w} height={b.h} className="box" />)}
+      {Object.values(design.entities).map((e) =>
+        e.levelId !== on || !marks?.has(e.id) ? null : e.kind === 'furniture' ? (
+          <Item key={e.id} e={e} mark={false} />
+        ) : e.kind === 'wall' ? (
+          <line key={e.id} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className="wall" />
+        ) : e.kind === 'opening' ? (
+          <Gap key={e.id} design={design} e={e} mark={false} />
+        ) : null,
+      )}
+    </g>
+  );
+}
+
 /** Each floor of the design: containers, inner walls and doors. */
-export function FloorSketch({ design, furnished = false, id = 'wizard-sketch', marks }: { design: Design; furnished?: boolean; id?: string; marks?: ReadonlySet<string> }) {
+export function FloorSketch({ design, furnished = false, id = 'wizard-sketch', marks, under }: { design: Design; furnished?: boolean; id?: string; marks?: ReadonlySet<string>; under?: Design }) {
   const es = Object.values(design.entities);
-  const boxes = es.flatMap((e) => {
+  const boxesOf = (d: Design) => Object.values(d.entities).flatMap((e) => {
     if (e.kind !== 'container') return [];
     const s = CONTAINER_SPECS[e.spec as SpecId].external;
     const [w, h] = e.rot === 90 || e.rot === 270 ? [s.widthMm, s.lengthMm] : [s.lengthMm, s.widthMm];
     return [{ id: e.id, level: e.levelId, label: e.label ?? '', x: e.cx - w / 2, y: e.cy - h / 2, w, h }];
   });
-  const minX = Math.min(...boxes.map((b) => b.x)) - 300;
-  const minY = Math.min(...boxes.map((b) => b.y)) - 300;
-  const w = Math.max(...boxes.map((b) => b.x + b.w)) + 300 - minX;
-  const h = Math.max(...boxes.map((b) => b.y + b.h)) + 300 - minY;
+  const boxes = boxesOf(design);
+  const old = under ? boxesOf(under) : [];
+  const all = [...boxes, ...old];
+  const minX = Math.min(...all.map((b) => b.x)) - 300;
+  const minY = Math.min(...all.map((b) => b.y)) - 300;
+  const w = Math.max(...all.map((b) => b.x + b.w)) + 300 - minX;
+  const h = Math.max(...all.map((b) => b.y + b.h)) + 300 - minY;
   return (
     <div className="wizard-sketch" id={id}>
       {design.levels.map((l) => (
@@ -72,7 +94,7 @@ export function FloorSketch({ design, furnished = false, id = 'wizard-sketch', m
             {boxes
               .filter((b) => b.level === l.id)
               .map((b) => (
-                <rect key={b.id} x={b.x} y={b.y} width={b.w} height={b.h} className="box">
+                <rect key={b.id} x={b.x} y={b.y} width={b.w} height={b.h} className={under && marks?.has(b.id) ? 'box mark' : 'box'}>
                   <title>{b.label}</title>
                 </rect>
               ))}
@@ -87,6 +109,7 @@ export function FloorSketch({ design, furnished = false, id = 'wizard-sketch', m
                 <rect key={e.id} x={e.cx - (e.rot % 180 ? e.depthMm : e.widthMm) / 2} y={e.cy - (e.rot % 180 ? e.widthMm : e.depthMm) / 2} width={e.rot % 180 ? e.depthMm : e.widthMm} height={e.rot % 180 ? e.widthMm : e.depthMm} className="stair" />
               ) : null,
             )}
+            {under && <Was design={under} floor={design.levels.indexOf(l)} boxes={old} marks={marks} />}
           </svg>
           <figcaption className="fine">{design.levels.length === 1 ? 'Floor sketch, street side at the top' : l.name}</figcaption>
         </figure>
