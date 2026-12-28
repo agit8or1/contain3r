@@ -23,8 +23,8 @@ describe('lettering on the plans', () => {
   });
   it('a long key wraps beside the scale bar, inside its width', () => {
     const key = ['Refrigerant line set', 'Condensate drain', 'Supply duct', 'Return duct', 'Exhaust duct'].map((label) => ({ label, w: 0.5 }));
-    const prims = planFoot('imperial', { ratio: 48, label: '1/4" = 1\'-0"' }, 1 / 48, 260, key).map((p) => shifted(p, 20, 200));
-    expect(Math.max(...prims.map((p) => primBox(p, 1).maxX))).toBeLessThanOrEqual(280);
+    const prims = planFoot('imperial', { ratio: 48, label: '1/4" = 1\'-0"' }, 1 / 48, 170, key).map((p) => shifted(p, 20, 200));
+    expect(Math.max(...prims.map((p) => primBox(p, 1).maxX))).toBeLessThanOrEqual(190);
     expect(new Set(prims.flatMap((p) => (p.t === 'text' && key.some((x) => x.label === p.text) ? [p.y] : []))).size).toBeGreaterThan(1);
     expect(drawingFaults('key', { widthMm: 300, heightMm: 260, prims, origin: { x: 0, y: 0 }, title: '', scale: { ratio: 1, label: '' } } as unknown as Sheet)).toEqual([]);
   });

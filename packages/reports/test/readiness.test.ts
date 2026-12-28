@@ -33,7 +33,7 @@ describe('foundation support points', () => {
   it('the plan is marked assumed and gives no size', () => {
     const d = sampleDesign('demonstration-home')!;
     const p = buildPlans({ project: { name: 'x', revision: 1, appVersion: '1' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: ['foundation'] } as never);
-    expect(p.sheets.get('foundation')!.title).toMatch(/conceptual \(assumed\)/);
+    expect(p.sheets.get('foundation-0')!.title).toMatch(/conceptual \(assumed\)/);
     const table = p.doc.sections.find((s) => s.heading === 'Support points')!.table!;
     expect(table.rows).toHaveLength(supportPlan(d).points.length);
     expect(new Set(table.rows.map((r) => r.at(-1)))).toEqual(new Set(['By the engineer']));
@@ -141,7 +141,7 @@ describe('roof plan and riser diagrams', () => {
   it('no roofing design: no slope is given, the courtyard needs a drain and is not roof area', () => {
     const d = sampleDesign('pinwheel-eight')!;
     const p = plans(d, ['roof']);
-    const w = words(p.sheets.get('roof')!);
+    const w = words(p.sheets.get('roof-0')!);
     expect(w).toContain('open to the sky');
     expect(w).toContain('needs a drain');
     expect(w.filter((x) => x === 'factory roof')).toHaveLength(8);
@@ -152,14 +152,16 @@ describe('roof plan and riser diagrams', () => {
   it('a roofing design shows its slope and which way each roof drains', () => {
     const d = sampleDesign('demonstration-home')!;
     const p = plans({ ...d, roofing: { system: 'tpo', config: 'shed', pitchIn12: 0.25, roofs: {}, openings: {} } as unknown as Design['roofing'] }, ['roof']);
-    expect(words(p.sheets.get('roof')!)).toContain('0.25 in 12');
+    expect(words(p.sheets.get('roof-0')!)).toContain('0.25 in 12');
     const rows = p.doc.sections.find((s) => s.heading.startsWith('Roof plan'))!.table!.rows;
     expect(rows.every((r) => /^(north|south|east|west)$/.test(String(r.at(-1))))).toBe(true);
   });
-  it('water and drains are on sheets of their own; every trap says its vent is not designed', () => {
+  it('water and drains are drawings of their own; every trap says its vent is not designed', () => {
     const d = full(sampleDesign('demonstration-home')!);
     const p = plans(d, ['plumbing']);
-    const [water, waste] = [words(p.sheets.get('riser-supply')!), words(p.sheets.get('riser-drain')!)];
+    const all = [...p.sheets].filter(([k]) => k.startsWith('riser-')).flatMap(([, s]) => words(s));
+    const [water, waste] = [all, all];
+    expect(all).toEqual(expect.arrayContaining(['Water riser diagram', 'Drain riser diagram']));
     expect(water.some((x) => x.startsWith('Water in'))).toBe(true);
     const drained = plumbingPlan(d).fixtures.filter((f) => f.drainIn > 0 && f.type !== 'dishwasher');
     expect(waste.filter((x) => x.endsWith('vent not designed'))).toHaveLength(drained.length);

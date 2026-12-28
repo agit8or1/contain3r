@@ -188,8 +188,8 @@ const drawingRoom = (paper: PaperSize, letters: number) => ({ w: paper.widthMm -
 export const upright = (p: PaperSize): PaperSize => ({ ...p, id: `${p.id}-upright`, label: `${p.label}, upright`, widthMm: Math.min(p.widthMm, p.heightMm), heightMm: Math.max(p.widthMm, p.heightMm) });
 /** What lies inside the border of a sheet and above its title block. */
 export const sheetRoom = (p: PaperSize): Rect => ({ minX: MARGIN, minY: MARGIN, maxX: p.widthMm - MARGIN, maxY: p.heightMm - MARGIN - TITLE_H });
-/** How much larger lettering is on a sheet that is usually printed at half its size; what is printed as it is needs less. */
-export const lettersFor = (p: PaperSize): number => (Math.min(p.widthMm, p.heightMm) >= 550 ? 1.6 : Math.min(p.widthMm, p.heightMm) >= 400 ? 1.25 : 1);
+/** How much larger lettering is on a sheet that is usually printed at half its size; what is printed as it is needs less, but not under 5 points unless the paper is only letter size. */
+export const lettersFor = (p: PaperSize): number => (Math.min(p.widthMm, p.heightMm) >= 550 ? 1.6 : Math.min(p.widthMm, p.heightMm) >= 400 ? 1.25 : Math.min(p.widthMm, p.heightMm) >= 270 ? 1.2 : 1);
 /** The way round in which a plan comes out at the larger standard scale; the long side across when it makes no difference. */
 export function bestSheet(ext: Rect | null, paper: PaperSize, units: 'imperial' | 'metric', letters = 1): PaperSize {
   const ratio = (p: PaperSize) => {
@@ -752,11 +752,16 @@ export function keyPlan(things: readonly Rect[], parts: readonly { rect: Rect; l
   const [ox, oy] = [(widthMm - (all.maxX - all.minX) * k) / 2, (heightMm - (all.maxY - all.minY) * k) / 2];
   const at = (r: Rect) => ({ minX: ox + (r.minX - all.minX) * k, maxX: ox + (r.maxX - all.minX) * k, minY: oy + (r.minY - all.minY) * k, maxY: oy + (r.maxY - all.minY) * k });
   const shape = (r: Rect, w: number, fill?: string, dash?: number[]): Prim => { const q = at(r); return { t: 'poly', pts: [{ x: q.minX, y: q.minY }, { x: q.maxX, y: q.minY }, { x: q.maxX, y: q.maxY }, { x: q.minX, y: q.maxY }], closed: true, w, stroke: '#000', ...(fill ? { fill } : {}), ...(dash ? { dash } : {}) }; };
+  // the parts of this sheet first; of the others those that have room for their number
+  const named: (typeof parts)[number][] = [];
+  const middle = (p: (typeof parts)[number]) => { const q = at(p.rect); return { x: (q.minX + q.maxX) / 2, y: (q.minY + q.maxY) / 2 }; };
+  for (const p of [...parts].sort((a, b) => Number(b.here) - Number(a.here)))
+    if (named.every((q) => Math.abs(middle(q).x - middle(p).x) > 1.6 * Math.max(p.label.length, q.label.length) || Math.abs(middle(q).y - middle(p).y) > 2.6)) named.push(p);
   return [
     ...things.map((r) => shape(r, W_FINE, '#ffffff')),
     ...parts.filter((p) => p.here).flatMap((p) => things.flatMap((r) => { const q = { minX: Math.max(r.minX, p.rect.minX), maxX: Math.min(r.maxX, p.rect.maxX), minY: Math.max(r.minY, p.rect.minY), maxY: Math.min(r.maxY, p.rect.maxY) }; return q.maxX - q.minX > 1 && q.maxY - q.minY > 1 ? [shape(q, W_FINE, '#c7d2fe')] : []; })),
     ...parts.map((p) => shape(p.rect, p.here ? W_MED : W_FINE, undefined, p.here ? undefined : [1, 0.8])),
-    ...parts.map((p): Prim => { const q = at(p.rect); return { t: 'text', x: (q.minX + q.maxX) / 2, y: (q.minY + q.maxY) / 2 + 0.8, text: p.label, size: 2.2, anchor: 'middle', bold: p.here }; }),
+    ...named.map((p): Prim => { const q = at(p.rect); return { t: 'text', x: (q.minX + q.maxX) / 2, y: (q.minY + q.maxY) / 2 + 0.8, text: p.label, size: 2.2, anchor: 'middle', bold: p.here }; }),
   ];
 }
 

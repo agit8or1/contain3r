@@ -35,7 +35,7 @@ test('the plans are found right, and every kind of damage is noticed', async ({ 
   await expect(look).toHaveAttribute('data-wrong', '0', { timeout: 30_000 });
   await expect(look).toContainText('all right');
   await look.locator('summary').click();
-  await expect(look.locator('[data-result="right"]')).toHaveCount(20);
+  await expect(look.locator('[data-result="right"]')).toHaveCount(27);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pdf-look.png` });
   const list = page.waitForEvent('download');
   await page.click('#btn-pdf-look-save');
@@ -71,6 +71,15 @@ test('the plans are found right, and every kind of damage is noticed', async ({ 
     ['schedules', (f) => (word(f, /^W1$/).text = 'W9')],
     ['sums', (f) => (f.pages.flatMap((p) => p.words.filter((w, i) => /^\$[\d,]+\.\d\d$/.test(w.text) && /^published/.test(p.words[i + 1]?.text ?? '')))[0]!.text = '$1.00')],
     ['cost', (f) => f.pages.forEach((p) => p.words.forEach((w) => (w.text = w.text.replace(/^\$(\d+,\d{3}\.\d\d)$/, '$1$1'))))],
+    // how the paper is used
+    ['use', (f) => { const p = f.pages[plan]!; const body = (y: number) => y > 130; p.words = p.words.filter((w) => !body(w.y)); p.lines = p.lines.filter((l) => !body(Math.min(l.y1, l.y2)) || Math.abs(l.x1 - l.x2) > p.width * 0.9 || Math.abs(l.y1 - l.y2) > p.height * 0.7); p.lines.push({ x1: 300, y1: 300, x2: 400, y2: 300 }); }],
+    ['inside', (f) => { const p = f.pages[plan]!; p.lines.push({ x1: p.width / 2, y1: p.height / 2, x2: p.width - 5, y2: p.height / 2 }); }],
+    ['small', (f) => (word(f, /^D1$/).size = 3)],
+    ['alike', (f) => { const again = structuredClone(f.pages[plan]!); for (const w of again.words) if (w.text === 'A-101') w.text = 'A-109'; f.pages.push(again); }],
+    // the plan itself called an enlarged part of another one at the same scale
+    ['enlarged', (f) => { const p = structuredClone(f.pages[plan]!); for (const w of p.words) { if (w.text === 'A-101') w.text = 'A-501'; if (/^Floor plan/.test(w.text)) w.text = `Enlarged f${w.text.slice(1)}`; } f.pages.push(p); }],
+    ['pictures', (f) => { const p = f.pages.find((q) => q.pictures.length)!; p.pictures = [{ x: 40, y: 40, w: 200, h: 150 }]; }],
+    ['spare', (f) => { const n = f.pages.findIndex((q, i) => i > 4 && q.width < 800 && !q.images); const p = f.pages[n]!; p.words = p.words.filter((w) => w.y < 34 || w.y > p.height - 90); }],
   ];
   for (const [id, change] of cases) expect(damaged(change), id).toContain(id);
   // the same file for a design that was changed since

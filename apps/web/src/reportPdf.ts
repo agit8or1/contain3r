@@ -80,14 +80,14 @@ type Pdf = {
 /** paper of the pages of pictures, points: 17 × 11 in or A3 */
 export const PICTURE_PAGE = { imperial: [1224, 792], metric: [1190.55, 841.89] } as const;
 
-export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, PdfFigure> = new Map(), picturePage: readonly [number, number] = PICTURE_PAGE.imperial): Promise<Blob> {
+export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, PdfFigure> = new Map(), picturePage: readonly [number, number] = PICTURE_PAGE.imperial, o: { /** rows a little closer, so that a few lines do not take a page */ close?: boolean } = {}): Promise<Blob> {
   const [JsPDF, qrcode] = await Promise.all([loadJsPdf(), loadQr()]);
   const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter', compress: true }) as unknown as Pdf;
   pdf.setProperties?.({ title: pdfSafe(doc.title), subject: pdfSafe(doc.subtitle ?? ''), creator: 'Contain3r' });
   const W = pdf.internal.pageSize.getWidth();
   const H = pdf.internal.pageSize.getHeight();
   const M = 36;
-  const BOTTOM = H - 40;
+  const BOTTOM = H - (o.close ? 34 : 40);
   let y = M;
   const qrCache = new Map<string, { q: ReturnType<typeof qrcode>; n: number }>();
   const page = () => pdf.getNumberOfPages();
@@ -326,9 +326,12 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
         const [x, top] = [M + p.x, M + p.y];
         entryPages[at] = page();
         pdf.setFont(PDF_FONT, 'bold');
+        const room = Math.min(...put.filter((q) => Math.abs(q.y - p.y) < 1 && q.x > p.x).map((q) => q.x), pw - 2 * M) - p.x - 8;
+        const title = pdfSafe(caption);
         pdf.setFontSize(11);
+        pdf.setFontSize(Math.max(7, Math.min(11, (11 * room) / pdf.getTextWidth(title))));
         ink();
-        pdf.text(pdf.splitTextToSize(pdfSafe(caption), Math.max(p.w, 200))[0] ?? '', x, top - 6);
+        pdf.text(title, x, top - 6);
         if (fig) pdf.addImage(fig.dataUrl, fig.format, x, top, p.w, p.h, ref, 'FAST');
         else {
           pdf.setFont(PDF_FONT, 'normal');
@@ -348,7 +351,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     }
     const FS = t.columns.length > 12 ? 6.5 : t.columns.length > 8 ? 7.5 : 8.5;
     const LH = FS * 1.2;
-    const PAD = 3;
+    const PAD = o.close ? 2.2 : 3;
     if (drawInTwo(t, FS, LH, PAD)) return;
     const weights = t.columns.map((c) => Math.max(5, c.width ?? c.label.length + 2));
     // no column narrower than the longest word of its heading: the others give way in proportion

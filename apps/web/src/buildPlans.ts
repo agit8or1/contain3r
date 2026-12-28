@@ -190,10 +190,10 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
   // 200 dots to the inch at the size they are printed
   const pictures = await render3DViews(doc, set.views, ed.ui.settings.render, 1_600_000);
   /** the file, and what is found when it is opened again and compared with the design */
-  const make = async (s: typeof set) => {
+  const make = async (s: typeof set, close = false) => {
     const figures = new Map<string, PdfFigure>([...s.sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
     pictures?.forEach((q, n) => figures.set(s.views[n]!.ref, { kind: 'image', format: 'JPEG', ...q }));
-    const blob = await reportPdf(s.doc, figures, PICTURE_PAGE[doc.units]);
+    const blob = await reportPdf(s.doc, figures, PICTURE_PAGE[doc.units], { close });
     try {
       return { blob, look: inspectPdf(await readPdf(new Uint8Array(await blob.arrayBuffer())), doc, { revision: t.designRevision, parts }), unread: null };
     } catch (e) {
@@ -208,6 +208,12 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
     const larger = lay(LARGER[doc.units]);
     const again = await make(larger);
     if (again.look && crowded(again.look) < crowded(made.look)) [set, made, mended] = [larger, again, true];
+  }
+  // a page with a few lines: the rows closer together, when that makes the set shorter and nothing else worse
+  const wrong = (l: PdfInspection) => l.points.filter((p) => p.result === 'wrong').length;
+  if (made.look?.points.some((p) => p.reflow && p.result === 'wrong')) {
+    const again = await make(set, true);
+    if (again.look && wrong(again.look) <= wrong(made.look) && again.look.pages < made.look.pages) made = again;
   }
   const file = `${safeFileName(name)}-build-plans-r${t.designRevision}.pdf`;
   download(file, made.blob);

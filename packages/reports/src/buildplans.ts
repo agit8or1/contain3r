@@ -68,7 +68,7 @@ import { checkSections, type PlanChecks } from './checks/sections.js';
 import { exportState, stateLines, stateSections, stateSummary, type ExportState } from './checks/export-state.js';
 import { CONFLICT_NOTICE, CONFLICT_SEVERITY, conflicts } from './checks/conflicts.js';
 import { about, costSections, planCost, type PlanCost } from './costs.js';
-import type { Column, Figure, ReportDoc, Section } from './doc.js';
+import type { Cell, Column, Figure, ReportDoc, Section } from './doc.js';
 
 export const BUILD_PLAN_PARTS = {
   costs: 'Estimated cost with breakdown',
@@ -487,6 +487,32 @@ function steelSections(s: Snapshot, levelName: ReadonlyMap<string, string>, len:
   ];
 }
 
+/** Surfaces of one name, size and way to hang are one line with their number; sheets are those of all of them. */
+function alike(rows: Cell[][]): Cell[][] {
+  const by = new Map<string, { row: Cell[]; n: number }>();
+  for (const r of rows) {
+    const k = JSON.stringify(r);
+    const got = by.get(k);
+    if (got) got.n++;
+    else by.set(k, { row: r, n: 1 });
+  }
+  return [...by.values()].map(({ row: [s, z, c, o, p], n }) => (n === 1 ? [s!, z!, c!, o!, p!] : [`${s} (${n} alike)`, z!, Number(c) * n, o!, `each: ${p}`]));
+}
+/**
+ * A column without an entry is left out, and one that says the same in every row is said once over the table: nothing
+ * is lost, and the rows are short enough for one line.
+ */
+function sayOnce(s: Section) {
+  const t = s.table!;
+  if (t.total || t.rows.length < 5) return;
+  const words = (r: Cell[], n: number) => { const v = r[n]; return v === null || v === undefined ? '' : String(v).trim(); };
+  const same = t.columns.map((c, n) => n > 0 && (c.kind ?? 'text') === 'text' && !/^(120|240) V$/.test(words(t.rows[0]!, n)) && t.rows.every((r) => words(r, n) === words(t.rows[0]!, n)));
+  if (t.columns.length - same.filter((x) => x).length < 2) return;
+  const said = t.columns.flatMap((c, n) => (same[n] && words(t.rows[0]!, n) ? [`${c.label}: ${words(t.rows[0]!, n)}`] : []));
+  if (said.length) s.paragraphs = [...(s.paragraphs ?? []), `In every row: ${said.join('. ')}.`];
+  s.table = { ...t, columns: t.columns.filter((_, n) => !same[n]), rows: t.rows.map((r) => r.filter((_, n) => !same[n])) };
+}
+
 /** The whole set for a design. */
 export function buildPlans(i: BuildPlansInput): BuildPlans {
   const d = i.doc;
@@ -539,7 +565,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const bounds = new Map(d.levels.map((l) => [l.id, buildingExtents(onFloor(l.id))]));
   const whole = (k: number) => Math.round(1e6 / k) / 1e6;
   type PlanWish = SheetOptions & { design?: Design; key?: readonly KeyItem[] };
-  const planOf = (levelId: string, { design, key: _, ...o }: PlanWish): Part => ({ id: levelId, draw: (k, L) => planSheet(design ?? d, levelId, { ...plan, extents: bounds.get(levelId) ?? null, ...o, letters: L, ratio: whole(k), bare: true }).prims });
+  const planOf = (levelId: string, { design, ...o }: PlanWish): Part => ({ id: levelId, draw: (k, L) => planSheet(design ?? d, levelId, { ...plan, extents: bounds.get(levelId) ?? null, ...o, letters: L, ratio: whole(k), bare: true }).prims });
   const cutsAway = (levelId: string) => ({
     x: es.flatMap((e) => (e.levelId !== levelId ? [] : e.kind === 'container' ? [containerRect(e).minX, containerRect(e).maxX] : e.kind === 'wall' && Math.abs(e.x1 - e.x2) < 1 ? [e.x1] : [])),
     y: es.flatMap((e) => (e.levelId !== levelId ? [] : e.kind === 'container' ? [containerRect(e).minY, containerRect(e).maxY] : e.kind === 'wall' && Math.abs(e.y1 - e.y2) < 1 ? [e.y1] : [])),
@@ -575,7 +601,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const no = (n: number) => `${letter}-${5 + l.n}${String(n + 1).padStart(2, '0')}`;
     const { ratio, parts: ps, things } = split;
     let on = new Map<string, number>();
-    const { design: _, key, ...rest } = o;
+    const { key, ...rest } = o;
     const lay = () => compose({
       papers: [wide],
       scales: SCALES.filter((s) => s.ratio === ratio),
@@ -841,6 +867,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const drawn = Object.keys(AIR_LABELS).filter((k) => h.runs.some((r) => r.system === k)) as AirSystem[];
     const air = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => {
       const out: Prim[] = h.runs.filter((r) => r.levelId === levelId).map((r) => ({ t: 'poly', pts: r.pts.map((q) => P(q.x, q.y)), closed: false, w: AIR[r.system].w, stroke: AIR[r.system].color, ...(AIR[r.system].dash ? { dash: AIR[r.system].dash } : {}) }));
+      const placed: Pt[] = [];
       for (const u of h.units) {
         if (u.levelId !== levelId) continue;
         // beside its symbol, on the side it faces, never over it
@@ -849,7 +876,11 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         const q = P(u.at.x, u.at.y);
         const reach = e?.kind === 'device' ? Math.max(0, ...deviceSymbol(e).flatMap((g) => (g.t === 'line' ? [g.a, g.b] : g.t === 'text' ? [] : [{ x: g.c.x + f.x * g.r, y: g.c.y + f.y * g.r }])).map((p) => { const v = P(p.x, p.y); return (v.x - q.x) * f.x + (v.y - q.y) * f.y; })) : 0;
         const off = Math.max(13, reach + 5);
-        out.push(...badge({ x: q.x + f.x * off, y: q.y + f.y * off }, u.mark, INK));
+        // further out, or a little to one side, where another mark is there already
+        const spots = [0, 1, 2].flatMap((n) => [0, 1, -1, 2, -2].map((s) => ({ x: q.x + f.x * (off + n * 7) - f.y * s * 7, y: q.y + f.y * (off + n * 7) + f.x * s * 7 })));
+        const free = spots.find((v) => placed.every((w) => Math.abs(w.x - v.x) > 9 || Math.abs(w.y - v.y) > 6)) ?? spots[0]!;
+        placed.push(free);
+        out.push(...badge(free, u.mark, INK));
       }
       return out;
     };
@@ -917,7 +948,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
           paragraphs: plan.assumptions,
           table: {
             columns: [col('s', 'Surface', 34), col('z', 'Size', 20), col('n', 'Sheets', 8, 'number'), col('o', 'Hang', 12), col('c', 'Pieces to cut (width × length)', 60)],
-            rows: surfaces.map((x) => {
+            rows: alike(surfaces.map((x) => {
               const c = bestCuts(x, best.size);
               const by = new Map<string, number>();
               for (const q of c.pieces) if (q.cut !== 'whole' || q.ripped) {
@@ -925,7 +956,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
                 by.set(k, (by.get(k) ?? 0) + 1);
               }
               return [x.label, `${len(x.runMm)} × ${len(x.acrossMm)}`, c.sheets, c.orientation, [...by].map(([k, n]) => `${n} of ${k}`).join('; ') || 'whole sheets only'];
-            }),
+            })),
           },
         });
     }
@@ -941,7 +972,11 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     else if (pipe.length) sections.push({ heading: 'Pipe', level: 2, paragraphs: ['Measured on the schematic runs, with a drop at each supply. Vents are not in these lengths.'], table: pipeTable(pipe) });
     if (!water && fittings.length) sections.push(fittingsTable(fittings));
   }
-  if (parts.has('systems')) sections.push({ heading: BUILD_PLAN_PARTS.systems, pageBreak: true }, ...report(['structure', 'welding', 'waterproofing', 'insulation', 'roofing']).map((s): Section => ({ ...s, level: 2 })));
+  if (parts.has('systems')) sections.push({ heading: BUILD_PLAN_PARTS.systems, pageBreak: true }, ...report(['structure', 'welding', 'waterproofing', 'insulation', 'roofing']).map((s): Section =>
+    // the same openings, with nothing entered for any of them, are already listed with their places
+    s.key === 'structure' && s.table?.rows.length && parts.has('elevations') && snap.structural.every((x) => x.engineering === 'unresolved')
+      ? { ...s, level: 2, table: undefined, paragraphs: [`All ${snap.structural.length} places where container steel is cut are listed once in this set, under “Openings in container steel”. No reinforcement is entered for any of them: every one is UNRESOLVED and needs a licensed engineer.`] }
+      : { ...s, level: 2 }));
   if (parts.has('steps')) sections.push({ heading: BUILD_PLAN_PARTS.steps, pageBreak: true }, ...report(['engineering', 'checklist']).map((s): Section => ({ ...s, level: 2 })));
 
   function fittingsTable(fittings: PlumbingPlan['fittings']): Section {
@@ -1195,6 +1230,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   }
 
   for (const c of sections) if (c.heading === 'Conflicts between trades') for (const r of c.table?.rows ?? []) r[6] = [...new Set(String(r[6]).split(', ').map((x) => moved.get(x) ?? x))].join(', ');
+  for (const c of sections) if (c.table) sayOnce(c);
   const maker = makerLabel(i.project);
   for (const [k, s] of sheets) sheets.set(k, stampMaker(s, maker, i.project.revision));
   return {

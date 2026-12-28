@@ -8,7 +8,7 @@ import { clipPrim, type Prim } from '@contain3r/render2d';
 import { buildPlans } from '../src/buildplans.js';
 
 const r2 = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
-const sheets = (d: Design, paper?: 'archD') => buildPlans({ project: { name: d.name, revision: 12, appVersion: '1.0.0' }, at: new Date('2026-12-28'), doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms, ...(paper ? { paper } : {}) }).sheets;
+const sheets = (d: Design, paper?: string) => buildPlans({ project: { name: d.name, revision: 12, appVersion: '1.0.0' }, at: new Date('2026-12-28'), doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms, ...(paper ? { paper } : {}) }).sheets;
 const texts = (ps: readonly Prim[]) => ps.flatMap((p) => (p.t === 'text' ? [p.text] : []));
 
 describe('cutting a drawing', () => {
@@ -29,7 +29,8 @@ describe('cutting a drawing', () => {
 });
 
 describe('the enlarged plans', () => {
-  const all = sheets(r2);
+  // on paper as small as this the whole floor cannot be read easily
+  const all = sheets(r2, 'ansiB');
   const parts = [...all].filter(([k]) => /^plan-0-part-/.test(k));
   it('show every door and window mark of the floor once, and name every room', () => {
     const marks = (ps: readonly Prim[]) => texts(ps).filter((t) => /^[DW]\d+$/.test(t)).sort();
@@ -40,10 +41,10 @@ describe('the enlarged plans', () => {
   it('have match lines that lead there and back', () => {
     const no = (s: { prims: readonly Prim[] }) => texts(s.prims).find((t) => /^[AEPM]-5\d\d$/.test(t))!;
     // the home as exported has no wiring and no heating: laid out here
-    const laid = sheets(withHvac(withElectrical(r2)));
+    const laid = sheets(withHvac(withElectrical(r2)), 'ansiB');
     for (const kind of ['plan', 'electrical', 'plumbing', 'hvac']) {
       const of = [...laid].filter(([k]) => k.startsWith(`${kind}-0-part-`)).map(([, s]) => s);
-      const to = new Map(of.map((s) => [no(s), texts(s.prims).flatMap((t) => /goes on at (\S+)/.exec(t)?.[1] ?? [])]));
+      const to = new Map(of.map((s) => [no(s), texts(s.prims).flatMap((t) => /goes on in part \d+, sheet (\S+)/.exec(t)?.[1] ?? [])]));
       expect(to.size, kind).toBe(of.length);
       expect(of.length, kind).toBeGreaterThan(1);
       for (const [a, bs] of to) for (const b of bs) expect(to.get(b), `${a} → ${b}`).toContain(a);

@@ -132,7 +132,8 @@ export function composeSheets(o: ComposeInput): Composed {
           const pages = packRects(order.map((i) => sizes[i]!), W, H, gap);
           if (!pages) continue;
           if (pages.length === 1) single.add(way);
-          const cost = [small, pages.length, Math.round((pages.length * paper.widthMm * paper.heightMm) / 1000), si, order === asGiven ? 0 : 1, n, way];
+          // where none can be read easily, the largest comes before the number of sheets
+          const cost = [small, small ? si : 0, pages.length, Math.round((pages.length * paper.widthMm * paper.heightMm) / 1000), si, order === asGiven ? 0 : 1, n, way];
           const at = best ? cost.findIndex((v, i) => v !== best!.cost[i]) : 0;
           if (!best || (at >= 0 && cost[at]! < best.cost[at]!)) best = { c: { paper, scale, way, L, pages, room, order }, cost };
         }

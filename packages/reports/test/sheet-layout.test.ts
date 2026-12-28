@@ -1,0 +1,71 @@
+/** Every home on its sheets (directive 2026-12-28): large enough to read, no wasted paper, nothing enlarged for nothing. */
+import { describe, expect, it } from 'vitest';
+import { SAMPLE_DESIGNS, WIZARD_LAYOUTS, sampleDesign, wizardDesign, type Design, type WizardLayout } from '@contain3r/model/v4';
+import { detectRooms, detectSpaces } from '@contain3r/geometry';
+import { computeTakeoffV2 } from '@contain3r/engine';
+import { drawingFaults, primBox, type Sheet } from '@contain3r/render2d';
+import { buildPlans, finishHome, picturePages } from '../src/index.js';
+
+const make = (d: Design, paper?: string) => buildPlans({ project: { name: d.name, revision: 1, appVersion: '1.0.0' }, at: new Date('2026-12-28'), doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms, ...(paper ? { paper } : {}) });
+/** how much of the width or height inside the frame the drawing takes, whichever is more */
+function use(s: Sheet) {
+  const b = s.prims.slice(1).map((p) => primBox(p, 1)).filter((q) => q.maxY < s.heightMm - 40.5);
+  const over = (lo: number[], hi: number[], room: number) => (Math.max(...hi) - Math.min(...lo)) / room;
+  return Math.max(over(b.map((q) => q.minX), b.map((q) => q.maxX), s.widthMm - 20), over(b.map((q) => q.minY), b.map((q) => q.maxY), s.heightMm - 50));
+}
+function look(d: Design, paper?: string) {
+  const { sheets, doc } = make(d, paper);
+  for (const [k, s] of sheets) {
+    if (!paper) expect(drawingFaults(k, s), k).toEqual([]);
+    expect(use(s), `${k} fills its sheet`).toBeGreaterThan(0.6);
+    const parent = /^(.*)-part-\d+$/.exec(k)?.[1];
+    if (parent) expect(sheets.get(parent)!.scale.ratio / s.scale.ratio, `${k} against ${parent}`).toBeGreaterThanOrEqual(1.5);
+  }
+  // a plan that cannot be read easily has its enlarged parts, and only such a plan
+  for (const [k, s] of sheets) if (/^(plan|electrical|plumbing|hvac)-\d+$/.test(k)) expect([...sheets.keys()].some((x) => x.startsWith(`${k}-part-`)), k).toBe(s.scale.ratio > 50);
+  // every sheet is named in the text once
+  const refs = doc.sections.flatMap((s) => s.figures ?? []).map((f) => f.ref).filter((r) => sheets.has(r));
+  expect(refs.sort()).toEqual([...sheets.keys()].sort());
+  return sheets;
+}
+
+describe('every home on its sheets', () => {
+  it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s', (id) => {
+    look(finishHome(sampleDesign(id)!).design);
+  });
+  it.each((Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).map((l) => [l] as const))('wizard layout %s, metric, two storeys', (layout) => {
+    look({ ...finishHome(wizardDesign({ layout, storeys: 2, bedrooms: 3, bathrooms: 2 })).design, units: 'metric' });
+  });
+  it.each(['courtyard-ten', 'pinwheel-eight', 'guest-house'])('%s on 17 × 11: enlarged parts, each at least half as large again', (id) => {
+    const sheets = look(finishHome(sampleDesign(id)!).design, 'ansiB');
+    if (id !== 'guest-house') expect([...sheets.keys()].some((k) => /-part-/.test(k))).toBe(true);
+  });
+  it('the ten-container courtyard home: few sheets, at scales that can be read', () => {
+    const sheets = make(finishHome(sampleDesign('courtyard-ten')!).design).sheets;
+    // 48 sheets before 2026-12-28, some enlarged plans smaller than the plans they belonged to
+    expect(sheets.size).toBeLessThanOrEqual(18);
+    expect([...sheets.keys()].filter((k) => /-part-/.test(k))).toEqual([]);
+    for (const k of ['plan-0', 'plan-1', 'electrical-0', 'plumbing-0', 'hvac-0']) expect(sheets.get(k)!.scale.ratio, k).toBeLessThanOrEqual(32);
+  });
+});
+
+describe('pages of pictures', () => {
+  it('the first alone and large, the others together, in order, apart and undistorted', () => {
+    for (let n = 1; n <= 12; n++) {
+      const shapes = Array.from({ length: n }, (_, i) => 0.7 + ((i * 7) % 10) / 6);
+      const pages = picturePages(shapes, 1150, 700, 14, 18);
+      expect(pages.flat().map((p) => p.i)).toEqual(shapes.map((_, i) => i));
+      if (n > 2) expect(pages[0]).toHaveLength(1);
+      for (const put of pages) {
+        for (const p of put) {
+          expect(p.w / p.h).toBeCloseTo(shapes[p.i]!, 5);
+          expect(p.x >= -0.01 && p.y >= 17.9 && p.x + p.w <= 1150.01 && p.y + p.h <= 700.01).toBe(true);
+        }
+        put.forEach((a, i) => put.slice(i + 1).forEach((b) => expect(a.x + a.w <= b.x + 0.01 || a.y + a.h <= b.y + 0.01).toBe(true)));
+        const wide = Math.max(...put.map((p) => p.x + p.w)) - Math.min(...put.map((p) => p.x));
+        const high = Math.max(...put.map((p) => p.y + p.h)) - Math.min(...put.map((p) => p.y));
+        expect(Math.max(wide / 1150, high / 700)).toBeGreaterThan(0.75);
+      }
+    }
+  });
+});

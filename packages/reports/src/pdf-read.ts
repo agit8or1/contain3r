@@ -26,6 +26,8 @@ export interface PdfPage {
   lines: PdfLine[];
   /** number of pictures on it */
   images: number;
+  /** where they stand, points from the lower left corner */
+  pictures: { x: number; y: number; w: number; h: number }[];
   /** letters the file has no reading for */
   unread: number;
 }
@@ -124,7 +126,7 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfFile> {
   for (const n of list) {
     const o = get(n).dict;
     const box = (/\/MediaBox \[([^\]]*)\]/.exec(o)?.[1] ?? '').trim().split(/\s+/).map(Number);
-    const page: PdfPage = { width: box[2]! - box[0]!, height: box[3]! - box[1]!, words: [], lines: [], images: 0, unread: 0 };
+    const page: PdfPage = { width: box[2]! - box[0]!, height: box[3]! - box[1]!, words: [], lines: [], images: 0, pictures: [], unread: 0 };
     for (const c of refs(/\/Contents (\d+ 0 R|\[[^\]]*\])/.exec(o)?.[1] ?? '')) readContent(await data(get(c)), page, fonts);
     pages.push(page);
   }
@@ -192,7 +194,11 @@ function readContent(s: string, page: PdfPage, fonts: ReadonlyMap<string, Font>)
       page.lines.push(...path);
       path = [];
     } else if (t === 'n') path = [];
-    else if (t === 'Do') page.images++;
+    else if (t === 'Do') {
+      page.images++;
+      const [a, b] = [at(ctm, 0, 0), at(ctm, 1, 1)];
+      page.pictures.push({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
+    }
     args = [];
   }
 }
