@@ -77,7 +77,8 @@ test('cut-outs: drag along an outside, a shared and an interior wall; one undo e
 });
 
 test('build plans: heating laid out, all three checks, a rule switched on by its reader, printed in the PDF', async ({ page }) => {
-  test.setTimeout(120_000);
+  // the 3D pictures take most of a minute without a graphics card, more beside other tests
+  test.setTimeout(240_000);
   await start(page);
   await page.click('#start-sample-garden-studio');
   await expect.poll(async () => (await doc(page)).name).toMatch(/^Garden studio/);

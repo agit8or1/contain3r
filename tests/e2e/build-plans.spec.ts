@@ -113,7 +113,8 @@ test('electrical: laid out from the library, kept when edited, undone in one ste
 });
 
 test('build plans: one PDF with drawings, cut lists, electrical and plumbing', async ({ page }) => {
-  test.setTimeout(120_000);
+  // the 3D pictures take most of a minute without a graphics card, more beside other tests
+  test.setTimeout(240_000);
   await start(page);
   await page.click('#start-sample-garden-studio');
   await expect.poll(async () => (await doc(page)).name).toMatch(/^Garden studio/);
