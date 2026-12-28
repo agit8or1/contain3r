@@ -5,6 +5,12 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Advice on living in the home** (*Checks*, *Living in it*): doors of bathrooms and bedrooms beside the table or the sofa, too much
+  hall, far toilets and tables, no place for food or linen, little counter, long ways in the kitchen, appliance doors that
+  meet, tight dining chairs, machines beside beds, no proper entry. It is advice, not code, and each kind can be put aside for a project.
+- **What you asked for** stays with the project (*Checks*): bedrooms, bathrooms, floors, containers, laundry, study, courtyard,
+  theater, each as *has to be* or *would be nice*. The wizard writes it down. A design that lacks something is told, wishes that
+  do not fit together are named with what would give, and no correction gives one up by itself.
 - **Two new six-container courtyard homes**, with three and with four bedrooms: two full baths, a private main suite, laundry,
   and every room reached indoors, with less steel cut away than in the first one. The first one stays, and saved projects are
   not changed.

@@ -25,3 +25,5 @@ export * from './checks/health.js';
 export * from './checks/check.js';
 export * from './checks/traits.js';
 export * from './checks/steel.js';
+export * from './checks/intent.js';
+export { isAdvice } from './checks/livability.js';

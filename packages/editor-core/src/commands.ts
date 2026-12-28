@@ -32,6 +32,7 @@ import {
   foundationDesignSchema,
   foundationProblem,
   parseCondition,
+  MAX_NEED, NEEDS, isNumberNeed, type Need, type NeedKey,
   CONDITIONS, ENERGIES, ENERGY_USES, type Energy, type EnergyUse,
   weatherproofingDesignSchema,
   weatherproofingProblem,
@@ -950,6 +951,36 @@ export function setEnergy(use: EnergyUse, energy: Energy | null): Mutation {
         delete d.energy[use];
         if (!Object.keys(d.energy).length) delete d.energy;
       }
+    },
+  };
+}
+
+/** What the owner asks for of one thing; null: nothing is asked. */
+export function setNeed(key: NeedKey, need: Need | null): Mutation {
+  return {
+    label: need ? `Asked for: ${NEEDS[key].toLowerCase()}` : `No longer asked for: ${NEEDS[key].toLowerCase()}`,
+    recipe: (d) => {
+      if (need) {
+        if (!Number.isInteger(need.want) || need.want < 1 || need.want > MAX_NEED) throw new CommandError(`from 1 to ${MAX_NEED}`);
+        (d.intent ??= { needs: {} }).needs[key] = { want: isNumberNeed(key) ? need.want : 1, must: need.must };
+      } else if (d.intent) {
+        delete d.intent.needs[key];
+        if (!Object.keys(d.intent.needs).length && !d.intent.wizard) delete d.intent;
+      }
+    },
+  };
+}
+
+/** Put one kind of advice aside for this project, or hear it again; null: hear all of it again. */
+export function setAdviceQuiet(rule: string | null, quiet: boolean): Mutation {
+  return {
+    label: quiet ? 'Advice put aside' : 'Advice shown again',
+    recipe: (d) => {
+      if (rule !== null && !/^livable\.[a-z-]{1,40}$/.test(rule)) throw new CommandError('only advice can be put aside');
+      const rest = rule === null ? [] : (d.quietAdvice ?? []).filter((r) => r !== rule);
+      if (rule !== null && quiet) rest.push(rule);
+      if (rest.length) d.quietAdvice = rest;
+      else delete d.quietAdvice;
     },
   };
 }

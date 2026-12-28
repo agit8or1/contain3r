@@ -37,6 +37,7 @@ import { SampleBuilder } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import type { Finishes } from './finishes.js';
 import type { Design, SpaceUse } from './types.js';
+import type { DesignIntent, WizardAnswer } from './intent.js';
 import { BATHROOM_SIZES, BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, bathroomSizes, endRoom, isLargeBath, kitchenRow, largeBathRow, livingRow, smallLength, theaterRow, type BigRoom, isBedroom, isBathroom, roomName, type BathroomSize, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 import { DESIGN_TYPES, mergeBuilding, smallBuilding, smallRooms, type DesignType, type SmallBuilding, type SmallInput } from './wizard-buildings.js';
 import { FRONT_DOOR_X, buildShape, shapeBounds, shapeLayouts, shapeRooms, type ShapeId, type ShapeInput, type ShapeLayout } from './wizard-shapes.js';
@@ -530,6 +531,29 @@ function defaultName(o: WizardOptions): string {
 /** Build the furnished design for the options. Throws when the rooms do not fit the layout (`wizardContainerCounts` is empty). */
 export function wizardDesign(options: Partial<WizardOptions>, now = new Date()): Design {
   const o = normaliseWizardOptions(options);
+  const d = furnishedDesign(o, now);
+  d.intent = wizardIntent(o, !!options.containers);
+  return d;
+}
+/** What the answers ask for. Only what was chosen: a number of containers the wizard worked out is not a wish. */
+function wizardIntent(o: WizardOptions, containers: boolean): DesignIntent {
+  const must = (want: number) => ({ want, must: true });
+  const homes = o.type === 'duplex' ? 2 : 1;
+  const own = o.type !== 'tiny';
+  return {
+    needs: {
+      floors: must(own ? o.storeys : 1),
+      ...(own ? { bedrooms: must(o.bedrooms * homes), bathrooms: must(o.bathrooms * homes) } : {}),
+      ...(own && containers && o.containers ? { containers: must(o.containers) } : {}),
+      ...(own && o.laundry ? { laundry: must(1) } : {}),
+      ...(own && o.study ? { study: must(1) } : {}),
+      ...(own && o.theater ? { theater: must(1) } : {}),
+      ...(own && (o.layout === 'square' || o.layout === 'pinwheel') ? { courtyard: must(1) } : {}),
+    },
+    wizard: Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'name')) as Record<string, WizardAnswer>,
+  };
+}
+function furnishedDesign(o: WizardOptions, now: Date): Design {
   const d = buildDesign(o, now, false);
   // an office or a workshop in a building of its own is reached outdoors: that is what was chosen
   if (o.type === 'office' || o.type === 'workshop') d.outdoorRoutes = true;

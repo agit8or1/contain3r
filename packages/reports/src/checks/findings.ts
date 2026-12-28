@@ -4,6 +4,7 @@
  * and what can be done about it. The checks themselves are in plan.ts, structure.ts, conflicts.ts and
  * code.ts; the corrections are in correct.ts. Pure: the same design always gives the same list.
  */
+import { intentGaps } from './intent.js';
 import { CONDITIONS, FIRST_CONDITIONS, FURNITURE_DEFS, conditionProblems, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
@@ -12,6 +13,7 @@ import { conflicts } from './conflicts.js';
 import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
 import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
+import { livabilityRemarks } from './livability.js';
 import { envelopeRemarks, lightRemarks, serviceRemarks } from './surroundings.js';
 import type { CheckItem } from './types.js';
 
@@ -42,6 +44,7 @@ export const FINDING_CATEGORIES = {
   furniture: 'Furniture',
   fixtures: 'Fixture clearances',
   rooms: 'Rooms',
+  living: 'Living in it (advice)',
   electrical: 'Electrical',
   plumbing: 'Water and drains',
   hvac: 'Heating, cooling and air',
@@ -157,6 +160,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'rooms.no-storage': { category: 'rooms', correction: 'note', why: 'There is no closet or dresser in it. Add one from Furniture where there is room, or plan storage elsewhere.' },
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
+  intent: { category: 'rooms', correction: 'redesign', why: 'It is written down with this project as something you asked for. No correction gives it up.' },
   rooms: { category: 'rooms', correction: 'redesign', action: WIZARD, why: 'The home would be awkward to live in.' },
   'electrical.none': { category: 'electrical', correction: 'auto', why: 'Without outlets, lights and alarms there is nothing to price or to show an electrician.' },
   'electrical.no-panel': { category: 'electrical', correction: 'auto', why: 'Every circuit starts at a panel.' },
@@ -185,6 +189,18 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'hvac.no-fan': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
   'hvac.no-hood': { category: 'hvac', correction: 'auto', why: 'Grease and moisture from cooking stay indoors.' },
   'hvac.design': { category: 'hvac', correction: 'engineer', why: 'A unit too large or too small does not dry the air.' },
+  'livable.bath-door': { category: 'living', correction: 'note', why: 'Smells, sounds and looks go both ways. This is advice of this program, not a rule of a building code.' },
+  'livable.bedroom-door': { category: 'living', correction: 'note', why: 'A bedroom should be a quiet place while others are up. This is advice of this program, not a rule of a building code.' },
+  'livable.halls': { category: 'living', correction: 'note', why: 'Hall costs as much to build as a room. This is advice of this program, not a rule of a building code.' },
+  'livable.toilet-far': { category: 'living', correction: 'note', why: 'It is walked in the dark. This is advice of this program, not a rule of a building code.' },
+  'livable.dining-far': { category: 'living', correction: 'note', why: 'Things are carried there several times a day. This is advice of this program, not a rule of a building code.' },
+  'livable.storage': { category: 'living', correction: 'note', why: 'What has no place stands in the way. This is advice of this program, not a rule of a building code.' },
+  'livable.worktop': { category: 'living', correction: 'note', why: 'Food is prepared beside the stove and the sink, not in them. This is advice of this program, not a rule of a building code.' },
+  'livable.kitchen-way': { category: 'living', correction: 'note', why: 'It is walked many times a day. This is advice of this program, not a rule of a building code.' },
+  'livable.appliance-doors': { category: 'living', correction: 'note', why: 'Only one of them can be open at a time. This is advice of this program, not a rule of a building code.' },
+  'livable.chairs': { category: 'living', correction: 'note', why: 'People have to get in and out while others sit. This is advice of this program, not a rule of a building code.' },
+  'livable.noise': { category: 'living', correction: 'note', why: 'Machines hum and shake the steel floor. This is advice of this program, not a rule of a building code.' },
+  'livable.entry': { category: 'living', correction: 'note', why: 'A home needs a place to arrive. This is advice of this program, not a rule of a building code.' },
   'service.room': { category: 'service', correction: 'redesign', why: 'Equipment is serviced and one day replaced. The free floor is a planning value of this program; the manual of the product says what it really needs.' },
   'service.wall-hung': { category: 'service', correction: 'note', why: 'No wall of a room with water has free floor in front of it here. Another place, or a unit made for outdoors, may suit better.' },
   'envelope.insulation-none': { category: 'envelope', correction: 'information', action: INSULATION, why: 'The build-up decides the inside sizes, the comfort and whether water condenses on the steel.' },
@@ -308,6 +324,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   // meant so by the owner: still said, no longer a problem
   if (d.outdoorRoutes) for (const p of outdoorsOnly(f).apart) add({ rule: 'access.outdoors-meant', severity: 'info', area: 'Getting around', text: `Reached by going outdoors, as chosen for this design: ${p.map((r) => r.name).join(', ')}.`, levelId: p[0]!.room.levelId, rooms: p.map((r) => r.room.key) });
   for (const r of f.rooms) for (const e of standing(f, r).foot) add({ rule: 'items.bed-foot', severity: 'info', area: 'Furniture and fixtures', text: `The ${FURNITURE_DEFS[e.type].label.toLowerCase()} in ${r.name} can be got into from its foot only: less than ${formatLength(STAND_MM, d.units)} is free on both sides.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy } });
+  for (const g of intentGaps(f)) add({ rule: `intent.${g.key}`, severity: g.must ? 'warning' : 'info', area: 'What you asked for', text: g.text, key: g.key });
   // furniture through furniture and in front of openings is the plan check's already
   for (const c of conflicts(d)) {
     if (['Furniture and door', 'Items through each other', 'Cabinet or furniture and window', 'Furniture and doorway'].includes(c.kind)) continue;
@@ -322,7 +339,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   if (o.takeoff) {
     items(structureCheck(d, o.takeoff));
     // what is not designed is missing, never in order
-    for (const x of [...envelopeRemarks(d), ...lightRemarks(d, f)]) add(x);
+    for (const x of [...envelopeRemarks(d), ...lightRemarks(d, f), ...livabilityRemarks(d, f)]) add(x);
   }
   return [...out.values()].sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
 }

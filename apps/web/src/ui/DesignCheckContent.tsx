@@ -3,6 +3,7 @@
  * problem with its own buttons; a correction is tried on the design first (red where things were, green
  * where they would be, the cost beside it) and kept only when it is applied. In the on-demand dialogs script.
  */
+import { AskedFor } from './AskedFor';
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   CORRECTION_CLASSES,
@@ -10,6 +11,7 @@ import {
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
   canCorrect,
+  isAdvice,
   CORRECTION_STATUS,
   correctionRecord,
   type CorrectAllOptions,
@@ -27,7 +29,7 @@ import {
   type Proposal,
   type RuleReview,
 } from '@contain3r/reports';
-import { saveSnapshot, setOutdoorRoutes } from '@contain3r/editor-core';
+import { saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/editor-core';
 import { formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { loadReviews } from './BuildPlansContent';
 import { HealthGrid } from './HealthGrid';
@@ -292,6 +294,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
         </p>
       )}
       {trying && <Trial t={trying} units={units} changed={doc !== trying.doc} busy={busy} apply={apply} next={next} cancel={leave} without={without} accept={accept} />}
+      {!trying && <AskedFor states={v.check?.needs ?? null} disabled={busy} />}
       {!v.check && !busy && <p className="fine">Looks through the whole design, says what will not work, and offers corrections. Nothing changes until you apply one.</p>}
       {v.check && !trying && (
         <>
@@ -331,6 +334,14 @@ export function DesignCheckContent(a: DesignCheckActions) {
               ))}
             </select>
           </label>
+          {!!doc.quietAdvice?.length && (
+            <p className="fine" id="advice-quiet">
+              {plural(doc.quietAdvice.length, 'kind')} of advice put aside.{' '}
+              <button className="linklike" disabled={busy} onClick={() => ed.run(setAdviceQuiet(null, false)).ok && void check()}>
+                Show again
+              </button>
+            </p>
+          )}
           {!fs.length && <p>Nothing was found. That does not mean the design is safe, complete or allowed.</p>}
           {groups.map((g) => (
             <details key={g.key} className="find-group" data-group={g.key} open={g.list.some((x) => x.severity === 'critical' || x.severity === 'warning' || fixable(x)) || v.filter !== 'all'}>
@@ -473,6 +484,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
           {can && !['electrical', 'hvac'].includes(x.category) && (
             <button className="btn small" data-do="alternatives" disabled={busy} title="Start with the second way, when there is one" onClick={() => void correct(x, 1)}>
               Alternatives
+            </button>
+          )}
+          {isAdvice(x.rule) && (
+            <button className="btn small" data-do="quiet" title="This kind of advice is not given again for this project" disabled={busy || !!trying} onClick={() => ed.run(setAdviceQuiet(x.rule, true)).ok && void check()}>
+              Not for this project
             </button>
           )}
           {/^access\.outdoors/.test(x.rule) && (
