@@ -570,8 +570,10 @@ export class PlanRenderer {
       // which way it rises
       const up = stairUp(o.rot);
       const [hx, hy] = [(r.maxX - r.minX) * 0.4, (r.maxY - r.minY) * 0.4];
-      const a = toScreen(this.view, o.cx - up.x * hx, o.cy - up.y * hy);
-      const b = toScreen(this.view, o.cx + up.x * hx, o.cy + up.y * hy);
+      // beside the name in the middle
+      const [ox, oy] = [o.cx + (up.y ? hx * 0.7 : 0), o.cy + (up.x ? hy * 0.7 : 0)];
+      const a = toScreen(this.view, ox - up.x * hx, oy - up.y * hy);
+      const b = toScreen(this.view, ox + up.x * hx, oy + up.y * hy);
       const head = Math.min(8, Math.hypot(b.x - a.x, b.y - a.y) / 4);
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
