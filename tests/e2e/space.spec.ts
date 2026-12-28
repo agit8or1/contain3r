@@ -68,3 +68,20 @@ test('a better use of the floor: changes listed, one left out and checked, tried
   await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
   expect(await page.evaluate(() => JSON.stringify(Object.entries((window as any).__contain3r.editor.store.doc.entities).sort(([a], [b]) => (a < b ? -1 : 1))))).toBe(before);
 });
+
+test('storage: what is there, a place for what is missing, added and taken back', async ({ page }) => {
+  await open(page, 'courtyard-six');
+  await page.locator('#space-use > summary').click();
+  await page.locator('#storage-plan > summary').click();
+  await page.locator('#btn-storage').click();
+  await expect(page.locator('#storage-places li').first()).toBeVisible({ timeout: 60_000 });
+  const count = () => page.evaluate(() => Object.keys((window as any).__contain3r.editor.store.doc.entities).length);
+  const before = await count();
+  const rows = await page.locator('#storage-items li').count();
+  if (process.env.SHOTS) await page.locator('#storage-plan').screenshot({ path: `${process.env.SHOTS}/storage.png` });
+  await page.locator('#storage-places button').first().click();
+  await expect(page.locator('#storage-items li')).toHaveCount(rows + 1, { timeout: 60_000 });
+  expect(await count()).toBe(before + 1);
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  expect(await count()).toBe(before);
+});

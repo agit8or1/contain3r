@@ -13,6 +13,7 @@ import { finishHome, type HomeSystems } from './checks/generate.js';
 import { designHealth } from './checks/health.js';
 import { spaceMap } from './checks/space-map.js';
 import { choosingSpace, improvingSpace, type SpacePlan } from './checks/space-steps.js';
+import { storing } from './checks/storage.js';
 import type { RecoveryKind } from './space/recover.js';
 import { optimizing, type OptimizeOptions, type PriorityWeights } from './checks/optimize.js';
 import { redesigning } from './checks/redesign.js';
@@ -54,6 +55,9 @@ export const JOBS = {
   *space(d: Design) {
     yield 'the floor';
     return spaceMap(d);
+  },
+  *storage(d: Design) {
+    return yield* storing(d);
   },
   *improveSpace(d: Design, kinds: readonly RecoveryKind[]) {
     return yield* improvingSpace(d, kinds);

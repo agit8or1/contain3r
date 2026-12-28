@@ -513,7 +513,7 @@ function demonstrationHome(): Design {
   b.opening('b', 'S', -5000, 'largeWindow');
   b.opening('b', 'W', 2438, 'window');
   b.kitchen('a', GAP, 'N');
-  b.furn('a', 'island', 0, 1800, 1350);
+  b.furn('a', 'island', 0, 1800, 1839); // 3 ft 6 in from the stove, over the joint
   b.dining('a', 7020, 579);
   b.bathroom('a', 3500, 'E', 'S');
   // living: interior stair along the south wall rising west to the upper floor
@@ -785,7 +785,7 @@ function largeResidence(): Design {
   b.opening('f', 'S', 4500, 'window');
   // ground: kitchen and dining (a), living with the stair (b), guest room, bath and living (c)
   b.kitchen('a', 6950, 'N', ['fridge', 'counter', 'stove', 'sink']);
-  b.furn('a', 'island', 0, 7400, 1350);
+  b.furn('a', 'island', 0, 7400, 1839);
   b.dining('a', 1700, 579);
   b.stair(g, true, { minX: -4000, maxX: 0, minY: 2640, maxY: 3540 }, 'W');
   b.furn('b', 'sofa', 180, 6900, [260], true);
@@ -1482,7 +1482,7 @@ function terraceTower(): Design {
   b.stair(u, true, { minX: -3500, maxX: 500, minY: -1102, maxY: -202 }, 'W');
   b.bathroom('c', -4340, 'W', 'S');
   b.kitchen('c', 7252, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
-  b.furn('c', 'island', 0, 9552, 1262);
+  b.furn('c', 'island', 90, [GAP], GAP);
   b.dining('d', 6952, 579);
   b.furn('d', 'sofa', 0, 9152, [GAP]);
   b.furn('d', 'armchair', 0, [GAP], GAP);
