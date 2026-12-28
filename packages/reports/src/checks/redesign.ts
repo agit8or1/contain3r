@@ -7,7 +7,8 @@
 import { FURNITURE_DEFS, UNDER_WINDOW, formatLength, frontSize, furnitureFront, inFrontOf, levelElevationsMm, type Design, type FurnitureEntity, type HostedOpening, type Rotation } from '@contain3r/model/v4';
 import { entityRect, expand, furnitureRect, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { buildCollisionWorld } from '@contain3r/render3d';
-import { SMALLER, judging, swingRect, zonesOf, type Candidate, type CorrectionOptions, type CorrectionResult } from './correct.js';
+import { swingRect, zonesOf } from '@contain3r/engine';
+import { SMALLER, judging, type Candidate, type CorrectionOptions, type CorrectionResult } from './correct.js';
 import { designFacts, standingPlaces, type Facts, type RoomFacts } from './facts.js';
 import { findings, fixtureLimits, type Finding } from './findings.js';
 import { wallMoves } from './move-wall.js';

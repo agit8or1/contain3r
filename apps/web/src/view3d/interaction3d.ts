@@ -21,6 +21,7 @@ import { newId } from '@contain3r/model/v4';
 import type { Editor } from '../editor';
 import { rotateSelection } from '../actions';
 import { gridStepMm, positionTemplate, snapLevels } from '../placement';
+import { LivePlace } from '../placing';
 import type { GizmoHandle, Viewport3D } from './Viewport3D';
 
 const DRAG_THRESHOLD_PX = 4;
@@ -41,10 +42,13 @@ export class Interaction3D {
   private lastHoverEvent: PointerEvent | null = null;
   private ghost: Entity | null = null;
 
+  /** in words in the status line; colours are in the plan */
+  private readonly place: LivePlace;
   constructor(
     readonly vp: Viewport3D,
     readonly editor: Editor,
   ) {
+    this.place = new LivePlace(editor, () => {});
     const c = vp.canvas;
     const on = <K extends keyof HTMLElementEventMap>(ev: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions) => {
       c.addEventListener(ev, fn as EventListener, opts);
@@ -110,7 +114,7 @@ export class Interaction3D {
     }
     if (ed.ui.tool.kind === 'place') {
       e.stopImmediatePropagation();
-      this.placeAt(p, e.shiftKey);
+      this.placeAt(p, e.shiftKey, e.altKey);
       return;
     }
     const rc = this.vp.ray(p.x, p.y);
@@ -185,6 +189,7 @@ export class Interaction3D {
       }
       st.begin(ids.length > 1 ? `Move ${ids.length} items` : 'Move');
       this.gesture = { t: 'move', id: g.id, ids, carried: withContents(st.doc, ids), rects, elevationMm, start, applied: { x: 0, y: 0 }, axis: g.handle === 'x' || g.handle === 'z' ? g.handle : null };
+      this.place.start(ids.flatMap((id) => st.doc.entities[id] ?? []), new Set(withContents(st.doc, ids)));
     }
     const g2 = this.gesture;
     if (g2.t === 'move' && g2.id === e.pointerId) {
@@ -204,6 +209,7 @@ export class Interaction3D {
       const ddy = res.dy - g2.applied.y;
       if (ddx || ddy) {
         st.preview(moveRecipe(g2.carried, ddx, ddy));
+        this.place.look(g2.ids.flatMap((id) => st.doc.entities[id] ?? []), new Set(g2.carried));
         g2.applied = { x: res.dx, y: res.dy };
       }
       this.vp.setGuides(res.guides.filter((gd) => (g2.axis === 'x' ? gd.axis === 'x' : g2.axis === 'z' ? gd.axis === 'y' : true)), g2.elevationMm);
@@ -251,7 +257,7 @@ export class Interaction3D {
         st.setSelection(s);
       } else st.setSelection(expandGroups(st.doc, [g.hit]));
     } else if (g.t === 'move') {
-      st.commit(g.ids);
+      this.place.finish(g.ids, new Set(g.carried), e.altKey);
       this.vp.setGuides([], 0);
       this.editor.setUi({ guides: [] });
     }
@@ -260,6 +266,7 @@ export class Interaction3D {
   abort() {
     const st = this.editor.store;
     if (this.gesture.t === 'move' && st.inTransaction) st.cancel();
+    this.place.end();
     this.gesture = { t: 'none' };
     this.vp.setGuides([], 0);
   }
@@ -328,18 +335,20 @@ export class Interaction3D {
   private updateGhost(p: Pt) {
     const e = this.positioned(p);
     this.ghost = e;
+    this.place.look(e ? [e] : []);
     const st = this.editor.store;
     const lid = e?.levelId ?? st.activeLevelId;
     this.vp.setGhost(e ? st.doc : null, e, this.vp.design.levelHeightMm(lid), this.elevationOf(lid));
   }
 
   clearGhost() {
+    this.place.end();
     this.ghost = null;
     this.vp.setGhost(null, null);
     this.vp.setGuides([], 0);
   }
 
-  private placeAt(p: Pt, keep: boolean): boolean {
+  private placeAt(p: Pt, keep: boolean, anyway = false): boolean {
     if (this.vp.editLocked) {
       this.editor.toast('3D editing is locked: unlock it (Lock button) to place items here');
       return false;
@@ -351,9 +360,10 @@ export class Interaction3D {
     const ed = this.editor;
     const tool = ed.ui.tool;
     if (tool.kind !== 'place') return false;
-    const e = this.positioned(p);
-    this.clearGhost();
+    const at = this.positioned(p);
+    const e = at && this.place.settle(at, anyway);
     if (!e) return false;
+    this.clearGhost();
     const r = ed.run(addEntities([e], 'Add item'));
     if (r.ok) ed.setTool(keep ? { kind: 'place', template: { ...tool.template, id: newId() }, viaDrag: false } : { kind: 'select' });
     return r.ok;

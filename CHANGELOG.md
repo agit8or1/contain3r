@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **While you place or drag something** the plan says whether it fits there: green, yellow or red with a sign and words, the floor it needs, and in blue the nearest place where it fits. In the settings it can be switched off, or made to keep items from places where they do not fit (Alt puts them there anyway). It is a quick look; *Check design* says more.
 - **Redesign this area** (*Checks*, and *Properties* of what is selected): up to three other layouts of a room, of all rooms in a container or of a floor. Everything outside stays, locked items stay, and each layout passes the same checks as a correction before it is shown. Also offered where a correction finds no way. A smaller fixture or a moved wall is proposed only when the room as it is allows no other layout.
 - **Build plans that are out of date**: the program remembers the last PDF it made of each project on this device, and says when the design has changed since.
 - **Usable floor and materials** that change are listed before a correction or layout is applied.

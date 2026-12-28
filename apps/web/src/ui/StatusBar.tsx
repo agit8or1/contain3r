@@ -62,7 +62,9 @@ export function StatusBar() {
       <label className="desktop-only">
         <input type="checkbox" checked={ui.settings.grid} onChange={(e) => ed.setSettings({ grid: e.target.checked })} /> Grid
       </label>
-      <span style={{ flex: 1 }} />
+      <span id="place-state" role="status" aria-live="polite" data-state={ui.placing?.state} style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {ui.placing && `${{ valid: '✓', concern: '!', conflict: '✕' }[ui.placing.state]} ${ui.placing.text}`}
+      </span>
       {!online && (
         <span id="net-state" title="No network: designs are still saved in this browser; the server, prices and updates wait">
           Offline

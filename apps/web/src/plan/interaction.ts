@@ -19,6 +19,7 @@ import { drainageArrows } from '@contain3r/engine';
 import type { Draft } from 'immer';
 import type { Editor } from '../editor';
 import { gridStepMm, positionTemplate, snapLevels } from '../placement';
+import { LivePlace } from '../placing';
 
 type Gesture =
   | { t: 'none' }
@@ -53,6 +54,7 @@ export class PlanInteraction {
   private guides: readonly SnapGuide[] = [];
   private hover: string | null = null;
   private ghost: Entity[] | null = null;
+  private readonly place: LivePlace;
   private marquee: Rect | null = null;
   private wallStart: Pt | null = null;
   private wallPreview: { x1: number; y1: number; x2: number; y2: number } | null = null;
@@ -69,6 +71,7 @@ export class PlanInteraction {
     readonly canvas: HTMLCanvasElement,
     readonly editor: Editor,
   ) {
+    this.place = new LivePlace(editor, () => this.schedule());
     this.renderer = new PlanRenderer(canvas, editor.ui.settings.theme === 'light' ? LIGHT : DARK);
     const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement | Window, ev: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions) => {
       el.addEventListener(ev, fn as EventListener, opts);
@@ -83,6 +86,7 @@ export class PlanInteraction {
       this.onLive(this.live);
       if (this.editor.ui.tool.kind === 'place' && !this.editor.ui.tool.viaDrag) {
         this.ghost = null;
+        this.place.end();
         this.schedule();
       }
     });
@@ -113,6 +117,7 @@ export class PlanInteraction {
   }
 
   dispose() {
+    this.place.end();
     for (const d of this.disposers) d();
     cancelAnimationFrame(this.raf);
     this.editor.requestRender = () => {};
@@ -188,6 +193,7 @@ export class PlanInteraction {
       showDimensions: s.showDimensions,
       units: st.doc.units,
       wallPreview: this.wallPreview,
+      placing: this.place.view,
       overlay: ed.ui.overlay,
       drainage: st.doc.roofing ? this.drainageOf(st.doc) : null,
     });
@@ -246,7 +252,7 @@ export class PlanInteraction {
     const ed = this.editor;
     const w = toWorld(this.view, p.x, p.y);
     const tool = ed.ui.tool;
-    if (tool.kind === 'place') return this.placeAt(w, e.shiftKey);
+    if (tool.kind === 'place') return this.placeAt(w, e.shiftKey, e.altKey);
     if (tool.kind === 'wall') {
       this.gesture = { t: 'wallDraw', id: e.pointerId, sx: p.x, sy: p.y };
       return this.wallClick(w, this.wallMode(e));
@@ -323,6 +329,7 @@ export class PlanInteraction {
         if (hitE.kind === 'opening' && hitE.hostId !== null) {
           st.setSelection([hitE.id]);
           st.begin('Move opening');
+          this.place.start([hitE], new Set([hitE.id]));
           this.gesture = { t: 'opening', id: g.id, openingId: hitE.id };
         } else {
           let ids = st.selection.has(g.hit) ? [...st.selection] : [g.hit];
@@ -335,6 +342,7 @@ export class PlanInteraction {
           st.begin(ids.length > 1 ? `Move ${ids.length} items` : 'Move');
           const carried = withContents(st.doc, ids);
           this.dragIds = new Set(carried);
+          this.place.start(ids.flatMap((id) => st.doc.entities[id] ?? []), this.dragIds);
           this.gesture = { t: 'move', id: g.id, world0: g.world, ids, carried, rects, applied: { x: 0, y: 0 }, snapIds: new Set(carried) };
         }
       }
@@ -352,6 +360,7 @@ export class PlanInteraction {
       if (ddx || ddy) {
         st.preview(moveRecipe(g2.carried, ddx, ddy));
         g2.applied = { x: res.dx, y: res.dy };
+        this.place.look(g2.ids.flatMap((id) => st.doc.entities[id] ?? []), g2.snapIds);
       }
       this.guides = res.guides;
       return this.schedule();
@@ -359,7 +368,10 @@ export class PlanInteraction {
     if (g2.t === 'opening' && g2.id === e.pointerId) {
       const o = st.doc.entities[g2.openingId] as OpeningEntity;
       const att = nearestWall(w, st.doc, ed.index, st.activeLevelId, o.widthMm, 2000, this.snapOpts().grid);
-      if (att) st.preview(placeOpeningRecipe(g2.openingId, att.hostId, att.side, att.offsetMm));
+      if (att) {
+        st.preview(placeOpeningRecipe(g2.openingId, att.hostId, att.side, att.offsetMm));
+        this.place.look([st.doc.entities[g2.openingId]!], new Set([g2.openingId]));
+      }
       return;
     }
     if (g2.t === 'wallEnd' && g2.id === e.pointerId) {
@@ -460,8 +472,8 @@ export class PlanInteraction {
         st.setSelection(s);
       } else st.setSelection(expandGroups(st.doc, [g.hit]));
     } else if (g.t === 'move') {
-      st.commit(g.ids);
-    } else if (g.t === 'opening') st.commit([g.openingId]);
+      this.place.finish(g.ids, g.snapIds, e.altKey);
+    } else if (g.t === 'opening') this.place.finish([g.openingId], new Set([g.openingId]), e.altKey);
     else if (g.t === 'wallEnd') {
       this.wallPreview = null;
       st.commit([g.wallId]);
@@ -493,6 +505,7 @@ export class PlanInteraction {
   abort() {
     const st = this.editor.store;
     if (st.inTransaction) st.cancel();
+    this.place.end();
     this.gesture = { t: 'none' };
     this.marquee = null;
     this.guides = [];
@@ -518,6 +531,7 @@ export class PlanInteraction {
     if (inside) this.updateGhost(toWorld(this.view, clientX - r.left, clientY - r.top));
     else if (this.ghost) {
       this.ghost = null;
+      this.place.end();
       this.schedule();
     }
     return inside;
@@ -539,14 +553,17 @@ export class PlanInteraction {
     const tool = this.editor.ui.tool;
     if (tool.kind !== 'place') return;
     this.ghost = [this.positioned(tool.template, w)];
+    this.place.look(this.ghost);
     this.schedule();
   }
 
-  private placeAt(w: Pt, keep: boolean) {
+  private placeAt(w: Pt, keep: boolean, anyway = false) {
     const ed = this.editor;
     const tool = ed.ui.tool;
     if (tool.kind !== 'place') return;
-    const e = this.positioned(tool.template, w);
+    const e = this.place.settle(this.positioned(tool.template, w), anyway);
+    if (!e) return this.schedule();
+    this.place.end();
     const r = ed.run(addEntities([e], `Add ${labelOf(e)}`));
     this.ghost = null;
     this.guides = [];
@@ -609,6 +626,7 @@ export class PlanInteraction {
 
   clearTransient() {
     this.ghost = null;
+    this.place.end();
     this.wallStart = null;
     this.wallPreview = null;
     this.guides = [];

@@ -18,7 +18,7 @@ import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, typ
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
 import { DEFAULT_WALK_SETTINGS, normaliseRenderSettings, normaliseView3D, normaliseWalkSettings, type RenderSettings, type View3DSettings, type WalkSettings } from '@contain3r/render3d';
-import { TakeoffEngine, TakeoffV2Engine, designSnapshot, designWarnings, printed, roomSize, type SnapRoom, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
+import { TakeoffEngine, TakeoffV2Engine, designSnapshot, designWarnings, printed, roomSize, type PlaceState, type SnapRoom, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
 
 export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'cut' } | { kind: 'walk-start' };
 export type ViewMode = '2d' | '3d' | 'split';
@@ -48,6 +48,14 @@ export interface Settings {
   costBar: boolean;
   /** every design change is tried first, with its cost, until it is applied */
   tryEdits: boolean;
+  /** say while something is placed or dragged whether it fits there */
+  liveCheck: boolean;
+  /** with it: the floor the item needs, and the nearest place where it fits */
+  showClearances: boolean;
+  showRecommended: boolean;
+  /** what does not fit is not put down (Alt: anyway), or is put at the nearest place where it does */
+  keepValid: boolean;
+  snapValid: boolean;
   /** side panel widths (px) and whether they are folded away */
   leftW: number;
   rightW: number;
@@ -121,6 +129,8 @@ export interface UiState {
   correcting: boolean;
   /** counts the times something asked for the panel on the right: on a phone it is a drawer that has to open */
   panelAsked: number;
+  /** how the place of what is being placed or dragged is, in words */
+  placing: { state: PlaceState; text: string } | null;
   /** an item of the materials list to show in the model, for the inspector */
   inspectItem: string | null;
 }
@@ -130,7 +140,7 @@ export type AboutTab = 'about' | 'changes' | 'status' | 'limitations' | 'updates
 const SETTINGS_KEY = 'contain3r.settings';
 
 function loadSettings(): Settings {
-  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, structureHidden: [], walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false, leftW: 287, rightW: 352, leftOff: false, rightOff: false, favourites: [], recents: [] };
+  const d: Settings = { theme: 'dark', grid: true, snapObjects: true, snapGrid: true, showDimensions: true, showUnderlay: true, levels3d: 'all', structure3d: false, structureHidden: [], walk: { ...DEFAULT_WALK_SETTINGS }, view3d: normaliseView3D(null), render: normaliseRenderSettings(null), costBar: false, tryEdits: false, liveCheck: true, showClearances: true, showRecommended: true, keepValid: false, snapValid: false, leftW: 287, rightW: 352, leftOff: false, rightOff: false, favourites: [], recents: [] };
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
     if (raw) {
@@ -198,6 +208,7 @@ export class Editor {
       inspectItem: null,
       correcting: false,
       panelAsked: 0,
+      placing: null,
     };
     this.store.autoTrial = this.ui.settings.tryEdits;
     this.store.onChange((e) => this.onChange(e));

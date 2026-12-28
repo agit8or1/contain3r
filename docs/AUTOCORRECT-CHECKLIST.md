@@ -46,7 +46,7 @@ that a design is approved, compliant or ready to build.
 | 19 | Testing and regression requirements | 0 | 13 | 1 | 8 | 0 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 8 | 0 | 2 | 0 | 0 |
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
-| 22 | Live design validation | 0 | 0 | 0 | 5 | 3 | 0 |
+| 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 3 | 0 | 5 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **191** | **26** | **188** | **12** | **3** |
+| | **All** | **23** | **199** | **26** | **183** | **9** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -471,14 +471,14 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 22.1 | Implement optional real-time validation during editing. | In progress | overlap, support and joins are looked at after each edit (packages/engine/src/warnings.ts); no full live check and no setting to turn it on |
-| 22.2 | Add user-configurable settings: | In progress | only cost while editing and snapping to objects and grid exist; live check, prevent placement, clearances, recommended place, conflicts, nearest valid place missing |
-| 22.3 | - Live validation - Prevent invalid placement - Display clearance envelopes - Display recommended placement - Display construction conflicts - Display cost changes while editing - Snap to nearest valid position | In progress | only cost while editing and snapping to objects and grid exist; live check, prevent placement, clearances, recommended place, conflicts, nearest valid place missing |
-| 22.4 | While dragging or placing objects, display: | Pending | nothing exists: the item being placed has one colour (packages/render2d/src/theme.ts); overlap turns red only after dropping |
-| 22.5 | Green — valid placement Yellow — potential concern Red — confirmed conflict Blue — recommended placement | Pending | nothing exists: the item being placed has one colour (packages/render2d/src/theme.ts); overlap turns red only after dropping |
-| 22.6 | Include accessible icons and text indicators. | Pending | nothing exists: placing shows no state, so there are no icons or words for one |
-| 22.7 | Allow intentional placement overrides while retaining the underlying validation warning. | In progress | anything can be placed and its warning stays; there is no prevention to override and no recorded override |
-| 22.8 | Maintain smooth rendering through incremental calculations, debouncing and background processing. | In progress | index, worker and no recalculation during drags exist; no live validation uses them yet |
+| 22.1 | Implement optional real-time validation during editing. | Tested | On by default, can be switched off; tests/e2e/live-place.spec.ts, packages/reports/test/live-place.test.ts (agrees with the full check on every item of every sample) |
+| 22.2 | Add user-configurable settings: | Tested | Settings menu: liveCheck, keepValid, snapValid, showClearances, showRecommended, costBar, snapping; tests/e2e/live-place.spec.ts |
+| 22.3 | - Live validation - Prevent invalid placement - Display clearance envelopes - Display recommended placement - Display construction conflicts - Display cost changes while editing - Snap to nearest valid position | Tested | Each is a setting; conflicts with walls, items, doors, windows, other containers and support below are named while placing. Pipes, ducts and wires are not looked at live, only by the full check; tests/e2e/live-place.spec.ts |
+| 22.4 | While dragging or placing objects, display: | Tested | Placing and dragging in the plan, in words also in 3D (packages/render2d/src/renderer.ts drawPlacing); tests/e2e/live-place.spec.ts; 3D has no browser test of its own |
+| 22.5 | Green — valid placement Yellow — potential concern Red — confirmed conflict Blue — recommended placement | Tested | Green, yellow, red and blue in both themes (packages/render2d/src/theme.ts); tests/e2e/live-place.spec.ts |
+| 22.6 | Include accessible icons and text indicators. | Tested | A sign and words at the item and in the status line, which is read out (aria-live); outlines differ too; tests/e2e/live-place.spec.ts |
+| 22.7 | Allow intentional placement overrides while retaining the underlying validation warning. | Tested | Alt puts it down anyway and the finding stays in the checks; tests/e2e/live-place.spec.ts |
+| 22.8 | Maintain smooth rendering through incremental calculations, debouncing and background processing. | Tested | About 0.1 ms per item looked at; the level is read once per drag; the nearest place is looked for only when the pointer rests, about 0.1 s in the two-bedroom sample. Not in the background worker |
 
 ## Phase 23: Intelligent dependency corrections
 

@@ -21,7 +21,6 @@ import {
   OPENING_DEFS,
   containerLabel,
   deviceDef,
-  doorOperation,
   formatLength,
   furnitureFront,
   accessLimits,
@@ -39,7 +38,7 @@ import {
 } from '@contain3r/model/v4';
 import { clearThrough } from './accessible.js';
 import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
+import { swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
 import { designFacts, noStanding, standingPlaces, type Facts, type RoomFacts } from './facts.js';
 import { findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
@@ -450,18 +449,6 @@ const awkward = (a: Pose, b: Pose) => Number(a.easy.length > 0 && a.easy.every((
 const STEP = 25;
 const POSES = 800;
 
-export function zonesOf(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, sideMm: number, frontMm: number): Rect[] {
-  if (e.type !== 'toilet') return [];
-  const { widthMm: w, depthMm: dp } = FURNITURE_DEFS[e.type];
-  const f = furnitureFront(e.type, e.rot);
-  const across = { x: Math.abs(f.y), y: Math.abs(f.x) };
-  const box = (along0: number, along1: number, half: number): Rect => {
-    const ps = [along0, along1].flatMap((a) => [-half, half].map((s) => ({ x: e.cx + f.x * a + across.x * s, y: e.cy + f.y * a + across.y * s })));
-    return { minX: Math.min(...ps.map((p) => p.x)), maxX: Math.max(...ps.map((p) => p.x)), minY: Math.min(...ps.map((p) => p.y)), maxY: Math.max(...ps.map((p) => p.y)) };
-  };
-  return [box(-dp / 2, dp / 2, sideMm), box(dp / 2, dp / 2 + frontMm, w / 2)];
-}
-
 /** smaller fixtures that do the same, for when moving alone is not enough: the owner has to agree */
 export const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], FurnitureEntity['type'][]>>> = {
   vanityDouble: ['vanity', 'vanitySmall'],
@@ -688,22 +675,6 @@ function arrange(c: Ctx, r: RoomFacts, items: readonly { e: FurnitureEntity; typ
   };
   go(0, 0);
   return best;
-}
-
-/** the floor a hinged door swings over, on the side it opens to; null when it slides */
-export function swingRect(d: Design, o: HostedOpening): Rect | null {
-  const op = resolveDoor(o)?.operation ?? doorOperation(o.type);
-  if (op !== 'swing' && op !== 'double-swing') return null;
-  const host = openingHost(d, o);
-  const p = openingPlacement(o, host);
-  if (!p) return null;
-  // containers: doors open inwards; walls: towards the side they are on. The full check decides; this only saves tries
-  const s = host?.kind === 'container' ? -1 : 1;
-  const leaf = op === 'swing' ? o.widthMm : o.widthMm / 2;
-  const far = { x: p.normal.x * s * leaf, y: p.normal.y * s * leaf };
-  const xs = [p.a.x, p.b.x, p.a.x + far.x, p.b.x + far.x];
-  const ys = [p.a.y, p.b.y, p.a.y + far.y, p.b.y + far.y];
-  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 
 const dist = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX), Math.max(0, a.minY - b.maxY, b.minY - a.maxY));
