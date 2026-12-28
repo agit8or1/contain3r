@@ -284,6 +284,16 @@ test('getting about: chosen in the panel, checked with the rest, and the plan st
   await page.locator('#access-level').selectOption('custom');
   await expect(page.locator('#access-doorMm')).toBeVisible();
   await page.locator('#access-level').selectOption('none');
+  // the size of the people: off until it is entered, and off again
+  await page.locator('#people-size > summary').click();
+  await page.locator('#body-tallMm-on').check();
+  await expect(page.locator('#people-size > summary')).toContainText("up to 6'-0\" tall");
+  await page.locator('#body-tallMm').fill('6\' 9"');
+  await page.locator('#body-tallMm').press('Enter');
+  await expect(page.locator('#people-size > summary')).toContainText("6'-9");
+  if (process.env.SHOTS) await page.locator('#people-size').screenshot({ path: `${process.env.SHOTS}/people.png` });
+  await page.locator('#body-tallMm-on').uncheck();
+  await expect(page.locator('#people-size > summary')).toContainText('not looked at');
   await page.locator('#btn-check').click();
   await expect(page.locator('#design-check')).not.toContainText('a way in without steps', { timeout: 30_000 });
   expect(await entities(page)).toBe(before);

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Size of the people who live here** (Checks): the tallest and the widest person and a bed reached from both sides are compared with doors, stairs, ceilings, halls and beds; a door that is too narrow has a correction.
 - **What else a correction touches**: the preview lists every system that depends on what moved (pipes, holes, wiring, steel, insulation, daylight, escape …), why, with figures and quantities before and after.
 - **A better use of the floor** says in words when a part of the score falls by 10 points or more, though the total rises.
 - **Each kind of work in the cost estimate**: a table from containers to contingency that says what each costs, which sum it is part of, or that it is missing. Its sums come to the same total.

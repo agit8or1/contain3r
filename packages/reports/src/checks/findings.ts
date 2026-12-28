@@ -17,6 +17,7 @@ import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import { livabilityRemarks } from './livability.js';
 import { accessRemarks } from './accessible.js';
+import { bodyRemarks } from './body.js';
 import { envelopeRemarks, lightRemarks, serviceRemarks } from './surroundings.js';
 import type { CheckItem } from './types.js';
 
@@ -211,6 +212,13 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'hvac.no-fan': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
   'hvac.no-hood': { category: 'hvac', correction: 'auto', why: 'Grease and moisture from cooking stay indoors.' },
   'hvac.design': { category: 'hvac', correction: 'engineer', why: 'A unit too large or too small does not dry the air.' },
+  'body.door-head': { category: 'access', correction: 'redesign', why: 'Who has to stoop every day hits their head one day. This is a planning value of this program, not a rule of a building code.' },
+  'body.ceiling': { category: 'access', correction: 'redesign', why: 'One cannot stand upright there. This is a planning value of this program, not a rule of a building code.' },
+  'body.stair-head': { category: 'access', correction: 'redesign', why: 'Going down, one looks at the steps and not at the ceiling. This is a planning value of this program, not a rule of a building code.' },
+  'body.bed-length': { category: 'access', correction: 'note', why: 'Feet over the edge make a poor night. This is a planning value of this program, not a rule of a building code.' },
+  'body.door': { category: 'access', correction: 'auto', why: 'One passes with arms at the sides, often carrying something. This is a planning value of this program, not a rule of a building code.' },
+  'body.hall': { category: 'access', correction: 'redesign', why: 'One passes with arms at the sides, often carrying something. This is a planning value of this program, not a rule of a building code.' },
+  'body.bed-sides': { category: 'access', correction: 'redesign', why: 'Two people get up at different times. This is a planning value of this program, not a rule of a building code.' },
   'accessible.door': { category: 'access', correction: 'auto', why: 'A wheelchair or walker has to pass, with hands at its sides.' },
   'accessible.hall': { category: 'access', correction: 'redesign', why: 'A wheelchair or walker has to pass, with hands at its sides.' },
   'accessible.turn': { category: 'access', correction: 'redesign', why: 'Who cannot turn has to leave the room backwards.' },
@@ -276,7 +284,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'access.stair-door', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'trades.duct-and-beam-line', 'trades.duct-and-stair-opening', 'trades.air-conditioning-and-corner-post', 'trades.ceiling-fixture-and-beam-line', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'accessible.entry', 'accessible.ramp-length', 'accessible.reach-low', 'accessible.reach-high'] as const;
+export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'access.stair-door', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'trades.duct-and-beam-line', 'trades.duct-and-stair-opening', 'trades.air-conditioning-and-corner-post', 'trades.ceiling-fixture-and-beam-line', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'body.door', 'accessible.entry', 'accessible.ramp-length', 'accessible.reach-low', 'accessible.reach-high'] as const;
 /** the wall of a container with steel cut away: other openings can be tried for it, though an engineer decides */
 export const CUT_WALL = 'structure.cuts.wall';
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
@@ -394,6 +402,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   }
   for (const x of serviceRemarks(d, f)) add(x);
   for (const x of accessRemarks(d, f)) add(x);
+  for (const x of bodyRemarks(d, f)) add(x);
   if (o.takeoff && f.rooms.length) {
     const open = FIRST_CONDITIONS.filter((id) => id !== 'facingDeg' && !d.conditions?.[id]);
     if (open.length) add({ rule: 'site.open', severity: 'missing', area: 'Building site', text: `Not entered for the building site: ${open.map((id) => CONDITIONS[id].label.toLowerCase()).join(', ')}.` });

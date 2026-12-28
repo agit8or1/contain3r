@@ -364,6 +364,8 @@ export interface Design {
   quietAdvice?: string[];
   /** How easy the home has to be to get about in (access.ts); without it: not looked at. */
   access?: import('./access.js').AccessGoal;
+  /** How large the people are who live here (body.ts); without it: not looked at. */
+  body?: import('./body.js').Body;
   /** What the owner asked for (intent.ts); never changes the drawing. */
   intent?: import('./intent.js').DesignIntent;
   /** Who lives here and how generous the rooms are to be (space-brief.ts); never changes the drawing. */

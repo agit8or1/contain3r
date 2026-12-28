@@ -25,6 +25,7 @@ import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofi
 import { energyFigureOk, isEnergy, isEnergyUse, type EnergyChoices, type EnergyFigure, type EnergyFigures } from './energy.js';
 import { parseIntent } from './intent.js';
 import { parseAccess } from './access.js';
+import { parseBody } from './body.js';
 import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
@@ -743,6 +744,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (root.access !== undefined) {
     const { access, bad } = parseAccess(root.access);
     if (access) design.access = access;
+    for (const k of bad) warn(k, 'removed: could not be read');
+  }
+  if (root.body !== undefined) {
+    const { body, bad } = parseBody(root.body);
+    if (body) design.body = body;
     for (const k of bad) warn(k, 'removed: could not be read');
   }
   if (root.intent !== undefined) {

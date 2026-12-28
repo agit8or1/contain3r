@@ -53,7 +53,7 @@ that a design is approved, compliant or ready to build.
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 1 | 3 | 1 | 0 |
 | 28 | Construction feasibility simulation | 0 | 4 | 0 | 3 | 0 | 0 |
-| 29 | Realistic human usability simulation | 0 | 4 | 0 | 6 | 0 | 0 |
+| 29 | Realistic human usability simulation | 0 | 8 | 0 | 2 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 6 | 0 | 4 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 5 | 1 | 2 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **269** | **27** | **118** | **3** | **3** |
+| | **All** | **23** | **273** | **27** | **114** | **3** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -559,15 +559,15 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 29.1 | Add configurable occupant profiles. | In progress | Walker, wheelchair, aging in place or own limits (accessible.test.ts); no profile of a person with height and shoulder width, and one profile per home only (packages/model/src/v4/access.ts) |
-| 29.2 | Include: | In progress | Context of 29.3 |
-| 29.3 | - Occupant height - Shoulder width - Walking clearance - Mobility requirements - Wheelchair turning envelopes - Furniture access preferences | In progress | Works: walking clearance, mobility, turning circle, bed side. Missing: occupant height (only the eye height of the 3D walk), shoulder width, furniture access preferences |
+| 29.1 | Add configurable occupant profiles. | Tested | Getting about (walker, wheelchair, aging in place, own limits) and the size of the people (model body.ts: tallest, widest, bed from both sides), kept with the project (accessible.test.ts, body.test.ts, design-check.spec.ts). One set for the home: the tallest and the widest decide |
+| 29.2 | Include: | Tested | Context of 29.3 |
+| 29.3 | - Occupant height - Shoulder width - Walking clearance - Mobility requirements - Wheelchair turning envelopes - Furniture access preferences | Tested | Height, shoulder width, walking clearance, mobility, turning circle, bed side and beds reached from both sides (checks/body.ts, accessible.ts; body.test.ts) |
 | 29.4 | Simulate whether occupants can: | In progress | Context of 29.5 |
 | 29.5 | - Enter every room - Access beds - Open cabinets - Open appliances - Operate doors - Use toilets - Enter showers - Reach sinks - Access closets - Sit at dining tables - Move through furnished rooms - Reach required exits | In progress | Works: rooms, beds, appliances, toilets, showers, sinks, closets, dining chairs, furnished ways, door leaves clear of furniture and of each other (ways.ts swingClashes), room doors against open machines (livability.test.ts), way out. Missing: cabinet doors one by one, fit to a person’s size |
 | 29.6 | Improve first-person walkthrough collision detection. | Tested | packages/render3d/test/walk.test.ts and nav.test.ts: sliding along walls, no tunnelling at 5 fps, stairs, openings, start points |
 | 29.7 | Prevent walking through walls, appliances, furniture, closed doors and structural objects. | Tested | Walls, closed doors, windows, sofa, appliances, cabinets, bathtub and corner posts stop the walker (packages/render3d/test/walk.test.ts) |
 | 29.8 | Allow supported doors to open during walkthrough mode. | Tested | tests/e2e/view3d.spec.ts (E opens a closed door and the walker steps in), packages/render3d/test/walk.test.ts and doors.test.ts |
-| 29.9 | Highlight areas that are technically reachable but impractical for everyday use. | In progress | Dead ends, narrow corners and blocked rooms are named (checks/dead-ends.ts, blocked.ts); narrow but passable places are not marked on the plan or in 3D |
+| 29.9 | Highlight areas that are technically reachable but impractical for everyday use. | Tested | Narrow places on the ways are listed and drawn in red on the plan and in 3D (check.ts routesOf; ways.test.ts, design-check.spec.ts), dead ends and blocked rooms named (dead-ends.ts, blocked.ts) |
 | 29.10 | Separate comfort recommendations from mandatory rules. | Tested | packages/reports/test/livability.test.ts: advice is always a note, never a warning, and can be put aside; kinds of statement kept apart in rule-facts.test.ts |
 
 ## Phase 30: Budget-driven design and material optimization

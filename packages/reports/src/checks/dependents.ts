@@ -200,7 +200,7 @@ export function dependents(a: Design, b: Design): Dependent[] {
       system,
       label: SYSTEMS[system],
       because: via ? `follows from: ${SYSTEMS[via].toLowerCase()}` : why,
-      figure: fig && before !== null && after !== null ? { what: fig[0], before, after } : null,
+      figure: fig && before !== null && after !== null && (before !== '0' || after !== '0') ? { what: fig[0], before, after } : null,
       materials,
       left: `${again ? `${again} placed again; ` : ''}${system === 'floorHoles' && holes ? `at a new place for ${holes} ${WORDS.fixture[holes === 1 ? 0 : 1]}; ` : ''}${LEFT[system]}`,
     });

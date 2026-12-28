@@ -43,6 +43,7 @@ import {
   type Rotation,
 } from '@contain3r/model/v4';
 import { clearThrough } from './accessible.js';
+import { ELBOW_MM } from './body.js';
 import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, joinCut, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { SIDES, hvacPlan, swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
@@ -1260,8 +1261,8 @@ const least = (...full: boolean[]) => (c: Ctx): { found: Candidate[] } => ({ fou
 /** made when asked for, so a page that only reads names from here does not carry the engine */
 /** A wider door in the same wall: as wide as is asked for, moved along the wall if it has to be. The owner decides, as it is another door to buy. */
 function widerDoor(c: Ctx): { found: Candidate[]; why?: string } {
-  if (!c.d.access) return { found: [] };
-  const need = accessLimits(c.d.access).doorMm;
+  const need = Math.max(c.d.access ? accessLimits(c.d.access).doorMm : 0, c.d.body?.shoulderMm ? c.d.body.shoulderMm + ELBOW_MM : 0);
+  if (!need) return { found: [] };
   return {
     found: openingsOf(c).flatMap((o) => {
       for (const inch of [32, 34, 36, 38, 40, 42, 48, 60, 64, 72, 80, 96]) {
@@ -1314,6 +1315,7 @@ function lowered(c: Ctx): { found: Candidate[]; why?: string } {
 const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['layout.overlap', apart],
   ['accessible.door', widerDoor],
+  ['body.door', widerDoor],
   ['accessible.entry', addRamp],
   ['accessible.ramp-length', longerRamp],
   ['accessible.reach-low', lowered],

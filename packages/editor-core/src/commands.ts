@@ -7,6 +7,8 @@ import { current, type Draft } from 'immer';
 import {
   ACCESS_LEVELS,
   parseAccess,
+  parseBody,
+  type Body,
   parseSpaceBrief,
   type SpaceBrief,
   type AccessGoal,
@@ -1112,6 +1114,19 @@ export function setAccess(access: AccessGoal | null): Mutation {
       const r = parseAccess(access);
       if (!r.access || r.bad.length) throw new CommandError('enter lengths from 0 to 5000 mm');
       d.access = r.access;
+    },
+  };
+}
+
+/** How large the people are who live here; null: not said. The drawing does not change. */
+export function setBody(body: Body | null): Mutation {
+  return {
+    label: body ? 'Size of the people' : 'Size of the people: not looked at',
+    recipe: (d) => {
+      const r = body && Object.keys(body).length ? parseBody(body) : { body: null, bad: [] };
+      if (r.bad.length) throw new CommandError('a height is 3 ft 3 in to 8 ft 2 in, shoulders are 1 ft to 2 ft 11 in');
+      if (r.body) d.body = r.body;
+      else delete d.body;
     },
   };
 }
