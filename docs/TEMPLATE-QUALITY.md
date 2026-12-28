@@ -21,7 +21,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Two-storey courtyard home (10 containers) (`sample:courtyard-ten`) | Passed | 6 | 0 | 0 | 30 | 9 | `electrical.no-circuit` | 48 |
 | Demonstration home (`sample:demonstration-home`) | Passed | 7 | 1 | 0 | 18 | 8 | `electrical.no-circuit` | 41 |
 | E-shaped three-bedroom home (`sample:e-shaped-three-bedroom`) | Passed | 5 | 1 | 0 | 29 | 8 | `electrical.no-circuit` | 23 |
-| Entertainer’s two-storey home (`sample:entertainer-two-storey`) | Passed | 6 | 2 | 0 | 26 | 8 | `electrical.no-circuit` | 30 |
+| Entertainer’s two-storey home (`sample:entertainer-two-storey`) | Passed | 6 | 2 | 0 | 27 | 8 | `electrical.no-circuit` | 30 |
 | Four-bedroom two-storey family home (`sample:family-four-bedroom`) | Passed | 6 | 0 | 0 | 14 | 8 | `electrical.no-circuit` | 24 |
 | Four-bedroom single-storey home (`sample:four-bedroom-ranch`) | Passed | 7 | 1 | 0 | 16 | 8 | `electrical.no-circuit` | 19 |
 | Garden studio (`sample:garden-studio`) | Passed | 5 | 0 | 0 | 6 | 8 | `electrical.no-circuit` | 15 |
@@ -38,14 +38,14 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | One-bedroom home (`sample:one-bedroom`) | Passed | 6 | 1 | 0 | 6 | 8 | `electrical.no-circuit` | 15 |
 | Pinwheel courtyard home (8 containers) (`sample:pinwheel-eight`) | Passed | 7 | 2 | 0 | 27 | 9 | `electrical.no-circuit` | 23 |
 | Two-storey pinwheel courtyard home (16 containers) (`sample:pinwheel-sixteen`) | Passed | 9 | 4 | 0 | 48 | 9 | `electrical.no-circuit` | 37 |
-| Two-storey home with roof terrace (`sample:roof-terrace`) | Passed | 7 | 1 | 0 | 12 | 8 | `electrical.no-circuit` | 22 |
+| Two-storey home with roof terrace (`sample:roof-terrace`) | Passed | 7 | 1 | 0 | 13 | 8 | `electrical.no-circuit` | 22 |
 | Side-by-side duplex (`sample:side-by-side-duplex`) | Passed | 5 | 0 | 0 | 8 | 8 | `electrical.no-circuit` | 16 |
 | Spa retreat (`sample:spa-retreat`) | Passed | 4 | 0 | 0 | 16 | 8 | `electrical.no-circuit` | 20 |
 | Stacked duplex (`sample:stacked-duplex`) | Passed | 6 | 1 | 0 | 9 | 8 | `electrical.no-circuit` | 21 |
-| Studio over living with roof deck (`sample:studio-roof-deck`) | Passed | 6 | 0 | 0 | 10 | 8 | `electrical.no-circuit` | 21 |
+| Studio over living with roof deck (`sample:studio-roof-deck`) | Passed | 6 | 0 | 0 | 11 | 8 | `electrical.no-circuit` | 21 |
 | Three-bedroom family home (`sample:three-bedroom`) | Passed | 6 | 1 | 0 | 12 | 8 | `electrical.no-circuit` | 18 |
 | Three-storey home (`sample:three-storey`) | Passed | 7 | 1 | 0 | 17 | 8 | `electrical.no-circuit` | 31 |
-| Three-storey home with terrace (`sample:three-storey-terrace`) | Passed | 4 | 0 | 0 | 16 | 8 | `electrical.no-circuit` | 29 |
+| Three-storey home with terrace (`sample:three-storey-terrace`) | Passed | 4 | 0 | 0 | 17 | 8 | `electrical.no-circuit` | 29 |
 | Tiny home (`sample:tiny-home`) | Passed | 6 | 1 | 0 | 6 | 8 | `electrical.no-circuit` | 15 |
 | Stacked townhouse (`sample:townhouse`) | Passed | 6 | 1 | 0 | 8 | 8 | `electrical.no-circuit` | 20 |
 | Two-bedroom home (`sample:two-bedroom`) | Passed | 6 | 1 | 0 | 8 | 8 | `electrical.no-circuit` | 16 |
