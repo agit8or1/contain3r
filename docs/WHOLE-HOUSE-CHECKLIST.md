@@ -28,7 +28,7 @@ where both ask for the same, it is built once and noted in both.
 | 17 | Automated testing and regression prevention | - | Pending |  |
 | 18 | Final acceptance requirements | - | Pending |  |
 | 19 | Intelligent whole-house layout optimization | A | Pending |  |
-| 20 | Preserve original design intent | A | Pending |  |
+| 20 | Preserve original design intent | A | In progress | `Design.intent` (`packages/model/src/v4/intent.ts`): needs as must or wish, and the wizard's answers; checks `intent.*` with the conflict named (`packages/reports/test/intent.test.ts`); panel *What you asked for*. Budget, foundation, style and locks are kept in their own fields. Open: accessibility (section 26), garage (recorded only). |
 | 21 | Architectural practicality and livability | A | Pending |  |
 | 22 | Furniture delivery and equipment replacement | A | Pending |  |
 | 23 | Maintenance and service access | B | Pending |  |
