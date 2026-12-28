@@ -4,6 +4,7 @@
  * What stays open on purpose (a professional's design, what only the owner or the site can say) is counted and
  * named, never passed as solved.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { validateDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, designSnapshot } from '@contain3r/engine';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
@@ -79,7 +80,7 @@ export async function gate(t: Template, write?: PdfWriter): Promise<GateResult> 
       const v = validateDesign(JSON.parse(JSON.stringify(d)));
       if (!v.ok) fail('Saved and read', 'the saved home cannot be read');
       else if (v.issues.length) fail('Saved and read', ...v.issues.map((i) => JSON.stringify(i)));
-      else if (JSON.stringify(v.design.entities) !== JSON.stringify(d.entities)) fail('Saved and read', 'reading changes it');
+      else if (!isDeepStrictEqual(v.design.entities, JSON.parse(JSON.stringify(d.entities)))) fail('Saved and read', 'reading changes it');
     });
     await step('2D', () => {
       for (const l of d.levels) {

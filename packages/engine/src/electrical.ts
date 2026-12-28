@@ -236,16 +236,20 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       const pitch = kind === 'bedroom' || kind === 'other' ? 3400 : P.lightSpacing;
       const nx = Math.max(1, Math.round((b.maxX - b.minX) / pitch));
       const ny = Math.max(1, Math.round((b.maxY - b.minY) / pitch));
+      // off the seam between two containers: the beam or the walls stand there
+      const offSeam = (p: Pt) => {
+        const box = boxes.find((c) => c.kind === 'container' && containsPt(containerRect(c), p));
+        if (box?.kind !== 'container') return false;
+        const r = interiorRect(box);
+        p.x = Math.max(r.minX + 400, Math.min(r.maxX - 400, p.x));
+        p.y = Math.max(r.minY + 400, Math.min(r.maxY - 400, p.y));
+        return true;
+      };
       const spots: Pt[] = [];
       for (let i = 0; i < nx; i++)
         for (let j = 0; j < ny; j++) {
           const p = { x: b.minX + ((b.maxX - b.minX) * (i + 0.5)) / nx, y: b.minY + ((b.maxY - b.minY) * (j + 0.5)) / ny };
-          // off the seam between two containers: the beam or the walls stand there
-          const box = boxes.find((c) => c.kind === 'container' && containsPt(containerRect(c), p));
-          if (box?.kind !== 'container') continue;
-          const r = interiorRect(box);
-          p.x = Math.max(r.minX + 400, Math.min(r.maxX - 400, p.x));
-          p.y = Math.max(r.minY + 400, Math.min(r.maxY - 400, p.y));
+          if (!offSeam(p)) continue;
           if (roomOf(here, L, p) !== room) continue;
           if (walls.some((o) => containsPt(o, p, 200)) || stairs.some((o) => containsPt(o, p))) continue;
           if (spots.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 900)) continue;
@@ -265,7 +269,11 @@ export function electricalLayout(d: Design): DeviceEntity[] {
         const r = rects.get(island.id)!;
         const alongX = r.maxX - r.minX >= r.maxY - r.minY;
         const q = (alongX ? r.maxX - r.minX : r.maxY - r.minY) / 4;
-        for (const s of [-q, q]) put('pendant', L, { x: island.cx + (alongX ? s : 0), y: island.cy + (alongX ? 0 : s) }, 0, lights);
+        for (const s of [-q, q]) {
+          const p = { x: island.cx + (alongX ? s : 0), y: island.cy + (alongX ? 0 : s) };
+          offSeam(p); // an island may stand across it; its lights hang beside the beam
+          put('pendant', L, p, 0, lights);
+        }
       }
       const two = ways.length > 1 && kind !== 'bathroom';
       const chosen = ways.slice(0, two ? 2 : 1);

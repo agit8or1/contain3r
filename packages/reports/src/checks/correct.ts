@@ -8,7 +8,9 @@
  */
 import { roomParts } from './blocked.js';
 import { closedOff } from './new-wall.js';
-import { connectionsBetween } from './connect.js';
+import { connectionsBetween, type Connections } from './connect.js';
+import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
+import { arrangeBedroom, resettled } from '../space/arrange.js';
 import { countChanges, homeCounts } from './counts.js';
 import { roomsIndoors } from './plan.js';
 import { wallMoves } from './move-wall.js';
@@ -157,6 +159,8 @@ const IMPLIED: Readonly<Record<string, readonly string[]>> = {
   'electrical.none': ['electrical.no-panel', 'electrical.no-outlet', 'electrical.no-light', 'electrical.no-switch', 'electrical.no-smoke-alarm', 'electrical.appliance', 'electrical.no-circuit'],
   'hvac.none': ['hvac.unserved', 'hvac.no-outdoor', 'hvac.airless', 'hvac.no-fan', 'hvac.no-hood', 'electrical.no-circuit'],
   'plumbing.no-heater': ['electrical.no-circuit'],
+  // a toilet through somebody's bedroom is poor, and better than none indoors
+  'rooms.no-toilet-without-going-outdoors': ['rooms.its-toilet-is-through-another-bedroom'],
 };
 /** What is wrong in `after` that was not wrong before, or got worse. */
 export function newProblems(before: readonly Finding[], after: readonly Finding[]): Finding[] {
@@ -895,6 +899,53 @@ function clearWay(c: Ctx): { found: Candidate[]; why?: string } {
   return { found };
 }
 
+/**
+ * A doorway where furniture stands now, and that room's furniture stood another way so that the doorway is free.
+ * The same things in the same room; nothing locked is moved.
+ */
+function throughFurniture(c: Ctx, from: readonly RoomFacts[], to: readonly RoomFacts[], blocked: Connections['blocked']): Candidate[] {
+  const out: Candidate[] = [];
+  const seen = new Set<string>();
+  for (const b of blocked.slice(0, 4)) {
+    const at = b.between.filter((r) => b.items.some((e) => r.furniture.some((x) => x.id === e.id)));
+    const key = at.map((r) => r.room.key).join();
+    if (at.length !== 1 || seen.has(key) || at[0]!.furniture.some((e) => e.locked)) continue;
+    seen.add(key);
+    const room = at[0]!;
+    const other = b.between.find((r) => r !== room)!;
+    const ids = new Set(room.furniture.map((e) => e.id));
+    // where a doorway could go if the room were empty
+    const empty: Design = { ...c.d, entities: Object.fromEntries(Object.entries(c.d.entities).filter(([id]) => !ids.has(id))) };
+    // it is still the room it was, though nothing stands in it now
+    const bare = designFacts(empty);
+    const g: Facts = { ...bare, rooms: bare.rooms.map((r) => (r.room.key === room.room.key ? { ...r, kind: room.kind, name: room.name } : r)) };
+    const same = (rs: readonly RoomFacts[]) => g.rooms.filter((r) => rs.some((q) => q.room.key === r.room.key));
+    const ways = connectionsBetween(g, same(from), same(to)).ways.filter((w) => [room, other].every((r) => w.between.some((q) => q.room.key === r.room.key)));
+    for (const [i, w] of ways.slice(0, 6).entries()) {
+      const next: Design = { ...w.next, entities: { ...w.next.entities, ...Object.fromEntries(room.furniture.map((e) => [e.id, e])) } };
+      const f = designFacts(next);
+      const r = f.rooms.find((q) => q.furniture.some((e) => ids.has(e.id)));
+      if (!r) continue;
+      const free = (items: readonly FurnitureEntity[]) => !items.some((e) => overlap(furnitureRect(e), w.free));
+      const sets = [...arrangeBedroom(next, f, r, null, 12).map((a) => a.items), ...[resettled(next, r, new Set(b.items.map((e) => e.id)))].flatMap((x) => (x ? [x] : []))].filter(free);
+      for (const items of sets.slice(0, 2)) {
+        const moved = items.filter((e) => { const was = c.d.entities[e.id] as FurnitureEntity; return was.cx !== e.cx || was.cy !== e.cy || was.rot !== e.rot; });
+        out.push({
+          next: put(next, ...items),
+          label: `Stand the furniture of ${room.name} another way and ${w.door ? `put a door${w.steel ? ' through the steel' : ''}` : `open a ${formatLength(914, c.d.units)} doorway`} between ${room.name} and ${other.name}`,
+          score: (w.private ? 5000 : 0) + (w.steel ? c.w.steel : 0) + 1000 + i * 10 + moved.length,
+          asks: true,
+          affects: [
+            ...(w.steel ? ['It cuts the steel side walls of both containers. It stays marked as preliminary until a structural engineer has designed the frame around it.'] : []),
+            ...(w.private ? [`People would walk through ${w.between.filter((q) => q.kind === 'bedroom' || q.kind === 'bathroom').map((q) => q.name).join(' and ')} to get there.`] : []),
+          ],
+        });
+      }
+    }
+  }
+  return out.slice(0, 10);
+}
+
 /** A door or an opening that joins the rooms a finding is about with the rest of the home. Always the owner's choice. */
 function connect(c: Ctx): { found: Candidate[]; why?: string } {
   const keys = new Set(c.x.rooms.map((r) => r.key));
@@ -910,7 +961,7 @@ function connect(c: Ctx): { found: Candidate[]; why?: string } {
     const [a, b] = w.between.map((r) => r.name);
     return {
       next: w.next,
-      label: `${w.steel ? `Open a ${formatLength(914, c.d.units)} doorway` : 'Put a door'} between ${a} and ${b}`,
+      label: `${w.door ? `Put a door${w.steel ? ' through the steel' : ''}` : `Open a ${formatLength(914, c.d.units)} doorway`} between ${a} and ${b}`,
       score: (w.private ? 5000 : 0) + (w.steel ? c.w.steel : 0) + i,
       asks: true,
       affects: [
@@ -920,8 +971,17 @@ function connect(c: Ctx): { found: Candidate[]; why?: string } {
     };
   });
   const [b] = blocked;
-  if (!found.length && b) return { found, why: `${b.between[0].name} and ${b.between[1].name} share a wall where a doorway could go, but the ${list([...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))])} ${b.items.length > 1 ? 'stand' : 'stands'} there. Move ${b.items.length > 1 ? 'them' : 'it'} and check again: a doorway is then offered.` };
-  return { found, ...(found.length ? {} : { why: 'The rooms do not share a wall with free floor on both sides. A corridor, another place for a container, or a second bathroom would be needed: that is yours to decide.' }) };
+  /** what is left to the owner, with a place for another shower room when a toilet is missed and one fits */
+  const other = () => {
+    const p = c.x.rule.startsWith('rooms.') ? bathroomPlace(c.d, c.f, mine, 30_000) : null;
+    if (!p) return 'A corridor, another place for a container, smaller furniture, or a second bathroom would be needed: that is yours to decide.';
+    const len = (mm: number) => formatLength(mm, c.d.units);
+    return `A second bathroom would do: as drawn, a shower room of ${len(SMALL_BATH.shortMm)} by ${len(SMALL_BATH.longMm)} fits in the ${p.corner} of ${p.room.name}. That is yours to decide.`;
+  };
+  if (!found.length) found.push(...throughFurniture(c, from, to, blocked));
+  // the furniture was stood another way for it above: when that gave nothing, moving it by hand gives nothing either
+  if (!found.length && b) return { found, why: `${b.between[0].name} and ${b.between[1].name} share a wall where a doorway could go, but the ${list([...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))])} ${b.items.length > 1 ? 'stand' : 'stands'} there, and no other way to stand the furniture of that room leaves space to walk through. ${other()}` };
+  return { found, ...(found.length ? {} : { why: `The rooms do not share a wall with free floor on both sides. ${other()}` }) };
 }
 
 /* ------------------------------------------------------------------ doors and windows */

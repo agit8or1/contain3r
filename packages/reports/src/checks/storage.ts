@@ -3,7 +3,7 @@
  * at it, how much it is for the people who live there, and where what is missing would fit. A place offered was
  * checked with the whole design: it causes no new problem. Works on copies.
  */
-import { FURNITURE_DEFS, OUTDOOR_DEFS, frontSize, furnitureFront, levelHeightsMm, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OUTDOOR_DEFS, levelHeightsMm, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import { resettled } from '../space/arrange.js';
 import { peopleOf } from '../space/targets.js';
@@ -89,19 +89,8 @@ function underStairs(d: Design): StoragePlan['underStairs'] {
 const middle = (r: Rect) => ({ x: (r.minX + r.maxX) / 2, y: (r.minY + r.maxY) / 2 });
 /** An item in a room, near a point, with its back at a wall and room before it. */
 function placed(d: Design, r: RoomFacts, type: FurnitureType, id: string, near: { x: number; y: number }): FurnitureEntity | null {
-  const at = (t: FurnitureType): FurnitureEntity | null => {
-    const e: FurnitureEntity = { id, kind: 'furniture', levelId: r.room.levelId, type: t, cx: near.x, cy: near.y, rot: 0 };
-    return resettled(d, { ...r, furniture: [...r.furniture, e] }, new Set([id]))?.[0] ?? null;
-  };
-  const own = at(type);
-  if (own || type !== 'pantry') return own;
-  // kitchen cabinets are not moved there; a pantry has no pipes behind it and stands where a closet can
-  const c = at('closet');
-  if (!c) return null;
-  const g = furnitureFront(c.type, c.rot);
-  const rot = ([0, 90, 180, 270] as const).find((t) => { const q = furnitureFront(type, t); return Math.abs(q.x - g.x) + Math.abs(q.y - g.y) < 0.1; })!;
-  const less = (frontSize(c.type).deepMm - frontSize(type).deepMm) / 2;
-  return { ...c, type, rot, cx: c.cx - g.x * less, cy: c.cy - g.y * less };
+  const e: FurnitureEntity = { id, kind: 'furniture', levelId: r.room.levelId, type, cx: near.x, cy: near.y, rot: 0 };
+  return resettled(d, { ...r, furniture: [...r.furniture, e] }, new Set([id]))?.[0] ?? null;
 }
 
 /** Looks for what is missing, one kind at a time, each checked with the whole design. */

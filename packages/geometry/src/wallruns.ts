@@ -4,7 +4,7 @@
  * corners, doors and removed walls. Windows stay in the run and are listed with their sills.
  */
 import { OPENING_DEFS, resolveDoor, type ContainerEntity, type Design, type OpeningEntity, type Rotation, type WallEntity } from '@contain3r/model/v4';
-import { joinCut } from './analysis.js';
+import { joinCut, openingNeighbour } from './analysis.js';
 import { containerRect, openingHost, openingPlacement, type Pt, type Rect } from './footprint.js';
 import { interiorRect, wallObstacle } from './rooms.js';
 
@@ -45,6 +45,13 @@ export function wallRuns(d: Pick<Design, 'entities'>, levelId: string): WallRunP
       if (a) a.push(e);
       else hosted.set(e.hostId, [e]);
     }
+  // a door in the wall of one container goes through the wall of the one beside it as well
+  const through = new Map<string, OpeningEntity[]>();
+  for (const c of boxes)
+    for (const o of hosted.get(c.id) ?? []) {
+      const n = openingNeighbour(o, c, boxes);
+      if (n) through.set(n.id, [...(through.get(n.id) ?? []), o]);
+    }
   const obstacles = walls.map((w) => ({ id: w.id, r: wallObstacle(w, 0) }));
   const inner = boxes.map(interiorRect);
   const shells = boxes.map(containerRect);
@@ -83,7 +90,7 @@ export function wallRuns(d: Pick<Design, 'entities'>, levelId: string): WallRunP
   const openingsOn = (host: ContainerEntity | WallEntity, horiz: boolean, near: number | null) => {
     const cuts: Cut[] = [];
     const windows: WallRunPiece['windows'] = [];
-    for (const o of hosted.get(host.id) ?? []) {
+    for (const o of [...(hosted.get(host.id) ?? []), ...(through.get(host.id) ?? [])]) {
       const p = openingPlacement(o, openingHost(d, o));
       if (!p || Math.abs(horiz ? p.dir.y : p.dir.x) > 0.5) continue;
       if (near !== null && Math.abs((horiz ? p.center.y : p.center.x) - near) > 200) continue;

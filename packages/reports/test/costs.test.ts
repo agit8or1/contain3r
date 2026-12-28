@@ -111,7 +111,7 @@ describe('estimated cost in the build plans', () => {
     expect(of('plan.pier', { ...d, foundation: starterFoundation() })).toBe('calculated');
     expect(of('plan.sumSite', { ...d, allowances: { ...d.allowances, 'plan.sumSite': { label: 'Site', unit: 'ea', rateCents: 500000, source: 'user', updatedAt: '2026-12-01T00:00:00Z' } } })).toBe('entered');
     const table = costSections(planCost(d), null, 'x').find((s) => s.heading === 'Cost by item')!.table!;
-    expect(table.rows.every((r) => r.length === table.columns.length && String(r[4]).length > 5)).toBe(true);
+    expect(table.rows.every((r) => r.length === table.columns.length && String(r[6]).length > 5)).toBe(true);
     expect(table.total).toHaveLength(table.columns.length);
   });
   it('a rate the owner entered is no longer provisional', () => {
