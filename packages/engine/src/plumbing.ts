@@ -172,7 +172,7 @@ function planned(d: Design): PlumbingPlan {
   // the service point: outside the wall nearest the ground floor's fixtures
   const low = fixtures.filter((f) => f.levelId === fixtures[0]!.levelId);
   const mid = { x: low.reduce((s, f) => s + f.at.x, 0) / low.length, y: low.reduce((s, f) => s + f.at.y, 0) / low.length };
-  const service = outsideNear(boxes, mid) ?? { x: bb.minX - 150, y: mid.y };
+  const service = outsideNear(boxes, mid, supportPlan(d).points) ?? { x: bb.minX - 150, y: mid.y };
   const heater = fixtures.find(isHeater);
   // pipes of an upper floor may also run over the rooms below it
   const boxesOf = new Map(d.levels.map((l) => [l.id, Object.values(d.entities).flatMap((e) => (e.kind === 'container' && (e.levelId === l.id || e.levelId === d.levels[level.get(l.id)! - 1]?.id) ? [containerRect(e)] : []))]));

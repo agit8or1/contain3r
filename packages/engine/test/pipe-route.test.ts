@@ -140,3 +140,11 @@ it('a plan kept from before is never given for a home that has changed, even one
   d.energy = { water: 'gas' };
   expect(plumbingPlan(d)).not.toBe(after);
 });
+
+it('where pipes come in keeps clear of the supports: the nearest place beside one, on the same wall', () => {
+  const box = [{ minX: 0, maxX: 12000, minY: 0, maxY: 2400 }];
+  const supports = [{ x: 0, y: 0 }, { x: 6000, y: 0 }, { x: 12000, y: 0 }];
+  expect(outsideNear(box, { x: 6100, y: 300 })).toEqual({ x: 6100, y: -150 });
+  expect(outsideNear(box, { x: 6100, y: 300 }, supports)).toEqual({ x: 6450, y: -150 });
+  expect(outsideNear(box, { x: 3000, y: 300 }, supports)).toEqual({ x: 3000, y: -150 });
+});
