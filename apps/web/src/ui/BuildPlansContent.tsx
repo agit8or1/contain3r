@@ -4,7 +4,7 @@
  * In the on-demand dialogs script; the checks themselves run in the reports script.
  */
 import { useState } from 'react';
-import { BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
+import { BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, PLAN_PAPERS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, PLAN_CHECK_NOTICE, READ_LABELS, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
 import { openDesignCheck } from './DesignCheckContent';
@@ -12,7 +12,7 @@ import { useEditor, useStore } from './hooks';
 
 export interface BuildPlansActions {
   /** makes and downloads the PDF; its name and number of drawings */
-  make(parts: readonly BuildPlanPart[], checks: PlanChecks, precision: DrawingPrecision): Promise<{ name: string; sheets: number }>;
+  make(parts: readonly BuildPlanPart[], checks: PlanChecks, precision: DrawingPrecision, paper: string): Promise<{ name: string; sheets: number }>;
   /** places outlets, switches and lights; how many */
   layOut(): Promise<number>;
   /** places heating and cooling units, range hoods and a water heater; how many */
@@ -59,6 +59,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
   const [parts, setParts] = useState<readonly BuildPlanPart[]>(PARTS);
   const profile = Object.entries(BUILD_PLAN_PROFILES).find(([, p]) => p.parts.length === parts.length && p.parts.every((q) => parts.includes(q)))?.[0] ?? 'custom';
   const [precision, setPrecision] = useState<DrawingPrecision>(8);
+  const [paper, setPaper] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const [before, setBefore] = useState<ExportState | null>(null);
@@ -124,7 +125,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
         cancel={() => setBefore(null)}
         make={() =>
           void run('pdf', async () => {
-            const r = await make(parts, checks, precision);
+            const r = await make(parts, checks, precision, paper);
             setBefore(null);
             return `${r.name} downloaded, with ${r.sheets} drawings.`;
           })
@@ -167,6 +168,15 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
           </select>
         </label>
       )}
+      <label className="line">
+        Sheet of the plans{' '}
+        <select id="build-plans-paper" value={paper} onChange={(e) => setPaper(e.target.value)}>
+          <option value="">{doc.units === 'metric' ? 'Usual: A1, half size on A3' : 'Usual: ANSI D, half size on 17 × 11 in'}</option>
+          {Object.entries(PLAN_PAPERS).map(([k, label]) => (
+            <option key={k} value={k}>{label}</option>
+          ))}
+        </select>
+      </label>
       {!empty && (parts.includes('electrical') || parts.includes('hvac')) && (
         <p id="build-plans-devices">
           {parts.includes('electrical') && (

@@ -211,7 +211,7 @@ export function Modals() {
       )}
       {ui.modal === 'build-plans' && (
         <Dialog title="Build plans" onClose={() => ed.setUi({ modal: null })} id="build-plans-modal">
-          <DialogPanel name="BuildPlansContent" actions={{ make: (parts, checks, precision) => makeBuildPlans(ed, parts, checks, precision), layOut: () => layOutElectrical(ed), layOutHvac: () => layOutHvac(ed), check: (c) => checkDesign(ed, c), state: (c) => planState(ed, c) }} />
+          <DialogPanel name="BuildPlansContent" actions={{ make: (parts, checks, precision, paper) => makeBuildPlans(ed, parts, checks, precision, paper), layOut: () => layOutElectrical(ed), layOutHvac: () => layOutHvac(ed), check: (c) => checkDesign(ed, c), state: (c) => planState(ed, c) }} />
         </Dialog>
       )}
       {ui.modal === 'readiness' && (

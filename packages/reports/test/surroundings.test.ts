@@ -1,0 +1,106 @@
+/** Room to service equipment, insulation, roof and weather, light and air (directive sections 10, 23, 24, 25). */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { emptyDesign, sampleDesign, starterRoofing, starterWeatherproofing, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { computeTakeoffV2, serviceZones } from '@contain3r/engine';
+import { designFacts } from '../src/checks/facts.js';
+import { FINDING_RULES, findings, ruleInfo } from '../src/checks/findings.js';
+import { envelopeRemarks, lightRemarks, lightSection, openDoors, roomLight, trueSide } from '../src/checks/surroundings.js';
+
+const r2 = () => JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
+const rules = (d: Design) => findings(d, { takeoff: computeTakeoffV2(d) }).map((x) => x.rule);
+
+describe('room to service equipment', () => {
+  const heater = (rot: 0 | 90 | 180 | 270) => {
+    const d = sampleDesign('courtyard-six')!;
+    const c = Object.values(d.entities).find((e) => e.kind === 'container')!;
+    if (c.kind !== 'container') throw new Error();
+    const at = { id: 'wh', kind: 'furniture', type: 'waterHeater', levelId: c.levelId, cx: c.cx, cy: c.cy, rot } as unknown as FurnitureEntity;
+    return { d: { ...d, entities: { [c.id]: c, wh: at } } as Design, at };
+  };
+  it.each([0, 90, 180, 270] as const)('finds what stands in front of a water heater turned %i°, when no side of it is free', (rot) => {
+    const { d, at } = heater(rot);
+    const [z] = serviceZones(d);
+    expect(z!.by).toEqual([]);
+    const [zx, zy] = [(z!.zone.minX + z!.zone.maxX) / 2, (z!.zone.minY + z!.zone.maxY) / 2];
+    const box = (cx: number, cy: number) => ({ ...d, entities: { ...d.entities, b: { ...at, id: 'b', type: 'closet', cx, cy } } }) as Design;
+    // one side blocked: a round tank is reached from another
+    expect(serviceZones(box(zx, zy)).find((q) => q.id === 'wh')!.by).toEqual([]);
+    const [dx, dy] = [zx - at.cx, zy - at.cy];
+    const round = { ...d, entities: { ...d.entities, ...Object.fromEntries([[dx, dy], [-dx, -dy], [dy, dx], [-dy, -dx]].map(([x, y], n) => [`b${n}`, { ...at, id: `b${n}`, type: 'closet', cx: at.cx + x!, cy: at.cy + y! }])) } } as Design;
+    expect(serviceZones(round).find((q) => q.id === 'wh')!.by.length).toBeGreaterThan(0);
+    expect(findings(round).filter((x) => x.rule === 'service.room' && x.ids[0] === 'wh')).toHaveLength(1);
+  });
+});
+
+describe('insulation, roof and weather', () => {
+  it('what is not designed is missing, never in order', () => {
+    const d = { ...r2() };
+    delete d.insulation; delete d.roofing; delete d.weatherproofing;
+    const x = envelopeRemarks(d);
+    expect(x.map((q) => [q.rule, q.severity])).toEqual([['envelope.insulation-none', 'missing'], ['roof.none', 'missing'], ['weather.none', 'missing'], ['weather.courtyard-drainage', 'missing']]);
+    expect(x[1]!.text).toMatch(/not a finished roof of a home/);
+    expect(rules(d)).toEqual(expect.arrayContaining(x.map((q) => q.rule)));
+  });
+  it('once designed, what the design still leaves open is said instead', () => {
+    const d = { ...r2(), roofing: starterRoofing(), weatherproofing: starterWeatherproofing() };
+    const rs = envelopeRemarks(d).map((q) => q.rule);
+    expect(rs).not.toContain('roof.none');
+    expect(rs).not.toContain('weather.none');
+    expect(rs).toContain('roof.ponding');
+    expect(envelopeRemarks(d).find((q) => q.rule === 'roof.uplift')!.severity).toBe('professional');
+  });
+  it('a home without a courtyard is not told to drain one, and an empty design is told nothing', () => {
+    expect(envelopeRemarks(sampleDesign('garden-studio')!).some((q) => /courtyard/.test(q.rule))).toBe(false);
+    expect(envelopeRemarks(emptyDesign())).toEqual([]);
+  });
+});
+
+describe('light and air', () => {
+  it('names the true side for every way a plan can face', () => {
+    expect((['North', 'East', 'South', 'West'] as const).map((s) => trueSide(s, 0))).toEqual(['North', 'East', 'South', 'West']);
+    expect((['North', 'East', 'South', 'West'] as const).map((s) => trueSide(s, 90))).toEqual(['East', 'South', 'West', 'North']);
+    expect(trueSide('North', 45)).toBe('Northeast');
+    expect(trueSide('North', 359)).toBe('North');
+  });
+  it('counts every outside opening once, by the side it is in', () => {
+    const d = r2();
+    const f = designFacts(d);
+    const light = roomLight(d, f);
+    const outside = f.openings.filter((o) => o.outside).reduce((s, o) => s + o.o.widthMm * o.o.heightMm, 0);
+    expect(light.reduce((s, x) => s + x.totalMm2, 0)).toBeCloseTo(outside, 0);
+    for (const x of light) expect(Object.values(x.by).reduce((a, b) => a + b, 0)).toBe(x.totalMm2);
+  });
+  it('asks which way the home faces, and speaks of evening sun only when it is known', () => {
+    const d = r2();
+    expect(lightRemarks(d, designFacts(d)).map((x) => x.rule)).toContain('light.facing');
+    const known: Design = { ...d, conditions: { facingDeg: { value: 0, source: 'own' }, location: { value: 'Jacksonville, Florida', source: 'own' } } };
+    const rs = lightRemarks(known, designFacts(known)).map((x) => x.rule);
+    expect(rs).not.toContain('light.facing');
+    expect(rs).toEqual(expect.arrayContaining(['light.west', 'light.humid']));
+  });
+  it('the table in the plans names plan sides until the true ones are known, and calls nothing a calculation', () => {
+    const d = r2();
+    const s = lightSection(d, designFacts(d), 'x');
+    expect(s.table!.columns[1]!.label).toBe('Plan north');
+    expect(s.paragraphs![0]).toMatch(/not an energy, daylight, moisture or ventilation calculation/);
+    for (const r of s.table!.rows) expect(r).toHaveLength(s.table!.columns.length);
+    const known: Design = { ...d, conditions: { facingDeg: { value: 180, source: 'own' } } };
+    expect(lightSection(known, designFacts(known), 'x').table!.columns[1]!.label).toBe('South');
+  });
+  it('a roof over a door keeps the rain off it', () => {
+    const d = r2();
+    const f = designFacts(d);
+    const open = openDoors(d, f);
+    expect(open.length).toBeGreaterThan(0);
+    const o = f.openings.find((x) => x.o.id === open[0])!;
+    const roof = { id: 'cover', kind: 'outdoor', type: 'roofFlat', levelId: o.o.levelId, cx: o.beyond!.x, cy: o.beyond!.y, widthMm: 3000, depthMm: 3000, rot: 0 };
+    const covered = { ...d, entities: { ...d.entities, cover: roof } } as unknown as Design;
+    expect(openDoors(covered, designFacts(covered))).not.toContain(open[0]);
+  });
+});
+
+it('every rule named here is in the table, with a reason', () => {
+  for (const r of ['service.room', 'envelope.condensation', 'roof.none', 'roof.valley', 'weather.cut-edges', 'light.west']) expect(ruleInfo(r)!.why.length, r).toBeGreaterThan(20);
+  expect(Object.keys(FINDING_RULES)).toContain('light.facing');
+});

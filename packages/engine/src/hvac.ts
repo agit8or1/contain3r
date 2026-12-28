@@ -7,6 +7,7 @@
  * calculation and the equipment chosen, by a licensed contractor. Positions follow the conventions
  * in HVAC_PLAN, which are not a statement of any code or of a manufacturer's instructions.
  */
+import { SERVICE_MM, heaterZone, zoneFree } from './service.js';
 import { DEVICE_DEFS, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, levelHeightsMm, type ContainerEntity, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, facing, furnitureRect, nearestRun, openingHost, openingPlacement, runPoint, runsClearOfPockets, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
 import { placeName, roomKind, roomOf } from './electrical.js';
@@ -221,7 +222,9 @@ export function hvacLayout(d: Design): DeviceEntity[] {
             const under = fs.filter((x) => meets(furnitureRect(x), box));
             // its underside is at waist height: nothing taller below it, and not in a shower or over a stove
             if (under.some((x) => FURNITURE_DEFS[x.type].heightMm > 1000 || /^(shower|bathtub|tub|sauna|stove|bed)/.test(x.type))) continue;
-            spots.push({ p, rot: run.rot, levelId: l.id, score: (room.tag.use === 'utility' || room.tag.use === 'storage' ? 0 : RANK[kind]) * 1000 + n * 500 + (under.length ? 200 : 0) });
+            // someone has to stand in front of it to service it
+            const far = roomOf(here, l.id, { x: p.x + f.x * SERVICE_MM, y: p.y + f.y * SERVICE_MM }) === room && zoneFree(d, l.id, heaterZone(p, run.rot));
+            spots.push({ p, rot: run.rot, levelId: l.id, score: (room.tag.use === 'utility' || room.tag.use === 'storage' ? 0 : RANK[kind]) * 1000 + n * 500 + (under.length ? 200 : 0) + (far ? 0 : 2500) });
           }
           return spots;
         });

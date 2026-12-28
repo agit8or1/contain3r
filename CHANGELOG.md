@@ -40,6 +40,16 @@ All notable changes to Contain3r. Dates are ISO 8601.
   still waits for a product or a professional.
 - **Electric or gas** for the water heater, range and dryer is chosen once (Quantities → Building site). The electrical layout, the
   equipment list, the plumbing schedule, the checks and the costs all follow it. Not chosen is shown as not chosen.
+- **Checks for the surroundings of the rooms**: room to service water heaters, air handlers and outdoor units; insulation, roof,
+  weatherproofing and courtyard drainage that are not designed are listed as missing, and what a design leaves open is listed too.
+- **Light, air and sun** in the plans: windows and glass doors by room and side, their share of the floor, air from two sides. Enter
+  which way the home faces under Building site to see true directions.
+- A wall-hung water heater is placed where someone can stand in front of it, when there is such a wall.
+- **Enlarged plans**: where a floor is drawn too small to read, its floor, electrical and plumbing plans follow in parts at 1/4 in = 1 ft
+  (1:50), with match lines that name the sheet where the drawing goes on. The revision of the project is in every title block.
+- **The sheet of the plans can be chosen** (Build plans): Letter, Legal, ANSI B and D, ARCH C, D and E, A4, A3 and A1. The title
+  block, the lettering and the key to the lines suit the size; the scale is always a standard one and is printed.
+- **Symbols on the electrical plan keep apart**, and every circuit number stands clear of walls, symbols and other lettering.
 - **What the estimate rests on**: what is counted from the drawing, what is provisional until the site, the engineer or an authority
   decides it, how much rests on weak sources, and what each correction added. Overhead, profit and a reserve entered under Rates
   are shown on top of the total. Exterior French doors have a rate; exterior finishes, drainage and tax are listed as not priced.

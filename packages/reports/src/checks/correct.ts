@@ -128,7 +128,10 @@ const IMPLIED: Readonly<Record<string, readonly string[]>> = {
 /** What is wrong in `after` that was not wrong before, or got worse. */
 export function newProblems(before: readonly Finding[], after: readonly Finding[]): Finding[] {
   const implied = new Set(before.flatMap((b) => IMPLIED[b.rule] ?? []));
-  return after.filter((x) => HARD.has(x.severity) && !implied.has(x.rule) && !before.some((b) => covers(b, x) && (!x.measured || !b.measured || x.measured.shortMm <= b.measured.shortMm + 1)));
+  // equipment hung elsewhere by the layout is another part of the drawing with the same open question
+  const asked = (xs: readonly Finding[]) => xs.filter((q) => q.rule === 'electrical.no-circuit' && q.severity === 'missing').length;
+  const moved = asked(after) <= asked(before);
+  return after.filter((x) => HARD.has(x.severity) && !implied.has(x.rule) && !(moved && x.rule === 'electrical.no-circuit' && x.severity === 'missing') && !before.some((b) => covers(b, x) && (!x.measured || !b.measured || x.measured.shortMm <= b.measured.shortMm + 1)));
 }
 
 /** the parts that differ, as sentences */

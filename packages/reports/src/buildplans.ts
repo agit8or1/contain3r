@@ -51,8 +51,10 @@ import {
 } from '@contain3r/engine';
 import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
-import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designExtents, isSite, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet } from '@contain3r/render2d';
+import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designExtents, isSite, sheetRoom, lettersFor, lineKey, planParts, upright, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
+import { designFacts } from './checks/facts.js';
+import { lightSection } from './checks/surroundings.js';
 import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
 import { riserSheet } from './riser.js';
 import { roofSection, roofSheet } from './roofsheet.js';
@@ -136,6 +138,8 @@ export interface BuildPlans {
   /** drawings by figure ref */
   sheets: Map<string, Sheet>;
 }
+/** Sheets the plans can be drawn on. */
+export const PLAN_PAPERS: Readonly<Record<string, string>> = Object.fromEntries(Object.values(PAPER).map((p) => [p.id, p.label]));
 export interface BuildPlansInput extends Omit<ConstructionInput, 'prices' | 'alternatives'> {
   rooms: readonly Room[];
   parts?: readonly BuildPlanPart[];
@@ -143,6 +147,8 @@ export interface BuildPlansInput extends Omit<ConstructionInput, 'prices' | 'alt
   prices?: PriceBook | null;
   /** fraction of an inch dimensions are printed to (default 1/8) */
   precision?: DrawingPrecision;
+  /** sheet of the plans, a key of PAPER; without it the one that suits the units */
+  paper?: string;
   /** checks printed before the drawings */
   checks?: PlanChecks;
 }
@@ -325,8 +331,6 @@ function framingSheets(d: Design, walls: readonly ReturnType<typeof wallFraming>
   return out;
 }
 
-/** lettering on the large plan sheets, so it still reads on a print at half size */
-const LETTERS = 1.6;
 const badge = (p: Pt, s: string, color: string): Prim[] => {
   const r = 3.3;
   return [{ t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: p.x + Math.cos((i / 8) * Math.PI) * r, y: p.y + Math.sin((i / 8) * Math.PI) * r })), closed: true, w: 0.18, stroke: color, fill: '#ffffff' }, text(p.x, p.y + 0.9, s, s.length > 3 ? 1.3 : 1.6, 'middle', true, color)];
@@ -485,15 +489,40 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const walls = es.filter((e): e is WallEntity => e.kind === 'wall');
   const levelName = new Map(d.levels.map((l) => [l.id, l.name]));
   const { openings: marks, containers: cNo, walls: wNo, structural: sNo } = snap.marks;
+  // plans are on a sheet twice the size of the others unless the reader chose one, so symbols and pipes stay apart
+  const chosen = i.paper ? PAPER[i.paper] : undefined;
+  const wide = chosen ?? (d.units === 'metric' ? PAPER.a1! : PAPER.ansiD!);
+  const LETTERS = lettersFor(wide);
   const plan = { letters: LETTERS, site: false, ...(i.precision ? { precision: i.precision } : {}) };
   const extents = buildingExtents(d);
-  // plans on a sheet twice the size of the others, so symbols and pipes stay apart; it prints at half size on theirs
   // they stand upright when the home is drawn larger that way
-  const wide = d.units === 'metric' ? PAPER.a1! : PAPER.ansiD!;
   const paper = bestSheet(extents, wide, d.units, LETTERS);
   const figure = (ref: string, s: Sheet): Figure => {
     sheets.set(ref, s);
     return { ref, caption: `${s.title}${s.scale.ratio > 1 ? `, scale ${s.scale.label}` : ''}` };
+  };
+  // where the whole plan is drawn too small to read, its parts follow at a scale that can be read
+  const cutsAway = {
+    x: es.flatMap((e) => (e.kind === 'container' ? [containerRect(e).minX, containerRect(e).maxX] : e.kind === 'wall' && Math.abs(e.x1 - e.x2) < 1 ? [e.x1] : [])),
+    y: es.flatMap((e) => (e.kind === 'container' ? [containerRect(e).minY, containerRect(e).maxY] : e.kind === 'wall' && Math.abs(e.y1 - e.y2) < 1 ? [e.y1] : [])),
+  };
+  const split = extents
+    ? [wide, upright(wide)].flatMap((p) => { const x = planParts(extents, p, d.units, LETTERS, cutsAway); return x ? [{ ...x, paper: p }] : []; }).sort((a, b) => a.parts.length - b.parts.length)[0]
+    : undefined;
+  /** The parts of one floor of a drawing, each naming the sheet that goes on beside it. */
+  const enlarged = (ref: string, letter: string, l: { id: string; n: number }, title: string, o: SheetOptions): Figure[] => {
+    if (!split) return [];
+    const { parts: ps, cols } = split;
+    const boxes = es.filter((e) => e.kind === 'container' && e.levelId === l.id).map((e) => containerRect(e as ContainerEntity));
+    const used = ps.filter((p) => boxes.some((b) => b.minX < p.rect.maxX - 1 && b.maxX > p.rect.minX + 1 && b.minY < p.rect.maxY - 1 && b.maxY > p.rect.minY + 1));
+    const no = (n: number) => `${letter}-${5 + l.n}${String(n + 1).padStart(2, '0')}`;
+    return used.map((p, n) => {
+      const to = (side: 'left' | 'right' | 'top' | 'bottom', dc: number, dr: number) => {
+        const m = p.col + dc < 0 || p.col + dc >= cols ? -1 : used.findIndex((q) => q.col === p.col + dc && q.row === p.row + dr);
+        return m < 0 ? [] : [{ side, label: `Match line: goes on at ${no(m)}` }];
+      };
+      return figure(`${ref}-${l.n}-part-${n + 1}`, planSheet(d, l.id, { ...plan, ...o, openingDims: false, paper: split.paper, ratio: split.ratio, date, sheetNumber: no(n), title: `${title}, part ${n + 1} of ${used.length}`, part: { rect: p.rect, matches: [...to('left', -1, 0), ...to('right', 1, 0), ...to('top', 0, -1), ...to('bottom', 0, 1)] } }));
+    });
   };
   const levels = d.levels.map((l, n) => ({ ...l, n })).filter((l) => containers.some((c) => c.levelId === l.id));
 
@@ -525,7 +554,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         const at = P(p.center.x, p.center.y);
         return badge({ x: at.x + p.normal.x * 5, y: at.y + p.normal.y * 5 }, marks.get(o.id)!, INK);
       }),
-      ...(parts.has('elevations') ? sectionLines(d, P) : []),
+      ...(parts.has('elevations') ? sectionLines(d, P, sheetRoom(paper)) : []),
     ];
     // the mark of each removed wall, on its dashed line
     const cuts = designSteelCuts(d);
@@ -549,13 +578,14 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: BUILD_PLAN_PARTS.plans,
       pageBreak: true,
-      paragraphs: ['Marks: C containers, D doors, W windows, O cut-outs, IW interior walls, S openings in container steel, CY courtyards, P plumbing fixtures; three figures, such as 101, are rooms. The same marks are used on every sheet and in every schedule.', `The plans are ${paper.label}. Printed on ${d.units === 'metric' ? 'A3' : '17 × 11 in'} paper they are at exactly half their scale; the other drawings are to scale on that paper at 100%.`],
+      paragraphs: ['Marks: C containers, D doors, W windows, O cut-outs, IW interior walls, S openings in container steel, CY courtyards, P plumbing fixtures; three figures, such as 101, are rooms. The same marks are used on every sheet and in every schedule.', `The plans are ${paper.label}. ${chosen ? 'Print them at 100% on that size: their scale is right then.' : `Printed on ${d.units === 'metric' ? 'A3' : '17 × 11 in'} paper they are at exactly half their scale.`} ${split ? 'Enlarged parts follow, with match lines that name the sheet where the drawing goes on; dimensions are on the whole plan. ' : ''}The other drawings are to scale on ${d.units === 'metric' ? 'A3' : '17 × 11 in'} paper at 100%.`],
       figures: [
         // what stands round the home is on a sheet of its own, so that it does not make the plans smaller
         ...(es.some(isSite) ? [figure('site', planSheet(d, d.levels[0]!.id, { ...plan, site: true, openingDims: false, paper: bestSheet(designExtents(d), wide, d.units, LETTERS), extents: designExtents(d), date, sheetNumber: 'A-001', title: 'Site plan, conceptual', furniture: 'none' }))] : []),
         ...levels.flatMap((l) => [
         figure(`plan-${l.n}`, (planSheet(d, l.id, { ...plan, paper, labels: planLabels(d, i.precision), clear: 4, extents, date, sheetNumber: `A-${101 + l.n}`, overlay: tags(l.id) }))),
         figure(`layout-${l.n}`, (planSheet(bare, l.id, { ...plan, openingDims: false, paper, extents, date, sheetNumber: `S-${101 + l.n}`, title: 'Container layout and walls removed', overlay: (P) => [...layout(l.id)(P), ...removed(l.id, P)] }))),
+        ...enlarged('plan', 'A', l, 'Enlarged floor plan', { labels: planLabels(d, i.precision), overlay: tags(l.id) }),
         ]),
       ],
     });
@@ -612,6 +642,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   let water: PlumbingPlan | null = null;
   if (parts.has('plumbing')) plumbing();
   if (parts.has('hvac')) hvac();
+  if (parts.has('hvac') && containers.length) sections.push(lightSection(d, designFacts(d), 'Light, air and sun'));
 
   if (parts.has('schedules')) {
     const openings = [...snap.openings].sort((a, b) => a.mark.localeCompare(b.mark, 'en', { numeric: true }));
@@ -685,11 +716,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       }
       return out;
     };
-    const legend = (s: Sheet): Sheet => {
-      const y = s.heightMm - 44;
-      drawn.forEach((k, n) => s.prims.push(line(110 + n * 72, y, 122 + n * 72, y, AIR[k].w, AIR[k].color, AIR[k].dash), text(124 + n * 72, y + 0.8, AIR_LABELS[k].replace(/,.*/, ''), 2, 'start')));
-      return s;
-    };
+    const legend = (s: Sheet): Sheet => lineKey(s, drawn.map((k) => ({ label: AIR_LABELS[k].replace(/,.*/, ''), ...AIR[k] })), LETTERS);
     const open = [
       ...(h.unserved.length ? [`${h.unserved.length} room${h.unserved.length === 1 ? ' has' : 's have'} no unit or grille of ${h.unserved.length === 1 ? 'its' : 'their'} own.`] : []),
       ...h.unvented.map((v) => (v.what === 'bathroom' ? `${v.room} (${levelName.get(v.levelId)}): no exhaust fan.` : `${v.room} (${levelName.get(v.levelId)}): no range hood over the stove.`)),
@@ -842,17 +869,11 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const cs = circuits(d);
     const guard = circuitProtection(d, cs);
     const no = new Map(cs.map((c, n) => [c.name, n + 1]));
-    const wiring = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => devices.filter((e) => e.levelId === levelId && e.circuit && no.has(e.circuit)).map((e) => {
-      const f = e.rot === 0 ? [0, 1] : e.rot === 90 ? [-1, 0] : e.rot === 180 ? [0, -1] : [1, 0];
-      const p = P(e.cx, e.cy);
-      const out = deviceDef(e.type).mount === 'ceiling' ? { x: p.x + 3, y: p.y + 2.6 } : { x: p.x + f[0]! * 2.4, y: p.y + f[1]! * 2.4 + 0.6 };
-      return text(out.x, out.y, String(no.get(e.circuit!)), 1.5, 'middle', false, COLD);
-    });
     sections.push({
       heading: BUILD_PLAN_PARTS.electrical,
       pageBreak: true,
-      paragraphs: [ELECTRICAL_NOTICE, `Planning layout: outlets at most ${len(ELECTRICAL_PLAN.outletSpacing)} apart along a wall. The small number beside a device is its circuit in the panel schedule.`],
-      figures: [figure('electrical-key', electricalLegend(d, (Object.keys(DEVICE_DEFS) as DeviceType[]).filter((t) => devices.some((e) => e.type === t)), date)), ...levels.map((l) => figure(`electrical-${l.n}`, (planSheet(d, l.id, { ...plan, openingDims: false, clear: 9, paper, extents, date, sheetNumber: `E-${101 + l.n}`, title: 'Electrical plan', notice: ELECTRICAL_NOTICE, furniture: 'outline', devices: (e) => !isHvac(e) || !!e.circuit, overlay: wiring(l.id) }))))],
+      paragraphs: [ELECTRICAL_NOTICE, `Planning layout: outlets at most ${len(ELECTRICAL_PLAN.outletSpacing)} apart along a wall. The small number beside a device is its circuit in the panel schedule. Symbols that would cover each other are drawn a little apart: do not measure from a symbol.`],
+      figures: [figure('electrical-key', electricalLegend(d, (Object.keys(DEVICE_DEFS) as DeviceType[]).filter((t) => devices.some((e) => e.type === t)), date)), ...levels.flatMap((l) => [figure(`electrical-${l.n}`, (planSheet(d, l.id, { ...plan, openingDims: false, clear: 9, paper, extents, date, sheetNumber: `E-${101 + l.n}`, title: 'Electrical plan', notice: ELECTRICAL_NOTICE, furniture: 'outline', devices: (e) => !isHvac(e) || !!e.circuit, deviceMarks: (e) => (e.circuit && no.has(e.circuit) ? String(no.get(e.circuit)) : undefined) }))), ...enlarged('electrical', 'E', l, 'Enlarged electrical plan', { notice: ELECTRICAL_NOTICE, furniture: 'outline', devices: (e) => !isHvac(e) || !!e.circuit, deviceMarks: (e) => (e.circuit && no.has(e.circuit) ? String(no.get(e.circuit)) : undefined) })])],
     });
     sections.push({
       heading: 'Panel schedule',
@@ -914,12 +935,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       }
       return out;
     };
-    const legend = (s: Sheet): Sheet => {
-      const y = s.heightMm - 44;
-      (['cold', 'hot', 'drain'] as const).forEach((k, n) => s.prims.push(line(110 + n * 45, y, 124 + n * 45, y, k === 'drain' ? 0.5 : 0.35, PIPE[k], k === 'hot' ? [2, 1] : undefined), text(126 + n * 45, y + 0.8, SYSTEM[k], 2, 'start')));
-      s.prims.push(text(110 + 3 * 45, y + 0.8, 'IN: water in and drain out, place to be confirmed', 2, 'start'));
-      return s;
-    };
+    const legend = (s: Sheet): Sheet => lineKey(s, [...(['cold', 'hot', 'drain'] as const).map((k) => ({ label: SYSTEM[k], w: k === 'drain' ? 0.5 : 0.35, color: PIPE[k], dash: k === 'hot' ? [2, 1] : undefined })), { label: 'IN: water in and drain out, place to be confirmed' }], LETTERS);
     sections.push({
       heading: BUILD_PLAN_PARTS.plumbing,
       pageBreak: true,
@@ -928,7 +944,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         columns: [col('m', 'Mark', 6), col('f', 'Fixture', 26), col('l', 'Floor', 12), col('c', 'Cold', 7), col('h', 'Hot', 7), col('d', 'Usual drain', 12), col('n', 'Note', 40)],
         rows: w.fixtures.map((f) => [f.mark, f.label, levelName.get(f.levelId) ?? '', f.cold ? 'yes' : '—', f.hot ? 'yes' : '—', f.drainIn ? inches(f.drainIn) : '—', f.note ?? '']),
       },
-      figures: levels.filter((l) => w.fixtures.some((f) => f.levelId === l.id)).map((l) => figure(`plumbing-${l.n}`, (legend(planSheet(d, l.id, { ...plan, openingDims: false, paper, extents, date, sheetNumber: `P-${101 + l.n}`, title: 'Plumbing plan', notice: PLUMBING_NOTICE, furniture: 'outline', overlay: pipes(l.id) }))))),
+      figures: levels.filter((l) => w.fixtures.some((f) => f.levelId === l.id)).flatMap((l) => [figure(`plumbing-${l.n}`, (legend(planSheet(d, l.id, { ...plan, openingDims: false, paper, extents, date, sheetNumber: `P-${101 + l.n}`, title: 'Plumbing plan', notice: PLUMBING_NOTICE, furniture: 'outline', overlay: pipes(l.id) })))), ...enlarged('plumbing', 'P', l, 'Enlarged plumbing plan', { notice: PLUMBING_NOTICE, furniture: 'outline', overlay: pipes(l.id) })]),
     });
     sections.push({
       heading: 'Riser diagrams',
@@ -967,7 +983,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   }
 
   const maker = makerLabel(i.project);
-  for (const [k, s] of sheets) sheets.set(k, stampMaker(s, maker));
+  for (const [k, s] of sheets) sheets.set(k, stampMaker(s, maker, i.project.revision));
   return {
     sheets,
     views,
