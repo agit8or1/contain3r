@@ -1,10 +1,11 @@
 /** Headroom and landings at stairs, and carbon monoxide alarms by what burns fuel (directive 2026-12-27, phases 27.3 and 14.16). */
 import { describe, expect, it } from 'vitest';
-import { sampleDesign, type Design, type OutdoorEntity } from '@contain3r/model/v4';
+import { formatLength, levelHeightsMm, sampleDesign, stairRisers, type Design, type OutdoorEntity } from '@contain3r/model/v4';
 import { FLORIDA_PACKS, codeCheck, ruleKey, ruleStamp, type RuleReviews } from '../src/checks/code.js';
 import { designFacts } from '../src/checks/facts.js';
 import { livabilityRemarks } from '../src/checks/livability.js';
-import { stairSpace } from '../src/checks/stair-space.js';
+import { corrections, findings } from '../src/index.js';
+import { landings, stairSpace } from '../src/checks/stair-space.js';
 
 const PACK = FLORIDA_PACKS[0]!;
 const all: RuleReviews = Object.fromEntries(PACK.rules.map((r) => [ruleKey(PACK, r), { by: 'Synthetic Reviewer', at: '2026-12-28', stamp: ruleStamp(r) }]));
@@ -45,6 +46,42 @@ describe('stairs', () => {
     expect(said.text).toMatch(/at the foot of those from .*, up to the office chair/);
     expect(said.ids).toContain('near');
     expect(livabilityRemarks(d, designFacts(d)).some((x) => x.rule === 'livable.stair-landing')).toBe(false);
+  });
+});
+describe('doors at stairs', () => {
+  const about = (d: Design) => findings(d).filter((x) => x.rule === 'access.stair-door');
+  it('a door that swings over the foot of the stairs is said, and corrected without a new problem', () => {
+    const d = sampleDesign('townhouse')!;
+    const list = findings(d);
+    const x = list.find((q) => q.rule === 'access.stair-door')!;
+    expect(x.text).toMatch(/swings over the floor at the foot of the stairs/);
+    expect(x.ids).toContain(stairs(d).id);
+    const r = corrections(d, x, {}, list);
+    expect(r.proposals.length).toBeGreaterThan(0);
+    for (const p of r.proposals) expect(about(p.next), p.label).toEqual([]);
+  });
+  it('a door that slides, or one on another floor, is not', () => {
+    const d = sampleDesign('townhouse')!;
+    const door = about(d)[0]!.ids.map((id) => d.entities[id]!).find((e) => e.kind === 'opening')!;
+    expect(about(withOne(d, { ...door, type: 'slidingDoor' } as Design['entities'][string]))).toEqual([]);
+    const s = stairs(d);
+    expect(landings(d, s).map((l) => [l.end, l.levelId])).toEqual([['foot', d.levels[0]!.id], ['head', d.levels[1]!.id]]);
+    // the floor ahead continues the flight: as wide as it, on both of its ends
+    for (const l of landings(d, s)) expect(Math.min(l.rect.maxX - l.rect.minX, l.rect.maxY - l.rect.minY)).toBeCloseTo(Math.min(900, 914), 0);
+  });
+});
+describe('steps follow the height of the floor', () => {
+  it('without a number of risers of its own, a flight is divided again when the lower containers get higher; the rule on treads sees it', () => {
+    const d = sampleDesign('townhouse')!;
+    const s = { ...stairs(d) } as Record<string, unknown>;
+    delete s.risers;
+    const at = (spec: string): Design => ({ ...d, entities: { ...Object.fromEntries(Object.entries(d.entities).map(([k, e]) => [k, e.kind === 'container' ? { ...e, spec } : e])), [stairs(d).id]: s } as unknown as Design['entities'] });
+    const of = (q: Design) => stairRisers(stairs(q), levelHeightsMm(q)[0]!);
+    const [low, high] = [of(at('40std')), of(at('40hc'))];
+    expect(high.risers).toBeGreaterThan(low.risers);
+    expect(high.riserMm).toBeLessThanOrEqual(190.5);
+    expect(high.goingMm).toBeLessThan(low.goingMm);
+    expect(row(at('40hc'), 'stair-tread').measured[0]!.text).toContain(formatLength(high.goingMm, d.units));
   });
 });
 describe('carbon monoxide alarms', () => {

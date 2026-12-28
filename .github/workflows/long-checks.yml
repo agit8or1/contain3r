@@ -1,0 +1,56 @@
+# The long checks, once a week and by hand: 1,000 homes made at random and corrected, and every pair of
+# wizard and construction choices. The quick part of both runs in ci.yml. Never deploys anywhere.
+name: Long checks
+
+on:
+  schedule:
+    - cron: '17 4 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-checks
+  cancel-in-progress: false
+
+jobs:
+  random:
+    name: Random designs, part ${{ matrix.part }} of 8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Correct 1,000 random designs, shared between the parts
+        env:
+          RANDOM_DESIGNS: '1000'
+          RANDOM_SHARD: ${{ matrix.part }}/8
+        run: npx vitest run packages/reports/test/random-designs.test.ts
+  pairs:
+    name: Every pair of choices
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build and check a home for every pair
+        env:
+          PAIRS: all
+        run: npx vitest run packages/reports/test/pairwise.test.ts

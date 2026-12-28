@@ -68,6 +68,9 @@ export function FoundationSection() {
         </p>
         <button className="btn small" id="btn-foundation-start" onClick={() => run(startFoundation())}>
           Start foundation design
+        </button>{' '}
+        <button className="btn small" id="btn-foundation-compare" onClick={() => ed.setUi({ modal: 'foundations' })}>
+          Compare foundations…
         </button>
         {error}
       </div>
@@ -86,6 +89,9 @@ export function FoundationSection() {
       <h2>Foundation and floors</h2>
       <div className="row">
         <Sel id="fd-system" label="System" value={sys} options={FOUNDATION_SYSTEMS} labels={FOUNDATION_LABELS} onSave={(v) => v && set({ system: v })} />{' '}
+        <button className="btn small" id="btn-foundation-compare" onClick={() => ed.setUi({ modal: 'foundations' })}>
+          Compare foundations…
+        </button>
         <button className="btn small" id="btn-foundation-remove" onClick={() => run(clearFoundation())} title="The container assembly’s four anchor points return">
           Remove foundation design
         </button>

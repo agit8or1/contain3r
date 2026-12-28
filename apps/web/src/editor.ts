@@ -110,7 +110,7 @@ export interface UiState {
   zoomPct: number;
   guides: readonly SnapGuide[];
   notice: Notice | null;
-  modal: null | 'projects' | 'samples' | 'build-plans' | 'optimize' | 'versions' | 'steps' | 'readiness' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search' | 'render';
+  modal: null | 'projects' | 'samples' | 'build-plans' | 'optimize' | 'versions' | 'steps' | 'foundations' | 'space' | 'readiness' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search' | 'render';
   /** tab to show when the About dialog opens */
   aboutTab: AboutTab;
   projects: ProjectMeta[];
@@ -425,7 +425,7 @@ export class Editor {
   }
 
   /** The design health of a home the wizard would make, finished and corrected as it would be; nothing is opened. */
-  async healthOfGenerated(design: Design, systems: HomeSystems): Promise<HealthArea[]> {
+  async healthOfGenerated(design: Design, systems: HomeSystems): Promise<{ areas: HealthArea[]; cents: number; seats: number }> {
     return (await inBackground('health', design, [systems]))!;
   }
 

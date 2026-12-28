@@ -26,6 +26,26 @@ const STEP_MM = 10;
 /** beams and boards of a deck or balcony as drawn */
 const DECK_MM = 150;
 
+/** how deep the floor before the first and after the last step has to stay free to step onto, mm */
+export const LANDING_MM = 914;
+/** That floor at the foot and at the head of a flight, as wide as it; none past the highest floor. */
+export function landings(d: Design, s: OutdoorEntity): { end: 'foot' | 'head'; levelId: string; rect: Rect }[] {
+  const i = d.levels.findIndex((l) => l.id === s.levelId);
+  if (i < 0 || i >= d.levels.length - 1) return [];
+  const r = entityRect(d, s)!;
+  const up = stairUp(s.rot);
+  const before = (x: number, y: number): Rect => ({
+    minX: x > 0 ? r.maxX : x < 0 ? r.minX - LANDING_MM : r.minX,
+    maxX: x > 0 ? r.maxX + LANDING_MM : x < 0 ? r.minX : r.maxX,
+    minY: y > 0 ? r.maxY : y < 0 ? r.minY - LANDING_MM : r.minY,
+    maxY: y > 0 ? r.maxY + LANDING_MM : y < 0 ? r.minY : r.maxY,
+  });
+  return [
+    { end: 'foot', levelId: s.levelId, rect: before(-up.x, -up.y) },
+    { end: 'head', levelId: d.levels[i + 1]!.id, rect: before(up.x, up.y) },
+  ];
+}
+
 const isStair = (e: { kind: string; type?: string }): e is OutdoorEntity => e.kind === 'outdoor' && OUTDOOR_DEFS[(e as OutdoorEntity).type].kind === 'stairs';
 
 export function stairSpace(f: Facts, s: OutdoorEntity): StairSpace | null {

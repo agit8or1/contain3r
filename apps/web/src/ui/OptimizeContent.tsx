@@ -10,6 +10,7 @@ import { ESTIMATE_LIMITS, type Design } from '@contain3r/model/v4';
 import { parseDollars } from '../format';
 import { inBackground } from '../background';
 import { useEditor, useStore } from './hooks';
+import { PlansIn3D } from './PlansIn3D';
 import { FloorSketch } from './WizardSketch';
 
 const WORDS = ['off', 'a little', 'some', 'usual', 'much', 'most'];
@@ -188,9 +189,11 @@ export function OptimizeContent() {
                       </td>
                     ))}
                   </tr>
+                  <PlansIn3D designs={columns.map((c) => c.design)} id="optimize-3d" />
                   {row('Bedrooms, bathrooms', (m) => `${m.traits.counts.bedrooms}, ${m.traits.counts.bathrooms}${m.traits.noToilet.length ? ` (${m.traits.noToilet.length} without a toilet)` : ''}`, 'rooms')}
                   {row('Containers, floors', (m) => `${m.traits.counts.containers}, ${m.traits.counts.floors}`, 'containers')}
                   {MEASURE_IDS.map((id) => row(MEASURES[id].label, (m) => measureText(id, m.measures[id], doc.units), id, MEASURES[id].about))}
+                  {row('Share of the steel walls cut away', (m) => `${(100 * m.traits.steel.share).toFixed(1)} %`, 'steel-share', 'Of the walls of all containers. An engineer designs every opening.')}
                   {budget !== undefined && row(`Against your budget of ${measureText('cost', budget, doc.units)}`, (m) => budgetText(m.measures.cost, budget), 'budget')}
                   {row('Remaining problems', (m) => (m.problems.critical + m.problems.warning ? `${m.problems.critical} critical, ${m.problems.warning} warnings` : 'none found'), 'problems')}
                   {row('Open for you or a professional', (m) => String(m.problems.open), 'open')}

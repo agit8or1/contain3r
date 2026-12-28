@@ -368,6 +368,11 @@ function Projects({ api, meId }: { api: ServerApi; meId: string }) {
       {history && (
         <div id="server-history">
           <h4>History of “{history.project.name}”</h4>
+          {link?.projectId === history.project.id && (
+            <button className="btn small" id="btn-server-versions" onClick={() => ed.setUi({ modal: 'versions' })}>
+              Compare versions on the plan
+            </button>
+          )}
           <table className="qty">
             <tbody>
               {history.revs.map((r) => (

@@ -38,6 +38,15 @@ describe('build plans', () => {
     expect(contentsEntries(r.doc).length).toBeGreaterThan(20);
   });
 
+  it('making the plans changes nothing in the design', () => {
+    for (const id of ['courtyard-six', 'townhouse']) {
+      const d = withHvac(withElectrical(sampleDesign(id)!));
+      const before = JSON.stringify(d);
+      plans(d);
+      expect(JSON.stringify(d), id).toBe(before);
+    }
+  });
+
   it('every sheet, the cover and the footer say which version made them', () => {
     const d = withHvac(withElectrical(sampleDesign('two-bedroom') ?? sampleDesign('kitchen-theater-six')!));
     const r = buildPlans({ project: { name: d.name, revision: 1, appVersion: '1.2.3', build: 'Build 78, 0b94999' }, at, doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms });

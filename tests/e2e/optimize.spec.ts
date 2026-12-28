@@ -18,7 +18,7 @@ test('priorities, up to three plans side by side, kept or tried; the design stay
   const before = await doc(page);
   await page.locator('#rtab-checks').click();
   await page.locator('#btn-optimize').click();
-  await expect(page.locator('#optimize .optimize-weight')).toHaveCount(12);
+  await expect(page.locator('#optimize .optimize-weight')).toHaveCount(18);
   // nothing chosen: nothing to look for
   await page.locator('#optimize-on-balanced').uncheck();
   await expect(page.locator('#btn-optimize-go')).toBeDisabled();
@@ -34,8 +34,11 @@ test('priorities, up to three plans side by side, kept or tried; the design stay
   const plans = await page.locator('#optimize-table [data-try]').count();
   expect(plans).toBeGreaterThan(0);
   expect(plans).toBeLessThanOrEqual(3);
-  for (const role of ['rooms', 'space', 'cost', 'structure', 'plumbing', 'circulation', 'problems']) await expect(page.locator(`#optimize-table [data-role="${role}"] td`)).toHaveCount(plans + 1);
+  for (const role of ['rooms', 'space', 'cost', 'structure', 'plumbing', 'circulation', 'hall', 'electrical', 'simple', 'steel-share', 'problems']) await expect(page.locator(`#optimize-table [data-role="${role}"] td`)).toHaveCount(plans + 1);
   await expect(page.locator('#optimize-table .wizard-sketch svg').first()).toBeVisible();
+  await page.locator('#optimize-3d-inside').click();
+  await expect(page.locator('#optimize-3d img')).toHaveCount(plans + 1, { timeout: 120_000 });
+  if (process.env.SHOTS) await page.locator('#optimize-3d').scrollIntoViewIfNeeded();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/optimize.png` });
   expect(await doc(page)).toBe(before);
   await page.locator('[data-keep="0"]').click();

@@ -48,3 +48,41 @@ test('two versions over each other: what was, what is, every change, and the fin
   await expect(page.locator('#alternatives-list li')).toHaveCount(2);
   await expect(page.locator('#alternatives-list')).toContainText('First idea, copy');
 });
+
+test('versions kept only on the server are compared without opening them', async ({ page }) => {
+  // a stand-in for the server: tests/e2e/server.spec.ts runs against the real one
+  await page.route('**/version.json*', async (r) => {
+    const j = await (await r.fetch()).json();
+    await r.fulfill({ json: { ...j, backend: { url: '/api/' } } });
+  });
+  let old: any = null;
+  await page.route('**/api/**', (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (path.endsWith('/revisions')) return r.fulfill({ json: [{ rev: 2, created_at: '2026-12-28T10:00:00Z' }, { rev: 1, created_at: '2026-12-27T10:00:00Z' }] });
+    if (path.endsWith('/revisions/1')) return r.fulfill({ json: { rev: 1, doc: old } });
+    if (path.endsWith('/revisions/2')) return r.fulfill({ status: 404, json: { error: 'No such revision.' } });
+    return r.fulfill({ status: 401, json: { error: 'Sign in first.' } });
+  });
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate(() => (window as any).__contain3r.editor.openSample('two-bedroom'));
+  old = await page.evaluate(async () => {
+    const { editor } = (window as any).__contain3r;
+    const doc = editor.store.doc;
+    await editor.repo.setSetting(`server.link.${doc.id}`, JSON.stringify({ projectId: 'p1', rev: 2, sha256: '', at: '' }));
+    const copy = JSON.parse(JSON.stringify(doc));
+    const toilet: any = Object.values(doc.entities).find((e: any) => e.type === 'toilet');
+    editor.store.execute({ label: 'test', recipe: (d: any) => void delete d.entities[toilet.id] });
+    return copy;
+  });
+  const before = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  await page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'versions' }));
+  await expect(page.locator('#versions-a optgroup option')).toHaveCount(2);
+  await page.locator('#versions-a').selectOption('rev:1');
+  await expect(page.locator('#versions-changes')).toContainText('Toilet taken away');
+  await expect(page.locator('#versions-overlay')).toBeVisible();
+  // one that cannot be had is said, and nothing of the design changes
+  await page.locator('#versions-a').selectOption('rev:2');
+  await expect(page.locator('#versions-modal [role="alert"]')).toContainText('No such revision');
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc))).toBe(before);
+});

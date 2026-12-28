@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, validateDesign, wizardDesign, type Design } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
-import { MAX_PLANS, MEASURE_IDS, intentGaps, measureText, optimizeDesign, optimizing } from '../src/index.js';
+import { MAX_PLANS, MEASURES, MEASURE_IDS, intentGaps, measureText, optimizeDesign, optimizing } from '../src/index.js';
+import { bedroomsFor } from '../src/checks/optimize.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 
@@ -76,6 +78,19 @@ describe('Optimize Design', () => {
     expect(small.leftOut.some((x) => x.why.includes('much larger'))).toBe(true);
     expect(shop.noNew ?? '').toBe(homeCounts(designFacts(sampleDesign('workshop-cabin', NOW)!)).bedrooms ? '' : 'New plans are made for homes with a bedroom and a bathroom.');
   });
+  it('least hallway, shortest cable, fewest whole walls, one large room, least work: each leads to a plan that has more of it', () => {
+    for (const id of ['hall', 'electrical', 'whole', 'together', 'simple'] as const) {
+      const x = optimizeDesign(home, { [id]: 5 });
+      expect(x.base.measures[id], id).not.toBeNull();
+      if (!x.plans.length) {
+        // nothing better was found, and that is what is said of each plan that was tried
+        expect(x.leftOut.length, id).toBeGreaterThan(0);
+        continue;
+      }
+      const [was, is] = [x.base.measures[id]!, x.plans[0]!.measures[id]!];
+      expect(MEASURES[id].less ? is < was : is > was, `${id}: ${is} instead of ${was}`).toBe(true);
+    }
+  });
   it('what cannot be measured is said, never shown as zero', () => {
     for (const id of MEASURE_IDS) expect(measureText(id, null, 'imperial')).toMatch(/not known|no clear way/);
   });
@@ -87,3 +102,11 @@ describe('Optimize Design', () => {
     expect(JSON.stringify(home)).toBe(copy);
   });
 }, 300_000);
+it('every bed that is drawn keeps its place: the reference home has two in its open room', () => {
+  const d = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
+  expect(bedroomsFor(designFacts(d))).toEqual(['king', 'queen', 'queen', 'twin']);
+  const beds = homeCounts(designFacts(d)).beds;
+  const r = optimizeDesign(d, { cost: 5, structure: 3 });
+  expect(r.plans.length).toBeGreaterThan(0);
+  for (const p of r.plans) expect(homeCounts(designFacts(p.next)).beds, p.name).toBeGreaterThanOrEqual(beds);
+}, 240_000);

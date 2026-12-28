@@ -2533,7 +2533,7 @@ input[type='range']:disabled {
 }
 
 /* building site: label, value, unit; the source under a value that is entered */
-#site-conditions summary { padding: 8px 0 4px; font-weight: 600; cursor: pointer; }
+#site-conditions summary, #energy-use summary { padding: 8px 0 4px; font-weight: 600; cursor: pointer; }
 .site-row { padding: 3px 0; }
 .site-row label { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .site-row label i { min-width: 24px; font-style: normal; opacity: 0.75; }
@@ -2646,3 +2646,15 @@ ul.health {
 .health button[aria-pressed='true'] {
   outline: 2px solid var(--accent);
 }
+
+.space-legend { list-style: none; margin: 6px 0; padding: 0; }
+.space-legend label { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.space-legend i { flex: none; width: 18px; height: 18px; border-radius: 4px; color: #fff; font: 700 12px/18px system-ui, sans-serif; text-align: center; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.space-legend .fine { margin-left: auto; }
+#space-table { table-layout: fixed; width: 100%; min-width: 0; }
+#space-table :is(th, td) { min-width: 0; width: auto; }
+#space-table th:first-child { width: 22%; text-align: left; }
+#space-table .wizard-sketch, #space-table figure { min-width: 0; width: 100%; margin: 0; }
+#space-table svg { width: 100%; height: auto; }
+#space fieldset > label.check { display: block; padding: 2px 0; }
+#space-steps .fine { display: block; margin-left: 24px; }

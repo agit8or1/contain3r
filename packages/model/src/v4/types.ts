@@ -120,6 +120,8 @@ export interface DeviceEntity extends EntityBase {
   heightMm: number;
   /** the circuit's name; devices with the same name share a breaker */
   circuit?: string;
+  /** the way the outside wall faces through which its duct or drain is to leave, as `rot`; the nearest wall without it */
+  outRot?: Rotation;
   /** placed by the automatic layout: laying out again replaces it, unless it was edited since */
   auto?: true;
 }
@@ -356,12 +358,16 @@ export interface Design {
   outdoorRoutes?: true;
   /** Electric or gas (energy.ts); what is absent is undecided. */
   energy?: import('./energy.js').EnergyChoices;
+  /** Climate, window, leak and price figures a person entered to compare heating (energy.ts). */
+  energyFigures?: import('./energy.js').EnergyFigures;
   /** Kinds of advice the owner has put aside for this project, by rule (`livable.…`). */
   quietAdvice?: string[];
   /** How easy the home has to be to get about in (access.ts); without it: not looked at. */
   access?: import('./access.js').AccessGoal;
   /** What the owner asked for (intent.ts); never changes the drawing. */
   intent?: import('./intent.js').DesignIntent;
+  /** Who lives here and how generous the rooms are to be (space-brief.ts); never changes the drawing. */
+  space?: import('./space-brief.js').SpaceBrief;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }

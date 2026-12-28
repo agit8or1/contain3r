@@ -33,7 +33,7 @@ import {
 import { containerRect, entityRect, joinCut, openingHost, sharedFace, supportCheck, wallLength } from '@contain3r/geometry';
 import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, lockEntities, moveEntities, moveToLevel, selectProduct, setFinish,
   setFinishOnAll, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
-import { selectionStatuses } from '@contain3r/engine';
+import { SIDES, selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
 import { CatalogPicker } from './CatalogPicker';
 import { MaterialBrowser, swatchStyle } from './MaterialBrowser';
@@ -825,6 +825,9 @@ function DeviceProps({ e, doc }: { e: Extract<Entity, { kind: 'device' }>; doc: 
         </datalist>
       </label>
       <Select id="prop-rot" label="Rotation" value={e.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
+      {['exhaustFan', 'rangeHood', 'miniSplit'].includes(e.type) && (
+        <Select id="prop-out" label={e.type === 'miniSplit' ? 'Water leaves through' : 'Air leaves through'} value={String(e.outRot ?? '')} options={[['', 'The nearest outside wall'], ...([0, 90, 180, 270] as const).map((r) => [String(r), `The ${SIDES[r].toLowerCase()} wall`] as [string, string])]} onChange={(v) => set({ outRot: v }, 'Way out')} />
+      )}
       <LevelSelect e={e} doc={doc} />
       <p className="fine">Planning only: a licensed electrician designs and approves the wiring.</p>
     </div>

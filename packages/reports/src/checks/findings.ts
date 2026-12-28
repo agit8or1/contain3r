@@ -9,7 +9,7 @@ import { CONDITIONS, FIRST_CONDITIONS, FURNITURE_DEFS, conditionProblems, contai
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
-import { conflicts } from './conflicts.js';
+import { conflicts, type RunPath } from './conflicts.js';
 import { rootCauses } from './rule-facts.js';
 import { drainSpace } from './drain-space.js';
 import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
@@ -63,8 +63,8 @@ export type FindingCategory = keyof typeof FINDING_CATEGORIES;
 /** a working next step for what the program cannot correct itself: where to enter or choose it */
 export interface FindingAction {
   label: string;
-  /** section of the Quantities tab, a dialog, or the layout wizard */
-  open: 'foundation' | 'structure' | 'site' | 'insulation' | 'roofing' | 'weatherproofing' | 'code' | 'wizard';
+  /** section of the Quantities tab, a dialog, the layout wizard, the opening itself, or the list for the engineer */
+  open: 'foundation' | 'structure' | 'site' | 'insulation' | 'roofing' | 'weatherproofing' | 'code' | 'wizard' | 'product' | 'opening' | 'engineer';
 }
 
 export interface Measurement {
@@ -111,6 +111,8 @@ export interface Finding {
   /** a professional has to decide it, whatever is changed here */
   professional: boolean;
   action: FindingAction | null;
+  /** pipes and ducts it is about, to draw */
+  paths?: RunPath[];
   /** the finding this one only follows from: with that corrected it goes too */
   follows?: string;
   /** beds of the people it is about: behind a new wall it is still the same problem of the same people */
@@ -131,6 +133,10 @@ const STRUCTURE: FindingAction = { label: 'Review structural options', open: 'st
 const SITE: FindingAction = { label: 'Enter missing information', open: 'site' };
 const ENERGY: FindingAction = { label: 'Choose electric or gas', open: 'site' };
 const INSULATION: FindingAction = { label: 'Choose insulation', open: 'insulation' };
+const PRODUCT: FindingAction = { label: 'Select product', open: 'product' };
+const OPENING: FindingAction = { label: 'Redesign opening', open: 'opening' };
+/** for what only a professional decides and nothing in the program can be entered for */
+const ENGINEER: FindingAction = { label: 'Questions for the engineer', open: 'engineer' };
 const ROOFING: FindingAction = { label: 'Choose the roof', open: 'roofing' };
 const WEATHER: FindingAction = { label: 'Plan weatherproofing', open: 'weatherproofing' };
 const WIZARD: FindingAction = { label: 'Try another layout', open: 'wizard' };
@@ -142,8 +148,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'layout.opening-in-removal': { category: 'openings', correction: 'auto', why: 'There is no wall left there to hold the door or window.' },
   'layout.removal-overlap': { category: 'layout', correction: 'redesign', why: 'The same steel would be cut twice.' },
   'layout.opening-blocked': { category: 'openings', correction: 'auto', why: 'It opens against the wall of another container.' },
-  'layout.cutout-outdoors': { category: 'openings', correction: 'redesign', why: 'Rain and people come in through an open hole.' },
-  'layout.product-fit': { category: 'openings', correction: 'information', why: 'The chosen product does not match the opening drawn.' },
+  'layout.cutout-outdoors': { category: 'openings', correction: 'redesign', action: OPENING, why: 'Rain and people come in through an open hole.' },
+  'layout.product-fit': { category: 'openings', correction: 'information', action: PRODUCT, why: 'The chosen product does not match the opening drawn.' },
   'layout.product-orphaned': { category: 'openings', correction: 'information', why: 'A product was chosen for an opening that is gone.' },
   'walls.outside': { category: 'layout', correction: 'redesign', why: 'A wall needs a floor to stand on.' },
   'openings.loose': { category: 'openings', correction: 'redesign', why: 'A door or window needs a wall.' },
@@ -155,10 +161,11 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'access.item': { category: 'access', correction: 'auto', why: 'An item nobody can reach is no use.' },
   'access.room': { category: 'access', correction: 'auto', why: 'A room nobody can enter is no use, and nobody gets out of it in a fire. Doors are taken as open; a way narrower than about 550 mm (1′-10″) counts as closed.' },
   'access.split': { category: 'access', correction: 'auto', why: 'People would go through rain and dark from one part of a room to the other. Doors are taken as open; a way narrower than about 550 mm (1′-10″) counts as closed.' },
+  'access.stair-door': { category: 'access', correction: 'auto', why: 'A door that opens may push someone on the stairs, and whoever comes through it stands on the first step at once. The free floor of 3 ft is a planning value of this program.' },
   'access.outdoors': { category: 'access', correction: 'redesign', why: 'People would go through rain and dark to reach it. A door or a corridor indoors, or moving the room, solves it; a new opening in steel is designed by an engineer.' },
   'access.outdoors-meant': { category: 'access', correction: 'note', why: 'The design says that some rooms are reached outdoors. Take that back if they should connect indoors.' },
   'access.no-door': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
-  'access.drop': { category: 'access', correction: 'redesign', why: 'Someone would step out into the air.' },
+  'access.drop': { category: 'access', correction: 'redesign', action: OPENING, why: 'Someone would step out into the air.' },
   'items.through': { category: 'furniture', correction: 'auto', why: 'Two things cannot stand in the same place.' },
   'items.no-room': { category: 'furniture', correction: 'auto', why: 'A closet, bed, appliance or basin nobody can stand at cannot be used. The free floor is a planning value of this program; a door that opens further is in the data sheet of the product.' },
   'items.bed-foot': { category: 'furniture', correction: 'note', why: 'There is too little floor beside it to stand. A smaller bed, or one turned, may suit better.' },
@@ -220,6 +227,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'accessible.ramp': { category: 'access', correction: 'engineer', why: 'A ramp is a structure people hold on to in rain and frost.' },
   'accessible.grab-bars': { category: 'access', correction: 'note', why: 'Backing costs little while the walls are open.' },
   'livable.bath-door': { category: 'living', correction: 'note', why: 'Smells, sounds and looks go both ways. This is advice of this program, not a rule of a building code.' },
+  'livable.toilet-view': { category: 'living', correction: 'note', why: 'People forget to close the door. This is advice of this program, not a rule of a building code.' },
   'livable.bedroom-door': { category: 'living', correction: 'note', why: 'A bedroom should be a quiet place while others are up. This is advice of this program, not a rule of a building code.' },
   'livable.halls': { category: 'living', correction: 'note', why: 'Hall costs as much to build as a room. This is advice of this program, not a rule of a building code.' },
   'livable.dead-end': { category: 'living', correction: 'note', why: 'It is built, heated and cleaned, and used for nothing. This is advice of this program, not a rule of a building code.' },
@@ -229,6 +237,9 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.dining-far': { category: 'living', correction: 'note', why: 'Things are carried there several times a day. This is advice of this program, not a rule of a building code.' },
   'livable.storage': { category: 'living', correction: 'note', why: 'What has no place stands in the way. This is advice of this program, not a rule of a building code.' },
   'livable.worktop': { category: 'living', correction: 'note', why: 'Food is prepared beside the stove and the sink, not in them. This is advice of this program, not a rule of a building code.' },
+  'livable.kitchen-aisle': { category: 'living', correction: 'note', why: 'Who opens a drawer or the oven there cannot stand before it. This is advice of this program, not a rule of a building code.' },
+  'livable.kitchen-traffic': { category: 'living', correction: 'note', why: 'People walk past hot pans and through the work of the cook. This is advice of this program, not a rule of a building code.' },
+  'livable.fridge-counter': { category: 'living', correction: 'note', why: 'Bags are unpacked and dishes set down beside it. This is advice of this program, not a rule of a building code.' },
   'livable.kitchen-way': { category: 'living', correction: 'note', why: 'It is walked many times a day. This is advice of this program, not a rule of a building code.' },
   'livable.appliance-doors': { category: 'living', correction: 'note', why: 'Only one of them can be open at a time. This is advice of this program, not a rule of a building code.' },
   'livable.chairs': { category: 'living', correction: 'note', why: 'People have to get in and out while others sit. This is advice of this program, not a rule of a building code.' },
@@ -247,6 +258,10 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'light.facing': { category: 'light', correction: 'information', action: SITE, why: 'Sun, shade and the size of the air conditioning depend on it.' },
   light: { category: 'light', correction: 'note', why: 'Daylight and moving air make a steel box pleasant to live in.' },
   trades: { category: 'trades', correction: 'redesign', why: 'Two trades would meet at the same place on site.' },
+  'trades.duct-and-beam-line': { category: 'trades', correction: 'auto', why: 'A beam there may not be pierced, and a duct cannot go through it.' },
+  'trades.duct-and-stair-opening': { category: 'trades', correction: 'auto', why: 'Nothing can hang where there is no ceiling, and people walk there.' },
+  'trades.air-conditioning-and-corner-post': { category: 'trades', correction: 'auto', why: 'The corner posts carry the container and cannot be cut.' },
+  'trades.ceiling-fixture-and-beam-line': { category: 'trades', correction: 'auto', why: 'The box of a lamp needs a ceiling to sit in, not a beam.' },
   'trades.panel-and-furniture': { category: 'trades', correction: 'auto', why: 'An electrician has to be able to stand at the panel.' },
   'site.open': { category: 'foundation', correction: 'information', action: SITE, why: 'The foundation, the tie-downs and the connections for water, drains and power are designed from these. Until they are known, everything drawn for them is an assumption.' },
   'site.heights': { category: 'foundation', correction: 'information', action: SITE, why: 'A floor below the ground or below flood water gets wet, and drains may not leave by their own fall.' },
@@ -256,7 +271,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'accessible.entry', 'accessible.ramp-length', 'accessible.reach-low', 'accessible.reach-high'] as const;
+export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'access.stair-door', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'trades.duct-and-beam-line', 'trades.duct-and-stair-opening', 'trades.air-conditioning-and-corner-post', 'trades.ceiling-fixture-and-beam-line', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'accessible.entry', 'accessible.ramp-length', 'accessible.reach-low', 'accessible.reach-high'] as const;
 /** the wall of a container with steel cut away: other openings can be tried for it, though an engineer decides */
 export const CUT_WALL = 'structure.cuts.wall';
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
@@ -296,7 +311,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   const levelNames = new Map(d.levels.map((l) => [l.id, l.name]));
   const roomNames = new Map(f.rooms.map((r) => [r.room.key, r]));
   const roomOfItem = new Map(f.rooms.flatMap((r) => [...r.furniture, ...r.devices].map((e) => [e.id, r] as const)));
-  const add = (x: { rule: string; severity: FindingSeverity; area: string; text: string; ids?: readonly string[]; rooms?: readonly string[]; levelId?: string | undefined; at?: Pt; measured?: Measurement; source?: FindingSource; key?: string }) => {
+  const add = (x: { rule: string; severity: FindingSeverity; area: string; text: string; ids?: readonly string[]; rooms?: readonly string[]; levelId?: string | undefined; at?: Pt; measured?: Measurement; source?: FindingSource; key?: string; paths?: RunPath[] }) => {
     const info = ruleInfo(x.rule) ?? { category: 'layout' as const, correction: 'note' as const, why: '' };
     const ids = [...new Set(x.ids ?? [])].filter((id) => d.entities[id]);
     const keys = new Set(x.rooms ?? []);
@@ -342,7 +357,8 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
       why: info.why,
       correction: x.severity === 'professional' ? 'engineer' : info.correction,
       professional: x.severity === 'professional' || info.correction === 'engineer',
-      action: info.action ?? null,
+      action: info.action ?? (x.severity === 'professional' || info.correction === 'engineer' ? ENGINEER : null),
+      ...(x.paths ? { paths: x.paths } : {}),
       ...(OF_SLEEPERS.has(x.rule) ? { beds: rooms.flatMap((r) => roomNames.get(r.key)!.furniture.filter((e) => /^bed/.test(e.type)).map((e) => e.id)) } : {}),
     });
   };
@@ -369,7 +385,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   // furniture through furniture and in front of openings is the plan check's already
   for (const c of conflicts(d)) {
     if (['Furniture and door', 'Items through each other', 'Cabinet or furniture and window', 'Furniture and doorway'].includes(c.kind)) continue;
-    add({ rule: `trades.${c.kind.toLowerCase().replace(/\W+/g, '-')}`, severity: c.severity === 'error' ? 'critical' : c.severity === 'warning' ? 'warning' : 'info', area: c.kind, text: `${c.text} ${c.fix}`, ids: c.ids, levelId: c.levelId, at: c.at });
+    add({ rule: `trades.${c.kind.toLowerCase().replace(/\W+/g, '-')}`, severity: c.severity === 'error' ? 'critical' : c.severity === 'warning' ? 'warning' : 'info', area: c.kind, text: `${c.text} ${c.fix}`, ids: c.ids, levelId: c.levelId, at: c.at, ...(c.paths ? { paths: c.paths } : {}) });
   }
   for (const x of serviceRemarks(d, f)) add(x);
   for (const x of accessRemarks(d, f)) add(x);

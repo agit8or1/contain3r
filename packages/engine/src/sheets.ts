@@ -220,6 +220,7 @@ export const SHEET_ASSUMPTIONS: readonly string[] = [
   'Heuristic layout: sheets in vertical or horizontal strips per surface, whichever needs fewer; cut pieces come from offcuts of the same surface first. Labelled proven optimal only where it reaches the area lower bound.',
   'Openings are boarded over and cut out, so they do not reduce the sheet count.',
   'Container interiors use typical published interior sizes (unverified); removed walls shorten the side walls.',
+  'Gypsum board is scored and snapped, so no width is lost to a blade; sheets that are sawn, such as plywood, lose about 1/8 in at each cut.',
   'Board only: compares sheets and board bought, not prices. Waste here replaces the takeoff’s flat drywall waste allowance for this comparison.',
 ];
 
@@ -250,6 +251,15 @@ export function planSheets(surfaces: readonly BoardSurface[], sizes: readonly Sh
     .filter((r) => r.sheets > 0)
     .sort((a, b) => cmpArea(a.boardAreaM2, b.boardAreaM2) || a.buttJoints - b.buttJoints || a.size.lengthMm - b.size.lengthMm);
   return { surfaces: [...surfaces], results, recommended: ranked[0]?.size.id ?? null, assumptions: [...SHEET_ASSUMPTIONS] };
+}
+
+/** Board kept for other work with the best size, and how much less it takes than the size that takes most; null without a size. */
+export function sheetSavings(plan: SheetPlan): { reusableM2: number; savedM2: number; against: SheetSize } | null {
+  const best = plan.results.find((r) => r.size.id === plan.recommended);
+  if (!best) return null;
+  const most = plan.results.filter((r) => r.sheets > 0).reduce((a, b) => (b.boardAreaM2 > a.boardAreaM2 ? b : a), best);
+  const reusableM2 = plan.surfaces.reduce((n, s) => n + bestCuts(s, best.size).offcutsMm.reduce((a, l) => a + l, 0) * best.size.widthMm, 0) / 1e6;
+  return { reusableM2, savedM2: best.sheets ? Math.max(0, most.boardAreaM2 - best.boardAreaM2) : 0, against: most.size };
 }
 
 /** The takeoff item whose board this plans. */

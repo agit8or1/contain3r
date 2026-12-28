@@ -99,6 +99,13 @@ export function findingOverlay(d: Design, x: Finding): ConstructionOverlay {
     const [along, half, across] = front ? [dp / 2 + need / 2, need / 2, w / 2] : [0, dp / 2, need];
     parts.push({ id: `needs-${e.id}`, levelId: e.levelId, color: AMBER, boxes: [{ cx: e.cx + f.x * along, cy: e.cy + f.y * along, hx: f.x ? half : across, hy: f.x ? across : half, rot: 0, z0: z, z1: z + 20 }] });
   }
+  // the pipe or duct itself
+  for (const [i, p] of (x.paths ?? []).entries()) {
+    const l = d.levels.findIndex((q) => q.id === p.levelId);
+    const z = (levelElevationsMm(d)[l] ?? 0) + (p.high ? (levelHeightsMm(d)[l] ?? 2896) - 450 : 40);
+    const boxes = p.pts.slice(1).map((b, k) => ({ minX: Math.min(p.pts[k]!.x, b.x), maxX: Math.max(p.pts[k]!.x, b.x), minY: Math.min(p.pts[k]!.y, b.y), maxY: Math.max(p.pts[k]!.y, b.y) })).map((r) => box(expand(r, 50), z, z + 100));
+    if (boxes.length) parts.push({ id: `run-${i}`, levelId: p.levelId, color: RED, boxes });
+  }
   // rooms and ways: how one walks from there now
   const ends = ROUTED.find(([re]) => re.test(x.rule))?.[1];
   if (ends) parts.push(...walkingRoutes(d, x.rooms.map((r) => r.key), ends).flatMap((r) => routeParts(r)));

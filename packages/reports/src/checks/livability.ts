@@ -4,22 +4,22 @@
  * aside for a project (`Design.quietAdvice`). Distances are planning values of this program.
  */
 import { FURNITURE_DEFS, formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
-import { containsPt, entityRect, intersectionArea, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
+import { containsPt, entityRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
 import { deadEnds } from './dead-ends.js';
-import { stairSpace } from './stair-space.js';
+import { LANDING_MM, stairSpace } from './stair-space.js';
 import { indoorWay } from './indoor-way.js';
 import type { Remark } from './surroundings.js';
 
 /** as near as this, a door opens onto what stands there */
 const ONTO_MM = 1524;
+/** what is seen through an open door from a seat */
+const SEEN_MM = 3048;
 /** more of the floor than this in halls is a lot */
 const HALL_SHARE = 0.15;
 /** a room with this much floor in corners nobody can use loses something worth having */
 const CORNERS_MM2 = 500_000;
-/** floor to step onto at stairs, straight ahead */
-const LANDING_MM = 914;
 /** on foot, from the middle of the bedroom through the doorways */
 const TOILET_FAR_MM = 15_240;
 const DINING_FAR_MM = 7925;
@@ -28,6 +28,12 @@ const WORKTOP_MM = 1219;
 const WORKTOP_SMALL_MM = 610;
 /** sink to stove to refrigerator and back, between the middles of their fronts; a few inches more are not worth a word */
 const TRIANGLE_MM = 8230;
+/** between two runs of cabinets that face each other, for one who cooks */
+const AISLE_MM = 1067;
+/** a full bag or a hot dish is put down within this of the refrigerator */
+const PUT_DOWN_MM = 1219;
+/** floor of the cook, before the stove and the sink */
+const COOK_MM = 762;
 /** an open dishwasher, an open refrigerator */
 const FLAP_MM = 610;
 const FRIDGE_DOOR_MM = 800;
@@ -80,6 +86,17 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     });
   const bath = onto('bathroom', /^(diningTable|stove|counter|sink$|island)/);
   if (bath.length) say('bath-door', `The door of ${names(bath.map((q) => q.r))} opens right beside where people cook or eat. A door around a corner or off a hall is more private.`, bath.map((q) => q.r), bath.map((q) => q.o.o.id));
+  // an open bathroom door that shows the toilet to those who sit or eat
+  const shows = f.rooms.filter((r) => r.kind === 'bathroom').flatMap((r) => r.openings.flatMap((o) => {
+    const other = f.rooms.find((x) => x !== r && (x.room === o.a || x.room === o.b));
+    const p = o.passage && !o.outside && other && !other.sleeps && other.kind !== 'bathroom' && o.o.hostId !== null ? openingPlacement(o.o, openingHost(d, o.o)) : null;
+    if (!p || !other!.furniture.some((e) => /^(sofa|sectional|loveseat|armchair|diningTable)/.test(e.type) && toRect(o.at, box(e)) < SEEN_MM)) return [];
+    // the strip of floor straight through the doorway
+    const deep = (s: number): Rect => ({ minX: Math.min(p.a.x, p.b.x, p.a.x + p.normal.x * s), maxX: Math.max(p.a.x, p.b.x, p.a.x + p.normal.x * s), minY: Math.min(p.a.y, p.b.y, p.a.y + p.normal.y * s), maxY: Math.max(p.a.y, p.b.y, p.a.y + p.normal.y * s) });
+    const wc = r.furniture.find((e) => /^toilet/.test(e.type) && [deep(SEEN_MM), deep(-SEEN_MM)].some((q) => intersectionArea(q, box(e)) > 0.5 * (box(e).maxX - box(e).minX) * (box(e).maxY - box(e).minY)));
+    return wc ? [{ r, wc, o }] : [];
+  }));
+  if (shows.length) say('toilet-view', `With its door open, ${names(shows.map((q) => q.r))} shows the toilet to people who sit or eat in the next room.`, shows.map((q) => q.r), shows.flatMap((q) => [q.o.o.id, q.wc.id]));
   const room = onto('bedroom', /^(sofa|sectional|tvStand|diningTable|stove)/);
   if (room.length) say('bedroom-door', `The door of ${names(room.map((q) => q.r))} opens right beside where people sit, eat or cook: noise and little privacy.`, room.map((q) => q.r), room.map((q) => q.o.o.id));
 
@@ -140,6 +157,22 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
         if (way > TRIANGLE_MM) say('kitchen-way', `${r.name}: from sink to stove to refrigerator and back is ${len(way)}. Under ${len(TRIANGLE_MM)} saves steps.`, [r], [stove.id, sink.id, fridge.id]);
       }
     }
+    const runs = has(/^(counter|island|stove|sink|fridge|dishwasher)/);
+    let aisle: { mm: number; ids: string[] } | null = null;
+    for (const [i, a] of runs.entries())
+      for (const b of runs.slice(i + 1)) {
+        const [p, q] = [furnitureFront(a.type, a.rot), furnitureFront(b.type, b.rot)];
+        if (p.x * q.x + p.y * q.y > -0.5 || intersectionArea(front(a, AISLE_MM), box(b)) < 10_000 || intersectionArea(front(b, AISLE_MM), box(a)) < 10_000) continue;
+        const mm = gap(box(a), box(b));
+        if (mm < AISLE_MM - 5 && mm < (aisle?.mm ?? Infinity)) aisle = { mm, ids: [a.id, b.id] };
+      }
+    if (aisle) say('kitchen-aisle', `${r.name}: ${len(aisle.mm)} between cabinets that face each other. ${len(AISLE_MM)} or more lets a person stand there with a drawer or an oven open.`, [r], aisle.ids);
+    const cooks = [stove, sink].filter((e): e is FurnitureEntity => !!e && !!stove);
+    // a way through the home, wider than the edge of the cook's floor it may touch
+    const crossed = cooks.filter((e) => r.halls.some((h) => h.rects.reduce((n, q) => n + intersectionArea(q, front(e, COOK_MM)), 0) > 0.35 * frontSize(e.type).acrossMm * COOK_MM));
+    if (crossed.length) say('kitchen-traffic', `${r.name}: the way through the home passes right before the ${crossed.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()).join(' and the ')}.`, [r], crossed.map((e) => e.id));
+    // without any counter that has been said above
+    if (fridge && stove && has(/^(counter|island)/).length && !has(/^(counter|island|diningTable)/).some((e) => gap(box(e), box(fridge)) <= PUT_DOWN_MM)) say('fridge-counter', `${r.name}: no counter within ${len(PUT_DOWN_MM)} of the refrigerator to put things down.`, [r], [fridge.id]);
     const washers = has(/^dishwasher$/);
     const clash = fridge ? washers.filter((e) => intersectionArea(front(e, FLAP_MM), front(fridge, FRIDGE_DOOR_MM)) > 10_000) : [];
     if (clash.length) say('appliance-doors', `${r.name}: the open dishwasher and the open refrigerator meet. Which way the refrigerator door opens depends on the product.`, [r], [clash[0]!.id, fridge!.id]);

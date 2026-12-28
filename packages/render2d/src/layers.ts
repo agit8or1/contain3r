@@ -7,7 +7,7 @@ export interface PlanOverlayBox {
   rot: number;
 }
 export interface PlanOverlay {
-  parts: readonly { id: string; levelId: string; color: string; boxes: readonly PlanOverlayBox[] }[];
+  parts: readonly { id: string; levelId: string; color: string; mark?: string; boxes: readonly PlanOverlayBox[] }[];
   selected: readonly string[];
   opacity: number;
 }

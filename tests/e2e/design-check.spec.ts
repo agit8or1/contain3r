@@ -395,3 +395,55 @@ test('a cut wall offers shorter openings, tried and cancelled like any correctio
   await page.evaluate(() => (window as any).__contain3r.editor.store.cancelTrial());
   expect(await joins()).toBe(before);
 });
+
+test('next steps for what is not corrected: the opening itself, the product, and a list for the engineer', async ({ page }) => {
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  const door = await page.evaluate(async () => {
+    const { editor } = (window as any).__contain3r;
+    await editor.openSample('two-bedroom');
+    const es = Object.values(editor.store.doc.entities) as any[];
+    const o = es.find((e) => e.kind === 'opening' && editor.store.doc.entities[e.hostId]?.kind === 'container' && e.type === 'window');
+    const product = { productId: 'user-1', category: 'windows/fixed', manufacturer: 'Synthetic Windows', name: 'W1', roughOpeningMm: { width: 5000, height: 3000 } };
+    editor.store.execute({ label: 'test', recipe: (d: any) => {
+      d.entities[o.id].type = 'cutout';
+      d.selections = { gone: { id: 'gone', entityId: 'nothing', product, selectedAt: '2026-12-28T00:00:00.000Z' } };
+    } });
+    return o.id;
+  });
+  await page.click('#rtab-checks');
+  await page.click('#btn-check');
+  await expect(page.locator('#btn-engineer-questions')).toBeVisible({ timeout: 60_000 });
+  const saved = page.waitForEvent('download');
+  await page.click('#btn-engineer-questions');
+  expect((await saved).suggestedFilename()).toMatch(/questions-for-the-engineer\.txt$/);
+  // the same finding, for who reads it
+  const first = page.locator('[data-finding]').first();
+  await first.locator('[data-do="details"]').click();
+  await expect(first.locator('[data-role="for-reader"]')).not.toContainText('Rule ');
+  await page.locator('#check-reader').selectOption('designer');
+  await expect(first.locator('[data-role="for-reader"]')).toContainText('Rule ');
+  await page.locator('#check-reader').selectOption('owner');
+  // the product of a window that is gone
+  await page.locator('[data-do="drop-product"]').first().click();
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.selections ?? null)).toBeNull();
+  await expect(page.locator('[data-do="drop-product"]')).toHaveCount(0, { timeout: 60_000 });
+  // the hole to the outdoors
+  await page.locator('[data-do="action"]', { hasText: 'Redesign opening' }).first().click();
+  expect(await page.evaluate(() => [...(window as any).__contain3r.editor.store.selection])).toEqual([door]);
+  await expect(page.locator('#rtab-props')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('building it: each step of the work on site, with who settles it', async ({ page }) => {
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate(() => (window as any).__contain3r.editor.openSample('courtyard-six'));
+  await page.click('#rtab-checks');
+  await page.click('#btn-feasibility');
+  const box = page.locator('#check-feasibility');
+  await expect(box.locator('[data-step="yard"]')).toContainText('closed on all sides');
+  await expect(box.locator('[data-step="crane"]')).toContainText('written lifting plan');
+  await box.locator('[data-step="crane"] button').click();
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBe(1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/building.png` });
+});

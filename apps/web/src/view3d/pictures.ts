@@ -4,8 +4,8 @@ import type { PlanView } from '@contain3r/reports';
 import { DEFAULT_RENDER, DEFAULT_VIEW3D, withLightPreset, type CameraPreset, type RenderSettings, type View3DSettings } from '@contain3r/render3d';
 import { Viewport3D, webglAvailable } from './Viewport3D';
 
-/** Render the 3D view to a data URL using a temporary offscreen preview. */
-export function render3DImage(doc: Design, w: number, h: number): string | null {
+/** Render the 3D view to a data URL using a temporary offscreen preview; `open`: without roofs and ceilings, to look into the rooms. */
+export function render3DImage(doc: Design, w: number, h: number, open = false): string | null {
   if (!webglAvailable()) return null;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -15,6 +15,7 @@ export function render3DImage(doc: Design, w: number, h: number): string | null 
     // drawn at once, before any texture could load: the plain colours
     p.setRenderSettings({ ...DEFAULT_RENDER, mode: 'design' });
     p.resize(w, h, 1);
+    if (open) p.setViewSettings({ ...DEFAULT_VIEW3D, hidden: ['roofs', 'ceilings'] });
     p.sync(doc);
     p.fit();
     p.renderNow();

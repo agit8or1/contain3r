@@ -12,6 +12,13 @@ import {
   CORRECTION_CLASSES,
   CORRECTION_PREFERENCES,
   EXTRA_ROOM_MM,
+  engineerQuestions,
+  forProfessionals,
+  feasibility,
+  FEASIBILITY_NOTICE,
+  FEASIBILITY_STATES,
+  FEASIBILITY_STEPS,
+  type FeasibilityRow,
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
   STATEMENTS,
@@ -40,15 +47,20 @@ import {
   type Proposal,
   type RuleReview,
 } from '@contain3r/reports';
-import { saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/editor-core';
+import { clearProductSelection, saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/editor-core';
 import { containerLabel, formatArea, formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { designSnapshot } from '@contain3r/engine';
 import type { Room } from '@contain3r/geometry';
 import { loadReviews } from './BuildPlansContent';
 import { HealthGrid } from './HealthGrid';
 import { FloorSketch } from './WizardSketch';
+import { download, safeFileName } from '../format';
+import { wordsFor } from '../findingWords';
+import { READERS, isReader, type Reader } from '../steps';
+import { goToSection } from './goto';
 import { useEditor, useStore, useUi } from './hooks';
 import { LastPlansNote } from './LastPlansNote';
+import { SpaceUseSection } from './SpaceUse';
 import { fmtQty } from './Takeoff';
 
 type Reviews = Record<string, RuleReview>;
@@ -115,6 +127,7 @@ interface Session {
   /** the ways that are drawn, and the design they were worked out for */
   routes: ({ doc: Design } & Omit<WalkingRoutes, 'overlay'>) | null;
   deliveries: { doc: Design; rows: DeliveryRow[] } | null;
+  building?: { doc: Design; rows: FeasibilityRow[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
@@ -181,6 +194,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
   const ed = useEditor();
   const s = useStore();
   const { ui, derived } = useUi();
+  const reader: Reader = isReader(ui.settings.reader) ? ui.settings.reader : 'owner';
   const v = useSession();
   const doc = s.doc;
   const units = doc.units;
@@ -377,6 +391,9 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-deliveries" disabled={busy || !!trying} title="Whether large furniture and equipment can be carried to where it stands, and out again" onClick={deliver}>
           Check deliveries
         </button>
+        <button className="btn small" id="btn-feasibility" disabled={busy || !!trying} title="Each step of the work on site: what the drawing says about it, and who has to settle it" onClick={() => set({ building: { doc: ed.store.doc, rows: feasibility(ed.store.doc) } })}>
+          Check building it
+        </button>
       </div>
       <label className="line">
         Prefer{' '}
@@ -399,6 +416,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
           ))}
         </select>
       </label>
+      <SpaceUseSection disabled={busy || !!trying} />
       <LastPlansNote quiet />
       {areas.length > 0 && (
         <div className="line row wrap" id="redesign-area" title="Other layouts of the furniture and fixtures there. Everything outside stays as it is, and nothing changes until you apply one.">
@@ -449,6 +467,13 @@ export function DesignCheckContent(a: DesignCheckActions) {
             </summary>
             <HealthGrid areas={v.check.health} picked={v.part} pick={(id) => set({ part: id, filter: 'all' })} />
           </details>
+          {forProfessionals(v.check.findings).length > 0 && (
+            <p>
+              <button className="btn small" id="btn-engineer-questions" title="A text file of what a professional decides, with the site entries. Nothing is sent." onClick={() => questions(v.check!.findings)}>
+                Save questions for the engineer ({forProfessionals(v.check.findings).length})
+              </button>
+            </p>
+          )}
           {part && (
             <p className="note" role="status" id="health-part">
               <b>{part.label}.</b> {part.text}{' '}
@@ -486,6 +511,16 @@ export function DesignCheckContent(a: DesignCheckActions) {
               {Object.entries(GROUPS).map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="line">
+            Explain for{' '}
+            <select id="check-reader" value={reader} onChange={(e) => isReader(e.target.value) && ed.setSettings({ reader: e.target.value })}>
+              {(Object.keys(READERS) as Reader[]).map((r) => (
+                <option key={r} value={r}>
+                  {READERS[r]}
                 </option>
               ))}
             </select>
@@ -597,6 +632,28 @@ export function DesignCheckContent(a: DesignCheckActions) {
             Remove the marks from the drawing
           </button>
         </p>
+      )}
+      {v.building && v.building.doc === doc && !trying && (
+        <details className="find-group" id="check-feasibility" open>
+          <summary>
+            <b>Building it</b> <span className="fine">{v.building.rows.length}</span>
+          </summary>
+          <p className="fine">{FEASIBILITY_NOTICE}</p>
+          {!v.building.rows.length && <p>There is no container yet.</p>}
+          <ul className="checks">
+            {v.building.rows.map((r) => (
+              <li key={r.step} data-step={r.step} data-state={r.state}>
+                <span className={`chip ${{ problem: 'bad', settle: 'partial', clear: 'met' }[r.state]}`}>{FEASIBILITY_STATES[r.state]}</span> <b>{FEASIBILITY_STEPS[r.step].label}</b> <span className="fine">{FEASIBILITY_STEPS[r.step].who}</span>
+                <div>{r.text}</div>
+                {r.ids.length > 0 && (
+                  <button className="btn small" onClick={() => ed.store.setSelection(r.ids)}>
+                    Select in the drawing
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {v.deliveries && v.deliveries.doc === doc && !trying && (
         <details className="find-group" id="check-deliveries" open>
@@ -714,8 +771,13 @@ export function DesignCheckContent(a: DesignCheckActions) {
               {x.rule === 'access.outdoors' ? 'This is intended' : 'Should connect indoors'}
             </button>
           )}
+          {x.rule === 'layout.product-orphaned' && (
+            <button className="btn small" data-do="drop-product" title="Takes the choice away; the product stays in the catalog" disabled={busy || !!trying} onClick={dropProducts}>
+              Remove the product
+            </button>
+          )}
           {x.action && (
-            <button className="btn small" data-do="action" onClick={() => go(x.action!.open)}>
+            <button className="btn small" data-do="action" onClick={() => go(x.action!.open, x)}>
               {x.action.label}
             </button>
           )}
@@ -723,6 +785,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
             Details
           </button>
         </span>
+        {reader === 'designer' && !open && (
+          <p className="fine" data-role="for-reader">
+            {wordsFor(x, reader, (mm) => formatLength(mm, units))}
+          </p>
+        )}
         {reason && (
           <p className="note">
             {reason}{' '}
@@ -735,6 +802,8 @@ export function DesignCheckContent(a: DesignCheckActions) {
         )}
         {open && (
           <dl className="find-details">
+            <dt>For {READERS[reader].toLowerCase()}s</dt>
+            <dd data-role="for-reader">{wordsFor(x, reader, (mm) => formatLength(mm, units))}</dd>
             <dt>Kind</dt>
             <dd>{STATEMENTS[statementOf(x)]}</dd>
             <dt>Why</dt>
@@ -779,7 +848,20 @@ export function DesignCheckContent(a: DesignCheckActions) {
       </li>
     );
   }
-  function go(where: NonNullable<Finding['action']>['open']) {
+  function dropProducts() {
+    for (const q of Object.values(doc.selections ?? {})) if (!doc.entities[q.entityId]) ed.run(clearProductSelection(q.id));
+    void check();
+  }
+  function questions(list: readonly Finding[]) {
+    download(`${safeFileName(doc.name)}-questions-for-the-engineer.txt`, new Blob([engineerQuestions(doc, list, { version: ed.ui.deployment?.version ?? '', date: new Date().toISOString().slice(0, 10) })], { type: 'text/plain' }));
+  }
+  function go(where: NonNullable<Finding['action']>['open'], x: Finding) {
+    if (where === 'engineer') return questions([x]);
+    if (where === 'product' || where === 'opening') {
+      const id = x.ids.find((q) => doc.entities[q]?.kind === 'opening');
+      if (id) ed.store.setSelection([id]);
+      return goToSection(ed, 'props', where === 'product' ? 'product-section' : undefined);
+    }
     if (where === 'wizard') return ed.setUi({ modal: 'wizard' });
     if (where === 'code') return ed.setUi({ modal: 'build-plans' });
     document.getElementById('rtab-qty')?.click();
@@ -793,7 +875,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
   }
 }
 /** where a next step is taken, in the Quantities tab */
-const SECTIONS: Readonly<Record<Exclude<NonNullable<Finding['action']>['open'], 'code' | 'wizard'>, string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions', insulation: 'insulation', roofing: 'roofing', weatherproofing: 'weatherproofing' };
+const SECTIONS: Readonly<Record<Exclude<NonNullable<Finding['action']>['open'], 'code' | 'wizard' | 'product' | 'opening' | 'engineer'>, string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions', insulation: 'insulation', roofing: 'roofing', weatherproofing: 'weatherproofing' };
 
 /** the problems in each part of the design, before and after the corrections being tried */
 function Difference({ plan }: { plan: CorrectionPlan }) {

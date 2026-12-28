@@ -41,7 +41,7 @@ import {
 } from '@contain3r/model/v4';
 import { clearThrough } from './accessible.js';
 import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, joinCut, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
+import { SIDES, hvacPlan, swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
 import { designFacts, noStanding, standingPlaces, type Facts, type RoomFacts } from './facts.js';
 import { CUT_WALL, findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
@@ -439,7 +439,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: r
 }
 
 /** A fixture that could be stood at before and not after. */
-function crowding(before: Facts, next: Design): string | null {
+export function crowding(before: Facts, next: Design): string | null {
   const had = new Set(before.rooms.flatMap((r) => noStanding(before, r).map((e) => e.id)));
   const f = designFacts(next);
   for (const r of f.rooms) for (const e of noStanding(f, r)) if (!had.has(e.id)) return `${r.name}: nowhere to stand at the ${FURNITURE_DEFS[e.type].label.toLowerCase()}.`;
@@ -471,7 +471,7 @@ function affected(a: Design, b: Design): string[] {
 
 const HOLDS = new Set(['outletGfci', 'outletRange', 'outletAppliance', 'outletDryer', 'connection240']);
 /** Lay the automatic devices out again after something they serve has moved or a wall is opened; those placed by hand stay. */
-function follow(a: Design, b: Design): Design {
+export function follow(a: Design, b: Design): Design {
   // a new door or opening takes wall away that outlets and switches stand on
   const moved = changed(a, b).some((e) => (a.entities[e.id] || e.kind === 'opening' || e.kind === 'join') && e.kind !== 'device');
   if (!moved) return b;
@@ -1006,6 +1006,21 @@ function otherDoor(c: Ctx): { found: Candidate[]; why?: string } {
   return { found: [...found, ...items.found] };
 }
 
+/** A door that swings over the landing of a stair: hung on its other side, farther along, or one that slides. */
+function offTheStairs(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  for (const o of openingsOf(c)) {
+    if (o.locked) continue;
+    const door = resolveDoor(o);
+    if (door?.operation === 'swing') found.push({ next: put(c.d, { ...o, door: { ...o.door, hinge: door.hinge === 'end' ? ('start' as const) : ('end' as const) } }), label: 'Hang the door on its other side', score: 50 });
+    found.push(...slide(c, o, true));
+    if (c.d.entities[o.hostId]?.kind === 'wall')
+      for (const [type, words] of [['pocketDoor', 'pocket door'], ['barnDoor', 'barn door']] as const)
+        found.push({ next: put(c.d, { ...bare(o, 'door'), type }), label: `Use a ${words} instead of the hinged door`, score: c.w.swap + (type === 'barnDoor' ? 200 : 0), asks: true, affects: ['Another kind of door is bought: its price and hardware differ.'] });
+  }
+  return found.length ? { found } : { found, why: 'The door is locked in its place.' };
+}
+
 /* ------------------------------------------------------------------ containers */
 
 function apart(c: Ctx): { found: Candidate[]; why?: string } {
@@ -1098,6 +1113,44 @@ function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
   }
   return { found, why: 'No free piece of wall was found near it in the same room. Move it yourself, or lay out electrical again.' };
 }
+/** What hangs from a ceiling or has a duct, at other places of its room: its run is drawn anew from there, and the check says which place helps. */
+function elsewhere(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  for (const id of c.x.ids) {
+    const e = c.d.entities[id];
+    if (e?.kind !== 'device' || e.locked) continue;
+    const def = deviceDef(e.type);
+    const room = c.f.rooms.find((r) => r.devices.includes(e));
+    // the same place, and out through another wall
+    if (c.x.rule !== 'trades.ceiling-fixture-and-beam-line') {
+      const run = (d: Design) => { const h = hvacPlan(d); const u = h.units.find((q) => q.id === id); return u && { at: h.ends.find((q) => q.mark === u.mark), mm: h.runs.filter((r) => r.from === u.mark && r.system !== 'lineset').reduce((s, r) => s + r.lengthMm, 0) }; };
+      const now = run(c.d);
+      for (const outRot of TURNS) {
+        const next = put(c.d, { ...e, outRot });
+        const q = run(next);
+        if (!q?.at || !now?.at || q.at.side !== SIDES[outRot] || q.at.side === now.at.side) continue;
+        found.push({ next, label: `Lead it out through the ${q.at.side.toLowerCase()} wall, about ${formatLength(q.mm, c.d.units)} of duct instead of ${formatLength(now.mm, c.d.units)}`, score: q.mm, asks: true, affects: ['A longer duct carries less air: the maker says how long it may be.'] });
+      }
+    }
+    if (def.mount !== 'ceiling' || !room) continue;
+    const test = placeTest(c.d, e.levelId);
+    const others = room.devices.filter((o) => o !== e && deviceDef(o.type).mount === 'ceiling');
+    const b = room.room.bounds;
+    const spots: { next: DeviceEntity; far: number }[] = [];
+    for (let x = b.minX + 300; x <= b.maxX - 300; x += 200)
+      for (let y = b.minY + 300; y <= b.maxY - 300; y += 200) {
+        const next: DeviceEntity = { ...e, cx: Math.round(x), cy: Math.round(y) };
+        if (!room.room.rects.some((r) => containsPt(expand(r, -200), { x, y })) || test(next) || others.some((o) => Math.hypot(o.cx - x, o.cy - y) < 400)) continue;
+        spots.push({ next, far: Math.hypot(x - e.cx, y - e.cy) });
+      }
+    // near ones first, and none beside another that was tried
+    const kept: typeof spots = [];
+    for (const s of spots.sort((p, q) => p.far - q.far)) if (kept.length < 10 && kept.every((k) => Math.hypot(k.next.cx - s.next.cx, k.next.cy - s.next.cy) > 700)) kept.push(s);
+    for (const s of kept) found.push({ next: put(c.d, s.next), label: `Move the ${def.label.toLowerCase()} ${formatLength(s.far, c.d.units)} within ${room.name}`, score: s.far, asks: !e.auto });
+  }
+  const onWall = moveDevice(c);
+  return { found: [...found, ...onWall.found], why: 'No other place in the same room avoids it. The run drawn is a scheme: the trades settle where it really goes.' };
+}
 /** first the least that helps, then the whole layout again */
 const least = (...full: boolean[]) => (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...full.flatMap((h) => layout(h)(c).found.map((x) => ({ ...x, score: 100 })))] });
 
@@ -1176,11 +1229,16 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['rooms.no-toilet-without-going-outdoors', connect],
   ['access.room', clearWay],
   ['access.split', clearWay],
+  ['access.stair-door', offTheStairs],
   ['rooms.toilet-without-a-basin', addBasin],
   ['rooms.bed-standing-in-the-open', closeOff],
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],
   ['trades.pocket-door-and-plumbing', otherDoor],
+  ['trades.duct-and-beam-line', elsewhere],
+  ['trades.duct-and-stair-opening', elsewhere],
+  ['trades.air-conditioning-and-corner-post', elsewhere],
+  ['trades.ceiling-fixture-and-beam-line', elsewhere],
   // the electrical layout places bathroom fans
   ['hvac.airless', least(true, false)],
   ['hvac.no-fan', least(true, false)],

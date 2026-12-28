@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CONTAINER_SPECS, sampleDesign } from '@contain3r/model/v4';
-import { SHEET_SIZES, bestCuts, bestLayout, boardSurfaces, computeTakeoffV2, cutSurface, layoutSurface, planSheets, type BoardSurface, type SheetSize } from '../src/index.js';
+import { SHEET_SIZES, bestCuts, bestLayout, boardSurfaces, computeTakeoffV2, cutSurface, layoutSurface, planSheets, sheetSavings, type BoardSurface, type SheetSize } from '../src/index.js';
 
 const size = (id: string) => SHEET_SIZES.find((s) => s.id === id)! as SheetSize;
 const wall = (runMm: number, acrossMm: number, id = 'w'): BoardSurface => ({ id, label: id, kind: 'wall', runMm, acrossMm, from: 'test' });
@@ -152,4 +152,19 @@ describe('cutting diagram', () => {
         }
       }
   });
+});
+
+describe('potential saving', () => {
+  it('10 × 4 ft: one sheet of 10 ft (40 sf) in place of two of 8 ft (64 sf) saves 24 sf', () => {
+    const s = [wall(3048, 1219.2)];
+    const r = sheetSavings(planSheets(s, [size('4x8'), size('4x10')]))!;
+    expect(r.against.id).toBe('4x8');
+    expect(r.savedM2).toBeCloseTo((24 * 304.8 * 304.8) / 1e6, 6);
+    expect(r.reusableM2).toBe(0);
+    // 8 ft alone: nothing to compare with. Hung upright without a joint: 4 ft and 4 ft from one sheet, 4 ft from the next, so 4 × 4 ft is left
+    const one = sheetSavings(planSheets(s, [size('4x8')]))!;
+    expect(one.savedM2).toBe(0);
+    expect(one.reusableM2).toBeCloseTo(1.2192 * 1.2192, 6);
+  });
+  it('without a surface there is nothing to say', () => expect(sheetSavings(planSheets([]))).toBeNull());
 });

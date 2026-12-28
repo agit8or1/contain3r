@@ -83,6 +83,8 @@ export const isLargeBath = (r: RoomSpec) => isBathroom(r.type) && r.size === 'la
 export const smallLength = (r: RoomSpec): number | null => (r.size === 'small' ? (bathPlan(r)?.len ?? null) : null);
 const bathRot = (t: FurnitureType): Rotation => (t === 'vanity' || t === 'bathtub' ? 90 : 0);
 
+/** between the counters and an island: a person with the oven open (livability.ts looks for as much) */
+const AISLE_MM = 1067;
 /** Large open rooms (owner request 2026-12-22: "large open area spaces … large living room/home theater room"). */
 export const BIG_ROOMS = {
   theater: { label: 'Home theater', about: 'a screen, seats facing it and no windows' },
@@ -369,7 +371,8 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
     case 'kitchen': {
       const end = b.kitchen(box, a - b.room(box).minX + GAP, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
       b.furn(box, 'pantry', 0, end, GAP);
-      b.furn(box, 'island', 0, at(1400), [GAP]);
+      // room to stand between it and the stove: it reaches over the joint into the hall, which is open to the kitchen
+      b.furn(box, 'island', 0, at(1400), GAP + 762 + AISLE_MM);
       break;
     }
     case 'familyRoom':

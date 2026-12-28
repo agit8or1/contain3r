@@ -5,6 +5,28 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Optimize Design and “Find a better use of the floor” show the plans **side by side in 3D**, inside or outside.
+- **Heating and cooling at the design temperatures**, a preliminary size, once insulation, windows, leaks and the temperatures of the place are entered.
+- **Your wishes** in the design wizard, all optional: who will live there (with bedrooms and bathrooms to match), what counts most, seats for meals, storage, the widest and deepest the lot allows, most containers and storeys, and a budget. When the home does not keep a limit the wizard says so and offers other homes for the same rooms; it never leaves out a bedroom or a bathroom.
+- **Storage** (Checks → Use of the floor): what is kept where, whether a person can stand before it, and places where a pantry or closets would fit, added with one click.
+- Advice on kitchens (room between an island and the stove, people walking past the cook, a counter by the refrigerator) and on a toilet in view of the sofa or table.
+- **Use of the floor** (Checks): every part of the floor coloured on the plan and in 3D by its use, with a letter for each colour, its size, the reason and what could be made of it; a room can be left open on purpose.
+- **Find a better use of the floor**: furniture, closets, interior walls and beds changed one step at a time, side by side with your design; take or leave each change, and what you chose is checked again in full before you try it.
+- **Gate width and lowest wire** (Building site): compared with the size of the containers in *Check building it*.
+- **Heating and cooling in a year** (Quantities): heat through walls, roof, floor, windows and leaks, from the drawing and the climate, window, leak and price figures you enter; what is missing is named, and what thicker insulation, an insulated floor, better windows or fewer leaks would save. A comparison, not a load calculation.
+- **Keep more of the steel** (wizard, *Walls between containers*): a wide opening in place of each whole removed wall, in every layout, where all rooms, doors and ways still work.
+- **How each quantity was got**: the estimate in the build plans says of each line whether it was counted, measured, worked out, assumed or entered.
+- **Waste and savings apart** (Quantities): measured, to buy, waste, rests long enough to use again, and what the best sheet size or length saves.
+- **Check building it** (Checks): transport, crane, order of setting, a closed courtyard, welding between containers, equipment, panel, pipes and roof, by what is drawn, with who has to settle each. It calls nothing safe.
+- **Findings explained for who reads them**: homeowner, contractor or experienced designer (Checks → *Explain for*), the same choice as in the steps.
+- **More checks of the program itself**: a home for every pair of wizard and construction choices, and a weekly run of 1,000 random designs.
+- **Six more goals in Optimize Design**: least hallway, best furniture usability, shortest electrical runs, fewest whole walls taken out, open floor plan, simplest construction. The comparison also shows the share of the steel walls that is cut away.
+- **Conflicts between trades**: *Show* marks the pipe or duct itself; a duct in the way of a beam or a stair opening is offered another outside wall, and a fan or lamp another place in its room. The outside wall of a fan, hood or indoor unit can be chosen in its properties.
+- **A next step for every finding** that is not corrected by the program: *Select product*, *Remove the product*, *Redesign opening*, and *Questions for the engineer*, a text file of what a professional decides, with plan marks and site entries. Nothing is sent.
+- **Compare foundations** (Quantities → Foundation and floors): piers, footings, slab, grade beams and piles side by side, by the drawing and the site entries: supports to count, how far the ground falls over the home, flood water, frost, average prices where a rate is on record. It recommends none: an engineer decides.
+- **Doors over stairs**: a door that swings over the floor at the foot or head of inside stairs is named, with corrections to try.
+- **Versions on the server can be compared on the plan** without opening them, with this design or with each other.
+- **Plan the lift** in the construction checklist: a written lifting plan by the crane company comes before the containers are set.
 - **Sheets that use their paper**: the plans choose the way round of the sheet, the largest standard scale and the arrangement by what is drawn. Enlarged plans are made only where a plan cannot be read easily, and are always at least 1.5 times as large, with a key plan. Wall framing, container sides, elevations, sections and pipe diagrams share sheets. 3D pictures are cut to the building; the first fills a page. The ten-container sample went from 48 drawing sheets to 17. Floors that fit on one sheet at the same scale share it.
 - **The check of the finished PDF** also looks at how each sheet is used, the scale of enlarged plans, the smallest lettering, drawings that cross their frame, repeated sheets and nearly empty pages, and lays the set out again where that helps.
 - **Ramps of two runs**: where a straight ramp does not fit, or the floor is more than 30 in above the ground, *Correct* offers two runs with a level landing between them: one after the other, round a corner, or side by side. Ramps of several runs drawn by hand are measured as one, their landings too, and in 3D each run and landing stands at its own height.
@@ -149,6 +171,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Optimize Design no longer offers a new plan with fewer beds than you drew: beds standing in open rooms were not counted.
+- Exhaust ducts and condensate drains were drawn leaving through a container's corner post in some homes; they now leave beside it.
 - Things that stand over the line of two joined containers sank a few inches into the floor in 3D, and were said to stand through the steel. The floor now goes on from one container to the other; corner posts still stand in the way.
 - Trash and recycling bins of the wizard stand clear of the corner posts of 20 ft containers.
 - An outdoor light beside a door between two close windows no longer lands on a window.
@@ -184,6 +208,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - Marks on the heating sheet covered their own symbols, and its notice ran into the next column.
 
 ### Changed
+- The kitchen islands of three samples and of the wizard's kitchens stand 3 ft 6 in from the stove instead of about 2 ft.
 - **Auto-Correct is quicker** on homes with many problems, by up to a quarter in the designs measured: it stops at the first correction it can use and searches for rearrangements only when simpler ways fail. The corrections are the same.
 
 ## [1.0.0] — 2026-12-27

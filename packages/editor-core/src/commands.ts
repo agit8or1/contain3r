@@ -7,6 +7,8 @@ import { current, type Draft } from 'immer';
 import {
   ACCESS_LEVELS,
   parseAccess,
+  parseSpaceBrief,
+  type SpaceBrief,
   type AccessGoal,
   CONNECTION_METHOD_LABELS,
   MEMBER_ROLE_LABELS,
@@ -36,7 +38,7 @@ import {
   foundationProblem,
   parseCondition,
   MAX_NEED, NEEDS, isNumberNeed, type Need, type NeedKey,
-  CONDITIONS, ENERGIES, ENERGY_USES, type Energy, type EnergyUse,
+  CONDITIONS, ENERGIES, ENERGY_FIGURES, ENERGY_USES, energyFigureOk, type Energy, type EnergyFigure, type EnergyUse,
   weatherproofingDesignSchema,
   weatherproofingProblem,
   type CorrugationProfile,
@@ -476,6 +478,11 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           const s = String(v ?? '').trim().slice(0, 60);
           if (s) e.circuit = s;
           else delete e.circuit;
+        } else if (k === 'outRot') {
+          if (e.kind !== 'device') throw new CommandError('an outside wall is chosen for fans, hoods and units');
+          if (v === null || v === '') delete e.outRot;
+          else if ([0, 90, 180, 270].includes(Number(v))) e.outRot = Number(v) as Rotation;
+          else throw new CommandError('the outside wall must face 0, 90, 180 or 270');
         } else if (k === 'side') {
           if (e.kind !== 'opening' || e.hostId === null) throw new CommandError('side applies to openings on a wall');
           if (!['N', 'E', 'S', 'W'].includes(String(v))) throw new CommandError('side must be N, E, S or W');
@@ -623,6 +630,7 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
           e.cx = c.x;
           e.cy = c.y;
           e.rot = turnedRot(e, turn);
+          if (e.kind === 'device' && e.outRot !== undefined) e.outRot = ((e.outRot + turn) % 360) as Rotation;
         }
       }
       for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;
@@ -688,6 +696,7 @@ export function mirrorEntities(ids: string[], topToBottom = false): Mutation {
           e.cy = my(e.cy);
           e.rot = e.kind === 'container' || (e.kind === 'furniture' && FRONT_TURNED.has(e.type)) ? alongX(e.rot) : alongY(e.rot);
           if (e.kind === 'opening') otherHand(e);
+          if (e.kind === 'device' && e.outRot !== undefined) e.outRot = alongY(e.outRot);
         }
       }
       for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;
@@ -1058,6 +1067,23 @@ export function setEnergy(use: EnergyUse, energy: Energy | null): Mutation {
   };
 }
 
+/** A climate, window, leak or price figure for comparing heating; null: not entered. */
+export function setEnergyFigure(id: EnergyFigure, value: number | null): Mutation {
+  const f = ENERGY_FIGURES[id];
+  return {
+    label: `${f.label}: ${value === null ? 'not entered' : `${value} ${f.unit}`}`,
+    recipe: (d) => {
+      if (value !== null) {
+        if (!energyFigureOk(id, value)) throw new CommandError(`from ${f.min} to ${f.max}`);
+        (d.energyFigures ??= {})[id] = value;
+      } else if (d.energyFigures) {
+        delete d.energyFigures[id];
+        if (!Object.keys(d.energyFigures).length) delete d.energyFigures;
+      }
+    },
+  };
+}
+
 /** What the owner asks for of one thing; null: nothing is asked. */
 export function setNeed(key: NeedKey, need: Need | null): Mutation {
   return {
@@ -1086,6 +1112,19 @@ export function setAccess(access: AccessGoal | null): Mutation {
       const r = parseAccess(access);
       if (!r.access || r.bad.length) throw new CommandError('enter lengths from 0 to 5000 mm');
       d.access = r.access;
+    },
+  };
+}
+
+/** Who lives here and how generous the rooms are to be; null: not said. The drawing does not change. */
+export function setSpaceBrief(brief: SpaceBrief | null): Mutation {
+  return {
+    label: brief ? 'Space wishes' : 'Space wishes cleared',
+    recipe: (d) => {
+      const r = brief ? parseSpaceBrief(brief) : { brief: null, bad: [] };
+      if (r.bad.length) throw new CommandError('these space wishes cannot be read: check the numbers');
+      if (r.brief) d.space = r.brief;
+      else delete d.space;
     },
   };
 }
@@ -2129,6 +2168,16 @@ export function startFoundation(): Mutation {
     recipe: (d) => {
       if (d.foundation) throw new CommandError('there is a foundation design already');
       d.foundation = checkedFoundation(starterFoundation()) as D['foundation'];
+    },
+  };
+}
+/** Choose the kind of foundation, starting the foundation design if there is none: one step. */
+export function chooseFoundation(system: FoundationDesign['system']): Mutation {
+  return {
+    label: 'Foundation: choose the kind',
+    recipe: (d) => {
+      const fd = JSON.parse(JSON.stringify(d.foundation ?? starterFoundation())) as FoundationDesign;
+      d.foundation = checkedFoundation({ ...fd, system }) as D['foundation'];
     },
   };
 }

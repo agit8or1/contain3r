@@ -22,9 +22,10 @@ import { insulationDesignSchema, insulationProblem, type InsulationDesign } from
 import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
-import { isEnergy, isEnergyUse, type EnergyChoices } from './energy.js';
+import { energyFigureOk, isEnergy, isEnergyUse, type EnergyChoices, type EnergyFigure, type EnergyFigures } from './energy.js';
 import { parseIntent } from './intent.js';
 import { parseAccess } from './access.js';
+import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
@@ -224,6 +225,7 @@ const SCHEMAS = {
     rot,
     heightMm: z.number().check(z.gte(0), z.lte(6000)),
     circuit: z.optional(text(60)),
+    outRot: z.optional(rot),
     auto: z.optional(z.literal(true)),
   }),
   join: z.object({
@@ -722,6 +724,16 @@ export function validateDesign(input: unknown): ValidateResult {
       }
     if (Object.keys(energy).length) design.energy = energy;
   }
+  if (root.energyFigures !== undefined) {
+    const figures: EnergyFigures = {};
+    if (!root.energyFigures || typeof root.energyFigures !== 'object' || Array.isArray(root.energyFigures)) warn('energyFigures', 'removed: not a set of figures');
+    else
+      for (const [k, v] of Object.entries(root.energyFigures)) {
+        if (energyFigureOk(k, v)) figures[k as EnergyFigure] = v;
+        else warn(`energyFigures.${k.slice(0, 40)}`, 'removed: not a figure in its range');
+      }
+    if (Object.keys(figures).length) design.energyFigures = figures;
+  }
   if (root.quietAdvice !== undefined) {
     const all = Array.isArray(root.quietAdvice) ? root.quietAdvice : [];
     const rules = [...new Set(all.filter((x): x is string => typeof x === 'string' && /^livable\.[a-z-]{1,40}$/.test(x)))].slice(0, 50);
@@ -736,6 +748,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (root.intent !== undefined) {
     const { intent, bad } = parseIntent(root.intent);
     if (intent) design.intent = intent;
+    for (const k of bad) warn(k, 'removed: not understood');
+  }
+  if (root.space !== undefined) {
+    const { brief, bad } = parseSpaceBrief(root.space);
+    if (brief) design.space = brief;
     for (const k of bad) warn(k, 'removed: not understood');
   }
   if (root.site !== undefined) {
