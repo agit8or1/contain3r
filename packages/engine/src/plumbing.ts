@@ -102,7 +102,7 @@ export interface PlumbingPlan {
 const DROP_MM = 900;
 const RISER_MM = 2896;
 /** outside size of a drain by its usual size: plastic pipe, schedule 40 */
-const DRAIN_OD_MM: Readonly<Record<string, number>> = { 1.25: 42, 1.5: 48, 2: 60, 3: 89, 4: 114 };
+export const DRAIN_OD_MM: Readonly<Record<string, number>> = { 1.25: 42, 1.5: 48, 2: 60, 3: 89, 4: 114 };
 /** usual planning slope of a drain up to 3 in: 1/4 in a foot */
 export const DRAIN_SLOPE = 1 / 48;
 

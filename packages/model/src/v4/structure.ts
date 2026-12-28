@@ -420,7 +420,7 @@ export const connectionSchema = z.object({
   documentId: z.optional(id),
   note: z.optional(txt(300)),
 });
-const documentFileSchema = z.object({
+export const documentFileSchema = z.object({
   name: txt(200),
   mediaType: txt(120),
   bytes: int(0, 100 * 1024 * 1024),

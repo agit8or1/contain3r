@@ -54,7 +54,7 @@ import {
   setStructureOptions,
 } from '@contain3r/editor-core';
 import { compareSchemes, structureReport, type StructuralElement } from '@contain3r/engine';
-import { getLink, sha256Bytes, type ServerApi } from '../server';
+import { ATTACH_TYPES, attachFile } from '../attach';
 import { useApi } from './api';
 import { useEditor, useStore, useUi } from './hooks';
 
@@ -445,22 +445,9 @@ function DocumentEditor({ d, doc, elements, run }: { d: EngineeringDocument; doc
     run(setEngineeringDocument(rest));
   };
   const attach = async (file: File) => {
-    setBusy('Reading the file…');
-    const buf = new Uint8Array(await file.arrayBuffer());
-    const meta = { name: file.name.slice(0, 200) || 'document', mediaType: file.type || 'application/octet-stream', bytes: buf.length, sha256: await sha256Bytes(buf) };
-    let storedId: string | undefined;
-    let note: string | null = 'Recorded by name, size and fingerprint; the file itself stays where you keep it (save the project to the server to store files with it).';
-    const link = await getLink(ed.repo, doc.id);
-    if (api && link) {
-      setBusy('Storing the file with the project…');
-      const r = await storeFile(api, link.projectId, meta.name, meta.mediaType, buf);
-      if (r.ok) {
-        storedId = r.id;
-        note = null;
-      } else note = `Not stored on the server (${r.error}); recorded by name, size and fingerprint.`;
-    }
-    save({ ...d, file: { ...meta, ...(storedId ? { storedId } : {}) } });
-    setBusy(note);
+    const r = await attachFile(ed, api, file, setBusy);
+    save({ ...d, file: r.file });
+    setBusy(r.note);
   };
   return (
     <div className="st-item" data-document={d.id}>
@@ -485,7 +472,7 @@ function DocumentEditor({ d, doc, elements, run }: { d: EngineeringDocument; doc
       </div>
       <div className="row">
         <label className="st-f">
-          File <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx,.xlsx" onChange={(e) => e.target.files?.[0] && void attach(e.target.files[0])} />
+          File <input type="file" accept={ATTACH_TYPES} onChange={(e) => e.target.files?.[0] && void attach(e.target.files[0])} />
         </label>
         {d.file && (
           <span className="fine" data-role="file">
@@ -522,13 +509,6 @@ function DocumentEditor({ d, doc, elements, run }: { d: EngineeringDocument; doc
       </div>
     </div>
   );
-}
-
-async function storeFile(api: ServerApi, projectId: string, name: string, mediaType: string, buf: Uint8Array): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  let bin = '';
-  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-  const r = await api.req<{ id: string }>('POST', `projects/${encodeURIComponent(projectId)}/files`, { name, mediaType, dataBase64: btoa(bin) });
-  return r.ok ? { ok: true, id: r.data.id } : { ok: false, error: r.error ?? 'refused' };
 }
 
 function SchemeTable({ doc, el }: { doc: Design; el: StructuralElement }) {

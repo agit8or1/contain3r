@@ -1,6 +1,6 @@
 /** Conditions at the building site (blueprint directive §6): checked edits, one undo step each, kept in the file. */
 import { describe, expect, it } from 'vitest';
-import { CONDITIONS, CONDITION_IDS, conditionDef, emptyDesign, validateDesign } from '@contain3r/model/v4';
+import { CONDITIONS, CONDITION_IDS, conditionDef, conditionFiles, emptyDesign, validateDesign } from '@contain3r/model/v4';
 import { EditorStore, setCondition } from '../src/index.js';
 
 const open = (raw: unknown) => {
@@ -36,6 +36,16 @@ describe('site conditions', () => {
     const r = open(s.doc);
     expect(r.design.conditions).toEqual(s.doc.conditions);
     expect(Object.keys(r.design.conditions!)).toHaveLength(CONDITION_IDS.length);
+  });
+  it('the survey itself: attached once, named for every entry it answers, kept in the file', () => {
+    const s = new EditorStore(emptyDesign());
+    const file = { name: 'survey.pdf', mediaType: 'application/pdf', bytes: 2048, sha256: 'ab'.repeat(32) };
+    expect(s.execute(setCondition('setbacks', { value: '25 ft', source: 'official', file })).ok).toBe(true);
+    expect(s.execute(setCondition('easements', { value: 'none', source: 'official', file })).ok).toBe(true);
+    expect(s.execute(setCondition('soil', { value: 'Sand', source: 'own', file: { ...file, sha256: 'x' } })).ok).toBe(false);
+    const c = open(s.doc).design.conditions!;
+    expect(c).toEqual(s.doc.conditions);
+    expect(conditionFiles(c)).toEqual([file]);
   });
   it('one bad entry is dropped with a warning and the others stay; an old design has none', () => {
     const r = open({ ...emptyDesign(), conditions: { frostIn: { value: 'deep', source: 'own' }, soil: { value: 'clay', source: 'own' }, moon: { value: 1, source: 'own' } } });
