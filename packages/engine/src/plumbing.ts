@@ -108,7 +108,20 @@ export const DRAIN_SLOPE = 1 / 48;
 
 const isHeater = (f: PlumbingFixture) => f.type === 'waterHeater' || f.type === 'tanklessHeater';
 
+/** the last few plans, by all that decides them: one check of a home asks for the same plan several times */
+const plans = new Map<string, PlumbingPlan>();
+const PLANS = 24;
 export function plumbingPlan(d: Design): PlumbingPlan {
+  const parts = Object.values(d.entities).filter((e) => e.kind === 'container' || (e.kind === 'furniture' && e.type in PLUMBING_NEEDS) || (e.kind === 'device' && e.type === 'tanklessHeater'));
+  const key = JSON.stringify([d.levels, d.foundation ?? null, d.energy ?? null, parts]);
+  let plan = plans.get(key);
+  if (plan) plans.delete(key); // the latest used last
+  else plan = planned(d);
+  plans.set(key, plan);
+  if (plans.size > PLANS) plans.delete(plans.keys().next().value!);
+  return plan;
+}
+function planned(d: Design): PlumbingPlan {
   const heat = d.energy?.water === 'gas' ? 'Gas, as chosen: gas pipe, vent and size by the licensed trades' : d.energy?.water === 'electric' ? 'Electric, as chosen: sized by the plumber' : 'Electric or gas is not chosen; sized by the plumber';
   const level = new Map(d.levels.map((l, i) => [l.id, i]));
   const furniture = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type in PLUMBING_NEEDS);

@@ -433,7 +433,11 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
   const b = unionRect(floor)!;
   const now = furnitureRect(e);
   // finishes assumed later than the item was placed may already cover a sliver of it: no worse than that
-  const lost = (q: Rect) => area(q) - floor.reduce((s, p) => s + intersectionArea(p, q), 0);
+  const lost = (q: Rect) => {
+    let on = 0;
+    for (const p of floor) on += intersectionArea(p, q);
+    return area(q) - on;
+  };
   const spare = Math.max(1, lost(now));
   const back = (q: Rect, rot: Rotation): number => {
     const f = furnitureFront(type, rot);
@@ -461,22 +465,36 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     const m = o.widthMm / 2 + 1000;
     return { o, near: p ? { minX: p.cx - m, maxX: p.cx + m, minY: p.cy - m, maxY: p.cy + m } : null };
   });
+  /** what a place came to: null when it is none. A room of many pieces asks for the same places again and again */
+  const known = new Map<number, { pose: Pose; extra: number } | null>();
   const at = (cx: number, cy: number, rot: Rotation, cost: number) => {
+    // half millimetres, as `round` leaves them, within two kilometres of the origin
+    const key = ((cx * 2 + 4194304) * 8388608 + (cy * 2 + 4194304)) * 4 + rot / 90;
+    let k = Number.isSafeInteger(key) ? known.get(key) : undefined;
+    if (k === undefined) {
+      const pose = placeAt(cx, cy, rot);
+      k = pose && { pose, extra: pose.cost };
+      if (Number.isSafeInteger(key)) known.set(key, k);
+    }
+    if (k) out.push({ ...k.pose, cost: cost + (type === e.type ? 0 : c.w.swap) + k.extra });
+  };
+  /** the pose with what it costs beside the way to it, or null when the item cannot stand there */
+  const placeAt = (cx: number, cy: number, rot: Rotation): Pose | null => {
     const p = { ...e, type, cx, cy, rot };
     const rect = furnitureRect(p);
-    if (lost(rect) > spare || fixed.some((q) => overlap(q, rect))) return;
+    if (fixed.some((q) => overlap(q, rect)) || lost(rect) > spare) return null;
     const zones = zonesOf(p, sideMm, frontMm);
     // the clearances of a toilet are measured to the finishes and walls as well
-    if (zones.some((z) => lost(z) > 1 || fixed.some((q) => overlap(q, z)))) return;
+    if (zones.some((z) => lost(z) > 1 || fixed.some((q) => overlap(q, z)))) return null;
     // somewhere to stand at it, and the places to stand at what stays where it is
     const standing = places(rot, cx, cy);
     const stand = standing.filter((q) => lost(q) < 1000 && !fixed.some((x) => overlap(x, q)));
-    if (!stand.length && standing.length && !(cx === e.cx && cy === e.cy && rot === e.rot)) return;
-    if (others.some((q) => shut(q, rect))) return;
-    if (doors.some((q) => q.near && overlap(q.near, rect) && inFrontOf(c.d, q.o, [p], 0, true).length)) return;
+    if (!stand.length && standing.length && !(cx === e.cx && cy === e.cy && rot === e.rot)) return null;
+    if (others.some((q) => shut(q, rect))) return null;
+    if (doors.some((q) => q.near && overlap(q.near, rect) && inFrontOf(c.d, q.o, [p], 0, true).length)) return null;
     const roomy = e.type === 'toilet' ? zonesOf(p, sideMm, EASY_MM).slice(1) : places(rot, cx, cy, EASY_MM);
     const bad = ways.filter((q) => overlap(q, rect)).length + easy.filter((q) => shut(q, rect)).length + Number(roomy.length > 0 && roomy.every((q) => fixed.some((x) => overlap(x, q))));
-    out.push({ cx, cy, rot, type, cost: cost + (type === e.type ? 0 : c.w.swap) + bad * c.w.awkward, rect, zones, stand, easy: roomy });
+    return { cx, cy, rot, type, cost: bad * c.w.awkward, rect, zones, stand, easy: roomy };
   };
   const stay = type === e.type;
   if (stay) at(e.cx, e.cy, e.rot, 0);

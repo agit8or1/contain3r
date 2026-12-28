@@ -64,9 +64,14 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
   const j0 = Math.ceil((minZ - s.z) / half) - 2;
   const W = Math.floor((maxX - s.x) / half) - i0 + 3;
   const H = Math.floor((maxZ - s.z) / half) - j0 + 3;
-  const near: (Collider[] | undefined)[] = new Array<Collider[] | undefined>(W * H);
+  // which solids: thousands of spots have the same few beside them, so each different list is kept once, by number
+  const lists: Collider[][] = [[]];
+  const near = new Int32Array(W * H);
   for (const id of w.entityIds())
     for (const c of w.colliders(id)) {
+      /** the list with this solid added, by the number of the list without it */
+      const withIt = new Map<number, number>();
+      let [last, lastWith] = [-1, -1];
       const [x0, x1] = [Math.max(0, Math.floor((c.minX - r - s.x) / half) - i0), Math.min(W - 1, Math.ceil((c.maxX + r - s.x) / half) - i0)];
       const [z0, z1] = [Math.max(0, Math.floor((c.minZ - r - s.z) / half) - j0), Math.min(H - 1, Math.ceil((c.maxZ + r - s.z) / half) - j0)];
       for (let j = z0; j <= z1; j++)
@@ -76,49 +81,55 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
           const z = s.z + (j + j0) * half;
           if (!onBox(c, x, z, r)) continue;
           const k = j * W + i;
-          (near[k] ??= []).push(c);
+          const n = near[k]!;
+          if (n !== last) {
+            last = n;
+            lastWith = withIt.get(n) ?? -1;
+            if (lastWith < 0) withIt.set(n, (lastWith = lists.push([...lists[n]!, c]) - 1));
+          }
+          near[k] = lastWith;
         }
     }
-  const spot = (x: number, z: number) => (Math.round((z - s.z) / half) - j0) * W + Math.round((x - s.x) / half) - i0;
-  const ground = (x: number, z: number, maxTop: number) => {
-    let g = 0;
-    for (const c of near[spot(x, z)] ?? []) if (c.y1 <= maxTop && c.y1 > g) g = c.y1;
-    return g;
-  };
-  const blocked = (x: number, z: number, feet: number) => {
-    for (const c of near[spot(x, z)] ?? []) if (c.y1 > feet + p.stepMm && c.y0 < feet + p.heightMm) return true;
+  // spots as numbers in the grid of half steps, which has a margin all round: no spot walked on is at its edge
+  const xOf = (k: number) => s.x + ((k % W) + i0) * half;
+  const zOf = (k: number) => s.z + (Math.floor(k / W) + j0) * half;
+  const blocked = (cs: readonly Collider[], feet: number) => {
+    for (const c of cs) if (c.y1 > feet + p.stepMm && c.y0 < feet + p.heightMm) return true;
     return false;
   };
   const seen = new Map<number, Uint8Array>();
-  const visit = (x: number, z: number, feet: number) => {
+  const visit = (k: number, feet: number) => {
     const f = Math.round(feet / 40);
     let m = seen.get(f);
     if (!m) seen.set(f, (m = new Uint8Array(W * H)));
-    const k = spot(x, z);
     if (m[k]) return false;
     m[k] = 1;
     return true;
   };
   const out: { x: number; z: number; feet: number }[] = [];
-  const queue: { x: number; z: number; feet: number }[] = [{ x: s.x, z: s.z, feet: s.feet }];
-  visit(s.x, s.z, s.feet);
-  while (queue.length) {
-    const c = queue.pop()!;
-    out.push(c);
-    for (const [dx, dz] of [
-      [gridMm, 0],
-      [-gridMm, 0],
-      [0, gridMm],
-      [0, -gridMm],
-    ] as const) {
-      const x = c.x + dx;
-      const z = c.z + dz;
+  const start = -j0 * W - i0;
+  const [spots, feets] = [[start], [s.feet]];
+  visit(start, s.feet);
+  const steps = [1, -1, W, -W];
+  while (spots.length) {
+    const c = spots.pop()!;
+    const was = feets.pop()!;
+    out.push({ x: xOf(c), z: zOf(c), feet: was });
+    for (const step of steps) {
+      const k = c + 2 * step;
+      const x = xOf(k);
+      const z = zOf(k);
       if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
-      const feet = ground(x, z, c.feet + p.stepMm);
-      if (blocked(x, z, feet)) continue;
+      const cs = lists[near[k]!]!;
+      let feet = 0;
+      for (const q of cs) if (q.y1 <= was + p.stepMm && q.y1 > feet) feet = q.y1;
+      if (blocked(cs, feet)) continue;
       // head room over the whole move (a ceiling between the two points)
-      if (blocked((x + c.x) / 2, (z + c.z) / 2, Math.max(feet, c.feet))) continue;
-      if (visit(x, z, feet)) queue.push({ x, z, feet });
+      if (blocked(lists[near[c + step]!]!, Math.max(feet, was))) continue;
+      if (visit(k, feet)) {
+        spots.push(k);
+        feets.push(feet);
+      }
     }
   }
   return out;

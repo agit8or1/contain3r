@@ -128,3 +128,15 @@ describe('heights of the drains', () => {
     }
   });
 });
+
+it('a plan kept from before is never given for a home that has changed, even one changed in place', () => {
+  const d = structuredClone(sampleDesign('two-bedroom')!);
+  const before = plumbingPlan(d);
+  expect(plumbingPlan(structuredClone(d))).toBe(before);
+  const toilet = Object.values(d.entities).find((e) => e.kind === 'furniture' && e.type === 'toilet')!;
+  Object.assign(toilet, { cx: (toilet as { cx: number }).cx + 300 });
+  const after = plumbingPlan(d);
+  expect(after.fixtures.find((f) => f.id === toilet.id)!.at.x).toBe(before.fixtures.find((f) => f.id === toilet.id)!.at.x + 300);
+  d.energy = { water: 'gas' };
+  expect(plumbingPlan(d)).not.toBe(after);
+});
