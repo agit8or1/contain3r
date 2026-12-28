@@ -353,6 +353,8 @@ export interface Design {
   outdoorRoutes?: true;
   /** Electric or gas (energy.ts); what is absent is undecided. */
   energy?: import('./energy.js').EnergyChoices;
+  /** What the owner asked for (intent.ts); never changes the drawing. */
+  intent?: import('./intent.js').DesignIntent;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }

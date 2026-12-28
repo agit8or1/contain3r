@@ -23,6 +23,7 @@ import { structureDesignSchema, structureProblem, type StructureDesign } from '.
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
 import { isEnergy, isEnergyUse, type EnergyChoices } from './energy.js';
+import { parseIntent } from './intent.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
@@ -719,6 +720,11 @@ export function validateDesign(input: unknown): ValidateResult {
         else warn(`energy.${k.slice(0, 40)}`, 'removed: not electric or gas');
       }
     if (Object.keys(energy).length) design.energy = energy;
+  }
+  if (root.intent !== undefined) {
+    const { intent, bad } = parseIntent(root.intent);
+    if (intent) design.intent = intent;
+    for (const k of bad) warn(k, 'removed: not understood');
   }
   if (root.site !== undefined) {
     const g = root.site && typeof root.site === 'object' ? (root.site as Record<string, unknown>).ground : undefined;

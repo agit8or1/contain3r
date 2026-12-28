@@ -230,3 +230,19 @@ test('Auto-Correct All: a doorway in steel waits for a yes; the design as it was
   await page.locator('#btn-correct-undo').click();
   await expect.poll(() => entities(page)).toBe(before);
 });
+
+test('what was asked for: written down, compared after a check, and a lack of it is listed', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
+  const before = await entities(page);
+  await page.locator('#btn-check').click();
+  const box = page.locator('#asked-for');
+  await box.locator('summary').click();
+  await expect(box.locator('[data-need="bedrooms"] [data-role="has"]')).toHaveText('2', { timeout: 30_000 });
+  await expect(box.locator('[data-need="garage"] [data-role="has"]')).toHaveText('cannot be told');
+  await page.locator('#btn-asked-from-design').click();
+  await expect(box.locator('[data-need="courtyard"] input')).toBeChecked();
+  await box.locator('[data-need="bedrooms"] input').fill('3');
+  await page.locator('#btn-check').click();
+  await expect(page.locator('#design-check')).toContainText('Bedrooms: 3 asked for, 2 in the design', { timeout: 30_000 });
+  expect(await entities(page)).toBe(before);
+});

@@ -4,6 +4,7 @@
  * and what can be done about it. The checks themselves are in plan.ts, structure.ts, conflicts.ts and
  * code.ts; the corrections are in correct.ts. Pure: the same design always gives the same list.
  */
+import { intentGaps } from './intent.js';
 import { FURNITURE_DEFS, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
@@ -150,6 +151,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'rooms.no-storage': { category: 'rooms', correction: 'note', why: 'There is no closet or dresser in it. Add one from Furniture where there is room, or plan storage elsewhere.' },
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
+  intent: { category: 'rooms', correction: 'redesign', why: 'It is written down with this project as something you asked for. No correction gives it up.' },
   rooms: { category: 'rooms', correction: 'redesign', action: WIZARD, why: 'The home would be awkward to live in.' },
   'electrical.none': { category: 'electrical', correction: 'auto', why: 'Without outlets, lights and alarms there is nothing to price or to show an electrician.' },
   'electrical.no-panel': { category: 'electrical', correction: 'auto', why: 'Every circuit starts at a panel.' },
@@ -289,6 +291,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   // meant so by the owner: still said, no longer a problem
   if (d.outdoorRoutes) for (const p of outdoorsOnly(f).apart) add({ rule: 'access.outdoors-meant', severity: 'info', area: 'Getting around', text: `Reached by going outdoors, as chosen for this design: ${p.map((r) => r.name).join(', ')}.`, levelId: p[0]!.room.levelId, rooms: p.map((r) => r.room.key) });
   for (const r of f.rooms) for (const e of standing(f, r).foot) add({ rule: 'items.bed-foot', severity: 'info', area: 'Furniture and fixtures', text: `The ${FURNITURE_DEFS[e.type].label.toLowerCase()} in ${r.name} can be got into from its foot only: less than ${formatLength(STAND_MM, d.units)} is free on both sides.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy } });
+  for (const g of intentGaps(f)) add({ rule: `intent.${g.key}`, severity: g.must ? 'warning' : 'info', area: 'What you asked for', text: g.text, key: g.key });
   // furniture through furniture and in front of openings is the plan check's already
   for (const c of conflicts(d)) {
     if (['Furniture and door', 'Items through each other', 'Cabinet or furniture and window', 'Furniture and doorway'].includes(c.kind)) continue;

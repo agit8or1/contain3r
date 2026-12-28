@@ -6,6 +6,7 @@ import { planCost } from '../costs.js';
 import { codeCheck, editionFor } from './code.js';
 import { designFacts } from './facts.js';
 import { findings, type Finding, type FindingOptions } from './findings.js';
+import { needStates, type AskedState } from './intent.js';
 import { planCheck } from './plan.js';
 import type { CheckItem } from './types.js';
 
@@ -14,6 +15,8 @@ export interface DesignCheck {
   findings: Finding[];
   /** areas looked at where nothing was found */
   passed: CheckItem[];
+  /** what the owner asked for, and what there is of it */
+  needs: AskedState[];
   /** code rules by what they gave; draft rules give no result */
   rules: { unverified: number; meets: number; none: number };
 }
@@ -21,7 +24,7 @@ export function designCheck(d: Design, o: FindingOptions = {}): DesignCheck {
   const facts = designFacts(d);
   const rows = codeCheck(d, editionFor(o.permitDate ?? '9999-12-31'), o.reviews, facts);
   const n = (r: string) => rows.filter((x) => x.result === r).length;
-  return { doc: d, findings: findings(d, { ...o, facts }), passed: planCheck(d, facts).filter((i) => i.status === 'clear'), rules: { unverified: n('compare'), meets: n('meets'), none: n('none') } };
+  return { doc: d, needs: needStates(facts), findings: findings(d, { ...o, facts }), passed: planCheck(d, facts).filter((i) => i.status === 'clear'), rules: { unverified: n('compare'), meets: n('meets'), none: n('none') } };
 }
 
 export interface CostDifference {

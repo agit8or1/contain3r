@@ -32,6 +32,7 @@ import {
   foundationDesignSchema,
   foundationProblem,
   parseCondition,
+  MAX_NEED, NEEDS, isNumberNeed, type Need, type NeedKey,
   CONDITIONS, ENERGIES, ENERGY_USES, type Energy, type EnergyUse,
   weatherproofingDesignSchema,
   weatherproofingProblem,
@@ -949,6 +950,22 @@ export function setEnergy(use: EnergyUse, energy: Energy | null): Mutation {
       else if (d.energy) {
         delete d.energy[use];
         if (!Object.keys(d.energy).length) delete d.energy;
+      }
+    },
+  };
+}
+
+/** What the owner asks for of one thing; null: nothing is asked. */
+export function setNeed(key: NeedKey, need: Need | null): Mutation {
+  return {
+    label: need ? `Asked for: ${NEEDS[key].toLowerCase()}` : `No longer asked for: ${NEEDS[key].toLowerCase()}`,
+    recipe: (d) => {
+      if (need) {
+        if (!Number.isInteger(need.want) || need.want < 1 || need.want > MAX_NEED) throw new CommandError(`from 1 to ${MAX_NEED}`);
+        (d.intent ??= { needs: {} }).needs[key] = { want: isNumberNeed(key) ? need.want : 1, must: need.must };
+      } else if (d.intent) {
+        delete d.intent.needs[key];
+        if (!Object.keys(d.intent.needs).length && !d.intent.wizard) delete d.intent;
       }
     },
   };
