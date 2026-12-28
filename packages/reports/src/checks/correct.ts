@@ -439,7 +439,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: r
 }
 
 /** A fixture that could be stood at before and not after. */
-function crowding(before: Facts, next: Design): string | null {
+export function crowding(before: Facts, next: Design): string | null {
   const had = new Set(before.rooms.flatMap((r) => noStanding(before, r).map((e) => e.id)));
   const f = designFacts(next);
   for (const r of f.rooms) for (const e of noStanding(f, r)) if (!had.has(e.id)) return `${r.name}: nowhere to stand at the ${FURNITURE_DEFS[e.type].label.toLowerCase()}.`;
@@ -471,7 +471,7 @@ function affected(a: Design, b: Design): string[] {
 
 const HOLDS = new Set(['outletGfci', 'outletRange', 'outletAppliance', 'outletDryer', 'connection240']);
 /** Lay the automatic devices out again after something they serve has moved or a wall is opened; those placed by hand stay. */
-function follow(a: Design, b: Design): Design {
+export function follow(a: Design, b: Design): Design {
   // a new door or opening takes wall away that outlets and switches stand on
   const moved = changed(a, b).some((e) => (a.entities[e.id] || e.kind === 'opening' || e.kind === 'join') && e.kind !== 'device');
   if (!moved) return b;

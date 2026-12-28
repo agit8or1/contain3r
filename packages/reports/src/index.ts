@@ -36,3 +36,4 @@ export * from './checks/rule-facts.js';
 export * from './checks/intent.js';
 export * from './checks/delivery.js';
 export { isAdvice } from './checks/livability.js';
+export * from './space/index.js';

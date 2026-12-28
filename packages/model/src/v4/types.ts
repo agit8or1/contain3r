@@ -362,6 +362,8 @@ export interface Design {
   access?: import('./access.js').AccessGoal;
   /** What the owner asked for (intent.ts); never changes the drawing. */
   intent?: import('./intent.js').DesignIntent;
+  /** Who lives here and how generous the rooms are to be (space-brief.ts); never changes the drawing. */
+  space?: import('./space-brief.js').SpaceBrief;
   /** Where the design came from, e.g. imported legacy file version. */
   provenance?: { importedFrom?: string; importedAt?: string; notes?: string[] };
 }
