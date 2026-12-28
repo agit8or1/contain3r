@@ -37,6 +37,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   still waits for a product or a professional.
 - **Electric or gas** for the water heater, range and dryer is chosen once (Quantities → Building site). The electrical layout, the
   equipment list, the plumbing schedule, the checks and the costs all follow it. Not chosen is shown as not chosen.
+- **The sheet of the plans can be chosen** (Build plans): Letter, Legal, ANSI B and D, ARCH C, D and E, A4, A3 and A1. The title
+  block, the lettering and the key to the lines suit the size; the scale is always a standard one and is printed.
+- **Symbols on the electrical plan keep apart**, and every circuit number stands clear of walls, symbols and other lettering.
 - **What the estimate rests on**: what is counted from the drawing, what is provisional until the site, the engineer or an authority
   decides it, how much rests on weak sources, and what each correction added. Overhead, profit and a reserve entered under Rates
   are shown on top of the total. Exterior French doors have a rate; exterior finishes, drainage and tax are listed as not priced.

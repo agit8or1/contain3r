@@ -233,7 +233,7 @@ export function sectionCuts(d: Design): Cut[] {
 }
 
 /** The lines on a floor plan where the sections are cut, with the way they look. */
-export function sectionLines(d: Design, P: (x: number, y: number) => Pt): Prim[] {
+export function sectionLines(d: Design, P: (x: number, y: number) => Pt, within?: Rect): Prim[] {
   const bb = unionRect(Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [containerRect(e)] : [])));
   if (!bb) return [];
   return sectionCuts(d).flatMap((c) => {
@@ -243,7 +243,10 @@ export function sectionLines(d: Design, P: (x: number, y: number) => Pt): Prim[]
     const look = c.axis === 'y' ? { x: 0, y: -1 } : { x: -1, y: 0 };
     return [{ q: a, s: -1 }, { q: b, s: 1 }].flatMap(({ q, s }): Prim[] => {
       // short strokes outside the walls, beyond the dimension lines
-      const from = { x: q.x + dir.x * s * 36, y: q.y + dir.y * s * 36 };
+      // nearer to them on a small sheet, never past its border or into its title block
+      const room = !within ? 36 : (c.axis === 'y' ? (s < 0 ? q.x - within.minX : within.maxX - q.x) : s < 0 ? q.y - within.minY : within.maxY - q.y) - 12.5;
+      const off = Math.max(1, Math.min(36, room));
+      const from = { x: q.x + dir.x * s * off, y: q.y + dir.y * s * off };
       const to = { x: from.x + dir.x * s * 7, y: from.y + dir.y * s * 7 };
       const tip = { x: to.x + look.x * 5, y: to.y + look.y * 5 };
       return [

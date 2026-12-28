@@ -157,7 +157,7 @@ export async function planState(ed: Editor, checks: PlanChecks = {}): Promise<Ex
   return exportState(ed.store.doc, { takeoff: ed.derived.takeoff2, ...(checks.code ? { permitDate: checks.code.permitDate, reviews: checks.code.reviews } : {}) });
 }
 
-export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision): Promise<{ name: string; sheets: number }> {
+export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision, paper?: string): Promise<{ name: string; sheets: number }> {
   const { buildPlans } = await loadReports();
   const doc = ed.store.doc;
   const t = ed.derived.takeoff2;
@@ -172,6 +172,7 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
     prices: priceBook(getMatching()),
     checks,
     ...(precision ? { precision } : {}),
+    ...(paper ? { paper } : {}),
   });
   const figures = new Map<string, PdfFigure>([...sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
   const [w, h] = [1600, 1000];
