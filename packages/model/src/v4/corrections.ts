@@ -2,8 +2,8 @@
  * Corrections applied to a design (directive 2026-12-27, phase 17): a record of what was found, what was
  * done about it and when. Information only: it changes no quantity, and undoing a correction removes it.
  */
-export type CorrectionStatus = 'resolved' | 'partial' | 'equipment' | 'professional';
-const STATUSES: readonly string[] = ['resolved', 'partial', 'equipment', 'professional'];
+export type CorrectionStatus = 'resolved' | 'partial' | 'equipment' | 'owner' | 'professional';
+const STATUSES: readonly string[] = ['resolved', 'partial', 'equipment', 'owner', 'professional'];
 /** where a part stood and stands: mm on the plan, or along its wall for doors and windows; absent when it was not there */
 export interface CorrectionPlace {
   id: string;

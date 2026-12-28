@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MAX_UNDO, fingerprint, parseCorrection, validateDesign, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { correctAll } from '../src/checks/correct-all.js';
-import { correctionRecord, withoutCorrection } from '../src/checks/history.js';
+import type { Finding } from '../src/checks/findings.js';
+import { correctionOutcome, correctionRecord, withoutCorrection } from '../src/checks/history.js';
 
 const r2 = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
 let done: Design;
@@ -57,5 +58,19 @@ describe('taking back one correction', () => {
     expect(parseCorrection({ ...r, undo: [...r.undo!, { was: 'x' }] })!.undo).toBeUndefined();
     expect(parseCorrection({ ...r, undo: [{ id: 'a', was: 'x'.repeat(MAX_UNDO * 2) }] })!.undo).toBeUndefined();
     expect(parseCorrection(r)!.undo).toEqual(r.undo);
+  });
+});
+
+describe('what a correction still waits for', () => {
+  const f = (id: string, rule: string, severity: Finding['severity']) => ({ id, rule, severity, ids: ['a'], text: id }) as unknown as Finding;
+  it('tells a choice of the owner from equipment, a professional, and what does not work', () => {
+    const of = (...after: Finding[]) => correctionOutcome({ id: 'x' }, ['a'], after).status;
+    expect(of()).toBe('resolved');
+    expect(of(f('1', 'foundation.none', 'missing'))).toBe('owner');
+    expect(of(f('1', 'electrical.no-circuit', 'missing'))).toBe('equipment');
+    expect(of(f('1', 'electrical.no-circuit', 'missing'), f('2', 'foundation.none', 'missing'))).toBe('owner');
+    expect(of(f('1', 'foundation.none', 'missing'), f('2', 'items.no-room', 'warning'))).toBe('partial');
+    expect(of(f('x', 'foundation.none', 'missing'))).toBe('partial');
+    expect(of(f('1', 'plumbing.design', 'professional'))).toBe('professional');
   });
 });

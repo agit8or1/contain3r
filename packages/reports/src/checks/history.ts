@@ -9,6 +9,7 @@ export const CORRECTION_STATUS: Readonly<Record<CorrectionStatus, string>> = {
   resolved: 'Resolved',
   partial: 'Partly resolved',
   equipment: 'Waits for the choice of equipment',
+  owner: 'Waits for the owner’s decision',
   professional: 'Waits for a professional',
 };
 export interface CorrectionOutcome {
@@ -26,7 +27,9 @@ export function correctionOutcome(x: Pick<Finding, 'id'>, changedIds: readonly s
   const about = after.filter((a) => a.id === x.id || a.ids.some((id) => ids.has(id)));
   const open = about.filter((a) => OPEN.has(a.severity));
   const pro = about.filter((a) => a.severity === 'professional');
-  const status: CorrectionStatus = open.some((a) => !PRODUCT.has(a.rule)) ? 'partial' : open.length ? 'equipment' : pro.length ? 'professional' : 'resolved';
+  // what is only missing is a choice or an entry of the owner's; what does not work is not solved
+  const rest = open.filter((a) => !PRODUCT.has(a.rule));
+  const status: CorrectionStatus = rest.some((a) => a.severity !== 'missing' || a.id === x.id) ? 'partial' : rest.length ? 'owner' : open.length ? 'equipment' : pro.length ? 'professional' : 'resolved';
   return { status, remaining: [...open, ...pro].map((a) => a.text) };
 }
 

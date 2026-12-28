@@ -46,6 +46,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
   Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
   the problems of each part before and after.
+- **Enlarged heating and cooling plans**, as for the other trades; a correction that waits for a choice of the owner's says so.
 - **Heights of the drains**: how far each hangs below the steel frame at the usual slope, in the plans; compared with the floor and ground
   elevations when they are entered.
 - **Electric or gas in the wizard**: for the water heater, the range and the dryer; circuits, plans, checks and costs follow the choice.
