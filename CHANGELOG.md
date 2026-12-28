@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Keep more of the steel** (wizard, *Walls between containers*): a wide opening in place of each whole removed wall, in every layout, where all rooms, doors and ways still work.
 - **How each quantity was got**: the estimate in the build plans says of each line whether it was counted, measured, worked out, assumed or entered.
 - **Waste and savings apart** (Quantities): measured, to buy, waste, rests long enough to use again, and what the best sheet size or length saves.
 - **Check building it** (Checks): transport, crane, order of setting, a closed courtyard, welding between containers, equipment, panel, pipes and roof, by what is drawn, with who has to settle each. It calls nothing safe.

@@ -10,6 +10,7 @@ import { withElectrical, withHvac } from '@contain3r/engine';
 import { correctAll } from './correct-all.js';
 import { canCorrect, findings, type Finding } from './findings.js';
 import { furnishEmptyRooms } from './furnish.js';
+import { keepingSteel } from './steel.js';
 
 export interface HomeSystems {
   electrical: boolean;
@@ -24,6 +25,8 @@ export interface HomeSystems {
   energy?: EnergyChoices;
   /** only when the owner chose one: it depends on the soil, so the program never picks it */
   foundation?: FoundationSystem;
+  /** 'keep': a wide opening in place of each whole removed wall where nothing stops working; missing: as the layout has it */
+  steel?: 'keep';
 }
 /**
  * The construction choices a home starts with. They are the starting points of the Construction panels:
@@ -52,6 +55,17 @@ export interface FinishedHome {
 const HARD: ReadonlySet<Finding['severity']> = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
 
 export function finishHome(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): FinishedHome {
+  const home = finished(d, systems);
+  if (systems.steel !== 'keep') return home;
+  // last, on the home as it is lived in: an opening has to leave every way, outlet and duct working
+  const steps = keepingSteel(home.design);
+  let s = steps.next();
+  while (!s.done) s = steps.next();
+  if (!s.value) return home;
+  const design = s.value.next;
+  return { design, corrected: [...home.corrected, ...s.value.changes], left: findings(design).filter((x) => HARD.has(x.severity)) };
+}
+function finished(d: Design, systems: HomeSystems): FinishedHome {
   // first what decides the sizes of the rooms, then what is placed in them
   const built = withConstruction(d, systems);
   let design = furnishEmptyRooms(offTheWalls(built)?.next ?? built);

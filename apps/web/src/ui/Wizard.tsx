@@ -77,6 +77,7 @@ export function WizardContent() {
   const [insulation, setInsulation] = useState<'A' | 'B' | ''>('A');
   const [covering, setCovering] = useState(true);
   const [sealing, setSealing] = useState(true);
+  const [steel, setSteel] = useState<'keep' | ''>('');
   const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
   const [energy, setEnergy] = useState<EnergyChoices>({});
   const [busy, setBusy] = useState(false);
@@ -104,6 +105,7 @@ export function WizardContent() {
     roofing: covering,
     ...(insulation ? { insulation } : {}),
     ...(foundation ? { foundation } : {}),
+    ...(steel ? { steel } : {}),
     ...(Object.keys(energy).length ? { energy } : {}),
   });
   const answers = JSON.stringify([o, systems(), site]);
@@ -393,6 +395,16 @@ export function WizardContent() {
           </select>
         </label>
         {o.access !== 'none' && <p className="fine">The plan starts the same. Check design then lists what has to change for it: doors, room to turn, the bathroom, the way in.</p>}
+      </div>
+      <div className="row wrap">
+        <label className="line">
+          Walls between containers{' '}
+          <select id="wizard-steel" value={steel} onChange={(e) => setSteel(e.target.value as 'keep' | '')}>
+            <option value="">Open, as the layout has them</option>
+            <option value="keep">Keep more of the steel</option>
+          </select>
+        </label>
+        {steel === 'keep' && <p className="fine">Where a whole wall would go, an opening about 6 to 12 ft wide is cut in its place, as long as every room, door and way still works. Building the home takes a little longer. An engineer still has to design each opening.</p>}
       </div>
       <fieldset id="wizard-outdoor">
         <legend>Outside</legend>

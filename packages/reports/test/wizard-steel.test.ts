@@ -1,27 +1,22 @@
-/** The wizard cuts the steel between rows only where the home is open (directive 2026-12-27, section 6). */
+/** The wizard's choice to keep more of the containers' steel, in every layout (directive R1 2026-12-27, phases 12.4 to 12.6). */
 import { describe, expect, it } from 'vitest';
-import { wizardCombinations, wizardDesign } from '@contain3r/model/v4';
+import { WIZARD_LAYOUTS, validateDesign, wizardDesign, type Design, type WizardOptions } from '@contain3r/model/v4';
+import { finishHome, steelImpact } from '../src/index.js';
+import { countChanges, homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
-import { steelImpact } from '../src/checks/steel.js';
 
-const homes = wizardCombinations().filter((o) => o.layout === 'side' && o.type === 'home');
-
-describe('steel in wizard homes', () => {
-  it('a home of four rows keeps most of its steel walls; it was a third before', () => {
-    const s = steelImpact(wizardDesign({ bedrooms: 3, bathrooms: 2 }, new Date(0)));
-    expect(s.share).toBeLessThan(0.5);
-  });
-  it('no removal is empty or wider than the wall, and every room is still closed off', () => {
-    for (const o of homes.filter((_, i) => i % 11 === 0)) {
-      const d = wizardDesign(o, new Date(0));
-      const name = `${o.bedrooms} bedrooms, ${o.bathrooms} bathrooms, ${o.storeys} floors, ${o.length} ft`;
-      for (const e of Object.values(d.entities))
-        if (e.kind === 'join' && e.removal) {
-          expect(e.removal.widthMm, name).toBeGreaterThan(1000);
-          expect(e.removal.offsetMm, name).toBeGreaterThanOrEqual(0);
-        }
-      const rooms = designFacts(d).rooms;
-      expect([name, rooms.filter((r) => r.furniture.some((e) => /^bed/.test(e.type))).length]).toEqual([name, o.bedrooms]);
-    }
+const NOW = new Date(0);
+const whole = (d: Design) => Object.values(d.entities).filter((e) => e.kind === 'join' && !e.removal).length;
+describe('keeping more of the steel', () => {
+  it.each(Object.keys(WIZARD_LAYOUTS))('%s: less is cut, with the same rooms and nothing new that does not work', (layout) => {
+    const d = wizardDesign({ layout, bedrooms: 3, bathrooms: 2 } as Partial<WizardOptions>, NOW);
+    const usual = finishHome(d);
+    const kept = finishHome(d, { electrical: true, hvac: true, steel: 'keep' });
+    expect(steelImpact(kept.design).share).toBeLessThan(steelImpact(usual.design).share - 0.05);
+    expect(whole(kept.design)).toBeLessThanOrEqual(whole(usual.design));
+    expect(kept.left.map((x) => x.rule).sort()).toEqual(usual.left.map((x) => x.rule).sort());
+    expect(countChanges(homeCounts(designFacts(usual.design)), homeCounts(designFacts(kept.design)))).toEqual([]);
+    expect(kept.corrected.some((t) => /in place of .* of removed wall/.test(t))).toBe(true);
+    expect(validateDesign(JSON.parse(JSON.stringify(kept.design))).ok).toBe(true);
   }, 90_000);
 });

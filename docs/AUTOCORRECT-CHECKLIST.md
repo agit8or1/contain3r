@@ -36,7 +36,7 @@ that a design is approved, compliant or ready to build.
 | 9 | Electrical design completion | 0 | 7 | 1 | 2 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 9 | 1 | 6 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
-| 12 | Structural design screening and assisted redesign | 0 | 11 | 0 | 10 | 0 | 0 |
+| 12 | Structural design screening and assisted redesign | 0 | 14 | 0 | 7 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 8 | 0 | 13 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **246** | **26** | **140** | **5** | **3** |
+| | **All** | **23** | **249** | **26** | **137** | **5** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -131,8 +131,8 @@ that a design is approved, compliant or ready to build.
 | 4.4 | Generate, validate, improve and revalidate candidate layouts. | In progress | finishHome in checks/generate.ts improves and rechecks one candidate. Several are compared only in Optimize Design (checks/optimize.ts), not in the wizard |
 | 4.5 | Apply this to: | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
 | 4.6 | - Single-container homes - Multiple-container homes - Pinwheel homes - Courtyard homes - L-shaped homes - U-shaped homes - H-shaped homes - Stacked homes - Side-by-side homes - Offset configurations - Custom layouts - All other existing templates | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
-| 4.7 | Provide wizard options for: | In progress | Getting about (accessibility) is now in Wizard.tsx. Missing: structural preferences, interior finishes apart from Style; see 4.8 |
-| 4.8 | - Complete electrical layout - Complete lighting layout - Heating and cooling - Bathroom exhaust - Kitchen ventilation - Smoke alarms - Carbon monoxide alarm assumptions - Plumbing - Water heating - Foundation planning - Insulation - Wall construction - Ceiling construction - Roofing - Interior finishes - Furniture - Accessibility preferences - Structural modification preferences | In progress | Missing: structural modification preferences, wall and ceiling construction (only via insulation), finishes apart from Style, a carbon monoxide choice. Accessibility is recorded, but the plan drawn stays the same |
+| 4.7 | Provide wizard options for: | In progress | Getting about and keeping steel are in the wizard. Missing: wall and ceiling construction (only via insulation), finishes apart from Style, a carbon monoxide choice |
+| 4.8 | - Complete electrical layout - Complete lighting layout - Heating and cooling - Bathroom exhaust - Kitchen ventilation - Smoke alarms - Carbon monoxide alarm assumptions - Plumbing - Water heating - Foundation planning - Insulation - Wall construction - Ceiling construction - Roofing - Interior finishes - Furniture - Accessibility preferences - Structural modification preferences | In progress | Getting about and keeping steel are in the wizard. Missing: wall and ceiling construction (only via insulation), finishes apart from Style, a carbon monoxide choice |
 | 4.9 | Default residential wizard designs should contain complete preliminary building systems unless the user opts out. | In progress | Electrical, heating, hot water, insulation, roof covering, sealing by default: generated-wizard.test.ts. Missing: foundation only when chosen (depends on soil); costs do not follow insulation, roof, sealing |
 | 4.10 | Do not deliver a completed wizard design containing avoidable critical geometry or fixture clearance violations. | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
 | 4.11 | If a requested combination cannot be generated successfully, explain the constraints and offer alternative layouts. | Tested | says what does not fit and offers other layouts and counts (tests/e2e/build-plans.spec.ts) |
@@ -273,9 +273,9 @@ that a design is approved, compliant or ready to build.
 | 12.1 | The reference project removes approximately 99 percent of six long container walls and approximately 96 percent of four end walls. | In progress | Context for 12.4. Shares are now measured (packages/reports/src/checks/steel.ts, steel.test.ts); wizard still removes whole walls in shapes other than side by side |
 | 12.2 | All seven containers have structural modifications. | In progress | Context for 12.4. Cut containers are counted (steel.ts: affected of containers); wizard minimization only in the side-by-side layout |
 | 12.3 | The application reports 24 openings without reinforcement. | In progress | Context for 12.4. Openings without reinforcement are counted (checks/structure.ts); the wizard does not aim for fewer of them |
-| 12.4 | Implement structural modification minimization in the wizard. | In progress | Works for side by side: keepSteel in packages/model/src/v4/wizard.ts, wizard-steel.test.ts. Missing: wizard-shapes.ts (hall, courtyard and other shapes) joins remove whole walls |
-| 12.5 | Provide structural layout preferences: | In progress | See 12.6: a structure preference exists only in Auto-Correct (correct.ts) and Optimize Design (optimize.ts), not as a wizard choice |
-| 12.6 | - Preserve maximum original steel - Minimize full-length wall removals - Minimize reinforcement cost - Preserve open floor plan - Balanced | In progress | Least steel cut, fewest whole walls, lowest cost, open floor plan and balanced are goals of Optimize Design (optimize.test.ts). Missing: the same choice in the wizard |
+| 12.4 | Implement structural modification minimization in the wizard. | Tested | Side by side by itself; in every layout with Walls between containers → Keep more of the steel in the wizard (packages/reports/test/wizard-steel.test.ts: 6 to 12 points less wall cut, same rooms, no new problem) |
+| 12.5 | Provide structural layout preferences: | Tested | In the wizard (as laid out, or keep more of the steel; tests/e2e/wizard-steel.spec.ts), in Auto-Correct and as goals of Optimize Design |
+| 12.6 | - Preserve maximum original steel - Minimize full-length wall removals - Minimize reinforcement cost - Preserve open floor plan - Balanced | Tested | Wizard: keep more steel (wizard-steel.test.ts). Least steel cut, fewest whole walls, lowest cost, open floor plan and balanced are goals of Optimize Design (optimize.test.ts) |
 | 12.7 | Analyze: | In progress | See 12.8: most items are measured; distance to structural members and a load path down to the foundation are missing |
 | 12.8 | - Individual opening dimensions - Combined opening intervals - Overlapping openings - Remaining uninterrupted wall segments - Corner posts - Top and bottom rails - Corner castings - Adjacent structural modifications - Stacked container support - Unsupported offsets - Load path continuity indicators - Opening proximity to structural members | In progress | Openings, overlaps, whole stretches, castings, rails, stacking and offsets work (structure.ts, steel.ts, tests). Missing: distance to posts and rails before they are reached; load path over all floors |
 | 12.9 | Offer assisted design alternatives: | Tested | See 12.10 |
