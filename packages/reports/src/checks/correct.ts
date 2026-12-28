@@ -215,6 +215,8 @@ interface Ctx {
   o: CorrectionOptions;
   w: Weights;
   x: Finding;
+  /** where each item can stand in its room, kept while one finding is worked on; see `posesOf` */
+  spots: Map<string, Spot[]>;
 }
 
 const hash = (s: string) => {
@@ -243,7 +245,7 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
   const f = o.facts ?? designFacts(d);
   const list0 = before ?? findings(d, { ...o, facts: f });
   if (!list0.some((b) => b.id === x.id)) return none('The design has changed: this finding is gone.');
-  const ctx: Ctx = { d, f, o, w: WEIGHTS[o.prefer ?? 'balanced'], x };
+  const ctx: Ctx = { d, f, o, w: WEIGHTS[o.prefer ?? 'balanced'], x, spots: new Map() };
   const solve = solvers().find(([rule]) => x.rule === rule || x.rule.startsWith(`${rule}.`))?.[1];
   if (!solve) return none(NO_SOLVER[x.rule] ?? 'The program cannot correct this by itself: it needs a change to the layout that you decide.');
   const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);
@@ -425,7 +427,47 @@ const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], FurnitureEntity[
 };
 
 /** Every place in a room where an item may stand, the nearest to where it stands first. */
-function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity['type'], fixed: readonly Rect[], openings: readonly HostedOpening[], others: readonly (readonly Rect[])[], easy: readonly (readonly Rect[])[], ways: readonly Rect[]): Pose[] {
+function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity['type'], solid: readonly Rect[], loose: readonly Rect[], openings: readonly HostedOpening[], others: readonly (readonly Rect[])[], easy: readonly (readonly Rect[])[], ways: readonly Rect[]): Pose[] {
+  const key = `${r.room.key}|${e.id}|${type}`;
+  let spots = c.spots.get(key);
+  if (!spots) c.spots.set(key, (spots = spotsOf(c, r, e, type, solid, openings, ways)));
+  const free = (q: Rect) => !loose.some((x) => overlap(x, q));
+  const near = spots.flatMap((p): Pose[] => {
+    if (!free(p.rect) || !p.zones.every(free)) return [];
+    // somewhere to stand at it, and the places to stand at what stays where it is
+    const stand = p.stand.filter(free);
+    if (!stand.length && p.stands && !p.here) return [];
+    if (others.some((q) => shut(q, p.rect))) return [];
+    const bad = p.inWays + easy.filter((q) => shut(q, p.rect)).length + Number(p.easy.length > 0 && p.easy.every((q, i) => p.easyShut[i] || !free(q)));
+    return [{ cx: p.cx, cy: p.cy, rot: p.rot, type, cost: p.cost + (type === e.type ? 0 : c.w.swap) + bad * c.w.awkward, rect: p.rect, zones: p.zones, stand, easy: p.easy }];
+  }).sort((p, q) => p.cost - q.cost || p.cx - q.cx || p.cy - q.cy || p.rot - q.rot);
+  if (near.length <= POSES) return near;
+  // the nearest, and a spread of the rest, so every wall stays possible
+  const n = POSES / 2;
+  return [...near.slice(0, n), ...near.slice(n).filter((_, i) => i % Math.ceil((near.length - n) / n) === 0)];
+}
+/** A place that walls, doors, stairs and the floor allow, whatever else stands in the room. */
+interface Spot {
+  cx: number;
+  cy: number;
+  rot: Rotation;
+  /** the way to it alone */
+  cost: number;
+  rect: Rect;
+  zones: Rect[];
+  stand: Rect[];
+  easy: Rect[];
+  /** of `easy`: not free, whatever else stands there */
+  easyShut: boolean[];
+  /** one has to stand at it somewhere */
+  stands: boolean;
+  /** where it stands now */
+  here: boolean;
+  /** how many ways in it stands on */
+  inWays: number;
+}
+/** The same for every set of neighbours tried for one finding, so it is worked out once for each item. */
+function spotsOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity['type'], fixed: readonly Rect[], openings: readonly HostedOpening[], ways: readonly Rect[]): Spot[] {
   const floor = r.finished?.rects ?? r.room.rects;
   if (!floor.length) return [];
   const lim = fixtureLimits(c.o);
@@ -450,7 +492,7 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     return Infinity;
   };
   const gap = back(now, e.rot);
-  const out: Pose[] = [];
+  const out: Spot[] = [];
   // where one stands at it moves along with it: worked out once for each way it is turned, at the origin
   const placesAt = new Map<string, readonly Rect[]>();
   const places = (rot: Rotation, cx: number, cy: number, deep?: number): Rect[] => {
@@ -466,35 +508,31 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     return { o, near: p ? { minX: p.cx - m, maxX: p.cx + m, minY: p.cy - m, maxY: p.cy + m } : null };
   });
   /** what a place came to: null when it is none. A room of many pieces asks for the same places again and again */
-  const known = new Map<number, { pose: Pose; extra: number } | null>();
+  const known = new Map<number, Spot | null>();
   const at = (cx: number, cy: number, rot: Rotation, cost: number) => {
     // half millimetres, as `round` leaves them, within two kilometres of the origin
     const key = ((cx * 2 + 4194304) * 8388608 + (cy * 2 + 4194304)) * 4 + rot / 90;
     let k = Number.isSafeInteger(key) ? known.get(key) : undefined;
     if (k === undefined) {
-      const pose = placeAt(cx, cy, rot);
-      k = pose && { pose, extra: pose.cost };
+      k = placeAt(cx, cy, rot);
       if (Number.isSafeInteger(key)) known.set(key, k);
     }
-    if (k) out.push({ ...k.pose, cost: cost + (type === e.type ? 0 : c.w.swap) + k.extra });
+    if (k) out.push({ ...k, cost });
   };
-  /** the pose with what it costs beside the way to it, or null when the item cannot stand there */
-  const placeAt = (cx: number, cy: number, rot: Rotation): Pose | null => {
+  const placeAt = (cx: number, cy: number, rot: Rotation): Spot | null => {
     const p = { ...e, type, cx, cy, rot };
     const rect = furnitureRect(p);
     if (fixed.some((q) => overlap(q, rect)) || lost(rect) > spare) return null;
     const zones = zonesOf(p, sideMm, frontMm);
     // the clearances of a toilet are measured to the finishes and walls as well
     if (zones.some((z) => lost(z) > 1 || fixed.some((q) => overlap(q, z)))) return null;
-    // somewhere to stand at it, and the places to stand at what stays where it is
     const standing = places(rot, cx, cy);
     const stand = standing.filter((q) => lost(q) < 1000 && !fixed.some((x) => overlap(x, q)));
-    if (!stand.length && standing.length && !(cx === e.cx && cy === e.cy && rot === e.rot)) return null;
-    if (others.some((q) => shut(q, rect))) return null;
+    const here = cx === e.cx && cy === e.cy && rot === e.rot;
+    if (!stand.length && standing.length && !here) return null;
     if (doors.some((q) => q.near && overlap(q.near, rect) && inFrontOf(c.d, q.o, [p], 0, true).length)) return null;
     const roomy = e.type === 'toilet' ? zonesOf(p, sideMm, EASY_MM).slice(1) : places(rot, cx, cy, EASY_MM);
-    const bad = ways.filter((q) => overlap(q, rect)).length + easy.filter((q) => shut(q, rect)).length + Number(roomy.length > 0 && roomy.every((q) => fixed.some((x) => overlap(x, q))));
-    return { cx, cy, rot, type, cost: bad * c.w.awkward, rect, zones, stand, easy: roomy };
+    return { cx, cy, rot, cost: 0, rect, zones, stand, easy: roomy, easyShut: roomy.map((q) => fixed.some((x) => overlap(x, q))), stands: standing.length > 0, here, inWays: ways.filter((q) => overlap(q, rect)).length };
   };
   const stay = type === e.type;
   if (stay) at(e.cx, e.cy, e.rot, 0);
@@ -538,14 +576,10 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     }
   }
   const seen = new Set<string>();
-  const near = out.sort((p, q) => p.cost - q.cost || p.cx - q.cx || p.cy - q.cy || p.rot - q.rot).filter((p) => {
+  return out.sort((p, q) => p.cost - q.cost || p.cx - q.cx || p.cy - q.cy || p.rot - q.rot).filter((p) => {
     const k = `${p.cx},${p.cy},${p.rot}`;
     return !seen.has(k) && !!seen.add(k);
   });
-  if (near.length <= POSES) return near;
-  // the nearest, and a spread of the rest, so every wall stays possible
-  const n = POSES / 2;
-  return [...near.slice(0, n), ...near.slice(n).filter((_, i) => i % Math.ceil((near.length - n) / n) === 0)];
 }
 const round = (v: number) => Math.round(v * 2) / 2;
 
@@ -554,11 +588,12 @@ function arrange(c: Ctx, r: RoomFacts, items: readonly { e: FurnitureEntity; typ
   const ids = new Set(items.map((i) => i.e.id));
   const L = r.room.levelId;
   const es = Object.values(c.d.entities);
-  const fixed: Rect[] = [
+  const solid: Rect[] = [
     ...es.flatMap((x) => (x.kind === 'wall' && x.levelId === L ? [wallObstacle(x, 0)] : [])),
-    ...es.flatMap((x) => (x.kind === 'furniture' && x.levelId === L && !ids.has(x.id) ? [furnitureRect(x)] : [])),
     ...es.flatMap((x) => (x.kind === 'outdoor' && x.type === 'stairsInterior' && (x.levelId === L || c.d.levels[c.d.levels.findIndex((l) => l.id === L) - 1]?.id === x.levelId) ? [entityRect(c.d, x)!] : [])),
   ];
+  const loose = es.flatMap((x) => (x.kind === 'furniture' && x.levelId === L && !ids.has(x.id) ? [furnitureRect(x)] : []));
+  const fixed = [...solid, ...loose];
   // the clearances of toilets that stay
   const zones = r.furniture.filter((x) => x.type === 'toilet' && !ids.has(x.id)).flatMap((x) => {
     const lim = fixtureLimits(c.o);
@@ -576,7 +611,7 @@ function arrange(c: Ctx, r: RoomFacts, items: readonly { e: FurnitureEntity; typ
     const [dx, dy] = [Math.abs(p.normal.x) * DOOR_EASY_MM, Math.abs(p.normal.y) * DOOR_EASY_MM];
     return [{ minX: Math.min(p.a.x, p.b.x) - dx, maxX: Math.max(p.a.x, p.b.x) + dx, minY: Math.min(p.a.y, p.b.y) - dy, maxY: Math.max(p.a.y, p.b.y) + dy }];
   });
-  const poses = items.map((i) => posesOf(c, r, i.e, i.type, [...fixed, ...swings, ...(i.e.type === 'toilet' ? [] : zones)], openings, stands, easy, ways));
+  const poses = items.map((i) => posesOf(c, r, i.e, i.type, [...solid, ...swings], [...loose, ...(i.e.type === 'toilet' ? [] : zones)], openings, stands, easy, ways));
   if (poses.some((p) => !p.length)) return null;
   const order = items.map((_, i) => i).sort((a, b) => poses[a]!.length - poses[b]!.length);
   let best: { poses: Pose[]; cost: number } | null = null;
@@ -644,7 +679,7 @@ function outOfTheWall(c: Ctx): { found: Candidate[]; why?: string } {
     if (k !== 2) continue;
     const had = new Set(placementProblems(c.d).map((p) => `${p.openingId}|${p.furnitureId}`));
     const w = placementProblems(o.next).find((p) => p.kind === 'window' && !had.has(`${p.openingId}|${p.furnitureId}`));
-    if (w) for (const q of slide({ ...c, d: o.next }, o.next.entities[w.openingId] as HostedOpening, true)) out.push({ ...q, label: `${label}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}` });
+    if (w) for (const q of slide({ ...c, d: o.next, spots: new Map() }, o.next.entities[w.openingId] as HostedOpening, true)) out.push({ ...q, label: `${label}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}` });
   }
   return { ...items, found: [...out, ...items.found] };
 }
@@ -957,7 +992,7 @@ function widerDoor(c: Ctx): { found: Candidate[]; why?: string } {
         if (widthMm <= o.widthMm || clearThrough(o.type, widthMm) + 0.5 < need) continue;
         const wide = { ...o, widthMm };
         const what = `Use a ${formatLength(widthMm, c.d.units)} ${OPENING_DEFS[o.type].label.toLowerCase()}`;
-        return slide({ ...c, d: put(c.d, wide) }, wide, true).map((q) => ({ ...q, label: q.score < 1 || /^Slide the .* 0/.test(q.label) ? what : `${what}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}`, asks: true }));
+        return slide({ ...c, d: put(c.d, wide), spots: new Map() }, wide, true).map((q) => ({ ...q, label: q.score < 1 || /^Slide the .* 0/.test(q.label) ? what : `${what}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}`, asks: true }));
       }
       return [];
     }),
