@@ -5,7 +5,7 @@
  */
 import { useRef, useState } from 'react';
 import { MEASURES, MEASURE_IDS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, measureText, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
-import { applyAlternative, saveAlternative } from '@contain3r/editor-core';
+import { applyAlternative, saveAlternative, saveSnapshot } from '@contain3r/editor-core';
 import { ESTIMATE_LIMITS, type Design } from '@contain3r/model/v4';
 import { inBackground } from '../background';
 import { useEditor, useStore } from './hooks';
@@ -63,7 +63,10 @@ export function OptimizeContent() {
   };
   const tryIt = (p: OptimizedPlan) => {
     const id = keep(p);
+    const own = ed.store.doc;
     if (!id || !ed.store.startTrial()) return;
+    // part of the trial: kept when it is applied, gone when it is cancelled
+    ed.run(saveSnapshot(`Before Optimize Design, ${new Date().toLocaleString()}`, own, new Date(), 'optimize'));
     const r = ed.run(applyAlternative(id));
     if (r.ok) ed.setUi({ modal: null });
     else setSaid({ text: r.error ?? 'That did not work.', bad: true });

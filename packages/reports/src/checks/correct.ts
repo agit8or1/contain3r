@@ -155,7 +155,7 @@ export function newProblems(before: readonly Finding[], after: readonly Finding[
 }
 
 /** the parts that differ, as sentences */
-function changesBetween(a: Design, b: Design, f: Facts): CorrectionChange[] {
+export function changesBetween(a: Design, b: Design, f: Facts): CorrectionChange[] {
   const out: CorrectionChange[] = [];
   const len = (mm: number) => formatLength(mm, a.units);
   const added = new Map<string, string[]>();

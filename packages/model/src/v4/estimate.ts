@@ -120,8 +120,10 @@ export const estimateRevisionSchema = z.object({
   byClass: z.partialRecord(z.enum(PRICE_CLASSES), cents),
   unitPrices: z.optional(z.record(z.string().check(z.maxLength(120)), positive)),
 });
+/** longer than other records: the program's own copies say in it what they are (`before-correct-optimize-…`) */
+const alternativeId = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,64}$/));
 export const alternativeHeadSchema = z.object({
-  id: recordId,
+  id: alternativeId,
   name: z.string().check(z.minLength(1), z.maxLength(120)),
   notes: z.optional(z.string().check(z.maxLength(1000))),
   createdAt: time,
