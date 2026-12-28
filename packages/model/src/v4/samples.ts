@@ -669,20 +669,24 @@ function townhouse(): Design {
   const g = b.lvl(0);
   b.box('a', 0, '40hc', 0, 0, 'Living');
   b.box('b', 1, '40hc', 0, 0, 'Bedrooms');
-  b.opening('a', 'N', 1000, 'door');
-  b.opening('a', 'N', 2500, 'window');
+  // hinged on the side away from the stairs: the open leaf leaves the way to them free
+  const front = b.opening('a', 'N', 1650, 'door');
+  const leaf = b.d.entities[front]!;
+  if (leaf.kind === 'opening') leaf.door = { ...leaf.door, hinge: 'end' };
+  b.opening('a', 'N', 3000, 'window');
   b.opening('a', 'S', 2200, 'window');
   b.opening('b', 'N', -4500, 'window');
   b.opening('b', 'N', 4500, 'window');
-  b.stair(g, true, { minX: -4000, maxX: 0, minY: -1102, maxY: -202 }, 'W');
+  b.stair(g, true, { minX: -3700, maxX: 300, minY: -1102, maxY: -202 }, 'W');
   b.kitchen('a', 6100, 'S', ['fridge', 'stove', 'sink', 'dishwasher']);
   b.furn('a', 'sofa', 90, GAP, GAP);
   b.furn('a', 'coffeeTable', 90, 1240, [300]);
   b.bathroom('a', 3600, 'E');
-  b.furn('b', 'desk', 90, GAP, [GAP]);
-  b.furn('b', 'officeChair', 0, 400, [GAP + 762 + 60]);
-  b.furn('b', 'bookshelf', 0, 6300, GAP);
-  b.furn('b', 'armchair', 0, 6300, [GAP]);
+  // at the end wall: beside the stairs only the way past them is left
+  b.furn('b', 'desk', 0, GAP, [GAP]);
+  b.furn('b', 'officeChair', 270, GAP + 762 + 60, [GAP + 457]);
+  b.furn('b', 'bookshelf', 180, 6000, [GAP]);
+  b.furn('b', 'armchair', 180, 6470, GAP);
   b.bedroom('b', 1500, 'E', 'bedQueen');
   b.tag(['a'], 'living', 'Living');
   b.tag(['b'], 'bedroom', 'Bedrooms');
@@ -801,9 +805,9 @@ function largeResidence(): Design {
   b.furn('d', 'desk', 90, 4100, GAP);
   b.furn('d', 'officeChair', 0, 4550, 850);
   // a lounge at the south end of the hall
-  b.furn('f', 'sofa', 0, 4300, [GAP]);
-  b.furn('f', 'coffeeTable', 0, 4750, [GAP + 914 + 350]);
-  b.furn('f', 'armchair', 0, 6800, [GAP]);
+  b.furn('f', 'sofa', 0, 5900, [GAP]);
+  b.furn('f', 'coffeeTable', 0, 6360, [GAP + 914 + 350]);
+  b.furn('f', 'armchair', 0, 4700, [GAP]);
   b.bedroom('f', 2400, 'E', 'bedTwin', 'N');
   b.bathroom('f', -2400, 'W', 'N');
   b.furn('e', 'bookshelf', 0, 8900, GAP);
@@ -1189,8 +1193,8 @@ function roofTerrace(): Design {
   b.furn('c', 'closet', 90, 2152, GAP);
   b.furn('c', 'loveseat', 90, GAP, [GAP]);
   b.furn('c', 'dresser', 90, 4000, GAP);
-  b.furn('c', 'bedQueen', 90, 6152, GAP);
-  b.furn('c', 'nightstand', 0, 6152 + 2042 + GAP, GAP);
+  b.furn('c', 'bedQueen', 90, 6990, GAP);
+  b.furn('c', 'nightstand', 0, 6990 + 2042 + GAP, GAP);
   b.bathroom('c', 3600, 'E');
   b.tag(['a', 'b'], 'living', 'Ground floor');
   b.tag(['c'], 'bedroom', 'Main suite');
@@ -1236,7 +1240,7 @@ function familyFourBedroom(): Design {
   b.furn('c', 'bookshelf', 0, 3900, GAP);
   b.furn('c', 'desk', 90, 5300, GAP);
   b.furn('c', 'officeChair', 0, 5750, 850);
-  b.bathroom('d', -3300, 'W');
+  b.bathroom('d', -3900, 'W');
   b.bedroom('d', 3000, 'E', 'bedTwin');
   b.tag(['a', 'b'], 'living', 'Ground floor');
   b.tag(['c', 'd'], 'bedroom', 'Upper floor');
@@ -1256,7 +1260,7 @@ function cantileverStudio(): Design {
   b.box('u', 1, '40hc', 0, 0, 'Studio (cantilevered 3 m each end)');
   b.opening('e', 'N', 0, 'door');
   b.opening('e', 'W', 0, 'window');
-  b.stair(g, true, { minX: -2000, maxX: 2000, minY: 202, maxY: 1102 }, 'W');
+  b.stair(g, true, { minX: -1750, maxX: 2250, minY: 202, maxY: 1102 }, 'W');
   b.furn('e', 'loveseat', 0, GAP, GAP);
   b.furn('e', 'bookshelf', 0, [GAP], GAP);
   b.furn('e', 'waterHeater', 0, GAP, [GAP]);
@@ -1264,8 +1268,9 @@ function cantileverStudio(): Design {
   b.opening('u', 'N', 4500, 'window');
   b.opening('u', 'S', 0, 'largeWindow');
   b.opening('u', 'E', 0, 'window');
-  b.bathroom('u', -4000, 'W');
-  b.kitchen('u', 2620, 'N', ['fridge', 'stove', 'counter', 'sink', 'dishwasher']);
+  b.bathroom('u', -4250, 'W');
+  // range and fridge stand past the head of the stairs: beside them there is no room for their depth
+  b.kitchen('u', 1930, 'N', ['fridge', 'stove', 'counter', 'sink', 'dishwasher']);
   b.bedroom('u', 2600, 'E', 'bedQueen');
   b.tag(['e'], 'circulation', 'Entry');
   b.tag(['u'], 'living', 'Studio');
@@ -1489,11 +1494,11 @@ function terraceTower(): Design {
   b.furn('d', 'coffeeTable', 0, 9152, 574);
   // third: main bedroom opening onto the terrace over d
   b.bedroom('e', 2400, 'E', 'bedKing');
-  b.furn('e', 'dresser', 90, 2952, [GAP]);
-  b.furn('e', 'armchair', 0, 1100, [GAP]);
+  // beside the stairs only the way past them is left
   b.furn('e', 'loveseat', 90, GAP, GAP);
-  b.furn('e', 'desk', 90, 4600, [GAP]);
-  b.furn('e', 'bookshelf', 0, 7000, GAP);
+  b.furn('e', 'dresser', 90, GAP, [GAP]);
+  b.furn('e', 'bookshelf', 180, 1600, [GAP]);
+  b.furn('e', 'desk', 90, 6700, GAP);
   b.tag(['a', 'b'], 'bedroom', 'Ground floor');
   b.tag(['c', 'd'], 'living', 'Upper floor');
   b.tag(['e'], 'bedroom', 'Main bedroom');

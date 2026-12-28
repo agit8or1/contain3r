@@ -26,7 +26,8 @@ export interface StairWall {
   levelId: string;
   at: 'over the steps' | 'before the first step' | 'at the head of the stairs';
 }
-export function wallsAtStairs(d: Design): StairWall[] {
+/** `clearMm`: floor kept free before the first step and at the head */
+export function wallsAtStairs(d: Design, clearMm = STEP_ON_MM): StairWall[] {
   const out: StairWall[] = [];
   for (const s of Object.values(d.entities)) {
     if (s.kind !== 'outdoor' || s.type !== 'stairsInterior') continue;
@@ -36,7 +37,7 @@ export function wallsAtStairs(d: Design): StairWall[] {
     // without the edges, where a wall may stand
     const lane: Rect = up.x ? { ...r, minY: r.minY + EDGE_MM, maxY: r.maxY - EDGE_MM } : { ...r, minX: r.minX + EDGE_MM, maxX: r.maxX - EDGE_MM };
     const beyond = (way: 1 | -1): Rect =>
-      up.x ? { ...lane, minX: up.x * way > 0 ? r.maxX : r.minX - STEP_ON_MM, maxX: up.x * way > 0 ? r.maxX + STEP_ON_MM : r.minX } : { ...lane, minY: up.y * way > 0 ? r.maxY : r.minY - STEP_ON_MM, maxY: up.y * way > 0 ? r.maxY + STEP_ON_MM : r.minY };
+      up.x ? { ...lane, minX: up.x * way > 0 ? r.maxX : r.minX - clearMm, maxX: up.x * way > 0 ? r.maxX + clearMm : r.minX } : { ...lane, minY: up.y * way > 0 ? r.maxY : r.minY - clearMm, maxY: up.y * way > 0 ? r.maxY + clearMm : r.minY };
     const look = (levelId: string | undefined, zone: Rect, at: StairWall['at']) => {
       if (area(zone) <= 0 || levelId === undefined) return;
       for (const wall of walls(d, levelId)) if (intersectionArea(wallObstacle(wall, 0), zone) > 1 && !out.some((x) => x.wall === wall && x.stair === s)) out.push({ stair: s, wall, levelId, at });

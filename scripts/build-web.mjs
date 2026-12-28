@@ -1,5 +1,7 @@
 // Build the Phase 2 editor (apps/web) into apps/web/dist as a classic IIFE script, so it runs
 // from file:// as well as any static host (ADR 0006). Usage: node scripts/build-web.mjs [--watch] [--dev]
+import { availableParallelism } from 'node:os';
+import { Worker } from 'node:worker_threads';
 import { build, context } from 'esbuild';
 import { copyFile, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -54,11 +56,42 @@ async function sampleData() {
     write: false,
     logLevel: 'silent',
   });
-  const mod = await import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`);
+  const code = `data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`;
+  const mod = await import(code);
+  // every template is finished and given the better use of its floor here, which takes a while: shared among threads.
+  // The work is limited by a count, never by the clock, so the result does not depend on the machine
+  const ids = mod.SAMPLE_DESIGNS.map((x) => x.id);
+  // kept for the exact code that made them, all of it; --fresh (deploys) makes them again
+  const kept = join(ROOT, 'node_modules/.cache/contain3r-samples', `${createHash('sha256').update(process.version).update(code).digest('hex')}.json`);
+  const before = process.argv.includes('--fresh') ? null : await readFile(kept, 'utf8').then(JSON.parse, () => null);
+  if (before) ids.length = 0;
+  const finishedHomes = before ?? {};
+  const finisher = `import { parentPort, workerData } from 'node:worker_threads';
+    const mod = await import(workerData);
+    parentPort.on('message', (id) => parentPort.postMessage({ id, design: mod.finishHome(mod.sampleDesign(id)).design }));
+    parentPort.postMessage({});`;
+  await Promise.all(
+    Array.from({ length: before ? 0 : Math.max(1, Math.min(4, availableParallelism() - 1)) }, () =>
+      new Promise((resolve, reject) => {
+        const w = new Worker(new URL(`data:text/javascript,${encodeURIComponent(finisher)}`), { workerData: code });
+        w.on('error', reject);
+        w.on('message', (m) => {
+          if (m.id) finishedHomes[m.id] = m.design;
+          const next = ids.shift();
+          if (next) w.postMessage(next);
+          else resolve(w.terminate());
+        });
+      }),
+    ),
+  );
+  if (!before) {
+    await mkdir(dirname(kept), { recursive: true });
+    await writeFile(kept, JSON.stringify(finishedHomes));
+  }
   const designs = {};
   const index = [];
   for (const x of mod.SAMPLE_DESIGNS) {
-    const d = mod.finishHome(mod.sampleDesign(x.id)).design;
+    const d = finishedHomes[x.id];
     d.id = `sample-${x.id}`;
     d.createdAt = d.updatedAt = '2026-01-01T00:00:00.000Z';
     designs[x.id] = d;

@@ -5,6 +5,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Every template and wizard home is given the better use of its floor before it is shown. The wizard says what it is working on and can open the best home found so far.
+- “Find a better use of the floor”: a limit of time, the number of ways looked at with the score so far, and “Show the best so far”.
+- Fixed: the check of walking routes went along the strip of floor beside an open stairwell. A plan with its upper floor closed off could pass; it is reported now, and no such change is suggested.
+- Fixed: an improvement could leave a passage too narrow at the head of the stairs, or a useless slot between two walls.
+- Corrected: six templates in which furniture, a wall or a door closed a way upstairs (stacked townhouse, cantilevered studio, home with roof terrace, four-bedroom family home, large residence, three-storey home with terrace).
 - **A door through the steel** where a bedroom or bathroom can be reached only by going outdoors, also when the furniture has to stand another way for it. When nothing fits, the reason says so and names a place for a second shower room if there is one.
 - [The owner's reference home before and after Auto-Correct All](docs/REFERENCE-HOME.md), measured by a test, with its plans.
 - Outlets, switches and the panel stay clear of a door that goes through the walls of two containers, on both sides; lights over an island hang beside the beam line of a removed wall.

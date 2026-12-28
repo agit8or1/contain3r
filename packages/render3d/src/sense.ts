@@ -208,7 +208,7 @@ function explore(w: CollisionWorld, d: Design, gridMm: number, inside?: readonly
 const LEVELLED_MM = 25;
 /** Furniture that overlaps a wall, stair, open door leaf or other furniture ("a × b (bucket)"). */
 export function furnitureClashes(d: Design): string[] {
-  const w = buildCollisionWorld(d, { openDoors: allDoors(d) });
+  const w = buildCollisionWorld(d, { openDoors: allDoors(d), guards: true });
   const bad: string[] = [];
   for (const e of Object.values(d.entities)) {
     if (e.kind !== 'furniture') continue;
@@ -276,7 +276,7 @@ export function indoorPartsFine(d: Design): readonly IndoorPart[] {
   const of = walkThrough(d);
   const known = fineIn.find((x) => x.of === of);
   if (known) return known.indoors;
-  const indoors = connected(placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d) }), d, FINE_MM, of.spots)), FINE_MM);
+  const indoors = connected(placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d), guards: true }), d, FINE_MM, of.spots)), FINE_MM);
   fineIn.unshift({ of, indoors });
   fineIn.length = Math.min(fineIn.length, 4);
   return indoors;
@@ -287,7 +287,7 @@ function finely(d: Design): { spots: WalkSpot[] } {
   const of = walkThrough(d);
   const known = fine.find((x) => x.of === of);
   if (known) return known;
-  const spots = placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d) }), d, FINE_MM));
+  const spots = placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d), guards: true }), d, FINE_MM));
   const found = { of, spots };
   fine.unshift(found);
   fine.length = Math.min(fine.length, 4);
@@ -311,7 +311,7 @@ function walkThrough(d: Design): Walked {
   return entry;
 }
 function walkedPast(d: Design): Walked {
-  const w = buildCollisionWorld(d, { openDoors: allDoors(d) });
+  const w = buildCollisionWorld(d, { openDoors: allDoors(d), guards: true });
   const { out: pts, besides } = explore(w, d, 125);
   const elev = levelElevationsMm(d);
   const lvl = new Map(d.levels.map((l, i) => [l.id, elev[i]!]));

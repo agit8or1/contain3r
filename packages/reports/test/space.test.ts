@@ -1,7 +1,7 @@
 /** The space-planning engine (directive 2026-12-28): what it measures, that it explains itself, and that recovery keeps the home. */
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, SCORE_PARTS, sampleDesign, validateDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
-import { AREA_KINDS, findings, furnitureFit, recover, roomComfort, spaceFloor, spaceReport } from '../src/index.js';
+import { AREA_KINDS, findings, finishHome, furnitureFit, recover, roomComfort, spaceFloor, spaceReport } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 
@@ -127,4 +127,20 @@ describe('recovery', () => {
     const types = (x: Design) => Object.values(x.entities).flatMap((e) => (e.kind === 'furniture' && /^bed/.test(e.type) ? [e.type] : [])).sort();
     expect(types(r.next)).toEqual(types(d));
   }, 120_000);
+  it('a limit of work gives the same plan every time, the first steps of the whole one', () => {
+    const d = finishHome(sampleDesign('three-bedroom')!, { electrical: true, hvac: true, space: false }).design;
+    const [a, b, all] = [recover(d, { looks: 30 }), recover(d, { looks: 30 }), recover(d)];
+    const labels = (r: typeof a) => r.steps.map((s) => s.label);
+    expect(labels(a)).toEqual(labels(b));
+    expect(a.steps.length).toBeLessThan(all.steps.length);
+    expect(labels(all).slice(0, a.steps.length)).toEqual(labels(a));
+  }, 120_000);
+  it('a wider bedroom is not paid for with a passage one squeezes through', () => {
+    const d = finishHome(sampleDesign('courtyard-ten')!, { electrical: true, hvac: true, space: false }).design;
+    const r = recover(d);
+    const lack = (x: typeof r.report) => x.floor.facts.rooms.reduce((n, q) => n + q.halls.reduce((m, h) => m + Math.max(0, 914 - h.widthMm), 0), 0);
+    expect(lack(r.report)).toBeLessThanOrEqual(lack(r.base) + 25 * r.steps.length);
+    const beds = (x: typeof r.report) => x.floor.facts.rooms.reduce((n, q) => n + (q.kind === 'bedroom' ? q.areaMm2 : 0), 0);
+    expect(beds(r.report)).toBeGreaterThan(beds(r.base) * 1.1);
+  }, 240_000);
 });

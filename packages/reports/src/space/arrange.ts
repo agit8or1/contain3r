@@ -226,7 +226,10 @@ export function resettled(d: Design, r: RoomFacts, ids: ReadonlySet<string>, not
     taken.push(...at.items.map((e) => before(e, e.type === 'coffeeTable' ? 0 : 610)));
   }
   for (const e of moved.filter((x) => !chairs.includes(x) && !grouped.has(x.id)).sort((p, q) => place.size(entityRect(d, q)!) - place.size(entityRect(d, p)!) || (p.id < q.id ? -1 : 1))) {
-    const at = place.spots(e, taken).filter((p) => !taken.some((q) => hit(q, before(p, 760))) && clear(entityRect(d, p)!)).sort((p, q) => far(p, e) - far(q, e) || p.cx - q.cx || p.cy - q.cy)[0];
+    // a desk only where its chair has a place too
+    const with0 = e.type === 'desk' ? chairs[0] : undefined;
+    const seated = (p: FurnitureEntity) => !with0 || place.allowed(chairAt(p, with0), taken);
+    const at = place.spots(e, taken).filter((p) => !taken.some((q) => hit(q, before(p, 760))) && clear(entityRect(d, p)!) && seated(p)).sort((p, q) => far(p, e) - far(q, e) || p.cx - q.cx || p.cy - q.cy)[0];
     if (!at) return null;
     out.push(at);
     taken.push(before(at, 610));
