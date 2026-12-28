@@ -6,7 +6,7 @@
 import { DESIGN_TYPES } from './wizard-buildings.js';
 import type { BedroomType } from './wizard-rooms.js';
 import type { Design } from './types.js';
-import { SCORE_PARTS, type ScorePart, type SpaceBrief } from './space-brief.js';
+import { SCORE_PARTS, SPACE_ROOMS, type ScorePart, type SpaceBrief } from './space-brief.js';
 import { WIZARD_LAYOUTS, WIZARD_LENGTHS, WIZARD_LIMITS, wizardContainerCounts, wizardDesign, type WizardLayout, type WizardOptions } from './wizard.js';
 import { containerDims } from './dims.js';
 
@@ -19,6 +19,7 @@ export const WISH_FIRST = {
   cost: { label: 'Lower cost', about: 'Less steel work and shorter pipes count more, rooms are compact, and more of the steel is kept (see Walls between containers).', shares: { cost: 20, systems: 15 } },
   privacy: { label: 'More privacy', about: 'Quiet bedrooms and doors out of sight count more.', shares: { privacy: 30 } },
   steel: { label: 'Fewer openings in the steel', about: 'Openings 6 to 12 ft wide in place of whole walls, where everything still works.', shares: { cost: 30 } },
+  closed: { label: 'Separate rooms', about: 'Kitchen, dining and living room divided by the steel that is there, with openings 6 to 12 ft wide between them, where everything still works. Privacy counts more.', shares: { privacy: 20 } },
   outdoors: { label: 'More outdoor space', about: 'A deck at the back door, if you chose nothing there. Daylight counts more.', shares: { light: 15 } },
 } as const satisfies Record<string, { label: string; about: string; shares: Partial<Record<ScorePart, number>> }>;
 export type WishFirst = keyof typeof WISH_FIRST;
@@ -29,6 +30,9 @@ export interface WizardWishes {
   first?: WishFirst;
   /** seats at the table */
   seats?: number;
+  /** finished floor of the primary bedroom, and of each other bedroom, at least, m² */
+  primaryM2?: number;
+  bedroomM2?: number;
   /** a pantry, and closets for coats and linen, wherever they fit */
   storage?: boolean;
   /** most containers, storeys, and outside size, mm; missing: no limit */
@@ -44,7 +48,10 @@ export function briefOf(w: WizardWishes): SpaceBrief | null {
   const people = Object.fromEntries(Object.entries(w.people ?? {}).filter(([, n]) => n > 0));
   const shares = WISH_FIRST[w.first ?? 'balanced'].shares;
   const mode = w.mode ?? (w.first === 'cost' ? 'compact' : undefined);
-  const b: SpaceBrief = { ...(Object.keys(people).length ? { people } : {}), ...(mode ? { mode } : {}), ...(Object.keys(shares).length ? { shares: { ...Object.fromEntries((Object.keys(SCORE_PARTS) as ScorePart[]).map((k) => [k, SCORE_PARTS[k].share])), ...shares } } : {}) };
+  // from the size wished for to the upper end of what is usual, or half as much again
+  const from = (k: 'primary' | 'bedroom' | 'twin', least: number): [number, number] => [least, Math.max(SPACE_ROOMS[k].good[1], least * 1.5)];
+  const sizes = { ...(w.primaryM2 ? { primary: from('primary', w.primaryM2) } : {}), ...(w.bedroomM2 ? { bedroom: from('bedroom', w.bedroomM2), twin: from('twin', w.bedroomM2) } : {}) };
+  const b: SpaceBrief = { ...(Object.keys(sizes).length ? { sizes } : {}), ...(Object.keys(people).length ? { people } : {}), ...(mode ? { mode } : {}), ...(Object.keys(shares).length ? { shares: { ...Object.fromEntries((Object.keys(SCORE_PARTS) as ScorePart[]).map((k) => [k, SCORE_PARTS[k].share])), ...shares } } : {}) };
   return Object.keys(b).length ? b : null;
 }
 
@@ -81,6 +88,10 @@ export function sizeOf(d: Design): HomeSize {
 }
 /** chairs at tables and stools at counters */
 export const seatsOf = (d: Design) => Object.values(d.entities).filter((e) => e.kind === 'furniture' && /^(diningChair|barStool)$/.test(e.type)).length;
+
+export interface BedroomSize { name: string; areaMm2: number; primary: boolean }
+/** The bedrooms smaller than wished for; a square foot less is the same. */
+export const smallBedrooms = (list: readonly BedroomSize[], w: WizardWishes) => list.flatMap((b) => { const wantMm2 = ((b.primary ? w.primaryM2 : w.bedroomM2) ?? 0) * 1e6; return b.areaMm2 < wantMm2 - 93_000 ? [{ ...b, wantMm2 }] : []; });
 
 export type WishLimit = 'containers' | 'storeys' | 'width' | 'depth';
 /** Which limits a home of this size does not keep. */

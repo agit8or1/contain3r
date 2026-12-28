@@ -57,6 +57,9 @@ test('one finding: show, try, next, cancel, apply, undo', async ({ page }) => {
   await page.locator('#correct-changes summary').click();
   await expect(page.locator('#correct-changes [data-group]')).toHaveCount(5);
   await expect(page.locator('#correct-changes [data-group="walls"]')).toContainText('No change');
+  await page.locator('#correct-dependents summary').click();
+  await expect(page.locator('#correct-dependents [data-system="clearance"]')).toContainText('checked again', { ignoreCase: true });
+  if (process.env.SHOTS) await page.locator('#correct-trial').screenshot({ path: `${process.env.SHOTS}/dependents.png` });
   if (process.env.SHOTS) await trial.screenshot({ path: `${process.env.SHOTS}/correct-both.png` });
 
   const first = await trial.locator('h3').textContent();
@@ -217,6 +220,36 @@ test('walking routes: outdoor ways are found, drawn, and can be meant so', async
   await expect(outdoors).toHaveCount(1, { timeout: 30_000 });
 });
 
+test('wiring: every circuit is listed with its cable and drawn in its colour; walking routes take its place', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
+  await page.getByRole('tab', { name: 'Electrical' }).click();
+  await page.click('#btn-electrical-layout');
+  await page.locator('#btn-wiring').click();
+  await expect(page.locator('#check-wiring')).toContainText('The electrician chooses the real routes', { timeout: 20_000 });
+  const n = await page.locator('#check-wiring li').count();
+  const drawn = (await overlay(page)).filter((p: string) => p.startsWith('wire-')).length;
+  expect(n).toBeGreaterThan(5);
+  expect(drawn).toBeGreaterThanOrEqual(n);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wiring.png` });
+  await page.locator('#btn-routes').click();
+  await expect(page.locator('#check-routes')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#check-wiring')).toHaveCount(0);
+});
+
+test('the properties of an item say what the check found about it, until the design changes', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
+  const toilet = await page.evaluate(() => (Object.values((window as any).__contain3r.editor.store.doc.entities) as any[]).find((e) => e.type === 'toilet').id);
+  const select = () => page.evaluate((id) => { const ed = (window as any).__contain3r.editor; ed.store.setSelection([id]); }, toilet);
+  await page.locator('#btn-check').click();
+  await expect(page.locator('#design-check')).toContainText('toilet', { timeout: 30_000 });
+  await select();
+  await page.locator('#rtab-props').click();
+  await expect(page.locator('#props-found')).toContainText(/toilet/i);
+  if (process.env.SHOTS) await page.locator('#props-found').screenshot({ path: `${process.env.SHOTS}/found.png` });
+  await page.locator('#prop-lock').check();
+  await expect(page.locator('#props-found')).toContainText('has changed since it was checked');
+});
+
 test('walking routes: narrow doors on the way are listed and drawn', async ({ page }) => {
   const d = JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8'));
   for (const e of Object.values(d.entities) as any[]) if (e.kind === 'opening' && d.entities[e.hostId]?.kind === 'wall' && /door/i.test(e.type)) e.widthMm = 700;
@@ -281,6 +314,16 @@ test('getting about: chosen in the panel, checked with the rest, and the plan st
   await page.locator('#access-level').selectOption('custom');
   await expect(page.locator('#access-doorMm')).toBeVisible();
   await page.locator('#access-level').selectOption('none');
+  // the size of the people: off until it is entered, and off again
+  await page.locator('#people-size > summary').click();
+  await page.locator('#body-tallMm-on').check();
+  await expect(page.locator('#people-size > summary')).toContainText("up to 6'-0\" tall");
+  await page.locator('#body-tallMm').fill('6\' 9"');
+  await page.locator('#body-tallMm').press('Enter');
+  await expect(page.locator('#people-size > summary')).toContainText("6'-9");
+  if (process.env.SHOTS) await page.locator('#people-size').screenshot({ path: `${process.env.SHOTS}/people.png` });
+  await page.locator('#body-tallMm-on').uncheck();
+  await expect(page.locator('#people-size > summary')).toContainText('not looked at');
   await page.locator('#btn-check').click();
   await expect(page.locator('#design-check')).not.toContainText('a way in without steps', { timeout: 30_000 });
   expect(await entities(page)).toBe(before);
@@ -450,4 +493,17 @@ test('building it: each step of the work on site, with who settles it', async ({
   await box.locator('[data-step="crane"] button').click();
   expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBe(1);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/building.png` });
+});
+
+test('the building code is screened as provisional: what looks short is listed with its source, never as a result', async ({ page }) => {
+  await open(page);
+  const list = page.locator('#check-screening');
+  await list.locator('summary').first().click();
+  const n = await list.locator('[data-screened]').count();
+  expect(n).toBeGreaterThan(0);
+  await expect(list).toContainText('not a result and not a statement that the rest complies');
+  await expect(list.locator('a').first()).toHaveAttribute('href', /^https:/);
+  await list.getByRole('button', { name: 'Show' }).first().click();
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBeGreaterThan(0);
+  if (process.env.SHOTS) await list.screenshot({ path: `${process.env.SHOTS}/screening.png` });
 });

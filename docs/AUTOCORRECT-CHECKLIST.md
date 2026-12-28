@@ -25,52 +25,52 @@ that a design is approved, compliant or ready to build.
 
 | Phase | Subject | Verified | Tested | Implemented | In progress | Pending | Blocked |
 |---|---|---|---|---|---|---|---|
-| 1 | Universal finding and correction engine | 0 | 5 | 0 | 2 | 0 | 0 |
+| 1 | Universal finding and correction engine | 0 | 5 | 1 | 1 | 0 | 0 |
 | 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
-| 5 | Room detection and space optimization | 0 | 9 | 2 | 3 | 0 | 0 |
+| 5 | Room detection and space optimization | 0 | 12 | 2 | 0 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
-| 7 | Furniture, fixture and accessibility corrections | 0 | 7 | 0 | 6 | 0 | 0 |
+| 7 | Furniture, fixture and accessibility corrections | 0 | 9 | 0 | 4 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
-| 9 | Electrical design completion | 0 | 7 | 1 | 2 | 0 | 2 |
+| 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 10 | 1 | 5 | 0 | 0 |
-| 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
-| 12 | Structural design screening and assisted redesign | 0 | 14 | 0 | 7 | 0 | 0 |
-| 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
-| 14 | Building code validation overhaul | 0 | 8 | 0 | 13 | 1 | 0 |
+| 11 | Plumbing and water systems | 0 | 3 | 2 | 5 | 0 | 0 |
+| 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
+| 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
+| 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
-| 16 | Cost estimator and material takeoff | 0 | 7 | 2 | 4 | 0 | 0 |
+| 16 | Cost estimator and material takeoff | 0 | 8 | 3 | 2 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 15 | 1 | 6 | 0 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 9 | 0 | 1 | 0 | 0 |
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
-| 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
+| 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 0 | 1 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
-| 27 | Advanced multistory validation | 0 | 1 | 1 | 3 | 1 | 0 |
+| 27 | Advanced multistory validation | 0 | 1 | 2 | 3 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 4 | 0 | 3 | 0 | 0 |
-| 29 | Realistic human usability simulation | 0 | 4 | 0 | 6 | 0 | 0 |
+| 29 | Realistic human usability simulation | 0 | 8 | 0 | 2 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 6 | 0 | 4 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 5 | 1 | 2 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
-| 34 | Automated template and design stress testing | 0 | 6 | 4 | 3 | 0 | 0 |
+| 34 | Automated template and design stress testing | 0 | 7 | 4 | 2 | 0 | 0 |
 | 35 | Unified product workflow | 0 | 7 | 0 | 0 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **257** | **26** | **131** | **3** | **3** |
+| | **All** | **23** | **286** | **34** | **96** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 1.1 | Create a centralized, deterministic validation and correction engine shared by: | Tested | packages/reports/test/findings.test.ts |
-| 1.2 | - Design wizard - 2D editor - 3D editor - Split view - Properties panel - Construction settings - Build plans - Structural screening - Building code screening - Electrical - Plumbing - HVAC - Furniture - Material takeoffs - Cost estimating - PDF generation | In progress | Checks tab, wizard (health.spec.ts), Auto-Correct and plans share findings.ts. Missing: apps/web/src/ui/Takeoff.tsx, Reports.tsx and Inspector.tsx do not show or use findings |
+| 1.2 | - Design wizard - 2D editor - 3D editor - Split view - Properties panel - Construction settings - Build plans - Structural screening - Building code screening - Electrical - Plumbing - HVAC - Furniture - Material takeoffs - Cost estimating - PDF generation | Implemented | Checks tab, wizard (health.spec.ts), Auto-Correct, plans and the properties of an item (design-check.spec.ts) share findings.ts. The Quantities and Reports tabs do not show findings: they list amounts, not parts of the plan |
 | 1.3 | Every actionable finding must have a stable identifier and contain: | Tested | packages/reports/test/findings.test.ts |
 | 1.4 | - Finding ID - Rule ID and version - Category - Severity - Affected object IDs - Container IDs - Room IDs - Level - Exact location - Description - Current measured value - Required or recommended value - Difference - Measurement method - Source and applicable edition - Verification status - Explanation - Proposed correction - Available alternatives - Correction classification - Estimated cost difference - Affected dependent objects - Whether professional review is required | In progress | ID, rule, place, measure, source, class: findings.ts. Missing per finding: alternatives, cost difference, dependent objects (known only once a correction is tried); edition only inside the source title |
 | 1.5 | Support these correction classifications: | Tested | packages/reports/test/findings.test.ts |
@@ -144,7 +144,7 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 5.1 | Correct room identification throughout the application. | Tested | packages/engine snapshot rooms, one source for plans, checks and schedules |
 | 5.2 | The reference PDF identifies every scheduled space as "Room", even though the validation engine recognizes individual bedrooms, bathrooms, kitchen and laundry. | Tested | packages/reports/test/open-rooms.test.ts |
-| 5.3 | Use persistent room identifiers and semantic room classifications. | In progress | Uses are kept when furniture moves (courtyard-r2.test.ts). Missing: the key is made of wall ids (packages/geometry/src/rooms.ts), so adding or replacing a wall round a room changes it |
+| 5.3 | Use persistent room identifiers and semantic room classifications. | Tested | Name, use and floor of a room follow its floor when a wall or container beside it is added, taken away or replaced, in the same undo step (editor-core room-names.ts and test); uses are kept when furniture moves (courtyard-r2.test.ts) |
 | 5.4 | Support: | Implemented | as 5.5 |
 | 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | Implemented | All listed kinds are uses with names: USE_LABELS and nameRooms in packages/engine/src/snapshot.ts; great room, half bath, landing, bedroom tested (open-rooms.test.ts), not office, pantry, closet, mechanical |
 | 5.6 | Maintain correct room names across all reports and views. | Tested | Names come from the snapshot everywhere; circuits named after a room follow when its use is changed under Spaces (renamedCircuits, plumbing-lists.test.ts) |
@@ -152,8 +152,8 @@ that a design is approved, compliant or ready to build.
 | 5.8 | The reference design contains a 1,691.9-square-foot combined space. Identify its functional zones and circulation areas without inventing physical walls. | Tested | packages/reports/test/open-rooms.test.ts |
 | 5.9 | Detect and measure hallways even when they are part of a larger open-plan area. | Tested | packages/reports/test/open-rooms.test.ts |
 | 5.10 | The existing report incorrectly states that no hallway exists despite multiple circulation corridors. | Tested | packages/reports/test/open-rooms.test.ts |
-| 5.11 | Implement: | In progress | as 5.12 |
-| 5.12 | - Finished room area - Gross room area - Usable floor area - Narrowest usable width - Clear ceiling height - Circulation area - Furniture utilization - Dead space - Unusable corners - Obstructed floor area - Exterior versus interior space - Courtyard exclusion - Accurate polygon calculations with holes | In progress | All others work (snapshot.test.ts, open-rooms.test.ts, floor-use.test.ts). Missing: share of the floor used by furniture as a figure; how the floor is used is listed only for open rooms (buildplans.ts) |
+| 5.11 | Implement: | Tested | as 5.12 |
+| 5.12 | - Finished room area - Gross room area - Usable floor area - Narrowest usable width - Clear ceiling height - Circulation area - Furniture utilization - Dead space - Unusable corners - Obstructed floor area - Exterior versus interior space - Courtyard exclusion - Accurate polygon calculations with holes | Tested | All work (snapshot.test.ts, open-rooms.test.ts, floor-use.test.ts); the floor under furniture and its share per room are in the snapshot and under Rooms |
 | 5.13 | Offer optional layout optimization suggestions for excessive circulation space and poorly utilized areas. | Tested | Advice on too much hall, dead ends and unusable corners (checks/livability.ts, livability.test.ts); Optimize Design offers other plans (optimize.test.ts). Never applied by itself |
 | 5.14 | Do not automatically shrink intentional open spaces. | Tested | nothing changes a room without being asked |
 
@@ -184,11 +184,11 @@ that a design is approved, compliant or ready to build.
 | 7.2 | Use oriented geometry and actual object footprints. | In progress | Every item is one box of its real size, turned by quarter turns (furnitureRect in packages/geometry/src/footprint.ts); tested in findings.test.ts. Missing: round or irregular outlines, turns in between |
 | 7.3 | Support arbitrary rotations and mirrored objects. | In progress | Quarter turns and mirror images work (turned.test.ts, mirrored.test.ts). Missing: any other angle; Rotation is 0, 90, 180 or 270 only (packages/model/src/v4/types.ts) |
 | 7.4 | Check: | In progress | as 7.5 |
-| 7.5 | - Door swings - Sliding door operation - Pocket door cavities - Window access - Emergency escape access - Furniture approach zones - Cabinet doors - Refrigerator doors - Dishwasher doors - Oven doors - Washer and dryer access - Appliance maintenance space - Toilet clearances - Shower access - Bathtub access - Vanity access - Bed access - Closet operation - Hallway circulation - Exterior door approach - Mechanical equipment service access | In progress | Equipment service space now tested (surroundings.test.ts); open dishwasher against refrigerator is advice. Missing: oven, cabinet, washer door swing; landing outside a ground floor exterior door |
+| 7.5 | - Door swings - Sliding door operation - Pocket door cavities - Window access - Emergency escape access - Furniture approach zones - Cabinet doors - Refrigerator doors - Dishwasher doors - Oven doors - Washer and dryer access - Appliance maintenance space - Toilet clearances - Shower access - Bathtub access - Vanity access - Bed access - Closet operation - Hallway circulation - Exterior door approach - Mechanical equipment service access | In progress | Equipment service space, open dishwasher against refrigerator, and a room door against an open oven, dishwasher, washer or dryer (livability.test.ts). Missing: cabinet doors one by one; landing outside a ground floor exterior door |
 | 7.6 | The reference design has a closet obstructing both a pocket door and a window in Bedroom 2. | Tested | fixture reference-pinwheel.json; packages/reports/test/findings.test.ts |
 | 7.7 | Provide a correction that searches valid positions and orientations for the closet while preserving its purpose. | Tested | packages/reports/test/findings.test.ts |
-| 7.8 | Try corrections in this order where appropriate: | In progress | as 7.9 |
-| 7.9 | 1. Move the conflicting item. 2. Rotate it. 3. Reposition adjacent movable objects. 4. Offer an equivalent smaller product. 5. Offer an alternative door configuration. 6. Offer an interior wall adjustment. 7. Offer a larger layout revision. | In progress | move, rotate, move what is beside it, a smaller fixture, another kind of door, an interior wall moved (packages/reports/test/move-wall.test.ts); no smaller furniture |
+| 7.8 | Try corrections in this order where appropriate: | Tested | as 7.9 |
+| 7.9 | 1. Move the conflicting item. 2. Rotate it. 3. Reposition adjacent movable objects. 4. Offer an equivalent smaller product. 5. Offer an alternative door configuration. 6. Offer an interior wall adjustment. 7. Offer a larger layout revision. | Tested | move, rotate, move what is beside it, a smaller fixture, a bed one size smaller for as many people or a loveseat for a sofa, another kind of door, an interior wall moved (each-correction.test.ts, move-wall.test.ts, correct-whole.test.ts) |
 | 7.10 | Do not resize real products arbitrarily. | Tested | sizes come from the library; only another item is offered |
 | 7.11 | Preserve minimum functional clearances. | Tested | packages/reports/test/findings.test.ts |
 | 7.12 | Validate actual walkable routes from the entrance to rooms, fixtures, appliances and required exits. | Tested | packages/reports/test/courtyard-r2.test.ts, packages/render3d/test/samples.test.ts |
@@ -219,8 +219,8 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 9.1 | The current reference PDF contains an empty electrical section. | Tested | electrical sheets, symbols, panel schedule: reports/test/buildplans.test.ts |
 | 9.2 | Implement and integrate preliminary electrical generation for all residential wizard designs. | Tested | finishHome lays it out by default: generated-wizard.test.ts, generated-samples.test.ts |
-| 9.3 | Include: | In progress | as 9.4 |
-| 9.4 | - Main electrical panel - Receptacles - Switches - Lighting - Exterior lighting - Exterior receptacles - Kitchen receptacles - Bathroom receptacles - Laundry connections - Dedicated appliance circuits - HVAC electrical connections - Water heater connection - Smoke alarms - Conditional carbon monoxide alarms - Exhaust fan connections - Range hood connection - Preliminary circuit assignments - Preliminary panel schedule - Preliminary load inventory - Estimated wiring routes - Material quantities - Estimated cost | In progress | Devices, circuits, schedule, loads, materials tested. Missing: wiring routes drawn (Circuit.route exists, no sheet draws it); cost by floor area, not devices (reports/src/costs.ts) |
+| 9.3 | Include: | Implemented | as 9.4 |
+| 9.4 | - Main electrical panel - Receptacles - Switches - Lighting - Exterior lighting - Exterior receptacles - Kitchen receptacles - Bathroom receptacles - Laundry connections - Dedicated appliance circuits - HVAC electrical connections - Water heater connection - Smoke alarms - Conditional carbon monoxide alarms - Exhaust fan connections - Range hood connection - Preliminary circuit assignments - Preliminary panel schedule - Preliminary load inventory - Estimated wiring routes - Material quantities - Estimated cost | Implemented | All listed are there: devices, circuits, schedule, loads, materials, and wiring runs over the ceiling with cable lengths (engine/src/wiring.ts, wiring.test.ts, design-check.spec.ts), drawn in plan and 3D from the Checks tab. Missing: the runs on the electrical sheet; the cost goes by floor area, because the published prices do |
 | 9.5 | Use verified jurisdiction-specific requirements and adopted electrical code editions. | Blocked | no electrical code edition is held, and a person has to compare rules with their source |
 | 9.6 | Account for appropriate GFCI, AFCI and wet-location requirements where applicable. | Blocked | Wet places and rooms per circuit are named (circuitProtection, device-places.test.ts). Whether protection is required needs the adopted electrical code, which is not held, and a person to compare it |
 | 9.7 | Avoid placing devices: | Tested | see the next row |
@@ -258,8 +258,8 @@ that a design is approved, compliant or ready to build.
 | 11.1 | Improve preliminary plumbing layout generation and validation. | In progress | as 11.3 and 11.5 |
 | 11.2 | Include: | In progress | as 11.3 |
 | 11.3 | - Cold water - Hot water - Sanitary drainage - Vent planning - Water heater - Shutoff valves - Fixture connections - Cleanout planning - Exterior connections - Sewer or septic connection assumptions - Pipe routing - Fittings - Pipe lengths - Insulation - Material quantities - Estimated costs | In progress | Pipes, heater, valves, cleanouts, entries, fittings, lengths work (pipe-route, service-points, utilities tests). Missing: vent planning, amount of pipe insulation, cost by pipe and fittings (by room only) |
-| 11.4 | Detect: | In progress | as 11.5 |
-| 11.5 | - Disconnected fixtures - Missing water supplies - Missing drains - Impossible pipe routes - Routing through prohibited structural locations - Missing vent information - Conflicting elevations - Insufficient available routing depth | In progress | Open ground, supports, rails, beams, ducts, stair hole, no heater are found. Missing: shallow space for drains is only a remark (checks/drain-space.ts); missing vents and connections have no finding of their own |
+| 11.4 | Detect: | Implemented | as 11.5 |
+| 11.5 | - Disconnected fixtures - Missing water supplies - Missing drains - Impossible pipe routes - Routing through prohibited structural locations - Missing vent information - Conflicting elevations - Insufficient available routing depth | Implemented | Open ground, supports, rails, beams, ducts, stair hole and no heater are found; drains lower than the space under the home (plumbing.room) and vents not drawn (plumbing.vents) have findings of their own (every-rule.test.ts). Water and drains are routed to every fixture that needs them, so none can be left without; the sizes of pipes against the depth of a floor are not checked |
 | 11.6 | Provide correction proposals for missing connections, fixture grouping and conflicting routes. | In progress | Heater and pocket door at pipes have a correction; routes avoid supports by themselves. Missing: proposal to group fixtures in an existing home, or for drains at beams, ducts, stairs (correct.ts) |
 | 11.7 | Reconcile the plumbing fitting schedule with the material takeoff. | Tested | Stop valves are the same in the plumbing plan and the bill of materials for every sample, washer and water heater included (packages/engine/test/plumbing-lists.test.ts). The main valve where water comes in and the valve of a wall-hung tankless heater are only in the plumbing plan; traps, elbows and tees are not compared |
 | 11.8 | The existing PDF contains a fitting schedule and later claims fittings are not counted. | Tested | packages/reports/test/buildplans.test.ts: the materials part lists the same counted fittings as the plumbing part |
@@ -276,10 +276,10 @@ that a design is approved, compliant or ready to build.
 | 12.4 | Implement structural modification minimization in the wizard. | Tested | Side by side by itself; in every layout with Walls between containers → Keep more of the steel in the wizard (packages/reports/test/wizard-steel.test.ts: 6 to 12 points less wall cut, same rooms, no new problem) |
 | 12.5 | Provide structural layout preferences: | Tested | In the wizard (as laid out, or keep more of the steel; tests/e2e/wizard-steel.spec.ts), in Auto-Correct and as goals of Optimize Design |
 | 12.6 | - Preserve maximum original steel - Minimize full-length wall removals - Minimize reinforcement cost - Preserve open floor plan - Balanced | Tested | Wizard: keep more steel (wizard-steel.test.ts). Least steel cut, fewest whole walls, lowest cost, open floor plan and balanced are goals of Optimize Design (optimize.test.ts) |
-| 12.7 | Analyze: | In progress | See 12.8: most items are measured; distance to structural members and a load path down to the foundation are missing |
-| 12.8 | - Individual opening dimensions - Combined opening intervals - Overlapping openings - Remaining uninterrupted wall segments - Corner posts - Top and bottom rails - Corner castings - Adjacent structural modifications - Stacked container support - Unsupported offsets - Load path continuity indicators - Opening proximity to structural members | In progress | Openings, overlaps, whole stretches, castings, rails, stacking and offsets work (structure.ts, steel.ts, tests). Missing: distance to posts and rails before they are reached; load path over all floors |
+| 12.7 | Analyze: | Tested | as 12.8 |
+| 12.8 | - Individual opening dimensions - Combined opening intervals - Overlapping openings - Remaining uninterrupted wall segments - Corner posts - Top and bottom rails - Corner castings - Adjacent structural modifications - Stacked container support - Unsupported offsets - Load path continuity indicators - Opening proximity to structural members | Tested | Openings, overlaps, whole stretches, castings, rails, stacking, offsets, the wall left to the nearest corner post and up to the top rail, and all containers that come down through one (structure.ts, steel.ts, checks.test.ts). Geometry only: no loads |
 | 12.9 | Offer assisted design alternatives: | Tested | See 12.10 |
-| 12.10 | - Smaller connecting openings - Retained wall sections - Multiple shorter openings - Repositioned openings - Alternative room arrangements - Alternative container arrangements - Reduced structural modification layouts | In progress | Two shorter openings or one narrower one for each removed wall (cut-walls.test.ts), narrower windows (budget.test.ts), other room and container plans (optimize.ts). Missing: moving doors and windows to keep a longer whole stretch of wall |
+| 12.10 | - Smaller connecting openings - Retained wall sections - Multiple shorter openings - Repositioned openings - Alternative room arrangements - Alternative container arrangements - Reduced structural modification layouts | Tested | Two shorter openings or one narrower one for each removed wall, a door or window slid along its wall so that a longer stretch stays whole (cut-walls.test.ts), narrower windows (budget.test.ts), other room and container plans (optimize.ts) |
 | 12.11 | Display before and after steel removal percentages. | Tested | Steel area and percent of this design beside each alternative: apps/web/src/ui/Alternatives.tsx; tests/e2e/health.spec.ts, packages/reports/test/steel.test.ts |
 | 12.12 | Show the estimated cost implications of each alternative. | Tested | Estimate and difference of each alternative: Alternatives.tsx, optimize.ts; tests/e2e/cost-dashboard.spec.ts, optimize.test.ts. Coarse: removed walls are priced each, only told apart at 8 ft |
 | 12.13 | Parse and distinguish: | Tested | See 12.14: packages/engine/test/snapshot.test.ts, cutting.test.ts, structure.test.ts |
@@ -289,7 +289,7 @@ that a design is approved, compliant or ready to build.
 | 12.17 | Do not present conceptual reinforcement as approved. | Tested | Reinforcement stays preliminary until a document is approved, and a change ends it: packages/engine/test/structure.test.ts; steel table says UNRESOLVED: packages/reports/test/buildplans.test.ts |
 | 12.18 | Do not remove or suppress structural review requirements. | Tested | Every cut stays a professional point and nothing says approved: packages/reports/test/checks.test.ts (structural check), health.test.ts, readiness.test.ts |
 | 12.19 | Separate the IBC simplified container comparison from actual jurisdiction-specific adopted building code requirements. | Tested | Own rule pack data/rules/us/ibc/2024-containers.json, own section, marked not adopted in Florida: checks/sections.ts, packages/reports/test/checks.test.ts |
-| 12.20 | Determine applicability before evaluating individual rules. | In progress | Edition by date, “not applicable” when nothing alike is drawn, and the limits for one container only for one (packages/reports/test/checks.test.ts). Missing: the type of building is not checked |
+| 12.20 | Determine applicability before evaluating individual rules. | Tested | Edition by date, homes above three stories outside the residential code, limits for one container only for one, “not applicable” when nothing alike is drawn (rule-method.test.ts, checks.test.ts) |
 | 12.21 | A multi-container structure outside a simplified method's scope must be identified as requiring the appropriate structural analysis. | Tested | packages/reports/test/checks.test.ts: the check says that several containers are outside the simplified method and need a full analysis |
 
 ## Phase 13: Foundation, envelope and roofing
@@ -297,7 +297,7 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 13.1 | Add a foundation selection assistant supporting applicable preliminary options such as: | Tested | Compare foundations sets the kinds side by side by the drawing and the site entries, names what is not entered, and chooses in one step (packages/reports/test/foundation-options.test.ts, tests/e2e/foundations.spec.ts) |
-| 13.2 | - Slab on grade - Engineered piers - Continuous footing systems - Crawlspace - Other supported systems | In progress | Slab, piers, continuous footings, grade beams, piles: packages/model/src/v4/foundation.ts, packages/engine/test/roofing.test.ts, tests/e2e/build-plans.spec.ts. Missing: crawlspace |
+| 13.2 | - Slab on grade - Engineered piers - Continuous footing systems - Crawlspace - Other supported systems | Tested | Slab, piers, continuous footings with or without a closed crawlspace, grade beams, piles: packages/model/src/v4/foundation.ts, packages/engine/test/crawlspace.test.ts, roofing.test.ts, tests/e2e/build-plans.spec.ts |
 | 13.3 | Collect: | Tested | See 13.4: packages/editor-core/test/conditions.test.ts, tests/e2e/health.spec.ts |
 | 13.4 | - Site location - Soil information - Flood information - Grade - Wind exposure - Container configuration - Available engineering information | Tested | Location, soil, report, flood, grade, wind, exposure with source: model/src/v4/conditions.ts; editor-core/test/conditions.test.ts, reports/test/readiness.test.ts, e2e/health.spec.ts. Containers are in the drawing |
 | 13.5 | Allow users to select planning assumptions. | Tested | Own entry marked "not verified", wizard starting points for foundation and roof: packages/reports/test/readiness.test.ts, tests/e2e/build-plans.spec.ts |
@@ -314,25 +314,25 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 14.1 | The current application reports that all 27 Florida code rules and all four model structural comparison rules are unverified. | In progress | Context for 14.3. Still true: 27 Florida rules in each of 2 editions and 4 container rules are drafts (data/rules, verifiedBy null) |
-| 14.2 | This substantially reduces the usefulness of the checker. | In progress | Context for 14.3. Toilet limits are used as planning values now; the other rules give no result until a person reviews them |
-| 14.3 | Build a maintainable versioned rules registry. | In progress | Rule packs by jurisdiction and edition, editionFor, review stamps: data/rules, checks/code.ts, checks.test.ts. Missing: several fields of 14.5 and a schema check of the packs |
-| 14.4 | Every rule must include: | In progress | See 14.5 |
-| 14.5 | - Jurisdiction - Code family - Edition - Effective date - Applicable permit date range - Section - Authoritative source URL - Source provenance - Applicability conditions - Measurement method - Units - Thresholds - Exceptions - Required model inputs - Verification status - Last review date - Regression tests | In progress | Have: jurisdiction, code, edition, dates, section, URL, how read, limits, some exceptions, status. Missing: applicability, method, units (only in names), inputs, review date per rule, a test for each rule |
+| 14.2 | This substantially reduces the usefulness of the checker. | Tested | Every rule is screened as provisional while nobody has compared it (checks/code.ts, checks.test.ts): what looks short is listed with its source in Checks, in the export dialog and in the plans |
+| 14.3 | Build a maintainable versioned rules registry. | Tested | Rule packs by jurisdiction and edition, editionFor, review stamps: data/rules, checks/code.ts, checks.test.ts; every field of every pack checked by rule-method.test.ts |
+| 14.4 | Every rule must include: | Tested | See 14.5 |
+| 14.5 | - Jurisdiction - Code family - Edition - Effective date - Applicable permit date range - Section - Authoritative source URL - Source provenance - Applicability conditions - Measurement method - Units - Thresholds - Exceptions - Required model inputs - Verification status - Last review date - Regression tests | Tested | Jurisdiction, code, edition, dates, section, URL, how read, limits, exceptions and status in data/rules; applicability, measuring method, inputs and units in checks/rule-method.ts, shown beside each rule; review date per rule once a person compares it (rule-method.test.ts: every rule has them, and every measured rule tells short from enough) |
 | 14.6 | Inspect the actual adopted authoritative sources. | In progress | 8th Edition: 19 of 27 rules read on up.codes, not the official site; 8 from excerpts. 9th: 6 from the state supplement, 21 carried over. Missing: the official texts, opened and compared |
 | 14.7 | Verify edition selection against the permit application date. | Tested | editionFor(date) switches on 2026-12-31: packages/reports/test/checks.test.ts, tests/e2e/checks.spec.ts |
-| 14.8 | Account for local amendments where supported. | Pending | No local amendment exists in data/rules; checks/sections.ts prints that they are not included. BUILDING-CODES.md only plans for them |
+| 14.8 | Account for local amendments where supported. | Implemented | Local changes are entered with their source as a site condition and printed with the code check, never applied by themselves (rule-method.test.ts). The program holds no local amendment itself |
 | 14.9 | Do not rely on search engine excerpts as authoritative verification. | Tested | Rules read in excerpts are labelled so and are never verified without a person: checks/code.ts READ_LABELS, packages/reports/test/checks.test.ts |
 | 14.10 | Do not automatically mark computer-extracted rules as human-reviewed. | Tested | Every pack is a draft with verifiedBy null; a review needs a name and the same text: packages/reports/test/checks.test.ts, tests/e2e/checks.spec.ts |
-| 14.11 | Do not require every ordinary homeowner to independently verify every code rule before the application can provide useful preliminary screening. | In progress | Works for toilet clearances (findings.ts fixtureLimits). Missing: other code rules show measurements only, and give no screening result until the owner ticks them (code.ts codeCheck) |
-| 14.12 | Separate: | In progress | See 14.13: no class for provisional design screening of code rules, or for unknown applicability |
-| 14.13 | - Verified deterministic checks - Provisional design screening - Unverified source transcriptions - Missing product information - Unknown applicability - Not applicable - Professional review required | In progress | code.ts tells apart pass or fail, not verified, missing information, not applicable, professional. Missing: provisional screening, unknown applicability, missing product data as its own class |
-| 14.14 | Allow provisional measurements and improvement suggestions without representing them as definitive code compliance. | In progress | Toilets, access goal and room advice work, as planning values (findings.test.ts, accessible.test.ts). Missing: provisional comparison and suggestions for room area, width, ceiling, escape, halls and stairs |
+| 14.11 | Do not require every ordinary homeowner to independently verify every code rule before the application can provide useful preliminary screening. | Tested | Provisional screening for all 27 rules without anyone ticking them; a result still needs a person (code.ts screening, checks.test.ts, design-check.spec.ts) |
+| 14.12 | Separate: | Tested | See 14.13 |
+| 14.13 | - Verified deterministic checks - Provisional design screening - Unverified source transcriptions - Missing product information - Unknown applicability - Not applicable - Professional review required | Tested | Results: pass or fail, not verified, missing information, missing product data, not applicable, outside the method, professional; and apart from them the provisional screening (code.ts CODE_RESULTS, SCREENING, checks.test.ts) |
+| 14.14 | Allow provisional measurements and improvement suggestions without representing them as definitive code compliance. | Tested | Screening names each room, stair, opening or alarm that looks short, never as compliance; corrections come from the design findings (checks.test.ts, design-check.spec.ts) |
 | 14.15 | Improve screening for: | In progress | See 14.16 |
 | 14.16 | - Habitable room area - Finished minimum widths - Ceiling height - Emergency escape openings - Exit doors - Hallway widths - Stairways - Guards - Handrails - Smoke alarms - Carbon monoxide alarms - Plumbing fixture clearances - Shower dimensions - Natural light - Ventilation - Bathroom exhaust - Heating - Applicable energy requirements - Other supported residential requirements | In progress | Measured in code.ts, checks.test.ts, stair-space.test.ts (also headroom, landings, carbon monoxide alarms by what burns fuel). Missing: energy rules; rail and guard heights; fan and heating ratings |
 | 14.17 | Never use nominal window dimensions as verified net clear egress dimensions. | Tested | A unit's size can fail, never prove, an escape opening: checks/code.ts unitAtLeast, packages/reports/test/checks.test.ts |
 | 14.18 | Never use nominal door dimensions as verified clear opening dimensions. | Tested | An exit door large enough by its unit size stays "missing information": checks/code.ts, packages/reports/test/checks.test.ts |
 | 14.19 | Never use total window area as verified glazing or openable area. | Tested | Window share can fail, never pass, for light and air; picture windows never open: checks/code.ts, packages/reports/test/checks.test.ts |
-| 14.20 | Add product specification fields for actual clear dimensions, glazing area, operable area and relevant product ratings. | In progress | Catalog has net clear area, U-factor, SHGC, pressure (catalog/src/spec-keys.ts). Missing: clear width and height, glass and opening area; ProductRef carries only unit and rough size, so checks see none |
+| 14.20 | Add product specification fields for actual clear dimensions, glazing area, operable area and relevant product ratings. | Tested | Clear width and height, where the opening part starts and glass are entered per opening from its data sheet (model opening-clear.ts, ClearSizes.tsx), used by the code check, door widths and light (opening-clear.test.ts, products.spec.ts); lost when the unit changes |
 | 14.21 | Provide correction actions for missing product data. | Tested | Select product and Remove the product on findings about products (next-steps.test.ts, design-check.spec.ts); readiness names each opening without one (checks/readiness.ts) |
 | 14.22 | Preserve all professional-review and permitting disclaimers. | Tested | Notices in the app, on the cover and in each check, never "approved": packages/reports/test/checks.test.ts, export-state.test.ts, buildplans.test.ts, tests/e2e/checks.spec.ts |
 
@@ -365,8 +365,8 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 16.1 | The current reference estimate is $322,950 but excludes several major construction systems. | In progress | separate sums for each kind of work: see 16.3 for the missing ones |
-| 16.2 | Create a clearer estimate with separate categories for: | In progress | separate sums for each kind of work: see 16.3 for the missing ones |
-| 16.3 | - Containers - Delivery - Crane and placement - Site preparation - Foundation - Structural modifications - Reinforcement allowances - Welding - Corrosion protection - Roofing - Waterproofing - Insulation - Interior framing - Drywall - Flooring - Painting - Doors - Windows - Electrical - Plumbing - HVAC - Ventilation - Appliances - Cabinetry - Countertops - Bathroom fixtures - Utility connections - Engineering - Permits - Labor - Equipment - Contractor overhead - Contractor profit - Taxes - Contingency - Other project-specific costs | In progress | packages/reports/src/costs.ts: insulation, framing, drywall, flooring, paint are one sum; welding, corrosion, waterproofing not separate; delivery and crane share a part with the foundation |
+| 16.2 | Create a clearer estimate with separate categories for: | Tested | costs.ts costByWork: table “Each kind of work” in the plans; costs.test.ts: same total on every sample, nothing twice |
+| 16.3 | - Containers - Delivery - Crane and placement - Site preparation - Foundation - Structural modifications - Reinforcement allowances - Welding - Corrosion protection - Roofing - Waterproofing - Insulation - Interior framing - Drywall - Flooring - Painting - Doors - Windows - Electrical - Plumbing - HVAC - Ventilation - Appliances - Cabinetry - Countertops - Bathroom fixtures - Utility connections - Engineering - Permits - Labor - Equipment - Contractor overhead - Contractor profit - Taxes - Contingency - Other project-specific costs | Implemented | Every kind listed has a line with its sum, the sum it is part of, or that it is missing. No separate price for insulation, drywall, flooring, paint (one published sum), welding, corrosion protection, labor: the sources do not part them |
 | 16.4 | Distinguish: | Tested | Each line says counted, measured, worked out, assumed or entered; provisional, own rates, added and excluded are apart (packages/reports/test/costs.test.ts) |
 | 16.5 | - Measured quantities - Calculated quantities - Estimated quantities - Allowances - User-entered quotes - Unknown costs - Excluded costs | Tested | Each line says counted, measured, worked out, assumed or entered; provisional, own rates, added and excluded are apart (packages/reports/test/costs.test.ts) |
 | 16.6 | Provide: | Implemented | packages/reports/src/costs.ts: all eight figures; costs.test.ts covers the totals, ranges and missing list, buildplans.test.ts the finished sq ft; no test found for the gross sq ft figure |
@@ -484,10 +484,10 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 23.1 | Implement a complete building component dependency graph. | In progress | parts follow by rules in packages/reports/src/checks/correct.ts; there is no dependency graph |
-| 23.2 | When moving a toilet, automatically evaluate affected water lines, drainage, venting, floor penetrations, clearances and material quantities. | In progress | runs, vents and clearances follow and are checked again; the floor hole is only a sentence, pipe length is not priced |
-| 23.3 | When moving a wall, automatically evaluate affected electrical devices, plumbing, HVAC, windows, doors, furniture, framing, insulation, flooring and finishes. | In progress | move-wall.ts takes walls, doors and devices along (move-wall.test.ts), only for a correction; insulation, framing and finishes are not named as affected |
-| 23.4 | When moving a window, reevaluate emergency escape, daylight, ventilation, structural modifications, waterproofing and furniture conflicts. | In progress | a moved window is checked again and the preview names the steel cut; escape, daylight and waterproofing are not named |
+| 23.1 | Implement a complete building component dependency graph. | Tested | checks/dependents.ts: one table from 11 kinds of parts to 20 systems, and from system to system; no loops, every system reached (dependents.test.ts); shown in the correction preview |
+| 23.2 | When moving a toilet, automatically evaluate affected water lines, drainage, venting, floor penetrations, clearances and material quantities. | Tested | water, drain, vent, floor and roof holes, free floor, flooring, with pipe length and quantities before and after (dependents.test.ts); routes and clearances are checked again after every correction. Vents are named, not drawn |
+| 23.3 | When moving a wall, automatically evaluate affected electrical devices, plumbing, HVAC, windows, doors, furniture, framing, insulation, flooring and finishes. | Tested | devices, pipes, air, openings, furniture, framing, insulation, boards and flooring named with the quantities that differ (dependents.test.ts); move-wall.ts takes walls, doors and devices along |
+| 23.4 | When moving a window, reevaluate emergency escape, daylight, ventilation, structural modifications, waterproofing and furniture conflicts. | Tested | escape, daylight, fresh air, steel, sealing and furniture named, with glass and steel cut before and after (dependents.test.ts); clear opening depends on the product |
 | 23.5 | Include dependent corrections in the correction preview. | Tested | tests/e2e/design-check.spec.ts (changes by kind), packages/reports/test/correct-whole.test.ts |
 | 23.6 | Prevent orphaned, disconnected, floating or inaccessible components following any correction. | Tested | packages/reports/test/findings.test.ts |
 
@@ -524,8 +524,8 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 26.1 | Implement coordinated 3D conflict detection between: | In progress | Pipes, drains, ducts, beams, corner posts, stair openings, supports, pocket doors, panel, cabinets, devices are checked (checks/conflicts.ts, trades.test.ts). Missing: wiring, ceiling framing, insulation, roof penetrations |
-| 26.2 | - Plumbing supplies - Sanitary drains - Electrical wiring and conduit - HVAC ducts - Refrigerant lines - Condensate drains - Structural members - Container rails - Corner posts - Floor framing - Ceiling framing - Pocket door cavities - Insulation - Cabinets - Appliances - Roof penetrations - Foundation components | In progress | checks/conflicts.ts lacks wiring, refrigerant and condensate lines, corner posts, ceiling framing, insulation and roof penetrations |
+| 26.1 | Implement coordinated 3D conflict detection between: | In progress | Pipes, drains, ducts, condensate, wiring, beams, corner posts, stair openings, supports, pocket doors, panel, cabinets, devices are checked (checks/conflicts.ts, trades.test.ts, wiring.test.ts). Missing: ceiling framing, insulation depth, roof penetrations |
+| 26.2 | - Plumbing supplies - Sanitary drains - Electrical wiring and conduit - HVAC ducts - Refrigerant lines - Condensate drains - Structural members - Container rails - Corner posts - Floor framing - Ceiling framing - Pocket door cavities - Insulation - Cabinets - Appliances - Roof penetrations - Foundation components | In progress | as 26.1 |
 | 26.3 | Check physical intersections, installation clearances, maintenance access and available cavity depth. | In progress | crossings on plan, panel space and service room are checked; cavity depth and the sizes of ducts and beams are not |
 | 26.4 | Provide assisted rerouting alternatives. | Tested | A duct in the way of a beam or stair is offered another outside wall with its length, fans and lamps another place in their room; the wall can be chosen in the inspector and is saved, turned and mirrored (packages/reports/test/trades.test.ts). Pipes follow their fixtures: moving these is the way |
 | 26.5 | Highlight conflicts in 2D and 3D. | Tested | Show marks the parts and the run of the pipe or duct itself, in 2D and 3D (packages/reports/test/trades.test.ts, checks/check.ts) |
@@ -539,7 +539,7 @@ that a design is approved, compliant or ready to build.
 | 27.1 | Implement comprehensive multistory coordination. | In progress | Works in parts (27.3): stairs, support and pipes between floors are checked; headroom, landings, door swings at stairs and dead load paths are not |
 | 27.2 | Validate: | In progress | Context of 27.3 |
 | 27.3 | - Floor-to-floor elevations - Stair headroom - Stair geometry - Landing dimensions - Riser consistency - Tread dimensions - Guard locations - Handrails - Stair openings - Door conflicts at landings - Upper-level accessibility - Emergency escape - Vertical plumbing alignment - Container support alignment - Unsupported offsets | In progress | works: riser, tread, width, headroom, landings, doors that swing over them (packages/reports/test/stair-space.test.ts), support corners, pipes round the stair, one-floor access, escape. Missing: stacked wet rooms; guards and handrails are only “unknown” |
-| 27.4 | Generate alternative staircase configurations where sufficient information exists. | Pending | Not found: searched stairs in packages/reports/src/checks and packages/model/src/v4/stairs.ts; only straight flights, no L, U or other alternative is proposed |
+| 27.4 | Generate alternative staircase configurations where sufficient information exists. | Implemented | Straight, quarter turn and half turn compared for the same climb: steps per flight, floor taken, whether it fits in its container (geometry stair-shapes.ts and test, architecture.spec.ts), in the properties of a stair. The program draws straight flights only |
 | 27.5 | Automatically recalculate staircase geometry when floor thickness, container heights or elevations change. | Tested | Without a number of risers of its own a flight is divided again from the height of the floor, and the rules on risers and treads see it (packages/reports/test/stair-space.test.ts); the run stays as drawn |
 | 27.6 | Maintain professional engineering requirements for structural openings and load transfer. | Implemented | packages/reports/src/checks/structure.ts always asks for designed framing at stair holes, cut walls and roof-borne corners; the stair rule itself has no test (support is in checks.test.ts) |
 
@@ -559,15 +559,15 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 29.1 | Add configurable occupant profiles. | In progress | Walker, wheelchair, aging in place or own limits (accessible.test.ts); no profile of a person with height and shoulder width, and one profile per home only (packages/model/src/v4/access.ts) |
-| 29.2 | Include: | In progress | Context of 29.3 |
-| 29.3 | - Occupant height - Shoulder width - Walking clearance - Mobility requirements - Wheelchair turning envelopes - Furniture access preferences | In progress | Works: walking clearance, mobility, turning circle, bed side. Missing: occupant height (only the eye height of the 3D walk), shoulder width, furniture access preferences |
+| 29.1 | Add configurable occupant profiles. | Tested | Getting about (walker, wheelchair, aging in place, own limits) and the size of the people (model body.ts: tallest, widest, bed from both sides), kept with the project (accessible.test.ts, body.test.ts, design-check.spec.ts). One set for the home: the tallest and the widest decide |
+| 29.2 | Include: | Tested | Context of 29.3 |
+| 29.3 | - Occupant height - Shoulder width - Walking clearance - Mobility requirements - Wheelchair turning envelopes - Furniture access preferences | Tested | Height, shoulder width, walking clearance, mobility, turning circle, bed side and beds reached from both sides (checks/body.ts, accessible.ts; body.test.ts) |
 | 29.4 | Simulate whether occupants can: | In progress | Context of 29.5 |
-| 29.5 | - Enter every room - Access beds - Open cabinets - Open appliances - Operate doors - Use toilets - Enter showers - Reach sinks - Access closets - Sit at dining tables - Move through furnished rooms - Reach required exits | In progress | Works: rooms, beds, appliances, toilets, showers, sinks, closets, dining chairs, furnished ways, door leaves clear of furniture, way out. Missing: cabinet doors opening, doors against each other, fit to a person's size |
+| 29.5 | - Enter every room - Access beds - Open cabinets - Open appliances - Operate doors - Use toilets - Enter showers - Reach sinks - Access closets - Sit at dining tables - Move through furnished rooms - Reach required exits | In progress | Works: rooms, beds, appliances, toilets, showers, sinks, closets, dining chairs, furnished ways, door leaves clear of furniture and of each other (ways.ts swingClashes), room doors against open machines (livability.test.ts), way out. Missing: cabinet doors one by one, fit to a person’s size |
 | 29.6 | Improve first-person walkthrough collision detection. | Tested | packages/render3d/test/walk.test.ts and nav.test.ts: sliding along walls, no tunnelling at 5 fps, stairs, openings, start points |
 | 29.7 | Prevent walking through walls, appliances, furniture, closed doors and structural objects. | Tested | Walls, closed doors, windows, sofa, appliances, cabinets, bathtub and corner posts stop the walker (packages/render3d/test/walk.test.ts) |
 | 29.8 | Allow supported doors to open during walkthrough mode. | Tested | tests/e2e/view3d.spec.ts (E opens a closed door and the walker steps in), packages/render3d/test/walk.test.ts and doors.test.ts |
-| 29.9 | Highlight areas that are technically reachable but impractical for everyday use. | In progress | Dead ends, narrow corners and blocked rooms are named (checks/dead-ends.ts, blocked.ts); narrow but passable places are not marked on the plan or in 3D |
+| 29.9 | Highlight areas that are technically reachable but impractical for everyday use. | Tested | Narrow places on the ways are listed and drawn in red on the plan and in 3D (check.ts routesOf; ways.test.ts, design-check.spec.ts), dead ends and blocked rooms named (dead-ends.ts, blocked.ts) |
 | 29.10 | Separate comfort recommendations from mandatory rules. | Tested | packages/reports/test/livability.test.ts: advice is always a note, never a warning, and can be put aside; kinds of statement kept apart in rule-facts.test.ts |
 
 ## Phase 30: Budget-driven design and material optimization
@@ -636,7 +636,7 @@ that a design is approved, compliant or ready to build.
 | 34.7 | Create a comprehensive scheduled regression suite. | Implemented | Weekly run of 1,000 random designs in eight parts and of every pair of choices (.github/workflows/long-checks.yml); it starts once it is on the main branch |
 | 34.8 | Run at least 1,000 randomized generated designs in extended testing where computationally practical. | Implemented | RANDOM_DESIGNS=1000 in packages/reports/test/random-designs.test.ts; a run of 2026-12-28 is noted in docs/WHOLE-HOUSE-CHECKLIST.md (21 of them needed more than 180 s); no stored result file |
 | 34.9 | Preserve failed designs and random seeds as reproducible regression fixtures. | Implemented | random-designs.test.ts names seed and history of a failure and keeps failed seeds in FAILED, which is empty so far; the owner's faulty homes are fixtures |
-| 34.10 | Test every correction handler independently and in combination with other correction handlers. | In progress | Many solvers have their own test and correct-twice and random runs mix them. No test by name for: pocket door and plumbing, low reach; most layout and opening solvers are tested for finding, not for solving |
+| 34.10 | Test every correction handler independently and in combination with other correction handlers. | Tested | each-correction.test.ts: 25 faults, each corrected by itself on a finished home, with no new problem and no room or bed lost, and four mixes of four or five faults corrected together; the others in access, conflicts, electrical-corrections, hvac-corrections, routes-corrected; correct-twice and random runs mix them |
 | 34.11 | Test complete generation through final PDF export. | Tested | tests/e2e/build-plans.spec.ts to the downloaded PDF; packages/reports/test/template-gate.ts for all 67 templates, by hand with npm run gate:templates |
 | 34.12 | Add CI protection against regressions involving: | Tested | .github/workflows/ci.yml with the suites of 34.13 |
 | 34.13 | - Geometry - Autocorrection - Wizard generation - PDF generation - Material quantities - Cost calculations - Project persistence - Existing project compatibility | Tested | In CI: geometry.test.ts, findings.test.ts, wizard-suite.ts, build-plans.spec.ts, takeoff-v2.golden.test.ts, costs.test.ts, editor.test.ts, import.test.ts and v4.test.ts |

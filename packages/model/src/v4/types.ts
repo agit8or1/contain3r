@@ -14,6 +14,7 @@
  *   incremental recalculation). Levels are ordered bottom to top.
  * - Derived values (floor elevations, areas, quantities, warnings) are never stored.
  */
+import type { OpeningClear } from './opening-clear.js';
 import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
 import type { DeviceType } from './devices.js';
@@ -72,6 +73,8 @@ export interface HostedOpening extends EntityBase {
   sillMm: number;
   /** Door style, finish, colour and hinge side (doors only; unset fields use the type's defaults). */
   door?: DoorOptions;
+  /** clear sizes and glass from the maker's data sheet */
+  clear?: OpeningClear;
 }
 /** An opening not attached to a container wall (legacy "free" openings). */
 export interface FreeOpening extends EntityBase {
@@ -85,6 +88,8 @@ export interface FreeOpening extends EntityBase {
   heightMm: number;
   sillMm: number;
   door?: DoorOptions;
+  /** clear sizes and glass from the maker's data sheet */
+  clear?: OpeningClear;
 }
 export type OpeningEntity = HostedOpening | FreeOpening;
 
@@ -364,6 +369,8 @@ export interface Design {
   quietAdvice?: string[];
   /** How easy the home has to be to get about in (access.ts); without it: not looked at. */
   access?: import('./access.js').AccessGoal;
+  /** How large the people are who live here (body.ts); without it: not looked at. */
+  body?: import('./body.js').Body;
   /** What the owner asked for (intent.ts); never changes the drawing. */
   intent?: import('./intent.js').DesignIntent;
   /** Who lives here and how generous the rooms are to be (space-brief.ts); never changes the drawing. */

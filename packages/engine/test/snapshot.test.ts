@@ -1,6 +1,6 @@
 /** The design snapshot: expected values are worked by hand from the published sizes, not read back from the code. */
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, type ContainerEntity, type Design, type Entity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, SAMPLE_DESIGNS, emptyDesign, sampleDesign, type ContainerEntity, type Design, type Entity } from '@contain3r/model/v4';
 import { narrowestMm } from '@contain3r/geometry';
 import { chainStops, designSnapshot } from '../src/index.js';
 
@@ -24,6 +24,21 @@ describe('design snapshot', () => {
     expect(s.total.enclosedMm2).toBeCloseTo(12032 * 2352, 0);
     expect(s.total.finishedMm2).toBeCloseTo(11904 * 2224, 0);
     expect(s.issues).toEqual([]);
+  });
+
+  it('the floor under furniture: each item once where two overlap, and only what is on the finished floor', () => {
+    const bed = (id: string, cx: number, cy: number) => ({ id, levelId: 'g', kind: 'furniture', type: 'bedQueen', cx, cy, rot: 0 }) as Entity;
+    const def = FURNITURE_DEFS.bedQueen;
+    const one = def.widthMm * def.depthMm;
+    const floor = (...es: Entity[]) => designSnapshot(design(box('a', 0, 0), ...es)).rooms[0]!.furnishedMm2;
+    const [w, h] = [def.widthMm, def.depthMm];
+    expect(floor()).toBe(0);
+    // two beds on the same place cover it once
+    expect(floor(bed('x', 0, 0), bed('y', 0, 0))).toBe(floor(bed('x', 0, 0)));
+    expect(floor(bed('x', 0, 0))).toBeCloseTo(w * Math.min(h, 2224), 0);
+    expect(floor(bed('x', 0, 0))).toBeLessThanOrEqual(one);
+    // half through the steel at the end: only the half indoors counts
+    expect(floor(bed('x', 11904 / 2, 0))).toBeCloseTo((w / 2) * Math.min(h, 2224), 0);
   });
 
   it('a turned box keeps its length as its length', () => {

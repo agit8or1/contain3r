@@ -3,9 +3,10 @@
  *
  * A rule gives a result only when a person has compared its transcription with the source and is on
  * record for it (`verified`). Until then it is a draft: the check shows the rule and the
- * measurements and leaves the comparison to the reader. Missing data is never a pass.
+ * measurements, and says beside them how they look against the unverified limit: a provisional screening that
+ * shows where to look, never a result. Missing data is never a pass.
  */
-import { ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
+import { clearOf, ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
 import fl8 from '../../../../data/rules/us-fl/fbc-residential/8th-2023.json';
 import fl9 from '../../../../data/rules/us-fl/fbc-residential/9th-2026.json';
 import ibc from '../../../../data/rules/us/ibc/2024-containers.json';
@@ -71,6 +72,7 @@ export function reviewOf(p: RulePack, r: CodeRule, reviews: RuleReviews): { by: 
 export const CODE_RESULTS = {
   below: 'Fail: does not meet the rule',
   unknown: 'Missing information',
+  product: 'Missing product data: the drawn size of a unit does not say it',
   confirm: 'Professional review required',
   compare: 'Not verified: nobody has compared the rule with its source',
   meets: 'Pass: the drawn sizes meet the rule',
@@ -78,6 +80,16 @@ export const CODE_RESULTS = {
   outside: 'Not applicable: the design is outside this method',
 } as const;
 export type CodeResult = keyof typeof CODE_RESULTS;
+/** How a design looks against a rule nobody has compared with its source. */
+export const SCREENING = {
+  short: 'Provisional: looks short of it',
+  product: 'Provisional: product data decides',
+  open: 'Provisional: the design does not say',
+  enough: 'Provisional: nothing short found',
+} as const;
+export type Screening = keyof typeof SCREENING;
+/** what a window, door, shower or fan has to say itself */
+const BY_PRODUCT: ReadonlySet<string> = new Set(['escape-count', 'escape-area', 'escape-size', 'escape-sill', 'exit-door', 'light', 'air', 'bath-air', 'exhaust']);
 
 interface Measure {
   /** “Bedroom 2: 6 ft 10 in” */
@@ -90,7 +102,9 @@ export interface CodeRow {
   rule: CodeRule;
   review: { by: string; at: string } | null;
   result: CodeResult;
-  measured: { text: string; ids?: string[]; below?: boolean }[];
+  /** only without a review: what the measurements look like against the limits as copied */
+  screening: Screening | null;
+  measured: { text: string; ids?: string[]; below?: boolean; short?: boolean }[];
 }
 
 const IN = 25.4;
@@ -103,6 +117,10 @@ const unitAtLeast = (size: number, limit: number): false | null => (size + TOL <
 /** glass that does not open: never a way out, never fresh air */
 const isFixed = (o: OpeningEntity) => o.type === 'picWindow';
 const isDoor = (o: OpeningEntity) => OPENING_DEFS[o.type].kind === 'door';
+/** what is clear when it stands open: from the data sheet when entered, else the whole unit, which proves only a shortfall */
+const opens = (o: OpeningEntity) => { const c = clearOf(o); return c?.widthMm && c.heightMm ? { w: c.widthMm, h: c.heightMm, known: true } : { w: o.widthMm, h: o.heightMm, known: false }; };
+const atLeast = (known: boolean, size: number, limit: number): boolean | null => (known ? size + TOL >= limit : unitAtLeast(size, limit));
+const both = (a: boolean | null, b: boolean | null): boolean | null => (a === false || b === false ? false : a === null || b === null ? null : true);
 /** drawn sizes are rounded to the millimetre */
 /** sizes are stored in whole millimetres: half of one is rounding, more is a real shortfall */
 const TOL = 0.5;
@@ -135,8 +153,10 @@ function measures(f: Facts): Record<string, () => Measure[]> {
   /** each bedroom's best opening for a measure */
   const best = (score: (o: OpeningEntity) => number, say: (o: OpeningEntity) => string, ok: (o: OpeningEntity, p: Record<string, number>) => boolean | null): Measure[] =>
     bedrooms.map((r) => {
-      const o = windows(r).filter((x) => !isFixed(x)).sort((a, b) => score(b) - score(a))[0];
-      return o ? { text: `${r.name}, ${name(o)}: ${say(o)}`, ids: [o.id], ok: (p) => ok(o, p) } : { text: `${r.name}: no door to the outside and no window that could open`, ok: () => false };
+      const ways = windows(r).filter((x) => !isFixed(x)).sort((a, b) => Number(opens(b).known) - Number(opens(a).known) || score(b) - score(a));
+      const o = ways[0];
+      // one that is enough is enough, and one nobody knows may be
+      return o ? { text: `${r.name}, ${name(o)}: ${say(o)}`, ids: [o.id], ok: (p) => { const all = ways.map((x) => ok(x, p)); return all.includes(true) ? true : all.includes(null) ? null : false; } } : { text: `${r.name}: no door to the outside and no window that could open`, ok: () => false };
     });
   const steel = wallCuts(d);
   const boxName = (id: string) => {
@@ -153,10 +173,10 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       const doors = ways.filter(isDoor).length;
       return { text: `${r.name}: ${ways.length} window${ways.length === 1 ? '' : 's'} or doors to the outside${fixed ? `, and ${fixed} picture window${fixed === 1 ? '' : 's'} that cannot open` : ''}${doors ? '' : '; whether a window opens is not in the design'}`, ok: (p) => (ways.length < p.min! ? false : doors >= p.min! ? true : null) };
     }),
-    'escape-area': () => best((o) => o.widthMm * o.heightMm, (o) => `${area(o.widthMm * o.heightMm)} whole unit; its clear opening is not in the design`, (o, p) => unitAtLeast(o.widthMm * o.heightMm, (o.levelId === ground ? p.gradeSqft! : p.minSqft!) * SF)),
-    'escape-size': () => best((o) => Math.min(o.widthMm / 20, o.heightMm / 24), (o) => `${len(o.widthMm)} wide × ${len(o.heightMm)} high, whole unit; its clear opening is not in the design`, (o, p) => unitAtLeast(o.widthMm, p.minWideIn! * IN) ?? unitAtLeast(o.heightMm, p.minHighIn! * IN)),
-    'escape-sill': () => best((o) => -o.sillMm, (o) => `bottom of the ${isDoor(o) ? 'door' : 'unit; its opening part starts higher,'} ${len(o.sillMm)} above the floor`, (o, p) => (o.sillMm > p.maxIn! * IN + TOL ? false : isDoor(o) ? true : null)),
-    'exit-door': () => (exits.length ? exits.map((o) => ({ text: `${OPENING_DEFS[o.type].label}: ${len(o.widthMm)} × ${len(o.heightMm)}, whole unit; its clear width is not in the design`, ids: [o.id], ok: (p: Record<string, number>) => unitAtLeast(o.widthMm, p.minWideIn! * IN) ?? unitAtLeast(o.heightMm, p.minHighIn! * IN) })) : [{ text: 'No side-hinged door to the outside on the ground floor', ok: () => false }]),
+    'escape-area': () => best((o) => opens(o).w * opens(o).h, (o) => (opens(o).known ? `${area(opens(o).w * opens(o).h)} clear, by its data sheet` : `${area(o.widthMm * o.heightMm)} whole unit; its clear opening is not in the design`), (o, p) => atLeast(opens(o).known, opens(o).w * opens(o).h, (o.levelId === ground ? p.gradeSqft! : p.minSqft!) * SF)),
+    'escape-size': () => best((o) => Math.min(opens(o).w / 20, opens(o).h / 24), (o) => `${len(opens(o).w)} wide × ${len(opens(o).h)} high, ${opens(o).known ? 'clear, by its data sheet' : 'whole unit; its clear opening is not in the design'}`, (o, p) => both(atLeast(opens(o).known, opens(o).w, p.minWideIn! * IN), atLeast(opens(o).known, opens(o).h, p.minHighIn! * IN))),
+    'escape-sill': () => best((o) => -o.sillMm - (clearOf(o)?.fromMm ?? 0), (o) => (clearOf(o)?.fromMm !== undefined ? `opening part starts ${len(o.sillMm + clearOf(o)!.fromMm!)} above the floor, by its data sheet` : `bottom of the ${isDoor(o) ? 'door' : 'unit; its opening part starts higher,'} ${len(o.sillMm)} above the floor`), (o, p) => (o.sillMm + (clearOf(o)?.fromMm ?? 0) > p.maxIn! * IN + TOL ? false : isDoor(o) || clearOf(o)?.fromMm !== undefined ? true : null)),
+    'exit-door': () => (exits.length ? exits.map((o) => ({ text: `${OPENING_DEFS[o.type].label}: ${len(opens(o).w)} × ${len(opens(o).h)}, ${opens(o).known ? 'clear, by its data sheet' : 'whole unit; its clear width is not in the design'}`, ids: [o.id], ok: (p: Record<string, number>) => both(atLeast(opens(o).known, opens(o).w, p.minWideIn! * IN), atLeast(opens(o).known, opens(o).h, p.minHighIn! * IN)) })) : [{ text: 'No side-hinged door to the outside on the ground floor', ok: () => false }]),
     hall: () => [
       ...rooms.filter((r) => r.room.tag.use !== 'circulation').flatMap((r) => r.halls.map((h) => ({ text: `${h.name} in ${r.name}, past the furniture: ${len(h.widthMm)}`, ok: (p: Record<string, number>) => h.widthMm + TOL >= p.minIn! * IN }))),
       ...rooms.filter((r) => r.room.tag.use === 'circulation').map((r) => ({ text: `${r.name}: ${r.narrowMm === null ? 'no floor left between the finishes' : len(r.narrowMm)}`, ok: (p: Record<string, number>) => (r.narrowMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN) })),
@@ -229,12 +249,18 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       return { text: `${r.name}: ${has ? 'sink drawn' : 'no sink drawn'}`, ok: () => has };
     }),
     light: () => rooms.filter(habitable).map((r) => {
-      const g = outside(r).reduce((s, o) => s + glassMm2(o), 0) / Math.max(1, r.areaMm2);
-      return { text: `${r.name}: windows and glass doors are ${pct(g)} of the floor area, whole units; the glass alone is less`, ok: (p) => (g * 100 >= p.minPct! ? null : false) };
+      const panes = outside(r).filter((o) => glassMm2(o) > 0 || clearOf(o)?.glassMm2);
+      const g = panes.reduce((s, o) => s + (clearOf(o)?.glassMm2 ?? glassMm2(o)), 0) / Math.max(1, r.areaMm2);
+      // glass on record counts by itself, whatever the others turn out to have
+      const sure = panes.reduce((s, o) => s + (clearOf(o)?.glassMm2 ?? 0), 0) / Math.max(1, r.areaMm2);
+      const known = panes.length > 0 && panes.every((o) => clearOf(o)?.glassMm2);
+      return { text: known ? `${r.name}: glass is ${pct(g)} of the floor area, by the data sheets` : `${r.name}: windows and glass doors are ${pct(g)} of the floor area, whole units; the glass alone is less`, ok: (p) => (g * 100 < p.minPct! ? false : sure * 100 >= p.minPct! ? true : null) };
     }),
     air: () => rooms.filter(habitable).map((r) => {
-      const g = outside(r).reduce((s, o) => s + (OPENING_DEFS[o.type].kind === 'door' ? o.widthMm * o.heightMm : isFixed(o) ? 0 : glassMm2(o)), 0) / Math.max(1, r.areaMm2);
-      return { text: `${r.name}: windows and doors that could open are ${pct(g)} of the floor area, whole units; how far they open is not in the design`, ok: (p) => (g * 100 >= p.minPct! ? null : false) };
+      const ways = outside(r).filter((o) => !isFixed(o));
+      const share = (of: OpeningEntity[]) => of.reduce((s, o) => s + opens(o).w * opens(o).h, 0) / Math.max(1, r.areaMm2);
+      const [g, sure] = [share(ways), share(ways.filter((o) => opens(o).known))];
+      return { text: ways.length && ways.every((o) => opens(o).known) ? `${r.name}: windows and doors open ${pct(g)} of the floor area, by the data sheets` : `${r.name}: windows and doors that could open are ${pct(g)} of the floor area, whole units; how far they open is not in the design`, ok: (p) => (g * 100 < p.minPct! ? false : sure * 100 >= p.minPct! ? true : null) };
     }),
     'bath-air': () => rooms.filter((r) => r.kind === 'bathroom').map((r) => {
       const fan = r.devices.some((e) => e.type === 'exhaustFan');
@@ -253,17 +279,26 @@ function measures(f: Facts): Record<string, () => Measure[]> {
   };
 }
 
+/** The residential code is for homes of one or two families of up to this many stories; taller ones follow the building code. */
+export const RESIDENTIAL_STORIES = 3;
+export const storiesOf = (d: Design) => d.levels.filter((l) => Object.values(d.entities).some((e) => e.kind === 'container' && e.levelId === l.id)).length;
+/** whether this code is for a building like this one, before any of its rules is looked at */
+export const packApplies = (d: Design, pack: Pick<RulePack, 'code'>) => !/Residential/.test(pack.code) || storiesOf(d) <= RESIDENTIAL_STORIES;
+
 export function codeCheck(d: Design, pack: RulePack, reviews: RuleReviews = {}, facts: Facts = designFacts(d)): CodeRow[] {
   const m = measures(facts);
   const containers = Object.values(d.entities).filter((e) => e.kind === 'container').length;
+  const applies = packApplies(d, pack);
   return pack.rules.map((rule): CodeRow => {
     const review = reviewOf(pack, rule, reviews);
     const found = m[rule.id]?.() ?? [];
-    // a draft rule never runs: its limits are not applied to anything
     // the limits of a method for one container say nothing about several
-    const outside = rule.id.startsWith('ibc-') && rule.id !== 'ibc-single' && containers !== 1;
-    const oks = review && !outside ? found.map((x) => x.ok(rule.params)) : [];
-    const result: CodeResult = outside && found.length ? 'outside' : !found.length ? 'none' : !review ? 'compare' : oks.includes(false) ? 'below' : oks.includes(null) ? 'unknown' : rule.automation === 'automated' ? 'meets' : 'confirm';
-    return { rule, review, result, measured: found.map((x, i) => ({ text: x.text, ...(x.ids ? { ids: x.ids } : {}), ...(oks[i] === false ? { below: true } : {}) })) };
+    const outside = !applies || (rule.id.startsWith('ibc-') && rule.id !== 'ibc-single' && containers !== 1);
+    const oks = outside ? [] : found.map((x) => x.ok(rule.params));
+    const open = BY_PRODUCT.has(rule.id) ? 'product' : 'unknown';
+    // a draft rule gives no result: how it looks is said apart, as provisional
+    const screening: Screening | null = review || !oks.length ? null : oks.includes(false) ? 'short' : oks.includes(null) ? (open === 'product' ? 'product' : 'open') : 'enough';
+    const result: CodeResult = outside && found.length ? 'outside' : !found.length ? 'none' : !review ? 'compare' : oks.includes(false) ? 'below' : oks.includes(null) ? open : rule.automation === 'automated' ? 'meets' : 'confirm';
+    return { rule, review, result, screening, measured: found.map((x, i) => ({ text: x.text, ...(x.ids ? { ids: x.ids } : {}), ...(oks[i] === false ? (review ? { below: true } : { short: true }) : {}) })) };
   });
 }

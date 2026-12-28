@@ -83,6 +83,20 @@ test.describe('walls and rooms', () => {
     await rows.first().locator('select.room-use').selectOption('bedroom');
     const tagged = await page.evaluate(() => (window as any).__contain3r.editor.derived.rooms.filter((r: any) => r.tag.use === 'bedroom').length);
     expect(tagged).toBe(1);
+    // a name of one's own, which stays when a wall divides the room beside it
+    const name = rows.first().locator('input.room-name');
+    await name.fill('Room of Ana');
+    await name.press('Enter');
+    await expect(rows.first().locator('button')).toHaveText('Room of Ana');
+    await page.evaluate(() => {
+      const ed = (window as any).__contain3r.editor;
+      const own = ed.derived.rooms.find((r: any) => r.tag.name === 'Room of Ana');
+      const x = own.bounds.minX < 0 ? 4500 : -4500;
+      ed.store.execute({ label: 'wall', recipe: (d: any) => void (d.entities.W2 = { id: 'W2', levelId: ed.store.activeLevelId, kind: 'wall', type: 'interior', x1: x, y1: -1176, x2: x, y2: 1176, thicknessMm: 100 }) });
+    });
+    await expect(rows).toHaveCount(3);
+    await expect(rows.locator('button', { hasText: 'Room of Ana' })).toHaveCount(1);
+    await page.locator('#spaces-pane').screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/room-names.png` });
   });
 
   test('a room can have its own floor: its area comes off the container floor (takeoff)', async ({ page }) => {
@@ -159,6 +173,9 @@ test.describe('stairs and offset', () => {
     await expect(page.locator('#stair-riser')).toHaveText(`0'-7 5/8"`); // 2,896 / 15 = 193.1 mm
     expect((await doc(page)).entities.S.risers).toBe(15);
     await expect(page.locator('#right-panel')).toContainText('not code-compliant values');
+    await page.locator('#stair-shapes > summary').click();
+    await expect(page.locator('#stair-shapes li')).toHaveCount(3);
+    await expect(page.locator('#stair-shapes [data-shape="half"]')).toContainText('7 + 6 steps and a landing');
   });
 
   test('move by: typed offsets move the selection exactly (one undo step each)', async ({ page }) => {

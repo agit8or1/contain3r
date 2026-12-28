@@ -78,7 +78,7 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
         <button className="btn small" id="btn-space-map" disabled={disabled || busy} onClick={() => (on ? clear() : map && !stale ? paint(map) : void look())}>
           {busy ? 'Looking…' : on ? 'Remove the colours' : 'Colour the plan'}
         </button>
-        <button className="btn small" id="btn-space-improve" disabled={disabled || busy} onClick={() => ed.setUi({ modal: 'space', overlay: null })}>
+        <button className="btn small" id="btn-space-improve" disabled={disabled || busy} onClick={() => ed.setUi({ modal: 'space', overlay: null, spaceAt: null })}>
           Find a better use of the floor…
         </button>
       </div>
@@ -118,6 +118,16 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
                     <li key={i}>{i}</li>
                   ))}
                 </ul>
+              )}
+              {area.heat !== 'good' && area.heat !== 'bad' && area.counted && map!.centsPerMm2 > 0 && (
+                <div className="fine" id="space-area-cost">
+                  This floor is about ${Math.round((area.areaMm2 * map!.centsPerMm2) / 100).toLocaleString('en-US')} of the estimate, at the average of the whole design. Leaving it out would save less: most of the cost is not the floor.
+                </div>
+              )}
+              {area.heat !== 'good' && area.heat !== 'bad' && (
+                <button className="btn small" id="btn-space-here" disabled={disabled} onClick={() => ed.setUi({ modal: 'space', overlay: null, spaceAt: { name: `${area.title}${area.room ? `, ${area.room.name}` : ''}`, levelId: area.levelId, rects: area.rects } })}>
+                  Look for a better use of this part…
+                </button>
               )}
               {area.room && area.heat !== 'bad' && area.heat !== 'good' && area.heat !== 'way' && (
                 <label className="check">

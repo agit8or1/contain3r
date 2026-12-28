@@ -25,6 +25,9 @@ const FACTORS = {
   roofing: [true, false],
   heat: [undefined, 'electric', 'gas'],
   units: ['imperial', 'metric'],
+  style: ['modern', 'coastal', 'natural', 'industrial'],
+  storage: [true, false],
+  steel: [undefined, 'keep'],
 } as const;
 type Name = keyof typeof FACTORS;
 type Case = Record<Name, unknown>;
@@ -69,8 +72,8 @@ describe('every pair of choices', () => {
     expect(ALL.length).toBeLessThan(80);
   });
   it.each(CASES.map((c) => [names.filter((n) => c[n] !== undefined).map((n) => `${n} ${String(c[n])}`).join(', '), c] as const))('%s', (_name, c) => {
-    const drawn = wizardDesign({ layout: c.layout, storeys: c.storeys, length: c.length, highCube: c.highCube, bedrooms: c.bedrooms, bathrooms: c.bathrooms, kitchen: c.kitchen, laundry: c.laundry, study: c.study, access: c.access } as Partial<WizardOptions>, NOW);
-    const systems: HomeSystems = { electrical: true, hvac: true, weatherproofing: true, roofing: c.roofing as boolean, ...(c.foundation ? { foundation: c.foundation as NonNullable<HomeSystems['foundation']> } : {}), ...(c.insulation ? { insulation: c.insulation as 'A' | 'B' } : {}), ...(c.heat ? { energy: { range: c.heat as 'gas', water: c.heat as 'gas', dryer: c.heat as 'gas' } } : {}) };
+    const drawn = wizardDesign({ layout: c.layout, storeys: c.storeys, length: c.length, highCube: c.highCube, bedrooms: c.bedrooms, bathrooms: c.bathrooms, kitchen: c.kitchen, laundry: c.laundry, study: c.study, access: c.access, style: c.style } as Partial<WizardOptions>, NOW);
+    const systems: HomeSystems = { electrical: true, hvac: true, weatherproofing: true, roofing: c.roofing as boolean, storage: c.storage as boolean, ...(c.steel ? { steel: 'keep' as const } : {}), ...(c.foundation ? { foundation: c.foundation as NonNullable<HomeSystems['foundation']> } : {}), ...(c.insulation ? { insulation: c.insulation as 'A' | 'B' } : {}), ...(c.heat ? { energy: { range: c.heat as 'gas', water: c.heat as 'gas', dryer: c.heat as 'gas' } } : {}) };
     const home = finishHome({ ...drawn, units: c.units as Design['units'] }, systems);
     const v = validateDesign(JSON.parse(JSON.stringify(home.design)));
     expect(v.ok).toBe(true);

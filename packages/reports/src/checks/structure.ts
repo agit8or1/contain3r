@@ -23,6 +23,9 @@ export interface WallCutSummary {
   widestMm: number;
   /** the longest stretch left whole, floor to ceiling */
   wholeMm: number;
+  /** steel wall left between the nearest opening and a corner post, and over the highest one; 0 when it goes all the way */
+  postMm: number;
+  headMm: number;
   /** the owners of the cuts */
   ids: string[];
 }
@@ -72,6 +75,8 @@ export function wallCuts(d: Design): WallCutSummary[] {
       goneMm: total(cover(cuts.filter((x) => x.rect.h0 < 5 && x.rect.h1 > H - 5).map((x) => x.rect))),
       widestMm: Math.max(...stretches.map((x) => x.to - x.from)),
       wholeMm: whole,
+      postMm: Math.max(0, Math.min(stretches[0]!.from - a, b - stretches.at(-1)!.to)),
+      headMm: Math.max(0, H - Math.max(...cuts.map((x) => x.rect.h1))),
       ids: [...new Set(cuts.map((x) => x.id))],
     });
   }
@@ -115,12 +120,16 @@ export function structureCheck(d: Design, takeoff: Pick<TakeoffV2, 'records'>): 
   for (const w of [...walls].sort((a, b) => b.cutMm / b.lengthMm - a.cutMm / a.lengthMm)) {
     const c = d.entities[w.containerId] as ContainerEntity;
     const above = over(c).length;
+    // all that comes down through this one, floor by floor
+    const column = new Set<string>();
+    for (const next = [...over(c)]; next.length; ) { const e = next.pop()!; if (!column.has(e.id)) { column.add(e.id); next.push(...over(e)); } }
+    const carried = column.size;
     const pct = Math.round((w.cutMm / w.lengthMm) * 100);
     seen.add(w.containerId);
     say(
       'professional',
       'structure.cuts.wall', AREA,
-      `${name(w.containerId)}, ${w.side} ${w.long ? 'long' : 'end'} wall: openings over ${len(w.cutMm)} of its ${len(w.lengthMm)} (${pct}%)${w.goneMm > 1 ? `, ${len(w.goneMm)} of it floor to ceiling` : ''}. Widest: ${len(w.widestMm)}. Longest whole stretch left: ${len(w.wholeMm)}.${above ? ` ${above} container${above === 1 ? ' stands' : 's stand'} on this one.` : ''}`,
+      `${name(w.containerId)}, ${w.side} ${w.long ? 'long' : 'end'} wall: openings over ${len(w.cutMm)} of its ${len(w.lengthMm)} (${pct}%)${w.goneMm > 1 ? `, ${len(w.goneMm)} of it floor to ceiling` : ''}. Widest: ${len(w.widestMm)}. Longest whole stretch left: ${len(w.wholeMm)}. ${w.postMm > 1 ? `Nearest to a corner post: ${len(w.postMm)}` : 'An opening reaches a corner post'}; ${w.headMm > 1 ? `wall left over the highest opening: ${len(w.headMm)}` : 'no wall is left up to the top rail'}.${above ? ` ${above} container${above === 1 ? ' stands' : 's stand'} on this one${carried > above ? `, and ${carried} in all bear down through it` : ''}.` : ''}`,
       [w.containerId, ...w.ids],
       c.levelId,
     );

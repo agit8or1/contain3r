@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { readPdf } from '../../packages/reports/src/pdf-read';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 const open = async (page: Page, id: string) => {
@@ -27,6 +29,7 @@ test('use of the floor: coloured, each kind switched off, an area explained when
   });
   await page.evaluate((id) => { const ed = (window as any).__contain3r.editor; ed.setUi({ overlay: { ...ed.ui.overlay, selected: [id] } }); }, hall);
   await expect(page.locator('#space-area')).toContainText('Needed to pass');
+  await expect(page.locator('#space-area-cost')).toContainText(/about \$[\d,]+ of the estimate/);
   if (process.env.SHOTS) {
     await page.getByRole('button', { name: '3D View' }).click();
     await page.waitForTimeout(4000);
@@ -60,6 +63,17 @@ test('a better use of the floor: changes listed, one left out and checked, tried
     await page.click('#btn-space-recheck');
     await expect(page.locator('#space-table')).toBeVisible({ timeout: 60_000 });
   }
+  await expect(page.locator('#space-table [data-role="turn"]')).toContainText(/\d+ of \d+/);
+  const got = page.waitForEvent('download', { timeout: 120_000 });
+  await page.click('#btn-space-pdf');
+  const file = await got;
+  expect(file.suggestedFilename()).toMatch(/before-and-after\.pdf$/);
+  if (process.env.SHOTS) await file.saveAs(`${process.env.SHOTS}/space-compare.pdf`);
+  const pdf = await readPdf(new Uint8Array(readFileSync((await file.path())!)));
+  const words = pdf.pages.map((p) => p.words.map((w) => w.text).join(' '));
+  expect(words[0]).toContain('A better use of the floor');
+  // a sheet of each, told apart by its title block
+  for (const which of ['before', 'after']) expect(words.filter((w) => w.includes(`cubes): ${which}`)).length, which).toBe(1);
   await page.click('#btn-space-try');
   await expect(page.locator('#space-modal')).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__contain3r.editor.store.trialBase !== null)).toBe(true);
@@ -84,4 +98,26 @@ test('storage: what is there, a place for what is missing, added and taken back'
   expect(await count()).toBe(before + 1);
   await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
   expect(await count()).toBe(before);
+});
+
+test('a better use of one part of the floor: only its changes are chosen, and the rest stays on offer', async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, 'two-bedroom');
+  await page.locator('#space-use > summary').click();
+  await page.click('#btn-space-map');
+  await expect(page.locator('#space-legend li')).toHaveCount(7);
+  const id = await page.evaluate(() => (window as any).__contain3r.editor.ui.overlay.parts.find((q: any) => q.mark === '?' || q.mark === '!')?.id as string);
+  await page.evaluate((x) => { const ed = (window as any).__contain3r.editor; ed.setUi({ overlay: { ...ed.ui.overlay, selected: [x] } }); }, id);
+  expect(id).toBeTruthy();
+  await page.click('#btn-space-here', { timeout: 10_000 });
+  await expect(page.locator('#space-at')).toContainText('For:');
+  await page.check('#space-level-2');
+  await page.click('#btn-space-go');
+  await expect(page.locator('#btn-space-go')).toHaveText('Look again', { timeout: 200_000 });
+  const boxes = page.locator('#space-steps input');
+  const [all, some] = [await boxes.count(), await page.locator('#space-steps input:checked').count()];
+  expect(await page.getByText('(on this part)').count()).toBe(some);
+  await page.getByRole('button', { name: 'Choose for the whole home' }).click();
+  await expect(page.locator('#space-at')).toHaveCount(0);
+  expect(await page.locator('#space-steps input:checked').count()).toBe(all);
 });

@@ -131,6 +131,11 @@ describe('advice about a small home made to earn it', () => {
     const both = [kitchen(-800), kitchen(1500)].map((d) => rules(d).includes('appliance-doors'));
     expect(both).toEqual([true, false]);
   });
+  it('a room door that swings to where the open oven or washer is', () => {
+    // the outside door of the south wall swings in beside x = 0
+    const home = (cx: number) => row((b) => { at(b, 'stove', cx, 600, 90); b.opening('a', 'S', 0, 'door'); });
+    expect([home(-900), home(900)].map((d) => rules(d).includes('door-appliance'))).toEqual([true, false]);
+  });
   it('a table far from the stove', () => {
     const b = new SampleBuilder('Long', ['Ground'], new Date(0));
     b.box('a', 0, '40hc', 0, 0, 'A');

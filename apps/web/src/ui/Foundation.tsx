@@ -135,6 +135,24 @@ export function FoundationSection() {
         />
       )}
       {sys === 'continuous-footing' && <Fields role="footing" value={fd.footing ?? ({ runs: 'under-walls' } as ConcreteRuns)} onSave={(v) => set({ footing: v })} fields={runFields('Footings')} />}
+      {sys === 'continuous-footing' && (
+        <Fields
+          role="crawlspace"
+          value={fd.crawlspace ?? ({ enclosed: false } as NonNullable<FoundationDesign['crawlspace']>)}
+          onSave={(v) => set({ crawlspace: v })}
+          fields={[
+            { k: 'enclosed', label: 'Walls on the footings close a crawlspace', check: true },
+            ...(fd.crawlspace?.enclosed
+              ? [
+                  { k: 'wallHeightIn' as const, label: 'Walls', unit: 'in high', max: 240, width: 44 },
+                  { k: 'wallThicknessIn' as const, label: '', unit: 'in thick', max: 48, width: 40 },
+                  { k: 'vents' as const, label: 'Openings for air', step: 1, max: 200, width: 40 },
+                  { k: 'accesses' as const, label: 'Ways in', step: 1, max: 20, width: 36 },
+                ]
+              : []),
+          ]}
+        />
+      )}
       {sys === 'grade-beams' && <Fields role="grade-beam" value={fd.gradeBeam ?? ({ runs: 'outline' } as ConcreteRuns)} onSave={(v) => set({ gradeBeam: v })} fields={runFields('Grade beams')} />}
       {sys === 'slab' && (
         <Fields

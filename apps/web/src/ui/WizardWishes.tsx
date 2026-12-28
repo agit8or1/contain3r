@@ -4,18 +4,19 @@
  * to keep a limit: other homes for the same rooms are offered.
  */
 import { useMemo } from 'react';
-import { SPACE_MODES, SPACE_PEOPLE, WISH_FIRST, WIZARD_LAYOUTS, beyond, roomsFor, seatsOf, sizeOf, wishOptions, type Design, type SpaceMode, type SpacePeople, type WishFirst, type WishOption, type WizardOptions, type WizardWishes } from '@contain3r/model/v4';
+import { SPACE_MODES, SPACE_PEOPLE, WISH_FIRST, WIZARD_LAYOUTS, beyond, formatArea, roomsFor, seatsOf, sizeOf, smallBedrooms, wishOptions, type BedroomSize, type Design, type SpaceMode, type SpacePeople, type WishFirst, type WishOption, type WizardOptions, type WizardWishes } from '@contain3r/model/v4';
 
 type Set = (p: Partial<WizardWishes>) => void;
 const whole = (v: string, most: number) => { const n = Math.round(Number(v)); return v.trim() && Number.isFinite(n) && n > 0 ? Math.min(n, most) : undefined; };
 
 export function WizardWishesForm({ w, set, setRooms, metric, tiny }: { w: WizardWishes; set: Set; setRooms: (p: Partial<WizardOptions>) => void; metric: boolean; tiny: boolean }) {
   const rooms = roomsFor(w.people ?? {});
-  const said = [w.people, w.mode, w.first, w.seats, w.storage || undefined, w.containers, w.storeys, w.widthMm, w.depthMm, w.budgetCents].filter((x) => x !== undefined).length;
+  const said = [w.people, w.mode, w.first, w.seats, w.storage || undefined, w.containers, w.storeys, w.widthMm, w.depthMm, w.budgetCents, w.primaryM2, w.bedroomM2].filter((x) => x !== undefined).length;
   const per = metric ? 1000 : 304.8;
+  const perM2 = metric ? 1 : 1 / 0.09290304;
   const number = (id: string, text: string, value: number | undefined, most: number, put: (n: number | undefined) => void) => (
     <label>
-      {text} <input id={`wizard-wish-${id}`} type="number" min={0} max={most} step={1} value={value ?? ''} placeholder={id === 'seats' ? 'Any' : 'No limit'} onChange={(e) => put(whole(e.target.value, most))} />
+      {text} <input id={`wizard-wish-${id}`} type="number" min={0} max={most} step={1} value={value ?? ''} placeholder={/^(seats|primary|bedroom)$/.test(id) ? 'Any' : 'No limit'} onChange={(e) => put(whole(e.target.value, most))} />
     </label>
   );
   return (
@@ -66,6 +67,12 @@ export function WizardWishesForm({ w, set, setRooms, metric, tiny }: { w: Wizard
         </label>{' '}
         {!tiny && number('seats', 'Seats for meals', w.seats, 20, (n) => set({ seats: n }))}
       </div>
+      {!tiny && (
+        <div className="row wrap">
+          {number('primary', `Primary bedroom at least, ${metric ? 'm²' : 'sq ft'}`, w.primaryM2 && Math.round(w.primaryM2 * perM2), 1000, (n) => set({ primaryM2: n && n / perM2 }))}{' '}
+          {number('bedroom', 'Other bedrooms at least', w.bedroomM2 && Math.round(w.bedroomM2 * perM2), 1000, (n) => set({ bedroomM2: n && n / perM2 }))}
+        </div>
+      )}
       <p className="fine">{WISH_FIRST[w.first ?? 'balanced'].about} Kept with the project: the check of the floor and “Find a better use of the floor” go by it. The layout below is yours to choose.</p>
       <label className="line">
         <input type="checkbox" id="wizard-storage" checked={!!w.storage} onChange={(e) => set({ storage: e.target.checked || undefined })} /> Add a pantry, and closets for clothes, coats and linen, wherever they fit
@@ -85,7 +92,7 @@ export function WizardWishesForm({ w, set, setRooms, metric, tiny }: { w: Wizard
 }
 
 /** What of the wishes the home below does not meet, and other homes for the same rooms that do. */
-export function WizardWishesMet({ w, o, design, metric, setRooms, cents, seats }: { w: WizardWishes; o: WizardOptions; design: Design | null; metric: boolean; setRooms: (p: Partial<WizardOptions>) => void; cents: number | null; seats: number | null }) {
+export function WizardWishesMet({ w, o, design, metric, setRooms, cents, seats, bedrooms }: { w: WizardWishes; o: WizardOptions; design: Design | null; metric: boolean; setRooms: (p: Partial<WizardOptions>) => void; cents: number | null; seats: number | null; bedrooms: readonly BedroomSize[] | null }) {
   const size = design && sizeOf(design);
   const off = size ? beyond(size, w) : [];
   const limited = !!(w.containers || w.storeys || w.widthMm || w.depthMm);
@@ -102,6 +109,9 @@ export function WizardWishesMet({ w, o, design, metric, setRooms, cents, seats }
   };
   const name = (x: WishOption) => `${WIZARD_LAYOUTS[x.change.layout].label}, ${x.change.storeys} ${x.change.storeys === 1 ? 'storey' : 'storeys'}, ${x.size.containers} containers of ${x.change.length}′: ${len(x.size.widthMm)} × ${len(x.size.depthMm)}`;
   const have = seats ?? (design ? seatsOf(design) : 0);
+  const sized = !!(w.primaryM2 || w.bedroomM2);
+  const small = bedrooms && sized ? smallBedrooms(bedrooms, w) : [];
+  const sq = (mm2: number) => formatArea(mm2, metric ? 'metric' : 'imperial');
   const money = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
   return (
     <div id="wizard-wishes-met">
@@ -133,6 +143,15 @@ export function WizardWishesMet({ w, o, design, metric, setRooms, cents, seats }
         <p className="note warn" id="wizard-seats">
           Tables and counter have {have} seats, and you want {w.seats}. {o.kitchen === 'large' ? '' : 'A large kitchen adds stools at an island. '}
           {o.layout === 'side' && o.living < 4 ? 'A living room of 4 containers adds a long table. ' : ''}You can also add a table on the plan.
+        </p>
+      )}
+      {sized && (
+        <p className={`note ${small.length ? 'warn' : ''}`} id="wizard-bedroom-sizes">
+          {!bedrooms
+            ? '“Check this home” measures the finished bedrooms and compares them with the sizes you want.'
+            : small.length
+              ? `Smaller than you want: ${small.map((b) => `${b.name}, ${sq(b.areaMm2)} of ${sq(b.wantMm2)}`).join('; ')}. Your sizes are kept with the project: “Find a better use of the floor” and “Optimize Design” go by them once the home is open.`
+              : 'Every bedroom has the size you want.'}
         </p>
       )}
       {w.budgetCents !== undefined &&

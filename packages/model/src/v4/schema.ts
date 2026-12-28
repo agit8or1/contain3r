@@ -25,6 +25,7 @@ import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofi
 import { energyFigureOk, isEnergy, isEnergyUse, type EnergyChoices, type EnergyFigure, type EnergyFigures } from './energy.js';
 import { parseIntent } from './intent.js';
 import { parseAccess } from './access.js';
+import { parseBody } from './body.js';
 import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
@@ -133,6 +134,9 @@ const frozenEstimateSchema = z.object({
 const finishChoice = z.object({ id: z.enum(keys(FINISHES)), color: z.optional(z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/))) });
 const finishes = z.optional(z.partialRecord(z.enum(FINISH_SURFACES as unknown as [string, ...string[]]), finishChoice));
 
+const openingClear = z.optional(
+  z.object({ widthMm: z.optional(size), heightMm: z.optional(size), fromMm: z.optional(nonNeg), glassMm2: z.optional(z.number().check(z.gt(0), z.lte(1e9))), source: z.string().check(z.minLength(1), z.maxLength(300)), unit: z.object({ type: z.enum(keys(OPENING_DEFS)), widthMm: size, heightMm: size }) }),
+);
 const doorOptions = z.optional(
   z.object({
     style: z.optional(z.enum(DOOR_STYLE_IDS as [string, ...string[]])),
@@ -171,6 +175,7 @@ const SCHEMAS = {
     heightMm: size,
     sillMm: nonNeg,
     door: doorOptions,
+    clear: openingClear,
   }),
   freeOpening: z.object({
     ...base,
@@ -184,6 +189,7 @@ const SCHEMAS = {
     heightMm: size,
     sillMm: nonNeg,
     door: doorOptions,
+    clear: openingClear,
   }),
   wall: z.object({
     ...base,
@@ -743,6 +749,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (root.access !== undefined) {
     const { access, bad } = parseAccess(root.access);
     if (access) design.access = access;
+    for (const k of bad) warn(k, 'removed: could not be read');
+  }
+  if (root.body !== undefined) {
+    const { body, bad } = parseBody(root.body);
+    if (body) design.body = body;
     for (const k of bad) warn(k, 'removed: could not be read');
   }
   if (root.intent !== undefined) {

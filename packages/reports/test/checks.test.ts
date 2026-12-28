@@ -85,6 +85,18 @@ describe('structural check', () => {
     const [w] = wallCuts(d);
     expect(w).toMatchObject({ side: 'north', long: true, cutMm: 3000, goneMm: 0, widestMm: 3000 });
     expect(w!.ids.sort()).toEqual(['a', 'b']);
+    // 40 ft standard: 12,192 mm outside and 12,032 inside, so 80 mm of post at each end; the cut starts 2,000 mm from the outside corner
+    expect(w!.postMm).toBeCloseTo(1920, 0);
+    // the wall is 2,393 mm high inside
+    expect(w!.headMm).toBeCloseTo(2393 - 2032, 0);
+    const text = () => structureCheck(d, computeTakeoffV2(d)).find((x) => x.rule === 'structure.cuts.wall' && x.ids?.includes('c'))!.text;
+    expect(text()).toMatch(/Nearest to a corner post: .*; wall left over the highest opening: /);
+    // two floors above: one stands on it, two come down through it
+    d.levels = [...d.levels, { id: 'l2', name: 'Second' }, { id: 'l3', name: 'Third' }];
+    for (const l of ['l2', 'l3']) d.entities[l] = { id: l, levelId: l, kind: 'container', spec: '40std', cx: 0, cy: 0, rot: 0 };
+    d.entities.a = cut('a', 1000, 2000);
+    expect(text()).toMatch(/An opening reaches a corner post/);
+    expect(text()).toMatch(/1 container stands on this one, and 2 in all bear down through it\./);
   });
 });
 
@@ -116,7 +128,21 @@ describe('code check', () => {
     for (const p of [p8, p9, CONTAINER_PACK]) for (const r of codeCheck(HOME(), p)) {
       expect(['compare', 'none', 'outside'], r.rule.id).toContain(r.result);
       expect(r.measured.some((m) => m.below)).toBe(false);
+      expect(r.screening === null).toBe(r.result !== 'compare');
     }
+  });
+  it('a rule nobody compared is screened: what looks short is named, as provisional', () => {
+    const d = HOME();
+    of(d, 'furniture').forEach((e) => e.type === 'toilet' && delete d.entities[e.id]);
+    const list = codeCheck(d, p8);
+    const r = list.find((x) => x.rule.id === 'fixtures')!;
+    expect([r.result, r.screening]).toEqual(['compare', 'short']);
+    expect(r.measured.some((m) => m.short)).toBe(true);
+    expect(tally(list)).toMatch(/Against limits nobody has verified, \d+ looks? short: a place to look first, not a result\./);
+    // a limit for one container says nothing about several
+    expect(codeCheck(d, CONTAINER_PACK).filter((x) => x.result === 'outside').every((x) => x.screening === null)).toBe(true);
+    // compared by a person, it is a result, and no longer provisional
+    expect(codeCheck(d, p8, reviewed(p8)).every((x) => x.screening === null)).toBe(true);
   });
   it('a review counts only for the text that was compared', () => {
     const rev = reviewed(p8);
@@ -128,13 +154,13 @@ describe('code check', () => {
     for (const p of [p8, p9, CONTAINER_PACK]) for (const r of codeCheck(HOME(), p, reviewed(p))) if (!r.measured.length) expect(['hall'], r.rule.id).toContain(r.rule.id);
   });
   /* one design that meets each rule and one that does not */
-  const cases: [string, 'meets' | 'confirm' | 'unknown', (d: Design) => void][] = [
+  const cases: [string, 'meets' | 'confirm' | 'unknown' | 'product', (d: Design) => void][] = [
     ['ceiling', 'meets', (d) => of(d, 'container').forEach((c) => Object.assign(c, { spec: 'custom', custom: { lengthMm: 12192, widthMm: 2438, heightMm: 2200 } }))],
-    ['escape-count', 'unknown', (d) => of(d, 'opening').forEach((o) => d.entities[o.hostId!]?.kind === 'container' && delete d.entities[o.id])],
-    ['escape-area', 'unknown', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { heightMm: 400 }))],
-    ['escape-size', 'unknown', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { widthMm: 400 }))],
-    ['escape-sill', 'unknown', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { sillMm: 1400 }))],
-    ['exit-door', 'unknown', (d) => of(d, 'opening').forEach((o) => o.type === 'door' && Object.assign(o, { widthMm: 700 }))],
+    ['escape-count', 'product', (d) => of(d, 'opening').forEach((o) => d.entities[o.hostId!]?.kind === 'container' && delete d.entities[o.id])],
+    ['escape-area', 'product', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { heightMm: 400 }))],
+    ['escape-size', 'product', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { widthMm: 400 }))],
+    ['escape-sill', 'product', (d) => of(d, 'opening').forEach((o) => /window/i.test(o.type) && Object.assign(o, { sillMm: 1400 }))],
+    ['exit-door', 'product', (d) => of(d, 'opening').forEach((o) => o.type === 'door' && Object.assign(o, { widthMm: 700 }))],
     ['stair-riser', 'meets', (d) => of(d, 'outdoor').forEach((s) => /^stairs/.test(s.type) && Object.assign(s, { risers: 9 }))],
     ['smoke', 'meets', (d) => of(d, 'device').forEach((e) => e.type === 'smokeAlarm' && delete d.entities[e.id])],
     ['fixtures', 'meets', (d) => of(d, 'furniture').forEach((e) => e.type === 'toilet' && delete d.entities[e.id])],
@@ -152,7 +178,7 @@ describe('code check', () => {
   });
   it('a frame size never proves a way out or fresh air, and a picture window is neither', () => {
     const d = HOME();
-    for (const id of ['escape-count', 'escape-area', 'escape-size', 'escape-sill', 'light']) expect(['unknown', 'below'], id).toContain(row(d, p8, id).result);
+    for (const id of ['escape-count', 'escape-area', 'escape-size', 'escape-sill', 'light']) expect(['product', 'below'], id).toContain(row(d, p8, id).result);
     const fixed = HOME();
     for (const o of of(fixed, 'opening')) if (/window/i.test(o.type)) Object.assign(o, { type: 'picWindow' });
     for (const id of ['escape-count', 'escape-area', 'escape-size', 'escape-sill']) expect(row(fixed, p8, id).result, id).toBe('below');
@@ -162,10 +188,10 @@ describe('code check', () => {
     expect(tally(codeCheck(HOME(), p8))).toMatch(/^\d+ rules looked at: .*not verified.*not a finding that the design complies\.$/);
   });
   it('what the design does not say stays unknown', () => {
-    for (const id of ['handrail', 'guards', 'exhaust', 'heat', 'air']) expect(row(HOME(), p8, id).result, id).toMatch(/unknown|below/);
+    for (const id of ['handrail', 'guards', 'exhaust', 'heat', 'air']) expect(row(HOME(), p8, id).result, id).toMatch(/unknown|product|below/);
     // an alarm at every bedroom is enough whatever burns fuel; a person confirms it
     expect(row(HOME(), p8, 'co').result).toBe('confirm');
-    expect(row(HOME(), p8, 'exhaust').result).toBe('unknown');
+    expect(row(HOME(), p8, 'exhaust').result).toBe('product');
   });
   it('the model code’s container limits: one uncut-frame container alone', () => {
     const d = HOME();

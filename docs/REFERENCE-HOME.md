@@ -7,8 +7,8 @@ Written by `packages/reports/test/reference-home.test.ts` (`UPDATE_REPORT=1`) fr
 | Will not work | 3 | 0 |
 | Should be looked at | 9 | 4 |
 | Information missing | 9 | 9 |
-| For a professional | 20 | 20 |
-| Advice and notes | 8 | 9 |
+| For a professional | 21 | 21 |
+| Advice and notes | 8 | 11 |
 | Containers | 6 | 6 |
 | Closed bedrooms | 2 | 4 |
 | Bathrooms | 1 | 1 |
@@ -79,22 +79,23 @@ After, as well: [electrical](screenshots/reference-home/electrical-after.png), [
 ### For a professional
 
 - Unit sizes are not checked: a contractor sizes them from a load calculation (ACCA Manual J) with the insulation chosen.
-- Drain slopes, vents, pipe sizes and the connections to water and sewer or septic are not checked: a licensed plumber designs them.
-- C3 Main bedroom wing, north end wall: openings over 7'-8 5/8" of its 8'-0" (96%), 7'-8 5/8" of it floor to ceiling. Widest: 7'-8 5/8". Longest whole stretch left: 0'-0".
-- C1 Kitchen and living, south long wall: openings over 39'-5 11/16" of its 40'-0" (99%), 39'-5 11/16" of it floor to ceiling. Widest: 39'-5 11/16". Longest whole stretch left: 0'-0".
-- C4 Study and guest wing, west long wall: openings over 5'-0" of its 40'-0" (13%). Widest: 5'-0". Longest whole stretch left: 27'-0 15/16".
-- C2 Dining and living, north long wall: openings over 39'-5 11/16" of its 40'-0" (99%), 39'-5 11/16" of it floor to ceiling. Widest: 39'-5 11/16". Longest whole stretch left: 0'-0".
-- C2 Dining and living, south long wall: openings over 21'-5 11/16" of its 40'-0" (54%), 15'-5 11/16" of it floor to ceiling. Widest: 7'-8 13/16". Longest whole stretch left: 9'-0".
-- C1 Kitchen and living, north long wall: openings over 9'-0" of its 40'-0" (22%). Widest: 3'-0". Longest whole stretch left: 12'-9".
+- Drain slopes, pipe sizes and the connections to water and sewer or septic are not checked: a licensed plumber designs them.
+- No vent is drawn for the 6 fixtures with a drain (Great room, Bathroom, Living room): which of them share one, its size and its way up through the walls and the roof are for a licensed plumber.
+- C3 Main bedroom wing, north end wall: openings over 7'-8 5/8" of its 8'-0" (96%), 7'-8 5/8" of it floor to ceiling. Widest: 7'-8 5/8". Longest whole stretch left: 0'-0". An opening reaches a corner post; no wall is left up to the top rail.
+- C1 Kitchen and living, south long wall: openings over 39'-5 11/16" of its 40'-0" (99%), 39'-5 11/16" of it floor to ceiling. Widest: 39'-5 11/16". Longest whole stretch left: 0'-0". An opening reaches a corner post; no wall is left up to the top rail.
+- C4 Study and guest wing, west long wall: openings over 5'-0" of its 40'-0" (13%). Widest: 5'-0". Longest whole stretch left: 27'-0 15/16". Nearest to a corner post: 7'-4 3/4"; wall left over the highest opening: 2'-2 1/4".
+- C2 Dining and living, north long wall: openings over 39'-5 11/16" of its 40'-0" (99%), 39'-5 11/16" of it floor to ceiling. Widest: 39'-5 11/16". Longest whole stretch left: 0'-0". An opening reaches a corner post; no wall is left up to the top rail.
+- C2 Dining and living, south long wall: openings over 21'-5 11/16" of its 40'-0" (54%), 15'-5 11/16" of it floor to ceiling. Widest: 7'-8 13/16". Longest whole stretch left: 9'-0". An opening reaches a corner post; no wall is left up to the top rail.
+- C1 Kitchen and living, north long wall: openings over 9'-0" of its 40'-0" (22%). Widest: 3'-0". Longest whole stretch left: 12'-9". Nearest to a corner post: 0'-10 3/16"; wall left over the highest opening: 1'-10 1/4".
 - 6 of 6 containers have steel cut away. Nothing may be cut until an engineer has designed the framing around each opening.
-- C3 Main bedroom wing, west long wall: openings over 6'-0" of its 40'-0" (15%). Widest: 3'-0". Longest whole stretch left: 14'-10 15/16".
-- C4 Study and guest wing, north end wall: openings over 7'-8 5/8" of its 8'-0" (96%), 7'-8 5/8" of it floor to ceiling. Widest: 7'-8 5/8". Longest whole stretch left: 0'-0".
-- C4 Study and guest wing, east long wall: openings over 6'-0" of its 40'-0" (15%). Widest: 3'-0". Longest whole stretch left: 17'-7".
-- C1 Kitchen and living, east end wall: openings over 3'-0" of its 8'-0" (38%). Widest: 3'-0". Longest whole stretch left: 2'-4 5/16".
+- C3 Main bedroom wing, west long wall: openings over 6'-0" of its 40'-0" (15%). Widest: 3'-0". Longest whole stretch left: 14'-10 15/16". Nearest to a corner post: 6'-10 5/8"; wall left over the highest opening: 1'-10 1/4".
+- C4 Study and guest wing, north end wall: openings over 7'-8 5/8" of its 8'-0" (96%), 7'-8 5/8" of it floor to ceiling. Widest: 7'-8 5/8". Longest whole stretch left: 0'-0". An opening reaches a corner post; no wall is left up to the top rail.
+- C4 Study and guest wing, east long wall: openings over 6'-0" of its 40'-0" (15%). Widest: 3'-0". Longest whole stretch left: 17'-7". Nearest to a corner post: 6'-9 1/16"; wall left over the highest opening: 1'-10 1/4".
+- C1 Kitchen and living, east end wall: openings over 3'-0" of its 8'-0" (38%). Widest: 3'-0". Longest whole stretch left: 2'-4 5/16". Nearest to a corner post: 2'-4 5/16"; wall left over the highest opening: 1'-10 1/4".
 - 19 openings have no reinforcement entered. Enter the members from the engineer’s drawings under Construction → Structure.
-- C6 Bedroom, laundry and bath, north long wall: openings over 39'-5 11/16" of its 40'-0" (99%), 39'-5 11/16" of it floor to ceiling. Widest: 39'-5 11/16". Longest whole stretch left: 0'-0".
-- C5 Family room and bedroom, south long wall: openings over 39'-5 11/16" of its 40'-0" (99%), 39'-5 11/16" of it floor to ceiling. Widest: 39'-5 11/16". Longest whole stretch left: 0'-0".
-- C6 Bedroom, laundry and bath, south long wall: openings over 6'-0" of its 40'-0" (15%). Widest: 3'-0". Longest whole stretch left: 18'-2 7/8".
-- C5 Family room and bedroom, north long wall: openings over 9'-0" of its 40'-0" (22%). Widest: 6'-0". Longest whole stretch left: 16'-8 7/8".
+- C6 Bedroom, laundry and bath, north long wall: openings over 39'-5 11/16" of its 40'-0" (99%), 39'-5 11/16" of it floor to ceiling. Widest: 39'-5 11/16". Longest whole stretch left: 0'-0". An opening reaches a corner post; no wall is left up to the top rail.
+- C5 Family room and bedroom, south long wall: openings over 39'-5 11/16" of its 40'-0" (99%), 39'-5 11/16" of it floor to ceiling. Widest: 39'-5 11/16". Longest whole stretch left: 0'-0". An opening reaches a corner post; no wall is left up to the top rail.
+- C6 Bedroom, laundry and bath, south long wall: openings over 6'-0" of its 40'-0" (15%). Widest: 3'-0". Longest whole stretch left: 18'-2 7/8". Nearest to a corner post: 4'-5 1/2"; wall left over the highest opening: 1'-10 1/4".
+- C5 Family room and bedroom, north long wall: openings over 9'-0" of its 40'-0" (22%). Widest: 6'-0". Longest whole stretch left: 16'-8 7/8". Nearest to a corner post: 7'-8 7/8"; wall left over the highest opening: 1'-10 1/4".
 - More than half of both long walls is open in C2 Dining and living. Little of the box’s own bracing is left, so the engineer will have to replace it: expect a steel frame.
-- C3 Main bedroom wing, east long wall: openings over 5'-0" of its 40'-0" (13%). Widest: 5'-0". Longest whole stretch left: 27'-0 15/16".
+- C3 Main bedroom wing, east long wall: openings over 5'-0" of its 40'-0" (13%). Widest: 5'-0". Longest whole stretch left: 27'-0 15/16". Nearest to a corner post: 7'-4 3/4"; wall left over the highest opening: 2'-2 1/4".

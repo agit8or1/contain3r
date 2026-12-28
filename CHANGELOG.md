@@ -10,12 +10,35 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - Fixed: the check of walking routes went along the strip of floor beside an open stairwell. A plan with its upper floor closed off could pass; it is reported now, and no such change is suggested.
 - Fixed: an improvement could leave a passage too narrow at the head of the stairs, or a useless slot between two walls.
 - Corrected: six templates in which furniture, a wall or a door closed a way upstairs (stacked townhouse, cantilevered studio, home with roof terrace, four-bedroom family home, large residence, three-storey home with terrace).
+- Windows and doors can carry their clear opening and glass from the maker’s data sheet; the code check, widths through doors and light use them in place of the size of the unit.
+- Each cut steel wall says how much wall is left to the nearest corner post and up to the top rail, and how many containers bear down through it.
+- Foundation: a closed crawlspace on continuous footings, with its walls, openings for air and ways in counted.
+- The share of each room under furniture, under Rooms.
+- Findings of their own for vents that are not drawn, and for drains that hang lower than the space under the home.
+- Rooms can be given a name of your own under Rooms; plans, circuits and reports use it.
+- **How each code rule is looked at**: what it applies to, how the drawing is measured, what it needs and its limits with their units, beside the rule in Build plans.
+- Local changes to the building code can be written down with the site conditions and are printed with the code check. A home of more than three stories is said to be outside the residential code.
+- The properties of an item list what the last check found about it.
+- Corrections can offer a bed one size smaller for as many people, or a loveseat for a sofa, after every other way; they wait for your yes.
+- **Other shapes for a stair** (its properties): straight, with a quarter turn, and back beside itself, with steps, floor taken and whether it fits in the container.
+- **Show wiring** (Checks): every circuit drawn over the ceiling from the panel to its devices, in plan and 3D, with its cable and length; where cables go from container to container through steel is on the list for the trades.
+- **Size of the people who live here** (Checks): the tallest and the widest person and a bed reached from both sides are compared with doors, stairs, ceilings, halls and beds; a door that is too narrow has a correction.
+- **What else a correction touches**: the preview lists every system that depends on what moved (pipes, holes, wiring, steel, insulation, daylight, escape …), why, with figures and quantities before and after.
+- **A better use of the floor** says in words when a part of the score falls by 10 points or more, though the total rises.
+- **Each kind of work in the cost estimate**: a table from containers to contingency that says what each costs, which sum it is part of, or that it is missing. Its sums come to the same total.
+- A window or door whose steel was removed can be taken out as a correction, when it fits nowhere else in that wall.
+- A sofa or TV that has no place in a bedroom can be moved to the living room as a correction.
+- **Keep more of a cut wall whole**: for a steel wall with only doors and windows, a place for one of them that leaves a longer whole stretch.
+- Advice when the door of a room swings to where an open oven, dishwasher, washer or dryer is.
+- **Building code, provisional** (Checks): sizes that look short of code limits nobody has verified yet, each with its section, source and place. It is a place to look first, never a result. Missing product data is now told apart from missing information.
+- **The comparison as a PDF** (*Find a better use of the floor*): each change, all measures, and the plans and pictures before and after. It also counts rooms with space to turn a wheelchair and the narrowest door.
+- **One area at a time**: click a coloured part of the floor to see its share of the estimated cost and look for a better use of that part only.
 - **A door through the steel** where a bedroom or bathroom can be reached only by going outdoors, also when the furniture has to stand another way for it. When nothing fits, the reason says so and names a place for a second shower room if there is one.
 - [The owner's reference home before and after Auto-Correct All](docs/REFERENCE-HOME.md), measured by a test, with its plans.
 - Outlets, switches and the panel stay clear of a door that goes through the walls of two containers, on both sides; lights over an island hang beside the beam line of a removed wall.
 - Optimize Design and “Find a better use of the floor” show the plans **side by side in 3D**, inside or outside.
 - **Heating and cooling at the design temperatures**, a preliminary size, once insulation, windows, leaks and the temperatures of the place are entered.
-- **Your wishes** in the design wizard, all optional: who will live there (with bedrooms and bathrooms to match), what counts most, seats for meals, storage, the widest and deepest the lot allows, most containers and storeys, and a budget. When the home does not keep a limit the wizard says so and offers other homes for the same rooms; it never leaves out a bedroom or a bathroom.
+- **Your wishes** in the design wizard, all optional: who will live there (with bedrooms and bathrooms to match), the least size of the bedrooms, separate rooms in place of an open plan, what counts most, seats for meals, storage, the widest and deepest the lot allows, most containers and storeys, and a budget. When the home does not keep a limit the wizard says so and offers other homes for the same rooms; it never leaves out a bedroom or a bathroom.
 - **Storage** (Checks → Use of the floor): what is kept where, whether a person can stand before it, and places where a pantry or closets would fit, added with one click.
 - Advice on kitchens (room between an island and the stove, people walking past the cook, a counter by the refrigerator) and on a toilet in view of the sofa or table.
 - **Use of the floor** (Checks): every part of the floor coloured on the plan and in 3D by its use, with a letter for each colour, its size, the reason and what could be made of it; a room can be left open on purpose.
@@ -180,6 +203,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- A room keeps its name and use when a wall or container beside it is added, taken away or replaced; a name no longer jumps to a neighbouring room.
+- A window moved as a correction no longer ends up where the range hood goes.
 - Optimize Design no longer offers a new plan with fewer beds than you drew: beds standing in open rooms were not counted.
 - Exhaust ducts and condensate drains were drawn leaving through a container's corner post in some homes; they now leave beside it.
 - Things that stand over the line of two joined containers sank a few inches into the floor in 3D, and were said to stand through the steel. The floor now goes on from one container to the other; corner posts still stand in the way.

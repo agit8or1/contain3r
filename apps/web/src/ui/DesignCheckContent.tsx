@@ -8,7 +8,7 @@ import { GettingAbout } from './GettingAbout';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   changeSummary,
-  changedIds,
+  changedIds, dependents,
   CORRECTION_CLASSES,
   CORRECTION_PREFERENCES,
   EXTRA_ROOM_MM,
@@ -40,7 +40,7 @@ import {
   type HealthAreaId,
   type Finding,
   type FindingCategory,
-  type WalkingRoutes,
+  type WalkingRoutes, type WiringSketch,
   DELIVERY_STATES,
   type DeliveryRow,
   type FindingSeverity,
@@ -76,6 +76,8 @@ export interface DesignCheckActions {
   show(x: Finding): Promise<void>;
   /** draw the ways people walk from where they sleep, and list them */
   routes(): Promise<Omit<WalkingRoutes, 'overlay'>>;
+  /** draw the circuits as they could run over the ceiling, and list them */
+  wiring(): Promise<Omit<WiringSketch, 'overlay'>>;
   deliveries(step: (what: string) => void, stopped: () => boolean): Promise<DeliveryRow[] | null>;
   /** try a corrected design; what stands in the way, or null */
   preview(base: Design, next: Design, label: string, records: readonly CorrectionRecord[]): Promise<string | null>;
@@ -126,12 +128,13 @@ interface Session {
   area: { id: string; of: string } | null;
   /** the ways that are drawn, and the design they were worked out for */
   routes: ({ doc: Design } & Omit<WalkingRoutes, 'overlay'>) | null;
+  wiring: ({ doc: Design } & Omit<WiringSketch, 'overlay'>) | null;
   deliveries: { doc: Design; rows: DeliveryRow[] } | null;
   building?: { doc: Design; rows: FeasibilityRow[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', place: '', resolved: { of: '', list: [] }, part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, deliveries: null, request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', place: '', resolved: { of: '', list: [] }, part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, wiring: null, deliveries: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -240,6 +243,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
     // of another design nothing is kept, and what came back is no longer resolved
     const resolved = same ? [...was!.findings, ...(session.resolved.of === c.doc.id ? session.resolved.list : [])].filter((x, i, l) => !now.has(x.id) && l.findIndex((q) => q.id === x.id) === i) : [];
     set({ ...(same ? {} : { place: '', ...(session.filter === 'resolved' ? { filter: 'all' as const } : {}) }), resolved: { of: c.doc.id, list: resolved }, check: c, selected: new Set([...session.selected].filter((id) => c.findings.some((x) => x.id === id))), reasons: {} });
+    ed.setUi({ found: { doc: c.doc, list: c.findings.map((x) => ({ text: x.text, ids: x.ids, word: FINDING_SEVERITY[x.severity], tone: x.severity === 'critical' ? 'bad' : x.severity === 'warning' || x.severity === 'missing' ? 'partial' : 'none' })) } });
     return c;
   };
   const check = () => run('Checking…', async () => void (await look()));
@@ -385,8 +389,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-correct-undo" disabled={busy || !undoable} onClick={() => ed.store.undo() && void check()}>
           Undo last correction
         </button>
-        <button className="btn small" id="btn-routes" disabled={busy || !!trying} title="From every room someone sleeps in to a toilet, the kitchen, the laundry and the way out" onClick={() => void run('Walking through the home…', async () => { const doc = ed.store.doc; const found = await a.routes(); set({ routes: { doc, ...found } }); })}>
+        <button className="btn small" id="btn-routes" disabled={busy || !!trying} title="From every room someone sleeps in to a toilet, the kitchen, the laundry and the way out" onClick={() => void run('Walking through the home…', async () => { const doc = ed.store.doc; const found = await a.routes(); set({ routes: { doc, ...found }, wiring: null }); reveal('check-routes'); })}>
           Show walking routes
+        </button>
+        <button className="btn small" id="btn-wiring" disabled={busy || !!trying} title="Each circuit from the panel to its devices, as it could run over the ceiling" onClick={() => void run('Sketching the wiring…', async () => { const doc = ed.store.doc; const found = await a.wiring(); set({ wiring: { doc, ...found }, routes: null }); reveal('check-wiring'); })}>
+          Show wiring
         </button>
         <button className="btn small" id="btn-deliveries" disabled={busy || !!trying} title="Whether large furniture and equipment can be carried to where it stands, and out again" onClick={deliver}>
           Check deliveries
@@ -592,6 +599,38 @@ export function DesignCheckContent(a: DesignCheckActions) {
               Building code: {plural(v.check.rules.unverified, 'rule gives', 'rules give')} no result because nobody has compared {v.check.rules.unverified === 1 ? 'it' : 'them'} with the source yet; {v.check.rules.meets} met; {v.check.rules.none} not applicable. The rules are under Build plans.
             </p>
           </details>
+          {v.check.rules.short.length > 0 && (
+            <details className="find-group" id="check-screening">
+              <summary>
+                <b>Building code, provisional</b> <span className="fine">{plural(v.check.rules.short.length, 'rule', 'rules')} to look at</span>
+              </summary>
+              <p className="fine">
+                These sizes look short of limits that a computer copied from the Florida code and that nobody has verified yet. It is a place to look first, not a result and not a statement that the rest complies. Compare the source before you change anything.
+              </p>
+              <ul className="checks">
+                {v.check.rules.short.map((r) => (
+                  <li key={r.section + r.topic} data-screened={r.topic}>
+                    <b>{r.topic}</b> ({r.section}), in short: {r.text}.{' '}
+                    <a href={r.url} target="_blank" rel="noopener noreferrer">
+                      Source
+                    </a>
+                    <ul>
+                      {r.places.map((q) => (
+                        <li key={q.text}>
+                          {q.text}{' '}
+                          {q.ids.length > 0 && (
+                            <button className="btn small" onClick={() => { const e = doc.entities[q.ids[0]!]; if (e) { ed.store.setActiveLevel(e.levelId); ed.store.setSelection(q.ids.filter((id) => doc.entities[id]?.levelId === e.levelId)); } }}>
+                              Show
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </>
       )}
       {history.length > 0 && !trying && (
@@ -679,6 +718,26 @@ export function DesignCheckContent(a: DesignCheckActions) {
               </details>
             );
           })}
+        </details>
+      )}
+      {v.wiring && v.wiring.doc === doc && !trying && (
+        <details className="find-group" id="check-wiring" open>
+          <summary>
+            <b>Wiring sketch</b> <span className="fine">{v.wiring.circuits.length}</span>
+          </summary>
+          {v.wiring.circuits.length ? (
+            <ul className="checks">
+              {v.wiring.circuits.map((c) => (
+                <li key={c.name}>
+                  <span className="wire-key" style={{ background: c.color }} aria-hidden="true" /> {c.name}: about {formatLength(Math.round(c.lengthMm / 304.8) * 304.8, units)} of {c.cable} <span className="fine">to {plural(c.devices, 'device')}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="fine">There is no circuit in this design yet.</p>
+          )}
+          {v.wiring.noPanel && v.wiring.circuits.length > 0 && <p className="fine">No electrical panel is drawn: each circuit starts at its first device.</p>}
+          <p className="fine">Drawn over the ceiling, from the panel to the nearest device and on to the next. It is a sketch for lengths and places to go through steel. The electrician chooses the real routes, sizes and protection.</p>
         </details>
       )}
       {v.routes && v.routes.doc === doc && !trying && (
@@ -908,6 +967,7 @@ function Difference({ plan }: { plan: CorrectionPlan }) {
 function Changes({ base, next, follows }: { base: Design; next: Design; follows: string[] }) {
   const { groups, ids } = useMemo(() => ({ groups: changeSummary(base, next), ids: changedIds(base, next) }), [base, next]);
   const [both, setBoth] = useState(false);
+  const [touched, setTouched] = useState(false);
   return (
     <>
       <details id="correct-both" onToggle={(e) => setBoth(e.currentTarget.open)}>
@@ -936,6 +996,10 @@ function Changes({ base, next, follows }: { base: Design; next: Design; follows:
           ))}
         </dl>
       </details>
+      <details id="correct-dependents" onToggle={(e) => setTouched(e.currentTarget.open)}>
+        <summary>What else it touches: pipes, wiring, steel, insulation, daylight …</summary>
+        {touched && <Dependents base={base} next={next} />}
+      </details>
       {follows.length > 0 && (
         <details id="correct-follows">
           <summary>What this assumes and asks for ({follows.length})</summary>
@@ -949,6 +1013,26 @@ function Changes({ base, next, follows }: { base: Design; next: Design; follows:
     </>
   );
 }
+
+const amount = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-US');
+function Dependents({ base, next }: { base: Design; next: Design }) {
+  const list = useMemo(() => dependents(base, next), [base, next]);
+  if (!list.length) return <p className="fine">Nothing else depends on it.</p>;
+  return (
+    <ul>
+      {list.map((x) => (
+        <li key={x.system} data-system={x.system}>
+          <b>{x.label}</b> <span className="fine">({x.because})</span>
+          {x.figure && `: ${x.figure.what} ${x.figure.before === x.figure.after ? `stays ${x.figure.after}` : `${x.figure.before} → ${x.figure.after}`}`}. <span className="fine">{x.left[0]!.toUpperCase() + x.left.slice(1)}.</span>
+          {x.materials.length > 0 && <span className="fine"> {x.materials.map((m) => `${m.label} ${amount(m.before)} → ${amount(m.after)} ${m.unit}`).join('; ')}.</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** a list that was asked for is further down than its button */
+const reveal = (id: string) => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'nearest' })));
 
 function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void; accept(id: string, on: boolean): void }) {
   const p = t.proposals[t.at];

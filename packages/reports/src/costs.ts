@@ -254,6 +254,69 @@ export function planCost(d: Design): PlanCost {
   return { rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added: added.map(({ label, percent, cents }) => ({ label, percent, cents })), areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
 }
 
+/** Every kind of work of a build, in its usual order: the rows that are only that, or the sum it is part of. */
+const WORK: readonly { label: string; rows?: RegExp; partOf?: readonly [row: RegExp, sum: string]; own?: string; without?: string }[] = [
+  { label: 'Containers', rows: /^container\./ },
+  { label: 'Delivery', rows: /^plan\.delivery$/ },
+  { label: 'Crane and placement', rows: /^plan\.crane$/ },
+  { label: 'Site preparation', rows: /^plan\.sumSite$/, own: 'Soil test and site work' },
+  { label: 'Foundation', rows: /^plan\.(pier|slab)$/, without: 'no rate for the system chosen, or no container' },
+  { label: 'Cutting the steel, with frames around openings', rows: /^plan\.(cut\w+|wallRemoved)$/ },
+  { label: 'Extra steel and reinforcement', rows: /^plan\.sumSteel$/, own: 'Extra steel from the engineer' },
+  { label: 'Welding', partOf: [/^plan\.(cut\w+|wallRemoved)$/, 'cutting the steel, which its sources call “cut and framed”'], without: 'welds between containers and to the foundation, for which no rate is on record' },
+  { label: 'Corrosion protection', without: 'paint on cut edges, welds and the underside has no rate on record' },
+  { label: 'Roof covering, waterproofing and outside finish', rows: /^plan\.sumOutside$/, own: 'Outside paint or cladding, roof covering and gutters' },
+  { label: 'Rain drainage', rows: /^plan\.sumDrainage$/, own: 'Rain drainage around the home' },
+  { label: 'Insulation', partOf: [/^finish\.interior$/, 'the interior finish'] },
+  { label: 'Interior walls, with their framing', rows: /^wall\./ },
+  { label: 'Drywall and ceilings', partOf: [/^finish\.interior$/, 'the interior finish'] },
+  { label: 'Flooring', partOf: [/^finish\.interior$/, 'the interior finish'] },
+  { label: 'Painting inside', partOf: [/^finish\.interior$/, 'the interior finish'] },
+  { label: 'Interior finish, as one sum', rows: /^finish\.interior$/ },
+  { label: 'Doors', rows: /^(opening\.(?!.*[wW]in).+|plan\.door\w+)$/ },
+  { label: 'Windows', rows: /^opening\..*[wW]in/ },
+  { label: 'Electrical', rows: /^plan\.(wiring|panel|ceilingFan)$/ },
+  { label: 'Plumbing pipes and hot water', rows: /^plan\.(rough\w+|heater\w+)$/ },
+  { label: 'Bathroom fixtures', rows: /^plan\.(toilet|vanity|shower|bathtub)$/ },
+  { label: 'Heating and cooling', rows: /^plan\.zone\w+$/ },
+  { label: 'Ventilation', rows: /^plan\.(hood|bathFan)$/ },
+  { label: 'Appliances', rows: /^plan\.(fridge|range|dishwasher|washer|dryer)$/ },
+  { label: 'Cabinets', rows: /^plan\.cabinets$/ },
+  { label: 'Countertops and kitchen sink', rows: /^plan\.(countertop|kitchenSink)$/ },
+  { label: 'Decks, stairs and roofs over them', rows: /^outdoor\./ },
+  { label: 'Utility connections', rows: /^plan\.\w+Service$/ },
+  { label: 'Engineering', rows: /^plan\.engineer$/ },
+  { label: 'Permits', rows: /^plan\.permits$/ },
+  { label: 'Impact fees and long utility runs', rows: /^plan\.sumFees$/, own: 'Impact fees and long utility runs' },
+  { label: 'Taxes', rows: /^plan\.sumTax$/, own: 'Sales tax' },
+];
+export interface WorkCost {
+  label: string;
+  /** null: no sum of its own */
+  cents: number | null;
+  where: string;
+}
+/** Where each kind of work is in the estimate; the sums come to the total, and what is missing is said. */
+export function costByWork(c: PlanCost): WorkCost[] {
+  const taken = new Set<CostRow>();
+  const list = WORK.map((w): WorkCost => {
+    const rows = w.rows ? c.rows.filter((r) => w.rows!.test(r.key)) : [];
+    for (const r of rows) taken.add(r);
+    if (rows.length) return { label: w.label, cents: sum(rows.map((r) => r.cents)), where: rows.every((r) => r.own) ? 'your own figure' : rows.every((r) => r.provisional) ? `provisional: ${rows[0]!.provisional}` : rows.some((r) => r.provisional) ? `counted from the drawing, but ${about(sum(rows.filter((r) => r.provisional).map((r) => r.cents)))} is provisional: ${rows.find((r) => r.provisional)!.provisional}` : 'counted from the drawing, at published averages' };
+    if (w.partOf && c.rows.some((r) => w.partOf![0].test(r.key))) return { label: w.label, cents: null, where: `part of ${w.partOf[1]}: the published price does not part it${w.without ? `. Not in the total: ${w.without}` : ''}` };
+    if (w.own) return { label: w.label, cents: null, where: `not in the total: enter your own sum under “${w.own}”` };
+    return { label: w.label, cents: null, where: w.without ? `not in the total: ${w.without}` : 'nothing of it is drawn, or no rate is on record' };
+  });
+  const rest = c.rows.filter((r) => !taken.has(r));
+  if (rest.length) list.push({ label: 'Other', cents: sum(rest.map((r) => r.cents)), where: rest.map((r) => r.label).join(', ') });
+  list.push({ label: 'Labor and equipment', cents: null, where: 'part of every installed price above: the published prices do not part them from materials' });
+  for (const [label, re] of [['Contractor’s overhead and profit', /overhead|markup|profit/i], ['Contingency', /contingency|reserve/i]] as const) {
+    const mine = c.added.filter((a) => re.test(a.label));
+    list.push({ label, cents: null, where: mine.length ? mine.map((a) => `${a.label}, ${a.percent}%: ${about(a.cents)} on top of the total`).join('; ') : 'not in the total: enter a percentage under Quantities → Rates' });
+  }
+  return list;
+}
+
 /** “$123,190”: an estimate is not shown to the cent */
 export const about = (cents: number) => `$${(Math.round(cents / 1000) * 10).toLocaleString('en-US')}`;
 const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text', empty?: string): Column => ({ key, label, kind, width, ...(empty ? { empty } : {}) });
@@ -305,6 +368,17 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
           ...c.added.map((x): Cell[] => ['Added', `${x.label}, ${x.percent}% as entered`, x.cents]),
         ],
         total: [c.added.length ? 'Total with what was added' : 'Total estimated cost', '', c.totalCents + sum(c.added.map((x) => x.cents))],
+      },
+    });
+  if (c.rows.length)
+    out.push({
+      heading: 'Each kind of work',
+      level: 2,
+      paragraphs: ['The same total by kind of work: what has a sum of its own, what is inside another sum, and what is missing.'],
+      table: {
+        columns: [col('k', 'Work', 34), col('a', 'Amount', 14, 'money', '—'), col('w', 'Where it is', 70)],
+        rows: costByWork(c).map((w): Cell[] => [w.label, w.cents, w.where]),
+        total: ['Total estimated cost', c.totalCents, ''],
       },
     });
   out.push({ heading: 'Not in the total', level: 2, paragraphs: ['Get quotes for these.'], table: { columns: [col('i', 'Cost', 34), col('w', 'In this design', 70)], rows: c.excluded.map((x) => [x.label, x.what]) } });

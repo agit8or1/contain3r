@@ -2,7 +2,7 @@
 import type { TakeoffV2 } from '@contain3r/engine';
 import type { Design } from '@contain3r/model/v4';
 import type { Section } from '../doc.js';
-import { CODE_RESULTS, CONTAINER_PACK, READ_LABELS, codeCheck, editionFor, type CodeRow, type RulePack, type RuleReviews } from './code.js';
+import { CODE_RESULTS, SCREENING, CONTAINER_PACK, READ_LABELS, RESIDENTIAL_STORIES, codeCheck, editionFor, packApplies, storiesOf, type CodeRow, type RulePack, type RuleReviews } from './code.js';
 import { planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import { CHECK_STATUS, CODE_CHECK_NOTICE, PLAN_CHECK_NOTICE, STRUCTURE_CHECK_NOTICE, type CheckItem } from './types.js';
@@ -26,14 +26,15 @@ export const packTitle = (p: RulePack) => `${p.code}, ${p.edition}`;
 const LINES = 8;
 const rows = (list: readonly CodeRow[]) =>
   list.map((r) => {
-    const shown = [...r.measured].sort((a, b) => Number(!!b.below) - Number(!!a.below)).slice(0, LINES);
+    const shown = [...r.measured].sort((a, b) => Number(!!(b.below || b.short)) - Number(!!(a.below || a.short))).slice(0, LINES);
     const more = r.measured.length - shown.length;
-    return [r.rule.section, `${r.rule.topic}, in short: ${r.rule.text}.${r.rule.exceptions ? ` ${r.rule.exceptions}` : ''}`, [...shown.map((m) => `${m.text}${m.below ? ' (does not meet it)' : ''}`), ...(more > 0 ? [`and ${more} more`] : [])].join('; ') || '—', CODE_RESULTS[r.result], `${READ_LABELS[r.rule.read]}. ${r.review ? `Compared by ${r.review.by}, ${r.review.at}` : 'Not compared by a person'}`];
+    return [r.rule.section, `${r.rule.topic}, in short: ${r.rule.text}.${r.rule.exceptions ? ` ${r.rule.exceptions}` : ''}`, [...shown.map((m) => `${m.text}${m.below ? ' (does not meet it)' : m.short ? ' (looks short)' : ''}`), ...(more > 0 ? [`and ${more} more`] : [])].join('; ') || '—', r.screening ? `${CODE_RESULTS[r.result]}. ${SCREENING[r.screening]}` : CODE_RESULTS[r.result], `${READ_LABELS[r.rule.read]}. ${r.review ? `Compared by ${r.review.by}, ${r.review.at}` : 'Not compared by a person'}`];
   });
 /** “26 rules: 2 fail, 24 not verified. …”: never one verdict for the whole code */
 export function tally(list: readonly CodeRow[]): string {
   const n = (Object.keys(CODE_RESULTS) as (keyof typeof CODE_RESULTS)[]).map((k) => [list.filter((r) => r.result === k).length, CODE_RESULTS[k].replace(/:.*/, '').toLowerCase()] as const).filter(([c]) => c);
-  return `${list.length} rules looked at: ${n.map(([c, s]) => `${c} ${s}`).join(', ')}. The rest of the code was not looked at, so this is not a finding that the design complies.`;
+  const short = list.filter((r) => r.screening === 'short').length;
+  return `${list.length} rules looked at: ${n.map(([c, s]) => `${c} ${s}`).join(', ')}.${short ? ` Against limits nobody has verified, ${short} ${short === 1 ? 'looks' : 'look'} short: a place to look first, not a result.` : ''} The rest of the code was not looked at, so this is not a finding that the design complies.`;
 }
 const codeSection = (heading: string, level: 1 | 2, pack: RulePack, list: readonly CodeRow[], paragraphs: string[]): Section => ({
   heading,
@@ -46,6 +47,13 @@ const codeSection = (heading: string, level: 1 | 2, pack: RulePack, list: readon
   },
 });
 
+/** what the owner wrote down about local changes to the code, said as theirs and never applied by itself */
+export function localCode(d: Design): string {
+  const c = d.conditions?.localCode;
+  const said = String(c?.value ?? '').trim();
+  return said ? `Local changes to the code, as entered for this project${c!.reference ? ` (${c!.reference})` : ''}: ${said.replace(/\.$/, '')}. They are not applied to the results below: compare them.` : 'Local changes to the code are not included and none are written down: ask the building department.';
+}
+
 export function checkSections(d: Design, takeoff: Pick<TakeoffV2, 'records'>, c: PlanChecks): Section[] {
   const out: Section[] = [];
   if (c.plan) out.push(items('Plan check: will it work as drawn?', PLAN_CHECK_NOTICE, planCheck(d)));
@@ -55,7 +63,7 @@ export function checkSections(d: Design, takeoff: Pick<TakeoffV2, 'records'>, c:
   }
   if (c.code) {
     const pack = editionFor(c.code.permitDate);
-    out.push(codeSection(`Code check: ${packTitle(pack)}`, 1, pack, codeCheck(d, pack, c.code.reviews), [CODE_CHECK_NOTICE, `For one- and two-family homes in Florida, with a permit application dated ${c.code.permitDate}. Local amendments are not included. Only the sections listed were looked at.`, 'A rule gives a result only after a person has compared its text with the source. The others show what the design measures, for you to compare.']));
+    out.push(codeSection(`Code check: ${packTitle(pack)}`, 1, pack, codeCheck(d, pack, c.code.reviews), [CODE_CHECK_NOTICE, `For one- and two-family homes in Florida, with a permit application dated ${c.code.permitDate}. ${localCode(d)} Only the sections listed were looked at.`, ...(packApplies(d, pack) ? [] : [`This home has ${storiesOf(d)} stories with containers. The residential code is for up to ${RESIDENTIAL_STORIES}: a taller home follows the building code, which is not in this program, so no rule below is applied.`]), 'A rule gives a result only after a person has compared its text with the source. The others show what the design measures, for you to compare.']));
   }
   return out;
 }

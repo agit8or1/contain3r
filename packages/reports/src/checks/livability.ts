@@ -9,6 +9,7 @@ import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
 import { deadEnds } from './dead-ends.js';
 import { LANDING_MM, stairSpace } from './stair-space.js';
+import { leaves, sweptMm2 } from './ways.js';
 import { indoorWay } from './indoor-way.js';
 import type { Remark } from './surroundings.js';
 
@@ -188,6 +189,14 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     });
     if (tight.length) say('chairs', `${r.name}: less than ${len(CHAIR_MM)} behind ${tight.length === 1 ? 'a dining chair' : `${tight.length} dining chairs`} to sit down and get up.`, [r], tight.map((e) => e.id));
   }
+
+  // a machine or oven with its door open, and a door of a room that swings into it
+  const swings = f.openings.map((o) => ({ o, ls: leaves(d, o.o) })).filter((q) => q.ls.length);
+  const met = of(/^(stove|dishwasher|washer|dryer|stackedLaundry)$/).flatMap((q) => {
+    const s = swings.find((x) => x.o.o.levelId === q.e.levelId && sweptMm2(x.ls, front(q.e, FLAP_MM)) > 30_000);
+    return s ? [{ ...q, o: s.o.o }] : [];
+  });
+  if (met.length) say('door-appliance', `A room door swings to where the open door of an appliance is: ${met.map((q) => `${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}`).join(', ')}. A door hung on its other side, or a sliding one, stays clear.`, met.map((q) => q.r), met.flatMap((q) => [q.o.id, q.e.id]));
 
   const loud = of(/^(washer|dryer|hvac)$/).filter((q) => beds.some((b) => b.e.levelId === q.e.levelId && gap(box(b.e), box(q.e)) < NOISE_MM));
   if (loud.length) say('noise', `A machine stands within ${len(NOISE_MM)} of a bed, in ${names(loud.map((q) => q.r))}: it is heard at night, through a wall as well.`, loud.map((q) => q.r), loud.map((q) => q.e.id));

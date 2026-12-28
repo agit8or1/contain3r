@@ -123,7 +123,7 @@ export function designHealth(d: Design, o: HealthInput = {}): HealthArea[] {
     const rows = codeCheck(d, editionFor(o.permitDate ?? '9999-12-31'), o.reviews, f);
     const by = (r: string) => rows.filter((x) => x.result === r).length;
     say('code', 'failed', by('below'), `${n(by('below'), 'rule is', 'rules are')} not met.`);
-    say('code', 'missing', by('unknown'), `${n(by('unknown'), 'rule needs', 'rules need')} information that is not in the design.`);
+    say('code', 'missing', by('unknown') + by('product'), `${n(by('unknown') + by('product'), 'rule needs', 'rules need')} information that is not in the design.`);
     say('code', 'missing', by('compare'), `${n(by('compare'), 'rule gives', 'rules give')} no result: nobody has compared ${by('compare') === 1 ? 'it' : 'them'} with the source.`);
     say('code', 'professional', by('confirm'), `${n(by('confirm'), 'rule is', 'rules are')} for a professional to judge.`);
   }

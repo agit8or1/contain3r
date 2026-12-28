@@ -124,6 +124,13 @@ export function designCheckActions(ed: Editor, plan: PlanInteraction | null, vie
       ed.setUi({ overlay });
       return found;
     },
+    async wiring() {
+      const r = await loadReports();
+      await breathe();
+      const { overlay, ...found } = r.wiringSketch(ed.store.doc);
+      ed.setUi({ overlay });
+      return found;
+    },
     async takeBack(index) {
       const r = await loadReports();
       const base = ed.store.doc;

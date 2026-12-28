@@ -116,6 +116,13 @@ test('roofing: rolls, valley warning, drainage arrows in 2D and 3D, gutters; fou
   expect(await total(page, 'foundation.support-point')).toBe(12);
   await page.click('#btn-undo');
   await expect(page.locator('#fd-warnings [data-code="corner-supports"]')).toHaveCount(2);
+  // a closed crawlspace on continuous footings: its walls are counted, a missing way in is said
+  const sys = fd.locator('select').filter({ has: page.locator('option[value="continuous-footing"]') }).first();
+  await sys.selectOption('continuous-footing');
+  await fd.locator('[data-role="crawlspace"] input[type="checkbox"]').check();
+  await fill(page, '#foundation [data-role="crawlspace"] input[aria-label="Walls"]', '24');
+  await expect(page.locator('#fd-warnings [data-code="crawlspace"]').first()).toContainText('no way in');
+  await expect.poll(() => total(page, 'foundation.crawlspace-wall-area')).toBeGreaterThan(0);
   await page.click('#btn-foundation-remove');
   await page.click('#btn-roofing-remove');
   expect((await records(page, 'structure.container-anchor')).length).toBe(2);

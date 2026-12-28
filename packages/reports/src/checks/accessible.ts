@@ -5,7 +5,7 @@
  * that a home complies.
  */
 import { RAMP, floorAboveGround, ramps } from './ramps.js';
-import { ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, deviceDef, doorOperation, formatLength, furnitureFront, usedByHand, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, clearOf, deviceDef, doorOperation, formatLength, furnitureFront, usedByHand, type OpeningEntity, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, RoomFacts } from './facts.js';
 import type { Finding, FindingSource, Measurement } from './findings.js';
@@ -34,8 +34,11 @@ export function clearThrough(type: Parameters<typeof doorOperation>[0], widthMm:
   return widthMm - (op === 'bifold' ? 2 : 1) * LEAF_MM;
 }
 
+/** the same for a door in the design: from its data sheet when that was entered */
+export const clearDoor = (o: OpeningEntity): number => clearOf(o)?.widthMm ?? clearThrough(o.type, o.widthMm);
+
 /** the edges of a floor made of rectangles, without those where two of them meet */
-function edges(floor: readonly Rect[]): Rect[] {
+export function edges(floor: readonly Rect[]): Rect[] {
   const out: Rect[] = [];
   for (const r of floor)
     for (const [flat, at, lo, hi] of [[true, r.minY, r.minX, r.maxX], [true, r.maxY, r.minX, r.maxX], [false, r.minX, r.minY, r.maxY], [false, r.maxX, r.minY, r.maxY]] as const) {
@@ -74,7 +77,7 @@ export function turningCircle(floor: readonly Rect[], things: readonly Rect[]): 
 }
 
 /** free floor straight before an item, to the first of the things given that stands across from it; Infinity: nothing does */
-function before(b: Rect, dir: Pt, things: readonly Rect[]): number {
+export function freeBefore(b: Rect, dir: Pt, things: readonly Rect[]): number {
   const gaps = things.map((t) => {
     const across = dir.x ? Math.min(t.maxY, b.maxY) - Math.max(t.minY, b.minY) : Math.min(t.maxX, b.maxX) - Math.max(t.minX, b.minX);
     if (across < 20) return Infinity;
@@ -159,7 +162,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
   if (lim.doorMm)
     for (const o of f.openings) {
       if (!o.passage || o.o.hostId === null) continue;
-      const mm = clearThrough(o.o.type, o.o.widthMm);
+      const mm = clearDoor(o.o);
       if (mm + 0.5 >= lim.doorMm) continue;
       const where = f.rooms.filter((r) => r.openings.includes(o)).map((r) => r.name);
       say('door', `The ${OPENING_DEFS[o.o.type].label.toLowerCase()}${where.length ? ` of ${where.join(' and ')}` : ''} leaves about ${len(mm)} to pass; ${len(lim.doorMm)} is asked for.`, { ids: [o.o.id], levelId: o.o.levelId, source: source('doorMm'), measured: short('Clear width of the open door', mm, lim.doorMm, 'Its width less the leaf and stop: the product decides') });
@@ -213,7 +216,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
       const need = u ? lim.aisleUMm : lim.aisleMm;
       const built = r.furniture.filter((e) => BUILT_IN.test(e.type));
       const walls = edges(r.finished?.rects ?? []);
-      const tight = base.map((e) => ({ e, mm: before(entityRect(d, e)!, furnitureFront(e.type, e.rot), [...walls, ...built.filter((x) => x !== e).map((x) => entityRect(d, x)!)]) })).filter((q) => q.mm + 0.5 < need).sort((a, b) => a.mm - b.mm);
+      const tight = base.map((e) => ({ e, mm: freeBefore(entityRect(d, e)!, furnitureFront(e.type, e.rot), [...walls, ...built.filter((x) => x !== e).map((x) => entityRect(d, x)!)]) })).filter((q) => q.mm + 0.5 < need).sort((a, b) => a.mm - b.mm);
       if (tight.length) say('aisle', `${r.name}: ${len(tight[0]!.mm)} free in front of the ${FURNITURE_DEFS[tight[0]!.e.type].label.toLowerCase()}; ${len(need)} is asked for between counters${u ? ' on three sides' : ''}.`, { ...at(r), ids: tight.map((q) => q.e.id), key: r.room.key, source: source(u ? 'aisleUMm' : 'aisleMm'), measured: short('Free in front', tight[0]!.mm, need, 'To the next wall, cabinet or appliance') });
     }
 
@@ -222,7 +225,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
     const beside = (r: RoomFacts) => Math.max(0, ...r.furniture.filter((e) => /^(bed|bunk)/.test(e.type)).map((e) => {
       const q = furnitureFront(e.type, e.rot);
       const things = [...edges(r.finished?.rects ?? []), ...r.furniture.filter((x) => x !== e && x.type !== 'nightstand').map((x) => entityRect(d, x)!)];
-      const free = (s: 1 | -1) => before(entityRect(d, e)!, { x: q.y * s, y: q.x * s }, things);
+      const free = (s: 1 | -1) => freeBefore(entityRect(d, e)!, { x: q.y * s, y: q.x * s }, things);
       return Math.max(free(1), free(-1));
     }));
     const mm = Math.max(...beds.map(beside));

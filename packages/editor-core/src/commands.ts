@@ -7,6 +7,8 @@ import { current, type Draft } from 'immer';
 import {
   ACCESS_LEVELS,
   parseAccess,
+  parseBody,
+  type Body,
   parseSpaceBrief,
   type SpaceBrief,
   type AccessGoal,
@@ -127,7 +129,7 @@ import {
   type JoinRemoval,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, freeSpanForRemoval, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
-import type { DeviceEntity } from '@contain3r/model/v4';
+import { clearProblem, type DeviceEntity, type OpeningClear } from '@contain3r/model/v4';
 import { CommandError, type Mutation } from './store.js';
 
 type D = Draft<Design>;
@@ -1116,6 +1118,19 @@ export function setAccess(access: AccessGoal | null): Mutation {
   };
 }
 
+/** How large the people are who live here; null: not said. The drawing does not change. */
+export function setBody(body: Body | null): Mutation {
+  return {
+    label: body ? 'Size of the people' : 'Size of the people: not looked at',
+    recipe: (d) => {
+      const r = body && Object.keys(body).length ? parseBody(body) : { body: null, bad: [] };
+      if (r.bad.length) throw new CommandError('a height is 3 ft 3 in to 8 ft 2 in, shoulders are 1 ft to 2 ft 11 in');
+      if (r.body) d.body = r.body;
+      else delete d.body;
+    },
+  };
+}
+
 /** Who lives here and how generous the rooms are to be; null: not said. The drawing does not change. */
 export function setSpaceBrief(brief: SpaceBrief | null): Mutation {
   return {
@@ -1248,6 +1263,21 @@ export function replaceProduct(selectionId: string, product: ProductRef, opts: {
       sel.selectedAt = (opts.at ?? new Date()).toISOString();
       if (opts.offerId) sel.offerId = opts.offerId;
       else delete sel.offerId;
+    },
+  };
+}
+
+/** Clear sizes and glass of a window or door from its data sheet; null takes them away. */
+export function setOpeningClear(entityId: string, c: Omit<OpeningClear, 'unit'> | null): Mutation {
+  return {
+    label: 'Sizes from the data sheet',
+    recipe: (d) => {
+      const e = get(d, entityId);
+      if (e.kind !== 'opening' || e.type === 'cutout') throw new CommandError('only windows and doors have a data sheet');
+      if (!c) return void delete e.clear;
+      const wrong = clearProblem(e, c);
+      if (wrong) throw new CommandError(wrong);
+      e.clear = { ...c, source: c.source.trim().slice(0, 300), unit: { type: e.type, widthMm: e.widthMm, heightMm: e.heightMm } };
     },
   };
 }

@@ -17,6 +17,7 @@ import { wallMoves } from './move-wall.js';
 import { RAMP, RUNS_MOST, floorAboveGround, longer, rampPlaces, ramps } from './ramps.js';
 import { offTheWalls } from './off-walls.js';
 import { steelImpact } from './steel.js';
+import { wallCuts } from './structure.js';
 import {
   UNDER_WINDOW,
   frontSize,
@@ -42,6 +43,7 @@ import {
   type Rotation,
 } from '@contain3r/model/v4';
 import { clearThrough } from './accessible.js';
+import { ELBOW_MM } from './body.js';
 import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, joinCut, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { SIDES, hvacPlan, swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
@@ -294,7 +296,7 @@ function steelOptions(d: Design, x: Finding, o: CorrectionOptions, before?: read
   const list0 = before ?? findings(d, { ...o, facts: f });
   if (!list0.some((b) => b.id === x.id)) return { proposals: [], reason: 'The design has changed: this finding is gone.' };
   const joins = x.ids.map((id) => d.entities[id]).filter((e): e is JoinEntity => e?.kind === 'join');
-  if (!joins.length) return { proposals: [], reason: 'Only doors and windows are cut out of this wall. To keep more of it, make one narrower or move it, or look in Optimize Design.' };
+  if (!joins.length) return wholeStretch({ d, f, o, w: { ...WEIGHTS.balanced, marginMm: 0 }, x, spots: new Map() }, list0);
   if (joins.every((j) => j.locked || j.status === 'engineer-specified')) return { proposals: [], reason: 'What is cut out of this wall is locked or was specified by an engineer.' };
   const found: Candidate[] = [];
   const len = (mm: number) => formatLength(mm, d.units);
@@ -331,6 +333,28 @@ function steelOptions(d: Design, x: Finding, o: CorrectionOptions, before?: read
   work(found.sort((p, q) => p.score - q.score), TRIES);
   return { proposals: out, reason: out.length ? null : worst() ? `Every way tried would cause a problem, for example: ${worst()}` : 'What is cut out of this wall is short already.' };
 }
+/** the whole stretch grows by at least this much, or an opening is not worth moving */
+const WHOLE_GAIN_MM = 600;
+/** Doors and windows slid along their steel wall so that a longer stretch of it stays whole (section 12.10). */
+function wholeStretch(c: Ctx, list0: readonly Finding[]): CorrectionResult {
+  const { d, x } = c;
+  const walls = (q: Design) => wallCuts(q).filter((w) => x.ids.includes(w.containerId));
+  const wall = walls(d).find((w) => w.ids.length > 0 && w.ids.every((id) => x.ids.includes(id)) && x.ids.every((id) => id === w.containerId || w.ids.includes(id)));
+  if (!wall) return { proposals: [], reason: 'The design has changed: check it again.' };
+  const whole = (q: Design) => walls(q).find((w) => w.containerId === wall.containerId && w.side === wall.side)?.wholeMm ?? 0;
+  const len = (mm: number) => formatLength(mm, d.units);
+  const mine = openingsOf(c).filter((o) => o.hostId === wall.containerId);
+  const found = mine.flatMap((o) => slide(c, o, true, Infinity).flatMap((q): Candidate[] => {
+    const now = whole(q.next);
+    const by = Math.abs((q.next.entities[o.id] as HostedOpening).offsetMm - o.offsetMm);
+    if (now < wall.wholeMm + WHOLE_GAIN_MM) return [];
+    return [{ ...q, label: `${q.label}: ${len(now)} of the wall stays whole in one piece, not ${len(wall.wholeMm)}`, score: by - 2 * (now - wall.wholeMm), once: `whole-${o.id}`, affects: ['The same steel is cut, at another place. A longer whole stretch says nothing about whether the wall is strong enough: an engineer designs the framing of every opening.'] }];
+  }));
+  const { work, out, worst } = judging({ d, f: c.f, o: { ...c.o, max: c.o.max ?? 3 }, x, stays: (_, next) => whole(next) < wall.wholeMm + WHOLE_GAIN_MM }, list0);
+  work(found.sort((p, q) => p.score - q.score), TRIES);
+  const locked = mine.some((o) => o.locked) ? ' What is locked was left alone.' : '';
+  return { proposals: out, reason: out.length ? null : `${worst() ? `Moving a door or window for a longer whole stretch would cause a problem, for example: ${worst()}` : 'No other place for the doors and windows of this wall leaves a longer whole stretch.'} To keep more of it, make one narrower, or look in Optimize Design.${locked}` };
+}
 function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: number, before?: readonly Finding[]): CorrectionResult {
   const none = (reason: string): CorrectionResult => ({ proposals: [], reason });
   if (x.correction === 'engineer' || x.severity === 'professional') return none('A licensed professional has to decide this. The program does not propose a structural or system design.');
@@ -354,7 +378,8 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
     work(rest.found.sort((a, b) => a.score - b.score), TRIES - tried);
   }
   const tight = x.rooms.map((r) => f.rooms.find((q) => q.room.key === r.key)).find((r) => r);
-  if (!out.length && o.walls && TIGHT.test(x.rule) && tight) {
+  // a smaller item is for a person to decide, and so is another place for the wall: both are shown
+  if (out.every((p) => p.asks) && o.walls && TIGHT.test(x.rule) && tight) {
     const affects = ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'];
     // something that stands through a container or another item is not helped by an interior wall
     if (x.rule !== 'items.through' || x.ids.some((id) => d.entities[id]?.kind === 'wall'))
@@ -537,6 +562,11 @@ export const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], Furniture
   showerWalkIn: ['shower'],
   bathtub: ['shower'],
   bathtubShower: ['shower'],
+  // for as many people
+  bedKing: ['bedQueen', 'bedFull'],
+  bedQueen: ['bedFull'],
+  // one place less to sit
+  sofa: ['loveseat'],
 };
 
 /** all the floor that any of the places asks about */
@@ -843,9 +873,19 @@ function moveItems(c: Ctx): { found: Candidate[]; why?: string } {
     if (near.length > 2) attempt(r, same([e, ...near.slice(0, 3)]));
     // a smaller fixture of the same use
     for (const x of [e, ...near.slice(0, 3)]) for (const t of SMALLER[x.type] ?? []) attempt(r, [...(x === e ? [] : [{ e, type: e.type }]), { e: x, type: t }, ...near.filter((n) => n !== x).slice(0, 1).map((n) => ({ e: n, type: n.type }))]);
+    // what belongs where people sit, and stands in a room of its own use: into that room
+    if (SITTING.test(e.type) && !['living', 'kitchen', 'theater'].includes(r.kind))
+      for (const q of c.f.rooms.filter((x) => x.room.levelId === r.room.levelId && ['living', 'kitchen', 'theater'].includes(x.kind))) {
+        const a = arrange(c, q, [{ e, type: e.type }]);
+        const p = a?.poses[0];
+        if (p) found.push({ next: put(c.d, { ...e, cx: p.cx, cy: p.cy, rot: p.rot }), label: `Move the ${name(e.type)} to ${q.name}`, score: OTHER_ROOM + a.cost });
+      }
   }
   return { found };
 }
+const SITTING = /^(sofa|loveseat|armchair|recliner|coffeeTable|tvStand)/i;
+/** tried after every way to keep it in its room */
+const OTHER_ROOM = 1e5;
 
 /** how far something is moved aside to let people past, mm */
 const ASIDE_MM = 3000;
@@ -987,20 +1027,21 @@ function connect(c: Ctx): { found: Candidate[]; why?: string } {
 /* ------------------------------------------------------------------ doors and windows */
 
 /** Slide an opening along its wall, the least first; a steel wall is then cut elsewhere. */
-function slide(c: Ctx, o: HostedOpening, clear: boolean): Candidate[] {
+function slide(c: Ctx, o: HostedOpening, clear: boolean, most = 5): Candidate[] {
   if (o.locked) return [];
   const host = c.d.entities[o.hostId];
   if (host?.kind !== 'container' && host?.kind !== 'wall') return [];
   const [lo, hi] = hostSpan(host, o.side);
   const mates = Object.values(c.d.entities).filter((x): x is HostedOpening => x.kind === 'opening' && x.hostId === o.hostId && x.id !== o.id && (host.kind === 'wall' || x.side === o.side));
   const furniture = Object.values(c.d.entities).filter((x): x is FurnitureEntity => x.kind === 'furniture' && x.levelId === o.levelId);
+  const stoves = furniture.filter((x) => x.type === 'stove');
   const joined = Object.values(c.d.entities).filter((x) => x.kind === 'container' && x.id !== o.hostId && x.levelId === o.levelId) as ContainerEntity[];
   const out: Candidate[] = [];
   const what = OPENING_DEFS[o.type].label.toLowerCase();
   const steel = host.kind === 'container';
   const crossWalls = Object.values(c.d.entities).flatMap((x) => (x.kind === 'wall' && x.levelId === o.levelId && x.id !== o.hostId ? [expand(wallObstacle(x, 0), 20)] : []));
   const was = openingPlacement(o, host);
-  for (let s = 0; s <= hi - lo && out.length < 5; s += 20)
+  for (let s = 0; s <= hi - lo && out.length < most; s += 20)
     for (const k of s ? [s, -s] : [0]) {
       const at = Math.round(o.offsetMm + k);
       const [a, b] = [at - o.widthMm / 2, at + o.widthMm / 2];
@@ -1008,6 +1049,8 @@ function slide(c: Ctx, o: HostedOpening, clear: boolean): Candidate[] {
       if (mates.some((m) => Math.abs(m.offsetMm - at) < (m.widthMm + o.widthMm) / 2 + 100)) continue;
       const moved = { ...o, offsetMm: at };
       if (clear && inFrontOf(c.d, moved, furniture, 0, true).some((p) => p.kind === 'door' || !UNDER_WINDOW.has((c.d.entities[p.furnitureId] as FurnitureEntity).type))) continue;
+      // a window that reaches over a stove leaves no wall for its hood; a little beside it as well
+      if (clear && stoves.length && inFrontOf(c.d, { ...moved, widthMm: o.widthMm + 100 }, stoves, 0, true).length) continue;
       const p = openingPlacement(moved, host);
       if (!p) continue;
       // not across an inner wall, and in the same room
@@ -1020,6 +1063,13 @@ function slide(c: Ctx, o: HostedOpening, clear: boolean): Candidate[] {
       break;
     }
   return out;
+}
+/** The last way for an opening in steel that is gone: take it out as well. The check then says whether a room needed it. */
+function takenOut(c: Ctx, o: HostedOpening): Candidate[] {
+  if (o.locked) return [];
+  const entities = { ...c.d.entities };
+  delete entities[o.id];
+  return [{ next: { ...c.d, entities }, label: `Take the ${OPENING_DEFS[o.type].label.toLowerCase()} out: the steel it was in is removed`, score: 1e6, affects: ['Nothing takes its place. A window or door elsewhere is yours to add.'] }];
 }
 /** a point just inside both places lies in one room */
 function sameRoom(c: Ctx, o: HostedOpening, a: Pt, b: Pt, n: Pt): boolean {
@@ -1217,8 +1267,8 @@ const least = (...full: boolean[]) => (c: Ctx): { found: Candidate[] } => ({ fou
 /** made when asked for, so a page that only reads names from here does not carry the engine */
 /** A wider door in the same wall: as wide as is asked for, moved along the wall if it has to be. The owner decides, as it is another door to buy. */
 function widerDoor(c: Ctx): { found: Candidate[]; why?: string } {
-  if (!c.d.access) return { found: [] };
-  const need = accessLimits(c.d.access).doorMm;
+  const need = Math.max(c.d.access ? accessLimits(c.d.access).doorMm : 0, c.d.body?.shoulderMm ? c.d.body.shoulderMm + ELBOW_MM : 0);
+  if (!need) return { found: [] };
   return {
     found: openingsOf(c).flatMap((o) => {
       for (const inch of [32, 34, 36, 38, 40, 42, 48, 60, 64, 72, 80, 96]) {
@@ -1271,12 +1321,13 @@ function lowered(c: Ctx): { found: Candidate[]; why?: string } {
 const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['layout.overlap', apart],
   ['accessible.door', widerDoor],
+  ['body.door', widerDoor],
   ['accessible.entry', addRamp],
   ['accessible.ramp-length', longerRamp],
   ['accessible.reach-low', lowered],
   ['accessible.reach-high', lowered],
   ['layout.opening-blocked', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
-  ['layout.opening-in-removal', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
+  ['layout.opening-in-removal', (c) => ({ found: openingsOf(c).flatMap((o) => [...slide(c, o, true), ...takenOut(c, o)]) })],
   ['openings.wall-end', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.overlap', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.too-high', tooHigh],

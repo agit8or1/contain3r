@@ -64,6 +64,7 @@ const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
 export const ruleFacts = (rule: string, category: FindingCategory): RuleFacts => ({
   ...OF_CATEGORY[category],
   ...(rule.startsWith('accessible.') ? { applies: 'Homes for which a walker, a wheelchair, aging in place or own limits were chosen.', needs: 'The choice under Checks, and the drawing.' } : {}),
+  ...(rule.startsWith('body.') ? { applies: 'Homes for which the size of the people was entered.', needs: 'The size entered under Checks, and the drawing.' } : {}),
   ...OF_RULE[rule],
 });
 

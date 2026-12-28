@@ -81,7 +81,7 @@ export function foundationOptions(d: Design): FoundationOptions | null {
     }
     if (system === 'slab') say('against', 'Pipes under the floor are cast in: they have to be right before the concrete, and cannot be reached later.');
     else say('fits', `Pipes under the floor can be reached and changed later, if there is room to get under${under === null ? '' : `: by the elevations entered there is ${len(under)} from the ground to the finished floor`}.`);
-    if (system === 'continuous-footing') say('ask', 'With foundation walls on the footings the space below can be closed as a crawlspace. Those walls, its openings for air and its access are not counted here.');
+    if (system === 'continuous-footing') say('ask', 'With walls on the footings the space below can be closed as a crawlspace: enter the walls, openings for air and ways in under Foundation, and they are counted.');
     if (system === 'piles') say('ask', 'Piles are put in by a specialist with a machine that has to reach every support; most kinds need little or no concrete.');
     const amount = single ? `${survey.supports} supports` : system === 'slab' ? `${area(survey.slabSf)} of slab` : `${len(survey.outlineFt * FT)} along the outline, ${len(survey.underWallsFt * FT)} under every wall${system === 'grade-beams' ? `, on ${survey.supports} piers` : ''}`;
     const rate = system === 'piers' ? { of: PLAN_AVERAGES['plan.pier'], n: survey.supports } : system === 'slab' ? { of: PLAN_AVERAGES['plan.slab'], n: survey.slabSf } : null;

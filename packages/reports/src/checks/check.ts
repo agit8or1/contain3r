@@ -2,7 +2,7 @@
 import { FURNITURE_DEFS, OPENING_DEFS, frontSize, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
 import { containsPt, entityRect, expand, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { ROUTE_ENDS, walkingRoutes, type ConstructionOverlay, type OverlayPart, type Route, type RouteEnd } from '@contain3r/render3d';
-import { computeTakeoffV2, designSnapshot, type ItemTotal } from '@contain3r/engine';
+import { circuits, computeTakeoffV2, designSnapshot, wiringRuns, type ItemTotal } from '@contain3r/engine';
 import type { TakeoffUnit } from '@contain3r/model/v4';
 import { planCost } from '../costs.js';
 import { codeCheck, editionFor } from './code.js';
@@ -24,14 +24,14 @@ export interface DesignCheck {
   /** what the owner asked for, and what there is of it */
   needs: AskedState[];
   /** code rules by what they gave; draft rules give no result */
-  rules: { unverified: number; meets: number; none: number };
+  rules: { unverified: number; meets: number; none: number; short: { section: string; topic: string; text: string; url: string; places: { text: string; ids: string[] }[] }[] };
 }
 export function designCheck(d: Design, o: FindingOptions = {}): DesignCheck {
   const facts = designFacts(d);
   const rows = codeCheck(d, editionFor(o.permitDate ?? '9999-12-31'), o.reviews, facts);
   const n = (r: string) => rows.filter((x) => x.result === r).length;
   const list = findings(d, { ...o, facts });
-  return { doc: d, needs: needStates(facts), findings: list, health: designHealth(d, { ...o, facts, findings: list }), passed: planCheck(d, facts).filter((i) => i.status === 'clear'), rules: { unverified: n('compare'), meets: n('meets'), none: n('none') } };
+  return { doc: d, needs: needStates(facts), findings: list, health: designHealth(d, { ...o, facts, findings: list }), passed: planCheck(d, facts).filter((i) => i.status === 'clear'), rules: { unverified: n('compare'), meets: n('meets'), none: n('none'), short: rows.filter((r) => r.screening === 'short').map((r) => ({ section: r.rule.section, topic: r.rule.topic, text: r.rule.text, url: r.rule.sourceUrl, places: r.measured.filter((m) => m.short).map((m) => ({ text: m.text, ids: m.ids ?? [] })) })) } };
 }
 
 export interface CostDifference {
@@ -194,6 +194,30 @@ export function routesOf(d: Design): WalkingRoutes {
     swings: swings.map((s) => { const t = `${word(s.ids[0])} swings into ${word(s.ids[1])}`; return `${t[0]!.toUpperCase()}${t.slice(1)}.`; }),
     lines: routes.map((r) => line(r, names.get(r.from.key) ?? '', escape(r))),
     overlay: { parts: [...routes.flatMap((r) => routeParts(r)), ...service.flatMap((r) => routeParts(r, 'service-')), ...tight], selected: [], opacity: 0.7 },
+  };
+}
+
+export interface WiringSketch {
+  circuits: { name: string; cable: string; lengthMm: number; devices: number; color: string }[];
+  /** no panel is drawn: the runs start at the first device of each circuit */
+  noPanel: boolean;
+  overlay: ConstructionOverlay;
+}
+const WIRE_COLORS = ['#f97316', '#0ea5e9', '#a855f7', '#22c55e', '#eab308', '#ec4899', '#14b8a6', '#6366f1'] as const;
+/** The circuits as they could run over the ceiling, each in a colour, as a list and to draw. */
+export function wiringSketch(d: Design): WiringSketch {
+  const cs = circuits(d).filter((c) => c.name !== 'Unassigned');
+  const color = new Map(cs.map((c, i) => [c.name, WIRE_COLORS[i % WIRE_COLORS.length]!]));
+  const [hs, ev] = [levelHeightsMm(d), levelElevationsMm(d)];
+  const parts = wiringRuns(d, cs).filter((w) => w.pts.length > 1).map((w, i): OverlayPart => {
+    const l = d.levels.findIndex((x) => x.id === w.levelId);
+    const z = (ev[l] ?? 0) + (hs[l] ?? 2896) - 300;
+    return { id: `wire-${i}`, levelId: w.levelId, color: color.get(w.circuit)!, boxes: w.pts.slice(1).map((p, k) => { const q = w.pts[k]!; return { cx: (p.x + q.x) / 2, cy: (p.y + q.y) / 2, hx: Math.abs(p.x - q.x) / 2 + 15, hy: Math.abs(p.y - q.y) / 2 + 15, rot: 0, z0: z, z1: z + 30 }; }) };
+  });
+  return {
+    circuits: cs.map((c) => ({ name: c.name, cable: c.cable, lengthMm: c.cableMm, devices: c.devices.length, color: color.get(c.name)! })),
+    noPanel: !Object.values(d.entities).some((e) => e.kind === 'device' && e.type === 'panel'),
+    overlay: { parts, selected: [], opacity: 0.85 },
   };
 }
 

@@ -10,7 +10,7 @@
  */
 import { noteProblem } from './problems';
 import type { ConstructionOverlay } from '@contain3r/render3d';
-import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, formatArea, levelElevationsMm, newId, parseDesignFile, validateDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, formatArea, levelElevationsMm, newId, parseDesignFile, validateDesign, type BedroomSize, type Design, type Entity, type Issue } from '@contain3r/model/v4';
 import type { HealthArea, HomeSystems } from '@contain3r/reports';
 import { inBackground } from './background';
 import { loadSample } from './samples';
@@ -127,6 +127,10 @@ export interface UiState {
   walkStart: { x: number; y: number; levelId: string } | null;
   /** construction layers drawn over the plan and the 3D view (ui/ConstructionInspector.tsx) */
   overlay: ConstructionOverlay | null;
+  /** the part of the floor for which a better use is looked for (ui/SpaceContent.tsx); null: the whole home */
+  spaceAt: { name: string; levelId: string; rects: { minX: number; maxX: number; minY: number; maxY: number }[] } | null;
+  /** what the last check found, for the properties of an item; `doc`: the design it was made of */
+  found: { doc: Design; list: { text: string; ids: readonly string[]; tone: 'bad' | 'partial' | 'none'; word: string }[] } | null;
   /** a correction from the Checks tab is on trial: it has its own Apply and Cancel, so the cost bar steps back */
   correcting: boolean;
   /** counts the times something asked for the panel on the right: on a phone it is a drawer that has to open */
@@ -207,6 +211,8 @@ export class Editor {
       updateDismissed: false,
       walkStart: null,
       overlay: null,
+      spaceAt: null,
+      found: null,
       inspectItem: null,
       correcting: false,
       panelAsked: 0,
@@ -426,7 +432,7 @@ export class Editor {
   }
 
   /** The design health of a home the wizard would make, finished and corrected as it would be; nothing is opened. */
-  async healthOfGenerated(design: Design, systems: HomeSystems, step?: (text: string) => void): Promise<{ areas: HealthArea[]; cents: number; seats: number }> {
+  async healthOfGenerated(design: Design, systems: HomeSystems, step?: (text: string) => void): Promise<{ areas: HealthArea[]; cents: number; seats: number; bedrooms: BedroomSize[] }> {
     return (await inBackground('health', design, [systems], step))!;
   }
 

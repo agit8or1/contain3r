@@ -52,6 +52,7 @@ import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type Energ
   type WizardLength,
   type WizardOptions,
   type WizardStyle,
+  type BedroomSize,
   type WizardWishes,
   briefOf,
 } from '@contain3r/model/v4';
@@ -86,7 +87,7 @@ export function WizardContent() {
   /** what counts most answers questions further down that are still as they started */
   const wish = (p: Partial<WizardWishes>) => {
     setWishes((x) => Object.fromEntries(Object.entries({ ...x, ...p }).filter(([, v]) => v !== undefined)) as WizardWishes);
-    if (p.first === 'steel' || p.first === 'cost') setSteel('keep');
+    if (p.first === 'steel' || p.first === 'cost' || p.first === 'closed') setSteel('keep');
     if (p.first === 'outdoors' && !o.rearDeck) set({ rearDeck: true, rearKind: 'deck' });
     if (p.first === 'storage') setWishes((x) => ({ ...x, storage: true }));
   };
@@ -113,7 +114,7 @@ export function WizardContent() {
     return Object.keys(entered).length ? { ...d, conditions: { ...d.conditions, ...entered } } : d;
   };
   /** the health of the home as it would be built, for the answers it was worked out from */
-  const [health, setHealth] = useState<{ of: string; areas: HealthArea[]; cents: number; seats: number } | { of: string; error: string } | null>(null);
+  const [health, setHealth] = useState<{ of: string; areas: HealthArea[]; cents: number; seats: number; bedrooms: BedroomSize[] } | { of: string; error: string } | null>(null);
   const systems = () => ({
     electrical,
     hvac,
@@ -685,7 +686,7 @@ export function WizardContent() {
           </span>
         )}
       </p>
-      <WizardWishesMet w={wishes} o={o} design={design} metric={metric} setRooms={set} cents={known && 'areas' in known ? known.cents : null} seats={known && 'areas' in known ? known.seats : null} />
+      <WizardWishesMet w={wishes} o={o} design={design} metric={metric} setRooms={set} cents={known && 'areas' in known ? known.cents : null} seats={known && 'areas' in known ? known.seats : null} bedrooms={known && 'areas' in known ? known.bedrooms : null} />
       {design && <FloorSketch design={design} />}
       {known && 'areas' in known && (
         <section id="wizard-health" aria-label="Design health of this home">

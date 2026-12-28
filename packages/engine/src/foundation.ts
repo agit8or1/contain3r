@@ -245,6 +245,17 @@ export function compileFoundation(fd: FoundationDesign): Assembly {
   const sys = fd.system;
   if (sys === 'piers' || sys === 'grade-beams') lines.push(...pierLines(fd, params, conf));
   if (sys === 'continuous-footing') lines.push(...runLines('footing', fd.footing ?? { runs: 'under-walls' }, params, conf));
+  if (sys === 'continuous-footing' && fd.crawlspace?.enclosed) {
+    const q = fd.crawlspace;
+    params.cw_h_in = spec(q.wallHeightIn, 'in', 'Crawlspace wall height above the footing (engineer: elevations, frost)');
+    params.cw_t_in = spec(q.wallThicknessIn, 'in', 'Crawlspace wall thickness (engineer)');
+    lines.push(
+      L('foundation.crawlspace-wall-area', 'Crawlspace walls along the outline (area of one face)', 'sf', 'outline*cw_h_in/12', 'foundations', '03 30 00', { rounding: 'none', confidence: 'derived', ...conf, assumptions: ['Along the outer outline and courtyards; openings for air and access are not taken off.'] }),
+      L('foundation.crawlspace-wall-concrete', 'Crawlspace wall concrete', 'cy', 'outline*cw_h_in*cw_t_in/144/27', 'foundations', '03 30 00', { waste: 'waste_concrete', confidence: 'derived', ...conf, assumptions: ['Solid walls. Block walls are counted in blocks by the mason.'] }),
+    );
+    if (q.vents) { params.cw_vents = { value: q.vents, unit: 'ea', label: 'Openings for air in the crawlspace walls', source: SOURCE }; lines.push(L('foundation.crawlspace-vent', 'Crawlspace vents', 'ea', 'cw_vents', 'foundations', '08 95 43', { rounding: 'none' })); }
+    if (q.accesses) { params.cw_access = { value: q.accesses, unit: 'ea', label: 'Ways into the crawlspace', source: SOURCE }; lines.push(L('foundation.crawlspace-access', 'Crawlspace access doors', 'ea', 'cw_access', 'foundations', '08 31 00', { rounding: 'none' })); }
+  }
   if (sys === 'grade-beams') lines.push(...runLines('grade-beam', fd.gradeBeam ?? { runs: 'outline' }, params, conf));
   if (sys === 'slab') {
     const s = fd.slab ?? { vaporRetarder: false, reinforcement: 'none' as const };
@@ -384,7 +395,7 @@ export const floorTreatmentOf = (fd: FoundationDesign, containerId: string): Flo
 
 /* ------------------------------------------------------------------ warnings */
 
-export type FoundationWarningCode = 'not-engineered' | 'corner-supports' | 'concentrated-load' | 'stacked' | 'floor-treatment' | 'moisture' | 'pest' | 'courtyard-floor';
+export type FoundationWarningCode = 'not-engineered' | 'corner-supports' | 'concentrated-load' | 'stacked' | 'floor-treatment' | 'moisture' | 'crawlspace' | 'pest' | 'courtyard-floor';
 export interface FoundationWarning {
   code: FoundationWarningCode;
   severity: 'warning' | 'info';
@@ -421,6 +432,11 @@ export function foundationWarnings(doc: Design): FoundationWarning[] {
   if (treatments.has('retain'))
     w('floor-treatment', 'info', 'A kept factory floor is often treated with insecticide; check the treatment on the container’s data plate before living on it, or encapsulate or replace it.');
   if ((fd.system === 'piers' || fd.system === 'piles' || fd.system === 'grade-beams') && !fd.moisture?.groundCover) w('moisture', 'info', 'No ground vapor cover under the containers: the crawlspace under a raised floor is usually covered (moisture rising to the underbody).');
+  if (fd.system === 'continuous-footing' && fd.crawlspace?.enclosed) {
+    if (!fd.crawlspace.accesses) w('crawlspace', 'warning', 'The crawlspace is closed and has no way in: pipes and supports under the floor cannot be reached.');
+    if (!fd.crawlspace.vents) w('crawlspace', 'info', 'No openings for air in the crawlspace walls: either it is ventilated, or sealed and kept dry in another way. The number and size come from the design and the code.');
+    if (!fd.moisture?.groundCover) w('moisture', 'info', 'No ground vapor cover in the crawlspace: moisture rises from the ground under a closed floor.');
+  }
   if ((fd.pest?.treatment ?? 'none') === 'none') w('pest', 'info', 'No pest protection chosen (soil treatment, physical barrier or bait), where the site and the code call for it.');
   const yard = roofingSurvey(doc)?.conditionedYardSf ?? 0;
   if (yard > 0 && !(fd.system === 'slab' && fd.slab?.includeCourtyards))

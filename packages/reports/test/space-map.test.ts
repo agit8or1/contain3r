@@ -1,7 +1,7 @@
 /** Colours of the floor, and improvements taken one by one (space-planning directive 2026-12-28, sections 18 to 20). */
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
-import { HEAT, HEATS, choosingSpace, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
+import { HEAT, HEATS, choosingSpace, spaceComparison, spaceFalls, spaceRows, stepsAt, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
 import { newProblems } from '../src/checks/correct.js';
 
 const NOW = new Date(0);
@@ -54,7 +54,7 @@ describe('colours of the floor', () => {
 });
 
 describe('improvements one by one', () => {
-  const d = finishHome(wizardDesign({ layout: 'side', bedrooms: 3, bathrooms: 2 } as never, NOW)).design;
+  const d = finishHome(wizardDesign({ layout: 'side', bedrooms: 3, bathrooms: 2 } as never, NOW), { electrical: true, hvac: true, space: false }).design;
   let plan: SpacePlan;
   it('each step says what it changes and costs, and the design given stays as it was', () => {
     const before = JSON.stringify(d);
@@ -83,4 +83,29 @@ describe('improvements one by one', () => {
       else expect(newProblems(list, findings(c.next))).toEqual([]);
     }
   }, 180_000);
+  it('a step is found by the floor it changes, and nowhere else', () => {
+    const L = d.levels[0]!.id;
+    const all = [{ minX: -1e6, maxX: 1e6, minY: -1e6, maxY: 1e6 }];
+    expect(stepsAt(plan.steps, L, all)).toEqual(plan.steps.map((_, i) => i));
+    expect(stepsAt(plan.steps, L, [{ minX: 9e5, maxX: 1e6, minY: 9e5, maxY: 1e6 }])).toEqual([]);
+    expect(stepsAt(plan.steps, 'another floor', all)).toEqual([]);
+  });
+  it('on paper: every change with its answer, the same measures as in the dialog, a plan of each floor twice', () => {
+    const wanted = new Set([0]);
+    const c = run(choosingSpace(plan, wanted));
+    const doc = spaceComparison(plan, wanted, c, { meta: [], pictures: true });
+    expect(doc.sections[0]!.table!.rows).toHaveLength(plan.steps.length);
+    expect(doc.sections[0]!.table!.rows.slice(1).every((r) => r[2] === 'left out')).toBe(true);
+    // a part that falls is said in words, whatever the total does; a small fall is not
+    const lower = (by: number) => ({ ...plan.was, score: { ...plan.was.score, value: 100, parts: plan.was.score.parts.map((p, i) => (i === first ? { ...p, value: p.value! - by } : p)) } });
+    const first = plan.was.score.parts.findIndex((p) => p.value !== null && p.value > 30);
+    expect(spaceFalls(plan.was, plan.was)).toEqual([]);
+    expect(spaceFalls(plan.was, lower(5))).toEqual([]);
+    expect(spaceFalls(plan.was, lower(25))).toEqual([expect.stringMatching(/: from \d+ to \d+$/)]);
+    expect(JSON.stringify(spaceComparison(plan, wanted, { ...c, now: lower(25) }, { meta: [], pictures: false }))).toContain('Gets worse with the changes');
+    const rows = spaceRows(plan.was, c.now, d.units);
+    expect(doc.sections[1]!.table!.rows).toHaveLength(rows.length + 1);
+    expect(rows.find((r) => r.role === 'turn')!.was).toMatch(/^\d+ of \d+$/);
+    expect(doc.sections.flatMap((s) => s.figures ?? []).map((f) => f.ref)).toEqual(['was-1', 'was-3d', 'now-1', 'now-3d']);
+  }, 60_000);
 });

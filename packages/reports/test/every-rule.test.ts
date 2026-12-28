@@ -36,6 +36,7 @@ const BROKEN: Record<string, [(es: Es, d: Design) => void, string?]> = {
   'electrical.in-opening': [(es) => { const o = list(es).find((e) => e.kind === 'device' && e.type === 'outlet')!; const w = door(es); const c = es[w.hostId] as ContainerEntity; if (o.kind === 'device') { o.levelId = c.levelId; o.cx = c.cx - 6096 + w.offsetMm; o.cy = c.cy + (w.side === 'S' ? 1130 : -1130); } }],
   'plumbing.none': [(es) => drop(es, (e) => (e.kind === 'furniture' && /sink|toilet|vanity|shower|tub|washer|dishwasher|fridge|waterHeater/i.test(e.type)) || (e.kind === 'device' && e.type === 'tanklessHeater'))],
   'plumbing.outdoors': [(es) => { const t = list(es).find((e) => e.kind === 'furniture' && e.type === 'toilet')!; const c = list(es).find((e) => e.kind === 'container')!; if (c.kind !== 'container' || t.kind !== 'furniture') return; es['far'] = { ...c, id: 'far', cx: c.cx, cy: c.cy + 15000 }; es['far-wc'] = { ...t, id: 'far-wc', cx: c.cx, cy: c.cy + 15000 }; }],
+  'plumbing.room': [(_, d) => { d.conditions = { floorFt: { value: 10.6, source: 'own' }, gradeFt: { value: 10, source: 'own' } }; }],
   'hvac.airless': [(es) => drop(es, (e) => e.kind === 'device' && e.type === 'exhaustFan')],
   'hvac.no-fan': [(es, d) => { const f = list(es).find((e) => e.kind === 'device' && e.type === 'exhaustFan')!; if (f.kind !== 'device') return; const c = list(es).find((e): e is ContainerEntity => e.kind === 'container' && e.levelId === f.levelId && Math.abs(e.cx - f.cx) < 6096 && Math.abs(e.cy - f.cy) < 1219)!; const north = !list(es).some((e) => e.kind === 'container' && e.id !== c.id && e.cy < c.cy); es['bath-window'] = { id: 'bath-window', levelId: f.levelId, kind: 'opening', type: 'window', hostId: c.id, side: north ? 'N' : 'S', offsetMm: Math.round(north ? f.cx - (c.cx - 6096) : c.cx + 6096 - f.cx), widthMm: 500, heightMm: 500, sillMm: 1500 } as Entity; void d; delete es[f.id]; }],
   'rooms.no-daylight': [(es) => { for (const w of windows(es)) { es[w.id] = { ...w, type: 'door', widthMm: 900, heightMm: 2032, sillMm: 0 } as Entity; } }],
@@ -63,6 +64,6 @@ describe('each rule, on a home with that one thing wrong', () => {
   }, 20_000);
   it('what no drawing can answer is said for every home', () => {
     const r = rules(home('two-bedroom'));
-    for (const x of ['structure.loads', 'structure.foundation.none', 'plumbing.design', 'plumbing.fall']) expect(has(r, x), x).toBe(true);
+    for (const x of ['structure.loads', 'structure.foundation.none', 'plumbing.design', 'plumbing.vents', 'plumbing.fall']) expect(has(r, x), x).toBe(true);
   });
 });

@@ -4,11 +4,16 @@
  * it can be tried. The design stays as it is until the trial is applied.
  */
 import { useRef, useState } from 'react';
-import { RECOVERY_KINDS, SPACE_LEVELS, applyCorrection, changedIds, type RecoveryKind, type SpaceChoice, type SpaceFigures, type SpaceLevel, type SpacePlan } from '@contain3r/reports';
+import { RECOVERY_KINDS, SPACE_LEVELS, applyCorrection, changedIds, spaceComparison, spaceFalls, spaceRows, stepsAt, type RecoveryKind, type SpaceChoice, type SpaceLevel, type SpacePlan } from '@contain3r/reports';
 import { alternativesFull, saveAlternative, saveSnapshot } from '@contain3r/editor-core';
-import { formatArea, formatLength } from '@contain3r/model/v4';
 import { inBackground } from '../background';
-import { useEditor, useStore } from './hooks';
+import { planSheets, safeFileName } from '../export';
+import { download } from '../format';
+import { reportPdf, type PdfFigure } from '../reportPdf';
+import { makerLabel } from '@contain3r/render2d';
+import { madeBy } from '../version';
+import { loadView3D } from '../view3dLoader';
+import { useEditor, useStore, useUi } from './hooks';
 import { PlansIn3D } from './PlansIn3D';
 import { FloorSketch } from './WizardSketch';
 
@@ -24,6 +29,7 @@ let last: { time: keyof typeof SEARCH; kinds: ReadonlySet<RecoveryKind>; plan: S
 export function SpaceContent() {
   const ed = useEditor();
   const s = useStore();
+  const at = useUi().ui.spaceAt;
   const [, again] = useState(0);
   const put = (p: Partial<typeof last>) => {
     last = { ...last, ...p };
@@ -55,7 +61,7 @@ export function SpaceContent() {
       const until = Date.now() + SEARCH[last.time].ms;
       const p = await inBackground('improveSpace', ed.store.doc, [[...last.kinds]], (t) => setBusy(`Looking at ${t}…`), () => stop.current || (Date.now() > until && 'keep'));
       if (!p) setSaid({ text: 'Stopped. Nothing was changed.' });
-      else put({ plan: p, wanted: new Set(p.steps.map((_, i) => i)), choice: null });
+      else put({ plan: p, wanted: new Set(at ? stepsAt(p.steps, at.levelId, at.rects) : p.steps.map((_, i) => i)), choice: null });
     });
   const choose = (i: number, yes: boolean) => {
     const wanted = new Set(last.wanted);
@@ -68,6 +74,8 @@ export function SpaceContent() {
       const c = await inBackground('chooseSpace', ed.store.doc, [{ base: plan!.base, steps: plan!.steps }, last.wanted], (t) => setBusy(`Checking ${t}…`), () => stop.current);
       if (c) put({ choice: c });
     });
+  // for one part of the floor only its changes are taken, the others stay on offer
+  const here = plan && at ? stepsAt(plan.steps, at.levelId, at.rects) : null;
   const none = !!result && !changedIds(plan!.base, result.next).size;
   const label = `Better use of the floor: ${last.wanted.size} ${last.wanted.size === 1 ? 'change' : 'changes'}`;
   const tryIt = () => {
@@ -86,20 +94,35 @@ export function SpaceContent() {
     const r = ed.run(saveAlternative(label, result!.next, { id: `space-${Date.now().toString(36)}` }));
     setSaid(r.ok ? { text: `Kept with your design under “Try changes and compare alternatives”: ${label}.` } : { text: r.error ?? 'That did not work.', bad: true });
   };
-  const area = (mm2: number) => formatArea(mm2, doc.units);
-  const row = (name: string, f: (x: SpaceFigures) => string, role: string) => {
-    const [a, b] = [f(plan!.was), f(result!.now)];
-    return (
-      <tr key={role} data-role={role} className={a === b ? undefined : 'sheet-best'}>
-        <th scope="row">{name}</th>
-        <td>{a}</td>
-        <td>{b}</td>
-      </tr>
-    );
-  };
+  const print = () =>
+    work('Making the PDF…', async () => {
+      const now = new Date();
+      const by = madeBy(ed.ui.deployment);
+      const figures = new Map<string, PdfFigure>();
+      const { render3DImage } = await loadView3D().catch(() => ({ render3DImage: () => null }));
+      let pictures = true;
+      for (const [which, d] of [['was', plan!.base], ['now', result!.next]] as const) {
+        planSheets({ ...d, name: `${d.name}: ${which === 'was' ? 'before' : 'after'}` }, [], now.toISOString().slice(0, 10), makerLabel(by)).forEach((sheet, i) => figures.set(`${which}-${i + 1}`, { kind: 'sheet', sheet }));
+        const url = render3DImage(d, 1600, 1000, true);
+        if (url) figures.set(`${which}-3d`, { kind: 'image', dataUrl: url, format: 'JPEG', widthPx: 1600, heightPx: 1000 });
+        else pictures = false;
+      }
+      const report = spaceComparison(plan!, last.wanted, result!, { meta: [['Design', doc.name], ['Date', now.toISOString().slice(0, 10)], ['Made with', makerLabel(by)]], pictures });
+      const file = `${safeFileName(doc.name || 'design')}-before-and-after.pdf`;
+      download(file, await reportPdf(report, figures));
+      setSaid({ text: `Saved: ${file}` });
+    });
   return (
     <div id="space">
       <p className="fine">Looks for bedrooms that are too small or too tight and for floor nobody uses, and makes one change at a time. Each is checked in full, and none is kept that causes a new problem. Nothing in your design changes until you try it and then apply it. Sizes are comfort values, not limits of a code.</p>
+      {at && (
+        <p className="note" id="space-at">
+          For: <b>{at.name}</b>. The whole home is looked at, for one change leads to another; only the changes on this part are chosen.{' '}
+          <button className="linklike" type="button" onClick={() => { ed.setUi({ spaceAt: null }); if (plan) put({ wanted: new Set(plan.steps.map((_, i) => i)), choice: null }); }}>
+            Choose for the whole home
+          </button>
+        </p>
+      )}
       <fieldset disabled={!!busy}>
         <legend>How much may change</legend>
         {(Object.entries(SPACE_LEVELS) as [string, (typeof SPACE_LEVELS)[SpaceLevel]][]).map(([k, l]) => (
@@ -175,6 +198,11 @@ export function SpaceContent() {
           {plan.steps.length > 0 && (
             <>
               <h3>Changes</h3>
+              {here && !here.length && (
+                <p className="note" id="space-none-here">
+                  Nothing was found for this part. {plan.steps.length === 1 ? 'One change' : `${plan.steps.length} changes`} elsewhere in the home would make it better.
+                </p>
+              )}
               <ul className="checks" id="space-steps">
                 {plan.steps.map((x, i) => {
                   const no = result?.skipped.find((q) => q.step === i);
@@ -182,6 +210,7 @@ export function SpaceContent() {
                     <li key={i} data-step={i}>
                       <label className="check">
                         <input type="checkbox" checked={last.wanted.has(i)} onChange={(e) => choose(i, e.target.checked)} /> {x.label}
+                        {here?.includes(i) && <b> (on this part)</b>}
                       </label>
                       <span className="fine">
                         {RECOVERY_KINDS[x.kind]}; score {x.from.toFixed(1)} to {x.to.toFixed(1)}; building cost: {money(x.cents)}{x.kind === 'storage' && ', the closet itself is furniture and not in the estimate'}
@@ -219,38 +248,34 @@ export function SpaceContent() {
                     </td>
                   </tr>
                   <PlansIn3D designs={[plan.base, result.next]} id="space-3d" />
-                  {row('Score', (x) => (x.score.value === null ? 'not measured' : `${x.score.value.toFixed(1)} of 100`), 'score')}
-                  {plan.was.score.parts.filter((p) => p.value !== null).map((p) => row(p.label, (x) => `${Math.round(x.score.parts.find((q) => q.part === p.part)?.value ?? 0)}`, `part-${p.part}`))}
-                  {row('Floor of no use', (x) => area(x.spareMm2), 'spare')}
-                  {row('Halls', (x) => `${area(x.hallMm2)}, ${Math.round((100 * x.hallMm2) / Math.max(1, x.totalMm2))} %`, 'halls')}
-                  {row('Floor under closets, dressers and shelves', (x) => area(x.storageMm2), 'storage')}
-                  {row('Share of the steel walls cut away', (x) => `${(100 * x.steel).toFixed(1)} %`, 'steel')}
-                  {row('Has to be solved whatever the score', (x) => String(x.score.mustSolve.length), 'must')}
+                  {spaceRows(plan.was, result.now, doc.units).map((r, i) => (
+                    <tr key={i} data-role={r.role} className={r.was === r.now ? undefined : 'sheet-best'}>
+                      <th scope="row">{r.label}</th>
+                      <td>{r.was}</td>
+                      <td>{r.now}</td>
+                    </tr>
+                  ))}
                   <tr data-role="cost">
                     <th scope="row">Estimated cost</th>
                     <td />
                     <td>{money(result.cents)}; furniture is not in the estimate</td>
                   </tr>
-                  {plan.was.rooms.flatMap((r) => {
-                    const n = result.now.rooms.find((q) => q.key === r.key);
-                    const text = (q: typeof r) => `${area(q.areaMm2)}${q.narrowMm ? `, ${formatLength(q.narrowMm, doc.units)} at its narrowest` : ''}`;
-                    if (n && Math.abs(n.areaMm2 - r.areaMm2) < 5e4) return [];
-                    return [
-                      <tr key={r.key} data-role="room">
-                        <th scope="row">{r.name}</th>
-                        <td>{text(r)}</td>
-                        <td>{n ? text(n) : 'changed with its walls'}</td>
-                      </tr>,
-                    ];
-                  })}
                 </tbody>
               </table>
+              {spaceFalls(plan.was, result.now).length > 0 && (
+                <p id="space-falls" role="note">
+                  <strong>Gets worse with these changes:</strong> {spaceFalls(plan.was, result.now).join('; ')}. The total score does not show this. Leave changes out above to see which one does it.
+                </p>
+              )}
               <div className="row">
                 <button className="btn primary" id="btn-space-try" disabled={stale || s.trialBase !== null || none} onClick={tryIt} title="Shows it in place of your design until you apply or cancel it">
                   Try it in the drawing
                 </button>
                 <button className="btn" id="btn-space-keep" disabled={s.trialBase !== null || alternativesFull(doc) || none} onClick={keep}>
                   Keep as an alternative
+                </button>
+                <button className="btn" id="btn-space-pdf" onClick={() => void print()}>
+                  Save the comparison as PDF
                 </button>
               </div>
             </>

@@ -30,11 +30,12 @@ import {
   type JoinRemoval,
   type Side,
 } from '@contain3r/model/v4';
-import { containerRect, entityRect, joinCut, openingHost, sharedFace, supportCheck, wallLength } from '@contain3r/geometry';
+import { STAIR_SHAPES, containerRect, entityRect, joinCut, openingHost, sharedFace, stairOptions, supportCheck, wallLength } from '@contain3r/geometry';
 import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, lockEntities, moveEntities, moveToLevel, selectProduct, setFinish,
   setFinishOnAll, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
 import { SIDES, selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
+import { ClearSizes } from './ClearSizes';
 import { CatalogPicker } from './CatalogPicker';
 import { MaterialBrowser, swatchStyle } from './MaterialBrowser';
 import { ItemAssemblies } from './TakeoffSettings';
@@ -57,6 +58,7 @@ import {
 } from '../actions';
 import { Icon } from './Icons';
 import { useEditor, useStore, useUi } from './hooks';
+import { goToSection } from './goto';
 
 /** A length field that accepts feet-inches or metric input and commits on Enter/blur. */
 export function LengthInput({ id, label, mm, units, onCommit, min, max }: { id: string; label: string; mm: number; units: 'imperial' | 'metric'; onCommit: (mm: number) => boolean; min?: number; max?: number }) {
@@ -907,8 +909,20 @@ function StairFields({ e, doc }: { e: Extract<Entity, { kind: 'outdoor' }>; doc:
       </div>
       <p className="fine">
         {g.userSet ? 'Riser count set by you.' : 'Riser count is a drawing default.'} Design values to check, not code-compliant values: stair
-        rules depend on the applicable code (screening is a later phase) and the stair manufacturer.
+        rules depend on the applicable code (Check design compares them with rules nobody has confirmed yet) and the stair manufacturer.
       </p>
+      <details id="stair-shapes">
+        <summary>Other shapes for this height</summary>
+        <ul className="checks">
+          {stairOptions(doc, e, h).map((o) => (
+            <li key={o.shape} data-shape={o.shape}>
+              <b>{STAIR_SHAPES[o.shape]}</b>: {o.flights.join(' + ')} steps{o.flights.length > 1 ? ' and a landing' : ''}, {formatLength(o.shortMm, u)} × {formatLength(o.longMm, u)} of floor, {formatArea(o.shortMm * o.longMm, u)}
+              {o.fits !== null && <span className="fine"> {o.fits ? 'Fits in the width of this container.' : 'Does not fit in one container.'}</span>}
+            </li>
+          ))}
+        </ul>
+        <p className="fine">For comparing. The floor above needs an opening of about the same size, and free floor at both ends. The program draws straight flights; a stair maker works out the others.</p>
+      </details>
     </>
   );
 }
@@ -933,6 +947,35 @@ function MoveBy({ ids }: { ids: string[] }) {
     <div className="moveby" key={k}>
       <LengthInput id="moveby-x" label="Move right by" mm={0} units={u} onCommit={(v) => move(v, 0)} />
       <LengthInput id="moveby-y" label="Move down by" mm={0} units={u} onCommit={(v) => move(0, v)} />
+    </div>
+  );
+}
+
+/** What the last check said about the selected items: only while the design is still the one that was checked. */
+function Found({ ids, doc }: { ids: string[]; doc: Design }) {
+  const ed = useEditor();
+  const { found } = useUi().ui;
+  if (!found) return null;
+  const list = found.doc === doc ? found.list.filter((x) => x.ids.some((id) => ids.includes(id))) : null;
+  return (
+    <div className="section" id="props-found">
+      <h2>What the check found here</h2>
+      {!list ? (
+        <p className="fine">The design has changed since it was checked.</p>
+      ) : list.length ? (
+        <ul className="checks">
+          {list.map((x, i) => (
+            <li key={i}>
+              <span className={`chip ${x.tone}`}>{x.word}</span> {x.text}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="fine">Nothing about this item.</p>
+      )}
+      <button className="btn small" onClick={() => goToSection(ed, 'checks')}>
+        {list?.length ? 'Correct it in Checks' : 'Open Checks'}
+      </button>
     </div>
   );
 }
@@ -984,6 +1027,7 @@ export function PropertiesPanel() {
           <h2>{ids.length} items selected</h2>
           <div className="fine">{Object.entries(ids.reduce<Record<string, number>>((a, id) => ({ ...a, [doc.entities[id]!.kind]: (a[doc.entities[id]!.kind] ?? 0) + 1 }), {})).map(([k, n]) => `${n} ${k}`).join(' · ')}</div>
         </div>
+        <Found ids={ids} doc={doc} />
         <Actions ids={ids} doc={doc} />
       </div>
     );
@@ -995,9 +1039,11 @@ export function PropertiesPanel() {
       {e.kind === 'opening' && <OpeningProps e={e} doc={doc} />}
       {e.kind === 'opening' && <DoorOptionsSection e={e} />}
       {e.kind === 'opening' && <ProductSection e={e} doc={doc} />}
+      {e.kind === 'opening' && <ClearSizes e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
       {e.kind === 'device' && <DeviceProps e={e} doc={doc} />}
+      <Found ids={ids} doc={doc} />
       <ItemAssemblies entityId={e.id} slots={slotsFor(e, doc)} />
       <Actions ids={ids} doc={doc} />
     </div>

@@ -1,11 +1,12 @@
 /** Each cut steel wall: its mark in the sentence, and other ways to open it with more steel left (sections 12.9, 12.10, 17.7 to 17.11). */
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, sampleDesign, validateDesign, type Design } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, validateDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, designSnapshot, withElectrical, withHvac } from '@contain3r/engine';
 import { CUT_WALL, corrections, findings, newProblems, structureCheck } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 import { steelImpact } from '../src/checks/steel.js';
+import { wallCuts } from '../src/checks/structure.js';
 
 const found = (d: Design) => findings(d, { takeoff: computeTakeoffV2(d) });
 const laidOut = (id: string) => withHvac(withElectrical(sampleDesign(id)!));
@@ -50,8 +51,30 @@ describe('other ways to open a cut wall', () => {
       expect(corrections(e, x, { takeoff: computeTakeoffV2(e) }, l)).toMatchObject({ proposals: [], reason: expect.stringMatching(/locked|engineer/) });
     }
   });
-  it('a wall with only a door or window says what to do instead', () => {
-    const x = cut.find((q) => !q.ids.some((id) => d.entities[id]?.kind === 'join'))!;
-    expect(corrections(d, x, { takeoff: computeTakeoffV2(d) }, list)).toMatchObject({ proposals: [], reason: expect.stringContaining('Optimize Design') });
+  it('a wall with only doors and windows: one is slid so that a longer stretch stays whole, or the reason is said', () => {
+    const only = cut.filter((q) => !q.ids.some((id) => d.entities[id]?.kind === 'join')).map((x) => ({ x, r: corrections(d, x, { takeoff: computeTakeoffV2(d) }, list) }));
+    for (const { x, r } of only) {
+      if (!r.proposals.length) expect(r.reason).toContain('Optimize Design');
+      for (const p of r.proposals) {
+        const id = x.ids.find((q) => d.entities[q]?.kind === 'container')!;
+        const best = (q: Design) => Math.max(...wallCuts(q).filter((w) => w.containerId === id && w.ids.some((k) => x.ids.includes(k))).map((w) => w.wholeMm));
+        expect(best(p.next), p.label).toBeGreaterThan(best(d) + 599);
+        expect(steelImpact(p.next).removedMm2).toBeCloseTo(steelImpact(d).removedMm2, -3);
+        expect(newProblems(list, found(p.next)), p.label).toEqual([]);
+      }
+    }
+  });
+  it('a window in the middle of a bare wall goes to one side', () => {
+    const b = new SampleBuilder('One', ['Ground'], new Date(0));
+    b.box('a', 0, '20hc', 0, 0, 'A');
+    b.opening('a', 'S', 0, 'window');
+    const l = found(b.d);
+    const x = l.find((q) => q.rule === CUT_WALL)!;
+    const r = corrections(b.d, x, { takeoff: computeTakeoffV2(b.d) }, l);
+    expect(r.proposals[0]?.label, r.reason ?? '').toMatch(/^Slide the .* stays whole in one piece, not /);
+    // locked, it stays where it is and that is said
+    const e: Design = { ...b.d, entities: Object.fromEntries(Object.entries(b.d.entities).map(([id, q]) => [id, q.kind === 'opening' ? { ...q, locked: true } : q])) };
+    const m = found(e);
+    expect(corrections(e, m.find((q) => q.rule === CUT_WALL)!, { takeoff: computeTakeoffV2(e) }, m)).toMatchObject({ proposals: [], reason: expect.stringContaining('locked') });
   });
 }, 300_000);
