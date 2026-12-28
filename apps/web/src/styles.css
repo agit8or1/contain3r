@@ -2519,3 +2519,34 @@ input[type='range']:disabled {
   flex: none;
   margin-top: 3px;
 }
+
+/* design health: one tile for each part */
+ul.health {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.health li > * {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.health button {
+  cursor: pointer;
+}
+.health button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}

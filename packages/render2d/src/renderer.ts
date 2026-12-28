@@ -21,6 +21,7 @@ import {
   formatLength,
   furnitureDims,
   resolveDoor,
+  stairUp,
   type ContainerEntity,
   type DeviceEntity,
   type Design,
@@ -565,6 +566,24 @@ export class PlanRenderer {
       }
       ctx.strokeStyle = 'rgba(15,23,42,0.5)';
       ctx.lineWidth = 1;
+      ctx.stroke();
+      // which way it rises
+      const up = stairUp(o.rot);
+      const [hx, hy] = [(r.maxX - r.minX) * 0.4, (r.maxY - r.minY) * 0.4];
+      // beside the name in the middle
+      const [ox, oy] = [o.cx + (up.y ? hx * 0.7 : 0), o.cy + (up.x ? hy * 0.7 : 0)];
+      const a = toScreen(this.view, ox - up.x * hx, oy - up.y * hy);
+      const b = toScreen(this.view, ox + up.x * hx, oy + up.y * hy);
+      const head = Math.min(8, Math.hypot(b.x - a.x, b.y - a.y) / 4);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      for (const s of [-1, 1]) {
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - (up.x + up.y * 0.6 * s) * head, b.y - (up.y + up.x * 0.6 * s) * head);
+      }
+      ctx.strokeStyle = t.text;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
     ctx.beginPath();

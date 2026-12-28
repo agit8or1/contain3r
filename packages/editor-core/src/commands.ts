@@ -94,6 +94,7 @@ import {
   defaultAllowances,
   newId,
   normaliseRotation,
+  turnedRot,
   type ContainerEntity,
   type Design,
   type Entity,
@@ -585,6 +586,13 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
         const p = rotateQ(x - px, y - py, turn);
         return { x: px + p.x, y: py + p.y };
       };
+      // a partial wall removal is measured from the lower end of the shared wall, which may be its other end afterwards
+      const turning = new Set(movable);
+      const removals = Object.values(d.entities).flatMap((j) => {
+        if (j.kind !== 'join' || !j.removal || !turning.has(j.a) || !turning.has(j.b)) return [];
+        const face = sharedFace(containerRect(d.entities[j.a] as ContainerEntity), containerRect(d.entities[j.b] as ContainerEntity));
+        return face && face.axis === (ccw ? 'y' : 'x') ? [[j, face.to - face.from - j.removal.offsetMm - j.removal.widthMm] as const] : [];
+      });
       for (const id of withContents(d, movable)) {
         const e = d.entities[id]!;
         if (e.kind === 'wall') {
@@ -595,9 +603,10 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
           const c = rp(e.cx, e.cy);
           e.cx = c.x;
           e.cy = c.y;
-          e.rot = normaliseRotation(e.rot + turn);
+          e.rot = turnedRot(e, turn);
         }
       }
+      for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;
     },
   };
 }
@@ -1029,6 +1038,16 @@ export function setAllowanceRate(key: string, rateCents: number, at = new Date()
   };
 }
 
+/** Forget a rate or sum the owner entered for the build plans: the published average, or nothing, is back. */
+export function clearAllowance(key: string): Mutation {
+  return {
+    label: 'Clear amount',
+    recipe: (d) => {
+      if (!key.startsWith('plan.')) throw new CommandError('only amounts of the build plans can be cleared');
+      delete d.allowances[key];
+    },
+  };
+}
 export function resetAllowances(): Mutation {
   return {
     label: 'Reset allowances',

@@ -416,10 +416,12 @@ function zonesOf(e: Pick<FurnitureEntity, 'type' | 'cx' | 'cy' | 'rot'>, sideMm:
 /** smaller fixtures that do the same, for when moving alone is not enough: the owner has to agree */
 const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], FurnitureEntity['type'][]>>> = {
   vanityDouble: ['vanity', 'vanitySmall'],
-  vanity: ['vanitySmall'],
+  vanity: ['vanitySmall', 'vanityWall'],
+  vanitySmall: ['vanityWall'],
   showerLarge: ['showerWalkIn', 'shower'],
   showerWalkIn: ['shower'],
   bathtub: ['shower'],
+  bathtubShower: ['shower'],
 };
 
 /** Every place in a room where an item may stand, the nearest to where it stands first. */
@@ -972,6 +974,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['rooms.no-toilet-without-going-outdoors', connect],
   ['access.room', clearWay],
   ['access.split', clearWay],
+  ['rooms.toilet-without-a-basin', addBasin],
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],
   ['trades.pocket-door-and-plumbing', otherDoor],
@@ -985,6 +988,52 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]
   ['hvac', least(true)],
   ['plumbing.no-heater', least()],
 ];
+/** a basin where a bathroom has none: against a wall, with somewhere to stand, near the pipes that are there */
+function addBasin(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  const rooms = c.f.rooms.filter((r) => c.x.rooms.some((q) => q.key === r.room.key) && !r.furniture.some((e) => e.type.startsWith('vanity')));
+  for (const r of rooms) {
+    const toilet = r.furniture.find((e) => e.type === 'toilet');
+    const floor = r.finished?.rects ?? [];
+    if (!toilet || !floor.length) continue;
+    const b = unionRect(floor)!;
+    const taken = r.furniture.map(furnitureRect);
+    const openings = r.openings.map((q) => q.o).filter((o): o is HostedOpening => o.hostId !== null);
+    const lost = (q: Rect) => area(q) - floor.reduce((s, p) => s + intersectionArea(p, q), 0);
+    for (const [n, type] of (['vanity', 'vanitySmall', 'vanityWall'] as const).entries()) {
+      const { acrossMm, deepMm } = frontSize(type);
+      const spots: { e: FurnitureEntity; far: number }[] = [];
+      for (const rot of TURNS) {
+        const f = furnitureFront(type, rot);
+        for (const wall of new Set(floor.map((k) => (f.x > 0 ? k.minX : f.x < 0 ? k.maxX : f.y > 0 ? k.minY : k.maxY)))) {
+          const [lo, hi] = f.x ? [b.minY, b.maxY] : [b.minX, b.maxX];
+          for (let t = lo + acrossMm / 2; t <= hi - acrossMm / 2; t += STEP) {
+            const back = wall + (f.x + f.y) * (deepMm / 2);
+            const e = { id: `basin-${toilet.id}`, kind: 'furniture', levelId: toilet.levelId, type, cx: round(f.x ? back : t), cy: round(f.x ? t : back), rot } as FurnitureEntity;
+            const rect = furnitureRect(e);
+            if (lost(rect) > 1 || taken.some((q) => overlap(q, rect))) continue;
+            // a wall behind it, not open floor
+            const behind = { x: e.cx - f.x * (deepMm / 2 + 25), y: e.cy - f.y * (deepMm / 2 + 25) };
+            if (floor.some((k) => containsPt(k, behind))) continue;
+            if (!standingPlaces(e).some((q) => lost(q) < 1000 && !taken.some((x) => overlap(x, q)))) continue;
+            if (openings.some((o) => inFrontOf(c.d, o, [e], 0, true).length)) continue;
+            spots.push({ e, far: Math.hypot(e.cx - toilet.cx, e.cy - toilet.cy) });
+          }
+        }
+      }
+      // places next to each other are the same place
+      const kept: typeof spots = [];
+      for (const s of spots.sort((p, q) => p.far - q.far)) if (kept.length < 4 && kept.every((k) => Math.hypot(k.e.cx - s.e.cx, k.e.cy - s.e.cy) > 400)) kept.push(s);
+      for (const [i, s] of kept.entries()) {
+        const auto = Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && (HOLDS.has(e.type) || e.circuit));
+        const next = put(c.d, s.e);
+        found.push({ next: auto ? laidOut(next, false) : next, label: `Add a ${FURNITURE_DEFS[type].label.toLowerCase()} in ${r.name}${i ? `, place ${i + 1}` : ''}`, score: n * 1e5 + s.far, asks: true, affects: ['It needs water and a drain: the plumbing plan and the cost follow.'] });
+      }
+    }
+  }
+  return found.length ? { found } : { found, why: 'No wall of this bathroom has room for a basin and someone to stand at it. A larger bathroom, or a smaller shower or tub, would make room.' };
+}
+
 const NO_SOLVER: Readonly<Record<string, string>> = {
   'access.no-exit': 'Where the front door goes is yours to decide: place a door on an outside wall.',
   'access.container': 'Which wall to open is yours to decide: add a door or a cut-out to the container, or combine it with the one beside it.',

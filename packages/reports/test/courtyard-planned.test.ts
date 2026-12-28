@@ -46,7 +46,7 @@ describe.each([
   }, 60_000);
   it('cuts less steel than R2, and needs no way outdoors', () => {
     const [was, now] = [homeTraits(R2), homeTraits(d)];
-    expect(now.steelMm2).toBeLessThan(was.steelMm2);
+    expect(now.steel.removedMm2).toBeLessThan(was.steel.removedMm2);
     expect(was.outdoors.length).toBeGreaterThan(0);
     expect(now.outdoors).toEqual([]);
     expect(now.hallMm!).toBeGreaterThanOrEqual(914);

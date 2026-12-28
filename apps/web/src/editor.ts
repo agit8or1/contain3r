@@ -11,8 +11,8 @@
 import { noteProblem } from './problems';
 import type { ConstructionOverlay } from '@contain3r/render3d';
 import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, formatArea, levelElevationsMm, newId, parseDesignFile, validateDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
-import type { HomeSystems } from '@contain3r/reports';
-import { loadReports } from './reportsLoader';
+import type { HealthArea, HomeSystems } from '@contain3r/reports';
+import { inBackground } from './background';
 import { loadSample } from './samples';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
@@ -400,8 +400,7 @@ export class Editor {
   async openGenerated(design: Design, systems: HomeSystems, message: string): Promise<boolean> {
     if (this.trialOpen()) return false;
     try {
-      const { finishHome } = await loadReports();
-      const home = finishHome(design, systems);
+      const home = (await inBackground('finish', design, [systems]))!;
       const n = home.left.length;
       await this.openNewDesign(home.design, `${message}. ${n ? `Checked: ${n} ${n === 1 ? 'point' : 'points'} left to look at in the Checks tab` : 'Checked: nothing found that would not work. An engineer and the building department still have to look at it'}`);
       return true;
@@ -409,6 +408,11 @@ export class Editor {
       this.toast(e instanceof Error ? e.message : 'The home could not be checked, so it was not opened.');
       return false;
     }
+  }
+
+  /** The design health of a home the wizard would make, finished and corrected as it would be; nothing is opened. */
+  async healthOfGenerated(design: Design, systems: HomeSystems): Promise<HealthArea[]> {
+    return (await inBackground('health', design, [systems]))!;
   }
 
   /** Open a design as a new project, after validating it. What the program makes itself goes through openGenerated. */

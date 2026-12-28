@@ -119,7 +119,7 @@ describe('build plans', () => {
     const r = plans(d, ['views']);
     expect(r.views).toEqual(v);
     // the state of the design comes first, always
-    expect(r.doc.sections.slice(0, 3).map((s) => s.heading)).toEqual(['Summary', 'What is still open', 'Corrections made']);
+    expect(r.doc.sections.slice(0, 4).map((s) => s.heading)).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made']);
     expect(r.doc.sections.find((x) => x.heading === BUILD_PLAN_PARTS.views)!.figures!.map((f) => f.ref)).toEqual(v.map((x) => x.ref));
     // one floor: nothing to pull apart; none without the part, or without containers
     expect(planViews(sampleDesign('garden-studio')!).some((x) => x.explode)).toBe(false);
@@ -131,7 +131,7 @@ describe('build plans', () => {
     const d = sampleDesign('garden-studio')!;
     const r = plans(d, ['cuts']);
     expect([...r.sheets.keys()]).toEqual([]);
-    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes').slice(0, 4)).toEqual(['Summary', 'What is still open', 'Corrections made', BUILD_PLAN_PARTS.cuts]);
+    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes').slice(0, 5)).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made', BUILD_PLAN_PARTS.cuts]);
     expect(() => plans(emptyDesign('Empty'))).not.toThrow();
   });
 

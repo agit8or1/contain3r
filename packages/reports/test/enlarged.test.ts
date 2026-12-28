@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, type Design } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
-import { computeTakeoffV2 } from '@contain3r/engine';
+import { computeTakeoffV2, withElectrical, withHvac } from '@contain3r/engine';
 import { clipPrim, type Prim } from '@contain3r/render2d';
 import { buildPlans } from '../src/buildplans.js';
 
@@ -38,11 +38,14 @@ describe('the enlarged plans', () => {
     for (const room of texts(all.get('plan-0')!.prims).flatMap((t) => /^\d{3}/.exec(t)?.[0] ?? [])) expect(parts.some(([, s]) => texts(s.prims).some((t) => t.startsWith(room))), room).toBe(true);
   });
   it('have match lines that lead there and back', () => {
-    const no = (s: { prims: readonly Prim[] }) => texts(s.prims).find((t) => /^[AEP]-5\d\d$/.test(t))!;
-    for (const kind of ['plan', 'electrical', 'plumbing']) {
-      const of = [...all].filter(([k]) => k.startsWith(`${kind}-0-part-`)).map(([, s]) => s);
+    const no = (s: { prims: readonly Prim[] }) => texts(s.prims).find((t) => /^[AEPM]-5\d\d$/.test(t))!;
+    // the home as exported has no wiring and no heating: laid out here
+    const laid = sheets(withHvac(withElectrical(r2)));
+    for (const kind of ['plan', 'electrical', 'plumbing', 'hvac']) {
+      const of = [...laid].filter(([k]) => k.startsWith(`${kind}-0-part-`)).map(([, s]) => s);
       const to = new Map(of.map((s) => [no(s), texts(s.prims).flatMap((t) => /goes on at (\S+)/.exec(t)?.[1] ?? [])]));
-      expect(to.size).toBe(of.length);
+      expect(to.size, kind).toBe(of.length);
+      expect(of.length, kind).toBeGreaterThan(1);
       for (const [a, bs] of to) for (const b of bs) expect(to.get(b), `${a} → ${b}`).toContain(a);
     }
   });

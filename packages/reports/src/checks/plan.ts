@@ -4,7 +4,7 @@ import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpa
 import { designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
-import { STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
+import { glassMm2, STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
 
 /** appliances that want an outlet or a wired connection of their own */
@@ -141,7 +141,12 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
       if (open.length) say('look', 'rooms.bedroom-open', `${r.name} cannot be closed: a cut-out without a door leads into it.`, open.map((o) => o.o.id), r.room.levelId, [r.room.key]);
     }
     const dark = bedsWithoutWindow(d).map((id) => d.entities[id]!);
-    for (const r of new Set(dark.map((e) => facts.rooms.find((x) => x.furniture.some((f) => f.id === e.id))))) if (r && !r.openings.some((o) => o.outside)) say('fix', 'rooms.no-window', `${r.name} has no window and no door to the outside: no daylight, and no way out in a fire.`, undefined, r.room.levelId, [r.room.key]);
+    for (const r of new Set(dark.map((e) => facts.rooms.find((x) => x.furniture.some((f) => f.id === e.id))))) {
+      if (!r) continue;
+      const out = r.openings.filter((o) => o.outside);
+      if (!out.length) say('fix', 'rooms.no-window', `${r.name} has no window and no door to the outside: no daylight, and no way out in a fire.`, undefined, r.room.levelId, [r.room.key]);
+      else if (!out.some((o) => glassMm2(o.o) > 0)) say('look', 'rooms.no-daylight', `${r.name} has a door to the outside and no glass: no daylight while the door is shut.`, out.map((o) => o.o.id), r.room.levelId, [r.room.key]);
+    }
   });
 
   const devices = es.filter((e): e is DeviceEntity => e.kind === 'device');

@@ -32,7 +32,7 @@ export const ELECTRICAL_PLAN = {
 
 export type RoomKind = 'bathroom' | 'bedroom' | 'kitchen' | 'laundry' | 'theater' | 'living' | 'other';
 /** nothing is placed on the wall behind these */
-const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
+const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
 
 /** uses a person chose that settle it, whatever stands in the room */
 const SAID: Readonly<Partial<Record<string, RoomKind>>> = { bathroom: 'bathroom', bedroom: 'bedroom', kitchen: 'kitchen', laundry: 'laundry' };
@@ -528,7 +528,7 @@ export const PROTECTION_PLACES: Readonly<Record<ProtectionPlace, string>> = {
 };
 /** an outlet this near to a basin or tub is said to be near water: a planning distance, mm */
 const NEAR_WATER = 1829;
-const WATER = new Set<string>(['sink', 'vanity', 'vanityDouble', 'vanitySmall', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'washer']);
+const WATER = new Set<string>(['sink', 'vanity', 'vanityDouble', 'vanitySmall', 'vanityWall', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'washer']);
 export interface CircuitProtection {
   /** places of its devices where ground-fault protection is usually asked for */
   ground: ProtectionPlace[];

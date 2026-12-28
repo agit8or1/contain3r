@@ -6,7 +6,8 @@
  * All of it is preliminary and says so: engineering, electrical and plumbing design and the permit
  * are for licensed professionals.
  */
-import {
+import { drainSpace } from './checks/drain-space.js';
+import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_LABELS,
   ELECTRICAL_NOTICE,
   ELECTRICAL_PLAN,
@@ -54,6 +55,7 @@ import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHo
 import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designExtents, isSite, sheetRoom, lettersFor, lineKey, planParts, upright, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
+import { designHealth, healthSection } from './checks/health.js';
 import { lightSection } from './checks/surroundings.js';
 import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
 import { riserSheet } from './riser.js';
@@ -482,7 +484,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const state = exportState(d, { takeoff: i.takeoff, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) });
   const snap = designSnapshot(d);
   const cost = parts.has('costs') ? planCost(d) : null;
-  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost)] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
+  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) }))] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
   const len = printed(d, i.precision);
   const es = Object.values(d.entities);
   const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');
@@ -645,14 +647,18 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   if (parts.has('hvac') && containers.length) sections.push(lightSection(d, designFacts(d), 'Light, air and sun'));
 
   if (parts.has('schedules')) {
+    const productOf = (id: string) => {
+      const p = Object.values(d.selections ?? {}).find((s) => s.entityId === id && s.slot === 'main')?.product;
+      return p ? [p.manufacturer, p.model ?? p.name].filter(Boolean).join(' ') : 'not chosen';
+    };
     const openings = [...snap.openings].sort((a, b) => a.mark.localeCompare(b.mark, 'en', { numeric: true }));
     sections.push({
       heading: BUILD_PLAN_PARTS.schedules,
       pageBreak: true,
       paragraphs: ['Position: along the wall from the corner or end named, facing a container wall from outside, to the near edge and to the middle of the opening. Bottom and top are above the container floor.', 'Sizes are of the unit. The rough opening is the one the maker of the chosen product publishes; until a product is chosen it is not known. The clear opening, which decides whether a window or door counts as a way out, is not known either.'],
       table: {
-        columns: [col('m', 'Mark', 6), col('t', 'Door, window or cut-out', 24), col('l', 'Floor', 11), col('w', 'In', 6), col('p', 'Measured from', 20), col('a', 'Near edge', 11), col('c', 'Middle', 11), col('s', 'Width × height', 20), col('h', 'Bottom', 10), col('q', 'Top', 10), col('r', 'Rough opening', 20)],
-        rows: openings.map((o) => [o.mark, OPENING_DEFS[o.type].label, levelName.get(o.levelId) ?? '', o.hostId ? (cNo.get(o.hostId) ?? wNo.get(o.hostId) ?? '') : 'not on a wall', o.datum.replace(/^[^,]*, /, ''), o.hostId ? len(o.from.near) : '—', o.hostId ? len(o.from.centre) : '—', `${len(o.widthMm)} × ${len(o.heightMm)}`, len(o.sillMm), len(o.headMm), o.type === 'cutout' ? 'as drawn' : o.rough ? `${len(o.rough.widthMm)} × ${len(o.rough.heightMm)}` : 'Missing: choose a product']),
+        columns: [col('m', 'Mark', 6), col('t', 'Door, window or cut-out', 24), col('l', 'Floor', 11), col('w', 'In', 6), col('p', 'Measured from', 20), col('a', 'Near edge', 11), col('c', 'Middle', 11), col('s', 'Width × height', 20), col('h', 'Bottom', 10), col('q', 'Top', 10), col('r', 'Rough opening', 20), col('b', 'Product', 20)],
+        rows: openings.map((o) => [o.mark, OPENING_DEFS[o.type].label, levelName.get(o.levelId) ?? '', o.hostId ? (cNo.get(o.hostId) ?? wNo.get(o.hostId) ?? '') : 'not on a wall', o.datum.replace(/^[^,]*, /, ''), o.hostId ? len(o.from.near) : '—', o.hostId ? len(o.from.centre) : '—', `${len(o.widthMm)} × ${len(o.heightMm)}`, len(o.sillMm), len(o.headMm), o.type === 'cutout' ? 'as drawn' : o.rough ? `${len(o.rough.widthMm)} × ${len(o.rough.heightMm)}` : 'Missing: choose a product', o.type === 'cutout' ? '—' : productOf(o.id)]),
       },
     });
     if (snap.rooms.length)
@@ -729,7 +735,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         columns: [col('m', 'Mark', 7), col('u', 'Unit', 34), col('l', 'Floor', 12), col('r', 'Room', 22), col('a', 'Room area', 12), col('o', 'Joined to', 10), col('n', 'Run', 12), col('s', 'Size', 20)],
         rows: h.units.map((u) => [u.mark, u.label, levelName.get(u.levelId) ?? '', u.room, u.areaMm2 === null ? '—' : formatArea(u.areaMm2, d.units), u.outdoor ?? '—', u.runMm ? len(u.runMm) : '—', 'By the contractor']),
       },
-      figures: levels.filter((l) => h.units.some((u) => u.levelId === l.id)).map((l) => figure(`hvac-${l.n}`, (legend(planSheet(d, l.id, { ...plan, openingDims: false, clear: 9, paper, extents, date, sheetNumber: `M-${101 + l.n}`, title: 'Heating, cooling and ventilation plan', notice: HVAC_NOTICE, furniture: 'outline', devices: (e) => isHvac(e) || e.type === 'exhaustFan' || e.type === 'thermostat', overlay: air(l.id) }))))),
+      figures: levels.filter((l) => h.units.some((u) => u.levelId === l.id)).flatMap((l) => [figure(`hvac-${l.n}`, (legend(planSheet(d, l.id, { ...plan, openingDims: false, clear: 9, paper, extents, date, sheetNumber: `M-${101 + l.n}`, title: 'Heating, cooling and ventilation plan', notice: HVAC_NOTICE, furniture: 'outline', devices: (e) => isHvac(e) || e.type === 'exhaustFan' || e.type === 'thermostat', overlay: air(l.id) })))), ...enlarged('hvac', 'M', l, 'Enlarged heating, cooling and ventilation plan', { clear: 9, notice: HVAC_NOTICE, furniture: 'outline', devices: (e) => isHvac(e) || e.type === 'exhaustFan' || e.type === 'thermostat', overlay: air(l.id) })]),
     });
     hvacDetails(h);
     if (h.totals.length) sections.push({ heading: 'Line set, drain, duct and exhaust lengths', level: 2, paragraphs: ['Measured on the schematic runs, with 10% added for bends. Sizes, insulation and fittings are not designed.'], table: { columns: [col('s', 'Run', 56), col('n', 'Number', 10, 'number'), col('l', 'Length', 16)], rows: h.totals.map((t) => [AIR_LABELS[t.system], h.runs.filter((r) => r.system === t.system).length, len(t.lengthMm)]) } });
@@ -792,7 +798,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
           },
         });
     }
-    sections.push(...report(['openings', 'steel']).map((s): Section => ({ ...s, level: 2 })));
+    sections.push(...report(parts.has('schedules') ? ['steel'] : ['openings', 'steel']).map((s): Section => ({ ...s, level: 2 })));
   }
   if (parts.has('materials')) {
     sections.push({ heading: BUILD_PLAN_PARTS.materials, pageBreak: true }, ...report(['takeoff', 'equipment']).map((s): Section => ({ ...s, level: 2 })));
@@ -819,6 +825,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const spaced = (vs: readonly number[]) => vs.filter((v, n) => n === 0 || v - vs[n - 1]! > 600);
     const [gx, gy] = [spaced(sp.gridX), spaced(sp.gridY)];
     const near = (vs: readonly number[], v: number) => vs.reduce((b, x, n) => (Math.abs(x - v) < Math.abs(vs[b]! - v) ? n : b), 0);
+    const entries = utilityEntries(d);
     const overlay = (P: (x: number, y: number) => Pt): Prim[] => [
       ...gx.flatMap((x, n) => { const p = P(x, low.minY); const q = P(x, low.maxY); return [line(p.x, p.y, q.x, q.y + 10, 0.13, '#555', [4, 1, 1, 1]), ...badge({ x: q.x, y: q.y + 13 }, String(n + 1), INK)]; }),
       ...gy.flatMap((y, n) => { const p = P(low.minX, y); const q = P(low.maxX, y); return [line(p.x, p.y, q.x + 10, q.y, 0.13, '#555', [4, 1, 1, 1]), ...badge({ x: q.x + 13, y: q.y }, letter(n), INK)]; }),
@@ -827,13 +834,20 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         const r = p.kind === 'corner' ? 1.5 : 1.1;
         return [{ t: 'poly', pts: [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y - r }, { x: c.x + r, y: c.y + r }, { x: c.x - r, y: c.y + r }], closed: true, w: 0.35, stroke: INK, fill: '#fff' }, text(c.x + 2.2, c.y - 2, p.mark, 1.8, 'start', true)];
       }),
+      ...entries.flatMap((u, n): Prim[] => {
+        if (!u.at) return [];
+        // water and drain come in at one place: beside each other
+        const c = P(u.at.x, u.at.y);
+        const same = entries.slice(0, n).filter((q) => q.at && q.at.x === u.at!.x && q.at.y === u.at!.y).length;
+        return badge({ x: c.x + same * 9, y: c.y }, UTILITY_MARKS[u.utility], COLD);
+      }),
       ...containers.filter((c) => c.levelId === ground.id).map((c) => { const m = P(c.cx, c.cy); return text(m.x, m.y, cNo.get(c.id)!, 3, 'middle', true, '#555'); }),
     ];
     const boxesOnly: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => e.kind === 'container')) };
     sections.push({
       heading: BUILD_PLAN_PARTS.foundation,
       pageBreak: true,
-      paragraphs: [status, 'Positions come from the containers alone and are measured. Footing or pier size, depth, reinforcement, anchors and soil bearing are not given: the engineer designs them for the site. Utility entries and site drainage are not drawn.', ...(sp.unplaced ? [`${sp.unplaced} extra support${sp.unplaced === 1 ? ' is' : 's are'} entered by number only and cannot be drawn.`] : [])],
+      paragraphs: [status, 'Positions come from the containers alone and are measured. Footing or pier size, depth, reinforcement, anchors and soil bearing are not given: the engineer designs them for the site. Site drainage is not drawn.', ...(sp.unplaced ? [`${sp.unplaced} extra support${sp.unplaced === 1 ? ' is' : 's are'} entered by number only and cannot be drawn.`] : [])],
       figures: [figure('foundation', planSheet(boxesOnly, ground.id, { ...plan, openingDims: false, clear: 4, paper, extents: low, date, sheetNumber: 'S-201', title: `Foundation support plan, conceptual${assumed ? ' (assumed)' : ''}`, notice: 'Conceptual: positions only. Sizes, depth, reinforcement and anchors by a licensed engineer.', overlay }))],
     });
     sections.push({
@@ -845,6 +859,16 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         rows: sp.points.map((p) => [p.mark, `${letter(near(gy, p.y))}-${near(gx, p.x) + 1}`, p.kind === 'corner' ? (p.containers.length > 1 ? 'corner castings that meet' : 'corner casting') : 'long side, evenly spaced', p.containers.map((c) => cNo.get(c)).join(', '), len(p.x - snap.datum.x), len(p.y - snap.datum.y), 'By the engineer']),
       },
     });
+    if (entries.length)
+      sections.push({
+        heading: 'Where utilities come in',
+        level: 2,
+        paragraphs: ['Places for planning, marked on the foundation plan: from the pipes and the panel as drawn, measured from the north-west outside corner of the lowest containers. The utilities and the licensed trades decide the real points.'],
+        table: {
+          columns: [col('m', 'Mark', 7), col('u', 'Utility', 24), col('e', 'East', 12), col('s', 'South', 12), col('l', 'At the lot', 24), col('o', 'To settle', 46)],
+          rows: entries.map((u) => [u.at ? UTILITY_MARKS[u.utility] : '—', UTILITY_LABELS[u.utility], u.at ? len(u.at.x - snap.datum.x) : 'not known', u.at ? len(u.at.y - snap.datum.y) : 'not known', u.lot ?? 'Not entered', u.open]),
+        },
+      });
     sections.push(siteTable());
   }
   function siteTable(): (typeof sections)[number] {
@@ -962,7 +986,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       heading: 'Where the pipes run',
       level: 2,
       paragraphs: [
-        `Every run is schematic: its place in the plan is worked out, its height is not. Runs stay within the outline of the home where there is a way${outdoors ? '; those over open ground are drawn dotted' : ', and here all of them do'}.`,
+        `Every run is schematic: its place in the plan is worked out, and for drains the height they need. Runs stay within the outline of the home where there is a way${outdoors ? '; those over open ground are drawn dotted' : ', and here all of them do'}.`,
         ...(w.drain ? [`The longest drain is about ${len(w.drain.longestMm)}. At the usual 1/4 in per foot it falls ${len(w.drain.fallMm)} before it leaves the home.`] : []),
       ],
       table: {
@@ -973,6 +997,17 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         }),
       },
     });
+    const falls = w.runs.filter((r) => r.system === 'drain' && r.belowMm);
+    if (falls.length)
+      sections.push({
+        heading: 'Heights of the drains',
+        level: 2,
+        paragraphs: [`From the bottom of the pipe up to the steel frame of its floor, at 1/4 in per foot. ${drainSpace(d, w)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
+        table: {
+          columns: [col('f', 'To fixture', 12), col('l', 'Floor', 14), col('z', 'Usual size', 12), col('s', 'Length', 14), col('a', 'Below the frame at the fixture', 22), col('b', 'Below the frame where it joins', 22)],
+          rows: [...falls].sort((a, b) => (a.fixture ?? '').localeCompare(b.fixture ?? '', 'en', { numeric: true })).map((r) => [r.fixture ?? '', levelName.get(r.levelId) ?? '', inches(r.sizeIn), len(r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0)), len(r.belowMm!.to), len(r.belowMm!.from)]),
+        },
+      });
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
     sections.push({
       heading: 'Fittings and valves',

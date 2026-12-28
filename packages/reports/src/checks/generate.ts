@@ -5,7 +5,7 @@
  * drew are never put through this: theirs are corrected only when they ask (correct-all.ts).
  */
 import { offTheWalls } from './off-walls.js';
-import { presetDesign, starterFoundation, starterRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
+import { type EnergyChoices, presetDesign, starterFoundation, starterRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { correctAll } from './correct-all.js';
 import { canCorrect, findings, type Finding } from './findings.js';
@@ -20,6 +20,8 @@ export interface HomeSystems {
   weatherproofing?: boolean;
   /** a covering for the roof that was built */
   roofing?: boolean;
+  /** electric or gas, where the owner said so: circuits, plans and costs follow */
+  energy?: EnergyChoices;
   /** only when the owner chose one: it depends on the soil, so the program never picks it */
   foundation?: FoundationSystem;
 }
@@ -36,6 +38,7 @@ export function withConstruction(d: Design, s: HomeSystems): Design {
     ...(s.insulation ? { insulation: presetDesign(s.insulation) } : {}),
     ...(s.weatherproofing ? { weatherproofing: starterWeatherproofing() } : {}),
     ...(s.roofing ? { roofing: roofing() } : {}),
+    ...(s.energy && Object.keys(s.energy).length ? { energy: { ...d.energy, ...s.energy } } : {}),
     ...(s.foundation ? { foundation: { ...starterFoundation(), system: s.foundation } } : {}),
   };
 }

@@ -125,6 +125,21 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
  * The edit that turns the design a proposal was made from into the proposed one, as a single step.
  * Refused when any part it touches has changed since: an old preview never overwrites newer work.
  */
+/** One correction of the history taken back, as one step that can itself be undone. */
+export function undoCorrection(base: Design, index: number, next: Design): Mutation {
+  const r = base.corrections![index]!;
+  return {
+    label: `Take back: ${r.label}`,
+    recipe: (d) => {
+      for (const { id } of r.undo ?? []) {
+        const e = next.entities[id];
+        if (e) d.entities[id] = structuredClone(e) as (typeof d.entities)[string];
+        else delete d.entities[id];
+      }
+      d.corrections = (d.corrections ?? []).filter((_, i) => i !== index);
+    },
+  };
+}
 export function applyCorrection(base: Design, next: Design, label: string, records: readonly CorrectionRecord[] = []): Mutation {
   return {
     label,

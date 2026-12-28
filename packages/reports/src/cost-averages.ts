@@ -113,5 +113,19 @@ export const PLAN_AVERAGES = {
   'plan.waterService': a('fees', 'City water connection', 'ea', 1000, 12000, 3750, 'Main near the lot. Two guides put a well at about $8,750 instead.', '4,000; 3,500', [LC_UTIL, TP_UTIL]),
   'plan.sewerService': a('fees', 'City sewer connection', 'ea', 1420, 15000, 5900, 'Main near the lot. Five guides put a septic system at about $9,650 instead.', '5,000; 6,200; 3,464; 9,000', [LC_UTIL, TP_UTIL, ctb('septic-systems-vs-city-sewer'), s('Septic Tank Hub', 'www.septictankhub.com/blog/septic-vs-sewer/', '2026-04-16')], DISAGREE),
 } as const satisfies Record<string, PlanAverage>;
+/**
+ * Work every home may need that has no published average here: the owner enters one sum for each, from a quote or
+ * a guess of their own. Without one it is listed as not in the total; it is never counted as nothing.
+ */
+export const OWN_SUMS = {
+  'plan.sumSteel': { group: 'steel', label: 'Extra steel from the engineer', what: 'columns, beams and connections beyond the openings above' },
+  'plan.sumSite': { group: 'base', label: 'Soil test and site work', what: 'clearing, grading, driveway, planting; land is not part of it' },
+  'plan.sumDrainage': { group: 'base', label: 'Rain drainage around the home', what: 'it depends on the lot and the soil' },
+  'plan.sumOutside': { group: 'base', label: 'Outside paint or cladding, roof covering and gutters', what: 'no rate is on record' },
+  'plan.sumFees': { group: 'fees', label: 'Impact fees and long utility runs', what: 'they depend on the authority and the lot' },
+  'plan.sumTax': { group: 'fees', label: 'Sales tax', what: 'not added: the rates do not part materials from work' },
+} as const satisfies Readonly<Record<string, { group: PlanGroup; label: string; what: string }>>;
+export type OwnSumKey = keyof typeof OWN_SUMS;
+export const OWN_SUM_KEYS = Object.keys(OWN_SUMS) as OwnSumKey[];
 export type PlanRateKey = keyof typeof PLAN_AVERAGES;
 export const PLAN_RATE_KEYS = Object.keys(PLAN_AVERAGES) as PlanRateKey[];
