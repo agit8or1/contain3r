@@ -3,6 +3,8 @@
 The owner's directive of 2026-12-28, 26 sections: [SPACE-PLANNING-DIRECTIVE-2026-12-28.md](requirements/SPACE-PLANNING-DIRECTIVE-2026-12-28.md).
 One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and tested, `[~]` partly, `[ ]` not started.
 
+The engine is on branch `feature/space-12` and not part of a build yet: the app does not have it before build 93.
+
 | # | Section | State | Where, and what is missing |
 |---|---|---|---|
 | 1 | Ten-container home as the test case | [~] | Measured and improved (below); two of its six bedrooms so far. |
