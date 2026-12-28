@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, spaceUseWord, finishesFor, formatArea, formatLength, isFinishId, type SpaceUse } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, V4_LIMITS, spaceUseWord, finishesFor, formatArea, formatLength, isFinishId, type SpaceUse } from '@contain3r/model/v4';
 import { addLevel, deleteLevel, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
 import { openingSchedule, printed, renamedCircuits, roomSize } from '@contain3r/engine';
 import { focusItem } from '../actions';
@@ -130,6 +130,20 @@ export function SpacesPanel() {
                 <button className="btn ghost small" onClick={() => focusItem(ed, plan.current, r.containerIds)} title="Select the containers of this room">
                   {known.get(r.key)?.name || `Room ${i + 1}`}
                 </button>
+                <input
+                  key={r.tag.name ?? ''}
+                  className="input room-name"
+                  aria-label={`Name of room ${i + 1}`}
+                  size={6} placeholder="Name"
+                  maxLength={V4_LIMITS.maxNameLength}
+                  defaultValue={r.tag.name ?? ''}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                  onBlur={(e) => {
+                    const name = e.target.value.trim();
+                    const { name: old, ...rest } = r.tag;
+                    if (name !== (old ?? '')) ed.run(setSpaceTag(r.key, name ? { ...rest, name } : rest, (after) => renamedCircuits(ed.store.doc, after)));
+                  }}
+                />
               </td>
               <td>
                 <select aria-label={`Use of room ${i + 1}`} value={r.tag.use} onChange={(e) => ed.run(setSpaceTag(r.key, { ...r.tag, use: e.target.value as SpaceUse }, (after) => renamedCircuits(ed.store.doc, after)))} className="input room-use">
