@@ -62,7 +62,7 @@ export function correctAll(d: Design, o: CorrectAllOptions = {}): CorrectionPlan
 
 /** The same in pieces: it says what it is working on, so a page can stay awake and stop it. */
 export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<string, CorrectionPlan> {
-  const opts: CorrectionOptions = { ...o, max: 3 };
+  const opts: CorrectionOptions = { ...o, max: 3, tried: new Map() };
   delete opts.facts;
   const before = findings(d, opts);
   const wanted = (x: Finding) => (!o.only || o.only.has(x.id)) && (!o.category || x.category === o.category);

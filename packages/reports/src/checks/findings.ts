@@ -244,6 +244,8 @@ export interface FindingOptions {
   permitDate?: string;
   reviews?: RuleReviews;
   facts?: Facts;
+  /** without walking through the home: a first look that leaves out findings, and adds none */
+  still?: boolean;
 }
 
 /** Every problem found in a design, worst first; what was looked at and found in order is not in the list. */
@@ -307,7 +309,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   const items = (list: readonly CheckItem[]) => {
     for (const i of list) if (i.status !== 'clear') add({ rule: i.rule ?? 'unnamed', severity: SEVERITY[i.status], area: i.area, text: i.text, ...(i.ids ? { ids: i.ids } : {}), ...(i.rooms ? { rooms: i.rooms } : {}), levelId: i.levelId });
   };
-  items(planCheck(d, f));
+  items(planCheck(d, f, o.still));
   for (const t of toiletClearances(d, f, o)) add(t);
   const CLOTHES = /^(closet|dresser|wardrobe)/i;
   const bare = f.rooms.filter((r) => r.kind === 'bedroom' && !r.furniture.some((e) => CLOTHES.test(e.type)));
