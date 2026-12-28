@@ -4,4 +4,5 @@ export { TakeoffSettingsContent } from './ui/TakeoffSettings';
 export { AllowancesContent, HelpContent, SamplesContent } from './ui/DialogContents';
 export { BuildPlansContent } from './ui/BuildPlansContent';
 export { DesignCheckContent } from './ui/DesignCheckContent';
+export { OptimizeContent } from './ui/OptimizeContent';
 export { ReadinessContent } from './ui/ReadinessContent';
