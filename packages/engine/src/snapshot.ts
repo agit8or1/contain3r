@@ -193,6 +193,8 @@ export interface SnapRoom {
   rawMm2: number;
   /** finished floor a person can use: less the openings in it over stairs below */
   usableMm2: number;
+  /** of the finished floor, what stands on it: furniture, fixtures and appliances, overlapping ones once */
+  furnishedMm2: number;
   /** clear between finishes: exact for a rectangle, else the size of the outline around it */
   widthMm: number;
   depthMm: number;
@@ -504,6 +506,7 @@ function measure(d: Design): Snapshot {
       finished: f,
       rawMm2: room.areaMm2,
       usableMm2: f ? Math.max(0, f.areaMm2 - voidIn(f, room.levelId)) : 0,
+      furnishedMm2: f ? unionArea(fs.flatMap((e) => { const q = entityRect(d, e); return q ? f.rects.flatMap((r) => clip(r, q) ?? []) : []; })) : 0,
       widthMm: w,
       depthMm: h,
       rectangular: f?.rectangular ?? false,

@@ -178,6 +178,11 @@ export function SpacesPanel() {
                 <div className="room-size" title={`Between the finished walls. Inside the bare steel: ${formatArea(r.areaMm2, u)}, ${len(r.widthMm)} × ${len(r.depthMm)}${r.rectangular ? '' : ' around it'}`}>
                   {known.get(r.key) ? roomSize(known.get(r.key)!, len) : ''}
                 </div>
+                {(known.get(r.key)?.furnishedMm2 ?? 0) > 0 && known.get(r.key)!.usableMm2 > 0 && (
+                  <div className="room-size room-taken" title="Floor under furniture, fixtures and appliances">
+                    {Math.round((100 * known.get(r.key)!.furnishedMm2) / known.get(r.key)!.usableMm2)}% furnished
+                  </div>
+                )}
               </td>
             </tr>
           ))}
