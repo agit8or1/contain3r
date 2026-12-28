@@ -150,3 +150,21 @@ describe('room for the drains', () => {
     expect(at().deepestMm).toBeGreaterThan(114);
   });
 });
+
+describe('wet rooms above each other', () => {
+  const said = (d: Design) => findings(d).filter((x) => x.rule === 'plumbing.unstacked');
+  it('one over a room without a drain is said, with its fixtures; one over a wet room is not', () => {
+    const d = structuredClone(sampleDesign('stacked-duplex', new Date(0))!);
+    const [x, ...more] = said(d);
+    expect(more).toEqual([]);
+    expect(x!.severity).toBe('info');
+    expect(x!.text).toMatch(/^Bathroom 2 .*stands over Primary bedroom/);
+    const up = x!.ids.map((id) => d.entities[id]!);
+    expect(new Set(up.map((e) => e.levelId))).toEqual(new Set([d.levels[1]!.id]));
+    // a basin right below it: now there is a drain to join
+    const t = up[0] as { cx: number; cy: number };
+    d.entities.basin = { id: 'basin', levelId: d.levels[0]!.id, kind: 'furniture', type: 'vanitySmall', cx: t.cx, cy: t.cy, rot: 0 };
+    expect(said(d)).toEqual([]);
+  });
+  it('a home of one floor has nothing to say', () => expect(said(sampleDesign('two-bedroom', new Date(0))!)).toEqual([]));
+});

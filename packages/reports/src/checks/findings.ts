@@ -198,6 +198,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'plumbing.outdoors': { category: 'plumbing', correction: 'engineer', why: 'A pipe in the open freezes or is damaged, and one in the ground cannot be seen or reached.' },
   'plumbing.fall': { category: 'plumbing', correction: 'note', why: 'A drain works by its fall. The longer it is, the deeper it leaves the home.' },
   'plumbing.room': { category: 'plumbing', correction: 'redesign', why: 'A drain that hangs lower than the space under the home lies in the ground, where it is dug in, protected and hard to reach. A home set higher, or bathrooms and a kitchen closer to where the drain leaves, need less room.' },
+  'plumbing.unstacked': { category: 'plumbing', correction: 'redesign', why: 'Bathrooms, laundries and kitchens above each other share one short stack in one wall. Elsewhere the drain crosses a ceiling and comes down through a room, where it takes space and is heard.' },
   'plumbing.vents': { category: 'plumbing', correction: 'engineer', why: 'Without air behind it a trap is sucked empty and lets sewer gas into the home. Vents go up through walls and the roof, so they need a place early.' },
   'plumbing.gas': { category: 'plumbing', correction: 'engineer', why: 'Gas can burn, explode and poison. The pipe, the vent and the air for burning are designed and tested by licensed trades.' },
   'electrical.adrift': { category: 'electrical', correction: 'auto', why: 'A wall device needs a wall.' },
@@ -392,6 +393,20 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   if (drain) add({ rule: 'plumbing.fall', severity: 'info', area: 'Water and drains', text: `The longest drain is about ${formatLength(drain.longestMm, d.units)}: at the usual 1/4 in per foot it falls ${formatLength(drain.fallMm, d.units)} before it leaves the home. ${drainSpace(d, water)?.text ?? 'The room under the floor and the depth of the sewer have to allow for that.'}` });
   const under = drainSpace(d, water);
   if (under && under.spaceMm !== null && under.spaceMm < under.deepestMm) add({ rule: 'plumbing.room', severity: 'warning', area: 'Water and drains', text: under.spaceMm < 0 ? 'By the elevations entered, the steel frame is below the ground: there is no room for the drains under the home.' : `The main drain reaches ${formatLength(under.deepestMm, d.units)} below the steel frame, and by the elevations entered there is only ${formatLength(under.spaceMm, d.units)} above the ground.`, levelId: d.levels[0]!.id });
+  // wet rooms upstairs, against what is right below them
+  const drained = new Set(water.fixtures.filter((x) => x.drainIn > 0).map((x) => x.id));
+  const wet = f.rooms.filter((r) => r.furniture.some((e) => drained.has(e.id)));
+  const storey = new Map(d.levels.map((l, i) => [l.id, i]));
+  for (const r of wet) {
+    const n = storey.get(r.room.levelId) ?? 0;
+    if (!n) continue;
+    const fixtures = r.furniture.filter((e) => drained.has(e.id));
+    const on = (q: (typeof f.rooms)[number]) => fixtures.filter((e) => q.room.rects.some((p) => e.cx > p.minX && e.cx < p.maxX && e.cy > p.minY && e.cy < p.maxY)).length;
+    const under = f.rooms.filter((q) => storey.get(q.room.levelId) === n - 1);
+    if (!under.length || under.some((q) => wet.includes(q) && on(q))) continue;
+    const dry = under.filter((q) => on(q)).sort((a, b) => on(b) - on(a))[0];
+    if (dry) add({ rule: 'plumbing.unstacked', severity: 'info', area: 'Water and drains', text: `${r.name} stands over ${dry.name}, which has no drain: its own has to cross the ceiling there and come down in a wall or a box.`, ids: fixtures.map((e) => e.id), rooms: [r.room.key], levelId: r.room.levelId });
+  }
   const traps = water.fixtures.filter((x) => x.drainIn > 0);
   if (traps.length) {
     const at = [...new Set(traps.map((x) => f.rooms.find((r) => r.furniture.some((e) => e.id === x.id))?.name).filter((n) => n !== undefined))];

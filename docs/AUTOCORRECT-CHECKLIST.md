@@ -51,7 +51,7 @@ that a design is approved, compliant or ready to build.
 | 24 | Intelligent design optimization | 0 | 7 | 0 | 1 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
-| 27 | Advanced multistory validation | 0 | 1 | 2 | 3 | 0 | 0 |
+| 27 | Advanced multistory validation | 0 | 1 | 3 | 2 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 4 | 0 | 3 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 8 | 0 | 2 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 6 | 0 | 4 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **286** | **34** | **96** | **1** | **3** |
+| | **All** | **23** | **286** | **35** | **95** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -538,7 +538,7 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 27.1 | Implement comprehensive multistory coordination. | In progress | Works in parts (27.3): stairs, support and pipes between floors are checked; headroom, landings, door swings at stairs and dead load paths are not |
 | 27.2 | Validate: | In progress | Context of 27.3 |
-| 27.3 | - Floor-to-floor elevations - Stair headroom - Stair geometry - Landing dimensions - Riser consistency - Tread dimensions - Guard locations - Handrails - Stair openings - Door conflicts at landings - Upper-level accessibility - Emergency escape - Vertical plumbing alignment - Container support alignment - Unsupported offsets | In progress | works: riser, tread, width, headroom, landings, doors that swing over them (packages/reports/test/stair-space.test.ts), support corners, pipes round the stair, one-floor access, escape. Missing: stacked wet rooms; guards and handrails are only “unknown” |
+| 27.3 | - Floor-to-floor elevations - Stair headroom - Stair geometry - Landing dimensions - Riser consistency - Tread dimensions - Guard locations - Handrails - Stair openings - Door conflicts at landings - Upper-level accessibility - Emergency escape - Vertical plumbing alignment - Container support alignment - Unsupported offsets | Implemented | Works: riser, tread, width, headroom, landings, doors that swing over them (stair-space.test.ts), support corners, pipes round the stair, one-floor access, escape, wet rooms upstairs over dry ones (surroundings.test.ts). Guards and handrails are not in the design and are said to be unknown |
 | 27.4 | Generate alternative staircase configurations where sufficient information exists. | Implemented | Straight, quarter turn and half turn compared for the same climb: steps per flight, floor taken, whether it fits in its container (geometry stair-shapes.ts and test, architecture.spec.ts), in the properties of a stair. The program draws straight flights only |
 | 27.5 | Automatically recalculate staircase geometry when floor thickness, container heights or elevations change. | Tested | Without a number of risers of its own a flight is divided again from the height of the floor, and the rules on risers and treads see it (packages/reports/test/stair-space.test.ts); the run stays as drawn |
 | 27.6 | Maintain professional engineering requirements for structural openings and load transfer. | Implemented | packages/reports/src/checks/structure.ts always asks for designed framing at stair holes, cut walls and roof-borne corners; the stair rule itself has no test (support is in checks.test.ts) |
