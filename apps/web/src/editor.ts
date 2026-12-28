@@ -368,7 +368,7 @@ export class Editor {
     this.store.load(r.design);
     await this.repo.setSetting('lastProject', r.design.id).catch(() => {});
     this.setUi({ modal: null, tool: { kind: 'select' } });
-    if (r.issues.length) this.showIssues('Project opened with repairs', r.issues);
+    if (r.issues.length) this.showRepairs(r.issues, r.design.name, r.raw);
   }
 
   async newProject(name = 'Untitled design') {
@@ -476,12 +476,20 @@ export class Editor {
     return true;
   }
 
+  /** a stored project that was not right: what was changed, and the project as it was */
+  showRepairs(issues: Issue[], name: string, raw?: string) {
+    this.showIssues('Project opened with repairs', issues);
+    if (raw && this.ui.notice) this.setUi({ notice: { ...this.ui.notice, body: 'Some items were removed or adjusted. The project as it was is kept: save it to a file here, or later under File → Projects.', download: { name: beforeRepairsFile(name), text: raw } } });
+  }
+
   showIssues(title: string, issues: Issue[], notes: string[] = []) {
     const items = [...notes, ...issues.slice(0, 50).map((i) => `${i.path ? i.path + ': ' : ''}${i.message}`)];
     if (issues.length > 50) items.push(`…and ${issues.length - 50} more`);
     this.setUi({ notice: { title, body: issues.length ? 'Some items were removed or adjusted:' : 'Notes:', items, tone: issues.length ? 'warn' : 'info' } });
   }
 }
+
+export const beforeRepairsFile = (name: string) => `${name.replace(/[^\w-]+/g, '-').slice(0, 60) || 'design'}-before-repairs.json`;
 
 /** Pick IndexedDB when it works, else an in-memory store (with a visible "not saved" warning). */
 export async function createRepository(): Promise<ProjectRepository> {

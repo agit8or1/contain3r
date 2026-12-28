@@ -255,6 +255,23 @@ export function setAutoDevices(devices: readonly DeviceEntity[], hvac = false): 
   };
 }
 
+/** Lock or unlock items of any kind: a locked one is not moved, turned or deleted, by hand or by a correction. */
+export function lockEntities(ids: readonly string[], on: boolean): Mutation {
+  return {
+    label: `${on ? 'Lock' : 'Unlock'}${ids.length > 1 ? ` ${ids.length} items` : ''}`,
+    recipe: (d) => {
+      const es = ids.flatMap((id) => (d.entities[id] && d.entities[id]!.kind !== 'join' ? [d.entities[id]!] : []));
+      if (!es.length) throw new CommandError('nothing to lock');
+      for (const e of es) {
+        if (on) e.locked = true;
+        else delete e.locked;
+        // where the owner wants it: laying out the systems again keeps it
+        if (on && e.kind === 'device') delete e.auto;
+      }
+    },
+  };
+}
+
 export function deleteEntities(ids: string[]): Mutation {
   return {
     label: ids.length === 1 ? 'Delete item' : `Delete ${ids.length} items`,

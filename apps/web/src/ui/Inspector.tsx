@@ -31,7 +31,7 @@ import {
   type Side,
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, joinCut, openingHost, sharedFace, supportCheck, wallLength } from '@contain3r/geometry';
-import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, moveEntities, moveToLevel, selectProduct, setFinish,
+import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, lockEntities, moveEntities, moveToLevel, selectProduct, setFinish,
   setFinishOnAll, setProps, setSiteGround, setUnits } from '@contain3r/editor-core';
 import { selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
@@ -138,11 +138,28 @@ const ROTS: [number, string][] = [
 function Actions({ ids, doc }: { ids: string[]; doc: Design }) {
   const ed = useEditor();
   const conts = ids.filter((id) => doc.entities[id]?.kind === 'container');
+  const lockable = ids.filter((id) => doc.entities[id] && doc.entities[id]!.kind !== 'join');
+  const held = lockable.filter((id) => doc.entities[id]!.locked).length;
   const grouped = ids.some((id) => doc.entities[id]?.groupId);
   const joined = Object.values(doc.entities).some((e) => e.kind === 'join' && (ids.includes(e.a) || ids.includes(e.b)));
   return (
     <div className="section">
       <h2>Actions</h2>
+      {lockable.length > 0 && (
+        <div className="field" title="A locked item is not moved, turned or deleted, by hand or by Auto-Correct.">
+          <label htmlFor="prop-lock">{lockable.length > 1 ? 'All locked' : 'Locked'}</label>
+          <input
+            id="prop-lock"
+            type="checkbox"
+            checked={held === lockable.length}
+            ref={(el) => {
+              if (el) el.indeterminate = held > 0 && held < lockable.length;
+            }}
+            onChange={(e) => ed.run(lockEntities(lockable, e.target.checked))}
+            style={{ width: 'auto' }}
+          />
+        </div>
+      )}
       <div className="row">
         <button className="btn small" onClick={() => rotateSelection(ed)} id="act-rotate">
           <Icon name="rotate" /> Rotate <span className="kbd">R</span>
@@ -390,10 +407,6 @@ function ContainerProps({ c, doc }: { c: ContainerEntity; doc: Design }) {
         <EdgeFields e={c} doc={doc} />
         <Select id="prop-rot" label="Rotation" value={c.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
         <LevelSelect e={c} doc={doc} />
-        <div className="field">
-          <label htmlFor="prop-lock">Locked</label>
-          <input id="prop-lock" type="checkbox" checked={!!c.locked} onChange={(e) => set({ locked: e.target.checked }, e.target.checked ? 'Lock' : 'Unlock')} style={{ width: 'auto' }} />
-        </div>
       </div>
       <div className="section">
         <h2>Dimensions</h2>

@@ -7,6 +7,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Added
 - **Floor of no use**: advice where a hall goes on past its last door to nothing (4 ft or more), and where half a square metre or more of a room is in corners too narrow to stand in. Like all advice it can be put aside.
 - **Trash and recycling bins** in the library.
+- **Lock any item**: walls, doors, windows, furniture and devices, not only containers, one or several at once. A locked item is not moved, turned or deleted, by hand or by *Auto-Correct*.
+- **The project as it was before repairs**: when a stored project is not right and is opened with repairs, that is now said at the start as well, and the project as it was stays available as a file under *File → Projects*.
+- **Extra room at toilets** beyond the minimum can be chosen for corrections; where only the minimum fits, that is offered and said.
 - **Moving an interior wall** is proposed when no arrangement of the furniture solves a room that is too tight: the smallest move that works for each wall, with the walls and doors on it. Only when you ask about that one problem, and never by *Auto-Correct* itself.
 - **Guest bedroom, mudroom and multi-purpose room** can be chosen as the use of a room in the Spaces tab. A guest bedroom counts as a bedroom everywhere; a multi-purpose room with a bed does not.
 - **Before you apply a correction**: the original and the proposed plan side by side with the changes marked, and everything that changes listed by kind. The design as it was is now also kept before a single correction and before a plan of Optimize Design is applied.
@@ -123,6 +126,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- The list of materials in the build plans said that fittings and valves are not counted, while the plumbing part counted them. Both now show the same list.
 - A washer, dryer, pantry or closet right behind folding, sliding, pocket or barn doors is used from the room in front: it is no longer reported as having nowhere to stand, and the walking routes lead to it.
 - The copy kept before Auto-Correct was lost when the project was closed and opened again; it now stays.
 - The check of a backup no longer fails now and then because the database server was cleaning up its temporary copy.

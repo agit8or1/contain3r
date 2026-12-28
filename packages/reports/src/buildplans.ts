@@ -819,12 +819,21 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     sections.push({ heading: BUILD_PLAN_PARTS.materials, pageBreak: true }, ...report(['takeoff', 'equipment']).map((s): Section => ({ ...s, level: 2 })));
     const wires = electricalMaterials(d);
     if (wires.length) sections.push({ heading: 'Electrical material', level: 2, paragraphs: ['Counted from the electrical plan. Cable is measured along the walls and over the ceiling, with 15% added.'], table: { columns: [col('i', 'Item', 50), col('q', 'Quantity', 10, 'quantity'), col('u', 'Unit', 8)], rows: wires.map((m) => [m.label, m.qty, m.unit]) } });
-    const pipe = (water ?? plumbingPlan(d)).pipe;
-    if (pipe.length) sections.push({ heading: 'Pipe', level: 2, paragraphs: ['Measured on the schematic runs, with a drop at each supply. Fittings, vents and valves are not counted.'], table: pipeTable(pipe) });
+    const { pipe, fittings } = water ?? plumbingPlan(d);
+    if (pipe.length) sections.push({ heading: 'Pipe', level: 2, paragraphs: ['Measured on the schematic runs, with a drop at each supply. Vents are not in these lengths.'], table: pipeTable(pipe) });
+    if (fittings.length) sections.push(fittingsTable(fittings));
   }
   if (parts.has('systems')) sections.push({ heading: BUILD_PLAN_PARTS.systems, pageBreak: true }, ...report(['structure', 'welding', 'waterproofing', 'insulation', 'roofing']).map((s): Section => ({ ...s, level: 2 })));
   if (parts.has('steps')) sections.push({ heading: BUILD_PLAN_PARTS.steps, pageBreak: true }, ...report(['engineering', 'checklist']).map((s): Section => ({ ...s, level: 2 })));
 
+  function fittingsTable(fittings: PlumbingPlan['fittings']): Section {
+    return {
+      heading: 'Fittings and valves',
+      level: 2,
+      paragraphs: ['Counted from the schematic runs: a turn is an elbow, a branch is a tee, and each fixture has its usual stop valves and trap. Vents, cleanouts, hangers, couplings and reducers are not counted. The plumber’s layout decides the final list.'],
+      table: { columns: [col('f', 'Fitting', 34), col('s', 'For', 14), col('z', 'Usual size', 12), col('n', 'Number', 10, 'number')], rows: fittings.map((f) => [FITTING_LABELS[f.kind], SYSTEM[f.system], inches(f.sizeIn), f.qty]) },
+    };
+  }
   function pipeTable(pipe: PlumbingPlan['pipe']) {
     return { columns: [col('s', 'System', 20), col('d', 'Usual size', 14), col('l', 'Length', 16)], rows: pipe.map((p) => [SYSTEM[p.system], inches(p.sizeIn), len(p.lengthMm)]) };
   }
@@ -1064,12 +1073,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         },
       });
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
-    sections.push({
-      heading: 'Fittings and valves',
-      level: 2,
-      paragraphs: ['Counted from the schematic runs: a turn is an elbow, a branch is a tee, and each fixture has its usual stop valves and trap. Vents, cleanouts, hangers, couplings and reducers are not counted. The plumber’s layout decides the final list.'],
-      table: { columns: [col('f', 'Fitting', 34), col('s', 'For', 14), col('z', 'Usual size', 12), col('n', 'Number', 10, 'number')], rows: w.fittings.map((f) => [FITTING_LABELS[f.kind], SYSTEM[f.system], inches(f.sizeIn), f.qty]) },
-    });
+    sections.push(fittingsTable(w.fittings));
   }
 
   const maker = makerLabel(i.project);

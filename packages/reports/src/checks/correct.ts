@@ -111,8 +111,13 @@ export interface CorrectionResult {
   /** why there is none */
   reason: string | null;
 }
+/** extra room at a toilet the owner can ask for, mm; the preference has its own when nothing is chosen */
+export const EXTRA_ROOM_MM = [0, 13, 25, 51, 76] as const;
+
 export interface CorrectionOptions extends FindingOptions {
   prefer?: CorrectionPreference;
+  /** room to keep beyond the planned clearances of a toilet, for building tolerances: a wish, never part of the rule */
+  marginMm?: number;
   /** at most this many proposals */
   max?: number;
   /** when nothing else helps, propose moving an interior wall: for one finding a person asks about, never for many at once */
@@ -248,6 +253,16 @@ const TIGHT = /^(fixture|items\.no-room|items\.through)/;
 
 /** Designs in which a finding is gone, best first. `before` is the list `findings` gave for this design. */
 export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, before?: readonly Finding[]): CorrectionResult {
+  const own = WEIGHTS[o.prefer ?? 'balanced'].marginMm;
+  const marginMm = Number.isFinite(o.marginMm) ? Math.min(150, Math.max(0, o.marginMm!)) : own;
+  const r = correctionsWith(d, x, o, marginMm, before);
+  // extra room is a wish: what fits only without it is still a correction, and it is said
+  if (r.proposals.length || !marginMm || !x.rule.startsWith('fixture')) return r;
+  const less = correctionsWith(d, x, o, 0, before);
+  const said = `The minimum is kept, but not the ${formatLength(marginMm, d.units)} of extra room: there is no place for it here.`;
+  return less.proposals.length ? { ...less, proposals: less.proposals.map((p) => ({ ...p, affects: [...p.affects, said] })) } : r;
+}
+function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: number, before?: readonly Finding[]): CorrectionResult {
   const none = (reason: string): CorrectionResult => ({ proposals: [], reason });
   if (x.correction === 'engineer' || x.severity === 'professional') return none('A licensed professional has to decide this. The program does not propose a structural or system design.');
   if (x.correction === 'information') return none('The program does not know this: enter or choose it, and check again.');
@@ -255,7 +270,7 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
   const f = o.facts ?? designFacts(d);
   const list0 = before ?? findings(d, { ...o, facts: f });
   if (!list0.some((b) => b.id === x.id)) return none('The design has changed: this finding is gone.');
-  const ctx: Ctx = { d, f, o, w: WEIGHTS[o.prefer ?? 'balanced'], x, spots: new Map() };
+  const ctx: Ctx = { d, f, o, w: { ...WEIGHTS[o.prefer ?? 'balanced'], marginMm }, x, spots: new Map() };
   const solve = solvers().find(([rule]) => x.rule === rule || x.rule.startsWith(`${rule}.`))?.[1];
   if (!solve) return none(NO_SOLVER[x.rule] ?? 'The program cannot correct this by itself: it needs a change to the layout that you decide.');
   const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);

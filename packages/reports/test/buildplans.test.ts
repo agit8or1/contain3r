@@ -221,6 +221,14 @@ describe('plumbing plan', () => {
     expect(sum('elbow')).toBeGreaterThanOrEqual(w.runs.length);
     expect(new Set(w.fixtures.map((f) => f.mark)).size).toBe(w.fixtures.length);
   });
+  it('the list of materials and the plumbing part count the same fittings, and neither says they are not counted', () => {
+    const d = sampleDesign('courtyard-ten')!;
+    const make = (part: 'materials' | 'plumbing') => buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: [part] }).doc.sections;
+    const table = (part: 'materials' | 'plumbing') => make(part).find((q) => q.heading === 'Fittings and valves')!.table!.rows;
+    expect(table('materials').length).toBeGreaterThan(3);
+    expect(table('materials')).toEqual(table('plumbing'));
+    expect(JSON.stringify(make('materials'))).not.toMatch(/Fittings[^.]*not counted/);
+  });
   it('is the same each time, and empty without fixtures', () => {
     expect(plumbingPlan(sampleDesign('spa-retreat')!)).toEqual(plumbingPlan(sampleDesign('spa-retreat')!));
     expect(plumbingPlan(emptyDesign('Empty')).fixtures).toEqual([]);

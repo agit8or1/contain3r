@@ -11,6 +11,7 @@ import {
   changedIds,
   CORRECTION_CLASSES,
   CORRECTION_PREFERENCES,
+  EXTRA_ROOM_MM,
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
   STATEMENTS,
@@ -47,7 +48,7 @@ import { useEditor, useStore, useUi } from './hooks';
 type Reviews = Record<string, RuleReview>;
 export interface DesignCheckActions {
   check(reviews: Reviews): Promise<DesignCheck>;
-  correct(x: Finding, prefer: CorrectionPreference, before: readonly Finding[], reviews: Reviews): Promise<CorrectionResult>;
+  correct(x: Finding, wish: { prefer: CorrectionPreference; marginMm?: number }, before: readonly Finding[], reviews: Reviews): Promise<CorrectionResult>;
   /** null when it was stopped */
   correctAll(o: CorrectAllOptions, reviews: Reviews, step: (text: string) => void, stopped: () => boolean): Promise<CorrectionPlan | null>;
   cost(base: Design, next: Design): Promise<CostDifference>;
@@ -95,19 +96,22 @@ interface Session {
   part: HealthAreaId | null;
   group: Group;
   prefer: CorrectionPreference;
+  /** extra room at a toilet beyond the minimum, mm; null: what goes with the preference */
+  margin: number | null;
   /** the ways that are drawn, and the design they were worked out for */
   routes: { doc: Design; lines: RouteLine[] } | null;
   deliveries: { doc: Design; rows: DeliveryRow[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', part: null, group: 'system', prefer: 'balanced', routes: null, deliveries: null, request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', part: null, group: 'system', prefer: 'balanced', margin: null, routes: null, deliveries: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
   session = { ...session, ...p };
   for (const f of listeners) f();
 };
+const wish = () => ({ prefer: session.prefer, ...(session.margin !== null ? { marginMm: session.margin } : {}) });
 const useSession = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => session);
 
 /** Open the Checks tab and start there; from the Build plans dialog. */
@@ -189,7 +193,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
       const c = await fresh();
       const now = c.findings.find((y) => y.id === x.id);
       if (!now) return set({ said: { text: 'This is no longer a problem in the design.' } });
-      const r = await a.correct(now, session.prefer, c.findings, loadReviews());
+      const r = await a.correct(now, wish(), c.findings, loadReviews());
       if (!r.proposals.length) return set({ reasons: { ...session.reasons, [x.id]: r.reason ?? '' }, open: new Set([...session.open, x.id]) });
       await tryOne(now, r.proposals, Math.min(from, r.proposals.length - 1));
     });
@@ -198,7 +202,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
       if (ed.store.inTrial) return set({ said: { text: 'You are trying other changes. Apply or cancel them first.', bad: true } });
       stop = false;
       await fresh();
-      const plan = await a.correctAll({ ...o, prefer: session.prefer }, loadReviews(), (t) => set({ busy: `Correcting: ${t}` }), () => stop);
+      const plan = await a.correctAll({ ...o, ...wish() }, loadReviews(), (t) => set({ busy: `Correcting: ${t}` }), () => stop);
       if (!plan) return set({ said: { text: 'Stopped. Nothing was changed.' } });
       set({ all: o, reasons: { ...session.reasons, ...Object.fromEntries(plan.stays.filter((q) => HARD.has(q.finding.severity)).map((q) => [q.finding.id, q.reason])) } });
       if (!plan.steps.length) return set({ said: { text: plan.stays.some((q) => HARD.has(q.finding.severity)) ? 'Nothing here can be corrected without you. The reasons are in the list.' : 'Nothing to correct.' } });
@@ -311,6 +315,17 @@ export function DesignCheckContent(a: DesignCheckActions) {
           {Object.entries(CORRECTION_PREFERENCES).map(([k, l]) => (
             <option key={k} value={k}>
               {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="line" title="For building tolerances. It is a wish, not a rule: where only the minimum fits, that is offered and said.">
+        Extra room at toilets{' '}
+        <select id="correct-margin" value={v.margin ?? ''} disabled={busy || !!trying} onChange={(e) => set({ margin: e.target.value === '' ? null : Number(e.target.value) })}>
+          <option value="">As preferred above</option>
+          {EXTRA_ROOM_MM.map((mm) => (
+            <option key={mm} value={mm}>
+              {mm ? `${formatLength(mm, units)} beyond the minimum` : 'None, the minimum'}
             </option>
           ))}
         </select>

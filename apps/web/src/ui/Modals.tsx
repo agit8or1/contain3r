@@ -1,5 +1,7 @@
 import { RenderPanel } from '../view3dLoader';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { storedBeforeRepairs } from '@contain3r/editor-core';
+import { beforeRepairsFile } from '../editor';
 import { checkDesign, designReadiness, layOutElectrical, layOutHvac, makeBuildPlans, planState } from '../buildPlans';
 import { DialogPanel } from '../dialogsLoader';
 import { download } from '../export';
@@ -54,6 +56,16 @@ function ProjectsDialog() {
   const s = useStore();
   const { ui } = useUi();
   const close = () => ed.setUi({ modal: null });
+  const [kept, setKept] = useState<Readonly<Record<string, string>>>({});
+  useEffect(() => {
+    let here = true;
+    void Promise.all(ui.projects.map(async (p) => [p.id, await storedBeforeRepairs(ed.repo, p.id).catch(() => null)] as const)).then((all) => {
+      if (here) setKept(Object.fromEntries(all.flatMap(([id, text]) => (text ? [[id, text]] : []))));
+    });
+    return () => {
+      here = false;
+    };
+  }, [ed, ui.projects]);
   return (
     <Dialog title="Projects" onClose={close} wide id="projects-modal">
       {!ui.persistent && <div className="note bad">This browser does not allow storage here, so projects are not kept after you close the page. Save to a file to keep your work.</div>}
@@ -78,6 +90,11 @@ function ProjectsDialog() {
                 <button className="btn small" onClick={() => void ed.openProject(p.id)} disabled={p.id === s.doc.id}>
                   Open
                 </button>{' '}
+                {kept[p.id] && (
+                  <button className="btn small" title="This project was opened with repairs. This saves it to a file as it was before." onClick={() => download(beforeRepairsFile(p.name), new Blob([kept[p.id]!], { type: 'application/json' }))}>
+                    Before repairs
+                  </button>
+                )}{' '}
                 <button
                   className="btn small danger"
                   aria-label={`Delete ${p.name}`}
