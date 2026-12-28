@@ -72,6 +72,7 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
       /** the list with this solid added, by the number of the list without it */
       const withIt = new Map<number, number>();
       let [last, lastWith] = [-1, -1];
+      const square = Math.abs(c.s) < 1e-9 || Math.abs(c.c) < 1e-9;
       const [x0, x1] = [Math.max(0, Math.floor((c.minX - r - s.x) / half) - i0), Math.min(W - 1, Math.ceil((c.maxX + r - s.x) / half) - i0)];
       const [z0, z1] = [Math.max(0, Math.floor((c.minZ - r - s.z) / half) - j0), Math.min(H - 1, Math.ceil((c.maxZ + r - s.z) / half) - j0)];
       for (let j = z0; j <= z1; j++)
@@ -79,7 +80,8 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
           if ((i + i0) & 1 && (j + j0) & 1) continue; // never stood on and never passed
           const x = s.x + (i + i0) * half;
           const z = s.z + (j + j0) * half;
-          if (!onBox(c, x, z, r)) continue;
+          // well inside its box, as most spots over a floor are, there is no distance to measure
+          if (!(square && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) && !onBox(c, x, z, r)) continue;
           const k = j * W + i;
           const n = near[k]!;
           if (n !== last) {
@@ -97,6 +99,22 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
     for (const c of cs) if (c.y1 > feet + p.stepMm && c.y0 < feet + p.heightMm) return true;
     return false;
   };
+  // the same lists come back at thousands of spots: what each means for a walker at a height is worked out once
+  const heights = new Map<number, { stand: Float64Array; head: Uint8Array }>();
+  const at = (feet: number) => {
+    let h = heights.get(feet);
+    if (!h) heights.set(feet, (h = { stand: new Float64Array(lists.length).fill(NaN), head: new Uint8Array(lists.length) }));
+    return h;
+  };
+  /** where the feet are after a step from `was` onto a spot with these solids; -1 when there is no room */
+  const stand = (n: number, was: number, memo: Float64Array) => {
+    const known = memo[n]!;
+    if (!Number.isNaN(known)) return known;
+    let feet = 0;
+    for (const q of lists[n]!) if (q.y1 <= was + p.stepMm && q.y1 > feet) feet = q.y1;
+    return (memo[n] = blocked(lists[n]!, feet) ? -1 : feet);
+  };
+  const headRoom = (n: number, feet: number, memo: Uint8Array) => (memo[n] ||= blocked(lists[n]!, feet) ? 2 : 1) === 1;
   const seen = new Map<number, Uint8Array>();
   const visit = (k: number, feet: number) => {
     const f = Math.round(feet / 40);
@@ -115,17 +133,16 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
     const c = spots.pop()!;
     const was = feets.pop()!;
     out.push({ x: xOf(c), z: zOf(c), feet: was });
+    const here = at(was);
     for (const step of steps) {
       const k = c + 2 * step;
       const x = xOf(k);
       const z = zOf(k);
       if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
-      const cs = lists[near[k]!]!;
-      let feet = 0;
-      for (const q of cs) if (q.y1 <= was + p.stepMm && q.y1 > feet) feet = q.y1;
-      if (blocked(cs, feet)) continue;
+      const feet = stand(near[k]!, was, here.stand);
+      if (feet < 0) continue;
       // head room over the whole move (a ceiling between the two points)
-      if (blocked(lists[near[c + step]!]!, Math.max(feet, was))) continue;
+      if (!(feet > was ? headRoom(near[c + step]!, feet, at(feet).head) : headRoom(near[c + step]!, was, here.head))) continue;
       if (visit(k, feet)) {
         spots.push(k);
         feets.push(feet);
