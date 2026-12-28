@@ -30,7 +30,7 @@ import {
   type RoofingDesign,
   type RoofSystem,
 } from '@contain3r/model/v4';
-import { OPPOSITE, containerRect, longAxis, roofSurvey, type RoofCourtyard, type RoofEdge, type RoofPart, type RoofSide } from '@contain3r/geometry';
+import { OPPOSITE, containerRect, longAxis, openingHost, openingPlacement, roofSurvey, type RoofCourtyard, type RoofEdge, type RoofPart, type RoofSide } from '@contain3r/geometry';
 import { MISSING_SOURCE, assemblyBuilders } from './takeoff2/assemblies.js';
 
 const { waste, line: L, gapLine: G } = assemblyBuilders;
@@ -404,6 +404,8 @@ export interface GutterLevel {
   downspouts: number;
   downspoutLen: number;
   containerIds: string[];
+  /** each run on the plan, mm, and how many downspouts it needs */
+  lines: { side: RoofSide; at: number; from: number; to: number; downspouts: number }[];
 }
 
 export interface RoofingSurvey {
@@ -440,7 +442,7 @@ export function roofingSurvey(doc: Design): RoofingSurvey | null {
   const gutters: GutterLevel[] = [];
   for (const [levelId, es] of byLevel) {
     es.sort((a, b) => a.side.localeCompare(b.side) || a.at - b.at || a.from - b.from);
-    const runs: { len: number; top: number; ids: Set<string> }[] = [];
+    const runs: { len: number; top: number; ids: Set<string>; side: RoofSide; at: number; from: number; to: number; n: number }[] = [];
     let last: (typeof es)[number] | null = null;
     for (const e of es) {
       if (last && last.side === e.side && Math.abs(last.at - e.at) <= 2 && Math.abs(last.to - e.from) <= 2) {
@@ -448,7 +450,8 @@ export function roofingSurvey(doc: Design): RoofingSurvey | null {
         r.len += e.to - e.from;
         r.top = Math.max(r.top, e.topMm);
         r.ids.add(e.id);
-      } else runs.push({ len: e.to - e.from, top: e.topMm, ids: new Set([e.id]) });
+        r.to = e.to;
+      } else runs.push({ len: e.to - e.from, top: e.topMm, ids: new Set([e.id]), side: e.side, at: e.at, from: e.from, to: e.to, n: 0 });
       last = e;
     }
     const ids = [...new Set(es.map((e) => e.id))].sort();
@@ -461,10 +464,11 @@ export function roofingSurvey(doc: Design): RoofingSurvey | null {
     if (maxRun)
       for (const r of runs) {
         const n = Math.ceil((r.len / MM_FT + 2 * oh) / maxRun - 1e-9);
+        r.n = n;
         downspouts += n;
         downspoutLen += n * (r.top / MM_FT);
       }
-    gutters.push({ levelId, gutter: runs.reduce((s, r) => s + r.len, 0) / MM_FT, gutterEnds: covered ? 0 : ends, runs: runs.length, downspouts, downspoutLen: Math.round(downspoutLen * 1e6) / 1e6, containerIds: ids });
+    gutters.push({ levelId, gutter: runs.reduce((s, r) => s + r.len, 0) / MM_FT, gutterEnds: covered ? 0 : ends, runs: runs.length, downspouts, downspoutLen: Math.round(downspoutLen * 1e6) / 1e6, containerIds: ids, lines: runs.map((r) => ({ side: r.side, at: r.at, from: r.from, to: r.to, downspouts: r.n })) });
   }
   const open = rs.courtyards.filter((y) => y.areaMm2 - y.coveredAboveMm2 > 1);
   const coveredYardSf = covered ? open.reduce((s, y) => s + (y.areaMm2 - y.coveredAboveMm2) / MM2_SF, 0) : 0;
@@ -482,6 +486,58 @@ export function roofingSurvey(doc: Design): RoofingSurvey | null {
 }
 
 /** Drainage arrows for the plan and the 3D view: from the middle of each roof toward each eave. */
+export interface Downspout {
+  levelId: string;
+  x: number;
+  y: number;
+  side: RoofSide;
+  /** the length of gutter that runs to it, mm */
+  servesMm: number;
+  /** a door or window is under it and the run has no free place */
+  over: boolean;
+}
+/** from the end of a gutter to its downspout, and clear of a door or window beside it, mm */
+const SPOUT_END_MM = 150;
+const SPOUT_CLEAR_MM = 100;
+/**
+ * Where the downspouts of the roofing design can stand (directive 2026-12-27, section 25): one at an end, two at
+ * both ends, more in equal stretches, moved aside where a door or window is below. Places for planning: the
+ * roofer sets them with the slope of the gutter and where the water goes on the ground.
+ */
+export function downspoutPlaces(doc: Design): Downspout[] {
+  if (!doc.roofing?.gutters?.enabled) return [];
+  const level = new Map(doc.levels.map((l, i) => [l.id, i]));
+  const holes = Object.values(doc.entities).flatMap((o) => {
+    if (o.kind !== 'opening' || o.hostId === null || doc.entities[o.hostId]?.kind !== 'container') return [];
+    const p = openingPlacement(o, openingHost(doc, o));
+    return p ? [{ p, n: level.get(o.levelId) ?? 0 }] : [];
+  });
+  return (roofingSurvey(doc)?.gutters ?? []).flatMap((g) =>
+    g.lines.flatMap((r): Downspout[] => {
+      const n = r.downspouts;
+      if (!n) return [];
+      const alongX = r.side === 'minY' || r.side === 'maxY';
+      const out = r.side === 'minX' || r.side === 'minY' ? -1 : 1;
+      const below = holes.filter(({ p, n: k }) => k <= (level.get(g.levelId) ?? 0) && Math.sign(alongX ? p.normal.y : p.normal.x) === out && Math.abs((alongX ? p.a.y : p.a.x) - r.at) < 400).map(({ p }) => {
+        const [a, b] = alongX ? [p.a.x, p.b.x] : [p.a.y, p.b.y];
+        return [Math.min(a, b) - SPOUT_CLEAR_MM, Math.max(a, b) + SPOUT_CLEAR_MM] as const;
+      });
+      const [lo, hi] = [r.from + SPOUT_END_MM, r.to - SPOUT_END_MM];
+      const free = (v: number) => v >= lo - 0.5 && v <= hi + 0.5 && !below.some(([a, b]) => v > a + 0.5 && v < b - 0.5);
+      const at = Array.from({ length: n }, (_, i) => {
+        const want = n === 1 ? lo : n === 2 ? [lo, hi][i]! : r.from + ((r.to - r.from) * (i + 0.5)) / n;
+        const v = [want, ...below.flat()].filter(free).sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
+        return { v: v ?? want, over: v === undefined };
+      }).sort((a, b) => a.v - b.v);
+      return at.map((q, i) => {
+        const from = i ? (at[i - 1]!.v + q.v) / 2 : r.from;
+        const to = i < n - 1 ? (q.v + at[i + 1]!.v) / 2 : r.to;
+        return { levelId: g.levelId, x: alongX ? q.v : r.at, y: alongX ? r.at : q.v, side: r.side, servesMm: to - from, over: q.over };
+      });
+    }),
+  );
+}
+
 export interface DrainageArrow {
   containerId: string;
   levelId: string;

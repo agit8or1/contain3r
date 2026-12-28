@@ -3,7 +3,7 @@
  * them. Without a roofing design it shows the containers' own roofs and says that nothing about
  * their drainage is designed: no slope is assumed.
  */
-import { drainageArrows, roofingSurvey, type RoofPlan } from '@contain3r/engine';
+import { downspoutPlaces, drainageArrows, roofingSurvey, type RoofPlan } from '@contain3r/engine';
 import { ROOF_CONFIG_LABELS, ROOF_OPENING_LABELS, ROOF_SYSTEM_LABELS, formatArea, type Design } from '@contain3r/model/v4';
 import { roofSurvey, unionRect, type Pt, type Rect } from '@contain3r/geometry';
 import { blankSheet, dimensionString, type Prim, type Sheet } from '@contain3r/render2d';
@@ -68,6 +68,13 @@ export function roofSheet(d: Design, marks: ReadonlyMap<string, string>, yards: 
     const covered = !!d.roofing?.courtyards?.covered;
     put(text(m.x, m.y - 1, y.mark, 2.6, 'middle', true), text(m.x, m.y + 1.8, covered ? 'covered by a roof' : 'open to the sky', 1.7), ...(covered ? [] : [text(m.x, m.y + 4.2, 'needs a drain', 1.7, 'middle', false, OPEN)]));
   }
+  const spouts = downspoutPlaces(d);
+  for (const q of spouts) {
+    const c = P(q.x, q.y);
+    const v = DIR[q.side];
+    const m = { x: c.x + v.x * 1.4, y: c.y + v.y * 1.4 };
+    put({ t: 'poly', pts: [{ x: m.x - 1.1, y: m.y - 1.1 }, { x: m.x + 1.1, y: m.y - 1.1 }, { x: m.x + 1.1, y: m.y + 1.1 }, { x: m.x - 1.1, y: m.y + 1.1 }], closed: true, w: 0.35, stroke: q.over ? OPEN : WATER, fill: '#ffffff' });
+  }
   // overall sizes, above and to the left
   dimensionString(s.prims, [all.minX, all.maxX], (v) => P(v, 0).x, oy - 6, 'x', d.units);
   dimensionString(s.prims, [all.minY, all.maxY], (v) => P(0, v).y, ox - 6, 'y', d.units);
@@ -76,7 +83,8 @@ export function roofSheet(d: Design, marks: ReadonlyMap<string, string>, yards: 
   put({ t: 'poly', pts: [{ x: n.x, y: n.y - 7 }, { x: n.x + 2, y: n.y }, { x: n.x, y: n.y - 1.4 }, { x: n.x - 2, y: n.y }], closed: true, w: 0.1, stroke: INK, fill: INK }, text(n.x, n.y - 8, 'N', 3, 'middle', true));
   const y = area.maxY - 1;
   if (survey) put(line(area.minX, y, area.minX + 10, y, 0.9, WATER), text(area.minX + 12, y + 0.8, 'gutter', 2, 'start'), line(area.minX + 34, y, area.minX + 44, y, 0.9, '#93c5fd', [2, 1]), text(area.minX + 46, y + 0.8, 'eave without a gutter', 2, 'start'), line(area.minX + 88, y, area.minX + 96, y, 0.35, WATER), text(area.minX + 98, y + 0.8, 'drains this way', 2, 'start'), line(area.minX + 128, y, area.minX + 136, y, 0.35, OPEN), text(area.minX + 138, y + 0.8, 'drains to a courtyard, a wall or a valley', 2, 'start'));
-  else put(text(area.minX, y + 0.8, 'No roofing design is entered: the drainage of these roofs is not known.', 2.2, 'start', true, OPEN));
+  if (spouts.length) put({ t: 'poly', pts: [{ x: area.minX, y: y - 6.1 }, { x: area.minX + 2.2, y: y - 6.1 }, { x: area.minX + 2.2, y: y - 3.9 }, { x: area.minX, y: y - 3.9 }], closed: true, w: 0.35, stroke: WATER, fill: '#ffffff' }, text(area.minX + 12, y - 4.2, 'downspout, place for planning', 2, 'start'));
+  if (!survey) put(text(area.minX, y + 0.8, 'No roofing design is entered: the drainage of these roofs is not known.', 2.2, 'start', true, OPEN));
   return s;
 }
 
@@ -88,6 +96,10 @@ export function roofSection(d: Design, marks: ReadonlyMap<string, string>, len: 
   const planOf = new Map<string, RoofPlan>(survey?.plans.map((p) => [p.part.containerId, p]) ?? []);
   const open = courtyards.filter((c) => c.areaMm2 - c.coveredAboveMm2 > 1);
   const openings = Object.values(rf?.openings ?? {});
+  const spouts = downspoutPlaces(d);
+  const longest = Math.max(0, ...spouts.map((q) => q.servesMm));
+  const limit = (rf?.gutters?.maxRunPerDownspoutFt ?? 0) * 304.8;
+  const over = spouts.filter((q) => q.over).length;
   return {
     heading,
     pageBreak: true,
@@ -96,6 +108,7 @@ export function roofSection(d: Design, marks: ReadonlyMap<string, string>, len: 
       rf ? `System: ${ROOF_SYSTEM_LABELS[rf.system]}.` : 'No roofing design is entered. The drawing shows the containers’ own steel roofs. They are nearly flat, and water that stands on them or in the seams between them rusts them: choose a roof, its slope and where it drains (Quantities → Roofing).',
       `Roof area seen from above: ${formatArea(planMm2, d.units)}.${open.length ? ` ${open.length === 1 ? 'The courtyard is' : `${open.length} courtyards are`} ${rf?.courtyards?.covered ? 'covered by a roof and counted apart' : 'open to the sky and not in it'}.` : ''}`,
       ...(open.length && !rf?.courtyards?.covered ? [`Open: how rain leaves ${open.length === 1 ? 'the courtyard' : 'each courtyard'}. It is enclosed on all sides, so it needs a drain and an overflow with a way out under or between the containers.${rf?.drainage?.drains ? ` ${rf.drainage.drains} drain${rf.drainage.drains === 1 ? ' is' : 's are'} entered by number; where they stand is not known.` : ''}`] : []),
+      ...(spouts.length ? [`${spouts.length} downspout${spouts.length === 1 ? '' : 's'}, by the longest gutter run entered for one; marked at places clear of doors and windows. The roofer sets them, and where the water goes on the ground is part of the site drainage.${longest > limit + 1 ? ` Moved aside, one of them serves ${len(longest)}, more than the ${len(limit)} entered: add one there.` : ''}${over ? ` ${over} of them ${over === 1 ? 'has' : 'have'} no place clear of a door or window.` : ''}`] : rf?.gutters?.enabled && !rf.gutters.maxRunPerDownspoutFt ? ['Downspouts are not placed: the longest gutter run one of them serves is not entered (Quantities → Roofing).'] : []),
       ...(openings.length ? [`Roof openings, entered by number and not placed on the drawing: ${openings.map((o) => `${o.count} × ${o.label ?? ROOF_OPENING_LABELS[o.kind]} in ${marks.get(o.containerId) ?? 'a container'}`).join(', ')}.`] : []),
     ],
     table: {

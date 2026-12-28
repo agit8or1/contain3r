@@ -51,7 +51,7 @@ describe('the way to a toilet at night', () => {
   const second = Object.values(planned.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === 'toilet').find((e) => e.cy > 7000)!;
   it('is not through another bedroom, however near the toilet is in a straight line', () => {
     expect(text(planned)).toBeUndefined();
-    const { [second.id]: _, ...entities } = planned.entities;
+    const entities = Object.fromEntries(Object.entries(planned.entities).filter(([id]) => id !== second.id));
     expect(text({ ...planned, entities })).toMatch(/^From (Bedroom 3, Bedroom 2|Bedroom 2, Bedroom 3) no toilet is reached without going outside or through another bedroom/);
   });
   it('is measured from doorway to doorway', () => {
