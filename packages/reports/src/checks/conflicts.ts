@@ -4,9 +4,9 @@
  * pipes and ducts are schematic, so what is found on them is a warning to settle, not a clash of
  * built parts. An empty list means none of these tests found anything, not that there is none.
  */
-import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, type PlumbingPlan } from '@contain3r/engine';
-import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, placementProblems, resolveDoor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
-import { containerRect, containsPt, expand, facing, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
+import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, type PipeRun, type PlumbingPlan } from '@contain3r/engine';
+import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, formatLength, placementProblems, resolveDoor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
+import { containerRect, containsPt, entityRect, expand, facing, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
 import { furnitureClashes } from '@contain3r/render3d';
 
 export const CONFLICT_SEVERITY = { error: 'Error', warning: 'Warning', note: 'For the trades' } as const;
@@ -33,6 +33,8 @@ export const CONFLICT_NOTICE =
 /** planning clearance in front of an electrical panel, mm; the electrician confirms the code’s */
 const PANEL_SPACE = { widthMm: 762, deepMm: 914 } as const;
 const JOIN_NEAR = 120;
+/** half a duct and half a drain: both are drawn as lines, and which side of each other they are on is not known, mm */
+const DUCT_NEAR = 150;
 const SUPPORT_NEAR = SUPPORT_CLEAR_MM;
 
 const hash = (s: string) => {
@@ -126,6 +128,37 @@ export function conflicts(d: Design): Conflict[] {
     const hit = beams.filter((b) => runs.some((r) => r.levelId === b.x.levelId && pieces(r.pts).some((s) => meets(s.rect, b.rect))));
     if (hit.length) say({ on: 'MS', severity: 'warning', kind: 'Duct and beam line', ids: [u.id, ...hit.map((b) => b.x.id)], levelId: u.levelId, at: u.at, text: `The duct of ${u.mark} (${u.label.toLowerCase()}) crosses ${hit.map((b) => b.x.mark).join(', ')}, where a wall was removed and a beam is needed.`, need: 'The beam’s depth and whether it may be pierced', fix: 'Run the duct below the beam, or to a nearer outside wall.' });
   }
+
+  /* pipes of an upper floor hang in the ceiling of the rooms below: its beams, its ducts and the hole of a stair.
+     Beam sizes and duct heights are not in the design, so whether they really clash is for the trades to settle; no pipe can hang in a hole. */
+  const kinds = (rs: readonly PipeRun[]) => [...(rs.some((r) => r.system === 'drain') ? ['a drain'] : []), ...(rs.some((r) => r.system !== 'drain') ? ['water pipes'] : [])].join(' and ');
+  const crossing = (r: PipeRun, q: Rect) => pieces(r.pts).find((s) => meets(s.rect, q));
+  d.levels.slice(1).forEach((l, i) => {
+    const below = d.levels[i]!;
+    const runs = water.runs.filter((r) => r.levelId === l.id);
+    if (!runs.length) return;
+    const above = `of the ${l.name} floor`;
+    for (const b of beams) {
+      if (b.x.levelId !== below.id) continue;
+      const hit = runs.filter((r) => crossing(r, b.rect));
+      if (!hit.length) continue;
+      const s = crossing(hit[0]!, b.rect)!;
+      const at = { x: Math.max(s.rect.minX, b.rect.minX), y: Math.max(s.rect.minY, b.rect.minY) };
+      const low = Math.max(0, ...hit.map((r) => Math.max(r.belowMm?.from ?? 0, r.belowMm?.to ?? 0)));
+      say({ on: 'PS', severity: 'note', kind: 'Pipes and beam line', ids: [b.x.id], levelId: below.id, at, text: `Under the floor above, ${kinds(hit)} ${above} cross${hit.length === 1 && hit[0]!.system === 'drain' ? 'es' : ''} ${b.x.mark}, where a wall was removed and a beam is needed.${low ? ` The drain hangs up to ${formatLength(low, d.units)} below the frame.` : ''}`, need: 'The beam’s depth and whether it may be pierced', fix: 'Keep the fixtures and their drop to one side of the beam, or run the pipes below it in a lowered ceiling.' });
+    }
+    for (const u of air.units) {
+      const ducts = air.runs.filter((r) => r.from === u.mark && r.levelId === below.id && r.system !== 'lineset' && r.system !== 'condensate').flatMap((r) => pieces(r.pts));
+      const hit = runs.filter((r) => r.system === 'drain' && ducts.some((q) => crossing(r, expand(q.rect, DUCT_NEAR))));
+      if (hit.length) say({ on: 'MP', severity: 'note', kind: 'Drain and duct', ids: [u.id], levelId: below.id, at: u.at, text: `A drain ${above} crosses or touches the duct of ${u.mark} (${u.label.toLowerCase()}) in the ceiling below it.`, need: 'The height of the duct and of the drain, which has to keep its fall', fix: 'Run the duct below the drain, or to another outside wall: the drain cannot go around it upwards.' });
+    }
+    for (const e of es) {
+      if (e.kind !== 'outdoor' || e.type !== 'stairsInterior' || e.levelId !== below.id) continue;
+      const r = entityRect(d, e);
+      const hit = r ? runs.filter((x) => crossing(x, r)) : [];
+      if (hit.length) say({ on: 'P', severity: 'warning', kind: 'Pipes and stair opening', ids: [e.id], levelId: below.id, at: { x: e.cx, y: e.cy }, text: `As drawn, ${kinds(hit)} ${above} run through the opening over the stairs, where there is no floor.`, need: 'A way around the opening with enough fall for the drain', fix: 'Move the fixtures to the side of the stairs where the pipes go down, or plan a second drop.' });
+    }
+  });
 
   /* drains: the supports they pass, and the steel floor rails they go through */
   drains(d, water, say);

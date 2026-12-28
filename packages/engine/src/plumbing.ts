@@ -10,7 +10,7 @@
 import { atService, outdoorsMm, outsideNear, pipeRoute, supportsNear } from './pipe-route.js';
 import { supportPlan } from './foundation.js';
 import { DEVICE_DEFS, FURNITURE_DEFS, type Design, type FurnitureEntity } from '@contain3r/model/v4';
-import { containerRect, unionRect, type Pt } from '@contain3r/geometry';
+import { containerRect, entityRect, unionRect, type Pt, type Rect } from '@contain3r/geometry';
 
 export const PLUMBING_NOTICE =
   'Preliminary plumbing plan. Fixture locations are from the design; pipe sizes are usual sizes, not calculated, and the runs are schematic. Vents, slopes, cleanouts, traps and service connections are not designed here. A licensed plumber must design, size and approve the work.';
@@ -106,13 +106,31 @@ export const DRAIN_OD_MM: Readonly<Record<string, number>> = { 1.25: 42, 1.5: 48
 /** usual planning slope of a drain up to 3 in: 1/4 in a foot */
 export const DRAIN_SLOPE = 1 / 48;
 
+/** how far a pipe keeps from the opening over a stair, mm */
+const STAIR_CLEAR_MM = 100;
+/** a strip of floor narrower than this holds no pipe: beside it is the steel of the wall, mm */
+const STRIP_MM = 200;
+/** rectangles without the holes in them, in pieces that a pipe fits in */
+function without(boxes: readonly Rect[], holes: readonly Rect[]): readonly Rect[] {
+  let parts = boxes;
+  for (const q of holes) {
+    const h = { minX: q.minX - STAIR_CLEAR_MM, maxX: q.maxX + STAIR_CLEAR_MM, minY: q.minY - STAIR_CLEAR_MM, maxY: q.maxY + STAIR_CLEAR_MM };
+    parts = parts.flatMap((r) => {
+      if (h.minX >= r.maxX || h.maxX <= r.minX || h.minY >= r.maxY || h.maxY <= r.minY) return [r];
+      const [y0, y1] = [Math.max(r.minY, h.minY), Math.min(r.maxY, h.maxY)];
+      return [{ ...r, maxY: y0 }, { ...r, minY: y1 }, { minX: r.minX, maxX: h.minX, minY: y0, maxY: y1 }, { minX: h.maxX, maxX: r.maxX, minY: y0, maxY: y1 }].filter((p) => p.maxX - p.minX > STRIP_MM && p.maxY - p.minY > STRIP_MM);
+    });
+  }
+  return parts;
+}
+
 const isHeater = (f: PlumbingFixture) => f.type === 'waterHeater' || f.type === 'tanklessHeater';
 
 /** the last few plans, by all that decides them: one check of a home asks for the same plan several times */
 const plans = new Map<string, PlumbingPlan>();
 const PLANS = 24;
 export function plumbingPlan(d: Design): PlumbingPlan {
-  const parts = Object.values(d.entities).filter((e) => e.kind === 'container' || (e.kind === 'furniture' && e.type in PLUMBING_NEEDS) || (e.kind === 'device' && e.type === 'tanklessHeater'));
+  const parts = Object.values(d.entities).filter((e) => e.kind === 'container' || (e.kind === 'furniture' && e.type in PLUMBING_NEEDS) || (e.kind === 'device' && e.type === 'tanklessHeater') || (e.kind === 'outdoor' && e.type === 'stairsInterior'));
   const key = JSON.stringify([d.levels, d.foundation ?? null, d.energy ?? null, parts]);
   let plan = plans.get(key);
   if (plan) plans.delete(key); // the latest used last
@@ -158,12 +176,15 @@ function planned(d: Design): PlumbingPlan {
   const heater = fixtures.find(isHeater);
   // pipes of an upper floor may also run over the rooms below it
   const boxesOf = new Map(d.levels.map((l) => [l.id, Object.values(d.entities).flatMap((e) => (e.kind === 'container' && (e.levelId === l.id || e.levelId === d.levels[level.get(l.id)! - 1]?.id) ? [containerRect(e)] : []))]));
+  // and not through the opening over a stair, where there is no floor to hang them from
+  const holesOf = new Map(d.levels.map((l, i) => [l.id, Object.values(d.entities).flatMap((e) => (i > 0 && e.kind === 'outdoor' && e.type === 'stairsInterior' && e.levelId === d.levels[i - 1]!.id ? [entityRect(d, e)!] : []))]));
   let longest = 0;
 
   /** join every point to what is already connected by the shortest square run */
   const tree = (system: PipeSystem, levelId: string, root: Pt, to: { at: Pt; sizeIn: number; mark?: string }[], trunkIn: number, shift: number) => {
     const at = (p: Pt): Pt => ({ x: Math.round(p.x + shift), y: Math.round(p.y + shift) });
     const home = [...boxesOf.get(levelId)!, ...(levelId === low[0]!.levelId ? [atService(at(service))] : [])];
+    const floor = without(home, holesOf.get(levelId)!);
     // under the ground floor a drain runs between the supports
     const supports = system === 'drain' && levelId === ground ? supportPlan(d).points : [];
     /** from, to, size, and how far its start is from the root */
@@ -191,9 +212,9 @@ function planned(d: Design): PlumbingPlan {
       first = false;
       let pts = [b.from, corner, p].filter((q, i, all) => i === 0 || q.x !== all[i - 1]!.x || q.y !== all[i - 1]!.y);
       const other = [b.from, { x: b.from.x, y: p.y }, p].filter((q, i, all) => i === 0 || q.x !== all[i - 1]!.x || q.y !== all[i - 1]!.y);
-      if (supports.length && !outdoorsMm(home, other) && supportsNear(supports, other) < supportsNear(supports, pts)) pts = other;
+      if (supports.length && !outdoorsMm(floor, other) && supportsNear(supports, other) < supportsNear(supports, pts)) pts = other;
       // not over open ground, nor through a support, while there is a way around it
-      if (outdoorsMm(home, pts) > 0 || supportsNear(supports, pts)) pts = pipeRoute(home, segs.map(([a, c]) => [a, c] as const), p, runs.filter((r) => r.levelId === levelId && r.system !== system).flatMap((r) => r.pts.slice(1).map((q, i) => [r.pts[i]!, q] as const)), { cold: 0, hot: 80, drain: 160 }[system], supports) ?? pts;
+      if (outdoorsMm(floor, pts) > 0 || supportsNear(supports, pts)) pts = pipeRoute(floor, segs.map(([a, c]) => [a, c] as const), p, runs.filter((r) => r.levelId === levelId && r.system !== system).flatMap((r) => r.pts.slice(1).map((q, i) => [r.pts[i]!, q] as const)), { cold: 0, hot: 80, drain: 160 }[system], supports) ?? pts;
       const start = segs.find((s) => on(pts[0]!, s)) ?? segs[0]!;
       let far = start[3] + Math.abs(pts[0]!.x - start[0].x) + Math.abs(pts[0]!.y - start[0].y);
       const starts = far;
