@@ -51,11 +51,12 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   type StockResult,
 } from '@contain3r/engine';
 import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
-import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room } from '@contain3r/geometry';
-import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designExtents, isSite, sheetRoom, lettersFor, lineKey, planParts, upright, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
+import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room, type Rect } from '@contain3r/geometry';
+import { DRAWING_NOTICE, PAPER, acrossBoxes, bestSheet, blankSheet, buildingExtents, designExtents, isSite, sheetRoom, lettersFor, lineKey, planParts, upright, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth, healthSection } from './checks/health.js';
+import { shadeSection } from './checks/shade.js';
 import { lightSection } from './checks/surroundings.js';
 import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
 import { riserSheet } from './riser.js';
@@ -488,6 +489,14 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const len = printed(d, i.precision);
   const es = Object.values(d.entities);
   const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');
+  // a place on a container edge is written as on the drawings, which count the rounding of each box before it
+  const edgesOf = (lo: (q: Rect) => number, hi: (q: Rect) => number) => [...new Set(containers.flatMap((c) => { const q = containerRect(c); return [Math.round(lo(q)), Math.round(hi(q))]; }))].sort((a, b) => a - b);
+  const edges = { x: edgesOf((q) => q.minX, (q) => q.maxX), y: edgesOf((q) => q.minY, (q) => q.maxY) };
+  const from = (axis: 'x' | 'y', v: number) => {
+    const n = edges[axis].findIndex((e) => Math.abs(e - v) <= 1);
+    const mm = v - snap.datum[axis];
+    return len(n > 0 && d.units !== 'metric' ? acrossBoxes(mm, n) : mm);
+  };
   const walls = es.filter((e): e is WallEntity => e.kind === 'wall');
   const levelName = new Map(d.levels.map((l) => [l.id, l.name]));
   const { openings: marks, containers: cNo, walls: wNo, structural: sNo } = snap.marks;
@@ -625,7 +634,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   if (parts.has('containers') && snap.structural.length) sections.push(...steelSections(snap, levelName, len));
   if (parts.has('framing') && walls.length) {
     const wallAt = (w: WallEntity) => {
-      const at = (x: number, y: number) => `${len(x - snap.datum.x)} E, ${len(y - snap.datum.y)} S`;
+      const at = (x: number, y: number) => `${from('x', x)} E, ${from('y', y)} S`;
       return `${at(w.x1, w.y1)} to ${at(w.x2, w.y2)}`;
     };
     const framed = walls.map((w) => wallFraming(d, w, wNo.get(w.id)!));
@@ -644,7 +653,11 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   let water: PlumbingPlan | null = null;
   if (parts.has('plumbing')) plumbing();
   if (parts.has('hvac')) hvac();
-  if (parts.has('hvac') && containers.length) sections.push(lightSection(d, designFacts(d), 'Light, air and sun'));
+  if (parts.has('hvac') && containers.length) {
+    const seen = designFacts(d);
+    const shade = shadeSection(d, seen, marks, 'What shades the glass');
+    sections.push(lightSection(d, seen, 'Light, air and sun'), ...(shade ? [shade] : []));
+  }
 
   if (parts.has('schedules')) {
     const productOf = (id: string) => {
@@ -856,7 +869,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       paragraphs: [`Measured from the north-west outside corner of the lowest containers. System: ${sp.system ? FOUNDATION_LABELS[sp.system] : 'not chosen'}.`],
       table: {
         columns: [col('m', 'Mark', 7), col('g', 'Grid', 9), col('k', 'Under', 26), col('c', 'Containers', 24), col('e', 'East', 14), col('s', 'South', 14), col('z', 'Size and depth', 22)],
-        rows: sp.points.map((p) => [p.mark, `${letter(near(gy, p.y))}-${near(gx, p.x) + 1}`, p.kind === 'corner' ? (p.containers.length > 1 ? 'corner castings that meet' : 'corner casting') : 'long side, evenly spaced', p.containers.map((c) => cNo.get(c)).join(', '), len(p.x - snap.datum.x), len(p.y - snap.datum.y), 'By the engineer']),
+        rows: sp.points.map((p) => [p.mark, `${letter(near(gy, p.y))}-${near(gx, p.x) + 1}`, p.kind === 'corner' ? (p.containers.length > 1 ? 'corner castings that meet' : 'corner casting') : 'long side, evenly spaced', p.containers.map((c) => cNo.get(c)).join(', '), from('x', p.x), from('y', p.y), 'By the engineer']),
       },
     });
     if (entries.length)

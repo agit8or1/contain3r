@@ -2,7 +2,8 @@
  * Designs made at random from a seed (directive R2 2026-12-27, section 29): homes of the wizard, samples and
  * loose heaps of containers, then whole or damaged on purpose. The same seed always gives the same design.
  */
-import { CONTAINER_SPECS, containerDims, presetDesign, SAMPLE_DESIGNS, SampleBuilder, WIZARD_LAYOUTS, sampleDesign, wizardContainerCounts, wizardDesign, type Design, type Entity, type FurnitureType, type OpeningType, type Rotation, type Side, type SpecId, type WizardLayout } from '@contain3r/model/v4';
+import { SpatialIndex, adjacencies } from '@contain3r/geometry';
+import { CONTAINER_SPECS, containerDims, doorOperation, furnitureFront, presetDesign, SAMPLE_DESIGNS, SampleBuilder, WIZARD_LAYOUTS, sampleDesign, wizardContainerCounts, wizardDesign, type Design, type Entity, type FurnitureType, type OpeningType, type Rotation, type Side, type SpecId, type WizardLayout } from '@contain3r/model/v4';
 
 export interface RandomDesign {
   seed: number;
@@ -80,11 +81,20 @@ function heap(r: Dice, how: string[]): Design {
 export function mirrored(d: Design): Design {
   const turn = (rot: number) => ((360 - rot) % 360) as Rotation;
   const entities: Record<string, Entity> = {};
+  const index = new SpatialIndex();
+  index.rebuild(d);
+  const shared = new Map(d.levels.flatMap((l) => adjacencies(d, index, l.id).map((x) => [[x.a, x.b].sort().join('|'), x] as const)));
   for (const e of Object.values(d.entities)) {
     const m = { ...e } as Entity;
     if (m.kind === 'wall') Object.assign(m, { x1: -m.x1, x2: -m.x2 });
-    else if (m.kind === 'furniture' || m.kind === 'device' || m.kind === 'outdoor') Object.assign(m, { cx: -m.cx, rot: turn(m.rot) });
+    else if (m.kind === 'furniture') {
+      // not every item faces the same way at 0: turned so that its front is where the mirror shows it
+      const f = furnitureFront(m.type, m.rot);
+      const rot = ([0, 90, 180, 270] as const).find((r) => { const g = furnitureFront(m.type, r); return Math.abs(g.x + f.x) < 0.01 && Math.abs(g.y - f.y) < 0.01; });
+      Object.assign(m, { cx: -m.cx, rot: rot ?? turn(m.rot) });
+    } else if (m.kind === 'device' || m.kind === 'outdoor') Object.assign(m, { cx: -m.cx, rot: turn(m.rot) });
     else if (m.kind === 'container') Object.assign(m, { cx: -m.cx });
+    else if (m.kind === 'opening' && m.hostId === null) Object.assign(m, { cx: -m.cx, rot: turn(m.rot) });
     else if (m.kind === 'opening' && m.hostId) {
       const host = d.entities[m.hostId];
       if (host?.kind === 'wall') m.side = m.side === 'N' ? 'S' : 'N';
@@ -95,7 +105,14 @@ export function mirrored(d: Design): Design {
         m.side = swap[m.side] ?? m.side;
         const spec = containerDims(host);
         m.offsetMm = (m.side === 'N' || m.side === 'S' ? spec.lengthMm : spec.widthMm) - m.offsetMm;
+        // along a container's side it is measured the other way now, so the hinge is at the other end
+        if (doorOperation(m.type)) m.door = { ...m.door, hinge: m.door?.hinge === 'end' ? 'start' : 'end' };
       }
+    }
+    else if (m.kind === 'join' && m.removal) {
+      const face = shared.get([m.a, m.b].sort().join('|'));
+      // axis: where the two boxes lie from each other. One above the other, their wall runs across and is measured the other way now
+      if (face?.axis === 'y') m.removal = { ...m.removal, offsetMm: face.length - m.removal.offsetMm - m.removal.widthMm };
     }
     entities[m.id] = m;
   }

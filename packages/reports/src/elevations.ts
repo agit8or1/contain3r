@@ -121,13 +121,15 @@ const topOf = (e: ContainerEntity | OutdoorEntity, r: Rect, H: Heights, cut?: Pi
 };
 
 /** Dimension lines, floor lines and the title under one drawing. */
-function frame(p: Prim[], d: Design, H: Heights, name: string, u: [number, number], stops: number[], top: number, P: Place, floors: ReadonlySet<string>) {
+function frame(p: Prim[], d: Design, H: Heights, name: string, u: [number, number], stops: number[], top: number, P: Place, floors: ReadonlySet<string>, edges: readonly number[] = []) {
   const X = (v: number) => P(v, 0).x;
   const Y = (h: number) => P(0, h).y;
   p.push(line(X(u[0]) - 8, Y(0), X(u[1]) + 8, Y(0), 0.5));
   const xs = [...new Set(stops.map((v) => Math.round(v)))].sort((a, b) => a - b);
-  dimensionString(p, xs, X, Y(0) + 6, 'x', d.units);
-  if (xs.length > 2) dimensionString(p, [xs[0]!, xs.at(-1)!], X, Y(0) + 11, 'x', d.units);
+  // container edges behind one size: each is rounded to a millimetre, see acrossBoxes
+  const boxes = Math.max(xs.length, new Set(edges.map(Math.round)).size) - 1;
+  dimensionString(p, xs, X, Y(0) + 6, 'x', d.units, { boxes });
+  if (xs.length > 2) dimensionString(p, [xs[0]!, xs.at(-1)!], X, Y(0) + 11, 'x', d.units, { boxes });
   const used = d.levels.filter((l) => floors.has(l.id));
   const hs = [...new Set([0, ...used.map((l) => H.at.get(l.id)! + H.storey.get(l.id)!)].map((v) => Math.round(v)))].sort((a, b) => a - b);
   if (top - hs.at(-1)! > 2 * ROOF_MM) hs.push(Math.round(top)); // not for the drawn thickness of a flat roof
@@ -195,7 +197,7 @@ export function elevationSheets(d: Design, marks: ReadonlyMap<string, string>, d
         }
       }
       const own = span(f, unionRect(boxes)!);
-      frame(s.prims, d, H, v.name, u, [...u, ...own], top, P, new Set(items.flatMap(({ e }) => (e.kind === 'container' ? [e.levelId] : []))));
+      frame(s.prims, d, H, v.name, u, [...u, ...own], top, P, new Set(items.flatMap(({ e }) => (e.kind === 'container' ? [e.levelId] : []))), boxes.flatMap((r) => span(f, r)));
     });
     return s;
   });

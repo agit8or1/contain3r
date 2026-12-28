@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MARKET_AVERAGES, defaultAllowances, emptyDesign, sampleDesign, validateDesign, type Design } from '@contain3r/model/v4';
-import { computeTakeoffV2, projectEstimate, withElectrical, withHvac } from '@contain3r/engine';
+import { computeTakeoffV2, plumbingPlan, projectEstimate, withElectrical, withHvac } from '@contain3r/engine';
 import { EditorStore, resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS } from '../src/cost-averages.js';
 import { costConfidence, costSections, planCost } from '../src/costs.js';
@@ -167,4 +167,12 @@ describe('estimated cost in the build plans', () => {
     expect(zero.totalCents).toBe(none.totalCents);
     expect(zero.excluded.find((x) => x.label === 'Soil test and site work')!.what).toMatch(/nobody has confirmed/);
   });
+});
+
+it('long pipe runs are named with their length, apart from the total', () => {
+  const d = sampleDesign('two-bedroom')!;
+  const ft = Math.round(plumbingPlan(d).pipe.filter((q) => q.system === 'drain').reduce((n, q) => n + q.lengthMm, 0) / 304.8);
+  expect(ft).toBeGreaterThan(5);
+  expect(JSON.stringify(planCost(d))).toContain(`and ${ft} ft of drain as drawn`);
+  expect(JSON.stringify(planCost(two()))).not.toContain('Extra for long pipe runs');
 });
