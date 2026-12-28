@@ -55,7 +55,7 @@ that a design is approved, compliant or ready to build.
 | 28 | Construction feasibility simulation | 0 | 4 | 0 | 3 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 8 | 0 | 2 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 6 | 0 | 4 | 0 | 0 |
-| 31 | Energy efficiency optimization | 0 | 5 | 1 | 2 | 0 | 0 |
+| 31 | Energy efficiency optimization | 0 | 5 | 3 | 0 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
 | 34 | Automated template and design stress testing | 0 | 7 | 4 | 2 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **286** | **35** | **95** | **1** | **3** |
+| | **All** | **23** | **286** | **37** | **93** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -590,8 +590,8 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 31.1 | Implement preliminary energy performance analysis. | Tested | Quantities → Heating and cooling in a year: heat through each surface, windows and leaks by degree days (packages/engine/src/energy-use.ts, packages/engine/test/energy-use.test.ts by hand, tests/e2e/energy.spec.ts) |
-| 31.2 | Consider: | In progress | Joined in one result: areas, insulation, roof, windows, leaks, equipment, thermal bridges as a share entered. Apart: orientation, shade and condensation. Not in it: heat of the sun |
-| 31.3 | - Geographic location - Climate zone - Building orientation - Solar exposure - Window area - Window performance - Insulation assemblies - Roof construction - Exterior shading - Container thermal bridging - Air leakage assumptions - HVAC efficiency - Condensation risk | In progress | Joined in one result: areas, insulation, roof, windows, leaks, equipment, thermal bridges as a share entered. Apart: orientation, shade and condensation. Not in it: heat of the sun |
+| 31.2 | Consider: | Implemented | as 31.3 |
+| 31.3 | - Geographic location - Climate zone - Building orientation - Solar exposure - Window area - Window performance - Insulation assemblies - Roof construction - Exterior shading - Container thermal bridging - Air leakage assumptions - HVAC efficiency - Condensation risk | Implemented | Joined in one result: areas, insulation, roof, windows, leaks, equipment, the sun through the glass (one figure entered for all sides), thermal bridges as a share entered (energy-use.test.ts). Apart: orientation, shade and condensation |
 | 31.4 | Generate energy efficiency improvement alternatives. | Tested | Thicker insulation, an insulated floor, better windows, fewer leaks, each with what it saves (energy-use.test.ts); compact plans in Optimize Design |
 | 31.5 | Display estimated construction cost differences, potential operating cost differences and estimated payback periods where sufficient data exists. | Tested | Saving a year in heat and dollars, and what it may cost to pay back within 10 years; no price of an improvement is on record, so no payback time is made up (energy-use.test.ts, energy.spec.ts) |
 | 31.6 | Allow configurable utility rates. | Tested | Price of electricity entered with the design (energy-use.test.ts, energy.spec.ts); no gas price |

@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Heating and cooling in a year counts the sun through the glass once its two figures are entered.
+- A bathroom, laundry or kitchen upstairs that stands over a room without a drain is said.
 - Windows and doors can carry their clear opening and glass from the maker’s data sheet; the code check, widths through doors and light use them in place of the size of the unit.
 - Each cut steel wall says how much wall is left to the nearest corner post and up to the top rail, and how many containers bear down through it.
 - Foundation: a closed crawlspace on continuous footings, with its walls, openings for air and ways in counted.

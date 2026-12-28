@@ -1,5 +1,5 @@
 /** What the checks need to know about each room, measured once from the design. */
-import { OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, frontSize, furnitureFront, resolveDoor, DOOR_STYLES, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { unitGlassMm2, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { closetDoor, containerRect, containsPt, entityRect, facing, finishedRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
 import { LIGHT, STAND_AT, STAND_MM, standingPlaces, designSnapshot, faceBuilds, roomKind, roomMix, roomOf, type RoomKind, type SnapHall } from '@contain3r/engine';
 
@@ -111,12 +111,7 @@ export function designFacts(d: Design): Facts {
 /** a hinged door to walk out of */
 export const isSideHinged = (o: OpeningEntity) => ['swing', 'double-swing'].includes(doorOperation(o.type) ?? '');
 /** glass in it, as far as the design knows: the whole unit, an upper limit */
-export function glassMm2(o: OpeningEntity): number {
-  if (OPENING_DEFS[o.type].kind === 'window') return o.widthMm * o.heightMm;
-  const door = resolveDoor(o);
-  const g = door ? DOOR_STYLES[door.style].glass : 'none';
-  return g === 'none' ? 0 : o.widthMm * o.heightMm * (g === 'half' ? 0.5 : 1);
-}
+export const glassMm2 = unitGlassMm2;
 
 export { STAND_AT, STAND_MM, standingPlaces };
 /** Items of a room with nowhere to stand at them. `foot`: beds that can be got into from the foot only. */

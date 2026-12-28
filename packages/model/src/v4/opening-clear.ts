@@ -3,7 +3,8 @@
  * sheet. The program never works these out from the size of the unit. They belong to one kind and size of unit:
  * once that changes they no longer count.
  */
-import type { OpeningType } from './catalog.js';
+import { OPENING_DEFS, type OpeningType } from './catalog.js';
+import { DOOR_STYLES, resolveDoor } from './doors.js';
 import type { OpeningEntity } from './types.js';
 
 export interface OpeningClear {
@@ -30,4 +31,12 @@ export function clearProblem(o: Pick<OpeningEntity, 'widthMm' | 'heightMm'>, c: 
   if ((c.widthMm ?? 0) > o.widthMm || (c.heightMm ?? 0) + (c.fromMm ?? 0) > o.heightMm) return 'the clear opening is larger than the unit';
   if ((c.glassMm2 ?? 0) > o.widthMm * o.heightMm) return 'the glass is larger than the unit';
   return null;
+}
+
+/** glass of a whole unit, frames included: windows, and doors by their style, mm² */
+export function unitGlassMm2(o: OpeningEntity): number {
+  if (OPENING_DEFS[o.type].kind === 'window') return o.widthMm * o.heightMm;
+  const door = resolveDoor(o);
+  const g = door ? DOOR_STYLES[door.style].glass : 'none';
+  return g === 'none' ? 0 : o.widthMm * o.heightMm * (g === 'half' ? 0.5 : 1);
 }
