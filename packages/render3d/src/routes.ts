@@ -5,7 +5,7 @@
  */
 import type { Design } from '@contain3r/model/v4';
 import { roomMix, roomOf } from '@contain3r/engine';
-import { detectRooms, detectSpaces, type Room } from '@contain3r/geometry';
+import { closetDoor, detectRooms, detectSpaces, type Room } from '@contain3r/geometry';
 import { DEFAULT_WALK } from './walk.js';
 import { FINE_MM, walkSpots, walkSpotsFine, type WalkSpot } from './sense.js';
 
@@ -76,6 +76,9 @@ function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: r
     if (end === 'out') spots.forEach((s, n) => void (!s.levelId && hit.add(n)));
     else for (const e of items.filter((x) => TYPES[end].test(x.type))) {
       const r = roomOf(rooms, e.levelId, { x: e.cx, y: e.cy });
+      // in a shallow closet: in front of its door
+      const c = closetDoor(d, e, 533)?.place;
+      if (c) spots.forEach((s, n) => void (s.levelId === e.levelId && s.x > c.minX && s.x < c.maxX && s.z > c.minY && s.z < c.maxY && hit.add(n)));
       // beside it, in its own room: not through the wall behind it
       spots.forEach((s, n) => void (r && room[n] === r && Math.hypot(s.x - e.cx, s.z - e.cy) < 1100 && hit.add(n)));
     }

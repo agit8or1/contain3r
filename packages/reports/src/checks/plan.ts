@@ -1,6 +1,6 @@
 /** Will it work as drawn? (types.ts) */
-import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, placementProblems, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
-import { SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
+import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
+import { inTheWay, SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
 import { designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
@@ -125,7 +125,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
     for (const [a, b, part] of pairs.values()) say('fix', 'items.through', part === 'lining' ? `The ${label(a)} stands in the finished wall of ${label(b)}.` : `The ${label(a)} stands through the ${label(b)}.`, [a, b], d.entities[a]!.levelId);
     for (const r of facts.rooms) for (const e of noStanding(facts, r)) say('look', 'items.no-room', `Nowhere to stand at the ${label(e.id)}: it needs ${formatLength(STAND_MM, d.units)} of free floor ${/^bed/.test(e.type) ? 'beside it or at its foot' : 'in front'}.`, [e.id], e.levelId);
     const by = new Map<string, string[]>();
-    for (const p of placementProblems(d)) by.set(p.openingId, [...(by.get(p.openingId) ?? []), p.furnitureId]);
+    for (const p of inTheWay(d)) by.set(p.openingId, [...(by.get(p.openingId) ?? []), p.furnitureId]);
     for (const [o, fs] of by) say('look', 'items.before-opening', `In front of the ${label(o)}: ${list(fs.map(label))}.`, [o, ...fs], d.entities[o]!.levelId);
   });
 
