@@ -1,0 +1,70 @@
+import { expect, test, type Page } from '@playwright/test';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+const open = async (page: Page, id: string) => {
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate((x) => (window as any).__contain3r.editor.openSample(x), id);
+  await page.click('#rtab-checks');
+};
+const overlay = (page: Page) => page.evaluate(() => (window as any).__contain3r.editor.ui.overlay?.parts.length ?? 0);
+
+test('use of the floor: coloured, each kind switched off, an area explained when clicked, gone after a change', async ({ page }) => {
+  await open(page, 'courtyard-six');
+  await page.locator('#space-use > summary').click();
+  await page.click('#btn-space-map');
+  await expect(page.locator('#space-legend li')).toHaveCount(7);
+  const all = await overlay(page);
+  expect(all).toBeGreaterThan(10);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/space-map.png` });
+  await page.locator('#space-legend [data-heat="good"] input').uncheck();
+  expect(await overlay(page)).toBeLessThan(all);
+  await page.locator('#space-legend [data-heat="good"] input').check();
+  // a hall is chosen, as a click on the plan does
+  const hall = await page.evaluate(() => {
+    const { editor } = (window as any).__contain3r;
+    return editor.ui.overlay.parts.find((q: any) => q.mark === 'W' && q.levelId === editor.store.activeLevelId).id as string;
+  });
+  await page.evaluate((id) => { const ed = (window as any).__contain3r.editor; ed.setUi({ overlay: { ...ed.ui.overlay, selected: [id] } }); }, hall);
+  await expect(page.locator('#space-area')).toContainText('Needed to pass');
+  if (process.env.SHOTS) {
+    await page.getByRole('button', { name: '3D View' }).click();
+    await page.waitForTimeout(4000);
+    await page.screenshot({ path: `${process.env.SHOTS}/space-map-3d.png` });
+    await page.getByRole('button', { name: '2D Plan' }).click();
+  }
+  await page.evaluate(() => { const ed = (window as any).__contain3r.editor; const d = structuredClone(ed.store.doc); const s: any = Object.values(d.entities).find((e: any) => e.kind === 'furniture'); delete d.entities[s.id]; ed.store.load(d); });
+  await expect.poll(() => overlay(page)).toBe(0);
+});
+
+test('a better use of the floor: changes listed, one left out and checked, tried and applied in one undo step', async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, 'two-bedroom');
+  const before = await page.evaluate(() => JSON.stringify(Object.entries((window as any).__contain3r.editor.store.doc.entities).sort(([a], [b]) => (a < b ? -1 : 1))));
+  await page.locator('#space-use > summary').click();
+  await page.click('#btn-space-improve');
+  await page.check('#space-level-2');
+  await expect(page.locator('#space-kind-wall')).toBeChecked();
+  await page.click('#btn-space-go');
+  await expect(page.locator('#btn-space-go')).toHaveText('Look again', { timeout: 200_000 });
+  const wide = await page.evaluate(() => { const m = document.querySelector('#space-now svg')!.getBoundingClientRect(); return m.right - document.querySelector('#space')!.getBoundingClientRect().right; });
+  expect(wide).toBeLessThanOrEqual(1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/space-compare.png` });
+  const steps = page.locator('#space-steps li');
+  const n = await steps.count();
+  expect(n).toBeGreaterThan(0);
+  await expect(page.locator('#space-table [data-role="score"]')).toBeVisible();
+  if (n > 1) {
+    await steps.last().locator('input').uncheck();
+    await expect(page.locator('#space-table')).toHaveCount(0);
+    await page.click('#btn-space-recheck');
+    await expect(page.locator('#space-table')).toBeVisible({ timeout: 60_000 });
+  }
+  await page.click('#btn-space-try');
+  await expect(page.locator('#space-modal')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.trialBase !== null)).toBe(true);
+  await page.evaluate(() => (window as any).__contain3r.editor.store.applyTrial('Better use of the floor'));
+  expect(await page.evaluate(() => JSON.stringify(Object.entries((window as any).__contain3r.editor.store.doc.entities).sort(([a], [b]) => (a < b ? -1 : 1))))).not.toBe(before);
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  expect(await page.evaluate(() => JSON.stringify(Object.entries((window as any).__contain3r.editor.store.doc.entities).sort(([a], [b]) => (a < b ? -1 : 1))))).toBe(before);
+});

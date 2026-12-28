@@ -19,6 +19,8 @@ export interface OverlayPart {
   id: string;
   levelId: string;
   color: string;
+  /** a letter for it on the plan, for who does not see the colour */
+  mark?: string;
   boxes: readonly OverlayBox[];
 }
 export interface ConstructionOverlay {

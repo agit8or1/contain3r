@@ -33,6 +33,8 @@ export * from './checks/optimize.js';
 export * from './checks/foundation-options.js';
 export * from './checks/engineer-questions.js';
 export * from './checks/feasibility.js';
+export * from './checks/space-map.js';
+export * from './checks/space-steps.js';
 export * from './checks/summary.js';
 export * from './checks/steel.js';
 export * from './checks/rule-facts.js';

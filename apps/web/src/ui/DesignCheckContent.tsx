@@ -60,6 +60,7 @@ import { READERS, isReader, type Reader } from '../steps';
 import { goToSection } from './goto';
 import { useEditor, useStore, useUi } from './hooks';
 import { LastPlansNote } from './LastPlansNote';
+import { SpaceUseSection } from './SpaceUse';
 import { fmtQty } from './Takeoff';
 
 type Reviews = Record<string, RuleReview>;
@@ -415,6 +416,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
           ))}
         </select>
       </label>
+      <SpaceUseSection disabled={busy || !!trying} />
       <LastPlansNote quiet />
       {areas.length > 0 && (
         <div className="line row wrap" id="redesign-area" title="Other layouts of the furniture and fixtures there. Everything outside stays as it is, and nothing changes until you apply one.">

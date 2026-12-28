@@ -939,6 +939,19 @@ export class PlanRenderer {
         }
         ctx.restore();
       }
+      // its letter once, in the largest of its places that has room for it
+      const big = p.mark ? p.boxes.reduce((a, b) => (Math.min(b.hx, b.hy) > Math.min(a.hx, a.hy) ? b : a), p.boxes[0]!) : null;
+      if (big && Math.min(big.hx, big.hy) * 2 * k >= 14) {
+        const c = toScreen(this.view, big.cx, big.cy);
+        ctx.font = '700 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+        ctx.strokeText(p.mark!, c.x, c.y);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(p.mark!, c.x, c.y);
+      }
     }
     ctx.restore();
   }

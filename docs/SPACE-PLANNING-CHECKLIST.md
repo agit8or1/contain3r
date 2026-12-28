@@ -22,9 +22,9 @@ One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and
 | 15 | Systems and cost | [~] | Pipe for each room with water and steel cut away count in the score. |
 | 16 | Score | [x] | `score.ts`: 0 to 100 with each missing point in words, shares to set, what has to be solved listed apart from it. |
 | 17 | Several plans | [ ] | Optimize Design makes up to three; they are not measured by this engine yet. |
-| 18 | Auto-Correct | [ ] | |
-| 19 | Heatmap | [ ] | The areas with their places and colours' classes are there (`AREA_KINDS`). |
-| 20 | Before and after | [ ] | |
+| 18 | Auto-Correct | [~] | Checks → Find a better use of the floor: two levels and four kinds to choose (`checks/space-steps.ts`, `SpaceContent.tsx`); whole new plans are Optimize Design. Missing: the other categories in the same place, doors, laundry and stairs. |
+| 19 | Heatmap | [~] | Checks → Use of the floor: seven colours with letters, on the plan and in 3D, each switched on its own; size, reason, ideas and “leave it on purpose” for the area clicked (`checks/space-map.ts`, `tests/e2e/space.spec.ts`). Missing: cost and correction of one area from there. |
+| 20 | Before and after | [~] | Side by side with marked changes, score by part, floor, halls, storage, steel, cost and rooms; each change taken or left out and checked again; tried, applied in one undo step or kept as an alternative (`space-map.test.ts`, `space.spec.ts`). Missing: a PDF of the comparison, accessibility. |
 | 21 | Wizard | [ ] | |
 | 22 | One source of truth | [~] | Every step is made on a copy, checked in full and kept only when nothing new is wrong. |
 | 23 | Every design and template | [~] | All samples are measured in the tests; no test yet that a template cannot go round the engine. |

@@ -11,6 +11,9 @@ import { corrections, type CorrectionOptions } from './checks/correct.js';
 import type { Finding } from './checks/findings.js';
 import { finishHome, type HomeSystems } from './checks/generate.js';
 import { designHealth } from './checks/health.js';
+import { spaceMap } from './checks/space-map.js';
+import { choosingSpace, improvingSpace, type SpacePlan } from './checks/space-steps.js';
+import type { RecoveryKind } from './space/recover.js';
 import { optimizing, type OptimizeOptions, type PriorityWeights } from './checks/optimize.js';
 import { redesigning } from './checks/redesign.js';
 import { keepingSteel } from './checks/steel.js';
@@ -47,6 +50,16 @@ export const JOBS = {
   },
   *keepSteel(d: Design) {
     return yield* keepingSteel(d);
+  },
+  *space(d: Design) {
+    yield 'the floor';
+    return spaceMap(d);
+  },
+  *improveSpace(d: Design, kinds: readonly RecoveryKind[]) {
+    return yield* improvingSpace(d, kinds);
+  },
+  *chooseSpace(_d: Design, plan: Pick<SpacePlan, 'base' | 'steps'>, wanted: ReadonlySet<number>) {
+    return yield* choosingSpace(plan, wanted);
   },
   *optimize(d: Design, weights: PriorityWeights, options?: OptimizeOptions) {
     return yield* optimizing(d, weights, options);

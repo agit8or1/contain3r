@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Use of the floor** (Checks): every part of the floor coloured on the plan and in 3D by its use, with a letter for each colour, its size, the reason and what could be made of it; a room can be left open on purpose.
+- **Find a better use of the floor**: furniture, closets, interior walls and beds changed one step at a time, side by side with your design; take or leave each change, and what you chose is checked again in full before you try it.
 - **Gate width and lowest wire** (Building site): compared with the size of the containers in *Check building it*.
 - **Heating and cooling in a year** (Quantities): heat through walls, roof, floor, windows and leaks, from the drawing and the climate, window, leak and price figures you enter; what is missing is named, and what thicker insulation, an insulated floor, better windows or fewer leaks would save. A comparison, not a load calculation.
 - **Keep more of the steel** (wizard, *Walls between containers*): a wide opening in place of each whole removed wall, in every layout, where all rooms, doors and ways still work.

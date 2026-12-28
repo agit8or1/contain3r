@@ -241,6 +241,11 @@ export function Modals() {
           <DialogPanel name="OptimizeContent" />
         </Dialog>
       )}
+      {ui.modal === 'space' && (
+        <Dialog title="A better use of the floor" onClose={() => ed.setUi({ modal: null })} wide id="space-modal">
+          <DialogPanel name="SpaceContent" />
+        </Dialog>
+      )}
       {ui.modal === 'foundations' && (
         <Dialog title="Compare foundations" onClose={() => ed.setUi({ modal: null })} wide id="foundations-modal">
           <DialogPanel name="FoundationsContent" />
