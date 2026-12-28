@@ -839,7 +839,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         // water and drain come in at one place: beside each other
         const c = P(u.at.x, u.at.y);
         const same = entries.slice(0, n).filter((q) => q.at && q.at.x === u.at!.x && q.at.y === u.at!.y).length;
-        return badge({ x: c.x + same * 6, y: c.y }, UTILITY_MARKS[u.utility], COLD);
+        return badge({ x: c.x + same * 9, y: c.y }, UTILITY_MARKS[u.utility], COLD);
       }),
       ...containers.filter((c) => c.levelId === ground.id).map((c) => { const m = P(c.cx, c.cy); return text(m.x, m.y, cNo.get(c.id)!, 3, 'middle', true, '#555'); }),
     ];
@@ -1002,10 +1002,10 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       sections.push({
         heading: 'Heights of the drains',
         level: 2,
-        paragraphs: [`From the bottom of the pipe up to the steel frame of its floor, with every drain hung right under the frame at 1/4 in per foot. ${drainSpace(d, w)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
+        paragraphs: [`From the bottom of the pipe up to the steel frame of its floor, at 1/4 in per foot. ${drainSpace(d, w)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
         table: {
           columns: [col('f', 'To fixture', 12), col('l', 'Floor', 14), col('z', 'Usual size', 12), col('s', 'Length', 14), col('a', 'Below the frame at the fixture', 22), col('b', 'Below the frame where it joins', 22)],
-          rows: falls.map((r) => [r.fixture ?? '', levelName.get(r.levelId) ?? '', inches(r.sizeIn), len(r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0)), len(r.belowMm!.to), len(r.belowMm!.from)]),
+          rows: [...falls].sort((a, b) => (a.fixture ?? '').localeCompare(b.fixture ?? '', 'en', { numeric: true })).map((r) => [r.fixture ?? '', levelName.get(r.levelId) ?? '', inches(r.sizeIn), len(r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0)), len(r.belowMm!.to), len(r.belowMm!.from)]),
         },
       });
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
