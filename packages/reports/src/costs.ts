@@ -313,9 +313,9 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
       heading: 'Cost by item',
       level: 2,
       table: {
-        columns: [col('g', 'Part', 22), col('i', 'Item', 30), col('q', 'Quantity', 10, 'quantity'), col('u', 'Unit', 6), col('b', 'Quantity is', 16), col('r', 'Rate', 12, 'money'), col('a', 'Amount', 13, 'money'), col('s', 'Rate from', 24)],
-        rows: c.rows.map((r): Cell[] => [r.group, r.label, Math.round(r.quantity * 10) / 10, r.unit, QUANTITY_BASES[r.basis], r.rateCents, r.cents, r.source]),
-        total: ['Total', '', null, '', '', null, c.totalCents, ''],
+        columns: [col('g', 'Part', 22), col('i', 'Item', 30), col('q', 'Quantity', 10, 'quantity'), col('u', 'Unit', 6), col('r', 'Rate', 12, 'money'), col('a', 'Amount', 13, 'money'), col('b', 'Quantity is', 16), col('s', 'Rate from', 24)],
+        rows: c.rows.map((r): Cell[] => [r.group, r.label, Math.round(r.quantity * 10) / 10, r.unit, r.rateCents, r.cents, QUANTITY_BASES[r.basis], r.source]),
+        total: ['Total', '', null, '', null, c.totalCents, '', ''],
       },
     });
     const known = c.rows.filter((r) => !r.own);

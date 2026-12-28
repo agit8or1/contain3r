@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **A door through the steel** where a bedroom or bathroom can be reached only by going outdoors, also when the furniture has to stand another way for it. When nothing fits, the reason says so and names a place for a second shower room if there is one.
+- [The owner's reference home before and after Auto-Correct All](docs/REFERENCE-HOME.md), measured by a test, with its plans.
+- Outlets, switches and the panel stay clear of a door that goes through the walls of two containers, on both sides; lights over an island hang beside the beam line of a removed wall.
 - Optimize Design and “Find a better use of the floor” show the plans **side by side in 3D**, inside or outside.
 - **Heating and cooling at the design temperatures**, a preliminary size, once insulation, windows, leaks and the temperatures of the place are entered.
 - **Your wishes** in the design wizard, all optional: who will live there (with bedrooms and bathrooms to match), what counts most, seats for meals, storage, the widest and deepest the lot allows, most containers and storeys, and a budget. When the home does not keep a limit the wizard says so and offers other homes for the same rooms; it never leaves out a bedroom or a bathroom.

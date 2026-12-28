@@ -69,7 +69,7 @@ test('the plans are found right, and every kind of damage is noticed', async ({ 
     ['fixtures', (f) => f.pages.forEach((p) => p.words.forEach((w) => w.text === 'P1' && (w.text = '')))],
     ['equipment', (f) => (f.pages.flatMap((p) => p.words.filter((w, i) => /^\d+$/.test(w.text) && p.words[i + 1]?.text === '120 V'))[0]!.text = '77')],
     ['schedules', (f) => (word(f, /^W1$/).text = 'W9')],
-    ['sums', (f) => (f.pages.flatMap((p) => p.words.filter((w, i) => /^\$[\d,]+\.\d\d$/.test(w.text) && /^published/.test(p.words[i + 1]?.text ?? '')))[0]!.text = '$1.00')],
+    ['sums', (f) => (f.pages.flatMap((p) => p.words.filter((w, i) => /^\$[\d,]+\.\d\d$/.test(w.text) && /^(counted|measured|worked out|calculated|assumed|entered)/i.test(p.words[i + 1]?.text ?? '')))[0]!.text = '$1.00')],
     ['cost', (f) => f.pages.forEach((p) => p.words.forEach((w) => (w.text = w.text.replace(/^\$(\d+,\d{3}\.\d\d)$/, '$1$1'))))],
     // how the paper is used
     ['use', (f) => { const p = f.pages[plan]!; const body = (y: number) => y > 130; p.words = p.words.filter((w) => !body(w.y)); p.lines = p.lines.filter((l) => !body(Math.min(l.y1, l.y2)) || Math.abs(l.x1 - l.x2) > p.width * 0.9 || Math.abs(l.y1 - l.y2) > p.height * 0.7); p.lines.push({ x1: 300, y1: 300, x2: 400, y2: 300 }); }],

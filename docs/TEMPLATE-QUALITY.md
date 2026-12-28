@@ -25,7 +25,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Four-bedroom two-storey family home (`sample:family-four-bedroom`) | Passed | 6 | 0 | 0 | 14 | 8 | `electrical.no-circuit` | 15 |
 | Four-bedroom single-storey home (`sample:four-bedroom-ranch`) | Passed | 7 | 1 | 0 | 16 | 8 | `electrical.no-circuit` | 11 |
 | Garden studio (`sample:garden-studio`) | Passed | 5 | 0 | 0 | 6 | 8 | `electrical.no-circuit` | 11 |
-| Great-room home with spa bath (`sample:great-room-spa`) | Passed | 6 | 1 | 0 | 14 | 8 | `electrical.appliance`, `electrical.no-circuit`, `trades.duct-and-beam-line` | 11 |
+| Great-room home with spa bath (`sample:great-room-spa`) | Passed | 6 | 2 | 0 | 14 | 8 | `electrical.appliance`, `electrical.no-circuit` | 11 |
 | Main house and guest house (`sample:guest-house`) | Passed | 5 | 0 | 0 | 10 | 8 | `electrical.no-circuit` | 10 |
 | Two-bedroom home with a gym (`sample:gym-studio-four`) | Passed | 4 | 0 | 0 | 15 | 8 | `electrical.no-circuit` | 11 |
 | Chef’s kitchen and home theater (6 containers) (`sample:kitchen-theater-six`) | Passed | 4 | 0 | 0 | 18 | 8 | `electrical.no-circuit` | 12 |
@@ -47,7 +47,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Three-storey home (`sample:three-storey`) | Passed | 7 | 1 | 0 | 17 | 8 | `electrical.no-circuit` | 20 |
 | Three-storey home with terrace (`sample:three-storey-terrace`) | Passed | 4 | 0 | 0 | 17 | 8 | `electrical.no-circuit` | 19 |
 | Tiny home (`sample:tiny-home`) | Passed | 6 | 1 | 0 | 6 | 8 | `electrical.no-circuit` | 11 |
-| Stacked townhouse (`sample:townhouse`) | Passed | 6 | 1 | 0 | 8 | 8 | `electrical.no-circuit` | 11 |
+| Stacked townhouse (`sample:townhouse`) | Passed | 7 | 2 | 0 | 8 | 8 | `electrical.no-circuit` | 11 |
 | Two-bedroom home (`sample:two-bedroom`) | Passed | 6 | 1 | 0 | 8 | 8 | `electrical.no-circuit` | 11 |
 | U-shaped courtyard home (`sample:u-shaped-courtyard`) | Passed | 4 | 0 | 0 | 19 | 8 | `electrical.no-circuit` | 10 |
 | Workshop and cabin (`sample:workshop-cabin`) | Passed | 7 | 2 | 0 | 9 | 8 | `electrical.no-circuit` | 10 |

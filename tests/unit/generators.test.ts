@@ -25,7 +25,7 @@ describe('every generator goes through the shared step', () => {
     expect(uses(/\bwizardDesign\(/)).toEqual(['apps/web/src/ui/Wizard.tsx']);
     // the wizard adds the site to its home in made(), and only what made() gives is opened
     const wizard = readFileSync(join(ROOT, 'apps/web/src/ui/Wizard.tsx'), 'utf8');
-    expect(wizard).toMatch(/const made = \(\) => \{\s*const d = wizardDesign\(o\);/);
+    expect(wizard).toMatch(/const made = \(\) => \{\s*const plain = wizardDesign\(o\);/);
     expect(wizard.match(/open(Generated|NewDesign)\([^,]*/g)).toEqual(['openGenerated(made()']);
     expect(uses(/\bsampleDesign\(/)).toEqual(['scripts/build-web.mjs']);
     expect(readFileSync(join(ROOT, 'scripts/build-web.mjs'), 'utf8')).toMatch(/finishHome\(mod\.sampleDesign\(/);

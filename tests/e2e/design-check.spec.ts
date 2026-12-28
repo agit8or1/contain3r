@@ -365,9 +365,13 @@ test('the list by place, with the marks of the plans, and what is resolved since
   await expect(page.locator('[data-resolved]').filter({ hasText: 'Bathroom 1' }).first()).toBeVisible();
   await expect(shown).toHaveCount(0);
   // undone and checked again it is a finding as before
+  const id = await page.locator('[data-resolved]').filter({ hasText: 'Bathroom 1' }).first().getAttribute('data-resolved');
   await page.click('#btn-undo');
   await page.locator('#btn-check').click();
-  await expect(done).toHaveCount(0, { timeout: 40_000 });
+  // only what the corrected plan had and this one has not may still be listed: advice on the other place of the toilet
+  await expect(page.locator(`[data-resolved="${id}"]`)).toHaveCount(0, { timeout: 40_000 });
+  if (await done.count()) await page.locator('#check-filters [data-filter="all"]').click();
+  await expect(side(page)).toBeVisible();
 });
 
 test('a cut wall offers shorter openings, tried and cancelled like any correction', async ({ page }) => {

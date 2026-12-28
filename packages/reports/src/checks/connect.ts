@@ -4,12 +4,16 @@
  * owner's to decide, and an opening in steel waits for an engineer. Nothing here is applied by itself.
  */
 import { OPENING_DEFS, type ContainerEntity, type Design, type Entity, type FurnitureEntity, type JoinEntity, type OpeningEntity } from '@contain3r/model/v4';
-import { containerRect, containsPt, freeSpanForRemoval, furnitureRect, openingHost, openingPlacement, sharedFace, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
+import { containerRect, containsPt, freeSpanForRemoval, furnitureRect, openingHost, openingNeighbour, openingPlacement, sharedFace, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, RoomFacts } from './facts.js';
 
 export interface Connection {
   next: Design;
   steel: boolean;
+  /** it can be closed */
+  door: boolean;
+  /** the floor kept free on both sides */
+  free: Rect;
   between: [RoomFacts, RoomFacts];
   /** leads through a bedroom or a bathroom */
   private: boolean;
@@ -33,6 +37,23 @@ export interface Connections {
   blocked: { between: [RoomFacts, RoomFacts]; items: FurnitureEntity[] }[];
 }
 /** Openings that would join a room of `from` with one of `to`, those not through a bedroom or bathroom first. */
+/** A door through the walls of two containers side by side, hung in the one with the room it closes. */
+function steelDoor(d: Design, a: ContainerEntity, b: ContainerEntity, at: Pt, rooms: readonly RoomFacts[], s: number): OpeningEntity | null {
+  const closes = rooms.find(isPrivate)!;
+  const host = [a, b].find((c) => closes.room.containerIds.includes(c.id)) ?? a;
+  const other = host === a ? b : a;
+  for (const side of ['N', 'E', 'S', 'W'] as const) {
+    const o: OpeningEntity = { id: `way-${a.id}-${b.id}-${s}`, levelId: a.levelId, kind: 'opening', type: 'door', hostId: host.id, side, offsetMm: 0, widthMm: DOOR_MM, heightMm: HIGH_MM, sillMm: OPENING_DEFS.door.sillMm } as OpeningEntity;
+    const [p, q] = [0, 1000].map((offsetMm) => openingPlacement({ ...o, offsetMm } as OpeningEntity, host));
+    if (!p || !q) continue;
+    const u = { x: (q.center.x - p.center.x) / 1000, y: (q.center.y - p.center.y) / 1000 };
+    const offsetMm = Math.round((at.x - p.center.x) * u.x + (at.y - p.center.y) * u.y);
+    const made = { ...o, offsetMm } as OpeningEntity;
+    if (openingNeighbour(made, host, [other]) && Math.hypot(openingPlacement(made, host)!.center.x - at.x, openingPlacement(made, host)!.center.y - at.y) < 150) return made;
+  }
+  return null;
+}
+
 export function connectionsBetween(f: Facts, from: readonly RoomFacts[], to: readonly RoomFacts[]): Connections {
   const { d } = f;
   const es = Object.values(d.entities);
@@ -40,7 +61,7 @@ export function connectionsBetween(f: Facts, from: readonly RoomFacts[], to: rea
   const out: Connection[] = [];
   const blocked: Connections['blocked'] = [];
   /** try places along a line; `at` gives the point and the direction across */
-  const along = (levelId: string, lo: number, hi: number, halfMm: number, off: string | null, at: (s: number) => { p: Pt; n: Pt }, make: (s: number, intoPlus: boolean) => Entity, steel: boolean) => {
+  const along = (levelId: string, lo: number, hi: number, halfMm: number, off: string | null, at: (s: number) => { p: Pt; n: Pt }, make: (s: number, intoPlus: boolean, at: Pt, rooms: readonly [RoomFacts, RoomFacts]) => Entity, steel: boolean) => {
     if (hi - lo < 2 * halfMm) return;
     const blocks = [
       ...es.flatMap((e) => (e.kind === 'wall' && e.levelId === levelId && e.id !== off ? [wallObstacle(e, 0)] : [])),
@@ -66,8 +87,8 @@ export function connectionsBetween(f: Facts, from: readonly RoomFacts[], to: rea
         continue;
       }
       n++;
-      const e = make(Math.round(s), from.includes(a));
-      out.push({ next: { ...d, entities: { ...d.entities, [e.id]: e } }, steel, between: [a, b], private: isPrivate(a) || isPrivate(b) });
+      const e = make(Math.round(s), from.includes(a), p, [a, b]);
+      out.push({ next: { ...d, entities: { ...d.entities, [e.id]: e } }, steel, door: e.kind === 'opening', free, between: [a, b], private: isPrivate(a) || isPrivate(b) });
     }
     if (!n && least) blocked.push(least);
   };
@@ -82,7 +103,12 @@ export function connectionsBetween(f: Facts, from: readonly RoomFacts[], to: rea
     const start = face.from + span.offsetMm;
     along(a.levelId, start, start + span.widthMm, WIDE_MM / 2, null,
       (s) => (face.axis === 'x' ? { p: { x: face.at, y: s }, n: { x: 1, y: 0 } } : { p: { x: s, y: face.at }, n: { x: 0, y: 1 } }),
-      (s): JoinEntity => ({ id: `way-${a.id}-${b.id}-${s}`, levelId: a.levelId, kind: 'join', a: a.id, b: b.id, status: 'preliminary-engineering', removal: { offsetMm: Math.round(s - WIDE_MM / 2 - face.from), widthMm: WIDE_MM, sillMm: 0, headMm: HIGH_MM } }), true);
+      (s, _into, at, rooms): Entity => {
+        // a room to sleep or wash in needs a door, not just a way through
+        const door = rooms.some(isPrivate) ? steelDoor(d, a, b, at, rooms, s) : null;
+        const open: JoinEntity = { id: `way-${a.id}-${b.id}-${s}`, levelId: a.levelId, kind: 'join', a: a.id, b: b.id, status: 'preliminary-engineering', removal: { offsetMm: Math.round(s - WIDE_MM / 2 - face.from), widthMm: WIDE_MM, sillMm: 0, headMm: HIGH_MM } };
+        return door ?? open;
+      }, true);
   }
   for (const w of es) {
     if (w.kind !== 'wall') continue;
