@@ -112,6 +112,23 @@ export function scratchPrefix(cfg: Config): string {
   return `contain3r_restore_${createHash('sha256').update(cfg.db.database).digest('hex').slice(0, 8)}_`;
 }
 
+/**
+ * Drop a database made here. PostgreSQL's own cleaning (autovacuum) may be in it for a moment, and only a
+ * superuser may end that: refused then, and right a little later.
+ */
+export async function dropDatabase(db: Pick<Db, 'query'>, name: string, waitMs = 250): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      await db.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      return;
+    } catch (e) {
+      // 42501: may not end the process; 55006: still in use
+      if (tries >= 20 || !['42501', '55006'].includes((e as { code?: string }).code ?? '')) throw e;
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+}
+
 /** Restore a backup into a scratch database, compare its manifest, check file copies, drop the scratch database. */
 export async function verifyBackup(db: Db, cfg: Config, fileName: string): Promise<VerifyResult> {
   const file = join(cfg.backupsDir, fileName);
@@ -134,7 +151,7 @@ export async function verifyBackup(db: Db, cfg: Config, fileName: string): Promi
       else if (sha(await readFile(f)) !== h) differences.push(`file ${id}: copy is corrupt`);
     }
   } finally {
-    await db.query(`DROP DATABASE IF EXISTS ${scratch} WITH (FORCE)`);
+    await dropDatabase(db, scratch);
   }
   const ok = differences.length === 0;
   if (ok) await db.query('UPDATE backup_run SET verified_at = now() WHERE file_name = $1', [fileName]);

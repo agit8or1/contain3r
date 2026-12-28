@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
+import { dropDatabase } from '../src/backup.js';
 import { buildApp } from '../src/app.js';
 import { hashPassword } from '../src/auth.js';
 import { loadConfig, type Config } from '../src/config.js';
@@ -64,7 +65,7 @@ export async function createEnv(opts: { migrate?: boolean } = {}): Promise<Env> 
     close: async () => {
       await app.close();
       await db.end();
-      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await dropDatabase(admin, name);
       await admin.end();
       rmSync(dir, { recursive: true, force: true });
     },
