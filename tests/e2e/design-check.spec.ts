@@ -220,6 +220,22 @@ test('walking routes: outdoor ways are found, drawn, and can be meant so', async
   await expect(outdoors).toHaveCount(1, { timeout: 30_000 });
 });
 
+test('wiring: every circuit is listed with its cable and drawn in its colour; walking routes take its place', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
+  await page.getByRole('tab', { name: 'Electrical' }).click();
+  await page.click('#btn-electrical-layout');
+  await page.locator('#btn-wiring').click();
+  await expect(page.locator('#check-wiring')).toContainText('The electrician chooses the real routes', { timeout: 20_000 });
+  const n = await page.locator('#check-wiring li').count();
+  const drawn = (await overlay(page)).filter((p: string) => p.startsWith('wire-')).length;
+  expect(n).toBeGreaterThan(5);
+  expect(drawn).toBeGreaterThanOrEqual(n);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wiring.png` });
+  await page.locator('#btn-routes').click();
+  await expect(page.locator('#check-routes')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#check-wiring')).toHaveCount(0);
+});
+
 test('walking routes: narrow doors on the way are listed and drawn', async ({ page }) => {
   const d = JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8'));
   for (const e of Object.values(d.entities) as any[]) if (e.kind === 'opening' && d.entities[e.hostId]?.kind === 'wall' && /door/i.test(e.type)) e.widthMm = 700;

@@ -2658,3 +2658,10 @@ ul.health {
 #space-table svg { width: 100%; height: auto; }
 #space fieldset > label.check { display: block; padding: 2px 0; }
 #space-steps .fine { display: block; margin-left: 24px; }
+.wire-key {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 2px;
+  vertical-align: -0.1em;
+}

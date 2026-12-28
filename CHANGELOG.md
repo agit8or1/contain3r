@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Show wiring** (Checks): every circuit drawn over the ceiling from the panel to its devices, in plan and 3D, with its cable and length; where cables go from container to container through steel is on the list for the trades.
 - **Size of the people who live here** (Checks): the tallest and the widest person and a bed reached from both sides are compared with doors, stairs, ceilings, halls and beds; a door that is too narrow has a correction.
 - **What else a correction touches**: the preview lists every system that depends on what moved (pipes, holes, wiring, steel, insulation, daylight, escape …), why, with figures and quantities before and after.
 - **A better use of the floor** says in words when a part of the score falls by 10 points or more, though the total rises.

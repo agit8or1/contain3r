@@ -33,7 +33,7 @@ that a design is approved, compliant or ready to build.
 | 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 7 | 0 | 6 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
-| 9 | Electrical design completion | 0 | 7 | 1 | 2 | 0 | 2 |
+| 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 10 | 1 | 5 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 15 | 0 | 6 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **273** | **27** | **114** | **3** | **3** |
+| | **All** | **23** | **273** | **29** | **112** | **3** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -219,8 +219,8 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 9.1 | The current reference PDF contains an empty electrical section. | Tested | electrical sheets, symbols, panel schedule: reports/test/buildplans.test.ts |
 | 9.2 | Implement and integrate preliminary electrical generation for all residential wizard designs. | Tested | finishHome lays it out by default: generated-wizard.test.ts, generated-samples.test.ts |
-| 9.3 | Include: | In progress | as 9.4 |
-| 9.4 | - Main electrical panel - Receptacles - Switches - Lighting - Exterior lighting - Exterior receptacles - Kitchen receptacles - Bathroom receptacles - Laundry connections - Dedicated appliance circuits - HVAC electrical connections - Water heater connection - Smoke alarms - Conditional carbon monoxide alarms - Exhaust fan connections - Range hood connection - Preliminary circuit assignments - Preliminary panel schedule - Preliminary load inventory - Estimated wiring routes - Material quantities - Estimated cost | In progress | Devices, circuits, schedule, loads, materials tested. Missing: wiring routes drawn (Circuit.route exists, no sheet draws it); cost by floor area, not devices (reports/src/costs.ts) |
+| 9.3 | Include: | Implemented | as 9.4 |
+| 9.4 | - Main electrical panel - Receptacles - Switches - Lighting - Exterior lighting - Exterior receptacles - Kitchen receptacles - Bathroom receptacles - Laundry connections - Dedicated appliance circuits - HVAC electrical connections - Water heater connection - Smoke alarms - Conditional carbon monoxide alarms - Exhaust fan connections - Range hood connection - Preliminary circuit assignments - Preliminary panel schedule - Preliminary load inventory - Estimated wiring routes - Material quantities - Estimated cost | Implemented | All listed are there: devices, circuits, schedule, loads, materials, and wiring runs over the ceiling with cable lengths (engine/src/wiring.ts, wiring.test.ts, design-check.spec.ts), drawn in plan and 3D from the Checks tab. Missing: the runs on the electrical sheet; the cost goes by floor area, because the published prices do |
 | 9.5 | Use verified jurisdiction-specific requirements and adopted electrical code editions. | Blocked | no electrical code edition is held, and a person has to compare rules with their source |
 | 9.6 | Account for appropriate GFCI, AFCI and wet-location requirements where applicable. | Blocked | Wet places and rooms per circuit are named (circuitProtection, device-places.test.ts). Whether protection is required needs the adopted electrical code, which is not held, and a person to compare it |
 | 9.7 | Avoid placing devices: | Tested | see the next row |
@@ -524,8 +524,8 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 26.1 | Implement coordinated 3D conflict detection between: | In progress | Pipes, drains, ducts, beams, corner posts, stair openings, supports, pocket doors, panel, cabinets, devices are checked (checks/conflicts.ts, trades.test.ts). Missing: wiring, ceiling framing, insulation, roof penetrations |
-| 26.2 | - Plumbing supplies - Sanitary drains - Electrical wiring and conduit - HVAC ducts - Refrigerant lines - Condensate drains - Structural members - Container rails - Corner posts - Floor framing - Ceiling framing - Pocket door cavities - Insulation - Cabinets - Appliances - Roof penetrations - Foundation components | In progress | checks/conflicts.ts lacks wiring, refrigerant and condensate lines, corner posts, ceiling framing, insulation and roof penetrations |
+| 26.1 | Implement coordinated 3D conflict detection between: | In progress | Pipes, drains, ducts, condensate, wiring, beams, corner posts, stair openings, supports, pocket doors, panel, cabinets, devices are checked (checks/conflicts.ts, trades.test.ts, wiring.test.ts). Missing: ceiling framing, insulation depth, roof penetrations |
+| 26.2 | - Plumbing supplies - Sanitary drains - Electrical wiring and conduit - HVAC ducts - Refrigerant lines - Condensate drains - Structural members - Container rails - Corner posts - Floor framing - Ceiling framing - Pocket door cavities - Insulation - Cabinets - Appliances - Roof penetrations - Foundation components | In progress | as 26.1 |
 | 26.3 | Check physical intersections, installation clearances, maintenance access and available cavity depth. | In progress | crossings on plan, panel space and service room are checked; cavity depth and the sizes of ducts and beams are not |
 | 26.4 | Provide assisted rerouting alternatives. | Tested | A duct in the way of a beam or stair is offered another outside wall with its length, fans and lamps another place in their room; the wall can be chosen in the inspector and is saved, turned and mirrored (packages/reports/test/trades.test.ts). Pipes follow their fixtures: moving these is the way |
 | 26.5 | Highlight conflicts in 2D and 3D. | Tested | Show marks the parts and the run of the pipe or duct itself, in 2D and 3D (packages/reports/test/trades.test.ts, checks/check.ts) |

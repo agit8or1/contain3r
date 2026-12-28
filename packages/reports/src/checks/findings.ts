@@ -271,6 +271,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'light.facing': { category: 'light', correction: 'information', action: SITE, why: 'Sun, shade and the size of the air conditioning depend on it.' },
   light: { category: 'light', correction: 'note', why: 'Daylight and moving air make a steel box pleasant to live in.' },
   trades: { category: 'trades', correction: 'redesign', why: 'Two trades would meet at the same place on site.' },
+  'trades.wiring-and-steel-walls': { category: 'trades', correction: 'engineer', why: 'A corner post carries what is above it, and steel edges cut the sheath of a cable.' },
+  'trades.wiring-and-corner-post': { category: 'trades', correction: 'note', why: 'A corner post carries what is above it, and steel edges cut the sheath of a cable.' },
   'trades.duct-and-beam-line': { category: 'trades', correction: 'auto', why: 'A beam there may not be pierced, and a duct cannot go through it.' },
   'trades.duct-and-stair-opening': { category: 'trades', correction: 'auto', why: 'Nothing can hang where there is no ceiling, and people walk there.' },
   'trades.air-conditioning-and-corner-post': { category: 'trades', correction: 'auto', why: 'The corner posts carry the container and cannot be cut.' },

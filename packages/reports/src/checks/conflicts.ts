@@ -4,7 +4,7 @@
  * pipes and ducts are schematic, so what is found on them is a warning to settle, not a clash of
  * built parts. An empty list means none of these tests found anything, not that there is none.
  */
-import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, type PipeRun, type PlumbingPlan } from '@contain3r/engine';
+import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, wireCrossings, wiringRuns, type PipeRun, type PlumbingPlan } from '@contain3r/engine';
 import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, formatLength, resolveDoor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, expand, facing, furnitureRect, hostSpan, inTheWay, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
 import { furnitureClashes } from '@contain3r/render3d';
@@ -218,8 +218,19 @@ export function conflicts(d: Design): Conflict[] {
     say({ on: 'A', severity: 'warning', kind: e.kind === 'opening' && OPENING_DEFS[e.type].kind === 'window' ? 'Cabinet or furniture and window' : 'Furniture and doorway', ids: [o, ...fs], levelId: e.levelId, at: at ?? { x: 0, y: 0 }, text: `In front of the ${name(e)}: ${fs.map((f) => name(d.entities[f]!)).join(', ')}.`, need: 'Whether the opening stays usable', fix: 'Move the furniture or the opening.' });
   }
 
+  /* wiring over the ceiling, as sketched from the panel to the nearest device and on: through the steel of the containers */
+  const cs = circuits(d);
+  const wires = wiringRuns(d, cs);
+  for (const l of d.levels) {
+    const w = wireCrossings(d, l.id, wires);
+    const of = (names: readonly string[]) => high(wires.filter((r) => r.levelId === l.id && names.includes(r.circuit)));
+    if (w.between.length) say({ paths: of(w.between), on: 'ES', severity: 'note', kind: 'Wiring and steel walls', ids: w.containers, levelId: l.id, at: wires.find((r) => r.circuit === w.between[0] && r.levelId === l.id)!.pts[0]!, text: `As sketched, ${w.between.length === 1 ? '1 circuit runs' : `${w.between.length} circuits run`} from one container into another, through their steel side walls or past the beam where a wall was removed.`, need: 'Where the cables go through, and that no hole is made in a beam, rail or post the engineer has not agreed to', fix: 'Take them through together at few places the engineer agrees to, in sleeves or bushings without sharp edges, sealed against water and draughts.' });
+    const names = [...new Set(w.posts.map((x) => x.circuit))];
+    if (names.length) say({ paths: of(names), on: 'ES', severity: 'note', kind: 'Wiring and corner post', ids: [...new Set(w.posts.map((x) => x.containerId))], levelId: l.id, at: w.posts[0]!.at, text: `The sketched cable of ${names.join(', ')} meets a corner post, which carries the container and is not drilled.`, need: 'A way around the post', fix: 'The electrician leads the cable past the post, inside the finished wall or ceiling.' });
+  }
+
   /* devices on two circuits’ worth of one name, or none, are the electrical check’s; here: 240 V equipment sharing a circuit */
-  for (const c of circuits(d)) if (c.poles === 2 && c.devices.length > 1 && c.name !== 'Unassigned') say({ on: 'E', severity: 'warning', kind: 'Equipment on one circuit', ids: c.devices.map((e) => e.id), levelId: c.devices[0]!.levelId, at: { x: c.devices[0]!.cx, y: c.devices[0]!.cy }, text: `${c.devices.length} pieces of 240 V equipment share the circuit “${c.name}”.`, need: 'The rating plates of the equipment', fix: 'Give each its own circuit.' });
+  for (const c of cs) if (c.poles === 2 && c.devices.length > 1 && c.name !== 'Unassigned') say({ on: 'E', severity: 'warning', kind: 'Equipment on one circuit', ids: c.devices.map((e) => e.id), levelId: c.devices[0]!.levelId, at: { x: c.devices[0]!.cx, y: c.devices[0]!.cy }, text: `${c.devices.length} pieces of 240 V equipment share the circuit “${c.name}”.`, need: 'The rating plates of the equipment', fix: 'Give each its own circuit.' });
 
   const rank: Record<ConflictSeverity, number> = { error: 0, warning: 1, note: 2 };
   return [...byId.values()].sort((a, b) => rank[a.severity] - rank[b.severity] || (storey.get(a.levelId) ?? 0) - (storey.get(b.levelId) ?? 0) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));

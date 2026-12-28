@@ -40,7 +40,7 @@ import {
   type HealthAreaId,
   type Finding,
   type FindingCategory,
-  type WalkingRoutes,
+  type WalkingRoutes, type WiringSketch,
   DELIVERY_STATES,
   type DeliveryRow,
   type FindingSeverity,
@@ -76,6 +76,8 @@ export interface DesignCheckActions {
   show(x: Finding): Promise<void>;
   /** draw the ways people walk from where they sleep, and list them */
   routes(): Promise<Omit<WalkingRoutes, 'overlay'>>;
+  /** draw the circuits as they could run over the ceiling, and list them */
+  wiring(): Promise<Omit<WiringSketch, 'overlay'>>;
   deliveries(step: (what: string) => void, stopped: () => boolean): Promise<DeliveryRow[] | null>;
   /** try a corrected design; what stands in the way, or null */
   preview(base: Design, next: Design, label: string, records: readonly CorrectionRecord[]): Promise<string | null>;
@@ -126,12 +128,13 @@ interface Session {
   area: { id: string; of: string } | null;
   /** the ways that are drawn, and the design they were worked out for */
   routes: ({ doc: Design } & Omit<WalkingRoutes, 'overlay'>) | null;
+  wiring: ({ doc: Design } & Omit<WiringSketch, 'overlay'>) | null;
   deliveries: { doc: Design; rows: DeliveryRow[] } | null;
   building?: { doc: Design; rows: FeasibilityRow[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', place: '', resolved: { of: '', list: [] }, part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, deliveries: null, request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', place: '', resolved: { of: '', list: [] }, part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, wiring: null, deliveries: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -385,8 +388,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-correct-undo" disabled={busy || !undoable} onClick={() => ed.store.undo() && void check()}>
           Undo last correction
         </button>
-        <button className="btn small" id="btn-routes" disabled={busy || !!trying} title="From every room someone sleeps in to a toilet, the kitchen, the laundry and the way out" onClick={() => void run('Walking through the home…', async () => { const doc = ed.store.doc; const found = await a.routes(); set({ routes: { doc, ...found } }); })}>
+        <button className="btn small" id="btn-routes" disabled={busy || !!trying} title="From every room someone sleeps in to a toilet, the kitchen, the laundry and the way out" onClick={() => void run('Walking through the home…', async () => { const doc = ed.store.doc; const found = await a.routes(); set({ routes: { doc, ...found }, wiring: null }); reveal('check-routes'); })}>
           Show walking routes
+        </button>
+        <button className="btn small" id="btn-wiring" disabled={busy || !!trying} title="Each circuit from the panel to its devices, as it could run over the ceiling" onClick={() => void run('Sketching the wiring…', async () => { const doc = ed.store.doc; const found = await a.wiring(); set({ wiring: { doc, ...found }, routes: null }); reveal('check-wiring'); })}>
+          Show wiring
         </button>
         <button className="btn small" id="btn-deliveries" disabled={busy || !!trying} title="Whether large furniture and equipment can be carried to where it stands, and out again" onClick={deliver}>
           Check deliveries
@@ -713,6 +719,26 @@ export function DesignCheckContent(a: DesignCheckActions) {
           })}
         </details>
       )}
+      {v.wiring && v.wiring.doc === doc && !trying && (
+        <details className="find-group" id="check-wiring" open>
+          <summary>
+            <b>Wiring sketch</b> <span className="fine">{v.wiring.circuits.length}</span>
+          </summary>
+          {v.wiring.circuits.length ? (
+            <ul className="checks">
+              {v.wiring.circuits.map((c) => (
+                <li key={c.name}>
+                  <span className="wire-key" style={{ background: c.color }} aria-hidden="true" /> {c.name}: about {formatLength(Math.round(c.lengthMm / 304.8) * 304.8, units)} of {c.cable} <span className="fine">to {plural(c.devices, 'device')}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="fine">There is no circuit in this design yet.</p>
+          )}
+          {v.wiring.noPanel && v.wiring.circuits.length > 0 && <p className="fine">No electrical panel is drawn: each circuit starts at its first device.</p>}
+          <p className="fine">Drawn over the ceiling, from the panel to the nearest device and on to the next. It is a sketch for lengths and places to go through steel. The electrician chooses the real routes, sizes and protection.</p>
+        </details>
+      )}
       {v.routes && v.routes.doc === doc && !trying && (
         <details className="find-group" id="check-routes" open>
           <summary>
@@ -1003,6 +1029,9 @@ function Dependents({ base, next }: { base: Design; next: Design }) {
     </ul>
   );
 }
+
+/** a list that was asked for is further down than its button */
+const reveal = (id: string) => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'nearest' })));
 
 function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void; accept(id: string, on: boolean): void }) {
   const p = t.proposals[t.at];
