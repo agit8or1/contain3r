@@ -595,12 +595,12 @@ export function DesignCheckContent(a: DesignCheckActions) {
           <summary>
             <b>Deliveries</b> <span className="fine">{v.deliveries.rows.length}</span>
           </summary>
-          <p className="fine">At the sizes of the library, on this floor plan as drawn, with door leaves lifted off and loose furniture moved aside. Steps, slopes, the way over your land and the box a product comes in are not looked at. This is no proof that a delivery works.</p>
+          <p className="fine">At the sizes of the library, on the plans as drawn, with door leaves lifted off and loose furniture moved aside. To another floor it goes over the straight flights that are drawn: beside, over and past their last step. Handrails, the way over your land and the box a product comes in are not looked at. This is no proof that a delivery works.</p>
           {!v.deliveries.rows.length && <p>Nothing large is drawn.</p>}
           {(Object.keys(DELIVERY_STATES) as DeliveryRow['state'][]).map((k) => {
             const rows = v.deliveries!.rows.filter((r) => r.state === k);
             return rows.length > 0 && (
-              <details key={k} data-delivery={k} open={k !== 'fits' && k !== 'stairs'}>
+              <details key={k} data-delivery={k} open={k !== 'fits' && k !== 'up' && k !== 'stairs'}>
                 <summary>
                   {DELIVERY_STATES[k]} <span className="fine">{rows.length}</span>
                 </summary>

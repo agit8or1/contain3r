@@ -59,6 +59,8 @@ const V4_OUTDOOR = {
   fencePicket: { label: 'Picket fence', widthFt: 16, lengthFt: 0.5, heightFt: 3.5, color: '#f5f5f4', kind: 'site', unit: 'ea', site: 'fence' },
   driveway: { label: 'Driveway', widthFt: 12, lengthFt: 30, heightFt: 0.1, color: '#57534e', kind: 'site', unit: 'ea', site: 'paving' },
   walkway: { label: 'Walkway', widthFt: 3.5, lengthFt: 16, heightFt: 0.1, color: '#a8a29e', kind: 'site', unit: 'ea', site: 'paving' },
+  /** rises along its depth like a flight of stairs, to the floor of the home; how high that is comes from the elevations entered */
+  ramp: { label: 'Ramp', widthFt: 4, lengthFt: 12, heightFt: 0.56, color: '#94a3b8', kind: 'site', unit: 'ea', site: 'ramp' },
   postLight: { label: 'Post light', widthFt: 1, lengthFt: 1, heightFt: 7, color: '#1f2937', kind: 'site', unit: 'ea', site: 'light' },
 } as const;
 export type OutdoorType = keyof typeof OUTDOOR | keyof typeof V4_OUTDOOR;
@@ -87,7 +89,7 @@ export interface FurnitureDef {
   color: string;
 }
 /** What a site item is drawn as (kind 'site'). */
-export type SiteShape = 'tree' | 'shrub' | 'hedge' | 'bed' | 'fence' | 'paving' | 'light';
+export type SiteShape = 'tree' | 'shrub' | 'hedge' | 'bed' | 'fence' | 'paving' | 'light' | 'ramp';
 export interface OutdoorDef {
   label: string;
   /** 'site': landscaping and site works drawn only, never a takeoff quantity */

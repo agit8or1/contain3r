@@ -210,7 +210,14 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'accessible.one-floor': { category: 'access', correction: 'redesign', why: 'Stairs shut out who cannot climb them, now or after an accident.' },
   'accessible.reach-low': { category: 'access', correction: 'auto', why: 'It has to be used sitting, or without bending down.' },
   'accessible.reach-high': { category: 'access', correction: 'auto', why: 'It has to be used sitting.' },
-  'accessible.entry': { category: 'access', correction: 'information', why: 'One step at the door is enough to shut someone out.' },
+  'accessible.entry': { category: 'access', correction: 'auto', action: SITE, why: 'One step at the door is enough to shut someone out.' },
+  'accessible.ramp-length': { category: 'access', correction: 'auto', why: 'On a steeper ramp a wheelchair tips or runs away.' },
+  'accessible.ramp-width': { category: 'access', correction: 'redesign', why: 'A wheelchair has to pass between the handrails.' },
+  'accessible.ramp-landing': { category: 'access', correction: 'redesign', why: 'Nobody can open a door while holding a wheelchair on a slope.' },
+  'accessible.ramp-foot': { category: 'access', correction: 'redesign', why: 'Who comes down needs level ground to stop and turn.' },
+  'accessible.ramp-place': { category: 'access', correction: 'redesign', why: 'A ramp helps only where it leads to a door.' },
+  'accessible.ramp-rise': { category: 'access', correction: 'engineer', why: 'A long climb needs places to rest.' },
+  'accessible.ramp': { category: 'access', correction: 'engineer', why: 'A ramp is a structure people hold on to in rain and frost.' },
   'accessible.grab-bars': { category: 'access', correction: 'note', why: 'Backing costs little while the walls are open.' },
   'livable.bath-door': { category: 'living', correction: 'note', why: 'Smells, sounds and looks go both ways. This is advice of this program, not a rule of a building code.' },
   'livable.bedroom-door': { category: 'living', correction: 'note', why: 'A bedroom should be a quiet place while others are up. This is advice of this program, not a rule of a building code.' },
@@ -249,7 +256,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'accessible.reach-low', 'accessible.reach-high'] as const;
+export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'accessible.entry', 'accessible.ramp-length', 'accessible.reach-low', 'accessible.reach-high'] as const;
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
 /** the longest name in the table that a rule starts with */
 export function ruleInfo(rule: string): RuleInfo | null {

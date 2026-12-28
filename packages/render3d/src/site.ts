@@ -62,6 +62,12 @@ export function siteParts(e: OutdoorEntity): Part[] {
       // flush with the ground: the top at the datum (the grass plane is drawn just below it), so
       // walking onto a path does not lift the walker
       return [box('paving', 0, 0, w, d, -PAVING_DRAW_MM, PAVING_DRAW_MM, color)];
+    case 'ramp': {
+      // a slope of thin slices, rising along its depth as a flight of stairs does, up to the floor
+      const n = Math.max(4, Math.min(60, Math.round(d / 150)));
+      const sign = e.rot === 180 || e.rot === 270 ? -1 : 1;
+      return Array.from({ length: n }, (_, i) => box('paving', 0, sign * (-d / 2 + (d / n) * (i + 0.5)), w, d / n, 0, (h * (i + 1)) / n, color));
+    }
     case 'fence': {
       const parts: Part[] = [];
       const spans = Math.max(1, Math.ceil(w / FENCE_SPAN_MM));

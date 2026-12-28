@@ -94,9 +94,10 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
       continue;
     }
     yield next.text;
-    const r = corrections(cur, next, opts, now);
     // a correction may not take away a finding the owner wants left alone
-    const p = r.proposals.find((q) => (o.allowAsks || o.accept?.has(next.id) || !q.asks) && !excluded.some((e) => q.resolves.includes(e.id)));
+    const enough = (q: Proposal) => (o.allowAsks || !!o.accept?.has(next.id) || !q.asks) && !excluded.some((e) => q.resolves.includes(e.id));
+    const r = corrections(cur, next, { ...opts, enough }, now);
+    const p = r.proposals.find(enough);
     if (!p) {
       const asks = r.proposals.find((q) => q.asks && !excluded.some((e) => q.resolves.includes(e.id)));
       if (asks) offers.set(next.id, { finding: next, proposal: asks });

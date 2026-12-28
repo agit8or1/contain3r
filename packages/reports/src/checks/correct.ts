@@ -12,6 +12,7 @@ import { connectionsBetween } from './connect.js';
 import { countChanges, homeCounts } from './counts.js';
 import { roomsIndoors } from './plan.js';
 import { wallMoves } from './move-wall.js';
+import { RAMP, floorAboveGround, longer, rampPlaces, ramps } from './ramps.js';
 import { offTheWalls } from './off-walls.js';
 import {
   UNDER_WINDOW,
@@ -115,6 +116,8 @@ export interface CorrectionResult {
 export const EXTRA_ROOM_MM = [0, 13, 25, 51, 76] as const;
 
 export interface CorrectionOptions extends FindingOptions {
+  /** stop looking once a proposal does; the ones before it are given all the same */
+  enough?: (p: Proposal) => boolean;
   prefer?: CorrectionPreference;
   /** room to keep beyond the planned clearances of a toilet, for building tolerances: a wish, never part of the rule */
   marginMm?: number;
@@ -220,6 +223,12 @@ export interface Candidate {
   without?: string[];
   affects?: string[];
 }
+/** ways found, and more of them that are only looked for when those do not do; none of `more` is better than the first */
+interface Solved {
+  found: Candidate[];
+  why?: string;
+  more?: () => { found: Candidate[]; why?: string };
+}
 interface Ctx {
   d: Design;
   f: Facts;
@@ -227,7 +236,7 @@ interface Ctx {
   w: Weights;
   x: Finding;
   /** where each item can stand in its room, kept while one finding is worked on; see `posesOf` */
-  spots: Map<string, Spot[]>;
+  spots: Map<string, { spots: Spot[]; reach: Rect | null }>;
 }
 
 const hash = (s: string) => {
@@ -274,9 +283,16 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
   const solve = solvers().find(([rule]) => x.rule === rule || x.rule.startsWith(`${rule}.`))?.[1];
   if (!solve) return none(NO_SOLVER[x.rule] ?? 'The program cannot correct this by itself: it needs a change to the layout that you decide.');
   const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);
-  const { found, why } = solve(ctx);
-  const { work, out, worst } = judging(ctx, list0);
-  work(found.sort((a, b) => a.score - b.score), TRIES);
+  const { found, why: why0, more } = solve(ctx);
+  let why = why0;
+  const { work, full, out, worst } = judging(ctx, list0);
+  const tried = work(found.sort((a, b) => a.score - b.score), TRIES);
+  // what costs a search comes only when the simple ways are not enough
+  if (more && !full() && tried < TRIES) {
+    const rest = more();
+    why ??= rest.why;
+    work(rest.found.sort((a, b) => a.score - b.score), TRIES - tried);
+  }
   const tight = x.rooms.map((r) => f.rooms.find((q) => q.room.key === r.key)).find((r) => r);
   if (!out.length && o.walls && TIGHT.test(x.rule) && tight) {
     const affects = ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'];
@@ -293,17 +309,18 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
  * Whole designs, each checked again in full: `out` gets those in which the finding is gone, nothing new is wrong and
  * nobody loses a room. `worst`: what stood in the way of the first that failed.
  */
-export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x'>, list0: readonly Finding[]): { work(queue: Candidate[], most: number): void; out: Proposal[]; worst(): string | null } {
+export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x'>, list0: readonly Finding[]): { work(queue: Candidate[], most: number): number; full(): boolean; out: Proposal[]; worst(): string | null } {
   const { d, f, o, x } = c0;
   const counts = homeCounts(f);
   const seen = new Set<string>();
   const out: Proposal[] = [];
   let worst: string | null = null;
-  /** the first of a queue that hold, at most `most` of them tried */
+  const full = () => out.length >= (o.max ?? 3) || (out.length > 0 && !!o.enough?.(out.at(-1)!));
+  /** the first of a queue that hold, at most `most` of them tried; how many that were */
   const work = (queue: Candidate[], most: number) => {
     let tries = 0;
     for (const c of queue) {
-      if (out.length >= (o.max ?? 3) || tries >= most) break;
+      if (full() || tries >= most) break;
       if (seen.has(c.label) || (c.once && seen.has(c.once))) continue;
       // one already offered, with something more moved for nothing
       if (out.some((p) => changed(d, p.next).every((e) => (e.kind === 'device' && e.auto) || JSON.stringify(c.next.entities[e.id]) === JSON.stringify(e)))) continue;
@@ -359,8 +376,9 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x'>, list0: readonly Fi
         asks: !!c.asks,
       });
     }
+    return tries;
   };
-  return { work, out, worst: () => worst };
+  return { work, full, out, worst: () => worst };
 }
 
 /** A fixture that could be stood at before and not after. */
@@ -460,12 +478,40 @@ export const SMALLER: Readonly<Partial<Record<FurnitureEntity['type'], Furniture
   bathtubShower: ['shower'],
 };
 
+/** all the floor that any of the places asks about */
+function reachOf(spots: readonly Spot[]): Rect | null {
+  if (!spots.length) return null;
+  const out = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  const add = (q: Rect) => {
+    out.minX = Math.min(out.minX, q.minX);
+    out.minY = Math.min(out.minY, q.minY);
+    out.maxX = Math.max(out.maxX, q.maxX);
+    out.maxY = Math.max(out.maxY, q.maxY);
+  };
+  for (const p of spots) {
+    add(p.rect);
+    p.zones.forEach(add);
+    p.stand.forEach(add);
+    p.easy.forEach(add);
+  }
+  return out;
+}
+
 /** Every place in a room where an item may stand, the nearest to where it stands first. */
 function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity['type'], solid: readonly Rect[], loose: readonly Rect[], openings: readonly HostedOpening[], others: readonly (readonly Rect[])[], easy: readonly (readonly Rect[])[], ways: readonly Rect[]): Pose[] {
   const key = `${r.room.key}|${e.id}|${type}`;
-  let spots = c.spots.get(key);
-  if (!spots) c.spots.set(key, (spots = spotsOf(c, r, e, type, solid, openings, ways)));
-  const free = (q: Rect) => !loose.some((x) => overlap(x, q));
+  let had = c.spots.get(key);
+  if (!had) {
+    const spots = spotsOf(c, r, e, type, solid, openings, ways);
+    c.spots.set(key, (had = { spots, reach: reachOf(spots) }));
+  }
+  const { spots, reach } = had;
+  // most of what stands on the floor is in other rooms
+  const about = reach ? loose.filter((x) => overlap(x, reach)) : [];
+  const free = (q: Rect) => {
+    for (const x of about) if (overlap(x, q)) return false;
+    return true;
+  };
   const near = spots.flatMap((p): Pose[] => {
     if (!free(p.rect) || !p.zones.every(free)) return [];
     // somewhere to stand at it, and the places to stand at what stays where it is
@@ -681,10 +727,10 @@ const dist = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.minX - b.maxX, b.min
 
 /** Move the items of a finding, then their neighbours as well, then swap in smaller fixtures. */
 /** In the finished wall of a container: out to its face, with all that stand in the walls; else moved like any other item. */
-function outOfTheWall(c: Ctx): { found: Candidate[]; why?: string } {
-  const items = moveItems(c);
-  if (!c.x.ids.some((id) => c.d.entities[id]?.kind === 'container' || c.d.entities[id]?.kind === 'opening')) return items;
+function outOfTheWall(c: Ctx): Solved {
+  if (!c.x.ids.some((id) => c.d.entities[id]?.kind === 'container' || c.d.entities[id]?.kind === 'opening')) return moveItems(c);
   const out: Candidate[] = [];
+  const later: Candidate[] = [];
   const room = c.f.rooms.find((r) => r.furniture.some((e) => c.x.ids.includes(e.id)));
   // everywhere at once; else the room; else the item alone
   for (const [k, only] of [undefined, new Set(room?.furniture.map((e) => e.id)), new Set(c.x.ids)].entries()) {
@@ -697,9 +743,9 @@ function outOfTheWall(c: Ctx): { found: Candidate[]; why?: string } {
     if (k !== 2) continue;
     const had = new Set(placementProblems(c.d).map((p) => `${p.openingId}|${p.furnitureId}`));
     const w = placementProblems(o.next).find((p) => p.kind === 'window' && !had.has(`${p.openingId}|${p.furnitureId}`));
-    if (w) for (const q of slide({ ...c, d: o.next, spots: new Map() }, o.next.entities[w.openingId] as HostedOpening, true)) out.push({ ...q, label: `${label}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}` });
+    if (w) for (const q of slide({ ...c, d: o.next, spots: new Map() }, o.next.entities[w.openingId] as HostedOpening, true)) later.push({ ...q, label: `${label}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}` });
   }
-  return { ...items, found: [...out, ...items.found] };
+  return { found: out, more: () => { const items = moveItems(c); return { ...items, found: [...later, ...items.found] }; } };
 }
 function moveItems(c: Ctx): { found: Candidate[]; why?: string } {
   const found: Candidate[] = [];
@@ -1016,6 +1062,30 @@ function widerDoor(c: Ctx): { found: Candidate[]; why?: string } {
     }),
   };
 }
+/** A ramp with a level landing up to an outside door. The owner decides: it is a structure of its own, and not in the estimate. */
+function addRamp(c: Ctx): { found: Candidate[]; why?: string } {
+  const rise = floorAboveGround(c.d);
+  if (rise === null) return { found: [], why: 'Enter the elevations of the finished floor and of the ground under Building site first: they say how long a ramp has to be.' };
+  if (rise > RAMP.riseMm) return { found: [], why: `The floor is more than ${formatLength(RAMP.riseMm, c.d.units)} above the ground: that takes several runs with landings between them, which are for a designer.` };
+  if (ramps(c.d, c.f).length) return { found: [] };
+  const found = rampPlaces(c.d, c.f).map((p): Candidate => ({
+    next: put(c.d, p.ramp, ...(p.landing ? [p.landing] : [])),
+    label: `Put a ramp ${formatLength(p.ramp.depthMm, c.d.units)} long up to ${p.landing ? 'a new landing before' : 'the deck or porch before'} the ${OPENING_DEFS[p.door.o.type].label.toLowerCase()}${roomBehind(c, p.door.o.id)}`,
+    score: p.score,
+    asks: true,
+    affects: ['The ramp is not in the material list or the estimate; a new landing counts as a deck.', 'Its structure, handrails and surface are for its designer.'],
+  }));
+  return { found, ...(found.length ? {} : { why: 'No outside door has room before it for a landing, a straight ramp of the length needed and level ground at its foot. Move what stands there, or have a ramp with a turn designed.' }) };
+}
+const roomBehind = (c: Ctx, id: string) => { const r = c.f.rooms.find((q) => q.openings.some((o) => o.o.id === id)); return r ? ` of ${r.name}` : ''; };
+function longerRamp(c: Ctx): { found: Candidate[]; why?: string } {
+  const rise = floorAboveGround(c.d);
+  const found = rise === null ? [] : ramps(c.d, c.f).flatMap((r): Candidate[] => {
+    const next = c.x.ids.includes(r.e.id) && !r.e.locked ? longer(c.d, r, rise) : null;
+    return next ? [{ next: put(c.d, next), label: `Make the ramp ${formatLength(next.depthMm, c.d.units)} long, its top where it is`, score: next.depthMm - r.runMm, asks: true }] : [];
+  });
+  return { found, ...(found.length ? {} : { why: 'Something stands where the longer ramp would go.' }) };
+}
 /** Switches and outlets at a height within reach. */
 function lowered(c: Ctx): { found: Candidate[]; why?: string } {
   const es = c.x.ids.map((id) => c.d.entities[id]).filter((e): e is DeviceEntity => e?.kind === 'device' && !e.locked);
@@ -1023,9 +1093,11 @@ function lowered(c: Ctx): { found: Candidate[]; why?: string } {
   return { found: [{ next: put(c.d, ...es.map((e) => withinReach(c.d.access, e))), label: `Set ${es.length === 1 ? `the ${deviceDef(es[0]!.type).label.toLowerCase()}` : `${es.length} outlets and switches`} at a height within reach`, score: 0 }] };
 }
 
-const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]; why?: string }])[] => [
+const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['layout.overlap', apart],
   ['accessible.door', widerDoor],
+  ['accessible.entry', addRamp],
+  ['accessible.ramp-length', longerRamp],
   ['accessible.reach-low', lowered],
   ['accessible.reach-high', lowered],
   ['layout.opening-blocked', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],

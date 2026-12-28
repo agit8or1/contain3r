@@ -7,6 +7,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Added
 - **Checks list**: show only one room, container or floor, each with its number on the plans, and see what is resolved since an earlier check.
 - **Compare two versions**: any two kept versions of a design drawn over each other, with every change by kind and the open findings only one of them has. A kept version can be duplicated.
+- **Deliveries to upper floors**: *Check deliveries* now carries large items from the ground over the flights that are drawn, and says what does not go up the stairs in one piece. Handrails are not drawn, so even what passes is to be measured between them.
+- **Ramps and a way in without steps**: with a level of access chosen, Checks compares the finished floor with the ground, by the elevations entered, and says how long a ramp has to be. *Correct* offers one with a level landing up to an outside door, for a yes. A ramp in the library can be placed by hand; one too short, too narrow, without a landing or leading to no door is said. Without the elevations the height is unknown and nothing is offered. The ramp is not in the material list or the estimate, and its structure and handrails stay with its designer.
 - **The finished PDF is checked**: after making build plans the program opens the file again and compares it with the design: pages, lettering, contents, scale measured on the paper, containers, doors, rooms, fixtures, equipment, schedules and cost. The result is listed under the file and can be saved. If text does not fit, larger sheets are tried once.
 - **While you place or drag something** the plan says whether it fits there: green, yellow or red with a sign and words, the floor it needs, and in blue the nearest place where it fits. In the settings it can be switched off, or made to keep items from places where they do not fit (Alt puts them there anyway). It is a quick look; *Check design* says more.
 - **Redesign this area** (*Checks*, and *Properties* of what is selected): up to three other layouts of a room, of all rooms in a container or of a floor. Everything outside stays, locked items stay, and each layout passes the same checks as a correction before it is shown. Also offered where a correction finds no way. A smaller fixture or a moved wall is proposed only when the room as it is allows no other layout.
@@ -169,6 +171,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - A missing water heater was “corrected” by laying out all heating and cooling again.
 - The plans described ductless units in homes that have none.
 - Marks on the heating sheet covered their own symbols, and its notice ran into the next column.
+
+### Changed
+- **Auto-Correct is quicker** on homes with many problems, by up to a quarter in the designs measured: it stops at the first correction it can use and searches for rearrangements only when simpler ways fail. The corrections are the same.
 
 ## [1.0.0] — 2026-12-27
 

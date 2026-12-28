@@ -693,6 +693,30 @@ export class PlanRenderer {
         ctx.setLineDash([]);
         break;
       }
+      case 'ramp': {
+        ctx.beginPath();
+        this.rectPath(ctx, r);
+        ctx.fillStyle = alpha(def.color, 0.35);
+        ctx.fill();
+        ctx.stroke();
+        // the way it rises, from its foot to its top, beside the name
+        const up = stairUp(o.rot);
+        const [lx, ly] = [(r.maxX - r.minX) * 0.42, (r.maxY - r.minY) * 0.42];
+        const [ox, oy] = [o.cx + (up.y ? lx * 0.7 : 0), o.cy + (up.x ? ly * 0.7 : 0)];
+        const p = toScreen(this.view, ox - up.x * lx, oy - up.y * ly);
+        const q = toScreen(this.view, ox + up.x * lx, oy + up.y * ly);
+        const head = Math.min(8, Math.hypot(q.x - p.x, q.y - p.y) / 4);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(q.x, q.y);
+        for (const s of [-1, 1]) {
+          ctx.moveTo(q.x, q.y);
+          ctx.lineTo(q.x - (up.x + up.y * 0.6 * s) * head, q.y - (up.y + up.x * 0.6 * s) * head);
+        }
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        break;
+      }
       case 'light': {
         const rad = Math.max(4, Math.min(w, h) / 2);
         ctx.beginPath();
@@ -719,7 +743,7 @@ export class PlanRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if ((def.site === 'paving' || def.site === 'bed') && w > 60 && h > 16) {
+    if ((def.site === 'paving' || def.site === 'bed' || def.site === 'ramp') && w > (def.site === 'ramp' ? 30 : 60) && h > 16) {
       ctx.fillStyle = t.textMuted;
       ctx.font = '500 11px Inter, system-ui, sans-serif';
       ctx.textAlign = 'center';

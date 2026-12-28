@@ -21,6 +21,7 @@ import {
   formatDimension,
   formatLength,
   stairRisers,
+  stairUp,
   type ContainerEntity,
   type DeviceEntity,
   type Design,
@@ -244,6 +245,15 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
         if (def.site === 'tree') text(P(cx, cy), def.label, 1.8);
       } else {
         rect(r, W_FINE, undefined, '#000', def.site === 'paving' ? [2, 1] : undefined);
+        if (def.site === 'ramp') {
+          // its slope is not written: the height it climbs is entered, not drawn
+          const up = stairUp(x.rot);
+          const [cx, cy] = [(r.minX + r.maxX) / 2 + (up.y ? (r.maxX - r.minX) * 0.3 : 0), (r.minY + r.maxY) / 2 + (up.x ? (r.maxY - r.minY) * 0.3 : 0)];
+          const half = x.depthMm * 0.4;
+          const top = P(cx + up.x * half, cy + up.y * half);
+          line(P(cx - up.x * half, cy - up.y * half), top, W_LIGHT);
+          text(top, 'UP', 2, 'middle', true);
+        }
         if (def.site !== 'fence') text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2), def.label, 1.8);
       }
       return;

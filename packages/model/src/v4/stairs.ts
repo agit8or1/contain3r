@@ -21,10 +21,10 @@ export const RISER_LIMITS = [2, 40] as const;
  * saved designs stay as they are), so a turn is taken off instead of added.
  */
 export function turnedRot(e: { kind: Entity['kind']; type?: string; rot: Rotation }, turn: Rotation): Rotation {
-  const flight = e.kind === 'outdoor' && (e.type === 'stairs' || e.type === 'stairsInterior');
+  const flight = e.kind === 'outdoor' && (e.type === 'stairs' || e.type === 'stairsInterior' || e.type === 'ramp');
   return ((e.rot + (flight ? 360 - turn : turn)) % 360) as Rotation;
 }
-/** The way a flight rises on the plan (y runs down). */
+/** The way a flight or a ramp rises on the plan (y runs down). */
 export const stairUp = (rot: Rotation): { x: number; y: number } => ({ 0: { x: 0, y: 1 }, 90: { x: 1, y: 0 }, 180: { x: 0, y: -1 }, 270: { x: -1, y: 0 } })[rot];
 
 export interface StairGeometry {

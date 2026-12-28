@@ -4,6 +4,7 @@
  * hardware, forces, heights of fixtures and what the products really measure are not in it, so nothing here says
  * that a home complies.
  */
+import { RAMP, floorAboveGround, ramps } from './ramps.js';
 import { ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, deviceDef, doorOperation, formatLength, furnitureFront, usedByHand, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, RoomFacts } from './facts.js';
@@ -105,6 +106,37 @@ export function toiletFloor(d: Design, r: RoomFacts, e: FurnitureEntity, wide: n
     return { ok: !by.length && wideMm + 5 >= wide && deepMm + 5 >= deep, wideMm, deepMm, by };
   });
   return tries.sort((a, b) => Number(b.ok) - Number(a.ok) || a.by.length - b.by.length)[0]!;
+}
+
+/** A way in without steps: the ramps drawn, against the height of the floor as entered. */
+function wayIn(d: Design, f: Facts, say: (rule: string, text: string, more?: Partial<AccessRemark>) => void, len: (mm: number) => string) {
+  if (!f.openings.some((o) => o.outside && o.passage)) return;
+  const rise = floorAboveGround(d);
+  const drawn = ramps(d, f);
+  const src = (section: string): FindingSource => ({ title: `2010 ADA Standards, ${section}`, url: ADA_URL, verified: false, status: 'Read on the source page. Not compared by a person. A private house does not have to follow it' });
+  const levelId = d.levels[0]!.id;
+  const steps = rise !== null && Math.abs(rise) > RAMP.sillMm;
+  if (rise === null)
+    say('entry', `${drawn.length ? 'Whether the ramp is long enough is not known' : 'Whether there is a way in without steps is not known'}: enter the elevations of the finished floor and of the ground under Building site. A ramp needs at least 12 in of length for each inch it rises (2010 ADA Standards, 405.2), and a sill may be ½ in high (404.2.5).`, { severity: 'missing' });
+  else if (rise < -RAMP.sillMm) say('entry', `By the elevations entered, the floor lies ${len(-rise)} below the ground: a way in without steps is not looked at there.`, { severity: 'missing' });
+  else if (steps && !drawn.length)
+    say('entry', `The floor is ${len(rise)} above the ground, and no ramp is drawn. ${rise > RAMP.riseMm ? `One run may rise ${len(RAMP.riseMm)} at most (405.6): this takes several runs with level landings between them, or a lift.` : `A ramp needs at least ${len(rise * RAMP.run)} of length for that (2010 ADA Standards, 405.2), and a level landing at both ends.`}`, { severity: 'missing' });
+  for (const r of drawn) {
+    const more = { ids: [r.e.id], levelId };
+    if (!r.doors.length) say('ramp-place', 'The top of this ramp leads to no outside door, nor to a deck or porch before one.', more);
+    if (r.widthMm + 0.5 < RAMP.widthMm) say('ramp-width', `The ramp is ${len(r.widthMm)} wide; ${len(RAMP.widthMm)} has to be free, between its handrails.`, { ...more, source: src('405.5'), measured: { what: 'Width of the ramp', mm: r.widthMm, requiredMm: RAMP.widthMm, shortMm: RAMP.widthMm - r.widthMm, method: 'Across the ramp as drawn' } });
+    if (r.doors.length && r.landingMm + 0.5 < RAMP.landingMm)
+      say('ramp-landing', r.landingMm ? `The landing at the top of the ramp is ${len(r.landingMm)} long; ${len(RAMP.landingMm)} is asked for, level, to open the door from.` : `The ramp ends right at the door. A level landing ${len(RAMP.landingMm)} long is asked for, to open the door from: put a deck or porch between them.`, { ...more, source: src('405.7.3'), measured: { what: 'Landing at the top of the ramp', mm: r.landingMm, requiredMm: RAMP.landingMm, shortMm: RAMP.landingMm - r.landingMm, method: 'From the top of the ramp to the end of the deck or porch, the way the ramp rises' } });
+    if (r.doors.length && r.before.length) say('ramp-foot', `Something stands on the ${len(RAMP.landingMm)} of level ground asked for at the foot of the ramp.`, { ...more, ids: [r.e.id, ...r.before], source: src('405.7.3') });
+    if (rise === null || !steps || rise < 0) continue;
+    if (rise > RAMP.riseMm) say('ramp-rise', `The floor is ${len(rise)} above the ground. One run may rise ${len(RAMP.riseMm)} at most: this takes several runs with level landings between them. Their lengths and heights are for the designer.`, { ...more, severity: 'professional', source: src('405.6') });
+    else {
+      const need = rise * RAMP.run;
+      if (r.runMm + 0.05 < need) say('ramp-length', `The ramp is ${len(r.runMm)} long and climbs ${len(rise)}: too steep. ${len(need)} is the least for that height.`, { ...more, source: src('405.2'), measured: { what: 'Length of the ramp', mm: r.runMm, requiredMm: need, shortMm: need - r.runMm, method: '12 times the height of the floor above the ground, by the elevations entered' } });
+    }
+  }
+  const good = drawn.filter((r) => r.doors.length);
+  if (good.length) say('ramp', `For the designer of the ramp: its structure, footings and guards, a surface that is not slippery, no fall sideways, edges a wheel cannot slip over${rise === null || rise > RAMP.railMm ? ', and handrails on both sides above 6 in of rise (405.8)' : ''}. A sill may be ½ in high (404.2.5). The ground is taken as level. The ramp is not in the material list or the estimate.`, { severity: 'professional', ids: good.map((r) => r.e.id), levelId, source: src('405') });
 }
 
 export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
@@ -213,7 +245,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
 
   /* what the drawing does not have */
   const info = (rule: string, severity: Remark['severity'], text: string, more: Partial<AccessRemark> = {}) => say(rule, text, { severity, ...more });
-  if (f.openings.some((o) => o.outside && o.passage)) info('entry', 'missing', 'A way in without steps is not designed: ramps, the height of the foundation and door sills are not in the drawing. A ramp needs at least 12 in of length for each inch it rises (2010 ADA Standards, 405.2), and a sill may be ½ in high (404.2.5).');
+  wayIn(d, f, say, len);
   if (baths.length) info('grab-bars', 'info', `Put solid backing in the walls beside and behind the toilet and in the shower before they are closed, so that grab bars can be added later: their top is 33 to 36 in above the floor (2010 ADA Standards, 609.4). It is not in the material list.`, { rooms: baths.map((r) => r.room.key), key: 'grab-bars' });
   return out;
 }
