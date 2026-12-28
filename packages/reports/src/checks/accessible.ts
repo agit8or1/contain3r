@@ -4,7 +4,7 @@
  * hardware, forces, heights of fixtures and what the products really measure are not in it, so nothing here says
  * that a home complies.
  */
-import { ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, deviceDef, doorOperation, formatLength, furnitureFront, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, deviceDef, doorOperation, formatLength, furnitureFront, usedByHand, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, RoomFacts } from './facts.js';
 import type { Finding, FindingSource, Measurement } from './findings.js';
@@ -18,7 +18,6 @@ export const ADA_URL = 'https://www.ada.gov/law-and-regs/design-standards/2010-s
 const AREA = 'Getting about with a walker or wheelchair';
 /** a hinged leaf and its stop take this much of the width when the door stands open; the product decides */
 const LEAF_MM = 50.8;
-const OUTLETS = /^outlet(?!Range|Dryer|Appliance|Exterior)|^switch|^thermostat/i;
 
 /** stays where it is: what is loose can be moved out of the way */
 const BUILT_IN = /^(counter|island|sink|stove|fridge|dishwasher|pantry|washer|dryer|stackedLaundry|waterHeater|closet)/;
@@ -206,7 +205,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
   }
 
   /* switches and outlets within reach */
-  const plates = f.rooms.flatMap((r) => r.devices.filter((e) => OUTLETS.test(e.type))).sort((a, b) => a.heightMm - b.heightMm || a.id.localeCompare(b.id));
+  const plates = f.rooms.flatMap((r) => r.devices.filter((e) => usedByHand(e.type))).sort((a, b) => a.heightMm - b.heightMm || a.id.localeCompare(b.id));
   const low = lim.lowMm ? plates.filter((e) => e.heightMm > 0 && e.heightMm + 0.5 < lim.lowMm) : [];
   const high = lim.highMm ? plates.filter((e) => e.heightMm - 0.5 > lim.highMm).reverse() : [];
   for (const [xs, k, word] of [[low, 'lowMm', 'lower'], [high, 'highMm', 'higher']] as const)

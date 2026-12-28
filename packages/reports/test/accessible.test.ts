@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SampleBuilder, accessLimits, parseAccess, sampleDesign, validateDesign, wizardDesign, type AccessGoal, type Design } from '@contain3r/model/v4';
 import { EditorStore, setAccess } from '@contain3r/editor-core';
-import { corrections, findings } from '../src/index.js';
+import { withElectrical, withHvac } from '@contain3r/engine';
+import { correctAll, corrections, findings } from '../src/index.js';
 import { clearThrough, turningCircle } from '../src/checks/accessible.js';
 
 const NOW = new Date(0);
@@ -63,6 +64,18 @@ describe('getting about', () => {
     expect((r.proposals[0]!.next.entities[o] as { widthMm: number }).widthMm).toBe(864);
     expect(JSON.stringify(d)).toBe(was);
   });
+  it('Auto-Correct offers the wider door for a yes, and brings what is out of reach down to it, once', () => {
+    const home = withHvac(withElectrical(sampleDesign('one-bedroom', NOW)!));
+    const d: Design = { ...home, access: { level: 'custom', limits: { doorMm: 34 * 25.4, turnMm: 0, toiletWideMm: 0, bedSideMm: 0 } } };
+    const high = (x: Design) => about(x).filter((q) => q.rule === 'accessible.reach-high').flatMap((q) => q.ids);
+    expect(high(d).length).toBeGreaterThan(0);
+    const r = correctAll(d);
+    expect(high(r.next)).toEqual([]);
+    expect(r.offers.some((q) => q.finding.rule === 'accessible.door')).toBe(true);
+    expect(correctAll(r.next).steps).toEqual([]);
+    // a layout made for this home is within reach from the start
+    expect(high(withHvac(withElectrical(d)))).toEqual([]);
+  }, 60_000);
   it('is kept in the file, read back, undone, and written by the wizard', () => {
     const store = new EditorStore(home);
     expect(store.execute(setAccess({ level: 'custom', limits: { doorMm: 900 } })).ok).toBe(true);

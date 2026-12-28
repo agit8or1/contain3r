@@ -23,6 +23,7 @@ import {
   formatLength,
   furnitureFront,
   accessLimits,
+  withinReach,
   inFrontOf,
   openingFrame,
   resolveDoor,
@@ -946,20 +947,17 @@ function widerDoor(c: Ctx): { found: Candidate[]; why?: string } {
   };
 }
 /** Switches and outlets at a height within reach. */
-function withinReach(c: Ctx): { found: Candidate[]; why?: string } {
-  if (!c.d.access) return { found: [] };
-  const lim = accessLimits(c.d.access);
+function lowered(c: Ctx): { found: Candidate[]; why?: string } {
   const es = c.x.ids.map((id) => c.d.entities[id]).filter((e): e is DeviceEntity => e?.kind === 'device' && !e.locked);
   if (!es.length) return { found: [] };
-  const next = es.map((e) => ({ ...e, heightMm: Math.round(Math.min(lim.highMm || Infinity, Math.max(lim.lowMm, e.heightMm))) }));
-  return { found: [{ next: put(c.d, ...next), label: `Set ${es.length === 1 ? `the ${deviceDef(es[0]!.type).label.toLowerCase()}` : `${es.length} outlets and switches`} at a height within reach`, score: 0 }] };
+  return { found: [{ next: put(c.d, ...es.map((e) => withinReach(c.d.access, e))), label: `Set ${es.length === 1 ? `the ${deviceDef(es[0]!.type).label.toLowerCase()}` : `${es.length} outlets and switches`} at a height within reach`, score: 0 }] };
 }
 
 const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]; why?: string }])[] => [
   ['layout.overlap', apart],
   ['accessible.door', widerDoor],
-  ['accessible.reach-low', withinReach],
-  ['accessible.reach-high', withinReach],
+  ['accessible.reach-low', lowered],
+  ['accessible.reach-high', lowered],
   ['layout.opening-blocked', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
   ['layout.opening-in-removal', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
   ['openings.wall-end', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],

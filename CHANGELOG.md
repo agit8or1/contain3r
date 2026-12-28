@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Quality gate for templates**: every ready-made home and wizard layout goes through the same fifteen checks, up to its PDF, and `docs/TEMPLATE-QUALITY.md` says how each one did.
 - **Getting about with a walker or wheelchair** (*Checks* and the wizard): walker-friendly, wheelchair-friendly, aging in place or
   your own limits. Doors, halls, room to turn, the toilet, kitchen aisles, the bed, switches and the way in are then checked
   with limits of the 2010 ADA Standards, and a wider door is offered. It never says that a home complies.
