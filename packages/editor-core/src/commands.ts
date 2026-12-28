@@ -91,6 +91,7 @@ import {
   defaultAllowances,
   newId,
   normaliseRotation,
+  turnedRot,
   type ContainerEntity,
   type Design,
   type Entity,
@@ -582,6 +583,13 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
         const p = rotateQ(x - px, y - py, turn);
         return { x: px + p.x, y: py + p.y };
       };
+      // a partial wall removal is measured from the lower end of the shared wall, which may be its other end afterwards
+      const turning = new Set(movable);
+      const removals = Object.values(d.entities).flatMap((j) => {
+        if (j.kind !== 'join' || !j.removal || !turning.has(j.a) || !turning.has(j.b)) return [];
+        const face = sharedFace(containerRect(d.entities[j.a] as ContainerEntity), containerRect(d.entities[j.b] as ContainerEntity));
+        return face && face.axis === (ccw ? 'y' : 'x') ? [[j, face.to - face.from - j.removal.offsetMm - j.removal.widthMm] as const] : [];
+      });
       for (const id of withContents(d, movable)) {
         const e = d.entities[id]!;
         if (e.kind === 'wall') {
@@ -592,9 +600,10 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
           const c = rp(e.cx, e.cy);
           e.cx = c.x;
           e.cy = c.y;
-          e.rot = normaliseRotation(e.rot + turn);
+          e.rot = turnedRot(e, turn);
         }
       }
+      for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;
     },
   };
 }

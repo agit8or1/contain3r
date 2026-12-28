@@ -646,14 +646,18 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   if (parts.has('hvac') && containers.length) sections.push(lightSection(d, designFacts(d), 'Light, air and sun'));
 
   if (parts.has('schedules')) {
+    const productOf = (id: string) => {
+      const p = Object.values(d.selections ?? {}).find((s) => s.entityId === id && s.slot === 'main')?.product;
+      return p ? [p.manufacturer, p.model ?? p.name].filter(Boolean).join(' ') : 'not chosen';
+    };
     const openings = [...snap.openings].sort((a, b) => a.mark.localeCompare(b.mark, 'en', { numeric: true }));
     sections.push({
       heading: BUILD_PLAN_PARTS.schedules,
       pageBreak: true,
       paragraphs: ['Position: along the wall from the corner or end named, facing a container wall from outside, to the near edge and to the middle of the opening. Bottom and top are above the container floor.', 'Sizes are of the unit. The rough opening is the one the maker of the chosen product publishes; until a product is chosen it is not known. The clear opening, which decides whether a window or door counts as a way out, is not known either.'],
       table: {
-        columns: [col('m', 'Mark', 6), col('t', 'Door, window or cut-out', 24), col('l', 'Floor', 11), col('w', 'In', 6), col('p', 'Measured from', 20), col('a', 'Near edge', 11), col('c', 'Middle', 11), col('s', 'Width × height', 20), col('h', 'Bottom', 10), col('q', 'Top', 10), col('r', 'Rough opening', 20)],
-        rows: openings.map((o) => [o.mark, OPENING_DEFS[o.type].label, levelName.get(o.levelId) ?? '', o.hostId ? (cNo.get(o.hostId) ?? wNo.get(o.hostId) ?? '') : 'not on a wall', o.datum.replace(/^[^,]*, /, ''), o.hostId ? len(o.from.near) : '—', o.hostId ? len(o.from.centre) : '—', `${len(o.widthMm)} × ${len(o.heightMm)}`, len(o.sillMm), len(o.headMm), o.type === 'cutout' ? 'as drawn' : o.rough ? `${len(o.rough.widthMm)} × ${len(o.rough.heightMm)}` : 'Missing: choose a product']),
+        columns: [col('m', 'Mark', 6), col('t', 'Door, window or cut-out', 24), col('l', 'Floor', 11), col('w', 'In', 6), col('p', 'Measured from', 20), col('a', 'Near edge', 11), col('c', 'Middle', 11), col('s', 'Width × height', 20), col('h', 'Bottom', 10), col('q', 'Top', 10), col('r', 'Rough opening', 20), col('b', 'Product', 20)],
+        rows: openings.map((o) => [o.mark, OPENING_DEFS[o.type].label, levelName.get(o.levelId) ?? '', o.hostId ? (cNo.get(o.hostId) ?? wNo.get(o.hostId) ?? '') : 'not on a wall', o.datum.replace(/^[^,]*, /, ''), o.hostId ? len(o.from.near) : '—', o.hostId ? len(o.from.centre) : '—', `${len(o.widthMm)} × ${len(o.heightMm)}`, len(o.sillMm), len(o.headMm), o.type === 'cutout' ? 'as drawn' : o.rough ? `${len(o.rough.widthMm)} × ${len(o.rough.heightMm)}` : 'Missing: choose a product', o.type === 'cutout' ? '—' : productOf(o.id)]),
       },
     });
     if (snap.rooms.length)
@@ -793,7 +797,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
           },
         });
     }
-    sections.push(...report(['openings', 'steel']).map((s): Section => ({ ...s, level: 2 })));
+    sections.push(...report(parts.has('schedules') ? ['steel'] : ['openings', 'steel']).map((s): Section => ({ ...s, level: 2 })));
   }
   if (parts.has('materials')) {
     sections.push({ heading: BUILD_PLAN_PARTS.materials, pageBreak: true }, ...report(['takeoff', 'equipment']).map((s): Section => ({ ...s, level: 2 })));

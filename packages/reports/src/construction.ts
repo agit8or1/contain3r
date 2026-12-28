@@ -354,7 +354,12 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
         : {}),
     });
     const open = c.tasks.filter((t) => t.issues.length && t.status !== 'not-needed');
-    if (open.length) sub('Unresolved before these tasks', { table: { columns: [col('t', 'Task', 26), col('i', 'Open point', 80)], rows: open.flatMap((t) => t.issues.map((i): Cell[] => [t.label, i])) } });
+    if (open.length) sub('Unresolved before these tasks', { table: { columns: [col('t', 'Task', 26), col('i', 'Open point', 80)], rows: open.flatMap((t) => {
+              // what the engineering list says already is named by its number there, not said again
+              const no = want('engineering') ? t.issues.map((i) => estimate.engineering.flags.indexOf(i) + 1).filter((n) => n > 0) : [];
+              const rest = t.issues.filter((i) => !no.length || !estimate.engineering.flags.includes(i));
+              return [...(no.length ? [[t.label, `Outstanding engineering, point${no.length === 1 ? '' : 's'} ${no.sort((a, b) => a - b).join(', ')}`] as Cell[]] : []), ...rest.map((i): Cell[] => [t.label, i])];
+            }) } });
   }
 
   return {

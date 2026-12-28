@@ -7,7 +7,8 @@
  * a code edition; runs are drawn square to the containers, and slopes, vents, cleanouts and the
  * service connections are left to a licensed plumber.
  */
-import { outdoorsMm, pipeRoute } from './pipe-route.js';
+import { outdoorsMm, pipeRoute, supportsNear } from './pipe-route.js';
+import { supportPlan } from './foundation.js';
 import { DEVICE_DEFS, FURNITURE_DEFS, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, unionRect, type Pt } from '@contain3r/geometry';
 
@@ -150,6 +151,8 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   const tree = (system: PipeSystem, levelId: string, root: Pt, to: { at: Pt; sizeIn: number }[], trunkIn: number, shift: number) => {
     const at = (p: Pt): Pt => ({ x: Math.round(p.x + shift), y: Math.round(p.y + shift) });
     const home = boxesOf.get(levelId)!;
+    // under the ground floor a drain runs between the supports
+    const supports = system === 'drain' && levelId === ground ? supportPlan(d).points : [];
     /** from, to, size, and how far its start is from the root */
     const segs: [Pt, Pt, number, number][] = [[at(root), at(root), trunkIn, 0]];
     const on = (q: Pt, [a, b]: (typeof segs)[number]) => q.x >= Math.min(a.x, b.x) && q.x <= Math.max(a.x, b.x) && q.y >= Math.min(a.y, b.y) && q.y <= Math.max(a.y, b.y);
@@ -173,8 +176,10 @@ export function plumbingPlan(d: Design): PlumbingPlan {
       const branch = !first;
       first = false;
       let pts = [b.from, corner, p].filter((q, i, all) => i === 0 || q.x !== all[i - 1]!.x || q.y !== all[i - 1]!.y);
-      // not over open ground while there is a way around it
-      if (outdoorsMm(home, pts) > 0) pts = pipeRoute(home, segs.map(([a, c]) => [a, c] as const), p, runs.filter((r) => r.levelId === levelId && r.system !== system).flatMap((r) => r.pts.slice(1).map((q, i) => [r.pts[i]!, q] as const)), { cold: 0, hot: 80, drain: 160 }[system]) ?? pts;
+      const other = [b.from, { x: b.from.x, y: p.y }, p].filter((q, i, all) => i === 0 || q.x !== all[i - 1]!.x || q.y !== all[i - 1]!.y);
+      if (supports.length && !outdoorsMm(home, other) && supportsNear(supports, other) < supportsNear(supports, pts)) pts = other;
+      // not over open ground, nor through a support, while there is a way around it
+      if (outdoorsMm(home, pts) > 0 || supportsNear(supports, pts)) pts = pipeRoute(home, segs.map(([a, c]) => [a, c] as const), p, runs.filter((r) => r.levelId === levelId && r.system !== system).flatMap((r) => r.pts.slice(1).map((q, i) => [r.pts[i]!, q] as const)), { cold: 0, hot: 80, drain: 160 }[system], supports) ?? pts;
       const start = segs.find((s) => on(pts[0]!, s)) ?? segs[0]!;
       let far = start[3] + Math.abs(pts[0]!.x - start[0].x) + Math.abs(pts[0]!.y - start[0].y);
       const len = pts.slice(1).reduce((s, q, i) => s + Math.abs(q.x - pts[i]!.x) + Math.abs(q.y - pts[i]!.y), 0);

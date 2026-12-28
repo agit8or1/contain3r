@@ -13,6 +13,7 @@ export * from './structure-plan.js';
 export * from './weatherproofing.js';
 export * from './roofing.js';
 export * from './foundation.js';
+export { SUPPORT_CLEAR_MM, supportsNear } from './pipe-route.js';
 export * from './estimate.js';
 export * from './checklist.js';
 export * from './layers.js';

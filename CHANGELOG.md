@@ -46,6 +46,11 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
   Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
   the problems of each part before and after.
+- **Rotating a home** keeps its stairs rising the right way and partly removed walls open in the same place; before, a turned stair
+  rose the other way and the floor above counted as out of reach. An arrow on the plan shows which way a stair rises.
+- **Drains keep clear of supports**: under the ground floor they take the bend, or the way around, that misses every footing.
+- **Room areas**: a bedroom could be given the finished floor of the one beside it when both were in one open space.
+- **Shorter plans**: doors and windows are listed once, with the product; engineering points are written out once and then named by number.
 - **What each check is about**: when it applies, what it looks at, what kind of statement it makes and which problem it only follows
   from, in the details of a finding; all rules are listed in docs/CHECK-RULES.md.
 - **Checks and corrections run in the background**: the page can be used meanwhile, Stop ends them at once, and one that hangs is ended

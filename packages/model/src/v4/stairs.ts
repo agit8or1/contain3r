@@ -6,7 +6,7 @@
  * height and going are DESIGN VALUES TO CHECK, not code-compliant values: the applicable building
  * code (stair rules are screened in ROADMAP Phase 8) and the stair manufacturer decide.
  */
-import type { OutdoorEntity } from './types.js';
+import type { Entity, OutdoorEntity, Rotation } from './types.js';
 
 /**
  * Drawing default when no riser count is set: the fewest risers whose height does not exceed
@@ -14,6 +14,18 @@ import type { OutdoorEntity } from './types.js';
  */
 export const DEFAULT_RISER_TARGET_MM = 190.5;
 export const RISER_LIMITS = [2, 40] as const;
+
+/**
+ * The `rot` of an item after the plan is turned by `turn` degrees clockwise. A flight rises down the plan at 0,
+ * to the right at 90, up at 180 and to the left at 270: against the clock, unlike everything else (kept so that
+ * saved designs stay as they are), so a turn is taken off instead of added.
+ */
+export function turnedRot(e: { kind: Entity['kind']; type?: string; rot: Rotation }, turn: Rotation): Rotation {
+  const flight = e.kind === 'outdoor' && (e.type === 'stairs' || e.type === 'stairsInterior');
+  return ((e.rot + (flight ? 360 - turn : turn)) % 360) as Rotation;
+}
+/** The way a flight rises on the plan (y runs down). */
+export const stairUp = (rot: Rotation): { x: number; y: number } => ({ 0: { x: 0, y: 1 }, 90: { x: 1, y: 0 }, 180: { x: 0, y: -1 }, 270: { x: -1, y: 0 } })[rot];
 
 export interface StairGeometry {
   risers: number;
