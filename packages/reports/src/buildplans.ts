@@ -7,7 +7,7 @@
  * are for licensed professionals.
  */
 import { drainSpace } from './checks/drain-space.js';
-import {
+import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_LABELS,
   ELECTRICAL_NOTICE,
   ELECTRICAL_PLAN,
@@ -825,6 +825,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const spaced = (vs: readonly number[]) => vs.filter((v, n) => n === 0 || v - vs[n - 1]! > 600);
     const [gx, gy] = [spaced(sp.gridX), spaced(sp.gridY)];
     const near = (vs: readonly number[], v: number) => vs.reduce((b, x, n) => (Math.abs(x - v) < Math.abs(vs[b]! - v) ? n : b), 0);
+    const entries = utilityEntries(d);
     const overlay = (P: (x: number, y: number) => Pt): Prim[] => [
       ...gx.flatMap((x, n) => { const p = P(x, low.minY); const q = P(x, low.maxY); return [line(p.x, p.y, q.x, q.y + 10, 0.13, '#555', [4, 1, 1, 1]), ...badge({ x: q.x, y: q.y + 13 }, String(n + 1), INK)]; }),
       ...gy.flatMap((y, n) => { const p = P(low.minX, y); const q = P(low.maxX, y); return [line(p.x, p.y, q.x + 10, q.y, 0.13, '#555', [4, 1, 1, 1]), ...badge({ x: q.x + 13, y: q.y }, letter(n), INK)]; }),
@@ -833,13 +834,20 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         const r = p.kind === 'corner' ? 1.5 : 1.1;
         return [{ t: 'poly', pts: [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y - r }, { x: c.x + r, y: c.y + r }, { x: c.x - r, y: c.y + r }], closed: true, w: 0.35, stroke: INK, fill: '#fff' }, text(c.x + 2.2, c.y - 2, p.mark, 1.8, 'start', true)];
       }),
+      ...entries.flatMap((u, n): Prim[] => {
+        if (!u.at) return [];
+        // water and drain come in at one place: beside each other
+        const c = P(u.at.x, u.at.y);
+        const same = entries.slice(0, n).filter((q) => q.at && q.at.x === u.at!.x && q.at.y === u.at!.y).length;
+        return badge({ x: c.x + same * 6, y: c.y }, UTILITY_MARKS[u.utility], COLD);
+      }),
       ...containers.filter((c) => c.levelId === ground.id).map((c) => { const m = P(c.cx, c.cy); return text(m.x, m.y, cNo.get(c.id)!, 3, 'middle', true, '#555'); }),
     ];
     const boxesOnly: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => e.kind === 'container')) };
     sections.push({
       heading: BUILD_PLAN_PARTS.foundation,
       pageBreak: true,
-      paragraphs: [status, 'Positions come from the containers alone and are measured. Footing or pier size, depth, reinforcement, anchors and soil bearing are not given: the engineer designs them for the site. Utility entries and site drainage are not drawn.', ...(sp.unplaced ? [`${sp.unplaced} extra support${sp.unplaced === 1 ? ' is' : 's are'} entered by number only and cannot be drawn.`] : [])],
+      paragraphs: [status, 'Positions come from the containers alone and are measured. Footing or pier size, depth, reinforcement, anchors and soil bearing are not given: the engineer designs them for the site. Site drainage is not drawn.', ...(sp.unplaced ? [`${sp.unplaced} extra support${sp.unplaced === 1 ? ' is' : 's are'} entered by number only and cannot be drawn.`] : [])],
       figures: [figure('foundation', planSheet(boxesOnly, ground.id, { ...plan, openingDims: false, clear: 4, paper, extents: low, date, sheetNumber: 'S-201', title: `Foundation support plan, conceptual${assumed ? ' (assumed)' : ''}`, notice: 'Conceptual: positions only. Sizes, depth, reinforcement and anchors by a licensed engineer.', overlay }))],
     });
     sections.push({
@@ -851,6 +859,16 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         rows: sp.points.map((p) => [p.mark, `${letter(near(gy, p.y))}-${near(gx, p.x) + 1}`, p.kind === 'corner' ? (p.containers.length > 1 ? 'corner castings that meet' : 'corner casting') : 'long side, evenly spaced', p.containers.map((c) => cNo.get(c)).join(', '), len(p.x - snap.datum.x), len(p.y - snap.datum.y), 'By the engineer']),
       },
     });
+    if (entries.length)
+      sections.push({
+        heading: 'Where utilities come in',
+        level: 2,
+        paragraphs: ['Places for planning, marked on the foundation plan: from the pipes and the panel as drawn, measured from the north-west outside corner of the lowest containers. The utilities and the licensed trades decide the real points.'],
+        table: {
+          columns: [col('m', 'Mark', 7), col('u', 'Utility', 24), col('e', 'East', 12), col('s', 'South', 12), col('l', 'At the lot', 24), col('o', 'To settle', 46)],
+          rows: entries.map((u) => [u.at ? UTILITY_MARKS[u.utility] : '—', UTILITY_LABELS[u.utility], u.at ? len(u.at.x - snap.datum.x) : 'not known', u.at ? len(u.at.y - snap.datum.y) : 'not known', u.lot ?? 'Not entered', u.open]),
+        },
+      });
     sections.push(siteTable());
   }
   function siteTable(): (typeof sections)[number] {

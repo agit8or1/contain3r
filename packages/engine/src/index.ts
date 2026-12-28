@@ -23,5 +23,6 @@ export * from './service.js';
 export * from './device-places.js';
 export * from './hvac.js';
 export * from './plumbing.js';
+export * from './utilities.js';
 export * from './snapshot.js';
 export * from './room-use.js';
