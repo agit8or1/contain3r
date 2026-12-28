@@ -86,7 +86,7 @@ export function findingOverlay(d: Design, x: Finding): ConstructionOverlay {
   }
   // rooms and ways: how one walks from there now
   const ends = ROUTED.find(([re]) => re.test(x.rule))?.[1];
-  if (ends) parts.push(...walkingRoutes(d, x.rooms.map((r) => r.key), ends).flatMap(routeParts));
+  if (ends) parts.push(...walkingRoutes(d, x.rooms.map((r) => r.key), ends).flatMap((r) => routeParts(r)));
   return { parts, selected: [], opacity: parts.some((p) => p.id.startsWith('route-')) ? 0.7 : 0.45 };
 }
 const ROUTED: readonly [RegExp, readonly RouteEnd[]][] = [
@@ -95,16 +95,21 @@ const ROUTED: readonly [RegExp, readonly RouteEnd[]][] = [
   [/^rooms\.reached-only-through/, ['out']],
 ];
 /** A way as a dotted line on the floor: green indoors, amber outdoors. */
-function routeParts(r: Route): OverlayPart[] {
+function routeParts(r: Route, what = ''): OverlayPart[] {
   if (!r.points) return [];
   const out: OverlayPart[] = [];
   for (const outdoors of [false, true])
     for (const levelId of new Set(r.points.map((p) => p.levelId))) {
       const boxes = r.points.filter((p, i) => i % 2 === 0 && p.levelId === levelId && p.outdoors === outdoors).map((p) => ({ cx: p.x, cy: p.y, hx: 60, hy: 60, rot: 0, z0: p.feetMm + 5, z1: p.feetMm + 25 }));
-      if (boxes.length) out.push({ id: `route-${outdoors ? 'out' : 'in'}-${r.to}-${levelId}-${r.from.key}`, levelId, color: outdoors ? AMBER : GREEN, boxes });
+      if (boxes.length) out.push({ id: `route-${what}${outdoors ? 'out' : 'in'}-${r.to}-${levelId}-${r.from.key}`, levelId, color: outdoors ? AMBER : GREEN, boxes });
     }
   return out;
 }
+
+/** serviced, and one day carried out */
+const EQUIPMENT = /^(waterHeater|hvac)$/;
+/** a way this near a burning stove is no way, a planning value */
+const NEAR_STOVE_MM = 1500;
 
 export interface RouteLine {
   from: string;
@@ -113,9 +118,13 @@ export interface RouteLine {
   lengthMm: number | null;
   outdoors: boolean;
   through: string[];
+  /** worth knowing about it, in words */
+  notes: string[];
 }
 export interface WalkingRoutes {
   lines: RouteLine[];
+  /** from equipment that is serviced and one day replaced, to the way out */
+  service: RouteLine[];
   /** places on them less than NARROW_WAY_MM wide, the narrowest first */
   narrow: { widthMm: number; room: string | null }[];
   /** hinged doors that swing into each other or into something, in words */
@@ -127,7 +136,9 @@ export function routesOf(d: Design): WalkingRoutes {
   const facts = designFacts(d);
   const names = new Map(facts.rooms.map((r) => [r.room.key, r.name]));
   const routes = walkingRoutes(d);
-  const narrow = narrowPlaces(facts, routes);
+  const equipped = facts.rooms.map((r) => ({ r, es: r.furniture.filter((e) => EQUIPMENT.test(e.type)) })).filter((q) => q.es.length);
+  const service = equipped.length ? walkingRoutes(d, equipped.map((q) => q.r.room.key), ['out'], EQUIPMENT) : [];
+  const narrow = narrowPlaces(facts, [...routes, ...service]);
   const swings = swingClashes(facts);
   const elevations = levelElevationsMm(d);
   /** the floor people walk on, on each level */
@@ -144,11 +155,23 @@ export function routesOf(d: Design): WalkingRoutes {
     ...narrow.map((n, i) => ({ id: `narrow-${i}`, levelId: n.levelId, color: RED, boxes: [box(n.rect, feet(n.levelId) + 26, feet(n.levelId) + 40)] })),
     ...swings.map((s, i) => ({ id: `swing-${i}`, levelId: s.levelId, color: RED, boxes: s.at.map((p) => ({ cx: p.x, cy: p.y, hx: 25, hy: 25, rot: 0, z0: feet(s.levelId) + 26, z1: feet(s.levelId) + 40 })) })),
   ];
+  const line = (r: Route, from: string, notes: string[]): RouteLine => ({ from, to: ROUTE_ENDS[r.to], lengthMm: r.points ? r.lengthMm : null, outdoors: r.outdoors, through: r.through.map((q) => names.get(q.key) ?? '').filter(Boolean), notes });
+  /** what matters in a fire: whether the way passes the stove, and what else leads out of the room itself */
+  const escape = (r: Route): string[] => {
+    if (r.to !== 'out') return [];
+    const own = facts.rooms.find((q) => q.room.key === r.from.key)?.openings.filter((o) => o.outside) ?? [];
+    const stoves = facts.rooms.flatMap((q) => q.furniture.filter((e) => e.type === 'stove'));
+    return [
+      ...(r.points?.some((p) => !p.outdoors && stoves.some((e) => e.levelId === p.levelId && Math.hypot(e.cx - p.x, e.cy - p.y) < NEAR_STOVE_MM)) ? ['past the stove'] : []),
+      own.some((o) => o.passage) ? 'the room has a door to the outside' : own.length ? `the room has a window as well${r.from.levelId === d.levels[0]?.id ? '' : ', above the ground'}; whether one gets out by it depends on the product` : 'no other way out of the room is drawn',
+    ];
+  };
   return {
+    service: service.map((r) => line(r, [...new Set(equipped.find((q) => q.r.room.key === r.from.key)!.es.map((e) => FURNITURE_DEFS[e.type].label))].join(' and ') + ` in ${names.get(r.from.key) ?? ''}`, [])),
     narrow: narrow.map((n) => ({ widthMm: n.widthMm, room: roomAt(n.levelId, n.at) })),
     swings: swings.map((s) => { const t = `${word(s.ids[0])} swings into ${word(s.ids[1])}`; return `${t[0]!.toUpperCase()}${t.slice(1)}.`; }),
-    lines: routes.map((r) => ({ from: names.get(r.from.key) ?? '', to: ROUTE_ENDS[r.to], lengthMm: r.points ? r.lengthMm : null, outdoors: r.outdoors, through: r.through.map((q) => names.get(q.key) ?? '').filter(Boolean) })),
-    overlay: { parts: [...routes.flatMap(routeParts), ...tight], selected: [], opacity: 0.7 },
+    lines: routes.map((r) => line(r, names.get(r.from.key) ?? '', escape(r))),
+    overlay: { parts: [...routes.flatMap((r) => routeParts(r)), ...service.flatMap((r) => routeParts(r, 'service-')), ...tight], selected: [], opacity: 0.7 },
   };
 }
 
