@@ -5,11 +5,11 @@ One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and
 
 | # | Section | State | Where, and what is missing |
 |---|---|---|---|
-| 1 | Ten-container home as the test case | [~] | Measured (below). Its improvements are small so far. |
+| 1 | Ten-container home as the test case | [~] | Measured and improved (below); four of its six bedrooms, one of them much. |
 | 2 | One central engine | [~] | Measures, score and recovery work on finished floors of any design. The wizard, templates and Auto-Correct do not call it yet. |
 | 3 | Room sizes | [x] | `space-brief.ts`, `targets.ts`: comfort ranges in the project file, scaled by people and by compact, comfortable, generous; own ranges win. Least and comfortable values are kept apart and never called code. No screen for them yet (21). |
 | 4 | Wasted space | [~] | `floor.ts`: ends of halls, corners, halls wider than needed, floor beyond the room's generous size, rooms without a use; every part of the floor once. Missing: needless loops, doubled rooms, space under stairs, cost and structural effect of each area. |
-| 5 | Recovery | [~] | `recover.ts`: furniture stood another way, closets, interior walls moved, beds exchanged. Missing: doors moved, pantry, linen, laundry and mud rooms made out of spare floor. |
+| 5 | Recovery | [~] | `recover.ts`: furniture stood another way, closets, interior walls moved (with the walls beside them, clear of stairs and windows), a TV with its seats, beds exchanged. Missing: doors moved, pantry, linen, laundry and mud rooms made out of spare floor. |
 | 6 | Rooms over several containers | [~] | Bedrooms grow over the line of joined containers; things may stand across it. Missing: opening a steel wall for a room. |
 | 7 | Furniture fit | [~] | `fit.ts`: free floor beside and before 21 kinds of items, in three states. Missing: drawers, window access, sizes the library does not have (California king, sectional). |
 | 8 | People | [~] | Adults, children, guests; read from the beds when not said. Missing: pets, entertaining, work from home, renting. |
@@ -28,7 +28,7 @@ One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and
 | 21 | Wizard | [~] | “Your wishes”: people, rooms to match, priorities, seats, storage, lot, containers, storeys, budget; other homes for the same rooms when a limit is not kept (`wizard-wishes.ts`, `wizard-wishes.test.ts`, `wizard-wishes.spec.ts`). Missing: own bedroom sizes, a closed floor plan, the space engine run before the home opens. |
 | 22 | One source of truth | [~] | Every step is made on a copy, checked in full and kept only when nothing new is wrong. |
 | 23 | Every design and template | [~] | All samples are measured in the tests; no test yet that a template cannot go round the engine. |
-| 24 | Speed | [~] | Runs step by step and can be stopped. It is not in a background worker yet and takes about a minute for ten containers. |
+| 24 | Speed | [~] | Runs step by step and can be stopped. It is not in a background worker yet and takes about a minute and a half for ten containers. |
 | 25 | Acceptance | [ ] | |
 | 26 | Limits said honestly | [x] | Below. |
 
@@ -38,6 +38,16 @@ The great room really is one room of 1,375 sq ft: its walls are found correctly,
 266 sq ft are halls and 369 sq ft are in no use; 147 sq ft of that is more than the room needs for seven people.
 The bedrooms are what is wrong: five of six are 86 sq ft, the king bed of the primary bedroom has 6 in at one side,
 and no room is wider than one container, though the containers beside them are joined.
+
+What recovery makes of it (2026-12-28, `in-the-way.test.ts`; every plan looked at): the upper south bedroom with the king bed
+grows from 86 to 176 sq ft and the upper north-east one from 86 to 138, each over two containers with a closet; the ground
+bedroom in the west wing from 113 to 127 and the south-west one from 86 to 93. All six together have 30 % more floor. The
+score goes from 71.5 to 74.2. Two bedrooms stay at 86 sq ft: one is shut in by a bathroom, the other by the stairs. A window goes
+along its own wall where a moved wall would end on it: same size, same room; outer doors stay.
+
+Looking at the plans showed what scores and checks had let through: walls at the head of the stairs, against a window and in
+the middle of a door, and a sofa in the air beside the upper floor. These four are rules of the design check now, for every
+design. The engine also leaves alone what has pipes behind it, and does not give a bedroom the outside door of a shared room.
 
 ## Limits
 
