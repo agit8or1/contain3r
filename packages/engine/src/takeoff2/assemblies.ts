@@ -923,6 +923,41 @@ const vanitySmall = fixture('vanitySmall', 'Small vanity installation', {}, [
   L('plumbing.supply-line', 'Faucet supply lines', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
   L('sealant.silicone', 'Silicone at vanity top and backsplash', 'lf', 'long', 'plumbing', '07 92 00', { confidence: 'derived' }),
 ]);
+const vanityWall = fixture('vanityWall', 'Wall-hung basin installation', {}, [
+  one('fixture.basin-wall', 'Wall-hung basin with bracket', 'plumbing', '22 41 00'),
+  one('fixture.faucet-lavatory', 'Lavatory faucet', 'plumbing', '22 41 00'),
+  one('plumbing.sink-drain-kit', 'Lavatory drain and trap', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  L('plumbing.supply-stop', 'Supply shut-off valves', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.supply-line', 'Faucet supply lines', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('sealant.silicone', 'Silicone at the wall', 'lf', 'long', 'plumbing', '07 92 00', { confidence: 'derived' }),
+]);
+const bathtubShower = fixture('bathtubShower', 'Tub with shower installation', {}, [
+  one('fixture.bathtub-shower', 'Tub and wall surround', 'plumbing', '22 41 00'),
+  one('plumbing.tub-drain', 'Tub drain and overflow', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  G('fixture.tub-valve', 'Tub and shower valve and trim', 'ea', 'Missing specification: valve type and trim per the selected fixture.', 'plumbing', '22 41 00'),
+  L('sealant.silicone', 'Silicone at tub and surround', 'lf', 'long + 2*short', 'plumbing', '07 92 00', { confidence: 'derived', assumptions: ['Alcove: the long side and both ends against walls.'] }),
+]);
+const sinkLaundry = fixture('sinkLaundry', 'Laundry sink installation', {}, [
+  one('fixture.sink-laundry', 'Laundry sink', 'plumbing', '22 41 00'),
+  one('fixture.faucet-utility', 'Faucet', 'plumbing', '22 41 00'),
+  one('plumbing.sink-drain-kit', 'Drain and trap', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  L('plumbing.supply-stop', 'Supply shut-off valves', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.supply-line', 'Faucet supply lines', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+]);
+const sinkUtility = fixture('sinkUtility', 'Utility sink installation', {}, [
+  one('fixture.sink-utility', 'Utility sink', 'plumbing', '22 41 00'),
+  one('fixture.faucet-utility', 'Faucet', 'plumbing', '22 41 00'),
+  one('plumbing.sink-drain-kit', 'Drain and trap', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  L('plumbing.supply-stop', 'Supply shut-off valves', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.supply-line', 'Faucet supply lines', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+]);
+const sinkBar = fixture('sinkBar', 'Bar sink installation', {}, [
+  one('fixture.sink-bar', 'Bar sink', 'plumbing', '22 41 00'),
+  one('fixture.faucet-utility', 'Faucet', 'plumbing', '22 41 00'),
+  one('plumbing.sink-drain-kit', 'Drain and trap', 'plumbing', '22 13 00', { confidence: 'derived' }),
+  L('plumbing.supply-stop', 'Supply shut-off valves', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.supply-line', 'Faucet supply lines', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+]);
 const vanityDouble = fixture('vanityDouble', 'Double vanity installation', {}, [
   one('fixture.vanity-double', 'Double vanity', 'plumbing', '12 35 00'),
   L('fixture.faucet-lavatory', 'Lavatory faucet', 'ea', '2', 'plumbing', '22 41 00', { rounding: 'none' }),
@@ -1127,6 +1162,11 @@ export const ASSEMBLIES = {
   bathtub,
   vanityDouble,
   vanitySmall,
+  vanityWall,
+  bathtubShower,
+  sinkLaundry,
+  sinkUtility,
+  sinkBar,
   showerWalkIn,
   showerLarge,
   tubFreestanding,
@@ -1217,6 +1257,11 @@ export const SLOTS: SlotDef[] = [
   { slot: 'furniture.shower', label: 'Showers', subject: 'furniture', default: 'furniture.shower' },
   { slot: 'furniture.bathtub', label: 'Bathtubs', subject: 'furniture', default: 'furniture.bathtub' },
   { slot: 'furniture.vanitySmall', label: 'Small vanities', subject: 'furniture', default: 'furniture.vanitySmall' },
+  { slot: 'furniture.vanityWall', label: 'Wall-hung basins', subject: 'furniture', default: 'furniture.vanityWall' },
+  { slot: 'furniture.bathtubShower', label: 'Tubs with shower', subject: 'furniture', default: 'furniture.bathtubShower' },
+  { slot: 'furniture.sinkLaundry', label: 'Laundry sinks', subject: 'furniture', default: 'furniture.sinkLaundry' },
+  { slot: 'furniture.sinkUtility', label: 'Utility sinks', subject: 'furniture', default: 'furniture.sinkUtility' },
+  { slot: 'furniture.sinkBar', label: 'Bar sinks', subject: 'furniture', default: 'furniture.sinkBar' },
   { slot: 'furniture.vanityDouble', label: 'Double vanities', subject: 'furniture', default: 'furniture.vanityDouble' },
   { slot: 'furniture.showerWalkIn', label: 'Walk-in showers', subject: 'furniture', default: 'furniture.showerWalkIn' },
   { slot: 'furniture.showerLarge', label: 'Large walk-in showers', subject: 'furniture', default: 'furniture.showerLarge' },

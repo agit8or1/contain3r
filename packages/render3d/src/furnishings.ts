@@ -653,6 +653,64 @@ function vanityDouble() {
   return k;
 }
 
+/** a basin on the wall, with its trap in sight below */
+function vanityWall() {
+  const { w, d, h } = size('vanityWall');
+  const k = new Kit();
+  const z0 = -d / 2;
+  k.box('porcelain', -w / 2, w / 2, h - 0.16, h - 0.13, z0, d / 2, 0.01);
+  for (const x of [-w / 2, w / 2 - 0.03]) k.box('porcelain', x, x + 0.03, h - 0.14, h, z0, d / 2, 0.01);
+  k.box('porcelain', -w / 2, w / 2, h - 0.14, h, d / 2 - 0.03, d / 2, 0.01);
+  k.box('porcelain', -w / 2, w / 2, h - 0.14, h + 0.02, z0, z0 + 0.09, 0.01);
+  k.cyl('chrome', 0, h + 0.02, z0 + 0.05, 0.016, 0.12);
+  k.rod('chrome', [0, h + 0.13, z0 + 0.05], [0, h + 0.13, z0 + 0.14], 0.011);
+  k.cyl('chrome', 0, h - 0.38, z0 + 0.14, 0.018, 0.22);
+  k.rod('chrome', [0, h - 0.37, z0 + 0.14], [0, h - 0.37, z0], 0.016);
+  k.box('mirror', -w / 2, w / 2, h + 0.27, h + 0.95, z0, z0 + 0.01);
+  return k;
+}
+/** a deep tub on legs, as beside a washer or in a workroom */
+const deepSink = (type: 'sinkLaundry' | 'sinkUtility', stuff: 'porcelain' | 'stainless') => () => {
+  const { w, d, h } = size(type);
+  const k = new Kit();
+  const [y, t] = [h - 0.34, 0.02];
+  k.box(stuff, -w / 2, w / 2, y, y + t, -d / 2, d / 2);
+  for (const x of [-w / 2, w / 2 - t]) k.box(stuff, x, x + t, y, h, -d / 2, d / 2);
+  for (const z of [-d / 2, d / 2 - t]) k.box(stuff, -w / 2, w / 2, y, h, z, z + t);
+  for (const x of [-w / 2 + 0.03, w / 2 - 0.03]) for (const z of [-d / 2 + 0.03, d / 2 - 0.03]) k.cyl('brushed', x, 0, z, 0.016, y);
+  k.cyl('chrome', 0, h, -d / 2 + 0.03, 0.015, 0.16);
+  k.rod('chrome', [0, h + 0.15, -d / 2 + 0.03], [0, h + 0.15, -d / 2 + 0.2], 0.012);
+  return k;
+};
+/** a small basin in a counter of its own */
+function sinkBar() {
+  const { w, d, h } = size('sinkBar');
+  const k = new Kit();
+  baseCabinets(k, -w / 2, w / 2, d, h, false, false);
+  k.box('quartz', -w / 2, w / 2, h - 0.03, h, -d / 2, d / 2);
+  k.cyl('stainless', 0, h, 0.03, 0.15, 0.004);
+  k.cyl('chrome', 0, h, -d / 2 + 0.07, 0.014, 0.28);
+  k.rod('chrome', [0, h + 0.27, -d / 2 + 0.07], [0, h + 0.27, -d / 2 + 0.2], 0.011);
+  return k;
+}
+/** an alcove tub with a shower over it: panels on three sides, a glass screen at the front */
+function bathtubShower() {
+  const { w, d, h } = size('bathtubShower');
+  const k = new Kit();
+  const [rim, top] = [0.07, 0.5];
+  k.box('porcelain', -w / 2 + rim, w / 2 - rim, 0, 0.24, -d / 2 + rim, d / 2 - rim);
+  for (const z of [-d / 2, d / 2 - rim]) k.box('porcelain', -w / 2, w / 2, 0, top, z, z + rim, 0.02);
+  for (const x of [-w / 2, w / 2 - rim]) k.box('porcelain', x, x + rim, 0, top, -d / 2, d / 2, 0.02);
+  k.box('porcelain', -w / 2, w / 2, top, h, -d / 2, -d / 2 + 0.012);
+  for (const x of [-w / 2, w / 2 - 0.012]) k.box('porcelain', x, x + 0.012, top, h, -d / 2, d / 2);
+  const x = -w / 2 + 0.03;
+  k.rod('chrome', [x, h - 0.12, 0], [x + 0.2, h - 0.16, 0], 0.011);
+  k.cyl('chrome', x + 0.2, h - 0.2, 0, 0.06, 0.025);
+  k.cyl('chrome', x + 0.02, 1.05, 0, 0.035, 0.03);
+  k.rod('chrome', [x, top + 0.14, 0], [x + 0.15, top + 0.14, 0], 0.014);
+  k.box('glass', -w / 2 + 0.02, 0, top, h - 0.25, d / 2 - 0.04, d / 2 - 0.032);
+  return k;
+}
 function vanitySmall() {
   const { w, d, h } = size('vanitySmall');
   const k = new Kit({ cabinet: 0x8a6a4a, carcass: 0x7a5c40 });
@@ -912,6 +970,11 @@ const BUILDERS: Partial<Record<FurnitureType, () => Kit>> = {
   showerLarge: () => walkInShower('showerLarge'),
   vanityDouble,
   vanitySmall,
+  vanityWall,
+  sinkLaundry: deepSink('sinkLaundry', 'porcelain'),
+  sinkUtility: deepSink('sinkUtility', 'stainless'),
+  sinkBar,
+  bathtubShower,
   tubFreestanding,
   sauna,
   pantry,

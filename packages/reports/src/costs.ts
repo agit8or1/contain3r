@@ -114,9 +114,15 @@ export function planCost(d: Design): PlanCost {
   const fixtures = new Set(plumbingPlan(d).fixtures.map((f) => f.id));
   put('plan.roughBath', kindOf('toilet').length);
   put('plan.roughKitchen', kindOf('sink').length);
-  put('plan.roughFixture', kindOf('washer').length);
+  const small = kindOf('sinkLaundry', 'sinkUtility', 'sinkBar').length;
+  put('plan.roughFixture', kindOf('washer').length + small);
   put('plan.toilet', kindOf('toilet').length);
   put('plan.vanity', kindOf('vanity', 'vanitySmall', 'vanityDouble').length);
+  if (small) no('Laundry, utility and bar sinks', `${count(small, 'sink')}: their pipes are in the total, the sinks are not; no rate is on record`);
+  const hung = kindOf('vanityWall').length;
+  if (hung) no('Wall-hung basins', `${hung}: no rate is on record`);
+  const both = kindOf('bathtubShower').length;
+  if (both) no('Tub with shower', `${both}: no rate is on record for the two in one`);
   put('plan.shower', kindOf('shower', 'showerWalkIn', 'showerLarge').length);
   put('plan.bathtub', kindOf('bathtub', 'tubFreestanding').length);
   put('plan.kitchenSink', kindOf('sink').length);
