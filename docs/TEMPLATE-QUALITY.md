@@ -21,14 +21,14 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Two-storey courtyard home (10 containers) (`sample:courtyard-ten`) | Passed | 6 | 0 | 0 | 30 | 9 | `electrical.no-circuit` | 48 |
 | Demonstration home (`sample:demonstration-home`) | Passed | 7 | 1 | 0 | 18 | 8 | `electrical.no-circuit` | 41 |
 | E-shaped three-bedroom home (`sample:e-shaped-three-bedroom`) | Passed | 5 | 1 | 0 | 29 | 8 | `electrical.no-circuit` | 23 |
-| Entertainer’s two-storey home (`sample:entertainer-two-storey`) | Passed | 5 | 1 | 0 | 27 | 8 | `electrical.no-circuit` | 30 |
+| Entertainer’s two-storey home (`sample:entertainer-two-storey`) | Passed | 5 | 1 | 0 | 26 | 8 | `electrical.no-circuit` | 28 |
 | Four-bedroom two-storey family home (`sample:family-four-bedroom`) | Passed | 6 | 0 | 0 | 14 | 8 | `electrical.no-circuit` | 24 |
 | Four-bedroom single-storey home (`sample:four-bedroom-ranch`) | Passed | 7 | 1 | 0 | 16 | 8 | `electrical.no-circuit` | 19 |
 | Garden studio (`sample:garden-studio`) | Passed | 5 | 0 | 0 | 6 | 8 | `electrical.no-circuit` | 15 |
 | Great-room home with spa bath (`sample:great-room-spa`) | Passed | 6 | 1 | 0 | 14 | 8 | `electrical.appliance`, `electrical.no-circuit`, `trades.duct-and-beam-line` | 17 |
 | Main house and guest house (`sample:guest-house`) | Passed | 5 | 0 | 0 | 10 | 8 | `electrical.no-circuit` | 16 |
-| Two-bedroom home with a gym (`sample:gym-studio-four`) | Passed | 4 | 0 | 0 | 16 | 8 | `electrical.no-circuit` | 19 |
-| Chef’s kitchen and home theater (6 containers) (`sample:kitchen-theater-six`) | Passed | 4 | 0 | 0 | 18 | 8 | `electrical.no-circuit` | 22 |
+| Two-bedroom home with a gym (`sample:gym-studio-four`) | Passed | 4 | 0 | 0 | 15 | 8 | `electrical.no-circuit` | 18 |
+| Chef’s kitchen and home theater (6 containers) (`sample:kitchen-theater-six`) | Passed | 4 | 0 | 0 | 18 | 8 | `electrical.no-circuit` | 21 |
 | L-shaped home (`sample:l-shaped`) | Passed | 5 | 0 | 0 | 14 | 8 | `electrical.no-circuit` | 17 |
 | L-shaped home with long wings (`sample:l-shaped-long-wings`) | Passed | 5 | 1 | 0 | 28 | 8 | `electrical.no-circuit` | 31 |
 | Large residence (`sample:large-residence`) | Passed | 7 | 1 | 0 | 18 | 8 | `electrical.no-circuit` | 26 |
@@ -40,7 +40,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Two-storey pinwheel courtyard home (16 containers) (`sample:pinwheel-sixteen`) | Passed | 9 | 4 | 0 | 48 | 9 | `electrical.no-circuit` | 37 |
 | Two-storey home with roof terrace (`sample:roof-terrace`) | Passed | 7 | 1 | 0 | 13 | 8 | `electrical.no-circuit` | 22 |
 | Side-by-side duplex (`sample:side-by-side-duplex`) | Passed | 5 | 0 | 0 | 8 | 8 | `electrical.no-circuit` | 16 |
-| Spa retreat (`sample:spa-retreat`) | Passed | 4 | 0 | 0 | 16 | 8 | `electrical.no-circuit` | 20 |
+| Spa retreat (`sample:spa-retreat`) | Passed | 4 | 0 | 0 | 15 | 8 | `electrical.no-circuit` | 19 |
 | Stacked duplex (`sample:stacked-duplex`) | Passed | 6 | 1 | 0 | 9 | 8 | `electrical.no-circuit` | 21 |
 | Studio over living with roof deck (`sample:studio-roof-deck`) | Passed | 6 | 0 | 0 | 11 | 8 | `electrical.no-circuit` | 21 |
 | Three-bedroom family home (`sample:three-bedroom`) | Passed | 6 | 1 | 0 | 12 | 8 | `electrical.no-circuit` | 18 |
@@ -61,18 +61,18 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Wizard, line, two floors (`wizard:line-2`) | Passed | 6 | 1 | 0 | 23 | 6 | `electrical.no-circuit` | 42 |
 | Wizard, pinwheel, one floor (`wizard:pinwheel-1`) | Passed | 5 | 1 | 0 | 25 | 6 | `electrical.no-circuit` | 21 |
 | Wizard, pinwheel, two floors (`wizard:pinwheel-2`) | Passed | 6 | 1 | 0 | 31 | 6 | `electrical.no-circuit` | 28 |
-| Wizard, side, one floor (`wizard:side-1`) | Passed | 4 | 0 | 0 | 14 | 6 | `electrical.no-circuit` | 18 |
-| Wizard, side, two floors (`wizard:side-2`) | Passed | 7 | 1 | 0 | 21 | 6 | `electrical.no-circuit` | 27 |
+| Wizard, side, one floor (`wizard:side-1`) | Passed | 4 | 0 | 0 | 13 | 6 | `electrical.no-circuit` | 17 |
+| Wizard, side, two floors (`wizard:side-2`) | Passed | 7 | 1 | 0 | 20 | 6 | `electrical.no-circuit` | 25 |
 | Wizard, square, one floor (`wizard:square-1`) | Passed | 5 | 1 | 0 | 26 | 6 | `electrical.no-circuit` | 29 |
 | Wizard, square, two floors (`wizard:square-2`) | Passed | 6 | 1 | 0 | 33 | 6 | `electrical.no-circuit` | 40 |
 | Wizard, t, one floor (`wizard:t-1`) | Passed | 5 | 1 | 0 | 17 | 6 | `electrical.no-circuit` | 19 |
 | Wizard, t, two floors (`wizard:t-2`) | Passed | 6 | 1 | 0 | 23 | 6 | `electrical.no-circuit` | 26 |
-| Wizard, Two homes (`wizard:type-duplex`) | Passed | 4 | 0 | 0 | 23 | 7 | `electrical.no-circuit` | 30 |
-| Wizard, Home and guest house (`wizard:type-guest`) | Passed | 5 | 0 | 0 | 17 | 6 | `electrical.no-circuit` | 27 |
-| Wizard, Family home (`wizard:type-home`) | Passed | 4 | 0 | 0 | 14 | 6 | `electrical.no-circuit` | 18 |
-| Wizard, Home and separate office (`wizard:type-office`) | Passed | 5 | 0 | 0 | 17 | 6 | `electrical.no-circuit` | 27 |
+| Wizard, Two homes (`wizard:type-duplex`) | Passed | 4 | 0 | 0 | 22 | 7 | `electrical.no-circuit` | 29 |
+| Wizard, Home and guest house (`wizard:type-guest`) | Passed | 5 | 0 | 0 | 16 | 6 | `electrical.no-circuit` | 26 |
+| Wizard, Family home (`wizard:type-home`) | Passed | 4 | 0 | 0 | 13 | 6 | `electrical.no-circuit` | 17 |
+| Wizard, Home and separate office (`wizard:type-office`) | Passed | 5 | 0 | 0 | 16 | 6 | `electrical.no-circuit` | 26 |
 | Wizard, Tiny home or studio (`wizard:type-tiny`) | Passed | 5 | 0 | 0 | 6 | 6 | `electrical.no-circuit` | 15 |
-| Wizard, Home and workshop (`wizard:type-workshop`) | Passed | 4 | 0 | 0 | 16 | 6 | `electrical.no-circuit` | 27 |
+| Wizard, Home and workshop (`wizard:type-workshop`) | Passed | 4 | 0 | 0 | 15 | 6 | `electrical.no-circuit` | 26 |
 | Wizard, u, one floor (`wizard:u-1`) | Passed | 5 | 1 | 0 | 22 | 6 | `electrical.no-circuit` | 20 |
 | Wizard, u, two floors (`wizard:u-2`) | Passed | 6 | 1 | 0 | 29 | 6 | `electrical.no-circuit` | 27 |
 | Wizard, z, one floor (`wizard:z-1`) | Passed | 5 | 1 | 0 | 21 | 6 | `electrical.no-circuit` | 28 |
