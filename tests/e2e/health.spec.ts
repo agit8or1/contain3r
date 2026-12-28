@@ -139,3 +139,14 @@ test('checks and corrections run beside the page: it goes on drawing, and Stop e
   await expect(page.locator('#correct-busy')).toHaveCount(0, { timeout: 40_000 });
   await expect(page.locator('#check-filters')).toBeVisible();
 });
+
+test('wizard: electric or gas is chosen there, and the home, its circuits and its checks follow', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.locator('#btn-wizard').click();
+  await page.selectOption('#wizard-energy-water', 'gas');
+  await page.selectOption('#wizard-energy-range', 'electric');
+  await page.click('#btn-wizard-create');
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.energy ?? null), { timeout: 30_000 }).toEqual({ water: 'gas', range: 'electric' });
+  const types = await page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).map((e: any) => e.type));
+  expect(types).toContain('outletRange');
+});

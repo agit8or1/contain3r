@@ -4,7 +4,7 @@
  * (packages/model/src/v4/wizard.ts) and opens it as a new project. In the on-demand wizard script (scripts/build-web.mjs).
  */
 import { useMemo, useState } from 'react';
-import {
+import { ENERGIES, ENERGY_USES, isEnergy, type Energy, type EnergyChoices, type EnergyUse,
   BATHROOM_SIZES,
   BATHROOM_TYPES,
   bathroomSizes,
@@ -78,6 +78,7 @@ export function WizardContent() {
   const [covering, setCovering] = useState(true);
   const [sealing, setSealing] = useState(true);
   const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
+  const [energy, setEnergy] = useState<EnergyChoices>({});
   const [busy, setBusy] = useState(false);
   /** what is known about the place, as typed; an empty answer is no answer */
   const [site, setSite] = useState<Partial<Record<ConditionId, string>>>({});
@@ -103,6 +104,7 @@ export function WizardContent() {
     roofing: covering,
     ...(insulation ? { insulation } : {}),
     ...(foundation ? { foundation } : {}),
+    ...(Object.keys(energy).length ? { energy } : {}),
   });
   const answers = JSON.stringify([o, systems(), site]);
   const known = health?.of === answers ? health : null;
@@ -551,6 +553,28 @@ export function WizardContent() {
             <input type="checkbox" id="wizard-sealing" checked={sealing} onChange={(e) => setSealing(e.target.checked)} /> Sealing of joints, windows and doors
           </label>
         </div>
+        {(Object.keys(ENERGY_USES) as EnergyUse[]).map((u) => (
+          <label className="line" key={u}>
+            {ENERGY_USES[u]}{' '}
+            <select
+              id={`wizard-energy-${u}`}
+              value={energy[u] ?? ''}
+              onChange={(e) => {
+                const next = { ...energy };
+                if (isEnergy(e.target.value)) next[u] = e.target.value;
+                else delete next[u];
+                setEnergy(next);
+              }}
+            >
+              <option value="">Not decided yet</option>
+              {(Object.keys(ENERGIES) as Energy[]).map((k) => (
+                <option key={k} value={k}>
+                  {ENERGIES[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
         <p className="fine">These are starting points. Products, sizes and the engineering stay open, and the Checks tab and the build plans list them. Change them under Quantities. The estimated cost in the build plans uses averages for a usual build-up: it does not change yet with the insulation, roof covering or sealing chosen here.</p>
       </fieldset>
       <div className="row wrap">

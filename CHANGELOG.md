@@ -46,6 +46,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
   Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
   the problems of each part before and after.
+- **Electric or gas in the wizard**: for the water heater, the range and the dryer; circuits, plans, checks and costs follow the choice.
 - **Rotating a home** keeps its stairs rising the right way and partly removed walls open in the same place; before, a turned stair
   rose the other way and the floor above counted as out of reach. An arrow on the plan shows which way a stair rises.
 - **Drains keep clear of supports**: under the ground floor they take the bend, or the way around, that misses every footing.
