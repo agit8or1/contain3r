@@ -1016,7 +1016,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       sections.push({
         heading: 'Heights of the drains',
         level: 2,
-        paragraphs: [`From the bottom of the pipe up to the steel frame of its floor, at 1/4 in per foot. ${drainSpace(d, w)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
+        paragraphs: [`From the bottom of the pipe up to the steel frame of its floor, at 1/4 in per foot. ${drainSpace(d, w, len)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
         table: {
           columns: [col('f', 'To fixture', 12), col('l', 'Floor', 14), col('z', 'Usual size', 12), col('s', 'Length', 14), col('a', 'Below the frame at the fixture', 22), col('b', 'Below the frame where it joins', 22)],
           rows: [...falls].sort((a, b) => (a.fixture ?? '').localeCompare(b.fixture ?? '', 'en', { numeric: true })).map((r) => [r.fixture ?? '', levelName.get(r.levelId) ?? '', inches(r.sizeIn), len(r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0)), len(r.belowMm!.to), len(r.belowMm!.from)]),
@@ -1029,7 +1029,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       sections.push({
         heading: 'Where water pipes cross drains',
         level: 2,
-        paragraphs: [`Both hung under the steel frame of their floor. A drain falls on its way out, so a water pipe passes over it once there is room, and under it before that: ${crossings.length - under} of ${crossings.length} crossings go over, ${under} under. Counted with ${len(WATER_INSULATION_MM)} of insulation around the water pipe and ${len(CROSSING_GAP_MM)} between the two, planning values of this program. The plumber may choose other heights, or run the water in the walls.`],
+        paragraphs: [`Both hung under the steel frame of their floor. A drain falls on its way out, so a water pipe passes over it once there is room, and under it before that. Here ${!under ? (crossings.length === 1 ? 'the one crossing goes over' : `all ${crossings.length} crossings go over`) : `${crossings.length - under} of ${crossings.length} crossings go over and ${under} under`}. Counted with ${len(WATER_INSULATION_MM)} of insulation around the water pipe and ${len(CROSSING_GAP_MM)} between the two, planning values of this program. The plumber may choose other heights, or run the water in the walls.`],
         table: {
           columns: [col('f', 'Drain to fixture', 16), col('l', 'Floor', 14), col('n', 'Crossings', 10, 'number'), col('o', 'Water passes', 20), col('d', 'Lowest point of the drain there', 26), col('w', 'Lowest point of the water pipe', 26)],
           rows: drains.sort((a, b) => (a[0]!.drain ?? '').localeCompare(b[0]!.drain ?? '', 'en', { numeric: true })).map((c) => {
