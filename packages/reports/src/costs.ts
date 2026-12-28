@@ -7,7 +7,7 @@
  */
 import { computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
 import { COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type Design, type FurnitureEntity, type MarketAverage } from '@contain3r/model/v4';
-import { PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
+import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 
 export interface CostRow {
@@ -194,17 +194,21 @@ export function planCost(d: Design): PlanCost {
     const l = left(c).filter((x) => !((x.key === 'opening.pocketDoor' || x.key === 'opening.bifoldDoor' || x.key === 'opening.barnDoor') && x.quantity <= inside(x.key.slice(8))));
     if (l.length) no(`${GROUPS[c]} without a rate`, l.map((x) => `${x.label} (${Math.round(x.quantity * 10) / 10} ${x.unit})`).join(', '));
   }
-  no('Extra steel from the engineer', 'columns, beams and connections beyond the openings above');
-  no('Land, soil test and site work', 'clearing, grading, driveway, planting');
-  no('Impact fees and long utility runs', 'they depend on the authority and the lot');
-  if (boxes) no('Outside paint or cladding, roof covering and gutters', d.roofing || d.weatherproofing ? 'chosen in this design, and no rate is on record' : 'nothing is chosen yet');
+  no('Land', 'its price is not part of a building estimate');
+  for (const k of boxes ? OWN_SUM_KEYS : []) {
+    const { group, label, what } = OWN_SUMS[k];
+    const own = d.allowances[k];
+    const cents = Math.round(own?.rateCents ?? 0);
+    const chosen = k === 'plan.sumOutside' && (d.roofing || d.weatherproofing) ? `chosen in this design, and ${what}` : what;
+    if (!own) no(label, chosen);
+    else if (!cents) no(label, 'entered by you as nothing to pay; nobody has confirmed that');
+    else rows.push({ key: k, group: PLAN_GROUPS[group], label, quantity: 1, unit: 'sum', rateCents: cents, cents, lowCents: cents, highCents: cents, own: true, provisional: 'your own allowance', source: 'your own sum' });
+  }
   const totalCents = sum(rows.map((r) => r.cents));
   // the owner's own percentages (Rates); those on materials alone cannot be applied, for these rates do not part materials from work
   const mine = Object.values(d.rates ?? {}).filter((r) => r.include && r.unit === 'percent' && r.percentBp !== undefined);
   const added = (['overhead', 'markup', 'contingency'] as const).flatMap((c) => mine.filter((r) => r.category === c && (r.percentOf ?? 'costs') === 'costs').map((r) => ({ label: r.label ?? RATE_CATEGORIES[c].label, percent: r.percentBp! / 100, cents: Math.round((totalCents * r.percentBp!) / 10000), category: c })));
   if (!added.some((x) => x.category !== 'contingency')) no('Contractor’s overhead and profit', 'not added to any figure here; enter a percentage under Quantities → Rates');
-  no('Rain drainage around the home', 'it depends on the lot and the soil');
-  no('Sales tax', 'not added: the rates do not part materials from work');
   if (!added.some((x) => x.category === 'contingency')) no('A reserve for surprises', 'decide it with your contractor or lender, and enter it under Quantities → Rates');
 
   const groups = [...new Set(rows.map((r) => r.group))].map((label) => {

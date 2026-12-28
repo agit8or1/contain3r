@@ -1010,6 +1010,16 @@ export function setAllowanceRate(key: string, rateCents: number, at = new Date()
   };
 }
 
+/** Forget a rate or sum the owner entered for the build plans: the published average, or nothing, is back. */
+export function clearAllowance(key: string): Mutation {
+  return {
+    label: 'Clear amount',
+    recipe: (d) => {
+      if (!key.startsWith('plan.')) throw new CommandError('only amounts of the build plans can be cleared');
+      delete d.allowances[key];
+    },
+  };
+}
 export function resetAllowances(): Mutation {
   return {
     label: 'Reset allowances',

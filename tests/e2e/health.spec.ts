@@ -88,3 +88,19 @@ test('alternatives: a version that keeps more steel is kept beside the design, w
   await expect(page.locator('#alternatives-table [data-role="steel"]')).toContainText('%');
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities))).toBe(before);
 });
+
+test('checks: one correction of the history is taken back; the rest of the design stays', async ({ page }) => {
+  test.setTimeout(100_000);
+  await open(page);
+  await page.locator('#rtab-checks').click();
+  await page.locator('#btn-check').click();
+  await page.locator('#btn-correct-all').click();
+  await page.locator('#btn-correct-apply').click({ timeout: 60_000 });
+  const count = () => page.evaluate(() => ((window as any).__contain3r.editor.store.doc.corrections ?? []).length as number);
+  await expect.poll(count, { timeout: 30_000 }).toBeGreaterThan(1);
+  const before = await count();
+  await page.locator('#check-history summary').click();
+  await page.locator('#check-history [data-take-back]').first().click();
+  await expect(page.locator('#correct-said')).toContainText('Taken back', { timeout: 30_000 });
+  expect(await count()).toBe(before - 1);
+});
