@@ -56,6 +56,7 @@ import { DRAWING_NOTICE, PAPER, bestSheet, blankSheet, buildingExtents, designEx
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth, healthSection } from './checks/health.js';
+import { shadeSection } from './checks/shade.js';
 import { lightSection } from './checks/surroundings.js';
 import { elevationSheets, sectionLines, sectionSheet } from './elevations.js';
 import { riserSheet } from './riser.js';
@@ -644,7 +645,11 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   let water: PlumbingPlan | null = null;
   if (parts.has('plumbing')) plumbing();
   if (parts.has('hvac')) hvac();
-  if (parts.has('hvac') && containers.length) sections.push(lightSection(d, designFacts(d), 'Light, air and sun'));
+  if (parts.has('hvac') && containers.length) {
+    const seen = designFacts(d);
+    const shade = shadeSection(d, seen, marks, 'What shades the glass');
+    sections.push(lightSection(d, seen, 'Light, air and sun'), ...(shade ? [shade] : []));
+  }
 
   if (parts.has('schedules')) {
     const productOf = (id: string) => {
