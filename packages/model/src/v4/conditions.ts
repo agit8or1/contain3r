@@ -42,6 +42,8 @@ export const CONDITIONS = {
   setbacks: text('lot', 'Setbacks', 'Front, rear and sides'),
   easements: text('lot', 'Easements', 'Or “none”, when the survey says so'),
   access: text('lot', 'Truck and crane access'),
+  gateFt: number('lot', 'Narrowest place on the way in (gate, trees, bridge)', 'ft', 1, 200, 0.1),
+  overheadFt: number('lot', 'Lowest wire or branch over the way in', 'ft', 1, 200, 0.1),
   drainage: text('lot', 'Where rain water goes'),
   waterSupply: choice('utilities', 'Water', 'Public, at the lot', 'Public, to be extended', 'Well', 'None yet'),
   sewer: choice('utilities', 'Sewer', 'Public, at the lot', 'Public, to be extended', 'Septic system', 'None yet'),

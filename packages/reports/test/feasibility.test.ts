@@ -39,6 +39,16 @@ describe('building it', () => {
     expect(at(sampleDesign('courtyard-six', NOW)!, 'yard')!.text).toContain('closed on all sides');
     expect(at(sampleDesign('two-bedroom', NOW)!, 'yard')).toBeUndefined();
   });
+  it('a gate narrower than a container, or a wire lower than it, is a problem; more room is still for the hauler', () => {
+    const d = sampleDesign('two-bedroom', NOW)!;
+    const own = (value: number) => ({ value, source: 'own' as const });
+    const r = at({ ...d, conditions: { gateFt: own(7), overheadFt: own(9) } }, 'access')!;
+    expect(r.state).toBe('problem');
+    expect(r.text).toMatch(/7'-0.*8'-0.*9'-0.*9'-6/s);
+    const ok = at({ ...d, conditions: { gateFt: own(12) } }, 'access')!;
+    expect(ok.state).toBe('settle');
+    expect(ok.text).toContain('need more than that');
+  });
   it('a site entry is repeated, and nothing is made up without one', () => {
     const d = sampleDesign('two-bedroom', NOW)!;
     expect(at(d, 'access')!.text).toContain('not entered');

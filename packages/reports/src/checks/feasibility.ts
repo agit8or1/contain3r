@@ -4,7 +4,7 @@
  * say. No weight, reach or method is made up, and no step is called safe.
  */
 import { plumbingPlan } from '@contain3r/engine';
-import { CONTAINER_SPECS, OUTDOOR_DEFS, conditionText, containerLabel, formatLength, type ContainerEntity, type Design, type DeviceEntity } from '@contain3r/model/v4';
+import { CONTAINER_SPECS, OUTDOOR_DEFS, conditionText, containerDims, containerLabel, formatLength, type ContainerEntity, type Design, type DeviceEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, envelope, sharedFace } from '@contain3r/geometry';
 import { conflicts } from './conflicts.js';
 import { serviceRemarks } from './surroundings.js';
@@ -54,7 +54,18 @@ export function feasibility(d: Design): FeasibilityRow[] {
   say('transport', 'settle', `${[...kinds].map(([k, c]) => `${c} × ${k}`).join(', ')}. Ask the hauler about the height and length allowed on the way, and whether each comes empty and uncut: one with cut walls may need bracing for the road.`);
 
   const a = site.access;
-  say('access', 'settle', a ? `Entered: ${conditionText('access', a)}. Have the hauler and the crane company look at it: this program does not measure the way in.` : 'Truck and crane access is not entered under Building site.');
+  const num = (v: unknown) => (typeof v === 'number' ? v * 304.8 : null);
+  const [gate, over] = [num(site.gateFt?.value), num(site.overheadFt?.value)];
+  const wide = Math.max(...boxes.map((b) => containerDims(b).widthMm));
+  const tall = Math.max(...boxes.map((b) => containerDims(b).heightMm));
+  const stuck = [
+    gate !== null && gate < wide ? `The narrowest place on the way in is ${len(gate)}, and a container is ${len(wide)} wide without its truck.` : '',
+    over !== null && over < tall ? `The lowest wire or branch is at ${len(over)}, and a container is ${len(tall)} high without its truck.` : '',
+  ].filter(Boolean);
+  const room = [gate !== null && gate >= wide ? `${len(gate)} at the narrowest place for containers ${len(wide)} wide` : '', over !== null && over >= tall ? `${len(over)} under wires and branches for containers ${len(tall)} high` : ''].filter(Boolean);
+  if (stuck.length) say('access', 'problem', `${stuck.join(' ')} Another way in, a crane over the top or smaller containers: ask the hauler.`);
+  else if (room.length) say('access', 'settle', `${a ? `Entered: ${conditionText('access', a)}. ` : ''}${room.join(', ')}. The truck and trailer need more than that, and room to turn: give the hauler these figures.`);
+  else say('access', 'settle', a ? `Entered: ${conditionText('access', a)}. Have the hauler and the crane company look at it: this program does not measure the way in.` : 'Truck and crane access is not entered under Building site.');
 
   const all = boxes.map(containerRect);
   const hull = { minX: Math.min(...all.map((r) => r.minX)), maxX: Math.max(...all.map((r) => r.maxX)), minY: Math.min(...all.map((r) => r.minY)), maxY: Math.max(...all.map((r) => r.maxY)) };
