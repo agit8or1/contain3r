@@ -249,8 +249,18 @@ export function outdoorsOnly(f: Facts): { main: RoomFacts[]; apart: RoomFacts[][
 export function roomsIndoors(f: Facts): RoomFacts[][] {
   const grouped = (home: ReturnType<typeof indoorParts>) => home.map((p) => f.rooms.filter((r) => p.spots.some((s) => s.levelId === r.room.levelId && r.room.rects.some((q) => containsPt(q, s)))));
   let groups = grouped(indoorParts(f.d));
-  // a tight bathroom the usual steps miss still belongs to its home
-  if (f.rooms.some((r) => r.room.areaMm2 >= 1.5e6 && !groups.some((g) => g.includes(r)))) groups = grouped(indoorPartsFine(f.d));
+  // before a room is called missing or apart: the usual steps miss a tight way, and a tight way is a way
+  const joined = (gs: readonly (readonly RoomFacts[])[]) => {
+    const all: RoomFacts[][] = [];
+    for (const g of gs) {
+      const hits = all.filter((o) => o.some((r) => g.includes(r)));
+      const one = [...new Set([...hits.flat(), ...g])];
+      for (const h of hits) all.splice(all.indexOf(h), 1);
+      if (one.length) all.push(one);
+    }
+    return all.length;
+  };
+  if (joined(groups) > 1 || f.rooms.some((r) => r.room.areaMm2 >= 1.5e6 && !groups.some((g) => g.includes(r)))) groups = grouped(indoorPartsFine(f.d));
   // a room cut in two by its furniture is in the first of its groups; groups that share a room are one
   const out: RoomFacts[][] = [];
   for (const g of groups) {
