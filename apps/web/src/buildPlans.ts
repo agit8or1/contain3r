@@ -116,9 +116,9 @@ export function designCheckActions(ed: Editor, plan: PlanInteraction | null, vie
     async routes() {
       const r = await loadReports();
       await breathe();
-      const { lines, overlay } = r.routesOf(ed.store.doc);
+      const { overlay, ...found } = r.routesOf(ed.store.doc);
       ed.setUi({ overlay });
-      return lines;
+      return found;
     },
     async takeBack(index) {
       const r = await loadReports();

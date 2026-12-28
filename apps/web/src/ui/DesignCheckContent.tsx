@@ -30,7 +30,7 @@ import {
   type HealthAreaId,
   type Finding,
   type FindingCategory,
-  type RouteLine,
+  type WalkingRoutes,
   DELIVERY_STATES,
   type DeliveryRow,
   type FindingSeverity,
@@ -54,7 +54,7 @@ export interface DesignCheckActions {
   /** select, zoom to and mark what a finding is about, in the plan and in 3D */
   show(x: Finding): Promise<void>;
   /** draw the ways people walk from where they sleep, and list them */
-  routes(): Promise<RouteLine[]>;
+  routes(): Promise<Omit<WalkingRoutes, 'overlay'>>;
   deliveries(step: (what: string) => void, stopped: () => boolean): Promise<DeliveryRow[] | null>;
   /** try a corrected design; what stands in the way, or null */
   preview(base: Design, next: Design, label: string, records: readonly CorrectionRecord[]): Promise<string | null>;
@@ -96,7 +96,7 @@ interface Session {
   group: Group;
   prefer: CorrectionPreference;
   /** the ways that are drawn, and the design they were worked out for */
-  routes: { doc: Design; lines: RouteLine[] } | null;
+  routes: ({ doc: Design } & Omit<WalkingRoutes, 'overlay'>) | null;
   deliveries: { doc: Design; rows: DeliveryRow[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
@@ -298,7 +298,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-correct-undo" disabled={busy || !undoable} onClick={() => ed.store.undo() && void check()}>
           Undo last correction
         </button>
-        <button className="btn small" id="btn-routes" disabled={busy || !!trying} title="From every room someone sleeps in to a toilet, the kitchen, the laundry and the way out" onClick={() => void run('Walking through the home…', async () => { const lines = await a.routes(); set({ routes: { doc: ed.store.doc, lines } }); })}>
+        <button className="btn small" id="btn-routes" disabled={busy || !!trying} title="From every room someone sleeps in to a toilet, the kitchen, the laundry and the way out" onClick={() => void run('Walking through the home…', async () => { const doc = ed.store.doc; const found = await a.routes(); set({ routes: { doc, ...found } }); })}>
           Show walking routes
         </button>
         <button className="btn small" id="btn-deliveries" disabled={busy || !!trying} title="Whether large furniture and equipment can be carried to where it stands, and out again" onClick={deliver}>
@@ -515,7 +515,21 @@ export function DesignCheckContent(a: DesignCheckActions) {
           ) : (
             <p className="fine">There is no bed in this design to walk from.</p>
           )}
-          <p className="fine">Green is indoors, amber outdoors, with every door open. Lengths follow the dots, to about a foot.</p>
+          {(v.routes.narrow.length > 0 || v.routes.swings.length > 0) && (
+            <ul className="checks" id="check-tight">
+              {v.routes.narrow.map((n, i) => (
+                <li key={`n${i}`}>
+                  <span className="chip partial">Narrow</span> {formatLength(n.widthMm, units)} wide{n.room ? ` in ${n.room}` : ' at a doorway'}
+                </li>
+              ))}
+              {v.routes.swings.map((t, i) => (
+                <li key={`s${i}`}>
+                  <span className="chip partial">Door</span> {t}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="fine">Green is indoors, amber outdoors, with every door open. Red marks places less than {formatLength(762, units)} wide on the way, and floor where a door meets another door or furniture. Lengths follow the dots, to about a foot; the width is a planning value, not a rule of a building code.</p>
         </details>
       )}
     </div>

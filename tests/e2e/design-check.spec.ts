@@ -201,7 +201,7 @@ test('walking routes: outdoor ways are found, drawn, and can be meant so', async
   await expect(routes).toContainText('Great room to the toilet', { timeout: 20_000 });
   await expect(routes.locator('li', { hasText: 'Great room to the toilet' })).toContainText('Outdoors');
   await expect(routes.locator('li', { hasText: 'Primary bedroom to the toilet' })).toContainText('Indoors');
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await expect(page.locator('#check-tight')).toHaveCount(0);
   await page.locator('#btn-check-unmark').click();
   expect(await overlay(page)).toEqual([]);
 
@@ -213,6 +213,17 @@ test('walking routes: outdoor ways are found, drawn, and can be meant so', async
   await expect(outdoors).toHaveCount(0);
   await meant.locator('[data-do="outdoor-routes"]').click();
   await expect(outdoors).toHaveCount(1, { timeout: 30_000 });
+});
+
+test('walking routes: narrow doors on the way are listed and drawn', async ({ page }) => {
+  const d = JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8'));
+  for (const e of Object.values(d.entities) as any[]) if (e.kind === 'opening' && d.entities[e.hostId]?.kind === 'wall' && /door/i.test(e.type)) e.widthMm = 700;
+  await open(page, d);
+  await page.locator('#btn-routes').click();
+  await expect(page.locator('#check-tight li').first()).toContainText(`Narrow 2'-3 9/16" wide`, { timeout: 20_000 });
+  const tight = await page.locator('#check-tight li').count();
+  expect((await overlay(page)).filter((p: string) => /^(narrow|swing)-/.test(p))).toHaveLength(tight);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
 
 test('Auto-Correct All: a doorway in steel waits for a yes; the design as it was is kept', async ({ page }) => {
