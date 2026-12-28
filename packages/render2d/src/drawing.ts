@@ -120,6 +120,8 @@ export interface SheetOptions {
   devices?: boolean | ((e: DeviceEntity) => boolean);
   /** a short mark beside each device, such as its circuit; the symbols then keep apart from each other */
   deviceMarks?: (e: DeviceEntity) => string | undefined;
+  /** draw this part of the plan only, cut off at its edges: an enlarged detail */
+  part?: { rect: Rect; matches: readonly { side: 'left' | 'right' | 'top' | 'bottom'; label: string }[] };
   /** anything else to draw over the plan: P puts a plan point on the paper, k is paper mm per plan mm */
   overlay?: (P: (x: number, y: number) => Pt, k: number) => Prim[];
 }
@@ -196,7 +198,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   const H = paper.heightMm;
   const level = d.levels.find((l) => l.id === levelId);
   const li = d.levels.findIndex((l) => l.id === levelId);
-  const ext = o.extents === undefined ? designExtents(d) : o.extents;
+  const ext = o.part ? o.part.rect : o.extents === undefined ? designExtents(d) : o.extents;
   const L = o.letters ?? 1;
   const space = DIM_SPACE * L;
   const areaX = MARGIN + space;
@@ -340,10 +342,21 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     rects: r.rects,
     at: r.labelAt,
   }));
-  for (const l of labels) if (l.levelId === levelId) prims.push(...placeLabel(l, prims, solid, P, k, L));
+  for (const l of o.part ? labels.flatMap((x) => labelIn(x, o.part!.rect)) : labels) if (l.levelId === levelId) prims.push(...placeLabel(l, prims, solid, P, k, L));
+  if (o.part) {
+    const r = paperBox(P, o.part.rect);
+    const border = prims.shift()!;
+    // where no other part goes on, the marks outside the walls stay
+    const on = new Set(o.part.matches.map((m) => m.side));
+    const out = 14;
+    const cut = { minX: r.minX - (on.has('left') ? 0 : out), maxX: r.maxX + (on.has('right') ? 0 : out), minY: r.minY - (on.has('top') ? 0 : out), maxY: r.maxY + (on.has('bottom') ? 0 : out) };
+    const kept = prims.flatMap((p) => clipPrim(p, cut, L));
+    prims.length = 0;
+    prims.push(border, ...kept, ...matchLines(r, o.part.matches));
+  }
   // dimensions, from the building outwards: doors and windows, container edges, overall
   const conts = by('container') as ContainerEntity[];
-  if (conts.length) {
+  if (conts.length && !o.part) {
     const rs = conts.map(containerRect);
     const bb = unionRect(rs)!;
     const gap = 2 * (1.2 + DIM_TEXT * L) + 0.4;
@@ -413,6 +426,113 @@ export function devicePrims(e: DeviceEntity, P: (x: number, y: number) => Pt, k:
     const r = p.r * k * grow;
     return { t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: c.x + Math.cos((i / 8) * Math.PI) * r, y: c.y + Math.sin((i / 8) * Math.PI) * r })), closed: true, w: W_LIGHT, stroke: color };
   });
+}
+
+/** What of a drawn part lies in a rectangle of the paper: lines and outlines cut at its edges, lettering whole, in the part its middle is in. */
+export function clipPrim(p: Prim, r: Rect, letters = 1): Prim[] {
+  if (p.t === 'text') {
+    const b = textBox(p, letters);
+    const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+    if (c.x < r.minX || c.x >= r.maxX || c.y < r.minY || c.y >= r.maxY) return [];
+    // it belongs to this part: long lettering is moved in where it would stick out, a mark stays in its circle
+    if (b.maxX - b.minX < 10 && b.maxY - b.minY < 10) return [p];
+    const dx = Math.max(0, r.minX + 0.5 - b.minX) - Math.max(0, b.maxX + 0.5 - r.maxX);
+    const dy = Math.max(0, r.minY + 0.5 - b.minY) - Math.max(0, b.maxY + 0.5 - r.maxY);
+    return b.maxX - b.minX > r.maxX - r.minX ? [] : [dx || dy ? shifted(p, dx, dy) : p];
+  }
+  const cutLine = (a: Pt, b: Pt): [Pt, Pt] | null => {
+    let [t0, t1] = [0, 1];
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    for (const [q, d] of [[a.x - r.minX, -dx], [r.maxX - a.x, dx], [a.y - r.minY, -dy], [r.maxY - a.y, dy]] as const) {
+      if (Math.abs(d) < 1e-9) { if (q < 0) return null; continue; }
+      const t = q / d;
+      if (d < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+    }
+    return t1 - t0 < 1e-9 ? null : [{ x: a.x + dx * t0, y: a.y + dy * t0 }, { x: a.x + dx * t1, y: a.y + dy * t1 }];
+  };
+  if (p.t === 'line') {
+    const c = cutLine({ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 });
+    return c ? [{ ...p, x1: c[0].x, y1: c[0].y, x2: c[1].x, y2: c[1].y }] : [];
+  }
+  const b = boxOf(p.pts);
+  if (b.minX >= r.minX && b.maxX <= r.maxX && b.minY >= r.minY && b.maxY <= r.maxY) return [p];
+  // the circle of a mark or a symbol is drawn whole, by the part its middle is in
+  if (p.closed && p.pts.length >= 12 && b.maxX - b.minX < 10 && b.maxY - b.minY < 10) {
+    const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+    return c.x >= r.minX && c.x < r.maxX && c.y >= r.minY && c.y < r.maxY ? [p] : [];
+  }
+  if (b.maxX <= r.minX || b.minX >= r.maxX || b.maxY <= r.minY || b.minY >= r.maxY) return [];
+  const out: Prim[] = [];
+  if (p.fill && p.closed) {
+    let pts: Pt[] = p.pts.map((q) => ({ x: q.x, y: q.y }));
+    for (const [k, at, more] of [['x', r.minX, true], ['x', r.maxX, false], ['y', r.minY, true], ['y', r.maxY, false]] as const) {
+      const inside = (q: Pt) => (more ? q[k] >= at : q[k] <= at);
+      pts = pts.flatMap((q, i) => {
+        const before = pts[(i + pts.length - 1) % pts.length]!;
+        const t = (at - before[k]) / (q[k] - before[k]);
+        const edge = { x: before.x + (q.x - before.x) * t, y: before.y + (q.y - before.y) * t };
+        return inside(q) ? (inside(before) ? [q] : [edge, q]) : inside(before) ? [edge] : [];
+      });
+      if (!pts.length) break;
+    }
+    // its surface is cut; its outline is drawn below, without a line along the cut
+    if (pts.length > 2) out.push({ t: 'poly', pts, closed: true, w: 0, fill: p.fill });
+  }
+  if (p.w > 0) {
+    const n = p.closed ? p.pts.length : p.pts.length - 1;
+    for (let i = 0; i < n; i++) {
+      const c = cutLine(p.pts[i]!, p.pts[(i + 1) % p.pts.length]!);
+      if (c) out.push({ t: 'line', x1: c[0].x, y1: c[0].y, x2: c[1].x, y2: c[1].y, w: p.w, ...(p.dash ? { dash: p.dash } : {}), ...(p.stroke ? { color: p.stroke } : {}) });
+    }
+  }
+  return out;
+}
+/** The label of a room in a part of the plan: in what of the room is there, unless that is a sliver. */
+function labelIn(l: RoomLabel, r: Rect): RoomLabel[] {
+  const rects = l.rects.map((q) => ({ minX: Math.max(q.minX, r.minX), maxX: Math.min(q.maxX, r.maxX), minY: Math.max(q.minY, r.minY), maxY: Math.min(q.maxY, r.maxY) })).filter((q) => q.maxX > q.minX && q.maxY > q.minY);
+  const area = (q: Rect) => (q.maxX - q.minX) * (q.maxY - q.minY);
+  const here = rects.reduce((n, q) => n + area(q), 0);
+  if (!here || (here < 2e6 && here < l.rects.reduce((n, q) => n + area(q), 0) * 0.5)) return [];
+  const inside = rects.some((q) => l.at.x > q.minX && l.at.x < q.maxX && l.at.y > q.minY + 500 && l.at.y < q.maxY - 500);
+  const big = rects.reduce((a, b) => (area(b) > area(a) ? b : a));
+  return [{ ...l, rects, at: inside ? l.at : { x: (big.minX + big.maxX) / 2, y: (big.minY + big.maxY) / 2 } }];
+}
+/** Where a detail goes on, on which sheet: a heavy broken line with its label outside it. */
+function matchLines(r: Rect, ms: readonly { side: 'left' | 'right' | 'top' | 'bottom'; label: string }[]): Prim[] {
+  return ms.flatMap(({ side, label }): Prim[] => {
+    const v = side === 'left' || side === 'right';
+    const at = { left: r.minX, right: r.maxX, top: r.minY, bottom: r.maxY }[side];
+    const [mx, my] = [(r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2];
+    return [
+      v ? { t: 'line', x1: at, y1: r.minY - 3, x2: at, y2: r.maxY + 3, w: 0.6, dash: [8, 2, 2, 2] } : { t: 'line', x1: r.minX - 3, y1: at, x2: r.maxX + 3, y2: at, w: 0.6, dash: [8, 2, 2, 2] },
+      v ? { t: 'text', x: at + (side === 'left' ? -3 : 6), y: my, text: label, size: 2.4, anchor: 'middle', bold: true, rot: -90 } : { t: 'text', x: mx, y: at + (side === 'top' ? -3 : 6), text: label, size: 2.4, anchor: 'middle', bold: true },
+    ];
+  });
+}
+/**
+ * A plan in overlapping-free parts, each large enough to read at 1/4 in = 1 ft (1:50): none when the whole
+ * plan is drawn that large already. Cuts keep away from the places in `avoid`, such as doors and walls.
+ */
+export function planParts(ext: Rect, paper: PaperSize, units: 'imperial' | 'metric', letters: number, avoid: { x: readonly number[]; y: readonly number[] }): { ratio: number; parts: { rect: Rect; col: number; row: number }[]; cols: number; rows: number } | null {
+  const ratio = units === 'metric' ? 50 : 48;
+  const { w, h } = drawingRoom(paper, letters);
+  if (chooseScale(ext, w, h, units).ratio <= ratio) return null;
+  const cuts = (lo: number, hi: number, room: number, near: readonly number[]): number[] => {
+    const n = Math.ceil((hi - lo) / (room * ratio * 0.94));
+    const out = [lo];
+    for (let i = 1; i < n; i++) {
+      const even = lo + ((hi - lo) * i) / n;
+      const slack = Math.max(0, (room * ratio - (hi - lo) / n) / 2);
+      // the place near the even cut that is furthest from anything one would not cut
+      const tries = Array.from({ length: 21 }, (_, k) => even + ((k - 10) / 10) * slack);
+      const free = (x: number) => Math.min(600, ...near.map((q) => Math.abs(q - x)));
+      out.push(tries.reduce((a, b) => (free(b) > free(a) + 1 || (Math.abs(free(b) - free(a)) <= 1 && Math.abs(b - even) < Math.abs(a - even)) ? b : a)));
+    }
+    return [...out, hi];
+  };
+  const [xs, ys] = [cuts(ext.minX, ext.maxX, w, avoid.x), cuts(ext.minY, ext.maxY, h, avoid.y)];
+  const parts = ys.slice(1).flatMap((y1, row) => xs.slice(1).map((x1, col) => ({ rect: { minX: xs[col]!, maxX: x1, minY: ys[row]!, maxY: y1 }, col, row })));
+  return { ratio, parts, cols: xs.length - 1, rows: ys.length - 1 };
 }
 
 const grown = (r: Rect, by: number): Rect => ({ minX: r.minX - by, maxX: r.maxX + by, minY: r.minY - by, maxY: r.maxY + by });
@@ -486,9 +606,15 @@ const DRAWING_MAKER = 'Contain3r';
 /** “Contain3r v1.0.0 (Build 78, 0b94999)”: which version made a drawing or document */
 export const makerLabel = (p: { appVersion: string; build?: string | undefined }) => `${DRAWING_MAKER} v${p.appVersion}${p.build ? ` (${p.build})` : ''}`;
 /** The sheet with the version that made it in its title block, so a loose print can be traced. */
-export const stampMaker = <S extends Sheet>(s: S, maker: string): S => {
-  const room = (s.widthMm - MARGIN - titleColumns(s.widthMm)[1]) * 0.94;
-  return { ...s, prims: s.prims.map((p) => (p.t === 'text' && p.text === DRAWING_MAKER ? { ...p, text: maker, size: p.size * Math.min(1, room / textWidthMm(maker, p.size)) } : p)) };
+export const stampMaker = <S extends Sheet>(s: S, maker: string, revision?: number): S => {
+  const [mid, last] = titleColumns(s.widthMm);
+  const fitted = (p: Extract<Prim, { t: 'text' }>, text: string, room: number) => ({ ...p, text, size: p.size * Math.min(1, (room * 0.94) / textWidthMm(text, p.size)) });
+  return {
+    ...s,
+    prims: s.prims.map((p) =>
+      p.t !== 'text' ? p : p.text === DRAWING_MAKER ? fitted(p, maker, s.widthMm - MARGIN - last) : revision !== undefined && /^Date {2}\d{4}-\d\d-\d\d$/.test(p.text) ? fitted(p, `${p.text}   Revision ${revision}`, last - mid - 5) : p,
+    ),
+  };
 };
 /** The key to the lines of a plan, above its title block: in one row, or two when the sheet is narrow. */
 export function lineKey(s: Sheet, items: readonly { label: string; w?: number; color?: string; dash?: number[] | undefined }[], letters = 1): Sheet {
@@ -544,7 +670,7 @@ export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, pap
   line({ x: c2, y: tbY }, { x: c2, y: H - MARGIN }, W_LIGHT);
   text({ x: MARGIN + 4, y: tbY + 7 }, d.name, fit(d.name, 4, left, true), 'start', true);
   text({ x: MARGIN + 4, y: tbY + 13 }, t.title, fit(t.title, 3, left), 'start');
-  for (const [i, s] of wrapMm(t.notice ?? DRAWING_NOTICE, c1 - MARGIN - 8, 1.9 * (t.letters ?? 1)).entries()) text({ x: MARGIN + 4, y: tbY + 18 + i * 1.3 * 1.9 * (t.letters ?? 1) }, s, 1.9, 'start', i === 0);
+  for (const [i, s] of wrapMm(t.notice ?? DRAWING_NOTICE, (c1 - MARGIN - 8) * 0.95, 1.9 * (t.letters ?? 1)).entries()) text({ x: MARGIN + 4, y: tbY + 18 + i * 1.3 * 1.9 * (t.letters ?? 1) }, s, 1.9, 'start', i === 0);
   text({ x: MARGIN + 4, y: H - MARGIN - 2.5 }, DRAWING_ATTRIBUTION, fit(DRAWING_ATTRIBUTION, 1.7, left), 'start');
   const mid = c2 - c1 - 5;
   text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${t.scale}`, fit(`Scale  ${t.scale}`, 2.4, mid), 'start');
