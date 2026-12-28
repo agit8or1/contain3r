@@ -743,15 +743,15 @@ function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number,
   const L = (a: Pt, b: Pt, w = W_FINE) => prims.push({ t: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, w });
   const pt = (along: number, across: number): Pt => (axis === 'x' ? { x: along, y: across } : { x: across, y: along });
   L(pt(ps[0]!, at), pt(ps[ps.length - 1]!, at));
-  ps.forEach((p) => {
-    L(pt(p, at + 1.5 * out), pt(p, at - 3 * out)); // extension
-    L(pt(p - 0.9, at + 0.9), pt(p + 0.9, at - 0.9), W_LIGHT); // tick
-  });
   // baseline of lettering before or after the line: letters rise towards smaller y (x when turned)
   const base = (side: 1 | -1) => (side < 0 ? at - 1.2 : at + 1.2 + size * 0.74);
   const seq = ps.map((_, i) => i).slice(0, -1).sort((a, b) => ps[a]! - ps[b]!);
   const gaps = seq.map((i) => ({ i, a: Math.min(ps[i]!, ps[i + 1]!), b: Math.max(ps[i]!, ps[i + 1]!) })).filter((g) => g.b - g.a >= 1);
   const used: Record<1 | -1, number> = { 1: -Infinity, [-1]: -Infinity };
+  const drawn = [...prims];
+  const words: Extract<Prim, { t: 'text' }>[] = [];
+  /** stretches with lettering, by side: an extension line stops short of it */
+  const lettered: { side: 1 | -1; a: number; b: number }[] = [];
   for (const [n, { i, a, b }] of gaps.entries()) {
     const mm = Math.abs(vals[i + 1]! - vals[i]!);
     const s = formatDimension(o.boxes && units !== 'metric' ? acrossBoxes(mm, o.boxes) : mm, units, o.precision ?? DEFAULT_PRECISION);
@@ -763,8 +763,37 @@ function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number,
     if (mid - w / 2 < used[side] + 0.6) continue;
     used[side] = mid + w / 2;
     const p = pt(mid, base(side));
-    prims.push({ t: 'text', x: p.x, y: p.y, text: s, size: DIM_TEXT, anchor: 'middle', ...(axis === 'y' ? { rot: -90 } : {}) });
+    lettered.push({ side, a: mid - w / 2 - 0.3, b: mid + w / 2 + 0.3 });
+    words.push({ t: 'text', x: p.x, y: p.y, text: s, size: DIM_TEXT, anchor: 'middle', ...(axis === 'y' ? { rot: -90 } : {}) });
   }
+  ps.forEach((p) => {
+    const reach = (side: 1 | -1, full: number) => at + side * (lettered.some((q) => q.side === side && p > q.a && p < q.b) ? 0.7 : full);
+    L(pt(p, reach(out, 1.5)), pt(p, reach(-out as 1 | -1, 3))); // extension
+    L(pt(p - 0.9, at + 0.9), pt(p + 0.9, at - 0.9), W_LIGHT); // tick
+  });
+  for (const t of words) {
+    // a deck or a path that runs out under the string is broken where the number stands
+    const b = textBox(t, o.letters ?? 1);
+    if (drawn.some((q) => crosses(q, b))) prims.push({ t: 'poly', pts: [{ x: b.minX - 0.3, y: b.minY - 0.2 }, { x: b.maxX + 0.3, y: b.minY - 0.2 }, { x: b.maxX + 0.3, y: b.maxY + 0.2 }, { x: b.minX - 0.3, y: b.maxY + 0.2 }], closed: true, w: 0.01, stroke: '#ffffff', fill: '#ffffff' });
+    prims.push(t);
+  }
+}
+/** whether a line of a drawing runs through a box */
+export function crosses(q: Prim, b: Rect): boolean {
+  const through = (p: Pt, r: Pt) => {
+    let [lo, hi] = [0, 1];
+    for (const [from, by, min, max] of [[p.x, r.x - p.x, b.minX, b.maxX], [p.y, r.y - p.y, b.minY, b.maxY]] as const) {
+      if (Math.abs(by) < 1e-9) {
+        if (from <= min || from >= max) return false;
+        continue;
+      }
+      const [s, e] = [(min - from) / by, (max - from) / by].sort((x, y) => x - y) as [number, number];
+      [lo, hi] = [Math.max(lo, s), Math.min(hi, e)];
+    }
+    return hi - lo > 1e-6;
+  };
+  if (q.t === 'line') return through({ x: q.x1, y: q.y1 }, { x: q.x2, y: q.y2 });
+  return q.t === 'poly' && q.pts.some((p, i) => (i > 0 || q.closed) && through(q.pts.at(i - 1)!, p));
 }
 
 /* ------------------------------------------------------------------ lettering that fits */
