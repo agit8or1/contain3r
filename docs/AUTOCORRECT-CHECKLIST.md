@@ -29,13 +29,13 @@ that a design is approved, compliant or ready to build.
 | 2 | Manual auto-correct buttons | 11 | 5 | 0 | 2 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 12 | 0 | 2 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
-| 5 | Room detection and space optimization | 0 | 8 | 2 | 4 | 0 | 0 |
+| 5 | Room detection and space optimization | 0 | 9 | 2 | 3 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 7 | 0 | 6 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 1 | 2 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 9 | 1 | 6 | 0 | 0 |
-| 11 | Plumbing and water systems | 0 | 2 | 0 | 8 | 0 | 0 |
+| 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 10 | 0 | 11 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 10 | 0 | 2 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 7 | 0 | 14 | 1 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **206** | **27** | **177** | **7** | **3** |
+| | **All** | **23** | **208** | **27** | **175** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -147,7 +147,7 @@ that a design is approved, compliant or ready to build.
 | 5.3 | Use persistent room identifiers and semantic room classifications. | In progress | Uses are kept when furniture moves (courtyard-r2.test.ts). Missing: the key is made of wall ids (packages/geometry/src/rooms.ts), so adding or replacing a wall round a room changes it |
 | 5.4 | Support: | Implemented | as 5.5 |
 | 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | Implemented | All listed kinds are uses with names: USE_LABELS and nameRooms in packages/engine/src/snapshot.ts; great room, half bath, landing, bedroom tested (open-rooms.test.ts), not office, pantry, closet, mechanical |
-| 5.6 | Maintain correct room names across all reports and views. | In progress | Plans, checks, 2D plan, new circuits and air units take names from the snapshot. Missing: a circuit name is stored in its devices (engine/src/electrical.ts), so it stays old when a room is renamed |
+| 5.6 | Maintain correct room names across all reports and views. | Tested | Names come from the snapshot everywhere; circuits named after a room follow when its use is changed under Spaces (renamedCircuits, plumbing-lists.test.ts) |
 | 5.7 | Differentiate enclosed rooms from functional zones inside open-plan spaces. | Tested | packages/geometry/test/floor-use.test.ts |
 | 5.8 | The reference design contains a 1,691.9-square-foot combined space. Identify its functional zones and circulation areas without inventing physical walls. | Tested | packages/reports/test/open-rooms.test.ts |
 | 5.9 | Detect and measure hallways even when they are part of a larger open-plan area. | Tested | packages/reports/test/open-rooms.test.ts |
@@ -261,7 +261,7 @@ that a design is approved, compliant or ready to build.
 | 11.4 | Detect: | In progress | as 11.5 |
 | 11.5 | - Disconnected fixtures - Missing water supplies - Missing drains - Impossible pipe routes - Routing through prohibited structural locations - Missing vent information - Conflicting elevations - Insufficient available routing depth | In progress | Open ground, supports, rails, beams, ducts, stair hole, no heater are found. Missing: shallow space for drains is only a remark (checks/drain-space.ts); missing vents and connections have no finding of their own |
 | 11.6 | Provide correction proposals for missing connections, fixture grouping and conflicting routes. | In progress | Heater and pocket door at pipes have a correction; routes avoid supports by themselves. Missing: proposal to group fixtures in an existing home, or for drains at beams, ducts, stairs (correct.ts) |
-| 11.7 | Reconcile the plumbing fitting schedule with the material takeoff. | In progress | Not reconciled: valves in the plumbing schedule and in engine/src/takeoff2/assemblies.ts are counted apart and differ (dishwasher, refrigerator, washer). No test compares them |
+| 11.7 | Reconcile the plumbing fitting schedule with the material takeoff. | Tested | Stop valves are the same in the plumbing plan and the bill of materials for every sample, washer and water heater included (packages/engine/test/plumbing-lists.test.ts). The main valve where water comes in and the valve of a wall-hung tankless heater are only in the plumbing plan; traps, elbows and tees are not compared |
 | 11.8 | The existing PDF contains a fitting schedule and later claims fittings are not counted. | Tested | packages/reports/test/buildplans.test.ts: the materials part lists the same counted fittings as the plumbing part |
 | 11.9 | Clearly distinguish counted fittings, uncounted fittings, estimated fittings and unknown quantities. | In progress | counted and uncounted fittings are told apart in words above the table; estimated and unknown are not marks per line |
 | 11.10 | Do not invent verified drain slopes, vent sizing or pipe sizing when required data is unavailable. | Tested | Sizes and slope are called usual, not calculated; vents are "not designed", fall "not known": packages/reports/test/readiness.test.ts |

@@ -3,7 +3,7 @@
  * EditorStore.execute (one undo step). Recipes validate their input and throw CommandError
  * to reject a change without touching the design.
  */
-import type { Draft } from 'immer';
+import { current, type Draft } from 'immer';
 import {
   ACCESS_LEVELS,
   parseAccess,
@@ -1021,7 +1021,8 @@ export function moveLevel(levelId: string, delta: -1 | 1): Mutation {
 
 /* ------------------------------------------------------------------ design-level */
 
-export function setSpaceTag(key: string, tag: SpaceTag | null): Mutation {
+/** `circuits`: the circuits, by device, that carry the name of the room and get its new one */
+export function setSpaceTag(key: string, tag: SpaceTag | null, circuits?: (after: Design) => ReadonlyMap<string, string>): Mutation {
   return {
     label: 'Edit space',
     recipe: (d) => {
@@ -1035,6 +1036,10 @@ export function setSpaceTag(key: string, tag: SpaceTag | null): Mutation {
           ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}),
           ...(tag.floor ? { floor: { id: tag.floor.id, ...(tag.floor.color ? { color: tag.floor.color } : {}) } } : {}),
         };
+      for (const [id, name] of circuits?.(current(d) as Design) ?? []) {
+        const e = d.entities[id];
+        if (e?.kind === 'device') e.circuit = name;
+      }
     },
   };
 }

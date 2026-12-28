@@ -878,6 +878,7 @@ const kitchenSink = fixture('sink', 'Kitchen sink installation', { disposal: p(0
 const dishwasher = fixture('dishwasher', 'Dishwasher installation', {}, [
   one('appliance.dishwasher', 'Dishwasher', 'appliances', '11 31 00'),
   one('plumbing.dishwasher-kit', 'Dishwasher installation kit (supply line, elbow, drain connection)', 'plumbing', '22 11 00', { confidence: 'derived' }),
+  one('plumbing.supply-stop', 'Supply shut-off valve', 'plumbing', '22 11 00', { confidence: 'derived' }),
 ]);
 const range = fixture('stove', 'Range installation', {}, [
   one('appliance.range', 'Range', 'appliances', '11 31 00'),
@@ -886,6 +887,17 @@ const range = fixture('stove', 'Range installation', {}, [
 const fridge = fixture('fridge', 'Refrigerator installation', { iceMaker: p(1, 'yes = 1', 'Water line for ice maker / dispenser') }, [
   one('appliance.refrigerator', 'Refrigerator', 'appliances', '11 31 00'),
   one('plumbing.ice-maker-kit', 'Ice maker water line kit', 'plumbing', '22 11 00', { when: 'iceMaker', confidence: 'derived' }),
+  one('plumbing.supply-stop', 'Supply shut-off valve', 'plumbing', '22 11 00', { when: 'iceMaker', confidence: 'derived' }),
+]);
+const washer = fixture('washer', 'Washer installation', {}, [
+  one('appliance.washer', 'Washer', 'appliances', '11 31 00'),
+  L('plumbing.supply-stop', 'Supply shut-off valves', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+  L('plumbing.washer-hose', 'Washer hoses', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
+]);
+const waterHeater = fixture('waterHeater', 'Water heater installation', {}, [
+  one('appliance.water-heater', 'Water heater', 'plumbing', '22 33 00'),
+  one('plumbing.main-valve', 'Shut-off valve at the water heater', 'plumbing', '22 11 00', { confidence: 'derived' }),
+  G('appliance.water-heater-connection', 'Water heater power or gas, vent, relief discharge and drain pan', 'ea', 'Missing specification: they follow from the water heater chosen.', 'plumbing', '22 33 00'),
 ]);
 const toilet = fixture('toilet', 'Toilet installation', {}, [
   one('fixture.toilet', 'Toilet', 'plumbing', '22 42 00'),
@@ -1156,6 +1168,8 @@ export const ASSEMBLIES = {
   dishwasher,
   range,
   fridge,
+  washer,
+  waterHeater,
   toilet,
   vanity,
   shower,
@@ -1267,6 +1281,8 @@ export const SLOTS: SlotDef[] = [
   { slot: 'furniture.showerLarge', label: 'Large walk-in showers', subject: 'furniture', default: 'furniture.showerLarge' },
   { slot: 'furniture.tubFreestanding', label: 'Freestanding tubs', subject: 'furniture', default: 'furniture.tubFreestanding' },
   { slot: 'furniture.sauna', label: 'Saunas', subject: 'furniture', default: 'furniture.sauna' },
+  { slot: 'furniture.washer', label: 'Washers', subject: 'furniture', default: 'furniture.washer' },
+  { slot: 'furniture.waterHeater', label: 'Water heaters', subject: 'furniture', default: 'furniture.waterHeater' },
   { slot: 'furniture.pantry', label: 'Pantry cabinets', subject: 'furniture', default: 'furniture.pantry' },
 ];
 export const slotDef = (slot: string) => SLOTS.find((s) => s.slot === slot);

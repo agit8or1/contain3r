@@ -481,6 +481,30 @@ export function openCircuits(d: Design): OpenCircuit[] {
     return deviceDef(e.type).amps > 0 && e.type !== 'panel' ? [{ device: e, why: 'unassigned' }] : [];
   });
 }
+/** A circuit named after its room (“Bathroom outlets”) under the new name of that room: by device, only what changes. */
+export function renamedCircuits(before: Design, after: Design): Map<string, string> {
+  const was = new Map(designSnapshot(before).rooms.map((r) => [r.key, r.name]));
+  const changed = new Map(designSnapshot(after).rooms.flatMap((r) => (was.has(r.key) && was.get(r.key) !== r.name ? [[r.key, { old: was.get(r.key)!, now: r.name }] as const] : [])));
+  const out = new Map<string, string>();
+  if (!changed.size) return out;
+  const { rooms } = detectRooms(after, detectSpaces(after));
+  const devices = Object.values(after.entities).flatMap((e) => (e.kind === 'device' && e.circuit ? [e] : []));
+  const moves = new Map<string, string>();
+  for (const e of devices) {
+    const f = facing(e.rot);
+    const c = changed.get(roomOf(rooms, e.levelId, { x: e.cx + f.x * 150, y: e.cy + f.y * 150 })?.key ?? '');
+    if (c && (e.circuit === `${c.old} outlets` || (e.circuit!.startsWith(`${c.old} outlets `) && /^\d+$/.test(e.circuit!.slice(c.old.length + 9))))) moves.set(e.circuit!, `${c.now} outlets`);
+  }
+  // two circuits never end up under one name
+  const taken = new Set(devices.map((e) => e.circuit!).filter((n) => !moves.has(n)));
+  for (const [old, base] of moves) {
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+    taken.add(name);
+    for (const e of devices) if (e.circuit === old) out.set(e.id, name);
+  }
+  return out;
+}
 /** Breaker spaces a panel needs for these circuits. */
 export const breakerSpaces = (cs: readonly Circuit[]) => cs.reduce((s, c) => s + c.poles, 0);
 

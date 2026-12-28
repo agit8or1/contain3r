@@ -137,6 +137,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- The bill of materials counts the shut-off valves of dishwasher, refrigerator, washer and water heater, as the plumbing plan does, and lists the washer and the water heater themselves.
+- A circuit named after a room gets the new name when the use of that room is changed.
 - Dimensions no longer run through the mark of an outdoor unit, the file no longer holds the marks of doors and windows that a nearer container covers on the side views, and a long list of electrical symbols stays on its sheet.
 - Enough toilets: beds standing in the open count one by one, as bedrooms do.
 - The model code’s limits for a single container are no longer applied to homes of several; the check says that such a home is outside that method and needs a full structural analysis.
