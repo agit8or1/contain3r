@@ -1,0 +1,57 @@
+# Space planning: checklist
+
+The owner's directive of 2026-12-28, 26 sections: [SPACE-PLANNING-DIRECTIVE-2026-12-28.md](requirements/SPACE-PLANNING-DIRECTIVE-2026-12-28.md).
+One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and tested, `[~]` partly, `[ ]` not started.
+
+The engine is on branch `feature/space-12` and not part of a build yet: the app does not have it before build 93.
+
+| # | Section | State | Where, and what is missing |
+|---|---|---|---|
+| 1 | Ten-container home as the test case | [~] | Measured and improved (below); two of its six bedrooms so far. |
+| 2 | One central engine | [~] | Measures, score and recovery work on finished floors of any design. The wizard, templates and Auto-Correct do not call it yet. |
+| 3 | Room sizes | [x] | `space-brief.ts`, `targets.ts`: comfort ranges in the project file, scaled by people and by compact, comfortable, generous; own ranges win. Least and comfortable values are kept apart and never called code. No screen for them yet (21). |
+| 4 | Wasted space | [~] | `floor.ts`: ends of halls, corners, halls wider than needed, floor beyond the room's generous size, rooms without a use; every part of the floor once. Missing: needless loops, doubled rooms, space under stairs, cost and structural effect of each area. |
+| 5 | Recovery | [~] | `recover.ts`: furniture stood another way, closets, interior walls moved (with the walls beside them, clear of stairs and windows), a TV with its seats, beds exchanged. Missing: doors moved, pantry, linen, laundry and mud rooms made out of spare floor. |
+| 6 | Rooms over several containers | [~] | Bedrooms grow over the line of joined containers; things may stand across it. Missing: opening a steel wall for a room. |
+| 7 | Furniture fit | [~] | `fit.ts`: free floor beside and before 21 kinds of items, in three states. Missing: drawers, window access, sizes the library does not have (California king, sectional). |
+| 8 | People | [~] | Adults, children, guests; read from the beds when not said. Missing: pets, entertaining, work from home, renting. |
+| 9 | Neighbours and privacy | [x] | `near.ts`: weighted wishes measured on foot through the home's doors. |
+| 10 | Getting around | [~] | Share, width and length of halls, rooms reached outdoors. Walks between all rooms exist in the design check and are not in the score. |
+| 11 | Several floors | [ ] | |
+| 12 | Courtyards | [ ] | |
+| 13 | Storage | [~] | Measured for the people who live there; closets are added. |
+| 14 | Kitchen and bathroom | [~] | Clearances are measured; the design check has more. |
+| 15 | Systems and cost | [~] | Pipe for each room with water and steel cut away count in the score. |
+| 16 | Score | [x] | `score.ts`: 0 to 100 with each missing point in words, shares to set, what has to be solved listed apart from it. |
+| 17 | Several plans | [ ] | Optimize Design makes up to three; they are not measured by this engine yet. |
+| 18 | Auto-Correct | [ ] | |
+| 19 | Heatmap | [ ] | The areas with their places and colours' classes are there (`AREA_KINDS`). |
+| 20 | Before and after | [ ] | |
+| 21 | Wizard | [ ] | |
+| 22 | One source of truth | [~] | Every step is made on a copy, checked in full and kept only when nothing new is wrong. |
+| 23 | Every design and template | [~] | All samples are measured in the tests; no test yet that a template cannot go round the engine. |
+| 24 | Speed | [~] | Runs step by step and can be stopped. It is not in a background worker yet and takes about a minute and a half for ten containers. |
+| 25 | Acceptance | [ ] | |
+| 26 | Limits said honestly | [x] | Below. |
+
+## The ten-container home
+
+The great room really is one room of 1,375 sq ft: its walls are found correctly, over six joined containers. Of its floor
+266 sq ft are halls and 369 sq ft are in no use; 147 sq ft of that is more than the room needs for seven people.
+The bedrooms are what is wrong: five of six are 86 sq ft, the king bed of the primary bedroom has 6 in at one side,
+and no room is wider than one container, though the containers beside them are joined.
+
+What recovery makes of it (2026-12-28, `in-the-way.test.ts`; plans looked at): the upper south bedroom with the king bed grows
+from 86 to 176 sq ft and the upper north-east one from 86 to 138 sq ft, each over two containers, each with a closet, and both
+living rooms upstairs keep their seats. The score goes from 71.5 to 72.1 only: halls take the same floor of smaller living
+rooms, and the four other bedrooms stay as they are, two of them for want of a way that does not cut the great room in two.
+
+Looking at the first improved plans showed three faults that the design check had let through: a wall at the head of the
+stairs, a wall against a window, and a sofa in the air beside the upper floor. They are rules of the check now, for every design.
+
+## Limits
+
+- All distances and sizes are planning values of this program or the owner's. The score is no statement about safety, a code or the structure.
+- A wing one container wide stays that wide: a queen bed there has at most 15 in at each side, a king bed about 7 in.
+- Recovery changes bedrooms only. It looks for one change at a time, so a gain that needs two changes at once is not found.
+- Floor under a joint of two containers is taken as levelled; the bottom rails stand about ½ in higher than the plywood there.
