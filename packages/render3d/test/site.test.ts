@@ -149,7 +149,7 @@ describe('a ramp of two runs', () => {
     s.sync(d);
     const box = () => s.entityBoxMm('low')!.max.y;
     const was = box();
-    const { high: _, ...rest } = d.entities;
+    const rest = Object.fromEntries(Object.entries(d.entities).filter(([k]) => k !== 'high'));
     s.sync({ ...d, entities: rest }, new Set(['high']));
     expect(box()).toBeGreaterThan(was * 2.5);
   });
