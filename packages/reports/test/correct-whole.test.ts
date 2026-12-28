@@ -28,8 +28,8 @@ describe('correcting a home as a whole', () => {
     const r = correctAll(FREE);
     const offer = r.offers.find((q) => q.finding.rule === 'access.outdoors')!;
     expect(offer.proposal.label).toMatch(/doorway/);
-    // the doorway also solves the missing toilet indoors: asked once. The bathroom has no basin: that is asked apart
-    expect(r.offers.map((q) => q.finding.rule).sort()).toEqual(['access.outdoors', 'rooms.toilet-without-a-basin']);
+    // the doorway also solves the missing toilet indoors: asked once. The bathroom has no basin, and a bed stands in the open: those are asked apart
+    expect(r.offers.map((q) => q.finding.rule).sort()).toEqual(['access.outdoors', 'rooms.bed-standing-in-the-open', 'rooms.toilet-without-a-basin']);
     const basins = (d: Design) => Object.values(d.entities).filter((e) => e.kind === 'furniture' && e.type.startsWith('vanity')).length;
     expect(basins(r.next)).toBe(basins(FREE));
     expect(Object.values(r.next.entities).filter((e) => e.kind === 'join')).toHaveLength(Object.values(FREE.entities).filter((e) => e.kind === 'join').length);
