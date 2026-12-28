@@ -10,7 +10,7 @@
  */
 import { noteProblem } from './problems';
 import type { ConstructionOverlay } from '@contain3r/render3d';
-import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, formatArea, levelElevationsMm, newId, parseDesignFile, validateDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
+import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, formatArea, levelElevationsMm, newId, parseDesignFile, validateDesign, type BedroomSize, type Design, type Entity, type Issue } from '@contain3r/model/v4';
 import type { HealthArea, HomeSystems } from '@contain3r/reports';
 import { inBackground } from './background';
 import { loadSample } from './samples';
@@ -428,7 +428,7 @@ export class Editor {
   }
 
   /** The design health of a home the wizard would make, finished and corrected as it would be; nothing is opened. */
-  async healthOfGenerated(design: Design, systems: HomeSystems): Promise<{ areas: HealthArea[]; cents: number; seats: number }> {
+  async healthOfGenerated(design: Design, systems: HomeSystems): Promise<{ areas: HealthArea[]; cents: number; seats: number; bedrooms: BedroomSize[] }> {
     return (await inBackground('health', design, [systems]))!;
   }
 

@@ -1,6 +1,6 @@
 /** What the owner says before a home is made (space-planning directive 2026-12-28, section 21). */
 import { describe, expect, it } from 'vitest';
-import { WISH_FIRST, WIZARD_DEFAULTS, beyond, briefOf, parseSpaceBrief, roomsFor, sizeOf, validateDesign, wishOptions, wizardDesign, type WishFirst } from '@contain3r/model/v4';
+import { WISH_FIRST, WIZARD_DEFAULTS, beyond, briefOf, parseSpaceBrief, roomsFor, sizeOf, smallBedrooms, validateDesign, wishOptions, wizardDesign, type WishFirst } from '@contain3r/model/v4';
 import { finishHome } from '../src/checks/generate.js';
 import { storagePlan } from '../src/checks/storage.js';
 
@@ -55,3 +55,13 @@ it('a home made with storage has a place for what it can hold, and no new proble
   expect(storagePlan(full.design).areaMm2).toBeGreaterThan(storagePlan(plain.design).areaMm2);
   expect(full.left.length).toBeLessThanOrEqual(plain.left.length);
 }, 120_000);
+it('sizes of bedrooms: kept as the owner’s own range, and what is smaller is named', () => {
+  const w = { primaryM2: 10, bedroomM2: 12 };
+  const b = briefOf(w)!;
+  expect(b.sizes!.primary![0]).toBe(10);
+  expect(b.sizes!.twin![1]).toBeGreaterThanOrEqual(12);
+  expect(parseSpaceBrief(b)).toEqual({ brief: b, bad: [] });
+  const list = [{ name: 'Primary bedroom', areaMm2: 10.3e6, primary: true }, { name: 'Bedroom 2', areaMm2: 8e6, primary: false }, { name: 'Bedroom 3', areaMm2: 11.95e6, primary: false }];
+  expect(smallBedrooms(list, w).map((x) => x.name)).toEqual(['Bedroom 2']);
+  expect(smallBedrooms(list, {})).toEqual([]);
+});

@@ -10,6 +10,7 @@ import { correcting, type CorrectAllOptions } from './checks/correct-all.js';
 import { corrections, type CorrectionOptions } from './checks/correct.js';
 import type { Finding } from './checks/findings.js';
 import { finishHome, type HomeSystems } from './checks/generate.js';
+import { designFacts } from './checks/facts.js';
 import { designHealth } from './checks/health.js';
 import { planCost } from './costs.js';
 import { spaceMap } from './checks/space-map.js';
@@ -50,7 +51,7 @@ export const JOBS = {
     yield 'its design health';
     const areas = designHealth(home, { takeoff: computeTakeoffV2(home) });
     yield 'its cost';
-    return { areas, cents: planCost(home).totalCents, seats: seatsOf(home) };
+    return { areas, cents: planCost(home).totalCents, seats: seatsOf(home), bedrooms: designFacts(home).rooms.filter((r) => r.kind === 'bedroom').map((r) => ({ name: r.name, areaMm2: r.areaMm2, primary: /^primary/i.test(r.name) })) };
   },
   *keepSteel(d: Design) {
     return yield* keepingSteel(d);
