@@ -35,6 +35,17 @@ const WALKER: AccessLimits = { ...CHAIR, turnMm: 0, toiletWideMm: 0, toiletDeepM
 export const accessLimits = (g: AccessGoal): AccessLimits => (g.level === 'walker' ? WALKER : g.level === 'custom' ? { ...CHAIR, ...g.limits } : CHAIR);
 export const MAX_ACCESS_MM = 5000;
 
+/** what is used by hand every day; an outlet behind an appliance or outdoors is not */
+const BY_HAND = /^outlet(?!Range|Dryer|Appliance|Outdoor)|^switch|^thermostat/;
+export const usedByHand = (type: string): boolean => BY_HAND.test(type);
+/** The device at a height within reach, when the design asks for that; its usual height otherwise. */
+export function withinReach<T extends { type: string; heightMm: number }>(access: AccessGoal | undefined, e: T): T {
+  if (!access || !usedByHand(e.type)) return e;
+  const lim = accessLimits(access);
+  const heightMm = Math.floor(Math.min(lim.highMm || Infinity, Math.max(Math.ceil(lim.lowMm), e.heightMm)));
+  return heightMm === e.heightMm ? e : { ...e, heightMm };
+}
+
 /** Read it from a file; null when it cannot be understood. */
 export function parseAccess(raw: unknown): { access: AccessGoal | null; bad: string[] } {
   const r = raw as { level?: unknown; limits?: unknown } | null;

@@ -33,6 +33,7 @@
     "status": "node scripts/project-info.mjs",
     "build:api": "node scripts/build-api.mjs",
     "api": "node apps/api/dist/server.mjs",
+    "gate:templates": "node scripts/template-gate.mjs",
     "status:graphics": "node scripts/status-graphics.mjs",
     "check:status": "node scripts/status-graphics.mjs --check",
     "check:notices": "node scripts/check-notices.mjs",

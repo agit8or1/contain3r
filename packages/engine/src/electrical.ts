@@ -8,7 +8,7 @@
  * not calculated, and breaker and wire sizes are the usual ones for such circuits. A licensed
  * electrician designs, sizes and approves the installation.
  */
-import { DEVICE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type Design, type DeviceEntity, type DeviceType, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
+import { DEVICE_DEFS, OPENING_DEFS, deviceDef, withinReach, furnitureFront, type Design, type DeviceEntity, type DeviceType, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, roomAt, openingHost, openingPlacement, runPoint, wallObstacle, runsClearOfPockets, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
 import { roomMix } from './room-use.js';
 import { placeTest } from './device-places.js';
@@ -396,7 +396,7 @@ export function withElectrical(d: Design): Design {
   for (const e of electricalLayout(base)) {
     if (e.type === 'panel' && kept.some((k) => k.type === 'panel')) continue;
     if (kept.some((k) => k.levelId === e.levelId && deviceDef(k.type).group === deviceDef(e.type).group && Math.hypot(k.cx - e.cx, k.cy - e.cy) < 450)) continue;
-    entities[e.id] = e;
+    entities[e.id] = withinReach(d.access, e);
   }
   return base;
 }
