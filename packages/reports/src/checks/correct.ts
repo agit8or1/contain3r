@@ -1006,6 +1006,21 @@ function otherDoor(c: Ctx): { found: Candidate[]; why?: string } {
   return { found: [...found, ...items.found] };
 }
 
+/** A door that swings over the landing of a stair: hung on its other side, farther along, or one that slides. */
+function offTheStairs(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  for (const o of openingsOf(c)) {
+    if (o.locked) continue;
+    const door = resolveDoor(o);
+    if (door?.operation === 'swing') found.push({ next: put(c.d, { ...o, door: { ...o.door, hinge: door.hinge === 'end' ? ('start' as const) : ('end' as const) } }), label: 'Hang the door on its other side', score: 50 });
+    found.push(...slide(c, o, true));
+    if (c.d.entities[o.hostId]?.kind === 'wall')
+      for (const [type, words] of [['pocketDoor', 'pocket door'], ['barnDoor', 'barn door']] as const)
+        found.push({ next: put(c.d, { ...bare(o, 'door'), type }), label: `Use a ${words} instead of the hinged door`, score: c.w.swap + (type === 'barnDoor' ? 200 : 0), asks: true, affects: ['Another kind of door is bought: its price and hardware differ.'] });
+  }
+  return found.length ? { found } : { found, why: 'The door is locked in its place.' };
+}
+
 /* ------------------------------------------------------------------ containers */
 
 function apart(c: Ctx): { found: Candidate[]; why?: string } {
@@ -1171,6 +1186,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['rooms.no-toilet-without-going-outdoors', connect],
   ['access.room', clearWay],
   ['access.split', clearWay],
+  ['access.stair-door', offTheStairs],
   ['rooms.toilet-without-a-basin', addBasin],
   ['rooms.bed-standing-in-the-open', closeOff],
   ['fixture', moveItems],

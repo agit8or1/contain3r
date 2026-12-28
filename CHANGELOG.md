@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Compare foundations** (Quantities → Foundation and floors): piers, footings, slab, grade beams and piles side by side, by the drawing and the site entries: supports to count, how far the ground falls over the home, flood water, frost, average prices where a rate is on record. It recommends none: an engineer decides.
+- **Doors over stairs**: a door that swings over the floor at the foot or head of inside stairs is named, with corrections to try.
 - **Versions on the server can be compared on the plan** without opening them, with this design or with each other.
 - **Plan the lift** in the construction checklist: a written lifting plan by the crane company comes before the containers are set.
 - **Options for each cut wall** (Checks → *Options to keep more steel*): two shorter openings or one narrower one in place of a long one, tried on the plan with the cost difference, wherever nothing that works now stops working. An engineer still designs every opening. The structural findings name each container by its number on the plans.

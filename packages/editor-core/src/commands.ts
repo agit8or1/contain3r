@@ -2132,6 +2132,16 @@ export function startFoundation(): Mutation {
     },
   };
 }
+/** Choose the kind of foundation, starting the foundation design if there is none: one step. */
+export function chooseFoundation(system: FoundationDesign['system']): Mutation {
+  return {
+    label: 'Foundation: choose the kind',
+    recipe: (d) => {
+      const fd = JSON.parse(JSON.stringify(d.foundation ?? starterFoundation())) as FoundationDesign;
+      d.foundation = checkedFoundation({ ...fd, system }) as D['foundation'];
+    },
+  };
+}
 /** Remove the foundation design: the container assembly's four anchor points return. */
 export function clearFoundation(): Mutation {
   return {

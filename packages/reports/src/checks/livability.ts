@@ -8,7 +8,7 @@ import { containsPt, entityRect, intersectionArea, wallObstacle, type Pt, type R
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
 import { deadEnds } from './dead-ends.js';
-import { stairSpace } from './stair-space.js';
+import { LANDING_MM, stairSpace } from './stair-space.js';
 import { indoorWay } from './indoor-way.js';
 import type { Remark } from './surroundings.js';
 
@@ -18,8 +18,6 @@ const ONTO_MM = 1524;
 const HALL_SHARE = 0.15;
 /** a room with this much floor in corners nobody can use loses something worth having */
 const CORNERS_MM2 = 500_000;
-/** floor to step onto at stairs, straight ahead */
-const LANDING_MM = 914;
 /** on foot, from the middle of the bedroom through the doorways */
 const TOILET_FAR_MM = 15_240;
 const DINING_FAR_MM = 7925;

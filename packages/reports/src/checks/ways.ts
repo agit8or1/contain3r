@@ -8,6 +8,7 @@ import { resolveDoor, type Design, type OpeningEntity } from '@contain3r/model/v
 import { entityRect, openingHost, openingPlacement, type Pt, type Rect } from '@contain3r/geometry';
 import type { Route } from '@contain3r/render3d';
 import type { Facts } from './facts.js';
+import { landings } from './stair-space.js';
 
 /** 30 in: below this one turns sideways with something in the hands */
 export const NARROW_WAY_MM = 762;
@@ -114,6 +115,26 @@ function leaves(d: Design, o: OpeningEntity): { box: Rect; on: (p: Pt) => boolea
         return along >= 0 && out >= 0 && along * along + out * out <= r * r;
       },
     };
+  });
+}
+export interface StairSwing {
+  levelId: string;
+  door: string;
+  stair: string;
+  end: 'foot' | 'head';
+}
+/** Doors whose leaf sweeps the floor on which one steps onto or off an inside stair. */
+export function stairSwings(f: Facts): StairSwing[] {
+  const zones = Object.values(f.d.entities).flatMap((s) => (s.kind === 'outdoor' && s.type === 'stairsInterior' ? landings(f.d, s).map((l) => ({ ...l, stair: s.id })) : []));
+  if (!zones.length) return [];
+  return f.openings.flatMap(({ o }) => {
+    const ls = zones.some((z) => z.levelId === o.levelId) ? leaves(f.d, o) : [];
+    return zones.filter((z) => {
+      if (z.levelId !== o.levelId) return false;
+      let n = 0;
+      for (let x = z.rect.minX + GRID_MM / 2; x < z.rect.maxX; x += GRID_MM) for (let y = z.rect.minY + GRID_MM / 2; y < z.rect.maxY; y += GRID_MM) if (ls.some((l) => l.on({ x, y }))) n++;
+      return n * GRID_MM * GRID_MM >= HIT_MM2;
+    }).map((z) => ({ levelId: z.levelId, door: o.id, stair: z.stair, end: z.end }));
   });
 }
 export function swingClashes(f: Facts): SwingClash[] {

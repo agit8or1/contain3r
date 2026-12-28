@@ -18,7 +18,7 @@ import * as background from './background';
 import * as problems from './problems';
 import * as version from './version';
 
-type Mod = { AboutContent: ComponentType; AllowancesContent: ComponentType; HelpContent: ComponentType; OptimizeContent: ComponentType; SamplesContent: ComponentType; StepsContent: ComponentType; TakeoffSettingsContent: ComponentType; VersionsContent: ComponentType; BuildPlansContent: ComponentType<BuildPlansActions>; ReadinessContent: ComponentType<ReadinessActions>; DesignCheckContent: ComponentType<DesignCheckActions> };
+type Mod = { AboutContent: ComponentType; AllowancesContent: ComponentType; FoundationsContent: ComponentType; HelpContent: ComponentType; OptimizeContent: ComponentType; SamplesContent: ComponentType; StepsContent: ComponentType; TakeoffSettingsContent: ComponentType; VersionsContent: ComponentType; BuildPlansContent: ComponentType<BuildPlansActions>; ReadinessContent: ComponentType<ReadinessActions>; DesignCheckContent: ComponentType<DesignCheckActions> };
 type Global = { __contain3rDialogs?: Mod; __contain3rShared?: Record<string, unknown> };
 
 let loading: Promise<Mod> | null = null;
@@ -41,7 +41,7 @@ function loadDialogs(): Promise<Mod> {
 }
 
 /** the content of a dialog, loaded on first use */
-export function DialogPanel(p: { name: 'AboutContent' | 'AllowancesContent' | 'HelpContent' | 'OptimizeContent' | 'SamplesContent' | 'StepsContent' | 'TakeoffSettingsContent' | 'VersionsContent' } | { name: 'BuildPlansContent'; actions: BuildPlansActions } | { name: 'ReadinessContent'; actions: ReadinessActions } | { name: 'DesignCheckContent'; actions: DesignCheckActions }) {
+export function DialogPanel(p: { name: 'AboutContent' | 'AllowancesContent' | 'FoundationsContent' | 'HelpContent' | 'OptimizeContent' | 'SamplesContent' | 'StepsContent' | 'TakeoffSettingsContent' | 'VersionsContent' } | { name: 'BuildPlansContent'; actions: BuildPlansActions } | { name: 'ReadinessContent'; actions: ReadinessActions } | { name: 'DesignCheckContent'; actions: DesignCheckActions }) {
   const [mod, setMod] = useState<Mod | null>(() => (globalThis as unknown as Global).__contain3rDialogs ?? null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {

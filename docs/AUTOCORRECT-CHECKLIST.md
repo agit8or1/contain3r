@@ -37,7 +37,7 @@ that a design is approved, compliant or ready to build.
 | 10 | Hvac and ventilation completion | 0 | 9 | 1 | 6 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 11 | 0 | 10 | 0 | 0 |
-| 13 | Foundation, envelope and roofing | 0 | 10 | 0 | 2 | 0 | 0 |
+| 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 7 | 0 | 14 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 5 | 2 | 6 | 0 | 0 |
@@ -51,7 +51,7 @@ that a design is approved, compliant or ready to build.
 | 24 | Intelligent design optimization | 0 | 3 | 0 | 5 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 1 | 0 | 5 | 1 | 0 |
-| 27 | Advanced multistory validation | 0 | 0 | 1 | 4 | 1 | 0 |
+| 27 | Advanced multistory validation | 0 | 1 | 1 | 3 | 1 | 0 |
 | 28 | Construction feasibility simulation | 0 | 1 | 1 | 5 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 3 | 1 | 6 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 5 | 0 | 5 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **227** | **28** | **155** | **7** | **3** |
+| | **All** | **23** | **229** | **28** | **153** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -296,7 +296,7 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 13.1 | Add a foundation selection assistant supporting applicable preliminary options such as: | In progress | A list to choose from exists in the wizard and Foundation.tsx. Missing: an assistant that compares the options by the site entries; crawlspace |
+| 13.1 | Add a foundation selection assistant supporting applicable preliminary options such as: | Tested | Compare foundations sets the kinds side by side by the drawing and the site entries, names what is not entered, and chooses in one step (packages/reports/test/foundation-options.test.ts, tests/e2e/foundations.spec.ts) |
 | 13.2 | - Slab on grade - Engineered piers - Continuous footing systems - Crawlspace - Other supported systems | In progress | Slab, piers, continuous footings, grade beams, piles: packages/model/src/v4/foundation.ts, packages/engine/test/roofing.test.ts, tests/e2e/build-plans.spec.ts. Missing: crawlspace |
 | 13.3 | Collect: | Tested | See 13.4: packages/editor-core/test/conditions.test.ts, tests/e2e/health.spec.ts |
 | 13.4 | - Site location - Soil information - Flood information - Grade - Wind exposure - Container configuration - Available engineering information | Tested | Location, soil, report, flood, grade, wind, exposure with source: model/src/v4/conditions.ts; editor-core/test/conditions.test.ts, reports/test/readiness.test.ts, e2e/health.spec.ts. Containers are in the drawing |
@@ -538,9 +538,9 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 27.1 | Implement comprehensive multistory coordination. | In progress | Works in parts (27.3): stairs, support and pipes between floors are checked; headroom, landings, door swings at stairs and dead load paths are not |
 | 27.2 | Validate: | In progress | Context of 27.3 |
-| 27.3 | - Floor-to-floor elevations - Stair headroom - Stair geometry - Landing dimensions - Riser consistency - Tread dimensions - Guard locations - Handrails - Stair openings - Door conflicts at landings - Upper-level accessibility - Emergency escape - Vertical plumbing alignment - Container support alignment - Unsupported offsets | In progress | works: riser, tread, width, headroom, landings (packages/reports/test/stair-space.test.ts), support corners, pipes round the stair, one-floor access, escape. Missing: doors that swing over a landing, stacked wet rooms; guards and handrails are only “unknown” |
+| 27.3 | - Floor-to-floor elevations - Stair headroom - Stair geometry - Landing dimensions - Riser consistency - Tread dimensions - Guard locations - Handrails - Stair openings - Door conflicts at landings - Upper-level accessibility - Emergency escape - Vertical plumbing alignment - Container support alignment - Unsupported offsets | In progress | works: riser, tread, width, headroom, landings, doors that swing over them (packages/reports/test/stair-space.test.ts), support corners, pipes round the stair, one-floor access, escape. Missing: stacked wet rooms; guards and handrails are only “unknown” |
 | 27.4 | Generate alternative staircase configurations where sufficient information exists. | Pending | Not found: searched stairs in packages/reports/src/checks and packages/model/src/v4/stairs.ts; only straight flights, no L, U or other alternative is proposed |
-| 27.5 | Automatically recalculate staircase geometry when floor thickness, container heights or elevations change. | In progress | Riser count and height follow the floor height (packages/model/src/v4/stairs.ts) unless a count was typed in; run, tread depth and floor opening are not worked out again; no test of it |
+| 27.5 | Automatically recalculate staircase geometry when floor thickness, container heights or elevations change. | Tested | Without a number of risers of its own a flight is divided again from the height of the floor, and the rules on risers and treads see it (packages/reports/test/stair-space.test.ts); the run stays as drawn |
 | 27.6 | Maintain professional engineering requirements for structural openings and load transfer. | Implemented | packages/reports/src/checks/structure.ts always asks for designed framing at stair holes, cut walls and roof-borne corners; the stair rule itself has no test (support is in checks.test.ts) |
 
 ## Phase 28: Construction feasibility simulation

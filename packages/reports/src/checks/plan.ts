@@ -5,6 +5,7 @@ import { designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbi
 import { blockedRooms } from './blocked.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
 import { glassMm2, STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
+import { stairSwings } from './ways.js';
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
 
 /** appliances that want an outlet or a wired connection of their own */
@@ -101,6 +102,11 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
       const ids = b.items.map((e) => e.id);
       if (b.kind === 'in') say('fix', 'access.room', `There is no clear way into ${b.room.name}: ${what}.`, ids, b.room.room.levelId, [b.room.room.key]);
       else say('look', 'access.split', `${b.room.name} is cut in two, and one goes outdoors from one part to the other: ${what}.`, ids, b.room.room.levelId, [b.room.room.key]);
+    }
+    const swung = still ? [] : stairSwings(facts);
+    for (const id of new Set(swung.map((q) => q.door))) {
+      const at = swung.filter((q) => q.door === id);
+      say('look', 'access.stair-door', `The ${label(id)} swings over the floor at the ${list(at.map((q) => q.end))} of the stairs.`, [id, ...at.map((q) => q.stair)], at[0]!.levelId);
     }
     // the courtyard is no hallway: which rooms hang together indoors
     const { main, apart } = still || d.outdoorRoutes ? { main: [], apart: [] } : outdoorsOnly(facts);
