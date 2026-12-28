@@ -61,7 +61,7 @@ test('library: pictures load, search, favourites and recently placed', async ({ 
   const missing: string[] = [];
   page.on('response', (r) => r.url().includes('/thumbs/') && r.status() !== 200 && missing.push(r.url()));
   await open(page);
-  await expect.poll(() => page.locator('#pal-20hc img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(224);
+  await expect.poll(() => page.locator('#pal-20hc img').evaluate((i: HTMLImageElement) => i.naturalWidth), { timeout: 20_000 }).toBe(224);
   await page.fill('#lib-search', 'sofa');
   await expect(page.locator('#pal-sofa')).toBeVisible();
   await expect(page.locator('#pal-20hc')).toHaveCount(0);

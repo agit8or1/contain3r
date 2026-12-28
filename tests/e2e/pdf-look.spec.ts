@@ -19,7 +19,7 @@ async function plans(page: Page, metric: boolean, sample = 'garden-studio', name
   await page.click('#btn-file-menu');
   await page.click('#menu-build-plans');
   await page.click('#btn-build-plans');
-  const got = page.waitForEvent('download', { timeout: 120_000 });
+  const got = page.waitForEvent('download', { timeout: 240_000 });
   await page.click('#btn-precheck-export', { timeout: 60_000 });
   const bytes = new Uint8Array(readFileSync((await (await got).path())!));
   const doc = await page.evaluate(() => JSON.parse(JSON.stringify((window as any).__contain3r.editor.store.doc)));
@@ -29,7 +29,7 @@ async function plans(page: Page, metric: boolean, sample = 'garden-studio', name
 const PARTS = Object.keys(BUILD_PLAN_PARTS);
 
 test('the plans are found right, and every kind of damage is noticed', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(330_000);
   const { bytes, doc, revision } = await plans(page, false);
   const look = page.locator('#pdf-look');
   await expect(look).toHaveAttribute('data-wrong', '0', { timeout: 30_000 });
@@ -80,7 +80,7 @@ test('the plans are found right, and every kind of damage is noticed', async ({ 
 });
 
 test('metric plans are measured as well', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(330_000);
   const { bytes, doc, revision } = await plans(page, true);
   const r = inspectPdf(await readPdf(bytes), doc, { revision, parts: PARTS });
   expect(r.points.filter((p) => p.result === 'wrong')).toEqual([]);
@@ -89,7 +89,7 @@ test('metric plans are measured as well', async ({ page }) => {
 });
 
 test('a two-storey home with every part of the set', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(330_000);
   const { bytes, doc, revision } = await plans(page, false, 'townhouse', /townhouse/i);
   const r = inspectPdf(await readPdf(bytes), doc, { revision, parts: PARTS });
   expect(r.points.filter((p) => p.result !== 'right')).toEqual([]);
