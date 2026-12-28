@@ -1,7 +1,7 @@
 /** Advice on living in the home (directive R2 2026-12-27, section 21). */
 import { describe, expect, it } from 'vitest';
 import { EditorStore, setAdviceQuiet } from '@contain3r/editor-core';
-import { SAMPLE_DESIGNS, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
 import { indoorWay } from '../src/checks/indoor-way.js';
@@ -64,6 +64,44 @@ describe('the way to a toilet at night', () => {
     const end = { x: 5500, y: -9500 };
     const by = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
     expect(indoorWay(f, bed, bed.room.labelAt, great, end)).toBeCloseTo(by(bed.room.labelAt, door) + by(door, end), 3);
+  });
+});
+
+describe('advice about a small home made to earn it', () => {
+  /** bedroom, kitchen with a sofa, bathroom, one behind the other in one container */
+  const row = (more?: (b: SampleBuilder) => void) => {
+    const b = new SampleBuilder('Row', ['Ground'], new Date(0));
+    b.box('a', 0, '40hc', 0, 0, 'A');
+    const { minY, maxY } = b.ext('a');
+    for (const x of [-2500, 2500]) b.wallDoor(b.wall(b.d.levels[0]!.id, x, minY, x, maxY), 1200, 'N', 762);
+    b.furn('a', 'bedTwin', 0, 100, 100, true);
+    b.furn('a', 'toilet', 0, 9500, 100, true);
+    more?.(b);
+    return b.d;
+  };
+  const at = (b: SampleBuilder, t: Parameters<SampleBuilder['furn']>[1], cx: number, cy: number, rot: 0 | 90 | 180 | 270 = 0) => {
+    const id = b.furn('a', t, rot, 5000, 500, true) as unknown as string;
+    Object.assign(b.d.entities[id]!, { cx, cy });
+  };
+  it('doors beside the stove and the sofa, and a home entered through the bedroom', () => {
+    const d = row((b) => { at(b, 'stove', 1900, -700); at(b, 'sofa', -1200, 600, 180); b.opening('a', 'S', -4000, 'door'); });
+    expect(rules(d)).toEqual(expect.arrayContaining(['bath-door', 'bedroom-door', 'entry']));
+    const better = row((b) => { at(b, 'stove', 0, -700); b.opening('a', 'S', 0, 'door'); });
+    for (const x of ['bath-door', 'bedroom-door', 'entry']) expect(rules(better)).not.toContain(x);
+  });
+  it('an open dishwasher and an open refrigerator that meet', () => {
+    const kitchen = (cx: number) => row((b) => { at(b, 'stove', 1000, -700); at(b, 'sink', 0, -700); at(b, 'dishwasher', -800, -700, 180); at(b, 'fridge', cx, 700, 0); });
+    const both = [kitchen(-800), kitchen(1500)].map((d) => rules(d).includes('appliance-doors'));
+    expect(both).toEqual([true, false]);
+  });
+  it('a table far from the stove', () => {
+    const b = new SampleBuilder('Long', ['Ground'], new Date(0));
+    b.box('a', 0, '40hc', 0, 0, 'A');
+    at(b, 'stove', -5400, -700);
+    at(b, 'diningTable4', 4800, 0);
+    expect(rules(b.d)).toContain('dining-far');
+    at(b, 'diningTable4', 0, 0);
+    expect(rules(b.d)).not.toContain('dining-far');
   });
 });
 

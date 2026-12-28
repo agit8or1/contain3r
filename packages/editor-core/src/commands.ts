@@ -5,6 +5,9 @@
  */
 import type { Draft } from 'immer';
 import {
+  ACCESS_LEVELS,
+  parseAccess,
+  type AccessGoal,
   CONNECTION_METHOD_LABELS,
   MEMBER_ROLE_LABELS,
   ROLE_LENGTH,
@@ -976,6 +979,22 @@ export function setNeed(key: NeedKey, need: Need | null): Mutation {
         delete d.intent.needs[key];
         if (!Object.keys(d.intent.needs).length && !d.intent.wizard) delete d.intent;
       }
+    },
+  };
+}
+
+/** How easy the home has to be to get about in; null: like any other home. */
+export function setAccess(access: AccessGoal | null): Mutation {
+  return {
+    label: access ? `Getting about: ${ACCESS_LEVELS[access.level].toLowerCase()}` : 'Getting about: not looked at',
+    recipe: (d) => {
+      if (!access) {
+        delete d.access;
+        return;
+      }
+      const r = parseAccess(access);
+      if (!r.access || r.bad.length) throw new CommandError('enter lengths from 0 to 5000 mm');
+      d.access = r.access;
     },
   };
 }

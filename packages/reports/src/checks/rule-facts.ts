@@ -55,7 +55,11 @@ const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
   'weather.courtyard-drainage': { applies: 'Designs that enclose a courtyard.' },
   'site.open': { needs: 'Nothing: it lists what was not entered.' },
 };
-export const ruleFacts = (rule: string, category: FindingCategory): RuleFacts => ({ ...OF_CATEGORY[category], ...OF_RULE[rule] });
+export const ruleFacts = (rule: string, category: FindingCategory): RuleFacts => ({
+  ...OF_CATEGORY[category],
+  ...(rule.startsWith('accessible.') ? { applies: 'Homes for which a walker, a wheelchair, aging in place or own limits were chosen.', needs: 'The choice under Checks, and the drawing.' } : {}),
+  ...OF_RULE[rule],
+});
 
 /** problems that go away with another: listed after it, and named as following from it */
 const CAUSES: Readonly<Record<string, readonly string[]>> = {

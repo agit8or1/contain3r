@@ -22,7 +22,9 @@ import {
   doorOperation,
   formatLength,
   furnitureFront,
+  accessLimits,
   inFrontOf,
+  openingFrame,
   resolveDoor,
   type ContainerEntity,
   type Design,
@@ -32,6 +34,7 @@ import {
   type HostedOpening,
   type Rotation,
 } from '@contain3r/model/v4';
+import { clearThrough } from './accessible.js';
 import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
@@ -110,6 +113,22 @@ export interface CorrectionOptions extends FindingOptions {
   prefer?: CorrectionPreference;
   /** at most this many proposals */
   max?: number;
+  /** what was found in designs already tried in this run; see `findingsOnce` */
+  tried?: Map<string, readonly Finding[]>;
+}
+
+/**
+ * The findings of a changed design, worked out once in a run: several findings often propose the same change, and
+ * what failed is tried again after every round. Kept by content.
+ */
+function findingsOnce(next: Design, o: CorrectionOptions): readonly Finding[] {
+  const { tried, ...rest } = o;
+  delete rest.facts;
+  if (!tried) return findings(next, rest);
+  const key = JSON.stringify(next.entities);
+  let out = tried.get(key);
+  if (!out) tried.set(key, (out = findings(next, rest)));
+  return out;
 }
 
 /* ------------------------------------------------------------------ comparing two designs */
@@ -242,9 +261,17 @@ export function corrections(d: Design, x: Finding, o: CorrectionOptions = {}, be
     if (out.some((p) => changed(d, p.next).every((e) => (e.kind === 'device' && e.auto) || JSON.stringify(c.next.entities[e.id]) === JSON.stringify(e)))) continue;
     tries++;
     const next = follow(d, c.next);
-    const rest: FindingOptions = { ...o };
-    delete rest.facts;
-    const after = findings(next, rest);
+    // most candidates fail on something that shows without walking through the home
+    if (!c.trims && !o.tried?.has(JSON.stringify(next.entities))) {
+      const seen0 = findings(next, { ...o, facts: undefined, still: true });
+      if (seen0.some((a) => covers(x, a) || a.id === x.id)) continue;
+      const bad = newProblems(list0, seen0);
+      if (bad.length) {
+        worst ??= bad[0]!.text;
+        continue;
+      }
+    }
+    const after = findingsOnce(next, o);
     if (after.some((a) => covers(x, a) || a.id === x.id)) continue;
     const bad = newProblems(list0, after);
     const crowded = crowding(f, next);
@@ -420,6 +447,20 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
   };
   const gap = back(now, e.rot);
   const out: Pose[] = [];
+  // where one stands at it moves along with it: worked out once for each way it is turned, at the origin
+  const placesAt = new Map<string, readonly Rect[]>();
+  const places = (rot: Rotation, cx: number, cy: number, deep?: number): Rect[] => {
+    const k = `${rot}|${deep ?? ''}`;
+    let q = placesAt.get(k);
+    if (!q) placesAt.set(k, (q = standingPlaces({ type, cx: 0, cy: 0, rot }, deep)));
+    return q.map((z) => ({ minX: z.minX + cx, maxX: z.maxX + cx, minY: z.minY + cy, maxY: z.maxY + cy }));
+  };
+  // the ground an opening keeps clear, with room to spare: an item clear of it cannot stand in front of it
+  const doors = openings.map((o) => {
+    const p = openingFrame(c.d, o);
+    const m = o.widthMm / 2 + 1000;
+    return { o, near: p ? { minX: p.cx - m, maxX: p.cx + m, minY: p.cy - m, maxY: p.cy + m } : null };
+  });
   const at = (cx: number, cy: number, rot: Rotation, cost: number) => {
     const p = { ...e, type, cx, cy, rot };
     const rect = furnitureRect(p);
@@ -428,11 +469,12 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     // the clearances of a toilet are measured to the finishes and walls as well
     if (zones.some((z) => lost(z) > 1 || fixed.some((q) => overlap(q, z)))) return;
     // somewhere to stand at it, and the places to stand at what stays where it is
-    const stand = standingPlaces(p).filter((q) => lost(q) < 1000 && !fixed.some((x) => overlap(x, q)));
-    if (!stand.length && standingPlaces(p).length && !(cx === e.cx && cy === e.cy && rot === e.rot)) return;
+    const standing = places(rot, cx, cy);
+    const stand = standing.filter((q) => lost(q) < 1000 && !fixed.some((x) => overlap(x, q)));
+    if (!stand.length && standing.length && !(cx === e.cx && cy === e.cy && rot === e.rot)) return;
     if (others.some((q) => shut(q, rect))) return;
-    if (openings.some((o) => inFrontOf(c.d, o, [p], 0, true).length)) return;
-    const roomy = e.type === 'toilet' ? zonesOf(p, sideMm, EASY_MM).slice(1) : standingPlaces(p, EASY_MM);
+    if (doors.some((q) => q.near && overlap(q.near, rect) && inFrontOf(c.d, q.o, [p], 0, true).length)) return;
+    const roomy = e.type === 'toilet' ? zonesOf(p, sideMm, EASY_MM).slice(1) : places(rot, cx, cy, EASY_MM);
     const bad = ways.filter((q) => overlap(q, rect)).length + easy.filter((q) => shut(q, rect)).length + Number(roomy.length > 0 && roomy.every((q) => fixed.some((x) => overlap(x, q))));
     out.push({ cx, cy, rot, type, cost: cost + (type === e.type ? 0 : c.w.swap) + bad * c.w.awkward, rect, zones, stand, easy: roomy });
   };
@@ -465,7 +507,17 @@ function posesOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     // out in the room: a coarser net around it
     const reach = Math.min(3000, Math.max(b.maxX - b.minX, b.maxY - b.minY));
     const net = 100;
-    for (const rot of c.w.otherWall ? TURNS : [e.rot]) for (let i = -reach; i <= reach; i += net) for (let j = -reach; j <= reach; j += net) at(round(e.cx + i), round(e.cy + j), rot, Math.hypot(i, j) + (rot === e.rot ? 0 : c.w.turn));
+    // with its middle outside the room, half of an item is outside: too much, unless it already is
+    const inside = area(now) / 2 > spare + 1;
+    for (let i = -reach; i <= reach; i += net) {
+      const cx = round(e.cx + i);
+      if (inside && (cx < b.minX || cx > b.maxX)) continue;
+      for (let j = -reach; j <= reach; j += net) {
+        const cy = round(e.cy + j);
+        if (inside && (cy < b.minY || cy > b.maxY)) continue;
+        for (const rot of c.w.otherWall ? TURNS : [e.rot]) at(cx, cy, rot, Math.hypot(i, j) + (rot === e.rot ? 0 : c.w.turn));
+      }
+    }
   }
   const seen = new Set<string>();
   const near = out.sort((p, q) => p.cost - q.cost || p.cx - q.cx || p.cy - q.cy || p.rot - q.rot).filter((p) => {
@@ -876,8 +928,38 @@ function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
 const least = (...full: boolean[]) => (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...full.flatMap((h) => layout(h)(c).found.map((x) => ({ ...x, score: 100 })))] });
 
 /** made when asked for, so a page that only reads names from here does not carry the engine */
+/** A wider door in the same wall: as wide as is asked for, moved along the wall if it has to be. The owner decides, as it is another door to buy. */
+function widerDoor(c: Ctx): { found: Candidate[]; why?: string } {
+  if (!c.d.access) return { found: [] };
+  const need = accessLimits(c.d.access).doorMm;
+  return {
+    found: openingsOf(c).flatMap((o) => {
+      for (const inch of [32, 34, 36, 38, 40, 42, 48, 60, 64, 72, 80, 96]) {
+        const widthMm = Math.ceil(inch * 25.4);
+        if (widthMm <= o.widthMm || clearThrough(o.type, widthMm) + 0.5 < need) continue;
+        const wide = { ...o, widthMm };
+        const what = `Use a ${formatLength(widthMm, c.d.units)} ${OPENING_DEFS[o.type].label.toLowerCase()}`;
+        return slide({ ...c, d: put(c.d, wide) }, wide, true).map((q) => ({ ...q, label: q.score < 1 || /^Slide the .* 0/.test(q.label) ? what : `${what}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}`, asks: true }));
+      }
+      return [];
+    }),
+  };
+}
+/** Switches and outlets at a height within reach. */
+function withinReach(c: Ctx): { found: Candidate[]; why?: string } {
+  if (!c.d.access) return { found: [] };
+  const lim = accessLimits(c.d.access);
+  const es = c.x.ids.map((id) => c.d.entities[id]).filter((e): e is DeviceEntity => e?.kind === 'device' && !e.locked);
+  if (!es.length) return { found: [] };
+  const next = es.map((e) => ({ ...e, heightMm: Math.round(Math.min(lim.highMm || Infinity, Math.max(lim.lowMm, e.heightMm))) }));
+  return { found: [{ next: put(c.d, ...next), label: `Set ${es.length === 1 ? `the ${deviceDef(es[0]!.type).label.toLowerCase()}` : `${es.length} outlets and switches`} at a height within reach`, score: 0 }] };
+}
+
 const solvers = (): readonly (readonly [string, (c: Ctx) => { found: Candidate[]; why?: string }])[] => [
   ['layout.overlap', apart],
+  ['accessible.door', widerDoor],
+  ['accessible.reach-low', withinReach],
+  ['accessible.reach-high', withinReach],
   ['layout.opening-blocked', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
   ['layout.opening-in-removal', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, true)) })],
   ['openings.wall-end', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],

@@ -27,6 +27,7 @@ export * from './foundation.js';
 export * from './conditions.js';
 export * from './energy.js';
 export * from './intent.js';
+export * from './access.js';
 export * from './corrections.js';
 export { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, MARKET_REGION, MARKET_RESEARCHED, allowanceSourceText, defaultAllowances } from '../legacy/allowances.js';
 export type { Allowance, AllowanceTable, AllowanceUnit, MarketAverage, MarketSource } from '../legacy/allowances.js';

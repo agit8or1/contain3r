@@ -24,6 +24,7 @@ import { weatherproofingDesignSchema, weatherproofingProblem, type Weatherproofi
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
 import { isEnergy, isEnergyUse, type EnergyChoices } from './energy.js';
 import { parseIntent } from './intent.js';
+import { parseAccess } from './access.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
@@ -726,6 +727,11 @@ export function validateDesign(input: unknown): ValidateResult {
     const rules = [...new Set(all.filter((x): x is string => typeof x === 'string' && /^livable\.[a-z-]{1,40}$/.test(x)))].slice(0, 50);
     if (!Array.isArray(root.quietAdvice) || rules.length !== all.length) warn('quietAdvice', 'entries that could not be read were removed');
     if (rules.length) design.quietAdvice = rules;
+  }
+  if (root.access !== undefined) {
+    const { access, bad } = parseAccess(root.access);
+    if (access) design.access = access;
+    for (const k of bad) warn(k, 'removed: could not be read');
   }
   if (root.intent !== undefined) {
     const { intent, bad } = parseIntent(root.intent);
