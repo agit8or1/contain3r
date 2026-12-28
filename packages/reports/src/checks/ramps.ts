@@ -4,8 +4,8 @@
  * measures from the 2010 ADA Standards, which a private house does not have to follow. The structure of a ramp,
  * its handrails, its surface and the fall of the ground along it are not looked at.
  */
-import { OUTDOOR_DEFS, stairUp, type Design, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
-import { entityRect, type Rect } from '@contain3r/geometry';
+import { OUTDOOR_DEFS, type Design, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
+import { across, ahead, back, edgeOf, entityRect, meet, midOf, rampRuns, type Dir, type RampRun, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts } from './facts.js';
 
 const IN = 25.4;
@@ -16,13 +16,17 @@ export const RAMP = {
   widthMm: 36 * IN,
   /** the most one run may rise (405.6) */
   riseMm: 30 * IN,
-  /** level landing at its ends (405.7.3) */
+  /** level landing at its ends (405.7.3), and both ways where it turns (405.7.4) */
   landingMm: 60 * IN,
   /** a sill may be this high (404.2.5) */
   sillMm: 0.5 * IN,
   /** above this rise it needs handrails on both sides (405.8) */
   railMm: 6 * IN,
 } as const;
+/** a longer run than this rises no more: 30 in at 1 in 12 */
+const RUN_MOST_MM = RAMP.riseMm * RAMP.run;
+/** proposals have at most this many runs */
+export const RUNS_MOST = 2;
 
 /** The finished floor above the ground, by the elevations entered; null while one of them is missing. */
 export function floorAboveGround(d: Design): number | null {
@@ -31,36 +35,30 @@ export function floorAboveGround(d: Design): number | null {
   return floor === null || grade === null ? null : Math.round((floor - grade) * 3048) / 10;
 }
 
-type Dir = { x: number; y: number };
-/** a rectangle from the edge of another in a direction, `long` that way and `wide` across, its middle at `mid` across */
-function ahead(edge: number, dir: Dir, mid: number, long: number, wide: number): Rect {
-  const [a, b] = [edge, edge + (dir.x + dir.y) * long].sort((p, q) => p - q) as [number, number];
-  return dir.x ? { minX: a, maxX: b, minY: mid - wide / 2, maxY: mid + wide / 2 } : { minX: mid - wide / 2, maxX: mid + wide / 2, minY: a, maxY: b };
-}
-const edgeOf = (r: Rect, dir: Dir) => (dir.x > 0 ? r.maxX : dir.x < 0 ? r.minX : dir.y > 0 ? r.maxY : r.minY);
-const midOf = (r: Rect, dir: Dir) => (dir.x ? (r.minY + r.maxY) / 2 : (r.minX + r.maxX) / 2);
-const across = (r: Rect, dir: Dir): [number, number] => (dir.x ? [r.minY, r.maxY] : [r.minX, r.maxX]);
-const meet = (a: Rect, b: Rect) => Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 5 && Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) > 5;
 const holds = (r: Rect, p: Dir, by = 0) => p.x >= r.minX - by && p.x <= r.maxX + by && p.y >= r.minY - by && p.y <= r.maxY + by;
-const back = (u: Dir): Dir => ({ x: -u.x || 0, y: -u.y || 0 });
 
 export interface RampFacts {
-  e: OutdoorEntity;
-  runMm: number;
-  widthMm: number;
+  /** its runs, the highest first */
+  runs: RampRun[];
+  /** what its length is good for: a run counts up to 30 ft, as it may rise 30 in at most */
+  goodMm: number;
   /** the outside doors its top leads to, straight or over a landing */
   doors: OpeningFacts[];
   /** level floor at its top in the direction it rises; 0: it ends at the door itself */
   landingMm: number;
+  /** landings between runs that are too small, with the least they are short of */
+  tight: { id: string; run: string; mm: number }[];
   /** what stands on its last piece of ground */
   before: string[];
 }
 
 const ground = (d: Design) => d.levels[0]?.id;
 const waysIn = (d: Design, f: Facts) => f.openings.filter((o) => o.outside && o.passage && o.o.levelId === ground(d));
-/** decks and porches lie level with the floor; a patio lies on the ground */
-const landings = (d: Design) =>
-  Object.values(d.entities).flatMap((e) => (e.kind === 'outdoor' && (e.type === 'deck' || e.type === 'porch') && e.levelId === ground(d) ? [{ e, rect: entityRect(d, e)! }] : []));
+/** decks and porches lie level with the floor; a patio lies on the ground, and a landing between two runs lower */
+const landings = (d: Design) => {
+  const lower = rampRuns(d).landings;
+  return Object.values(d.entities).flatMap((e) => (e.kind === 'outdoor' && (e.type === 'deck' || e.type === 'porch') && e.levelId === ground(d) && !lower.has(e.id) ? [{ e, rect: entityRect(d, e)! }] : []));
+};
 /** what a ramp cannot go through: all that stands on the ground floor's level, except what lies flat on the ground or hangs above */
 const solids = (d: Design) =>
   Object.values(d.entities).flatMap((e) => {
@@ -75,32 +73,48 @@ const solids = (d: Design) =>
   });
 
 export function ramps(d: Design, f: Facts): RampFacts[] {
-  const mine = Object.values(d.entities).filter((e): e is OutdoorEntity => e.kind === 'outdoor' && e.type === 'ramp' && e.levelId === ground(d));
-  if (!mine.length) return [];
+  const { ramps: all } = rampRuns(d);
+  if (!all.length) return [];
   const doors = waysIn(d, f);
-  const floors = landings(d);
   const things = solids(d);
-  return mine.sort((a, b) => a.id.localeCompare(b.id)).map((e) => {
-    const r = entityRect(d, e)!;
-    const up = stairUp(e.rot);
-    const top = edgeOf(r, up);
+  return all.map((runs) => {
+    const { rect: r, up, top } = runs[0]!;
+    const edge = edgeOf(r, up);
     const [lo, hi] = across(r, up);
-    const at = floors.filter((q) => {
-      const [a, b] = across(q.rect, up);
-      return a <= lo + 20 && b >= hi - 20 && meet(q.rect, ahead(top, up, midOf(r, up), 60, hi - lo));
+    const deck = top && entityRect(d, top)!;
+    const over = deck ? doors.filter((o) => o.beyond && holds(deck, o.beyond, 100)) : [];
+    const straight = doors.filter((o) => holds(ahead(edge, up, midOf(r, up), 500, hi - lo), o.at));
+    const tight = runs.slice(1).flatMap((q, i) => {
+      const land = entityRect(d, q.top!)!;
+      const long = Math.abs(edgeOf(land, q.up) - edgeOf(q.rect, q.up));
+      const [a, b] = across(land, q.up);
+      const above = runs[i]!;
+      const turns = above.up.x !== q.up.x || above.up.y !== q.up.y;
+      const mm = turns ? Math.min(long, b - a) : long;
+      return mm + 0.5 < RAMP.landingMm ? [{ id: q.top!.id, run: q.e.id, mm }] : [];
     });
-    const over = at.map((q) => ({ mm: Math.abs(edgeOf(q.rect, up) - top), doors: doors.filter((o) => o.beyond && holds(q.rect, o.beyond, 100)) })).sort((a, b) => b.doors.length - a.doors.length || b.mm - a.mm)[0];
-    const straight = doors.filter((o) => holds(ahead(top, up, midOf(r, up), 500, hi - lo), o.at));
-    const foot = ahead(edgeOf(r, back(up)), back(up), midOf(r, up), RAMP.landingMm, hi - lo);
-    return { e, runMm: e.depthMm, widthMm: e.widthMm, doors: over?.doors.length ? over.doors : straight, landingMm: over?.doors.length ? over.mm : 0, before: things.filter((t) => t.id !== e.id && meet(t.rect, foot)).map((t) => t.id) };
+    const last = runs.at(-1)!;
+    const foot = ahead(edgeOf(last.rect, back(last.up)), back(last.up), midOf(last.rect, last.up), RAMP.landingMm, last.e.widthMm);
+    const own = new Set(runs.map((q) => q.e.id));
+    return {
+      runs,
+      goodMm: runs.reduce((s, q) => s + Math.min(q.e.depthMm, RUN_MOST_MM), 0),
+      doors: over.length ? over : straight,
+      landingMm: over.length ? Math.abs(edgeOf(deck!, up) - edge) : 0,
+      tight,
+      before: things.filter((t) => !own.has(t.id) && meet(t.rect, foot)).map((t) => t.id),
+    };
   });
 }
 
 export interface RampPlace {
   door: OpeningFacts;
-  ramp: OutdoorEntity;
-  /** a new level landing before the door; null: a deck or porch that is there serves */
-  landing: OutdoorEntity | null;
+  /** the highest first */
+  runs: OutdoorEntity[];
+  /** new level landings: before the door, unless a deck or porch that is there serves, and between runs */
+  landings: OutdoorEntity[];
+  /** the one before the door is new */
+  newLanding: boolean;
   score: number;
 }
 const rotUp = (u: Dir): Rotation => (u.y > 0 ? 0 : u.x > 0 ? 90 : u.y < 0 ? 180 : 270);
@@ -109,61 +123,102 @@ const outdoor = (id: string, type: 'ramp' | 'deck', levelId: string, r: Rect, ro
   const turned = rot === 90 || rot === 270;
   return { id, levelId, kind: 'outdoor', type, cx: (r.minX + r.maxX) / 2, cy: (r.minY + r.maxY) / 2, rot, widthMm: turned ? h : w, depthMm: turned ? w : h };
 };
-/** Places for a ramp of one run up to an outside door, nearest to what is drawn first. Nothing it would stand in, or before another door. */
+/** between two runs that lie side by side */
+const BESIDE_MM = 150;
+
+/**
+ * Places for a ramp up to an outside door, nearest to what is drawn first: one straight run, and where none fits or
+ * the floor is too high for one, two with a landing between them. Nothing it would stand in, or before another door.
+ */
 export function rampPlaces(d: Design, f: Facts): RampPlace[] {
   const rise = floorAboveGround(d);
   const L = ground(d);
-  if (rise === null || !L || rise <= RAMP.sillMm || rise > RAMP.riseMm) return [];
+  if (rise === null || !L || rise <= RAMP.sillMm || rise > RUNS_MOST * RAMP.riseMm) return [];
   // whole inches, never less than is needed
   const long = Math.ceil((rise * RAMP.run) / IN - 1e-6) * IN;
   const wide = OUTDOOR_DEFS.ramp.widthMm;
+  const land0 = RAMP.landingMm;
   const doors = waysIn(d, f).filter((o) => o.beyond && o.o.hostId !== null);
   const things = solids(d);
-  const out: RampPlace[] = [];
   const id = (what: string, door: string) => { let k = `${what}-${door}`; while (d.entities[k]) k += 'x'; return k; };
-  for (const [n, door] of doors.entries()) {
-    const [dx, dy] = [door.beyond!.x - door.at.x, door.beyond!.y - door.at.y];
-    const from: Dir = Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
-    const there = landings(d).filter((q) => holds(q.rect, door.beyond!, 100));
-    const host = d.entities[door.o.hostId!];
-    const face = host && entityRect(d, host);
-    const wider = Math.max(RAMP.landingMm, door.o.widthMm + 300);
-    const made = !there.length && face ? [{ id: null as string | null, rect: ahead(edgeOf(face, from), from, from.x ? door.at.y : door.at.x, RAMP.landingMm, wider) }] : [];
-    const others = doors.filter((o) => o !== door).map((o) => ({ x: o.beyond!.x, y: o.beyond!.y }));
-    for (const land of [...there.map((q) => ({ id: q.e.id as string | null, rect: q.rect })), ...made]) {
-      const clear = (r: Rect) => !things.some((t) => t.id !== land.id && meet(t.rect, r)) && !others.some((p) => holds(r, p, 450));
-      if (!land.id && !clear(land.rect)) continue;
-      for (const out1 of [from, { x: from.y, y: from.x }, back({ x: from.y, y: from.x })]) {
-        const up = back(out1);
-        const [lo, hi] = across(land.rect, up);
-        const deep = Math.abs(edgeOf(land.rect, up) - edgeOf(land.rect, out1));
-        if (deep + 0.5 < RAMP.landingMm || hi - lo + 0.5 < wide) continue;
-        const door0 = up.x ? door.at.y : door.at.x;
-        const middle = Math.min(hi - wide / 2, Math.max(lo + wide / 2, door0));
-        const ramp = [middle, lo + wide / 2, hi - wide / 2]
-          .map((mid) => ({ mid, rect: ahead(edgeOf(land.rect, out1), out1, mid, long, wide), all: ahead(edgeOf(land.rect, out1), out1, mid, long + RAMP.landingMm, wide) }))
-          .find((q) => clear(q.all));
-        if (!ramp) continue;
-        out.push({
-          door,
-          ramp: outdoor(id('ramp', door.o.id), 'ramp', L, ramp.rect, rotUp(up)),
-          landing: land.id ? null : outdoor(id('landing', door.o.id), 'deck', L, land.rect, 0),
-          score: n * 100 + (land.id ? 0 : 2000) + (out1 === from ? 0 : 300) + Math.abs(ramp.mid - door0) / 10,
-        });
+  const search = (runs: 1 | 2): RampPlace[] => {
+    const out: RampPlace[] = [];
+    for (const [n, door] of doors.entries()) {
+      const [dx, dy] = [door.beyond!.x - door.at.x, door.beyond!.y - door.at.y];
+      const from: Dir = Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+      const there = landings(d).filter((q) => holds(q.rect, door.beyond!, 100));
+      const host = d.entities[door.o.hostId!];
+      const face = host && entityRect(d, host);
+      const wider = Math.max(land0, door.o.widthMm + 300);
+      const made = !there.length && face ? [{ id: null as string | null, rect: ahead(edgeOf(face, from), from, from.x ? door.at.y : door.at.x, land0, wider) }] : [];
+      const others = doors.filter((o) => o !== door).map((o) => ({ x: o.beyond!.x, y: o.beyond!.y }));
+      for (const land of [...there.map((q) => ({ id: q.e.id as string | null, rect: q.rect })), ...made]) {
+        const clear = (r: Rect) => !things.some((t) => t.id !== land.id && meet(t.rect, r)) && !others.some((p) => holds(r, p, 450));
+        if (!land.id && !clear(land.rect)) continue;
+        for (const out1 of [from, { x: from.y, y: from.x }, back({ x: from.y, y: from.x })]) {
+          const [lo, hi] = across(land.rect, out1);
+          const deep = Math.abs(edgeOf(land.rect, back(out1)) - edgeOf(land.rect, out1));
+          if (deep + 0.5 < land0 || hi - lo + 0.5 < wide) continue;
+          const door0 = out1.x ? door.at.y : door.at.x;
+          const middle = Math.min(hi - wide / 2, Math.max(lo + wide / 2, door0));
+          const edge = edgeOf(land.rect, out1);
+          const give = (rs: OutdoorEntity[], between: OutdoorEntity[], mid: number, more: number) =>
+            out.push({
+              door,
+              runs: rs,
+              landings: [...(land.id ? [] : [outdoor(id('landing', door.o.id), 'deck', L, land.rect, 0)]), ...between],
+              newLanding: !land.id,
+              score: n * 100 + (land.id ? 0 : 2000) + (out1 === from ? 0 : 300) + Math.abs(mid - door0) / 10 + more,
+            });
+          const mids = [...new Set([middle, lo + wide / 2, hi - wide / 2])];
+          if (runs === 1) {
+            const mid = mids.find((m) => clear(ahead(edge, out1, m, long + land0, wide)));
+            if (mid !== undefined) give([outdoor(id('ramp', door.o.id), 'ramp', L, ahead(edge, out1, mid, long, wide), rotUp(back(out1)))], [], mid, 0);
+            continue;
+          }
+          // two runs: straight on, round a corner to either side, or back beside itself
+          const side = { x: Math.abs(out1.y), y: Math.abs(out1.x) };
+          for (const [t, turn] of [out1, side, back(side), back(out1), back(out1)].entries()) {
+            const u = t > 2;
+            const s = t === 4 ? -1 : 1;
+            const best = [0.5, 1 / 3, 2 / 3]
+              .flatMap((share) => mids.map((mid) => ({ mid, a: Math.ceil((long * share) / IN) * IN })))
+              .flatMap(({ mid, a }) => {
+                const b = Math.round((long - a) / IN) * IN;
+                if (a > RUN_MOST_MM + 0.1 || b > RUN_MOST_MM + 0.1) return [];
+                const first = ahead(edge, out1, mid, a, wide);
+                const e1 = edgeOf(first, out1);
+                const shift = u ? s * (wide + BESIDE_MM) : 0;
+                const between = ahead(e1, out1, mid + shift / 2, land0, u ? 2 * wide + BESIDE_MM : land0);
+                const e2 = u ? e1 : edgeOf(between, turn);
+                const mid2 = u ? mid + shift : midOf(between, turn);
+                const second = ahead(e2, turn, mid2, b, wide);
+                const all = ahead(e2, turn, mid2, b + land0, wide);
+                return clear(first) && clear(between) && clear(all) && ![land.rect, first].some((q) => meet(q, all)) ? [{ mid, first, between, second }] : [];
+              })[0];
+            if (!best) continue;
+            give([outdoor(id('ramp', door.o.id), 'ramp', L, best.first, rotUp(back(out1))), outdoor(id('ramp-2', door.o.id), 'ramp', L, best.second, rotUp(back(turn)))], [outdoor(id('landing-2', door.o.id), 'deck', L, best.between, 0)], best.mid, t === 0 ? 0 : u ? 200 : 100);
+          }
+        }
       }
     }
-  }
-  return out.sort((a, b) => a.score - b.score || a.ramp.id.localeCompare(b.ramp.id) || a.ramp.rot - b.ramp.rot);
+    return out.sort((a, b) => a.score - b.score || a.runs[0]!.id.localeCompare(b.runs[0]!.id) || a.runs[0]!.rot - b.runs[0]!.rot);
+  };
+  const one = rise <= RAMP.riseMm ? search(1) : [];
+  return one.length ? one : search(2);
 }
 
-/** The same ramp long enough for its rise, its top where it is; null when something is in the way. */
+/** The lowest run made long enough for the whole climb, its top where it is; null when something is in the way or it would rise too far. */
 export function longer(d: Design, r: RampFacts, rise: number): OutdoorEntity | null {
-  const depthMm = Math.ceil((rise * RAMP.run) / IN - 1e-6) * IN;
-  const up = stairUp(r.e.rot);
-  const by = (depthMm - r.runMm) / 2;
-  const next = { ...r.e, depthMm, cx: r.e.cx - up.x * by, cy: r.e.cy - up.y * by };
+  const last = r.runs.at(-1)!;
+  const { e, up } = last;
+  const depthMm = Math.ceil((e.depthMm + rise * RAMP.run - r.goodMm) / IN - 1e-6) * IN;
+  if (depthMm > RUN_MOST_MM + 0.1) return null;
+  const by = (depthMm - e.depthMm) / 2;
+  const next = { ...e, depthMm, cx: e.cx - up.x * by, cy: e.cy - up.y * by };
   const rect = entityRect(d, next)!;
-  const all = ahead(edgeOf(rect, up), back(up), midOf(rect, up), depthMm + RAMP.landingMm, r.widthMm);
   const now = new Set(r.before);
-  return solids(d).some((t) => t.id !== r.e.id && !now.has(t.id) && meet(t.rect, all)) || solids(d).some((t) => now.has(t.id) && meet(t.rect, rect)) ? null : next;
+  const all = ahead(edgeOf(rect, up), back(up), midOf(rect, up), depthMm + RAMP.landingMm, e.widthMm);
+  const things = solids(d).filter((t) => t.id !== e.id);
+  return things.some((t) => meet(t.rect, now.has(t.id) ? rect : all)) ? null : next;
 }

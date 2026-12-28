@@ -10,6 +10,7 @@ import { EditorStore, addEntities, makeOutdoor, setProps } from '@contain3r/edit
 import { entityRect } from '@contain3r/geometry';
 import {
   DesignScene,
+  entityParts,
   FENCE_SPAN_MM,
   SITE_MODEL_TYPES,
   finishSchedule,
@@ -126,6 +127,31 @@ describe('site parts', () => {
       expect(Math.max(...parts.map((x) => x.y0 + x.sy))).toBeCloseTo(siteItemHeightMm(site(t)), -1);
     }
     expect(siteParts(site('deck' as OutdoorType))).toEqual([]);
+  });
+});
+
+describe('a ramp of two runs', () => {
+  it('climbs from the ground over a lower landing to the floor, and is drawn anew when one of its runs goes', () => {
+    const d = emptyDesign();
+    const L = d.levels[0]!.id;
+    const put = (id: string, type: OutdoorType, cx: number, cy: number, widthMm: number, depthMm: number): OutdoorEntity => ({ id, levelId: L, kind: 'outdoor', type, cx, cy, rot: 0, widthMm, depthMm });
+    // both rise down the plan: the lower one first, 3 m, a landing, the upper one, 6 m, the deck at the door
+    d.entities = Object.fromEntries([put('low', 'ramp', 0, 1500, 1200, 3000), put('rest', 'deck', 0, 3750, 1500, 1500), put('high', 'ramp', 0, 7500, 1200, 6000), put('door', 'deck', 0, 11250, 1500, 1500)].map((e) => [e.id, e]));
+    const top = (x: Design, id: string) => Math.max(...entityParts(x, x.entities[id]!, 2896).map((p) => p.y0 + (p as { sy: number }).sy));
+    const h = siteItemHeightMm(d.entities.low as OutdoorEntity);
+    expect(top(d, 'low')).toBeCloseTo(h / 3, 5);
+    expect(top(d, 'high')).toBeCloseTo(h, 5);
+    expect(top(d, 'rest')).toBeCloseTo(top(d, 'door') / 3, 5);
+    const alone = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([k]) => k !== 'high')) };
+    expect(top(alone, 'low')).toBeCloseTo(h, 5);
+    expect(top(alone, 'rest')).toBeCloseTo(top(d, 'door'), 5);
+    const s = new DesignScene();
+    s.sync(d);
+    const box = () => s.entityBoxMm('low')!.max.y;
+    const was = box();
+    const { high: _, ...rest } = d.entities;
+    s.sync({ ...d, entities: rest }, new Set(['high']));
+    expect(box()).toBeGreaterThan(was * 2.5);
   });
 });
 

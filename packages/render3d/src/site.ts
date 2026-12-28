@@ -36,8 +36,8 @@ export function siteFarParts(e: OutdoorEntity): Part[] {
   return [{ bucket: 'fence', cx: e.cx, cz: e.cy, y0: 0, sx: along ? e.widthMm : t, sy: def.heightMm, sz: along ? t : e.widthMm, rotY: 0, color: parseInt(def.color.slice(1), 16) }];
 }
 
-/** Parts of a site item (plan mm, y0 from the ground). Empty for anything else. */
-export function siteParts(e: OutdoorEntity): Part[] {
+/** Parts of a site item (plan mm, y0 from the ground); `climb`: the share of the way up that one run of a ramp makes. Empty for anything else. */
+export function siteParts(e: OutdoorEntity, climb: { from: number; to: number } = { from: 0, to: 1 }): Part[] {
   const def = OUTDOOR_DEFS[e.type];
   if (def.kind !== 'site') return [];
   const h = siteItemHeightMm(e);
@@ -66,7 +66,7 @@ export function siteParts(e: OutdoorEntity): Part[] {
       // a slope of thin slices, rising along its depth as a flight of stairs does, up to the floor
       const n = Math.max(4, Math.min(60, Math.round(d / 150)));
       const sign = e.rot === 180 || e.rot === 270 ? -1 : 1;
-      return Array.from({ length: n }, (_, i) => box('paving', 0, sign * (-d / 2 + (d / n) * (i + 0.5)), w, d / n, 0, (h * (i + 1)) / n, color));
+      return Array.from({ length: n }, (_, i) => box('paving', 0, sign * (-d / 2 + (d / n) * (i + 0.5)), w, d / n, 0, h * (climb.from + ((climb.to - climb.from) * (i + 1)) / n), color));
     }
     case 'fence': {
       const parts: Part[] = [];

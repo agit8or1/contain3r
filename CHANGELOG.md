@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Ramps of two runs**: where a straight ramp does not fit, or the floor is more than 30 in above the ground, *Correct* offers two runs with a level landing between them: one after the other, round a corner, or side by side. Ramps of several runs drawn by hand are measured as one, their landings too, and in 3D each run and landing stands at its own height.
 - **The wizard gives trash and recycling bins a place**: at an end of the kitchen counter, clear of doors, in every layout. The dining table stands a little further away where that is needed.
 - **Deliveries to upper floors**: *Check deliveries* now carries large items from the ground over the flights that are drawn, and says what does not go up the stairs in one piece. Handrails are not drawn, so even what passes is to be measured between them.
 - **Ramps and a way in without steps**: with a level of access chosen, Checks compares the finished floor with the ground, by the elevations entered, and says how long a ramp has to be. *Correct* offers one with a level landing up to an outside door, for a yes. A ramp in the library can be placed by hand; one too short, too narrow, without a landing or leading to no door is said. Without the elevations the height is unknown and nothing is offered. The ramp is not in the material list or the estimate, and its structure and handrails stay with its designer.
