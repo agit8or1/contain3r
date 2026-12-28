@@ -28,7 +28,7 @@ One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and
 | 21 | Wizard | [~] | “Your wishes”: people, rooms to match, priorities, seats, storage, lot, containers, storeys, budget; other homes for the same rooms when a limit is not kept (`wizard-wishes.ts`, `wizard-wishes.test.ts`, `wizard-wishes.spec.ts`). Missing: own bedroom sizes, a closed floor plan, the space engine run before the home opens. |
 | 22 | One source of truth | [~] | Every step is made on a copy, checked in full and kept only when nothing new is wrong. |
 | 23 | Every design and template | [~] | All samples are measured in the tests; no test yet that a template cannot go round the engine. |
-| 24 | Speed | [~] | Runs step by step and can be stopped. It is not in a background worker yet and takes about a minute and a half for ten containers. |
+| 24 | Speed | [~] | Runs step by step and can be stopped. It is not in a background worker yet and takes well over a minute for ten containers on this machine. |
 | 25 | Acceptance | [ ] | |
 | 26 | Limits said honestly | [x] | Below. |
 
