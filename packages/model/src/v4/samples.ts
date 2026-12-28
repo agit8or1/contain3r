@@ -1632,7 +1632,8 @@ function courtyardSixPlanned(bedrooms: 3 | 4): Design {
   b.dining('n2', 7700, 579);
 
   // ---- west: the main suite
-  const entry = b.wall(g, -6096, -6000, -3658, -6000);
+  // clear of the end wall and its lining
+  const entry = b.wall(g, -6096, -5895, -3658, -5895);
   b.wallDoor(entry, 6096 - 4249, 'S', 864);
   // a headboard wall the width of the bed: beside it the way on to the wardrobes and the bath
   b.wall(g, -6096, -1000, -4465, -1000);
@@ -1641,7 +1642,7 @@ function courtyardSixPlanned(bedrooms: 3 | 4): Design {
   b.opening('w', 'E', -4200, 'slidingDoor');
   b.opening('w', 'W', -5000, 'window');
   const wx = R.w.minX + GAP;
-  put('w', 'dresser', 'E', wx, -5800);
+  put('w', 'dresser', 'E', wx, -5780);
   put('w', 'bedQueen', 'N', R.w.minX, -1051 - GAP - deep('bedQueen'));
   put('w', 'closet', 'E', wx, -939);
   put('w', 'closet', 'E', wx, -939 + wide('closet') + GAP);

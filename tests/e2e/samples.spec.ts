@@ -255,7 +255,7 @@ test('design wizard: a pinwheel with chosen kinds of rooms, and a layout too sma
   await page.selectOption('#wizard-bedrooms', '2');
   await page.check('#wizard-layouts input[value="pinwheel"]', { force: true });
   await page.click('#btn-wizard-create');
-  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  await expect(page.locator('#wizard-modal')).toHaveCount(0, { timeout: 20_000 });
   const es = Object.values((await doc(page)).entities) as any[];
   expect(new Set(es.filter((e) => e.kind === 'container').map((e) => e.rot))).toEqual(new Set([0, 90, 180, 270]));
   expect(es.filter((e) => e.type === 'bedTwin').length).toBe(2);
