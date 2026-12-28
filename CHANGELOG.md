@@ -10,6 +10,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Lock any item**: walls, doors, windows, furniture and devices, not only containers, one or several at once. A locked item is not moved, turned or deleted, by hand or by *Auto-Correct*.
 - **The project as it was before repairs**: when a stored project is not right and is opened with repairs, that is now said at the start as well, and the project as it was stays available as a file under *File → Projects*.
 - **Extra room at toilets** beyond the minimum can be chosen for corrections; where only the minimum fits, that is offered and said.
+- **Stairs**: headroom over the flight and the free floor at its foot and head are measured, next to the building code sections about them (read in a county’s handout, marked so), and less than 3 ft of floor there is advice that names what stands in the way.
+- **Carbon monoxide alarms** are checked against the electric or gas choices and the distance to each bedroom, no longer always “not known”.
 - **Moving an interior wall** is proposed when no arrangement of the furniture solves a room that is too tight: the smallest move that works for each wall, with the walls and doors on it. Only when you ask about that one problem, and never by *Auto-Correct* itself.
 - **Guest bedroom, mudroom and multi-purpose room** can be chosen as the use of a room in the Spaces tab. A guest bedroom counts as a bedroom everywhere; a multi-purpose room with a bed does not.
 - **Before you apply a correction**: the original and the proposed plan side by side with the changes marked, and everything that changes listed by kind. The design as it was is now also kept before a single correction and before a plan of Optimize Design is applied.
@@ -126,6 +128,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- The model code’s limits for a single container are no longer applied to homes of several; the check says that such a home is outside that method and needs a full structural analysis.
+- Two ready-made homes had a chair or a sofa close to the foot or head of the stairs.
 - The list of materials in the build plans said that fittings and valves are not counted, while the plumbing part counted them. Both now show the same list.
 - A washer, dryer, pantry or closet right behind folding, sliding, pocket or barn doors is used from the room in front: it is no longer reported as having nowhere to stand, and the walking routes lead to it.
 - The copy kept before Auto-Correct was lost when the project was closed and opened again; it now stays.

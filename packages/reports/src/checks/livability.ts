@@ -3,11 +3,12 @@
  * of a building code, and never in the way of an export: each kind is said once, and the owner can put a kind
  * aside for a project (`Design.quietAdvice`). Distances are planning values of this program.
  */
-import { formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
 import { deadEnds } from './dead-ends.js';
+import { stairSpace } from './stair-space.js';
 import { indoorWay } from './indoor-way.js';
 import type { Remark } from './surroundings.js';
 
@@ -17,6 +18,8 @@ const ONTO_MM = 1524;
 const HALL_SHARE = 0.15;
 /** a room with this much floor in corners nobody can use loses something worth having */
 const CORNERS_MM2 = 500_000;
+/** floor to step onto at stairs, straight ahead */
+const LANDING_MM = 914;
 /** on foot, from the middle of the bedroom through the doorways */
 const TOILET_FAR_MM = 15_240;
 const DINING_FAR_MM = 7925;
@@ -86,6 +89,13 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
 
   const ends = deadEnds(f);
   if (ends.length) say('dead-end', `Past its last door a hall goes on to nothing: ${ends.map((e) => `${len(e.lengthMm)} long and ${len(e.widthMm)} wide in ${e.r.name}`).join(', ')}. A closet, a seat or a desk would make use of it, or the room beside it could have it.`, [...new Set(ends.map((e) => e.r))]);
+  const item = (id: string | null) => all.find((x) => x.e.id === id);
+  const steps = Object.values(d.entities).flatMap((s) => {
+    const q = s.kind === 'outdoor' && s.type === 'stairsInterior' ? stairSpace(f, s) : null;
+    return q ? ([['foot', q.footMm, q.footBy], ['head', q.topMm, q.topBy]] as const).filter(([, mm]) => mm + 0.5 < LANDING_MM).map(([end, mm, by]) => ({ s, end, mm, by: item(by) })) : [];
+  });
+  if (steps.length)
+    say('stair-landing', `Little floor to step onto at the stairs: ${steps.map((q) => `${len(q.mm)} at the ${q.end} of those from ${f.levelName(q.s.levelId)}${q.by ? `, up to the ${FURNITURE_DEFS[q.by.e.type].label.toLowerCase()}` : ''}`).join('; ')}. ${len(LANDING_MM)} straight ahead, as wide as the stairs, is a good measure.`, [...new Set(steps.flatMap((q) => q.by?.r ?? []))], [...new Set(steps.flatMap((q) => [q.s.id, ...(q.by ? [q.by.e.id] : [])]))]);
   const lost = f.rooms.filter((r) => r.cornersMm2 >= CORNERS_MM2);
   if (lost.length) say('corners', `Floor too narrow to stand on or to walk through: ${lost.map((r) => `${formatArea(r.cornersMm2, d.units)} in ${r.name}`).join(', ')}. Moving furniture together or against a wall gives it back.`, lost);
 

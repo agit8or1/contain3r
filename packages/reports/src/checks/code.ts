@@ -5,11 +5,12 @@
  * record for it (`verified`). Until then it is a draft: the check shows the rule and the
  * measurements and leaves the comparison to the reader. Missing data is never a pass.
  */
-import { OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
+import { ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
 import fl8 from '../../../../data/rules/us-fl/fbc-residential/8th-2023.json';
 import fl9 from '../../../../data/rules/us-fl/fbc-residential/9th-2026.json';
 import ibc from '../../../../data/rules/us/ibc/2024-containers.json';
 import { clearAround, designFacts, glassMm2, isSideHinged, type Facts, type RoomFacts } from './facts.js';
+import { LOOK_MM, stairSpace } from './stair-space.js';
 import { wallCuts } from './structure.js';
 
 export interface CodeRule {
@@ -19,8 +20,8 @@ export interface CodeRule {
   /** what the section asks, in short: not a quotation */
   text: string;
   sourceUrl: string;
-  /** how the text was read: on the page, in a search excerpt, in the edition's supplement, or carried over from the edition before */
-  read: 'direct' | 'excerpt' | 'supplement' | 'previous-edition';
+  /** how the text was read: on the page, in a search excerpt, in a county’s handout about it, in the edition's supplement, or carried over from the edition before */
+  read: 'direct' | 'excerpt' | 'handout' | 'supplement' | 'previous-edition';
   params: Record<string, number>;
   automation: 'automated' | 'assisted' | 'manual';
   exceptions?: string;
@@ -43,6 +44,7 @@ export const CONTAINER_PACK = ibc as unknown as RulePack;
 export const READ_LABELS: Readonly<Record<CodeRule['read'], string>> = {
   direct: 'Read on the source page',
   excerpt: 'Read in a search excerpt only',
+  handout: 'Read in a county’s handout about the code, not in the code itself',
   supplement: 'Read in the state’s supplement to this edition',
   'previous-edition': 'Text of the 8th Edition; not compared with this edition',
 };
@@ -73,6 +75,7 @@ export const CODE_RESULTS = {
   compare: 'Not verified: nobody has compared the rule with its source',
   meets: 'Pass: the drawn sizes meet the rule',
   none: 'Not applicable: nothing like it in the design',
+  outside: 'Not applicable: the design is outside this method',
 } as const;
 export type CodeResult = keyof typeof CODE_RESULTS;
 
@@ -161,6 +164,17 @@ function measures(f: Facts): Record<string, () => Measure[]> {
     'stair-width': () => stairs.map((s) => ({ text: `${s.label}: ${len(s.e.widthMm)}`, ids: [s.e.id], ok: (p) => s.e.widthMm + TOL >= p.minIn! * IN })),
     'stair-riser': () => stairs.map((s) => ({ text: `${s.label}: ${s.g.risers} risers of ${len(s.g.riserMm)}`, ids: [s.e.id], ok: (p) => s.g.riserMm <= p.maxIn! * IN + TOL })),
     'stair-tread': () => stairs.map((s) => ({ text: `${s.label}: ${len(s.g.goingMm)}`, ids: [s.e.id], ok: (p) => s.g.goingMm + TOL >= p.minIn! * IN })),
+    'stair-head': () => stairs.flatMap((s) => {
+      const q = stairSpace(f, s.e);
+      if (!q) return [];
+      return [{ text: `${s.label}: ${q.headMm === null ? 'nothing drawn above it' : `${len(q.headMm)} over the steps, under ${q.under}`}${s.e.type === 'stairsInterior' ? ', with a floor opening as long and wide as the flight' : ''}`, ids: [s.e.id], ok: (p: Record<string, number>) => q.headMm === null || q.headMm + TOL >= p.minIn! * IN }];
+    }),
+    'stair-landing': () => stairs.flatMap((s) => {
+      const q = stairSpace(f, s.e);
+      if (!q) return [];
+      const said = (mm: number) => (mm >= LOOK_MM ? `${len(LOOK_MM)} or more` : len(mm));
+      return ([['foot', q.footMm], ['head', q.topMm]] as const).map(([end, mm]) => ({ text: `${s.label}: ${said(mm)} of free floor straight ahead at its ${end}, over its width`, ids: [s.e.id], ok: (p: Record<string, number>) => mm + TOL >= p.minIn! * IN }));
+    }),
     handrail: () => stairs.map((s) => ({ text: `${s.label}: ${s.g.risers} risers; handrails are not in the design`, ids: [s.e.id], ok: () => null })),
     guards: () => all.flatMap((e) => (e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' && e.levelId !== ground ? [{ text: `${OUTDOOR_DEFS[e.type].label}, ${f.levelName(e.levelId)}: guard height is not in the design`, ids: [e.id], ok: () => null }] : [])),
     smoke: () => {
@@ -174,7 +188,18 @@ function measures(f: Facts): Record<string, () => Measure[]> {
         }),
       ];
     },
-    co: () => bedrooms.map((r) => ({ text: `${r.name}: the design does not say what burns fuel or whether a garage is attached`, ok: () => null })),
+    co: () => {
+      // the alarm of the library is for smoke and carbon monoxide
+      const uses = [...new Set(all.flatMap((e) => (e.kind === 'furniture' || e.kind === 'device' ? (energyUse(e.type) ?? []) : [])))];
+      const gas = uses.filter((u) => d.energy?.[u] === 'gas').map((u) => ENERGY_USES[u].toLowerCase());
+      const open = uses.filter((u) => !d.energy?.[u]).map((u) => ENERGY_USES[u].toLowerCase());
+      const burns = gas.length ? `gas is chosen for: ${gas.join(', ')}` : open.length ? `electric or gas is not chosen for: ${open.join(', ')}` : 'no appliance in the design burns fuel';
+      return bedrooms.map((r) => {
+        const near = Math.min(...all.flatMap((e) => (e.kind === 'device' && e.type === 'smokeAlarm' && e.levelId === r.room.levelId ? r.room.rects.map((q) => Math.hypot(Math.max(q.minX - e.cx, 0, e.cx - q.maxX), Math.max(q.minY - e.cy, 0, e.cy - q.maxY))) : [])));
+        const alarm = near === Infinity ? 'no smoke and CO alarm on this floor' : near < 1 ? 'smoke and CO alarm in the room' : `nearest smoke and CO alarm ${len(near)} away`;
+        return { text: `${r.name}: ${alarm}; ${burns}. A fireplace or an attached garage is not in the design`, ok: (p) => (near <= p.withinFt! * 304.8 ? true : gas.length ? false : null) };
+      });
+    },
     'toilet-side': () => around.map((t) => ({ text: `${t.r.name}: ${len(t.sideMm)} from the middle to the nearest side`, ids: [t.e.id], ok: (p) => t.sideMm + TOL >= p.minIn! * IN })),
     'toilet-front': () => around.map((t) => ({ text: `${t.r.name}: ${len(t.frontMm)} clear in front`, ids: [t.e.id], ok: (p) => t.frontMm + TOL >= p.minIn! * IN })),
     shower: () => furniture(/^shower/).map(({ r, e }) => {
@@ -220,7 +245,7 @@ function measures(f: Facts): Record<string, () => Measure[]> {
     heat: () => [{ text: 'Heating is not sized in the design', ok: () => null }],
     'ibc-single': () => {
       const n = all.filter((e) => e.kind === 'container').length;
-      return [{ text: `${n} container${n === 1 ? '' : 's'}`, ok: () => n === 1 }];
+      return [{ text: `${n} container${n === 1 ? '' : 's'}${n > 1 ? ': outside this simplified method, so the structure needs a full analysis by an engineer' : ''}`, ok: () => n === 1 }];
     },
     'ibc-frame': () => [{ text: `${steel.length} walls with steel cut away; whether a rail or post is touched depends on the shop drawings`, ok: () => null }],
     'ibc-half': () => steel.map((w) => ({ text: `${boxName(w.containerId)}, ${w.side} wall: ${pct(w.cutMm / w.lengthMm)}`, ids: [w.containerId, ...w.ids], ok: (p) => (w.cutMm / w.lengthMm) * 100 <= p.maxPct! })),
@@ -230,12 +255,15 @@ function measures(f: Facts): Record<string, () => Measure[]> {
 
 export function codeCheck(d: Design, pack: RulePack, reviews: RuleReviews = {}, facts: Facts = designFacts(d)): CodeRow[] {
   const m = measures(facts);
+  const containers = Object.values(d.entities).filter((e) => e.kind === 'container').length;
   return pack.rules.map((rule): CodeRow => {
     const review = reviewOf(pack, rule, reviews);
     const found = m[rule.id]?.() ?? [];
     // a draft rule never runs: its limits are not applied to anything
-    const oks = review ? found.map((x) => x.ok(rule.params)) : [];
-    const result: CodeResult = !found.length ? 'none' : !review ? 'compare' : oks.includes(false) ? 'below' : oks.includes(null) ? 'unknown' : rule.automation === 'automated' ? 'meets' : 'confirm';
+    // the limits of a method for one container say nothing about several
+    const outside = rule.id.startsWith('ibc-') && rule.id !== 'ibc-single' && containers !== 1;
+    const oks = review && !outside ? found.map((x) => x.ok(rule.params)) : [];
+    const result: CodeResult = outside && found.length ? 'outside' : !found.length ? 'none' : !review ? 'compare' : oks.includes(false) ? 'below' : oks.includes(null) ? 'unknown' : rule.automation === 'automated' ? 'meets' : 'confirm';
     return { rule, review, result, measured: found.map((x, i) => ({ text: x.text, ...(x.ids ? { ids: x.ids } : {}), ...(oks[i] === false ? { below: true } : {}) })) };
   });
 }

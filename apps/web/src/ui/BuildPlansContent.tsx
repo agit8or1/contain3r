@@ -48,7 +48,7 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const CHIP: Readonly<Record<CheckStatus, string>> = { fix: 'bad', professional: 'partial', look: 'partial', unknown: 'open', clear: 'met' };
-const CODE_CHIP: Readonly<Record<CodeResult, string>> = { below: 'bad', unknown: 'open', confirm: 'partial', compare: 'open', meets: 'met', none: 'open' };
+const CODE_CHIP: Readonly<Record<CodeResult, string>> = { below: 'bad', unknown: 'open', confirm: 'partial', compare: 'open', meets: 'met', none: 'open', outside: 'open' };
 
 /** kept while the page is open, so results survive a look at the plan */
 const memo: { results: CheckResults | null; plan: boolean; structure: boolean; code: boolean; date: string | null } = { results: null, plan: true, structure: false, code: false, date: null };

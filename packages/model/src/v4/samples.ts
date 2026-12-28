@@ -680,7 +680,7 @@ function townhouse(): Design {
   b.furn('a', 'coffeeTable', 90, 1240, [300]);
   b.bathroom('a', 3600, 'E');
   b.furn('b', 'desk', 90, GAP, [GAP]);
-  b.furn('b', 'officeChair', 0, 450, [GAP + 762 + 60]);
+  b.furn('b', 'officeChair', 0, 400, [GAP + 762 + 60]);
   b.furn('b', 'bookshelf', 0, 6300, GAP);
   b.furn('b', 'armchair', 0, 6300, [GAP]);
   b.bedroom('b', 1500, 'E', 'bedQueen');
@@ -788,7 +788,7 @@ function largeResidence(): Design {
   b.furn('a', 'island', 0, 7400, 1350);
   b.dining('a', 1700, 579);
   b.stair(g, true, { minX: -4000, maxX: 0, minY: 2640, maxY: 3540 }, 'W');
-  b.furn('b', 'sofa', 180, 6350, [260], true);
+  b.furn('b', 'sofa', 180, 6900, [260], true);
   b.bedroom('c', -2400, 'W', 'bedQueen', 'N');
   b.bathroom('c', 3600, 'E', 'N');
   // the living room across b and c: the TV on the south wall, the sofa facing it from b
