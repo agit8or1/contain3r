@@ -154,7 +154,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
   area('Electrical', 'Every room has outlets and a light, appliances have an outlet or connection near them, every device is on a circuit, bedrooms and floors have alarms, and there is a panel.', (say) => {
     if (!electrical.length) return say('unknown', 'electrical.none', 'No outlets, switches or lights are placed: choose “Lay out electrical”, or place them from the library.');
     if (!electrical.some((e) => e.type === 'panel')) say('fix', 'electrical.no-panel', 'There is no electrical panel.');
-    const used = facts.rooms.filter((r) => r.room.areaMm2 > 3e6 && !['storage', 'circulation'].includes(r.room.tag.use));
+    const used = facts.rooms.filter((r) => r.room.areaMm2 > 3e6 && !['storage', 'circulation', 'mudroom'].includes(r.room.tag.use));
     const no = (what: (e: DeviceEntity) => boolean, rs = used) => rs.filter((r) => !r.devices.some(what));
     const names = (rs: readonly RoomFacts[]) => list(rs.map((r) => r.name));
     const keys = (rs: readonly RoomFacts[]) => rs.map((r) => r.room.key);

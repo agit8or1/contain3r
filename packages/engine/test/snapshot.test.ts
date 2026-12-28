@@ -49,6 +49,28 @@ describe('design snapshot', () => {
     }
   }, 60_000);
 
+  it('rooms add up to the finished floor, and what a room is used for adds up to the room, nothing twice, on every sample', () => {
+    const area = (rs: readonly { minX: number; maxX: number; minY: number; maxY: number }[]) => rs.reduce((t, q) => t + (q.maxX - q.minX) * (q.maxY - q.minY), 0);
+    for (const { id } of SAMPLE_DESIGNS) {
+      const s = designSnapshot(sampleDesign(id)!);
+      const sum = s.rooms.reduce((t, r) => t + r.usableMm2, 0);
+      expect(Math.abs(sum - s.total.finishedMm2), id).toBeLessThan(10);
+      for (const r of s.rooms) {
+        const f = r.floor!;
+        const parts = [...f.zones, ...f.halls].reduce((t, z) => t + z.areaMm2, 0) + f.openMm2 + f.cornersMm2 + f.otherMm2;
+        expect(Math.abs(parts - area(r.finished!.rects)), `${id} ${r.name}`).toBeLessThan(100);
+        // no two parts share floor
+        const rects = [...f.zones, ...f.halls].flatMap((z) => z.rects);
+        for (let i = 0; i < rects.length; i++)
+          for (let j = i + 1; j < rects.length; j++) {
+            const [a, b] = [rects[i]!, rects[j]!];
+            const over = Math.max(0, Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX)) * Math.max(0, Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY));
+            expect(over, `${id} ${r.name}`).toBeLessThan(1);
+          }
+      }
+    }
+  }, 60_000);
+
   it('the pinwheel: 23 openings in steel are 31 cuts, the courtyard is outside, and no room is lost', () => {
     const s = designSnapshot(sampleDesign('pinwheel-eight')!);
     expect(s.structural).toHaveLength(23);

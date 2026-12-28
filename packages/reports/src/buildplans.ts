@@ -393,9 +393,9 @@ const AREAS: readonly [AreaKey, string, string][] = [
 /** One page for a reader with no time: what it is, what it costs and what is open. */
 function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | null): Section {
   const area = (n: number) => formatArea(n, d.units);
-  const rooms = (use: SpaceUse) => s.rooms.filter((r) => r.use === use);
-  const count = (use: SpaceUse) => {
-    const r = rooms(use);
+  const rooms = (...uses: SpaceUse[]) => s.rooms.filter((r) => uses.includes(r.use));
+  const count = (...uses: SpaceUse[]) => {
+    const r = rooms(...uses);
     return r.length ? `${r.length}: ${r.map((x) => x.name).join(', ')}` : 'None found in the drawing';
   };
   const left = cost ? cost.excluded.map((x) => x.label.toLowerCase()) : [];
@@ -406,7 +406,7 @@ function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | nu
       columns: [col('a', 'Subject', 22), col('t', 'In this design', 100)],
       rows: [
         ['Design', `${d.name}: ${s.containers.length} container${s.containers.length === 1 ? '' : 's'}, ${s.levels.filter((l) => l.grossMm2 > 0).length} floor(s)`],
-        ['Bedrooms', count('bedroom')],
+        ['Bedrooms', count('bedroom', 'guest')],
         ['Bathrooms', count('bathroom')],
         ['Finished floor', area(s.total.finishedMm2)],
         ['Outside', s.total.courtyardMm2 + s.total.deckMm2 + s.total.coveredMm2 > 0.5 ? [s.total.courtyardMm2 > 0.5 ? `courtyards ${area(s.total.courtyardMm2)}` : '', s.total.deckMm2 > 0.5 ? `decks and patios ${area(s.total.deckMm2)}${s.total.courtyardMm2 > 0.5 ? ' (a deck in a courtyard is in both)' : ''}` : '', s.total.coveredMm2 > 0.5 ? `under separate roofs ${area(s.total.coveredMm2)}` : ''].filter(Boolean).join(', ') : 'Nothing drawn'],

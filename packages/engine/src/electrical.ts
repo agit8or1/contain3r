@@ -35,7 +35,7 @@ export type RoomKind = 'bathroom' | 'bedroom' | 'kitchen' | 'laundry' | 'theater
 const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
 
 /** uses a person chose that settle it, whatever stands in the room */
-const SAID: Readonly<Partial<Record<string, RoomKind>>> = { bathroom: 'bathroom', bedroom: 'bedroom', kitchen: 'kitchen', laundry: 'laundry' };
+const SAID: Readonly<Partial<Record<string, RoomKind>>> = { bathroom: 'bathroom', bedroom: 'bedroom', guest: 'bedroom', multi: 'living', kitchen: 'kitchen', laundry: 'laundry' };
 
 export function roomKind(room: Room, furniture: readonly FurnitureEntity[]): RoomKind {
   const has = (f: (t: string) => boolean) => furniture.some((x) => f(x.type));

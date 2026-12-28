@@ -3,7 +3,7 @@
  * plan check (owner request 2026-12-23): what the walker can reach with every door open, furniture
  * through walls, stairs or door leaves, and rooms that make no sense. Pure; drawn geometry only.
  */
-import { OPENING_DEFS, isSiteItem, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { isBedroomUse, OPENING_DEFS, isSiteItem, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
 import { roomMix, roomOf } from '@contain3r/engine';
 import { DEFAULT_WALK, buildCollisionWorld, findStart, onBox, type Collider, type CollisionWorld } from './walk.js';
@@ -332,7 +332,7 @@ export function homeProblems(d: Design): HomeProblem[] {
   const mix = new Map(rooms.map((r) => [r, roomMix(inside.get(r)!, r.areaMm2)]));
   // a small home of one room is a studio: its bed belongs there
   const studio = beds.length === 1 && beds[0]!.areaMm2 <= 15e6;
-  for (const r of beds) if (mix.get(r)!.openBeds && r.tag.use !== 'bedroom' && !studio) say(`bed standing in the open`, r);
+  for (const r of beds) if (mix.get(r)!.openBeds && !isBedroomUse(r.tag.use) && r.tag.use !== 'multi' && !studio) say(`bed standing in the open`, r);
   for (const r of rooms) if (mix.get(r)!.openToilet) say(`toilet without a room of its own`, r);
   if (toilets.length < Math.ceil(beds.length / 3)) say(`${toilets.length} toilets for ${beds.length} bedrooms`, null);
 

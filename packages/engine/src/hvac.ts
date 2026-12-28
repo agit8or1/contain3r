@@ -40,7 +40,7 @@ export const isHvac = (e: DeviceEntity) => GROUP(e) === 'hvac';
 /** rooms where people spend time: heated and cooled directly */
 export function needsConditioning(r: Room, furniture: readonly FurnitureEntity[]): boolean {
   const k = roomKind(r, furniture);
-  return k !== 'bathroom' && k !== 'laundry' && r.areaMm2 >= HVAC_PLAN.smallestRoomMm2 && !['storage', 'utility', 'circulation'].includes(r.tag.use);
+  return k !== 'bathroom' && k !== 'laundry' && r.areaMm2 >= HVAC_PLAN.smallestRoomMm2 && !['storage', 'utility', 'circulation', 'mudroom'].includes(r.tag.use);
 }
 
 const meets = (a: Rect, b: Rect) => a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;

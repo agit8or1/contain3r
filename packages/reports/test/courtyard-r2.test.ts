@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, sampleDesign, validateDesign, type Design, type SpaceUse } from '@contain3r/model/v4';
 import { designSnapshot, inferUse, roomKind, roomMix } from '@contain3r/engine';
 import { correctAll, corrections, findings } from '../src/index.js';
+import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 
 /**
@@ -30,6 +31,31 @@ describe('what a room is', () => {
     const r = designSnapshot(d).rooms.find((x) => x.name === 'Great room')!;
     const as = (use: SpaceUse) => roomKind({ ...r.room, tag: { ...r.room.tag, use } }, r.furniture);
     expect([as('bedroom'), as('kitchen'), as('unassigned')]).toEqual(['bedroom', 'kitchen', 'kitchen']);
+  });
+});
+
+describe('uses only a person can say', () => {
+  const d0 = sampleDesign('two-bedroom')!;
+  const bed = designSnapshot(d0).rooms.find((r) => r.use === 'bedroom' || r.furniture.some((f) => /^bed/.test(f.type)))!;
+  const as = (use: SpaceUse): Design => ({ ...d0, spaces: { ...d0.spaces, [bed.key]: { use } } });
+  it('a guest bedroom is a bedroom in every check and count, with its own name', () => {
+    const [a, b] = [as('bedroom'), as('guest')];
+    expect(designSnapshot(b).rooms.find((r) => r.key === bed.key)!.name).toMatch(/^Guest bedroom/);
+    expect(homeCounts(designFacts(b))).toEqual(homeCounts(designFacts(a)));
+    expect(findings(b).map((x) => x.rule).sort()).toEqual(findings(a).map((x) => x.rule).sort());
+  });
+  it('a multi-purpose room with a bed is no bedroom, and nobody is told of a bed in the open', () => {
+    const d = as('multi');
+    expect(homeCounts(designFacts(d)).bedrooms).toBe(homeCounts(designFacts(as('bedroom'))).bedrooms - 1);
+    expect(findings(d).filter((x) => x.rule.startsWith('rooms.bed') && x.rooms.some((r) => r.key === bed.key)).map((x) => x.text)).toEqual([]);
+  });
+  it('is kept when the file is opened again and when the furniture moves', () => {
+    for (const use of ['guest', 'mudroom', 'multi'] as const) {
+      const r = validateDesign(JSON.parse(JSON.stringify(as(use))));
+      expect(r.ok && r.design.spaces[bed.key]).toEqual({ use });
+      const moved = { ...as(use), entities: Object.fromEntries(Object.entries(d0.entities).filter(([, e]) => e.kind !== 'furniture')) };
+      expect(designSnapshot(moved).rooms.find((q) => q.key === bed.key)!.use).toBe(use);
+    }
   });
 });
 
