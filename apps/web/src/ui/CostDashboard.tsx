@@ -9,7 +9,7 @@ import { COST_CATEGORIES, COST_CATEGORY_IDS, COST_PHASES, PRICE_CLASSES, PRICE_C
 import { estimateRevision, type CostLine } from '@contain3r/engine';
 import { removeEstimateRevision, saveEstimateRevision, setBudget } from '@contain3r/editor-core';
 import { useEstimate, useLastChange } from '../estimates';
-import { parseDollars } from './Contractors';
+import { parseDollars } from '../format';
 import { Bar, BarTable, ChangeDetails, Completeness, pct, qty, sf, signed, usd } from './CostParts';
 import { useEditor, useUi } from './hooks';
 

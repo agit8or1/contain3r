@@ -99,13 +99,15 @@ const altersBuild = (patches: readonly Patch[]) => patches.some((p) => p.path.le
 export class EditorStore {
   /** start a trial by itself with the first edit that alters what is built (cost preview) */
   autoTrial = false;
+  /** what else belongs in the undo step that led from one design to the other (a copy from before a big change) */
+  alongside: ((before: Design, after: Design, at: Date) => Mutation | null) | null = null;
   private trial: { doc: Design; from: number; redo: HistoryEntry[]; selection: ReadonlySet<string>; level: string } | null = null;
   private _doc: Design;
   private _selection: ReadonlySet<string> = new Set();
   private _level: string;
   private undoStack: HistoryEntry[] = [];
   private redoStack: HistoryEntry[] = [];
-  private tx: { label: string; patches: Patch[]; inverse: Patch[]; selBefore: string[]; levelBefore: string } | null = null;
+  private tx: { label: string; patches: Patch[]; inverse: Patch[]; selBefore: string[]; levelBefore: string; base: Design } | null = null;
   private docListeners = new Set<(e: ChangeEvent) => void>();
   private uiListeners = new Set<() => void>();
   private version = 0;
@@ -190,6 +192,16 @@ export class EditorStore {
     return [next, [...patches], [...inverse]];
   }
 
+  /** what `alongside` adds to the step from `before` to the design as it is now */
+  private withAlongside(before: Design): [Patch[], Patch[]] {
+    // a trial can be given up as a whole: it counts as one step, when it is applied
+    const m = this.trial ? null : this.alongside?.(before, this._doc, this.now());
+    if (!m) return [[], []];
+    const [next, patches, inverse] = this.produce(m.recipe, false);
+    this._doc = next;
+    return [patches, inverse];
+  }
+
   /** Run one command as one undo step. */
   execute(m: Mutation): Result {
     if (this.tx) return { ok: false, error: 'another edit is in progress' };
@@ -209,6 +221,9 @@ export class EditorStore {
     const selBefore = [...this._selection];
     const levelBefore = this._level;
     this._doc = next;
+    const [alsoP, alsoI] = this.withAlongside(prev);
+    patches = [...patches, ...alsoP];
+    inverse = [...alsoI, ...inverse];
     if (m.select) this._selection = new Set(m.select);
     this.reconcile();
     this.pushHistory({ label: m.label, patches, inverse, selBefore, selAfter: [...this._selection], levelBefore, levelAfter: this._level });
@@ -227,7 +242,7 @@ export class EditorStore {
   /** Start a transaction (e.g. a drag). */
   begin(label: string): void {
     if (this.tx) this.cancel();
-    this.tx = { label, patches: [], inverse: [], selBefore: [...this._selection], levelBefore: this._level };
+    this.tx = { label, patches: [], inverse: [], selBefore: [...this._selection], levelBefore: this._level, base: this._doc };
     this.notifyUi();
   }
 
@@ -266,18 +281,19 @@ export class EditorStore {
     const prev = this._doc;
     const [next, stampP, stampI] = this.produce(() => {}, true);
     this._doc = next;
+    const [alsoP, alsoI] = this.withAlongside(tx.base);
     if (select) this._selection = new Set(select);
     this.reconcile();
     this.pushHistory({
       label: tx.label,
-      patches: compact([...tx.patches, ...stampP]),
-      inverse: compact([...stampI, ...tx.inverse]),
+      patches: [...compact([...tx.patches, ...stampP]), ...alsoP],
+      inverse: [...alsoI, ...compact([...stampI, ...tx.inverse])],
       selBefore: tx.selBefore,
       selAfter: [...this._selection],
       levelBefore: tx.levelBefore,
       levelAfter: this._level,
     });
-    this.emit(prev, [...tx.patches, ...stampP], 'commit', tx.label);
+    this.emit(prev, [...tx.patches, ...stampP, ...alsoP], 'commit', tx.label);
     this.notifyUi();
   }
 
@@ -331,8 +347,9 @@ export class EditorStore {
     this.redoStack = [];
     this.undoStack.length = t.from;
     if (steps.length) {
-      const patches = steps.flatMap((h) => h.patches);
-      const inverse = steps.toReversed().flatMap((h) => h.inverse);
+      const [alsoP, alsoI] = this.withAlongside(t.doc);
+      const patches = [...steps.flatMap((h) => h.patches), ...alsoP];
+      const inverse = [...alsoI, ...steps.toReversed().flatMap((h) => h.inverse)];
       this.pushHistory({ label: steps.length === 1 ? steps[0]!.label : label, patches, inverse, selBefore: steps[0]!.selBefore, selAfter: [...this._selection], levelBefore: steps[0]!.levelBefore, levelAfter: this._level });
       this.emit(t.doc, patches, 'commit', label);
     }

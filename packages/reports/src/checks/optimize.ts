@@ -34,8 +34,8 @@ import { findings, type Finding } from './findings.js';
 import { finishHome } from './generate.js';
 import { healthArea } from './health.js';
 import { intentGaps } from './intent.js';
+import { saving } from './savings.js';
 import { keepingSteel } from './steel.js';
-
 import { homeTraits, type HomeTraits } from './traits.js';
 
 export const OPTIMIZE_PRIORITIES = {
@@ -103,6 +103,8 @@ export interface OptimizedPlan extends MeasuredPlan {
 }
 export interface OptimizeResult {
   base: MeasuredPlan;
+  /** the owner's budget for the whole project, when it was a limit */
+  budgetCents: number | null;
   plans: OptimizedPlan[];
   /** how many were made and measured */
   tried: number;
@@ -299,8 +301,19 @@ interface Made {
   changes: string[];
 }
 
+export interface OptimizeOptions {
+  /** the project's budget is a limit: a plan over it is offered only when the design is over it too and the plan costs less */
+  withinBudget?: boolean;
+}
+/** Above or below the budget, in words; the estimate has a wide range, and only its middle is compared. */
+export function budgetText(cents: number | null, budgetCents: number): string {
+  if (cents === null) return 'not known';
+  const by = measureText('cost', Math.abs(cents - budgetCents), 'imperial');
+  return cents > budgetCents ? `${by} over` : `${by} under`;
+}
+
 /** Up to three plans that serve the priorities better than the design; says what it is making. */
-export function* optimizing(d: Design, weights: PriorityWeights = {}): Generator<string, OptimizeResult> {
+export function* optimizing(d: Design, weights: PriorityWeights = {}, options: OptimizeOptions = {}): Generator<string, OptimizeResult> {
   yield 'your design';
   const share = shares(weights);
   const parts = Object.values(d.entities).filter((e) => !(e.kind === 'device' && e.auto)).length;
@@ -310,16 +323,21 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}): Generator
   const seen = new Set([stateOf(d)]);
   const plans: (OptimizedPlan & { worth: number })[] = [];
   let tried = 0;
+  const budgetCents = options.withinBudget ? (d.budget?.totalCents ?? null) : null;
+  const over = (m: MeasuredPlan) => (budgetCents === null || m.measures.cost === null ? 0 : Math.max(0, m.measures.cost - budgetCents));
 
   const look = (m: Made) => {
     if (seen.has(stateOf(m.next))) return;
     seen.add(stateOf(m.next));
     tried++;
     const plan = measured(m.next, d, findings(m.next));
+    // what the home needs comes first: money never buys a plan with more problems
     const why = givenUp(d, m.next) ?? unfit(d, base, plan);
     if (why) return void leftOut.push({ name: m.name, why });
+    if (over(plan) && over(plan) >= over(base)) return void leftOut.push({ name: m.name, why: `It is ${budgetText(plan.measures.cost, budgetCents!)} your budget${over(base) ? ', no less than your design' : ''}.` });
     const worth = sum(MEASURE_IDS.map((id) => share[id] * gain(id, base.measures, plan.measures, parts)));
-    if (worth <= 0) return void leftOut.push({ name: m.name, why: 'It serves what you chose no better than your design.' });
+    // over the budget, a plan that comes nearer to it is worth seeing whatever else matters
+    if (worth <= 0 && over(plan) >= over(base)) return void leftOut.push({ name: m.name, why: 'It serves what you chose no better than your design.' });
     plans.push({ ...m, ...plan, ...compared(base, plan, parts, d.units), worth });
   };
 
@@ -338,6 +356,19 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}): Generator
     }
     if (s.value) look({ name: 'Your plan, more steel kept', kind: 'own', next: s.value.next, changes: [...mended.steps.map((q) => q.proposal.label), ...s.value.changes] });
     break;
+  }
+
+  if (share.cost > 1 / MEASURE_IDS.length || over(base)) {
+    const cheaper = saving(mended.next);
+    for (;;) {
+      const s = cheaper.next();
+      if (!s.done) {
+        yield `your plan with cheaper parts, ${s.value}`;
+        continue;
+      }
+      if (s.value) look({ name: 'Your plan, cheaper parts', kind: 'own', next: s.value.next, changes: [...s.value.changes, ...mended.steps.map((q) => q.proposal.label)] });
+      break;
+    }
   }
 
   const w = wishes(d, facts);
@@ -363,8 +394,8 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}): Generator
       look({ name, kind: 'new', next: home.design, changes: [`A new plan from what you asked for: ${WIZARD_LAYOUTS[layout].about} None of the rooms, furniture and changes you drew are in it.`] });
     }
   }
-  // the best first; a tie goes to the one that changes least
-  plans.sort((a, b) => b.worth - a.worth || (a.measures.changes ?? 0) - (b.measures.changes ?? 0) || a.name.localeCompare(b.name));
+  // within the budget first, then the best; a tie goes to the one that changes least
+  plans.sort((a, b) => Number(over(a) > 0) - Number(over(b) > 0) || b.worth - a.worth || (a.measures.changes ?? 0) - (b.measures.changes ?? 0) || a.name.localeCompare(b.name));
   // one place is for the plan that keeps what the owner drew, when it gets better at all
   const mine = plans.find((p) => p.kind === 'own');
   if (mine && plans.indexOf(mine) >= MAX_PLANS) plans.splice(MAX_PLANS - 1, 0, ...plans.splice(plans.indexOf(mine), 1));
@@ -377,6 +408,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}): Generator
   }
   return {
     base,
+    budgetCents,
     plans: best.map((p) => {
       const out: OptimizedPlan & { worth?: number } = { ...p };
       delete out.worth;
@@ -388,8 +420,8 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}): Generator
   };
 }
 /** The whole of it at once. */
-export function optimizeDesign(d: Design, weights: PriorityWeights = {}): OptimizeResult {
-  const run = optimizing(d, weights);
+export function optimizeDesign(d: Design, weights: PriorityWeights = {}, options: OptimizeOptions = {}): OptimizeResult {
+  const run = optimizing(d, weights, options);
   for (;;) {
     const s = run.next();
     if (s.done) return s.value;

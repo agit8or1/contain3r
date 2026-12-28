@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Steps from idea to plans** (File menu): the twelve steps from a first design to preliminary build plans, where your design stands on each, and a button to each part. Explained for a homeowner, a contractor or an experienced designer.
+- **A budget in Optimize Design**: plans over it are left out, or, when the design itself is over, only cheaper ones are shown, with how far each is over or under. New among the plans: yours with cheaper parts, such as hinged doors for pocket doors and windows under 5 ft, where nothing that works now stops working. No plan gives up a room or gets more problems to cost less.
+- **Copies before big changes**: before containers are moved or the insulation, foundation, roof or an assembly is changed, the design as it was is kept among the alternatives, at most one an hour of each, in the same undo step. These copies give way to your own. A classic design that is converted keeps its original file with the project.
 - **Checks list**: show only one room, container or floor, each with its number on the plans, and see what is resolved since an earlier check.
 - **Compare two versions**: any two kept versions of a design drawn over each other, with every change by kind and the open findings only one of them has. A kept version can be duplicated.
 - **Deliveries to upper floors**: *Check deliveries* now carries large items from the ground over the flights that are drawn, and says what does not go up the stairs in one piece. Handrails are not drawn, so even what passes is to be measured between them.

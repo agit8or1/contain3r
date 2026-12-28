@@ -6,8 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HomeTraits } from '@contain3r/reports';
 import { compareEstimates, type ProjectEstimate } from '@contain3r/engine';
-import { ESTIMATE_LIMITS, formatLength, type AlternativeDesign, type Design, type DesignAlternative } from '@contain3r/model/v4';
-import { applyAlternative, removeAlternative, renameAlternative, saveAlternative } from '@contain3r/editor-core';
+import { formatLength, type AlternativeDesign, type Design, type DesignAlternative } from '@contain3r/model/v4';
+import { alternativesFull, applyAlternative, removeAlternative, renameAlternative, saveAlternative } from '@contain3r/editor-core';
 import { inBackground } from '../background';
 import { loadReports } from '../reportsLoader';
 import { SAMPLES, loadSample, preloadSamples } from '../samples';
@@ -110,6 +110,7 @@ export function AlternativesSection() {
       })}
     </tr>
   );
+  const full = alternativesFull(s.doc);
   const tryIt = () => ed.store.startTrial();
   const copy = () => {
     const name = window.prompt('Name of the alternative', `Alternative ${alts.length + 1}`);
@@ -134,18 +135,19 @@ export function AlternativesSection() {
     <div className="section" id="alternatives">
       <h2>Try changes and compare alternatives</h2>
       <p className="fine">
-        Try changes with their cost on screen before they become part of the design, or keep them as an alternative to compare. Your design stays as it is until you apply something.
+        Try changes with their cost on screen before they become part of the design, or keep them as an alternative to compare. Your design stays as it is until you apply something. Before containers are moved or the construction is changed, a copy is kept here by itself, at most
+        one an hour of each; when the list is full, those copies give way to yours.
       </p>
       <div className="row">
         <button className="btn small primary" id="btn-trial-start" disabled={s.trialBase !== null} onClick={tryIt}>
           Try changes
         </button>
-        <button className="btn small" id="btn-alternative-copy" disabled={alts.length >= ESTIMATE_LIMITS.maxAlternatives} onClick={copy}>
+        <button className="btn small" id="btn-alternative-copy" disabled={full} onClick={copy}>
           Keep this design as an alternative…
         </button>
       </div>
       <div className="row">
-        <button className="btn small" id="btn-alternative-steel" disabled={!!steel?.busy || s.trialBase !== null || alts.length >= ESTIMATE_LIMITS.maxAlternatives} onClick={() => void keepSteel()}>
+        <button className="btn small" id="btn-alternative-steel" disabled={!!steel?.busy || s.trialBase !== null || full} onClick={() => void keepSteel()}>
           Suggest a version that keeps more steel
         </button>
         {steel?.busy && (
@@ -161,7 +163,7 @@ export function AlternativesSection() {
       )}
       <label>
         Compare with a ready-made home{' '}
-        <select id="alternative-ready" value="" disabled={alts.length >= ESTIMATE_LIMITS.maxAlternatives} onFocus={preloadSamples} onChange={(e) => void ready(e.target.value)}>
+        <select id="alternative-ready" value="" disabled={full} onFocus={preloadSamples} onChange={(e) => void ready(e.target.value)}>
           <option value="">Choose…</option>
           {SAMPLES.map((x) => (
             <option key={x.id} value={x.id}>
@@ -264,7 +266,7 @@ export function AlternativesSection() {
                   >
                     rename
                   </button>
-                  <button className="linklike" data-role="duplicate" disabled={alts.length >= ESTIMATE_LIMITS.maxAlternatives} onClick={() => ed.run(saveAlternative(`${a.name.slice(0, 70)}, copy`, a.design))}>
+                  <button className="linklike" data-role="duplicate" disabled={full} onClick={() => ed.run(saveAlternative(`${a.name.slice(0, 70)}, copy`, a.design))}>
                     duplicate
                   </button>
                   <button className="linklike" data-role="remove" onClick={() => ed.run(removeAlternative(a.id))}>

@@ -11,6 +11,8 @@ export interface LastPlans {
   /** the program that made it */
   version: string;
   print: string;
+  /** points of the finished file that did not agree with the design; missing when it was not looked at */
+  wrong?: number;
 }
 const KEY = 'contain3r.lastPlans';
 const MOST = 50;
@@ -33,7 +35,7 @@ function all(): Record<string, LastPlans> {
   try {
     const raw = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? '{}') as unknown;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    return Object.fromEntries(Object.entries(raw as Record<string, Partial<LastPlans> | null>).filter(([, v]) => v && [v.file, v.at, v.version, v.print].every((x) => typeof x === 'string') && !Number.isNaN(Date.parse(v.at!)))) as Record<string, LastPlans>;
+    return Object.fromEntries(Object.entries(raw as Record<string, Partial<LastPlans> | null>).filter(([, v]) => v && [v.file, v.at, v.version, v.print].every((x) => typeof x === 'string') && (v.wrong === undefined || typeof v.wrong === 'number') && !Number.isNaN(Date.parse(v.at!)))) as Record<string, LastPlans>;
   } catch {
     return {};
   }

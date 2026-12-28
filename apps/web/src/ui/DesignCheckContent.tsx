@@ -127,6 +127,13 @@ const set = (p: Partial<Session>) => {
 const wish = () => ({ prefer: session.prefer, ...(session.margin !== null ? { marginMm: session.margin } : {}) });
 const useSession = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => session);
 
+/** What the last check since the page was opened found, for the list of steps; null without one of this project. */
+export function checkState(doc: Design): { current: boolean; critical: number; warning: number; fixable: number } | null {
+  const c = session.check;
+  if (!c || c.doc.id !== doc.id) return null;
+  const of = (s: FindingSeverity) => c.findings.filter((x) => x.severity === s).length;
+  return { current: c.doc === doc, critical: of('critical'), warning: of('warning'), fixable: c.findings.filter(fixable).length };
+}
 /** Open the Checks tab and start there; from the Build plans dialog. */
 export function openDesignCheck(ed: ReturnType<typeof useEditor>, request: 'check' | 'all') {
   set({ request });

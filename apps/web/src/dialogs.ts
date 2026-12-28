@@ -6,4 +6,5 @@ export { BuildPlansContent } from './ui/BuildPlansContent';
 export { DesignCheckContent } from './ui/DesignCheckContent';
 export { OptimizeContent } from './ui/OptimizeContent';
 export { VersionsContent } from './ui/VersionsContent';
+export { StepsContent } from './ui/StepsContent';
 export { ReadinessContent } from './ui/ReadinessContent';

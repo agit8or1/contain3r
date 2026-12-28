@@ -54,16 +54,16 @@ that a design is approved, compliant or ready to build.
 | 27 | Advanced multistory validation | 0 | 0 | 1 | 4 | 1 | 0 |
 | 28 | Construction feasibility simulation | 0 | 1 | 0 | 6 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 3 | 1 | 6 | 0 | 0 |
-| 30 | Budget-driven design and material optimization | 0 | 4 | 0 | 6 | 0 | 0 |
+| 30 | Budget-driven design and material optimization | 0 | 5 | 0 | 5 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 0 | 1 | 5 | 2 | 0 |
-| 32 | Complete design revision management | 0 | 3 | 0 | 4 | 0 | 0 |
+| 32 | Complete design revision management | 0 | 5 | 0 | 2 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 6 | 2 | 0 | 0 | 0 |
 | 34 | Automated template and design stress testing | 0 | 5 | 3 | 4 | 1 | 0 |
-| 35 | Unified product workflow | 0 | 3 | 0 | 4 | 0 | 0 |
+| 35 | Unified product workflow | 0 | 6 | 0 | 1 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **210** | **27** | **173** | **7** | **3** |
+| | **All** | **23** | **216** | **27** | **167** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -576,8 +576,8 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 30.1 | Add a user-defined target construction budget. | Tested | packages/editor-core/test/estimating.test.ts (set, saved, cleared) and tests/e2e/cost-dashboard.spec.ts |
 | 30.2 | Display the current estimated amount above or below budget. | Tested | tests/e2e/cost-dashboard.spec.ts shows the amount over the budget; it compares the cost dashboard, not the larger estimate of the build plans |
-| 30.3 | Provide optional cost-saving redesign alternatives: | In progress | Optimize Design by cost (packages/reports/src/checks/optimize.ts); it does not read the budget; see 30.4 |
-| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements. Missing: standard windows and doors, shared wet walls as a proposal, framing, drywall and flooring waste, cheaper finishes |
+| 30.3 | Provide optional cost-saving redesign alternatives: | Tested | Optimize Design by cost, with the budget as an optional limit (packages/reports/test/budget.test.ts, tests/e2e/steps.spec.ts) |
+| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements, narrower windows and hinged doors in place of pocket or barn doors with what each saves (checks/savings.ts, budget.test.ts). Missing: shared wet walls as a proposal on the own plan, framing, drywall and flooring waste, cheaper finishes |
 | 30.5 | Implement material cutting optimization. | Tested | packages/engine/test/linear.test.ts and sheets.test.ts, on hand-worked cases and the demonstration home |
 | 30.6 | Account for: | In progress | Context of 30.7 |
 | 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | In progress | Works: stock sizes, kerf on lengths, orientation, offcuts, smallest usable offcut of boards, waste, packs, purchase. Missing: kerf on boards, smallest usable rest of lengths, flooring (engine/src/sheets.ts, linear.ts) |
@@ -602,8 +602,8 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 32.1 | Automatically create recoverable revisions before: | In progress | See 32.2 |
-| 32.2 | - Auto-Correct All - Major layout optimization - Assisted redesign - Container arrangement changes - Major construction assembly changes - Project migrations | In progress | Copies before Auto-Correct, single corrections and Optimize plans (correct-whole.test.ts). Missing: before moving containers, before changing assemblies, before a project of an older format is converted |
+| 32.1 | Automatically create recoverable revisions before: | Tested | See 32.2 |
+| 32.2 | - Auto-Correct All - Major layout optimization - Assisted redesign - Container arrangement changes - Major construction assembly changes - Project migrations | Tested | Auto-Correct, single corrections and Optimize plans: correct-whole.test.ts. Container moves, insulation, foundation, roof and assembly changes: packages/editor-core/test/big-change.test.ts and tests/e2e/steps.spec.ts, one copy an hour of each kind. Assisted redesign is applied as a correction. Converted and repaired projects keep the text they were read from |
 | 32.3 | Support: | In progress | Context of 32.4 |
 | 32.4 | - Named revisions - Automatic revision snapshots - Revision comparison - Restore previous revision - Duplicate revision - Compare construction costs - Compare geometry - Compare outstanding findings - Compare material quantities | In progress | Works: names, copies, restore, duplicate, costs, quantities, geometry over each other, open findings side by side (versions.spec.ts). Missing: comparing server revisions directly (apps/web/src/ui/Server.tsx) |
 | 32.5 | Provide visual overlays showing differences between two project revisions. | Tested | Any two versions kept with the design are drawn over each other: Quantities → Compare two versions on the plan (apps/web/src/ui/VersionsContent.tsx, tests/e2e/versions.spec.ts). Revisions kept only on the server have to be opened and kept as an alternative first |
@@ -645,11 +645,11 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 35.1 | Create a unified user experience: | In progress | The steps exist in different places; nothing leads from one to the next (not found: searched stepper, workflow, next step in apps/web/src/ui) |
-| 35.2 | 1. Create design. 2. Configure preferences. 3. Generate preliminary layout. 4. Validate design. 5. Review findings. 6. Auto-correct selected findings. 7. Optimize design. 8. Compare alternatives. 9. Complete construction selections. 10. Review costs. 11. Verify blueprint quality. 12. Export preliminary build plans. | In progress | Steps 1 to 10 and 12 work, each by its own button; step 11, checking the quality of the plans, is missing, and there is no list of steps with where one stands |
-| 35.3 | Make this workflow available to manually created designs and existing saved projects. | In progress | Checks, corrections, Optimize, costs and plans work on any open design; the joined workflow itself does not exist |
+| 35.1 | Create a unified user experience: | Tested | File → Steps from idea to plans (apps/web/src/ui/StepsContent.tsx, tests/e2e/steps.spec.ts) |
+| 35.2 | 1. Create design. 2. Configure preferences. 3. Generate preliminary layout. 4. Validate design. 5. Review findings. 6. Auto-correct selected findings. 7. Optimize design. 8. Compare alternatives. 9. Complete construction selections. 10. Review costs. 11. Verify blueprint quality. 12. Export preliminary build plans. | Tested | All twelve steps with where the design stands on each and a button to each part (apps/web/src/steps.ts, tests/unit/steps.test.ts, tests/e2e/steps.spec.ts). Checks and Optimize are known only since the page was opened |
+| 35.3 | Make this workflow available to manually created designs and existing saved projects. | Tested | Read from the design itself, so any design has it: tests/unit/steps.test.ts with a wizard home, a drawn sample and an empty design |
 | 35.4 | Keep the interface professional, responsive and consistent with the existing Contain3r design system. | Tested | tests/e2e/redesign.spec.ts (sizes, no control cut off or covered) and design-check.spec.ts on a phone |
-| 35.5 | Provide contextual explanations suitable for homeowners, contractors and experienced designers. | In progress | Every rule has a reason in plain words and plan sets differ by reader; explanations in the program are not chosen for homeowner, contractor or designer |
+| 35.5 | Provide contextual explanations suitable for homeowners, contractors and experienced designers. | In progress | The twelve steps are explained for homeowner, contractor or experienced designer (tests/unit/steps.test.ts); findings have one explanation for all |
 | 35.6 | Avoid overwhelming users with repetitive warnings. | Tested | packages/reports/test/rule-facts.test.ts (no problem said twice, causes before what follows), repeats.test.ts, livability.test.ts (put aside) |
 | 35.7 | Retain detailed technical information through expandable sections. | Tested | tests/e2e/design-check.spec.ts: details of a finding open and close; groups fold in apps/web/src/ui/DesignCheckContent.tsx |
 

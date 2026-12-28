@@ -212,6 +212,6 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
   const file = `${safeFileName(name)}-build-plans-r${t.designRevision}.pdf`;
   download(file, made.blob);
   // the design as it was when it was started: what was changed meanwhile is not in the file
-  keepLastPlans(doc, { file, at: new Date().toISOString(), version: madeBy(ed.ui.deployment).appVersion });
+  keepLastPlans(doc, { file, at: new Date().toISOString(), version: madeBy(ed.ui.deployment).appVersion, ...(made.look ? { wrong: made.look.points.filter((p) => p.result === 'wrong').length } : {}) });
   return { name: file, sheets: set.sheets.size, look: made.look, unread: made.unread, mended };
 }

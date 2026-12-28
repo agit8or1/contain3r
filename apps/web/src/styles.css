@@ -2311,6 +2311,29 @@ tr.ts-missing td {
   color: var(--bad);
   border-color: var(--bad);
 }
+ol.steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+ol.steps > li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 9px 6px;
+  border-top: 1px solid var(--border);
+}
+ol.steps > li::before {
+  content: counter(step);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+ol.steps > li[aria-current] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
 ul.ready {
   list-style: none;
   margin: 0 0 12px;
