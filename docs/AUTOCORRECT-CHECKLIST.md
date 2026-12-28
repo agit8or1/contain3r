@@ -36,7 +36,7 @@ that a design is approved, compliant or ready to build.
 | 9 | Electrical design completion | 0 | 7 | 1 | 2 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 10 | 1 | 5 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 0 | 7 | 0 | 0 |
-| 12 | Structural design screening and assisted redesign | 0 | 14 | 0 | 7 | 0 | 0 |
+| 12 | Structural design screening and assisted redesign | 0 | 15 | 0 | 6 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 13 | 0 | 8 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **262** | **26** | **126** | **3** | **3** |
+| | **All** | **23** | **263** | **26** | **125** | **3** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -279,7 +279,7 @@ that a design is approved, compliant or ready to build.
 | 12.7 | Analyze: | In progress | See 12.8: most items are measured; distance to structural members and a load path down to the foundation are missing |
 | 12.8 | - Individual opening dimensions - Combined opening intervals - Overlapping openings - Remaining uninterrupted wall segments - Corner posts - Top and bottom rails - Corner castings - Adjacent structural modifications - Stacked container support - Unsupported offsets - Load path continuity indicators - Opening proximity to structural members | In progress | Openings, overlaps, whole stretches, castings, rails, stacking and offsets work (structure.ts, steel.ts, tests). Missing: distance to posts and rails before they are reached; load path over all floors |
 | 12.9 | Offer assisted design alternatives: | Tested | See 12.10 |
-| 12.10 | - Smaller connecting openings - Retained wall sections - Multiple shorter openings - Repositioned openings - Alternative room arrangements - Alternative container arrangements - Reduced structural modification layouts | In progress | Two shorter openings or one narrower one for each removed wall (cut-walls.test.ts), narrower windows (budget.test.ts), other room and container plans (optimize.ts). Missing: moving doors and windows to keep a longer whole stretch of wall |
+| 12.10 | - Smaller connecting openings - Retained wall sections - Multiple shorter openings - Repositioned openings - Alternative room arrangements - Alternative container arrangements - Reduced structural modification layouts | Tested | Two shorter openings or one narrower one for each removed wall, a door or window slid along its wall so that a longer stretch stays whole (cut-walls.test.ts), narrower windows (budget.test.ts), other room and container plans (optimize.ts) |
 | 12.11 | Display before and after steel removal percentages. | Tested | Steel area and percent of this design beside each alternative: apps/web/src/ui/Alternatives.tsx; tests/e2e/health.spec.ts, packages/reports/test/steel.test.ts |
 | 12.12 | Show the estimated cost implications of each alternative. | Tested | Estimate and difference of each alternative: Alternatives.tsx, optimize.ts; tests/e2e/cost-dashboard.spec.ts, optimize.test.ts. Coarse: removed walls are priced each, only told apart at 8 ft |
 | 12.13 | Parse and distinguish: | Tested | See 12.14: packages/engine/test/snapshot.test.ts, cutting.test.ts, structure.test.ts |

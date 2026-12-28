@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Keep more of a cut wall whole**: for a steel wall with only doors and windows, a place for one of them that leaves a longer whole stretch.
+- Advice when the door of a room swings to where an open oven, dishwasher, washer or dryer is.
 - **Building code, provisional** (Checks): sizes that look short of code limits nobody has verified yet, each with its section, source and place. It is a place to look first, never a result. Missing product data is now told apart from missing information.
 - **The comparison as a PDF** (*Find a better use of the floor*): each change, all measures, and the plans and pictures before and after. It also counts rooms with space to turn a wheelchair and the narrowest door.
 - **One area at a time**: click a coloured part of the floor to see its share of the estimated cost and look for a better use of that part only.

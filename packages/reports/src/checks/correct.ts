@@ -17,6 +17,7 @@ import { wallMoves } from './move-wall.js';
 import { RAMP, RUNS_MOST, floorAboveGround, longer, rampPlaces, ramps } from './ramps.js';
 import { offTheWalls } from './off-walls.js';
 import { steelImpact } from './steel.js';
+import { wallCuts } from './structure.js';
 import {
   UNDER_WINDOW,
   frontSize,
@@ -294,7 +295,7 @@ function steelOptions(d: Design, x: Finding, o: CorrectionOptions, before?: read
   const list0 = before ?? findings(d, { ...o, facts: f });
   if (!list0.some((b) => b.id === x.id)) return { proposals: [], reason: 'The design has changed: this finding is gone.' };
   const joins = x.ids.map((id) => d.entities[id]).filter((e): e is JoinEntity => e?.kind === 'join');
-  if (!joins.length) return { proposals: [], reason: 'Only doors and windows are cut out of this wall. To keep more of it, make one narrower or move it, or look in Optimize Design.' };
+  if (!joins.length) return wholeStretch({ d, f, o, w: { ...WEIGHTS.balanced, marginMm: 0 }, x, spots: new Map() }, list0);
   if (joins.every((j) => j.locked || j.status === 'engineer-specified')) return { proposals: [], reason: 'What is cut out of this wall is locked or was specified by an engineer.' };
   const found: Candidate[] = [];
   const len = (mm: number) => formatLength(mm, d.units);
@@ -330,6 +331,28 @@ function steelOptions(d: Design, x: Finding, o: CorrectionOptions, before?: read
   const { work, out, worst } = judging({ d, f, o: { ...o, max: o.max ?? 4 }, x, stays: (_, next) => steelImpact(next).removedMm2 > was - 1e5 }, list0);
   work(found.sort((p, q) => p.score - q.score), TRIES);
   return { proposals: out, reason: out.length ? null : worst() ? `Every way tried would cause a problem, for example: ${worst()}` : 'What is cut out of this wall is short already.' };
+}
+/** the whole stretch grows by at least this much, or an opening is not worth moving */
+const WHOLE_GAIN_MM = 600;
+/** Doors and windows slid along their steel wall so that a longer stretch of it stays whole (section 12.10). */
+function wholeStretch(c: Ctx, list0: readonly Finding[]): CorrectionResult {
+  const { d, x } = c;
+  const walls = (q: Design) => wallCuts(q).filter((w) => x.ids.includes(w.containerId));
+  const wall = walls(d).find((w) => w.ids.length > 0 && w.ids.every((id) => x.ids.includes(id)) && x.ids.every((id) => id === w.containerId || w.ids.includes(id)));
+  if (!wall) return { proposals: [], reason: 'The design has changed: check it again.' };
+  const whole = (q: Design) => walls(q).find((w) => w.containerId === wall.containerId && w.side === wall.side)?.wholeMm ?? 0;
+  const len = (mm: number) => formatLength(mm, d.units);
+  const mine = openingsOf(c).filter((o) => o.hostId === wall.containerId);
+  const found = mine.flatMap((o) => slide(c, o, true, Infinity).flatMap((q): Candidate[] => {
+    const now = whole(q.next);
+    const by = Math.abs((q.next.entities[o.id] as HostedOpening).offsetMm - o.offsetMm);
+    if (now < wall.wholeMm + WHOLE_GAIN_MM) return [];
+    return [{ ...q, label: `${q.label}: ${len(now)} of the wall stays whole in one piece, not ${len(wall.wholeMm)}`, score: by - 2 * (now - wall.wholeMm), once: `whole-${o.id}`, affects: ['The same steel is cut, at another place. A longer whole stretch says nothing about whether the wall is strong enough: an engineer designs the framing of every opening.'] }];
+  }));
+  const { work, out, worst } = judging({ d, f: c.f, o: { ...c.o, max: c.o.max ?? 3 }, x, stays: (_, next) => whole(next) < wall.wholeMm + WHOLE_GAIN_MM }, list0);
+  work(found.sort((p, q) => p.score - q.score), TRIES);
+  const locked = mine.some((o) => o.locked) ? ' What is locked was left alone.' : '';
+  return { proposals: out, reason: out.length ? null : `${worst() ? `Moving a door or window for a longer whole stretch would cause a problem, for example: ${worst()}` : 'No other place for the doors and windows of this wall leaves a longer whole stretch.'} To keep more of it, make one narrower, or look in Optimize Design.${locked}` };
 }
 function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: number, before?: readonly Finding[]): CorrectionResult {
   const none = (reason: string): CorrectionResult => ({ proposals: [], reason });
@@ -987,7 +1010,7 @@ function connect(c: Ctx): { found: Candidate[]; why?: string } {
 /* ------------------------------------------------------------------ doors and windows */
 
 /** Slide an opening along its wall, the least first; a steel wall is then cut elsewhere. */
-function slide(c: Ctx, o: HostedOpening, clear: boolean): Candidate[] {
+function slide(c: Ctx, o: HostedOpening, clear: boolean, most = 5): Candidate[] {
   if (o.locked) return [];
   const host = c.d.entities[o.hostId];
   if (host?.kind !== 'container' && host?.kind !== 'wall') return [];
@@ -1000,7 +1023,7 @@ function slide(c: Ctx, o: HostedOpening, clear: boolean): Candidate[] {
   const steel = host.kind === 'container';
   const crossWalls = Object.values(c.d.entities).flatMap((x) => (x.kind === 'wall' && x.levelId === o.levelId && x.id !== o.hostId ? [expand(wallObstacle(x, 0), 20)] : []));
   const was = openingPlacement(o, host);
-  for (let s = 0; s <= hi - lo && out.length < 5; s += 20)
+  for (let s = 0; s <= hi - lo && out.length < most; s += 20)
     for (const k of s ? [s, -s] : [0]) {
       const at = Math.round(o.offsetMm + k);
       const [a, b] = [at - o.widthMm / 2, at + o.widthMm / 2];
