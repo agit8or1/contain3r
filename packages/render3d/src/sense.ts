@@ -36,8 +36,13 @@ export function allDoors(d: Design) {
   );
 }
 
-/** Breadth-first search over a plan grid: where can the walker stand, starting from findStart? */
-export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
+/** ground walked around the containers when only the inside is asked for, mm: the way in by a door, and past what stands before it */
+const AROUND_MM = 600;
+/**
+ * Breadth-first search over a plan grid: where can the walker stand, starting from findStart? With `inside`, only the
+ * containers and the ground close around them, and from every spot a walk with larger steps has reached already.
+ */
+export function reachable(w: CollisionWorld, d: Design, gridMm = 125, inside?: readonly { x: number; z: number; feet: number }[]) {
   const p = DEFAULT_WALK;
   const s = findStart(w, d);
   // past everything solid the ground is open all the way round: a strip of it is enough to walk about
@@ -67,6 +72,16 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
   // which solids: thousands of spots have the same few beside them, so each different list is kept once, by number
   const lists: Collider[][] = [[]];
   const near = new Int32Array(W * H);
+  /** spots that are left out: far from the home, when only the inside is asked for */
+  const beyond = inside ? new Uint8Array(W * H).fill(1) : null;
+  if (beyond)
+    for (const e of Object.values(d.entities)) {
+      if (e.kind !== 'container') continue;
+      const q = containerRect(e);
+      const [x0, x1] = [Math.max(0, Math.floor((q.minX - AROUND_MM - s.x) / half) - i0), Math.min(W - 1, Math.ceil((q.maxX + AROUND_MM - s.x) / half) - i0)];
+      const [z0, z1] = [Math.max(0, Math.floor((q.minY - AROUND_MM - s.z) / half) - j0), Math.min(H - 1, Math.ceil((q.maxY + AROUND_MM - s.z) / half) - j0)];
+      for (let j = z0; j <= z1; j++) beyond.fill(0, j * W + x0, j * W + x1 + 1);
+    }
   for (const id of w.entityIds())
     for (const c of w.colliders(id)) {
       /** the list with this solid added, by the number of the list without it */
@@ -78,11 +93,12 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
       for (let j = z0; j <= z1; j++)
         for (let i = x0; i <= x1; i++) {
           if ((i + i0) & 1 && (j + j0) & 1) continue; // never stood on and never passed
+          const k = j * W + i;
+          if (beyond && beyond[k]) continue;
           const x = s.x + (i + i0) * half;
           const z = s.z + (j + j0) * half;
           // well inside its box, as most spots over a floor are, there is no distance to measure
           if (!(square && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) && !onBox(c, x, z, r)) continue;
-          const k = j * W + i;
           const n = near[k]!;
           if (n !== last) {
             last = n;
@@ -128,6 +144,15 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
   const start = -j0 * W - i0;
   const [spots, feets] = [[start], [s.feet]];
   visit(start, s.feet);
+  for (const q of inside ?? []) {
+    const [i, j] = [(q.x - s.x) / half, (q.z - s.z) / half];
+    if (i % 2 || j % 2) continue; // between two spots of this walk
+    const k = (j - j0) * W + i - i0;
+    if (!beyond![k] && visit(k, q.feet)) {
+      spots.push(k);
+      feets.push(q.feet);
+    }
+  }
   const steps = [1, -1, W, -W];
   while (spots.length) {
     const c = spots.pop()!;
@@ -138,7 +163,7 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
       const k = c + 2 * step;
       const x = xOf(k);
       const z = zOf(k);
-      if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+      if (x < minX || x > maxX || z < minZ || z > maxZ || (beyond && beyond[k])) continue;
       const feet = stand(near[k]!, was, here.stand);
       if (feet < 0) continue;
       // head room over the whole move (a ceiling between the two points)
@@ -214,17 +239,26 @@ export const unreachable = (d: Design): string[] => [...walkThrough(d).missing];
 export const indoorParts = (d: Design): readonly IndoorPart[] => walkThrough(d).indoors;
 /** The step of a walk that finds every gap a person fits through with 50 mm to spare; the usual one, 125 mm, may miss gaps up to 625 mm wide. */
 export const FINE_MM = 50;
-const fine: { of: { indoors: IndoorPart[] }; indoors: IndoorPart[]; spots: WalkSpot[] }[] = [];
+const fine: { of: { indoors: IndoorPart[] }; spots: WalkSpot[] }[] = [];
+const fineIn: { of: { indoors: IndoorPart[] }; indoors: IndoorPart[] }[] = [];
 /** The same found with small steps: slow, for making sure before a way is called closed. */
-export const indoorPartsFine = (d: Design): readonly IndoorPart[] => finely(d).indoors;
+export function indoorPartsFine(d: Design): readonly IndoorPart[] {
+  const of = walkThrough(d);
+  const known = fineIn.find((x) => x.of === of);
+  if (known) return known.indoors;
+  const indoors = connected(placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d) }), d, FINE_MM, of.spots)), FINE_MM);
+  fineIn.unshift({ of, indoors });
+  fineIn.length = Math.min(fineIn.length, 4);
+  return indoors;
+}
 /** Everywhere one can stand, 50 mm apart: slow, as above. */
 export const walkSpotsFine = (d: Design): readonly WalkSpot[] => finely(d).spots;
-function finely(d: Design): { indoors: IndoorPart[]; spots: WalkSpot[] } {
+function finely(d: Design): { spots: WalkSpot[] } {
   const of = walkThrough(d);
   const known = fine.find((x) => x.of === of);
   if (known) return known;
   const spots = placed(d, reachable(buildCollisionWorld(d, { openDoors: allDoors(d) }), d, FINE_MM));
-  const found = { of, indoors: connected(spots, FINE_MM), spots };
+  const found = { of, spots };
   fine.unshift(found);
   fine.length = Math.min(fine.length, 4);
   return found;

@@ -247,7 +247,19 @@ export function outdoorsOnly(f: Facts): { main: RoomFacts[]; apart: RoomFacts[][
 
 /** The rooms in groups that are connected indoors, the group with the kitchen first (else the largest). Rooms nobody can stand in are left out. */
 export function roomsIndoors(f: Facts): RoomFacts[][] {
-  const grouped = (home: ReturnType<typeof indoorParts>) => home.map((p) => f.rooms.filter((r) => p.spots.some((s) => s.levelId === r.room.levelId && r.room.rects.some((q) => containsPt(q, s)))));
+  const has = (r: RoomFacts, s: { levelId: string; x: number; y: number }) => s.levelId === r.room.levelId && r.room.rects.some((q) => containsPt(q, s));
+  // a spot is nearly always in the room of the one before it, so the spots are gone through once, not once for every room
+  const grouped = (home: ReturnType<typeof indoorParts>) =>
+    home.map((p) => {
+      const found = new Set<RoomFacts>();
+      let last: RoomFacts | undefined;
+      for (const s of p.spots) {
+        if (last && has(last, s)) continue;
+        for (const r of f.rooms) if (has(r, s)) found.add((last = r));
+        if (found.size === f.rooms.length) break;
+      }
+      return f.rooms.filter((r) => found.has(r));
+    });
   let groups = grouped(indoorParts(f.d));
   // before a room is called missing or apart: the usual steps miss a tight way, and a tight way is a way
   const joined = (gs: readonly (readonly RoomFacts[])[]) => {
