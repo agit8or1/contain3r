@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **How each quantity was got**: the estimate in the build plans says of each line whether it was counted, measured, worked out, assumed or entered.
+- **Waste and savings apart** (Quantities): measured, to buy, waste, rests long enough to use again, and what the best sheet size or length saves.
 - **Check building it** (Checks): transport, crane, order of setting, a closed courtyard, welding between containers, equipment, panel, pipes and roof, by what is drawn, with who has to settle each. It calls nothing safe.
 - **Findings explained for who reads them**: homeowner, contractor or experienced designer (Checks → *Explain for*), the same choice as in the steps.
 - **More checks of the program itself**: a home for every pair of wizard and construction choices, and a weekly run of 1,000 random designs.

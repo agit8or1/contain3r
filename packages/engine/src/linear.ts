@@ -28,6 +28,8 @@ const IN = 25.4;
 const FT = 304.8;
 /** Lengths within this of each other count as equal (rounding), mm. */
 const TOL_MM = 1;
+/** A rest shorter than this is waste: 1 ft, as for board offcuts. */
+export const MIN_REST_MM = 304.8;
 /** Saw kerf per cut: 1/8 in. */
 export const KERF_MM = 3.175;
 /** Typical casing face width (2¼ in): each mitred end is cut this much longer. */
@@ -96,6 +98,8 @@ export interface StockResult {
   /** total of the pieces as cut, mm */
   requiredMm: number;
   boughtMm: number;
+  /** rests of at least MIN_REST_MM, kept for other work; part of the waste */
+  reusableMm: number;
   /** 1 − required ÷ bought, 0…1 */
   waste: number;
   /** joints where a piece longer than the stock is made of several */
@@ -274,12 +278,14 @@ export function cutStock(pieces: readonly Pick<LinearPiece, 'label' | 'lengthMm'
     }
   }
   const boughtMm = sticks.length * L;
+  const reusableMm = sticks.reduce((n, s) => n + (s.leftoverMm >= MIN_REST_MM ? s.leftoverMm : 0), 0);
   const lowerBound = Math.ceil(requiredMm / L - 1e-9);
   return {
     stock,
     sticks: sticks.length,
     requiredMm,
     boughtMm,
+    reusableMm,
     waste: boughtMm ? Math.max(0, 1 - requiredMm / boughtMm) : 0,
     splices,
     lowerBound,

@@ -10,6 +10,15 @@ import { COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MA
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 
+/** how the quantity of a line was got; the rate is another matter */
+export const QUANTITY_BASES = {
+  counted: 'counted on the plans',
+  measured: 'measured on the plans',
+  calculated: 'worked out from the plans',
+  assumed: 'assumed, not on the plans',
+  entered: 'a sum you entered',
+} as const;
+export type QuantityBasis = keyof typeof QUANTITY_BASES;
 export interface CostRow {
   key: string;
   group: string;
@@ -20,6 +29,7 @@ export interface CostRow {
   cents: number;
   lowCents: number;
   highCents: number;
+  basis: QuantityBasis;
   /** entered by the owner: no range */
   own: boolean;
   /** why it is a provisional sum and no count from the drawing; absent when the drawing decides it */
@@ -68,12 +78,23 @@ const PROVISIONAL: Readonly<Partial<Record<PlanRateKey, string>>> = {
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
 
+/** one each because a home needs it, not because it is drawn */
+const ASSUMED: ReadonlySet<string> = new Set(['plan.crane', 'plan.engineer', 'plan.permits', 'plan.electricService', 'plan.waterService', 'plan.sewerService']);
+/** from the size of something else: the floor, or the corners of the containers */
+const WORKED_OUT: ReadonlySet<string> = new Set(['finish.interior', 'plan.wiring', 'plan.pier', 'plan.slab']);
+function basisOf(d: Design, r: Pick<CostRow, 'key' | 'unit'>): QuantityBasis {
+  if (r.unit === 'sum') return 'entered';
+  if (ASSUMED.has(r.key) || (r.key === 'plan.pier' && !d.foundation)) return 'assumed';
+  if (WORKED_OUT.has(r.key)) return 'calculated';
+  return r.unit === 'ea' ? 'counted' : 'measured';
+}
+
 export function planCost(d: Design): PlanCost {
   const { allowances } = computeTakeoff(d);
   // doors in interior walls have their own rates: the model's door rate is for an exterior door
   const inside = (t: string) => Object.values(d.entities).filter((e) => e.kind === 'opening' && e.type === t && e.hostId !== null && d.entities[e.hostId]?.kind === 'wall').length;
   const split: Record<string, number> = { 'opening.door': inside('door') };
-  const rows = allowances.lines.map((x) => ({ ...x, quantity: x.quantity - (split[x.key] ?? 0) })).filter((l) => l.quantity > 0).map((l): CostRow => {
+  const raw: Omit<CostRow, 'basis'>[] = allowances.lines.map((x) => ({ ...x, quantity: x.quantity - (split[x.key] ?? 0) })).filter((l) => l.quantity > 0).map((l): Omit<CostRow, 'basis'> => {
     const m = l.source === 'market-average' ? MARKET_AVERAGES[l.key] : undefined;
     const at = (dollars: number) => Math.round(l.quantity * dollars * 100);
     const cents = Math.round(l.quantity * l.rateCents);
@@ -87,14 +108,14 @@ export function planCost(d: Design): PlanCost {
     const own = d.allowances[key];
     const at = (dollars: number) => Math.round(quantity * dollars * 100);
     const cents = own ? Math.round(quantity * own.rateCents) : at(m.mid);
-    rows.push({ key, group: PLAN_GROUPS[m.group], label: label ?? m.label, quantity, unit: m.unit, rateCents: own ? own.rateCents : Math.round(m.mid * 100), cents, lowCents: own ? cents : at(m.low), highCents: own ? cents : at(m.high), own: !!own, source: own ? allowanceSourceText(own) : `published average ${PLAN_RESEARCHED}`, ...(!own && PROVISIONAL[key] ? { provisional: PROVISIONAL[key] } : {}), ...(!own && m.weak ? { weak: true } : {}) });
+    raw.push({ key, group: PLAN_GROUPS[m.group], label: label ?? m.label, quantity, unit: m.unit, rateCents: own ? own.rateCents : Math.round(m.mid * 100), cents, lowCents: own ? cents : at(m.low), highCents: own ? cents : at(m.high), own: !!own, source: own ? allowanceSourceText(own) : `published average ${PLAN_RESEARCHED}`, ...(!own && PROVISIONAL[key] ? { provisional: PROVISIONAL[key] } : {}), ...(!own && m.weak ? { weak: true } : {}) });
   };
   const excluded: PlanCost['excluded'] = [];
   const no = (label: string, what: string) => excluded.push({ label, what });
   const kindOf = (...types: string[]) => es.filter((e): e is FurnitureEntity => e.kind === 'furniture' && types.includes(e.type));
   const device = (t: string) => es.filter((e) => e.kind === 'device' && e.type === t).length;
   const boxes = es.filter((e) => e.kind === 'container').length;
-  const areaSf = sum(rows.filter((r) => r.key === 'finish.interior').map((r) => r.quantity));
+  const areaSf = sum(raw.filter((r) => r.key === 'finish.interior').map((r) => r.quantity));
   // French doors outdoors have a rate; those in interior walls do not
   const left = (c: QuantityLine['category']) => allowances.unpriced.filter((l) => l.category === c).map((l) => (l.key === 'opening.frenchDoor' ? { ...l, quantity: inside('frenchDoor') } : l)).filter((l) => l.quantity > 0);
   put('plan.doorFrench', sum(allowances.unpriced.filter((l) => l.key === 'opening.frenchDoor').map((l) => l.quantity)) - inside('frenchDoor'));
@@ -214,8 +235,9 @@ export function planCost(d: Design): PlanCost {
     const chosen = k === 'plan.sumOutside' && (d.roofing || d.weatherproofing) ? `chosen in this design, and ${what}` : what;
     if (!own) no(label, chosen);
     else if (!cents) no(label, 'entered by you as nothing to pay; nobody has confirmed that');
-    else rows.push({ key: k, group: PLAN_GROUPS[group], label, quantity: 1, unit: 'sum', rateCents: cents, cents, lowCents: cents, highCents: cents, own: true, provisional: 'your own allowance', source: 'your own sum' });
+    else raw.push({ key: k, group: PLAN_GROUPS[group], label, quantity: 1, unit: 'sum', rateCents: cents, cents, lowCents: cents, highCents: cents, own: true, provisional: 'your own allowance', source: 'your own sum' });
   }
+  const rows = raw.map((r): CostRow => ({ ...r, basis: basisOf(d, r) }));
   const totalCents = sum(rows.map((r) => r.cents));
   // the owner's own percentages (Rates); those on materials alone cannot be applied, for these rates do not part materials from work
   const mine = Object.values(d.rates ?? {}).filter((r) => r.include && r.unit === 'percent' && r.percentBp !== undefined);
@@ -291,9 +313,9 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
       heading: 'Cost by item',
       level: 2,
       table: {
-        columns: [col('g', 'Part', 22), col('i', 'Item', 30), col('q', 'Quantity', 10, 'quantity'), col('u', 'Unit', 6), col('r', 'Rate', 12, 'money'), col('a', 'Amount', 13, 'money'), col('s', 'Rate from', 24)],
-        rows: c.rows.map((r): Cell[] => [r.group, r.label, Math.round(r.quantity * 10) / 10, r.unit, r.rateCents, r.cents, r.source]),
-        total: ['Total', '', null, '', null, c.totalCents, ''],
+        columns: [col('g', 'Part', 22), col('i', 'Item', 30), col('q', 'Quantity', 10, 'quantity'), col('u', 'Unit', 6), col('b', 'Quantity is', 16), col('r', 'Rate', 12, 'money'), col('a', 'Amount', 13, 'money'), col('s', 'Rate from', 24)],
+        rows: c.rows.map((r): Cell[] => [r.group, r.label, Math.round(r.quantity * 10) / 10, r.unit, QUANTITY_BASES[r.basis], r.rateCents, r.cents, r.source]),
+        total: ['Total', '', null, '', '', null, c.totalCents, ''],
       },
     });
     const known = c.rows.filter((r) => !r.own);

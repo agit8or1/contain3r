@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MARKET_AVERAGES, defaultAllowances, emptyDesign, sampleDesign, validateDesign, type Design } from '@contain3r/model/v4';
+import { MARKET_AVERAGES, defaultAllowances, emptyDesign, sampleDesign, starterFoundation, validateDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, plumbingPlan, projectEstimate, withElectrical, withHvac } from '@contain3r/engine';
 import { EditorStore, resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS } from '../src/cost-averages.js';
@@ -99,6 +99,20 @@ describe('estimated cost in the build plans', () => {
     const s = costSections(c, null, 'x').find((x) => x.heading === 'Counted, provisional and added')!;
     expect(s.table!.rows.reduce((n, r) => n + Number(r[2]), 0)).toBe(s.table!.total![2]);
     expect(costConfidence(c)).toMatch(/None of it is at a price quoted for this home/);
+  });
+  it('says of each quantity whether it was counted, measured, worked out or assumed', () => {
+    const d = home();
+    const of = (k: string, x = d) => planCost(x).rows.find((r) => r.key === k)?.basis;
+    expect(of('plan.crane')).toBe('assumed');
+    expect(of('plan.delivery')).toBe('counted');
+    expect(of('finish.interior')).toBe('calculated');
+    // piers under the corners are assumed until a foundation is chosen
+    expect(of('plan.pier')).toBe('assumed');
+    expect(of('plan.pier', { ...d, foundation: starterFoundation() })).toBe('calculated');
+    expect(of('plan.sumSite', { ...d, allowances: { ...d.allowances, 'plan.sumSite': { label: 'Site', unit: 'ea', rateCents: 500000, source: 'user', updatedAt: '2026-12-01T00:00:00Z' } } })).toBe('entered');
+    const table = costSections(planCost(d), null, 'x').find((s) => s.heading === 'Cost by item')!.table!;
+    expect(table.rows.every((r) => r.length === table.columns.length && String(r[4]).length > 5)).toBe(true);
+    expect(table.total).toHaveLength(table.columns.length);
   });
   it('a rate the owner entered is no longer provisional', () => {
     const d = home();

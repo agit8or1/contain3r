@@ -4,7 +4,7 @@
  * only: prices come from the purchase step, never from here.
  */
 import { useMemo, useState } from 'react';
-import { GYPSUM_ITEM, SHEET_SIZES, bestCuts, boardSurfaces, planLinear, planSheets, type BoardSurface, type ItemTotal, type QuantityRecord, type SheetSize, type StockResult, type TakeoffV2 } from '@contain3r/engine';
+import { GYPSUM_ITEM, SHEET_SIZES, bestCuts, boardSurfaces, planLinear, planSheets, sheetSavings, type BoardSurface, type ItemTotal, type QuantityRecord, type SheetSize, type StockResult, type TakeoffV2 } from '@contain3r/engine';
 import { directorySearchUrl, suppliersForTrade } from '@contain3r/catalog';
 import { focusItem } from '../actions';
 import { download } from '../export';
@@ -252,6 +252,7 @@ function SheetSizeSection({ t }: { t: TakeoffV2 }) {
   const takeoffSf = t.items.find((i) => i.itemKey === GYPSUM_ITEM)?.withWaste ?? null;
   const best = plan.results.find((r) => r.size.id === plan.recommended) ?? null;
   const surf = new Map(plan.surfaces.map((x) => [x.id, x]));
+  const saved = sheetSavings(plan);
   return (
     <div id="sheet-sizes" style={{ marginTop: 10 }}>
       <h3>Sheet sizes (gypsum board)</h3>
@@ -287,6 +288,22 @@ function SheetSizeSection({ t }: { t: TakeoffV2 }) {
           ))}
         </tbody>
       </table>
+      {best && saved && (
+        <dl className="find-details" id="sheet-savings">
+          <dt>Measured</dt>
+          <dd>{area(best.surfaceAreaM2)} of walls and ceilings</dd>
+          <dt>To buy</dt>
+          <dd>
+            {best.sheets} sheets of {best.size.label}, {area(best.boardAreaM2)}
+          </dd>
+          <dt>Waste</dt>
+          <dd>
+            {area(Math.max(0, best.boardAreaM2 - best.surfaceAreaM2))}, of which {area(saved.reusableM2)} in pieces long enough to use again
+          </dd>
+          <dt>Potential saving</dt>
+          <dd>{saved.savedM2 > 0.05 ? `${area(saved.savedM2)} less board than with ${saved.against.label}` : 'none: the sizes compared take the same amount'}</dd>
+        </dl>
+      )}
       <p className="fine">
         <i>Proven</i>: the count equals the area lower bound, so no layout uses fewer sheets. <i>Heuristic</i>: a good layout, not shown to be the best (hover for the bound).
       </p>
@@ -457,7 +474,12 @@ function LinearStockSection({ t }: { t: TakeoffV2 }) {
           <div key={it.itemKey} id="linear-stock-detail" data-item={it.itemKey}>
             <h4>{it.label}: lengths compared</h4>
             <p className="fine" data-role="summary">
-              {it.pieces.length} pieces, {lf(it.pieces.reduce((a, p) => a + p.lengthMm, 0))} as cut; the takeoff counts {fmtQty(it.takeoffLf, 'lf')} lf with its flat waste allowance. Splices: joints where a run longer than the stock is made of several pieces.
+              {it.pieces.length} pieces, {lf(it.pieces.reduce((a, p) => a + p.lengthMm, 0))} as cut; the takeoff counts {fmtQty(it.takeoffLf, 'lf')} lf with its flat waste allowance. {(() => {
+                const best = it.results.find((r) => r.stock.id === it.recommended);
+                const most = Math.max(...it.results.map((r) => r.boughtMm));
+                return best ? `With ${best.stock.label}: ${lf(best.boughtMm)} to buy, ${lf(best.boughtMm - best.requiredMm)} of it waste with ${lf(best.reusableMm)} in rests long enough to use again; potential saving ${lf(most - best.boughtMm)} against the length that takes most. ` : '';
+              })()}
+              Splices: joints where a run longer than the stock is made of several pieces.
             </p>
             <table className="qty" id="linear-stock-lengths">
               <thead>

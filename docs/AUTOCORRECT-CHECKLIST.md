@@ -40,7 +40,7 @@ that a design is approved, compliant or ready to build.
 | 13 | Foundation, envelope and roofing | 0 | 11 | 0 | 1 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 8 | 0 | 13 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
-| 16 | Cost estimator and material takeoff | 0 | 5 | 2 | 6 | 0 | 0 |
+| 16 | Cost estimator and material takeoff | 0 | 7 | 2 | 4 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 15 | 1 | 6 | 0 | 0 |
@@ -54,7 +54,7 @@ that a design is approved, compliant or ready to build.
 | 27 | Advanced multistory validation | 0 | 1 | 1 | 3 | 1 | 0 |
 | 28 | Construction feasibility simulation | 0 | 4 | 0 | 3 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 4 | 0 | 6 | 0 | 0 |
-| 30 | Budget-driven design and material optimization | 0 | 5 | 0 | 5 | 0 | 0 |
+| 30 | Budget-driven design and material optimization | 0 | 6 | 0 | 4 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 0 | 1 | 5 | 2 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **243** | **26** | **143** | **5** | **3** |
+| | **All** | **23** | **246** | **26** | **140** | **5** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -367,8 +367,8 @@ that a design is approved, compliant or ready to build.
 | 16.1 | The current reference estimate is $322,950 but excludes several major construction systems. | In progress | separate sums for each kind of work: see 16.3 for the missing ones |
 | 16.2 | Create a clearer estimate with separate categories for: | In progress | separate sums for each kind of work: see 16.3 for the missing ones |
 | 16.3 | - Containers - Delivery - Crane and placement - Site preparation - Foundation - Structural modifications - Reinforcement allowances - Welding - Corrosion protection - Roofing - Waterproofing - Insulation - Interior framing - Drywall - Flooring - Painting - Doors - Windows - Electrical - Plumbing - HVAC - Ventilation - Appliances - Cabinetry - Countertops - Bathroom fixtures - Utility connections - Engineering - Permits - Labor - Equipment - Contractor overhead - Contractor profit - Taxes - Contingency - Other project-specific costs | In progress | packages/reports/src/costs.ts: insulation, framing, drywall, flooring, paint are one sum; welding, corrosion, waterproofing not separate; delivery and crane share a part with the foundation |
-| 16.4 | Distinguish: | In progress | counted, provisional, own rates, added sums and excluded are apart (costs.test.ts); measured, calculated and estimated quantities are not told apart in the estimate |
-| 16.5 | - Measured quantities - Calculated quantities - Estimated quantities - Allowances - User-entered quotes - Unknown costs - Excluded costs | In progress | counted, provisional, own rates, added sums and excluded are apart (costs.test.ts); measured, calculated and estimated quantities are not told apart in the estimate |
+| 16.4 | Distinguish: | Tested | Each line says counted, measured, worked out, assumed or entered; provisional, own rates, added and excluded are apart (packages/reports/test/costs.test.ts) |
+| 16.5 | - Measured quantities - Calculated quantities - Estimated quantities - Allowances - User-entered quotes - Unknown costs - Excluded costs | Tested | Each line says counted, measured, worked out, assumed or entered; provisional, own rates, added and excluded are apart (packages/reports/test/costs.test.ts) |
 | 16.6 | Provide: | Implemented | packages/reports/src/costs.ts: all eight figures; costs.test.ts covers the totals, ranges and missing list, buildplans.test.ts the finished sq ft; no test found for the gross sq ft figure |
 | 16.7 | - Known subtotal - Preliminary construction estimate - Estimated all-in project cost where supportable - Low, expected and high ranges - Cost per gross square foot - Cost per finished usable square foot - Missing cost categories - Estimate completeness | Implemented | packages/reports/src/costs.ts: all eight figures; costs.test.ts covers the totals, ranges and missing list, buildplans.test.ts the finished sq ft; no test found for the gross sq ft figure |
 | 16.8 | Never represent an unknown cost as zero. | Tested | packages/reports/test/costs.test.ts, packages/engine/test/estimate.test.ts: an unknown cost is listed, never $0 |
@@ -580,9 +580,9 @@ that a design is approved, compliant or ready to build.
 | 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements, narrower windows and hinged doors in place of pocket or barn doors with what each saves (checks/savings.ts, budget.test.ts). Missing: shared wet walls as a proposal on the own plan, framing, drywall and flooring waste, cheaper finishes |
 | 30.5 | Implement material cutting optimization. | Tested | packages/engine/test/linear.test.ts and sheets.test.ts, on hand-worked cases and the demonstration home |
 | 30.6 | Account for: | In progress | Context of 30.7 |
-| 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | In progress | Works: stock sizes, kerf on lengths, orientation, offcuts, smallest usable offcut of boards, waste, packs, purchase. Missing: kerf on boards, smallest usable rest of lengths, flooring (engine/src/sheets.ts, linear.ts) |
+| 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | In progress | Stock sizes, kerf on lengths, orientation, offcuts, smallest rest kept for boards and lengths, waste, packs, purchase (sheets.test.ts, linear.test.ts); gypsum board is scored, so it loses no width. Missing: flooring, and boards that are sawn |
 | 30.8 | Generate optimized cutting diagrams for supported linear and sheet materials. | In progress | Board diagrams and stick bars are drawn in the Quantities tab (takeoff.spec.ts for boards); the diagrams are not in the PDF, which has the cut list as a table; none for flooring or plywood |
-| 30.9 | Display measured quantities, purchase quantities, estimated waste and potential savings separately. | In progress | Measured, with waste and purchase amounts are apart (packages/reports/src/bom.ts); potential savings are not shown: not found, searched savings, saves in the takeoff, plans and material list |
+| 30.9 | Display measured quantities, purchase quantities, estimated waste and potential savings separately. | Tested | Measured, to buy, waste, rests to use again and potential saving apart for boards and lengths (packages/engine/test/sheets.test.ts, linear.test.ts, tests/e2e/takeoff.spec.ts) |
 | 30.10 | Never compromise required safety provisions to meet a construction budget. | Tested | packages/reports/test/optimize.test.ts: no plan with a further critical problem, fewer rooms or a lost must is offered, also when cost is what matters |
 
 ## Phase 31: Energy efficiency optimization

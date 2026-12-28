@@ -11,6 +11,11 @@ const stock = (id: string) => WOOD_LENGTHS.find((s) => s.id === id)! as StockLen
 const pc = (ft: number, label = `${ft} ft`) => ({ label, lengthMm: ft * FT });
 
 describe('cutting one stock length', () => {
+  it('a rest of a foot or more is kept, a shorter one is waste: 16 − 10 ft leaves 6 ft less a cut; 16 − 15.5 ft leaves nothing to keep', () => {
+    expect(cutStock([pc(10)], stock('16ft')).reusableMm).toBeCloseTo(6 * FT - KERF_MM, 6);
+    expect(cutStock([pc(15.5)], stock('16ft')).reusableMm).toBe(0);
+  });
+
   it('without kerf: 10 + 6 fill one 16 ft stick exactly; 5 + 3 share a second → 2 sticks, the bound ⌈24 / 16⌉ = 2, proven', () => {
     const r = cutStock([pc(5), pc(10), pc(3), pc(6)], stock('16ft'), 0);
     expect(r).toMatchObject({ sticks: 2, lowerBound: 2, proven: true, splices: 0 });

@@ -48,6 +48,7 @@ test('sheet sizes: gypsum board laid out per surface for each stock size; least 
   await expect(table.locator('tr[data-size="4x10"] td').nth(1)).toHaveText('16');
   await expect(table.locator('tr[data-size="4x8"]')).toContainText('heuristic');
   // per-surface layout: two side walls, two end walls and the ceiling
+  await expect(page.locator('#sheet-savings')).toContainText('Potential saving');
   await page.click('#sheet-sizes-detail');
   await expect(page.locator('#sheet-sizes-layout tbody tr')).toHaveCount(5);
   // cutting diagram of the first side wall in 4 × 8: five vertical sheets, numbered 1–5
