@@ -43,7 +43,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # fast-check 5 requires Node >=22.12. Browser and performance jobs still exercise Node 20.
+          # fast-check 5 requires Node >=22.12. The performance job still exercises Node 20.
           node-version: '24'
           cache: npm
       - name: PostgreSQL 17 client tools (pg_dump, pg_restore) for the backup tests
@@ -117,9 +117,18 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          # PDF.js 6 runs in the Playwright process and requires Node >=22.13.
+          node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Verify the PDF reader runtime before starting Chromium
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          assert.equal(typeof Promise.withResolvers, 'function', 'PDF.js requires Promise.withResolvers');
+          const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+          assert.equal(typeof getDocument, 'function');
+          NODE
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
       - name: Legacy studio audit
