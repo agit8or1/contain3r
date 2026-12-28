@@ -9,6 +9,7 @@ import {
   duplicateEntities,
   expandGroups,
   groupEntities,
+  mirrorEntities,
   moveEntities,
   rotateEntities,
   separateContainers,
@@ -41,6 +42,10 @@ export function duplicateSelection(ed: Editor) {
 export function rotateSelection(ed: Editor, ccw = false) {
   const ids = expandGroups(ed.store.doc, selected(ed));
   if (ids.length) ed.run(rotateEntities(ids, ccw));
+}
+export function mirrorSelection(ed: Editor, topToBottom = false) {
+  const ids = expandGroups(ed.store.doc, selected(ed));
+  if (ids.length) ed.run(mirrorEntities(ids, topToBottom));
 }
 export function nudgeSelection(ed: Editor, dx: number, dy: number) {
   const ids = expandGroups(ed.store.doc, selected(ed)).filter((id) => {

@@ -3,8 +3,10 @@
  * program looks nothing up and derives no size from it. Every edit is one undo step.
  */
 import { useState } from 'react';
-import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCES, CONDITION_SOURCE_LABELS, conditionDef, conditionProblems, ENERGIES, ENERGY_USES, type Energy, type EnergyUse, type Condition, type ConditionGroup, type ConditionId } from '@contain3r/model/v4';
+import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCES, CONDITION_SOURCE_LABELS, conditionDef, conditionFiles, conditionProblems, ENERGIES, ENERGY_USES, type Energy, type EnergyUse, type Condition, type DocumentFile, type ConditionGroup, type ConditionId } from '@contain3r/model/v4';
 import { setCondition, setEnergy } from '@contain3r/editor-core';
+import { ATTACH_TYPES, attachFile, openStored } from '../attach';
+import { useApi } from './api';
 import { useEditor, useStore } from './hooks';
 
 export function SiteSection() {
@@ -18,6 +20,7 @@ export function SiteSection() {
   };
   const entered = CONDITION_IDS.filter((id) => c[id]).length;
   const problems = conditionProblems(c);
+  const files = conditionFiles(c);
   return (
     <div className="section" id="site-conditions">
       <h2>Electric or gas</h2>
@@ -62,7 +65,7 @@ export function SiteSection() {
         <details key={g} data-group={g} open={g === 'place'}>
           <summary>{CONDITION_GROUPS[g]}</summary>
           {CONDITION_IDS.filter((id) => CONDITIONS[id].group === g).map((id) => (
-            <Row key={id} id={id} c={c[id]} save={save} />
+            <Row key={id} id={id} c={c[id]} files={files} save={save} />
           ))}
         </details>
       ))}
@@ -70,12 +73,26 @@ export function SiteSection() {
   );
 }
 
-function Row({ id, c, save }: { id: ConditionId; c: Condition | undefined; save(id: ConditionId, v: Condition | null): void }) {
+function Row({ id, c, files, save }: { id: ConditionId; c: Condition | undefined; files: readonly DocumentFile[]; save(id: ConditionId, v: Condition | null): void }) {
   const d = conditionDef(id);
+  const ed = useEditor();
+  const api = useApi();
+  const [busy, setBusy] = useState<string | null>(null);
+  const attach = async (file: File) => {
+    try {
+      const r = await attachFile(ed, api, file, setBusy);
+      // the entry as it is now: it may have been changed while the file was read
+      const now = ed.store.doc.conditions?.[id];
+      if (now) save(id, { ...now, file: r.file });
+      setBusy(r.note);
+    } catch {
+      setBusy('The file could not be read here.');
+    }
+  };
   const put = (value: string | number | null) => {
     if (value === (c?.value ?? null)) return;
     // a new value is not what the old source said
-    save(id, value === null ? null : { value, source: 'own' });
+    save(id, value === null ? null : { value, source: 'own', ...(c?.file ? { file: c.file } : {}) });
   };
   return (
     <div className="site-row" data-condition={id}>
@@ -119,9 +136,33 @@ function Row({ id, c, save }: { id: ConditionId; c: Condition | undefined; save(
             key={`r${c.reference}`}
             onBlur={(e) => {
               const v = e.target.value.trim();
-              if (v !== (c.reference ?? '')) save(id, { value: c.value, source: c.source, ...(v ? { reference: v } : {}) });
+              if (v !== (c.reference ?? '')) save(id, { value: c.value, source: c.source, ...(v ? { reference: v } : {}), ...(c.file ? { file: c.file } : {}) });
             }}
           />
+          <select
+            aria-label={`${d.label}: file`}
+            value={c.file?.sha256 ?? ''}
+            onChange={(e) => {
+              const f = files.find((x) => x.sha256 === e.target.value);
+              const next = { ...c, file: f };
+              if (!f) delete next.file;
+              save(id, next as Condition);
+            }}
+          >
+            <option value="">No file attached</option>
+            {files.map((f) => (
+              <option key={f.sha256} value={f.sha256}>
+                {f.name} ({Math.max(1, Math.round(f.bytes / 1024))} KB{f.storedId ? ', stored with the project' : ''})
+              </option>
+            ))}
+          </select>
+          <input type="file" aria-label={`${d.label}: attach a file`} accept={ATTACH_TYPES} onChange={(e) => e.target.files?.[0] && void attach(e.target.files[0])} />
+          {api && c.file?.storedId && (
+            <button className="btn small" onClick={() => void openStored(ed, api, c.file!)}>
+              Download {c.file.name}
+            </button>
+          )}
+          {busy && <div className="fine">{busy}</div>}
         </div>
       )}
     </div>

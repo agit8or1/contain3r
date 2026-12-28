@@ -53,6 +53,7 @@ import {
   type WeatherproofingDesign,
   type RoofingDesign,
   type RoofOverride,
+  type RoofLowSide,
   type RoofOpening,
   type FoundationDesign,
   type Condition,
@@ -90,6 +91,7 @@ import {
   WALL_DEFS,
   clampOffset,
   doorOperation,
+  FRONT_TURNED,
   hostSideLengthMm,
   defaultAllowances,
   newId,
@@ -607,6 +609,73 @@ export function rotateEntities(ids: string[], ccw = false): Mutation {
         }
       }
       for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;
+      const clockwise = { minX: 'minY', minY: 'maxX', maxX: 'maxY', maxY: 'minX' } as const;
+      turnLowSides(d, movable, (s) => (ccw ? clockwise[clockwise[clockwise[s]]] : clockwise[s]));
+    },
+  };
+}
+
+/** The side a roof drains to is a side of the plan: it goes round with its container. */
+function turnLowSides(d: D, ids: readonly string[], to: (s: RoofLowSide) => RoofLowSide) {
+  for (const id of ids) {
+    const r = d.roofing?.roofs[id];
+    if (r?.low) r.low = to(r.low);
+  }
+}
+
+/**
+ * Mirror about the middle of the selection, left to right or (`topToBottom`) top to bottom, with what stands
+ * inside the containers among it. Lengths, rooms and ways through stay the same; doors change hands. An item
+ * keeps its own shape: a product with a left and a right side is turned, not made the other way round.
+ */
+export function mirrorEntities(ids: string[], topToBottom = false): Mutation {
+  return {
+    label: 'Mirror',
+    recipe: (d) => {
+      const movable = ids.filter((id) => {
+        const e = d.entities[id];
+        return e && !e.locked && (('rot' in e && !(e.kind === 'opening' && e.hostId !== null)) || e.kind === 'wall');
+      });
+      if (!movable.length) throw new CommandError('nothing to mirror');
+      const bb = unionRect(boundsOf(d, movable).values())!;
+      const [sx, sy] = [bb.minX + bb.maxX, bb.minY + bb.maxY];
+      const mx = (x: number) => (topToBottom ? x : sx - x);
+      const my = (y: number) => (topToBottom ? sy - y : y);
+      // a direction along the plan's x at 0 and one along its y at 0
+      const alongX = (r: Rotation) => (((topToBottom ? 360 : 540) - r) % 360) as Rotation;
+      const alongY = (r: Rotation) => (((topToBottom ? 540 : 360) - r) % 360) as Rotation;
+      const going = new Set(withContents(d, movable));
+      const removals = Object.values(d.entities).flatMap((j) => {
+        if (j.kind !== 'join' || !j.removal || !going.has(j.a) || !going.has(j.b)) return [];
+        const face = sharedFace(containerRect(d.entities[j.a] as ContainerEntity), containerRect(d.entities[j.b] as ContainerEntity));
+        return face && face.axis === (topToBottom ? 'x' : 'y') ? [[j, face.to - face.from - j.removal.offsetMm - j.removal.widthMm] as const] : [];
+      });
+      const otherHand = (o: { type: OpeningType; door?: DoorOptions }) => {
+        if (doorOperation(o.type)) o.door = { ...o.door, hinge: o.door?.hinge === 'end' ? 'start' : 'end' };
+      };
+      for (const e of Object.values(d.entities)) {
+        if (e.kind !== 'opening' || e.hostId === null || !going.has(e.hostId)) continue;
+        const host = d.entities[e.hostId]!;
+        // the other face of a wall; the other long side of a container, whose ends stay its ends
+        if (e.side === 'N' || e.side === 'S') e.side = e.side === 'N' ? 'S' : 'N';
+        if (host.kind !== 'container') continue;
+        // a container's sides are measured clockwise: seen in a mirror, from the other end
+        e.offsetMm = hostSideLengthMm(host, e.side) - e.offsetMm;
+        otherHand(e);
+      }
+      for (const id of going) {
+        const e = d.entities[id]!;
+        if (e.kind === 'wall') Object.assign(e, { x1: mx(e.x1), y1: my(e.y1), x2: mx(e.x2), y2: my(e.y2) });
+        else if ('rot' in e) {
+          e.cx = mx(e.cx);
+          e.cy = my(e.cy);
+          e.rot = e.kind === 'container' || (e.kind === 'furniture' && FRONT_TURNED.has(e.type)) ? alongX(e.rot) : alongY(e.rot);
+          if (e.kind === 'opening') otherHand(e);
+        }
+      }
+      for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;
+      const across: Partial<Record<RoofLowSide, RoofLowSide>> = topToBottom ? { minY: 'maxY', maxY: 'minY' } : { minX: 'maxX', maxX: 'minX' };
+      turnLowSides(d, movable, (s) => across[s] ?? s);
     },
   };
 }

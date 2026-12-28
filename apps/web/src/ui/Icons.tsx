@@ -13,6 +13,7 @@ const P: Record<string, ReactElement> = {
   help: <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm-2.5-13a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14m0 3h.01" />,
   info: <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm0-11v6m0-9h.01" />,
   rotate: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />,
+  mirror: <path d="M12 3v18M9 7v10H3zM15 7v10h6z" />,
   copy: <path d="M9 9h10v10H9zM5 15V5h10" />,
   trash: <path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
   layers: <path d="m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5" />,

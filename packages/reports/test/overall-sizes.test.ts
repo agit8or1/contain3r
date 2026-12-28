@@ -26,3 +26,12 @@ it('tables that name a place on a container edge write it as the drawings do', (
   expect(text).toContain(`72'-0\\"`);
   expect(text).not.toContain(`71'-11 7/8`);
 });
+
+it('the depth of the main drain is written the same in the text and in the table below it', () => {
+  for (const id of ['townhouse', 'two-bedroom', 'courtyard-six']) {
+    const d = sampleDesign(id)!;
+    const s = buildPlans({ project: { name: 'x', revision: 1, appVersion: '1' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: ['plumbing'] } as never).doc.sections.find((x) => x.heading === 'Heights of the drains')!;
+    const said = /main drain reaches (.+?) below it/.exec(s.paragraphs![0]!)![1]!;
+    expect([id, s.table!.rows.map((r) => r[5])]).toEqual([id, expect.arrayContaining([said])]);
+  }
+});

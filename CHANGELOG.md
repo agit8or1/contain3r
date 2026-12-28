@@ -56,6 +56,12 @@ All notable changes to Contain3r. Dates are ISO 8601.
   Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
   the problems of each part before and after.
 - **What shades the glass**: for each window, how high the building opposite stands and how far down the shade of an overhang comes.
+- **Survey and soil report as files**: attach them to the entries under Building site. The plans list them with a fingerprint; a project on the server keeps the file itself for download.
+- **Water pipes across drains**: the plumbing pages say for each drain how many water pipes cross it, whether they fit over it or pass under, and how low they hang.
+- **Water on decks**: an open deck on a container’s roof is named with the waterproofing and drain it needs and the doors onto it; decks against outside walls with the fall and flashing they need.
+- **Mirror**: M, or Mirror under Actions, mirrors what is selected left to right with everything inside it; with Shift, top to bottom. Doors change hands, wall openings, stairs and roof drainage follow. Products with a left and a right side are turned, not made the other way round.
+- **Rotate** now also turns the side a roof was set to drain to.
+- **Walking routes said “no way” wrongly**: a tight way that people do fit through could be missed. It is made sure with small steps first.
 - **“Only by going outdoors” said wrongly**: rooms joined by a narrow inside door could be called apart, depending on where exactly the door stood. It is made sure with small steps first.
 - **Downspouts on the roof plan**: as many as the gutter runs need, at places clear of doors and windows.
 - **One size, one number**: the roof plan and the side elevations gave some homes an eighth of an inch less than the floor plans.

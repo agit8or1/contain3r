@@ -49,6 +49,7 @@ import {
   distributeSelection,
   duplicateSelection,
   groupSelection,
+  mirrorSelection,
   rotateSelection,
   separateSelection,
   stackSelection,
@@ -145,6 +146,14 @@ function Actions({ ids, doc }: { ids: string[]; doc: Design }) {
       <div className="row">
         <button className="btn small" onClick={() => rotateSelection(ed)} id="act-rotate">
           <Icon name="rotate" /> Rotate <span className="kbd">R</span>
+        </button>
+        <button
+          className="btn small"
+          onClick={(e) => mirrorSelection(ed, e.shiftKey)}
+          id="act-mirror"
+          title="Mirror left to right, with everything inside (with Shift: top to bottom)"
+        >
+          <Icon name="mirror" /> Mirror <span className="kbd">M</span>
         </button>
         <button className="btn small" onClick={() => duplicateSelection(ed)} id="act-duplicate">
           <Icon name="copy" /> Duplicate <span className="kbd">D</span>

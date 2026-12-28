@@ -5,6 +5,7 @@
  * official or engineer's source is shown as not verified. Never changes geometry, quantities or costs.
  */
 import * as z from 'zod/mini';
+import { documentFileSchema, type DocumentFile } from './structure.js';
 
 export const CONDITION_SOURCES = ['own', 'official', 'engineer'] as const;
 export type ConditionSource = (typeof CONDITION_SOURCES)[number];
@@ -58,6 +59,8 @@ export interface Condition {
   source: ConditionSource;
   /** the document or person it comes from */
   reference?: string;
+  /** the document itself: its name, size and fingerprint, and where the server keeps it */
+  file?: DocumentFile;
 }
 export type SiteConditions = Partial<Record<ConditionId, Condition>>;
 
@@ -67,6 +70,7 @@ const entry = (d: Def) =>
     value: d.type === 'number' ? z.number().check(z.gte(d.min), z.lte(d.max)) : d.type === 'choice' ? z.enum(d.options as [string, ...string[]]) : z.string().check(z.minLength(1), z.maxLength(300)),
     source: z.enum(CONDITION_SOURCES),
     reference: ref,
+    file: z.optional(documentFileSchema),
   });
 const SCHEMAS = Object.fromEntries(CONDITION_IDS.map((id) => [id, entry(CONDITIONS[id])])) as Record<ConditionId, ReturnType<typeof entry>>;
 
@@ -80,6 +84,8 @@ export const conditionText = (id: ConditionId, c: Condition): string => {
   const d = conditionDef(id);
   return d.type === 'number' ? `${c.value} ${d.unit}` : String(c.value);
 };
+/** The files attached to the conditions, each once: a survey often answers several. */
+export const conditionFiles = (c: SiteConditions): DocumentFile[] => [...new Map(CONDITION_IDS.flatMap((id) => (c[id]?.file ? [[c[id].file.sha256, c[id].file] as const] : []))).values()];
 /** What the entries say against each other; compared only when both are entered. */
 export function conditionProblems(c: SiteConditions): string[] {
   const n = (id: ConditionId) => (typeof c[id]?.value === 'number' ? (c[id]!.value as number) : null);

@@ -157,6 +157,18 @@ test('what do I need to finish: areas, a way to each open point, approval kept a
   await frost.locator('input').first().blur();
   await frost.getByLabel('Frost depth: source').selectOption('official');
   expect((await doc(page)).conditions).toEqual({ frostIn: { value: 36, source: 'official' } });
+  // the report itself, and the same one for a second entry
+  await frost.getByLabel('Frost depth: attach a file').setInputFiles({ name: 'soil-report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 a soil report') });
+  await expect(frost).toContainText('Recorded by name, size and fingerprint');
+  const soil = page.locator('[data-condition=soil]');
+  await soil.locator('input').first().fill('Sand');
+  await soil.locator('input').first().blur();
+  await soil.getByLabel('Soil: file').selectOption({ label: 'soil-report.pdf (1 KB)' });
+  const site = (await doc(page)).conditions;
+  expect(site.frostIn).toMatchObject({ value: 36, source: 'official', file: { name: 'soil-report.pdf', bytes: 22 } });
+  expect(site.soil.file).toEqual(site.frostIn.file);
+  await soil.getByLabel('Soil: file').selectOption('');
+  expect((await doc(page)).conditions.soil).toEqual({ value: 'Sand', source: 'own' });
   // looking changes nothing in the design
   expect((await doc(page)).entities).toEqual(before.entities);
 });

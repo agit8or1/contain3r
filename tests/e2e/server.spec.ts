@@ -150,6 +150,19 @@ test('browser projects upload once; saves create revisions; restore brings an ol
   await expect(page.locator('#server-msg')).toContainText('Opened');
   expect(await page.evaluate(() => !!(window as any).__contain3r.editor.store.doc.entities.SRV)).toBe(false);
   await expect(page.locator('#server-list tr', { hasText: 'Synthetic Server House' })).toContainText('3');
+  // a soil report attached under Building site is stored with the project, and comes back as it was
+  await page.keyboard.press('Escape');
+  await page.click('#rtab-qty');
+  await page.locator('#site-conditions [data-group=ground] summary').click();
+  const soil = page.locator('[data-condition=soil]');
+  await soil.locator('input').first().fill('Sand');
+  await soil.locator('input').first().blur();
+  const report = Buffer.from('%PDF-1.4 a synthetic soil report');
+  await soil.getByLabel('Soil: attach a file').setInputFiles({ name: 'soil report.pdf', mimeType: 'application/pdf', buffer: report });
+  await expect(soil.getByLabel('Soil: file')).toContainText('stored with the project');
+  const [file] = await Promise.all([page.waitForEvent('download'), soil.getByRole('button', { name: 'Download soil report.pdf' }).click()]);
+  expect(file.suggestedFilename()).toBe('soil report.pdf');
+  expect(readFileSync(await file.path())).toEqual(report);
 });
 
 test('suppliers: add, connect an integration with a write-only credential, see status; catalog never invents', async ({ page }) => {

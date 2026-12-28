@@ -11,7 +11,8 @@ export interface DrainSpace {
   /** in words, for the checks and the plans */
   text: string;
 }
-export function drainSpace(d: Design, w: PlumbingPlan): DrainSpace | null {
+/** `len`: how lengths are written; the plans pass their own, so that the text and the tables beside it agree. */
+export function drainSpace(d: Design, w: PlumbingPlan, len: (mm: number) => string = (mm) => formatLength(mm, d.units)): DrainSpace | null {
   const base = d.levels[0]?.id;
   const under = w.runs.filter((r) => r.system === 'drain' && r.levelId === base && r.belowMm);
   if (!under.length) return null;
@@ -20,7 +21,6 @@ export function drainSpace(d: Design, w: PlumbingPlan): DrainSpace | null {
   const [floor, grade] = [at('floorFt'), at('gradeFt')];
   const box = Object.values(d.entities).find((e): e is ContainerEntity => e.kind === 'container' && e.levelId === base);
   const spaceMm = floor === null || grade === null || !box ? null : Math.round((floor - grade) * 304.8 - floorOf(box) - (faceBuilds(d).get(box.id)?.floor ?? 0));
-  const len = (mm: number) => formatLength(mm, d.units);
   const text = `Hung right under the steel frame, the main drain reaches ${len(deepestMm)} below it where it leaves the home. ${
     spaceMm === null
       ? 'Whether there is room for it is not known: enter the elevations of the finished floor and of the ground.'

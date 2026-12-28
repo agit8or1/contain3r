@@ -1,12 +1,12 @@
 /** Room to service equipment, insulation, roof and weather, light and air (directive sections 10, 23, 24, 25). */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { emptyDesign, sampleDesign, starterRoofing, starterWeatherproofing, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { SampleBuilder, emptyDesign, sampleDesign, starterRoofing, starterWeatherproofing, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { computeTakeoffV2, plumbingPlan, serviceZones } from '@contain3r/engine';
 import { drainSpace } from '../src/checks/drain-space.js';
 import { designFacts } from '../src/checks/facts.js';
 import { FINDING_RULES, findings, ruleInfo } from '../src/checks/findings.js';
-import { envelopeRemarks, lightRemarks, lightSection, openDoors, roomLight, trueSide } from '../src/checks/surroundings.js';
+import { wetDecks, envelopeRemarks, lightRemarks, lightSection, openDoors, roomLight, trueSide } from '../src/checks/surroundings.js';
 
 const r2 = () => JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
 const rules = (d: Design) => findings(d, { takeoff: computeTakeoffV2(d) }).map((x) => x.rule);
@@ -39,7 +39,7 @@ describe('insulation, roof and weather', () => {
     const d = { ...r2() };
     delete d.insulation; delete d.roofing; delete d.weatherproofing;
     const x = envelopeRemarks(d);
-    expect(x.map((q) => [q.rule, q.severity])).toEqual([['envelope.insulation-none', 'missing'], ['roof.none', 'missing'], ['weather.none', 'missing'], ['weather.courtyard-drainage', 'missing']]);
+    expect(x.map((q) => [q.rule, q.severity])).toEqual([['envelope.insulation-none', 'missing'], ['roof.none', 'missing'], ['weather.none', 'missing'], ['weather.courtyard-drainage', 'missing'], ['weather.deck-at-wall', 'info']]);
     expect(x[1]!.text).toMatch(/not a finished roof of a home/);
     expect(rules(d)).toEqual(expect.arrayContaining(x.map((q) => q.rule)));
   });
@@ -54,6 +54,34 @@ describe('insulation, roof and weather', () => {
   it('a home without a courtyard is not told to drain one, and an empty design is told nothing', () => {
     expect(envelopeRemarks(sampleDesign('garden-studio')!).some((q) => /courtyard/.test(q.rule))).toBe(false);
     expect(envelopeRemarks(emptyDesign())).toEqual([]);
+  });
+});
+
+describe('water on decks', () => {
+  const upstairs = (more: (b: SampleBuilder, upper: string) => void) => {
+    const b = new SampleBuilder('Deck on a roof', ['Ground', 'Upper'], new Date(0));
+    b.box('a', 0, '40hc', 0, 0, 'A');
+    b.box('u', 1, '20hc', -3048, 0, 'U');
+    more(b, b.d.levels[1]!.id);
+    return b.d;
+  };
+  const deck = { minX: 0, maxX: 5000, minY: -1200, maxY: 1200 };
+  it('an open deck on a container roof needs a drained roof under it, and says which door opens onto it', () => {
+    const d = upstairs((b, u) => { b.outdoor(u, 'deck', deck); b.opening('u', 'E', 0, 'door'); });
+    const [x] = wetDecks(d).onRoof;
+    expect(x).toMatchObject({ over: ['a'], areaMm2: 12e6 });
+    expect(x!.doors).toHaveLength(1);
+    const r = envelopeRemarks(d).find((q) => q.rule === 'weather.deck-on-roof')!;
+    expect(r.severity).toBe('professional');
+    expect(r.text).toMatch(/on the roof of A .*1 door opens onto it/);
+    expect(wetDecks(d).atWall).toEqual([x!.id]);
+  });
+  it('not when a roof covers it, nor a room’s floor, nor a deck beside the home on the ground', () => {
+    expect(wetDecks(upstairs((b, u) => { b.outdoor(u, 'deck', deck); b.outdoor(u, 'roofFlat', deck); }))).toEqual({ onRoof: [], atWall: [] });
+    expect(wetDecks(upstairs((b, u) => void b.outdoor(u, 'framedFloor', deck)))).toEqual({ onRoof: [], atWall: [] });
+    const ground = wetDecks(upstairs((b) => void b.outdoor(b.d.levels[0]!.id, 'deck', { minX: -2000, maxX: 2000, minY: 1219, maxY: 4000 })));
+    expect([ground.onRoof.length, ground.atWall.length]).toEqual([0, 1]);
+    expect(wetDecks(upstairs((b) => void b.outdoor(b.d.levels[0]!.id, 'deck', { minX: -2000, maxX: 2000, minY: 3000, maxY: 5000 }))).atWall).toEqual([]);
   });
 });
 

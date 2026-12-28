@@ -37,7 +37,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   planLinear,
   planLabels,
   planSheets,
-  plumbingPlan,
+  plumbingPlan, pipeCrossings, CROSSING_GAP_MM, WATER_INSULATION_MM,
   printed,
   projectEstimate,
   roomSize,
@@ -50,7 +50,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   type Snapshot,
   type StockResult,
 } from '@contain3r/engine';
-import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room, type Rect } from '@contain3r/geometry';
 import { DRAWING_NOTICE, PAPER, acrossBoxes, bestSheet, blankSheet, buildingExtents, designExtents, isSite, sheetRoom, lettersFor, lineKey, planParts, upright, deviceSymbol, dimensionString, makerLabel, planSheet, stampMaker, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -887,13 +887,14 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   function siteTable(): (typeof sections)[number] {
     const c = d.conditions ?? {};
     const open = CONDITION_IDS.filter((id) => !c[id]).length;
+    const files = conditionFiles(c);
     return {
       heading: 'Conditions at the site',
       level: 2,
-      paragraphs: [`As entered in this design; the program looks none of it up and derives no size from it. ${open} of ${CONDITION_IDS.length} are not entered. The engineer and the building department decide the values to design for.`, ...conditionProblems(c)],
+      paragraphs: [`As entered in this design; the program looks none of it up and derives no size from it. ${open} of ${CONDITION_IDS.length} are not entered. The engineer and the building department decide the values to design for.`, ...conditionProblems(c), ...(files.length ? [`Files attached to this design, to hand over with these plans: ${files.map((f, n) => `${n + 1}. ${f.name} (${Math.max(1, Math.round(f.bytes / 1024))} KB, fingerprint ${f.sha256.slice(0, 12)})`).join('; ')}. The program does not read them.`] : [])],
       table: {
         columns: [col('g', 'Subject', 20), col('k', 'Condition', 28), col('v', 'Entered', 30), col('s', 'Source', 36)],
-        rows: CONDITION_IDS.map((id) => [CONDITION_GROUPS[CONDITIONS[id].group], CONDITIONS[id].label, c[id] ? conditionText(id, c[id]) : 'Not entered', c[id] ? [CONDITION_SOURCE_LABELS[c[id].source], c[id].reference].filter(Boolean).join(': ') : '']),
+        rows: CONDITION_IDS.map((id) => [CONDITION_GROUPS[CONDITIONS[id].group], CONDITIONS[id].label, c[id] ? conditionText(id, c[id]) : 'Not entered', c[id] ? [CONDITION_SOURCE_LABELS[c[id].source], c[id].reference, c[id].file && `file ${files.findIndex((f) => f.sha256 === c[id]!.file!.sha256) + 1}`].filter(Boolean).join(': ') : '']),
       },
     };
   }
@@ -1015,12 +1016,29 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       sections.push({
         heading: 'Heights of the drains',
         level: 2,
-        paragraphs: [`From the bottom of the pipe up to the steel frame of its floor, at 1/4 in per foot. ${drainSpace(d, w)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
+        paragraphs: [`From the bottom of the pipe up to the steel frame of its floor, at 1/4 in per foot. ${drainSpace(d, w, len)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
         table: {
           columns: [col('f', 'To fixture', 12), col('l', 'Floor', 14), col('z', 'Usual size', 12), col('s', 'Length', 14), col('a', 'Below the frame at the fixture', 22), col('b', 'Below the frame where it joins', 22)],
           rows: [...falls].sort((a, b) => (a.fixture ?? '').localeCompare(b.fixture ?? '', 'en', { numeric: true })).map((r) => [r.fixture ?? '', levelName.get(r.levelId) ?? '', inches(r.sizeIn), len(r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0)), len(r.belowMm!.to), len(r.belowMm!.from)]),
         },
       });
+    const crossings = pipeCrossings(w);
+    if (crossings.length) {
+      const drains = [...new Set(crossings.map((c) => `${c.levelId}|${c.drain ?? ''}`))].map((k) => crossings.filter((c) => `${c.levelId}|${c.drain ?? ''}` === k));
+      const under = crossings.filter((c) => c.passes === 'under').length;
+      sections.push({
+        heading: 'Where water pipes cross drains',
+        level: 2,
+        paragraphs: [`Both hung under the steel frame of their floor. A drain falls on its way out, so a water pipe passes over it once there is room, and under it before that. Here ${!under ? (crossings.length === 1 ? 'the one crossing goes over' : `all ${crossings.length} crossings go over`) : `${crossings.length - under} of ${crossings.length} crossings go over and ${under} under`}. Counted with ${len(WATER_INSULATION_MM)} of insulation around the water pipe and ${len(CROSSING_GAP_MM)} between the two, planning values of this program. The plumber may choose other heights, or run the water in the walls.`],
+        table: {
+          columns: [col('f', 'Drain to fixture', 16), col('l', 'Floor', 14), col('n', 'Crossings', 10, 'number'), col('o', 'Water passes', 20), col('d', 'Lowest point of the drain there', 26), col('w', 'Lowest point of the water pipe', 26)],
+          rows: drains.sort((a, b) => (a[0]!.drain ?? '').localeCompare(b[0]!.drain ?? '', 'en', { numeric: true })).map((c) => {
+            const u = c.filter((x) => x.passes === 'under').length;
+            return [c[0]!.drain ?? '', levelName.get(c[0]!.levelId) ?? '', c.length, !u ? 'over the drain' : u === c.length ? 'under the drain' : `${c.length - u} over, ${u} under`, `${len(Math.max(...c.map((x) => x.drainBottomMm)))} below the frame`, `${len(Math.max(...c.map((x) => x.waterBottomMm)))} below the frame`];
+          }),
+        },
+      });
+    }
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
     sections.push({
       heading: 'Fittings and valves',

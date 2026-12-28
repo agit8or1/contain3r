@@ -6,6 +6,7 @@ import {
   duplicateSelection,
   groupSelection,
   nudgeSelection,
+  mirrorSelection,
   rotateSelection,
   saveFile,
   selectAll,
@@ -104,11 +105,11 @@ function useShortcuts() {
       if (isTyping(e.target)) return;
       const st = ed.store;
       // navigating: walking or flying, or the 3D Lock on while the 3D view has the focus, never
-      // moves, rotates, duplicates or deletes anything from the keyboard
+      // moves, rotates, mirrors, duplicates or deletes anything from the keyboard
       const vp3 = v3.current?.vp;
       const navLocked = !!vp3 && (vp3.walking || (vp3.editLocked && (ed.ui.view === '3d' || document.activeElement === vp3.canvas)));
       const lockedKey =
-        navLocked && (mod ? k.toLowerCase() === 'd' : !e.altKey && (k === 'Delete' || k === 'Backspace' || k.toLowerCase() === 'r' || k.toLowerCase() === 'd' || k.startsWith('Arrow')));
+        navLocked && (mod ? k.toLowerCase() === 'd' : !e.altKey && (k === 'Delete' || k === 'Backspace' || k.toLowerCase() === 'r' || k.toLowerCase() === 'm' || k.toLowerCase() === 'd' || k.startsWith('Arrow')));
       if (lockedKey) {
         e.preventDefault();
         return;
@@ -185,6 +186,10 @@ function useShortcuts() {
         case 'r':
         case 'R':
           rotateSelection(ed, e.shiftKey);
+          break;
+        case 'm':
+        case 'M':
+          mirrorSelection(ed, e.shiftKey);
           break;
         case 'd':
         case 'D':
