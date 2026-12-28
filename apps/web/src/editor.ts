@@ -417,10 +417,11 @@ export class Editor {
    * Open a home the program made in the browser: finished, checked and corrected first (finishHome).
    * True once it is open; otherwise nothing has changed.
    */
-  async openGenerated(design: Design, systems: HomeSystems, message: string): Promise<boolean> {
+  async openGenerated(design: Design, systems: HomeSystems, message: string, step?: (text: string) => void, stopped?: () => boolean | 'keep'): Promise<boolean> {
     if (this.trialOpen()) return false;
     try {
-      const home = (await inBackground('finish', design, [systems]))!;
+      const home = await inBackground('finish', design, [systems], step, stopped);
+      if (!home) return false;
       const n = home.left.length;
       await this.openNewDesign(home.design, `${message}. ${n ? `Checked: ${n} ${n === 1 ? 'point' : 'points'} left to look at in the Checks tab` : 'Checked: nothing found that would not work. An engineer and the building department still have to look at it'}`);
       return true;
@@ -431,8 +432,8 @@ export class Editor {
   }
 
   /** The design health of a home the wizard would make, finished and corrected as it would be; nothing is opened. */
-  async healthOfGenerated(design: Design, systems: HomeSystems): Promise<{ areas: HealthArea[]; cents: number; seats: number; bedrooms: BedroomSize[] }> {
-    return (await inBackground('health', design, [systems]))!;
+  async healthOfGenerated(design: Design, systems: HomeSystems, step?: (text: string) => void): Promise<{ areas: HealthArea[]; cents: number; seats: number; bedrooms: BedroomSize[] }> {
+    return (await inBackground('health', design, [systems], step))!;
   }
 
   /** Open a design as a new project, after validating it. What the program makes itself goes through openGenerated. */

@@ -15,9 +15,9 @@
  * then gravity, landing on the highest surface under the body that is at most one step above the
  * feet (stairs), snapping down small steps while walking, and stopping the head at ceilings.
  */
-import { levelElevationsMm, levelHeightsMm, OPENING_DEFS, type Design } from '@contain3r/model/v4';
-import { openingHost, openingPlacement } from '@contain3r/geometry';
-import { entityParts, partsContext, type Bucket, type Part } from './parts.js';
+import { levelElevationsMm, levelHeightsMm, OPENING_DEFS, stairUp, type Design, type OutdoorEntity } from '@contain3r/model/v4';
+import { entityRect, openingHost, openingPlacement } from '@contain3r/geometry';
+import { entityParts, isInteriorStair, partsContext, type Bucket, type Part } from './parts.js';
 
 export interface Collider {
   entityId: string;
@@ -120,6 +120,8 @@ export class CollisionWorld {
 export interface WorldOptions {
   openDoors?: ReadonlySet<string>;
   detail?: 'full' | 'simple';
+  /** a guard round the open side of stairs on the floor above, as every built home has one: nobody gets along its edge */
+  guards?: boolean;
 }
 
 /** Colliders of one entity, from its parts at its level's elevation. */
@@ -129,7 +131,25 @@ export function entityColliders(doc: Design, id: string, opts: WorldOptions = {}
   const c = cache ?? worldCache(doc, opts);
   const out: Collider[] = [];
   for (const p of entityParts(doc, e, c.heights.get(e.levelId) ?? 2896, c.ctx)) if (p.bucket !== 'gable') out.push(partCollider(id, p, c.elev.get(e.levelId) ?? 0));
+  if (opts.guards && isInteriorStair(e)) out.push(...stairGuards(doc, e, c.elev));
   return out;
+}
+
+const GUARD_MM = 40;
+const GUARD_HIGH_MM = 1000;
+/** Along both sides of the opening over the stairs and across its low end, outside the steps; the head is open. */
+function stairGuards(doc: Design, e: OutdoorEntity, elev: ReadonlyMap<string, number>): Collider[] {
+  const above = doc.levels[doc.levels.findIndex((l) => l.id === e.levelId) + 1];
+  const floor = above && elev.get(above.id);
+  if (floor === undefined) return [];
+  const q = entityRect(doc, e)!;
+  const up = stairUp(e.rot);
+  const box = (minX: number, maxX: number, minZ: number, maxZ: number): Collider => ({
+    entityId: e.id, bucket: 'stair', cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, hx: (maxX - minX) / 2, hz: (maxZ - minZ) / 2, c: 1, s: 0, y0: floor, y1: floor + GUARD_HIGH_MM, minX, maxX, minZ, maxZ,
+  });
+  const [west, east] = [box(q.minX - GUARD_MM, q.minX, q.minY, q.maxY), box(q.maxX, q.maxX + GUARD_MM, q.minY, q.maxY)];
+  const [north, south] = [box(q.minX, q.maxX, q.minY - GUARD_MM, q.minY), box(q.minX, q.maxX, q.maxY, q.maxY + GUARD_MM)];
+  return up.x ? [north, south, up.x > 0 ? west : east] : [west, east, up.y > 0 ? north : south];
 }
 
 function worldCache(doc: Design, opts: WorldOptions) {

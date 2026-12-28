@@ -7,7 +7,7 @@
 import { OPENING_DEFS, bedsIn, formatLength, type Design, type FurnitureEntity, type WallEntity } from '@contain3r/model/v4';
 import { crowding, follow, newProblems } from '../checks/correct.js';
 import { countChanges, homeCounts } from '../checks/counts.js';
-import { containerRect, containsPt, entityRect, hostSpan, openingPlacement, expand, intersectionArea } from '@contain3r/geometry';
+import { containerRect, containsPt, entityRect, hostSpan, openingPlacement, expand, intersectionArea, wallObstacle } from '@contain3r/geometry';
 import { coveredWindows, dividedOpenings, wallsAtStairs } from '../checks/in-the-way.js';
 import { designFacts, type Facts, type RoomFacts } from '../checks/facts.js';
 import { findings, type Finding } from '../checks/findings.js';
@@ -45,6 +45,8 @@ export interface RecoveryOptions {
   kinds?: readonly RecoveryKind[];
   /** at most this many changes */
   most?: number;
+  /** at most this many ways looked at, then the best so far; a count and not a time, so that the same design always gives the same plan */
+  looks?: number;
 }
 interface Try {
   kind: RecoveryKind;
@@ -56,6 +58,12 @@ interface Try {
   again?: number;
 }
 const WALL_STEPS = [300, 600, 900, 1200, 1500, 1800, 2400] as const;
+/** left between two walls that stand back to back */
+const WALLS_APART_MM = 10;
+/** a way people use every day */
+const COMFORT_WAY_MM = 914;
+/** what the halls may lose of that together: measuring, not a narrower way */
+const WAYS_LOSS_MM = 25;
 /** a change worth less is not worth the work */
 const LEAST_GAIN = 0.15;
 /** the score of the whole home always rises, so that this comes to an end */
@@ -145,22 +153,41 @@ function windowsAside(was: Design, d: Design): { next: Design; moved: number } |
   return { next, moved };
 }
 
-/** The wall beside the one that moved gets longer with it. Where it would then close off the stairs it goes back towards its own room, as little as that takes. */
-function clearOfStairs(was: Design, d: Design, w: WallEntity, r: RoomFacts, most: number): Design | null {
-  const before = new Set(wallsAtStairs(was).map((x) => x.wall.id));
-  const bad = wallsAtStairs(d);
-  if (bad.length <= most) return d;
-  const v = bad.find((x) => !before.has(x.wall.id))?.wall;
-  if (!v || v.id === w.id) return null;
-  const x = Math.abs(v.y1 - v.y2) < 1;
-  if (x === Math.abs(w.y1 - w.y2) < 1) return null;
-  const c = r.room.labelAt;
-  const back = Math.sign(x ? c.y - v.y1 : c.x - v.x1);
-  for (const mm of [150, 300, 450, 600, 750, 900]) {
-    const next = lineMoved(d, v, back * mm);
-    if (next && wallsAtStairs(next).length <= most && windowsAside(was, next)) return next;
+/**
+ * The wall beside the one that moved gets longer with it. Where it would then close off the stairs it goes back
+ * towards its own room: far enough for a comfortable way past them, or else as little as that takes.
+ */
+function clearOfStairs(was: Design, d: Design, w: WallEntity, r: RoomFacts): Design | null {
+  for (const clear of [COMFORT_WAY_MM, undefined]) {
+    const old = wallsAtStairs(was, clear);
+    const before = new Set(old.map((x) => x.wall.id));
+    const bad = wallsAtStairs(d, clear);
+    if (bad.length <= old.length) return d;
+    const v = bad.find((x) => !before.has(x.wall.id))?.wall;
+    if (!v || v.id === w.id) continue;
+    const x = Math.abs(v.y1 - v.y2) < 1;
+    if (x === Math.abs(w.y1 - w.y2) < 1) continue;
+    const c = r.room.labelAt;
+    const back = Math.sign(x ? c.y - v.y1 : c.x - v.x1);
+    for (const mm of [150, 300, 450, 600, 750, 900, 1050, 1200]) {
+      const next = lineMoved(d, v, back * mm);
+      if (next && wallsAtStairs(next, clear).length <= old.length && windowsAside(was, next)) return next;
+    }
   }
   return null;
+}
+
+/** floor between two walls that is of no use to anyone: narrower than a closet or a way */
+const SLOT_MM = [60, 700] as const;
+/** Pairs of inside walls that face each other so closely, over some length. */
+export function slots(d: Design): { a: WallEntity; b: WallEntity; gapMm: number }[] {
+  const all = Object.values(d.entities).filter((e): e is WallEntity => e.kind === 'wall').map((w) => ({ w, q: wallObstacle(w, 0), x: Math.abs(w.y1 - w.y2) < 1 }));
+  return all.flatMap((a, i) => all.slice(i + 1).flatMap((b) => {
+    if (a.x !== b.x || a.w.levelId !== b.w.levelId) return [];
+    const [lo, hi] = a.x ? [Math.max(a.q.minX, b.q.minX), Math.min(a.q.maxX, b.q.maxX)] : [Math.max(a.q.minY, b.q.minY), Math.min(a.q.maxY, b.q.maxY)];
+    const gapMm = a.x ? Math.max(a.q.minY, b.q.minY) - Math.min(a.q.maxY, b.q.maxY) : Math.max(a.q.minX, b.q.minX) - Math.min(a.q.maxX, b.q.maxX);
+    return hi - lo > 600 && gapMm > SLOT_MM[0] && gapMm < SLOT_MM[1] ? [{ a: a.w, b: b.w, gapMm }] : [];
+  }));
 }
 
 const holds = (r: RoomFacts, x: number, y: number) => r.room.rects.some((q) => containsPt(q, { x, y }));
@@ -183,7 +210,7 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
   const space = base.floor.rooms.find((q) => q.room === r);
   if (!kinds.has('wall') || !space || roomComfort(space, d.units).met > 0.98) return;
   const done = new Set<string>();
-  const [atStairs, covered] = [wallsAtStairs(d).length, coveredWindows(d).length];
+  const [covered, narrow] = [coveredWindows(d).length, slots(d).length];
   for (const w of Object.values(d.entities)) {
     if (w.kind !== 'wall' || w.type !== 'interior' || w.locked || w.levelId !== r.room.levelId) continue;
     const x = Math.abs(w.y1 - w.y2) < 1;
@@ -229,7 +256,14 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
       }
       return all;
     };
-    for (const mm of WALL_STEPS) for (const along of [false, true]) {
+    // a wall that would stop just short of the one facing it goes all the way to it
+    const steps = new Set<number>();
+    for (const mm of WALL_STEPS) {
+      const to = lineMoved(d, w, away * mm, []);
+      const short = to && slots(to).find((q) => (q.a.id === w.id || q.b.id === w.id) && !slots(d).some((o) => o.a.id === q.a.id && o.b.id === q.b.id));
+      steps.add(short ? Math.round(mm + short.gapMm - WALLS_APART_MM) : mm);
+    }
+    for (const mm of [...steps].sort((a, b) => a - b)) for (const along of [false, true]) {
       const near = along ? pushed(beyond(mm), mm) : beyond(mm);
       // with things beyond the wall: they go along with it, or each finds a new place in its room
       if (along && !near.length) continue;
@@ -238,9 +272,9 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
       const pushedOn = lineMoved(d, w, away * mm, along ? near : []);
       if (!pushedOn) continue;
       const alone = withoutShellWall(pushedOn, w, away);
-      const past = alone && clearOfStairs(d, alone, w, r, atStairs);
+      const past = alone && clearOfStairs(d, alone, w, r);
       const aside = past && windowsAside(d, past);
-      if (!aside || coveredWindows(aside.next).length > covered) continue;
+      if (!aside || coveredWindows(aside.next).length > covered || slots(aside.next).length > narrow) continue;
       const shifted = aside.next;
       let moved = shifted;
       if (!along && near.length) {
@@ -298,9 +332,15 @@ const comfort = (s: SpaceReport, r: RoomFacts) => {
 /** a room by its floor and its bed, which stay when its name or outline changes */
 const mark = (r: RoomFacts) => `${r.room.levelId}|${r.furniture.filter((e) => /^bed/.test(e.type)).map((e) => e.id).sort().join()}`;
 
-/** Says what it is looking at; stop asking to stop it, and nothing is changed. */
+/** How much the halls lack to a comfortable width, together: a wider bedroom is not paid for with a passage one squeezes through. */
+const squeezed = (s: SpaceReport) => s.floor.facts.rooms.reduce((n, r) => n + r.halls.reduce((m, h) => m + Math.max(0, COMFORT_WAY_MM - h.widthMm), 0), 0);
+
+/**
+ * Says what it is looking at. Answer true to end it with the best found so far, every step of which has been
+ * checked in full; stop asking, and nothing is changed.
+ */
 export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<string, Recovery> {
-  yield 'the floor of your design';
+  let enough = !!(yield 'the floor of your design');
   const kinds = new Set(o.kinds ?? (Object.keys(RECOVERY_KINDS) as RecoveryKind[]));
   const list0 = findings(d);
   const base = spaceReport(d, { findings: list0 });
@@ -314,7 +354,9 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
   const settled = new Map<string, string>();
   const most = o.most ?? 24;
   let again0 = true;
-  while (again0 && steps.length < most) {
+  let looks = 0;
+  const said = (what: string) => `${what}. ${looks} ways looked at, score ${value(base).toFixed(1)}${steps.length ? `, now ${value(report).toFixed(1)}` : ''}`;
+  while (again0 && !enough && steps.length < most) {
     again0 = false;
     const f = report.floor.facts;
     const poor = new Map(f.rooms.map((r) => [r, 0]));
@@ -324,25 +366,33 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
     }
     const rooms = f.rooms.filter((r) => r.kind === 'bedroom' && poor.get(r)! > LEAST_GAIN && !stuck.has(r.room.key)).sort((a, b) => poor.get(b)! - poor.get(a)! || (a.room.key < b.room.key ? -1 : 1));
     for (const r of rooms) {
-      yield r.name;
+      enough ||= !!(yield said(r.name));
+      if (enough) break;
       const now = value(report);
       const had = comfort(report, r);
       const all: (Try & { score: number; rank: number })[] = [];
       for (const t of [...(settled.has(mark(r)) ? [] : tries(cur, f, report, kinds, r)), ...(kinds.has('exchange') ? exchanges(cur, f, r) : [])]) {
         if (t.guess <= 0.2) continue;
+        if (enough || looks >= (o.looks ?? Infinity)) {
+          enough = true;
+          break;
+        }
+        looks++;
         const like = spaceReport(t.next, { like: report.score });
         const score = value(like);
         const more = ROOM_FIRST * (comfort(like, r) - had);
-        if (score > now + ANY_GAIN && score + more > now + LEAST_GAIN) all.push({ ...t, score, rank: score + more });
-        yield r.name;
+        if (score > now + ANY_GAIN && score + more > now + LEAST_GAIN && squeezed(like) <= squeezed(report) + WAYS_LOSS_MM) all.push({ ...t, score, rank: score + more });
+        enough = !!(yield said(r.name));
       }
+      if (enough) break;
       all.sort((a, b) => b.rank - a.rank);
       let why = all.length ? '' : 'no way was found to make it better with the walls, doors and windows around it';
       let tried = 0;
       let walked = 0;
       for (const t of all) {
         if (tried++ >= CHECKED || walked >= WALKED) break;
-        yield `${r.name}, checking`;
+        enough = !!(yield said(`${r.name}, checking`));
+        if (enough) break;
         const next = follow(cur, t.next);
         // most fail on something that shows without walking through the home
         const soon = newProblems(list, findings(next, { still: true }))[0]?.text;
@@ -359,13 +409,13 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
           const way = (t.again ?? 0) < 2 && news.every((x) => x.rule === 'access.split' || x.rule === 'access.room') ? elsewhere(cur, t.next, news[0]) : null;
           if (way) {
             const like = spaceReport(way, { like: report.score });
-            if (value(like) > now + ANY_GAIN) all.splice(tried, 0, { ...t, next: way, again: (t.again ?? 0) + 1, score: value(like) });
+            if (value(like) > now + ANY_GAIN && squeezed(like) <= squeezed(report) + WAYS_LOSS_MM) all.splice(tried, 0, { ...t, next: way, again: (t.again ?? 0) + 1, score: value(like) });
           }
           why ||= `the best way found would cause another problem: ${bad}`;
           continue;
         }
         const full = spaceReport(next, { findings: after });
-        if (value(full) <= now + ANY_GAIN) continue;
+        if (value(full) <= now + ANY_GAIN || squeezed(full) > squeezed(report) + WAYS_LOSS_MM) continue;
         steps.push({ kind: t.kind, label: t.label, next, before: now, after: value(full), rooms: t.rooms.map((q) => q.room.key) });
         [cur, list, report] = [next, after, full];
         why = '';
@@ -376,7 +426,7 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
         stuck.clear();
         break;
       }
-      if (again0) break;
+      if (again0 || enough) break;
       const old = settled.get(mark(r));
       const text = old && !all.length ? old : why || 'nothing worth the work was found';
       settled.set(mark(r), text);

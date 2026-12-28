@@ -54,7 +54,7 @@ describe('colours of the floor', () => {
 });
 
 describe('improvements one by one', () => {
-  const d = finishHome(wizardDesign({ layout: 'side', bedrooms: 3, bathrooms: 2 } as never, NOW)).design;
+  const d = finishHome(wizardDesign({ layout: 'side', bedrooms: 3, bathrooms: 2 } as never, NOW), { electrical: true, hvac: true, space: false }).design;
   let plan: SpacePlan;
   it('each step says what it changes and costs, and the design given stays as it was', () => {
     const before = JSON.stringify(d);

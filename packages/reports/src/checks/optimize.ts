@@ -33,7 +33,7 @@ import type { CorrectionPreference } from './correct.js';
 import { homeCounts, stateOf } from './counts.js';
 import { designFacts, glassMm2, type Facts } from './facts.js';
 import { findings, type Finding } from './findings.js';
-import { finishHome } from './generate.js';
+import { finishing } from './generate.js';
 import { healthArea } from './health.js';
 import { intentGaps } from './intent.js';
 import { saving } from './savings.js';
@@ -435,7 +435,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
         leftOut.push({ name, why: lost });
         continue;
       }
-      const home = finishHome(drawn, systems);
+      const home = yield* finishing(drawn, systems);
       look({ name, kind: 'new', next: home.design, changes: [`A new plan from what you asked for: ${WIZARD_LAYOUTS[layout].about} None of the rooms, furniture and changes you drew are in it.`] });
     }
   }

@@ -30,6 +30,10 @@ describe('every generator goes through the shared step', () => {
     expect(uses(/\bsampleDesign\(/)).toEqual(['scripts/build-web.mjs']);
     expect(readFileSync(join(ROOT, 'scripts/build-web.mjs'), 'utf8')).toMatch(/finishHome\(mod\.sampleDesign\(/);
   });
+  it('nothing that is shown leaves the space engine out', () => {
+    const all = ['apps/web/src', 'scripts', ...readdirSync(join(ROOT, 'packages')).map((p) => `packages/${p}/src`)].flatMap(files);
+    expect(all.filter((f) => /\bspace: false\b/.test(readFileSync(join(ROOT, f), 'utf8')))).toEqual([]);
+  });
 });
 /** a kept alternative of the owner's design, an empty one, the insulation of a whole home (no building), and one drawn for tests */
 const KNOWN: string[] = ['alternativeDesign', 'emptyDesign', 'presetDesign', 'sampleDesign', 'validationCourtyardSix', 'wizardDesign'];

@@ -3,7 +3,7 @@
  * bedrooms and bathrooms and the kind of each, other rooms, decks, landscaping and a style; the wizard builds a furnished design
  * (packages/model/src/v4/wizard.ts) and opens it as a new project. In the on-demand wizard script (scripts/build-web.mjs).
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type EnergyChoices, type EnergyUse,
   BATHROOM_SIZES,
   BATHROOM_TYPES,
@@ -93,6 +93,9 @@ export function WizardContent() {
   };
   const [energy, setEnergy] = useState<EnergyChoices>({});
   const [busy, setBusy] = useState(false);
+  /** what is being done to the home, and whether the owner has waited long enough */
+  const [stage, setStage] = useState('');
+  const enough = useRef<boolean | 'keep'>(false);
   /** what is known about the place, as typed; an empty answer is no answer */
   const [site, setSite] = useState<Partial<Record<ConditionId, string>>>({});
   const entered = Object.fromEntries(
@@ -696,8 +699,16 @@ export function WizardContent() {
           {known.error}
         </p>
       )}
+      {busy && stage && (
+        <div className="row wrap" id="wizard-stage">
+          <span role="status">Working on {stage}</span>
+          <button className="btn" id="btn-wizard-enough" onClick={() => (enough.current = 'keep')} title="Ends the search for a better use of the floor and opens the best home found so far">
+            Open the best so far
+          </button>
+        </div>
+      )}
       <div className="actions">
-        <button className="btn" onClick={() => ed.setUi({ modal: null })}>
+        <button className="btn" onClick={() => { enough.current = true; ed.setUi({ modal: null }); }}>
           Cancel
         </button>
         <button
@@ -708,7 +719,7 @@ export function WizardContent() {
             setBusy(true);
             await new Promise((r) => setTimeout(r, 30));
             try {
-              setHealth({ of: answers, ...(await ed.healthOfGenerated(made(), systems())) });
+              setHealth({ of: answers, ...(await ed.healthOfGenerated(made(), systems(), setStage)) });
             } catch (e) {
               setHealth({ of: answers, error: (e as Error).message });
             }
@@ -723,9 +734,10 @@ export function WizardContent() {
           disabled={!design || busy}
           onClick={async () => {
             setBusy(true);
+            enough.current = false;
             // the button says so before the work starts
             await new Promise((r) => setTimeout(r, 30));
-            const open = await ed.openGenerated(made(), systems(), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
+            const open = await ed.openGenerated(made(), systems(), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`, setStage, () => enough.current);
             if (!open) setBusy(false);
           }}
         >

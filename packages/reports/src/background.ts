@@ -9,7 +9,7 @@ import { designCheck } from './checks/check.js';
 import { correcting, type CorrectAllOptions } from './checks/correct-all.js';
 import { corrections, type CorrectionOptions } from './checks/correct.js';
 import type { Finding } from './checks/findings.js';
-import { finishHome, type HomeSystems } from './checks/generate.js';
+import { finishing, type HomeSystems } from './checks/generate.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth } from './checks/health.js';
 import { planCost } from './costs.js';
@@ -41,13 +41,11 @@ export const JOBS = {
   },
   /** a home the program made: furnished, laid out, checked and corrected */
   *finish(d: Design, systems: HomeSystems) {
-    yield 'the home';
-    return finishHome(d, systems);
+    return yield* finishing(d, systems);
   },
   /** the design health and the estimated cost of such a home; nothing is opened */
   *health(d: Design, systems: HomeSystems) {
-    yield 'the home';
-    const home = finishHome(d, systems).design;
+    const home = (yield* finishing(d, systems)).design;
     yield 'its design health';
     const areas = designHealth(home, { takeoff: computeTakeoffV2(home) });
     yield 'its cost';
@@ -84,25 +82,46 @@ export interface JobRequest {
   doc: Design;
   args: unknown[];
 }
+/** end the search and send the best found so far; a job that has no such thing goes on to its end */
+export interface JobEnough {
+  id: number;
+  enough: true;
+}
 export type JobReply = { id: number; step: string } | { id: number; doc: Design; result: unknown } | { id: number; error: string };
 interface Scope {
-  onmessage: ((e: { data: JobRequest }) => void) | null;
+  onmessage: ((e: { data: JobRequest | JobEnough }) => void) | null;
   postMessage(m: JobReply): void;
 }
 
-/** The worker's side. The design goes back with the result, so that both keep the parts they share. */
+/** work done at a stretch before the worker looks whether it has been told something */
+const LISTEN_MS = 80;
+
+/** The worker's side. The design goes back with the result, so that both keep the parts they share. One job after the other. */
 export function serve(scope: Scope): void {
-  scope.onmessage = ({ data: { id, job, doc, args } }) => {
+  const enough = new Set<number>();
+  const work = async ({ id, job, doc, args }: JobRequest) => {
     try {
       const run = (JOBS[job] as (d: Design, ...a: unknown[]) => Generator<string, unknown>)(doc, ...args);
+      let since = Date.now();
       for (;;) {
-        const s = run.next();
+        const s = run.next(...((enough.has(id) ? [true] : []) as []));
         if (s.done) return scope.postMessage({ id, doc, result: s.value });
         scope.postMessage({ id, step: s.value });
+        if (Date.now() - since > LISTEN_MS) {
+          await new Promise((r) => setTimeout(r, 0));
+          since = Date.now();
+        }
       }
     } catch (e) {
       scope.postMessage({ id, error: e instanceof Error ? e.message : String(e) });
+    } finally {
+      enough.delete(id);
     }
+  };
+  let last = Promise.resolve();
+  scope.onmessage = ({ data }) => {
+    if ('enough' in data) enough.add(data.id);
+    else last = last.then(() => work(data));
   };
 }
 

@@ -1,7 +1,7 @@
 /** Long checks and corrections in a worker, so that the page can be used and the work ended meanwhile (packages/reports/src/background.ts). */
 import reports from 'contain3r:reports';
 import type { Design } from '@contain3r/model/v4';
-import type { JobArgs, JobName, JobReply, JobRequest, JobResult } from '@contain3r/reports';
+import type { JobArgs, JobEnough, JobName, JobReply, JobRequest, JobResult } from '@contain3r/reports';
 import { loadReports } from './reportsLoader';
 import { scriptUrl } from './version';
 
@@ -43,16 +43,22 @@ function start(): Worker | null {
 }
 const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 
-/** The result, or null when `stopped` said so. The design itself is never changed here. */
-export async function inBackground<J extends JobName>(job: J, doc: Design, args: JobArgs<J>, step: (text: string) => void = () => {}, stopped: () => boolean = () => false): Promise<JobResult<J> | null> {
+/** The result, or null when `stopped` said so; 'keep' ends the search with the best found so far. The design itself is never changed here. */
+export async function inBackground<J extends JobName>(job: J, doc: Design, args: JobArgs<J>, step: (text: string) => void = () => {}, stopped: () => boolean | 'keep' = () => false): Promise<JobResult<J> | null> {
   const r = await loadReports();
   const w = start();
   if (w) {
     const id = ++count;
     const done = await new Promise<JobResult<J> | null | 'without'>((resolve, reject) => {
       let last = Date.now();
+      let told = false;
       const watch = setInterval(() => {
-        if (stopped()) {
+        const s = stopped();
+        if (s === 'keep') {
+          if (!told) w.postMessage({ id, enough: true } satisfies JobEnough);
+          told = true;
+        }
+        if (s === true) {
           waiting.delete(id);
           close();
           resolve(null);
@@ -85,8 +91,9 @@ export async function inBackground<J extends JobName>(job: J, doc: Design, args:
   const run = (r.JOBS[job] as unknown as (d: Design, ...a: JobArgs<J>) => Generator<string, JobResult<J>>)(doc, ...args);
   for (;;) {
     await breathe();
-    if (stopped()) return null;
-    const s = run.next();
+    const now = stopped();
+    if (now === true) return null;
+    const s = run.next(...((now ? [true] : []) as []));
     if (s.done) return s.value;
     step(s.value);
   }

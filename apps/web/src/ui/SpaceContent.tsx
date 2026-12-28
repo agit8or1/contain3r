@@ -19,7 +19,12 @@ import { FloorSketch } from './WizardSketch';
 
 const money = (c: number) => (Math.abs(c) < 50 ? 'no change' : `${c > 0 ? '+' : '−'}$${Math.round(Math.abs(c) / 100).toLocaleString('en-US')}`);
 /** kept while the page is open, so that closing the dialog to look at the drawing loses nothing */
-let last: { kinds: ReadonlySet<RecoveryKind>; plan: SpacePlan | null; wanted: ReadonlySet<number>; choice: SpaceChoice | null } = { kinds: new Set(SPACE_LEVELS[1].kinds), plan: null, wanted: new Set(), choice: null };
+const SEARCH = {
+  fast: { label: 'Fast: at most 15 seconds', ms: 15_000 },
+  usual: { label: 'Usual: at most 1 minute', ms: 60_000 },
+  thorough: { label: 'Thorough: until nothing better is found', ms: Infinity },
+} as const;
+let last: { time: keyof typeof SEARCH; kinds: ReadonlySet<RecoveryKind>; plan: SpacePlan | null; wanted: ReadonlySet<number>; choice: SpaceChoice | null } = { time: 'usual', kinds: new Set(SPACE_LEVELS[1].kinds), plan: null, wanted: new Set(), choice: null };
 
 export function SpaceContent() {
   const ed = useEditor();
@@ -32,7 +37,7 @@ export function SpaceContent() {
   };
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
-  const stop = useRef(false);
+  const stop = useRef<boolean | 'keep'>(false);
   const doc = s.doc;
   const plan = last.plan && last.plan.base.id === doc.id ? last.plan : null;
   const stale = !!plan && plan.base !== doc && (plan.base.entities !== doc.entities || plan.base.levels !== doc.levels || plan.base.space !== doc.space);
@@ -53,7 +58,8 @@ export function SpaceContent() {
   };
   const go = () =>
     work('Starting…', async () => {
-      const p = await inBackground('improveSpace', ed.store.doc, [[...last.kinds]], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
+      const until = Date.now() + SEARCH[last.time].ms;
+      const p = await inBackground('improveSpace', ed.store.doc, [[...last.kinds]], (t) => setBusy(`Looking at ${t}…`), () => stop.current || (Date.now() > until && 'keep'));
       if (!p) setSaid({ text: 'Stopped. Nothing was changed.' });
       else put({ plan: p, wanted: new Set(at ? stepsAt(p.steps, at.levelId, at.rects) : p.steps.map((_, i) => i)), choice: null });
     });
@@ -142,6 +148,16 @@ export function SpaceContent() {
             </label>
           ))}
         </div>
+        <label>
+          Time for the search{' '}
+          <select id="space-time" value={last.time} onChange={(e) => put({ time: e.target.value as keyof typeof SEARCH })}>
+            {Object.entries(SEARCH).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <p className="fine">
           Other room layouts, other arrangements of the containers and new openings in steel are whole new plans:{' '}
           <button className="linklike" type="button" onClick={() => ed.setUi({ modal: 'optimize' })}>
@@ -158,6 +174,9 @@ export function SpaceContent() {
           <>
             <button className="btn" id="btn-space-stop" onClick={() => (stop.current = true)}>
               Stop
+            </button>
+            <button className="btn" id="btn-space-enough" onClick={() => (stop.current = 'keep')} title="Ends the search and shows the best found so far">
+              Show the best so far
             </button>
             <span role="status">{busy}</span>
           </>

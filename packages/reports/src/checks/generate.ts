@@ -13,6 +13,7 @@ import { furnishEmptyRooms } from './furnish.js';
 import { follow } from './correct.js';
 import { keepingSteel } from './steel.js';
 import { storagePlan } from './storage.js';
+import { recovering } from '../space/recover.js';
 
 export interface HomeSystems {
   electrical: boolean;
@@ -29,6 +30,8 @@ export interface HomeSystems {
   foundation?: FoundationSystem;
   /** 'keep': a wide opening in place of each whole removed wall where nothing stops working; missing: as the layout has it */
   steel?: 'keep';
+  /** false: the rooms stay as the layout draws them. For a first look at many layouts; what is shown to anyone goes through the engine */
+  space?: false;
   /** a pantry, and closets for clothes, coats and linen, where they fit and cause nothing */
   storage?: boolean;
 }
@@ -58,8 +61,16 @@ export interface FinishedHome {
 }
 const HARD: ReadonlySet<Finding['severity']> = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
 
-export function finishHome(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): FinishedHome {
-  const home = systems.storage ? withStorage(finished(d, systems)) : finished(d, systems);
+/** ways the space engine looks at in a home nobody has seen yet: nearly every home has no better one left before that */
+const LOOKS = 160;
+
+/** Says what it is doing. Answer true to end the search for a better use of the floor with the best found so far. */
+export function* finishing(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): Generator<string, FinishedHome> {
+  yield 'the systems and the checks';
+  const planned = finished(d, systems);
+  const roomy = systems.space === false ? planned : yield* withRoom(planned);
+  yield 'the last checks';
+  const home = systems.storage ? withStorage(roomy) : roomy;
   if (systems.steel !== 'keep') return home;
   // last, on the home as it is lived in: an opening has to leave every way, outlet and duct working
   const steps = keepingSteel(home.design);
@@ -68,6 +79,19 @@ export function finishHome(d: Design, systems: HomeSystems = { electrical: true,
   if (!s.value) return home;
   const design = s.value.next;
   return { design, corrected: [...home.corrected, ...s.value.changes], left: findings(design).filter((x) => HARD.has(x.severity)) };
+}
+/** The better use of the floor the space engine finds (directive 2026-12-28, sections 21 and 23). A building without bedrooms is not judged as a home: the engine finds nothing in it. */
+function* withRoom(home: FinishedHome): Generator<string, FinishedHome> {
+  const r = yield* recovering(home.design, { looks: LOOKS });
+  if (!r.steps.length) return home;
+  return { design: r.next, corrected: [...home.corrected, ...r.steps.map((s) => s.label)], left: findings(r.next).filter((x) => HARD.has(x.severity)) };
+}
+export function finishHome(d: Design, systems?: HomeSystems): FinishedHome {
+  const run = finishing(d, systems);
+  for (;;) {
+    const s = run.next();
+    if (s.done) return s.value;
+  }
 }
 function withStorage(home: FinishedHome): FinishedHome {
   const { places } = storagePlan(home.design);

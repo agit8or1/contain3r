@@ -6,7 +6,7 @@ One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and
 | # | Section | State | Where, and what is missing |
 |---|---|---|---|
 | 1 | Ten-container home as the test case | [~] | Measured and improved (below); four of its six bedrooms, one of them much. |
-| 2 | One central engine | [~] | Measures, score and recovery work on finished floors of any design. The wizard, templates and Auto-Correct do not call it yet. |
+| 2 | One central engine | [~] | Measures, score and recovery work on finished floors of any design. Every template and wizard home goes through it (row 23), and so do the new plans of Optimize Design. Auto-Correct does not call it yet. |
 | 3 | Room sizes | [x] | `space-brief.ts`, `targets.ts`: comfort ranges in the project file, scaled by people and by compact, comfortable, generous; own ranges win. Least and comfortable values are kept apart and never called code. No screen for them yet (21). |
 | 4 | Wasted space | [~] | `floor.ts`: ends of halls, corners, halls wider than needed, floor beyond the room's generous size, rooms without a use; every part of the floor once. Missing: needless loops, doubled rooms, space under stairs, cost and structural effect of each area. |
 | 5 | Recovery | [~] | `recover.ts`: furniture stood another way, closets, interior walls moved (with the walls beside them, clear of stairs and windows), a TV with its seats, beds exchanged. Missing: doors moved, pantry, linen, laundry and mud rooms made out of spare floor. |
@@ -27,8 +27,8 @@ One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and
 | 20 | Before and after | [x] | Side by side with marked changes, score by part, floor, halls, storage, steel, cost and rooms; each change taken or left out and checked again; tried, applied in one undo step or kept as an alternative (`space-map.test.ts`, `space.spec.ts`). Turning circles and the narrowest door; the comparison as a PDF with both plans and pictures (`spaceComparison`). |
 | 21 | Wizard | [~] | “Your wishes”: people, rooms to match, priorities, seats, storage, lot, containers, storeys, budget; other homes for the same rooms when a limit is not kept (`wizard-wishes.ts`, `wizard-wishes.test.ts`, `wizard-wishes.spec.ts`). Bedroom sizes of one's own are kept in the brief and compared with the finished rooms; “Separate rooms” keeps the steel between kitchen, dining and living. Missing: the space engine run before the home opens. |
 | 22 | One source of truth | [~] | Every step is made on a copy, checked in full and kept only when nothing new is wrong. |
-| 23 | Every design and template | [~] | All samples are measured in the tests; no test yet that a template cannot go round the engine. |
-| 24 | Speed | [~] | Runs step by step and can be stopped. It is not in a background worker yet and takes about 20 seconds in the browser for ten containers (build 93, measured on this machine while it did nothing else). |
+| 23 | Every design and template | [~] | `finishHome` runs the engine on every template and wizard home before anyone sees it; `every-home-optimized.test.ts` finds them through their own lists and fails if one goes round it. Buildings without bedrooms are not judged as homes. Missing: the search takes one step at a time, so a gain that needs two together is not found (large residence: the king bed stays in the smaller room). |
+| 24 | Speed | [~] | Runs in a background worker with progress, ways looked at and the best score; it can be stopped, or ended with the best found so far; 15 seconds, 1 minute or no limit. Homes the program makes get at most 160 ways, a count and not a time, so the result is the same on every machine. Missing: an estimate of the work that is left. |
 | 25 | Acceptance | [ ] | |
 | 26 | Limits said honestly | [x] | Below. |
 

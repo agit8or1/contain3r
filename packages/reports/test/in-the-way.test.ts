@@ -1,7 +1,8 @@
 /** Walls across stairs and against windows, things over no floor, and improvements that keep clear of all three. */
 import { describe, expect, it } from 'vitest';
 import { OPENING_DEFS, SAMPLE_DESIGNS, WIZARD_LAYOUTS, sampleDesign, wizardDesign, type Design, type FurnitureEntity, type WallEntity, type WizardLayout } from '@contain3r/model/v4';
-import { findings, finishHome, recover } from '../src/index.js';
+import { unreachable } from '@contain3r/render3d';
+import { findings, finishHome, recover, slots } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 import { coveredWindows, dividedOpenings, overNothing, wallsAtStairs } from '../src/checks/in-the-way.js';
@@ -100,14 +101,16 @@ function kept(d: Design, next: Design) {
 }
 
 describe('improved homes', () => {
-  it.each(['courtyard-six', 'three-bedroom', 'family-four-bedroom'])('%s keeps its ways out and its pipes', (id) => {
-    const d = finishHome(sampleDesign(id)!).design;
+  // the last one has no better plan: what used to be found there led along the edge of the open stairs
+  it.each([['courtyard-six', 4], ['three-bedroom', 4], ['family-four-bedroom', -0.01]] as const)('%s keeps its ways out and its pipes', (id, gain) => {
+    const d = finishHome(sampleDesign(id)!, { electrical: true, hvac: true, space: false }).design;
     const r = recover(d);
-    expect(r.report.score.value!).toBeGreaterThan(r.base.score.value! + 4);
+    expect(r.report.score.value!).toBeGreaterThan(r.base.score.value! + gain);
+    expect(unreachable(r.next)).toEqual([]);
     kept(d, r.next);
   }, 300_000);
   it('the ten-container home gets larger bedrooms, with its stairs and windows free, everything in a room and nothing taken away', () => {
-    const d = finishHome(ten()).design;
+    const d = finishHome(ten(), { electrical: true, hvac: true, space: false }).design;
     const was = JSON.stringify(d);
     const r = recover(d);
     expect(JSON.stringify(d)).toBe(was);
@@ -116,8 +119,10 @@ describe('improved homes', () => {
     const beds = (x: Design) => designFacts(x).rooms.filter((q) => q.kind === 'bedroom').map((q) => q.areaMm2 / 92903).sort((a, b) => b - a);
     expect(beds(r.next)).toHaveLength(6);
     const all = (xs: number[]) => xs.reduce((n, a) => n + a, 0);
-    expect(all(beds(r.next))).toBeGreaterThan(all(beds(d)) * 1.25);
-    expect(beds(r.next).slice(0, 2).every((a) => a > 130)).toBe(true);
+    expect(all(beds(r.next))).toBeGreaterThan(all(beds(d)) * 1.15);
+    // a wide way is left at the head of both stairs, so not every room can take all the floor beside it
+    expect(beds(r.next)[0]!).toBeGreaterThan(150);
+    expect(beds(r.next)[1]!).toBeGreaterThan(120);
     // none pays for another
     expect(beds(r.next).at(-1)!).toBeGreaterThan(beds(d).at(-1)! - 1);
     const [a, b] = [homeCounts(designFacts(d)), homeCounts(designFacts(r.next))];
@@ -128,4 +133,30 @@ describe('improved homes', () => {
     const inside = (x: Design) => designFacts(x).rooms.reduce((n, q) => n + q.furniture.length, 0);
     expect(inside(r.next)).toBeGreaterThanOrEqual(inside(d));
   }, 400_000);
+});
+
+describe('the floor beside an open stairwell', () => {
+  it('is no way: a landing closed by walls leaves the upper floor out of reach', () => {
+    const home = finishHome(sampleDesign('large-residence')!, { electrical: true, hvac: true, space: false }).design;
+    const d = structuredClone(home);
+    const upper = d.levels[1]!.id;
+    expect(findings(home).filter((x) => x.rule === 'access.item')).toEqual([]);
+    // the wall of the main bedroom goes to the edge of the stairs: 16 cm of floor are left beside them
+    const wall = Object.values(d.entities).find((e) => e.kind === 'wall' && e.levelId === upper && e.y1 === 1219 && e.y2 === 1219 && Math.min(e.x1, e.x2) < -6000)!;
+    const long = Object.values(d.entities).find((e) => e.kind === 'wall' && e.levelId === upper && e.x1 === -2400 && e.x2 === -2400 && Math.min(e.y1, e.y2) < 0)!;
+    if (wall.kind !== 'wall' || long.kind !== 'wall') throw new Error('walls');
+    [wall.y1, wall.y2] = [2419, 2419];
+    if (long.y1 > long.y2) long.y1 = 2419;
+    else long.y2 = 2419;
+    expect(findings(d).some((x) => x.rule === 'access.item' && /\(Upper\)/.test(x.text))).toBe(true);
+  }, 60_000);
+});
+
+describe('walls that face each other', () => {
+  it('no floor is left between two of them that is of no use', () => {
+    const d = finishHome(sampleDesign('large-residence')!, { electrical: true, hvac: true, space: false }).design;
+    const r = recover(d);
+    expect(r.steps.some((s) => s.kind === 'wall')).toBe(true);
+    expect(slots(r.next)).toEqual(slots(d));
+  }, 240_000);
 });
