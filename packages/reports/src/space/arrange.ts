@@ -66,7 +66,8 @@ function placer(d: Design, r: RoomFacts) {
     const swing = swingRect(d, o as OpeningEntity & { hostId: string });
     return [{ minX: Math.min(p.a.x, p.b.x) - dx, maxX: Math.max(p.a.x, p.b.x) + dx, minY: Math.min(p.a.y, p.b.y) - dy, maxY: Math.max(p.a.y, p.b.y) + dy }, ...(swing ? [swing] : [])];
   });
-  const openings = r.openings.map((x) => x.o).filter((o): o is OpeningEntity & { hostId: string } => o.hostId !== null);
+  // every one of the floor: one that lies partly in this room is no opening of it
+  const openings = es.filter((o): o is OpeningEntity & { hostId: string } => o.kind === 'opening' && o.levelId === L && o.hostId !== null);
   const size = (q: Rect) => (q.maxX - q.minX) * (q.maxY - q.minY);
   const inside = (q: Rect) => size(q) - floor.reduce((n, p) => n + intersectionArea(p, q), 0) < 200;
   const blocked = [...solid, ...ways];
@@ -101,12 +102,16 @@ function placer(d: Design, r: RoomFacts) {
   return { allowed, spots, size };
 }
 
+/** Has pipes, a duct or a wire of its own behind it: it stays where it is. A pantry cabinet has none. */
+const PIPED = /^(washer|dryer|waterHeater|hvac|sauna|utilitySink)/;
+export const isPiped = (e: FurnitureEntity) => e.type !== 'pantry' && (PIPED.test(e.type) || ['bath', 'kitchen', 'laundry'].includes(FURNITURE_DEFS[e.type].category));
+
 /** Ways to stand the things of a room with one bed, the best first; `add`: something it does not have yet. */
 export function arrangeBedroom(d: Design, f: Facts, r: RoomFacts, add: FurnitureType | null = null, most = 3): Arrangement[] {
   const beds = r.furniture.filter((e) => /^bed/.test(e.type));
   const rest = r.furniture.filter((e) => !beds.includes(e));
   // a bathtub or a stove has pipes behind it: such a room is not rearranged here
-  if (beds.length !== 1 || r.furniture.some((e) => e.locked) || rest.some((e) => ['bath', 'kitchen', 'laundry'].includes(FURNITURE_DEFS[e.type].category)) || rest.length > 7) return [];
+  if (beds.length !== 1 || r.furniture.some((e) => e.locked) || rest.some(isPiped) || rest.length > 7) return [];
   const bed = beds[0]!;
   const place = placer(d, r);
   if (!place) return [];
@@ -189,21 +194,20 @@ function turned(group: { tv: FurnitureEntity; with: FurnitureEntity[] }, to: Fur
 
 /**
  * New places for things of a room that something else now stands on: each to the nearest free place with its
- * back at a wall and room before it, a desk with its chair, a TV with its seats. Null when one of them has none, or has pipes behind it.
+ * back at a wall and room before it, a desk with its chair, a TV with its seats; `not`: floor to keep free. Null when one of them has none, or has pipes behind it.
  */
-export function resettled(d: Design, r: RoomFacts, ids: ReadonlySet<string>): FurnitureEntity[] | null {
+export function resettled(d: Design, r: RoomFacts, ids: ReadonlySet<string>, not: readonly Rect[] = []): FurnitureEntity[] | null {
   const place = placer(d, r);
   if (!place) return null;
   const moved = r.furniture.filter((e) => ids.has(e.id));
   const groups = viewingGroups(d, r.furniture).filter((g) => [g.tv, ...g.with].some((e) => ids.has(e.id)));
   const grouped = new Set(groups.flatMap((g) => [g.tv, ...g.with]).map((e) => e.id));
-  if ([...grouped].some((id) => !ids.has(id))) return resettled(d, r, new Set([...ids, ...grouped]));
-  // a pantry cabinet has no pipes behind it
-  const fixed = (e: FurnitureEntity) => e.locked || (e.type !== 'pantry' && ['bath', 'kitchen', 'laundry'].includes(FURNITURE_DEFS[e.type].category));
+  if ([...grouped].some((id) => !ids.has(id))) return resettled(d, r, new Set([...ids, ...grouped]), not);
+  const fixed = (e: FurnitureEntity) => e.locked || isPiped(e);
   if (moved.some((e) => fixed(e) || (!grouped.has(e.id) && /^(diningTable|coffeeTable|tvStand|theater)/.test(e.type)))) return null;
   const chairs = moved.filter((e) => /Chair$/.test(e.type));
   const out: FurnitureEntity[] = [];
-  const taken = r.furniture.filter((e) => !ids.has(e.id)).map((e) => entityRect(d, e)!);
+  const taken = [...r.furniture.filter((e) => !ids.has(e.id)).map((e) => entityRect(d, e)!), ...not];
   const before = (e: FurnitureEntity, mm: number): Rect => {
     const q = entityRect(d, e)!;
     const g = furnitureFront(e.type, e.rot);

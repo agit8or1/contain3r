@@ -1413,6 +1413,10 @@ function addBasin(c: Ctx): { found: Candidate[]; why?: string } {
 
 const NO_SOLVER: Readonly<Record<string, string>> = {
   'access.no-exit': 'Where the front door goes is yours to decide: place a door on an outside wall.',
+  'openings.covered': 'Whether the wall or the window goes is yours to decide: move or delete one of them.',
+  'openings.divided': 'Whether the wall or the opening moves is yours to decide.',
+  'access.stair-wall': 'Where this wall goes is yours to decide: move it clear of the stairs, or turn the stairs round.',
+  'access.no-floor': 'Where it goes is yours to decide: move it onto a floor, or delete it.',
   'access.container': 'Which wall to open is yours to decide: add a door or a cut-out to the container, or combine it with the one beside it.',
   'access.drop': 'Whether this becomes a window or gets a balcony is yours to decide.',
   'rooms.no-window': 'No window can be added without cutting steel: choose an outside wall for it, or use the room for something else.',
