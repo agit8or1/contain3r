@@ -9,6 +9,8 @@ import { designCheck } from './checks/check.js';
 import { correcting, type CorrectAllOptions } from './checks/correct-all.js';
 import { corrections, type CorrectionOptions } from './checks/correct.js';
 import type { Finding } from './checks/findings.js';
+import { finishHome, type HomeSystems } from './checks/generate.js';
+import { designHealth } from './checks/health.js';
 import { keepingSteel } from './checks/steel.js';
 
 type Without<T> = Omit<T, 'takeoff' | 'facts'>;
@@ -24,6 +26,18 @@ export const JOBS = {
   },
   *correctAll(d: Design, o: Without<CorrectAllOptions>) {
     return yield* correcting(d, { ...o, takeoff: computeTakeoffV2(d) });
+  },
+  /** a home the program made: furnished, laid out, checked and corrected */
+  *finish(d: Design, systems: HomeSystems) {
+    yield 'the home';
+    return finishHome(d, systems);
+  },
+  /** the design health of such a home; nothing is opened */
+  *health(d: Design, systems: HomeSystems) {
+    yield 'the home';
+    const home = finishHome(d, systems).design;
+    yield 'its design health';
+    return designHealth(home, { takeoff: computeTakeoffV2(home) });
   },
   *keepSteel(d: Design) {
     return yield* keepingSteel(d);
@@ -79,7 +93,13 @@ export function bringHome<T>(result: T, copy: Design, own: Design): T {
   const designs = new Map<Design, Design>([[copy, own]]);
   const design = (d: Design): Design => {
     let x = designs.get(d);
-    if (!x) designs.set(d, (x = { ...own, entities: Object.fromEntries(Object.entries(d.entities).map(([id, e]) => [id, parts.get(e) ?? e])) }));
+    if (!x) {
+      // settings too: the page's own where they were left alone, the worker's where it chose some. Copies of other
+      // designs were not sent, so they are the page's
+      const kept = Object.entries(d).map(([k, v]) => [k, v === copy[k as keyof Design] ? own[k as keyof Design] : v]);
+      x = { ...(own.alternatives ? { alternatives: own.alternatives } : {}), ...Object.fromEntries(kept), entities: Object.fromEntries(Object.entries(d.entities).map(([id, e]) => [id, parts.get(e) ?? e])) } as Design;
+      designs.set(d, x);
+    }
     return x;
   };
   const seen = new Map<object, unknown>();

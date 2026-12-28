@@ -12,13 +12,13 @@ import { noteProblem } from './problems';
 import type { ConstructionOverlay } from '@contain3r/render3d';
 import { DEFAULT_LEVEL_HEIGHT_MM, emptyDesign, formatArea, levelElevationsMm, newId, parseDesignFile, validateDesign, type Design, type Entity, type Issue } from '@contain3r/model/v4';
 import type { HealthArea, HomeSystems } from '@contain3r/reports';
-import { loadReports } from './reportsLoader';
+import { inBackground } from './background';
 import { loadSample } from './samples';
 import { SpatialIndex, detectRooms, detectSpaces, type Room, type SnapGuide, type Space } from '@contain3r/geometry';
 import { Autosaver, EditorStore, MemoryRepository, type ChangeEvent, type Mutation, type ProjectMeta, type ProjectRepository, type Result, type SaveStatus } from '@contain3r/editor-core';
 import { reloadUrl, type Deployment } from './version';
 import { DEFAULT_WALK_SETTINGS, normaliseRenderSettings, normaliseView3D, normaliseWalkSettings, type RenderSettings, type View3DSettings, type WalkSettings } from '@contain3r/render3d';
-import { computeTakeoffV2, TakeoffEngine, TakeoffV2Engine, designSnapshot, designWarnings, printed, roomSize, type SnapRoom, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
+import { TakeoffEngine, TakeoffV2Engine, designSnapshot, designWarnings, printed, roomSize, type SnapRoom, type DesignWarning, type Takeoff, type TakeoffV2 } from '@contain3r/engine';
 
 export type Tool = { kind: 'select' } | { kind: 'place'; template: Entity; viaDrag: boolean } | { kind: 'wall' } | { kind: 'cut' } | { kind: 'walk-start' };
 export type ViewMode = '2d' | '3d' | 'split';
@@ -400,8 +400,7 @@ export class Editor {
   async openGenerated(design: Design, systems: HomeSystems, message: string): Promise<boolean> {
     if (this.trialOpen()) return false;
     try {
-      const { finishHome } = await loadReports();
-      const home = finishHome(design, systems);
+      const home = (await inBackground('finish', design, [systems]))!;
       const n = home.left.length;
       await this.openNewDesign(home.design, `${message}. ${n ? `Checked: ${n} ${n === 1 ? 'point' : 'points'} left to look at in the Checks tab` : 'Checked: nothing found that would not work. An engineer and the building department still have to look at it'}`);
       return true;
@@ -413,9 +412,7 @@ export class Editor {
 
   /** The design health of a home the wizard would make, finished and corrected as it would be; nothing is opened. */
   async healthOfGenerated(design: Design, systems: HomeSystems): Promise<HealthArea[]> {
-    const { designHealth, finishHome } = await loadReports();
-    const home = finishHome(design, systems).design;
-    return designHealth(home, { takeoff: computeTakeoffV2(home) });
+    return (await inBackground('health', design, [systems]))!;
   }
 
   /** Open a design as a new project, after validating it. What the program makes itself goes through openGenerated. */

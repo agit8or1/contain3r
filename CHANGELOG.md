@@ -58,7 +58,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Shorter plans**: doors and windows are listed once, with the product; engineering points are written out once and then named by number.
 - **What each check is about**: when it applies, what it looks at, what kind of statement it makes and which problem it only follows
   from, in the details of a finding; all rules are listed in docs/CHECK-RULES.md.
-- **Checks and corrections run in the background**: the page can be used meanwhile, Stop ends them at once, and one that hangs is ended
+- **Checks, corrections and new homes of the wizard are worked out in the background**: the page can be used meanwhile, Stop ends them at once, and one that hangs is ended
   after two minutes. Opened as a file, the page does the work itself, step by step, as before.
 - **Fixtures told apart**: wall-hung basin, tub with shower, laundry, utility and bar sinks in the library, with pipes, circuits,
   materials and 3D. A bathroom without a basin is offered one that fits; only a basin counts as a basin.
