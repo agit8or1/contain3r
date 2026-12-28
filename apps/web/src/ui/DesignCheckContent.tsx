@@ -41,6 +41,7 @@ import {
 } from '@contain3r/reports';
 import { saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/editor-core';
 import { containerLabel, formatArea, formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
+import { designSnapshot } from '@contain3r/engine';
 import type { Room } from '@contain3r/geometry';
 import { loadReviews } from './BuildPlansContent';
 import { HealthGrid } from './HealthGrid';
@@ -70,7 +71,7 @@ export interface DesignCheckActions {
   clear(): void;
 }
 
-const FILTERS = { all: 'Everything', fixable: 'Can be corrected', critical: 'Will not work', warning: 'Worth a look', missing: 'Missing information', professional: 'Needs a professional', info: 'For information' } as const;
+const FILTERS = { all: 'Everything', fixable: 'Can be corrected', critical: 'Will not work', warning: 'Worth a look', missing: 'Missing information', professional: 'Needs a professional', info: 'For information', resolved: 'Resolved' } as const;
 type Filter = keyof typeof FILTERS;
 const GROUPS = { system: 'System', room: 'Room', container: 'Container', level: 'Floor' } as const;
 type Group = keyof typeof GROUPS;
@@ -98,6 +99,10 @@ interface Session {
   reasons: Readonly<Record<string, string>>;
   open: ReadonlySet<string>;
   filter: Filter;
+  /** only one room, container or floor: “room:key” */
+  place: string;
+  /** found by an earlier check since the page was opened, and gone now; `of`: the design they belong to */
+  resolved: { of: string; list: Finding[] };
   /** the part of the design health whose findings are listed */
   part: HealthAreaId | null;
   group: Group;
@@ -112,7 +117,7 @@ interface Session {
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, deliveries: null, request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', place: '', resolved: { of: '', list: [] }, part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, deliveries: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -207,7 +212,12 @@ export function DesignCheckContent(a: DesignCheckActions) {
   };
   const look = async () => {
     const c = await a.check(loadReviews());
-    set({ check: c, selected: new Set([...session.selected].filter((id) => c.findings.some((x) => x.id === id))), reasons: {} });
+    const was = session.check;
+    const same = was?.doc.id === c.doc.id;
+    const now = new Set(c.findings.map((x) => x.id));
+    // of another design nothing is kept, and what came back is no longer resolved
+    const resolved = same ? [...was!.findings, ...(session.resolved.of === c.doc.id ? session.resolved.list : [])].filter((x, i, l) => !now.has(x.id) && l.findIndex((q) => q.id === x.id) === i) : [];
+    set({ ...(same ? {} : { place: '', ...(session.filter === 'resolved' ? { filter: 'all' as const } : {}) }), resolved: { of: c.doc.id, list: resolved }, check: c, selected: new Set([...session.selected].filter((id) => c.findings.some((x) => x.id === id))), reasons: {} });
     return c;
   };
   const check = () => run('Checking…', async () => void (await look()));
@@ -317,10 +327,14 @@ export function DesignCheckContent(a: DesignCheckActions) {
     });
 
   const fs = v.check?.findings ?? [];
-  const count = (f: Filter) => fs.filter((x) => pass(x, f)).length;
+  const places = placesOf(doc, fs);
+  const at = places.some((p) => p.id === v.place) ? v.place : '';
+  const gone = v.resolved.of === doc.id ? v.resolved.list : [];
+  const of = (f: Filter) => (f === 'resolved' ? gone : fs).filter((x) => pass(x, f) && isAt(x, at));
+  const count = (f: Filter) => of(f).length;
   const part = v.check?.health.find((h) => h.id === v.part);
   const mine = part && new Set(part.findings);
-  const listed = fs.filter((x) => pass(x, v.filter) && (!mine || mine.has(x.id)));
+  const listed = of(v.filter).filter((x) => !mine || v.filter === 'resolved' || mine.has(x.id));
   const groups = grouped(listed, v.group, doc);
   const chosen = [...v.selected].filter((id) => fs.some((x) => x.id === id && fixable(x)));
   const history = [...(doc.corrections ?? [])].reverse();
@@ -443,6 +457,22 @@ export function DesignCheckContent(a: DesignCheckActions) {
             ))}
           </div>
           <label className="line">
+            Only in{' '}
+            <select id="check-place" value={at} onChange={(e) => set({ place: e.target.value })}>
+              <option value="">the whole design</option>
+              {(['room', 'container', 'level'] as const).map((k) => (
+                <optgroup key={k} label={GROUPS[k]}>
+                  {places.filter((p) => p.id.startsWith(`${k}:`)).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          {v.filter === 'resolved' && <p className="fine">Found by an earlier check since this page was opened, and no longer there. What was corrected is also under “Corrections applied”.</p>}
+          <label className="line">
             Group by{' '}
             <select id="check-group" value={v.group} onChange={(e) => set({ group: e.target.value as Group })}>
               {Object.entries(GROUPS).map(([k, l]) => (
@@ -465,7 +495,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
             <details key={g.key} className="find-group" data-group={g.key} open={g.list.some((x) => x.severity === 'critical' || x.severity === 'warning' || fixable(x)) || v.filter !== 'all'}>
               <summary>
                 <b>{g.name}</b> <span className="fine">{g.list.length}</span>
-                {v.group === 'system' && g.list.some(fixable) && (
+                {v.group === 'system' && v.filter !== 'resolved' && g.list.some(fixable) && (
                   <button
                     className="btn small"
                     data-correct-group={g.key}
@@ -479,7 +509,16 @@ export function DesignCheckContent(a: DesignCheckActions) {
                   </button>
                 )}
               </summary>
-              {runs(g.list).map((r) =>
+              {v.filter === 'resolved' ? (
+                <ul className="checks">
+                  {g.list.map((x) => (
+                    <li key={x.id} data-resolved={x.id}>
+                      <span className="chip met">Resolved</span> {x.where && <b>{x.where}. </b>}
+                      {x.text}
+                    </li>
+                  ))}
+                </ul>
+              ) : runs(g.list).map((r) =>
                 r.length > 3 ? (
                   <details key={r[0]!.id} className="find-same">
                     <summary>
@@ -954,7 +993,19 @@ const toggled = (s: ReadonlySet<string>, id: string, on: boolean) => {
   else n.delete(id);
   return n;
 };
-const pass = (x: Finding, f: Filter) => f === 'all' || (f === 'fixable' ? fixable(x) : x.severity === f);
+const pass = (x: Finding, f: Filter) => f === 'all' || f === 'resolved' || (f === 'fixable' ? fixable(x) : x.severity === f);
+/** the rooms, containers and floors with something found in them, by their marks on the plans */
+function placesOf(d: Design, fs: readonly Finding[]): { id: string; name: string }[] {
+  const out = new Map<string, string>();
+  for (const x of fs) {
+    for (const r of x.rooms) out.set(`room:${r.key}`, roomNameOf(d, r));
+    for (const c of x.containerIds) out.set(`container:${c}`, nameOf(d, c));
+    if (x.levelId) out.set(`level:${x.levelId}`, d.levels.find((l) => l.id === x.levelId)?.name ?? '');
+  }
+  return [...out].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+}
+const isAt = (x: Finding, place: string) => !place || x.rooms.some((r) => `room:${r.key}` === place) || x.containerIds.some((c) => `container:${c}` === place) || `level:${x.levelId}` === place;
+const roomNameOf = (d: Design, r: { key: string; name: string }) => `${designSnapshot(d).rooms.find((q) => q.key === r.key)?.mark ?? ''} ${r.name}`.trim();
 function grouped(list: readonly Finding[], by: Group, d: Design) {
   const levels = new Map(d.levels.map((l) => [l.id, l.name]));
   const m = new Map<string, { key: string; name: string; list: Finding[] }>();
@@ -963,7 +1014,7 @@ function grouped(list: readonly Finding[], by: Group, d: Design) {
     if (by === 'system') put(x.category, FINDING_CATEGORIES[x.category], x);
     else if (by === 'level') put(x.levelId ?? '', x.levelId ? (levels.get(x.levelId) ?? '') : 'Whole design', x);
     else {
-      const places = by === 'room' ? x.rooms.map((r) => [r.key, r.name] as const) : x.containerIds.map((c) => [c, nameOf(d, c)] as const);
+      const places = by === 'room' ? x.rooms.map((r) => [r.key, roomNameOf(d, r)] as const) : x.containerIds.map((c) => [c, nameOf(d, c)] as const);
       for (const [key, name] of places.length ? places : [['', 'Whole design'] as const]) put(key, name, x);
     }
   }
@@ -971,7 +1022,7 @@ function grouped(list: readonly Finding[], by: Group, d: Design) {
 }
 const nameOf = (d: Design, id: string) => {
   const c = d.entities[id];
-  return c?.kind === 'container' ? c.label || c.spec : id;
+  return c?.kind === 'container' ? `${designSnapshot(d).marks.containers.get(id) ?? ''} ${containerLabel(c)}`.trim() : id;
 };
 /** findings of one rule together */
 function runs(list: readonly Finding[]): Finding[][] {

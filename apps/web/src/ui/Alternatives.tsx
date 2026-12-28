@@ -222,8 +222,8 @@ export function AlternativesSection() {
                 {metric('Contractors, fees, tax', (e) => amount(e, e.totals.contractCents + e.totals.otherCents))}
                 {layout('Estimate of the build plans, at published averages or your rates', (t) => `${usd(t.cost.cents)} (${usd(t.cost.lowCents)} to ${usd(t.cost.highCents)})`, 'averages')}
                 {metric('Living area', (e) => sf(e.livingSf), 'area')}
-                {layout('Bedrooms, bathrooms', (t) => `${t.counts.bedrooms}, ${t.counts.bathrooms}`, 'rooms')}
-                {layout('Bathrooms are in', (t) => t.bathroomsIn.join('; ') || 'none', 'baths-in')}
+                {layout('Bedrooms, bathrooms', (t) => `${t.counts.bedrooms}, ${t.counts.bathrooms}${t.noToilet.length ? ` (${t.noToilet.length} without a toilet)` : ''}`, 'rooms')}
+                {layout('Toilets are in', (t) => t.bathroomsIn.join('; ') || 'no toilet in any container', 'baths-in')}
                 {layout('Finished floor', (t) => sf(t.floorMm2 / MM2_PER_SF), 'floor')}
                 {layout('Narrowest hall', (t) => (t.hallMm === null ? 'no hall' : formatLength(t.hallMm, base.units)), 'hall')}
                 {layout('Steel wall cut away', (t) => `${sf(t.steel.removedMm2 / MM2_PER_SF)} (${Math.round(t.steel.share * 100)}%)`, 'steel')}

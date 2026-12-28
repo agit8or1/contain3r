@@ -41,7 +41,7 @@ that a design is approved, compliant or ready to build.
 | 14 | Building code validation overhaul | 0 | 7 | 0 | 14 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 5 | 2 | 6 | 0 | 0 |
-| 17 | Validation user interface | 2 | 6 | 3 | 6 | 0 | 0 |
+| 17 | Validation user interface | 2 | 7 | 3 | 5 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 13 | 1 | 8 | 0 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 8 | 0 | 2 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **209** | **27** | **174** | **7** | **3** |
+| | **All** | **23** | **210** | **27** | **173** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -386,13 +386,13 @@ that a design is approved, compliant or ready to build.
 | 17.2 | Provide a summary containing: | Implemented | apps/web/src/ui/DesignCheckContent.tsx: counts on the filters, passed count, unverified and not applicable rules; no test of these counts found |
 | 17.3 | - Critical design issues - Correctable issues - Missing information - Engineering review - Recommendations - Unverified rules - Passed checks - Not applicable | Implemented | apps/web/src/ui/DesignCheckContent.tsx: counts on the filters, passed count, unverified and not applicable rules; no test of these counts found |
 | 17.4 | Add filters: | Verified | tests/e2e/design-check.spec.ts |
-| 17.5 | - All - Auto-correctable - Critical - By room - By container - By level - By system - Engineering - Missing information - Resolved | In progress | no Resolved filter (only the history has them); room, container, floor and system are groupings, not filters |
+| 17.5 | - All - Auto-correctable - Critical - By room - By container - By level - By system - Engineering - Missing information - Resolved | Tested | Filters with counts, by room, container and floor (Only in …), by system as grouping, and Resolved: what an earlier check since opening the page found and is gone (tests/e2e/design-check.spec.ts) |
 | 17.6 | Group repeated findings while retaining access to each individual affected object. | Implemented | apps/web/src/ui/DesignCheckContent.tsx runs(): more than 3 of one rule fold into one line, each can be opened; no test found |
 | 17.7 | For example: | In progress | each cut wall is listed with measurements and place; correction options are missing in the row (keeping more steel exists only under Alternatives) |
 | 17.8 | Structural wall modifications — 22 affected walls | In progress | each cut wall is listed with measurements and place; correction options are missing in the row (keeping more steel exists only under Alternatives) |
 | 17.9 | Expand to show every wall, its measurements, its location and available correction options. | In progress | each cut wall is listed with measurements and place; correction options are missing in the row (keeping more steel exists only under Alternatives) |
-| 17.10 | Avoid ambiguous duplicate labels such as "Hall, east wall". | In progress | findings carry room and container marks (packages/reports/src/checks/findings.ts); group headings and the texts of checks/structure.ts use names without the mark; no test found |
-| 17.11 | Always include container IDs and unique room identifiers. | In progress | findings carry room and container marks (packages/reports/src/checks/findings.ts); group headings and the texts of checks/structure.ts use names without the mark; no test found |
+| 17.10 | Avoid ambiguous duplicate labels such as "Hall, east wall". | In progress | Places, groups and filters carry the number of the room and the mark of the container (design-check.spec.ts: no two alike). Missing: the sentences of checks/structure.ts name a wall without its mark |
+| 17.11 | Always include container IDs and unique room identifiers. | In progress | As 17.10: missing only inside the sentences of checks/structure.ts |
 | 17.12 | Add a persistent correction history showing: | Tested | tests/e2e/design-check.spec.ts |
 | 17.13 | - Original finding - Original measurement - Applied correction - Updated measurement - Cost difference - Date - Result - Undo capability | Tested | packages/reports/test/take-back.test.ts, export-state.test.ts, tests/e2e/health.spec.ts |
 | 17.14 | Add a design readiness dashboard showing: | Tested | packages/reports/test/readiness.test.ts, tests/e2e/checks.spec.ts (16 areas; space planning is under Architecture, documentation under Drawings) |

@@ -156,7 +156,7 @@ export function OptimizeContent() {
                       </td>
                     ))}
                   </tr>
-                  {row('Bedrooms, bathrooms', (m) => `${m.traits.counts.bedrooms}, ${m.traits.counts.bathrooms}`, 'rooms')}
+                  {row('Bedrooms, bathrooms', (m) => `${m.traits.counts.bedrooms}, ${m.traits.counts.bathrooms}${m.traits.noToilet.length ? ` (${m.traits.noToilet.length} without a toilet)` : ''}`, 'rooms')}
                   {row('Containers, floors', (m) => `${m.traits.counts.containers}, ${m.traits.counts.floors}`, 'containers')}
                   {MEASURE_IDS.map((id) => row(MEASURES[id].label, (m) => measureText(id, m.measures[id], doc.units), id, MEASURES[id].about))}
                   {row('Remaining problems', (m) => (m.problems.critical + m.problems.warning ? `${m.problems.critical} critical, ${m.problems.warning} warnings` : 'none found'), 'problems')}

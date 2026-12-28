@@ -311,3 +311,34 @@ test('deliveries: what goes in, what does not, and never as proof', async ({ pag
   await expect(box.locator('[data-delivery="fits"]')).toContainText('Fridge');
   expect(await entities(page)).toBe(before);
 });
+
+test('the list by place, with the marks of the plans, and what is resolved since', async ({ page }) => {
+  await open(page);
+  const shown = page.locator('#design-check [data-finding]');
+  const all = await shown.count();
+  const options = await page.locator('#check-place option').allTextContents();
+  // every room by its number, every container by its mark
+  expect(options.filter((o) => /^\d{3} /.test(o)).length).toBeGreaterThan(3);
+  expect(options.filter((o) => /^C\d+ /.test(o)).length).toBeGreaterThan(3);
+  expect(new Set(options).size).toBe(options.length);
+  await page.selectOption('#check-place', { label: options.find((o) => /^\d{3} Bathroom 1$/.test(o))! });
+  const here = await shown.count();
+  expect(here).toBeGreaterThan(0);
+  expect(here).toBeLessThan(all);
+  for (const t of await shown.allTextContents()) expect(t).toContain('Bathroom 1');
+  await page.selectOption('#check-group', 'room');
+  await expect(page.locator('#design-check .find-group[data-group] > summary > b').first()).toHaveText(/^\d{3} /);
+  await page.selectOption('#check-group', 'system');
+  await expect(page.locator('#check-filters [data-filter="resolved"]')).toHaveCount(0);
+  await side(page).locator('[data-do="correct"]').click();
+  await page.locator('#btn-correct-apply').click({ timeout: 40_000 });
+  const done = page.locator('#check-filters [data-filter="resolved"]');
+  await expect(done).toBeVisible({ timeout: 40_000 });
+  await done.click();
+  await expect(page.locator('[data-resolved]').filter({ hasText: 'Bathroom 1' }).first()).toBeVisible();
+  await expect(shown).toHaveCount(0);
+  // undone and checked again it is a finding as before
+  await page.click('#btn-undo');
+  await page.locator('#btn-check').click();
+  await expect(done).toHaveCount(0, { timeout: 40_000 });
+});

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Checks list**: show only one room, container or floor, each with its number on the plans, and see what is resolved since an earlier check.
 - **Compare two versions**: any two kept versions of a design drawn over each other, with every change by kind and the open findings only one of them has. A kept version can be duplicated.
 - **The finished PDF is checked**: after making build plans the program opens the file again and compares it with the design: pages, lettering, contents, scale measured on the paper, containers, doors, rooms, fixtures, equipment, schedules and cost. The result is listed under the file and can be saved. If text does not fit, larger sheets are tried once.
 - **While you place or drag something** the plan says whether it fits there: green, yellow or red with a sign and words, the floor it needs, and in blue the nearest place where it fits. In the settings it can be switched off, or made to keep items from places where they do not fit (Alt puts them there anyway). It is a quick look; *Check design* says more.
@@ -140,6 +141,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Fixed
 - The bill of materials counts the shut-off valves of dishwasher, refrigerator, washer and water heater, as the plumbing plan does, and lists the washer and the water heater themselves.
 - A circuit named after a room gets the new name when the use of that room is changed.
+- Comparing versions says when a bathroom has no toilet.
 - Dimensions no longer run through the mark of an outdoor unit, the file no longer holds the marks of doors and windows that a nearer container covers on the side views, and a long list of electrical symbols stays on its sheet.
 - Enough toilets: beds standing in the open count one by one, as bedrooms do.
 - The model code’s limits for a single container are no longer applied to homes of several; the check says that such a home is outside that method and needs a full structural analysis.

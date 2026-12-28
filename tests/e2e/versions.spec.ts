@@ -32,6 +32,7 @@ test('two versions over each other: what was, what is, every change, and the fin
   await page.click('#versions-check');
   await expect(page.locator('#versions-findings')).toBeVisible({ timeout: 120_000 });
   await expect(page.locator('#versions-new')).toContainText(/toilet/i);
+  await expect(page.locator('#alternatives-table tr[data-role="rooms"] td').first()).toHaveText('2, 1 (1 without a toilet)');
   expect(Number(await page.locator('#versions-new').getAttribute('data-count'))).toBeGreaterThan(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/versions.png` });
   // the other way round the toilet is what comes
