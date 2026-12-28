@@ -8,6 +8,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Walking routes show what is tight**: places on the way less than 2′-6″ wide, and hinged doors that swing into another door or into furniture, drawn in red and listed under Show walking routes.
 - **The way out and the way to equipment**: the list of walking routes says when the way out of a bedroom passes the stove and what else leads out of the room, and shows the way from a water heater or HVAC unit to the door. Facts of the drawing, not an approval of an escape route.
 - **Floor of no use**: advice where a hall goes on past its last door to nothing (4 ft or more), and where half a square metre or more of a room is in corners too narrow to stand in. Like all advice it can be put aside.
+- **Bunk bed and full bed** in the library. A bunk bed counts as two beds, so that no correction takes away a place to sleep; a room with several beds stays one bedroom.
 - **Trash and recycling bins** in the library.
 - **Guest bedroom, mudroom and multi-purpose room** can be chosen as the use of a room in the Spaces tab. A guest bedroom counts as a bedroom everywhere; a multi-purpose room with a bed does not.
 - **Before you apply a correction**: the original and the proposed plan side by side with the changes marked, and everything that changes listed by kind. The design as it was is now also kept before a single correction and before a plan of Optimize Design is applied.

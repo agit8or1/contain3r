@@ -44,6 +44,15 @@ describe('uses only a person can say', () => {
     expect(homeCounts(designFacts(b))).toEqual(homeCounts(designFacts(a)));
     expect(findings(b).map((x) => x.rule).sort()).toEqual(findings(a).map((x) => x.rule).sort());
   });
+  it('a shared room and a bunk room are bedrooms, and a bunk bed is two beds', () => {
+    const twin = Object.values(d0.entities).find((e) => e.kind === 'furniture' && /^bed/.test(e.type) && bed.furniture.some((f) => f.id === e.id))!;
+    const base = homeCounts(designFacts(d0));
+    const bunk = { ...d0, entities: { ...d0.entities, [twin.id]: { ...twin, type: 'bedBunk' } as never } };
+    expect(homeCounts(designFacts(bunk))).toEqual({ ...base, beds: base.beds + 1 });
+    expect(findings(bunk).filter((x) => /bed/.test(x.rule) && x.severity === 'critical')).toEqual([]);
+    const v = validateDesign(JSON.parse(JSON.stringify(bunk)));
+    expect(v.ok && v.design.entities[twin.id]).toMatchObject({ type: 'bedBunk' });
+  });
   it('a multi-purpose room with a bed is no bedroom, and nobody is told of a bed in the open', () => {
     const d = as('multi');
     expect(homeCounts(designFacts(d)).bedrooms).toBe(homeCounts(designFacts(as('bedroom'))).bedrooms - 1);

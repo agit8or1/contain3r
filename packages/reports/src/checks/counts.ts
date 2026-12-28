@@ -2,7 +2,7 @@
  * What the owner asked for in numbers (directive R2 2026-12-27, sections 1 and 20): a correction that would
  * change any of these without being asked is not made, and one that is offered says so.
  */
-import type { Design } from '@contain3r/model/v4';
+import { bedsIn, type Design } from '@contain3r/model/v4';
 import type { Facts } from './facts.js';
 
 export interface HomeCounts {
@@ -23,7 +23,7 @@ export function homeCounts(f: Facts): HomeCounts {
     floors: new Set(boxes.map((e) => e.levelId)).size,
     bedrooms: f.rooms.filter((r) => r.kind === 'bedroom').length,
     bathrooms: f.rooms.filter((r) => r.kind === 'bathroom').length,
-    beds: es.filter((e) => e.kind === 'furniture' && /^(bed|crib|bunk)/i.test(e.type)).length,
+    beds: es.reduce((n, e) => n + (e.kind === 'furniture' ? bedsIn(e.type) : 0), 0),
   };
 }
 /** “Bedrooms: 2, were 3.”, for each number that differs */
