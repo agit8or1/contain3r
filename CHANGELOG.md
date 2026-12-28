@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Check building it** (Checks): transport, crane, order of setting, a closed courtyard, welding between containers, equipment, panel, pipes and roof, by what is drawn, with who has to settle each. It calls nothing safe.
 - **Findings explained for who reads them**: homeowner, contractor or experienced designer (Checks → *Explain for*), the same choice as in the steps.
 - **More checks of the program itself**: a home for every pair of wizard and construction choices, and a weekly run of 1,000 random designs.
 - **Six more goals in Optimize Design**: least hallway, best furniture usability, shortest electrical runs, fewest whole walls taken out, open floor plan, simplest construction. The comparison also shows the share of the steel walls that is cut away.

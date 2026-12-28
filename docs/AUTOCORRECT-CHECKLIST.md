@@ -52,7 +52,7 @@ that a design is approved, compliant or ready to build.
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 1 | 3 | 1 | 0 |
-| 28 | Construction feasibility simulation | 0 | 1 | 1 | 5 | 0 | 0 |
+| 28 | Construction feasibility simulation | 0 | 4 | 0 | 3 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 4 | 0 | 6 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 5 | 0 | 5 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 0 | 1 | 5 | 2 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **240** | **27** | **145** | **5** | **3** |
+| | **All** | **23** | **243** | **26** | **143** | **5** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -547,13 +547,13 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 28.1 | Add a dedicated construction feasibility checker. | In progress | Delivery check (packages/reports/src/checks/delivery.ts) and construction checklist (packages/engine/src/checklist.ts) exist apart; no one feasibility checker for the items of 28.3 |
+| 28.1 | Add a dedicated construction feasibility checker. | Tested | Checks → Check building it goes through twelve steps of the work on site, by the drawing, with who settles each (packages/reports/test/feasibility.test.ts, tests/e2e/design-check.spec.ts) |
 | 28.2 | Evaluate preliminary feasibility of: | In progress | Context of 28.3 |
-| 28.3 | - Container transportation - Site delivery access - Crane positioning assumptions - Container installation sequence - Welding access - Fastening access - Insulation installation - Interior wall installation - Window and door installation - Equipment installation - Equipment replacement - Appliance delivery - Furniture delivery - Plumbing maintenance - Electrical panel access - Roof maintenance | In progress | Works: equipment, appliance and furniture delivery, replacement, panel access, service room, order of work. Missing: container transport, site and crane check, welding, fastening, insulation, wall, window and roof access |
-| 28.4 | Detect equipment and furniture that cannot reasonably pass through available openings. | In progress | delivery.test.ts covers the ground floor with turns through doors and halls; whatever goes to another floor is only said to be 'not checked' (packages/reports/src/checks/delivery.ts) |
+| 28.3 | - Container transportation - Site delivery access - Crane positioning assumptions - Container installation sequence - Welding access - Fastening access - Insulation installation - Interior wall installation - Window and door installation - Equipment installation - Equipment replacement - Appliance delivery - Furniture delivery - Plumbing maintenance - Electrical panel access - Roof maintenance | In progress | Transport, access, crane, order, courtyard, welding, insulation and inner walls, upper windows, equipment, panel, pipes and roof (feasibility.test.ts); deliveries and replacement (delivery.test.ts). Way in and crane reach are not measured: no site plan with roads |
+| 28.4 | Detect equipment and furniture that cannot reasonably pass through available openings. | Tested | By doors, halls and turns, and up straight flights to other floors (packages/reports/test/delivery.test.ts); a floor without a flight is said not to be checked |
 | 28.5 | Allow users to specify site restrictions, delivery dimensions and equipment sizes. | In progress | Only a free text 'Truck and crane access' (packages/model/src/v4/conditions.ts); no gate or road width, no delivery or box size, no own equipment size in the delivery check, which uses library sizes |
 | 28.6 | Provide a preliminary construction sequence showing dependencies between major installation activities. | Tested | packages/engine/test/checklist.test.ts: tasks from the design with what each waits for; also tests/e2e/checklist.spec.ts |
-| 28.7 | Clearly identify which activities require professional construction planning and engineered lifting procedures. | Implemented | Checklist names a crane company with a written lifting plan before the containers are set, and what the program does not check (packages/engine/src/checklist.ts) |
+| 28.7 | Clearly identify which activities require professional construction planning and engineered lifting procedures. | Tested | Lifting plan and the professional for each task in the checklist, and who settles each step of building it (feasibility.test.ts) |
 
 ## Phase 29: Realistic human usability simulation
 

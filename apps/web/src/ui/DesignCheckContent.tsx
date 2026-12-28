@@ -14,6 +14,11 @@ import {
   EXTRA_ROOM_MM,
   engineerQuestions,
   forProfessionals,
+  feasibility,
+  FEASIBILITY_NOTICE,
+  FEASIBILITY_STATES,
+  FEASIBILITY_STEPS,
+  type FeasibilityRow,
   FINDING_CATEGORIES,
   FINDING_SEVERITY,
   STATEMENTS,
@@ -121,6 +126,7 @@ interface Session {
   /** the ways that are drawn, and the design they were worked out for */
   routes: ({ doc: Design } & Omit<WalkingRoutes, 'overlay'>) | null;
   deliveries: { doc: Design; rows: DeliveryRow[] } | null;
+  building?: { doc: Design; rows: FeasibilityRow[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
@@ -384,6 +390,9 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-deliveries" disabled={busy || !!trying} title="Whether large furniture and equipment can be carried to where it stands, and out again" onClick={deliver}>
           Check deliveries
         </button>
+        <button className="btn small" id="btn-feasibility" disabled={busy || !!trying} title="Each step of the work on site: what the drawing says about it, and who has to settle it" onClick={() => set({ building: { doc: ed.store.doc, rows: feasibility(ed.store.doc) } })}>
+          Check building it
+        </button>
       </div>
       <label className="line">
         Prefer{' '}
@@ -621,6 +630,28 @@ export function DesignCheckContent(a: DesignCheckActions) {
             Remove the marks from the drawing
           </button>
         </p>
+      )}
+      {v.building && v.building.doc === doc && !trying && (
+        <details className="find-group" id="check-feasibility" open>
+          <summary>
+            <b>Building it</b> <span className="fine">{v.building.rows.length}</span>
+          </summary>
+          <p className="fine">{FEASIBILITY_NOTICE}</p>
+          {!v.building.rows.length && <p>There is no container yet.</p>}
+          <ul className="checks">
+            {v.building.rows.map((r) => (
+              <li key={r.step} data-step={r.step} data-state={r.state}>
+                <span className={`chip ${{ problem: 'bad', settle: 'partial', clear: 'met' }[r.state]}`}>{FEASIBILITY_STATES[r.state]}</span> <b>{FEASIBILITY_STEPS[r.step].label}</b> <span className="fine">{FEASIBILITY_STEPS[r.step].who}</span>
+                <div>{r.text}</div>
+                {r.ids.length > 0 && (
+                  <button className="btn small" onClick={() => ed.store.setSelection(r.ids)}>
+                    Select in the drawing
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {v.deliveries && v.deliveries.doc === doc && !trying && (
         <details className="find-group" id="check-deliveries" open>

@@ -433,3 +433,17 @@ test('next steps for what is not corrected: the opening itself, the product, and
   expect(await page.evaluate(() => [...(window as any).__contain3r.editor.store.selection])).toEqual([door]);
   await expect(page.locator('#rtab-props')).toHaveAttribute('aria-selected', 'true');
 });
+
+test('building it: each step of the work on site, with who settles it', async ({ page }) => {
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate(() => (window as any).__contain3r.editor.openSample('courtyard-six'));
+  await page.click('#rtab-checks');
+  await page.click('#btn-feasibility');
+  const box = page.locator('#check-feasibility');
+  await expect(box.locator('[data-step="yard"]')).toContainText('closed on all sides');
+  await expect(box.locator('[data-step="crane"]')).toContainText('written lifting plan');
+  await box.locator('[data-step="crane"] button').click();
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBe(1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/building.png` });
+});
