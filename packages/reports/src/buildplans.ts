@@ -54,7 +54,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
 } from '@contain3r/engine';
 import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room, type Rect } from '@contain3r/geometry';
-import { DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, planSheet, shifted, stampMaker, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
+import { type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth, healthSection } from './checks/health.js';
@@ -640,6 +640,34 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const floors = (ref: string, letter: string, ls: readonly Level[], title: string, o: (l: Level) => PlanWish, more: { enlarged?: string; extra?: Part; extraTitle?: string } = {}): Figure[] => {
     const lay = (l: Level, extra: Part | null, scales = PLAN_SCALES, on = wide) =>
       compose({ papers: [on], scales, parts: [planOf(l.id, o(l)), ...(extra ? [extra] : [])], readable: Infinity, number: () => `${letter}-${101 + l.n}`, title: () => `${title}${extra ? ` and ${more.extraTitle}` : ''} — ${l.name}`, ...(o(l).notice ? { notice: o(l).notice! } : {}), foot: northFoot(o(l).key) });
+    /** several floors on a sheet, each under its name, where that takes fewer sheets and makes none of them smaller */
+    const together = (ratio: number, on: PaperSize): Figure[] | null => {
+      if (ls.length < 2) return null;
+      const parts = ls.map((l) => {
+        const w = o(l);
+        return planOf(l.id, { ...w, outside: (P: (x: number, y: number) => Pt, b: Rect) => { const marks = w.outside?.(P, b) ?? []; const low = Math.max(b.maxY, ...marks.map((q) => primBox(q, 1).maxY)); return [...marks, text((b.minX + b.maxX) / 2, low + 6 * lettersFor(on), l.name, 2.8, 'middle', true)]; } });
+      });
+      const first = o(ls[0]!);
+      const keys = [...new Map(ls.flatMap((l) => o(l).key ?? []).map((k) => [JSON.stringify(k), k])).values()];
+      const set = (extra: Part | null): Composed | null => {
+        const n = new Map(ls.map((l) => [l.id, l.n]));
+        try {
+          return compose({
+            papers: [on], scales: SCALES.filter((s) => s.ratio === ratio), readable: Infinity, parts: [...parts, ...(extra ? [extra] : [])], foot: northFoot(keys), ...(first.notice ? { notice: first.notice } : {}),
+            number: (k) => `${letter}-${101 + k}`,
+            title: (ids) => `${title}${extra && ids.includes(extra.id) ? ` and ${more.extraTitle}` : ''} — ${listed(ids.filter((x) => n.has(x)).map((x) => levelName.get(x) ?? ''))}`,
+          });
+        } catch {
+          return null;
+        }
+      };
+      const alone = set(null);
+      if (!alone || alone.sheets.length >= ls.length) return null;
+      const both = more.extra ? set(more.extra) : null;
+      const c = both && both.sheets.length === alone.sheets.length ? both : alone;
+      for (const l of ls) moved.set(`${letter}-${101 + l.n}`, `${letter}-${101 + c.on.get(l.id)!}`);
+      return [...c.sheets.map((s, n) => figure(`${ref}-${n}`, s)), ...(more.extra && c === alone ? symbols(more.extra) : [])];
+    };
     const own = ls.map((l) => lay(l, null));
     // a small home is at 1/2 in to the foot (1:25) on the small sheet, too
     const less = papers[1];
@@ -647,11 +675,17 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       const small = ls.map((l) => { try { return lay(l, null, PLAN_SCALES.filter((s) => s.ratio <= 25), less); } catch { return null; } });
       if (small.every((c) => c)) {
         const at = Math.max(...small.map((c) => c!.sheets[0]!.scale.ratio));
+        const shared = together(at, less);
+        if (shared) return shared;
         return ls.map((l) => figure(`${ref}-${l.n}`, lay(l, null, SCALES.filter((s) => s.ratio === at), less).sheets[0]!)).concat(more.extra ? symbols(more.extra) : []);
       }
     }
     // floors are drawn at one scale unless one gains much by its own
     const least = Math.max(...own.map((c) => c.sheets[0]!.scale.ratio));
+    if (own.every((c) => c.sheets[0]!.scale.ratio * 1.5 > least) && !(more.enlarged && ls.some((l) => splitOf(l, least)))) {
+      const shared = together(least, wide);
+      if (shared) return shared;
+    }
     let extra = more.extra ?? null;
     const out: Figure[] = [];
     for (const [i, l] of ls.entries()) {
