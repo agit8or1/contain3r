@@ -35,6 +35,12 @@ import {
   type SideDeck,
   type YardItem,
   WIZARD_STYLES,
+  FIRST_CONDITIONS,
+  conditionDef,
+  conditionProblems,
+  type Condition,
+  type ConditionId,
+  type SiteConditions,
   wizardContainerCounts,
   wizardDesign,
   wizardPlan,
@@ -73,6 +79,21 @@ export function WizardContent() {
   const [sealing, setSealing] = useState(true);
   const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
   const [busy, setBusy] = useState(false);
+  /** what is known about the place, as typed; an empty answer is no answer */
+  const [site, setSite] = useState<Partial<Record<ConditionId, string>>>({});
+  const entered = Object.fromEntries(
+    (Object.entries(site) as [ConditionId, string][]).flatMap(([id, v]): [ConditionId, Condition][] => {
+      const q = conditionDef(id);
+      if (q.type !== 'number') return [[id, { value: v.trim(), source: 'own' }]];
+      const x = Number(v);
+      return Number.isFinite(x) && x >= q.min && x <= q.max ? [[id, { value: x, source: 'own' }]] : [];
+    }),
+  ) as SiteConditions;
+  const siteBad = [...(Object.keys(site) as ConditionId[]).filter((id) => !entered[id]).map((id) => `${conditionDef(id).label}: this number is out of range and is left out.`), ...conditionProblems(entered)];
+  const made = () => {
+    const d = wizardDesign(o);
+    return Object.keys(entered).length ? { ...d, conditions: { ...d.conditions, ...entered } } : d;
+  };
   /** the health of the home as it would be built, for the answers it was worked out from */
   const [health, setHealth] = useState<{ of: string; areas: HealthArea[] } | { of: string; error: string } | null>(null);
   const systems = () => ({
@@ -83,7 +104,7 @@ export function WizardContent() {
     ...(insulation ? { insulation } : {}),
     ...(foundation ? { foundation } : {}),
   });
-  const answers = JSON.stringify([o, systems()]);
+  const answers = JSON.stringify([o, systems(), site]);
   const known = health?.of === answers ? health : null;
   const kinds = wizardRoomTypes(o);
   // no number of containers holds these rooms in this layout
@@ -451,6 +472,56 @@ export function WizardContent() {
           </label>
         </div>
       </fieldset>
+      <details id="wizard-site">
+        <summary>
+          <b>Building site</b>{' '}
+          <span className="fine">
+            {Object.keys(site).length} of {FIRST_CONDITIONS.length} entered; the rest is left for later
+          </span>
+        </summary>
+        <p className="fine">
+          What you know about the place. The program looks nothing up and works out no size from it. What stays empty is listed in the Checks tab and the plans as missing, and can be entered later under
+          Quantities → Building site.
+        </p>
+        {FIRST_CONDITIONS.map((id) => {
+          const q = conditionDef(id);
+          const value = site[id] ?? '';
+          const put = (v: string) => setSite((x) => {
+              const next = { ...x };
+              if (v.trim()) next[id] = v;
+              else delete next[id];
+              return next;
+            });
+          return (
+            <label className="line" key={id}>
+              {q.label}
+              {q.type === 'number' ? ` (${q.unit})` : ''}{' '}
+              {q.type === 'choice' ? (
+                <select id={`wizard-site-${id}`} value={value} onChange={(e) => put(e.target.value)}>
+                  <option value="">Not known yet</option>
+                  {q.options.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id={`wizard-site-${id}`}
+                  type={q.type === 'number' ? 'number' : 'text'}
+                  {...(q.type === 'number' ? { min: q.min, max: q.max, step: q.step } : { maxLength: 200 })}
+                  value={value}
+                  placeholder="Not known yet"
+                  onChange={(e) => put(e.target.value)}
+                />
+              )}
+            </label>
+          );
+        })}
+        {siteBad.length > 0 && (
+          <p className="note warn" role="status">
+            {siteBad.join(' ')}
+          </p>
+        )}
+      </details>
       <fieldset id="wizard-construction">
         <legend>Construction</legend>
         <label className="line">
@@ -570,7 +641,7 @@ export function WizardContent() {
             setBusy(true);
             await new Promise((r) => setTimeout(r, 30));
             try {
-              setHealth({ of: answers, areas: await ed.healthOfGenerated(wizardDesign(o), systems()) });
+              setHealth({ of: answers, areas: await ed.healthOfGenerated(made(), systems()) });
             } catch (e) {
               setHealth({ of: answers, error: (e as Error).message });
             }
@@ -587,7 +658,7 @@ export function WizardContent() {
             setBusy(true);
             // the button says so before the work starts
             await new Promise((r) => setTimeout(r, 30));
-            const open = await ed.openGenerated(wizardDesign(o), systems(), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
+            const open = await ed.openGenerated(made(), systems(), `Created: ${plan.containers} container${plan.containers === 1 ? '' : 's'}`);
             if (!open) setBusy(false);
           }}
         >

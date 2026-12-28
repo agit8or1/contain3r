@@ -27,12 +27,12 @@ export interface WallCutSummary {
   ids: string[];
 }
 
-/** lengths covered by a set of stretches */
-function cover(xs: readonly { from: number; to: number }[]): { from: number; to: number }[] {
+/** lengths covered by a set of stretches; those no further apart than `gap` are one */
+export function cover(xs: readonly { from: number; to: number }[], gap = 1): { from: number; to: number }[] {
   const out: { from: number; to: number }[] = [];
   for (const x of [...xs].sort((a, b) => a.from - b.from)) {
     const last = out.at(-1);
-    if (last && x.from <= last.to + 1) last.to = Math.max(last.to, x.to);
+    if (last && x.from <= last.to + gap) last.to = Math.max(last.to, x.to);
     else out.push({ from: x.from, to: x.to });
   }
   return out;

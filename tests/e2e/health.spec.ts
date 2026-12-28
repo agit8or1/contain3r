@@ -60,3 +60,31 @@ test('build plans on the chosen sheet, with the enlarged parts', async ({ page }
   expect(text).toContain('Design health');
   expect(buf.toString('latin1')).not.toMatch(/\/MediaBox \[0 0 2448/);
 });
+
+test('wizard: what is known about the site goes into the home; the rest is listed as missing', async ({ page }) => {
+  await page.click('#btn-wizard');
+  await page.locator('#wizard-site summary').click();
+  await page.fill('#wizard-site-soil', 'Fine sand');
+  await page.fill('#wizard-site-windMph', '900');
+  await expect(page.locator('#wizard-site .note')).toContainText('out of range');
+  await page.fill('#wizard-site-windMph', '130');
+  await page.selectOption('#wizard-site-sewer', 'Septic system');
+  await page.click('#btn-wizard-create');
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.conditions ?? null), { timeout: 30_000 }).toEqual({
+    soil: { value: 'Fine sand', source: 'own' },
+    windMph: { value: 130, source: 'own' },
+    sewer: { value: 'Septic system', source: 'own' },
+  });
+});
+
+test('alternatives: a version that keeps more steel is kept beside the design, which stays as it is', async ({ page }) => {
+  test.setTimeout(100_000);
+  await open(page);
+  const before = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities));
+  await page.locator('#rtab-qty').click();
+  await page.locator('#btn-alternative-steel').click();
+  await expect(page.locator('#alternative-steel')).toContainText('Kept as an alternative', { timeout: 80_000 });
+  await expect(page.locator('#alternatives-table [data-role="steel"] td')).toHaveCount(2);
+  await expect(page.locator('#alternatives-table [data-role="steel"]')).toContainText('%');
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities))).toBe(before);
+});

@@ -40,6 +40,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
   Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
   the problems of each part before and after.
+- **Keep more steel**: Quantities → Try changes and compare alternatives can work out a version with openings in place of whole
+  removed walls, with the same rooms and no new problem, and compares how much steel each layout takes out.
+- **Building site in the wizard**: soil, slope, flood zone, wind, utilities and more can be entered or left for later; what is open is
+  listed in the Checks tab and the plans.
 - **Checks for the surroundings of the rooms**: room to service water heaters, air handlers and outdoor units; insulation, roof,
   weatherproofing and courtyard drainage that are not designed are listed as missing, and what a design leaves open is listed too.
 - **Light, air and sun** in the plans: windows and glass doors by room and side, their share of the floor, air from two sides. Enter

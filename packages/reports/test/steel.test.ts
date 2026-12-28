@@ -1,0 +1,83 @@
+/** What a layout takes out of the steel, a version that keeps more, and what is open about the site (directive sections 6 and 7). */
+import { describe, expect, it } from 'vitest';
+import { FIRST_CONDITIONS, emptyDesign, sampleDesign, type ContainerEntity, type Design, type JoinEntity } from '@contain3r/model/v4';
+import { computeTakeoffV2 } from '@contain3r/engine';
+import { homeCounts } from '../src/checks/counts.js';
+import { designFacts } from '../src/checks/facts.js';
+import { findings } from '../src/checks/findings.js';
+import { newProblems } from '../src/checks/correct.js';
+import { keepingSteel, steelImpact } from '../src/checks/steel.js';
+
+const box = (id: string, cx: number, cy: number, levelId: string): ContainerEntity => ({ id, kind: 'container', levelId, cx, cy, rot: 0, spec: '40hc', label: id }) as unknown as ContainerEntity;
+const join = (id: string, a: string, b: string, levelId: string, more = {}) => ({ id, kind: 'join', levelId, a, b, status: 'preliminary-engineering', ...more }) as unknown as JoinEntity;
+function row(n: number, more = {}): Design {
+  const d = emptyDesign();
+  const L = d.levels[0]!.id;
+  const ids = Array.from({ length: n }, (_, i) => `c${i}`);
+  const es = [...ids.map((id, i) => box(id, 0, i * 2438.4, L)), ...ids.slice(1).map((id, i) => join(`j${i}`, ids[i]!, id, L, more))];
+  return { ...d, entities: Object.fromEntries(es.map((e) => [e.id, e])) };
+}
+const run = (d: Design) => {
+  const g = keepingSteel(d);
+  for (let x = g.next(), n = 0; ; x = g.next(), n++) {
+    if (x.done) return x.value;
+    expect(n).toBeLessThan(200);
+  }
+};
+
+describe('steel cut away', () => {
+  it('nothing cut: nothing counted', () => {
+    expect(steelImpact(row(1))).toMatchObject({ removedMm2: 0, share: 0, major: 0, longestMm: 0, containers: 1, affected: 0, opposite: [], carrying: [] });
+    expect(steelImpact(emptyDesign())).toMatchObject({ share: 0, longestMm: 0 });
+  });
+  it('a shared wall is two walls of steel and one opening', () => {
+    const x = steelImpact(row(2));
+    expect(x.affected).toBe(2);
+    expect(x.major).toBe(1);
+    expect(x.longestMm).toBeGreaterThan(11_000);
+    expect(x.opposite).toEqual([]);
+  });
+  it('the box in the middle of three is open on both long sides, and half as much with half openings', () => {
+    const x = steelImpact(row(3));
+    expect(x.opposite.map((o) => o.id)).toEqual(['c1']);
+    const half = steelImpact(row(3, { removal: { offsetMm: 1000, widthMm: 5000, sillMm: 0, headMm: 2134 } }));
+    expect(half.opposite[0]!.mm).toBeCloseTo(5000, -2);
+    expect(half.removedMm2).toBeLessThan(x.removedMm2 / 2);
+  });
+  it('a cut container that carries another is said', () => {
+    const d = sampleDesign('townhouse')!;
+    expect(steelImpact(d).carrying.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a version that keeps more steel', () => {
+  it('keeps the rooms, brings no new problem, and is never the design itself', () => {
+    const d = row(2);
+    const a = run(d)!;
+    expect(a.after.removedMm2).toBeLessThan(a.before.removedMm2 / 2);
+    expect(newProblems(findings(d), findings(a.next))).toEqual([]);
+    expect(homeCounts(designFacts(a.next))).toEqual(homeCounts(designFacts(d)));
+    expect(d.entities.j0).not.toHaveProperty('removal');
+    // the same again: nothing more to win
+    expect(run(a.next)).toBeNull();
+  });
+  it('leaves alone what is locked or what an engineer specified', () => {
+    expect(run(row(2, { locked: true }))).toBeNull();
+    expect(run(row(2, { status: 'engineer-specified' }))).toBeNull();
+  });
+});
+
+describe('the building site', () => {
+  const at = (d: Design) => findings(d, { takeoff: computeTakeoffV2(d) }).filter((x) => x.rule.startsWith('site.'));
+  it('what is not entered is missing, by name, until it is entered', () => {
+    const d = sampleDesign('garden-studio')!;
+    expect(at(d)).toMatchObject([{ rule: 'site.open', severity: 'missing', category: 'foundation' }]);
+    expect(at(d)[0]!.text).toMatch(/soil.*flood zone/i);
+    const all = { ...d, conditions: Object.fromEntries(FIRST_CONDITIONS.map((id) => [id, { value: id === 'floorFt' ? 12 : id === 'gradeFt' ? 10 : 1, source: 'own' }])) } as Design;
+    expect(at(all)).toEqual([]);
+  });
+  it('a floor below the ground is said', () => {
+    const d = { ...sampleDesign('garden-studio')!, conditions: { gradeFt: { value: 12, source: 'own' }, floorFt: { value: 10, source: 'own' } } } as Design;
+    expect(at(d).map((x) => x.rule)).toContain('site.heights');
+  });
+});

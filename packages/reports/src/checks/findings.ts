@@ -4,7 +4,7 @@
  * and what can be done about it. The checks themselves are in plan.ts, structure.ts, conflicts.ts and
  * code.ts; the corrections are in correct.ts. Pure: the same design always gives the same list.
  */
-import { FURNITURE_DEFS, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { CONDITIONS, FIRST_CONDITIONS, FURNITURE_DEFS, conditionProblems, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
@@ -197,6 +197,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   light: { category: 'light', correction: 'note', why: 'Daylight and moving air make a steel box pleasant to live in.' },
   trades: { category: 'trades', correction: 'redesign', why: 'Two trades would meet at the same place on site.' },
   'trades.panel-and-furniture': { category: 'trades', correction: 'auto', why: 'An electrician has to be able to stand at the panel.' },
+  'site.open': { category: 'foundation', correction: 'information', action: SITE, why: 'The foundation, the tie-downs and the connections for water, drains and power are designed from these. Until they are known, everything drawn for them is an assumption.' },
+  'site.heights': { category: 'foundation', correction: 'information', action: SITE, why: 'A floor below the ground or below flood water gets wet, and drains may not leave by their own fall.' },
   'structure.foundation.none': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation decides heights, tie-downs and a large part of the cost.' },
   'structure.foundation.warning': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation entered does not fit the containers.' },
   'structure.loads': { category: 'structure', correction: 'information', action: SITE, why: 'An engineer needs the loads of the site.' },
@@ -312,6 +314,11 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
     add({ rule: `trades.${c.kind.toLowerCase().replace(/\W+/g, '-')}`, severity: c.severity === 'error' ? 'critical' : c.severity === 'warning' ? 'warning' : 'info', area: c.kind, text: `${c.text} ${c.fix}`, ids: c.ids, levelId: c.levelId, at: c.at });
   }
   for (const x of serviceRemarks(d, f)) add(x);
+  if (o.takeoff && f.rooms.length) {
+    const open = FIRST_CONDITIONS.filter((id) => id !== 'facingDeg' && !d.conditions?.[id]);
+    if (open.length) add({ rule: 'site.open', severity: 'missing', area: 'Building site', text: `Not entered for the building site: ${open.map((id) => CONDITIONS[id].label.toLowerCase()).join(', ')}.` });
+    for (const [n, text] of conditionProblems(d.conditions ?? {}).entries()) add({ rule: 'site.heights', severity: 'warning', area: 'Building site', text, key: `${n}` });
+  }
   if (o.takeoff) {
     items(structureCheck(d, o.takeoff));
     // what is not designed is missing, never in order
