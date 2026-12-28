@@ -139,11 +139,12 @@ export function DesignCheckContent(a: DesignCheckActions) {
     if (v.check && v.check.doc.id !== doc.id) set({ check: null, selected: new Set(), reasons: {}, said: null });
   }, [doc.id]);
   useEffect(() => {
-    if (!v.request) return;
+    // what runs already is finished first: a request is never lost
+    if (!v.request || v.busy) return;
     const what = v.request;
     set({ request: null });
     void (what === 'all' ? all({}) : check());
-  }, [v.request]);
+  }, [v.request, v.busy]);
 
   const run = async (what: string, f: () => Promise<void>) => {
     if (session.busy) return;

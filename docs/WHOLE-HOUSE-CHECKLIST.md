@@ -39,7 +39,7 @@ where both ask for the same, it is built once and noted in both.
 | 28 | Prevent false positives and false passes | B | In progress | One source for editor, wizard, Auto Correct and plans; what is not entered, not looked at or not verified is missing, never passed; not applicable is said. Open: applicability and needed data written for each rule, root cause before its symptoms. |
 | 29 | Automated randomized design testing | A | Pending |  |
 | 30 | Automatic wizard template quality gate | A | Pending |  |
-| 31 | Performance and reliability | - | Pending |  |
+| 31 | Performance and reliability | B | Tested in parts | Checks, corrections and the steel search run in a worker (`reports/src/background.ts`, `apps/web/src/background.ts`) with progress, Stop, a time limit and its memory given back; results are the same as on the page; nothing reaches the design before it is applied, and the design before a run is kept. `background.test.ts`, `health.spec.ts`. Open: creating a home in the wizard still works on the page; checks start over after every change. |
 | 32 | Final release and verification requirements | - | Pending |  |
 
 The owner's design is a permanent test case: `packages/reports/test/fixtures/courtyard-r2.json`. Its floor plan went from

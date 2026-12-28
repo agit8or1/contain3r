@@ -104,3 +104,38 @@ test('checks: one correction of the history is taken back; the rest of the desig
   await expect(page.locator('#correct-said')).toContainText('Taken back', { timeout: 30_000 });
   expect(await count()).toBe(before - 1);
 });
+
+test('checks and corrections run beside the page: it goes on drawing, and Stop ends them with nothing changed', async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await page.locator('#rtab-checks').click();
+  const doc = () => page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  const before = await doc();
+  // the longest time without a frame while the check runs
+  await page.evaluate(() => {
+    const w = window as any;
+    w._gap = 0;
+    let last = performance.now();
+    const tick = (t: number) => {
+      w._gap = Math.max(w._gap, t - last);
+      last = t;
+      w._raf = requestAnimationFrame(tick);
+    };
+    w._raf = requestAnimationFrame(tick);
+  });
+  await page.locator('#btn-check').click();
+  await expect(page.locator('#design-health [data-health]')).toHaveCount(16, { timeout: 40_000 });
+  expect(page.workers().length).toBe(1);
+  await page.locator('#btn-correct-all').click();
+  await expect(page.locator('#correct-busy')).toContainText('Correcting', { timeout: 40_000 });
+  await page.locator('#correct-busy button').click();
+  await expect(page.locator('#correct-said')).toContainText('Stopped. Nothing was changed.', { timeout: 5_000 });
+  await expect.poll(() => page.workers().length).toBe(0);
+  expect(await doc()).toBe(before);
+  // 67 ms when it was measured; a check on the page itself takes a second or more
+  expect(await page.evaluate(() => (window as any)._gap)).toBeLessThan(800);
+  // and it can be started again
+  await page.locator('#btn-check').click();
+  await expect(page.locator('#correct-busy')).toHaveCount(0, { timeout: 40_000 });
+  await expect(page.locator('#check-filters')).toBeVisible();
+});

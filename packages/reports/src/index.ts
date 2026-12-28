@@ -23,6 +23,7 @@ export * from './checks/generate.js';
 export * from './checks/export-state.js';
 export * from './checks/health.js';
 export * from './checks/check.js';
+export * from './background.js';
 export * from './checks/traits.js';
 export * from './checks/steel.js';
 export * from './checks/intent.js';

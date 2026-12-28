@@ -10,6 +10,7 @@ import type { DesignCheckActions } from './ui/DesignCheckContent';
 import type { Viewport3D } from './view3d/Viewport3D';
 import type { BuildPlanPart, CheckItem, CodeRow, ExportState, PlanChecks, Readiness, RulePack, RuleReviews } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
+import { inBackground } from './background';
 import { getMatching } from './matchingStore';
 import { priceBook } from './priceBook';
 import type { Editor } from './editor';
@@ -62,7 +63,6 @@ const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Checking and correcting the open design, for the Checks panel. The work is done by the reports script. */
 export function designCheckActions(ed: Editor, plan: PlanInteraction | null, view: () => Viewport3D | null): DesignCheckActions {
-  const options = (reviews: RuleReviews) => ({ takeoff: ed.derived.takeoff2, reviews });
   const frame = (ids: readonly string[]) => {
     const doc = ed.store.doc;
     const found = ids.filter((id) => doc.entities[id]);
@@ -77,26 +77,12 @@ export function designCheckActions(ed: Editor, plan: PlanInteraction | null, vie
   };
   return {
     async check(reviews) {
-      const r = await loadReports();
-      await breathe();
-      return r.designCheck(ed.store.doc, options(reviews));
+      return (await inBackground('check', ed.store.doc, [{ reviews }]))!;
     },
     async correct(x, prefer, before, reviews) {
-      const r = await loadReports();
-      await breathe();
-      return r.corrections(ed.store.doc, x, { ...options(reviews), prefer }, before);
+      return (await inBackground('correct', ed.store.doc, [{ reviews, prefer }, x, before]))!;
     },
-    async correctAll(o, reviews, step, stopped) {
-      const r = await loadReports();
-      const run = r.correcting(ed.store.doc, { ...options(reviews), ...o });
-      for (;;) {
-        await breathe();
-        if (stopped()) return null;
-        const s = run.next();
-        if (s.done) return s.value;
-        step(s.value);
-      }
-    },
+    correctAll: (o, reviews, step, stopped) => inBackground('correctAll', ed.store.doc, [{ reviews, ...o }], step, stopped),
     async cost(base, next) {
       const r = await loadReports();
       return r.costDifference(base, next);

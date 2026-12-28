@@ -8,6 +8,7 @@ import type { HomeTraits } from '@contain3r/reports';
 import { compareEstimates, type ProjectEstimate } from '@contain3r/engine';
 import { ESTIMATE_LIMITS, formatLength, type AlternativeDesign, type Design, type DesignAlternative } from '@contain3r/model/v4';
 import { applyAlternative, removeAlternative, renameAlternative, saveAlternative } from '@contain3r/editor-core';
+import { inBackground } from '../background';
 import { loadReports } from '../reportsLoader';
 import { SAMPLES, loadSample, preloadSamples } from '../samples';
 import { estimateOf, useEstimate } from '../estimates';
@@ -86,19 +87,12 @@ export function AlternativesSection() {
     setSteel({ busy: true, text: 'Looking for walls that can stay…' });
     try {
       const doc = ed.store.doc;
-      const run = (await loadReports()).keepingSteel(doc);
-      for (let x = run.next(); ; x = run.next()) {
-        if (x.done) {
-          const a = x.value;
-          if (ed.store.doc !== doc) return setSteel({ busy: false, text: 'The design changed meanwhile. Try it again.' });
-          if (!a) return setSteel({ busy: false, text: 'No removed wall can stay without giving up something that works now.' });
-          const r = ed.run(saveAlternative(`${doc.name}: more steel kept`.slice(0, 80), a.next));
-          return setSteel({ busy: false, text: r.ok ? `Kept as an alternative. ${a.changes.join('. ')}. More steel left does not mean that it is strong enough: an engineer designs every opening.` : r.error ?? 'It could not be kept.' });
-        }
-        if (stop.current) return setSteel({ busy: false, text: 'Stopped. Nothing was changed.' });
-        setSteel({ busy: true, text: `Trying ${x.value}…` });
-        await new Promise((ok) => setTimeout(ok));
-      }
+      const a = await inBackground('keepSteel', doc, [], (t) => setSteel({ busy: true, text: `Trying ${t}…` }), () => stop.current);
+      if (stop.current) return setSteel({ busy: false, text: 'Stopped. Nothing was changed.' });
+      if (ed.store.doc !== doc) return setSteel({ busy: false, text: 'The design changed meanwhile. Try it again.' });
+      if (!a) return setSteel({ busy: false, text: 'No removed wall can stay without giving up something that works now.' });
+      const r = ed.run(saveAlternative(`${doc.name}: more steel kept`.slice(0, 80), a.next));
+      setSteel({ busy: false, text: r.ok ? `Kept as an alternative. ${a.changes.join('. ')}. More steel left does not mean that it is strong enough: an engineer designs every opening.` : (r.error ?? 'It could not be kept.') });
     } catch (e) {
       setSteel({ busy: false, text: e instanceof Error ? e.message : String(e) });
     }

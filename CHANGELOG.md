@@ -46,6 +46,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Design health**: sixteen parts of a design, each passed, warning, failed, missing, for a professional or not applicable, in the
   Checks tab, in the wizard before a home is created, and in the build plans. A tile lists its own findings, and Auto-Correct shows
   the problems of each part before and after.
+- **Checks and corrections run in the background**: the page can be used meanwhile, Stop ends them at once, and one that hangs is ended
+  after two minutes. Opened as a file, the page does the work itself, step by step, as before.
 - **Fixtures told apart**: wall-hung basin, tub with shower, laundry, utility and bar sinks in the library, with pipes, circuits,
   materials and 3D. A bathroom without a basin is offered one that fits; only a basin counts as a basin.
 - **Take back one correction** from the history of the Checks tab, while its parts are as it left them; every step of a run has its cost.
