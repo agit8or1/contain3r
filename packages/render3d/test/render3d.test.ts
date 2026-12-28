@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { applyPatches, enablePatches, produceWithPatches } from 'immer';
-import { CONTAINER_SPECS, emptyDesign, levelElevationsMm, stairRisers, type Design, type Entity, type Rotation, type SpecId } from '@contain3r/model/v4';
+import { sampleDesign, type ContainerEntity, type JoinEntity, CONTAINER_SPECS, emptyDesign, levelElevationsMm, stairRisers, type Design, type Entity, type Rotation, type SpecId } from '@contain3r/model/v4';
 import { SpatialIndex, entityRect, openingHost, openingPlacement, supportCheck } from '@contain3r/geometry';
 import { DesignScene, SHAPES, STRUCTURE_PARTS, WALL_BASE_MM, buildStructureOverlay, entityParts, partPlanRect, shellDims } from '../src/index.js';
 
@@ -177,6 +177,23 @@ describe('incremental scene updates', () => {
       }),
       { numRuns: RUNS },
     );
+  });
+  it('what stands over the line of two containers follows when they are joined, parted or moved', () => {
+    const d = structuredClone(sampleDesign('courtyard-ten')!);
+    const j = Object.values(d.entities).find((e) => e.kind === 'join' && !e.removal) as JoinEntity;
+    const [a, b] = [d.entities[j.a], d.entities[j.b]] as ContainerEntity[];
+    d.entities['on-line'] = { id: 'on-line', levelId: a!.levelId, kind: 'furniture', type: 'coffeeTable', cx: (a!.cx + b!.cx) / 2, cy: (a!.cy + b!.cy) / 2, rot: 0 };
+    const parted: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([k]) => k !== j.id)) };
+    const away: Design = { ...d, entities: { ...d.entities, [b!.id]: { ...b!, cx: b!.cx + 40_000 } } };
+    const fresh = (x: Design) => { const s = new DesignScene(); s.sync(x); const q = signature(s, x); s.dispose(); return q; };
+    const s = new DesignScene();
+    s.sync(d);
+    for (const [next, id] of [[parted, j.id], [d, j.id], [away, b!.id], [d, b!.id]] as const) {
+      s.sync(next, [id]);
+      expect(signature(s, next)).toEqual(fresh(next));
+    }
+    expect(fresh(parted)).not.toEqual(fresh({ ...parted, entities: { ...d.entities } }));
+    s.dispose();
   });
   it('GPU geometry count stays constant after 1,000 random edits (pitched roofs aside)', () => {
     let state = 7;

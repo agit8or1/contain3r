@@ -155,15 +155,52 @@ export function arrangeBedroom(d: Design, f: Facts, r: RoomFacts, add: Furniture
   return out.sort((p, q) => q.worth - p.worth).slice(0, most);
 }
 
+/** A TV with the seats before it, and what stands between them: they only make sense together. */
+export function viewingGroups(d: Design, furniture: readonly FurnitureEntity[]): { tv: FurnitureEntity; with: FurnitureEntity[] }[] {
+  const taken = new Set<string>();
+  return furniture.filter((e) => e.type === 'tvStand').flatMap((tv) => {
+    const g = furnitureFront(tv.type, tv.rot);
+    const t = entityRect(d, tv)!;
+    const wide = g.x ? t.maxY - t.minY : t.maxX - t.minX;
+    const seen = furniture.filter((e) => {
+      if (taken.has(e.id) || !/^(sofa|loveseat|sectional|armchair|recliner|coffeeTable)/.test(e.type)) return false;
+      const [x, y] = [e.cx - tv.cx, e.cy - tv.cy];
+      const ahead = x * g.x + y * g.y;
+      return ahead > 0 && ahead < 5000 && Math.abs(x * g.y) + Math.abs(y * g.x) < wide / 2 + 1500;
+    });
+    if (!seen.some((e) => e.type !== 'coffeeTable')) return [];
+    for (const e of seen) taken.add(e.id);
+    return [{ tv, with: seen }];
+  });
+}
+
+/** more room between a TV and its seats, where they stand too close or a better wall is farther away */
+const FARTHER = [0, 300, 600, 900, 1500] as const;
+/** the group at another place of its TV: the same arrangement, turned with it */
+function turned(group: { tv: FurnitureEntity; with: FurnitureEntity[] }, to: FurnitureEntity, farther: number): FurnitureEntity[] {
+  const [f, g] = [furnitureFront(group.tv.type, group.tv.rot), furnitureFront(to.type, to.rot)];
+  return [to, ...group.with.map((e) => {
+    const [x, y] = [e.cx - group.tv.cx, e.cy - group.tv.cy];
+    const ahead = x * f.x + y * f.y + (e.type === 'coffeeTable' ? farther / 2 : farther);
+    const aside = y * f.x - x * f.y;
+    return { ...e, rot: ((e.rot + to.rot - group.tv.rot + 360) % 360) as Rotation, cx: Math.round(to.cx + ahead * g.x - aside * g.y), cy: Math.round(to.cy + ahead * g.y + aside * g.x) };
+  })];
+}
+
 /**
  * New places for things of a room that something else now stands on: each to the nearest free place with its
- * back at a wall and room before it, a desk with its chair. Null when one of them has none, or has pipes behind it.
+ * back at a wall and room before it, a desk with its chair, a TV with its seats. Null when one of them has none, or has pipes behind it.
  */
 export function resettled(d: Design, r: RoomFacts, ids: ReadonlySet<string>): FurnitureEntity[] | null {
   const place = placer(d, r);
   if (!place) return null;
   const moved = r.furniture.filter((e) => ids.has(e.id));
-  if (moved.some((e) => e.locked || ['bath', 'kitchen', 'laundry'].includes(FURNITURE_DEFS[e.type].category) || /^(diningTable|coffeeTable|tvStand|theater)/.test(e.type))) return null;
+  const groups = viewingGroups(d, r.furniture).filter((g) => [g.tv, ...g.with].some((e) => ids.has(e.id)));
+  const grouped = new Set(groups.flatMap((g) => [g.tv, ...g.with]).map((e) => e.id));
+  if ([...grouped].some((id) => !ids.has(id))) return resettled(d, r, new Set([...ids, ...grouped]));
+  // a pantry cabinet has no pipes behind it
+  const fixed = (e: FurnitureEntity) => e.locked || (e.type !== 'pantry' && ['bath', 'kitchen', 'laundry'].includes(FURNITURE_DEFS[e.type].category));
+  if (moved.some((e) => fixed(e) || (!grouped.has(e.id) && /^(diningTable|coffeeTable|tvStand|theater)/.test(e.type)))) return null;
   const chairs = moved.filter((e) => /Chair$/.test(e.type));
   const out: FurnitureEntity[] = [];
   const taken = r.furniture.filter((e) => !ids.has(e.id)).map((e) => entityRect(d, e)!);
@@ -173,9 +210,19 @@ export function resettled(d: Design, r: RoomFacts, ids: ReadonlySet<string>): Fu
     return { minX: q.minX - (g.x < 0 ? mm : 0), maxX: q.maxX + (g.x > 0 ? mm : 0), minY: q.minY - (g.y < 0 ? mm : 0), maxY: q.maxY + (g.y > 0 ? mm : 0) };
   };
   const fronts = r.furniture.filter((e) => !ids.has(e.id) && !/Chair$|Table/.test(e.type)).map((e) => before(e, 610));
-  for (const e of moved.filter((x) => !chairs.includes(x)).sort((p, q) => place.size(entityRect(d, q)!) - place.size(entityRect(d, p)!) || (p.id < q.id ? -1 : 1))) {
-    const far = (p: FurnitureEntity) => Math.hypot(p.cx - e.cx, p.cy - e.cy) + (p.rot === e.rot ? 0 : 300);
-    const at = place.spots(e, taken).filter((p) => !taken.some((q) => hit(q, before(p, 760))) && !fronts.some((q) => hit(q, entityRect(d, p)!))).sort((p, q) => far(p) - far(q) || p.cx - q.cx || p.cy - q.cy)[0];
+  const clear = (q: Rect) => !fronts.some((x) => hit(x, q));
+  const far = (p: FurnitureEntity, e: FurnitureEntity) => Math.hypot(p.cx - e.cx, p.cy - e.cy) + (p.rot === e.rot ? 0 : 300);
+  for (const g of groups) {
+    const at = place.spots(g.tv, taken).flatMap((p) => FARTHER.map((mm) => ({ items: turned(g, p, mm), mm })))
+      .filter(({ items }) => items.every((e) => place.allowed(e, taken) && clear(entityRect(d, e)!)) && !taken.some((q) => hit(q, before(items[0]!, 760))))
+      .map((o) => ({ ...o, w: o.items.reduce((n, e) => n + far(e, r.furniture.find((x) => x.id === e.id)!), 0) / o.items.length + o.mm }))
+      .sort((a, b) => a.w - b.w || a.items[0]!.cx - b.items[0]!.cx || a.items[0]!.cy - b.items[0]!.cy)[0];
+    if (!at) return null;
+    out.push(...at.items);
+    taken.push(...at.items.map((e) => before(e, e.type === 'coffeeTable' ? 0 : 610)));
+  }
+  for (const e of moved.filter((x) => !chairs.includes(x) && !grouped.has(x.id)).sort((p, q) => place.size(entityRect(d, q)!) - place.size(entityRect(d, p)!) || (p.id < q.id ? -1 : 1))) {
+    const at = place.spots(e, taken).filter((p) => !taken.some((q) => hit(q, before(p, 760))) && clear(entityRect(d, p)!)).sort((p, q) => far(p, e) - far(q, e) || p.cx - q.cx || p.cy - q.cy)[0];
     if (!at) return null;
     out.push(at);
     taken.push(before(at, 610));

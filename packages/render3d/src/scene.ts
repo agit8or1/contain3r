@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three';
 import { OUTDOOR_DEFS, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
-import { containerRect, entityRect, hasSupports, interiorRect, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
+import { containerRect, entityRect, hasSupports, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { WALL_BUCKETS } from './viewmodes.js';
 import { changedBuilds } from './builds.js';
 import { BUCKETS, COLORS, doorAmountOf, entityParts, isInteriorStair, partsContext, type Bucket, type GablePart, type Part, type PartsContext } from './parts.js';
@@ -536,9 +536,14 @@ export class DesignScene {
       else if (e.kind === 'join') {
         out.add(e.a);
         out.add(e.b);
+        // the floor goes on over the line between them: what stands there rises or sinks
+        for (const c of [d.entities[e.a], d.entities[e.b]]) if (c?.kind === 'container') touched.push({ levelId: c.levelId, rect: containerRect(c), kind: 'container' });
       } else if (e.kind === 'container') {
-        for (const p of ctx?.partners(id) ?? []) out.add(p.id);
-        touched.push({ levelId: e.levelId, rect: interiorRect(e), kind: 'container' });
+        for (const p of ctx?.partners(id) ?? []) {
+          out.add(p.id);
+          touched.push({ levelId: p.levelId, rect: containerRect(p), kind: 'container' });
+        }
+        touched.push({ levelId: e.levelId, rect: containerRect(e), kind: 'container' });
       } else if (isInteriorStair(e)) {
         const r = entityRect(d, e);
         if (r) touched.push({ levelId: e.levelId, rect: r, kind: 'stair' });
