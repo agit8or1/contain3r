@@ -8,11 +8,11 @@ import { bedsIn, formatLength, type Design, type FurnitureEntity, type WallEntit
 import { crowding, follow, newProblems } from '../checks/correct.js';
 import { countChanges, homeCounts } from '../checks/counts.js';
 import { containerRect, containsPt, entityRect, expand, intersectionArea } from '@contain3r/geometry';
-import { coveredWindows, wallsAtStairs } from '../checks/in-the-way.js';
+import { coveredWindows, dividedOpenings, wallsAtStairs } from '../checks/in-the-way.js';
 import { designFacts, type Facts, type RoomFacts } from '../checks/facts.js';
 import { findings, type Finding } from '../checks/findings.js';
 import { withWallMoved } from '../checks/move-wall.js';
-import { arrangeBedroom, resettled, roomFit, viewingGroups } from './arrange.js';
+import { arrangeBedroom, isPiped, resettled, roomFit, viewingGroups } from './arrange.js';
 import { roomComfort, spaceReport, type SpaceReport } from './score.js';
 
 export type RecoveryKind = 'furniture' | 'storage' | 'wall' | 'exchange';
@@ -52,6 +52,8 @@ interface Try {
   next: Design;
   rooms: RoomFacts[];
   guess: number;
+  /** how often something in it has got another place */
+  again?: number;
 }
 const WALL_STEPS = [300, 600, 900, 1200, 1500, 1800, 2400] as const;
 /** a change worth less is not worth the work */
@@ -115,7 +117,7 @@ function clearOfStairs(was: Design, d: Design, w: WallEntity, r: RoomFacts, most
   const back = Math.sign(x ? c.y - v.y1 : c.x - v.x1);
   for (const mm of [150, 300, 450, 600, 750, 900]) {
     const next = lineMoved(d, v, back * mm);
-    if (next && wallsAtStairs(next).length <= most) return next;
+    if (next && wallsAtStairs(next).length <= most && dividedOpenings(next).length <= dividedOpenings(was).length) return next;
   }
   return null;
 }
@@ -124,6 +126,7 @@ const holds = (r: RoomFacts, x: number, y: number) => r.room.rects.some((q) => c
 /** the room that has most of the things of another one: the same room after a wall has moved */
 const again = (f: Facts, r: RoomFacts) => f.rooms.find((q) => q.room.levelId === r.room.levelId && r.furniture.some((e) => q.furniture.some((x) => x.id === e.id && bedsIn(x.type)))) ?? null;
 
+const waysOut = (r: RoomFacts) => r.openings.filter((x) => x.outside && x.passage).length;
 /** the room that has most of the floor of another one, also when everything in it has to find a new place */
 const sameFloor = (f: Facts, r: RoomFacts): RoomFacts | null => {
   const shared = (q: RoomFacts) => q.room.rects.reduce((n, a) => n + r.room.rects.reduce((m, b) => m + intersectionArea(a, b), 0), 0);
@@ -139,7 +142,7 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
   const space = base.floor.rooms.find((q) => q.room === r);
   if (!kinds.has('wall') || !space || roomComfort(space, d.units).met > 0.98) return;
   const done = new Set<string>();
-  const [atStairs, covered] = [wallsAtStairs(d).length, coveredWindows(d).length];
+  const [atStairs, covered, divided] = [wallsAtStairs(d).length, coveredWindows(d).length, dividedOpenings(d).length];
   for (const w of Object.values(d.entities)) {
     if (w.kind !== 'wall' || w.type !== 'interior' || w.locked || w.levelId !== r.room.levelId) continue;
     const x = Math.abs(w.y1 - w.y2) < 1;
@@ -189,11 +192,13 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
       const near = along ? pushed(beyond(mm), mm) : beyond(mm);
       // with things beyond the wall: they go along with it, or each finds a new place in its room
       if (along && !near.length) continue;
+      // a washer and what else has pipes behind it stays; in a bathroom they go along together
+      if (other.kind !== 'bathroom' && near.some(isPiped)) continue;
       const pushedOn = lineMoved(d, w, away * mm, along ? near : []);
       if (!pushedOn) continue;
       const alone = withoutShellWall(pushedOn, w, away);
       const shifted = alone && clearOfStairs(d, alone, w, r, atStairs);
-      if (!shifted || coveredWindows(shifted).length > covered) continue;
+      if (!shifted || coveredWindows(shifted).length > covered || dividedOpenings(shifted).length > divided) continue;
       let moved = shifted;
       if (!along && near.length) {
         const there = sameFloor(designFacts(shifted), other);
@@ -207,6 +212,8 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
       // nothing may end up outside, or in another room than it was in
       const place = sameFloor(g, other);
       if (!grown || !place || g.rooms.length !== f.rooms.length || grown.areaMm2 <= r.areaMm2 || !other.furniture.every((e) => place.furniture.some((q) => q.id === e.id))) continue;
+      // the way out of a room people share does not become the door of a bedroom
+      if (waysOut(grown) > waysOut(r)) continue;
       const words = `${formatLength(mm, d.units)} into ${other.name}${near.length ? (along ? ', with what stands at it' : ', and find new places for what stands there') : ''}`;
       const plain = [...arrangeBedroom(moved, g, grown, null, 1), ...(add ? arrangeBedroom(moved, g, grown, add, 1) : [])];
       for (const a of plain) yield { kind: 'wall', label: `Move the wall of ${r.name} ${words}${a.items.length > r.furniture.length ? ' and add a closet' : ''}`, next: put(moved, a.items), rooms: [r, other], guess: a.worth - now + 1 };
@@ -228,6 +235,15 @@ function* exchanges(d: Design, f: Facts, r: RoomFacts): Generator<Try> {
     const [a, b] = [r, q].map((k) => again(g, k)).map((k) => (k ? arrangeBedroom(swap, g, k, null, 1)[0] : undefined));
     if (a && b) yield { kind: 'exchange', label: `Exchange the beds of ${r.name} and ${q.name}`, next: put(swap, [...a.items, ...b.items]), rooms: [r, q], guess: a.worth + b.worth - roomFit(f, r, r.furniture) - roomFit(f, q, q.furniture) };
   }
+}
+
+/** The design with the things that block a way somewhere else in their room; only things this change has moved. */
+function elsewhere(was: Design, d: Design, x: Finding | undefined): Design | null {
+  const ids = new Set((x?.ids ?? []).filter((id) => { const [a, b] = [was.entities[id], d.entities[id]]; return b?.kind === 'furniture' && a?.kind === 'furniture' && (a.cx !== b.cx || a.cy !== b.cy); }));
+  if (!ids.size) return null;
+  const r = designFacts(d).rooms.find((q) => q.furniture.some((e) => ids.has(e.id)));
+  const at = r && resettled(d, r, ids, [...ids].map((id) => expand(entityRect(d, d.entities[id]!)!, 300)));
+  return at ? put(d, at) : null;
 }
 
 const comfort = (s: SpaceReport, r: RoomFacts) => {
@@ -288,8 +304,15 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
         }
         walked++;
         const after = findings(next);
-        const bad = newProblems(list, after)[0]?.text ?? crowding(f, next) ?? countChanges(counts, homeCounts(designFacts(next)))[0];
+        const news = newProblems(list, after);
+        const bad = news[0]?.text ?? crowding(f, next) ?? countChanges(counts, homeCounts(designFacts(next)))[0];
         if (bad) {
+          // what stands in the way of people gets another place, twice at most
+          const way = (t.again ?? 0) < 2 && news.every((x) => x.rule === 'access.split' || x.rule === 'access.room') ? elsewhere(cur, t.next, news[0]) : null;
+          if (way) {
+            const like = spaceReport(way, { like: report.score });
+            if (value(like) > now + ANY_GAIN) all.splice(tried, 0, { ...t, next: way, again: (t.again ?? 0) + 1, score: value(like) });
+          }
           why ||= `the best way found would cause another problem: ${bad}`;
           continue;
         }

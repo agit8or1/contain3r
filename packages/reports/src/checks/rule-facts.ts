@@ -52,6 +52,7 @@ const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
   'hvac.no-fan': { applies: 'Bathrooms.' },
   'hvac.no-hood': { applies: 'Rooms with a range.' },
   'openings.covered': { applies: 'Windows in the outer walls.' },
+  'openings.divided': { applies: 'Doors and windows in the outer walls.' },
   'access.stair-wall': { applies: 'Stairs inside the home.' },
   'access.no-floor': { applies: 'Things above the ground floor.' },
   'access.drop': { applies: 'Outside doors above the ground floor.' },

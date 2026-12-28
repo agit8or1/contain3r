@@ -4,12 +4,12 @@ import { SAMPLE_DESIGNS, WIZARD_LAYOUTS, sampleDesign, wizardDesign, type Design
 import { findings, finishHome, recover } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
-import { coveredWindows, overNothing, wallsAtStairs } from '../src/checks/in-the-way.js';
-import { resettled, viewingGroups } from '../src/space/arrange.js';
+import { coveredWindows, dividedOpenings, overNothing, wallsAtStairs } from '../src/checks/in-the-way.js';
+import { isPiped, resettled, viewingGroups } from '../src/space/arrange.js';
 
 const ten = () => structuredClone(sampleDesign('courtyard-ten')!);
-const wrong = (d: Design) => ({ stairs: wallsAtStairs(d).map((x) => x.wall.id), windows: coveredWindows(d).map((x) => x.window.id), air: overNothing(d).map((e) => e.id) });
-const none = { stairs: [], windows: [], air: [] };
+const wrong = (d: Design) => ({ stairs: wallsAtStairs(d).map((x) => x.wall.id), windows: coveredWindows(d).map((x) => x.window.id), air: overNothing(d).map((e) => e.id), divided: dividedOpenings(d).map((x) => x.opening.id) });
+const none = { stairs: [], windows: [], air: [], divided: [] };
 const rules = (d: Design) => findings(d, { still: true }).map((x) => x.rule);
 const wall = (d: Design, id: string) => d.entities[id] as WallEntity;
 
@@ -37,6 +37,15 @@ describe('what stands where nothing can', () => {
     Object.assign(wall(d, 'wall-99'), { y1: 6180, y2: 6180 });
     expect(coveredWindows(d).map((x) => x.window.id)).toEqual(['window-95']);
     expect(rules(d)).toContain('openings.covered');
+  });
+  it('a wall that ends in the middle of a sliding door divides it; one beside its frame does not', () => {
+    const d = ten();
+    // the sliding door to the courtyard is 1,829 mm wide around x = 0
+    for (const [x, ids] of [[-600, ['door-45']], [-1100, []]] as const) {
+      Object.assign(wall(d, 'wall-49'), { x1: x, x2: x });
+      expect(dividedOpenings(d).map((q) => q.opening.id), String(x)).toEqual(ids);
+      expect(rules(d).includes('openings.divided')).toBe(ids.length > 0);
+    }
   });
   it('a sofa beside the upper floor stands in the air; on the ground it stands outside', () => {
     const d = ten();
@@ -71,18 +80,38 @@ describe('finding new places', () => {
   });
 });
 
-describe('the ten-container home', () => {
-  it('gets larger bedrooms, with its stairs and windows free, everything in a room and nothing taken away', () => {
+/** what no improvement may cost */
+function kept(d: Design, next: Design) {
+  expect(wrong(next)).toEqual(none);
+  // what has pipes behind it, outside a bathroom, is where it was
+  const f = designFacts(d);
+  for (const r of f.rooms) if (r.kind !== 'bathroom') for (const e of r.furniture) if (isPiped(e)) expect(next.entities[e.id], e.id).toEqual(e);
+  // no door to the outside has become one of a bedroom
+  const doors = (x: Design) => designFacts(x).rooms.filter((r) => r.kind === 'bedroom').flatMap((r) => r.openings.filter((o) => o.outside && o.passage).map((o) => o.o.id)).sort();
+  expect(doors(next)).toEqual(doors(d));
+}
+
+describe('improved homes', () => {
+  it.each(['courtyard-six', 'three-bedroom', 'family-four-bedroom'])('%s keeps its ways out and its pipes', (id) => {
+    const d = finishHome(sampleDesign(id)!).design;
+    const r = recover(d);
+    expect(r.report.score.value!).toBeGreaterThan(r.base.score.value! + 4);
+    kept(d, r.next);
+  }, 300_000);
+  it('the ten-container home gets larger bedrooms, with its stairs and windows free, everything in a room and nothing taken away', () => {
     const d = finishHome(ten()).design;
     const was = JSON.stringify(d);
     const r = recover(d);
     expect(JSON.stringify(d)).toBe(was);
-    expect(wrong(r.next)).toEqual(none);
+    kept(d, r.next);
     expect(r.report.score.value!).toBeGreaterThan(r.base.score.value!);
     const beds = (x: Design) => designFacts(x).rooms.filter((q) => q.kind === 'bedroom').map((q) => q.areaMm2 / 92903).sort((a, b) => b - a);
     expect(beds(r.next)).toHaveLength(6);
-    expect(beds(r.next).filter((a) => a > 130).length).toBeGreaterThanOrEqual(2);
-    expect(beds(d).filter((a) => a > 130)).toHaveLength(0);
+    const all = (xs: number[]) => xs.reduce((n, a) => n + a, 0);
+    expect(all(beds(r.next))).toBeGreaterThan(all(beds(d)) * 1.15);
+    expect(beds(r.next)[0]).toBeGreaterThan(150);
+    // none pays for another
+    expect(beds(r.next).at(-1)!).toBeGreaterThan(beds(d).at(-1)! - 1);
     const [a, b] = [homeCounts(designFacts(d)), homeCounts(designFacts(r.next))];
     expect(b).toMatchObject({ bedrooms: a.bedrooms, bathrooms: a.bathrooms });
     const kind = (x: Design, k: string) => Object.values(x.entities).filter((e) => e.kind === k).length;

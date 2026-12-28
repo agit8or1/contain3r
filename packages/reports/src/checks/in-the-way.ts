@@ -1,6 +1,6 @@
 /**
- * Interior walls where none can be: over a flight of stairs or right before its foot or head, and against a window;
- * and things on an upper floor with no floor under them.
+ * Interior walls where none can be: over a flight of stairs or right before its foot or head, against a window, and
+ * ending in the middle of an outer door or window; and things on an upper floor with no floor under them.
  * Rooms and walks do not show either: one still gets to a stair from the side, and a room behind a covered
  * window still has that window in its outer wall.
  */
@@ -73,4 +73,26 @@ export function overNothing(d: Design): FurnitureEntity[] {
   // a roof terrace stands on the container roofs of the floor below, not on a deck down there
   const roofs = (levelId: string) => floors.filter((q) => q.box && q.levelId === d.levels[d.levels.findIndex((l) => l.id === levelId) - 1]?.id);
   return es.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.levelId !== d.levels[0]?.id && ![...floors.filter((q) => q.levelId === e.levelId), ...roofs(e.levelId)].some((q) => containsPt(q.rect, { x: e.cx, y: e.cy })));
+}
+
+/** how far a wall may stand before the frame of an opening, for the lining */
+const FRAME_MM = 20;
+/** interior walls that end in the middle of an outer door or window: half of it would be in each room */
+export function dividedOpenings(d: Design): { opening: OpeningEntity; wall: WallEntity }[] {
+  return Object.values(d.entities).flatMap((o) => {
+    if (o.kind !== 'opening' || o.hostId === null || o.type === 'cutout' || d.entities[o.hostId]?.kind !== 'container') return [];
+    const p = openingPlacement(o, openingHost(d, o));
+    if (!p) return [];
+    const flat = Math.abs(p.normal.x) > 0.5;
+    const [lo, hi] = flat ? [Math.min(p.a.y, p.b.y), Math.max(p.a.y, p.b.y)] : [Math.min(p.a.x, p.b.x), Math.max(p.a.x, p.b.x)];
+    const wall = walls(d, o.levelId).find((w) => {
+      // only one that runs up to it, square to the outer wall
+      if (Math.abs(flat ? w.y1 - w.y2 : w.x1 - w.x2) > 1) return false;
+      const q = wallObstacle(w, 0);
+      const [from, to, near, far] = flat ? [q.minY, q.maxY, q.minX, q.maxX] : [q.minX, q.maxX, q.minY, q.maxY];
+      const line = flat ? p.center.x : p.center.y;
+      return from < hi - FRAME_MM && to > lo + FRAME_MM && near < line + BEHIND_MM && far > line - BEHIND_MM;
+    });
+    return wall ? [{ opening: o, wall }] : [];
+  });
 }

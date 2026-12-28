@@ -151,6 +151,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'openings.too-high': { category: 'openings', correction: 'auto', why: 'It would go through the ceiling.' },
   'openings.overlap': { category: 'openings', correction: 'auto', why: 'Two openings cannot use the same piece of wall.' },
   'openings.covered': { category: 'openings', correction: 'redesign', why: 'A window behind a wall gives neither light nor air, and is no way out in a fire.' },
+  'openings.divided': { category: 'openings', correction: 'redesign', why: 'A door or window cannot serve two rooms, and a wall cannot end on its glass or leaf.' },
   'access.stair-wall': { category: 'access', correction: 'redesign', why: 'People have to step onto the stairs and off them.' },
   'access.no-floor': { category: 'access', correction: 'redesign', why: 'Above the ground a thing needs a floor or a deck to stand on.' },
   'access.no-exit': { category: 'access', correction: 'redesign', why: 'People have to get in, and out in a fire.' },

@@ -5,7 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
-- **Three more things the design check finds**: an interior wall over the stairs or right at their foot or head, an interior wall against a window, and something on an upper floor with no floor under it.
+- **Four more things the design check finds**: an interior wall over the stairs or right at their foot or head, one against a window, one that ends in the middle of an outer door or window, and something on an upper floor with no floor under it.
 - **Sheets that use their paper**: the plans choose the way round of the sheet, the largest standard scale and the arrangement by what is drawn. Enlarged plans are made only where a plan cannot be read easily, and are always at least 1.5 times as large, with a key plan. Wall framing, container sides, elevations, sections and pipe diagrams share sheets. 3D pictures are cut to the building; the first fills a page. The ten-container sample went from 48 drawing sheets to 17. Floors that fit on one sheet at the same scale share it.
 - **The check of the finished PDF** also looks at how each sheet is used, the scale of enlarged plans, the smallest lettering, drawings that cross their frame, repeated sheets and nearly empty pages, and lays the set out again where that helps.
 - **Ramps of two runs**: where a straight ramp does not fit, or the floor is more than 30 in above the ground, *Correct* offers two runs with a level landing between them: one after the other, round a corner, or side by side. Ramps of several runs drawn by hand are measured as one, their landings too, and in 3D each run and landing stands at its own height.
