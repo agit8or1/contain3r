@@ -169,7 +169,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
       first = false;
       let pts = [b.from, corner, p].filter((q, i, all) => i === 0 || q.x !== all[i - 1]!.x || q.y !== all[i - 1]!.y);
       // not over open ground while there is a way around it
-      if (outdoorsMm(home, pts) > 0) pts = pipeRoute(home, segs.map(([a, c]) => [a, c] as const), p) ?? pts;
+      if (outdoorsMm(home, pts) > 0) pts = pipeRoute(home, segs.map(([a, c]) => [a, c] as const), p, runs.filter((r) => r.levelId === levelId && r.system !== system).flatMap((r) => r.pts.slice(1).map((q, i) => [r.pts[i]!, q] as const)), { cold: 0, hot: 80, drain: 160 }[system]) ?? pts;
       const start = segs.find((s) => on(pts[0]!, s)) ?? segs[0]!;
       let far = start[3] + Math.abs(pts[0]!.x - start[0].x) + Math.abs(pts[0]!.y - start[0].y);
       const len = pts.slice(1).reduce((s, q, i) => s + Math.abs(q.x - pts[i]!.x) + Math.abs(q.y - pts[i]!.y), 0);

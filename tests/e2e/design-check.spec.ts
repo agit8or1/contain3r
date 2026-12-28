@@ -84,7 +84,11 @@ test('Auto-Correct All: leave one out, apply as one step, saved with the project
   await expect(page.locator('#correct-trial [data-role="cost"]')).toContainText('$');
   await page.locator('#btn-correct-apply').click();
   await expect(page.locator('#correct-said')).toContainText('Applied and checked again', { timeout: 30_000 });
-  await expect(page.locator('#design-check [data-severity="critical"], #design-check [data-rule^="electrical"]')).toHaveCount(0);
+  await expect(page.locator('#design-check [data-severity="critical"]')).toHaveCount(0);
+  // electric or gas is the owner's choice: the water heater waits for it, and range and dryer are noted as drawn for electric
+  await expect(page.locator('#design-check [data-rule^="electrical"]:not([data-rule="electrical.no-circuit"], [data-rule="electrical.undecided"])')).toHaveCount(0);
+  await expect(page.locator('#design-check [data-rule="electrical.no-circuit"]')).toHaveCount(1);
+  await expect(page.locator('#design-check [data-rule="electrical.no-circuit"]')).toContainText('electric or gas is not chosen');
   // every fixture finds its place, and none is replaced by another: that would be the owner's choice
   await expect(page.locator('#design-check [data-rule^="fixture"]')).toHaveCount(0);
   const types = (json: string) => Object.values(JSON.parse(json) as Record<string, any>).filter((e) => e.kind === 'furniture' && e.type !== 'waterHeater').map((e) => `${e.id}:${e.type}`).sort();

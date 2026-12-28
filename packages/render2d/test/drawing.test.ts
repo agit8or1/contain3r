@@ -172,3 +172,18 @@ describe('the notice in the title block', () => {
     for (const l of lines) expect(textWidthMm(l, 1.9, true)).toBeLessThanOrEqual(90);
   });
 });
+
+describe('the title block of a sheet with large lettering', () => {
+  it('keeps the notice in its column and its lines apart, at the size it is drawn', () => {
+    const d = sampleDesign('courtyard-six')!;
+    const notice = 'Preliminary plumbing plan. Fixture locations are from the design; pipe sizes are usual sizes, not calculated, and the runs are schematic. Vents, slopes, cleanouts, traps and service connections are not designed here. A licensed plumber must design, size and approve the work.';
+    for (const letters of [1, 1.6]) {
+      const s = planSheet(d, d.levels[0]!.id, { letters, notice, paper: { ...PAPER.ansiD!, widthMm: 558.8, heightMm: 863.6 } });
+      const lines = s.prims.flatMap((p) => (p.t === 'text' && p.text.length > 12 && notice.includes(p.text) ? [p] : []));
+      expect(lines.map((l) => l.text).join(' ')).toBe(notice);
+      const column = s.widthMm - 10 - 150;
+      for (const l of lines) expect(l.x + textWidthMm(l.text, l.size, true), `${letters}`).toBeLessThan(column);
+      for (let i = 1; i < lines.length; i++) expect(lines[i]!.y - lines[i - 1]!.y).toBeGreaterThan(lines[i]!.size);
+    }
+  });
+});

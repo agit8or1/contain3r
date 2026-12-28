@@ -27,6 +27,13 @@ describe('a square run', () => {
     const way = pipeRoute(ring, [[{ x: 1000, y: 1000 }, { x: 1000, y: 9000 }]], { x: 5000, y: 9000 })!;
     expect(length(way)).toBe(4000);
   });
+  it('follows pipes that are there when that is hardly longer', () => {
+    const a = { x: 5000, y: 1000 };
+    const east = [[{ x: 8400, y: 1000 }, { x: 8400, y: 9000 }]] as const;
+    const way = pipeRoute(ring, [[a, a]], { x: 4800, y: 9000 }, east, 80)!;
+    expect(way.some((p) => p.x > 8000)).toBe(true);
+    expect(pipeRoute(ring, [[a, a]], { x: 4800, y: 9000 })!.some((p) => p.x > 8000)).toBe(false);
+  });
   it('crosses open ground between two buildings by the shortest crossing', () => {
     const two = [box(0, 0, 10000, 2000), box(6000, 6000, 16000, 8000)];
     const way = pipeRoute(two, [[{ x: 1000, y: 1000 }, { x: 1000, y: 1000 }]], { x: 15000, y: 7000 })!;

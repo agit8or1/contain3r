@@ -166,7 +166,11 @@ test('electric or gas: chosen once, saved with the project, and the open point i
   await page.waitForFunction(() => (window as any).__contain3r?.plan);
   await page.click('#start-sample-garden-studio');
   await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.name)).toMatch(/^Garden studio/);
-  await page.evaluate(() => (window as any).__contain3r.editor.setUi({ tab: 'quantities' }));
+  // the way to it: File, what do I need to finish, building site
+  await page.click('#btn-file-menu');
+  await page.click('#menu-readiness');
+  await page.click('[data-area=site] .ready-row');
+  await page.locator('[data-area=site] button', { hasText: 'Open' }).first().click();
   const water = page.locator('[data-energy=water] select');
   await water.scrollIntoViewIfNeeded();
   await expect(water).toHaveValue('');

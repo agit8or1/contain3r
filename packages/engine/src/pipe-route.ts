@@ -12,6 +12,9 @@ const BEND_MM = 400;
 /** one metre outdoors is taken only to save this many indoors */
 const OUTDOORS = 25;
 const INSET_MM = 200;
+/** beside pipes that are there already a run costs a quarter less: one way to open and to close, not two */
+const SHARED = 0.75;
+const BESIDE_MM = 260;
 
 const within = (boxes: readonly Rect[], x: number, y: number) => boxes.some((r) => x > r.minX - EDGE_MM && x < r.maxX + EDGE_MM && y > r.minY - EDGE_MM && y < r.maxY + EDGE_MM);
 
@@ -31,10 +34,17 @@ export function outdoorsMm(boxes: readonly Rect[], pts: readonly Pt[]): number {
   return out;
 }
 
-/** The cheapest square run from anywhere on the pipes there are to a point, corners only; null when there is none. */
-export function pipeRoute(boxes: readonly Rect[], from: readonly (readonly [Pt, Pt])[], to: Pt): Pt[] | null {
+/**
+ * The cheapest square run from anywhere on the pipes there are to a point, corners only; null when there is none.
+ * `beside`: pipes of other systems it had better follow; `lane`: how far this system keeps from the line of the others.
+ */
+export function pipeRoute(boxes: readonly Rect[], from: readonly (readonly [Pt, Pt])[], to: Pt, beside: readonly (readonly [Pt, Pt])[] = [], lane = 0): Pt[] | null {
+  const shared = (p: Pt, q: Pt) => {
+    const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    return beside.some(([a, b]) => (p.x === q.x ? a.x === b.x && Math.abs(a.x - m.x) <= BESIDE_MM && m.y >= Math.min(a.y, b.y) && m.y <= Math.max(a.y, b.y) : a.y === b.y && Math.abs(a.y - m.y) <= BESIDE_MM && m.x >= Math.min(a.x, b.x) && m.x <= Math.max(a.x, b.x)));
+  };
   const lines = (of: (p: Pt) => number, lo: (r: Rect) => number, hi: (r: Rect) => number) =>
-    [...new Set([of(to), ...from.flatMap(([a, b]) => [of(a), of(b)]), ...boxes.flatMap((r) => [lo(r) - EDGE_MM, lo(r) + INSET_MM, hi(r) - INSET_MM, hi(r) + EDGE_MM])])].sort((a, b) => a - b);
+    [...new Set([of(to), ...from.flatMap(([a, b]) => [of(a), of(b)]), ...beside.flatMap(([a, b]) => (of(a) === of(b) ? [of(a) + (lane || 80)] : [])), ...boxes.flatMap((r) => [lo(r) - EDGE_MM, lo(r) + INSET_MM + lane, hi(r) - INSET_MM - lane, hi(r) + EDGE_MM])])].sort((a, b) => a - b);
   const xs = lines((p) => p.x, (r) => r.minX, (r) => r.maxX);
   const ys = lines((p) => p.y, (r) => r.minY, (r) => r.maxY);
   const W = xs.length;
@@ -109,7 +119,7 @@ export function pipeRoute(boxes: readonly Rect[], from: readonly (readonly [Pt, 
       if (m < 0) continue;
       const q = at(m);
       const len = Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
-      const next = c + len * (outdoors(n, m, dir) ? 1 + OUTDOORS : 1) + (dir === (s & 1) || prev[s] === -1 ? 0 : BEND_MM);
+      const next = c + len * (outdoors(n, m, dir) ? 1 + OUTDOORS : beside.length && shared(p, q) ? SHARED : 1) + (dir === (s & 1) || prev[s] === -1 ? 0 : BEND_MM);
       const k = m * 2 + dir;
       if (next < cost[k]!) {
         cost[k] = next;

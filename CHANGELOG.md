@@ -32,7 +32,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Fixed
 - **Pipes no longer cross a courtyard.** Water and drain runs stay within the outline of the home where there is a way, on the
   plans, the risers, in the lengths and fittings. Where two buildings stand apart, the crossing is dotted, measured and
-  listed as not designed. The plans say how far the longest drain falls.
+  listed as not designed. Pipes share one way where that is hardly longer. The plans say how far the longest drain falls.
+- The notice in the title block of the large sheets ran into the next column.
 - One bed made a “Primary bedroom” of a whole connected house. A room is now named by everything in it: people cook, sit or eat
   there, so it is a great room, with a bed standing in the open to look at. A use you chose yourself always comes first.
 - A bedroom was told it has no dining table. The home is, once.
