@@ -6,6 +6,7 @@
  * All of it is preliminary and says so: engineering, electrical and plumbing design and the permit
  * are for licensed professionals.
  */
+import { drainSpace } from './checks/drain-space.js';
 import {
   AIR_LABELS,
   ELECTRICAL_NOTICE,
@@ -967,7 +968,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       heading: 'Where the pipes run',
       level: 2,
       paragraphs: [
-        `Every run is schematic: its place in the plan is worked out, its height is not. Runs stay within the outline of the home where there is a way${outdoors ? '; those over open ground are drawn dotted' : ', and here all of them do'}.`,
+        `Every run is schematic: its place in the plan is worked out, and for drains the height they need. Runs stay within the outline of the home where there is a way${outdoors ? '; those over open ground are drawn dotted' : ', and here all of them do'}.`,
         ...(w.drain ? [`The longest drain is about ${len(w.drain.longestMm)}. At the usual 1/4 in per foot it falls ${len(w.drain.fallMm)} before it leaves the home.`] : []),
       ],
       table: {
@@ -978,6 +979,17 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         }),
       },
     });
+    const falls = w.runs.filter((r) => r.system === 'drain' && r.belowMm);
+    if (falls.length)
+      sections.push({
+        heading: 'Heights of the drains',
+        level: 2,
+        paragraphs: [`From the bottom of the pipe up to the steel frame of its floor, with every drain hung right under the frame at 1/4 in per foot. ${drainSpace(d, w)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
+        table: {
+          columns: [col('f', 'To fixture', 12), col('l', 'Floor', 14), col('z', 'Usual size', 12), col('s', 'Length', 14), col('a', 'Below the frame at the fixture', 22), col('b', 'Below the frame where it joins', 22)],
+          rows: falls.map((r) => [r.fixture ?? '', levelName.get(r.levelId) ?? '', inches(r.sizeIn), len(r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0)), len(r.belowMm!.to), len(r.belowMm!.from)]),
+        },
+      });
     sections.push({ heading: 'Pipe lengths', level: 2, table: pipeTable(w.pipe) });
     sections.push({
       heading: 'Fittings and valves',

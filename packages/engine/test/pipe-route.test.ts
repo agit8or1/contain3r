@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Pt, Rect } from '@contain3r/geometry';
 import { SAMPLE_DESIGNS, sampleDesign } from '@contain3r/model/v4';
 import { outdoorsMm, pipeRoute } from '../src/pipe-route.js';
-import { plumbingPlan } from '../src/index.js';
+import { DRAIN_SLOPE, plumbingPlan } from '../src/index.js';
 
 const box = (minX: number, minY: number, maxX: number, maxY: number): Rect => ({ minX, minY, maxX, maxY });
 /** a ring around a yard of 6 × 6 m */
@@ -66,6 +66,24 @@ describe('the plumbing plan', () => {
         }
       }
       if (w.drain) expect(w.drain.fallMm).toBeCloseTo(w.drain.longestMm / 48, -1);
+    }
+  });
+});
+
+describe('heights of the drains', () => {
+  it('a drain falls all the way to where it leaves, at the usual slope, and branches meet the main at its height', () => {
+    for (const x of SAMPLE_DESIGNS) {
+      const w = plumbingPlan(sampleDesign(x.id)!);
+      const drains = w.runs.filter((r) => r.system === 'drain');
+      for (const r of drains) {
+        const len = r.pts.slice(1).reduce((s, q, i) => s + Math.abs(q.x - r.pts[i]!.x) + Math.abs(q.y - r.pts[i]!.y), 0);
+        expect(r.belowMm, x.id).toBeDefined();
+        expect(Math.abs(r.belowMm!.from - r.belowMm!.to - len * DRAIN_SLOPE)).toBeLessThanOrEqual(1);
+        expect(r.belowMm!.to).toBeGreaterThan(0);
+        expect(r.fixture, x.id).toMatch(/^P\d+$/);
+      }
+      const base = drains.filter((r) => r.levelId === w.fixtures[0]?.levelId);
+      if (w.drain && base.length) expect(Math.abs(Math.max(...base.map((r) => r.belowMm!.from)) - 114 - w.drain.fallMm)).toBeLessThanOrEqual(2);
     }
   });
 });

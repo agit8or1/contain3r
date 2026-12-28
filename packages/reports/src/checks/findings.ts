@@ -11,6 +11,7 @@ import { designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contai
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts } from './conflicts.js';
 import { rootCauses } from './rule-facts.js';
+import { drainSpace } from './drain-space.js';
 import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
 import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
@@ -318,8 +319,9 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   const CLOTHES = /^(closet|dresser|wardrobe)/i;
   const bare = f.rooms.filter((r) => r.kind === 'bedroom' && !r.furniture.some((e) => CLOTHES.test(e.type)));
   if (bare.length) add({ rule: 'rooms.no-storage', severity: 'info', area: 'Rooms', text: `Nowhere to keep clothes: ${bare.map((r) => r.name).join(', ')}.`, levelId: bare[0]!.room.levelId, rooms: bare.map((r) => r.room.key) });
-  const drain = plumbingPlan(d).drain;
-  if (drain) add({ rule: 'plumbing.fall', severity: 'info', area: 'Water and drains', text: `The longest drain is about ${formatLength(drain.longestMm, d.units)}: at the usual 1/4 in per foot it falls ${formatLength(drain.fallMm, d.units)} before it leaves the home. The room under the floor and the depth of the sewer have to allow for that.` });
+  const water = plumbingPlan(d);
+  const drain = water.drain;
+  if (drain) add({ rule: 'plumbing.fall', severity: 'info', area: 'Water and drains', text: `The longest drain is about ${formatLength(drain.longestMm, d.units)}: at the usual 1/4 in per foot it falls ${formatLength(drain.fallMm, d.units)} before it leaves the home. ${drainSpace(d, water)?.text ?? 'The room under the floor and the depth of the sewer have to allow for that.'}` });
   const gear = equipment(d);
   const either = gear.filter((q) => q.energy === 'undecided' && q.supply?.volts === 240 && ['Range', 'Dryer'].includes(q.supply.circuit.replace(/ \d+$/, '')));
   if (either.length) add({ rule: 'electrical.undecided', severity: 'info', area: 'Electrical', text: `Electric or gas is not chosen for ${[...new Set(either.map((q) => q.label.toLowerCase()))].join(' and ')}: drawn as electric, with a 240 V outlet.`, ids: either.map((q) => q.id), levelId: either[0]!.levelId });

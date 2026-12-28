@@ -62,6 +62,10 @@ export interface PipeRun {
   pts: Pt[];
   /** how much of it lies on open ground, mm; absent when all of it is within the home */
   outdoorsMm?: number;
+  /** drains: how far the bottom of the pipe is below the frame of its floor at both ends, at the usual slope and hung right under the frame */
+  belowMm?: { from: number; to: number };
+  /** drains: the fixture at its far end */
+  fixture?: string;
 }
 export type FittingKind = 'elbow' | 'tee' | 'stop' | 'mainValve' | 'trap' | 'closetFlange';
 export const FITTING_LABELS: Readonly<Record<FittingKind, string>> = {
@@ -97,6 +101,8 @@ export interface PlumbingPlan {
 /** supply pipe behind each fixture and up to the floor above, mm */
 const DROP_MM = 900;
 const RISER_MM = 2896;
+/** outside size of a drain by its usual size: plastic pipe, schedule 40 */
+const DRAIN_OD_MM: Readonly<Record<string, number>> = { 1.25: 42, 1.5: 48, 2: 60, 3: 89, 4: 114 };
 /** usual planning slope of a drain up to 3 in: 1/4 in a foot */
 export const DRAIN_SLOPE = 1 / 48;
 
@@ -148,7 +154,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   let longest = 0;
 
   /** join every point to what is already connected by the shortest square run */
-  const tree = (system: PipeSystem, levelId: string, root: Pt, to: { at: Pt; sizeIn: number }[], trunkIn: number, shift: number) => {
+  const tree = (system: PipeSystem, levelId: string, root: Pt, to: { at: Pt; sizeIn: number; mark?: string }[], trunkIn: number, shift: number) => {
     const at = (p: Pt): Pt => ({ x: Math.round(p.x + shift), y: Math.round(p.y + shift) });
     const home = boxesOf.get(levelId)!;
     // under the ground floor a drain runs between the supports
@@ -157,6 +163,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
     const segs: [Pt, Pt, number, number][] = [[at(root), at(root), trunkIn, 0]];
     const on = (q: Pt, [a, b]: (typeof segs)[number]) => q.x >= Math.min(a.x, b.x) && q.x <= Math.max(a.x, b.x) && q.y >= Math.min(a.y, b.y) && q.y <= Math.max(a.y, b.y);
     const left = [...to];
+    const hung: { run: PipeRun; from: number; to: number }[] = [];
     let first = true;
     while (left.length) {
       let best: { i: number; from: Pt; len: number; on: number } | null = null;
@@ -182,10 +189,12 @@ export function plumbingPlan(d: Design): PlumbingPlan {
       if (outdoorsMm(home, pts) > 0 || supportsNear(supports, pts)) pts = pipeRoute(home, segs.map(([a, c]) => [a, c] as const), p, runs.filter((r) => r.levelId === levelId && r.system !== system).flatMap((r) => r.pts.slice(1).map((q, i) => [r.pts[i]!, q] as const)), { cold: 0, hot: 80, drain: 160 }[system], supports) ?? pts;
       const start = segs.find((s) => on(pts[0]!, s)) ?? segs[0]!;
       let far = start[3] + Math.abs(pts[0]!.x - start[0].x) + Math.abs(pts[0]!.y - start[0].y);
+      const starts = far;
       const len = pts.slice(1).reduce((s, q, i) => s + Math.abs(q.x - pts[i]!.x) + Math.abs(q.y - pts[i]!.y), 0);
       const outside = Math.round(outdoorsMm(home, pts));
       if (pts.length > 1) {
         runs.push({ system, levelId, sizeIn, pts, ...(outside > 0 ? { outdoorsMm: outside } : {}) });
+        if (system === 'drain') hung.push({ run: runs.at(-1)!, from: starts, to: starts + len });
         if (branch) fit('tee', system, start[2]);
         if (pts.length > 2) fit('elbow', system, sizeIn, pts.length - 2);
       }
@@ -197,6 +206,15 @@ export function plumbingPlan(d: Design): PlumbingPlan {
         far += Math.abs(pts[i]!.x - pts[i - 1]!.x) + Math.abs(pts[i]!.y - pts[i - 1]!.y);
       }
       if (system === 'drain' && levelId === low[0]!.levelId) longest = Math.max(longest, far);
+    }
+    // every branch meets the main at the main's height: the far end of the longest way is the highest
+    const top = Math.max(0, ...hung.map((h) => h.to));
+    for (const h of hung) {
+      const below = (at: number) => Math.round((DRAIN_OD_MM[trunkIn] ?? 114) + (top - at) * DRAIN_SLOPE);
+      h.run.belowMm = { from: below(h.from), to: below(h.to) };
+      const end = h.run.pts.at(-1)!;
+      const f = to.find((t) => at(t.at).x === end.x && at(t.at).y === end.y);
+      if (f?.mark) h.run.fixture = f.mark;
     }
   };
 
@@ -218,7 +236,7 @@ export function plumbingPlan(d: Design): PlumbingPlan {
     const size = (f: PlumbingFixture) => (isHeater(f) ? 0.75 : 0.5);
     tree('cold', l.id, root, here.filter((f) => f.cold).map((f) => ({ at: f.at, sizeIn: size(f) })), 0.75, -40);
     tree('hot', l.id, hotRoot, here.filter((f) => f.hot && f !== heater).map((f) => ({ at: f.at, sizeIn: 0.5 })), 0.75, 40);
-    const branch = here.filter((f) => f.drainIn > 0).map((f) => ({ at: f.at, sizeIn: f.drainIn }));
+    const branch = here.filter((f) => f.drainIn > 0).map((f) => ({ at: f.at, sizeIn: f.drainIn, mark: f.mark }));
     tree('drain', l.id, root, branch, i === 0 || base ? 4 : 3, 120);
   }
   // fixtures with their valve in the wall have no stops; a toilet has its own trap; a dishwasher drains to the sink
