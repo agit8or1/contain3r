@@ -3,7 +3,7 @@
  * plan check (owner request 2026-12-23): what the walker can reach with every door open, furniture
  * through walls, stairs or door leaves, and rooms that make no sense. Pure; drawn geometry only.
  */
-import { OPENING_DEFS, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { OPENING_DEFS, isSiteItem, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
 import { roomMix, roomOf } from '@contain3r/engine';
 import { DEFAULT_WALK, buildCollisionWorld, findStart, onBox, type Collider, type CollisionWorld } from './walk.js';
@@ -41,10 +41,12 @@ export function reachable(w: CollisionWorld, d: Design, gridMm = 125) {
   const p = DEFAULT_WALK;
   const s = findStart(w, d);
   // past everything solid the ground is open all the way round: a strip of it is enough to walk about
-  const OPEN = 1500;
+  // the garden is not walked: trees and fences still stand in the way, and there is room to go round them
+  const garden = (id: string) => { const e = d.entities[id]; return !!e && isSiteItem(e); };
+  const OPEN = [...w.entityIds()].some(garden) ? 3000 : 1500;
   let [minX, maxX, minZ, maxZ] = [s.x, s.x, s.z, s.z];
   for (const id of w.entityIds())
-    for (const c of w.colliders(id)) {
+    if (!garden(id)) for (const c of w.colliders(id)) {
       minX = Math.min(minX, c.minX);
       maxX = Math.max(maxX, c.maxX);
       minZ = Math.min(minZ, c.minZ);
@@ -211,20 +213,33 @@ function walkedPast(d: Design): { missing: string[]; indoors: IndoorPart[]; spot
   const elev = levelElevationsMm(d);
   const lvl = new Map(d.levels.map((l, i) => [l.id, elev[i]!]));
   const missing: string[] = [];
+  // spots by half metre: an item is looked for near it, not in the whole yard
+  const CELL = 500;
+  const cells = new Map<number, typeof pts>();
+  for (const q of pts) {
+    const k = Math.floor(q.x / CELL) * 65536 + Math.floor(q.z / CELL);
+    const l = cells.get(k);
+    if (l) l.push(q);
+    else cells.set(k, [q]);
+  }
+  const near = (x0: number, x1: number, z0: number, z1: number, ok: (q: (typeof pts)[number]) => boolean) => {
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) if (cells.get(i * 65536 + j)?.some(ok)) return true;
+    return false;
+  };
   for (const e of Object.values(d.entities)) {
     const base = lvl.get(e.levelId)!;
     const onFloor = (f: number) => f >= base && f < base + 600;
     if (e.kind === 'container') {
       const s = containerDims(e);
       const [sx, sy] = e.rot === 90 || e.rot === 270 ? [s.widthMm, s.lengthMm] : [s.lengthMm, s.widthMm];
-      const hit = pts.some((q) => onFloor(q.feet) && Math.abs(q.x - e.cx) < sx / 2 - 300 && Math.abs(q.z - e.cy) < sy / 2 - 300);
+      const hit = near(e.cx - sx / 2, e.cx + sx / 2, e.cy - sy / 2, e.cy + sy / 2, (q) => onFloor(q.feet) && Math.abs(q.x - e.cx) < sx / 2 - 300 && Math.abs(q.z - e.cy) < sy / 2 - 300);
       if (!hit) missing.push(e.id);
     }
     if (e.kind === 'furniture') {
       const c = w.colliders(e.id)[0];
       if (!c) continue;
       const reach = 600;
-      const hit = pts.some((q) => onFloor(q.feet) && q.x > c.minX - reach && q.x < c.maxX + reach && q.z > c.minZ - reach && q.z < c.maxZ + reach);
+      const hit = near(c.minX - reach, c.maxX + reach, c.minZ - reach, c.maxZ + reach, (q) => onFloor(q.feet) && q.x > c.minX - reach && q.x < c.maxX + reach && q.z > c.minZ - reach && q.z < c.maxZ + reach);
       if (!hit) missing.push(e.id);
     }
   }
@@ -235,15 +250,23 @@ function walkedPast(d: Design): { missing: string[]; indoors: IndoorPart[]; spot
 function placed(d: Design, pts: readonly { x: number; z: number; feet: number }[]): WalkSpot[] {
   const elev = levelElevationsMm(d);
   const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [{ levelId: e.levelId, r: containerRect(e), base: elev[d.levels.findIndex((l) => l.id === e.levelId)] ?? 0, h: containerDims(e).heightMm }] : []));
-  return pts.map((p) => ({ ...p, levelId: boxes.find((b) => p.x >= b.r.minX - 1 && p.x <= b.r.maxX + 1 && p.z >= b.r.minY - 1 && p.z <= b.r.maxY + 1 && p.feet >= b.base - 50 && p.feet < b.base + b.h - 200)?.levelId ?? null }));
+  const all = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (const { r } of boxes) [all.minX, all.maxX, all.minY, all.maxY] = [Math.min(all.minX, r.minX), Math.max(all.maxX, r.maxX), Math.min(all.minY, r.minY), Math.max(all.maxY, r.maxY)];
+  const floorAt = (p: { x: number; z: number; feet: number }): string | null => {
+    if (p.x < all.minX - 1 || p.x > all.maxX + 1 || p.z < all.minY - 1 || p.z > all.maxY + 1) return null; // in the yard, as most are
+    for (const b of boxes) if (p.x >= b.r.minX - 1 && p.x <= b.r.maxX + 1 && p.z >= b.r.minY - 1 && p.z <= b.r.maxY + 1 && p.feet >= b.base - 50 && p.feet < b.base + b.h - 200) return b.levelId;
+    return null;
+  };
+  return pts.map((p) => ({ x: p.x, z: p.z, feet: p.feet, levelId: floorAt(p) }));
 }
 /** Spots of the walk inside containers, in parts that hang together without a step outdoors. */
 function connected(pts: readonly WalkSpot[], gridMm = 125): IndoorPart[] {
   if (!pts.length) return [];
   const [x0, z0] = [pts[0]!.x, pts[0]!.z];
-  const key = (i: number, j: number) => `${i},${j}`;
+  // cells as one number: far more than a lot is wide
+  const key = (i: number, j: number) => i * 65536 + j;
   const all = pts.flatMap((p) => (p.levelId ? [{ levelId: p.levelId, x: p.x, y: p.z, feet: p.feet, i: Math.round((p.x - x0) / gridMm), j: Math.round((p.z - z0) / gridMm), seen: false }] : []));
-  const at = new Map<string, typeof all>();
+  const at = new Map<number, typeof all>();
   for (const s of all) {
     const l = at.get(key(s.i, s.j));
     if (l) l.push(s);

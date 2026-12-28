@@ -85,9 +85,10 @@ test('Auto-Correct All: leave one out, apply as one step, saved with the project
   await page.locator('#btn-correct-apply').click();
   await expect(page.locator('#correct-said')).toContainText('Applied and checked again', { timeout: 30_000 });
   await expect(page.locator('#design-check [data-severity="critical"], #design-check [data-rule^="electrical"]')).toHaveCount(0);
-  // Bathroom 1 has no place for its toilet beside the tub and vanity it has: which one to replace is the owner's choice
-  await expect(page.locator('#design-check [data-rule^="fixture"]')).toHaveCount(1);
-  await expect(page.locator('#design-check [data-rule^="fixture"]')).toContainText('Bathroom 1');
+  // every fixture finds its place, and none is replaced by another: that would be the owner's choice
+  await expect(page.locator('#design-check [data-rule^="fixture"]')).toHaveCount(0);
+  const types = (json: string) => Object.values(JSON.parse(json) as Record<string, any>).filter((e) => e.kind === 'furniture' && e.type !== 'waterHeater').map((e) => `${e.id}:${e.type}`).sort();
+  expect(types(await entities(page))).toEqual(types(before));
   const kept = await page.evaluate(() => {
     const d = (window as any).__contain3r.editor.store.doc;
     return { n: d.corrections.length, fans: Object.values(d.entities).filter((e: any) => e.type === 'exhaustFan').length };
