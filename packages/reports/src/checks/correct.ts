@@ -12,7 +12,7 @@ import { connectionsBetween } from './connect.js';
 import { countChanges, homeCounts } from './counts.js';
 import { roomsIndoors } from './plan.js';
 import { wallMoves } from './move-wall.js';
-import { RAMP, floorAboveGround, longer, rampPlaces, ramps } from './ramps.js';
+import { RAMP, RUNS_MOST, floorAboveGround, longer, rampPlaces, ramps } from './ramps.js';
 import { offTheWalls } from './off-walls.js';
 import { steelImpact } from './steel.js';
 import {
@@ -439,7 +439,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: r
 }
 
 /** A fixture that could be stood at before and not after. */
-function crowding(before: Facts, next: Design): string | null {
+export function crowding(before: Facts, next: Design): string | null {
   const had = new Set(before.rooms.flatMap((r) => noStanding(before, r).map((e) => e.id)));
   const f = designFacts(next);
   for (const r of f.rooms) for (const e of noStanding(f, r)) if (!had.has(e.id)) return `${r.name}: nowhere to stand at the ${FURNITURE_DEFS[e.type].label.toLowerCase()}.`;
@@ -471,7 +471,7 @@ function affected(a: Design, b: Design): string[] {
 
 const HOLDS = new Set(['outletGfci', 'outletRange', 'outletAppliance', 'outletDryer', 'connection240']);
 /** Lay the automatic devices out again after something they serve has moved or a wall is opened; those placed by hand stay. */
-function follow(a: Design, b: Design): Design {
+export function follow(a: Design, b: Design): Design {
   // a new door or opening takes wall away that outlets and switches stand on
   const moved = changed(a, b).some((e) => (a.entities[e.id] || e.kind === 'opening' || e.kind === 'join') && e.kind !== 'device');
   if (!moved) return b;
@@ -1176,25 +1176,30 @@ function widerDoor(c: Ctx): { found: Candidate[]; why?: string } {
 function addRamp(c: Ctx): { found: Candidate[]; why?: string } {
   const rise = floorAboveGround(c.d);
   if (rise === null) return { found: [], why: 'Enter the elevations of the finished floor and of the ground under Building site first: they say how long a ramp has to be.' };
-  if (rise > RAMP.riseMm) return { found: [], why: `The floor is more than ${formatLength(RAMP.riseMm, c.d.units)} above the ground: that takes several runs with landings between them, which are for a designer.` };
+  if (rise > RUNS_MOST * RAMP.riseMm) return { found: [], why: `The floor is more than ${formatLength(RUNS_MOST * RAMP.riseMm, c.d.units)} above the ground: that takes a ramp of three runs or more, which is for a designer.` };
   if (ramps(c.d, c.f).length) return { found: [] };
-  const found = rampPlaces(c.d, c.f).map((p): Candidate => ({
-    next: put(c.d, p.ramp, ...(p.landing ? [p.landing] : [])),
-    label: `Put a ramp ${formatLength(p.ramp.depthMm, c.d.units)} long up to ${p.landing ? 'a new landing before' : 'the deck or porch before'} the ${OPENING_DEFS[p.door.o.type].label.toLowerCase()}${roomBehind(c, p.door.o.id)}`,
-    score: p.score,
-    asks: true,
-    affects: ['The ramp is not in the material list or the estimate; a new landing counts as a deck.', 'Its structure, handrails and surface are for its designer.'],
-  }));
-  return { found, ...(found.length ? {} : { why: 'No outside door has room before it for a landing, a straight ramp of the length needed and level ground at its foot. Move what stands there, or have a ramp with a turn designed.' }) };
+  const say = (mm: number) => formatLength(mm, c.d.units);
+  const found = rampPlaces(c.d, c.f).map((p): Candidate => {
+    const [a, b] = p.runs;
+    const how = !b ? `a ramp ${say(a!.depthMm)} long` : `a ramp of two runs, ${say(b.depthMm)} and ${say(a!.depthMm)} long, ${a!.rot === b.rot ? 'one after the other,' : (a!.rot + 180) % 360 === b.rot ? 'side by side,' : 'with a turn,'}`;
+    return {
+      next: put(c.d, ...p.runs, ...p.landings),
+      label: `Put ${how} up to ${p.newLanding ? 'a new landing before' : 'the deck or porch before'} the ${OPENING_DEFS[p.door.o.type].label.toLowerCase()}${roomBehind(c, p.door.o.id)}`,
+      score: p.score,
+      asks: true,
+      affects: ['The ramp is not in the material list or the estimate; a new landing counts as a deck.', 'Its structure, handrails and surface are for its designer.'],
+    };
+  });
+  return { found, ...(found.length ? {} : { why: 'No outside door has room before it for a landing, a ramp of the length needed in one or two runs, and level ground at its foot. Move what stands there, or have it designed.' }) };
 }
 const roomBehind = (c: Ctx, id: string) => { const r = c.f.rooms.find((q) => q.openings.some((o) => o.o.id === id)); return r ? ` of ${r.name}` : ''; };
 function longerRamp(c: Ctx): { found: Candidate[]; why?: string } {
   const rise = floorAboveGround(c.d);
   const found = rise === null ? [] : ramps(c.d, c.f).flatMap((r): Candidate[] => {
-    const next = c.x.ids.includes(r.e.id) && !r.e.locked ? longer(c.d, r, rise) : null;
-    return next ? [{ next: put(c.d, next), label: `Make the ramp ${formatLength(next.depthMm, c.d.units)} long, its top where it is`, score: next.depthMm - r.runMm, asks: true }] : [];
+    const next = c.x.ids.includes(r.runs.at(-1)!.e.id) && !r.runs.at(-1)!.e.locked ? longer(c.d, r, rise) : null;
+    return next ? [{ next: put(c.d, next), label: `Make ${r.runs.length > 1 ? 'the lowest run of the ramp' : 'the ramp'} ${formatLength(next.depthMm, c.d.units)} long, its top where it is`, score: next.depthMm - r.runs.at(-1)!.e.depthMm, asks: true }] : [];
   });
-  return { found, ...(found.length ? {} : { why: 'Something stands where the longer ramp would go.' }) };
+  return { found, ...(found.length ? {} : { why: 'Something stands where the longer ramp would go, or it would rise too far in one run.' }) };
 }
 /** Switches and outlets at a height within reach. */
 function lowered(c: Ctx): { found: Candidate[]; why?: string } {

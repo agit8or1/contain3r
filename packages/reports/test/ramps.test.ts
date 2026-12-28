@@ -1,6 +1,7 @@
 /** Ramps up to a door (directive R2 2026-12-27, section 26): measured by the elevations entered, never assumed. */
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, stairUp, validateDesign, type Design, type OutdoorEntity } from '@contain3r/model/v4';
+import { rampRuns } from '@contain3r/geometry';
 import { EditorStore, rotateEntities } from '@contain3r/editor-core';
 import { correctAll, corrections, findings } from '../src/index.js';
 import { RAMP, floorAboveGround, rampPlaces, ramps } from '../src/checks/ramps.js';
@@ -41,7 +42,7 @@ describe('a way in without steps', () => {
       expect(p.asks).toBe(true);
       expect(rules(p.next)).toEqual(['accessible.ramp']);
       const [r] = ramps(p.next, designFacts(p.next));
-      expect(r!.runMm).toBeCloseTo(18 * 12 * 25.4, 1);
+      expect(r!.goodMm).toBeCloseTo(18 * 12 * 25.4, 1);
       expect(r!.landingMm).toBeGreaterThanOrEqual(RAMP.landingMm - 0.5);
       expect(r!.doors.length).toBeGreaterThan(0);
       expect(r!.before).toEqual([]);
@@ -74,13 +75,58 @@ describe('a way in without steps', () => {
     const shrub: OutdoorEntity = { ...r, id: 'shrub1', type: 'shrub', cx: foot.x, cy: foot.y, widthMm: 900, depthMm: 900 };
     expect(rules({ ...d, entities: { ...d.entities, shrub1: shrub } })).toContain('accessible.ramp-foot');
   }, 120_000);
-  it('a floor too high for one run is for a designer: nothing is offered', () => {
-    expect(offer(home(2.6), 'accessible.entry').proposals).toEqual([]);
-    const d = withRamp(1.5);
-    const high = { ...d, conditions: home(2.6).conditions! };
+  it('a floor too high for one run: two are offered, with a landing between them, and one alone is said to be too little', () => {
+    const d = home(3.5);
+    const { proposals } = offer(d, 'accessible.entry');
+    expect(proposals.length).toBeGreaterThan(0);
+    for (const p of proposals) {
+      expect(p.asks).toBe(true);
+      expect(rules(p.next)).toEqual(['accessible.ramp']);
+      const [r] = ramps(p.next, designFacts(p.next));
+      expect(r!.runs.length).toBe(2);
+      expect(r!.goodMm).toBeCloseTo(42 * 12 * 25.4, 1);
+      expect(r!.tight).toEqual([]);
+      expect(validateDesign(JSON.parse(JSON.stringify(p.next))).ok).toBe(true);
+    }
+    const one = withRamp(1.5);
+    const high = { ...one, conditions: d.conditions! };
     expect(rules(high)).toContain('accessible.ramp-rise');
     expect(rules(high)).not.toContain('accessible.ramp-length');
-  });
+    expect(offer(home(5.1), 'accessible.entry').proposals).toEqual([]);
+  }, 120_000);
+  it('two runs: the landing between them stands lower, and counts for no door; too small a one is said', () => {
+    const d = withRamp(3.5);
+    const [r] = ramps(d, designFacts(d));
+    const [top, low] = r!.runs;
+    const { landings } = rampRuns(d);
+    expect([...landings.keys()]).toEqual([low!.top!.id]);
+    expect(top!.to).toBe(1);
+    expect(top!.from).toBeCloseTo(landings.get(low!.top!.id)!, 6);
+    expect(low!.to).toBeCloseTo(top!.from, 6);
+    expect(low!.from).toBe(0);
+    // a run longer than 30 ft rises no more than 30 in all the same
+    const e = low!.e;
+    const long = { ...d, entities: { ...d.entities, [e.id]: { ...e, depthMm: 20000, cx: e.cx - (low!.up.x * (20000 - e.depthMm)) / 2, cy: e.cy - (low!.up.y * (20000 - e.depthMm)) / 2 } } };
+    expect(ramps(long, designFacts(long))[0]!.goodMm).toBeCloseTo(top!.e.depthMm + 9144, 1);
+    // pull the lower run off its landing: the upper one ends in the air of a deck, the lower one nowhere
+    const off = { ...d, entities: { ...d.entities, [e.id]: { ...e, cx: e.cx + 40000 } } };
+    expect(rules(off)).toContain('accessible.ramp-place');
+    expect(rules(off)).toContain('accessible.ramp-rise');
+  }, 120_000);
+  it('where no straight ramp fits, one with a turn is offered', () => {
+    const d = home(1.5);
+    const door = designFacts(d).openings.find((o) => o.outside && o.passage)!;
+    // hedges leave a yard of 5 m before the door: 18 ft of ramp, a landing and level ground do not fit in one line
+    const hedge = (id: string, x0: number, y0: number, x1: number, y1: number): OutdoorEntity => ({ id, levelId: 'ground', kind: 'outdoor', type: 'hedge', cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rot: 0, widthMm: x1 - x0, depthMm: y1 - y0 });
+    const [x, y] = [door.at.x, 1219];
+    const shut: Design = { ...d, entities: { ...d.entities, h1: hedge('h1', x - 6000, y + 6300, x + 6000, y + 6900), h2: hedge('h2', x - 6600, y + 200, x - 6000, y + 6900), h3: hedge('h3', x + 6000, y + 200, x + 6600, y + 6900) } };
+    const { proposals } = offer(shut, 'accessible.entry');
+    expect(proposals.length).toBeGreaterThan(0);
+    for (const p of proposals) {
+      expect(p.label).toMatch(/two runs/);
+      expect(rules(p.next)).toEqual(['accessible.ramp']);
+    }
+  }, 120_000);
   it('turns with the plan: its top stays at the door', () => {
     const d = withRamp(1.5);
     const s = new EditorStore(d);

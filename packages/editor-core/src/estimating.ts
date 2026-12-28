@@ -169,7 +169,7 @@ export function removeAlternative(id: string): Mutation {
 }
 
 /** what stays the project's own when an alternative is used */
-const PROJECT_KEYS = new Set(['schema', 'schemaVersion', 'id', 'name', 'createdAt', 'updatedAt', 'units', 'provenance', 'alternatives', 'estimateHistory', 'checklist', 'budget', 'frozenEstimate', 'intent']);
+const PROJECT_KEYS = new Set(['schema', 'schemaVersion', 'id', 'name', 'createdAt', 'updatedAt', 'units', 'provenance', 'alternatives', 'estimateHistory', 'checklist', 'budget', 'frozenEstimate', 'intent', 'space']);
 
 /**
  * Make the design what an alternative holds. Unchanged parts are left alone and items are replaced

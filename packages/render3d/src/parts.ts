@@ -33,7 +33,7 @@ import {
   type OutdoorEntity,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { ASSUMED_BUILD, GUARD_HEIGHT_MM, POST_MM, entityRect, interiorRect, joinCut, openingHost, openingPlacement, outdoorSupports, supportIndex, type FaceBuild, type OpeningPlacement, type Rect, type SupportIndex, type Supports } from '@contain3r/geometry';
+import { ASSUMED_BUILD, GUARD_HEIGHT_MM, POST_MM, entityRect, containerRect, interiorRect, joinCut, openingHost, openingPlacement, outdoorSupports, rampRuns, supportIndex, type FaceBuild, type OpeningPlacement, type Rect, type RampRuns, type SupportIndex, type Supports } from '@contain3r/geometry';
 import { buildsOf } from './builds.js';
 import { containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
@@ -118,6 +118,8 @@ export interface PartsContext {
   buildOf?(containerId: string): FaceBuild;
   /** posts and guards of a deck or roof; absent or empty when the levels are not known */
   supports?(e: OutdoorEntity): Supports;
+  /** the share of the climb a run of a ramp makes, and that a landing between two runs stands at */
+  climb?(e: OutdoorEntity): { from: number; to: number };
   /** floor top and ceiling (above the level floor) of the container interior at a point, or null */
   floorAt(levelId: string, x: number, y: number): { floor: number; ceiling: number } | null;
   openDoors: ReadonlySet<string>;
@@ -149,6 +151,7 @@ export function partsContext(
   let boxes: Map<string, ContainerEntity[]> | null = null;
   const order = (doc.levels ?? []).map((l) => l.id);
   let held: SupportIndex | null = null;
+  let climbs: RampRuns | null = null;
   let faces: ((id: string) => FaceBuild) | null = null;
   const buildOf = (id: string) => (faces ??= buildsOf(doc))(id);
   const build = () => {
@@ -206,6 +209,11 @@ export function partsContext(
       return i > 0 ? order[i - 1]! : null;
     },
     supports: (e) => (doc.levels ? outdoorSupports(doc, e, (held ??= supportIndex({ entities: doc.entities, levels: doc.levels }))) : { posts: [], guards: [] }),
+    climb: (e) => {
+      climbs ??= rampRuns({ entities: doc.entities, levels: doc.levels ?? [] });
+      const run = climbs.ramps.flat().find((r) => r.e.id === e.id);
+      return run ? { from: run.from, to: run.to } : { from: 0, to: climbs.landings.get(e.id) ?? 1 };
+    },
     floorAt: (lid, x, y) => {
       for (const c of (boxes ?? (build(), boxes!)).get(lid) ?? []) {
         const r = interiorRect(c);
@@ -213,6 +221,13 @@ export function partsContext(
           const s = shellDims(c, buildOf(c.id));
           return { floor: s.floorTopMm, ceiling: s.ceilingMm };
         }
+      }
+      // over the line where containers are joined the floor goes on from one to the other
+      for (const c of boxes!.get(lid) ?? []) {
+        const r = containerRect(c);
+        if (x < r.minX || x > r.maxX || y < r.minY || y > r.maxY || !(joins ?? (build(), joins!)).get(c.id)?.length) continue;
+        const s = shellDims(c, buildOf(c.id));
+        return { floor: s.floorTopMm, ceiling: s.ceilingMm };
       }
       return null;
     },
@@ -652,12 +667,12 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
     }
     case 'outdoor': {
       const def = OUTDOOR_DEFS[e.type];
-      if (def.kind === 'site') return siteParts(e);
+      if (def.kind === 'site') return siteParts(e, e.type === 'ramp' ? ctx.climb?.(e) : undefined);
       const r = entityRect(doc, e)!;
       const w = r.maxX - r.minX;
       const dpt = r.maxY - r.minY;
       const held = supportParts(ctx.supports?.(e));
-      if (def.kind === 'deck') return [...held, { bucket: 'deck', cx: e.cx, cz: e.cy, y0: 0, sx: w, sy: DECK_DRAW_MM, sz: dpt, rotY: 0, color: COLORS.deck }];
+      if (def.kind === 'deck') return [...held, { bucket: 'deck', cx: e.cx, cz: e.cy, y0: 0, sx: w, sy: DECK_DRAW_MM * (ctx.climb?.(e).to ?? 1), sz: dpt, rotY: 0, color: COLORS.deck }];
       if (def.kind === 'stairs') {
         // a straight flight rising along the item's local depth (+y at rot 0) to the next floor;
         // an interior flight starts on the container floor it stands on

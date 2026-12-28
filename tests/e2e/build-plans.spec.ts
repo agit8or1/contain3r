@@ -137,8 +137,8 @@ test('build plans: one PDF with drawings, cut lists, electrical and plumbing', a
   expect(buf.toString('latin1')).toContain('/FontFile2');
   expect(text, 'every 3D view was drawn').not.toContain('could not be made');
   expect(buf.toString('latin1').match(/\/DCTDecode/g)?.length, 'the 3D views').toBeGreaterThanOrEqual(6);
-  // plans on ANSI D (34 × 22 in)
-  expect(buf.toString('latin1')).toMatch(/\/MediaBox \[0 0 2448\.?0* 1584\.?0*\]/);
+  // the pages of pictures and the plans of a home this small: 17 × 11 in
+  expect(buf.toString('latin1')).toMatch(/\/MediaBox \[0 0 1224\.?0* 792\.?0*\]/);
   if (process.env.SAVE_PDF) writeFileSync(process.env.SAVE_PDF, buf);
 });
 

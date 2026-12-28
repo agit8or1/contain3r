@@ -67,6 +67,8 @@ export interface DrawingScale {
   label: string;
 }
 export const IMPERIAL_SCALES: DrawingScale[] = [
+  { ratio: 12, label: '1" = 1\'-0"' },
+  { ratio: 16, label: '3/4" = 1\'-0"' },
   { ratio: 24, label: '1/2" = 1\'-0"' },
   { ratio: 32, label: '3/8" = 1\'-0"' },
   { ratio: 48, label: '1/4" = 1\'-0"' },
@@ -77,7 +79,7 @@ export const IMPERIAL_SCALES: DrawingScale[] = [
   { ratio: 384, label: '1/32" = 1\'-0"' },
   { ratio: 768, label: '1/64" = 1\'-0"' },
 ];
-export const METRIC_SCALES: DrawingScale[] = [20, 25, 50, 75, 100, 200, 500, 1000, 2000].map((r) => ({ ratio: r, label: `1:${r}` }));
+export const METRIC_SCALES: DrawingScale[] = [10, 20, 25, 50, 75, 100, 200, 500, 1000, 2000].map((r) => ({ ratio: r, label: `1:${r}` }));
 
 /** What is written in a room: its lines, most important first, and the floor they may stand on. */
 export interface RoomLabel {
@@ -123,6 +125,10 @@ export interface SheetOptions {
   deviceMarks?: (e: DeviceEntity) => string | undefined;
   /** draw this part of the plan only, cut off at its edges: an enlarged detail */
   part?: { rect: Rect; matches: readonly { side: 'left' | 'right' | 'top' | 'bottom'; label: string }[] };
+  /** the drawing alone, without border, title block, north arrow and scale bar: composeSheets puts it on a sheet */
+  bare?: boolean;
+  /** marks outside everything drawn so far, such as those of the sections: `box` is what the drawing takes up */
+  outside?: (P: (x: number, y: number) => Pt, box: Rect) => Prim[];
   /** anything else to draw over the plan: P puts a plan point on the paper, k is paper mm per plan mm */
   overlay?: (P: (x: number, y: number) => Pt, k: number) => Prim[];
 }
@@ -145,6 +151,8 @@ const DIM_SPACE = 24; // paper mm reserved around the plan for dimension strings
 const DIM_TEXT = 1.9;
 /** estimated size of a line of text on paper: Arimo's digits are 0.556 em wide, its capitals up to 0.72 */
 export const textWidthMm = (s: string, size: number, bold = false): number => [...s].reduce((w, c) => w + (/[A-Z&@%]/.test(c) ? 0.69 : /[mwMW]/.test(c) ? 0.85 : /[ '’.,:;|iljtfI/-]/.test(c) ? 0.31 : 0.556), 0) * size * (bold ? 1.06 : 1);
+/** what of the floor below is shown beyond the edge of a floor, plan mm */
+const UNDER_MM = 600;
 const W_HEAVY = 0.5;
 const W_MED = 0.35;
 const W_LIGHT = 0.18;
@@ -180,8 +188,8 @@ const drawingRoom = (paper: PaperSize, letters: number) => ({ w: paper.widthMm -
 export const upright = (p: PaperSize): PaperSize => ({ ...p, id: `${p.id}-upright`, label: `${p.label}, upright`, widthMm: Math.min(p.widthMm, p.heightMm), heightMm: Math.max(p.widthMm, p.heightMm) });
 /** What lies inside the border of a sheet and above its title block. */
 export const sheetRoom = (p: PaperSize): Rect => ({ minX: MARGIN, minY: MARGIN, maxX: p.widthMm - MARGIN, maxY: p.heightMm - MARGIN - TITLE_H });
-/** How much larger lettering is on a sheet that is usually printed at half its size; what is printed as it is needs less. */
-export const lettersFor = (p: PaperSize): number => (Math.min(p.widthMm, p.heightMm) >= 550 ? 1.6 : Math.min(p.widthMm, p.heightMm) >= 400 ? 1.25 : 1);
+/** How much larger lettering is on a sheet that is usually printed at half its size; what is printed as it is needs less, but not under 5 points unless the paper is only letter size. */
+export const lettersFor = (p: PaperSize): number => (Math.min(p.widthMm, p.heightMm) >= 550 ? 1.6 : Math.min(p.widthMm, p.heightMm) >= 400 ? 1.25 : Math.min(p.widthMm, p.heightMm) >= 270 ? 1.2 : 1);
 /** The way round in which a plan comes out at the larger standard scale; the long side across when it makes no difference. */
 export function bestSheet(ext: Rect | null, paper: PaperSize, units: 'imperial' | 'metric', letters = 1): PaperSize {
   const ratio = (p: PaperSize) => {
@@ -219,12 +227,21 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   const text = (p: Pt, s: string, size: number, anchor: 'start' | 'middle' | 'end' = 'middle', bold = false, rot = 0) => prims.push({ t: 'text', x: p.x, y: p.y, text: s, size, anchor, ...(bold ? { bold } : {}), ...(rot ? { rot } : {}) });
 
   // sheet border
-  prims.push({ t: 'poly', pts: [{ x: MARGIN, y: MARGIN }, { x: W - MARGIN, y: MARGIN }, { x: W - MARGIN, y: H - MARGIN }, { x: MARGIN, y: H - MARGIN }], closed: true, w: W_HEAVY, stroke: '#000' });
+  if (!o.bare) prims.push({ t: 'poly', pts: [{ x: MARGIN, y: MARGIN }, { x: W - MARGIN, y: MARGIN }, { x: W - MARGIN, y: H - MARGIN }, { x: MARGIN, y: H - MARGIN }], closed: true, w: W_HEAVY, stroke: '#000' });
 
   const ents = Object.values(d.entities).filter((x) => x.levelId === levelId && (o.site !== false || !isSite(x)));
   const by = (kind: Entity['kind']) => ents.filter((x) => x.kind === kind);
-  // the level below, as a light dashed underlay
-  if (li > 0) for (const c of Object.values(d.entities)) if (c.kind === 'container' && c.levelId === d.levels[li - 1]!.id) rect(containerRect(c), W_FINE, undefined, '#9ca3af', [1.2, 1]);
+  // the level below, as a light dashed underlay: as much of it as lies under and round this floor
+  if (li > 0) {
+    const [a, b] = [P(e.minX - UNDER_MM, e.minY - UNDER_MM), P(e.maxX + UNDER_MM, e.maxY + UNDER_MM)];
+    const near = { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y };
+    for (const c of Object.values(d.entities))
+      if (c.kind === 'container' && c.levelId === d.levels[li - 1]!.id) {
+        const from = prims.length;
+        rect(containerRect(c), W_FINE, undefined, '#9ca3af', [1.2, 1]);
+        if (o.extents || o.part) prims.push(...prims.splice(from).flatMap((p) => clipPrim(p, near)));
+      }
+  }
   // outdoor items (decks, stairs, roofs) first; stairs inside a container after it, or its floor would hide them
   const indoors = (x: Entity) => x.kind === 'outdoor' && x.type === 'stairsInterior';
   const outdoor = (x: Entity, down = false) => {
@@ -355,14 +372,14 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   for (const l of o.part ? labels.flatMap((x) => labelIn(x, o.part!.rect)) : labels) if (l.levelId === levelId) prims.push(...placeLabel(l, prims, solid, P, k, L));
   if (o.part) {
     const r = paperBox(P, o.part.rect);
-    const border = prims.shift()!;
+    const border = o.bare ? null : prims.shift()!;
     // where no other part goes on, the marks outside the walls stay
     const on = new Set(o.part.matches.map((m) => m.side));
     const out = 14;
     const cut = { minX: r.minX - (on.has('left') ? 0 : out), maxX: r.maxX + (on.has('right') ? 0 : out), minY: r.minY - (on.has('top') ? 0 : out), maxY: r.maxY + (on.has('bottom') ? 0 : out) };
     const kept = prims.flatMap((p) => clipPrim(p, cut, L));
     prims.length = 0;
-    prims.push(border, ...kept, ...matchLines(r, o.part.matches));
+    prims.push(...(border ? [border] : []), ...kept, ...matchLines(r, o.part.matches));
   }
   // dimensions, from the building outwards: doors and windows, container edges, overall
   const conts = by('container') as ContainerEntity[];
@@ -429,6 +446,9 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
       }, true);
     }
   }
+  if (o.outside) prims.push(...o.outside(P, unionRect(prims.slice(o.bare ? 0 : 1).map((p) => primBox(p, L)))!));
+  const lettered = () => (L === 1 ? prims : prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * L } : p)));
+  if (o.bare) return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title: o.title ?? 'Floor plan', prims: lettered() };
   // north arrow (plan north = up) and scale bar, bottom-left of the drawing area
   const na = { x: MARGIN + 12, y: H - MARGIN - TITLE_H - 16 };
   prims.push({ t: 'poly', pts: [{ x: na.x, y: na.y - 7 }, { x: na.x + 3, y: na.y + 3 }, { x: na.x, y: na.y + 1 }, { x: na.x - 3, y: na.y + 3 }], closed: true, w: W_LIGHT, stroke: '#000', fill: '#000' });
@@ -448,7 +468,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   const title = `${o.title ?? 'Floor plan'} — ${level?.name ?? ''}`;
   const number = o.sheetNumber ?? `A-${101 + Math.max(0, li)}`;
   titleBlock(prims, d, paper, { letters: L, title, scale: scale.label, number, date: o.date, notice: o.notice });
-  return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, number, prims: L === 1 ? prims : prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * L } : p)) };
+  return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, number, prims: lettered() };
 }
 
 /** The symbol of a device on paper, never smaller than can be read. */
@@ -551,35 +571,71 @@ function matchLines(r: Rect, ms: readonly { side: 'left' | 'right' | 'top' | 'bo
     ];
   });
 }
+/** A piece of a floor plan drawn larger, and what it borders on. */
+export interface PlanPart {
+  rect: Rect;
+  /** the parts that go on at its edges */
+  next: { side: 'left' | 'right' | 'top' | 'bottom'; part: number }[];
+}
 /**
- * A plan in overlapping-free parts, each large enough to read at 1/4 in = 1 ft (1:50): none when the whole
- * plan is drawn that large already. Cuts keep away from the places in `avoid`, such as doors and walls.
+ * What stands on a floor in pieces of at most w × h plan mm. Wings that do not touch are pieces of their own; a
+ * wing that is too large is cut, away from the places in `avoid`, such as doors and walls. Every piece is as large
+ * as what stands in it: a courtyard or an empty corner is in none. A cut through nothing gives no match line.
  */
-export function planParts(ext: Rect, paper: PaperSize, units: 'imperial' | 'metric', letters: number, avoid: { x: readonly number[]; y: readonly number[] }): { ratio: number; parts: { rect: Rect; col: number; row: number }[]; cols: number; rows: number } | null {
-  const ratio = units === 'metric' ? 50 : 48;
-  const { w, h } = drawingRoom(paper, letters);
-  if (chooseScale(ext, w, h, units).ratio <= ratio) return null;
+export function planParts(things: readonly Rect[], w: number, h: number, avoid: { x: readonly number[]; y: readonly number[] }): PlanPart[] {
+  const wings: Rect[][] = [];
+  for (const r of things) {
+    const touch = (q: Rect) => q.minX <= r.maxX + TOUCH && q.maxX >= r.minX - TOUCH && q.minY <= r.maxY + TOUCH && q.maxY >= r.minY - TOUCH;
+    const on = wings.filter((g) => g.some(touch));
+    for (const g of on) wings.splice(wings.indexOf(g), 1);
+    wings.push([r, ...on.flat()]);
+  }
   const cuts = (lo: number, hi: number, room: number, near: readonly number[]): number[] => {
-    const n = Math.ceil((hi - lo) / (room * ratio * 0.94));
+    const n = Math.ceil((hi - lo) / room - 1e-6);
     const out = [lo];
     for (let i = 1; i < n; i++) {
       const even = lo + ((hi - lo) * i) / n;
-      const slack = Math.max(0, (room * ratio - (hi - lo) / n) / 2);
-      // the place near the even cut that is furthest from anything one would not cut
+      // no piece gets larger than there is room for
+      const slack = Math.max(0, (room - (hi - lo) / n) / 2);
       const tries = Array.from({ length: 21 }, (_, k) => even + ((k - 10) / 10) * slack);
+      // the place near the even cut that is furthest from anything one would not cut
       const free = (x: number) => Math.min(600, ...near.map((q) => Math.abs(q - x)));
       out.push(tries.reduce((a, b) => (free(b) > free(a) + 1 || (Math.abs(free(b) - free(a)) <= 1 && Math.abs(b - even) < Math.abs(a - even)) ? b : a)));
     }
     return [...out, hi];
   };
-  const [xs, ys] = [cuts(ext.minX, ext.maxX, w, avoid.x), cuts(ext.minY, ext.maxY, h, avoid.y)];
-  const parts = ys.slice(1).flatMap((y1, row) => xs.slice(1).map((x1, col) => ({ rect: { minX: xs[col]!, maxX: x1, minY: ys[row]!, maxY: y1 }, col, row })));
-  return { ratio, parts, cols: xs.length - 1, rows: ys.length - 1 };
+  const cells = wings
+    .map((g) => ({ g, b: unionRect(g)! }))
+    .sort((p, q) => p.b.minY - q.b.minY || p.b.minX - q.b.minX)
+    .flatMap(({ g, b }, wing) => {
+      const [xs, ys] = [cuts(b.minX, b.maxX, w, avoid.x), cuts(b.minY, b.maxY, h, avoid.y)];
+      return ys.slice(1).flatMap((y1, row) =>
+        xs.slice(1).flatMap((x1, col) => {
+          const here = g.map((q) => ({ minX: Math.max(q.minX, xs[col]!), maxX: Math.min(q.maxX, x1), minY: Math.max(q.minY, ys[row]!), maxY: Math.min(q.maxY, y1) })).filter((q) => q.maxX - q.minX > 1 && q.maxY - q.minY > 1);
+          return here.length ? [{ wing, here, rect: unionRect(here)! }] : [];
+        }),
+      );
+    });
+  const over = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0) > 1;
+  return cells.map((c) => ({
+    rect: c.rect,
+    next: cells.flatMap((q, part): PlanPart['next'] => {
+      if (q === c || q.wing !== c.wing) return [];
+      const meets = (f: (a: Rect, b: Rect) => boolean) => c.here.some((a) => q.here.some((b) => f(a, b)));
+      if (meets((a, b) => Math.abs(a.maxX - b.minX) < 1 && over(a.minY, a.maxY, b.minY, b.maxY)) && c.rect.maxX <= q.rect.minX + 1) return [{ side: 'right', part }];
+      if (meets((a, b) => Math.abs(a.minX - b.maxX) < 1 && over(a.minY, a.maxY, b.minY, b.maxY)) && c.rect.minX >= q.rect.maxX - 1) return [{ side: 'left', part }];
+      if (meets((a, b) => Math.abs(a.maxY - b.minY) < 1 && over(a.minX, a.maxX, b.minX, b.maxX)) && c.rect.maxY <= q.rect.minY + 1) return [{ side: 'bottom', part }];
+      if (meets((a, b) => Math.abs(a.minY - b.maxY) < 1 && over(a.minX, a.maxX, b.minX, b.maxX)) && c.rect.minY >= q.rect.maxY - 1) return [{ side: 'top', part }];
+      return [];
+    }),
+  }));
 }
+/** wings this close are one */
+const TOUCH = 60;
 
 const grown = (r: Rect, by: number): Rect => ({ minX: r.minX - by, maxX: r.maxX + by, minY: r.minY - by, maxY: r.maxY + by });
-const primBox = (p: Prim, letters: number): Rect => (p.t === 'text' ? textBox(p, letters) : p.t === 'line' ? boxOf([{ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 }]) : boxOf(p.pts));
-const shifted = (p: Prim, dx: number, dy: number): Prim =>
+export const primBox = (p: Prim, letters: number): Rect => (p.t === 'text' ? textBox(p, letters) : p.t === 'line' ? boxOf([{ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 }]) : boxOf(p.pts));
+export const shifted = (p: Prim, dx: number, dy: number): Prim =>
   p.t === 'text' ? { ...p, x: p.x + dx, y: p.y + dy } : p.t === 'line' ? { ...p, x1: p.x1 + dx, y1: p.y1 + dy, x2: p.x2 + dx, y2: p.y2 + dy } : { ...p, pts: p.pts.map((q) => ({ x: q.x + dx, y: q.y + dy })) };
 /** paper mm a symbol may leave its place, so that it still reads as being there */
 const SHIFT_MM = 9;
@@ -658,25 +714,55 @@ export const stampMaker = <S extends Sheet>(s: S, maker: string, revision?: numb
     ),
   };
 };
-/** The key to the lines of a plan, above its title block: in one row, or two when the sheet is narrow. */
-export function lineKey(s: Sheet, items: readonly { label: string; w?: number; color?: string; dash?: number[] | undefined }[], letters = 1): Sheet {
-  const size = 1.8 * letters;
-  const y = s.heightMm - MARGIN - TITLE_H - 2 - size * 0.3;
-  let x = MARGIN + 6;
-  let row = 0;
-  for (const i of items) {
-    const need = (i.w ? 14 : 0) + textWidthMm(i.label, size) + 7;
-    if (x + need > s.widthMm - MARGIN && row === 0) {
-      row = 1;
-      // the second row stands beside the scale bar
-      x = Math.max(MARGIN + 6, ...s.prims.flatMap((p) => (p.t === 'poly' && p.pts.every((q) => q.y > y - 14 && q.y < y) ? p.pts.map((q) => q.x) : [])), ...s.prims.flatMap((p) => (p.t === 'text' && p.y > y - 14 && p.y < y ? [textBox(p).maxX] : []))) + 6;
-    }
-    const at = y - row * size * 1.7;
-    if (i.w) s.prims.push({ t: 'line', x1: x, y1: at, x2: x + 12, y2: at, w: i.w, ...(i.color ? { color: i.color } : {}), ...(i.dash ? { dash: i.dash } : {}) });
-    s.prims.push({ t: 'text', x: x + (i.w ? 14 : 0), y: at + size * 0.35, text: i.label, size, anchor: 'start' });
+export interface KeyItem { label: string; w?: number; color?: string; dash?: number[] | undefined }
+/**
+ * The foot of a sheet of plans, at lettering size 1 from its upper left corner: north, a scale bar, and the key to
+ * the lines, in as many rows as the width asks for. `k`: paper mm per plan mm before the lettering is made larger.
+ */
+export function planFoot(units: 'imperial' | 'metric', scale: DrawingScale, k: number, widthMm: number, key: readonly KeyItem[] = []): Prim[] {
+  const out: Prim[] = [
+    { t: 'poly', pts: [{ x: 3, y: 3.5 }, { x: 6, y: 13.5 }, { x: 3, y: 11.5 }, { x: 0, y: 13.5 }], closed: true, w: W_LIGHT, stroke: '#000', fill: '#000' },
+    { t: 'text', x: 3, y: 2.6, text: 'N', size: 3, anchor: 'middle', bold: true },
+  ];
+  // 1 m or 5 ft, halved until four of them are no wider than a third of the sheet
+  let unit = units === 'metric' ? 1000 : 1524;
+  while (4 * unit * k > widthMm / 3) unit /= units === 'metric' ? 2 : 5;
+  const x0 = 13;
+  for (let i = 0; i < 4; i++) {
+    const [a, b] = [x0 + i * unit * k, x0 + (i + 1) * unit * k];
+    out.push({ t: 'poly', pts: [{ x: a, y: 9 }, { x: b, y: 9 }, { x: b, y: 10.5 }, { x: a, y: 10.5 }], closed: true, w: W_FINE, stroke: '#000', fill: i % 2 ? '#ffffff' : '#000000' });
+  }
+  const end = x0 + 4 * unit * k;
+  out.push({ t: 'text', x: x0, y: 7.5, text: '0', size: 1.8, anchor: 'middle' }, { t: 'text', x: end, y: 7.5, text: formatLength(4 * unit, units), size: 1.8, anchor: 'middle' }, { t: 'text', x: x0, y: 14, text: `Scale ${scale.label}`, size: 2, anchor: 'start' });
+  const from = Math.max(end + 9, x0 + textWidthMm(`Scale ${scale.label}`, 2) + 6);
+  let [x, y] = [from, 5];
+  for (const i of key) {
+    const need = (i.w ? 14 : 0) + textWidthMm(i.label, 1.8) + 7;
+    if (x + need > widthMm && x > from) [x, y] = [from, y + 3.6];
+    if (i.w) out.push({ t: 'line', x1: x, y1: y, x2: x + 12, y2: y, w: i.w, ...(i.color ? { color: i.color } : {}), ...(i.dash ? { dash: i.dash } : {}) });
+    out.push({ t: 'text', x: x + (i.w ? 14 : 0), y: y + 0.65, text: i.label, size: 1.8, anchor: 'start' });
     x += need;
   }
-  return s;
+  return out;
+}
+/** A small plan of a floor that shows where the parts of a sheet are: shaded, each with its number. */
+export function keyPlan(things: readonly Rect[], parts: readonly { rect: Rect; label: string; here: boolean }[], widthMm: number, heightMm: number): Prim[] {
+  const all = unionRect([...things])!;
+  const k = Math.min(widthMm / (all.maxX - all.minX), heightMm / (all.maxY - all.minY));
+  const [ox, oy] = [(widthMm - (all.maxX - all.minX) * k) / 2, (heightMm - (all.maxY - all.minY) * k) / 2];
+  const at = (r: Rect) => ({ minX: ox + (r.minX - all.minX) * k, maxX: ox + (r.maxX - all.minX) * k, minY: oy + (r.minY - all.minY) * k, maxY: oy + (r.maxY - all.minY) * k });
+  const shape = (r: Rect, w: number, fill?: string, dash?: number[]): Prim => { const q = at(r); return { t: 'poly', pts: [{ x: q.minX, y: q.minY }, { x: q.maxX, y: q.minY }, { x: q.maxX, y: q.maxY }, { x: q.minX, y: q.maxY }], closed: true, w, stroke: '#000', ...(fill ? { fill } : {}), ...(dash ? { dash } : {}) }; };
+  // the parts of this sheet first; of the others those that have room for their number
+  const named: (typeof parts)[number][] = [];
+  const middle = (p: (typeof parts)[number]) => { const q = at(p.rect); return { x: (q.minX + q.maxX) / 2, y: (q.minY + q.maxY) / 2 }; };
+  for (const p of [...parts].sort((a, b) => Number(b.here) - Number(a.here)))
+    if (named.every((q) => Math.abs(middle(q).x - middle(p).x) > 1.6 * Math.max(p.label.length, q.label.length) || Math.abs(middle(q).y - middle(p).y) > 2.6)) named.push(p);
+  return [
+    ...things.map((r) => shape(r, W_FINE, '#ffffff')),
+    ...parts.filter((p) => p.here).flatMap((p) => things.flatMap((r) => { const q = { minX: Math.max(r.minX, p.rect.minX), maxX: Math.min(r.maxX, p.rect.maxX), minY: Math.max(r.minY, p.rect.minY), maxY: Math.min(r.maxY, p.rect.maxY) }; return q.maxX - q.minX > 1 && q.maxY - q.minY > 1 ? [shape(q, W_FINE, '#c7d2fe')] : []; })),
+    ...parts.map((p) => shape(p.rect, p.here ? W_MED : W_FINE, undefined, p.here ? undefined : [1, 0.8])),
+    ...named.map((p): Prim => { const q = at(p.rect); return { t: 'text', x: (q.minX + q.maxX) / 2, y: (q.minY + q.maxY) / 2 + 0.8, text: p.label, size: 2.2, anchor: 'middle', bold: p.here }; }),
+  ];
 }
 
 export interface TitleBlock {
@@ -713,7 +799,7 @@ export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, pap
   text({ x: MARGIN + 4, y: tbY + 7 }, d.name, fit(d.name, 4, left, true), 'start', true);
   text({ x: MARGIN + 4, y: tbY + 13 }, t.title, fit(t.title, 3, left), 'start');
   for (const [i, s] of wrapMm(t.notice ?? DRAWING_NOTICE, (c1 - MARGIN - 8) * 0.95, 1.9 * (t.letters ?? 1)).entries()) text({ x: MARGIN + 4, y: tbY + 18 + i * 1.3 * 1.9 * (t.letters ?? 1) }, s, 1.9, 'start', i === 0);
-  text({ x: MARGIN + 4, y: H - MARGIN - 2.5 }, DRAWING_ATTRIBUTION, fit(DRAWING_ATTRIBUTION, 1.7, left), 'start');
+  text({ x: MARGIN + 4, y: H - MARGIN - 2.5 }, DRAWING_ATTRIBUTION, fit(DRAWING_ATTRIBUTION, 1.7, left * 1.04), 'start');
   const mid = c2 - c1 - 5;
   text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${t.scale}`, fit(`Scale  ${t.scale}`, 2.4, mid), 'start');
   text({ x: c1 + 3, y: tbY + 11 }, `Sheet size  ${paper.label}`, fit(`Sheet size  ${paper.label}`, 2, mid), 'start');
@@ -745,6 +831,18 @@ export function blankSheet(d: Pick<Design, 'name' | 'units'>, t: TitleBlock & { 
   const prims: Prim[] = [{ t: 'poly', pts: [{ x: MARGIN, y: MARGIN }, { x: W - MARGIN, y: MARGIN }, { x: W - MARGIN, y: H - MARGIN }, { x: MARGIN, y: H - MARGIN }], closed: true, w: W_HEAVY, stroke: '#000' }];
   titleBlock(prims, d, paper, t);
   return { widthMm: W, heightMm: H, scale: { ratio: t.ratio, label: t.scale }, origin: { x: 0, y: 0 }, title: t.title, number: t.number, prims, area: { minX: MARGIN + 6, minY: MARGIN + 6, maxX: W - MARGIN - 6, maxY: H - MARGIN - TITLE_H - 4 } };
+}
+/** What lies inside the border of a sheet and above its title block, for drawings that bring their own margins. */
+export const chooseFrame = (p: PaperSize, letters: number): Rect => ({ minX: MARGIN + 4 * letters, minY: MARGIN + 4 * letters, maxX: p.widthMm - MARGIN - 4 * letters, maxY: p.heightMm - MARGIN - TITLE_H - 3 * letters });
+/** An empty sheet of any size, its lettering larger on a large one: border and title block. */
+export function frameSheet(d: Pick<Design, 'name' | 'units'>, paper: PaperSize, letters: number, scale: DrawingScale, t: Omit<TitleBlock, 'scale' | 'letters'>): Sheet {
+  const [W, H] = [paper.widthMm, paper.heightMm];
+  const prims: Prim[] = [];
+  titleBlock(prims, d, paper, { ...t, scale: scale.label, letters });
+  return {
+    widthMm: W, heightMm: H, scale, origin: { x: 0, y: 0 }, title: t.title, number: t.number,
+    prims: [{ t: 'poly', pts: [{ x: MARGIN, y: MARGIN }, { x: W - MARGIN, y: MARGIN }, { x: W - MARGIN, y: H - MARGIN }, { x: MARGIN, y: H - MARGIN }], closed: true, w: W_HEAVY, stroke: '#000' }, ...prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * letters } : p))],
+  };
 }
 /** Dimension string on a sheet: ticks at `vals` (plan or height mm), placed on paper by `toPaper`. */
 export { dimChain as dimensionString };

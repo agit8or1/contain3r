@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, containerDims, emptyDesign, levelElevationsMm, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, plumbingPlan, withElectrical, withHvac } from '@contain3r/engine';
 import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
-import { planSheet, type Prim, type Sheet } from '@contain3r/render2d';
+import { IMPERIAL_SCALES, PAPER, composeSheets, planSheet, type Part, type Prim, type Sheet } from '@contain3r/render2d';
 import { CUT, STEEL } from '../src/sheetparts.js';
-import { elevationSheets, gableAt, sectionCuts, sectionSheet } from '../src/elevations.js';
+import { elevationParts, gableAt, sectionCuts, sectionParts } from '../src/elevations.js';
 import { finishHome, BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, buildPlans, contentsEntries, openingMarks, planViews, wallFraming } from '../src/index.js';
 
 const at = new Date('2026-12-22T00:00:00Z');
@@ -14,6 +14,8 @@ const texts = (s: Sheet) => s.prims.flatMap((p) => (p.t === 'text' ? [p.text] : 
 const points = (p: Prim) => (p.t === 'line' ? [[p.x1, p.y1], [p.x2, p.y2]] : p.t === 'poly' ? p.pts.map((q) => [q.x, q.y]) : [[p.x, p.y]]);
 /** drawing primitives off the paper, or without a position */
 const off = (s: Sheet) => s.prims.filter((p) => points(p).some(([x, y]) => !(x! >= 0 && x! <= s.widthMm && y! >= 0 && y! <= s.heightMm)));
+/** drawings on their sheets, as the build plans lay them out */
+const laid = (d: Design, parts: Part[]) => composeSheets({ design: d, parts, papers: [PAPER.ansiD!, PAPER.ansiB!], scales: IMPERIAL_SCALES, readable: 64, title: () => 'Elevations', number: (n) => `A-${201 + n}`, date: '2026-12-23' }).sheets;
 const IDS = ['garden-studio', 'demonstration-home', 'kitchen-theater-six', 'entertainer-two-storey', 'l-shaped-long-wings'];
 
 describe('build plans', () => {
@@ -76,7 +78,8 @@ describe('build plans', () => {
     // the square in the middle: 12,192 − 2 × 2,438 = 7,316 mm a side = 53.52 m²
     expect(area('Courtyards')).toBe('576.1 sq ft');
     expect(table('Openings in container steel').rows).toHaveLength(23);
-    expect(table('Openings in container steel').rows.every((x) => String(x.at(-1)).startsWith('UNRESOLVED'))).toBe(true);
+    // the same for every one: said once over the list
+    expect(r.doc.sections.find((s) => s.heading === 'Openings in container steel')!.paragraphs!.at(-1)).toMatch(/^In every row: .*Engineering: UNRESOLVED/);
     expect(r.doc.sections.find((s) => s.heading === 'Openings in container steel')!.paragraphs![0]).toMatch(/^23 openings need 31 cuts/);
     expect(table('Container sizes').rows).toHaveLength(8);
     expect(r.doc.sections.find((s) => s.heading === 'Geometry check')!.table).toBeUndefined();
@@ -84,7 +87,8 @@ describe('build plans', () => {
     const plan = texts(r.sheets.get('plan-0')!);
     for (const x of table('Rooms').rows) expect(plan.some((t) => t === `${x[0]} ${x[1]}` || t === x[0]), String(x[1])).toBe(true);
     expect(plan.join(' ')).toMatch(/CY1 Courtyard/);
-    const sum = table('Rooms').rows.reduce((t, x) => t + Number(String(x[4]).replace(/[^\d.]/g, '')), 0);
+    const at = table('Rooms').columns.findIndex((c) => c.label === 'Finished floor');
+    const sum = table('Rooms').rows.reduce((t, x) => t + Number(String(x[at]).replace(/[^\d.]/g, '')), 0);
     expect(sum).toBeCloseTo(Number(area('Finished usable floor').replace(/[^\d.]/g, '')), 0);
     expect(r.doc.sections.flatMap((s) => s.paragraphs ?? []).join(' ')).toMatch(/per square foot of finished floor/);
   });
@@ -159,8 +163,8 @@ describe('building elevations and sections', () => {
   it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s: on the paper, four sides, every outside door and window of the outer walls', (id) => {
     const d = sampleDesign(id)!;
     const marks = openingMarks(d);
-    const sheets = elevationSheets(d, marks, '2026-12-23');
-    const all = [...sheets, sectionSheet(d, detectRooms(d, detectSpaces(d)).rooms, '2026-12-23')];
+    const sheets = laid(d, elevationParts(d, marks));
+    const all = [...sheets, ...laid(d, sectionParts(d, detectRooms(d, detectSpaces(d)).rooms))];
     for (const s of all) {
       expect(off(s)).toEqual([]);
       expect(texts(s).filter((t) => /undefined|NaN|Infinity/.test(t))).toEqual([]);
@@ -191,7 +195,7 @@ describe('building elevations and sections', () => {
     const [w] = Object.values(d.entities).filter((e) => e.kind === 'opening' && e.hostId === box.id);
     d.entities = { [box.id]: { ...box, cx: 0, cy: 0, rot: 0 } };
     for (const side of ['N', 'S'] as const) d.entities[side] = { ...w!, id: side, side, offsetMm: 1500 } as never;
-    const [s] = elevationSheets(d, new Map([['N', 'WN'], ['S', 'WS']]), '2026-12-23');
+    const [s] = laid(d, elevationParts(d, new Map([['N', 'WN'], ['S', 'WS']])));
     const mid = words(s!, 'North elevation')[0]!.x;
     const plan = (id: string) => openingPlacement(d.entities[id] as never, box)!.center.x;
     expect(Math.sign(words(s!, 'WN')[0]!.x - mid)).toBe(-Math.sign(plan('N')));
@@ -204,7 +208,7 @@ describe('building elevations and sections', () => {
     d.entities = { far: { ...box, id: 'far', cx: 0, cy: 0, rot: 0 }, near: { ...box, id: 'near', cx: 0, cy: 9000, rot: 0 } };
     const w = Object.values(sampleDesign('garden-studio')!.entities).find((e) => e.kind === 'opening')!;
     d.entities.w = { ...w, id: 'w', hostId: 'far', side: 'S' } as never;
-    const [s] = elevationSheets(d, new Map([['w', 'W9']]), '2026-12-23');
+    const [s] = laid(d, elevationParts(d, new Map([['w', 'W9']])));
     // on the south side the near container is drawn after the door, over it, and the door is not named
     const boxes = s!.prims.filter((p) => p.t === 'poly' && p.fill === STEEL);
     const door = s!.prims.findIndex((p) => p.t === 'poly' && p.fill === CUT);
@@ -213,7 +217,7 @@ describe('building elevations and sections', () => {
     expect(words(s!, 'W9')).toEqual([]);
     // with nothing in front of it, it is
     delete d.entities.near;
-    expect(words(elevationSheets(d, new Map([['w', 'W9']]), '2026-12-23')[0]!, 'W9')).toHaveLength(1);
+    expect(words(laid(d, elevationParts(d, new Map([['w', 'W9']])))[0]!, 'W9')).toHaveLength(1);
   });
   it('cuts through both storeys, and dimensions only the storeys it cuts', () => {
     const d = wizardDesign({ layout: 'u', storeys: 2, bedrooms: 4, bathrooms: 3 });

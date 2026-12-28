@@ -15,8 +15,10 @@ describe('repeated lists', () => {
     const both = plans(['schedules', 'cuts']);
     const main = both.find((s) => s.heading === BUILD_PLAN_PARTS.schedules)!;
     expect(main.table!.rows).toHaveLength(openings);
-    expect(main.table!.columns.map((c) => c.label)).toContain('Product');
-    expect(both.filter((s) => s.table?.columns.some((c) => c.label === 'Product' || c.label === 'Steel cut'))).toHaveLength(1);
+    // a column that is the same in every row is written once above the table
+    const has = (s: (typeof both)[number], label: string) => !!s.table?.columns.some((c) => c.label === label) || !!s.paragraphs?.some((p) => p.startsWith('In every row') && p.includes(label));
+    expect(has(main, 'Product')).toBe(true);
+    expect(both.filter((s) => has(s, 'Product') || has(s, 'Steel cut'))).toHaveLength(1);
     expect(plans(['cuts']).filter((s) => s.table?.columns.some((c) => c.label === 'Steel cut'))).toHaveLength(1);
   });
   it('an engineering point is written out once, and named by its number at the tasks that wait for it', () => {

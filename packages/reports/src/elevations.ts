@@ -7,8 +7,8 @@
 import { designSteelCuts, interiorSize, roomOf } from '@contain3r/engine';
 import { spaceUseWord, OPENING_DEFS, OUTDOOR_DEFS, containerDims, formatLength, levelElevationsMm, levelHeightsMm, stairRisers, type ContainerEntity, type Design, type OutdoorEntity } from '@contain3r/model/v4';
 import { GUARD_HEIGHT_MM, POST_MM, outdoorSupports, supportIndex, type Supports, containerRect, entityRect, interiorRect, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Rect, type Room } from '@contain3r/geometry';
-import { blankSheet, dimensionString, type Prim, type Sheet } from '@contain3r/render2d';
-import { CUT, INK, STEEL, floorOf, line, pickScale, text } from './sheetparts.js';
+import { atOne, dimensionString, type ComposeInput, type Part, type Prim } from '@contain3r/render2d';
+import { CUT, INK, STEEL, floorOf, line, text } from './sheetparts.js';
 
 const DECK = '#efe6d6';
 const ROOF = '#d1d5db';
@@ -141,11 +141,17 @@ function frame(p: Prim[], d: Design, H: Heights, name: string, u: [number, numbe
   p.push(text((X(u[0]) + X(u[1])) / 2, Y(0) + 17.5, name, 2.8, 'middle', true));
 }
 
-const MARGIN_X = 60;
-const MARGIN_Y = 32;
+/** The four sides of the home and the two sections, for composeSheets: at one scale, on as few sheets as can be read. */
+export const elevationSet = (d: Design, marks: ReadonlyMap<string, string>, rooms: readonly Room[]): Pick<ComposeInput, 'parts' | 'readable' | 'title' | 'number' | 'gapMm'> => ({
+  parts: [...elevationParts(d, marks), ...sectionParts(d, rooms)],
+  readable: d.units === 'metric' ? 100 : 96,
+  gapMm: 12,
+  title: (ids) => { const cuts = ids.filter((id) => id.startsWith('Section')).length; return cuts ? (cuts === ids.length ? 'Building sections' : 'Building elevations and sections') : 'Building elevations'; },
+  number: (n) => `A-${201 + n}`,
+});
 
-/** The home seen from its four sides, two to a sheet. Nearer parts cover those behind them. */
-export function elevationSheets(d: Design, marks: ReadonlyMap<string, string>, date: string): Sheet[] {
+/** The home seen from its four sides. Nearer parts cover those behind them. */
+export function elevationParts(d: Design, marks: ReadonlyMap<string, string>): Part[] {
   const H = heights(d);
   const items = built(d).flatMap((e) => {
     const r = entityRect(d, e);
@@ -162,21 +168,13 @@ export function elevationSheets(d: Design, marks: ReadonlyMap<string, string>, d
     const at = openingPlacement(o, openingHost(d, o));
     return at && host?.kind === 'container' ? [{ o, at, host }] : [];
   });
-  return [0, 2].map((first, n) => {
-    const number = `A-${201 + n}`;
-    const views = VIEWS.slice(first, first + 2);
-    const A = blankSheet(d, { title: '', scale: '', number, date, ratio: 1 }).area;
-    const rowH = (A.maxY - A.minY) / 2;
-    const wide = Math.max(...views.map((v) => { const [a, b] = span((q) => across(v, q), all); return b - a; }));
-    const scale = pickScale(d, wide, top, A.maxX - A.minX - MARGIN_X, rowH - MARGIN_Y);
-    const k = 1 / scale.ratio;
-    const s = blankSheet(d, { title: 'Building elevations', scale: scale.label, number, date, ratio: scale.ratio });
-    views.forEach((v, row) => {
+  return VIEWS.map((v): Part => ({
+    id: v.name,
+    draw: atOne((k) => {
+      const s = { prims: [] as Prim[] };
       const f = (q: Pt) => across(v, q);
       const u = span(f, all);
-      const mid = (A.minX + A.maxX) / 2;
-      const baseY = A.minY + (row + 1) * rowH - 21;
-      const P: Place = (x, h) => ({ x: mid + (x - (u[0] + u[1]) / 2) * k, y: baseY - h * k });
+      const P: Place = (x, h) => ({ x: (x - (u[0] + u[1]) / 2) * k, y: -h * k });
       // the far side first, so what is nearer covers it
       const near = (r: Rect) => span((q) => depthOf(v, q), r)[0];
       for (const { e, r } of [...items].sort((a, b) => near(b.r) - near(a.r))) {
@@ -201,9 +199,9 @@ export function elevationSheets(d: Design, marks: ReadonlyMap<string, string>, d
       }
       const own = span(f, unionRect(boxes)!);
       frame(s.prims, d, H, v.name, u, [...u, ...own], top, P, new Set(items.flatMap(({ e }) => (e.kind === 'container' ? [e.levelId] : []))), boxes.flatMap((r) => span(f, r)));
-    });
-    return s;
-  });
+      return s.prims;
+    }),
+  }));
 }
 
 /* ------------------------------------------------------------------ sections */
@@ -237,22 +235,20 @@ export function sectionCuts(d: Design): Cut[] {
   });
 }
 
-/** The lines on a floor plan where the sections are cut, with the way they look. */
-export function sectionLines(d: Design, P: (x: number, y: number) => Pt, within?: Rect): Prim[] {
+/** The lines on a floor plan where the sections are cut, with the way they look: just outside `box`, all that is drawn. */
+export function sectionLines(d: Design, P: (x: number, y: number) => Pt, box: Rect, cuts: readonly Cut[]): Prim[] {
   const bb = unionRect(Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [containerRect(e)] : [])));
   if (!bb) return [];
-  return sectionCuts(d).flatMap((c) => {
-    const ends = c.axis === 'y' ? [P(bb.minX, c.at), P(bb.maxX, c.at)] : [P(c.at, bb.minY), P(c.at, bb.maxY)];
-    const [a, b] = ends as [Pt, Pt];
+  return cuts.flatMap((c) => {
+    // a plane that misses this floor is not marked on it
+    if (c.at < coord(bb, c.axis)[0] || c.at > coord(bb, c.axis)[1]) return [];
+    const m = P(c.at, c.at);
+    const ends = c.axis === 'y' ? [{ x: box.minX, y: m.y }, { x: box.maxX, y: m.y }] : [{ x: m.x, y: box.minY }, { x: m.x, y: box.maxY }];
     const dir = c.axis === 'y' ? { x: 1, y: 0 } : { x: 0, y: 1 };
     const look = c.axis === 'y' ? { x: 0, y: -1 } : { x: -1, y: 0 };
-    return [{ q: a, s: -1 }, { q: b, s: 1 }].flatMap(({ q, s }): Prim[] => {
-      // short strokes outside the walls, beyond the dimension lines
-      // nearer to them on a small sheet, never past its border or into its title block
-      const room = !within ? 36 : (c.axis === 'y' ? (s < 0 ? q.x - within.minX : within.maxX - q.x) : s < 0 ? q.y - within.minY : within.maxY - q.y) - 12.5;
-      const off = Math.max(1, Math.min(36, room));
-      const from = { x: q.x + dir.x * s * off, y: q.y + dir.y * s * off };
-      const to = { x: from.x + dir.x * s * 7, y: from.y + dir.y * s * 7 };
+    return ends.map((q, i) => ({ q, s: i ? 1 : -1 })).flatMap(({ q, s }): Prim[] => {
+      const from = { x: q.x + dir.x * s * 1.5, y: q.y + dir.y * s * 1.5 };
+      const to = { x: from.x + dir.x * s * 6, y: from.y + dir.y * s * 6 };
       const tip = { x: to.x + look.x * 5, y: to.y + look.y * 5 };
       return [
         line(from.x, from.y, to.x, to.y, 0.6),
@@ -265,7 +261,7 @@ export function sectionLines(d: Design, P: (x: number, y: number) => Pt, within?
 }
 
 /** Sections A and B: what the two planes cut through, with inside heights. */
-export function sectionSheet(d: Design, rooms: readonly Room[], date: string): Sheet {
+export function sectionParts(d: Design, rooms: readonly Room[]): Part[] {
   const H = heights(d);
   const cuts = sectionCuts(d);
   const steel = designSteelCuts(d);
@@ -277,17 +273,9 @@ export function sectionSheet(d: Design, rooms: readonly Room[], date: string): S
     const us = hit.map(({ r }) => span(f, r));
     return { c, f, hit, u: [Math.min(...us.map((x) => x[0])), Math.max(...us.map((x) => x[1]))] as [number, number], top: Math.max(...hit.map((i) => topOf(i.e, i.r, H, c))) };
   });
-  const number = 'A-203';
-  const A = blankSheet(d, { title: '', scale: '', number, date, ratio: 1 }).area;
-  const rowH = (A.maxY - A.minY) / 2;
-  const scale = pickScale(d, Math.max(...views.map((v) => v.u[1] - v.u[0])), Math.max(...views.map((v) => v.top)), A.maxX - A.minX - MARGIN_X, rowH - MARGIN_Y);
-  const k = 1 / scale.ratio;
-  const s = blankSheet(d, { title: 'Building sections', scale: scale.label, number, date, ratio: scale.ratio });
-  const p = s.prims;
-  views.forEach(({ c, f, hit, u, top }, row) => {
-    const mid = (A.minX + A.maxX) / 2;
-    const baseY = A.minY + (row + 1) * rowH - 21;
-    const P: Place = (x, h) => ({ x: mid + (x - (u[0] + u[1]) / 2) * k, y: baseY - h * k });
+  return views.map(({ c, f, hit, u, top }): Part => ({ id: `Section ${c.mark}`, draw: atOne((k) => {
+    const p: Prim[] = [];
+    const P: Place = (x, h) => ({ x: (x - (u[0] + u[1]) / 2) * k, y: -h * k });
     const cutsIt = (r: Rect) => { const [a, b] = coord(r, c.axis); return c.at > a && c.at < b; };
     const on = (x: number): Pt => (c.axis === 'y' ? { x, y: c.at } : { x: c.at, y: -x });
     const stops: number[] = [...u];
@@ -346,6 +334,6 @@ export function sectionSheet(d: Design, rooms: readonly Room[], date: string): S
     for (const { e, r } of stairs) if (cutsIt(r)) for (const q of outdoorShape(e, r, f, P, H, under(e)?.kind === 'container' ? floorOf(under(e) as ContainerEntity) : 0)) p.push(q.t === 'poly' ? { ...q, dash: [1.5, 1] } : q);
     p.push(...labels);
     frame(p, d, H, `Section ${c.mark}, looking ${c.axis === 'y' ? 'north' : 'west'}`, u, stops, top, P, new Set(hit.flatMap(({ e }) => (e.kind === 'container' ? [e.levelId] : []))));
-  });
-  return s;
+    return p;
+  }) }));
 }

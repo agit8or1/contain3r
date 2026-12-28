@@ -7,6 +7,8 @@ import { current, type Draft } from 'immer';
 import {
   ACCESS_LEVELS,
   parseAccess,
+  parseSpaceBrief,
+  type SpaceBrief,
   type AccessGoal,
   CONNECTION_METHOD_LABELS,
   MEMBER_ROLE_LABELS,
@@ -1110,6 +1112,19 @@ export function setAccess(access: AccessGoal | null): Mutation {
       const r = parseAccess(access);
       if (!r.access || r.bad.length) throw new CommandError('enter lengths from 0 to 5000 mm');
       d.access = r.access;
+    },
+  };
+}
+
+/** Who lives here and how generous the rooms are to be; null: not said. The drawing does not change. */
+export function setSpaceBrief(brief: SpaceBrief | null): Mutation {
+  return {
+    label: brief ? 'Space wishes' : 'Space wishes cleared',
+    recipe: (d) => {
+      const r = brief ? parseSpaceBrief(brief) : { brief: null, bad: [] };
+      if (r.bad.length) throw new CommandError('these space wishes cannot be read: check the numbers');
+      if (r.brief) d.space = r.brief;
+      else delete d.space;
     },
   };
 }

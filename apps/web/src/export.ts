@@ -7,6 +7,7 @@ import { ALLOWANCE_DISCLAIMER, allowanceSourceText, formatArea, formatFtIn, type
 import type { Room, SpatialIndex } from '@contain3r/geometry';
 import { planLabels, type Takeoff } from '@contain3r/engine';
 import { LIGHT, PlanRenderer, designExtents, fitRect, planSheet, stampMaker, type RenderState, type Sheet } from '@contain3r/render2d';
+import type { ViewPicture } from './view3d/pictures';
 import type { PlanView } from '@contain3r/reports';
 import type { RenderSettings } from '@contain3r/render3d';
 import { download, money } from './format';
@@ -102,7 +103,7 @@ export function renderPlanImage(doc: Design, index: SpatialIndex, levelId: strin
 /** One picture of the 3D view (a data URL), or null without WebGL. Loads the 3D engine on first use. */
 export const render3DImage = async (doc: Design, w: number, h: number): Promise<string | null> => (await loadView3D()).render3DImage(doc, w, h);
 /** Pictures of the design for the build plans (view3d/pictures.ts). */
-export const render3DViews = async (doc: Design, views: readonly PlanView[], render: RenderSettings, w: number, h: number): Promise<string[] | null> => (views.length ? (await loadView3D()).render3DViews(doc, views, render, w, h) : null);
+export const render3DViews = async (doc: Design, views: readonly PlanView[], render: RenderSettings, pixels: number): Promise<ViewPicture[] | null> => (views.length ? (await loadView3D()).render3DViews(doc, views, render, pixels) : null);
 
 export { safeFileName } from './format';
 

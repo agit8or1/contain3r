@@ -19,6 +19,8 @@ import { cellMin, hallRoom, isBathroom, isBedroom, roomName, type RoomSpec } fro
 
 export type ShapeId = 'line' | 'l' | 't' | 'z' | 'u' | 'h' | 'e' | 'square' | 'pinwheel';
 
+/** the bins at the end of a kitchen counter, with a little to spare */
+const BINS_MM = 630;
 const W = 2438;
 const WALL_T = 102;
 /** the stair and the garden door on the inner side of a hall (x in the wing's frame); the stair stays in one of two 20′ containers */
@@ -326,7 +328,8 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
           b.dining(west, 1800, 579);
         } else {
           const run = b.kitchen(west, 10, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
-          b.dining(west, run + 150, 579);
+          // room for the bins between the counter and the table (wizard-bins.ts)
+          b.dining(west, run + 150 + BINS_MM, 579);
         }
         b.livingEnd(east, 'E');
         b.opening(east, 'N', FRONT_DOOR_X, 'door');

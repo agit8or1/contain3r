@@ -25,6 +25,7 @@ import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofi
 import { energyFigureOk, isEnergy, isEnergyUse, type EnergyChoices, type EnergyFigure, type EnergyFigures } from './energy.js';
 import { parseIntent } from './intent.js';
 import { parseAccess } from './access.js';
+import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
@@ -747,6 +748,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (root.intent !== undefined) {
     const { intent, bad } = parseIntent(root.intent);
     if (intent) design.intent = intent;
+    for (const k of bad) warn(k, 'removed: not understood');
+  }
+  if (root.space !== undefined) {
+    const { brief, bad } = parseSpaceBrief(root.space);
+    if (brief) design.space = brief;
     for (const k of bad) warn(k, 'removed: not understood');
   }
   if (root.site !== undefined) {

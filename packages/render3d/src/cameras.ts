@@ -125,6 +125,29 @@ export function screenshotScale(want: number, widthPx: number, heightPx: number,
  * A view from any direction that fills the frame with the box: aimed so its picture is centred, from
  * the nearest distance at which all eight corners are inside, `fill` of the way to the edges. For still pictures (build plans).
  */
+/**
+ * The shape (width over height) of a picture that a box seen from a direction fills both ways, within what fits on
+ * a page.
+ */
+export function framedShape(dir: V3, box: BoxM, fovDeg: number, least = 0.6, most = 2.4): number {
+  let shape = 1.6;
+  for (let i = 0; i < 6; i++) {
+    const v = framedView(dir, box, fovDeg, shape, 1);
+    const d = norm([v.position[0] - v.target[0], v.position[1] - v.target[1], v.position[2] - v.target[2]]);
+    const down = Math.hypot(d[0], d[2]) < 1e-6;
+    const right: V3 = down ? [1, 0, 0] : norm([d[2], 0, -d[0]]);
+    const up: V3 = down ? [0, 0, -1] : [d[1] * right[2] - d[2] * right[1], d[2] * right[0] - d[0] * right[2], d[0] * right[1] - d[1] * right[0]];
+    const seen = (axis: V3) => {
+      const a = [box.min[0], box.max[0]].flatMap((x) => [box.min[1], box.max[1]].flatMap((y) => [box.min[2], box.max[2]].map((z) => {
+        const q: V3 = [x - v.position[0], y - v.position[1], z - v.position[2]];
+        return (q[0] * axis[0] + q[1] * axis[1] + q[2] * axis[2]) / -(q[0] * d[0] + q[1] * d[1] + q[2] * d[2]);
+      })));
+      return Math.max(...a) - Math.min(...a);
+    };
+    shape = Math.min(most, Math.max(least, seen(right) / Math.max(1e-6, seen(up))));
+  }
+  return shape;
+}
 export function framedView(dir: V3, box: BoxM, fovDeg: number, aspect: number, fill = 0.94): CameraView {
   const d = norm(dir);
   const c: V3 = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];

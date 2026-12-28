@@ -10,13 +10,15 @@ import { about, planCost } from './costs.js';
 import type { PdfFile, PdfLine, PdfPage, PdfWord } from './pdf-read.js';
 
 export interface PdfPoint {
-  id: 'pages' | 'letters' | 'fits' | 'overlap' | 'twice' | 'empty' | 'words' | 'contents' | 'sheets' | 'scale' | 'revision' | 'units' | 'containers' | 'openings' | 'rooms' | 'fixtures' | 'equipment' | 'schedules' | 'sums' | 'cost';
+  id: 'pages' | 'letters' | 'fits' | 'overlap' | 'twice' | 'empty' | 'words' | 'contents' | 'sheets' | 'scale' | 'revision' | 'units' | 'containers' | 'openings' | 'rooms' | 'fixtures' | 'equipment' | 'schedules' | 'sums' | 'cost' | 'use' | 'enlarged' | 'small' | 'inside' | 'alike' | 'pictures' | 'spare';
   what: string;
   result: 'right' | 'wrong' | 'not-looked-at';
   /** what was compared, or what is wrong and on which page */
   found: string[];
   /** larger paper could mend it */
   layout?: boolean;
+  /** setting the text closer could mend it */
+  reflow?: boolean;
 }
 export interface PdfInspection {
   pages: number;
@@ -171,6 +173,54 @@ export function inspectPdf(file: PdfFile, d: Design, facts: PdfFacts): PdfInspec
   const foreign = d.units === 'metric' ? /^\d+'-\d/ : /^[\d,.]+ ?(mm|m)$/;
   say('units', `Dimensions in ${d.units === 'metric' ? 'metric units' : 'feet and inches'}`, sheets.flatMap(({ p, n }) => p.words.flatMap((w) => (foreign.test(w.text) ? [`Page ${n}: “${w.text}”`] : []))), 'On every sheet');
 
+  // ---- how the paper is used (directive 2026-12-28)
+  const drawn = sheets.map((q) => ({ ...q, no: sheetNumber(q.p), ...drawingOf(q.p) }));
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  say(
+    'use', 'Every drawing fills its sheet',
+    // one small detail at the largest scale there is cannot be drawn larger
+    drawn.flatMap((q) => (Math.max(q.wide, q.high) < LEAST_USE && !((scaleOf(plain(titleText(q.p, 'Scale') ?? '')) ?? Infinity) <= 12) ? [`Page ${q.n}, sheet ${q.no}: the drawing takes ${pct(q.wide)} of the width and ${pct(q.high)} of the height`] : [])),
+    drawn.length ? `At least ${pct(Math.min(...drawn.map((q) => Math.max(q.wide, q.high))))} of the width or the height on ${drawn.length} sheets, ${pct(drawn.reduce((a, q) => a + Math.max(q.wide, q.high), 0) / drawn.length)} on average` : 'No sheets',
+  );
+  say(
+    'inside', 'No drawing crosses the frame of its sheet',
+    drawn.flatMap((q) => (q.out ? [`Page ${q.n}, sheet ${q.no}: ${q.out} lines cross the frame or the title block`] : [])),
+    'Every drawing is inside its frame', { layout: true },
+  );
+  const ratioOf = (p: PdfPage) => scaleOf(plain(titleText(p, 'Scale') ?? ''));
+  const parts = drawn.filter((q) => q.p.words.some((w) => /^Enlarged /.test(w.text)));
+  say(
+    'enlarged', 'Every enlarged plan is larger than the plan it belongs to',
+    parts.flatMap((q) => {
+      const parent = drawn.find((x) => x.no === parentOf(q.no));
+      const [mine, its] = [ratioOf(q.p), parent && ratioOf(parent.p)];
+      if (!mine || !its) return [`Page ${q.n}, sheet ${q.no}: the plan it belongs to was not found`];
+      return its / mine < 1.5 - 1e-6 ? [`Page ${q.n}, sheet ${q.no} is only ${(its / mine).toFixed(2)} times as large as sheet ${parent!.no}`] : [];
+    }),
+    parts.length ? `${parts.length} enlarged sheets, each at least 1.5 times as large` : 'None is needed: the plans themselves are at a scale that is easy to read',
+  );
+  // a plan with enlarged parts is read on those
+  const overview = new Set(parts.map((q) => drawn.find((x) => x.no === parentOf(q.no))?.n));
+  const smallest = (list: typeof pages) => list.flatMap(({ p, n }) => p.words.map((w) => ({ n, w })));
+  say(
+    'small', 'No lettering is too small to read',
+    [...smallest(sheets).filter(({ n, w }) => w.size < (overview.has(n) || Math.min(pages[n - 1]!.p.width, pages[n - 1]!.p.height) < 270 * PT ? LEAST_LETTER_PT : LEAST_SHEET_PT)), ...smallest(texts).filter(({ w }) => w.size < LEAST_TEXT_PT)].map(({ n, w }) => `Page ${n}: “${short(w.text)}” is ${w.size.toFixed(1)} points high`),
+    `At least ${Math.min(...pages.flatMap(({ p }) => p.words.map((w) => w.size))).toFixed(1)} points`, { layout: true },
+  );
+  const print = (q: (typeof drawn)[number]) => q.body.map((w) => `${w.text}@${Math.round(w.x)},${Math.round(w.y)}`).sort().join('|') + `#${q.p.lines.length}`;
+  const prints = drawn.map(print);
+  say('alike', 'No sheet repeats another', drawn.flatMap((q, i) => (prints.indexOf(prints[i]!) < i ? [`Page ${q.n}: sheet ${q.no} shows the same as sheet ${drawn[prints.indexOf(prints[i]!)]!.no}`] : [])), `${drawn.length} different drawings`);
+  const shown = texts.filter(({ p }) => p.pictures.length);
+  const covered = (p: PdfPage) => {
+    const xs = p.pictures.flatMap((q) => [q.x, q.x + q.w]);
+    const ys = p.pictures.flatMap((q) => [q.y, q.y + q.h]);
+    return Math.max((Math.max(...xs) - Math.min(...xs)) / (p.width - 72), (Math.max(...ys) - Math.min(...ys)) / (p.height - 72));
+  };
+  if (facts.parts.includes('views') && shown.length) say('pictures', 'The 3D pictures fill their pages', shown.flatMap(({ p, n }) => (covered(p) < 0.75 ? [`Page ${n}: the pictures take ${pct(covered(p))} of the page`] : [])), `${shown.reduce((a, { p }) => a + p.pictures.length, 0)} pictures on ${shown.length} pages`);
+  else skip('pictures', 'The 3D pictures fill their pages', 'This set has no 3D pictures');
+  const spare = texts.filter(({ p, n, boxes }) => n > 1 && n < N && !p.images && !contents.some((c) => c.n === n) && (p.height - 36 - Math.min(...boxes.filter(({ b }) => b.minY > FOOT).map(({ b }) => b.minY))) / (p.height - 76) < 0.2);
+  say('spare', 'No page of text is nearly empty', spare.map(({ n }) => `Page ${n} has only a few lines on it`), `${texts.length} pages looked at`, { reflow: true });
+
   // ---- lengths measured on the paper
   let measured = 0;
   const off: string[] = [];
@@ -205,8 +255,8 @@ export function inspectPdf(file: PdfFile, d: Design, facts: PdfFacts): PdfInspec
   if (plans.length && facts.parts.includes('plans')) {
     const on = (re: RegExp) => new Set(plans.flatMap(({ p }) => p.words.flatMap((w) => (re.test(w.text) ? [w.text] : []))));
     const units = { D: es.filter((e) => e.kind === 'opening' && e.hostId !== null && e.type !== 'cutout' && OPENING_DEFS[e.type].kind === 'door').length, W: es.filter((e) => e.kind === 'opening' && e.hostId !== null && e.type !== 'cutout' && OPENING_DEFS[e.type].kind === 'window').length };
-    const drawn = { D: on(/^D\d+$/).size, W: on(/^W\d+$/).size };
-    say('openings', 'All doors and windows are on the floor plans', [...(drawn.D !== units.D ? [`${drawn.D} doors are marked, the design has ${units.D}`] : []), ...(drawn.W !== units.W ? [`${drawn.W} windows are marked, the design has ${units.W}`] : [])], `${units.D} doors and ${units.W} windows`);
+    const onPlans = { D: on(/^D\d+$/).size, W: on(/^W\d+$/).size };
+    say('openings', 'All doors and windows are on the floor plans', [...(onPlans.D !== units.D ? [`${onPlans.D} doors are marked, the design has ${units.D}`] : []), ...(onPlans.W !== units.W ? [`${onPlans.W} windows are marked, the design has ${units.W}`] : [])], `${units.D} doors and ${units.W} windows`);
     const rooms = designSnapshot(d).rooms.filter((r) => r.finished);
     const words = plans.map(({ p }) => plain(p.words.map((w) => w.text).join(' ')));
     say('rooms', 'All rooms are named on the floor plans', rooms.flatMap((r) => (words.some((t) => t.includes(`${r.mark} `) && r.name.split(' ').every((k) => t.includes(k))) ? [] : [`${r.mark} ${r.name} is not on them`])), `${rooms.length} rooms`);
@@ -217,7 +267,9 @@ export function inspectPdf(file: PdfFile, d: Design, facts: PdfFacts): PdfInspec
 
   // ---- the schedules, read as rows across the pages of text
   const rows = texts.flatMap(({ p, n }) => rowsOf(p).map((row) => ({ n, row })));
-  const first = (re: RegExp) => new Set(rows.flatMap(({ row }) => (re.test(row[0]!.text) && row.length > 2 ? [row[0]!.text] : [])));
+  // a table in two columns begins a second time just right of the middle of the page
+  const middle = (texts.find(({ p }) => !p.images)?.p.width ?? 792) / 2;
+  const first = (re: RegExp) => new Set(rows.flatMap(({ row }) => (row.length > 2 ? row.filter((w, i) => re.test(w.text) && (!i || (w.x > middle && w.x < middle + 14))).map((w) => w.text) : [])));
   const marked = (letter: string, re: RegExp) => new Set(sheets.filter(({ p }) => new RegExp(`^${letter}-1`).test(sheetNumber(p))).flatMap(({ p }) => p.words.flatMap((w) => (re.test(w.text) ? [w.text] : []))));
   const has = (k: string) => facts.parts.includes(k);
   const FIXTURES = 'All plumbing fixtures are in the plumbing plans and the fixture schedule';
@@ -232,8 +284,7 @@ export function inspectPdf(file: PdfFile, d: Design, facts: PdfFacts): PdfInspec
     const add = (what: string, count: number) => listed.set(what, (listed.get(what) ?? 0) + count);
     let loose = false;
     for (const { row } of rows) {
-      const at = row.findIndex((w) => /^(120|240) V$/.test(w.text));
-      if (at > 1 && /^\d+$/.test(row[at - 1]!.text)) add(row[at - 2]!.text, Number(row[at - 1]!.text));
+      for (const [at, w] of row.entries()) if (/^(120|240) V$/.test(w.text) && at > 1 && /^\d+$/.test(row[at - 1]!.text)) add(row[at - 2]!.text, Number(row[at - 1]!.text));
       // what has no circuit yet is listed under a heading of its own
       if (row[0]!.text === 'Not in the panel schedule yet' && row.length === 1) loose = true;
       else if (row.length === 1 && row[0]!.size > 10.5) loose = false;
@@ -300,6 +351,36 @@ export function inspectPdf(file: PdfFile, d: Design, facts: PdfFacts): PdfInspec
   return { pages: N, sheets: sheets.length, measured, points };
 }
 
+/** a drawing that takes less than this of both the width and the height is lost on its sheet */
+const LEAST_USE = 0.6;
+/** the smallest lettering, points: on sheets, that may be printed at half size, and on pages of text */
+const LEAST_SHEET_PT = 5;
+/** paper of letter size, when that is chosen, holds no more */
+const LEAST_LETTER_PT = 4.2;
+/** the plan an enlarged sheet belongs to: A-501 to A-101, A-601 to A-102 */
+const parentOf = (no: string) => `${no.split('-')[0]}-1${String(Number(no.split('-')[1]![0]) - 4).padStart(2, '0')}`;
+const LEAST_TEXT_PT = 5.9;
+/** What is drawn inside the frame of a sheet, above its title block, and how much of it that fills. */
+function drawingOf(p: PdfPage): { body: PdfWord[]; wide: number; high: number; out: number } {
+  // the frame is the largest rectangle; the title block ends at the highest line over its whole width near the foot
+  const long = p.lines.filter((l) => Math.abs(l.y1 - l.y2) < 0.1 && Math.abs(l.x1 - l.x2) > p.width * 0.9);
+  const ys = long.map((l) => l.y1).sort((a, b) => a - b);
+  const top = ys.at(-1) ?? p.height;
+  const foot = ys.filter((v) => v < Math.min(p.height * 0.35, 40 * PT + ys[0]!)).at(-1) ?? 0;
+  const left = Math.min(...long.flatMap((l) => [l.x1, l.x2]));
+  const right = Math.max(...long.flatMap((l) => [l.x1, l.x2]));
+  const e = 0.6;
+  const frame = (l: PdfLine) => (Math.abs(l.x1 - l.x2) < 0.1 && (Math.abs(l.x1 - left) < e || Math.abs(l.x1 - right) < e)) || long.includes(l);
+  const lines = p.lines.filter((l) => !frame(l) && Math.max(l.y1, l.y2) > foot + e);
+  const inside = (l: PdfLine) => Math.min(l.x1, l.x2) >= left - e && Math.max(l.x1, l.x2) <= right + e && Math.min(l.y1, l.y2) >= foot - e && Math.max(l.y1, l.y2) <= top + e;
+  const kept = lines.filter(inside);
+  const body = p.words.filter((w) => w.y > foot);
+  const b = body.map(boxOf);
+  const xs = [...kept.flatMap((l) => [l.x1, l.x2]), ...b.flatMap((q) => [q.minX, q.maxX])];
+  const vs = [...kept.flatMap((l) => [l.y1, l.y2]), ...b.flatMap((q) => [q.minY, q.maxY])];
+  if (!xs.length) return { body, wide: 0, high: 0, out: 0 };
+  return { body, wide: (xs.reduce((a, v) => Math.max(a, v), -Infinity) - xs.reduce((a, v) => Math.min(a, v), Infinity)) / (right - left), high: (vs.reduce((a, v) => Math.max(a, v), -Infinity) - vs.reduce((a, v) => Math.min(a, v), Infinity)) / (top - foot), out: lines.length - kept.length };
+}
 /** marks of units and grilles on the heating and cooling plans */
 const AIR = /^(?:AHU|(?:AH|HP|RH|EF|SA|RA|DV)\d+)$/;
 /** the words of a page in lines, from the top, each from left to right */

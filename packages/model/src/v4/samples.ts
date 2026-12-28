@@ -25,7 +25,7 @@ import type { Finishes, SiteGroundFinish } from './finishes.js';
 import type { Design, Entity, JoinRemoval, Rotation, Side, SpaceUse } from './types.js';
 
 /** Finished lining inside the steel (render3d shell.ts LINING_MM); the clear room is inset by it. */
-const LINING_MM = 64;
+export const LINING_MM = 64;
 /** Gap kept between furniture and walls or other furniture. */
 const GAP = 10;
 /**
@@ -93,12 +93,12 @@ export class SampleBuilder {
   lvl(i: number): string {
     return this.d.levels[i]!.id;
   }
-  private add(e: Entity): string {
+  add(e: Entity): string {
     if (this.d.entities[e.id]) throw new Error(`duplicate id ${e.id}`);
     this.d.entities[e.id] = e;
     return e.id;
   }
-  private next(p: string) {
+  next(p: string) {
     return `${p}-${++this.n}`;
   }
 

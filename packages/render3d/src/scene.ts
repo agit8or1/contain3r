@@ -397,9 +397,9 @@ export class DesignScene {
     } else {
       for (const id of dirty) ids.add(id);
       for (const id of [...ids]) for (const x of this.dependents(prev, doc, id, prevCtx)) ids.add(x);
-      // posts and guards follow the containers, decks, stairs and walks round them
+      // the runs of a ramp follow one another; posts and guards follow the containers, decks, stairs and walks round them
       if ([...ids].some((id) => [prev, doc].some((d) => d.entities[id]?.kind === 'container' || d.entities[id]?.kind === 'outdoor')))
-        for (const id in doc.entities) if (hasSupports(doc.entities[id]!)) ids.add(id);
+        for (const id in doc.entities) { const e = doc.entities[id]!; if ((e.kind === 'outdoor' && e.type === 'ramp') || hasSupports(e)) ids.add(id); }
       if (detailChanged)
         for (const id in doc.entities) if (doc.entities[id]!.kind === 'container') ids.add(id);
       // another insulation, or a neighbour that came or went: the finished walls stand elsewhere, and what is fixed to them follows

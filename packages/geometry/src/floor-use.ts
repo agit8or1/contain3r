@@ -40,6 +40,9 @@ export interface FloorUse<G extends string> {
   openMm2: number;
   /** free floor less than NO_PASSAGE_MM wide that belongs to nothing */
   cornersMm2: number;
+  /** where openMm2 and cornersMm2 are, one part for each place, the largest first */
+  open: FloorPart[];
+  corners: FloorPart[];
   /** floor under things that belong to no zone; zones, halls, openMm2, cornersMm2 and this add up to the room */
   otherMm2: number;
   /** floor under things, those in zones included */
@@ -174,5 +177,6 @@ export function floorUse<G extends string>(room: readonly Rect[], items: readonl
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (f(at(i, j))) t += (xs[i + 1]! - xs[i]!) * (ys[j + 1]! - ys[j]!);
     return t;
   };
-  return { zones, halls: halls.sort((a, b) => b.areaMm2 - a.areaMm2), openMm2: area((k) => kind[k] === OPEN), cornersMm2: area((k) => kind[k] === CORNER), otherMm2: area((k) => floor[k] === 2 && owner[k] === -1), underMm2: area((k) => floor[k] === 2) };
+  const places = (what: number) => parts((k) => kind[k] === what, (k) => kind[k] === what).map(measure).sort((a, b) => b.areaMm2 - a.areaMm2);
+  return { zones, open: places(OPEN), corners: places(CORNER), halls: halls.sort((a, b) => b.areaMm2 - a.areaMm2), openMm2: area((k) => kind[k] === OPEN), cornersMm2: area((k) => kind[k] === CORNER), otherMm2: area((k) => floor[k] === 2 && owner[k] === -1), underMm2: area((k) => floor[k] === 2) };
 }

@@ -122,21 +122,23 @@ function wayIn(d: Design, f: Facts, say: (rule: string, text: string, more?: Par
   else if (steps && !drawn.length)
     say('entry', `The floor is ${len(rise)} above the ground, and no ramp is drawn. ${rise > RAMP.riseMm ? `One run may rise ${len(RAMP.riseMm)} at most (405.6): this takes several runs with level landings between them, or a lift.` : `A ramp needs at least ${len(rise * RAMP.run)} of length for that (2010 ADA Standards, 405.2), and a level landing at both ends.`}`, { severity: 'missing' });
   for (const r of drawn) {
-    const more = { ids: [r.e.id], levelId };
-    if (!r.doors.length) say('ramp-place', 'The top of this ramp leads to no outside door, nor to a deck or porch before one.', more);
-    if (r.widthMm + 0.5 < RAMP.widthMm) say('ramp-width', `The ramp is ${len(r.widthMm)} wide; ${len(RAMP.widthMm)} has to be free, between its handrails.`, { ...more, source: src('405.5'), measured: { what: 'Width of the ramp', mm: r.widthMm, requiredMm: RAMP.widthMm, shortMm: RAMP.widthMm - r.widthMm, method: 'Across the ramp as drawn' } });
+    const [top, last] = [r.runs[0]!.e, r.runs.at(-1)!.e];
+    const ids = r.runs.map((q) => q.e.id);
+    const more = { ids, levelId };
+    if (!r.doors.length) say('ramp-place', 'The top of this ramp leads to no outside door, nor to a deck or porch before one.', { ...more, ids: [top.id] });
+    for (const { e } of r.runs) if (e.widthMm + 0.5 < RAMP.widthMm) say('ramp-width', `The ramp is ${len(e.widthMm)} wide; ${len(RAMP.widthMm)} has to be free, between its handrails.`, { ...more, ids: [e.id], source: src('405.5'), measured: { what: 'Width of the ramp', mm: e.widthMm, requiredMm: RAMP.widthMm, shortMm: RAMP.widthMm - e.widthMm, method: 'Across the ramp as drawn' } });
     if (r.doors.length && r.landingMm + 0.5 < RAMP.landingMm)
-      say('ramp-landing', r.landingMm ? `The landing at the top of the ramp is ${len(r.landingMm)} long; ${len(RAMP.landingMm)} is asked for, level, to open the door from.` : `The ramp ends right at the door. A level landing ${len(RAMP.landingMm)} long is asked for, to open the door from: put a deck or porch between them.`, { ...more, source: src('405.7.3'), measured: { what: 'Landing at the top of the ramp', mm: r.landingMm, requiredMm: RAMP.landingMm, shortMm: RAMP.landingMm - r.landingMm, method: 'From the top of the ramp to the end of the deck or porch, the way the ramp rises' } });
-    if (r.doors.length && r.before.length) say('ramp-foot', `Something stands on the ${len(RAMP.landingMm)} of level ground asked for at the foot of the ramp.`, { ...more, ids: [r.e.id, ...r.before], source: src('405.7.3') });
+      say('ramp-landing', r.landingMm ? `The landing at the top of the ramp is ${len(r.landingMm)} long; ${len(RAMP.landingMm)} is asked for, level, to open the door from.` : `The ramp ends right at the door. A level landing ${len(RAMP.landingMm)} long is asked for, to open the door from: put a deck or porch between them.`, { ...more, ids: [top.id], source: src('405.7.3'), measured: { what: 'Landing at the top of the ramp', mm: r.landingMm, requiredMm: RAMP.landingMm, shortMm: RAMP.landingMm - r.landingMm, method: 'From the top of the ramp to the end of the deck or porch, the way the ramp rises' } });
+    for (const t of r.tight) say('ramp-landing', `The landing between two runs of the ramp is ${len(t.mm)}; ${len(RAMP.landingMm)} is asked for, where it turns both ways.`, { ...more, ids: [t.id, t.run], source: src('405.7'), measured: { what: 'Landing between two runs', mm: t.mm, requiredMm: RAMP.landingMm, shortMm: RAMP.landingMm - t.mm, method: 'Across the deck between the runs' } });
+    if (r.doors.length && r.before.length) say('ramp-foot', `Something stands on the ${len(RAMP.landingMm)} of level ground asked for at the foot of the ramp.`, { ...more, ids: [last.id, ...r.before], source: src('405.7.3') });
     if (rise === null || !steps || rise < 0) continue;
-    if (rise > RAMP.riseMm) say('ramp-rise', `The floor is ${len(rise)} above the ground. One run may rise ${len(RAMP.riseMm)} at most: this takes several runs with level landings between them. Their lengths and heights are for the designer.`, { ...more, severity: 'professional', source: src('405.6') });
-    else {
-      const need = rise * RAMP.run;
-      if (r.runMm + 0.05 < need) say('ramp-length', `The ramp is ${len(r.runMm)} long and climbs ${len(rise)}: too steep. ${len(need)} is the least for that height.`, { ...more, source: src('405.2'), measured: { what: 'Length of the ramp', mm: r.runMm, requiredMm: need, shortMm: need - r.runMm, method: '12 times the height of the floor above the ground, by the elevations entered' } });
-    }
+    const need = rise * RAMP.run;
+    const runs = Math.ceil(rise / RAMP.riseMm - 1e-9);
+    if (runs > r.runs.length) say('ramp-rise', `The floor is ${len(rise)} above the ground, and one run may rise ${len(RAMP.riseMm)} at most: this takes ${runs} runs or more, with level landings between them; ${r.runs.length} ${r.runs.length === 1 ? 'is' : 'are'} drawn.`, { ...more, source: src('405.6') });
+    else if (r.goodMm + 0.05 < need) say('ramp-length', `The ramp is ${len(r.goodMm)} long${r.runs.length > 1 ? ' in all its runs, landings not counted,' : ''} and climbs ${len(rise)}: too steep. ${len(need)} is the least for that height.`, { ...more, source: src('405.2'), measured: { what: 'Length of the ramp', mm: r.goodMm, requiredMm: need, shortMm: need - r.goodMm, method: '12 times the height of the floor above the ground, by the elevations entered; a run counts up to 30 ft, for it may rise 30 in at most' } });
   }
   const good = drawn.filter((r) => r.doors.length);
-  if (good.length) say('ramp', `For the designer of the ramp: its structure, footings and guards, a surface that is not slippery, no fall sideways, edges a wheel cannot slip over${rise === null || rise > RAMP.railMm ? ', and handrails on both sides above 6 in of rise (405.8)' : ''}. A sill may be ½ in high (404.2.5). The ground is taken as level. The ramp is not in the material list or the estimate.`, { severity: 'professional', ids: good.map((r) => r.e.id), levelId, source: src('405') });
+  if (good.length) say('ramp', `For the designer of the ramp: its structure, footings and guards, a surface that is not slippery, no fall sideways, edges a wheel cannot slip over${rise === null || rise > RAMP.railMm ? ', and handrails on both sides above 6 in of rise (405.8)' : ''}. A sill may be ½ in high (404.2.5). The ground is taken as level. The ramp is not in the material list or the estimate.`, { severity: 'professional', ids: good.flatMap((r) => r.runs.map((q) => q.e.id)), levelId, source: src('405') });
 }
 
 export function accessRemarks(d: Design, f: Facts): AccessRemark[] {

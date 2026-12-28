@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, sampleDesign, type Design } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
 import { computeTakeoffV2, withElectrical, withHvac } from '@contain3r/engine';
-import { PAPER, drawingFaults, lineKey, type Sheet } from '@contain3r/render2d';
+import { PAPER, drawingFaults, planFoot, primBox, shifted, type Sheet } from '@contain3r/render2d';
 import { buildPlans } from '../src/buildplans.js';
 
 const r2 = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
@@ -21,10 +21,12 @@ describe('lettering on the plans', () => {
     expect([plan.widthMm, plan.heightMm].sort((a, b) => a - b)).toEqual([PAPER[id]!.widthMm, PAPER[id]!.heightMm].sort((a, b) => a - b));
     expect(all.flatMap(([k, s]) => drawingFaults(k, s))).toEqual([]);
   });
-  it('a wrapped key keeps its second row off the scale bar', () => {
-    const s = { widthMm: 216, heightMm: 279, prims: [], origin: { x: 0, y: 0 }, title: '', scale: { ratio: 1, label: '' } } as unknown as Sheet;
-    const k = lineKey(s, ['Refrigerant line set', 'Condensate drain', 'Supply duct', 'Return duct', 'Exhaust duct'].map((label) => ({ label, w: 0.5 })));
-    expect(drawingFaults('key', k)).toEqual([]);
+  it('a long key wraps beside the scale bar, inside its width', () => {
+    const key = ['Refrigerant line set', 'Condensate drain', 'Supply duct', 'Return duct', 'Exhaust duct'].map((label) => ({ label, w: 0.5 }));
+    const prims = planFoot('imperial', { ratio: 48, label: '1/4" = 1\'-0"' }, 1 / 48, 170, key).map((p) => shifted(p, 20, 200));
+    expect(Math.max(...prims.map((p) => primBox(p, 1).maxX))).toBeLessThanOrEqual(190);
+    expect(new Set(prims.flatMap((p) => (p.t === 'text' && key.some((x) => x.label === p.text) ? [p.y] : []))).size).toBeGreaterThan(1);
+    expect(drawingFaults('key', { widthMm: 300, heightMm: 260, prims, origin: { x: 0, y: 0 }, title: '', scale: { ratio: 1, label: '' } } as unknown as Sheet)).toEqual([]);
   });
 });
 

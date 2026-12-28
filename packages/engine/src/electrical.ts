@@ -320,7 +320,8 @@ export function electricalLayout(d: Design): DeviceEntity[] {
           const q = side(x);
           return !test({ type, cx: Math.round(q.x), cy: Math.round(q.y), rot, heightMm: DEVICE_DEFS[type].heightMm }) && !out.some((e) => e.levelId === L && e.type.endsWith('Outdoor') && dist({ x: e.cx, y: e.cy }, q) < 400);
         };
-        const tries = [250, 450, 650].flatMap((m) => [s, -s].map((k) => k * (o.widthMm / 2 + m)));
+        // close to the frame only where windows leave no other wall
+        const tries = [250, 450, 650, 140, 900, 1200].flatMap((m) => [s, -s].map((k) => k * (o.widthMm / 2 + m)));
         return side(tries.find(free) ?? tries[0]!);
       };
       put('lightOutdoor', L, beside('lightOutdoor', 1), rot, shared('Lights', P.lightsPerCircuit), undefined, o.id);

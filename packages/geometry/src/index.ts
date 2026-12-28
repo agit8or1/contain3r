@@ -15,3 +15,4 @@ export * from './wallruns.js';
 export * from './finish.js';
 export * from './supports.js';
 export * from './closet.js';
+export * from './ramps.js';

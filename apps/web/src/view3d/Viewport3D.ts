@@ -85,6 +85,7 @@ import {
   type ModeConfig,
   type Quality,
   type RenderSettings,
+  framedShape,
   framedView,
   presetView,
   lerpView,
@@ -1233,6 +1234,10 @@ export class Viewport3D {
     this.animateTo(presetView(preset, { min: b.min.toArray(), max: b.max.toArray() }, ORBIT_FOV_DEG, this.camera.aspect));
   }
   /** Point the orbit camera from a direction so the visible floors fill the picture, at once, with every distance detail settled. */
+  /** The shape of a picture that the building fills, seen from there. */
+  stillShape(dir: [number, number, number]): number {
+    return framedShape(dir, { min: this.bounds.min.toArray(), max: this.bounds.max.toArray() }, ORBIT_FOV_DEG);
+  }
   stillView(dir: [number, number, number], paper = false) {
     this.paper = paper;
     this.placeSurroundings();

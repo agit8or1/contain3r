@@ -223,7 +223,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'accessible.ramp-landing': { category: 'access', correction: 'redesign', why: 'Nobody can open a door while holding a wheelchair on a slope.' },
   'accessible.ramp-foot': { category: 'access', correction: 'redesign', why: 'Who comes down needs level ground to stop and turn.' },
   'accessible.ramp-place': { category: 'access', correction: 'redesign', why: 'A ramp helps only where it leads to a door.' },
-  'accessible.ramp-rise': { category: 'access', correction: 'engineer', why: 'A long climb needs places to rest.' },
+  'accessible.ramp-rise': { category: 'access', correction: 'redesign', why: 'A long climb needs places to rest.' },
   'accessible.ramp': { category: 'access', correction: 'engineer', why: 'A ramp is a structure people hold on to in rain and frost.' },
   'accessible.grab-bars': { category: 'access', correction: 'note', why: 'Backing costs little while the walls are open.' },
   'livable.bath-door': { category: 'living', correction: 'note', why: 'Smells, sounds and looks go both ways. This is advice of this program, not a rule of a building code.' },

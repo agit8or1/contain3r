@@ -32,6 +32,8 @@ it('the depth of the main drain is written the same in the text and in the table
     const d = sampleDesign(id)!;
     const s = buildPlans({ project: { name: 'x', revision: 1, appVersion: '1' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: ['plumbing'] } as never).doc.sections.find((x) => x.heading === 'Heights of the drains')!;
     const said = /main drain reaches (.+?) below it/.exec(s.paragraphs![0]!)![1]!;
-    expect([id, s.table!.rows.map((r) => r[5])]).toEqual([id, expect.arrayContaining([said])]);
+    // a column that is the same in every row is written once above the table
+    const once = s.paragraphs!.filter((p) => p.startsWith('In every row')).join(' ');
+    expect(s.table!.rows.some((r) => r.includes(said)) || once.includes(said), `${id}: ${said}`).toBe(true);
   }
 });
