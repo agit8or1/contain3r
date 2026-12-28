@@ -827,7 +827,7 @@ function DeviceProps({ e, doc }: { e: Extract<Entity, { kind: 'device' }>; doc: 
         </datalist>
       </label>
       <Select id="prop-rot" label="Rotation" value={e.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
-      {['exhaustFan', 'rangeHood', 'miniSplit'].includes(e.type) && (
+      {['exhaustFan', 'rangeHood', 'miniSplit', 'freshAir'].includes(e.type) && (
         <Select id="prop-out" label={e.type === 'miniSplit' ? 'Water leaves through' : 'Air leaves through'} value={String(e.outRot ?? '')} options={[['', 'The nearest outside wall'], ...([0, 90, 180, 270] as const).map((r) => [String(r), `The ${SIDES[r].toLowerCase()} wall`] as [string, string])]} onChange={(v) => set({ outRot: v }, 'Way out')} />
       )}
       <LevelSelect e={e} doc={doc} />

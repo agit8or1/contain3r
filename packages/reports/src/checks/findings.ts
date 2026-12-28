@@ -214,6 +214,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'hvac.airless': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
   'hvac.no-fan': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
   'hvac.no-hood': { category: 'hvac', correction: 'auto', why: 'Grease and moisture from cooking stay indoors.' },
+  'hvac.intake': { category: 'hvac', correction: 'redesign', why: 'Fresh air taken in beside an exhaust brings back the damp air and smells that were just blown out.' },
   'hvac.design': { category: 'hvac', correction: 'engineer', why: 'A unit too large or too small does not dry the air.' },
   'body.door-head': { category: 'access', correction: 'redesign', why: 'Who has to stoop every day hits their head one day. This is a planning value of this program, not a rule of a building code.' },
   'body.ceiling': { category: 'access', correction: 'redesign', why: 'One cannot stand upright there. This is a planning value of this program, not a rule of a building code.' },

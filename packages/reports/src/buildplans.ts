@@ -182,6 +182,7 @@ const AIR: Readonly<Record<AirSystem, { color: string; w: number; dash?: number[
   supply: { color: COLD, w: 0.6 },
   return: { color: '#7c3aed', w: 0.6, dash: [3, 1.5] },
   exhaust: { color: WASTE, w: 0.5, dash: [2, 1] },
+  intake: { color: COLD, w: 0.5, dash: [2, 1] },
 };
 const SYSTEM = { cold: 'Cold water', hot: 'Hot water', drain: 'Drain' } as const;
 const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text', empty?: string): Column => ({ key, label, kind, width, ...(empty ? { empty } : {}) });
@@ -971,7 +972,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         heading: 'Where air and condensate leave the building',
         level: 2,
         paragraphs: ['Every run ends on an outside wall. Condensate needs a steady fall, which is not worked out. Distances from windows, doors and other intakes follow from the code and the product.'],
-        table: { columns: [col('m', 'Mark', 8), col('w', 'What', 18), col('l', 'Floor', 14), col('s', 'Outside wall', 14), col('n', 'To look at', 44)], rows: h.ends.map((e) => [e.mark, e.what === 'exhaust' ? 'Exhaust air' : 'Condensate', levelName.get(e.levelId) ?? '', e.side, e.what === 'exhaust' && e.nearOpening ? 'Close to a window or door: choose another place' : '-']) },
+        table: { columns: [col('m', 'Mark', 8), col('w', 'What', 18), col('l', 'Floor', 14), col('s', 'Outside wall', 14), col('n', 'To look at', 44)], rows: h.ends.map((e) => [e.mark, e.what === 'exhaust' ? 'Exhaust air' : e.what === 'intake' ? 'Outside air in' : 'Condensate', levelName.get(e.levelId) ?? '', e.side, e.what === 'exhaust' && e.nearOpening ? 'Close to a window or door: choose another place' : '-']) },
       });
     const area = (mm2: number) => (mm2 ? formatArea(mm2, d.units) : '-');
     if (h.zones.length)

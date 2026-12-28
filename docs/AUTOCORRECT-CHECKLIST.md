@@ -34,7 +34,7 @@ that a design is approved, compliant or ready to build.
 | 7 | Furniture, fixture and accessibility corrections | 0 | 9 | 0 | 4 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
-| 10 | Hvac and ventilation completion | 0 | 10 | 1 | 5 | 0 | 0 |
+| 10 | Hvac and ventilation completion | 0 | 12 | 1 | 3 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 3 | 2 | 5 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **286** | **37** | **93** | **1** | **3** |
+| | **All** | **23** | **288** | **37** | **91** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -237,8 +237,8 @@ that a design is approved, compliant or ready to build.
 | 10.1 | The current design contains no heating or cooling equipment. | Tested | Wizard homes get heating and cooling by default: generated-wizard.test.ts, hvac.test.ts; a home without is finding hvac.none |
 | 10.2 | The generated HVAC documentation describes ductless equipment despite the only scheduled item being a dryer vent. | Tested | hvacSummary describes only units that are drawn: packages/engine/test/hvac.test.ts "says only what is there" |
 | 10.3 | Correct the generation and documentation systems. | Tested | Layout and text come from one hvacPlan: packages/engine/test/hvac.test.ts, generated-samples.test.ts |
-| 10.4 | Support preliminary layouts for: | In progress | as 10.5 |
-| 10.5 | - Single-zone mini-splits - Multi-zone mini-splits - Ducted heat pumps - Central HVAC - Dedicated ventilation systems - Bathroom exhaust - Kitchen exhaust - Dryer exhaust - Condensate drainage | In progress | Ductless single and multi, air handler with ducts, bath, kitchen, dryer exhaust, condensate: hvac.test.ts. Missing: dedicated fresh air ventilation (no such device in packages/model/src/v4/devices.ts) |
+| 10.4 | Support preliminary layouts for: | Tested | as 10.5 |
+| 10.5 | - Single-zone mini-splits - Multi-zone mini-splits - Ducted heat pumps - Central HVAC - Dedicated ventilation systems - Bathroom exhaust - Kitchen exhaust - Dryer exhaust - Condensate drainage | Tested | Ductless single and multi, air handler with ducts, bath, kitchen, dryer exhaust, condensate: hvac.test.ts; fresh air unit with heat recovery, its two ducts and the distance of its intake from exhausts: fresh-air.test.ts. Placed by the owner, not by the automatic layout |
 | 10.6 | Include: | In progress | as 10.7 |
 | 10.7 | - Indoor units - Outdoor units - Zone assignments - Refrigerant line routes - Drainage routes - Ventilation equipment - Exterior termination points - Electrical dependencies - Maintenance clearances - Equipment schedule - Preliminary material quantities - Estimated cost | In progress | Units, zones, line sets, drains, ends, circuits, service room, schedule, lengths work. Missing: cost of a central system, no rate on record (packages/reports/src/costs.ts) |
 | 10.8 | Consider room connectivity, exterior exposure, windows, orientation, climate, insulation, ceiling heights and closed bedroom doors. | In progress | Outside walls, windows, room size and closed doors are used; ceiling, openings by side are listed. Missing: climate, insulation and orientation do not influence the layout (engine/src/hvac.ts) |

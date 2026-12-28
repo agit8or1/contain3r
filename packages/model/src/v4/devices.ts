@@ -66,6 +66,7 @@ export const DEVICE_DEFS = {
   /** electric or gas: its circuit, gas and vent depend on the unit chosen, so none is given */
   tanklessHeater: d('Tankless water heater (wall-hung)', 'hvac', 56, [380, 620, 220], 0, 1, 'WH', '#e2e8f0'),
   returnGrille: d('Return grille', 'hvac', -1, [500, 15, 500], 0, 1, 'RA'),
+  freshAir: d('Fresh air unit with heat recovery (ERV or HRV)', 'hvac', -1, [600, 280, 600], 15, 1, 'FA', '#cbd5e1'),
 } as const satisfies Record<string, DeviceDef>;
 export type DeviceType = keyof typeof DEVICE_DEFS;
 export const DEVICE_TYPES = Object.keys(DEVICE_DEFS) as DeviceType[];

@@ -172,6 +172,7 @@ export function planCost(d: Design): PlanCost {
   put('plan.zoneNext', heads - outdoor);
   put('plan.hood', device('rangeHood'));
   put('plan.bathFan', device('exhaustFan'));
+  if (device('freshAir')) no('Fresh air unit', 'the unit, its ducts and grilles: no rate is on record');
   if (kindOf('hvac').length) no('Central heating and cooling', 'air handler, ducts and grilles: no rate is on record');
   else if (boxes && !heads) no('Heating and cooling', 'none is on the plans yet');
 

@@ -29,9 +29,9 @@ export interface Equipment {
 const REACH_MM = 1200;
 /** furniture that is equipment, and the device that feeds it when it is electric */
 const FED: Readonly<Record<string, DeviceType>> = { stove: 'outletRange', dryer: 'outletDryer', waterHeater: 'connection240', hvac: 'connection240', sauna: 'connection240', fridge: 'outletAppliance', dishwasher: 'outletAppliance', washer: 'outletAppliance' };
-const DEVICES: ReadonlySet<string> = new Set<DeviceType>(['tanklessHeater', 'heatPump', 'miniSplit', 'rangeHood', 'exhaustFan']);
+const DEVICES: ReadonlySet<string> = new Set<DeviceType>(['tanklessHeater', 'heatPump', 'miniSplit', 'rangeHood', 'exhaustFan', 'freshAir']);
 /** units fed by the outdoor unit they belong to, on most products */
-const AIR: Readonly<Record<string, string>> = { dryer: 'Vent to outdoors', rangeHood: 'Duct to outdoors', exhaustFan: 'Duct to outdoors' };
+const AIR: Readonly<Record<string, string>> = { dryer: 'Vent to outdoors', rangeHood: 'Duct to outdoors', exhaustFan: 'Duct to outdoors', freshAir: 'Two ducts to outdoors, and ducts to the rooms' };
 /** fixed equipment that an electrician gives a means of disconnection */
 const DISCONNECT: ReadonlySet<string> = new Set(['tanklessHeater', 'waterHeater', 'heatPump', 'hvac', 'sauna']);
 

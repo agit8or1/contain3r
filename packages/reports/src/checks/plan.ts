@@ -1,7 +1,7 @@
 /** Will it work as drawn? (types.ts) */
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { inTheWay, SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
-import { designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
+import { HVAC_PLAN, designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
 import { coveredWindows, dividedOpenings, overNothing, wallsAtStairs } from './in-the-way.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
@@ -237,6 +237,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
     if (fanless.length > airless.length) say('look', 'hvac.no-fan', `No exhaust fan in ${list(fanless.filter((r) => !airless.includes(r)).map((r) => r.name))}.`, undefined, undefined, fanless.filter((r) => !airless.includes(r)).map((r) => r.room.key));
     const hoodless = h.unvented.filter((v) => v.what === 'range');
     if (hoodless.length) say('look', 'hvac.no-hood', `${plural(hoodless.length, 'stove has', 'stoves have')} no range hood to the outside.`, undefined, undefined, hoodless.map((v) => v.roomKey));
+    for (const e of h.ends) if (e.fromExhaustMm !== undefined && e.fromExhaustMm < HVAC_PLAN.intakeFromExhaust) say('look', 'hvac.intake', `${e.mark} would take in outside air ${formatLength(e.fromExhaustMm, d.units)} from where air is blown out; ${formatLength(HVAC_PLAN.intakeFromExhaust, d.units)} is planned with. Let the fan or hood blow out through another wall.`, h.units.filter((u) => u.mark === e.mark).map((u) => u.id), e.levelId);
     say('professional', 'hvac.design', 'Unit sizes are not checked: a contractor sizes them from a load calculation (ACCA Manual J) with the insulation chosen.');
   });
   return sortItems(out);

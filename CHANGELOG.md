@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **Fresh air unit with heat recovery** in the library: its two ducts to outdoors are drawn and measured, with the air taken in away from every exhaust, and it is listed with the equipment.
 - Heating and cooling in a year counts the sun through the glass once its two figures are entered.
 - A bathroom, laundry or kitchen upstairs that stands over a room without a drain is said.
 - Every template and wizard home is given the better use of its floor before it is shown. The wizard says what it is working on and can open the best home found so far.
