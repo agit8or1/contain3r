@@ -2,10 +2,10 @@
  * Plumbing riser diagrams: the schematic runs of the plumbing plan at an angle, floors above each
  * other. Nothing is added to the runs; what is not designed (vents, cleanouts, fall) is said.
  */
-import { PLUMBING_NOTICE, type PlumbingPlan } from '@contain3r/engine';
+import { type PlumbingPlan } from '@contain3r/engine';
 import { levelElevationsMm, type Design } from '@contain3r/model/v4';
 import { type Pt } from '@contain3r/geometry';
-import { blankSheet, type Prim, type Sheet } from '@contain3r/render2d';
+import { atOne, type Part, type Prim } from '@contain3r/render2d';
 import { INK, line, text } from './sheetparts.js';
 
 const COLOR = { cold: '#1d4ed8', hot: '#c2410c', drain: '#374151' } as const;
@@ -37,9 +37,8 @@ const crosses = (a: Pt, b: Pt, r: { x0: number; x1: number; y0: number; y1: numb
   return lo <= hi;
 };
 
-export function riserSheet(d: Design, w: PlumbingPlan, what: 'supply' | 'drain', date: string, number: string): Sheet {
+export function riserPart(d: Design, w: PlumbingPlan, what: 'supply' | 'drain'): Part {
   const systems = what === 'supply' ? (['cold', 'hot'] as const) : (['drain'] as const);
-  const s = blankSheet(d, { title: what === 'supply' ? 'Water riser diagram' : 'Drain riser diagram', scale: 'Not to scale', number, date, ratio: 1, notice: PLUMBING_NOTICE });
   const z = new Map(d.levels.map((l, i) => [l.id, (levelElevationsMm(d)[i] ?? 0) * SPREAD]));
   const iso = (p: Pt, h: number): Pt => ({ x: (p.x - p.y) * 0.866, y: (p.x + p.y) * 0.5 - h });
   const lead = (f: PlumbingPlan['fixtures'][number]) => (what === 'drain' ? 'drain' : f.cold ? 'cold' : 'hot');
@@ -72,14 +71,10 @@ export function riserSheet(d: Design, w: PlumbingPlan, what: 'supply' | 'drain',
   const by = SHIFT[what === 'drain' ? 'drain' : 'cold'];
   const entry = w.service && base ? iso({ x: w.service.x + by, y: w.service.y + by }, z.get(base)!) : null;
   const all = [...segs.flatMap((g) => [g.a, g.b]), ...tags.map((t) => t.at), ...(entry ? [entry] : [])];
-  if (!all.length) return s;
   const box = { x0: Math.min(...all.map((p) => p.x)), x1: Math.max(...all.map((p) => p.x)), y0: Math.min(...all.map((p) => p.y)), y1: Math.max(...all.map((p) => p.y)) };
-  const { area } = s;
-  const [W, H] = [area.maxX - area.minX - 90, area.maxY - area.minY - 44];
-  const k = Math.min(W / Math.max(1, box.x1 - box.x0), H / Math.max(1, box.y1 - box.y0));
-  const ox = (area.minX + area.maxX) / 2 - ((box.x0 + box.x1) / 2) * k;
-  const oy = (area.minY + area.maxY) / 2 - ((box.y0 + box.y1) / 2) * k;
-  const P = (p: Pt): Pt => ({ x: ox + p.x * k, y: oy + p.y * k });
+  return { id: what, draw: atOne((k) => {
+  if (!all.length) return [];
+  const P = (p: Pt): Pt => ({ x: (p.x - box.x0) * k, y: (p.y - box.y0) * k });
   const out: Prim[] = [];
   const drawn = segs.map((g) => [P(g.a), P(g.b)] as const);
   const taken: { x0: number; x1: number; y0: number; y1: number }[] = [];
@@ -88,7 +83,7 @@ export function riserSheet(d: Design, w: PlumbingPlan, what: 'supply' | 'drain',
     const wide = words.length * size * 0.56;
     for (const [dx, dy] of [[1.5, -1], [1.5, 3], [-wide - 1.5, -1], [-wide - 1.5, 3], [1.5, -5], [1.5, 7], [-wide - 1.5, -5], [-wide - 1.5, 7], [6, -9], [-wide - 6, -9], [6, 11], [-wide - 6, 11], [10, -14], [-wide - 10, -14], [10, 16], [-wide - 10, 16]] as const) {
       const r = { x0: p.x + dx, x1: p.x + dx + wide, y0: p.y + dy - size, y1: p.y + dy + 0.4 };
-      if (taken.some((t) => r.x0 < t.x1 && r.x1 > t.x0 && r.y0 < t.y1 && r.y1 > t.y0) || r.x0 < area.minX || r.x1 > area.maxX || drawn.some(([a, b]) => crosses(a, b, r))) continue;
+      if (taken.some((t) => r.x0 < t.x1 && r.x1 > t.x0 && r.y0 < t.y1 && r.y1 > t.y0) || drawn.some(([a, b]) => crosses(a, b, r))) continue;
       taken.push(r);
       if (Math.abs(dy) > 4) out.push(line(p.x, p.y, dx > 0 ? r.x0 : r.x1, p.y + dy - size / 3, 0.1, '#888'));
       out.push(text(r.x0, p.y + dy, words, size, 'start', bold, color));
@@ -113,9 +108,10 @@ export function riserSheet(d: Design, w: PlumbingPlan, what: 'supply' | 'drain',
     const [a, b] = [P(g.a), P(g.b)];
     if (Math.hypot(b.x - a.x, b.y - a.y) > 8) label({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, g.size, 1.6, g.color);
   }
-  const y = area.maxY - 1;
-  systems.forEach((q, i) => out.push(line(area.minX + i * 40, y, area.minX + 12 + i * 40, y, 0.5, COLOR[q], q === 'hot' ? [2, 1] : undefined), text(area.minX + 14 + i * 40, y + 0.8, NAME[q], 2, 'start')));
-  out.push(text(area.maxX, y + 0.8, 'Pipe sizes are the usual ones; the plumber decides them.', 2, 'end'));
-  s.prims.push(...out);
-  return s;
+  const y = Math.max((box.y1 - box.y0) * k, ...taken.map((t) => t.y1)) + 6;
+  systems.forEach((q, i) => out.push(line(i * 32, y, 10 + i * 32, y, 0.5, COLOR[q], q === 'hot' ? [2, 1] : undefined), text(12 + i * 32, y + 0.7, NAME[q], 2, 'start')));
+  const mid = ((box.x1 - box.x0) * k) / 2;
+  out.push(text(systems.length * 32, y + 0.7, 'Pipe sizes are the usual ones; the plumber decides them.', 1.9, 'start'), text(Math.max(mid, 24), y + 7, what === 'supply' ? 'Water riser diagram' : 'Drain riser diagram', 2.8, 'middle', true));
+  return out;
+  }) };
 }

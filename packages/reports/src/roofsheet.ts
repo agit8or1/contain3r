@@ -6,9 +6,9 @@
 import { downspoutPlaces, drainageArrows, roofingSurvey, type RoofPlan } from '@contain3r/engine';
 import { ROOF_CONFIG_LABELS, ROOF_OPENING_LABELS, ROOF_SYSTEM_LABELS, formatArea, type Design } from '@contain3r/model/v4';
 import { roofSurvey, unionRect, type Pt, type Rect } from '@contain3r/geometry';
-import { blankSheet, dimensionString, type Prim, type Sheet } from '@contain3r/render2d';
+import { atOne, dimensionString, type Part, type Prim } from '@contain3r/render2d';
 import type { Column, Section } from './doc.js';
-import { INK, STEEL, line, pickScale, text } from './sheetparts.js';
+import { INK, STEEL, line, text } from './sheetparts.js';
 
 const WATER = '#1d4ed8';
 const OPEN = '#b91c1c';
@@ -18,18 +18,22 @@ export const ROOF_NOTICE = 'Preliminary roof plan. Slopes, structure, fastening 
 
 const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text'): Column => ({ key, label, kind, width });
 
-export function roofSheet(d: Design, marks: ReadonlyMap<string, string>, yards: readonly { rects: readonly Rect[]; mark: string }[], date: string, number: string): Sheet {
+export function roofPart(d: Design, marks: ReadonlyMap<string, string>, found: readonly { rects: readonly Rect[]; mark: string }[]): Part {
   const { parts } = roofSurvey(d);
+  // a courtyard two floors high is one hole in the roof
+  const yards = found.reduce<{ rects: readonly Rect[]; mark: string }[]>((out, y) => {
+    const box = unionRect([...y.rects])!;
+    const same = out.find((q) => { const b = unionRect([...q.rects])!; return Math.hypot((b.minX + b.maxX - box.minX - box.maxX) / 2, (b.minY + b.maxY - box.minY - box.maxY) / 2) < 500; });
+    if (same) same.mark = `${same.mark}, ${y.mark}`;
+    else out.push({ ...y });
+    return out;
+  }, []);
   const all = unionRect([...parts.map((p) => p.bounds), ...yards.flatMap((y) => y.rects)]) ?? { minX: 0, maxX: 1, minY: 0, maxY: 1 };
-  const t = { title: 'Roof plan', number, date, notice: ROOF_NOTICE };
-  const { area } = blankSheet(d, { ...t, scale: '', ratio: 1 });
-  const room = { w: area.maxX - area.minX - 44, h: area.maxY - area.minY - 44 };
-  const scale = pickScale(d, all.maxX - all.minX, all.maxY - all.minY, room.w, room.h);
-  const s = blankSheet(d, { ...t, scale: scale.label, ratio: scale.ratio });
-  const [w, h] = [(all.maxX - all.minX) / scale.ratio, (all.maxY - all.minY) / scale.ratio];
-  const ox = (area.minX + area.maxX - w) / 2 + 8;
-  const oy = (area.minY + area.maxY - h) / 2 + 4;
-  const P = (x: number, y: number): Pt => ({ x: ox + (x - all.minX) / scale.ratio, y: oy + (y - all.minY) / scale.ratio });
+  return { id: 'roof', draw: atOne((k) => {
+  const [w, h] = [(all.maxX - all.minX) * k, (all.maxY - all.minY) * k];
+  const s = { prims: [] as Prim[] };
+  const P = (x: number, y: number): Pt => ({ x: (x - all.minX) * k, y: (y - all.minY) * k });
+  const [ox, oy] = [0, 0];
   const put = (...p: Prim[]) => s.prims.push(...p);
   const area4 = (r: Rect, fill: string | undefined, dash?: number[]): Prim => {
     const [a, b] = [P(r.minX, r.minY), P(r.maxX, r.maxY)];
@@ -79,14 +83,13 @@ export function roofSheet(d: Design, marks: ReadonlyMap<string, string>, yards: 
   const seams = (vs: number[]) => new Set(vs.map(Math.round)).size - 1;
   dimensionString(s.prims, [all.minX, all.maxX], (v) => P(v, 0).x, oy - 6, 'x', d.units, { boxes: seams(parts.flatMap((p) => [p.bounds.minX, p.bounds.maxX])) });
   dimensionString(s.prims, [all.minY, all.maxY], (v) => P(0, v).y, ox - 6, 'y', d.units, { boxes: seams(parts.flatMap((p) => [p.bounds.minY, p.bounds.maxY])) });
-  // north, as on the plans
-  const n = { x: area.minX + 5, y: area.minY + 14 };
-  put({ t: 'poly', pts: [{ x: n.x, y: n.y - 7 }, { x: n.x + 2, y: n.y }, { x: n.x, y: n.y - 1.4 }, { x: n.x - 2, y: n.y }], closed: true, w: 0.1, stroke: INK, fill: INK }, text(n.x, n.y - 8, 'N', 3, 'middle', true));
-  const y = area.maxY - 1;
+  const area = { minX: 0 };
+  const y = h + (spouts.length ? 12 : 8);
   if (survey) put(line(area.minX, y, area.minX + 10, y, 0.9, WATER), text(area.minX + 12, y + 0.8, 'gutter', 2, 'start'), line(area.minX + 34, y, area.minX + 44, y, 0.9, '#93c5fd', [2, 1]), text(area.minX + 46, y + 0.8, 'eave without a gutter', 2, 'start'), line(area.minX + 88, y, area.minX + 96, y, 0.35, WATER), text(area.minX + 98, y + 0.8, 'drains this way', 2, 'start'), line(area.minX + 128, y, area.minX + 136, y, 0.35, OPEN), text(area.minX + 138, y + 0.8, 'drains to a courtyard, a wall or a valley', 2, 'start'));
   if (spouts.length) put({ t: 'poly', pts: [{ x: area.minX, y: y - 6.1 }, { x: area.minX + 2.2, y: y - 6.1 }, { x: area.minX + 2.2, y: y - 3.9 }, { x: area.minX, y: y - 3.9 }], closed: true, w: 0.35, stroke: WATER, fill: '#ffffff' }, text(area.minX + 12, y - 4.2, 'downspout, place for planning', 2, 'start'));
   if (!survey) put(text(area.minX, y + 0.8, 'No roofing design is entered: the drainage of these roofs is not known.', 2.2, 'start', true, OPEN));
-  return s;
+  return s.prims;
+  }) };
 }
 
 /** The roof schedule beside the plan, and what about the roof is open. */
