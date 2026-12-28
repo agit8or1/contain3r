@@ -39,7 +39,7 @@ that a design is approved, compliant or ready to build.
 | 12 | Structural design screening and assisted redesign | 0 | 10 | 0 | 11 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 10 | 0 | 2 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 7 | 0 | 14 | 1 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 4 | 1 | 14 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 5 | 2 | 6 | 0 | 0 |
 | 17 | Validation user interface | 2 | 6 | 3 | 6 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
@@ -57,13 +57,13 @@ that a design is approved, compliant or ready to build.
 | 30 | Budget-driven design and material optimization | 0 | 4 | 0 | 6 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 0 | 1 | 5 | 2 | 0 |
 | 32 | Complete design revision management | 0 | 2 | 0 | 5 | 0 | 0 |
-| 33 | Independent blueprint quality control | 0 | 0 | 1 | 5 | 2 | 0 |
+| 33 | Independent blueprint quality control | 0 | 6 | 2 | 0 | 0 | 0 |
 | 34 | Automated template and design stress testing | 0 | 5 | 3 | 4 | 1 | 0 |
 | 35 | Unified product workflow | 0 | 3 | 0 | 4 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **199** | **26** | **183** | **9** | **3** |
+| | **All** | **23** | **206** | **27** | **177** | **7** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -353,7 +353,7 @@ that a design is approved, compliant or ready to build.
 | 15.11 | Include separate sheets where appropriate for: | In progress | See 15.12 |
 | 15.12 | - Architectural floor plans - Dimensioned floor plans - Furniture plans - Container placement - Container modifications - Interior partitions - Foundation planning - Roof planning - Electrical layouts - Lighting layouts - Plumbing supplies - Drainage - HVAC - Ventilation - Reflected ceiling plans - Door schedules - Window schedules - Room schedules - Material schedules | In progress | Most are in buildplans.ts. Missing sheets: dimensioned plan apart, furniture plan, lighting, reflected ceiling, ventilation apart from HVAC, supply apart from drains (only risers are), finish schedule |
 | 15.13 | Ensure printed drawing geometry matches the stated scale. | Tested | Plan mm map exactly to paper mm (40 ft is 254 mm at 1:48): packages/render2d/test/drawing.test.ts; PDF pages keep the sheet size: tests/e2e/build-plans.spec.ts |
-| 15.14 | Verify physical PDF page size and scale mathematically. | In progress | Sheet scale (drawing.test.ts) and PDF page size (build-plans.spec.ts MediaBox) are tested. Missing: a length measured in the finished PDF against the stated scale |
+| 15.14 | Verify physical PDF page size and scale mathematically. | Tested | Dimension lines in the finished PDF are measured against the scale of their sheet, in feet and metric (pdf-look.spec.ts) |
 | 15.15 | Remove empty or misleading system sheets. | Implemented | A system not laid out gives a notice with the way to add it, never an empty sheet; assumed supports are titled so: packages/reports/src/buildplans.ts (electrical, plumbing, hvac, foundation). No test asserts it |
 | 15.16 | If a requested system is missing, present a clear incomplete system notice and provide the correction action before export. | Tested | Missing systems listed before export, with correct and review buttons: checks/export-state.ts, BuildPlansContent.tsx; export-state.test.ts, tests/e2e/design-check.spec.ts |
 | 15.17 | Improve the 3D export views: | In progress | See 15.18 |
@@ -614,13 +614,13 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 33.1 | Implement an independent post-generation PDF inspection system. | In progress | Tests read and picture finished PDFs (tests/e2e/build-plans.spec.ts, pictures.spec.ts); the program itself never opens the PDF it made |
-| 33.2 | Do not rely exclusively on the calculations used to generate the drawings. | In progress | The browser tests use pdf.js on the finished file for some points; in the program only drawingFaults looks, at the sheets before they become a PDF |
-| 33.3 | Independently verify: | In progress | Context of 33.4 |
-| 33.4 | - Drawing scale - Dimensional accuracy - Container counts - Opening counts - Fixture counts - Room areas - Equipment counts - Schedule references - Material totals - Cost totals - Page references - Drawing boundaries - Text collisions - Missing labels - Empty drawings - Duplicate objects - Contradictory statements | In progress | Tests cover sheet size, room, door and fixture counts, page references, lettering, near-empty pages. Missing: scale and sizes in the PDF, material and cost totals, doubled parts, contradictions; none run at export |
-| 33.5 | Compare exported PDF content against the immutable source project snapshot. | In progress | same-revision.test.ts compares the plans before the PDF with the design; the exported file is not compared with the project |
-| 33.6 | Generate a blueprint quality report. | Pending | Not found: searched quality, inspection in packages/reports/src and apps/web; docs/TEMPLATE-QUALITY.md is about templates, not about an owner's PDF |
-| 33.7 | Automatically regenerate correctable presentation errors. | Pending | Not found: searched regenerate, retry in apps/web/src/buildPlans.ts and reportPdf.ts by name; faults in lettering are only said in Design health |
+| 33.1 | Implement an independent post-generation PDF inspection system. | Tested | packages/reports/src/pdf-read.ts opens the finished file, pdf-inspect.ts looks through it; makeBuildPlans does this for every PDF it makes; tests/e2e/pdf-look.spec.ts |
+| 33.2 | Do not rely exclusively on the calculations used to generate the drawings. | Tested | Lengths are measured between the ticks on the paper against the stated scale, words are read from the file, counts come from the design and not from the drawing code; room names and the cost come from the same engine as the plans |
+| 33.3 | Independently verify: | Tested | See 33.4 |
+| 33.4 | - Drawing scale - Dimensional accuracy - Container counts - Opening counts - Fixture counts - Room areas - Equipment counts - Schedule references - Material totals - Cost totals - Page references - Drawing boundaries - Text collisions - Missing labels - Empty drawings - Duplicate objects - Contradictory statements | Tested | 20 points in pdf-inspect.ts; pdf-look.spec.ts damages a real file in 19 ways and each is noticed. Room areas as printed are not compared, only the names of rooms; contradictions are looked for in counts, revision and cost, not in sentences |
+| 33.5 | Compare exported PDF content against the immutable source project snapshot. | Tested | The file is compared with the design it was made from; a design changed since is noticed (pdf-look.spec.ts) |
+| 33.6 | Generate a blueprint quality report. | Tested | List under the finished PDF in the Build plans dialog, can be saved as text (pdf-look.spec.ts) |
+| 33.7 | Automatically regenerate correctable presentation errors. | Implemented | If text collides or leaves the paper and no paper was chosen, the set is made once more on larger sheets and the better file is kept (apps/web/src/buildPlans.ts). No test makes this happen: no sample has such a fault any more |
 | 33.8 | Never modify actual building geometry to accommodate PDF formatting limitations. | Implemented | Sheets are made from the design by packages/reports/src/buildplans.ts, which has no command that changes it; no test compares the design before and after an export |
 
 ## Phase 34: Automated template and design stress testing

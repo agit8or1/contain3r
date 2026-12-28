@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **The finished PDF is checked**: after making build plans the program opens the file again and compares it with the design: pages, lettering, contents, scale measured on the paper, containers, doors, rooms, fixtures, equipment, schedules and cost. The result is listed under the file and can be saved. If text does not fit, larger sheets are tried once.
 - **While you place or drag something** the plan says whether it fits there: green, yellow or red with a sign and words, the floor it needs, and in blue the nearest place where it fits. In the settings it can be switched off, or made to keep items from places where they do not fit (Alt puts them there anyway). It is a quick look; *Check design* says more.
 - **Redesign this area** (*Checks*, and *Properties* of what is selected): up to three other layouts of a room, of all rooms in a container or of a floor. Everything outside stays, locked items stay, and each layout passes the same checks as a correction before it is shown. Also offered where a correction finds no way. A smaller fixture or a moved wall is proposed only when the room as it is allows no other layout.
 - **Build plans that are out of date**: the program remembers the last PDF it made of each project on this device, and says when the design has changed since.
@@ -136,6 +137,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Dimensions no longer run through the mark of an outdoor unit, the file no longer holds the marks of doors and windows that a nearer container covers on the side views, and a long list of electrical symbols stays on its sheet.
 - Enough toilets: beds standing in the open count one by one, as bedrooms do.
 - The model code’s limits for a single container are no longer applied to homes of several; the check says that such a home is outside that method and needs a full structural analysis.
 - Two ready-made homes had a chair or a sofa close to the foot or head of the stairs.

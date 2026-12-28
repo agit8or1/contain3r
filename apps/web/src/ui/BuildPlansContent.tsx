@@ -9,11 +9,22 @@ import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
 import { openDesignCheck } from './DesignCheckContent';
 import { useEditor, useStore } from './hooks';
+import { download } from '../export';
+import type { PdfInspection } from '@contain3r/reports';
 import { LastPlansNote } from './LastPlansNote';
 
+export interface MadePlans {
+  name: string;
+  sheets: number;
+  /** what was found when the finished file was opened again; null when it could not be */
+  look: PdfInspection | null;
+  unread: string | null;
+  /** made again on larger paper, because the lettering did not fit */
+  mended: boolean;
+}
 export interface BuildPlansActions {
   /** makes and downloads the PDF; its name and number of drawings */
-  make(parts: readonly BuildPlanPart[], checks: PlanChecks, precision: DrawingPrecision, paper: string): Promise<{ name: string; sheets: number }>;
+  make(parts: readonly BuildPlanPart[], checks: PlanChecks, precision: DrawingPrecision, paper: string): Promise<MadePlans>;
   /** places outlets, switches and lights; how many */
   layOut(): Promise<number>;
   /** places heating and cooling units, range hoods and a water heater; how many */
@@ -52,7 +63,7 @@ const CHIP: Readonly<Record<CheckStatus, string>> = { fix: 'bad', professional: 
 const CODE_CHIP: Readonly<Record<CodeResult, string>> = { below: 'bad', unknown: 'open', confirm: 'partial', compare: 'open', meets: 'met', none: 'open', outside: 'open' };
 
 /** kept while the page is open, so results survive a look at the plan */
-const memo: { results: CheckResults | null; plan: boolean; structure: boolean; code: boolean; date: string | null } = { results: null, plan: true, structure: false, code: false, date: null };
+const memo: { made: (MadePlans & { doc: string }) | null; results: CheckResults | null; plan: boolean; structure: boolean; code: boolean; date: string | null } = { made: null, results: null, plan: true, structure: false, code: false, date: null };
 
 export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: BuildPlansActions) {
   const ed = useEditor();
@@ -69,6 +80,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
   const [code, setCode] = useState(memo.code);
   const [date, setDate] = useState(memo.date ?? today());
   const [results, setResults] = useState(memo.results);
+  const [made, setMade] = useState(memo.made);
   const [reviews, setReviews] = useState(loadReviews);
   const [reviewer, setReviewer] = useState(() => globalThis.localStorage?.getItem(NAME_KEY) ?? '');
   const es = Object.values(doc.entities);
@@ -128,7 +140,8 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
           void run('pdf', async () => {
             const r = await make(parts, checks, precision, paper);
             setBefore(null);
-            return `${r.name} downloaded, with ${r.sheets} drawings.`;
+            setMade((memo.made = { ...r, doc: doc.id }));
+            return `${r.name} downloaded, with ${r.sheets} drawings.${r.mended ? ' The lettering did not fit at first, so larger sheets were used.' : ''}`;
           })
         }
       />
@@ -236,6 +249,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
         </div>
       )}
       <LastPlansNote />
+      {made?.doc === doc.id && <PdfLook made={made} />}
       {empty && <p role="status">Place at least one container first.</p>}
       {said && (
         <div className={`note${said.bad ? ' bad' : ''}`} role={said.bad ? 'alert' : 'status'} id="build-plans-status">
@@ -263,6 +277,39 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
     </>
   );
 }
+
+const LOOK_CHIP = { right: ['met', 'Right'], wrong: ['bad', 'Wrong'], 'not-looked-at': ['open', 'Not looked at'] } as const;
+/** The finished file, opened again and compared with the design. */
+function PdfLook({ made }: { made: MadePlans }) {
+  const l = made.look;
+  if (!l)
+    return (
+      <p className="note warn" id="pdf-look" data-wrong="?">
+        The finished PDF could not be opened again to check it ({made.unread}). Look through it before you give it to anyone.
+      </p>
+    );
+  const wrong = l.points.filter((p) => p.result === 'wrong').length;
+  const text = () => [`Check of the finished file ${made.name}`, `${l.pages} pages, ${l.sheets} drawing sheets, ${l.measured} dimension lines measured`, '', ...l.points.flatMap((p) => [`${LOOK_CHIP[p.result][1].toUpperCase()}: ${p.what}`, ...p.found.map((f) => `  ${f}`)]), '', SCOPE].join('\n');
+  return (
+    <details id="pdf-look" data-wrong={wrong} open={wrong > 0}>
+      <summary>
+        {wrong ? `The finished PDF was opened and checked: ${wrong} of ${l.points.length} points are not right` : `The finished PDF was opened and checked against the design: all right (${l.pages} pages, ${l.measured} dimensions measured)`}
+      </summary>
+      <ul className="checks">
+        {l.points.map((p) => (
+          <li key={p.id} data-point={p.id} data-result={p.result}>
+            <span className={`chip ${LOOK_CHIP[p.result][0]}`}>{LOOK_CHIP[p.result][1]}</span> {p.what}. <span className="fine">{p.found.join('. ')}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="fine">{SCOPE}</p>
+      <button className="btn small" id="btn-pdf-look-save" onClick={() => download(`${made.name.replace(/\.pdf$/, '')}-check.txt`, new Blob([text()], { type: 'text/plain' }))}>
+        Save this list
+      </button>
+    </details>
+  );
+}
+const SCOPE = 'This compares the file with the design: pages, lettering, contents, scale, counts, names and cost. It does not say that the design is safe, complete or allowed.';
 
 /** The last look before the plans are made: what is open, and four ways on. */
 function Precheck({ state, changed, busy, said, again, correct, review, make, cancel }: { state: ExportState; changed: boolean; busy: boolean; said: { text: string; bad?: boolean } | null; again(): void; correct(): void; review(): void; make(): void; cancel(): void }) {

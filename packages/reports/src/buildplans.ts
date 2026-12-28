@@ -344,10 +344,11 @@ const badge = (p: Pt, s: string, color: string): Prim[] => {
 /** One symbol of each device used, with its name, as a sheet of its own. */
 function electricalLegend(d: Design, types: readonly DeviceType[], date: string): Sheet {
   const s = blankSheet(d, { title: 'Electrical symbols', scale: 'Not to scale', number: 'E-001', date, ratio: 1, notice: ELECTRICAL_NOTICE });
-  const { minX, minY } = s.area;
+  const { minX, maxX, minY } = s.area;
+  const apart = Math.min(190, (maxX - minX) / Math.ceil(types.length / 11));
   s.prims.push(text(minX, minY + 6, 'Electrical symbols used on these plans', 4, 'start', true));
   types.forEach((t, i) => {
-    const x = minX + 12 + Math.floor(i / 11) * 190;
+    const x = minX + 12 + Math.floor(i / 11) * apart;
     const y = minY + 24 + (i % 11) * 17;
     const k = 0.028;
     for (const q of deviceSymbol({ type: t, cx: 0, cy: 0, rot: 0 })) {

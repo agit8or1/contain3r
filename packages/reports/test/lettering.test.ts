@@ -1,9 +1,9 @@
 /** Lettering on the drawings: nothing over anything else, nothing off its sheet, on every sheet size. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { sampleDesign, type Design } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, sampleDesign, type Design } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
-import { computeTakeoffV2, withElectrical } from '@contain3r/engine';
+import { computeTakeoffV2, withElectrical, withHvac } from '@contain3r/engine';
 import { PAPER, drawingFaults, lineKey, type Sheet } from '@contain3r/render2d';
 import { buildPlans } from '../src/buildplans.js';
 
@@ -27,3 +27,12 @@ describe('lettering on the plans', () => {
     expect(drawingFaults('key', k)).toEqual([]);
   });
 });
+
+it('dimensions keep clear of the marks outside the walls, in metric and in feet, in every sample with its systems', () => {
+  const wrong: string[] = [];
+  for (const { id } of SAMPLE_DESIGNS) for (const units of ['metric', 'imperial'] as const) {
+    const d = withHvac(withElectrical({ ...sampleDesign(id)!, units }));
+    wrong.push(...[...sheets(d)].flatMap(([k, s]) => drawingFaults(k, s)).map((f) => `${id} ${units} ${f}`));
+  }
+  expect(wrong).toEqual([]);
+}, 240_000);

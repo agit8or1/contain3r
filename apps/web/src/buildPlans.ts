@@ -17,6 +17,8 @@ import type { Editor } from './editor';
 import { download, render3DViews, safeFileName } from './export';
 import { reportPdf, type PdfFigure } from './reportPdf';
 import { loadReports } from './reportsLoader';
+import type { PdfInspection } from '@contain3r/reports';
+import type { MadePlans } from './ui/BuildPlansContent';
 import { keepLastPlans } from './lastPlans';
 import { madeBy } from './version';
 
@@ -164,12 +166,15 @@ export async function planState(ed: Editor, checks: PlanChecks = {}): Promise<Ex
   return exportState(ed.store.doc, { takeoff: ed.derived.takeoff2, ...(checks.code ? { permitDate: checks.code.permitDate, reviews: checks.code.reviews } : {}) });
 }
 
-export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision, paper?: string): Promise<{ name: string; sheets: number }> {
-  const { buildPlans } = await loadReports();
+/** larger than what the plans choose by themselves: tried once when the lettering of a set does not fit */
+const LARGER = { imperial: 'archD', metric: 'a1' } as const;
+
+export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision, paper?: string): Promise<MadePlans> {
+  const { buildPlans, readPdf, inspectPdf } = await loadReports();
   const doc = ed.store.doc;
   const t = ed.derived.takeoff2;
   const name = doc.name || 'Untitled design';
-  const { doc: report, sheets, views } = buildPlans({
+  const lay = (on?: string) => buildPlans({
     project: { name, revision: t.designRevision, ...madeBy(ed.ui.deployment) },
     at: new Date(),
     doc,
@@ -179,14 +184,34 @@ export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[]
     prices: priceBook(getMatching()),
     checks,
     ...(precision ? { precision } : {}),
-    ...(paper ? { paper } : {}),
+    ...(on ? { paper: on } : {}),
   });
-  const figures = new Map<string, PdfFigure>([...sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
+  let set = lay(paper);
   const [w, h] = [1600, 1000];
-  (await render3DViews(doc, views, ed.ui.settings.render, w, h))?.forEach((dataUrl, n) => figures.set(views[n]!.ref, { kind: 'image', dataUrl, format: 'JPEG', widthPx: w, heightPx: h }));
+  const pictures = await render3DViews(doc, set.views, ed.ui.settings.render, w, h);
+  /** the file, and what is found when it is opened again and compared with the design */
+  const make = async (s: typeof set) => {
+    const figures = new Map<string, PdfFigure>([...s.sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
+    pictures?.forEach((dataUrl, n) => figures.set(s.views[n]!.ref, { kind: 'image', dataUrl, format: 'JPEG', widthPx: w, heightPx: h }));
+    const blob = await reportPdf(s.doc, figures);
+    try {
+      return { blob, look: inspectPdf(await readPdf(new Uint8Array(await blob.arrayBuffer())), doc, { revision: t.designRevision, parts }), unread: null };
+    } catch (e) {
+      // the plans are given all the same: it is said that they were not looked at
+      return { blob, look: null, unread: (e as Error).message };
+    }
+  };
+  let made = await make(set);
+  const crowded = (l: PdfInspection | null) => l?.points.filter((p) => p.layout && p.result === 'wrong').length ?? 0;
+  let mended = false;
+  if (crowded(made.look) && !paper) {
+    const larger = lay(LARGER[doc.units]);
+    const again = await make(larger);
+    if (again.look && crowded(again.look) < crowded(made.look)) [set, made, mended] = [larger, again, true];
+  }
   const file = `${safeFileName(name)}-build-plans-r${t.designRevision}.pdf`;
-  download(file, await reportPdf(report, figures));
+  download(file, made.blob);
   // the design as it was when it was started: what was changed meanwhile is not in the file
   keepLastPlans(doc, { file, at: new Date().toISOString(), version: madeBy(ed.ui.deployment).appVersion });
-  return { name: file, sheets: sheets.size };
+  return { name: file, sheets: set.sheets.size, look: made.look, unread: made.unread, mended };
 }

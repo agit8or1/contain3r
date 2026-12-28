@@ -17,6 +17,8 @@ export * from './checks/conflicts.js';
 export * from './checks/readiness.js';
 export * from './checks/findings.js';
 export * from './checks/correct.js';
+export { readPdf, type PdfFile, type PdfPage } from './pdf-read.js';
+export { inspectPdf, scaleOf, type PdfInspection, type PdfPoint } from './pdf-inspect.js';
 export { REDESIGN_AIMS, redesign, roomLayouts, type RedesignResult } from './checks/redesign.js';
 export * from './checks/correct-all.js';
 export * from './checks/history.js';
