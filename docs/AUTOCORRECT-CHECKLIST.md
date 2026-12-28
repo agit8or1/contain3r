@@ -35,16 +35,16 @@ that a design is approved, compliant or ready to build.
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 1 | 2 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 9 | 1 | 6 | 0 | 0 |
-| 11 | Plumbing and water systems | 0 | 1 | 0 | 9 | 0 | 0 |
-| 12 | Structural design screening and assisted redesign | 0 | 9 | 0 | 12 | 0 | 0 |
+| 11 | Plumbing and water systems | 0 | 2 | 0 | 8 | 0 | 0 |
+| 12 | Structural design screening and assisted redesign | 0 | 10 | 0 | 11 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 10 | 0 | 2 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 7 | 0 | 14 | 1 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 4 | 1 | 14 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 4 | 2 | 7 | 0 | 0 |
 | 17 | Validation user interface | 2 | 6 | 3 | 6 | 0 | 0 |
-| 18 | Export precheck | 8 | 1 | 1 | 0 | 0 | 0 |
+| 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 13 | 1 | 8 | 0 | 0 |
-| 20 | Performance, compatibility and reliability | 0 | 7 | 0 | 3 | 0 | 0 |
+| 20 | Performance, compatibility and reliability | 0 | 8 | 0 | 2 | 0 | 0 |
 | 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
 | 22 | Live design validation | 0 | 0 | 0 | 5 | 3 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 2 | 0 | 4 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **178** | **27** | **194** | **18** | **3** |
+| | **All** | **23** | **182** | **26** | **191** | **18** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -289,7 +289,7 @@ that a design is approved, compliant or ready to build.
 | 12.17 | Do not present conceptual reinforcement as approved. | Tested | Reinforcement stays preliminary until a document is approved, and a change ends it: packages/engine/test/structure.test.ts; steel table says UNRESOLVED: packages/reports/test/buildplans.test.ts |
 | 12.18 | Do not remove or suppress structural review requirements. | Tested | Every cut stays a professional point and nothing says approved: packages/reports/test/checks.test.ts (structural check), health.test.ts, readiness.test.ts |
 | 12.19 | Separate the IBC simplified container comparison from actual jurisdiction-specific adopted building code requirements. | Tested | Own rule pack data/rules/us/ibc/2024-containers.json, own section, marked not adopted in Florida: checks/sections.ts, packages/reports/test/checks.test.ts |
-| 12.20 | Determine applicability before evaluating individual rules. | Tested | packages/reports/test/checks.test.ts: limits for one container are not applied to several |
+| 12.20 | Determine applicability before evaluating individual rules. | In progress | Edition by date, “not applicable” when nothing alike is drawn, and the limits for one container only for one (packages/reports/test/checks.test.ts). Missing: the type of building is not checked |
 | 12.21 | A multi-container structure outside a simplified method's scope must be identified as requiring the appropriate structural analysis. | Tested | packages/reports/test/checks.test.ts: the check says that several containers are outside the simplified method and need a full analysis |
 
 ## Phase 13: Foundation, envelope and roofing
@@ -328,7 +328,7 @@ that a design is approved, compliant or ready to build.
 | 14.13 | - Verified deterministic checks - Provisional design screening - Unverified source transcriptions - Missing product information - Unknown applicability - Not applicable - Professional review required | In progress | code.ts tells apart pass or fail, not verified, missing information, not applicable, professional. Missing: provisional screening, unknown applicability, missing product data as its own class |
 | 14.14 | Allow provisional measurements and improvement suggestions without representing them as definitive code compliance. | In progress | Toilets, access goal and room advice work, as planning values (findings.test.ts, accessible.test.ts). Missing: provisional comparison and suggestions for room area, width, ceiling, escape, halls and stairs |
 | 14.15 | Improve screening for: | In progress | See 14.16 |
-| 14.16 | - Habitable room area - Finished minimum widths - Ceiling height - Emergency escape openings - Exit doors - Hallway widths - Stairways - Guards - Handrails - Smoke alarms - Carbon monoxide alarms - Plumbing fixture clearances - Shower dimensions - Natural light - Ventilation - Bathroom exhaust - Heating - Applicable energy requirements - Other supported residential requirements | In progress | Measured in code.ts, checks.test.ts. Missing: energy rules; rail and guard heights; fan and heating ratings; CO ignores the gas choice and the combined smoke and CO alarm (code.ts "co") |
+| 14.16 | - Habitable room area - Finished minimum widths - Ceiling height - Emergency escape openings - Exit doors - Hallway widths - Stairways - Guards - Handrails - Smoke alarms - Carbon monoxide alarms - Plumbing fixture clearances - Shower dimensions - Natural light - Ventilation - Bathroom exhaust - Heating - Applicable energy requirements - Other supported residential requirements | In progress | Measured in code.ts, checks.test.ts, stair-space.test.ts (also headroom, landings, carbon monoxide alarms by what burns fuel). Missing: energy rules; rail and guard heights; fan and heating ratings |
 | 14.17 | Never use nominal window dimensions as verified net clear egress dimensions. | Tested | A unit's size can fail, never prove, an escape opening: checks/code.ts unitAtLeast, packages/reports/test/checks.test.ts |
 | 14.18 | Never use nominal door dimensions as verified clear opening dimensions. | Tested | An exit door large enough by its unit size stays "missing information": checks/code.ts, packages/reports/test/checks.test.ts |
 | 14.19 | Never use total window area as verified glazing or openable area. | Tested | Window share can fail, never pass, for light and air; picture windows never open: checks/code.ts, packages/reports/test/checks.test.ts |
