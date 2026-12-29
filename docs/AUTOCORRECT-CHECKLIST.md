@@ -39,7 +39,7 @@ that a design is approved, compliant or ready to build.
 | 12 | Structural design screening and assisted redesign | 0 | 21 | 0 | 0 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 10 | 2 | 7 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 13 | 2 | 4 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **322** | **52** | **43** | **0** | **3** |
+| | **All** | **23** | **325** | **52** | **40** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -345,9 +345,9 @@ that a design is approved, compliant or ready to build.
 | 15.3 | Implement: | In progress | See 15.4 |
 | 15.4 | - Vector-based architectural linework - Consistent line weights - Professional dimension strings - Finished interior dimensions - Exterior dimensions - Opening locations - Wall offsets - Room names - Room areas - Room identifiers - Container identifiers - Door and window identifiers - Fixture identifiers - Section references - Elevation references - Drawing legends - Scale bars - North arrows - Consistent title blocks - Revision information - Project information | In progress | Most work and are tested (drawing.test.ts, buildplans.test.ts, enlarged.test.ts); finished interior dimensions on the dimensioned plans (roomspans.test.ts); places of inside walls in the table of wall framing; a key to lines and marks on the floor plan, with how elevations are named (buildplans.test.ts). Missing on the floor plan: fixture marks (only on the plumbing plan) |
 | 15.5 | Implement annotation collision detection. | Tested | placeLabel, dimension strings, markedDevices and drawingFaults in packages/render2d/src/drawing.ts; packages/reports/test/lettering.test.ts, packages/render2d/test/drawing.test.ts |
-| 15.6 | Prevent text from overlapping: | In progress | See 15.7 |
-| 15.7 | - Furniture - Wall lines - Fixtures - Dimension strings - Other labels - Drawing borders - Title blocks | In progress | Labels, dimensions, borders and title block are tested (lettering.test.ts, drawing.test.ts). Missing: furniture is only avoided where possible, wall lines and fixtures are not tested by drawingFaults |
-| 15.8 | Use leader lines and external callouts where needed. | In progress | Leader lines only for valves and cleanouts (buildplans.ts plumbing). Missing: a room or furniture name that does not fit is shortened or left out, not led outside by a line |
+| 15.6 | Prevent text from overlapping: | Tested | See 15.7 |
+| 15.7 | - Furniture - Wall lines - Fixtures - Dimension strings - Other labels - Drawing borders - Title blocks | Tested | Labels, dimensions, borders and title block; cables, pipes, treads, swings and outlines of furniture are broken where lettering stands, and drawingFaults reports a line through a word (lettering.test.ts, every sample in feet and metres). Walls and the building outline stay whole: a room label looks for a place clear of them and of furniture first |
+| 15.8 | Use leader lines and external callouts where needed. | Tested | Leader lines for valves and cleanouts, and for a piece of furniture too small for its name: the name stands beside it on free floor (nameBeside, lettering.test.ts) |
 | 15.9 | Create enlarged bathroom and kitchen plans when required for readability. | Implemented | Where a plan is smaller than 1/4 in = 1 ft it is drawn again in enlarged parts, bathrooms and kitchens with it (planParts, enlarged.test.ts); no plan is smaller without them (sheet-layout.test.ts). A sheet for one bathroom alone is not made, because the plans show it as large |
 | 15.10 | Automatically create additional sheets when drawing density exceeds a readable threshold. | In progress | More sheets come from scale: below 1/4 in = 1 ft the floor is split (planParts, enlarged.test.ts). Missing: a measure of how crowded a drawing is |
 | 15.11 | Include separate sheets where appropriate for: | Tested | as 15.12 |
