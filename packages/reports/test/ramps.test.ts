@@ -1,7 +1,7 @@
 /** Ramps up to a door (directive R2 2026-12-27, section 26): measured by the elevations entered, never assumed. */
 import { describe, expect, it } from 'vitest';
-import { sampleDesign, stairUp, validateDesign, type Design, type OutdoorEntity } from '@contain3r/model/v4';
-import { rampRuns } from '@contain3r/geometry';
+import { SampleBuilder, sampleDesign, stairUp, validateDesign, type Design, type OutdoorEntity } from '@contain3r/model/v4';
+import { containsPt, entityRect, envelope, rampRuns } from '@contain3r/geometry';
 import { EditorStore, rotateEntities } from '@contain3r/editor-core';
 import { correctAll, corrections, findings } from '../src/index.js';
 import { RAMP, floorAboveGround, rampPlaces, ramps } from '../src/checks/ramps.js';
@@ -134,5 +134,50 @@ describe('a way in without steps', () => {
       s.execute(rotateEntities(Object.keys(d.entities)));
       expect(ramps(s.doc, designFacts(s.doc))[0]!.doors.length, String(i)).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('ways to the places outdoors', () => {
+  const HIGH = { gradeFt: { value: 100, source: 'own' }, floorFt: { value: 101.5, source: 'own' } } as const;
+  const said = (d: Design) => findings(d).filter((x) => x.rule === 'accessible.outdoor');
+  const add = (d: Design, id: string, type: OutdoorEntity['type'], x: number, y: number, w: number, h: number, rot: OutdoorEntity['rot'] = 0): Design => ({ ...d, entities: { ...d.entities, [id]: { id, levelId: d.levels[0]!.id, kind: 'outdoor', type, cx: x, cy: y, rot, widthMm: w, depthMm: h } as OutdoorEntity } });
+  /** one container with a door in the middle of its south side */
+  const box = (high = true): Design => {
+    const b = new SampleBuilder('Outdoors', ['Ground'], NOW);
+    b.box('a', 0, '20hc', 0, 0, 'A');
+    b.opening('a', 'S', 0, 'door', 914);
+    return { ...b.d, access: { level: 'wheelchair' }, ...(high ? { conditions: { ...HIGH } } : {}) };
+  };
+  const r = entityRect(box(), box().entities.a!)!;
+  const mid = (r.minX + r.maxX) / 2;
+  it('a deck needs a door onto it, its own or over the deck beside it', () => {
+    const before = add(box(), 'deck', 'deck', mid, r.maxY + 1000, 3000, 2000);
+    expect(said(before)).toEqual([]);
+    const behind = add(box(), 'deck', 'deck', mid, r.minY - 1000, 3000, 2000);
+    expect(said(behind).map((x) => x.text)).toEqual([expect.stringMatching(/^No door opens onto the /)]);
+    expect(said(behind)[0]!.ids).toEqual(['deck']);
+    expect(said(add(before, 'more', 'deck', mid + 2500, r.maxY + 1000, 2000, 2000))).toEqual([]);
+    // only when getting about is asked for
+    const { access: _, ...plain } = behind;
+    expect(_).toBeDefined();
+    expect(said(plain as Design)).toEqual([]);
+  });
+  it('a patio lies on the ground: said once the floor is known to be higher, until a ramp leads down', () => {
+    const patio = (d: Design) => add(d, 'patio', 'patio', mid + 9000, r.maxY + 9000, 3000, 3000);
+    expect(said(patio(box(false)))).toEqual([]);
+    expect(said(patio(box())).map((x) => x.text)).toEqual([expect.stringMatching(/lies 1'-6" below the floor, and no ramp/)]);
+    const ramped = add(add(patio(box()), 'land', 'deck', mid, r.maxY + 800, 1600, 1600), 'ramp', 'ramp', mid, r.maxY + 1600 + 2750, 1000, 5500, 180);
+    expect(ramps(ramped, designFacts(ramped))[0]!.doors.length).toBeGreaterThan(0);
+    expect(said(ramped)).toEqual([]);
+  });
+  it('a courtyard: a deck level with the floor before its door is a way out into it, a small one is not', () => {
+    const d: Design = { ...sampleDesign('courtyard-six-three', NOW)!, access: { level: 'wheelchair' }, conditions: { ...HIGH } };
+    const court = envelope(d, d.levels[0]!.id).courtyards[0]!;
+    const own = Object.values(d.entities).filter((e) => e.kind === 'outdoor').map((e) => e.id);
+    const bare: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([id]) => !own.includes(id))) };
+    expect(said(bare).map((x) => x.text)).toEqual([expect.stringMatching(/^The courtyard lies/)]);
+    const door = designFacts(bare).openings.find((o) => o.passage && o.outside && o.beyond && court.rects.some((q) => containsPt(q, o.beyond!)))!;
+    expect(said(add(bare, 'deck', 'deck', (court.bounds.minX + court.bounds.maxX) / 2, (court.bounds.minY + court.bounds.maxY) / 2, court.bounds.maxX - court.bounds.minX, court.bounds.maxY - court.bounds.minY))).toEqual([]);
+    expect(said(add(bare, 'step', 'deck', door.beyond!.x, door.beyond!.y, 900, 900)).some((x) => x.text.startsWith('The courtyard'))).toBe(true);
   });
 });
