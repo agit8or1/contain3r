@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { UseDistancesSection } from './UseDistances';
-import { FLOOR_USES, FLOOR_USE_KINDS, HEAT, HEATS, HEATS_FIRST, RATINGS, STORAGE_USES, spaceOverlay, type Heat, type SpaceMap, type StoragePlan } from '@contain3r/reports';
+import { FLOOR_USES, FLOOR_USE_KINDS, HEAT, HEATS, HEATS_FIRST, RATINGS, STORAGE_USES, scoreBand, spaceOverlay, type Heat, type SpaceMap, type StoragePlan } from '@contain3r/reports';
 import { addEntities, setSpaceBrief } from '@contain3r/editor-core';
 import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import { envelope } from '@contain3r/geometry';
@@ -183,7 +183,7 @@ export function SpaceUseSection({ disabled, toFinding }: { disabled: boolean; to
           <FloorAccountTable map={map} doc={doc} again={() => again((n) => n + 1)} />
           <details>
             <summary>
-              The score by part <span className="fine">{map.score.value === null ? 'nothing to measure' : `${Math.round(map.score.value)} of 100`}</span>
+              The score by part <span className="fine">{map.score.value === null ? 'nothing to measure' : `${Math.round(map.score.value)} of 100: ${scoreBand(map.score.value)[2].toLowerCase()}`}</span>
             </summary>
             <ul className="checks" id="space-score">
               {map.score.parts.map((p) => (
@@ -200,6 +200,22 @@ export function SpaceUseSection({ disabled, toFinding }: { disabled: boolean; to
                 </li>
               ))}
             </ul>
+            <h4>By storey and room</h4>
+            <ul className="checks" id="space-places">
+              {map.places.filter((p) => !p.room).map((floor) => (
+                <li key={floor.levelId}>
+                  <b>{doc.levels.find((l) => l.id === floor.levelId)?.name ?? 'Storey'}</b> <span className="fine">{placeText(floor.value)}</span>
+                  <ul className="fine">
+                    {map.places.filter((p) => p.room && p.levelId === floor.levelId).sort((a, b) => (a.value ?? 101) - (b.value ?? 101)).map((p) => (
+                      <li key={p.room!.key}>
+                        {p.room!.name}: {placeText(p.value)}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+            <p className="fine">A room is scored by its size, its free floor, its furniture and its daylight; a storey by its halls as well. Neighbours, pipes and steel count for the whole home only.</p>
             <p className="fine">The score says nothing about safety, a code or the structure.{map.score.mustSolve.length > 0 && ` ${map.score.mustSolve.length} ${map.score.mustSolve.length === 1 ? 'point has' : 'points have'} to be solved whatever it is.`}</p>
           </details>
         </>
@@ -208,6 +224,8 @@ export function SpaceUseSection({ disabled, toFinding }: { disabled: boolean; to
     </details>
   );
 }
+
+const placeText = (v: number | null) => (v === null ? 'nothing to measure' : `${Math.round(v)} of 100, ${scoreBand(v)[2].toLowerCase()}`);
 
 /** What the floor is for, by storey, with the figures of the design as it was beside it. */
 function FloorAccountTable({ map, doc, again }: { map: SpaceMap; doc: Design; again: () => void }) {

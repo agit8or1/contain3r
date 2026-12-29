@@ -174,7 +174,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   if (tables.length && stoves.length && !tables.some((t) => stoves.some((s) => s.e.levelId === t.e.levelId && gap(box(s.e), box(t.e)) <= DINING_FAR_MM))) say('dining-far', `The table stands more than ${len(DINING_FAR_MM)} from the stove: every meal is carried there and back.`, [tables[0]!.r], [tables[0]!.e.id]);
 
   // where things are kept
-  const closets = of(/^(closet|dresser|bookshelf)/).filter((q) => q.r.kind !== 'bedroom');
+  const closets = of(/^(closet|dresser|bookshelf|storageShelves)/).filter((q) => q.r.kind !== 'bedroom');
   const missing = [...(stoves.length && !of(/^pantry/).length ? ['food (a pantry cabinet)'] : []), ...(sleeping.length && !closets.some((q) => q.e.type === 'closet') ? ['linen, coats and cleaning things (a closet outside the bedrooms)'] : [])];
   if (missing.length) say('storage', `No place is drawn for ${missing.join(', nor for ')}.${of(/^trashBins$/).length ? '' : ' Plan one for the trash and recycling bins as well.'}`);
   else if (stoves.length && !of(/^trashBins$/).length) say('storage', 'No place is drawn for the trash and recycling bins: beside the kitchen counter, or outside near its door.');

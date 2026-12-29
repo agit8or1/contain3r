@@ -33,7 +33,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 24 | Structure | [~] | `checks/steel.ts`; steel cut away counts in the score. |
 | 25 | Daylight and views | [~] | |
 | 26 | Several candidates | [~] | Optimize Design, ten goals. |
-| 27 | Score | [~] | `space/score.ts`, 0 to 100 with reasons. Missing: the shares of this directive, bands, each room and floor, reasons below 85. |
+| 27 | Score | [~] | `space/score.ts`: the shares of the directive (storage 3 and pipes 2 for "storage and services"; "accessibility and movement" is getting around: narrow halls and doors, door swings, rooms reached outdoors), four bands, each storey and room, points by how much room is missing. Homes of build 100 are measured on the same scale for the comparison. Missing: other kinds of buildings, the list of reasons below 85. |
 | 28 | Fewer containers, cost | [~] | `wizard-wishes.ts`. |
 | 29 | Furnishing empty rooms | [ ] | |
 | 30 | Auto-Correct, six levels | [~] | Three levels and whole new plans. |

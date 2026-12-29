@@ -30,14 +30,15 @@ export type SpacePeople = keyof typeof SPACE_PEOPLE;
 /** The parts of the quality score, with the share each has when the owner says nothing. */
 export const SCORE_PARTS = {
   space: { label: 'Use of the floor', share: 20 },
-  rooms: { label: 'Room sizes', share: 20 },
+  circulation: { label: 'Halls', share: 15 },
   furniture: { label: 'Furniture fit', share: 15 },
-  circulation: { label: 'Getting around', share: 15 },
+  rooms: { label: 'Room sizes', share: 10 },
   privacy: { label: 'Privacy and neighbours', share: 10 },
-  storage: { label: 'Storage', share: 5 },
-  light: { label: 'Daylight', share: 5 },
-  systems: { label: 'Pipes', share: 5 },
+  light: { label: 'Daylight', share: 10 },
+  movement: { label: 'Getting around', share: 10 },
   cost: { label: 'Steel work', share: 5 },
+  storage: { label: 'Storage', share: 3 },
+  systems: { label: 'Pipes', share: 2 },
 } as const;
 export type ScorePart = keyof typeof SCORE_PARTS;
 export const isScorePart = (k: string): k is ScorePart => Object.hasOwn(SCORE_PARTS, k);

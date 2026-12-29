@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- “Change…” in the top bar: change one or a few things of a home that is drawn, such as bigger showers, floor nobody uses, added storage or finishes. You try the result in the editor first, and one Undo takes all of it back.
+- The samples are drawn anew with a main suite, less hall and less floor without a use. Six of them have another number of containers than before.
+- Use of the floor: the score has a word for its number, from excellent to poor, and every storey and room has a score of its own. Getting around counts apart from the halls, daylight counts more, and a piece of furniture with an inch too little room loses less than one with none. Scores of earlier versions are not comparable.
 - Use of the floor: “What the floor is for” adds up every part of the finished floor by use, for each storey and the whole home, and compares it with the figures you kept before a change.
 - Use of the floor: a new layer shows the room to use things: open drawers and doors, chairs pulled back, both sides of a bed, door swings. One room can be coloured alone.
 - Use of the floor: “Room you want to use things” takes your own distances: beside a bed, around a table, before a kitchen or a closet, open drawers and doors, the reach to a window. The colours, the score, the search for a better use and the advice go by them.

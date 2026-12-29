@@ -1,7 +1,7 @@
 /** The space-planning engine (directive 2026-12-28): what it measures, that it explains itself, and that recovery keeps the home. */
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, SCORE_PARTS, sampleDesign, validateDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
-import { AREA_KINDS, findings, finishHome, furnitureFit, recover, roomComfort, spaceFloor, spaceReport } from '../src/index.js';
+import { AREA_KINDS, findings, finishHome, furnitureFit, lackOf, placeScores, recover, roomComfort, scoreBand, spaceFloor, spaceReport } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 import old from './fixtures/homes-build-100.json' with { type: 'json' };
@@ -78,6 +78,33 @@ describe('the score', () => {
       }
     }
   }, 120_000);
+  it('the usual shares are 100 together, and every number has the word of its band', () => {
+    expect(Object.values(SCORE_PARTS).reduce((n, p) => n + p.share, 0)).toBe(100);
+    expect([100, 90, 89.5, 89.4, 80, 79, 70, 69, 0].map((v) => scoreBand(v)[1])).toEqual(['excellent', 'excellent', 'excellent', 'good', 'good', 'improve', 'improve', 'poor', 'poor']);
+  });
+  it('an inch less than is comfortable costs less than a foot, and that less than no room at all', () => {
+    const { d } = bedroomWith('bedQueen');
+    const one = furnitureFit(designFacts(d), designFacts(d).rooms.find((r) => r.furniture.some((e) => /^bed/.test(e.type)))!)[0]!;
+    const lack = (mm: number) => lackOf({ ...one, short: [{ where: 'before it', mm, leastMm: 457, goodMm: 762 }] });
+    const all = [762, 737, 610, 457, 440, 200, 0].map(lack);
+    expect(all).toEqual([...all].sort((a, b) => a - b));
+    expect(new Set(all).size).toBe(all.length);
+    expect([all[0], all[3], all.at(-1)]).toEqual([0, 0.5, 1]);
+    expect(all[4]).toBeGreaterThan(0.6);
+  });
+  it('every storey and every room has a score of its own, and a worse room a lower one', () => {
+    const d = structuredClone(sampleDesign('three-storey')!);
+    const r = spaceReport(d);
+    const all = placeScores(r);
+    expect(all.filter((p) => !p.room).map((p) => p.levelId).sort()).toEqual(d.levels.map((l) => l.id).sort());
+    expect(all.filter((p) => p.room).length).toBe(r.floor.rooms.length);
+    for (const p of all) if (p.value !== null) expect(p.value >= 0 && p.value <= 100, p.room?.name ?? p.levelId).toBe(true);
+    const lived = all.find((p) => p.room?.kind === 'bedroom' && p.room.openings.some((o) => o.outside))!;
+    for (const o of lived.room!.openings) if (o.outside) delete d.entities[o.o.id];
+    const dark = placeScores(spaceReport(d));
+    expect(dark.find((p) => p.room?.room.key === lived.room!.room.key)!.value!).toBeLessThan(lived.value!);
+    expect(dark.find((p) => !p.room && p.levelId === lived.levelId)!.value!).toBeLessThan(all.find((p) => !p.room && p.levelId === lived.levelId)!.value!);
+  });
   it('shares, sizes and people are the owner’s to set', () => {
     const d = structuredClone(sampleDesign('three-bedroom')!);
     const usual = spaceReport(d);

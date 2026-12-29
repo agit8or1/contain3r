@@ -10,6 +10,7 @@ import { plumbingPlan } from '@contain3r/engine';
 import { designFacts, glassMm2, type Facts, type RoomFacts } from '../checks/facts.js';
 import { outdoorsOnly } from '../checks/plan.js';
 import { steelImpact } from '../checks/steel.js';
+import { NARROW_WAY_MM, stairSwings, swingClashes } from '../checks/ways.js';
 import type { Finding } from '../checks/findings.js';
 import { bedFitsRoom, furnitureFit, itemName, type FitResult } from './fit.js';
 import { AREA_KINDS, spaceFloor, type RoomSpace, type SpaceFloor } from './floor.js';
@@ -60,9 +61,72 @@ const STEEL_GOOD = 0.1;
 const STEEL_FAR = 0.7;
 /** closets and shelves for each person, by their floor */
 const STORAGE_EACH_MM2 = 0.6e6;
-const STORAGE = /^(closet|pantry|dresser|bookshelf|filingCab)$/;
+const STORAGE = /^(closet|pantry|dresser|bookshelf|filingCab|storageShelves)$/;
 const SEATS: Readonly<Partial<Record<FurnitureType, number>>> = { sofa: 3, loveseat: 2, armchair: 1, theaterSeats: 3 };
 const between = (v: number, good: number, far: number) => Math.min(1, Math.max(0, (v - good) / (far - good)));
+
+const LIVED: ReadonlySet<string> = new Set(['bedroom', 'living', 'kitchen', 'theater']);
+const glassOf = (r: RoomFacts) => ({ glass: r.openings.filter((x) => x.outside).reduce((n, x) => n + glassMm2(x.o), 0), need: GLASS_SHARE * r.areaMm2 });
+
+/**
+ * 0 to 1: how much of the room to use a thing is missing. An inch less than is comfortable is not as bad as no room at
+ * all: up to 0.5 while it still works, from 0.6 where it does not.
+ */
+export function lackOf(x: FitResult): number {
+  return Math.max(0, ...x.short.map((q) => (q.mm < q.leastMm ? 0.6 + 0.4 * between(q.leastMm - q.mm, 0, q.leastMm) : 0.5 * between(q.goodMm - q.mm, 0, Math.max(1, q.goodMm - q.leastMm)))));
+}
+
+export type ScoreBand = 'excellent' | 'good' | 'improve' | 'poor';
+export const SCORE_BANDS: readonly (readonly [number, ScoreBand, string])[] = [[90, 'excellent', 'Excellent'], [80, 'good', 'Good'], [70, 'improve', 'Needs improvement'], [0, 'poor', 'Poor']];
+/** By the whole number that is shown, so that a home shown with 90 is called what 90 is called. */
+export const scoreBand = (value: number) => SCORE_BANDS.find(([from]) => Math.round(value) >= from) ?? SCORE_BANDS.at(-1)!;
+
+export interface PlaceScore {
+  /** the storey, and the room unless this is the whole storey */
+  levelId: string;
+  room: RoomFacts | null;
+  /** null when nothing about it can be measured */
+  value: number | null;
+}
+/**
+ * The same measure for one room and for one storey, from what belongs to them alone: use of the floor, room size,
+ * furniture and daylight; for a storey its halls as well. Neighbours, pipes and steel belong to the whole home.
+ */
+export function placeScores(r: SpaceReport): PlaceScore[] {
+  type Part = readonly [ScorePart, number];
+  const mean = (parts: readonly Part[]) => {
+    const all = parts.reduce((n, [k]) => n + SCORE_PARTS[k].share, 0);
+    return all ? parts.reduce((n, [k, v]) => n + SCORE_PARTS[k].share * Math.max(0, v), 0) / all : null;
+  };
+  const measured = r.floor.rooms.map((x) => {
+    const things = r.fit.filter((q) => q.room === x.room);
+    const all = things.reduce((n, q) => n + weight(q), 0);
+    const floorMm2 = x.areas.reduce((n, a) => n + a.areaMm2, 0);
+    const spareMm2 = x.areas.reduce((n, a) => n + a.spareMm2, 0);
+    const { glass, need } = glassOf(x.room);
+    const parts: Part[] = [
+      ...(floorMm2 > 0 ? [['space', 100 - ((100 * spareMm2) / floorMm2) * SPARE_POINTS] as const] : []),
+      ...(x.target ? [['rooms', 100 * roomComfort(x, 'metric').met] as const] : []),
+      ...(all ? [['furniture', 100 - (100 * things.reduce((n, q) => n + weight(q) * lackOf(q), 0)) / all] as const] : []),
+      ...(LIVED.has(x.room.kind) && need > 0 ? [['light', 100 * Math.min(1, glass / need)] as const] : []),
+    ];
+    return { x, parts, floorMm2, hallMm2: (x.snap.floor?.halls ?? []).reduce((n, h) => n + h.areaMm2, 0) };
+  });
+  return [...new Set(measured.map((m) => m.x.room.room.levelId))].flatMap((levelId): PlaceScore[] => {
+    const on = measured.filter((m) => m.x.room.room.levelId === levelId);
+    const parts = (['space', 'rooms', 'furniture', 'light'] as const).flatMap((k): Part[] => {
+      const have = on.flatMap((m) => m.parts.filter(([p]) => p === k).map(([, v]) => [m.floorMm2, Math.max(0, v)] as const));
+      const area = have.reduce((n, [a]) => n + a, 0);
+      return area ? [[k, have.reduce((n, [a, v]) => n + a * v, 0) / area]] : [];
+    });
+    const floorMm2 = on.reduce((n, m) => n + m.floorMm2, 0);
+    if (floorMm2 > 0) parts.push(['circulation', 100 - hallPoints(on.reduce((n, m) => n + m.hallMm2, 0) / floorMm2)]);
+    return [{ levelId, room: null, value: mean(parts) }, ...on.map((m) => ({ levelId, room: m.x.room, value: mean(m.parts) }))];
+  });
+}
+const hallPoints = (share: number) => (share > HALL_SHARE ? Math.min(45, 100 * (share - HALL_SHARE) * HALL_POINTS) : 0);
+/** a bed counts as much as three other things */
+const weight = (x: FitResult) => (/^bed/.test(x.type) ? 3 : 1);
 
 /** 0 to 1: how comfortable the size of a room is, with the reason when it is not 1. */
 export function roomComfort(r: RoomSpace, units: Design['units']): { met: number; why: string | null } {
@@ -118,27 +182,30 @@ export function spaceReport(d: Design, o: { facts?: Facts; findings?: readonly F
 
     /* the furniture */
     if (!fit.length) none.add('furniture');
-    const weight = (x: FitResult) => (/^bed/.test(x.type) ? 3 : 1);
     const all = fit.reduce((n, x) => n + weight(x), 0);
     for (const x of fit) {
       if (x.state === 'good') continue;
       const s = [...x.short].sort((a, b) => a.mm - a.leastMm - (b.mm - b.leastMm))[0]!;
       const room = /^bed(King|Queen|Full)$/.test(x.type) && !bedFitsRoom(d, x.room, x.type) ? ' The room is too small for it whichever way it is turned.' : '';
-      less('furniture', (100 * weight(x) * (x.state === 'poor' ? 1 : 0.4)) / all, `${itemName(x.type)} in ${x.room.name}: ${formatLength(s.mm, u)} free ${s.where}; ${formatLength(s.goodMm, u)} is comfortable${s.mm < s.leastMm ? `, ${formatLength(s.leastMm, u)} the least that works` : ''}.${room}`, [x.room], [x.id]);
+      less('furniture', (100 * weight(x) * lackOf(x)) / all, `${itemName(x.type)} in ${x.room.name}: ${formatLength(s.mm, u)} free ${s.where}; ${formatLength(s.goodMm, u)} is comfortable${s.mm < s.leastMm ? `, ${formatLength(s.leastMm, u)} the least that works` : ''}.${room}`, [x.room], [x.id]);
     }
 
     /* getting around */
     const share = floor.hallMm2 / floorMm2;
-    if (share > HALL_SHARE) less('circulation', Math.min(45, 100 * (share - HALL_SHARE) * HALL_POINTS), `Halls take ${Math.round(100 * share)} % of the floor; up to ${100 * HALL_SHARE} % is usual for this program's plans.`);
+    if (share > HALL_SHARE) less('circulation', hallPoints(share), `Halls take ${Math.round(100 * share)} % of the floor; up to ${100 * HALL_SHARE} % is usual for this program's plans.`);
     for (const r of f.rooms) for (const h of r.halls) {
-      if (h.widthMm < NARROW_HALL_MM - 25) less('circulation', 6 + 6 * between(NARROW_HALL_MM - h.widthMm, 0, 450), `${h.name} in ${r.name} is ${formatLength(h.widthMm, u)} wide at its narrowest; ${formatLength(NARROW_HALL_MM, u)} is comfortable.`, [r]);
+      if (h.widthMm < NARROW_HALL_MM - 25) less('movement', 6 + 6 * between(NARROW_HALL_MM - h.widthMm, 0, 450), `${h.name} in ${r.name} is ${formatLength(h.widthMm, u)} wide at its narrowest; ${formatLength(NARROW_HALL_MM, u)} is comfortable.`, [r]);
       if (h.lengthMm > LONG_HALL_MM) less('circulation', 6, `${h.name} in ${r.name} is ${formatLength(h.lengthMm, u)} long.`, [r]);
     }
-    if (o.like) why.get('circulation')!.push(...o.like.parts.flatMap((p) => p.why.filter((w) => w.text.startsWith(OUTDOORS))));
+    if (o.like) why.get('movement')!.push(...o.like.parts.flatMap((p) => p.why.filter((w) => w.text.startsWith(OUTDOORS))));
     else {
       const { main, apart } = outdoorsOnly(f);
-      if (main.length) for (const g of apart) less('circulation', 20, `${OUTDOORS}: ${g.map((r) => r.name).join(', ')}.`, g);
+      if (main.length) for (const g of apart) less('movement', 20, `${OUTDOORS}: ${g.map((r) => r.name).join(', ')}.`, g);
     }
+
+    for (const x of f.openings) if (x.passage && !x.outside && x.o.widthMm < NARROW_WAY_MM - 25) less('movement', 3 + 6 * between(NARROW_WAY_MM - x.o.widthMm, 0, 150), `A door of ${formatLength(x.o.widthMm, u)}; ${formatLength(NARROW_WAY_MM, u)} or more is comfortable.`, [], [x.o.id]);
+    for (const c of swingClashes(f)) less('movement', 8, 'A door swings into another door or into something that stands there.', [], c.ids);
+    for (const c of stairSwings(f)) less('movement', 8, `A door swings over the floor at the ${c.end} of a stair.`, [], [c.door, c.stair]);
 
     /* neighbours */
     const wishes = floor.home ? nearness(f) : [];
@@ -158,11 +225,10 @@ export function spaceReport(d: Design, o: { facts?: Facts; findings?: readonly F
     }
 
     /* daylight */
-    const lived = f.rooms.filter((r) => ['bedroom', 'living', 'kitchen', 'theater'].includes(r.kind));
+    const lived = f.rooms.filter((r) => LIVED.has(r.kind));
     if (!lived.length) none.add('light');
     for (const r of lived) {
-      const glass = r.openings.filter((x) => x.outside).reduce((n, x) => n + glassMm2(x.o), 0);
-      const need = GLASS_SHARE * r.areaMm2;
+      const { glass, need } = glassOf(r);
       if (glass < need) less('light', (100 * (1 - glass / need)) / lived.length, `Glass in ${r.name}: ${formatArea(glass, u)}; ${formatArea(need, u)} gives this floor good light.`, [r]);
     }
 

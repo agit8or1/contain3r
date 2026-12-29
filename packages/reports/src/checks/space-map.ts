@@ -10,7 +10,7 @@ import { floorAccount, type FloorAccount } from '../space/account.js';
 import { floorShares, type FloorShare } from '../space/efficiency.js';
 import { AREA_KINDS, split, type AreaKind } from '../space/floor.js';
 import { OPERATIONS, operatingAreas } from '../space/operate.js';
-import { spaceReport, type SpaceReport, type SpaceScore } from '../space/score.js';
+import { placeScores, spaceReport, type SpaceReport, type SpaceScore } from '../space/score.js';
 import { floorOf } from '../sheetparts.js';
 import { planCost } from '../costs.js';
 import { findings, type Finding } from './findings.js';
@@ -62,6 +62,8 @@ export interface SpaceMap {
   sums: Record<Heat, number>;
   totalMm2: number;
   score: SpaceScore;
+  /** the score of each storey and of its rooms, from what belongs to them alone; `room` null: the storey */
+  places: { levelId: string; room: { key: string; name: string } | null; value: number | null }[];
   /** what the floor is for, each storey and the whole home as the last one */
   account: FloorAccount[];
   /** halls and floor of no use against the planning values, in the same order */
@@ -107,7 +109,7 @@ export function spaceMap(d: Design, list: readonly Finding[] = findings(d), r: S
   }
   const sums = Object.fromEntries(HEATS.map((h) => [h, 0])) as Record<Heat, number>;
   for (const a of areas) if (a.counted) sums[a.heat] += a.areaMm2;
-  return { areas, sums, totalMm2: r.floor.totalMm2, score: r.score, account: floorAccount(d, r.floor), shares: floorShares(d), centsPerMm2: r.floor.totalMm2 > 0 ? planCost(d).totalCents / r.floor.totalMm2 : 0 };
+  return { areas, sums, totalMm2: r.floor.totalMm2, score: r.score, places: placeScores(r).map((p) => ({ levelId: p.levelId, room: p.room && { key: p.room.room.key, name: p.room.name }, value: p.value })), account: floorAccount(d, r.floor), shares: floorShares(d), centsPerMm2: r.floor.totalMm2 > 0 ? planCost(d).totalCents / r.floor.totalMm2 : 0 };
 }
 
 /** The part of a rectangle that lies on a floor: in one piece where it is one. */
