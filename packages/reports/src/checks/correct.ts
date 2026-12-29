@@ -10,6 +10,7 @@ import { roomParts } from './blocked.js';
 import { closedOff } from './new-wall.js';
 import { connectionsBetween, type Connections } from './connect.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
+import { CLOSETS, floorLinks, floorParts, walkOnFloor } from './floor-parts.js';
 import { newBathrooms } from './new-bathroom.js';
 import { TOILET_FAR_MM } from './livability.js';
 import { arrangeBedroom, resettled } from '../space/arrange.js';
@@ -1050,6 +1051,34 @@ function nearerToilet(c: Ctx): { found: Candidate[]; why?: string } {
   return { found, ...(found.length ? {} : { why: `No free corner has room for a shower room with a shower, a toilet and a basin. Furniture would have to move, or a room give up floor.` }) };
 }
 
+/** A floor in parts joined by one more container on the roof of one below. Always the owner's choice. */
+function joinedFloor(c: Ctx): { found: Candidate[]; why?: string } {
+  const none = 'No container below lies free between the parts, with a wall of a common room at both its ends. A bridge without a container under it is for an engineer to design; upper containers would have to move for any other way.';
+  if (c.o.sameRooms) return { found: [], why: none };
+  const levels = new Set(c.f.rooms.filter((r) => c.x.rooms.some((q) => q.key === r.room.key)).map((r) => r.room.levelId));
+  const auto = Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && (HOLDS.has(e.type) || e.circuit));
+  const found = floorParts(c.f).filter((x) => levels.has(x.levelId)).flatMap((x) => floorLinks(c.d, c.f, x).map((l, i): Candidate => {
+    const at = containerRect(l.on);
+    const walk = walkOnFloor(designFacts(l.next), x);
+    const feet = (mm: number) => formatLength(Math.round(mm / 304.8) * 304.8, c.d.units);
+    return {
+      next: auto ? laidOut(l.next, false) : l.next,
+      label: `Join the parts of the ${c.f.levelName(x.levelId)} floor with one more container${l.on.label ? ` on top of ${l.on.label}` : ''}`,
+      score: 9000 + i,
+      asks: true,
+      affects: [
+        ...(walk === null || x.walkMm === null ? [] : [`From the head of one stair to that of the other it is a walk of about ${feet(walk)} on that floor, instead of ${feet(x.walkMm)} over the floor below.`]),
+        `One more container, about ${formatArea((at.maxX - at.minX) * (at.maxY - at.minY), c.d.units)} outside, with its delivery, crane lift, insulation and finishes.`,
+        `Two openings through steel, the narrower one ${formatLength(l.wideMm, c.d.units)} wide. They stay marked as preliminary until a structural engineer has designed them, and what the container below and the foundation carry.`,
+        `${CLOSETS} closets along its outer side, for linen, coats and cleaning things; the rest is hall. Take them out if you want it for something else.`,
+        'It closes part of the view over the roof below, and takes that roof away as a terrace.',
+        'Both stairs stay: whether one of them could go is a question of the ways out in a fire, for the building department.',
+      ],
+    };
+  }));
+  return { found, ...(found.length ? {} : { why: none }) };
+}
+
 /** A door or an opening that joins the rooms a finding is about with the rest of the home. Always the owner's choice. */
 function connect(c: Ctx): { found: Candidate[]; why?: string } {
   const keys = new Set(c.x.rooms.map((r) => r.key));
@@ -1409,6 +1438,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['access.stair-door', offTheStairs],
   ['rooms.toilet-without-a-basin', addBasin],
   ['livable.toilet-far', nearerToilet],
+  ['livable.split-floor', joinedFloor],
   ['rooms.bed-standing-in-the-open', closeOff],
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],

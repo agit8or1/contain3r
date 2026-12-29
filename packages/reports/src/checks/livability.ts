@@ -12,6 +12,7 @@ import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
 import { deadEnds } from './dead-ends.js';
 import { LANDING_MM, stairSpace } from './stair-space.js';
 import { leaves, sweptMm2 } from './ways.js';
+import { floorParts } from './floor-parts.js';
 import { indoorWay } from './indoor-way.js';
 import type { Remark } from './surroundings.js';
 
@@ -284,6 +285,11 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
 
   const past = f.rooms.filter(forMachines).flatMap((r) => behind(f, r).filter((x) => x.kind === 'bedroom' || x.kind === 'living').map((x) => ({ r, x })));
   if (past.length) say('through-laundry', `${past.map((q) => `${q.x.name} is reached only through ${q.r.name}`).join('; ')}.`, past.flatMap((q) => [q.x, q.r]), past.flatMap((q) => q.x.openings.filter((o) => o.passage && (o.a === q.r.room || o.b === q.r.room)).map((o) => o.o.id)));
+
+  for (const x of floorParts(f)) {
+    const says = x.parts.map((p) => names(p)).join('; and ');
+    say('split-floor', `The ${f.levelName(x.levelId)} floor is in ${x.parts.length} parts that are not joined there: ${says}. From one to the other one goes down one stair and up another${x.walkMm === null ? '' : `, about ${len(Math.round(x.walkMm / 304.8) * 304.8)}`}. As separate suites that can be what you want.`, x.parts.flat());
+  }
 
   const first = d.levels[0]?.id;
   const ways = f.openings.filter((o) => o.outside && o.passage && o.o.levelId === first);

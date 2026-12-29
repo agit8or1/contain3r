@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- An upper floor in separate parts: Checks tell you how long the way over the floor below is, and can draw one more container on top of one that is there to join them. You see it first and decide.
 - Design wizard: the width of the courtyard of a U-shaped or square home can be chosen, from 8 ft narrower to 8 ft wider than usual.
 - Build plans: patios, roof terraces and the ground the building covers are listed on their own, and the site coverage where the lot size is entered under Site and ground. The table's “Building footprint, gross” is now “Gross floor area”: with several floors it was the sum of them.
 - A bedroom far from any toilet: Checks can draw one more shower room in a free corner, with its walls, door, fixtures, light and fan. You see it first and decide.
