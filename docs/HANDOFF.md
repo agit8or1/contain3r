@@ -38,7 +38,7 @@ Three owner directives of 2026-12-26 are being worked through together. Read the
   correction engine (phases 1–3 and 8, nearly) and the shared step for generated homes (part of 4 and 21).
 - Newest directives (2026-12-28): the sheets of the plans, done but for what [SHEET-LAYOUT-CHECKLIST.md](SHEET-LAYOUT-CHECKLIST.md) lists
   (`render2d/src/compose.ts` places every drawing; `reports/src/pdf-inspect.ts` checks the finished file), and space planning, 26 sections:
-  [requirements/SPACE-PLANNING-DIRECTIVE-2026-12-28.md](requirements/SPACE-PLANNING-DIRECTIVE-2026-12-28.md), in the app since build 93:
+  [requirements/SPACE-PLANNING-DIRECTIVE-2026-12-28.md](requirements/SPACE-PLANNING-DIRECTIVE-2026-12-28.md), in the app since build 93, on every home the program makes since build 94:
   [SPACE-PLANNING-CHECKLIST.md](SPACE-PLANNING-CHECKLIST.md) says what is open. Look at the drawn plans of every improvement, not only at its score.
 - The 32 sections of [WHOLE-HOUSE-CHECKLIST.md](WHOLE-HOUSE-CHECKLIST.md) (the owner's courtyard home), ahead of the 35 phases. A room's kind comes
   from `engine/src/room-use.ts`; walks from `render3d/src/sense.ts` and `routes.ts` (125 mm steps miss gaps under 625 mm: confirm with

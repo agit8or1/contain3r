@@ -46,7 +46,7 @@ test('wizard: the health of a home before it is created, gone when an answer cha
 });
 
 test('build plans on the chosen sheet, with the enlarged parts', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   await open(page);
   await page.click('#btn-file-menu');
   await page.click('#menu-build-plans');

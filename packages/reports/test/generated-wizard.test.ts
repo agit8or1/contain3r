@@ -26,7 +26,7 @@ describe('wizard homes are finished homes', () => {
     const o: Partial<WizardOptions> = { layout: layouts[pick(layouts.length)]!, bedrooms: 1 + pick(WIZARD_LIMITS.bedrooms[1]), bathrooms: 1 + pick(WIZARD_LIMITS.bathrooms[1]), storeys: 1 + pick(WIZARD_LIMITS.storeys[1]), length: WIZARD_LENGTHS[pick(WIZARD_LENGTHS.length)]!, highCube: pick(4) > 0, study: pick(2) > 0, laundry: pick(2) > 0, porch: pick(2) > 0 };
     if (!fits(o)) continue;
     made++;
-    it(`mixed ${k}: ${JSON.stringify(o)}`, () => void expectFinished(`mixed ${k}`, make(o), USUAL), 90_000);
+    it(`mixed ${k}: ${JSON.stringify(o)}`, () => void expectFinished(`mixed ${k}`, make(o), USUAL), 240_000);
   }
   it('a system the owner leaves out is not put back', () => {
     const h = finishHome(make({ bedrooms: 2 }), { electrical: false, hvac: false });
@@ -34,7 +34,7 @@ describe('wizard homes are finished homes', () => {
   }, 30_000);
   it('spray foam inside makes the rooms smaller, and the home is corrected for that', () => {
     for (const bedrooms of [1, 2, 3]) expectFinished(`foam-${bedrooms}`, make({ bedrooms, bathrooms: Math.min(2, bedrooms) }), { ...USUAL, insulation: 'B' });
-  }, 90_000);
+  }, 240_000);
   it('the roof covering goes with the roof that was built', () => {
     const system = (o: Partial<WizardOptions>) => withConstruction(make(o), USUAL).roofing?.system;
     expect([system({ roof: 'container' }), system({ roof: 'flat' }), system({ roof: 'pitched' })]).toEqual(['container-upgrade', 'tpo', 'over-roof']);
@@ -53,7 +53,7 @@ describe('wizard homes are finished homes', () => {
       const h = expectFinished(JSON.stringify(o), make(o), USUAL);
       expect(Object.keys(h.design.entities).some((id) => id.startsWith('furnish-')), JSON.stringify(o)).toBe(true);
     }
-  }, 90_000);
+  }, 240_000);
   it('a room the owner wants open stays empty, and the check still says so', () => {
     const h = finishHome(make({ openRoom: 3, storeys: 2 }), USUAL);
     // electric or gas for the water heater is the owner's choice, and waits for it
