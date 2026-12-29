@@ -667,8 +667,7 @@ const FACES: Readonly<Record<string, readonly (readonly [number, number, number,
 };
 const FACE_OF: Readonly<Record<string, string>> = { outlet: 'outlet', outletGfci: 'outlet', outletFloor: 'outlet', outletAppliance: 'outlet', outletRange: 'outlet240', outletDryer: 'outlet240', switch: 'switch', switch3: 'switch', dimmer: 'dimmer', network: 'network', thermostat: 'thermostat', miniSplit: 'miniSplit' };
 function deviceFace(type: string, b: Part, rot: number): Part[] {
-  // the front as for furniture: 0 faces plan north
-  const [fx, fz] = rot === 90 ? [1, 0] : rot === 180 ? [0, 1] : rot === 270 ? [-1, 0] : [0, -1];
+  const [fx, fz] = frontOf(rot);
   const across = fx ? b.sz : b.sx;
   const deep = fx ? b.sx : b.sz;
   return (FACES[FACE_OF[type] ?? ''] ?? []).map(([u, v, w, h, color]) => ({
@@ -677,9 +676,22 @@ function deviceFace(type: string, b: Part, rot: number): Part[] {
   }));
 }
 /** An indoor wall device that would stick out through the steel is drawn on the lining it is fixed to. */
-function deviceSpot(doc: Pick<Design, 'entities'>, e: { type: string; levelId: string; cx: number; cy: number }, sx: number, sz: number, ctx: PartsContext): { cx: number; cz: number } {
+function deviceSpot(doc: Pick<Design, 'entities'>, e: { type: string; levelId: string; cx: number; cy: number; rot: number }, sx: number, sz: number, y: number, ctx: PartsContext): { cx: number; cz: number } {
   const at = { cx: e.cx, cz: e.cy };
   if (OUTSIDE_DEVICES.has(e.type)) return at;
+  if (e.type === 'outletFloor') {
+    // the outlet of an island: on the side of the island it faces, not inside it
+    const [fx, fz] = frontOf(e.rot);
+    for (const f of Object.values(doc.entities)) {
+      if (f.kind !== 'furniture' || f.levelId !== e.levelId) continue;
+      const q = f.rot === 90 || f.rot === 270;
+      const size = furnitureDims(f);
+      const [hx, hz] = q ? [size.widthMm / 2, size.lengthMm / 2] : [size.lengthMm / 2, size.widthMm / 2];
+      if (Math.abs(e.cx - f.cx) > hx || Math.abs(e.cy - f.cy) > hz) continue;
+      return fx ? { cx: f.cx + fx * (hx + sx / 2), cz: e.cy } : { cx: e.cx, cz: f.cy + fz * (hz + sz / 2) };
+    }
+    return at;
+  }
   const c = containerAt(doc, e.levelId, e.cx, e.cy);
   if (!c) return at;
   const [i, l] = [interiorRect(c), shellDims(c, ctx.buildOf?.(c.id)).clear];
@@ -688,7 +700,28 @@ function deviceSpot(doc: Pick<Design, 'entities'>, e: { type: string; levelId: s
   else if (e.cx + sx / 2 > i.maxX && !open(i.maxX + 200, e.cy)) at.cx = l.maxX - sx / 2;
   if (e.cy - sz / 2 < i.minY && !open(e.cx, i.minY - 200)) at.cz = l.minY + sz / 2;
   else if (e.cy + sz / 2 > i.maxY && !open(e.cx, i.maxY + 200)) at.cz = l.maxY - sz / 2;
+  // a wall that was kept between two joined containers: its lining is there although there is a room behind it
+  const [fx, fz] = frontOf(e.rot);
+  const [x, z] = [at.cx + fx * (sx / 2), at.cz + fz * (sz / 2)];
+  for (const p of liningOf(doc, c, ctx)) {
+    if (x <= p.cx - p.sx / 2 || x >= p.cx + p.sx / 2 || z <= p.cz - p.sz / 2 || z >= p.cz + p.sz / 2 || y <= p.y0 || y >= p.y0 + p.sy) continue;
+    // a lining across the device, not one it stands beside
+    if ((fx ? p.sx : p.sz) > 200) continue;
+    if (fx) at.cx = p.cx + fx * (p.sx / 2 + sx / 2);
+    else at.cz = p.cz + fz * (p.sz / 2 + sz / 2);
+    break;
+  }
   return at;
+}
+/** Which way a wall device faces, as furniture: 0 faces plan north. */
+const frontOf = (rot: number): readonly [number, number] => (rot === 90 ? [1, 0] : rot === 180 ? [0, 1] : rot === 270 ? [-1, 0] : [0, -1]);
+const linings = new WeakMap<PartsContext, Map<string, Part[]>>();
+function liningOf(doc: Pick<Design, 'entities'>, c: ContainerEntity, ctx: PartsContext): readonly Part[] {
+  let of = linings.get(ctx);
+  if (!of) linings.set(ctx, (of = new Map()));
+  let l = of.get(c.id);
+  if (!l) of.set(c.id, (l = entityParts(doc, c, 0, ctx).filter((p): p is Part => p.bucket === 'lining')));
+  return l;
 }
 
 export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels' | 'insulation'>>, e: Entity, levelHeightMm: number, ctx: PartsContext = partsContext(doc)): (Part | GablePart)[] {
@@ -799,7 +832,7 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       // a ceiling fan: rod, motor, four blades and the light under them, not the box they sweep
       if (e.type === 'ceilingFan') return [box(50, 50, y0 + 170, h - 170), box(230, 230, y0 + 70, 100), box(w, 130, y0 + 110, 14), box(130, d, y0 + 110, 14), box(170, 170, y0, 70, 0xf5f5f4)];
       const [sx, sz] = q ? [d, w] : [w, d];
-      const body = { ...box(sx, sz, y0, h), ...(def.mount === 'wall' ? deviceSpot(doc, e, sx, sz, ctx) : {}) };
+      const body = { ...box(sx, sz, y0, h), ...(def.mount === 'wall' ? deviceSpot(doc, e, sx, sz, y0 + h / 2, ctx) : {}) };
       return [body, ...deviceEdge(e.type, body, q), ...deviceFace(e.type, body, e.rot)];
     }
     case 'join':
