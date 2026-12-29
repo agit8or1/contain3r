@@ -22,6 +22,19 @@ interface Place {
 /** comfortable up to the first distance, no longer convenient from the second on, mm */
 const near = (mm: number, good: number, far: number) => (mm <= good ? 1 : mm >= far ? 0 : (far - mm) / (far - good));
 
+/** Rooms whose only doors indoors lead to this one, which is therefore walked through. A bathroom or closet of a bedroom is meant so. */
+export function behind(f: Facts, r: RoomFacts): RoomFacts[] {
+  const beyond = [...new Set(r.openings.filter((o) => o.passage && !o.outside && o.a && o.b).map((o) => (o.a === r.room ? o.b! : o.a!)))].flatMap((x) => f.rooms.find((q) => q.room === x) ?? []);
+  // the room itself is entered from somewhere else
+  if (beyond.length < 2) return [];
+  return beyond.filter((x) => {
+    const suite = r.kind === 'bedroom' && (x.kind === 'bathroom' || x.room.tag.use === 'closet');
+    return !suite && x.openings.filter((o) => o.passage && !o.outside).every((o) => o.a === r.room || o.b === r.room);
+  });
+}
+/** a room for the machines: people carry washing there and leave doors and baskets open */
+export const forMachines = (r: RoomFacts) => r.kind === 'laundry' || (r.kind !== 'bedroom' && r.kind !== 'bathroom' && r.furniture.some((e) => /^(washer|dryer)/.test(e.type)) && r.furniture.every((e) => /^(washer|dryer|utilitySink|waterHeater|hvac|closet|pantry)/.test(e.type)));
+
 export function nearness(f: Facts): NearResult[] {
   const out: NearResult[] = [];
   const len = (mm: number) => formatLength(Math.round(mm / 304.8) * 304.8, f.d.units);
@@ -63,14 +76,9 @@ export function nearness(f: Facts): NearResult[] {
   // private rooms are not a way to somewhere else
   for (const r of f.rooms) {
     if (r.kind !== 'bedroom' && r.kind !== 'bathroom') continue;
-    const beyond = [...new Set(r.openings.filter((o) => o.passage && !o.outside && o.a && o.b).map((o) => (o.a === r.room ? o.b! : o.a!)))].flatMap((x) => f.rooms.find((q) => q.room === x) ?? []);
-    const locked = beyond.filter((x) => {
-      const doors = x.openings.filter((o) => o.passage && !o.outside);
-      const suite = r.kind === 'bedroom' && (x.kind === 'bathroom' || x.room.tag.use === 'closet');
-      return !suite && doors.every((o) => o.a === r.room || o.b === r.room);
-    });
-    for (const x of locked) if (beyond.length > 1) out.push({ weight: 4, met: 0, rooms: [r, x], text: `${x.name} is reached only through ${r.name}.` });
+    for (const x of behind(f, r)) out.push({ weight: 4, met: 0, rooms: [r, x], text: `${x.name} is reached only through ${r.name}.` });
   }
+  for (const r of f.rooms.filter(forMachines)) for (const x of behind(f, r)) if (x.kind === 'bedroom' || x.kind === 'living') out.push({ weight: 3, met: 0, rooms: [r, x], text: `${x.name} is reached only through ${r.name}.` });
   const hot = desk.filter((q) => q.r.furniture.some((e) => /^(tvStand|theaterScreen)$/.test(e.type)));
   if (desk.length) out.push({ weight: 1, met: hot.length === desk.length ? 0 : 1, rooms: hot.map((q) => q.r), text: hot.length === desk.length ? 'The only place to work is in the room with the television.' : 'There is a place to work away from the television.' });
   const loud = wash.filter((q) => q.r.furniture.some((e) => /^(sofa|loveseat)$/.test(e.type)));

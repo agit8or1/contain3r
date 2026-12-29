@@ -265,6 +265,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.door-appliance': { category: 'living', correction: 'note', why: 'Who comes in hits the open oven or machine, or the one who stands there. This is advice of this program, not a rule of a building code.' },
   'livable.chairs': { category: 'living', correction: 'note', why: 'People have to get in and out while others sit. This is advice of this program, not a rule of a building code.' },
   'livable.noise': { category: 'living', correction: 'note', why: 'Machines hum and shake the steel floor. This is advice of this program, not a rule of a building code.' },
+  'livable.through-laundry': { category: 'living', correction: 'note', why: 'People pass running machines and baskets on their way to bed. This is advice of this program, not a rule of a building code.' },
   'livable.entry': { category: 'living', correction: 'note', why: 'A home needs a place to arrive. This is advice of this program, not a rule of a building code.' },
   'service.room': { category: 'service', correction: 'redesign', why: 'Equipment is serviced and one day replaced. The free floor is a planning value of this program; the manual of the product says what it really needs.' },
   'service.wall-hung': { category: 'service', correction: 'note', why: 'No wall of a room with water has free floor in front of it here. Another place, or a unit made for outdoors, may suit better.' },

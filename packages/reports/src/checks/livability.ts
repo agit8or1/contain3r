@@ -3,6 +3,7 @@
  * of a building code, and never in the way of an export: each kind is said once, and the owner can put a kind
  * aside for a project (`Design.quietAdvice`). Distances are planning values of this program.
  */
+import { behind, forMachines } from '../space/near.js';
 import { FURNITURE_DEFS, formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
@@ -214,6 +215,9 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
 
   const loud = of(/^(washer|dryer|hvac)$/).filter((q) => beds.some((b) => b.e.levelId === q.e.levelId && gap(box(b.e), box(q.e)) < NOISE_MM));
   if (loud.length) say('noise', `A machine stands within ${len(NOISE_MM)} of a bed, in ${names(loud.map((q) => q.r))}: it is heard at night, through a wall as well.`, loud.map((q) => q.r), loud.map((q) => q.e.id));
+
+  const past = f.rooms.filter(forMachines).flatMap((r) => behind(f, r).filter((x) => x.kind === 'bedroom' || x.kind === 'living').map((x) => ({ r, x })));
+  if (past.length) say('through-laundry', `${past.map((q) => `${q.x.name} is reached only through ${q.r.name}`).join('; ')}.`, past.flatMap((q) => [q.x, q.r]), past.flatMap((q) => q.x.openings.filter((o) => o.passage && (o.a === q.r.room || o.b === q.r.room)).map((o) => o.o.id)));
 
   const first = d.levels[0]?.id;
   const ways = f.openings.filter((o) => o.outside && o.passage && o.o.levelId === first);
