@@ -28,7 +28,7 @@ that a design is approved, compliant or ready to build.
 | 1 | Universal finding and correction engine | 0 | 5 | 2 | 0 | 0 | 0 |
 | 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 13 | 0 | 1 | 0 | 0 |
-| 4 | Correct the wizard generators | 0 | 8 | 2 | 2 | 0 | 0 |
+| 4 | Correct the wizard generators | 0 | 8 | 3 | 1 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 12 | 2 | 0 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 14 | 0 | 0 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 11 | 0 | 2 | 0 | 0 |
@@ -36,7 +36,7 @@ that a design is approved, compliant or ready to build.
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 13 | 3 | 0 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 4 | 6 | 0 | 0 | 0 |
-| 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
+| 12 | Structural design screening and assisted redesign | 0 | 18 | 3 | 0 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 7 | 1 | 11 | 0 | 0 |
@@ -62,8 +62,8 @@ that a design is approved, compliant or ready to build.
 | 35 | Unified product workflow | 0 | 7 | 0 | 0 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
-| C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **312** | **50** | **54** | **1** | **3** |
+| C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
+| | **All** | **23** | **312** | **54** | **51** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -128,7 +128,7 @@ that a design is approved, compliant or ready to build.
 | 4.1 | The current wizard generates homes that immediately fail their own validation rules. | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
 | 4.2 | Correct this at the generation level. | Tested | rooms, doors, windows and hoods are placed right by the generators; the rest is corrected before opening |
 | 4.3 | Every wizard must internally validate candidate designs before presenting the finished design to the user. | Tested | finishHome in packages/reports/src/checks/generate.ts |
-| 4.4 | Generate, validate, improve and revalidate candidate layouts. | In progress | finishHome in checks/generate.ts improves and rechecks one candidate. Several are compared only in Optimize Design (checks/optimize.ts), not in the wizard |
+| 4.4 | Generate, validate, improve and revalidate candidate layouts. | Implemented | The home shown is improved and checked again (generate.ts); several plans for the same wishes, one for each goal, are made, checked and compared in Optimize Design (optimize.ts, goals.ts) and as other homes under “Your wishes” in the wizard (wizard-wishes.ts) |
 | 4.5 | Apply this to: | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
 | 4.6 | - Single-container homes - Multiple-container homes - Pinwheel homes - Courtyard homes - L-shaped homes - U-shaped homes - H-shaped homes - Stacked homes - Side-by-side homes - Offset configurations - Custom layouts - All other existing templates | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
 | 4.7 | Provide wizard options for: | Implemented | as 4.8 |
@@ -270,9 +270,9 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 12.1 | The reference project removes approximately 99 percent of six long container walls and approximately 96 percent of four end walls. | In progress | Context for 12.4. Shares are now measured (packages/reports/src/checks/steel.ts, steel.test.ts); wizard still removes whole walls in shapes other than side by side |
-| 12.2 | All seven containers have structural modifications. | In progress | Context for 12.4. Cut containers are counted (steel.ts: affected of containers); wizard minimization only in the side-by-side layout |
-| 12.3 | The application reports 24 openings without reinforcement. | In progress | Context for 12.4. Openings without reinforcement are counted (checks/structure.ts); the wizard does not aim for fewer of them |
+| 12.1 | The reference project removes approximately 99 percent of six long container walls and approximately 96 percent of four end walls. | Implemented | Context for 12.4: shares are measured and compared (steel.test.ts), and keeping steel can be asked for in the wizard and after it, whatever the shape (keepingSteel, wizard-steel.spec.ts) |
+| 12.2 | All seven containers have structural modifications. | Implemented | as 12.1 |
+| 12.3 | The application reports 24 openings without reinforcement. | Implemented | as 12.1; openings without reinforcement are counted (checks/structure.ts) |
 | 12.4 | Implement structural modification minimization in the wizard. | Tested | Side by side by itself; in every layout with Walls between containers → Keep more of the steel in the wizard (packages/reports/test/wizard-steel.test.ts: 6 to 12 points less wall cut, same rooms, no new problem) |
 | 12.5 | Provide structural layout preferences: | Tested | In the wizard (as laid out, or keep more of the steel; tests/e2e/wizard-steel.spec.ts), in Auto-Correct and as goals of Optimize Design |
 | 12.6 | - Preserve maximum original steel - Minimize full-length wall removals - Minimize reinforcement cost - Preserve open floor plan - Balanced | Tested | Wizard: keep more steel (wizard-steel.test.ts). Least steel cut, fewest whole walls, lowest cost, open floor plan and balanced are goals of Optimize Design (optimize.test.ts) |
@@ -696,4 +696,4 @@ that a design is approved, compliant or ready to build.
 | C.12 | If context limits are reached, persist the current state, test results, remaining requirements and exact continuation instructions in the repository. | Implemented | docs/HANDOFF.md, docs/AUTOCORRECT-CHECKLIST.md and docs/WHOLE-HOUSE-CHECKLIST.md hold the state and how to go on |
 | C.13 | Resume from the existing implementation state. | Implemented | Rule of work; docs/HANDOFF.md is read first and work goes on in the same branch history |
 | C.14 | Continue until all achievable requirements are implemented, tested and verified. | In progress | Open rows remain, see the gaps of phases 27 to 35 |
-| C.15 | Provide a final completion report with evidence and remaining limitations. | Pending | Not found: no final report for the 35 phases in docs/ (only reports of phase 2, phase 3 and construction estimating) |
+| C.15 | Provide a final completion report with evidence and remaining limitations. | In progress | docs/WHOLE-HOUSE-REPORT.md: causes, what works, limits, decisions, tests; to be closed with the results and the PDF of the final build |
