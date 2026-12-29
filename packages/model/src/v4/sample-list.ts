@@ -111,7 +111,7 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
  * Plans that are no longer offered (owner request 2026-12-29: too much floor in halls and open corners). Links to them
  * and designs compared with them keep working: `sampleDesign` still draws them.
  */
-const RETIRED: ReadonlySet<string> = new Set(['courtyard-six-three', 'courtyard-six-four', 'courtyard-ten', 'pinwheel-eight', 'pinwheel-sixteen', 'three-storey', 'three-storey-terrace']);
+const RETIRED: ReadonlySet<string> = new Set(['courtyard-ten', 'pinwheel-eight', 'pinwheel-sixteen']);
 
 export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.filter((x) => !RETIRED.has(x.id)).concat(ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
 

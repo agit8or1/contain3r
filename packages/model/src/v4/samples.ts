@@ -11,6 +11,7 @@
  * are engineering-dependent and stay `preliminary-engineering`. Sizes come from the catalog
  * (packages/model/src/v4/catalog.ts); no products or prices are attached.
  */
+import { Band, mainSuite } from './row-homes.js';
 import {
   FURNITURE_DEFS,
   OPENING_DEFS,
@@ -1184,8 +1185,8 @@ function threeStoreyTower(): Design {
   b.box('b', 0, '40hc', 0, 2438, 'Living and guest room');
   b.box('c', 1, '40hc', 0, 0, 'Bath and bedroom');
   b.box('d', 1, '40hc', 0, 2438, 'Hall and bedroom');
-  b.box('e', 2, '40hc', 0, 0, 'Main bath');
-  b.box('f', 2, '40hc', 0, 2438, 'Main bedroom and lounge');
+  b.box('e', 2, '40hc', 0, 0, 'Lounge and main suite');
+  b.box('f', 2, '40hc', 0, 2438, 'Lounge and main suite');
   b.join('a', 'b');
   b.join('c', 'd');
   b.join('e', 'f');
@@ -1198,11 +1199,8 @@ function threeStoreyTower(): Design {
   b.opening('c', 'N', 4500, 'window');
   b.opening('d', 'S', 4500, 'window');
   b.opening('d', 'S', -2000, 'window');
-  b.opening('e', 'N', 4500, 'window');
   b.opening('e', 'N', -2000, 'picWindow');
   b.opening('f', 'S', -2000, 'window');
-  b.opening('f', 'S', 4500, 'window');
-  b.opening('f', 'E', 2438, 'window');
   // ground: stair 1 in b rising west
   b.kitchen('a', GAP, 'N');
   b.dining('a', 6100, 579);
@@ -1221,13 +1219,11 @@ function threeStoreyTower(): Design {
   b.furn('d', 'sofa', 90, GAP, GAP);
   b.furn('d', 'desk', 90, 6300, [GAP]);
   b.furn('d', 'officeChair', 0, 6750, [GAP + 762 + 60]);
-  // third: main bath, main bedroom, lounge
-  b.bathroom('e', 2400, 'E', 'S');
-  b.bedroom('f', 2400, 'E', 'bedKing');
+  // third: the main suite across both containers, away from the stairs, and a lounge
+  mainSuite(new Band({ b, box: (_, row) => (row === 0 ? 'e' : 'f'), outside: () => true, closed: [] }, 2, 'E', 0, 2, true));
   b.furn('f', 'sofa', 0, 2952, [GAP]);
   b.furn('f', 'tvStand', 0, 3250, GAP);
   b.furn('e', 'loveseat', 90, GAP, 350);
-  b.furn('e', 'bookshelf', 0, 6900, GAP);
   b.furn('f', 'armchair', 0, 5252, [GAP]);
   b.furn('f', 'desk', 0, GAP, [GAP]);
   b.furn('f', 'officeChair', 0, 900, [700]);
