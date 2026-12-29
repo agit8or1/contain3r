@@ -11,6 +11,7 @@ import { WALKTHROUGH_LIMITS, normaliseYawDeg, type Tour, type Viewpoint, type Wa
 import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
+import { PACKED_LIMITS } from './packed.js';
 import { RAIL_LIMITS, RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS, doorOperation } from './doors.js';
@@ -51,6 +52,7 @@ export const V4_LIMITS = Object.freeze({
 
 const coord = z.number().check(z.gte(-V4_LIMITS.maxCoordMm), z.lte(V4_LIMITS.maxCoordMm));
 const size = z.number().check(z.gt(0), z.lte(V4_LIMITS.maxSizeMm));
+const packedSide = z.number().check(z.gte(PACKED_LIMITS[0]), z.lte(PACKED_LIMITS[1]));
 const nonNeg = z.number().check(z.gte(0), z.lte(V4_LIMITS.maxSizeMm));
 const rot = z.number();
 const id = z.string().check(z.regex(ID_PATTERN, 'must be 1-64 letters, digits, _ or -'));
@@ -209,6 +211,7 @@ const SCHEMAS = {
     cx: coord,
     cy: coord,
     rot,
+    packed: z.optional(z.object({ widthMm: packedSide, depthMm: packedSide, heightMm: packedSide, type: z.enum(keys(FURNITURE_DEFS)) })),
   }),
   outdoor: z.object({
     ...base,

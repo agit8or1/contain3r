@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Cutting diagrams in the build plans: every length of trim and framing, and every wall, ceiling and new floor with the sheet each piece is cut from.
+- The list of fittings says for each line whether it is counted, estimated, not counted or unknown.
+- Size as delivered for any piece of furniture or equipment: Check deliveries carries that size in place of the one in the library.
 - Height of the guard on a deck or balcony and of the handrail on stairs: drawn as entered, and compared by the code check.
 - A local cost index with its source, among the site conditions: the published averages in the estimate are taken at it, your own rates are not.
 - **Lock a room** under Rooms: no correction, saving or better use of the floor changes it, its furniture, doors or windows.

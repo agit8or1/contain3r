@@ -35,7 +35,7 @@ that a design is approved, compliant or ready to build.
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 12 | 1 | 3 | 0 | 0 |
-| 11 | Plumbing and water systems | 0 | 3 | 2 | 5 | 0 | 0 |
+| 11 | Plumbing and water systems | 0 | 4 | 2 | 4 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
@@ -52,18 +52,18 @@ that a design is approved, compliant or ready to build.
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 3 | 2 | 0 | 0 |
-| 28 | Construction feasibility simulation | 0 | 4 | 0 | 3 | 0 | 0 |
+| 28 | Construction feasibility simulation | 0 | 5 | 0 | 2 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 8 | 0 | 2 | 0 | 0 |
-| 30 | Budget-driven design and material optimization | 0 | 8 | 0 | 2 | 0 | 0 |
+| 30 | Budget-driven design and material optimization | 0 | 9 | 0 | 1 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 5 | 3 | 0 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
-| 34 | Automated template and design stress testing | 0 | 7 | 4 | 2 | 0 | 0 |
+| 34 | Automated template and design stress testing | 0 | 8 | 4 | 1 | 0 | 0 |
 | 35 | Unified product workflow | 0 | 7 | 0 | 0 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **292** | **38** | **86** | **1** | **3** |
+| | **All** | **23** | **296** | **38** | **82** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -263,7 +263,7 @@ that a design is approved, compliant or ready to build.
 | 11.6 | Provide correction proposals for missing connections, fixture grouping and conflicting routes. | In progress | Heater and pocket door at pipes have a correction; routes avoid supports by themselves. Missing: proposal to group fixtures in an existing home, or for drains at beams, ducts, stairs (correct.ts) |
 | 11.7 | Reconcile the plumbing fitting schedule with the material takeoff. | Tested | Stop valves are the same in the plumbing plan and the bill of materials for every sample, washer and water heater included (packages/engine/test/plumbing-lists.test.ts). The main valve where water comes in and the valve of a wall-hung tankless heater are only in the plumbing plan; traps, elbows and tees are not compared |
 | 11.8 | The existing PDF contains a fitting schedule and later claims fittings are not counted. | Tested | packages/reports/test/buildplans.test.ts: the materials part lists the same counted fittings as the plumbing part |
-| 11.9 | Clearly distinguish counted fittings, uncounted fittings, estimated fittings and unknown quantities. | In progress | counted and uncounted fittings are told apart in words above the table; estimated and unknown are not marks per line |
+| 11.9 | Clearly distinguish counted fittings, uncounted fittings, estimated fittings and unknown quantities. | Tested | Every line of the fittings table is marked counted (turns and branches of the runs), estimated (usual set of a fixture), not counted or unknown, with the reason (buildplans.test.ts) |
 | 11.10 | Do not invent verified drain slopes, vent sizing or pipe sizing when required data is unavailable. | Tested | Sizes and slope are called usual, not calculated; vents are "not designed", fall "not known": packages/reports/test/readiness.test.ts |
 
 ## Phase 12: Structural design screening and assisted redesign
@@ -551,7 +551,7 @@ that a design is approved, compliant or ready to build.
 | 28.2 | Evaluate preliminary feasibility of: | In progress | Context of 28.3 |
 | 28.3 | - Container transportation - Site delivery access - Crane positioning assumptions - Container installation sequence - Welding access - Fastening access - Insulation installation - Interior wall installation - Window and door installation - Equipment installation - Equipment replacement - Appliance delivery - Furniture delivery - Plumbing maintenance - Electrical panel access - Roof maintenance | In progress | Transport, access, crane, order, courtyard, welding, insulation and inner walls, upper windows, equipment, panel, pipes and roof (feasibility.test.ts); deliveries and replacement (delivery.test.ts). Way in and crane reach are not measured: no site plan with roads |
 | 28.4 | Detect equipment and furniture that cannot reasonably pass through available openings. | Tested | By doors, halls and turns, and up straight flights to other floors (packages/reports/test/delivery.test.ts); a floor without a flight is said not to be checked |
-| 28.5 | Allow users to specify site restrictions, delivery dimensions and equipment sizes. | In progress | Narrowest place on the way in and lowest wire are site conditions, compared with the containers (feasibility.test.ts), next to the free text. Missing: size of a delivery or of own equipment in the delivery check |
+| 28.5 | Allow users to specify site restrictions, delivery dimensions and equipment sizes. | Tested | Narrowest place on the way in and lowest wire are site conditions, compared with the containers (feasibility.test.ts); size as delivered of any furniture or equipment is carried in the delivery check in place of the library size (delivery.test.ts) |
 | 28.6 | Provide a preliminary construction sequence showing dependencies between major installation activities. | Tested | packages/engine/test/checklist.test.ts: tasks from the design with what each waits for; also tests/e2e/checklist.spec.ts |
 | 28.7 | Clearly identify which activities require professional construction planning and engineered lifting procedures. | Tested | Lifting plan and the professional for each task in the checklist, and who settles each step of building it (feasibility.test.ts) |
 
@@ -581,7 +581,7 @@ that a design is approved, compliant or ready to build.
 | 30.5 | Implement material cutting optimization. | Tested | packages/engine/test/linear.test.ts and sheets.test.ts, on hand-worked cases and the demonstration home |
 | 30.6 | Account for: | Tested | as 30.7 |
 | 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | Tested | Stock sizes, kerf on lengths and on sawn floor sheets, orientation, offcuts, smallest rest kept, waste, packs, purchase (sheets, linear, floor-sheets tests); gypsum board is scored, so it loses no width. Finish flooring is bought by area |
-| 30.8 | Generate optimized cutting diagrams for supported linear and sheet materials. | In progress | Board diagrams and stick bars are drawn in the Quantities tab (takeoff.spec.ts for boards); the diagrams are not in the PDF, which has the cut list as a table; none for flooring or plywood |
+| 30.8 | Generate optimized cutting diagrams for supported linear and sheet materials. | Tested | Board diagrams and stick bars in the Quantities tab (takeoff.spec.ts) and on a sheet of the build plans, with sawn replacement floors (cutsheet.ts, buildplans.test.ts). Finish flooring is bought by area |
 | 30.9 | Display measured quantities, purchase quantities, estimated waste and potential savings separately. | Tested | Measured, to buy, waste, rests to use again and potential saving apart for boards and lengths (packages/engine/test/sheets.test.ts, linear.test.ts, tests/e2e/takeoff.spec.ts) |
 | 30.10 | Never compromise required safety provisions to meet a construction budget. | Tested | packages/reports/test/optimize.test.ts: no plan with a further critical problem, fewer rooms or a lost must is offered, also when cost is what matters |
 
@@ -631,7 +631,7 @@ that a design is approved, compliant or ready to build.
 | 34.2 | Test all supported discrete combinations where practical. | Tested | packages/render3d/test/wizard-suite.ts runs all of wizardCombinations in six parts |
 | 34.3 | Use boundary-value, pairwise, property-based and randomized testing for larger configuration spaces. | Tested | Limits (limits.test.ts), every pair of wizard and construction choices (packages/reports/test/pairwise.test.ts: 62 homes, a quarter on every run, all with PAIRS=all), property tests and seeded random designs |
 | 34.4 | Include combinations of: | In progress | Context of 34.5 |
-| 34.5 | - Container lengths - Container heights - Container counts - Bedroom counts - Bathroom counts - Number of levels - Orientation - Foundation selections - Insulation thicknesses - Interior assemblies - Exterior finishes - HVAC systems - Electrical options - Plumbing options - Furniture packages - Accessibility preferences - Imperial and metric units | In progress | Lengths, heights, counts, rooms, storeys, layouts, kitchens, access, foundations, insulation, roofing, gas or electric and units in pairs (pairwise.test.ts). Missing in the pairs: inside build-ups, outside finishes, furniture packages, plumbing options |
+| 34.5 | - Container lengths - Container heights - Container counts - Bedroom counts - Bathroom counts - Number of levels - Orientation - Foundation selections - Insulation thicknesses - Interior assemblies - Exterior finishes - HVAC systems - Electrical options - Plumbing options - Furniture packages - Accessibility preferences - Imperial and metric units | Tested | Lengths, heights, counts, rooms, storeys, layouts, kitchens, access, foundations, insulation, roofing, gas or electric, units, style, storage, steel, inside build-ups, outside looks, tank or tankless heater and household in pairs: 62 homes (pairwise.test.ts; a quarter on every run, all with PAIRS=all). Orientation in mirrored.test.ts |
 | 34.6 | Create a reduced regression suite for every pull request. | Implemented | .github/workflows/ci.yml runs npm test (17 quick random seeds of random-designs.test.ts) and the browser tests on every pull request |
 | 34.7 | Create a comprehensive scheduled regression suite. | Implemented | Weekly run of 1,000 random designs in eight parts and of every pair of choices (.github/workflows/long-checks.yml); it starts once it is on the main branch |
 | 34.8 | Run at least 1,000 randomized generated designs in extended testing where computationally practical. | Implemented | RANDOM_DESIGNS=1000 in packages/reports/test/random-designs.test.ts; a run of 2026-12-28 is noted in docs/WHOLE-HOUSE-CHECKLIST.md (21 of them needed more than 180 s); no stored result file |

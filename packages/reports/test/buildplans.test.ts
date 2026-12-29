@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, containerDims, emptyDesign, levelElevationsMm, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, containerDims, emptyDesign, levelElevationsMm, sampleDesign, starterFoundation, wizardDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, plumbingPlan, withElectrical, withHvac } from '@contain3r/engine';
 import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
 import { IMPERIAL_SCALES, PAPER, composeSheets, planSheet, type Part, type Prim, type Sheet } from '@contain3r/render2d';
@@ -144,11 +144,31 @@ describe('build plans', () => {
   it('includes only the parts asked for, and works for an empty design', () => {
     const d = sampleDesign('garden-studio')!;
     const r = plans(d, ['cuts']);
-    expect([...r.sheets.keys()]).toEqual([]);
+    expect([...r.sheets.keys()].every((k) => k.startsWith('cutting-'))).toBe(true);
     expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes').slice(0, 5)).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made', BUILD_PLAN_PARTS.cuts]);
     expect(() => plans(emptyDesign('Empty'))).not.toThrow();
   });
 
+  it('cutting diagrams: every bar and every surface that is cut another way, and none for an empty design', () => {
+    const d = sampleDesign('demonstration-home')!;
+    d.foundation = { ...starterFoundation(), floor: { treatment: 'replace', sheetWidthIn: 48, sheetLengthIn: 96 } };
+    const r = plans(d, ['cuts']);
+    const s = r.doc.sections.find((x) => x.heading === 'Cutting diagrams')!;
+    expect(s.figures!.length).toBeGreaterThan(0);
+    const words = s.figures!.flatMap((f) => r.sheets.get(f.ref)!.prims.flatMap((p) => (p.t === 'text' ? [p.text] : [])));
+    for (const w of [/ — ceiling/, / — floor/, /^\d+ ×$/, /sheets/]) expect(words.some((x) => w.test(x)), String(w)).toBe(true);
+    // the number of bars is what the heading of its list says
+    const total = r.doc.sections.reduce((n, x) => n + Number(/: (\d+) pieces of /.exec(x.heading)?.[1] ?? 0), 0);
+    expect(words.reduce((n, x) => n + Number(/^(\d+) ×$/.exec(x)?.[1] ?? 0), 0)).toBe(total);
+    expect(plans(emptyDesign('Empty'), ['cuts']).doc.sections.some((x) => x.heading === 'Cutting diagrams')).toBe(false);
+  });
+  it('a fitting without a number says why, and is never zero', () => {
+    const t = plans(sampleDesign('courtyard-ten')!, ['materials']).doc.sections.find((q) => q.heading === 'Fittings and valves')!.table!;
+    const how = t.columns.findIndex((c) => c.label === 'How known');
+    const n = t.columns.findIndex((c) => c.label === 'Number');
+    for (const x of t.rows) expect(x[n] === null ? /^(Not counted|Unknown)/.test(String(x[how])) : Number(x[n]) > 0 && /^(Counted|Estimated)$/.test(String(x[how]))).toBe(true);
+    expect(new Set(t.rows.map((x) => String(x[how]).split(/[: ]/)[0]))).toEqual(new Set(['Counted', 'Estimated', 'Not', 'Unknown']));
+  });
   it('floor plans show the stairs inside the home', () => {
     const d = sampleDesign('entertainer-two-storey')!;
     const s = planSheet(d, d.levels[0]!.id, {});

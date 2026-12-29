@@ -15,6 +15,7 @@
  * - Derived values (floor elevations, areas, quantities, warnings) are never stored.
  */
 import type { OpeningClear } from './opening-clear.js';
+import type { PackedSize } from './packed.js';
 import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
 import type { DeviceType } from './devices.js';
@@ -111,6 +112,8 @@ export interface FurnitureEntity extends EntityBase {
   cx: number;
   cy: number;
   rot: Rotation;
+  /** its own size as delivered (packed.ts); without it the size of the library counts */
+  packed?: PackedSize;
 }
 
 /** An electrical device (devices.ts). */

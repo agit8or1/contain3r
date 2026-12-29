@@ -90,7 +90,9 @@ import {
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
+  PACKED_LIMITS,
   RAIL_LIMITS,
+  type PackedSize,
   RISER_LIMITS,
   V4_LIMITS,
   WALL_DEFS,
@@ -1302,6 +1304,21 @@ export function setOpeningClear(entityId: string, c: Omit<OpeningClear, 'unit'> 
       const wrong = clearProblem(e, c);
       if (wrong) throw new CommandError(wrong);
       e.clear = { ...c, source: c.source.trim().slice(0, 300), unit: { type: e.type, widthMm: e.widthMm, heightMm: e.heightMm } };
+    },
+  };
+}
+
+/** The size a piece of furniture or equipment is delivered in; null: the size of the library counts again. */
+export function setPackedSize(entityId: string, size: Omit<PackedSize, 'type'> | null): Mutation {
+  return {
+    label: 'Size as delivered',
+    recipe: (d) => {
+      const e = get(d, entityId);
+      if (e.kind !== 'furniture') throw new CommandError('only furniture and equipment are delivered this way');
+      if (!size) return void delete e.packed;
+      const { widthMm, depthMm, heightMm } = size;
+      if (![widthMm, depthMm, heightMm].every((n) => n >= PACKED_LIMITS[0] && n <= PACKED_LIMITS[1])) throw new CommandError(`each side must be between ${PACKED_LIMITS[0]} and ${PACKED_LIMITS[1]} mm`);
+      e.packed = { widthMm, depthMm, heightMm, type: e.type };
     },
   };
 }

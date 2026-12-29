@@ -3,7 +3,7 @@
  * 22). The sizes are those of this program's library: a product differs, and its box is larger. So this finds
  * what will not work and what to measure; it never calls a delivery verified.
  */
-import { FURNITURE_DEFS, OUTDOOR_DEFS, formatLength, levelHeightsMm, stairUp, type Design, type FurnitureEntity, type FurnitureType, type OutdoorEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OUTDOOR_DEFS, formatLength, levelHeightsMm, packedOf, stairUp, type Design, type FurnitureEntity, type FurnitureType, type OutdoorEntity, type PackedSize } from '@contain3r/model/v4';
 import { entityRect } from '@contain3r/geometry';
 import { deliveries, partsContext, type Carry, type Deliveries, type Fit, type Stage } from '@contain3r/render3d';
 import { designFacts, type Facts } from './facts.js';
@@ -23,17 +23,19 @@ const MATTRESS_MM = 305;
 export interface CarryWay extends Carry {
   how: 'upright' | 'on its side' | 'on end' | 'mattress on edge' | 'mattress on end' | 'tilted';
 }
-/** The ways to carry a type; empty: small, or it comes in parts and is put together inside. */
-export function carryWays(type: FurnitureType): CarryWay[] {
-  const f = FURNITURE_DEFS[type];
+/** The ways to carry a type, or its own box when a size was entered; empty: small, or it comes in parts and is put together inside. */
+export function carryWays(type: FurnitureType, own: PackedSize | null = null): CarryWay[] {
+  const f = own ?? FURNITURE_DEFS[type];
   const way = (how: CarryWay['how'], a: number, b: number, tallMm: number): CarryWay => ({ how, longMm: Math.max(a, b), shortMm: Math.min(a, b), tallMm });
   const [w, dp, h] = [f.widthMm, f.depthMm, f.heightMm];
-  if (/^bed/.test(type)) return [way('mattress on edge', Math.max(w, dp), MATTRESS_MM, Math.min(w, dp)), way('mattress on end', Math.min(w, dp), MATTRESS_MM, Math.max(w, dp))];
+  if (!own && /^bed/.test(type)) return [way('mattress on edge', Math.max(w, dp), MATTRESS_MM, Math.min(w, dp)), way('mattress on end', Math.min(w, dp), MATTRESS_MM, Math.max(w, dp))];
   if (UPRIGHT.test(type)) return [way('upright', w, dp, h)];
-  if (!TURNED.test(type)) return [];
+  if (!own && !TURNED.test(type)) return [];
   const [long, short] = [Math.max(w, dp), Math.min(w, dp)];
   return [way('upright', w, dp, h), way('on its side', long, h, short), way('on end', short, h, long)];
 }
+
+const waysOf = (e: FurnitureEntity) => carryWays(e.type, packedOf(e));
 
 export type DeliveryState = 'fits' | 'up' | 'lift' | 'tight' | 'before-fittings' | 'before-walls' | 'no' | 'stairs';
 export const DELIVERY_STATES: Readonly<Record<DeliveryState, string>> = {
@@ -44,7 +46,7 @@ export const DELIVERY_STATES: Readonly<Record<DeliveryState, string>> = {
   tight: 'Too close to tell: measure it',
   stairs: 'On another floor without a flight up to it: not checked',
   up: 'Goes up the stairs by the drawing: measure between the handrails',
-  fits: 'Goes in, at the size of the library',
+  fits: 'Goes in, at the size of the library or the one entered',
 };
 export interface DeliveryRow {
   id: string;
@@ -61,7 +63,7 @@ export function* delivering(d: Design): Generator<string, DeliveryRow[]> {
   const facts = designFacts(d);
   const rooms = facts.rooms;
   const ground = d.levels[0]?.id;
-  const items = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && carryWays(e.type).length > 0 && rooms.some((r) => r.furniture.some((q) => q.id === e.id)));
+  const items = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && waysOf(e).length > 0 && rooms.some((r) => r.furniture.some((q) => q.id === e.id)));
   // like things one after another: they share the search
   items.sort((a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id));
   const out: DeliveryRow[] = [];
@@ -78,10 +80,13 @@ export function* delivering(d: Design): Generator<string, DeliveryRow[]> {
       continue;
     }
     const target = { ...entityRect(d, e)!, id: e.id };
-    let found = best(ways, target, carryWays(e.type), /^bed/.test(e.type) || SEAT.test(e.type) ? ['finished'] : STAGES);
+    // a size that was entered is a stiff box: nothing is guessed about it
+    const own = packedOf(e);
+    const [bed, seat] = [!own && /^bed/.test(e.type), !own && SEAT.test(e.type)];
+    let found = best(ways, target, waysOf(e), bed || seat ? ['finished'] : STAGES);
     // a mattress bends or comes rolled, and what it does then is not known here
-    if (found.state === 'no' && /^bed/.test(e.type)) found = { state: 'tight', way: carryWays(e.type)[0]! };
-    if (found.state === 'no' && SEAT.test(e.type)) {
+    if (found.state === 'no' && bed) found = { state: 'tight', way: carryWays(e.type)[0]! };
+    if (found.state === 'no' && seat) {
       const f = FURNITURE_DEFS[e.type];
       const [long, short] = [Math.max(f.widthMm, f.depthMm), Math.min(f.widthMm, f.depthMm)];
       const less = (n: number) => Math.round(n * TILTED);
@@ -182,26 +187,27 @@ function best(ways: Deliveries, target: Parameters<Deliveries['fit']>[0], carrie
 }
 
 function say(d: Design, e: FurnitureEntity, state: DeliveryState, way: CarryWay | null): string {
-  const f = FURNITURE_DEFS[e.type];
-  const size = [f.widthMm, f.depthMm, f.heightMm].map((n) => formatLength(n, d.units)).join(' × ');
+  const own = packedOf(e);
+  const f = own ?? FURNITURE_DEFS[e.type];
+  const size = `${own ? 'the size entered,' : 'library size'} ${[f.widthMm, f.depthMm, f.heightMm].map((n) => formatLength(n, d.units)).join(' × ')}`;
   const later = EQUIPMENT.test(e.type) ? ' It will have to be replaced one day: leave a way out, such as a wider door or a panel that comes off.' : ' It cannot be taken out again in one piece.';
   switch (state) {
     case 'fits':
-      return `Passes ${way!.how} (library size ${size}). Measure the product in its box.`;
+      return `Passes ${way!.how} (${size}). ${own ? 'Measure the doors once they are in.' : 'Measure the product in its box.'}`;
     case 'tight':
-      if (/^bed/.test(e.type) && way) return `The bed comes in parts. A stiff mattress or box spring of ${formatLength(way.longMm, d.units)} does not make every turn, or only just; one that bends or comes rolled does.`;
-      if (way!.how === 'tilted') return `Too deep for the way as a box (library size ${size}); tilted, many seats pass. Compare the diagonal depth in its data sheet with the doors.`;
-      return `Passes ${way!.how} with next to nothing to spare (library size ${size}). Measure the doors and the product.`;
+      if (!own && /^bed/.test(e.type) && way) return `The bed comes in parts. A stiff mattress or box spring of ${formatLength(way.longMm, d.units)} does not make every turn, or only just; one that bends or comes rolled does.`;
+      if (way!.how === 'tilted') return `Too deep for the way as a box (${size}); tilted, many seats pass. Compare the diagonal depth in its data sheet with the doors.`;
+      return `Passes ${way!.how} with next to nothing to spare (${size}). Measure the doors${own ? '' : ' and the product'}.`;
     case 'before-fittings':
       return `Has to come in before cabinets and fixtures are fitted.${later}`;
     case 'before-walls':
       return `Has to come in before the walls inside are built.${later}`;
     case 'no':
-      return `No door or way inside takes it in one piece (library size ${size}). ${EQUIPMENT.test(e.type) ? 'Choose a smaller one or a wider door.' : 'Choose one that comes in parts, a smaller one, or a wider door.'}`;
+      return `No door or way inside takes it in one piece (${size}). ${EQUIPMENT.test(e.type) ? 'Choose a smaller one or a wider door.' : 'Choose one that comes in parts, a smaller one, or a wider door.'}`;
     case 'up':
-      return `Passes the rooms and the flight ${way!.how} (library size ${size}). Handrails are not drawn and take some of the width: measure between them, and the product in its box.`;
+      return `Passes the rooms and the flight ${way!.how} (${size}). Handrails are not drawn and take some of the width: measure between them${own ? '' : ', and the product in its box'}.`;
     case 'lift':
-      return `The flight, or the way to it, does not take it in one piece (library size ${size}). ${EQUIPMENT.test(e.type) ? 'Choose a smaller one, or plan how it is lifted in from outside, now and when it is replaced.' : 'Choose one that comes in parts, or lift it in from outside through a door or window large enough: that is not checked here.'}`;
+      return `The flight, or the way to it, does not take it in one piece (${size}). ${EQUIPMENT.test(e.type) ? 'Choose a smaller one, or plan how it is lifted in from outside, now and when it is replaced.' : 'Choose one that comes in parts, or lift it in from outside through a door or window large enough: that is not checked here.'}`;
     case 'stairs':
       return 'No flight is drawn up to this floor. Lifting it in from outside is not checked by this program.';
   }
