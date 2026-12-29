@@ -146,3 +146,19 @@ The wings slide along the rows they stand between, with all that is in them. The
 **Improved, Upper**
 
 ![Floor plan, improved, Upper](images/ten-container/after-2.svg)
+
+## In 3D
+
+Roofs and ceilings taken off; drawn by `node scripts/ten-container-3d.mjs`. An illustration, not to scale.
+
+**As drawn, whole and the ground floor alone**
+
+![The home as drawn, roofs off](images/ten-container/before-3d-upper.webp)
+
+![The ground floor as drawn](images/ten-container/before-3d-ground.webp)
+
+**Improved, whole and the ground floor alone**
+
+![The improved home, roofs off](images/ten-container/after-3d-upper.webp)
+
+![The improved ground floor](images/ten-container/after-3d-ground.webp)

@@ -161,6 +161,22 @@ ${yard ? table(['Courtyard', 'Width', 'Courtyard', 'Ground taken up', 'Estimate'
 ## Floor plans
 
 ${[['before', 'As drawn', was], ['after', 'Improved', now]].map(([id, name, d]) => (d as Design).levels.map((l, i) => `**${name as string}, ${l.name}**\n\n![Floor plan, ${(name as string).toLowerCase()}, ${l.name}](images/ten-container/${id as string}-${i + 1}.svg)`).join('\n\n')).join('\n\n')}
+
+## In 3D
+
+Roofs and ceilings taken off; drawn by \`node scripts/ten-container-3d.mjs\`. An illustration, not to scale.
+
+**As drawn, whole and the ground floor alone**
+
+![The home as drawn, roofs off](images/ten-container/before-3d-upper.webp)
+
+![The ground floor as drawn](images/ten-container/before-3d-ground.webp)
+
+**Improved, whole and the ground floor alone**
+
+![The improved home, roofs off](images/ten-container/after-3d-upper.webp)
+
+![The improved ground floor](images/ten-container/after-3d-ground.webp)
 `;
   const pictures: Record<string, string> = {};
   for (const [id, d] of [['before', was], ['after', now]] as const) plansOf(d).forEach((svg, i) => (pictures[`${id}-${i + 1}.svg`] = svg));
