@@ -74,7 +74,7 @@ describe('build plans', () => {
     // eight times 40 × 8 ft
     expect(area('Nominal container area')).toBe('2,560 sq ft');
     // eight times 12,192 × 2,438 mm = 237.79 m²
-    expect(area('Building footprint, gross')).toBe('2,559.6 sq ft');
+    expect(area('Gross floor area')).toBe('2,559.6 sq ft');
     // the square in the middle: 12,192 − 2 × 2,438 = 7,316 mm a side = 53.52 m²
     expect(area('Courtyards')).toBe('576.1 sq ft');
     expect(table('Openings in container steel').rows).toHaveLength(23);

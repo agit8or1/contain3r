@@ -20,6 +20,7 @@ export function templates(): Template[] {
   return [
     ...SAMPLE_DESIGNS.map((s): Template => ({ id: `sample:${s.id}`, label: s.name, make: () => sampleDesign(s.id, new Date(0))!, systems: { electrical: true, hvac: true } })),
     ...(Object.keys(WIZARD_LAYOUTS) as WizardOptions['layout'][]).flatMap((layout) => [1, 2].flatMap((storeys) => wizard(`${layout}-${storeys}`, `Wizard, ${layout}, ${storeys === 1 ? 'one floor' : 'two floors'}`, { layout, storeys, bedrooms: storeys + 1, bathrooms: storeys }))),
+    ...(['square', 'u'] as const).flatMap((layout) => ([[16, 'narrowest'], [32, 'widest']] as const).flatMap(([courtyard, size]) => wizard(`${layout}-court-${courtyard}`, `Wizard, ${layout}, two floors, ${size} courtyard`, { layout, storeys: 2, bedrooms: 3, bathrooms: 2, courtyard }))),
     ...(Object.keys(DESIGN_TYPES) as WizardOptions['type'][]).flatMap((type) => wizard(`type-${type}`, `Wizard, ${DESIGN_TYPES[type].label}`, { type })),
   ];
 }

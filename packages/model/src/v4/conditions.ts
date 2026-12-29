@@ -41,6 +41,7 @@ export const CONDITIONS = {
   seismic: choice('loads', 'Seismic design category', 'A', 'B', 'C', 'D0', 'D1', 'D2', 'E', 'F'),
   floodZone: text('water', 'Flood zone', 'As the flood map names it'),
   floodFt: number('water', 'Design flood elevation', 'ft', -500, 15000, 0.1),
+  lotSf: number('lot', 'Lot size', 'sq ft', 100, 100_000_000),
   setbacks: text('lot', 'Setbacks', 'Front, rear and sides'),
   easements: text('lot', 'Easements', 'Or “none”, when the survey says so'),
   access: text('lot', 'Truck and crane access'),

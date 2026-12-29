@@ -54,15 +54,16 @@ interface Variant {
  * shape itself come versions with longer wings (owner request 2026-12-22: "some layouts wont work
  * with xx amount of containers"): a further wing end to end with one of its legs, or with the front.
  */
-function variants(shape: ShapeId, L: number): Variant[] {
-  const base = shapes(shape, L);
+function variants(shape: ShapeId, L: number, court: Court = { widerMm: 0, storeys: 1, pair: false }): Variant[] {
+  const base = shapes(shape, L, court);
+  const [westX, eastX] = sides(L, court.widerMm);
   if (shape === 'line') return base;
   const down = (L + W) / 2 + L;
   const side = (L - W) / 2;
   const leg = (cx: number, rot: 90 | 270): Wing => ({ cx, cy: down, rot, free: [rot === 90 ? 'E' : 'W'] });
   // [the wing made longer, the new one]
   const legs: [number, Wing][] =
-    shape === 'l' ? [[1, leg(side, 90)]] : shape === 't' ? [[1, leg(STEM_X, 90)]] : shape === 'u' ? [[1, leg(side, 90)], [2, leg(-side, 270)]] : shape === 'e' ? [[2, leg(STEM_X, 90)]] : [];
+    shape === 'l' ? [[1, leg(side, 90)]] : shape === 't' ? [[1, leg(STEM_X, 90)]] : shape === 'u' ? [[1, leg(eastX, 90)], [2, leg(westX, 270)]] : shape === 'e' ? [[2, leg(STEM_X, 90)]] : [];
   const more: [number, Wing][] = [...legs, [0, { cx: -L, cy: 0, rot: 0, free: ['W'] }]];
   const out = [...base];
   for (const [from, wing] of more) {
@@ -74,8 +75,36 @@ function variants(shape: ShapeId, L: number): Variant[] {
   }
   return out;
 }
-function shapes(shape: ShapeId, L: number): Variant[] {
-  const a: Wing = { cx: 0, cy: 0, rot: 0, free: ['W', 'E'] };
+/** A courtyard wider or narrower than its layout makes it by itself (space-planning directive 2026-12-28, section 12). */
+interface Court {
+  widerMm: number;
+  storeys: number;
+  pair: boolean;
+}
+/** Where the side wings of a U or a square stand. Wider: both move out. Narrower: the west one moves in, for the stair is by the east one. */
+const sides = (L: number, wider: number): [number, number] => {
+  const side = (L - W) / 2;
+  return wider < 0 ? [-side - wider, side] : [-side - wider / 2, side + wider / 2];
+};
+/** The garden door of the first hall, clear of the side wings, the stair and the joint of two containers; null when there is no such place. */
+function courtDoor(L: number, c: Court): number | null {
+  const [west, east] = sides(L, c.widerMm);
+  const [from, to] = [west + W / 2, Math.min(east - W / 2, c.storeys > 1 ? STAIR.minX : Infinity)];
+  const half = 950;
+  return [Math.max(GARDEN_DOOR_X, from + half + 50), -GARDEN_DOOR_X].find((x) => x - half >= from && x + half <= to && (!c.pair || Math.abs(x) >= half + 100)) ?? null;
+}
+export const COURTYARD_SHAPES: readonly ShapeId[] = ['u', 'square'];
+/** how much a courtyard may be wider or narrower than usual: the halls still meet over their whole width, or half of it */
+export const COURTYARD_CHANGE_FT = 8;
+/** The clear width between the side wings and the depth of the courtyard, as the layout makes them by itself. */
+export const courtyardOf = (spec: SpecId, pair: boolean) => {
+  const L = CONTAINER_SPECS[spec].external.lengthMm * (pair ? 2 : 1);
+  return { widthMm: L - 2 * W, depthMm: L };
+};
+function shapes(shape: ShapeId, L: number, court: Court): Variant[] {
+  const door = COURTYARD_SHAPES.includes(shape) && court.widerMm ? courtDoor(L, court) : GARDEN_DOOR_X;
+  const a: Wing = { cx: 0, cy: 0, rot: 0, free: ['W', 'E'], ...(door === null ? { noDoor: true } : door === GARDEN_DOOR_X ? {} : { doorX: door }) };
+  const [westX, eastX] = sides(L, court.widerMm);
   const side = (L - W) / 2;
   const down = (L + W) / 2;
   if (shape === 'line')
@@ -96,14 +125,14 @@ function shapes(shape: ShapeId, L: number): Variant[] {
   if (shape === 'u')
     return [
       {
-        wings: [a, { cx: side, cy: down, rot: 90, free: ['E'] }, { cx: -side, cy: down, rot: 270, free: ['W'] }],
+        wings: [a, { cx: eastX, cy: down, rot: 90, free: ['E'] }, { cx: westX, cy: down, rot: 270, free: ['W'] }],
         links: [[0, 1], [0, 2]],
       },
     ];
   if (shape === 'square')
     return [
       {
-        wings: [a, { cx: side, cy: down, rot: 90, free: [] }, { cx: 0, cy: L + W, rot: 180, free: ['W', 'E'] }, { cx: -side, cy: down, rot: 270, free: [] }],
+        wings: [a, { cx: eastX, cy: down, rot: 90, free: [] }, { cx: 0, cy: L + W, rot: 180, free: ['W', 'E'] }, { cx: westX, cy: down, rot: 270, free: [] }],
         links: [[0, 1], [1, 2], [2, 3], [3, 0]],
       },
     ];
@@ -129,6 +158,8 @@ export interface ShapeInput {
   /** rooms that go upstairs first, and those of the ground floor */
   upper: readonly RoomSpec[];
   ground: readonly RoomSpec[];
+  /** a U or a square: how much wider (or, below 0, narrower) the courtyard is than usual */
+  widerMm?: number;
 }
 
 /** One floor: which halls it has, and which room containers (wing, part of it). */
@@ -292,7 +323,7 @@ export function shapeRooms(l: ShapeLayout, spec: SpecId): string[] {
 export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, risers: number) {
   const s = CONTAINER_SPECS[i.spec].external;
   const L = s.lengthMm * (i.pair ? 2 : 1);
-  const { wings, links } = variants(i.shape, L)[l.variant]!;
+  const { wings, links } = variants(i.shape, L, { widerMm: i.widerMm ?? 0, storeys: i.storeys, pair: i.pair })[l.variant]!;
   const parts = i.pair ? [0, 1] : [0];
   const px = (p: number) => (i.pair ? (p === 0 ? -s.lengthMm / 2 : s.lengthMm / 2) : 0);
   const hallId = (f: number, w: number, p: number) => `f${f + 1}-w${w + 1}-hall${i.pair ? (p === 0 ? '-a' : '-b') : ''}`;

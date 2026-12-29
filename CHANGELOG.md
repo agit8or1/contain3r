@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Design wizard: the width of the courtyard of a U-shaped or square home can be chosen, from 8 ft narrower to 8 ft wider than usual.
+- Build plans: patios, roof terraces and the ground the building covers are listed on their own, and the site coverage where the lot size is entered under Site and ground. The table's “Building footprint, gross” is now “Gross floor area”: with several floors it was the sum of them.
 - Advice where a bedroom or living room is reached only through the laundry; the use of the floor counts it under privacy.
 - A better use of the floor can move an inside door along its wall, where the bedroom gains by it what no other place for its furniture gives.
 - Build plans: a floor with more on it than one drawing can show is drawn again in larger parts.

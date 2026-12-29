@@ -413,17 +413,20 @@ const FINISH_NOTE = {
 const ROOM_BASIS = { user: 'you', inferred: 'its furniture', none: 'not known' } as const;
 const AREAS: readonly [AreaKey, string, string][] = [
   ['nominalMm2', 'Nominal container area', 'Length × width by name, 40 × 8 ft: the figure containers are sold by'],
-  ['grossMm2', 'Building footprint, gross', 'Outside faces of the containers; what overlaps is counted once'],
+  ['groundMm2', 'Ground the building covers', 'All floors seen from above, counted once; courtyards, decks and patios are not in it'],
+  ['grossMm2', 'Gross floor area', 'Outside faces of the containers, floor by floor; what overlaps is counted once'],
   ['enclosedMm2', 'Enclosed, inside the steel', 'Interior walls included'],
   ['finishedMm2', 'Finished usable floor', 'All rooms, between the finished faces, less openings over stairs'],
   ['conditionedMm2', 'Heated and cooled', 'Finished floor of the containers not marked as unheated'],
   ['habitableMm2', 'Habitable', 'Living, sleeping, eating and cooking; rooms with no known use are left out'],
   ['serviceMm2', 'Storage, closets and equipment', 'Part of the finished floor'],
   ['partitionMm2', 'Interior walls', 'Floor under them'],
-  ['shellMm2', 'Steel walls and linings', 'Footprint less the floor between the finishes'],
+  ['shellMm2', 'Steel walls and linings', 'Gross floor area less the floor between the finishes'],
   ['stairVoidMm2', 'Open over stairs', 'Not usable floor'],
   ['courtyardMm2', 'Courtyards', 'Outside, enclosed by containers; not in any area above'],
   ['deckMm2', 'Decks and patios', 'Outside'],
+  ['patioMm2', 'Patios', 'Part of decks and patios'],
+  ['terraceMm2', 'Roof terraces', 'Part of decks and patios: on the roof of the floor below'],
   ['coveredMm2', 'Under separate roofs', 'Outside, may lie over a deck'],
 ];
 /** One page for a reader with no time: what it is, what it costs and what is open. */
@@ -452,6 +455,11 @@ function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | nu
     },
   };
 }
+/** How much of the lot the building covers: only with the size of the lot entered. */
+function coverageRow(s: Snapshot, d: Design, floors: number): string[] {
+  const lot = Number(d.conditions?.lotSf?.value ?? 0) * 92903.04;
+  return ['Site coverage', lot ? `Ground the building covers, of the ${formatArea(lot, d.units)} of the lot as entered; what else counts is a local rule` : 'The lot size is not entered (Site and ground)', ...(floors > 1 ? Array.from({ length: floors }, () => '') : []), lot ? `${((100 * s.total.groundMm2) / lot).toFixed(1)} %` : 'Not known'];
+}
 /** Areas, container sizes and what the consistency check of the geometry found. */
 function measured(s: Snapshot, d: Design, len: (mm: number) => string): Section[] {
   if (!s.containers.length) return [];
@@ -462,10 +470,10 @@ function measured(s: Snapshot, d: Design, len: (mm: number) => string): Section[
     {
       heading: 'Areas',
       pageBreak: true,
-      paragraphs: [FINISH_NOTE[s.finishBasis], 'Measured from the outline of each space, never from the rectangle around it. The footprint is the finished floor, the interior walls, the openings over stairs and the steel walls with their linings, added together.'],
+      paragraphs: [FINISH_NOTE[s.finishBasis], 'Measured from the outline of each space, never from the rectangle around it. The gross floor area is the finished floor, the interior walls, the openings over stairs and the steel walls with their linings, added together.'],
       table: {
         columns: [col('a', 'Area', 28), col('w', 'What it is', 60), ...(used.length > 1 ? used.map((l, n) => col(`l${n}`, l.name, 14)) : []), col('t', 'Whole building', 16)],
-        rows: AREAS.filter(([k]) => s.total[k] > 0.5 || ['finishedMm2', 'habitableMm2'].includes(k)).map(([k, label, what]) => [label, what, ...(used.length > 1 ? used.map((l) => area(l[k])) : []), area(s.total[k])]),
+        rows: AREAS.filter(([k]) => s.total[k] > 0.5 || ['finishedMm2', 'habitableMm2'].includes(k)).map(([k, label, what]) => [label, what, ...(used.length > 1 ? used.map((l) => (k === 'groundMm2' ? '' : area(l[k]))) : []), area(s.total[k])]).concat([coverageRow(s, d, used.length)]),
       },
     },
     {

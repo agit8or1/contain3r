@@ -318,8 +318,14 @@ export interface LevelAreas {
   courtyardMm2: number;
   /** decks and patios outside the boxes (in a courtyard they lie on its area) */
   deckMm2: number;
+  /** patios: part of deckMm2 */
+  patioMm2: number;
+  /** decks on the roof of the floor below: part of deckMm2 */
+  terraceMm2: number;
   /** under a separate roof, outside the boxes */
   coveredMm2: number;
+  /** ground this floor covers that no floor below it does: over all floors, the footprint of the building */
+  groundMm2: number;
 }
 export type AreaKey = Exclude<keyof LevelAreas, 'levelId' | 'name'>;
 
@@ -641,7 +647,12 @@ function measure(d: Design): Snapshot {
     const stair = sum(here, (r) => (r.finished?.areaMm2 ?? 0) - r.usableMm2);
     const shells = mine.map((c) => c.rect);
     const outside = (rs: Rect[]) => unionArea([...rs, ...shells]) - unionArea(shells);
+    const under = order.get(l.id)!;
+    const below = containers.filter((c) => order.get(c.levelId)! < under).map((c) => c.rect);
     const at = (kind: string) => outdoor.filter((e) => e.levelId === l.id && OUTDOOR_DEFS[e.type].kind === kind).map((e) => entityRect(d, e)!);
+    const roofs = containers.filter((c) => order.get(c.levelId) === under - 1).map((c) => c.rect);
+    // a balcony hangs beside the floor below; what lies on that floor's roof is a terrace
+    const onRoof = at('deck').flatMap((q) => roofs.flatMap((r) => clip(r, q) ?? []));
     for (const y of env.courtyards) courtyards.push({ ...y, levelId: l.id, mark: `CY${courtyards.length + 1}`, name: d.levels.length > 1 ? `Courtyard, ${l.name}` : 'Courtyard' });
     const partition = floor - inRooms;
     if (partition < -1000) issues.push({ code: 'area', severity: 'error', levelId: l.id, ids: [], text: `The rooms on ${l.name} are larger than the floor they stand on: overlapping containers are counted twice.` });
@@ -660,13 +671,16 @@ function measure(d: Design): Snapshot {
       serviceMm2: sum(here, (r) => (SERVICE.has(r.use) ? r.usableMm2 : 0)),
       courtyardMm2: sum(env.courtyards, (y) => y.areaMm2),
       deckMm2: outside(at('deck')),
+      patioMm2: outside(outdoor.filter((e) => e.levelId === l.id && e.type === 'patio').map((e) => entityRect(d, e)!)),
+      terraceMm2: onRoof.length ? unionArea(onRoof) : 0,
       coveredMm2: outside(at('roof')),
+      groundMm2: unionArea([...below, ...shells]) - unionArea(below),
     };
   });
   const total = levels.reduce<LevelAreas>((t, l) => {
     for (const k of Object.keys(t) as (keyof LevelAreas)[]) if (typeof t[k] === 'number') (t as unknown as Record<string, number>)[k]! += l[k] as number;
     return t;
-  }, { levelId: '', name: 'Whole building', nominalMm2: 0, grossMm2: 0, enclosedMm2: 0, finishedMm2: 0, shellMm2: 0, partitionMm2: 0, stairVoidMm2: 0, conditionedMm2: 0, habitableMm2: 0, serviceMm2: 0, courtyardMm2: 0, deckMm2: 0, coveredMm2: 0 });
+  }, { levelId: '', name: 'Whole building', nominalMm2: 0, grossMm2: 0, enclosedMm2: 0, finishedMm2: 0, shellMm2: 0, partitionMm2: 0, stairVoidMm2: 0, conditionedMm2: 0, habitableMm2: 0, serviceMm2: 0, courtyardMm2: 0, deckMm2: 0, patioMm2: 0, terraceMm2: 0, coveredMm2: 0, groundMm2: 0 });
 
   /* consistency */
   checkBoxes(d, containers, issues);

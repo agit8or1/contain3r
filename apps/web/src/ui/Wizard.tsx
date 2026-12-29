@@ -42,6 +42,7 @@ import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type Energ
   type ConditionId,
   type SiteConditions,
   wizardContainerCounts,
+  wizardCourtyard,
   wizardDesign,
   wizardPlan,
   wizardRoomTypes,
@@ -165,6 +166,7 @@ export function WizardContent() {
   };
   const tiny = o.type === 'tiny';
   const side = o.layout === 'side';
+  const yard = wizardCourtyard(o);
   /** containers side by side, by their whole length or up to the hall */
   const bigSize = (n: number, whole: boolean) => {
     const [w, l] = [8 * n, whole ? o.length : Math.round(o.length === 20 ? 14 : (o.length - 12) / 2)];
@@ -287,8 +289,26 @@ export function WizardContent() {
             ))}
           </select>
         </label>{' '}
+        {yard && (
+          <label title="Between the side wings. The rooms and the number of containers stay the same">
+            Courtyard width{' '}
+            <select id="wizard-courtyard" value={o.courtyard ?? yard.usualFt} onChange={(e) => set({ courtyard: Number(e.target.value) })}>
+              {range([yard.leastFt, yard.mostFt]).map((n) => (
+                <option key={n} value={n}>
+                  {ft(n)}
+                  {n === yard.usualFt ? ' (usual)' : n === yard.leastFt ? ' (compact)' : n === yard.mostFt ? ' (large)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}{' '}
         {check('highCube', 'High cube (9′6″)')}
       </div>
+      {yard && (
+        <p className="fine" id="wizard-courtyard-size">
+          Courtyard of about {ft(o.courtyard ?? yard.usualFt)} × {ft(yard.depthFt)}. The rooms and the number of containers stay the same whatever its width.
+        </p>
+      )}
       <div className="row wrap" hidden={tiny}>
         <label>
           Bedrooms{' '}
