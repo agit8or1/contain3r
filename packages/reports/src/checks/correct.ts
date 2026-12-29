@@ -1051,19 +1051,21 @@ function nearerToilet(c: Ctx): { found: Candidate[]; why?: string } {
   return { found, ...(found.length ? {} : { why: `No free corner has room for a shower room with a shower, a toilet and a basin. Furniture would have to move, or a room give up floor.` }) };
 }
 
+/** A design with a part added, its outlets and lights laid out again when the program laid them out before. */
+export const withServices = (d: Design, next: Design): Design => (Object.values(d.entities).some((e) => e.kind === 'device' && e.auto && (HOLDS.has(e.type) || e.circuit)) ? laidOut(next, false) : next);
+
 /** A floor in parts joined by one more container on the roof of one below. Always the owner's choice. */
 function joinedFloor(c: Ctx): { found: Candidate[]; why?: string } {
   const none = 'No container below lies free between the parts, with a wall of a common room at both its ends. A bridge without a container under it is for an engineer to design; upper containers would have to move for any other way.';
   if (c.o.sameRooms) return { found: [], why: none };
   const levels = new Set(c.f.rooms.filter((r) => c.x.rooms.some((q) => q.key === r.room.key)).map((r) => r.room.levelId));
-  const auto = Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && (HOLDS.has(e.type) || e.circuit));
   const parts = floorParts(c.f).filter((x) => levels.has(x.levelId));
   const feet = (mm: number) => formatLength(Math.round(mm / 304.8) * 304.8, c.d.units);
   const stays = 'Both stairs stay: whether one of them could go is a question of the ways out in a fire, for the building department.';
   const outdoors = parts.flatMap((x) => floorWalks(c.d, c.f, x).map((w, i): Candidate => {
     const at = containerRect(w.on);
     return {
-      next: auto ? laidOut(w.next, false) : w.next,
+      next: withServices(c.d, w.next),
       label: `Join the parts of the ${c.f.levelName(x.levelId)} floor with a covered deck${w.on.label ? ` on top of ${w.on.label}` : ''}`,
       score: 9500 + i,
       asks: true,
@@ -1080,7 +1082,7 @@ function joinedFloor(c: Ctx): { found: Candidate[]; why?: string } {
     const at = containerRect(l.on);
     const walk = walkOnFloor(designFacts(l.next), x);
     return {
-      next: auto ? laidOut(l.next, false) : l.next,
+      next: withServices(c.d, l.next),
       label: `Join the parts of the ${c.f.levelName(x.levelId)} floor with one more container${l.on.label ? ` on top of ${l.on.label}` : ''}`,
       score: 9000 + i,
       asks: true,

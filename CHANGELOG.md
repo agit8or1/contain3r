@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- An upper floor in separate parts: “Compare the ways” in Checks sets the ways to join it side by side, with the estimate, the floor gained, the walks, the weather and what an engineer has to settle. Two of them can be tried; what is not worked out says so.
 - Upper floors in separate parts can also be joined by a covered deck on the roof below, with a door at both ends; the walk is given with the part of it that is outdoors.
 - Build plans and Checks: the sketched cables find a way round the corner posts of the containers, and stay indoors where they can. What a post still blocks, such as a switch placed at it, is said as before.
 - An upper floor in separate parts: Checks tell you how long the way over the floor below is, and can draw one more container on top of one that is there to join them. You see it first and decide.
@@ -259,6 +260,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Electrical plans: a long name in the list of symbols no longer runs into the symbols beside it.
 - Cost: the price for each square foot of the whole home is said to be for the gross floor area. With several floors it was called the footprint, which is the ground the home covers.
 - Walks on foot, such as to the nearest toilet at night, no longer cut across an open courtyard where one room goes round it. They were given too short in such homes.
 - Plumbing plans: the key names the dotted lines, pipes that run outdoors.

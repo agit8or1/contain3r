@@ -28,7 +28,7 @@ const middle = (r: Rect): Pt => ({ x: (r.minX + r.maxX) / 2, y: (r.minY + r.maxY
 const inside = (r: RoomFacts, p: Pt) => r.room.rects.some((q) => containsPt(q, p));
 
 /** Where a flight begins below and ends above, a step off it. */
-function ends(s: OutdoorEntity, r: Rect): { foot: Pt; head: Pt; runMm: number } {
+export function stairEnds(s: OutdoorEntity, r: Rect): { foot: Pt; head: Pt; runMm: number } {
   const [up, c] = [stairUp(s.rot), middle(r)];
   const half = up.x ? (r.maxX - r.minX) / 2 : (r.maxY - r.minY) / 2;
   const at = (k: number): Pt => ({ x: c.x + up.x * k, y: c.y + up.y * k });
@@ -68,7 +68,7 @@ export function floorParts(f: Facts): FloorParts[] {
     const below = d.levels[n]!.id;
     const stairs = Object.values(d.entities).flatMap((s) => {
       if (s.kind !== 'outdoor' || s.type !== 'stairsInterior' || s.levelId !== below) return [];
-      const e = ends(s, entityRect(d, s)!);
+      const e = stairEnds(s, entityRect(d, s)!);
       const [part, foot] = [parts.findIndex((p) => p.some((r) => inside(r, e.head))), f.rooms.find((r) => r.room.levelId === below && inside(r, e.foot))];
       return part >= 0 && foot ? [{ part, foot, at: e.foot, head: e.head, runMm: e.runMm }] : [];
     });

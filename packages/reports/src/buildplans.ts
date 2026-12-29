@@ -59,7 +59,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
 } from '@contain3r/engine';
 import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room, type Rect } from '@contain3r/geometry';
-import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
+import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth, healthSection } from './checks/health.js';
@@ -366,15 +366,18 @@ const CABLE = '#55657d';
 function electricalKey(d: Design, types: readonly DeviceType[]): Part {
   const inRows = (rows: number) => (): Prim[] => {
     const p: Prim[] = [text(0, 0, 'Electrical symbols used on these plans', 2.8, 'start', true)];
+    // each column as wide as its longest name needs, so that no name runs into the symbols beside it
+    const at: number[] = [5];
+    for (let c = 0; (c + 1) * rows < types.length; c++) at.push(at[c]! + Math.max(66, 17 + Math.max(...types.slice(c * rows, (c + 1) * rows).map((t) => textWidthMm(deviceDef(t).label, 2, true)))));
     types.forEach((t, i) => {
-      const x = 5 + Math.floor(i / rows) * 66;
+      const x = at[Math.floor(i / rows)]!;
       const y = 9 + (i % rows) * 9;
       const k = 0.016;
       for (const q of deviceSymbol({ type: t, cx: 0, cy: 0, rot: 0 })) {
-        const at = (v: Pt) => ({ x: x + v.x * k, y: y + v.y * k });
-        if (q.t === 'line') p.push(line(at(q.a).x, at(q.a).y, at(q.b).x, at(q.b).y, 0.25, '#b91c1c'));
-        else if (q.t === 'text') p.push(text(at(q.p).x, at(q.p).y + 0.6, q.s, 1.7, 'middle', true, '#b91c1c'));
-        else p.push({ t: 'poly', pts: Array.from({ length: 20 }, (_, n) => ({ x: at(q.c).x + Math.cos((n / 10) * Math.PI) * q.r * k, y: at(q.c).y + Math.sin((n / 10) * Math.PI) * q.r * k })), closed: true, w: 0.25, stroke: '#b91c1c' });
+        const to = (v: Pt) => ({ x: x + v.x * k, y: y + v.y * k });
+        if (q.t === 'line') p.push(line(to(q.a).x, to(q.a).y, to(q.b).x, to(q.b).y, 0.25, '#b91c1c'));
+        else if (q.t === 'text') p.push(text(to(q.p).x, to(q.p).y + 0.6, q.s, 1.7, 'middle', true, '#b91c1c'));
+        else p.push({ t: 'poly', pts: Array.from({ length: 20 }, (_, n) => ({ x: to(q.c).x + Math.cos((n / 10) * Math.PI) * q.r * k, y: to(q.c).y + Math.sin((n / 10) * Math.PI) * q.r * k })), closed: true, w: 0.25, stroke: '#b91c1c' });
       }
       const def = deviceDef(t);
       p.push(text(x + 9, y - 0.4, def.label, 2, 'start', true), text(x + 9, y + 2.2, def.mount === 'ceiling' ? 'On the ceiling' : `Middle ${formatLength(def.heightMm, d.units)} above the floor unless noted`, 1.6, 'start'));
