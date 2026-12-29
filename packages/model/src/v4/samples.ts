@@ -1193,8 +1193,8 @@ function roofTerrace(): Design {
   b.furn('c', 'closet', 90, 2152, GAP);
   b.furn('c', 'loveseat', 90, GAP, [GAP]);
   b.furn('c', 'dresser', 90, 4000, GAP);
-  b.furn('c', 'bedQueen', 90, 6990, GAP);
-  b.furn('c', 'nightstand', 0, 6990 + 2042 + GAP, GAP);
+  b.furn('c', 'bedQueen', 90, 6790, GAP);
+  b.furn('c', 'nightstand', 0, 6790 + 2042 + GAP, GAP);
   b.bathroom('c', 3600, 'E');
   b.tag(['a', 'b'], 'living', 'Ground floor');
   b.tag(['c'], 'bedroom', 'Main suite');
