@@ -1,6 +1,7 @@
 /** Where things are kept (space-planning directive 2026-12-28, section 13), and kitchens one can work in (section 14). */
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { furnitureRect } from '@contain3r/geometry';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
 import { newProblems } from '../src/checks/correct.js';
@@ -44,7 +45,53 @@ describe('storage', () => {
   });
 });
 
+describe('what is inside, and what stays outside', () => {
+  it('rails, shelves and drawers of what can be reached', () => {
+    const p = storagePlan(planned);
+    const closets = p.items.filter((x) => x.type === 'closet' && x.reached);
+    expect(closets.length).toBeGreaterThan(0);
+    expect(p.inside.railMm).toBeCloseTo(closets.reduce((n, x) => n + x.railMm, 0));
+    expect(closets.every((x) => x.railMm > 900 && !x.drawers)).toBe(true);
+    expect(storagePlan(without(planned, /^closet/)).inside.railMm).toBe(0);
+  }, 60_000);
+  it('a room for tools and seasonal things, or that there is none', () => {
+    expect(storagePlan(sampleDesign('one-bedroom')!).remarks.join(' ')).toMatch(/Nothing is drawn for tools/);
+    expect(storagePlan(sampleDesign('workshop-cabin')!).remarks.join(' ')).toMatch(/Tools, bicycles.*Workshop.*door of its own/);
+  }, 60_000);
+});
+
+describe('bathroom', () => {
+  const said = (d: Design, rule: string) => livabilityRemarks(d, designFacts(d)).find((x) => x.rule === `livable.${rule}`);
+  const home = sampleDesign('one-bedroom')!;
+  it('a gap between two fixtures no brush gets into', () => {
+    expect(said(home, 'cleaning')).toBeUndefined();
+    const [wc, basin] = [item(home, 'toilet'), item(home, 'vanitySmall')];
+    // side by side along the same wall, 3 in apart
+    const dir = Math.sign(basin.cx - wc.cx) || 1;
+    const half = (e: FurnitureEntity) => { const q = furnitureRect(e); return (q.maxX - q.minX) / 2; };
+    const near = put(home, basin.id, { cx: wc.cx + dir * (half(wc) + half(basin) + 76) });
+    expect(said(near, 'cleaning')?.text).toMatch(/between the/);
+  });
+  it('no wall left for a towel beside the shower', () => {
+    expect(said(home, 'towels')).toBeUndefined();
+    const s = item(home, 'shower');
+    const q = furnitureRect(s);
+    // tall cabinets all round it
+    const ring = [[q.minX - 700, s.cy], [q.maxX + 700, s.cy], [s.cx, q.minY - 700], [s.cx, q.maxY + 700], [q.minX - 700, q.minY - 700], [q.maxX + 700, q.minY - 700], [q.minX - 700, q.maxY + 700], [q.maxX + 700, q.maxY + 700]];
+    const full = { ...home, entities: { ...home.entities, ...Object.fromEntries(ring.flatMap(([x, y], i) => [0, 90].map((rot) => [`tall-${i}-${rot}`, { id: `tall-${i}-${rot}`, kind: 'furniture', type: 'pantry', levelId: s.levelId, cx: x, cy: y, rot }]))) } } as Design;
+    expect(said(full, 'towels')?.text).toMatch(/towel bar/);
+  });
+});
+
 describe('kitchen', () => {
+  it('one person at a time where the floor before the kitchen is shared, two where it is not', () => {
+    expect(said(planned, 'one-cook')).toBeUndefined();
+    // the counter gone, and sink and stove across a corner from each other
+    const bare = without(planned, /^(counter|island)/);
+    const [stove, sink] = [item(bare, 'stove'), item(bare, 'sink')];
+    const corner = put(bare, sink.id, { rot: ((stove.rot + 90) % 360) as FurnitureEntity['rot'], cx: stove.cx + 720, cy: stove.cy + 720 });
+    expect(said(corner, 'one-cook')?.text).toMatch(/one person at a time/);
+  });
   const said = (d: Design, rule: string) => livabilityRemarks(d, designFacts(d)).find((x) => x.rule === `livable.${rule}`);
   it('an island too near the stove', () => {
     const d = sampleDesign('demonstration-home')!;

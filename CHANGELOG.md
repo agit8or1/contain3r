@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Living in it: a kitchen where only one person at a time can work, a bathroom without a wall for a towel near the shower, and gaps between fixtures that cannot be cleaned.
+- Storage: rails, shelves and drawers of each piece, and whether there is a room for tools, bicycles and seasonal things.
 - Advice where a bedroom or living room is reached only through the laundry; the use of the floor counts it under privacy.
 - A better use of the floor can move an inside door along its wall, where the bedroom gains by it what no other place for its furniture gives.
 - Build plans: a floor with more on it than one drawing can show is drawn again in larger parts.
