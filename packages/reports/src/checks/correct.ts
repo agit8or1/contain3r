@@ -930,7 +930,7 @@ const ASIDE_STEP_MM = 100;
 /** walks tried for one finding */
 const WALKS = 40;
 /** the item covers part of the opening itself, in the thickness of the wall */
-function inDoorway(d: Design, o: OpeningFacts['o'], e: FurnitureEntity): boolean {
+function inDoorway(d: Design, o: RoomFacts['openings'][number]['o'], e: FurnitureEntity): boolean {
   const p = o.hostId === null ? null : openingPlacement(o, openingHost(d, o));
   if (!p) return false;
   const line = { minX: Math.min(p.a.x, p.b.x) - 1, maxX: Math.max(p.a.x, p.b.x) + 1, minY: Math.min(p.a.y, p.b.y) - 1, maxY: Math.max(p.a.y, p.b.y) + 1 };

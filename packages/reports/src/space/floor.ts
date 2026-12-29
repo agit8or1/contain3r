@@ -76,7 +76,7 @@ export function split(rs: readonly Rect[], q: Rect): { inside: Rect[]; outside: 
     }
     const m = { minX: Math.max(r.minX, q.minX), maxX: Math.min(r.maxX, q.maxX), minY: Math.max(r.minY, q.minY), maxY: Math.min(r.maxY, q.maxY) };
     inside.push(m);
-    for (const p of [{ ...r, maxX: m.minX }, { ...r, minX: m.maxX }, { ...m, minY: r.minY, maxY: m.minY }, { ...m, minY: m.maxY, maxY: r.maxY }]) if (p.maxX - p.minX > 0.5 && p.maxY - p.minY > 0.5) outside.push(p);
+    for (const p of [{ ...r, maxX: m.minX }, { ...r, minX: m.maxX }, { ...m, minY: r.minY, maxY: m.minY }, { ...m, minY: m.maxY, maxY: r.maxY }]) if (p.maxX - p.minX > 0.01 && p.maxY - p.minY > 0.01) outside.push(p);
   }
   return { inside, outside };
 }

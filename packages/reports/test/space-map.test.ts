@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
 import { openingPlacement } from '@contain3r/geometry';
 import { CHANGE_KINDS, HEAT, HEATS, HEATS_FIRST, SPACE_LEVELS, choosingSpace, spaceComparison, spaceFalls, spaceRows, stepsAt, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
-import { newProblems } from '../src/checks/correct.js';
+import { corrections, newProblems } from '../src/checks/correct.js';
 import { countChanges, homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
+import old from './fixtures/homes-build-100.json' with { type: 'json' };
 
 const NOW = new Date(0);
 const run = <T,>(g: Generator<string, T>): T => { for (;;) { const s = g.next(); if (s.done) return s.value; } };
@@ -178,14 +179,29 @@ describe('Auto-Correct and improve, in one run', () => {
     expect(said.some((t) => /the steel/.test(t))).toBe(false);
   });
   it('shorter steel openings are taken where the home gains by them, and left with a reason where the rooms lose more', () => {
-    const steel = (id: string) => run2(improvingSpace(finishHome(sampleDesign(id, new Date(0))!, { electrical: true, hvac: true }).design, ['steel'])).value;
-    const good = steel('l-shaped-long-wings');
+    const steel = (home: Design) => run2(improvingSpace(finishHome(home, { electrical: true, hvac: true }).design, ['steel'])).value;
+    const good = steel(old['l-shaped-long-wings'] as unknown as Design);
     expect(good.steps.map((s) => s.kind)).toEqual(['steel']);
     expect(good.steps[0]!.to).toBeGreaterThanOrEqual(good.steps[0]!.from);
     expect(good.now.steel).toBeLessThan(good.was.steel);
-    const bad = steel('courtyard-six');
+    const bad = steel(sampleDesign('courtyard-six', new Date(0))!);
     expect(bad.steps).toEqual([]);
     expect(bad.next).toBe(bad.base);
     expect(bad.left.some((t) => /openings in the steel walls stay/.test(t))).toBe(true);
   }, 240_000);
+});
+
+describe('a chair in a doorway', () => {
+  const base = sampleDesign('three-bedroom', new Date(0))!;
+  const doors = Object.values(base.entities).filter((e): e is OpeningEntity => e.kind === 'opening' && /door$/i.test(e.type) && base.entities[e.hostId!]?.kind === 'wall');
+  it.each(doors.map((o) => [`${o.type} ${o.id}`, o] as const))('%s: one correction clears the way in', (_, o) => {
+    const at = openingPlacement(o, base.entities[o.hostId!] as WallEntity)!.center;
+    const d = structuredClone(base);
+    d.entities.stray = { id: 'stray', kind: 'furniture', type: 'officeChair', levelId: o.levelId, cx: at.x, cy: at.y, rot: 0 } as FurnitureEntity;
+    const x = findings(d).find((q) => q.rule === 'access.room' && q.ids.includes('stray'))!;
+    const p = corrections(d, x).proposals[0]!;
+    expect(p, x.text).toBeTruthy();
+    expect(findings(p.next).filter((q) => q.rule === 'access.room')).toEqual([]);
+    expect(Object.values(p.next.entities).filter((e) => e.kind !== 'furniture' && e.kind !== 'device')).toEqual(Object.values(d.entities).filter((e) => e.kind !== 'furniture' && e.kind !== 'device'));
+  });
 });
