@@ -29,7 +29,9 @@ const WALL_T = 102;
 const STAIR = { minX: 600, maxX: 4600 };
 /** in 40′ halls clear of the wing that begins at the east end, whose way in is no wider than its hall */
 const STAIR_LONG = { minX: -500, maxX: 3500 };
-const stairOf = (i: Pick<ShapeInput, 'pair' | 'shape'>) => (i.pair || i.shape === 't' || i.shape === 'h' ? STAIR : STAIR_LONG);
+/** in the east one of two 20′ containers, from where they meet: as far as it can be from the wing at the east end */
+const STAIR_PAIR = { minX: 150, maxX: 4150 };
+const stairOf = (i: Pick<ShapeInput, 'pair' | 'shape'>) => (i.shape === 't' || i.shape === 'h' ? STAIR : i.pair ? STAIR_PAIR : STAIR_LONG);
 const GARDEN_DOOR_X = -2500;
 export const FRONT_DOOR_X = 1350;
 /** the middle wing of a T, H or E */
@@ -523,8 +525,10 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
       const usual = wing.doorX ?? (w === 0 && f === 0 && corner === 'island' ? -1600 : w === 0 && f === 0 && corner === 'plain' ? -3900 : GARDEN_DOOR_X);
       // beside the wall of the room at the end of the wing, not in it
       const inner = !suiteAt ? null : own!.some((r) => r.across) ? endOf(own!, w) : L / 2 - BAND;
-      const clear = (x: number) => inner === null || Math.abs(x) + 1000 < inner || Math.sign(x) === (suiteAt === 'W' ? 1 : -1);
-      const doorX = [suiteAt === 'W' ? -usual : usual, -usual, suiteAt === 'W' ? 3000 : -3000].find(clear)!;
+      const out = suiteAt === 'W' ? -1 : 1;
+      const clear = (x: number) => inner === null || x * out + 1000 < inner;
+      // the last one is always clear: the room at the end leaves more than a door's width of the wing
+      const doorX = [suiteAt === 'W' ? -usual : usual, -usual, -3000 * out].find(clear) ?? out * Math.max(-L / 2 + 1200, (inner ?? 0) - 1100);
       // with stairs in the first hall of a courtyard home the table stands there, and the doors of the other wings lead out
       if (!wing.noDoor && !(w === 0 && f === 0 && stairAbove && !westFree)) b.opening(hallAt(doorX), 'S', doorX, f === 0 ? 'slidingDoor' : 'window');
 
@@ -587,6 +591,12 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
         // a hall that ends in another one: the rooms are closed off from it
         if (wider)
           for (const [free, x, part] of [['W', e.minX, 0], ['E', e.maxX, end]] as const) if (!wing.free.includes(free) && p === part && rooms.length) b.wall(b.levelOf(box), x, e.maxY, x, wallY);
+        // two containers end to end: where they meet, the part of a room that reaches into the hall is closed off as well
+        if (wider && i.pair) {
+          const other = l.placed.get(key(f, w, 1 - p));
+          const seam = p === 0 ? e.maxX : e.minX;
+          if (p === 0 ? rooms.length || other?.rooms.length : rooms.length && !other) b.wall(b.levelOf(box), seam, e.maxY, seam, wallY);
+        }
         // with the suite at the east end, what stays open is at the other
         const before = open && suiteAt === 'E' ? open + WALL_T : 0;
         let a = r.minX + before;
@@ -626,7 +636,7 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
           const at = before ? 0 : a - r.minX;
           if (open >= LOUNGE_MM && !lounge.has(f)) {
             lounge.add(f);
-            if (wider && !before && wing.free.includes('E')) sittingGroup(new Band({ b, box: () => box, outside: () => true, closed: [] }, f, 'E', -1, 2, true, L / 2), 160);
+            if (wider && !i.pair && !before && wing.free.includes('E')) sittingGroup(new Band({ b, box: () => box, outside: () => true, closed: [] }, f, 'E', -1, 2, true, L / 2), 160);
             else b.living(box, at + 10, 'N', false);
           }
           b.opening(box, 'N', r.minX + at + open / 2, 'window');
