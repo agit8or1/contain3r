@@ -3,7 +3,7 @@
 Written by `npm run gate:templates`; do not edit. Every sample, and every layout and kind of building of the design wizard, is
 made, finished and put through fifteen steps: rooms, geometry, furniture, ways through, utilities, Auto-Correct, Auto-Correct once more, saving and reading, the 2D plans, the 3D parts, a whole PDF of the build plans, materials, costs and the whole check.
 
-**67 templates, none with a failed step.**
+**71 templates, none with a failed step.**
 
 A pass is about the drawing. No template is an engineered design: *for a professional* and *not entered* count what stays open in each
 one, and *may stay* names problems that wait for an answer of the owner, with the reasons in `packages/reports/test/may-stay.ts`.
@@ -65,6 +65,8 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Wizard, side, two floors (`wizard:side-2`) | Passed | 7 | 2 | 0 | 21 | 6 | `electrical.no-circuit` | 17 |
 | Wizard, square, one floor (`wizard:square-1`) | Passed | 5 | 1 | 0 | 27 | 6 | `electrical.no-circuit` | 13 |
 | Wizard, square, two floors (`wizard:square-2`) | Passed | 6 | 3 | 0 | 34 | 6 | `electrical.no-circuit` | 17 |
+| Wizard, square, two floors, narrowest courtyard (`wizard:square-court-16`) | Passed | 6 | 4 | 0 | 32 | 6 | `electrical.no-circuit` | 17 |
+| Wizard, square, two floors, widest courtyard (`wizard:square-court-32`) | Passed | 6 | 4 | 0 | 33 | 6 | `electrical.no-circuit` | 17 |
 | Wizard, t, one floor (`wizard:t-1`) | Passed | 5 | 1 | 0 | 18 | 6 | `electrical.no-circuit` | 12 |
 | Wizard, t, two floors (`wizard:t-2`) | Passed | 6 | 3 | 0 | 24 | 6 | `electrical.no-circuit` | 17 |
 | Wizard, Two homes (`wizard:type-duplex`) | Passed | 4 | 0 | 0 | 23 | 7 | `electrical.no-circuit` | 13 |
@@ -75,5 +77,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Wizard, Home and workshop (`wizard:type-workshop`) | Passed | 4 | 0 | 0 | 16 | 6 | `electrical.no-circuit` | 12 |
 | Wizard, u, one floor (`wizard:u-1`) | Passed | 5 | 1 | 0 | 23 | 6 | `electrical.no-circuit` | 13 |
 | Wizard, u, two floors (`wizard:u-2`) | Passed | 6 | 3 | 0 | 30 | 6 | `electrical.no-circuit` | 17 |
+| Wizard, u, two floors, narrowest courtyard (`wizard:u-court-16`) | Passed | 6 | 3 | 0 | 28 | 6 | `electrical.no-circuit` | 17 |
+| Wizard, u, two floors, widest courtyard (`wizard:u-court-32`) | Passed | 6 | 3 | 0 | 29 | 6 | `electrical.no-circuit` | 17 |
 | Wizard, z, one floor (`wizard:z-1`) | Passed | 5 | 1 | 0 | 22 | 6 | `electrical.no-circuit` | 14 |
 | Wizard, z, two floors (`wizard:z-2`) | Passed | 6 | 3 | 0 | 29 | 6 | `electrical.no-circuit` | 18 |
