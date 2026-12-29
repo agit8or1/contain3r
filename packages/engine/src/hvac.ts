@@ -7,7 +7,7 @@
  * calculation and the equipment chosen, by a licensed contractor. Positions follow the conventions
  * in HVAC_PLAN, which are not a statement of any code or of a manufacturer's instructions.
  */
-import { SERVICE_MM, heaterZone, zoneFree } from './service.js';
+import { SERVICE_MM, heaterZone, zoneTest } from './service.js';
 import { DEVICE_DEFS, FURNITURE_DEFS, withinReach, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, levelHeightsMm, type ContainerEntity, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, facing, furnitureRect, nearestRun, openingHost, openingPlacement, runPoint, runsClearOfPockets, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
 import { placeName, roomKind, roomOf } from './electrical.js';
@@ -124,26 +124,37 @@ export function hvacLayout(d: Design): DeviceEntity[] {
   const central = all.some((e) => e.kind === 'furniture' && e.type === 'hvac');
   const there = all.filter((e): e is DeviceEntity => e.kind === 'device');
   let hoods = 0;
-
-  for (const level of d.levels) {
-    const L = level.id;
+  // sorted by room once: this layout is made again for every change the checks try
+  const floors = d.levels.map(({ id: L }) => {
     const here = rooms.filter((r) => r.levelId === L);
-    if (!here.length) continue;
     const furniture = all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.levelId === L);
-    const rects = new Map(furniture.map((f) => [f.id, furnitureRect(f)]));
-    const runs = runsClearOfPockets(d, L);
+    const runs = here.length ? runsClearOfPockets(d, L) : [];
+    const inRoom = new Map<Room, FurnitureEntity[]>(here.map((r) => [r, []]));
+    for (const f of furniture) {
+      const r = roomOf(here, L, { x: f.cx, y: f.cy });
+      if (r) inRoom.get(r)!.push(f);
+    }
+    const kinds = new Map(here.map((r) => [r, roomKind(r, inRoom.get(r)!)]));
+    return { L, here, furniture, rects: new Map(furniture.map((f) => [f.id, furnitureRect(f)])), runs, inRoom, kinds };
+  });
+
+  for (const { L, here, rects, runs, inRoom, kinds } of floors) {
+    if (!here.length) continue;
+    const runsOf = new Map<Room, WallRunPiece[]>(here.map((r) => [r, []]));
+    for (const w of runs) {
+      const p = runPoint(w, (w.from + w.to) / 2);
+      const f = facing(w.rot);
+      const r = roomOf(here, L, { x: p.x + f.x * 150, y: p.y + f.y * 150 });
+      if (r) runsOf.get(r)!.push(w);
+    }
     const outside = outsideRuns(d, L);
     const ceiling = there.filter((e) => e.levelId === L && deviceDef(e.type).mount === 'ceiling');
     const onWall = there.filter((e) => e.levelId === L && deviceDef(e.type).mount === 'wall' && e.heightMm > 1700);
 
     for (const room of here) {
-      const fs = furniture.filter((f) => roomOf(here, L, { x: f.cx, y: f.cy }) === room);
-      const kind = roomKind(room, fs);
-      const rs = runs.filter((w) => {
-        const p = runPoint(w, (w.from + w.to) / 2);
-        const f = facing(w.rot);
-        return roomOf(here, L, { x: p.x + f.x * 150, y: p.y + f.y * 150 }) === room;
-      });
+      const fs = inRoom.get(room)!;
+      const kind = kinds.get(room)!;
+      const rs = runsOf.get(room)!;
 
       /* a hood over the stove, where a wall is behind it */
       for (const f of fs.filter((x) => x.type === 'stove')) {
@@ -202,7 +213,7 @@ export function hvacLayout(d: Design): DeviceEntity[] {
 
     /* one return on the storey, in the hall or the largest open room */
     if (central) {
-      const r = here.filter((x) => roomKind(x, furniture.filter((f) => roomOf(here, L, { x: f.cx, y: f.cy }) === x)) !== 'bathroom').sort((a, b) => Number(b.tag.use === 'circulation') - Number(a.tag.use === 'circulation') || b.areaMm2 - a.areaMm2)[0];
+      const r = here.filter((x) => kinds.get(x) !== 'bathroom').sort((a, b) => Number(b.tag.use === 'circulation') - Number(a.tag.use === 'circulation') || b.areaMm2 - a.areaMm2)[0];
       if (r) put('returnGrille', L, [[900, 500], [-900, 500], [900, -500], [0, 0]].map(([x, y]) => ({ x: r.labelAt.x + x!, y: r.labelAt.y + y! })).find((p) => roomOf(here, L, p) === r && [...ceiling, ...out.filter((e) => e.levelId === L)].every((e) => dist({ x: e.cx, y: e.cy }, p) > 600)) ?? r.labelAt, 0);
     }
   }
@@ -212,27 +223,26 @@ export function hvacLayout(d: Design): DeviceEntity[] {
   if (water.noHeater && water.fixtures.some((f) => f.hot)) {
     const [w, , deep] = DEVICE_DEFS.tanklessHeater.size;
     const RANK = { laundry: 0, bathroom: 1, other: 2, kitchen: 3, living: 9, theater: 9, bedroom: 9 } as const;
-    const best = d.levels
-      .flatMap((l, n) => {
-        const here = rooms.filter((r) => r.levelId === l.id);
-        const fs = all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.levelId === l.id);
-        const near = [...there, ...out].filter((e) => e.levelId === l.id && deviceDef(e.type).mount === 'wall');
-        return runsClearOfPockets(d, l.id).flatMap((run) => {
+    const best = floors
+      .flatMap(({ L, here, furniture, rects, runs, kinds }, n) => {
+        const near = [...there, ...out].filter((e) => e.levelId === L && deviceDef(e.type).mount === 'wall');
+        const free = zoneTest(d, L);
+        return runs.flatMap((run) => {
           const f = facing(run.rot);
           const spots: { p: Pt; rot: Rotation; levelId: string; score: number }[] = [];
           for (let t = run.from + w / 2 + 60; t <= run.to - w / 2 - 60; t += 100) {
             const p = runPoint(run, t);
-            const room = roomOf(here, l.id, { x: p.x + f.x * 150, y: p.y + f.y * 150 });
+            const room = roomOf(here, L, { x: p.x + f.x * 150, y: p.y + f.y * 150 });
             if (!room || run.windows.some((v) => t > v.from - w / 2 - 50 && t < v.to + w / 2 + 50) || near.some((e) => dist({ x: e.cx, y: e.cy }, p) < 420)) continue;
-            const kind = roomKind(room, fs.filter((x) => roomOf(here, l.id, { x: x.cx, y: x.cy }) === room));
+            const kind = kinds.get(room)!;
             const [a, b] = [{ x: p.x - f.y * (w / 2), y: p.y - f.x * (w / 2) }, { x: p.x + f.x * deep + f.y * (w / 2), y: p.y + f.y * deep + f.x * (w / 2) }];
             const box: Rect = { minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minY: Math.min(a.y, b.y), maxY: Math.max(a.y, b.y) };
-            const under = fs.filter((x) => meets(furnitureRect(x), box));
+            const under = furniture.filter((x) => meets(rects.get(x.id)!, box));
             // its underside is at waist height: nothing taller below it, and not in a shower or over a stove
             if (under.some((x) => FURNITURE_DEFS[x.type].heightMm > 1000 || /^(shower|bathtub|tub|sauna|stove|bed)/.test(x.type))) continue;
             // someone has to stand in front of it to service it
-            const far = roomOf(here, l.id, { x: p.x + f.x * SERVICE_MM, y: p.y + f.y * SERVICE_MM }) === room && zoneFree(d, l.id, heaterZone(p, run.rot));
-            spots.push({ p, rot: run.rot, levelId: l.id, score: (room.tag.use === 'utility' || room.tag.use === 'storage' ? 0 : RANK[kind]) * 1000 + n * 500 + (under.length ? 200 : 0) + (far ? 0 : 2500) });
+            const far = roomOf(here, L, { x: p.x + f.x * SERVICE_MM, y: p.y + f.y * SERVICE_MM }) === room && free(heaterZone(p, run.rot));
+            spots.push({ p, rot: run.rot, levelId: L, score: (room.tag.use === 'utility' || room.tag.use === 'storage' ? 0 : RANK[kind]) * 1000 + n * 500 + (under.length ? 200 : 0) + (far ? 0 : 2500) });
           }
           return spots;
         });
