@@ -1599,15 +1599,6 @@ function pinwheelFurnishGround(b: SampleBuilder, front = true) {
   b.tag(['wa', 'wb'], 'bedroom', 'Bedrooms');
 }
 
-function pinwheelEight(): Design {
-  const b = new SampleBuilder('Pinwheel courtyard home (eight 40′ high cubes)');
-  pinwheelGround(b, 0);
-  pinwheelFurnishGround(b);
-  b.finishAll({ exterior: { id: 'painted-steel', color: '#3c4a3e' }, floor: { id: 'hardwood' }, roof: { id: 'standing-seam', color: '#2b2f33' } });
-  b.ground('grass');
-  return b.d;
-}
-
 /** The pinwheel on two storeys: sixteen 40′ high cubes (about 5,100 sf), two interior stairs. */
 function pinwheelSixteen(): Design {
   const b = new SampleBuilder('Two-storey pinwheel courtyard home (sixteen 40′ high cubes)', ['Ground', 'Upper']);
@@ -1846,13 +1837,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     description:
       'The same home with a fourth bedroom in place of the utility room; laundry and water heater stand along the gallery. The bedrooms are a little narrower than with three, and there is no study.',
     build: () => courtyardSixPlanned(4),
-  },
-  {
-    id: 'pinwheel-eight',
-    name: 'Pinwheel courtyard home (8 containers)',
-    description:
-      'Eight 40′ high cubes (about 2,600 sf) as a pinwheel square, each arm two boxes deep, round a 24 × 24 ft courtyard: kitchen and dining, great room, main suite, two bedrooms and two baths.',
-    build: pinwheelEight,
   },
   {
     id: 'courtyard-ten',

@@ -25,7 +25,7 @@ export const BAND = HALF - HALL_X;
 const INNER = 2300;
 /** the main suite: its bathroom's clear width, and how far from the wall behind the bed it starts */
 const BATH_W = 1980;
-const BATH_FROM = 1866;
+const BATH_FROM = 1856;
 
 type Front = 'out' | 'in' | 'up' | 'down';
 type End = 'W' | 'E';
@@ -139,7 +139,7 @@ export function mainSuite(a: Band, u0 = BAND, through = false, doorAt?: number) 
   // the bathroom
   const inside = u0 - (through ? END + 10 : IN);
   a.put('showerLarge', 'up', inside - across('showerLarge'), far - SIDE - FURNITURE_DEFS.showerLarge.depthMm);
-  a.put('vanityDouble', 'out', inside - FURNITURE_DEFS.vanityDouble.depthMm, far - SIDE - FURNITURE_DEFS.showerLarge.depthMm - 20 - across('vanityDouble'));
+  a.put('vanityDouble', 'out', inside - FURNITURE_DEFS.vanityDouble.depthMm, far - SIDE - FURNITURE_DEFS.showerLarge.depthMm - 6 - across('vanityDouble'));
   // clear of the steel frame where the two containers meet
   a.put('toilet', 'in', part + IN, ROW + 107 + 381 - 259 + 20);
   a.endWindow(ROW * 1.5, 'largeWindow');
