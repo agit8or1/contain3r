@@ -63,6 +63,32 @@ describe('the main suite', () => {
   });
 });
 
+describe('the samples redone with a main suite', () => {
+  it('spa retreat: the tub and the sauna are still there, with three bedrooms', () => {
+    const d = sampleDesign('spa-retreat', NOW)!;
+    const f = designFacts(d);
+    expect(f.rooms.filter((r) => r.kind === 'bedroom')).toHaveLength(3);
+    expect(f.rooms.filter((r) => r.kind === 'bathroom')).toHaveLength(3);
+    expect(ensuites(f, primaryBedroom(f)!)).toHaveLength(1);
+    const types = Object.values(d.entities).flatMap((e) => (e.kind === 'furniture' ? [e.type] : []));
+    expect(types).toEqual(expect.arrayContaining(['showerLarge', 'tubFreestanding', 'sauna']));
+    expect(Object.values(d.entities).filter((e) => e.kind === 'container')).toHaveLength(6);
+  });
+  it('entertainer’s home: the suite and the other bedrooms are upstairs, the theater below', () => {
+    const d = sampleDesign('entertainer-two-storey', NOW)!;
+    const f = designFacts(d);
+    const up = d.levels[1]!.id;
+    const beds = f.rooms.filter((r) => r.kind === 'bedroom');
+    expect(beds.map((r) => r.room.levelId)).toEqual([up, up, up, up]);
+    const own = ensuites(f, primaryBedroom(f)!);
+    expect(own).toHaveLength(1);
+    expect(own[0]!.furniture.some((e) => e.type === 'showerLarge')).toBe(true);
+    // the other bedrooms do not have to go through the suite or downstairs
+    expect(f.rooms.filter((r) => r.kind === 'bathroom' && r.room.levelId === up)).toHaveLength(2);
+    expect(f.rooms.find((r) => r.kind === 'theater')!.room.levelId).toBe(d.levels[0]!.id);
+  });
+});
+
 describe('larger showers', () => {
   const home = finishHome(wizardDesign({ bathrooms: 2, bathroomTypes: ['full', 'shower'] }, NOW)).design;
   const list = run(sizingShowers(home));
