@@ -21,7 +21,7 @@ let only: string | null = null;
 /** the figures of the same design as it was, to compare with */
 let was: { id: string; account: SpaceMap['account']; score: number | null } | null = null;
 
-export function SpaceUseSection({ disabled }: { disabled: boolean }) {
+export function SpaceUseSection({ disabled, toFinding }: { disabled: boolean; toFinding: (id: string) => void }) {
   const ed = useEditor();
   const s = useStore();
   const { ui } = useUi();
@@ -163,7 +163,7 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
                   This floor is about ${Math.round((area.areaMm2 * map!.centsPerMm2) / 100).toLocaleString('en-US')} of the estimate, at the average of the whole design. Leaving it out would save less: most of the cost is not the floor.
                 </div>
               )}
-              {area.heat !== 'good' && area.heat !== 'bad' && area.heat !== 'use' && (
+              {area.heat !== 'good' && area.heat !== 'use' && !area.findingId && (
                 <button className="btn small" id="btn-space-here" disabled={disabled} onClick={() => ed.setUi({ modal: 'space', overlay: null, spaceAt: { name: `${area.title}${area.room ? `, ${area.room.name}` : ''}`, levelId: area.levelId, rects: area.rects } })}>
                   Look for a better use of this part…
                 </button>
@@ -173,7 +173,11 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
                   <input type="checkbox" id="space-keep-open" checked={open.has(area.room.key)} onChange={(e) => keepOpen(area.room!.key, e.target.checked)} /> Leave the open floor of this room as it is on purpose
                 </label>
               )}
-              {area.findingId && <div className="fine">It is in the list under “Will not work”, with its correction.</div>}
+              {area.findingId && (
+                <button className="btn small" id="btn-space-finding" disabled={disabled} onClick={() => toFinding(area.findingId!)}>
+                  Show it in the list, with its correction
+                </button>
+              )}
             </div>
           )}
           <FloorAccountTable map={map} doc={doc} again={() => again((n) => n + 1)} />
