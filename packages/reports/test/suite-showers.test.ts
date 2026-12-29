@@ -43,7 +43,15 @@ describe('the main suite', () => {
     expect(f.rooms.filter((r) => r.kind === 'bedroom')).toHaveLength(o.bedrooms!);
   });
   it('finished, it has nothing to correct', () => {
-    expect(finishHome(wizardDesign({ suite: true, bedrooms: 3, bathrooms: 2 }, NOW)).left.map((x) => x.text)).toEqual([]);
+    // nor has it more than a home without a suite: there the energy of the water heater is open too
+    const plain = finishHome(wizardDesign({ bedrooms: 3, bathrooms: 2 }, NOW)).left.map((x) => x.rule);
+    expect(finishHome(wizardDesign({ suite: true, bedrooms: 3, bathrooms: 2 }, NOW)).left.map((x) => x.rule)).toEqual(plain);
+  });
+  it.each(['kitchen-theater-six', 'kitchen-theater-seven', 'spa-retreat', 'entertainer-two-storey'])('%s: finished, the suite still has its large shower and two basins', (id) => {
+    const f = designFacts(finishHome(sampleDesign(id, NOW)!).design);
+    const own = ensuites(f, primaryBedroom(f)!);
+    expect(own).toHaveLength(1);
+    expect(own[0]!.furniture.map((e) => e.type).sort()).toEqual(['showerLarge', 'toilet', 'vanityDouble']);
   });
   it('needs a second bathroom, and containers side by side', () => {
     expect(normaliseWizardOptions({ suite: true, bathrooms: 1 }).bathrooms).toBe(2);

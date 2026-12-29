@@ -218,13 +218,18 @@ export function suite(b: SampleBuilder, boxes: readonly string[], end: 'W' | 'E'
   const clear = (end === 'E' ? b.room(bath).maxX - wallX : wallX - b.room(bath).minX) - 51;
   for (let at = GAP; at + closet + GAP <= clear - SUITE_BATH_DOOR - 381; at += closet + GAP) b.furn(mid, 'closet', facing('closet', bathFirst ? 'S' : 'N'), x(at), outer(GAP + 51, bathFirst), true);
 
-  // its bathroom: the shower across the end, then the toilet and two basins along the outer wall
+  // its bathroom: the shower across the end, then two basins and the toilet along the outer wall. Basins are less deep
+  // than a toilet, so one can step out of the shower beside them
   const face = bathFirst ? 'S' : 'N';
-  b.furn(bath, 'showerLarge', facing('showerLarge', end === 'E' ? 'W' : 'E'), x(GAP), outer(GAP, bathFirst), true);
-  const past = GAP + FURNITURE_DEFS.showerLarge.depthMm;
-  b.furn(bath, 'toilet', facing('toilet', face), x(past + TOILET_SIDE), outer(TOILET_BACK, bathFirst), true);
-  b.furn(bath, 'vanityDouble', facing('vanityDouble', face), x(past + PAST_TOILET), outer(GAP, bathFirst), true);
+  b.furn(bath, 'showerLarge', facing('showerLarge', end === 'E' ? 'W' : 'E'), x(LINING), outer(LINING, bathFirst), true);
+  const past = LINING + FURNITURE_DEFS.showerLarge.depthMm + GAP;
+  b.furn(bath, 'vanityDouble', facing('vanityDouble', face), x(past), outer(LINING, bathFirst), true);
+  b.furn(bath, 'toilet', facing('toilet', face), x(past + FURNITURE_DEFS.vanityDouble.widthMm + TOILET_SIDE + GAP), outer(LINING, bathFirst), true);
 }
+/** how far the usual finishes of the outside walls come in: what stands against them is not moved when they are chosen */
+const LINING = 70;
+/** the suite's cross wall stands this much farther into the hall than those of other rooms: its bathroom needs the length */
+export const SUITE_WIDER_MM = 120;
 /** the middle of the bathroom's door, from the cross wall */
 const SUITE_BATH_DOOR = 600;
 

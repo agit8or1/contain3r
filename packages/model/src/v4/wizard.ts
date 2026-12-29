@@ -40,7 +40,7 @@ import { finishesFor, type FinishId, type FinishSurface, type Finishes } from '.
 import type { Design, SpaceUse } from './types.js';
 import type { DesignIntent, WizardAnswer } from './intent.js';
 import { isAccessLevel, type AccessLevel } from './access.js';
-import { BATHROOM_SIZES, BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, bathroomSizes, endRoom, isLargeBath, kitchenRow, largeBathRow, suite, SUITE_ROWS, livingRow, smallLength, theaterRow, type BigRoom, isBedroom, isBathroom, roomName, type BathroomSize, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
+import { BATHROOM_SIZES, BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, bathroomSizes, endRoom, isLargeBath, kitchenRow, largeBathRow, suite, SUITE_ROWS, SUITE_WIDER_MM, livingRow, smallLength, theaterRow, type BigRoom, isBedroom, isBathroom, roomName, type BathroomSize, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 import { DESIGN_TYPES, mergeBuilding, smallBuilding, smallRooms, type DesignType, type SmallBuilding, type SmallInput } from './wizard-buildings.js';
 import { COURTYARD_CHANGE_FT, COURTYARD_SHAPES, FRONT_DOOR_X, buildShape, courtyardOf, shapeBounds, shapeLayouts, shapeRooms, type ShapeId, type ShapeInput, type ShapeLayout } from './wizard-shapes.js';
 
@@ -291,6 +291,8 @@ interface Block {
   end: 'W' | 'E';
 }
 const inBlock = (b: Block, f: number, r: number, end: 'W' | 'E') => f === b.floor && b.end === end && r >= b.row && r < b.row + b.rows;
+/** where the cross wall of a block of rooms stands, from the middle of the hall */
+const blockX = (b: Block) => (b.room.type === 'suite' ? WALL_X - SUITE_WIDER_MM : WALL_X);
 const hasBig = (o: WizardOptions) => o.living > 1 || o.kitchen === 'large' || o.bathroomSizes.includes('large') || o.theater > 0 || o.openRoom > 0 || o.suite;
 
 interface Layout {
@@ -624,7 +626,7 @@ export function wizardPlan(options: Partial<WizardOptions>): WizardPlan {
 /** a large room with its clear size, to the foot */
 function blockName(o: WizardOptions, b: Block): string {
   const s = CONTAINER_SPECS[specOf(o)].interior;
-  const long = ((o.length === 20 ? 2 * s.lengthMm : s.lengthMm) / 2 - WALL_X) / 304.8;
+  const long = ((o.length === 20 ? 2 * s.lengthMm : s.lengthMm) / 2 - blockX(b)) / 304.8;
   return `${b.room.type in BIG_ROOMS ? BIG_ROOMS[b.room.type as BigRoom].label : roomName(b.room)} (about ${Math.floor(b.rows * 8 - 0.5)}′ × ${Math.floor(long)}′)`;
 }
 
@@ -793,7 +795,7 @@ function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): S
       const boxes = Array.from({ length: x.rows }, (_, k) => (x.end === 'W' ? boxW : boxE)(x.floor, x.row + k));
       // the bedroom towards the back of the home when the suite stands there: more of its walls are outside walls
       const bathFirst = x.row + x.rows === rows;
-      suite(b, boxes, x.end, x.end === 'W' ? -WALL_X : WALL_X, bathFirst);
+      suite(b, boxes, x.end, x.end === 'W' ? -blockX(x) : blockX(x), bathFirst);
       boxes.forEach((box, k) => {
         if (k !== (bathFirst ? 0 : x.rows - 1)) b.opening(box, x.end, (x.row + k) * ROW_W, 'window');
       });
@@ -853,7 +855,7 @@ function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): S
         if (!here && !blockAt(f, r - 1, end) && room(f, r, end) === undefined && room(f, r - 1, end) === undefined) continue;
         // from the longer of the two rooms' cross walls
         const box = end === 'W' ? boxW(f, r) : boxE(f, r);
-        const at = [r - 1, r].flatMap((q) => (blockAt(f, q, end) ? [WALL_X] : room(f, q, end) ? [Math.abs(roomX(box, end, room(f, q, end)))] : []));
+        const at = [r - 1, r].flatMap((q) => (blockAt(f, q, end) ? [blockX(blockAt(f, q, end)!)] : room(f, q, end) ? [Math.abs(roomX(box, end, room(f, q, end)))] : []));
         const from = Math.min(...at);
         b.keepSteel(end === 'W' ? boxW(f, r - 1) : boxE(f, r - 1), box, end, from);
       }
