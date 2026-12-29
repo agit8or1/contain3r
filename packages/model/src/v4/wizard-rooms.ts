@@ -162,7 +162,7 @@ export function readingEnd(b: SampleBuilder, east: string) {
   for (const y of [GAP, 2 * GAP + 924]) b.furn(east, 'bookshelf', 90, [GAP], y);
   b.furn(east, 'armchair', facing('armchair', 'S'), [1100], 60, true);
   b.furn(east, 'nightstand', facing('nightstand', 'S'), [2030], 60, true);
-  b.furn(east, 'armchair', facing('armchair', 'S'), [2500], 60, true);
+  b.furn(east, 'armchair', facing('armchair', 'S'), [2570], 60, true);
 }
 /** The second container of a large living room: a sofa and a television across from it, chairs beside; books and a seat at the other end. */
 export function livingRow(b: SampleBuilder, east: string, west: string, row: number, kitchen = false) {

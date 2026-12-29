@@ -7,23 +7,23 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 
 | # | Section | State | Evidence, and what is missing |
 |---|---|---|---|
-| 1 | Audit and baseline | [~] | `npm run audit:designs` measures every home; causes below. Missing: the before-and-after table. |
+| 1 | Audit and baseline | [x] | `npm run audit:designs`; build 100 is kept in `docs/audit/designs-build-100.json`: 71 homes, none skipped. 41 samples: halls 10.0 %, floor of no use 11.6 %, score 76.2. 30 wizard homes: 25.2 %, 9.1 %, 77.0. Causes below. |
 | 2 | Every design covered | [~] | `packages/reports/test/templates.ts` finds samples, layouts and kinds of building through their own lists; a home that cannot be measured fails the audit. Missing: the inventory with a state for each. |
 | 3 | One engine | [~] | `space/`; the layouts of the wizard draw their rooms from the same kits as the samples (`wizard-rooms.ts`, `row-homes.ts`). |
 | 4 | Floor accounting | [~] | `space/floor.ts` has every part of a floor once. Missing: storage, utility, stairs and floor nobody can reach as kinds of their own; a test that the kinds add up to the finished floor of every home. |
-| 5 | Targets | [ ] | Halls: 8, 12, 15, 20 %. Floor of no use: 3, 5, 10 %. For each floor and the whole home, with reasons for exceptions. |
-| 6 | No containers that are only halls | [~] | Halls of 3 ft 9 in beside rooms in L, T, Z, U, H, E. Missing: wings with a short hall in the middle; line, square, pinwheel; upper floors. |
-| 7 | Room allocation | [~] | `stretches()`: corners go to rooms. Missing: sharing out by need instead of 900 mm for each bedroom. |
+| 5 | Targets | [~] | `space/efficiency.ts`, `efficiency.test.ts`: the bands of the directive for each floor and the whole home, with reasons from the design. A sofa put into a hall does not make the hall smaller (it did in the measure of the floor: 12.7 % to 3.9 % in the pinwheel home). Missing: shown in the app; other kinds of buildings. |
+| 6 | No containers that are only halls | [~] | Hall 3 ft 9 in beside rooms; it stops at a room across the end of the wing; upstairs the end behind the stairs is a room; between plans of the same size the one with fewer bare halls. One floor, 27 combinations: halls 15 %, no use 14 % on average. Missing: two and three floors with few rooms (29 % and 40 % no use), pinwheel, square, side by side. |
+| 7 | Room allocation | [~] | `settle()`: bedrooms by a bathroom, laundry by other water, spare length evened out, leftovers as laundry, dressing room or pantry; the same result every time. Missing: requested room sizes, daylight. |
 | 8 | Rooms sized by their furniture | [~] | Kits. |
 | 9 | The whole house together | [~] | `recover.ts` changes a wall, a door and a bed together. |
-| 10 | E-shaped home | [ ] | Three alternatives compared, the best drawn, optional ones measured. |
+| 10 | E-shaped home | [~] | Alternative B is drawn (living and dining between the courtyards, main suite in one wing, two bedrooms in the other): halls 15 to 11 %, floor of no use 39 to 25 %, score 66 to 79, bedrooms 103, 91, 91 to 196, 252, 172 sq ft. Eight containers are more than its rooms need; the version with fewer is still to be measured. Missing: A and C, pictures. |
 | 11 | Every sample redesigned | [~] | Drawn on this branch, not final. Container count, rooms and identity stay; every sample stays on the list. |
 | 12 | Every wizard layout | [ ] | |
 | 13 | Windows and furniture together | [ ] | |
 | 14 | Bedrooms | [~] | `arrangeBedroom` compares arrangements. |
 | 15 | Room to use furniture | [~] | `space/fit.ts`, 21 kinds. Missing: drawers, window access. |
 | 16 | Anchoring and direction | [ ] | |
-| 17 | Living rooms | [ ] | The loveseat put in every hall goes. |
+| 17 | Living rooms | [~] | No loveseat in halls any more; one seating group round a television; a reading corner at a window. Missing: `furnishEmptyRooms`, the older samples. |
 | 18 | Kitchen and dining | [~] | |
 | 19 | Bathroom and laundry | [~] | Laundry in the bathroom on the hall, one floor. |
 | 20 | Storage and services | [~] | `checks/storage.ts`. |
@@ -43,7 +43,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 34 | Alternatives in the wizard | [ ] | |
 | 35 | Overlay | [~] | Checks → Use of the floor. |
 | 36 | The same everywhere | [ ] | |
-| 37 | Tests | [ ] | |
+| 37 | Tests | [~] | `efficiency.test.ts`; `layout-matrix.ts` looks at 81 combinations in a minute (no test yet). |
 | 38 | Looked at | [ ] | Every plan, each floor, 2D and 3D. |
 | 39 | Speed and gates | [~] | `audit:designs`. |
 | 40 | Final report | [ ] | |

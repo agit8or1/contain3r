@@ -29,7 +29,7 @@ const WALL_T = 102;
 const STAIR = { minX: 600, maxX: 4600 };
 /** in 40′ halls clear of the wing that begins at the east end, whose way in is no wider than its hall */
 const STAIR_LONG = { minX: -500, maxX: 3500 };
-const stairOf = (i: Pick<ShapeInput, 'pair' | 'shape'>) => (i.pair || i.shape === 't' || i.shape === 'h' || i.shape === 'e' ? STAIR : STAIR_LONG);
+const stairOf = (i: Pick<ShapeInput, 'pair' | 'shape'>) => (i.pair || i.shape === 't' || i.shape === 'h' ? STAIR : STAIR_LONG);
 const GARDEN_DOOR_X = -2500;
 export const FRONT_DOOR_X = 1350;
 /** the middle wing of a T, H or E */
@@ -559,7 +559,8 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
         else b.livingEnd(east, 'E');
         b.opening(east, 'N', FRONT_DOOR_X, 'door');
         b.opening(west, 'N', -L / 2 + 3100, 'window');
-        b.opening(east, 'N', b.room(east).maxX - 1670, 'largeWindow');
+        // above the chairs of the reading corner, not down behind them
+        b.opening(east, 'N', b.room(east).maxX - 1670, apart ? 'window' : 'largeWindow');
         return;
       }
       const units = floor.units.filter((u) => u.wing === w);
