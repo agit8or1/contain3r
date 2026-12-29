@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Keeping more steel in the design wizard says which wall it is working on, and “Open the best so far” ends it too. Large homes are finished about a tenth sooner.
 - Every template and wizard home is given the better use of its floor before it is shown. The wizard says what it is working on and can open the best home found so far.
 - “Find a better use of the floor”: a limit of time, the number of ways looked at with the score so far, and “Show the best so far”.
 - Fixed: the check of walking routes went along the strip of floor beside an open stairwell. A plan with its upper floor closed off could pass; it is reported now, and no such change is suggested.

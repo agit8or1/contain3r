@@ -561,8 +561,12 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
 /** Parts of one entity. `levelHeightMm` is the floor-to-floor height of the entity's level. */
 const holds = (r: Rect, x: number, y: number) => x > r.minX && x < r.maxX && y > r.minY && y < r.maxY;
 /** The container a point is in on a level, if any. */
+/** the containers of a design with their outlines; a design is never changed in place */
+const containersOf = new WeakMap<Design['entities'], (readonly [ContainerEntity, Rect])[]>();
 function containerAt(doc: Pick<Design, 'entities'>, levelId: string, x: number, y: number): ContainerEntity | null {
-  for (const e of Object.values(doc.entities)) if (e.kind === 'container' && e.levelId === levelId && holds(entityRect(doc, e)!, x, y)) return e;
+  let all = containersOf.get(doc.entities);
+  if (!all) containersOf.set(doc.entities, (all = Object.values(doc.entities).flatMap((e) => (e.kind === 'container' ? [[e, entityRect(doc, e)!] as const] : []))));
+  for (const [e, r] of all) if (e.levelId === levelId && holds(r, x, y)) return e;
   return null;
 }
 /**
