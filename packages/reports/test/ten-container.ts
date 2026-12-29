@@ -1,9 +1,10 @@
 /**
  * The ten-container courtyard home measured as the owner's directive of 2026-12-28 asks for (section 25): as it is drawn,
  * improved with its containers and rooms kept, and beside other homes of ten containers with the same rooms. Everything
- * in docs/TEN-CONTAINER-HOME.md comes from here: npm run report:ten.
+ * in docs/TEN-CONTAINER-HOME.md comes from here: npm run report:ten. The home is a stored copy of the sample as it was on
+ * 2026-12-29: the comparison is with the original, also after the sample itself has been drawn better.
  */
-import { FURNITURE_DEFS, formatArea, formatLength, sampleDesign, wizardDesign, type Design, type WizardOptions } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, formatArea, formatLength, wizardDesign, type Design, type WizardOptions } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
 import { sheetToSvg } from '@contain3r/render2d';
@@ -14,6 +15,7 @@ import { sizingCourtyard } from '../src/checks/courtyard-sizes.js';
 import { designFacts } from '../src/checks/facts.js';
 import { spaceFigures } from '../src/checks/space-steps.js';
 import { peopleOf } from '../src/space/targets.js';
+import original from './fixtures/courtyard-ten-original.json' with { type: 'json' };
 
 const NOW = new Date(0);
 const run = <T,>(g: Generator<string, T>): T => { for (;;) { const s = g.next(); if (s.done) return s.value; } };
@@ -52,7 +54,7 @@ function plansOf(d: Design): string[] {
 
 export function tenContainers(say: (what: string) => void): { text: string; pictures: Record<string, string>; designs: Record<string, Design> } {
   say('the home as it is drawn');
-  const was = finishHome(sampleDesign('courtyard-ten', NOW)!, { electrical: true, hvac: true, space: false }).design;
+  const was = finishHome(structuredClone(original) as unknown as Design, { electrical: true, hvac: true, space: false }).design;
   const kinds = SPACE_LEVELS[3].kinds;
   say('the home improved');
   const plan = run(improvingSpace(was, kinds));
