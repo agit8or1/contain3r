@@ -42,7 +42,7 @@ import type { DesignIntent, WizardAnswer } from './intent.js';
 import { isAccessLevel, type AccessLevel } from './access.js';
 import { BATHROOM_SIZES, BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, bathroomSizes, endRoom, isLargeBath, kitchenRow, largeBathRow, suite, SUITE_ROWS, SUITE_WIDER_MM, livingRow, smallLength, theaterRow, type BigRoom, isBedroom, isBathroom, roomName, type BathroomSize, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 import { DESIGN_TYPES, mergeBuilding, smallBuilding, smallRooms, type DesignType, type SmallBuilding, type SmallInput } from './wizard-buildings.js';
-import { COURTYARD_CHANGE_FT, COURTYARD_SHAPES, FRONT_DOOR_X, buildShape, courtyardOf, shapeBounds, shapeLayouts, shapeRooms, type ShapeId, type ShapeInput, type ShapeLayout, bareHalls } from './wizard-shapes.js';
+import { COURTYARD_CHANGE_FT, COURTYARD_SHAPES, FRONT_DOOR_X, buildShape, courtyardOf, shapeBounds, shapeLayouts, shapeRooms, shortBoxes, type ShapeId, type ShapeInput, type ShapeLayout, bareHalls } from './wizard-shapes.js';
 
 export type WizardLayout = 'side' | ShapeId;
 export const WIZARD_LAYOUTS: Readonly<Record<WizardLayout, { label: string; about: string }>> = {
@@ -86,6 +86,8 @@ export interface WizardOptions extends OutdoorOptions {
   courtyard: number | null;
   /** high cube (9′6″) or standard (8′6″) containers */
   highCube: boolean;
+  /** an L, T, U or E of 40′ or 45′ containers: wings of 20′ containers where their rooms fit, so that no floor is built that nobody has a use for */
+  shortWings: boolean;
   /** 1–8 */
   bedrooms: number;
   /** 1–5; by default the first is a full bathroom with a bathtub, the others shower rooms */
@@ -138,6 +140,7 @@ export const WIZARD_DEFAULTS: WizardOptions = {
   containers: null,
   courtyard: null,
   highCube: true,
+  shortWings: false,
   bedrooms: 2,
   bathrooms: 1,
   suite: false,
@@ -240,6 +243,7 @@ export function normaliseWizardOptions(options: Partial<WizardOptions>): WizardO
     length: WIZARD_LENGTHS.includes(m.length) ? m.length : 40,
     roofTerrace: m.roofTerrace === true && m.type !== 'tiny' && !(m.layout !== 'side' && m.layout in WIZARD_LAYOUTS) && clampInt(m.storeys, WIZARD_LIMITS.storeys) > 1,
     highCube: m.highCube !== false,
+    shortWings: m.shortWings === true && m.type !== 'tiny' && m.length !== 20 && ['l', 't', 'u', 'e'].includes(m.layout),
     living: m.type === 'tiny' ? 1 : Math.min(clampInt(m.living, WIZARD_LIMITS.living), shaped ? 2 : 4),
     theater: bigSize(m.theater, WIZARD_LIMITS.theater),
     openRoom: bigSize(m.openRoom, WIZARD_LIMITS.openRoom),
@@ -400,7 +404,7 @@ function shapeInput(o: WizardOptions): ShapeInput {
     l.ground = l.ground.filter((r) => r.type !== 'laundry');
     l.ground[shared] = { ...l.ground[shared]!, laundry: true };
   }
-  return { livingWing: o.layout === 'e' || o.storeys > 1, ...(o.access === 'none' ? {} : { hallMm: 1220 }), shape: o.layout as ShapeId, storeys: o.storeys, spec: specOf(o), pair: o.length === 20, upper: l.upper, ground: [...big, ...l.ground], widerMm: o.courtyard === null ? 0 : Math.round((o.courtyard - courtyardWidths(o)!.usualFt) * 304.8) };
+  return { ...(o.shortWings ? { shortWings: true } : {}), livingWing: o.layout === 'e' || o.storeys > 1, ...(o.access === 'none' ? {} : { hallMm: 1220 }), shape: o.layout as ShapeId, storeys: o.storeys, spec: specOf(o), pair: o.length === 20, upper: l.upper, ground: [...big, ...l.ground], widerMm: o.courtyard === null ? 0 : Math.round((o.courtyard - courtyardWidths(o)!.usualFt) * 304.8) };
 }
 /** The shaped layout for the options; null when the rooms do not fit that shape. */
 function shapeLayout(o: WizardOptions): ShapeLayout | null {
@@ -596,9 +600,9 @@ export interface WizardPlan {
   rooms: string[];
 }
 
-function area(o: WizardOptions, containers: number) {
+function area(o: WizardOptions, containers: number, short = 0) {
   const s = CONTAINER_SPECS[specOf(o)].external;
-  const areaM2 = (containers * s.lengthMm * s.widthMm) / 1e6;
+  const areaM2 = (((containers - short) * s.lengthMm + short * CONTAINER_SPECS['20hc'].external.lengthMm) * s.widthMm) / 1e6;
   return { areaM2: Math.round(areaM2 * 10) / 10, areaSf: Math.round(areaM2 * SF_PER_M2) };
 }
 
@@ -619,7 +623,7 @@ export function wizardPlan(options: Partial<WizardOptions>): WizardPlan {
   if (o.layout !== 'side') {
     const sl = shapeLayout(o);
     const n = sl?.containers ?? 0;
-    return { containers: n, rows: 0, rowsByFloor: [], ...area(o, n), rooms: sl ? [...common, ...shapeRooms(sl, specOf(o))] : [] };
+    return { containers: n, rows: 0, rowsByFloor: [], ...area(o, n, sl ? shortBoxes(sl) : 0), rooms: sl ? [...common, ...shapeRooms(sl, specOf(o))] : [] };
   }
   const l = layout(o);
   const containers = l.first.reduce((n, first) => n + (l.rows - first) * perRow(o), 0);

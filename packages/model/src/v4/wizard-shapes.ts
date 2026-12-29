@@ -190,6 +190,8 @@ export interface ShapeInput {
   livingWing?: boolean;
   /** clear width of the halls along rooms, where more than usual is asked for */
   hallMm?: number;
+  /** wings that end freely may be of 20′ containers where their rooms fit */
+  shortWings?: boolean;
   /** three storeys: both flights of stairs in the first hall */
   oneStairHall?: boolean;
 }
@@ -208,6 +210,8 @@ export interface ShapeLayout {
   floors: Floor[];
   /** both flights of stairs in the first hall */
   oneStairHall?: boolean;
+  /** wings of 20′ containers */
+  short?: readonly number[];
   /** rooms by `floor:wing:part` */
   placed: Map<string, Placed>;
 }
@@ -219,6 +223,10 @@ const clearLength = (spec: SpecId) => {
   const r = b.room('x');
   return r.maxX - r.minX;
 };
+/** the 20′ container of the same height */
+const shortSpec = (spec: SpecId) => spec.replace(/^\d+/, '20') as SpecId;
+/** Wings that may be shorter than the first: they hang on it at one end, end freely at the other and have no stair. */
+const mayBeShort = (i: ShapeInput, v: Variant, w: number) => !!i.shortWings && !i.pair && ['l', 't', 'u', 'e'].includes(i.shape) && slim(i, w) && v.wings[w]!.free.length === 1 && v.wings[w]!.rot % 180 !== 0 && v.links.filter((l) => l.includes(w)).length === 1;
 const least = (r: RoomSpec) => (r.across ? END_BEDROOM : cellMin(r));
 const used = (rooms: readonly RoomSpec[]) => rooms.reduce((n, r) => n + least(r), 0) + WALL_T * Math.max(0, rooms.length - 1);
 
@@ -262,30 +270,33 @@ const suiteEnd = (i: ShapeInput, wings: readonly Wing[], wing: number, floor = 0
 };
 
 /** Put the rooms in the room containers; null when they do not fit. */
-function pack(i: ShapeInput, floors: readonly Floor[], len: number, wings: readonly Wing[]): Map<string, Placed> | null {
+function pack(i: ShapeInput, floors: readonly Floor[], lens: readonly number[], wings: readonly Wing[]): Map<string, Placed> | null {
   const living = livingWingOf(i, wings);
   if (living !== undefined && floors[0]!.units.some((u) => u.wing === living)) {
     // its container is in the plan and stays empty of rooms
     const rest = floors.map((f) => ({ ...f, units: f.units.filter((u) => u.wing !== living) }));
     // the study at the quiet end of it, with the gardens on both sides
     const study = i.ground.find((r) => r.type === 'study');
-    const p = pack({ ...i, livingWing: false, ground: i.ground.filter((r) => r !== study) }, rest, len, wings);
+    const p = study && lens[living]! < STUDY_ACROSS + SEATS_MM ? null : pack({ ...i, livingWing: false, ground: i.ground.filter((r) => r !== study) }, rest, lens, wings);
     // where the rooms need that wing, it is a wing of rooms
     if (p) return new Map([...p, [key(0, living, 0), { rooms: study ? [{ ...study, across: true }] : [] }]]);
   }
   const placed = new Map<string, Placed>();
   const ends = new Map<Placed, 'W' | 'E' | undefined>();
+  const long = new Map<Placed, number>();
+  const lenOf = (p: Placed) => long.get(p)!;
   const slot = (f: number) =>
     floors[f]!.units.map((u) => {
       const p: Placed = { rooms: [] };
       placed.set(key(f, u.wing, u.part), p);
+      long.set(p, lens[u.wing]!);
       ends.set(p, suiteEnd(i, wings, u.wing, f, floors[f]!.halls.length === 1));
       return p;
     });
   const down = slot(0);
   const up = floors.slice(1).flatMap((_, k) => slot(k + 1));
   const put = (r: RoomSpec, into: readonly Placed[]) => {
-    const s = into.find((p) => used([...p.rooms, r]) <= len && (r.type !== 'suite' || ends.get(p) !== undefined));
+    const s = into.find((p) => used([...p.rooms, r]) <= lenOf(p) && (r.type !== 'suite' || ends.get(p) !== undefined));
     s?.rooms.push(r);
     return !!s;
   };
@@ -297,12 +308,13 @@ function pack(i: ShapeInput, floors: readonly Floor[], len: number, wings: reado
   const ending = i.oneStairHall ? up.filter((p) => ends.get(p) !== undefined) : [];
   for (const r of i.upper) if (!(r.main && isBedroom(r.type) && put(r, ending)) && !put(r, up) && !put(r, down)) return null;
   // a washer upstairs may not press the bedrooms beside it: each keeps room for a window clear of its bed
-  if (up.some((p) => p.rooms.some((r) => i.ground.includes(r)) && len - used(p.rooms) < 900 * p.rooms.filter((r) => isBedroom(r.type)).length)) return null;
+  if (up.some((p) => p.rooms.some((r) => i.ground.includes(r)) && lenOf(p) - used(p.rooms) < 900 * p.rooms.filter((r) => isBedroom(r.type)).length)) return null;
   if (!i.pair) {
     const floorOf = new Map<Placed, number>([...down.map((p) => [p, 0] as const), ...floors.slice(1).flatMap((f, k) => f.units.map((u) => [placed.get(key(k + 1, u.wing, u.part))!, k + 1] as const))]);
-    settle([...floorOf.keys()], len, floorOf, (p) => ends.get(p) !== undefined, i.oneStairHall);
+    settle([...floorOf.keys()], lenOf, floorOf, (p) => ends.get(p) !== undefined, i.oneStairHall);
   }
   for (const p of placed.values()) {
+    const len = lenOf(p);
     const own = p.rooms.filter((r) => r.type === 'suite');
     const rest = wetTogether(p.rooms.filter((r) => r.type !== 'suite'));
     const end = ends.get(p);
@@ -330,7 +342,7 @@ function pack(i: ShapeInput, floors: readonly Floor[], len: number, wings: reado
 /** how much longer than its least length a room beside a hall gets better by */
 const GAINS = (r: RoomSpec): number => (isBedroom(r.type) ? 900 : r.type === 'suite' ? 0 : isBathroom(r.type) || r.type === 'laundry' ? 300 : r.type === 'study' ? 600 : r.type === 'dressing' || r.type === 'storeroom' ? 300 : Infinity);
 /** How badly the rooms of one floor are shared out over its wings: bedrooms far from a bathroom, water in many places, length nobody has a use for. */
-function fault(all: readonly Placed[], len: number, floorOf: readonly number[], wide: readonly boolean[]): number {
+function fault(all: readonly Placed[], lens: readonly number[], floorOf: readonly number[], wide: readonly boolean[]): number {
   const serves = (r: RoomSpec) => isBathroom(r.type) && r.type !== 'half';
   let n = 0;
   for (const [k, { rooms }] of all.entries()) {
@@ -345,17 +357,18 @@ function fault(all: readonly Placed[], len: number, floorOf: readonly number[], 
     if (!bath && rooms.some((r) => r.type === 'laundry')) n += 0.5;
     // a study is quieter away from the children's rooms
     if (rooms.some((r) => r.type === 'study')) n += 0.3 * rooms.filter((r) => isBedroom(r.type)).length;
-    n += (2 * Math.max(0, len - used(rooms) - rooms.reduce((m, r) => m + GAINS(r), 0))) / 1000;
+    n += (2 * Math.max(0, lens[k]! - used(rooms) - rooms.reduce((m, r) => m + GAINS(r), 0))) / 1000;
   }
   return n;
 }
 const GROUND_ONLY: ReadonlySet<RoomSpec['type']> = new Set(['theater', 'studio', 'familyRoom', 'kitchen', 'suite', 'study']);
 /** Rooms that first went where they fit move to another wing of their floor, or change places, while that makes the plan better. */
-function settle(all: readonly Placed[], len: number, on: ReadonlyMap<Placed, number>, takesSuite: (p: Placed) => boolean, stays = false) {
-  const fits = (p: Placed, rooms: readonly RoomSpec[]) => used(rooms) <= len && (takesSuite(p) || !rooms.some((r) => r.type === 'suite')) && rooms.filter((r) => r.type === 'suite').length < 2;
+function settle(all: readonly Placed[], lenOf: (p: Placed) => number, on: ReadonlyMap<Placed, number>, takesSuite: (p: Placed) => boolean, stays = false) {
+  const fits = (p: Placed, rooms: readonly RoomSpec[]) => used(rooms) <= lenOf(p) && (takesSuite(p) || !rooms.some((r) => r.type === 'suite')) && rooms.filter((r) => r.type === 'suite').length < 2;
   const floorOf = all.map((p) => on.get(p)!);
   const wide = all.map(takesSuite);
-  let now = fault(all, len, floorOf, wide);
+  const lens = all.map(lenOf);
+  let now = fault(all, lens, floorOf, wide);
   for (let round = 0; round < 20; round++) {
     let best: { a: Placed; b: Placed; ra: RoomSpec[]; rb: RoomSpec[]; n: number } | null = null;
     for (const a of all)
@@ -372,7 +385,7 @@ function settle(all: readonly Placed[], len: number, on: ReadonlyMap<Placed, num
             const ra = a.rooms.flatMap((r) => (r === x ? (y ? [y] : []) : [r]));
             const rb = y ? b.rooms.map((r) => (r === y ? x : r)) : [...b.rooms, x];
             if (!fits(a, ra) || !fits(b, rb)) continue;
-            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), len, floorOf, wide);
+            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), lens, floorOf, wide);
             if (n < (best?.n ?? now) - 0.001) best = { a, b, ra, rb, n };
           }
       }
@@ -387,7 +400,7 @@ function settle(all: readonly Placed[], len: number, on: ReadonlyMap<Placed, num
             // the floor it leaves keeps rooms, and a bathroom for the bedrooms that stay
             const stay = all.filter((p) => on.get(p) === on.get(a)).flatMap((p) => (p === a ? ra : p.rooms));
             if (!stay.length || (stay.some((r) => isBedroom(r.type)) && !stay.some((r) => isBathroom(r.type))) || !fits(b, rb)) continue;
-            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), len, floorOf, wide);
+            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), lens, floorOf, wide);
             if (n < (best?.n ?? now) - 0.001) best = { a, b, ra, rb, n };
           }
         }
@@ -411,15 +424,16 @@ export function shapeLayouts(i: ShapeInput, max: number): Map<number, ShapeLayou
   const parts = i.pair ? [0, 1] : [0];
   const hall = i.pair ? 2 : 1;
   const best = new Map<number, ShapeLayout & { score: number }>();
-  variants(i.shape, L).forEach(({ wings }, variant) => {
-    const all = wings.map((_, w) => w);
+  const all = variants(i.shape, L);
+  all.forEach(({ wings }, variant) => {
+    const every = wings.map((_, w) => w);
     const units = (w: number) => parts.map((part) => ({ wing: w, part }));
     const size = (f: Floor) => f.halls.length * hall + f.units.length;
     const great = parts.length;
     // the ground floor always has every hall and the great room; room containers are added wing by wing
-    const grounds: Floor[] = [{ halls: all, units: [] }];
-    for (const u of all.slice(1).flatMap(units)) grounds.push({ halls: all, units: [...grounds.at(-1)!.units, u] });
-    const rest = all.slice(2).flatMap((w) => [{ hall: w }, ...units(w)]);
+    const grounds: Floor[] = [{ halls: every, units: [] }];
+    for (const u of every.slice(1).flatMap(units)) grounds.push({ halls: every, units: [...grounds.at(-1)!.units, u] });
+    const rest = every.slice(2).flatMap((w) => [{ hall: w }, ...units(w)]);
     const first = i.storeys === 3 ? [{ hall: 0 }, { hall: 1 }, ...units(0), ...units(1)] : [{ hall: 0 }, ...units(0), { hall: 1 }, ...units(1)];
     const uppers = i.storeys > 1 ? floorsFrom([...first, ...rest], i.storeys === 3 ? 2 : 1) : [];
     const tops = i.storeys > 2 ? floorsFrom([{ hall: 1 }, ...units(1), { hall: 0 }, ...units(0), ...rest], 1) : [];
@@ -433,7 +447,7 @@ export function shapeLayouts(i: ShapeInput, max: number): Map<number, ShapeLayou
       const score = variant * 100 + 20 * bareHalls(floors) + Math.max(...sizes) - Math.min(...sizes);
       const had = best.get(containers);
       if (had && had.score <= score) return;
-      const placed = pack(oneStairHall ? { ...i, oneStairHall } : i, floors, len, wings);
+      const placed = pack(oneStairHall ? { ...i, oneStairHall } : i, floors, every.map(() => len), wings);
       if (placed) best.set(containers, { variant, containers, floors, placed, score, ...(oneStairHall ? { oneStairHall } : {}) });
     };
     for (const g of grounds) {
@@ -446,6 +460,21 @@ export function shapeLayouts(i: ShapeInput, max: number): Map<number, ShapeLayou
       if (i.storeys === 3) for (const u of over) if (within(u, g, true)) for (const t of over) if (within(t, u, false)) consider([g, u, t], true);
     }
   });
+  // a wing of 20′ containers where its rooms fit in one: floor nobody has a use for is not built
+  if (i.shortWings)
+    for (const l of best.values()) {
+      const v = all[l.variant]!;
+      const input = l.oneStairHall ? { ...i, oneStairHall: true } : i;
+      const short: number[] = [];
+      for (const w of v.wings.keys()) {
+        if (!mayBeShort(input, v, w)) continue;
+        const placed = pack(input, l.floors, v.wings.map((_, k) => (k === w || short.includes(k) ? clearLength(shortSpec(i.spec)) : len)), v.wings);
+        if (!placed) continue;
+        short.push(w);
+        l.placed = placed;
+      }
+      if (short.length) l.short = short;
+    }
   return new Map([...best].sort((a, b) => a[0] - b[0]));
 }
 
@@ -493,7 +522,7 @@ function stretches(rooms: readonly RoomSpec[], len: number, full = false): { len
 
 /** Names of the rooms and open areas, for the plan shown before building. */
 export function shapeRooms(l: ShapeLayout, spec: SpecId): string[] {
-  const len = clearLength(spec);
+  const whole = clearLength(spec);
   const rooms: string[] = [];
   const lounges: string[] = [];
   let open = 0;
@@ -501,21 +530,30 @@ export function shapeRooms(l: ShapeLayout, spec: SpecId): string[] {
   for (const [k, p] of l.placed) {
     const f = Number(k.split(':')[0]);
     rooms.push(...p.rooms.map(roomName));
+    const len = l.short?.includes(Number(k.split(':')[1])) ? clearLength(shortSpec(spec)) : whole;
     const o = stretches(p.rooms, len, slim({ storeys: l.floors.length, ...(l.oneStairHall ? { oneStairHall: true } : {}) }, Number(k.split(':')[1]))).open;
     if (o >= LOUNGE_MM && !seen.has(f)) {
       seen.add(f);
       lounges.push(openName(f));
     } else if (o > 0) open++;
   }
-  return [...rooms, ...lounges, ...(open ? [open === 1 ? 'an open area' : `${open} open areas`] : [])];
+  return [...rooms, ...lounges, ...(open ? [open === 1 ? 'an open area' : `${open} open areas`] : []), ...(l.short ? [l.short.length === 1 ? 'one wing of 20′ containers' : `${l.short.length} wings of 20′ containers`] : [])];
 }
+
+/** How many of its containers are 20′ ones in a home of longer containers. */
+export const shortBoxes = (l: ShapeLayout) => l.floors.reduce((n, f) => n + f.halls.filter((w) => l.short?.includes(w)).length + f.units.filter((u) => l.short?.includes(u.wing)).length, 0);
 
 /** Draw the home's containers, rooms, joins and stairs into the builder. */
 export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, risers: number) {
   const i: ShapeInput = l.oneStairHall ? { ...input, oneStairHall: true } : input;
   const s = CONTAINER_SPECS[i.spec].external;
   const L = s.lengthMm * (i.pair ? 2 : 1);
-  const { wings, links } = variants(i.shape, L, { widerMm: i.widerMm ?? 0, storeys: i.storeys, pair: i.pair })[l.variant]!;
+  const v = variants(i.shape, L, { widerMm: i.widerMm ?? 0, storeys: i.storeys, pair: i.pair })[l.variant]!;
+  const { links } = v;
+  const isShort = (w: number) => !!l.short?.includes(w);
+  const specOf = (w: number) => (isShort(w) ? shortSpec(i.spec) : i.spec);
+  // a short wing still begins at the first hall
+  const wings = v.wings.map((w, k) => (isShort(k) ? { ...w, cy: w.cy - (L - CONTAINER_SPECS[specOf(k)].external.lengthMm) / 2 } : w));
   const parts = i.pair ? [0, 1] : [0];
   const px = (p: number) => (i.pair ? (p === 0 ? -s.lengthMm / 2 : s.lengthMm / 2) : 0);
   const hallId = (f: number, w: number, p: number) => `f${f + 1}-w${w + 1}-hall${i.pair ? (p === 0 ? '-a' : '-b') : ''}`;
@@ -528,6 +566,8 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
   const stairAbove = l.floors.length > 1;
   // the living room and the table are in a wing of their own
   const apart = wings.some((_, w) => isLiving(w));
+  // a short one has room for the seats; the table stays by the kitchen
+  const mealsApart = wings.some((_, w) => isLiving(w) && !isShort(w));
   const westFree = !i.pair && wings[0]!.free.includes('W') && !['u', 'e', 'square', 'pinwheel'].includes(i.shape);
   const corner = !westFree ? null : stemmed ? 'books' : stairAbove ? 'plain' : i.ground.some((r) => r.type === 'kitchen') ? null : 'island';
 
@@ -535,14 +575,17 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
   const endOf = (rooms: readonly RoomSpec[], w: number) => {
     const r = b.room(hallId(0, w, 0));
     const { lengths } = stretches(rooms, r.maxX - r.minX, slim(i, w));
-    return L / 2 - (L / 2 - r.maxX) - lengths[rooms.findIndex((x) => x.across)]! - WALL_T;
+    return r.maxX - lengths[rooms.findIndex((x) => x.across)]! - WALL_T;
   };
+  const front = L;
   wings.forEach((wing, w) => {
+    const spec = specOf(w);
+    const L = isShort(w) ? CONTAINER_SPECS[spec].external.lengthMm : front;
     const before = new Set(Object.keys(b.d.entities));
     l.floors.forEach((floor, f) => {
       if (!floor.halls.includes(w)) return;
       const hallAt = (x: number) => hallId(f, w, i.pair && x >= 0 ? 1 : 0);
-      for (const p of parts) b.box(hallId(f, w, p), f, i.spec, px(p), 0, w === 0 && f === 0 ? 'Entry hall' : 'Hall');
+      for (const p of parts) b.box(hallId(f, w, p), f, spec, px(p), 0, w === 0 && f === 0 ? 'Entry hall' : 'Hall');
       if (i.pair) b.join(hallId(f, w, 0), hallId(f, w, 1));
       const end = parts.at(-1)!;
       const own = i.pair ? undefined : l.placed.get(key(f, w, 0))?.rooms;
@@ -553,22 +596,24 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
       if (wing.free.includes('E') && suiteAt !== 'E' && !(f === 0 && isLiving(w))) b.opening(hallId(f, w, end), 'E', wider ? W / 2 - 700 : 0, 'window');
       // the inner side: a garden door on the ground floor, a window above
       // beside the stools and the table
-      const usual = wing.doorX ?? (w === 0 && f === 0 && corner === 'island' ? -1600 : w === 0 && f === 0 && corner === 'plain' ? -3900 : GARDEN_DOOR_X);
+      const usual = isShort(w) ? -1300 : wing.doorX ?? (w === 0 && f === 0 && corner === 'island' ? -1600 : w === 0 && f === 0 && corner === 'plain' ? -3900 : GARDEN_DOOR_X);
       // beside the wall of the room at the end of the wing, not in it
       const inner = !suiteAt ? null : own!.some((r) => r.across) ? endOf(own!, w) : L / 2 - BAND;
       const out = suiteAt === 'W' ? -1 : 1;
       const clear = (x: number) => inner === null || x * out + 1000 < inner;
       // the last one is always clear: the room at the end leaves more than a door's width of the wing
-      const doorX = [suiteAt === 'W' ? -usual : usual, -usual, -3000 * out].find(clear) ?? out * Math.max(-L / 2 + 1200, (inner ?? 0) - 1100);
+      const doorX = [suiteAt === 'W' ? -usual : usual, -usual, ...(isShort(w) ? [] : [-3000 * out])].find(clear) ?? out * Math.max(-L / 2 + 1200, (inner ?? 0) - 1100);
+      // what is left of the hall of a short wing can be shorter than the door
+      const doorFits = !isShort(w) || (clear(doorX) && doorX * out - 1000 > -L / 2);
       // with stairs in the first hall of a courtyard home the table stands there, and the doors of the other wings lead out
-      if (!wing.noDoor && !(w === 0 && f === 0 && stairAbove && !westFree)) b.opening(hallAt(doorX), 'S', doorX, f === 0 ? 'slidingDoor' : 'window');
+      if (doorFits && !wing.noDoor && !(w === 0 && f === 0 && stairAbove && !westFree)) b.opening(hallAt(doorX), 'S', doorX, f === 0 ? 'slidingDoor' : 'window');
 
       if (f === 0 && w === 0) {
         // the great room: kitchen and dining west, the front door, living east
         const west = roomId(0, 0, 0);
         const east = roomId(0, 0, end);
         for (const p of parts) {
-          b.box(roomId(0, 0, p), 0, i.spec, px(p), -W, i.pair ? (p === 0 ? 'Kitchen and dining' : 'Living') : 'Great room');
+          b.box(roomId(0, 0, p), 0, spec, px(p), -W, i.pair ? (p === 0 ? 'Kitchen and dining' : 'Living') : 'Great room');
           b.join(roomId(0, 0, p), hallId(0, 0, p));
         }
         if (i.pair) b.join(west, east);
@@ -579,7 +624,7 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
         } else {
           // the table and an island stand in the hall container, open to the kitchen, where nobody walks through to another wing
           // two short containers end to end have no wall for a counter beside the table
-          const run = b.kitchen(west, 10, 'N', ['fridge', ...(apart ? (['counterMedium'] as const) : []), 'stove', ...(i.pair ? [] : (['counterMedium'] as const)), 'sink', 'dishwasher']);
+          const run = b.kitchen(west, 10, 'N', ['fridge', ...(mealsApart ? (['counterMedium'] as const) : []), 'stove', ...(i.pair ? [] : (['counterMedium'] as const)), 'sink', 'dishwasher']);
           // room for the bins between the counter and the table (wizard-bins.ts)
           const hall = hallId(0, 0, 0);
           if (corner === 'island') kitchenRow(b, hall);
@@ -587,8 +632,8 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
           if (corner === 'plain') kitchenIsland(b, hall, 250);
           // where wings come in at the west: an island with room to walk past it
           if (table !== null && corner !== 'island' && !stairAbove) kitchenIsland(b, hall, 2650);
-          if (table !== null && !apart) b.dining(hall, table - b.room(hall).minX, 579);
-          else if (!apart) b.dining(west, run + 150 + BINS_MM, 579);
+          if (table !== null && !mealsApart) b.dining(hall, table - b.room(hall).minX, 579);
+          else if (!mealsApart) b.dining(west, run + 150 + BINS_MM, 579);
         }
         if (apart) readingEnd(b, east);
         else b.livingEnd(east, 'E');
@@ -602,17 +647,17 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
       for (const p of parts) {
         if (!units.some((u) => u.part === p)) {
           // no container alongside: windows on the outer side too
-          b.opening(hallId(f, w, p), 'N', px(p) + (i.pair ? 0 : -3000), 'window');
-          if (!i.pair) b.opening(hallId(f, w, p), 'N', 3000, 'window');
+          b.opening(hallId(f, w, p), 'N', px(p) + (i.pair ? 0 : isShort(w) ? -1400 : -3000), 'window');
+          if (!i.pair) b.opening(hallId(f, w, p), 'N', isShort(w) ? 1400 : 3000, 'window');
           continue;
         }
         const box = roomId(f, w, p);
         const { rooms } = l.placed.get(key(f, w, p))!;
         const living = f === 0 && isLiving(w);
-        b.box(box, f, i.spec, px(p), -W, living ? 'Living room' : wingName(rooms));
+        b.box(box, f, spec, px(p), -W, living ? 'Living room' : wingName(rooms));
         b.join(box, hallId(f, w, p));
         if (living) {
-          livingWing(new Band({ b, box: (_: number, row: number) => (row < 0 ? box : hallId(f, w, 0)), outside: () => true, closed: [] }, f, 'E', -1, 2, true, L / 2), rooms.length > 0);
+          livingWing(new Band({ b, box: (_: number, row: number) => (row < 0 ? box : hallId(f, w, 0)), outside: () => true, closed: [] }, f, 'E', -1, 2, true, L / 2), rooms.length > 0, !isShort(w));
           continue;
         }
         const r = b.room(box);
@@ -689,7 +734,7 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
       if (!floor.halls.includes(v) || !floor.halls.includes(w)) continue;
       for (const p of parts) for (const q of parts) if (touching(b, hallId(f, v, p), hallId(f, w, q))) b.join(hallId(f, v, p), hallId(f, w, q));
       // the living room is open over its whole width
-      if (f === 0 && isLiving(w)) b.join(hallId(f, v, 0), roomId(f, w, 0));
+      if (f === 0 && isLiving(w) && touching(b, hallId(f, v, 0), roomId(f, w, 0))) b.join(hallId(f, v, 0), roomId(f, w, 0));
     }
   });
 }
@@ -698,7 +743,7 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
  * A living room as wide as two containers: seats round a television, the table for meals where it opens to the kitchen,
  * glass on both sides; with `study`, a room to work in across its quiet end.
  */
-function livingWing(a: Band, study: boolean) {
+function livingWing(a: Band, study: boolean, meals: boolean) {
   const mid = W;
   let end = 160;
   if (study) {
@@ -712,6 +757,7 @@ function livingWing(a: Band, study: boolean) {
     end = wall + 61;
   } else a.endWindow(mid * 1.5);
   sittingGroup(a, end);
+  if (!meals) return a.sideWindow(true, 4600, 'slidingDoor');
   // meals beside the kitchen
   const t = end + 5000;
   a.put('diningTable6', 'up', t, mid - 533);
@@ -722,6 +768,8 @@ function livingWing(a: Band, study: boolean) {
   a.sideWindow(true, t - 200, 'slidingDoor');
 }
 const STUDY_ACROSS = 3300;
+/** the seats and the way to them */
+const SEATS_MM = 4800;
 /** Seats round a television at the end of two containers, for as many as a home has people; 3.8 m deep. */
 function sittingGroup(a: Band, end: number) {
   a.put('tvStand', 'in', end, W - 762);
