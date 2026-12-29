@@ -90,7 +90,10 @@ import {
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
+  OVERHEAD,
   PACKED_LIMITS,
+  overheadOk,
+  type OverheadId,
   RAIL_LIMITS,
   type PackedSize,
   RISER_LIMITS,
@@ -1090,6 +1093,22 @@ export function setEnergy(use: EnergyUse, energy: Energy | null): Mutation {
       else if (d.energy) {
         delete d.energy[use];
         if (!Object.keys(d.energy).length) delete d.energy;
+      }
+    },
+  };
+}
+
+/** How far ducts or beams hang down; null: not said. */
+export function setOverhead(id: OverheadId, mm: number | null): Mutation {
+  return {
+    label: mm === null ? 'Height overhead: not entered' : 'Height overhead',
+    recipe: (d) => {
+      if (mm !== null) {
+        if (!overheadOk(id, mm)) throw new CommandError(`from ${OVERHEAD[id].min} to ${OVERHEAD[id].max} mm`);
+        (d.overhead ??= {})[id] = mm;
+      } else if (d.overhead) {
+        delete d.overhead[id];
+        if (!Object.keys(d.overhead).length) delete d.overhead;
       }
     },
   };

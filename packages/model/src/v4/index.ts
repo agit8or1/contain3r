@@ -16,6 +16,7 @@ export * from './finishes.js';
 export * from './doors.js';
 export * from './opening-clear.js';
 export * from './packed.js';
+export * from './overhead.js';
 export * from './contractors.js';
 export * from './rates.js';
 export * from './estimate.js';

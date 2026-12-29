@@ -278,6 +278,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'trades.wiring-and-steel-walls': { category: 'trades', correction: 'engineer', why: 'A corner post carries what is above it, and steel edges cut the sheath of a cable.' },
   'trades.wiring-and-corner-post': { category: 'trades', correction: 'note', why: 'A corner post carries what is above it, and steel edges cut the sheath of a cable.' },
   'trades.duct-and-beam-line': { category: 'trades', correction: 'auto', why: 'A beam there may not be pierced, and a duct cannot go through it.' },
+  'trades.duct-and-ceiling-height': { category: 'trades', correction: 'redesign', why: 'People bump their heads, and a room can get too low to count as one to live in.' },
+  'trades.beam-and-ceiling-height': { category: 'trades', correction: 'engineer', why: 'People bump their heads, and a room can get too low to count as one to live in.' },
   'trades.duct-and-stair-opening': { category: 'trades', correction: 'auto', why: 'Nothing can hang where there is no ceiling, and people walk there.' },
   'trades.air-conditioning-and-corner-post': { category: 'trades', correction: 'auto', why: 'The corner posts carry the container and cannot be cut.' },
   'trades.ceiling-fixture-and-beam-line': { category: 'trades', correction: 'auto', why: 'The box of a lamp needs a ceiling to sit in, not a beam.' },

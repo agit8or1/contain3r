@@ -5,7 +5,7 @@
  * built parts. An empty list means none of these tests found anything, not that there is none.
  */
 import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, wireCrossings, wiringRuns, type PipeRun, type PlumbingPlan } from '@contain3r/engine';
-import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, formatLength, resolveDoor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, formatLength, resolveDoor, splitAtSteel, systemFor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, expand, facing, furnitureRect, hostSpan, inTheWay, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
 import { furnitureClashes } from '@contain3r/render3d';
 
@@ -41,6 +41,8 @@ export const CONFLICT_NOTICE =
 /** planning clearance in front of an electrical panel, mm; the electrician confirms the code’s */
 const PANEL_SPACE = { widthMm: 762, deepMm: 914 } as const;
 const JOIN_NEAR = 120;
+/** headroom under ducts and beams that is pointed out below this: a planning value (7 ft), as for a low ceiling */
+const LOW_MM = 2134;
 /** half a duct and half a drain: both are drawn as lines, and which side of each other they are on is not known, mm */
 const DUCT_NEAR = 150;
 /** a corner post with its weld is about 7 in each way, mm */
@@ -142,6 +144,34 @@ export function conflicts(d: Design): Conflict[] {
     const hit = beams.filter((b) => runs.some((r) => meet(r, b)));
     if (hit.length) say({ paths: high(runs.filter((r) => hit.some((b) => meet(r, b)))), on: 'MS', severity: 'warning', kind: 'Duct and beam line', ids: [u.id, ...hit.map((b) => b.x.id)], levelId: u.levelId, at: u.at, text: `The duct of ${u.mark} (${u.label.toLowerCase()}) crosses ${hit.map((b) => b.x.mark).join(', ')}, where a wall was removed and a beam is needed.`, need: 'The beam’s depth and whether it may be pierced', fix: 'Run the duct below the beam, or to a nearer outside wall.' });
   }
+
+  /* the height left under ducts and beams, once somebody entered how far they hang down */
+  const roofOf = (id: string) => (d.insulation && !d.insulation.unconditioned?.includes(id) ? splitAtSteel(systemFor(d.insulation, id, 'roof')?.layers ?? []).inside : []);
+  const thick = (id: string, cavityOnly: boolean) => roofOf(id).reduce((n, l) => n + (!cavityOnly || l.kind === 'service-cavity' ? (l.thicknessMm ?? 0) : 0), 0);
+  const len = (mm: number) => formatLength(mm, d.units);
+  const low = (what: 'Duct' | 'Beam', depth: number, on: string, touches: (r: (typeof snap.rooms)[number]) => { id: string; at: Pt; paths?: RunPath[] } | null) => {
+    for (const r of snap.rooms) {
+      const hit = touches(r);
+      if (!hit) continue;
+      // the least room above the ceiling of its containers: a duct lies in the service cavity, a beam behind the whole build-up
+      const hidden = Math.min(...r.room.containerIds.map((id) => thick(id, what === 'Duct')));
+      const left = r.ceilingMm - Math.max(0, depth - hidden);
+      if (left >= LOW_MM || left >= r.ceilingMm) continue;
+      const word = what === 'Duct' ? 'a duct' : 'the beam of a removed wall';
+      say({ on, severity: 'warning', kind: `${what} and ceiling height`, ids: [hit.id, ...r.room.containerIds], levelId: r.levelId, at: hit.at, ...(hit.paths ? { paths: hit.paths } : {}), text: `${r.mark} ${r.name}: ${len(left)} is left under ${word} ${len(depth)} high${hidden ? `, with ${len(Math.min(hidden, depth))} of it above the ceiling` : ''}; the ceiling is at ${len(r.ceilingMm)}. Boards around it take more.`, need: `${len(LOW_MM)} of headroom, a planning value`, fix: what === 'Duct' ? 'Use a flatter or shorter duct, lead it over a hall, closet or cabinets, or use units without ducts.' : 'Ask the engineer for a shallower beam or one more post, or keep part of the wall.' });
+    }
+  };
+  if (d.overhead?.ductMm)
+    low('Duct', d.overhead.ductMm, 'M', (r) => {
+      const over = air.runs.filter((q) => q.levelId === r.levelId && q.system !== 'lineset' && q.system !== 'condensate' && pieces(q.pts).some((s) => r.room.rects.some((f) => meets(s.rect, f))));
+      const unit = over[0] && air.units.find((x) => x.mark === over[0]!.from);
+      return unit ? { id: unit.id, at: unit.at, paths: high(over) } : null;
+    });
+  if (d.overhead?.beamMm)
+    low('Beam', d.overhead.beamMm, 'S', (r) => {
+      const b = beams.find((q) => q.x.levelId === r.levelId && r.room.rects.some((f) => meets(expand(q.rect, JOIN_NEAR), f)));
+      return b ? { id: b.x.id, at: { x: (b.rect.minX + b.rect.maxX) / 2, y: (b.rect.minY + b.rect.maxY) / 2 } } : null;
+    });
 
   /* what the air conditioning runs through the steel: a corner post carries the container and is never cut, and there is no floor over a stair */
   const posts = boxes.flatMap((c) => {

@@ -11,6 +11,7 @@ import { WALKTHROUGH_LIMITS, normaliseYawDeg, type Tour, type Viewpoint, type Wa
 import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
+import { parseOverhead } from './overhead.js';
 import { PACKED_LIMITS } from './packed.js';
 import { RAIL_LIMITS, RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
@@ -735,6 +736,11 @@ export function validateDesign(input: unknown): ValidateResult {
         else warn(`energy.${k.slice(0, 40)}`, 'removed: not electric or gas');
       }
     if (Object.keys(energy).length) design.energy = energy;
+  }
+  if (root.overhead !== undefined) {
+    const { overhead, bad } = parseOverhead(root.overhead);
+    for (const b of bad) warn(b, 'removed: not a height in its range');
+    if (overhead) design.overhead = overhead;
   }
   if (root.energyFigures !== undefined) {
     const figures: EnergyFigures = {};

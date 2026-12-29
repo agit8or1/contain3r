@@ -30,7 +30,7 @@ that a design is approved, compliant or ready to build.
 | 3 | Auto-correct all | 2 | 13 | 0 | 1 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 12 | 2 | 0 | 0 | 0 |
-| 6 | Finished dimension engine | 0 | 12 | 0 | 2 | 0 | 0 |
+| 6 | Finished dimension engine | 0 | 14 | 0 | 0 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 9 | 0 | 4 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
@@ -50,7 +50,7 @@ that a design is approved, compliant or ready to build.
 | 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
-| 26 | Three-dimensional system clash detection | 0 | 3 | 0 | 4 | 0 | 0 |
+| 26 | Three-dimensional system clash detection | 0 | 5 | 0 | 2 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 3 | 2 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 5 | 0 | 2 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 8 | 0 | 2 | 0 | 0 |
@@ -58,12 +58,12 @@ that a design is approved, compliant or ready to build.
 | 31 | Energy efficiency optimization | 0 | 5 | 3 | 0 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
-| 34 | Automated template and design stress testing | 0 | 8 | 4 | 1 | 0 | 0 |
+| 34 | Automated template and design stress testing | 0 | 9 | 4 | 0 | 0 | 0 |
 | 35 | Unified product workflow | 0 | 7 | 0 | 0 | 0 | 0 |
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **296** | **38** | **82** | **1** | **3** |
+| | **All** | **23** | **301** | **38** | **77** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -162,8 +162,8 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 6.1 | Create one authoritative dimensional model. | Tested | one snapshot (packages/engine/src/snapshot.ts) for plans, checks, schedules, the 2D plan and Spaces |
-| 6.2 | Differentiate: | In progress | as 6.3 |
-| 6.3 | - Nominal container dimensions - Actual external dimensions - Published internal dimensions - Measured internal dimensions - Corrugated wall depth - Structural reinforcement - Insulation - Furring - Framing - Drywall - Finished flooring - Ceiling finishes - Service cavities - Ducts - Beams - Finished clear dimensions | In progress | Nominal, outside, inside, finished, insulation, furring, board, service cavity apart (snapshot.ts, insulation.ts). Missing: beams and ducts under the ceiling; measured sizes only as a custom container |
+| 6.2 | Differentiate: | Tested | as 6.3 |
+| 6.3 | - Nominal container dimensions - Actual external dimensions - Published internal dimensions - Measured internal dimensions - Corrugated wall depth - Structural reinforcement - Insulation - Furring - Framing - Drywall - Finished flooring - Ceiling finishes - Service cavities - Ducts - Beams - Finished clear dimensions | Tested | Nominal, outside, inside, finished, insulation, furring, board, service cavity apart (snapshot.ts, insulation.ts); height left under ducts and beams from depths entered by hand (overhead.test.ts); measured sizes as a custom container |
 | 6.4 | All clearance and room usability measurements must use the applicable finished surfaces. | Tested | fixtures, halls, rooms, and the walls of the 3D view and walks (packages/render3d/test/builds.test.ts) |
 | 6.5 | The reference report shows bedroom widths around 7 feet 5-3/4 inches in one section and 7 feet 8-5/16 inches in another section. | Tested | one is inside the steel, one between the finishes |
 | 6.6 | Identify whether this difference results from legitimate finish allowances or inconsistent calculations. | Tested | a true difference: one wall lining of 64 mm, taken off once |
@@ -526,10 +526,10 @@ that a design is approved, compliant or ready to build.
 |---|---|---|---|
 | 26.1 | Implement coordinated 3D conflict detection between: | In progress | Pipes, drains, ducts, condensate, wiring, beams, corner posts, stair openings, supports, pocket doors, panel, cabinets, devices are checked (checks/conflicts.ts, trades.test.ts, wiring.test.ts). Missing: ceiling framing, insulation depth, roof penetrations |
 | 26.2 | - Plumbing supplies - Sanitary drains - Electrical wiring and conduit - HVAC ducts - Refrigerant lines - Condensate drains - Structural members - Container rails - Corner posts - Floor framing - Ceiling framing - Pocket door cavities - Insulation - Cabinets - Appliances - Roof penetrations - Foundation components | In progress | as 26.1 |
-| 26.3 | Check physical intersections, installation clearances, maintenance access and available cavity depth. | In progress | crossings on plan, panel space and service room are checked; cavity depth and the sizes of ducts and beams are not |
+| 26.3 | Check physical intersections, installation clearances, maintenance access and available cavity depth. | Tested | Crossings on plan, panel space, service room; depth of ducts and beams against the service cavity and the build-up of the ceiling, once entered (trades.test.ts, overhead.test.ts). The program sizes neither |
 | 26.4 | Provide assisted rerouting alternatives. | Tested | A duct in the way of a beam or stair is offered another outside wall with its length, fans and lamps another place in their room; the wall can be chosen in the inspector and is saved, turned and mirrored (packages/reports/test/trades.test.ts). Pipes follow their fixtures: moving these is the way |
 | 26.5 | Highlight conflicts in 2D and 3D. | Tested | Show marks the parts and the run of the pipe or duct itself, in 2D and 3D (packages/reports/test/trades.test.ts, checks/check.ts) |
-| 26.6 | Include vertical elevations and finished ceiling heights. | In progress | drain depth and water/drain crossings have heights (packages/engine/test/pipe-crossings.test.ts); ceiling and duct heights are not compared |
+| 26.6 | Include vertical elevations and finished ceiling heights. | Tested | Drain depth and water/drain crossings have heights (pipe-crossings.test.ts); ceiling height left under ducts and beams (overhead.test.ts) |
 | 26.7 | Never introduce unapproved structural penetrations. | Tested | packages/reports/test/correct-whole.test.ts, tests/e2e/design-check.spec.ts: a doorway in steel waits for a yes and names the engineer |
 
 ## Phase 27: Advanced multistory validation
@@ -630,7 +630,7 @@ that a design is approved, compliant or ready to build.
 | 34.1 | Automatically enumerate every available wizard and template during testing. | Tested | packages/reports/test/templates.ts finds them by the program's own lists; tests/unit/template-quality.test.ts and generators.test.ts fail for one that is missing |
 | 34.2 | Test all supported discrete combinations where practical. | Tested | packages/render3d/test/wizard-suite.ts runs all of wizardCombinations in six parts |
 | 34.3 | Use boundary-value, pairwise, property-based and randomized testing for larger configuration spaces. | Tested | Limits (limits.test.ts), every pair of wizard and construction choices (packages/reports/test/pairwise.test.ts: 62 homes, a quarter on every run, all with PAIRS=all), property tests and seeded random designs |
-| 34.4 | Include combinations of: | In progress | Context of 34.5 |
+| 34.4 | Include combinations of: | Tested | as 34.5 |
 | 34.5 | - Container lengths - Container heights - Container counts - Bedroom counts - Bathroom counts - Number of levels - Orientation - Foundation selections - Insulation thicknesses - Interior assemblies - Exterior finishes - HVAC systems - Electrical options - Plumbing options - Furniture packages - Accessibility preferences - Imperial and metric units | Tested | Lengths, heights, counts, rooms, storeys, layouts, kitchens, access, foundations, insulation, roofing, gas or electric, units, style, storage, steel, inside build-ups, outside looks, tank or tankless heater and household in pairs: 62 homes (pairwise.test.ts; a quarter on every run, all with PAIRS=all). Orientation in mirrored.test.ts |
 | 34.6 | Create a reduced regression suite for every pull request. | Implemented | .github/workflows/ci.yml runs npm test (17 quick random seeds of random-designs.test.ts) and the browser tests on every pull request |
 | 34.7 | Create a comprehensive scheduled regression suite. | Implemented | Weekly run of 1,000 random designs in eight parts and of every pair of choices (.github/workflows/long-checks.yml); it starts once it is on the main branch |

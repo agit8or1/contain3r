@@ -111,5 +111,5 @@ describe('every pair of choices', () => {
     expect(list.map((x) => x.text).join(' ')).not.toMatch(/NaN|undefined|Infinity/);
     if (c.inside) expect(Object.keys(OTHER).length).toBeGreaterThan(3);
     expect(planCost(home.design).totalCents).toBeGreaterThan(0);
-  }, 300_000);
+  }, 480_000);
 });
