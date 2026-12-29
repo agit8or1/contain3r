@@ -33,7 +33,7 @@ import {
   type OutdoorEntity,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { ASSUMED_BUILD, GUARD_HEIGHT_MM, POST_MM, entityRect, containerRect, interiorRect, joinCut, openingHost, openingPlacement, outdoorSupports, rampRuns, supportIndex, type FaceBuild, type OpeningPlacement, type Rect, type RampRuns, type SupportIndex, type Supports } from '@contain3r/geometry';
+import { ASSUMED_BUILD, GUARD_HEIGHT_MM, POST_MM, entityRect, containerRect, interiorRect, joinCut, openingHost, openingNeighbour, openingPlacement, outdoorSupports, rampRuns, supportIndex, type FaceBuild, type OpeningPlacement, type Rect, type RampRuns, type SupportIndex, type Supports } from '@contain3r/geometry';
 import { buildsOf } from './builds.js';
 import { containerShell, faceOfNormal, shellDims, solidSegments, type Face, type FaceHole, type ShellPiece } from './shell.js';
 
@@ -109,6 +109,10 @@ export const COLORS = {
 export interface PartsContext {
   hosted(hostId: string): readonly HostedOpening[];
   partners(containerId: string): readonly ContainerEntity[];
+  /** openings in the walls of touching containers that go through the wall of this one as well */
+  through?(containerId: string): readonly HostedOpening[];
+  /** the container on the other side of an opening in a wall two containers share */
+  leadsTo?(openingId: string): string | null;
   /** the partial removal of the join between two containers (absent: the whole shared wall) */
   removalsBetween?(aId: string, bId: string): readonly (JoinRemoval | undefined)[];
   /** plan rects of the interior stairs on a level */
@@ -146,6 +150,7 @@ export function partsContext(
 ): PartsContext {
   let hosted: Map<string, HostedOpening[]> | null = null;
   let joins: Map<string, ContainerEntity[]> | null = null;
+  let shared: { through: Map<string, HostedOpening[]>; leads: Map<string, string> } | null = null;
   const removals = new Map<string, (JoinRemoval | undefined)[]>();
   let stairs: Map<string, Rect[]> | null = null;
   let boxes: Map<string, ContainerEntity[]> | null = null;
@@ -198,8 +203,24 @@ export function partsContext(
       }
     }
   };
+  const passages = () => {
+    if (shared) return shared;
+    shared = { through: new Map(), leads: new Map() };
+    if (!hosted) build();
+    for (const list of boxes!.values())
+      for (const c of list)
+        for (const o of hosted!.get(c.id) ?? []) {
+          const n = openingNeighbour(o, c, list);
+          if (!n) continue;
+          shared.leads.set(o.id, n.id);
+          shared.through.set(n.id, [...(shared.through.get(n.id) ?? []), o]);
+        }
+    return shared;
+  };
   return {
     buildOf,
+    through: (id) => passages().through.get(id) ?? [],
+    leadsTo: (id) => passages().leads.get(id) ?? null,
     hosted: (id) => (hosted ?? (build(), hosted!)).get(id) ?? [],
     partners: (id) => (joins ?? (build(), joins!)).get(id) ?? [],
     removalsBetween: (a, b) => (joins ?? build(), removals.get(`${a}|${b}`) ?? []),
@@ -290,7 +311,16 @@ function containerOpeningHoles(doc: Pick<Design, 'entities'>, c: ContainerEntity
     const { y0, y1 } = openingHeights(o, s.floorTopMm, s.interiorTopMm);
     (out[face] ??= []).push({ a: along - o.widthMm / 2, b: along + o.widthMm / 2, y0, y1 });
   }
-  void doc;
+  // a door in the wall two containers share goes through the wall of both
+  for (const o of ctx.through?.(c.id) ?? []) {
+    const host = doc.entities[o.hostId];
+    const p = host?.kind === 'container' ? openingPlacement(o, host) : null;
+    if (!p) continue;
+    const face = faceOfNormal({ x: -p.normal.x, y: -p.normal.y });
+    const along = face === 'minY' || face === 'maxY' ? p.center.x : p.center.y;
+    const { y0, y1 } = openingHeights(o, s.floorTopMm, s.interiorTopMm);
+    (out[face] ??= []).push({ a: along - o.widthMm / 2, b: along + o.widthMm / 2, y0, y1 });
+  }
   return out;
 }
 

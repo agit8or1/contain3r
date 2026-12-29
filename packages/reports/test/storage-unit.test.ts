@@ -112,7 +112,10 @@ describe('storage containers', () => {
   it('a new home is made with them, and has nothing left to correct', () => {
     const r = finishHome(wizardDesign({}, NOW), { electrical: true, hvac: true, units: [{ use: 'storage', lengthFt: 20, place: 'separate' }, { use: 'safe', lengthFt: 20, place: 'joined' }] });
     expect(boxes(r.design).length).toBe(boxes(home).length + 2);
-    expect(r.left.map((x) => x.text)).toEqual([]);
+    // no more than the home without them has: the water heater’s energy is for the owner to choose
+    const plain = finishHome(wizardDesign({}, NOW), { electrical: true, hvac: true });
+    expect(r.left.map((x) => x.rule)).toEqual(plain.left.map((x) => x.rule));
+    expect(r.corrected.join()).toContain('joined');
   });
   it('without a wish the home is as it was', () => {
     expect(finishHome(wizardDesign({}, NOW), { electrical: true, hvac: true, units: [] }).design.entities).toEqual(home.entities);

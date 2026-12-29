@@ -4,18 +4,18 @@
  * a heavy safe are for an engineer. The secure room is no storm shelter and has no rating against burglary or fire.
  */
 import { CONTAINER_SPECS, FURNITURE_DEFS, OPENING_DEFS, furnitureFront, type ContainerEntity, type Design, type FurnitureEntity, type FurnitureType, type OpeningEntity, type Rotation, type SpecId } from '@contain3r/model/v4';
-import { containerRect, entityRect, furnitureRect, intersectionArea, type Rect } from '@contain3r/geometry';
+import { containerRect, containsPt, entityRect, facing, furnitureRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import { designFacts, type Facts, type RoomFacts } from './facts.js';
 import { isStorageRoom } from './storage-room.js';
 import { newlyFound, ruleCounts, type RuleCounts } from './no-worse.js';
 
-export type StorageUse = 'storage' | 'safe';
+export type UnitUse = 'storage' | 'safe';
 export interface StorageWish {
-  use: StorageUse;
+  use: UnitUse;
   lengthFt: 20 | 40;
   place: 'joined' | 'separate';
 }
-export const STORAGE_USES: Readonly<Record<StorageUse, { label: string; room: string; about: string }>> = {
+export const UNIT_USES: Readonly<Record<UnitUse, { label: string; room: string; about: string }>> = {
   storage: { label: 'Storage', room: 'Storage', about: 'shelves along the walls' },
   safe: { label: 'Secure room', room: 'Secure room', about: 'a gun safe and shelves, no windows' },
 };
@@ -44,6 +44,9 @@ const OUTDOORS_MM = 1200;
 const ALONG_MM = 300;
 const HIT_MM2 = 1000;
 const GAP_MM = 10;
+/** kept free round an outlet or a switch, and round what is outdoors at the wall */
+const PLATE_MM = 90;
+const SERVICE_MM = 900;
 /** places that are looked at with all the checks, in all and for one room */
 const TRIES = 10;
 const EACH = 2;
@@ -64,7 +67,7 @@ function rank(r: RoomFacts): number | null {
   return r.kind === 'other' ? 1 : r.kind === 'kitchen' ? 2 : 3;
 }
 
-const freeId = (d: Design, use: StorageUse) => {
+const freeId = (d: Design, use: UnitUse) => {
   for (let n = 1; ; n++) if (!d.entities[`${use}-unit-${n}`]) return `${use}-unit-${n}`;
 };
 const rotOf = (type: FurnitureType, to: { x: number; y: number }) => ([0, 90, 180, 270] as Rotation[]).find((r) => furnitureFront(type, r).x === to.x && furnitureFront(type, r).y === to.y)!;
@@ -79,7 +82,7 @@ interface Site {
 /** The design with the container, its door and what stands in it. */
 function built(d: Design, wish: StorageWish, spec: SpecId, like: ContainerEntity, s: Site, id: string): Design {
   const lying = s.r.maxX - s.r.minX > s.r.maxY - s.r.minY;
-  const name = STORAGE_USES[wish.use].room;
+  const name = UNIT_USES[wish.use].room;
   const box: ContainerEntity = { id, kind: 'container', levelId: like.levelId, spec, cx: (s.r.minX + s.r.maxX) / 2, cy: (s.r.minY + s.r.maxY) / 2, rot: lying ? 0 : 90, label: name, ...(like.finishes ? { finishes: like.finishes } : {}) };
   // the sides of a turned container are named as if it lay along x; offsets run clockwise round it
   const side = lying ? s.side : ({ E: 'N', S: 'E', W: 'S', N: 'W' } as const)[s.side];
@@ -96,6 +99,29 @@ function built(d: Design, wish: StorageWish, spec: SpecId, like: ContainerEntity
   const room = f.rooms.find((r) => r.room.containerIds.includes(id));
   const floor = room?.finished?.rects[0];
   return floor ? { ...next, entities: { ...next.entities, ...contents(floor, wish, s, id, like.levelId) } } : next;
+}
+
+/** Outlets and switches on the wall of the home where the door comes slide along it, just clear of the door. Says how many. */
+function plateAside(d: Design, s: Site, levelId: string): { next: Design; moved: number } {
+  const flat = s.side === 'N' || s.side === 'S';
+  const edge = { N: s.r.minY, S: s.r.maxY, W: s.r.minX, E: s.r.maxX }[s.side];
+  const half = OPENING_DEFS[DOOR].widthMm / 2 + 150;
+  const entities = { ...d.entities };
+  const stands = Object.values(d.entities).flatMap((e) => (e.kind === 'furniture' && e.levelId === levelId ? [furnitureRect(e)] : []));
+  let moved = 0;
+  for (const e of Object.values(d.entities)) {
+    if (e.kind !== 'device' || e.levelId !== levelId) continue;
+    const [along, across] = flat ? [e.cx, e.cy] : [e.cy, e.cx];
+    if (Math.abs(across - edge) > 200 || Math.abs(along - s.at) >= half) continue;
+    // the nearer side of the door, unless something stands before the wall there
+    const near = along < s.at ? -1 : 1;
+    const [to = Math.round(s.at + near * half)] = [near, -near]
+      .map((k) => Math.round(s.at + k * half))
+      .filter((t) => !stands.some((q) => intersectionArea(q, flat ? { minX: t - 150, maxX: t + 150, minY: edge - 400, maxY: edge + 400 } : { minX: edge - 400, maxX: edge + 400, minY: t - 150, maxY: t + 150 }) > HIT_MM2));
+    entities[e.id] = flat ? { ...e, cx: to } : { ...e, cy: to };
+    moved++;
+  }
+  return moved ? { next: { ...d, entities }, moved } : { next: d, moved };
 }
 
 /** Shelves along the long wall the door is not in; in a secure room the safe at the far end of it. */
@@ -145,6 +171,16 @@ function joinedSites(f: Facts, wish: StorageWish): { room: RoomFacts; rank: numb
   const here = Object.values(d.entities).filter((e) => e.levelId === ground);
   const solid = here.flatMap((e) => (e.kind === 'container' || e.kind === 'outdoor' ? (entityRect(d, e) ?? []) : []));
   const stands = here.flatMap((e) => (e.kind === 'furniture' ? [furnitureRect(e)] : e.kind === 'outdoor' && e.type === 'stairsInterior' ? [entityRect(d, e)!] : []));
+  // outlets and switches where the door would be; outdoor lights and heat pumps where the container would be
+  const shells = here.flatMap((e) => (e.kind === 'container' ? [containerRect(e)] : []));
+  const spots = here.flatMap((e) => {
+    if (e.kind !== 'device') return [];
+    const n = facing(e.rot);
+    const p = { x: e.cx + n.x * 150, y: e.cy + n.y * 150 };
+    return [{ at: { minX: e.cx, maxX: e.cx, minY: e.cy, maxY: e.cy }, indoors: shells.some((q) => containsPt(q, p)) }];
+  });
+  const plates = spots.flatMap((q) => (q.indoors ? [grown(q.at, PLATE_MM)] : []));
+  const outside = spots.flatMap((q) => (q.indoors ? [] : [grown(q.at, SERVICE_MM)]));
   // before windows and doors to the outdoors: not built over and not built up
   const views = f.openings.flatMap((o) => {
     if (!o.outside || o.o.levelId !== ground || !o.beyond) return [];
@@ -175,7 +211,7 @@ function joinedSites(f: Facts, wish: StorageWish): { room: RoomFacts; rank: numb
           for (let start = lo - run + doorW + 2 * BESIDE_MM; start <= hi - doorW - 2 * BESIDE_MM; start += ALONG_MM) {
             const [a, b] = out1 < 0 ? [edge - deep, edge] : [edge, edge + deep];
             const r: Rect = flat ? { minX: start, maxX: start + run, minY: a, maxY: b } : { minX: a, maxX: b, minY: start, maxY: start + run };
-            if (hits(r, solid) || hits(r, views)) continue;
+            if (hits(r, solid) || hits(r, views) || hits(r, outside)) continue;
             // the door: clear of the corner posts of both, with floor before it in this room
             const [d0, d1] = [Math.max(lo, start) + BESIDE_MM + doorW / 2, Math.min(hi, start + run) - BESIDE_MM - doorW / 2];
             const mid = (d0 + d1) / 2;
@@ -183,13 +219,15 @@ function joinedSites(f: Facts, wish: StorageWish): { room: RoomFacts; rank: numb
               .concat(d1)
               .filter((t) => t >= d0 && t <= d1)
               .sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid))
-              .find((t) => {
+              .filter((t) => {
                 const [p, q] = out1 < 0 ? [edge, edge + BEFORE_MM] : [edge - BEFORE_MM, edge];
                 const z: Rect = flat ? { minX: t - doorW / 2, maxX: t + doorW / 2, minY: p, maxY: q } : { minX: p, maxX: q, minY: t - doorW / 2, maxY: t + doorW / 2 };
                 // less the wall itself, which is no floor
                 const inside = room.room.rects.reduce((n, x) => n + intersectionArea(x, z), 0);
                 return inside >= doorW * (BEFORE_MM - 160) && !hits(z, stands);
-              });
+              })
+              .map((t) => ({ t, plate: hits(flat ? { minX: t - doorW / 2, maxX: t + doorW / 2, minY: edge - 200, maxY: edge + 200 } : { minX: edge - 200, maxX: edge + 200, minY: t - doorW / 2, maxY: t + doorW / 2 }, plates) }))
+              .sort((p, q) => Number(p.plate) - Number(q.plate))[0]?.t;
             if (at === undefined) continue;
             found.push({ room, rank: k, like: host, spec, site: { r, side: BACK[side], at }, off: Math.abs(start + run / 2 - (lo + hi) / 2) + (run === L ? 0 : 1500) });
           }
@@ -212,7 +250,7 @@ function separateSites(f: Facts, wish: StorageWish): { like: ContainerEntity; sp
   const boxes = here.filter((e): e is ContainerEntity => e.kind === 'container');
   if (!boxes.length) return [];
   const homes = boxes.map((c) => containerRect(c));
-  const solid = here.flatMap((e) => (e.kind === 'outdoor' ? (entityRect(d, e) ?? []) : []));
+  const solid = here.flatMap((e) => (e.kind === 'outdoor' ? (entityRect(d, e) ?? []) : e.kind === 'device' ? [grown({ minX: e.cx, maxX: e.cx, minY: e.cy, maxY: e.cy }, SERVICE_MM)] : []));
   const all: Rect = { minX: Math.min(...homes.map((q) => q.minX)), maxX: Math.max(...homes.map((q) => q.maxX)), minY: Math.min(...homes.map((q) => q.minY)), maxY: Math.max(...homes.map((q) => q.maxY)) };
   const mid = { x: (all.minX + all.maxX) / 2, y: (all.minY + all.maxY) / 2 };
   const like = boxes.find((c) => c.spec !== 'custom') ?? boxes[0]!;
@@ -251,7 +289,7 @@ function separateSites(f: Facts, wish: StorageWish): { like: ContainerEntity; sp
 export function* placingStorage(d: Design, wish: StorageWish, first = false): Generator<string, StoragePlaces> {
   const f = designFacts(d);
   const id = freeId(d, wish.use);
-  const what = `${STORAGE_USES[wish.use].label}, ${wish.lengthFt} ft`;
+  const what = `${UNIT_USES[wish.use].label}, ${wish.lengthFt} ft`;
   const before: RuleCounts = ruleCounts(d);
   const places: StoragePlace[] = [];
   let wrong: string | undefined;
@@ -267,7 +305,8 @@ export function* placingStorage(d: Design, wish: StorageWish, first = false): Ge
     for (const s of joinedSites(f, wish).slice(0, TRIES)) {
       if (done.has(s.room.room.key)) continue;
       yield `a place beside ${s.room.name}`;
-      if (!look(built(d, wish, s.spec, s.like, s.site, id), `${what}, joined on the ${NAMES[BACK[s.site.side]]} side, reached from ${s.room.name}`)) continue;
+      const aside = plateAside(d, s.site, s.like.levelId);
+      if (!look(built(aside.next, wish, s.spec, s.like, s.site, id), `${what}, joined on the ${NAMES[BACK[s.site.side]]} side, reached from ${s.room.name}${aside.moved ? `; ${aside.moved === 1 ? 'one outlet or switch moves' : `${aside.moved} outlets or switches move`} aside for the door` : ''}`)) continue;
       done.add(s.room.room.key);
       if (first) break;
     }
@@ -293,7 +332,7 @@ export function* withStorageUnits(d: Design, wishes: readonly StorageWish[]): Ge
     }
     const p = r.places[0];
     if (p) design = p.next;
-    changes.push(p ? `${p.label}${said}` : `Not placed: ${STORAGE_USES[w.use].label}, ${w.lengthFt} ft. ${r.why ?? ''}`.trim());
+    changes.push(p ? `${p.label}${said}` : `Not placed: ${UNIT_USES[w.use].label}, ${w.lengthFt} ft. ${r.why ?? ''}`.trim());
   }
   return { design, changes };
 }

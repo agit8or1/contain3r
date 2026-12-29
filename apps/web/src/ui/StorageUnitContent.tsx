@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import type { Design } from '@contain3r/model/v4';
-import { STORAGE_NOTICE, STORAGE_USES, changedIds, type StoragePlaces, type StorageUse, type StorageWish } from '@contain3r/reports';
+import { STORAGE_NOTICE, UNIT_USES, changedIds, type StoragePlaces, type UnitUse, type StorageWish } from '@contain3r/reports';
 import { inBackground } from '../background';
 import { useEditor, useStore } from './hooks';
 import { tryDesign } from './tryDesign';
@@ -24,7 +24,7 @@ export function StorageUnitContent() {
     inBackground('storageUnit', doc, [wish], (t) => setStep(`Looking at ${t}…`)).then(
       (r) => {
         setStep(null);
-        setGot({ of: doc, wish, r });
+        if (r) setGot({ of: doc, wish, r });
       },
       (e: Error) => {
         setStep(null);
@@ -39,10 +39,10 @@ export function StorageUnitContent() {
       <div className="row wrap">
         <label>
           What it is for{' '}
-          <select id="storage-use" value={wish.use} disabled={!!step} onChange={(e) => set({ use: e.target.value as StorageUse })}>
-            {(Object.keys(STORAGE_USES) as StorageUse[]).map((k) => (
+          <select id="storage-use" value={wish.use} disabled={!!step} onChange={(e) => set({ use: e.target.value as UnitUse })}>
+            {(Object.keys(UNIT_USES) as UnitUse[]).map((k) => (
               <option key={k} value={k}>
-                {STORAGE_USES[k].label}: {STORAGE_USES[k].about}
+                {UNIT_USES[k].label}: {UNIT_USES[k].about}
               </option>
             ))}
           </select>

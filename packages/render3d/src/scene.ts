@@ -532,13 +532,22 @@ export class DesignScene {
     ] as const) {
       const e = d.entities[id];
       if (!e) continue;
-      if (e.kind === 'opening' && e.hostId) out.add(e.hostId);
+      if (e.kind === 'opening' && e.hostId) {
+        out.add(e.hostId);
+        const n = ctx?.leadsTo?.(id);
+        if (n) out.add(n);
+      }
       else if (e.kind === 'join') {
         out.add(e.a);
         out.add(e.b);
         // the floor goes on over the line between them: what stands there rises or sinks
         for (const c of [d.entities[e.a], d.entities[e.b]]) if (c?.kind === 'container') touched.push({ levelId: c.levelId, rect: containerRect(c), kind: 'container' });
       } else if (e.kind === 'container') {
+        // a door of its own also cuts the wall of the container beside it
+        for (const o of ctx?.hosted(id) ?? []) {
+          const n = ctx?.leadsTo?.(o.id);
+          if (n) out.add(n);
+        }
         for (const p of ctx?.partners(id) ?? []) {
           out.add(p.id);
           touched.push({ levelId: p.levelId, rect: containerRect(p), kind: 'container' });
