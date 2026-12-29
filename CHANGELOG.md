@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Design wizard: floor, wall and ceiling finishes of your own in place of those of the style; it says that alarms for carbon monoxide are part of the electrical layout.
 - Where rooms and containers asked for do not fit together, fewer bathrooms are named as a way out too.
 - The pipe list of the plans says how much insulation the hot pipes take.
 - A correction where pipes would run through the opening over the stairs: the fixtures upstairs along the opposite wall.

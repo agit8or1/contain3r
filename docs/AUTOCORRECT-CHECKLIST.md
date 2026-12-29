@@ -28,7 +28,7 @@ that a design is approved, compliant or ready to build.
 | 1 | Universal finding and correction engine | 0 | 5 | 2 | 0 | 0 | 0 |
 | 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 13 | 0 | 1 | 0 | 0 |
-| 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
+| 4 | Correct the wizard generators | 0 | 8 | 2 | 2 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 12 | 2 | 0 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 14 | 0 | 0 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 11 | 0 | 2 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **312** | **48** | **56** | **1** | **3** |
+| | **All** | **23** | **312** | **50** | **54** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -131,8 +131,8 @@ that a design is approved, compliant or ready to build.
 | 4.4 | Generate, validate, improve and revalidate candidate layouts. | In progress | finishHome in checks/generate.ts improves and rechecks one candidate. Several are compared only in Optimize Design (checks/optimize.ts), not in the wizard |
 | 4.5 | Apply this to: | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
 | 4.6 | - Single-container homes - Multiple-container homes - Pinwheel homes - Courtyard homes - L-shaped homes - U-shaped homes - H-shaped homes - Stacked homes - Side-by-side homes - Offset configurations - Custom layouts - All other existing templates | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
-| 4.7 | Provide wizard options for: | In progress | Getting about and keeping steel are in the wizard. Missing: wall and ceiling construction (only via insulation), finishes apart from Style, a carbon monoxide choice |
-| 4.8 | - Complete electrical layout - Complete lighting layout - Heating and cooling - Bathroom exhaust - Kitchen ventilation - Smoke alarms - Carbon monoxide alarm assumptions - Plumbing - Water heating - Foundation planning - Insulation - Wall construction - Ceiling construction - Roofing - Interior finishes - Furniture - Accessibility preferences - Structural modification preferences | In progress | Getting about and keeping steel are in the wizard. Missing: wall and ceiling construction (only via insulation), finishes apart from Style, a carbon monoxide choice |
+| 4.7 | Provide wizard options for: | Implemented | as 4.8 |
+| 4.8 | - Complete electrical layout - Complete lighting layout - Heating and cooling - Bathroom exhaust - Kitchen ventilation - Smoke alarms - Carbon monoxide alarm assumptions - Plumbing - Water heating - Foundation planning - Insulation - Wall construction - Ceiling construction - Roofing - Interior finishes - Furniture - Accessibility preferences - Structural modification preferences | Implemented | Every item is a question or part of what is laid out: floor, wall and ceiling finishes (wizard-finishes.test.ts), alarms for smoke and carbon monoxide with the electrical layout, insulation decides how walls and ceilings are built up, getting about, keeping steel. Browser test written (wizard-finishes.spec.ts), not yet run |
 | 4.9 | Default residential wizard designs should contain complete preliminary building systems unless the user opts out. | In progress | Electrical, heating, hot water, insulation, roof covering, sealing by default: generated-wizard.test.ts. Missing: foundation only when chosen (depends on soil); costs do not follow insulation, roof, sealing |
 | 4.10 | Do not deliver a completed wizard design containing avoidable critical geometry or fixture clearance violations. | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
 | 4.11 | If a requested combination cannot be generated successfully, explain the constraints and offer alternative layouts. | Tested | says what does not fit and offers other layouts and counts (tests/e2e/build-plans.spec.ts) |

@@ -55,6 +55,8 @@ import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type Energ
   type BedroomSize,
   type WizardWishes,
   briefOf,
+  FINISHES,
+  finishesFor,
 } from '@contain3r/model/v4';
 import type { HealthArea } from '@contain3r/reports';
 import { HealthGrid } from './HealthGrid';
@@ -62,6 +64,11 @@ import { useEditor, useStore } from './hooks';
 import { FloorSketch, LayoutDiagram } from './WizardSketch';
 import { WizardWishesForm, WizardWishesMet } from './WizardWishes';
 
+const FINISH_CHOICES = [
+  ['floorFinish', 'Floor', 'floor'],
+  ['wallFinish', 'Walls inside', 'interiorWalls'],
+  ['ceilingFinish', 'Ceiling', 'ceiling'],
+] as const;
 const YARD = Object.keys(YARD_ITEMS) as YardItem[];
 const range = ([lo, hi]: readonly [number, number]) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 
@@ -395,7 +402,7 @@ export function WizardContent() {
       <div className="row wrap">
         {!tiny && check('study', 'Study')} {!tiny && check('laundry', 'Laundry room')}{' '}
         <label title="A planning layout for an electrician to check">
-          <input type="checkbox" id="wizard-electrical" checked={electrical} onChange={(e) => setElectrical(e.target.checked)} /> Outlets, switches and lights
+          <input type="checkbox" id="wizard-electrical" checked={electrical} onChange={(e) => setElectrical(e.target.checked)} /> Outlets, switches, lights, and alarms for smoke and carbon monoxide
         </label>{' '}
         <label title="A planning layout for a contractor to check">
           <input type="checkbox" id="wizard-hvac" checked={hvac} onChange={(e) => setHvac(e.target.checked)} /> Heating, cooling and hot water
@@ -633,6 +640,21 @@ export function WizardContent() {
             ))}
           </select>
         </label>
+      </div>
+      <div className="row wrap" id="wizard-finishes">
+        {FINISH_CHOICES.map(([key, label, surface]) => (
+          <label key={key}>
+            {label}{' '}
+            <select id={`wizard-${key}`} value={o[key]} onChange={(e) => set({ [key]: e.target.value })}>
+              <option value="">By the style</option>
+              {finishesFor(surface).map((id) => (
+                <option key={id} value={id}>
+                  {FINISHES[id].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
       </div>
       {none && (
         <p id="wizard-layout-misfit" role="alert">
