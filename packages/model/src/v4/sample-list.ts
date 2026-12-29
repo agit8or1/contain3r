@@ -6,6 +6,7 @@
 import { clearDoorways, clearPockets, clearWindows } from './clearances.js';
 import { DRAWN_SAMPLES, type SampleDesign } from './samples.js';
 import { ROW_SAMPLE_DESIGNS } from './row-samples.js';
+import { THREE_STOREY } from './three-storey.js';
 import type { Design } from './types.js';
 import { wizardDesign, type WizardOptions } from './wizard.js';
 
@@ -89,15 +90,6 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
     laundry: true,
     style: 'natural',
   }),
-  /* @__PURE__ */ home('wheelchair-home', 'Two-bedroom home planned for a wheelchair', 'On one level, with a large level shower and clear space to turn in the bathroom. Checks measures doors, turning circles and ways against planning values for a wheelchair and names what is still short: not a statement that an accessibility standard is met.', {
-    access: 'wheelchair',
-    living: 2,
-    bedrooms: 2,
-    bathrooms: 1,
-    bathroomTypes: ['openFloor'],
-    laundry: true,
-    style: 'coastal',
-  }),
   /* @__PURE__ */ home('home-and-workshop', 'Home with a separate workshop', 'A two-bedroom home, and a one-container workshop beside it with double doors and workbenches.', {
     type: 'workshop',
     bedrooms: 2,
@@ -116,20 +108,14 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
   }),
 ];
 
-/**
- * Plans that are no longer offered (owner request 2026-12-29: too much floor in halls and open corners). Links to them
- * and designs compared with them keep working: `sampleDesign` still draws them.
- */
-const RETIRED: ReadonlySet<string> = new Set(['courtyard-six-three', 'courtyard-six-four', 'courtyard-ten', 'pinwheel-eight', 'pinwheel-sixteen', 'three-storey', 'three-storey-terrace']);
-
-export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.filter((x) => !RETIRED.has(x.id)).concat(ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
+export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(THREE_STOREY, ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
 
 /** A fresh copy of a sample (new design id and dates). */
 /** drawn as separate buildings or units, or with an outdoor stair, as their descriptions say */
 const OUTDOOR_ROUTES: ReadonlySet<string> = new Set(['demonstration-home', 'courtyard', 'office-guest', 'cantilever', 'workshop-cabin', 'u-shaped-courtyard', 'guest-house', 'side-by-side-duplex', 'stacked-duplex', 'live-work', 'cabin-loft', 'studio-roof-deck']);
 
 export function sampleDesign(id: string, now = new Date()): Design | null {
-  const s = SAMPLE_DESIGNS.find((x) => x.id === id) ?? DRAWN_SAMPLES.find((x) => x.id === id);
+  const s = SAMPLE_DESIGNS.find((x) => x.id === id);
   if (!s) return null;
   const d = s.build();
   if (OUTDOOR_ROUTES.has(id)) d.outdoorRoutes = true;

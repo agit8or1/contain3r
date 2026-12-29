@@ -1,11 +1,12 @@
 /** Sample homes drawn with the kits of row-homes.ts. */
-import { lHome, rowHome, type RowHomeSpec } from './row-homes.js';
+import { lHome, openPlan, rowHome, type RowHomeSpec } from './row-homes.js';
 import type { SampleDesign } from './samples.js';
 import { WIZARD_STYLES } from './wizard.js';
 
 const more = (inner: 'bath' | 'laundry' | 'study', outer: 'bath' | 'closet', bed: 'bedQueen' | 'bedTwin' = 'bedQueen') => ({ kit: 'bedroomAndMore', inner, outer, bed }) as const;
 
 export const ROW_SAMPLES: Readonly<Record<string, RowHomeSpec>> = {
+  'wheelchair-home': openPlan('Two-bedroom home planned for a wheelchair', WIZARD_STYLES.coastal.finishes),
   'kitchen-theater-six': {
     name: 'Chef’s kitchen and home theater (6 containers)',
     rows: 6,
@@ -88,6 +89,7 @@ export const ROW_SAMPLES: Readonly<Record<string, RowHomeSpec>> = {
 };
 
 const ABOUT: Readonly<Record<string, string>> = {
+  'wheelchair-home': 'Four joined 40′ high cubes on one level, without a hall: kitchen, dining and living; a bedroom at either end, and between them a bathroom with a large level shower, the laundry and clear space to turn. Checks measures doors, turning circles and ways against planning values for a wheelchair and names what is still short: not a statement that an accessibility standard is met.',
   'kitchen-theater-six': 'Six joined 40′ high cubes: a chef’s kitchen with an island, stools and pantries open to dining and living; a home theater; a main suite with closets, a 6 × 4 ft shower and two basins; two more bedrooms, one with its own bathroom and one with a closet room; a hall bathroom and laundry.',
   'kitchen-theater-seven': 'Seven joined 40′ high cubes: a chef’s kitchen with an island, stools and pantries; a home theater three containers wide with two rows of seats; a main suite with a 6 × 4 ft shower and two basins; three more bedrooms, one with its own bathroom; a hall bathroom and laundry.',
   'spa-retreat': 'Six joined 40′ high cubes: a spa bathroom with a sauna, a large shower, a freestanding tub and a place to rest; a main suite with its own 6 × 4 ft shower and two basins; two more bedrooms, one with its own bathroom; kitchen with an island, dining and living.',

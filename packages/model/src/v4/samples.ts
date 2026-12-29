@@ -1176,74 +1176,6 @@ function studioOverLiving(): Design {
   return b.d;
 }
 
-function threeStoreyTower(): Design {
-  const b = new SampleBuilder('Three-storey home (six 40′ high cubes)', ['Ground', 'Upper', 'Third']);
-  const g = b.lvl(0);
-  const u = b.lvl(1);
-  b.box('a', 0, '40hc', 0, 0, 'Kitchen and dining');
-  b.box('b', 0, '40hc', 0, 2438, 'Living and guest room');
-  b.box('c', 1, '40hc', 0, 0, 'Bath and bedroom');
-  b.box('d', 1, '40hc', 0, 2438, 'Hall and bedroom');
-  b.box('e', 2, '40hc', 0, 0, 'Main bath');
-  b.box('f', 2, '40hc', 0, 2438, 'Main bedroom and lounge');
-  b.join('a', 'b');
-  b.join('c', 'd');
-  b.join('e', 'f');
-  b.opening('a', 'N', 2700, 'door');
-  b.opening('a', 'N', -3000, 'window');
-  b.opening('b', 'S', 1200, 'slidingDoor');
-  b.opening('b', 'S', 4500, 'window');
-  b.opening('b', 'W', 2438, 'window');
-  b.opening('c', 'N', -5000, 'window');
-  b.opening('c', 'N', 4500, 'window');
-  b.opening('d', 'S', 4500, 'window');
-  b.opening('d', 'S', -2000, 'window');
-  b.opening('e', 'N', 4500, 'window');
-  b.opening('e', 'N', -2000, 'picWindow');
-  b.opening('f', 'S', -2000, 'window');
-  b.opening('f', 'S', 4500, 'window');
-  b.opening('f', 'E', 2438, 'window');
-  // ground: stair 1 in b rising west
-  b.kitchen('a', GAP, 'N');
-  b.dining('a', 6100, 579);
-  b.bathroom('a', 3600, 'E', 'S');
-  b.stair(g, true, { minX: -4000, maxX: 0, minY: 2640, maxY: 3540 }, 'W');
-  b.furn('b', 'sofa', 90, GAP, GAP);
-  b.furn('b', 'armchair', 0, 1452, GAP);
-  b.bedroom('b', 2400, 'E', 'bedQueen', 'N');
-  // upper: stair 2 in c rising west; powder room, two bedrooms
-  b.stair(u, true, { minX: -3500, maxX: 500, minY: -1102, maxY: -202 }, 'W');
-  b.bathroom('c', -4340, 'W', 'S');
-  b.bedroom('c', 2400, 'E', 'bedQueen', 'S');
-  b.bedroom('d', 2400, 'E', 'bedTwin');
-  b.furn('d', 'bookshelf', 0, 6552, GAP);
-  // the hall is a study and sitting room
-  b.furn('d', 'sofa', 90, GAP, GAP);
-  b.furn('d', 'desk', 90, 6300, [GAP]);
-  b.furn('d', 'officeChair', 0, 6750, [GAP + 762 + 60]);
-  // third: main bath, main bedroom, lounge
-  b.bathroom('e', 2400, 'E', 'S');
-  b.bedroom('f', 2400, 'E', 'bedKing');
-  b.furn('f', 'sofa', 0, 2952, [GAP]);
-  b.furn('f', 'tvStand', 0, 3250, GAP);
-  b.furn('e', 'loveseat', 90, GAP, 350);
-  b.furn('e', 'bookshelf', 0, 6900, GAP);
-  b.furn('f', 'armchair', 0, 5252, [GAP]);
-  b.furn('f', 'desk', 0, GAP, [GAP]);
-  b.furn('f', 'officeChair', 0, 900, [700]);
-  b.tag(['a', 'b'], 'living', 'Ground floor');
-  b.tag(['c', 'd'], 'bedroom', 'Upper floor');
-  b.tag(['e', 'f'], 'bedroom', 'Third floor');
-  b.finishAll({
-    exterior: { id: 'painted-steel', color: '#34495e' },
-    floor: { id: 'laminate' },
-    roof: { id: 'membrane' },
-  });
-  b.finish(['e', 'f'], { exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
-  b.ground('paving');
-  return b.d;
-}
-
 function terraceTower(): Design {
   const b = new SampleBuilder('Three-storey home with top-floor terrace (five 40′ high cubes)', ['Ground', 'Upper', 'Third']);
   const g = b.lvl(0);
@@ -1886,13 +1818,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     description:
       'A 40′ high cube below, a 20′ bedroom studio with its own shower room above beside a roof deck, reached by an outdoor stair. Roof decks need an engineer.',
     build: studioOverLiving,
-  },
-  {
-    id: 'three-storey',
-    name: 'Three-storey home',
-    description:
-      'Six 40′ high cubes on three floors with two interior stairs: living and guest room, two bedrooms, main suite and lounge.',
-    build: threeStoreyTower,
   },
   {
     id: 'three-storey-terrace',
