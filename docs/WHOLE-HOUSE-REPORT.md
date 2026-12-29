@@ -42,6 +42,7 @@ owner to change the layout. An updated PDF of the home from the final build is s
 
 ## Limits
 
+- Keeping steel does little in L, U and T layouts: with three bedrooms, 4 of the 5 walls taken out whole stay whole openings.
 - Furniture and containers turn by quarter turns only. Items are boxes of their real size.
 - Findings are worked out anew after each change.
 - The inside finish is one published sum, so a cheaper floor does not lower the estimate.
