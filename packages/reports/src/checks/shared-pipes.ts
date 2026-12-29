@@ -45,7 +45,7 @@ export function* sharingPipes(d: Design): Generator<string, PipesPlan | null> {
     const r = designFacts(cur).rooms.find((q) => q.furniture.some((e) => was.furniture.some((w) => w.id === e.id)));
     if (!r) continue;
     const others = new Set(furnitureGroups(r.furniture, true).filter((g) => !g.wet).flatMap((g) => g.items.map((e) => e.id)));
-    const shorter = roomLayouts(cur, r, lim, others, true)
+    const shorter = roomLayouts(cur, r, lim, others, { machines: true })
       .map((l) => {
         const next: Design = { ...cur, entities: { ...cur.entities, ...Object.fromEntries(l.items.map((e) => [e.id, e])) } };
         return { next, mm: pipeMm(next) };

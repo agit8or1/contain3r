@@ -127,11 +127,12 @@ export interface RoomLayout {
 }
 /**
  * Layouts of one room, for each aim the best first. `toilet` is the clear floor planned beside the middle of a toilet and
- * before it. Empty when nothing in it may move or nothing else fits.
+ * before it. `machines`: a dryer stays beside its washer; `doorwayMm`: floor kept free before doors. Empty when nothing in it may move or nothing else fits.
  */
-export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; frontMm: number }, fixed: ReadonlySet<string> = new Set(), machines = false): RoomLayout[] {
+export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; frontMm: number }, fixed: ReadonlySet<string> = new Set(), o: { machines?: boolean; doorwayMm?: number } = {}): RoomLayout[] {
+  const doorway = o.doorwayMm ?? DOORWAY;
   const floor = r.finished?.rects ?? [];
-  const groups = furnitureGroups(r.furniture, machines);
+  const groups = furnitureGroups(r.furniture, o.machines);
   const free = groups.filter((g) => !g.items.some((e) => e.locked || fixed.has(e.id))).sort((a, b) => b.area - a.area || a.items[0]!.id.localeCompare(b.items[0]!.id));
   if (!floor.length || !free.length) return [];
   const mine = new Set(free.flatMap((g) => g.items.map((e) => e.id)));
@@ -150,7 +151,7 @@ export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; f
   const ways = r.openings.filter((o) => o.passage).flatMap((o) => {
     const p = o.o.hostId === null ? null : openingPlacement(o.o, openingHost(d, o.o));
     if (!p) return [];
-    const [x, y] = [Math.abs(p.normal.x) * DOORWAY, Math.abs(p.normal.y) * DOORWAY];
+    const [x, y] = [Math.abs(p.normal.x) * doorway, Math.abs(p.normal.y) * doorway];
     return [{ minX: Math.min(p.a.x, p.b.x) - x, maxX: Math.max(p.a.x, p.b.x) + x, minY: Math.min(p.a.y, p.b.y) - y, maxY: Math.max(p.a.y, p.b.y) + y }];
   });
   // an opening between two containers that is no wider than a way through is kept free like a door
@@ -232,7 +233,7 @@ export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; f
   const all = free.map((g) => ({ g, poses: posesOf(g) }));
   // what has no good place, not even its own, stays where it is, and the rest is arranged round it
   const stuck = all.filter((q) => !q.poses.length).flatMap((q) => q.g.items.map((e) => e.id));
-  if (stuck.length) return roomLayouts(d, r, toilet, new Set([...fixed, ...stuck]), machines);
+  if (stuck.length) return roomLayouts(d, r, toilet, new Set([...fixed, ...stuck]), o);
   // the largest first; among those of a size what has the fewest places
   const hits = (p: Pose, q: Pose) =>
     p.rects.some((s) => q.rects.some((t) => cut(s, t)) || q.zones.some((z) => cut(s, z))) ||

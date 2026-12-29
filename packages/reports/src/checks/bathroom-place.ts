@@ -1,7 +1,7 @@
 /**
  * Where one more bathroom would fit as the home is drawn (directive 2026-12-27, section 5): a free corner big
- * enough for a shower, a toilet and a basin, on the way of nobody, near pipes that are there. It is a place to
- * look at, not a layout: nothing is drawn, and what has to move for the pipes is not known.
+ * enough for a shower, a toilet and a basin, on the way of nobody, near pipes that are there. The room itself is
+ * laid out in new-bathroom.ts; what has to move for the pipes is not known.
  */
 import { OPENING_DEFS, type Design } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, type Pt, type Rect } from '@contain3r/geometry';
@@ -57,15 +57,17 @@ function reached(floor: readonly Rect[], taken: readonly Rect[], ends: readonly 
 }
 
 /** The best place on the floor of `forRooms` that all of them reach within `farMm` indoors; null when there is none. */
-export function bathroomPlace(d: Design, f: Facts, forRooms: readonly RoomFacts[], farMm: number): BathroomPlace | null {
+export const bathroomPlace = (d: Design, f: Facts, forRooms: readonly RoomFacts[], farMm: number): BathroomPlace | null => bathroomPlaces(d, f, forRooms, farMm, 1)[0] ?? null;
+/** Up to `most` such places that lie apart from each other, the nearest to pipes first. */
+export function bathroomPlaces(d: Design, f: Facts, forRooms: readonly RoomFacts[], farMm: number, most: number): BathroomPlace[] {
   const levelId = forRooms[0]?.room.levelId;
-  if (!levelId || forRooms.some((r) => r.room.levelId !== levelId)) return null;
+  if (!levelId || forRooms.some((r) => r.room.levelId !== levelId)) return [];
   const n = d.levels.findIndex((l) => l.id === levelId);
   const es = Object.values(d.entities);
   // stairs that stand here, and the opening over those that come up from below
   const stairs = es.flatMap((e) => (e.kind === 'outdoor' && /^stairs/.test(e.type) && (e.levelId === levelId || e.levelId === d.levels[n - 1]?.id) ? [grown(entityRect(d, e)!, DOOR_MM)] : []));
   const drains = es.flatMap((e) => (e.kind === 'furniture' && (PLUMBING_NEEDS[e.type]?.drainIn ?? 0) > 0 && (e.levelId === levelId || e.levelId === d.levels[n - 1]?.id) ? [{ x: e.cx, y: e.cy }] : []));
-  let best: (BathroomPlace & { score: number }) | null = null;
+  const could: (BathroomPlace & { holds: () => boolean })[] = [];
   for (const r of f.rooms) {
     if (r.room.levelId !== levelId || r.kind === 'bathroom') continue;
     const whole = r.finished ?? r.room;
@@ -93,17 +95,23 @@ export function bathroomPlace(d: Design, f: Facts, forRooms: readonly RoomFacts[
           if (!(west || b.maxX - q.maxX < EDGE_MM) || !(north || b.maxY - q.maxY < EDGE_MM)) continue;
           const at = middle(q);
           const toPipesMm = drains.length ? Math.min(...drains.map((p) => Math.abs(p.x - at.x) + Math.abs(p.y - at.y))) : null;
-          const score = toPipesMm ?? 0;
-          if (best && best.score <= score) continue;
-          const way = Math.max(...forRooms.map((z) => (z === r ? 0 : (indoorWay(f, z, z.room.labelAt, r, at) ?? Infinity))));
-          if (way > farMm) continue;
-          // every door and item that is reached now is reached with it there, and so is the new room
-          const after = reached(whole.rects, [...taken, q], [...ends, q]);
-          if (!after.at(-1) || before.some((ok, k) => ok && !after[k])) continue;
-          best = { room: r, rect: q, corner: `${north ? 'north' : 'south'}-${west ? 'west' : 'east'} corner`, toPipesMm, score };
+          const holds = () => {
+            const way = Math.max(...forRooms.map((z) => (z === r ? 0 : (indoorWay(f, z, z.room.labelAt, r, at) ?? Infinity))));
+            if (way > farMm) return false;
+            // every door and item that is reached now is reached with it there, and so is the new room
+            const after = reached(whole.rects, [...taken, q], [...ends, q]);
+            return !!after.at(-1) && !before.some((ok, k) => ok && !after[k]);
+          };
+          could.push({ holds, room: r, rect: q, corner: `${north ? 'north' : 'south'}-${west ? 'west' : 'east'} corner`, toPipesMm });
         }
     }
   }
-  if (!best) return null;
-  return { room: best.room, rect: best.rect, corner: best.corner, toPipesMm: best.toPipesMm };
+  // the walks are the slow part: only as many places are tried as are needed
+  const out: BathroomPlace[] = [];
+  for (const { holds, ...p } of could.sort((a, b) => (a.toPipesMm ?? 0) - (b.toPipesMm ?? 0))) {
+    if (out.length >= most) break;
+    if (out.some((q) => q.room === p.room && intersectionArea(q.rect, p.rect) > size(p.rect) * 0.7) || !holds()) continue;
+    out.push(p);
+  }
+  return out;
 }

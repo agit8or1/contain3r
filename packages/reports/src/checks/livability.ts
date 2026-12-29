@@ -24,7 +24,7 @@ const HALL_SHARE = 0.15;
 /** a room with this much floor in corners nobody can use loses something worth having */
 const CORNERS_MM2 = 500_000;
 /** on foot, from the middle of the bedroom through the doorways */
-const TOILET_FAR_MM = 15_240;
+export const TOILET_FAR_MM = 15_240;
 const DINING_FAR_MM = 7925;
 /** free counter for a home with more than one bed, and for a small one */
 const WORKTOP_MM = 1219;

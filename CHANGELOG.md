@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- A bedroom far from any toilet: Checks can draw one more shower room in a free corner, with its walls, door, fixtures, light and fan. You see it first and decide.
 - Auto-Correct and improve: the third level also moves the fixtures of bathrooms and laundries nearer to other pipes.
 - Optimize Design makes plans with one bedroom or bathroom more or fewer, when you ask for it. Your design stays until you apply one.
 - Optimize Design offers your plan with shorter pipes: fixtures of bathrooms and laundries stand next to the pipes of other rooms. "Redesign this area" has the same as a fourth layout.
