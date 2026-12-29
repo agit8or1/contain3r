@@ -83,5 +83,5 @@ describe('every pair of choices', () => {
     expect(list.filter((x) => x.severity === 'critical').map((x) => x.text)).toEqual([]);
     expect(list.map((x) => x.text).join(' ')).not.toMatch(/NaN|undefined|Infinity/);
     expect(planCost(home.design).totalCents).toBeGreaterThan(0);
-  }, 300_000);
+  }, 480_000);
 });

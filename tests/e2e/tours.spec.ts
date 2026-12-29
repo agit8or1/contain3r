@@ -118,8 +118,8 @@ test('viewpoints and a tour up the stair and back out, with pause, resume and a 
   });
   expect((await pos(page)).feet).toBe(2896 + 148);
   await saveView(page, 'Bedroom');
-  // a corner boxed in by the desk, chair and closet: one can stand there but not walk in
-  await page.evaluate(() => (window as any).__contain3r3d.setNav('walk', 2896, { x: 277, y: 115 }));
+  // the strip between the bed, its nightstand and the wall: one can stand there but not walk in
+  await page.evaluate(() => (window as any).__contain3r3d.setNav('walk', 2896, { x: -5640, y: -100 }));
   await saveView(page, 'Pocket');
   await page.click('#btn-walk-outside');
   let d = await doc(page);

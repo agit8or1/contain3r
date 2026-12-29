@@ -179,8 +179,8 @@ test('status and changelog are not in the editor bundle; opened from disk, About
   expect(bundle).not.toContain('"changelog"');
   expect(bundle).toContain(info.projectInfo);
   await page.goto('file://' + resolve(ROOT, 'apps/web/dist/index.html'));
-  await page.waitForFunction(() => (window as any).__contain3r?.plan); // eslint-disable-line @typescript-eslint/no-explicit-any
-  expect(await page.evaluate(() => typeof (window as any).__contain3rProjectInfo)).toBe('undefined'); // eslint-disable-line @typescript-eslint/no-explicit-any
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);  
+  expect(await page.evaluate(() => typeof (window as any).__contain3rProjectInfo)).toBe('undefined');  
   await page.locator('#app-version').click();
   await expect(page.locator('#about-build')).toBeVisible();
   await page.locator('#about-tab-changes').click();

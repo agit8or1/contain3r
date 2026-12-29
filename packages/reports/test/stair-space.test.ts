@@ -54,7 +54,7 @@ describe('doors at stairs', () => {
   const swinging = (): Design => {
     const d = structuredClone(sampleDesign('townhouse')!);
     const door = Object.values(d.entities).find((e) => e.kind === 'opening' && e.type === 'door' && d.entities[e.hostId!]?.kind === 'container')!;
-    if (door.kind !== 'opening') throw new Error('door');
+    if (door.kind !== 'opening' || door.hostId === null) throw new Error('door');
     door.offsetMm -= 350;
     delete door.door;
     return d;
