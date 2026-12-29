@@ -53,6 +53,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   type StockResult,
   SERVICE_POINT_LABELS,
   servicePoints,
+  wiringRuns,
 } from '@contain3r/engine';
 import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room, type Rect } from '@contain3r/geometry';
@@ -352,6 +353,8 @@ const badge = (p: Pt, s: string, color: string): Prim[] => {
   return [{ t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: p.x + Math.cos((i / 8) * Math.PI) * r * wide, y: p.y + Math.sin((i / 8) * Math.PI) * r })), closed: true, w: 0.18, stroke: color, fill: '#ffffff' }, text(p.x, p.y + 0.9, s, s.length > 3 ? 1.5 : 1.6, 'middle', true, color)];
 };
 
+/** cables on the electrical plans: lighter than walls and symbols */
+const CABLE = '#55657d';
 /** One symbol of each device used, with its name: a key that finds room beside a plan. */
 function electricalKey(d: Design, types: readonly DeviceType[]): Part {
   const inRows = (rows: number) => (): Prim[] => {
@@ -1162,11 +1165,23 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const cs = circuits(d);
     const guard = circuitProtection(d, cs);
     const no = new Map(cs.map((c, n) => [c.name, n + 1]));
+    const wires = wiringRuns(d, cs).filter((w) => w.pts.length > 1);
+    // stretches many circuits share are one line: which circuit a device is on is said by its number
+    const cables = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => {
+      const once = new Set<string>();
+      return wires.flatMap((w) => (w.levelId !== levelId ? [] : w.pts.slice(1).flatMap((b, i): Prim[] => {
+        const ends = [w.pts[i]!, b].map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).sort().join(' ');
+        if (once.has(ends)) return [];
+        once.add(ends);
+        return [{ t: 'poly', pts: [P(w.pts[i]!.x, w.pts[i]!.y), P(b.x, b.y)], closed: false, w: 0.18, stroke: CABLE, dash: [1.2, 0.8] }];
+      })));
+    };
+    const cableKey: KeyItem[] = wires.length ? [{ label: 'Cable over the ceiling, schematic', w: 0.18, color: CABLE, dash: [1.2, 0.8] }] : [];
     sections.push({
       heading: BUILD_PLAN_PARTS.electrical,
       pageBreak: true,
-      paragraphs: [ELECTRICAL_NOTICE, `Planning layout: outlets at most ${len(ELECTRICAL_PLAN.outletSpacing)} apart along a wall. The small number beside a device is its circuit in the panel schedule. Symbols that would cover each other are drawn a little apart: do not measure from a symbol.`],
-      figures: floors('electrical', 'E', levels, 'Electrical plan', () => ({ openingDims: false, clear: 9, notice: ELECTRICAL_NOTICE, furniture: 'outline', devices: (e) => !isHvac(e) || !!e.circuit, deviceMarks: (e) => (e.circuit && no.has(e.circuit) ? String(no.get(e.circuit)) : undefined) }), { enlarged: 'Enlarged electrical plan', extra: electricalKey(d, (Object.keys(DEVICE_DEFS) as DeviceType[]).filter((t) => devices.some((e) => e.type === t))), extraTitle: 'symbols' }),
+      paragraphs: [ELECTRICAL_NOTICE, `Planning layout: outlets at most ${len(ELECTRICAL_PLAN.outletSpacing)} apart along a wall. The small number beside a device is its circuit in the panel schedule. Symbols that would cover each other are drawn a little apart: do not measure from a symbol.${wires.length ? ' Dashed lines show how the cables could run over the ceiling, square to the walls, from the panel from device to device; circuits that share a way share a line. The electrician decides the real way, and an engineer where cables pass through steel.' : ''}`],
+      figures: floors('electrical', 'E', levels, 'Electrical plan', (l) => ({ openingDims: false, key: cableKey, overlay: cables(l.id), clear: 9, notice: ELECTRICAL_NOTICE, furniture: 'outline', devices: (e) => !isHvac(e) || !!e.circuit, deviceMarks: (e) => (e.circuit && no.has(e.circuit) ? String(no.get(e.circuit)) : undefined) }), { enlarged: 'Enlarged electrical plan', extra: electricalKey(d, (Object.keys(DEVICE_DEFS) as DeviceType[]).filter((t) => devices.some((e) => e.type === t))), extraTitle: 'symbols' }),
     });
     sections.push({
       heading: 'Panel schedule',
