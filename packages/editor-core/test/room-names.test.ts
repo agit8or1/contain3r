@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, type Design, type WallEntity } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
-import { EditorStore, setSpaceTag } from '../src/index.js';
+import { EditorStore, mirrorEntities, moveEntities, rotateEntities, setSpaceTag } from '../src/index.js';
 
 const wall = (id: string, levelId: string, x: number): WallEntity => ({ id, kind: 'wall', type: 'interior', levelId, x1: x, y1: -1219, x2: x, y2: 1219, thicknessMm: 100 }) as WallEntity;
 const start = (...xs: number[]): EditorStore => {
@@ -42,6 +42,21 @@ describe('names of rooms', () => {
     call(s, 0, 'Great room');
     run(s, (d) => void (d.entities.n = wall('n', d.levels[0]!.id, 3000)));
     expect(names(s)).toEqual(['Great room', '-']);
+  });
+  it('names go along with a home that is moved, turned, mirrored or put on another floor', () => {
+    const s = start(-2000, 3000);
+    ['One', 'Two', 'Three'].forEach((n, i) => call(s, i, n));
+    const all = ['c', 'w0', 'w1'];
+    // each room is told by its size: 4 m, 5 m and 3 m of a box of 12
+    const sizes = () => Object.fromEntries(rooms(s).map((r) => [r.tag.name ?? '-', Math.round(r.areaMm2 / 1e4)]));
+    const was = sizes();
+    expect(new Set(Object.values(was)).size).toBe(3);
+    for (const m of [mirrorEntities(all), mirrorEntities(all, true), rotateEntities(all), rotateEntities(all, true), moveEntities(all, 5000, 0)]) {
+      expect(s.execute(m).ok).toBe(true);
+      expect(sizes(), m.label).toEqual(was);
+    }
+    run(s, (d) => { d.levels.push({ ...d.levels[0]!, id: 'up', name: 'Upper' }); for (const id of all) d.entities[id]!.levelId = 'up'; });
+    expect(sizes()).toEqual(was);
   });
   it('a name given by hand in the same step is not replaced, and a drag keeps names too', () => {
     const s = start(0);
