@@ -8,7 +8,7 @@ import { FURNITURE_DEFS, UNDER_WINDOW, formatLength, frontSize, furnitureFront, 
 import { entityRect, expand, furnitureRect, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { buildCollisionWorld } from '@contain3r/render3d';
 import { swingRect, zonesOf } from '@contain3r/engine';
-import { SMALLER, judging, type Candidate, type CorrectionOptions, type CorrectionResult } from './correct.js';
+import { SMALLER, follow, judging, newProblems, type Candidate, type CorrectionOptions, type CorrectionResult } from './correct.js';
 import { designFacts, standingPlaces, type Facts, type RoomFacts } from './facts.js';
 import { findings, fixtureLimits, type Finding } from './findings.js';
 import { wallMoves } from './move-wall.js';
@@ -51,6 +51,8 @@ const NET = 200;
 const POSES = 60;
 const BEAM = 40;
 const KEEP = 6;
+/** layouts of a room tried when rooms are arranged one after the other */
+const ROOM_TRIES = 4;
 /** room kept in front of doorways, mm */
 const DOORWAY = 900;
 
@@ -316,7 +318,7 @@ export function openCircle(r: RoomFacts, items: readonly FurnitureEntity[] = r.f
 
 /** `finding`: what was asked for, in the form the trial and the history of corrections use */
 export type RedesignResult = CorrectionResult & { finding?: Finding };
-/** The areas a person can have redesigned: a room, or all rooms of a container or a floor. */
+/** The areas a person can have redesigned: a room, or all rooms of a container, a floor or the whole home. */
 export function* redesigning(d: Design, keys: readonly string[], o: CorrectionOptions = {}, before?: readonly Finding[]): Generator<string, RedesignResult> {
   yield 'the home as it is';
   const f = o.facts ?? designFacts(d);
@@ -360,6 +362,37 @@ export function* redesigning(d: Design, keys: readonly string[], o: CorrectionOp
     yield `${names}, ${REDESIGN_AIMS[aim as RedesignAim]}`;
     work(plain.filter((c) => c.once === aim), KEEP);
   }
+  // several rooms at once fail for one of them: then one after the other, each only as far as the home still works
+  const many = rooms.filter((r) => r.furniture.some((e) => !e.locked));
+  if (many.length > 1)
+    for (const aim of Object.keys(REDESIGN_AIMS) as RedesignAim[]) {
+      if (out.some((p) => p.label.endsWith(REDESIGN_AIMS[aim]))) continue;
+      let cur = d;
+      let now = list0;
+      const stays: string[] = [];
+      const done: FurnitureEntity[] = [];
+      for (const r of many) {
+        yield `${r.name}, ${REDESIGN_AIMS[aim]}`;
+        // the room as it is by now: what else was moved does not stand in it
+        const g = designFacts(cur).rooms.find((q) => q.furniture.some((e) => r.furniture.some((w) => w.id === e.id)));
+        let held = false;
+        for (const l of g ? roomLayouts(cur, g, lim).filter((q) => q.aim === aim).slice(0, ROOM_TRIES) : []) {
+          made++;
+          yield `${r.name}, ${REDESIGN_AIMS[aim]}`;
+          const next = put(cur, l.items);
+          const judged = follow(d, next);
+          if (newProblems(list0, findings(judged, { ...o, facts: undefined, still: true })).length) continue;
+          const after = findings(judged, { ...o, facts: undefined });
+          if (newProblems(list0, after).length) continue;
+          [cur, now, held] = [next, after, true];
+          done.push(...l.items);
+          break;
+        }
+        if (!held) stays.push(r.name);
+      }
+      if (now === list0) continue;
+      work([{ next: cur, label: `${names}, one after the other: ${REDESIGN_AIMS[aim]}`, score: 0, once: aim, affects: [...(stays.length ? [`Stays as it is, because no other layout of it holds: ${stays.join(', ')}.`] : []), ...space(designFacts(cur), done)] }], 1);
+    }
   const [room] = rooms;
   if (!out.length && rooms.length === 1 && room) {
     // a smaller fixture of the same use, for the owner to agree to

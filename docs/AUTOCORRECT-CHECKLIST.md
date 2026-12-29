@@ -49,7 +49,7 @@ that a design is approved, compliant or ready to build.
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
-| 25 | Redesign this area | 0 | 7 | 0 | 4 | 0 | 0 |
+| 25 | Redesign this area | 0 | 7 | 2 | 2 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 5 | 2 | 0 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 2 | 4 | 0 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 7 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **318** | **54** | **45** | **0** | **3** |
+| | **All** | **23** | **318** | **56** | **43** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -509,8 +509,8 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 25.1 | Add a contextual Redesign This Area button. | Tested | Checks tab, and Properties of a selected item or container; tests/e2e/redesign-area.spec.ts |
-| 25.2 | Support independent regeneration of: | In progress | Rooms, all rooms of a container and of a floor are arranged again on their own (packages/reports/src/checks/redesign.ts, packages/reports/test/redesign.test.ts); see 25.3 |
-| 25.3 | - Bathrooms - Kitchens - Bedrooms - Living rooms - Laundry rooms - Mechanical rooms - Hallways - Staircases - Individual container interiors - Entire levels - Entire structures | In progress | Rooms with furniture or fixtures, container interiors and levels. Missing: hallways and staircases (nothing in them to arrange, their walls and flight stay), a whole home of several floors at once |
+| 25.2 | Support independent regeneration of: | Implemented | Rooms, all rooms of a container, of a floor and of the whole home (packages/reports/src/checks/redesign.ts, redesign.test.ts); see 25.3 |
+| 25.3 | - Bathrooms - Kitchens - Bedrooms - Living rooms - Laundry rooms - Mechanical rooms - Hallways - Staircases - Individual container interiors - Entire levels - Entire structures | Implemented | Rooms with furniture or fixtures, container interiors, levels and the whole home over several floors (redesign.test.ts). Hallways and staircases have nothing in them to arrange: their walls and the flight stay, and are changed by the corrections. The entry for the whole home is not yet looked at in the browser |
 | 25.4 | Allow users to select an individual room or draw a boundary around an area requiring redesign. | Tested | A room from the list, or the rooms of what is selected, a box drawn around items included; tests/e2e/redesign-area.spec.ts |
 | 25.5 | Preserve everything outside the selected area unless dependent changes are explicitly approved. | Tested | packages/reports/test/redesign.test.ts: nothing outside the room differs except devices the program placed itself; a wall moves only as a proposal to agree to |
 | 25.6 | Generate multiple layout alternatives. | Tested | Up to three: close to how it is, open floor, as different as possible; packages/reports/test/redesign.test.ts |
