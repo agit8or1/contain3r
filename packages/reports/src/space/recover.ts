@@ -15,10 +15,11 @@ import { withWallMoved } from '../checks/move-wall.js';
 import { arrangeBedroom, isPiped, resettled, roomFit, viewingGroups } from './arrange.js';
 import { roomComfort, spaceReport, type SpaceReport } from './score.js';
 
-export type RecoveryKind = 'furniture' | 'storage' | 'wall' | 'exchange';
+export type RecoveryKind = 'furniture' | 'storage' | 'door' | 'wall' | 'exchange';
 export const RECOVERY_KINDS: Readonly<Record<RecoveryKind, string>> = {
   furniture: 'Furniture stood another way',
   storage: 'Storage added',
+  door: 'Inside doors moved along their wall',
   wall: 'Interior walls moved',
   exchange: 'Beds exchanged between rooms',
 };
@@ -209,6 +210,7 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
   const add = kinds.has('storage') && !storage ? ('closet' as const) : null;
   if (kinds.has('furniture')) for (const a of arrangeBedroom(d, f, r, null, 2)) if (a.worth > now + 0.2) yield { kind: 'furniture', label: `Stand the furniture of ${r.name} another way`, next: put(d, a.items), rooms: [r], guess: a.worth - now };
   if (add) for (const a of arrangeBedroom(d, f, r, add, 2)) yield { kind: 'storage', label: `Add a closet in ${r.name}`, next: put(d, a.items), rooms: [r], guess: a.worth - now };
+  if (kinds.has('door')) yield* doors(d, f, r, add);
   const space = base.floor.rooms.find((q) => q.room === r);
   if (!kinds.has('wall') || !space || roomComfort(space, d.units).met > 0.98) return;
   const done = new Set<string>();
@@ -298,6 +300,43 @@ function* tries(d: Design, f: Facts, base: SpaceReport, kinds: ReadonlySet<Recov
       for (const a of plain) yield { kind: 'wall', label: `Move the wall of ${r.name} ${words}${a.items.length > r.furniture.length ? ' and add a closet' : ''}`, next: put(moved, a.items), rooms: [r, other], guess: a.worth - now + 1 };
       if (!plain.length) yield { kind: 'wall', label: `Move the wall of ${r.name} ${words}`, next: moved, rooms: [r, other], guess: 0.5 };
     }
+  }
+}
+
+/** a door is worth looking at this often along its wall, and keeps this much wall beside it */
+const DOOR_STEP_MM = 300;
+const DOOR_PIER_MM = 100;
+/**
+ * An inside door at another place in the same partition, between the same two rooms, with the bedroom furnished again
+ * around it. Steel is not cut: only doors in inside walls.
+ */
+function* doors(d: Design, f: Facts, r: RoomFacts, add: 'closet' | null): Generator<Try> {
+  const now = roomFit(f, r, r.furniture);
+  const ways = [null, ...(add ? [add] : [])];
+  // a door is only moved for what the room cannot have with the door where it is
+  const still = Math.max(now, ...ways.flatMap((k) => arrangeBedroom(d, f, r, k, 1)).map((a) => a.worth));
+  for (const { o, passage, outside, a, b } of r.openings) {
+    if (!passage || outside || o.locked || o.hostId === null || !a || !b) continue;
+    const host = d.entities[o.hostId];
+    if (host?.kind !== 'wall' || host.type !== 'interior') continue;
+    const [lo, hi] = hostSpan(host, o.side);
+    const others = Object.values(d.entities).flatMap((q) => (q.kind === 'opening' && q.id !== o.id && q.hostId === o.hostId ? [q] : []));
+    const pair = [a.key, b.key].sort().join();
+    const found: Try[] = [];
+    for (let at = Math.ceil(lo + o.widthMm / 2 + DOOR_PIER_MM); at <= hi - o.widthMm / 2 - DOOR_PIER_MM; at += DOOR_STEP_MM) {
+      if (Math.abs(at - o.offsetMm) < DOOR_STEP_MM / 2 || others.some((q) => Math.abs(q.offsetMm - at) < (q.widthMm + o.widthMm) / 2 + DOOR_PIER_MM)) continue;
+      const next: Design = { ...d, entities: { ...d.entities, [o.id]: { ...o, offsetMm: at } } };
+      const g = designFacts(next);
+      const room = again(g, r);
+      const door = room?.openings.find((q) => q.o.id === o.id);
+      // it still joins the same two rooms
+      if (!room || !door?.a || !door.b || [door.a.key, door.b.key].sort().join() !== pair) continue;
+      const best = ways.flatMap((k) => arrangeBedroom(next, g, room, k, 1)).sort((p, q) => q.worth - p.worth)[0];
+      if (!best || best.worth <= still + 0.2) continue;
+      const by = formatLength(Math.abs(at - o.offsetMm), d.units);
+      found.push({ kind: 'door', label: `Move the door of ${r.name} ${by} along its wall${best.items.length > r.furniture.length ? ' and add a closet' : ''}`, next: put(next, best.items), rooms: [r], guess: best.worth - now });
+    }
+    yield* found.sort((p, q) => q.guess - p.guess).slice(0, 3);
   }
 }
 

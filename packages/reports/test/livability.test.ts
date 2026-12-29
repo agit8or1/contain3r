@@ -7,6 +7,7 @@ import { deadEnds } from '../src/checks/dead-ends.js';
 import { findings } from '../src/checks/findings.js';
 import { indoorWay } from '../src/checks/indoor-way.js';
 import { livabilityRemarks } from '../src/checks/livability.js';
+import { nearness } from '../src/space/near.js';
 
 const advice = (d: Design) => livabilityRemarks(d, designFacts(d));
 const rules = (d: Design) => advice(d).map((x) => x.rule.replace('livable.', ''));
@@ -125,6 +126,13 @@ describe('advice about a small home made to earn it', () => {
     expect(rules(d)).toEqual(expect.arrayContaining(['bath-door', 'bedroom-door', 'entry']));
     const better = row((b) => { at(b, 'stove', 0, -700); b.opening('a', 'S', 0, 'door'); });
     for (const x of ['bath-door', 'bedroom-door', 'entry']) expect(rules(better)).not.toContain(x);
+  });
+  it('a bedroom reached only through the room with the machines; not where that room is lived in', () => {
+    const middle = (sofa: boolean) => row((b) => { at(b, 'washer', 0, -700); at(b, 'dryer', 800, -700); if (sofa) at(b, 'sofa', 0, 700); b.opening('a', 'S', -1500, 'door'); });
+    expect(rules(middle(false))).toContain('through-laundry');
+    expect(rules(middle(true))).not.toContain('through-laundry');
+    const met = (d: Design) => nearness(designFacts(d)).filter((x) => x.met === 0 && /reached only through/.test(x.text)).length;
+    expect(met(middle(false))).toBe(met(middle(true)) + 1);
   });
   it('an open dishwasher and an open refrigerator that meet', () => {
     const kitchen = (cx: number) => row((b) => { at(b, 'stove', 1000, -700); at(b, 'sink', 0, -700); at(b, 'dishwasher', -800, -700, 180); at(b, 'fridge', cx, 700, 0); });

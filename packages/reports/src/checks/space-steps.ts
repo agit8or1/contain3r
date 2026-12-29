@@ -30,9 +30,9 @@ export const CHANGE_KINDS: Readonly<Record<ChangeKind, string>> = {
 const isRecovery = (k: ChangeKind): k is RecoveryKind => k in RECOVERY_KINDS;
 
 export const SPACE_LEVELS = {
-  1: { label: 'Conservative', about: 'Furniture stood another way and closets added. No wall moves.', kinds: ['problems', 'furniture', 'storage'] },
-  2: { label: 'Balanced', about: 'Also moves interior walls and exchanges beds between rooms.', kinds: ['problems', 'furniture', 'storage', 'wall', 'exchange', 'places'] },
-  3: { label: 'Comprehensive', about: 'Also makes openings in the container walls shorter where every way still works, so that rooms are less open to each other.', kinds: ['problems', 'furniture', 'storage', 'wall', 'exchange', 'places', 'steel'] },
+  1: { label: 'Conservative', about: 'Furniture stood another way, closets added and inside doors moved along their wall. No wall moves.', kinds: ['problems', 'furniture', 'storage', 'door'] },
+  2: { label: 'Balanced', about: 'Also moves interior walls and exchanges beds between rooms.', kinds: ['problems', 'furniture', 'storage', 'door', 'wall', 'exchange', 'places'] },
+  3: { label: 'Comprehensive', about: 'Also makes openings in the container walls shorter where every way still works, so that rooms are less open to each other.', kinds: ['problems', 'furniture', 'storage', 'door', 'wall', 'exchange', 'places', 'steel'] },
 } as const satisfies Record<number, { label: string; about: string; kinds: readonly ChangeKind[] }>;
 export type SpaceLevel = keyof typeof SPACE_LEVELS;
 
