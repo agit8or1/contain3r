@@ -252,10 +252,11 @@ const livingWingOf = (i: ShapeInput, wings: readonly Wing[]): number | undefined
   return w !== undefined && slim(i, w) && wings[w]?.free.includes('E') ? w : undefined;
 };
 const suiteEnd = (i: ShapeInput, wings: readonly Wing[], wing: number, floor = 0, alone = false) => {
-  if (i.pair || i.shape === 'pinwheel' || i.shape === 'square') return undefined;
+  // round a courtyard every hall leads on to the next one: only upstairs, where the first hall stands alone, an end is free
+  if (i.pair || ((i.shape === 'pinwheel' || i.shape === 'square') && !(alone && floor > 0 && wing === 0))) return undefined;
   if (slim(i, wing)) return wings[wing]!.suite ?? wings[wing]!.free.at(-1);
-  // both flights in this hall: on the top floor the end away from them, on the floor between none
-  if (i.oneStairHall) return alone && floor === 2 && wings[wing]!.free.includes('E') ? 'E' : undefined;
+  // both flights in this hall: on the top floor the end away from them (outside there, also where a wing goes on below), on the floor between none
+  if (i.oneStairHall) return alone && floor === 2 ? 'E' : undefined;
   // on the floor where the stairs of this hall arrive: the end behind them, when no other wing begins there
   return alone && floor === wing + 1 && wings[wing]!.free.includes('W') ? 'W' : undefined;
 };
