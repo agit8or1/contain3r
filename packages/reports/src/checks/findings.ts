@@ -281,6 +281,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   trades: { category: 'trades', correction: 'redesign', why: 'Two trades would meet at the same place on site.' },
   'trades.wiring-and-steel-walls': { category: 'trades', correction: 'engineer', why: 'A corner post carries what is above it, and steel edges cut the sheath of a cable.' },
   'trades.wiring-and-corner-post': { category: 'trades', correction: 'note', why: 'A corner post carries what is above it, and steel edges cut the sheath of a cable.' },
+  'trades.drain-vent-and-room-above': { category: 'trades', correction: 'redesign', why: 'Without a vent a drain gurgles and sucks its traps empty; found late, the pipe stands in the middle of a room.' },
+  'trades.drain-vent-and-deck-above': { category: 'trades', correction: 'redesign', why: 'The end of a drain vent smells, and it may not be near where people sit.' },
   'trades.duct-and-beam-line': { category: 'trades', correction: 'auto', why: 'A beam there may not be pierced, and a duct cannot go through it.' },
   'trades.duct-and-ceiling-height': { category: 'trades', correction: 'redesign', why: 'People bump their heads, and a room can get too low to count as one to live in.' },
   'trades.beam-and-ceiling-height': { category: 'trades', correction: 'engineer', why: 'People bump their heads, and a room can get too low to count as one to live in.' },

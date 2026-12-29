@@ -5,7 +5,7 @@
  * built parts. An empty list means none of these tests found anything, not that there is none.
  */
 import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, wireCrossings, wiringRuns, type PipeRun, type PlumbingPlan } from '@contain3r/engine';
-import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, formatLength, resolveDoor, splitAtSteel, systemFor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, formatLength, resolveDoor, splitAtSteel, systemFor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, expand, facing, furnitureRect, hostSpan, inTheWay, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
 import { furnitureClashes } from '@contain3r/render3d';
 
@@ -41,6 +41,9 @@ export const CONFLICT_NOTICE =
 /** planning clearance in front of an electrical panel, mm; the electrician confirms the code’s */
 const PANEL_SPACE = { widthMm: 762, deepMm: 914 } as const;
 const JOIN_NEAR = 120;
+/** a wall of the floor above this near to the middle of a fixture can take its vent: about half a tub and the wall, a planning value */
+const VENT_NEAR = 900;
+const sidesOf = (r: Rect): Rect[] => [{ ...r, maxX: r.minX }, { ...r, minX: r.maxX }, { ...r, maxY: r.minY }, { ...r, minY: r.maxY }];
 /** headroom under ducts and beams that is pointed out below this: a planning value (7 ft), as for a low ceiling */
 const LOW_MM = 2134;
 /** half a duct and half a drain: both are drawn as lines, and which side of each other they are on is not known, mm */
@@ -224,6 +227,29 @@ export function conflicts(d: Design): Conflict[] {
       const r = entityRect(d, e);
       const hit = r ? runs.filter((x) => crossing(x, r)) : [];
       if (hit.length) say({ paths: low0(hit), on: 'P', severity: 'warning', kind: 'Pipes and stair opening', ids: [e.id], levelId: below.id, at: { x: e.cx, y: e.cy }, text: `As drawn, ${kinds(hit)} ${above} run through the opening over the stairs, where there is no floor.`, need: 'A way around the opening with enough fall for the drain', fix: 'Move the fixtures to the side of the stairs where the pipes go down, or plan a second drop.' });
+    }
+  });
+
+  /* vents of the drains go up to the open air: through the storey above in a wall, and not up through a deck people sit on.
+     Vents are not drawn, so this is said for the trades wherever no wall of the floor above is near the fixtures. */
+  d.levels.slice(1).forEach((l, i) => {
+    const below = d.levels[i]!;
+    const walls = es.flatMap((e) => (e.levelId !== l.id ? [] : e.kind === 'wall' ? [around([{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }])] : e.kind === 'container' ? sidesOf(containerRect(e)) : []));
+    const decks = es.flatMap((e) => (e.kind === 'outdoor' && e.levelId === l.id && e.type !== 'framedFloor' && OUTDOOR_DEFS[e.type].kind === 'deck' ? [{ id: e.id, rect: entityRect(d, e)! }] : []));
+    const by = new Map<string, { fs: typeof water.fixtures; over: string; id: string; deck: boolean }>();
+    for (const f of water.fixtures) {
+      if (f.levelId !== below.id || !f.drainIn) continue;
+      const deck = decks.find((q) => containsPt(q.rect, f.at));
+      const over = roomAt(l.id, f.at);
+      if (!deck && (!over || walls.some((q) => gap(f.at, q) < VENT_NEAR))) continue;
+      const id = deck?.id ?? over!.key;
+      const g = by.get(id) ?? { fs: [], over: deck ? 'the deck' : over!.name, id, deck: !!deck };
+      g.fs.push(f);
+      by.set(id, g);
+    }
+    for (const g of by.values()) {
+      const what = [...new Set(g.fs.map((f) => f.label.toLowerCase()))].join(', ');
+      say({ on: 'PA', severity: 'note', kind: g.deck ? 'Drain vent and deck above' : 'Drain vent and room above', ids: [...g.fs.map((f) => f.id), ...(g.deck ? [g.id] : [])], levelId: below.id, at: g.fs[0]!.at, text: g.deck ? `Over the ${what} on the ${below.name} floor people sit on ${g.over}: the vent of these drains cannot end there.` : `Over the ${what} on the ${below.name} floor is the open floor of ${g.over} (${l.name}), with no wall near to take the vent of these drains up.`, need: 'A way for the vent to the open air, by the licensed plumber', fix: g.deck ? 'Lead the vent sideways under the ceiling to an outside wall or a roof nobody uses.' : 'Lead the vent sideways under the ceiling to a wall that goes on above, or box it in a corner of the room above.' });
     }
   });
 

@@ -1,6 +1,6 @@
 /** Conflicts between trades: what is drawn for them, and another place for what causes them (directive R1 2026-12-27, phase 26). */
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, sampleDesign, validateDesign, type Design, type DeviceEntity, type JoinEntity } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, validateDesign, type Design, type DeviceEntity, type JoinEntity } from '@contain3r/model/v4';
 import { EditorStore, mirrorEntities, rotateEntities, setProps } from '@contain3r/editor-core';
 import { hvacPlan, withElectrical, withHvac } from '@contain3r/engine';
 import { containerRect } from '@contain3r/geometry';
@@ -77,5 +77,38 @@ describe('where air and water leave', () => {
           expect(Math.max(x, y), `${id} ${e.mark}`).toBeGreaterThan(178);
         }
     }
+  });
+});
+
+describe('the vents of drains', () => {
+  const home = (more: (b: SampleBuilder) => void) => {
+    const b = new SampleBuilder('Two', ['Ground', 'Upper'], NOW);
+    for (const l of [0, 1] as const) { b.box(`a${l}`, l, '40hc', 0, 0); b.box(`b${l}`, l, '40hc', 0, 2438); }
+    b.furn('a0', 'bedQueen', 90, 1000, 200);
+    more(b);
+    return b.d;
+  };
+  const kinds = (d: Design) => conflicts(d).filter((c) => c.kind.startsWith('Drain vent'));
+  const sinkAt = (d: Design, cy: number) => {
+    const id = 'sink-1';
+    d.entities[id] = { id, levelId: d.levels[0]!.id, kind: 'furniture', type: 'sink', cx: 0, cy, rot: 0 };
+    return d;
+  };
+  it('a sink near an outside wall has a wall above; one in the middle of an open floor has none', () => {
+    const open = (d: Design) => {
+      const up = Object.values(d.entities).filter((e) => e.kind === 'container' && e.levelId === d.levels[1]!.id).map((e) => e.id);
+      expect(up).toHaveLength(2);
+      return d;
+    };
+    expect(kinds(sinkAt(open(home(() => {})), -900))).toEqual([]);
+    const mid = kinds(sinkAt(home(() => {}), 0));
+    expect(mid.map((c) => c.kind)).toEqual(['Drain vent and room above']);
+    expect(mid[0]!.text).toContain('no wall near');
+  });
+  it('under a deck on the roof the vent cannot end; a refrigerator has no drain', () => {
+    const x = kinds(sampleDesign('entertainer-two-storey', NOW)!);
+    expect(x.map((c) => c.kind)).toEqual(['Drain vent and deck above']);
+    expect(x[0]!.text).toContain('sink');
+    expect(x[0]!.text).not.toContain('fridge');
   });
 });

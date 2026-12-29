@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- A note for the trades where the vent of a drain has no wall to go up in on the floor above, or would end under a deck.
 - The reach to ask a crane company for, once the distance from the crane to the home is entered under Building site.
 - The details of a finding say what goes along with its parts, such as the openings of a container and what stands on it.
 - In a hot climate the outdoor unit is kept out of the afternoon sun, once the direction of the plan is entered.
