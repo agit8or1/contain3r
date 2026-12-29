@@ -259,6 +259,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Cost: the price for each square foot of the whole home is said to be for the gross floor area. With several floors it was called the footprint, which is the ground the home covers.
 - Walks on foot, such as to the nearest toilet at night, no longer cut across an open courtyard where one room goes round it. They were given too short in such homes.
 - Plumbing plans: the key names the dotted lines, pipes that run outdoors.
 - Keeping more steel no longer leaves a wall inside a bedroom that cuts a narrow strip off it.
