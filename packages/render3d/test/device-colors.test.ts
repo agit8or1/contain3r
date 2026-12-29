@@ -1,0 +1,38 @@
+/** Outlets, switches, alarms and lights stand out from the wall whatever its colour (owner request 2026-12-29). */
+import { describe, expect, it } from 'vitest';
+import { DEVICE_TYPES, EXTERIOR_LOOKS, FINISHES, PAINT_COLORS, deviceDef, sampleDesign, type DeviceEntity, type Rotation } from '@contain3r/model/v4';
+import { deviceEdges, entityParts, luminance, type Part } from '../src/index.js';
+
+const contrast = (a: number, b: number) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number];
+  return (x + 0.05) / (y + 0.05);
+};
+const hex = (c: string) => parseInt(c.slice(1), 16);
+const WALLS = [...new Set([...PAINT_COLORS.map(([c]) => c), ...Object.values(FINISHES).flatMap((f) => ('color' in f && f.color ? [f.color] : [])), ...EXTERIOR_LOOKS.flatMap(([, c]) => (c.color ? [c.color] : []))])];
+const BARE = ['heatPump', 'rangeHood', 'pendant', 'ceilingFan'];
+const parts = (type: DeviceEntity['type'], rot: Rotation) => {
+  const d = structuredClone(sampleDesign('one-bedroom')!);
+  const e: DeviceEntity = { id: 'dev', kind: 'device', type, levelId: d.levels[0]!.id, cx: 0, cy: 0, rot, heightMm: deviceDef(type).heightMm };
+  d.entities.dev = e;
+  return entityParts(d, e, 2896).filter((p): p is Part => p.bucket !== 'gable');
+};
+
+describe('devices stand out from what they are fixed to', () => {
+  it('looks at the paint colours, finishes and looks the program offers', () => expect(WALLS.length).toBeGreaterThan(20));
+  it.each(DEVICE_TYPES.filter((t) => !BARE.includes(t)))('%s: its plate or its edge has 3 to 1 on every wall colour', (type) => {
+    const body = hex(deviceDef(type).color);
+    for (const w of WALLS) expect(Math.max(...[body, ...deviceEdges(body)].map((c) => contrast(c, hex(w)))), w).toBeGreaterThanOrEqual(3);
+    expect(parts(type, 0).map((p) => p.color)).toEqual(expect.arrayContaining([body, ...deviceEdges(body)]));
+  });
+  it.each([0, 90, 180, 270] as const)('an outlet turned %s: the edge is wider than the plate and its sockets are on the front', (rot) => {
+    const [plate, edge, ...sockets] = parts('outlet', rot);
+    const across = (p: Part) => (rot % 180 ? p.sz : p.sx);
+    const deep = (p: Part) => (rot % 180 ? p.sx : p.sz);
+    expect(across(edge!)).toBeGreaterThan(across(plate!));
+    expect(edge!.sy).toBeGreaterThan(plate!.sy);
+    expect(deep(edge!)).toBeLessThan(deep(plate!));
+    const front = { 0: [0, -1], 90: [1, 0], 180: [0, 1], 270: [-1, 0] }[rot];
+    expect(sockets).toHaveLength(2);
+    for (const s of sockets) expect((s.cx - plate!.cx) * front[0]! + (s.cz - plate!.cz) * front[1]!).toBeGreaterThan(0);
+  });
+});
