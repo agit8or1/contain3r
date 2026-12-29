@@ -140,7 +140,7 @@ describe('a way in without steps', () => {
 describe('ways to the places outdoors', () => {
   const HIGH = { gradeFt: { value: 100, source: 'own' }, floorFt: { value: 101.5, source: 'own' } } as const;
   const said = (d: Design) => findings(d).filter((x) => x.rule === 'accessible.outdoor');
-  const add = (d: Design, id: string, type: OutdoorEntity['type'], x: number, y: number, w: number, h: number): Design => ({ ...d, entities: { ...d.entities, [id]: { id, levelId: d.levels[0]!.id, kind: 'outdoor', type, cx: x, cy: y, rot: 0, widthMm: w, depthMm: h } as OutdoorEntity } });
+  const add = (d: Design, id: string, type: OutdoorEntity['type'], x: number, y: number, w: number, h: number, rot: OutdoorEntity['rot'] = 0): Design => ({ ...d, entities: { ...d.entities, [id]: { id, levelId: d.levels[0]!.id, kind: 'outdoor', type, cx: x, cy: y, rot, widthMm: w, depthMm: h } as OutdoorEntity } });
   /** one container with a door in the middle of its south side */
   const box = (high = true): Design => {
     const b = new SampleBuilder('Outdoors', ['Ground'], NOW);
@@ -166,7 +166,7 @@ describe('ways to the places outdoors', () => {
     const patio = (d: Design) => add(d, 'patio', 'patio', mid + 9000, r.maxY + 9000, 3000, 3000);
     expect(said(patio(box(false)))).toEqual([]);
     expect(said(patio(box())).map((x) => x.text)).toEqual([expect.stringMatching(/lies 1'-6" below the floor, and no ramp/)]);
-    const ramped = add(add(patio(box()), 'land', 'deck', mid, r.maxY + 800, 1600, 1600), 'ramp', 'ramp', mid, r.maxY + 1600 + 2750, 1000, 5500);
+    const ramped = add(add(patio(box()), 'land', 'deck', mid, r.maxY + 800, 1600, 1600), 'ramp', 'ramp', mid, r.maxY + 1600 + 2750, 1000, 5500, 180);
     expect(ramps(ramped, designFacts(ramped))[0]!.doors.length).toBeGreaterThan(0);
     expect(said(ramped)).toEqual([]);
   });
