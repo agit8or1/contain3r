@@ -317,7 +317,27 @@ function pack(i: ShapeInput, floors: readonly Floor[], lens: readonly number[], 
   if (up.some((p) => p.rooms.some((r) => i.ground.includes(r)) && lenOf(p) - used(p.rooms) < 900 * p.rooms.filter((r) => isBedroom(r.type)).length)) return null;
   if (!i.pair) {
     const floorOf = new Map<Placed, number>([...down.map((p) => [p, 0] as const), ...floors.slice(1).flatMap((f, k) => f.units.map((u) => [placed.get(key(k + 1, u.wing, u.part))!, k + 1] as const))]);
-    settle([...floorOf.keys()], lenOf, floorOf, (p) => ends.get(p) !== undefined, i.oneStairHall);
+    const broadOf = new Set([...placed].flatMap(([k, p]) => (slim(i, Number(k.split(':')[1])) ? [p] : [])));
+    settle([...floorOf.keys()], lenOf, floorOf, (p) => ends.get(p) !== undefined, (p) => broadOf.has(p), i.oneStairHall);
+  }
+  // two short containers end to end: the container with the main bedroom, its bathroom and all, changes places with one
+  // that stands in a wider spot of its floor
+  if (i.pair) {
+    const floorAt = (k: string) => k.split(':')[0];
+    const broad = (k: string) => slim(i, Number(k.split(':')[1]));
+    const main = [...placed].find(([k, p]) => !broad(k) && p.rooms.some((r) => r.main && isBedroom(r.type)));
+    const near = main ? [...placed].filter(([k, q]) => q !== main[1] && floorAt(k) === floorAt(main[0]) && q.rooms.length) : [];
+    const other = near.find(([k, q]) => broad(k) && lenOf(q) === lenOf(main![1]));
+    if (main && other) [main[1].rooms, other[1].rooms] = [other[1].rooms, main[1].rooms];
+    else if (main) {
+      // without such a spot, its bathroom moves next door where there is room for it, and the main bedroom gets the length
+      const bath = main[1].rooms.find((r) => isBathroom(r.type));
+      const beside = bath && near.find(([k, q]) => k.split(':')[1] === main[0].split(':')[1] && used([...q.rooms, bath]) <= lenOf(q));
+      if (beside) {
+        main[1].rooms = main[1].rooms.filter((r) => r !== bath);
+        beside[1].rooms = [...beside[1].rooms, bath];
+      }
+    }
   }
   for (const p of placed.values()) {
     const len = lenOf(p);
@@ -348,7 +368,7 @@ function pack(i: ShapeInput, floors: readonly Floor[], lens: readonly number[], 
 /** how much longer than its least length a room beside a hall gets better by */
 const GAINS = (r: RoomSpec): number => (isBedroom(r.type) ? 900 : r.type === 'suite' ? 0 : isBathroom(r.type) || r.type === 'laundry' ? 300 : r.type === 'study' ? 600 : r.type === 'dressing' || r.type === 'storeroom' ? 300 : Infinity);
 /** How badly the rooms of one floor are shared out over its wings: bedrooms far from a bathroom, water in many places, length nobody has a use for. */
-function fault(all: readonly Placed[], lens: readonly number[], floorOf: readonly number[], wide: readonly boolean[]): number {
+function fault(all: readonly Placed[], lens: readonly number[], floorOf: readonly number[], wide: readonly boolean[], broad: readonly boolean[]): number {
   const serves = (r: RoomSpec) => isBathroom(r.type) && r.type !== 'half';
   let n = 0;
   for (const [k, { rooms }] of all.entries()) {
@@ -358,6 +378,8 @@ function fault(all: readonly Placed[], lens: readonly number[], floorOf: readonl
     n += bath || !all.some((p) => p.rooms.some(serves)) ? 0 : (near ? 3 : 8) * rooms.filter((r) => isBedroom(r.type)).length;
     // a king bed has room beside it only in a room across the end of a wing
     if (!wide[k] && wide.some(Boolean) && rooms.some((r) => r.main && r.type === 'king')) n += 4;
+    // the main bedroom is wider beside a narrow hall than in one container
+    if (!wide[k] && !broad[k] && rooms.some((r) => r.main) && all.some((_, j) => broad[j] || wide[j])) n += 4;
     // bedrooms are upstairs where there is an upstairs, unless a whole wing below would stand empty
     if (floorOf[k] === 0 && floorOf.some((f) => f > 0)) n += rooms.filter((r) => isBedroom(r.type)).length;
     if (!bath && rooms.some((r) => r.type === 'laundry')) n += 0.5;
@@ -369,12 +391,13 @@ function fault(all: readonly Placed[], lens: readonly number[], floorOf: readonl
 }
 const GROUND_ONLY: ReadonlySet<RoomSpec['type']> = new Set(['theater', 'studio', 'familyRoom', 'kitchen', 'suite', 'study']);
 /** Rooms that first went where they fit move to another wing of their floor, or change places, while that makes the plan better. */
-function settle(all: readonly Placed[], lenOf: (p: Placed) => number, on: ReadonlyMap<Placed, number>, takesSuite: (p: Placed) => boolean, stays = false) {
+function settle(all: readonly Placed[], lenOf: (p: Placed) => number, on: ReadonlyMap<Placed, number>, takesSuite: (p: Placed) => boolean, isBroad: (p: Placed) => boolean, stays = false) {
   const fits = (p: Placed, rooms: readonly RoomSpec[]) => used(rooms) <= lenOf(p) && (takesSuite(p) || !rooms.some((r) => r.type === 'suite')) && rooms.filter((r) => r.type === 'suite').length < 2;
   const floorOf = all.map((p) => on.get(p)!);
   const wide = all.map(takesSuite);
+  const broad = all.map(isBroad);
   const lens = all.map(lenOf);
-  let now = fault(all, lens, floorOf, wide);
+  let now = fault(all, lens, floorOf, wide, broad);
   for (let round = 0; round < 20; round++) {
     let best: { a: Placed; b: Placed; ra: RoomSpec[]; rb: RoomSpec[]; n: number } | null = null;
     for (const a of all)
@@ -391,7 +414,7 @@ function settle(all: readonly Placed[], lenOf: (p: Placed) => number, on: Readon
             const ra = a.rooms.flatMap((r) => (r === x ? (y ? [y] : []) : [r]));
             const rb = y ? b.rooms.map((r) => (r === y ? x : r)) : [...b.rooms, x];
             if (!fits(a, ra) || !fits(b, rb)) continue;
-            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), lens, floorOf, wide);
+            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), lens, floorOf, wide, broad);
             if (n < (best?.n ?? now) - 0.001) best = { a, b, ra, rb, n };
           }
       }
@@ -406,7 +429,7 @@ function settle(all: readonly Placed[], lenOf: (p: Placed) => number, on: Readon
             // the floor it leaves keeps rooms, and a bathroom for the bedrooms that stay
             const stay = all.filter((p) => on.get(p) === on.get(a)).flatMap((p) => (p === a ? ra : p.rooms));
             if (!stay.length || (stay.some((r) => isBedroom(r.type)) && !stay.some((r) => isBathroom(r.type))) || !fits(b, rb)) continue;
-            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), lens, floorOf, wide);
+            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), lens, floorOf, wide, broad);
             if (n < (best?.n ?? now) - 0.001) best = { a, b, ra, rb, n };
           }
         }
@@ -515,7 +538,10 @@ function stretches(rooms: readonly RoomSpec[], len: number, full = false): { len
     spare -= each * ks.length;
   };
   // a room across the end of a wing is large already
-  if (full) grow(beds, 900);
+  if (full) {
+    grow(rooms.flatMap((r, k) => (r.main && !r.across && isBedroom(r.type) ? [k] : [])), 600); // the main bedroom first
+    grow(beds, 900);
+  }
   if (full && spare < LOUNGE_MM + WALL_T) {
     // beside a narrow hall a corner left open would only be more hall: the rooms take it
     const all = rooms.flatMap((r, k) => (r.type === 'suite' ? [] : [k]));
