@@ -138,6 +138,7 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
             {item('New design', 'plus', () => void ed.newProject(), undefined, 'menu-new')}
             {item('Sample designs…', 'folder', () => ed.setUi({ modal: 'samples' }), undefined, 'menu-samples')}
             {item('Design wizard…', 'wand', () => ed.setUi({ modal: 'wizard' }), undefined, 'menu-wizard')}
+            {item('Change this home…', 'sliders', () => ed.setUi({ modal: 'change' }), undefined, 'menu-change')}
             {item('Projects…', 'folder', () => {
               void ed.refreshProjects();
               ed.setUi({ modal: 'projects' });
@@ -171,6 +172,10 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
       <button className="btn ghost desktop-only" id="btn-wizard" title="Design wizard: build a furnished home from the rooms you need" onClick={() => ed.setUi({ modal: 'wizard' })}>
         <Icon name="wand" />
         <span className="lbl">Wizard</span>
+      </button>
+      <button className="btn ghost desktop-only" id="btn-change" title="Change this home: one or a few things, with undo" onClick={() => ed.setUi({ modal: 'change' })}>
+        <Icon name="sliders" />
+        <span className="lbl">Change</span>
       </button>
       <button className="btn ghost desktop-only" id="btn-build-plans-open" title="Build plans: drawings, cut lists, electrical, plumbing and materials in one PDF" onClick={() => ed.setUi({ modal: 'build-plans' })}>
         <Icon name="file" />

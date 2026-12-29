@@ -5,6 +5,7 @@
  */
 import { seatsOf, type Design, type Entity } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
+import { changingHome, type HomeWishes } from './checks/change-home.js';
 import { designCheck } from './checks/check.js';
 import { sizingCourtyard } from './checks/courtyard-sizes.js';
 import { correcting, type CorrectAllOptions } from './checks/correct-all.js';
@@ -69,6 +70,10 @@ export const JOBS = {
   *showers(d: Design) {
     yield 'the bathrooms';
     return yield* sizingShowers(d);
+  },
+  /** one or a few things of the home changed, each on top of the one before */
+  *changeHome(d: Design, wishes: HomeWishes) {
+    return yield* changingHome(d, wishes);
   },
   *keepSteel(d: Design) {
     return yield* keepingSteel(d);
