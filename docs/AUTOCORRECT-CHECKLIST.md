@@ -28,7 +28,7 @@ that a design is approved, compliant or ready to build.
 | 1 | Universal finding and correction engine | 0 | 5 | 2 | 0 | 0 | 0 |
 | 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 13 | 0 | 1 | 0 | 0 |
-| 4 | Correct the wizard generators | 0 | 8 | 3 | 1 | 0 | 0 |
+| 4 | Correct the wizard generators | 0 | 9 | 2 | 1 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 12 | 2 | 0 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 14 | 0 | 0 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 11 | 0 | 2 | 0 | 0 |
@@ -39,7 +39,7 @@ that a design is approved, compliant or ready to build.
 | 12 | Structural design screening and assisted redesign | 0 | 21 | 0 | 0 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 8 | 4 | 7 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 10 | 2 | 7 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
@@ -49,7 +49,7 @@ that a design is approved, compliant or ready to build.
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
-| 25 | Redesign this area | 0 | 7 | 2 | 2 | 0 | 0 |
+| 25 | Redesign this area | 0 | 9 | 0 | 2 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 5 | 2 | 0 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 2 | 4 | 0 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 7 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **318** | **56** | **43** | **0** | **3** |
+| | **All** | **23** | **323** | **51** | **43** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -131,7 +131,7 @@ that a design is approved, compliant or ready to build.
 | 4.4 | Generate, validate, improve and revalidate candidate layouts. | Implemented | The home shown is improved and checked again (generate.ts); several plans for the same wishes, one for each goal, are made, checked and compared in Optimize Design (optimize.ts, goals.ts) and as other homes under “Your wishes” in the wizard (wizard-wishes.ts) |
 | 4.5 | Apply this to: | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
 | 4.6 | - Single-container homes - Multiple-container homes - Pinwheel homes - Courtyard homes - L-shaped homes - U-shaped homes - H-shaped homes - Stacked homes - Side-by-side homes - Offset configurations - Custom layouts - All other existing templates | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
-| 4.7 | Provide wizard options for: | Implemented | as 4.8 |
+| 4.7 | Provide wizard options for: | Tested | Own floor, wall and ceiling finishes in the wizard: wizard-finishes.test.ts and in the browser wizard-finishes.spec.ts |
 | 4.8 | - Complete electrical layout - Complete lighting layout - Heating and cooling - Bathroom exhaust - Kitchen ventilation - Smoke alarms - Carbon monoxide alarm assumptions - Plumbing - Water heating - Foundation planning - Insulation - Wall construction - Ceiling construction - Roofing - Interior finishes - Furniture - Accessibility preferences - Structural modification preferences | Implemented | Every item is a question or part of what is laid out: floor, wall and ceiling finishes (wizard-finishes.test.ts), alarms for smoke and carbon monoxide with the electrical layout, insulation decides how walls and ceilings are built up, getting about, keeping steel. Browser test written (wizard-finishes.spec.ts), not yet run |
 | 4.9 | Default residential wizard designs should contain complete preliminary building systems unless the user opts out. | In progress | Electrical, heating, hot water, insulation, roof covering, sealing by default: generated-wizard.test.ts. Missing: foundation only when chosen (depends on soil); costs do not follow insulation, roof, sealing |
 | 4.10 | Do not deliver a completed wizard design containing avoidable critical geometry or fixture clearance violations. | Tested | packages/reports/test/generated-samples.test.ts, generated-wizard.test.ts |
@@ -343,15 +343,15 @@ that a design is approved, compliant or ready to build.
 | 15.1 | Improve all generated blueprint sheets. | In progress | Context for 15.4 to 15.12: most is done; see the gaps named there |
 | 15.2 | The current floor plan has overlapping annotations, generic room names and insufficient interior dimensions. | Tested | Overlaps and generic names are solved (lettering.test.ts, buildplans.test.ts). Clear widths and depths of every room as dimension lines on dimensioned plans, made when ticked (roomspans.ts, roomspans.test.ts); the floor plan of the full package gives them as text |
 | 15.3 | Implement: | In progress | See 15.4 |
-| 15.4 | - Vector-based architectural linework - Consistent line weights - Professional dimension strings - Finished interior dimensions - Exterior dimensions - Opening locations - Wall offsets - Room names - Room areas - Room identifiers - Container identifiers - Door and window identifiers - Fixture identifiers - Section references - Elevation references - Drawing legends - Scale bars - North arrows - Consistent title blocks - Revision information - Project information | In progress | Most work and are tested (drawing.test.ts, buildplans.test.ts, enlarged.test.ts); finished interior dimensions on the dimensioned plans (roomspans.test.ts); places of inside walls in the table of wall framing. Missing on the floor plan: elevation marks, fixture marks (only on the plumbing plan), a symbol legend |
+| 15.4 | - Vector-based architectural linework - Consistent line weights - Professional dimension strings - Finished interior dimensions - Exterior dimensions - Opening locations - Wall offsets - Room names - Room areas - Room identifiers - Container identifiers - Door and window identifiers - Fixture identifiers - Section references - Elevation references - Drawing legends - Scale bars - North arrows - Consistent title blocks - Revision information - Project information | In progress | Most work and are tested (drawing.test.ts, buildplans.test.ts, enlarged.test.ts); finished interior dimensions on the dimensioned plans (roomspans.test.ts); places of inside walls in the table of wall framing; a key to lines and marks on the floor plan, with how elevations are named (buildplans.test.ts). Missing on the floor plan: fixture marks (only on the plumbing plan) |
 | 15.5 | Implement annotation collision detection. | Tested | placeLabel, dimension strings, markedDevices and drawingFaults in packages/render2d/src/drawing.ts; packages/reports/test/lettering.test.ts, packages/render2d/test/drawing.test.ts |
 | 15.6 | Prevent text from overlapping: | In progress | See 15.7 |
 | 15.7 | - Furniture - Wall lines - Fixtures - Dimension strings - Other labels - Drawing borders - Title blocks | In progress | Labels, dimensions, borders and title block are tested (lettering.test.ts, drawing.test.ts). Missing: furniture is only avoided where possible, wall lines and fixtures are not tested by drawingFaults |
 | 15.8 | Use leader lines and external callouts where needed. | In progress | Leader lines only for valves and cleanouts (buildplans.ts plumbing). Missing: a room or furniture name that does not fit is shortened or left out, not led outside by a line |
 | 15.9 | Create enlarged bathroom and kitchen plans when required for readability. | Implemented | Where a plan is smaller than 1/4 in = 1 ft it is drawn again in enlarged parts, bathrooms and kitchens with it (planParts, enlarged.test.ts); no plan is smaller without them (sheet-layout.test.ts). A sheet for one bathroom alone is not made, because the plans show it as large |
 | 15.10 | Automatically create additional sheets when drawing density exceeds a readable threshold. | In progress | More sheets come from scale: below 1/4 in = 1 ft the floor is split (planParts, enlarged.test.ts). Missing: a measure of how crowded a drawing is |
-| 15.11 | Include separate sheets where appropriate for: | Implemented | as 15.12 |
-| 15.12 | - Architectural floor plans - Dimensioned floor plans - Furniture plans - Container placement - Container modifications - Interior partitions - Foundation planning - Roof planning - Electrical layouts - Lighting layouts - Plumbing supplies - Drainage - HVAC - Ventilation - Reflected ceiling plans - Door schedules - Window schedules - Room schedules - Material schedules | Implemented | Dimensioned plans and ceiling plans with lights are made when ticked (roomspans.test.ts, ceilings.test.ts): they would take the full package of the ten-container home over its 18 sheets. No sheet of its own, on purpose, because another one has it: furniture (floor plan), ventilation (heating and cooling plan), water and drains (plumbing plan by colour, risers). Not yet looked at in the browser |
+| 15.11 | Include separate sheets where appropriate for: | Tested | as 15.12 |
+| 15.12 | - Architectural floor plans - Dimensioned floor plans - Furniture plans - Container placement - Container modifications - Interior partitions - Foundation planning - Roof planning - Electrical layouts - Lighting layouts - Plumbing supplies - Drainage - HVAC - Ventilation - Reflected ceiling plans - Door schedules - Window schedules - Room schedules - Material schedules | Tested | Dimensioned plans and ceiling plans with lights are made when ticked (roomspans.test.ts, ceilings.test.ts, in the browser with the look at the PDF: extra-plans.spec.ts): they would take the full package of the ten-container home over its 18 sheets. No sheet of its own, on purpose, because another one has it: furniture (floor plan), ventilation (heating and cooling plan), water and drains (plumbing plan by colour, risers) |
 | 15.13 | Ensure printed drawing geometry matches the stated scale. | Tested | Plan mm map exactly to paper mm (40 ft is 254 mm at 1:48): packages/render2d/test/drawing.test.ts; PDF pages keep the sheet size: tests/e2e/build-plans.spec.ts |
 | 15.14 | Verify physical PDF page size and scale mathematically. | Tested | Dimension lines in the finished PDF are measured against the scale of their sheet, in feet and metric (pdf-look.spec.ts) |
 | 15.15 | Remove empty or misleading system sheets. | Implemented | A system not laid out gives a notice with the way to add it, never an empty sheet; assumed supports are titled so: packages/reports/src/buildplans.ts (electrical, plumbing, hvac, foundation). No test asserts it |
@@ -509,8 +509,8 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 25.1 | Add a contextual Redesign This Area button. | Tested | Checks tab, and Properties of a selected item or container; tests/e2e/redesign-area.spec.ts |
-| 25.2 | Support independent regeneration of: | Implemented | Rooms, all rooms of a container, of a floor and of the whole home (packages/reports/src/checks/redesign.ts, redesign.test.ts); see 25.3 |
-| 25.3 | - Bathrooms - Kitchens - Bedrooms - Living rooms - Laundry rooms - Mechanical rooms - Hallways - Staircases - Individual container interiors - Entire levels - Entire structures | Implemented | Rooms with furniture or fixtures, container interiors, levels and the whole home over several floors (redesign.test.ts). Hallways and staircases have nothing in them to arrange: their walls and the flight stay, and are changed by the corrections. The entry for the whole home is not yet looked at in the browser |
+| 25.2 | Support independent regeneration of: | Tested | Rooms, all rooms of a container, of a floor and of the whole home (redesign.test.ts, redesign-area.spec.ts, extra-plans.spec.ts); see 25.3 |
+| 25.3 | - Bathrooms - Kitchens - Bedrooms - Living rooms - Laundry rooms - Mechanical rooms - Hallways - Staircases - Individual container interiors - Entire levels - Entire structures | Tested | Rooms with furniture or fixtures, container interiors, levels and the whole home over several floors (redesign.test.ts, in the browser extra-plans.spec.ts). Hallways and staircases have nothing in them to arrange: their walls and the flight stay, and are changed by the corrections |
 | 25.4 | Allow users to select an individual room or draw a boundary around an area requiring redesign. | Tested | A room from the list, or the rooms of what is selected, a box drawn around items included; tests/e2e/redesign-area.spec.ts |
 | 25.5 | Preserve everything outside the selected area unless dependent changes are explicitly approved. | Tested | packages/reports/test/redesign.test.ts: nothing outside the room differs except devices the program placed itself; a wall moves only as a proposal to agree to |
 | 25.6 | Generate multiple layout alternatives. | Tested | Up to three: close to how it is, open floor, as different as possible; packages/reports/test/redesign.test.ts |

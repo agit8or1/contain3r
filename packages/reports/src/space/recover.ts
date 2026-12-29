@@ -70,6 +70,8 @@ const LEAST_GAIN = 0.15;
 const ANY_GAIN = 0.02;
 /** the room it is about comes first (directive, section 5): between changes that all raise the score, the one that makes that room right */
 const ROOM_FIRST = 3;
+/** pairs of changes looked at in a home, besides `looks` */
+const PAIR_LOOKS = 60;
 const CHECKED = 10;
 const WALKED = 4;
 const put = (d: Design, es: readonly FurnitureEntity[]): Design => ({ ...d, entities: { ...d.entities, ...Object.fromEntries(es.map((e) => [e.id, e])) } });
@@ -314,6 +316,35 @@ function* exchanges(d: Design, f: Facts, r: RoomFacts): Generator<Try> {
   }
 }
 
+/**
+ * Two changes that are worth it only together: the larger bed goes to another bedroom, and a wall of that room moves
+ * to make it fit there. Looked at when no single change helps the room that has the larger bed now.
+ */
+function* together(d: Design, f: Facts, base: SpaceReport, r: RoomFacts): Generator<Try> {
+  const bed = (q: RoomFacts) => q.furniture.filter((e) => /^bed/.test(e.type));
+  const size = (e: FurnitureEntity) => { const c = entityRect(d, e)!; return (c.maxX - c.minX) * (c.maxY - c.minY); };
+  const mine = bed(r);
+  if (mine.length !== 1) return;
+  const others = f.rooms.filter((q) => q !== r && q.kind === 'bedroom' && bed(q).length === 1 && size(mine[0]!) > size(bed(q)[0]!) * 1.1 && q.areaMm2 > r.areaMm2 * 0.9 && !q.furniture.some((e) => e.locked)).sort((a, b) => b.areaMm2 - a.areaMm2 || (a.room.key < b.room.key ? -1 : 1));
+  for (const q of others) {
+    const [big, small] = [mine[0]!, bed(q)[0]!];
+    if (big.locked || small.locked) continue;
+    const swap = { ...d, entities: { ...d.entities, [big.id]: { ...big, type: small.type }, [small.id]: { ...small, type: big.type } } };
+    const g = designFacts(swap);
+    const [left, grown] = [again(g, r), again(g, q)];
+    const a = left && arrangeBedroom(swap, g, left, null, 1)[0];
+    if (!a || !grown) continue;
+    const first = put(swap, a.items);
+    const h = designFacts(first);
+    const room = again(h, grown);
+    if (!room) continue;
+    // names can follow the beds: the rooms are called what they are called now
+    const words = (label: string) => `${label[0]!.toLowerCase()}${label.slice(1)}`.replace(`wall of ${room.name}`, `wall of ${q.name}`).replace(`into ${h.rooms.find((x) => sameFloor(h, r) === x)?.name ?? ''}`, `into ${r.name}`);
+    for (const t of tries(first, h, spaceReport(first, { facts: h, like: base.score }), new Set<RecoveryKind>(['wall', 'storage']), room))
+      if (t.kind === 'wall') yield { ...t, kind: 'exchange', label: `Exchange the beds of ${r.name} and ${q.name}, and ${words(t.label)}`, rooms: [r, q, ...t.rooms.flatMap((x) => f.rooms.filter((y) => y.room.levelId === x.room.levelId && y !== q && y !== r && y.furniture.some((e) => x.furniture.some((k) => k.id === e.id))))], guess: Math.max(t.guess, 0.5) };
+  }
+}
+
 /** The design with the things that block a way somewhere else in their room; only things this change has moved. */
 function elsewhere(was: Design, d: Design, x: Finding | undefined): Design | null {
   const ids = new Set((x?.ids ?? []).filter((id) => { const [a, b] = [was.entities[id], d.entities[id]]; return b?.kind === 'furniture' && a?.kind === 'furniture' && (a.cx !== b.cx || a.cy !== b.cy); }));
@@ -354,6 +385,12 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
   const settled = new Map<string, string>();
   const most = o.most ?? 24;
   let again0 = true;
+  /** two changes at once are looked at when no single one is left in the whole home */
+  let pairs = false;
+  let paired = 0;
+  /** the looks for this kind of change are used up */
+  let spent = false;
+  const can2 = kinds.has('exchange') && kinds.has('wall');
   let looks = 0;
   const said = (what: string) => `${what}. ${looks} ways looked at, score ${value(base).toFixed(1)}${steps.length ? `, now ${value(report).toFixed(1)}` : ''}`;
   while (again0 && !enough && steps.length < most) {
@@ -364,27 +401,29 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
       const r = f.rooms.find((q) => q.room.key === k);
       if (r) poor.set(r, poor.get(r)! + w.points * p.share);
     }
-    const rooms = f.rooms.filter((r) => r.kind === 'bedroom' && poor.get(r)! > LEAST_GAIN && !stuck.has(r.room.key)).sort((a, b) => poor.get(b)! - poor.get(a)! || (a.room.key < b.room.key ? -1 : 1));
+    const rooms = f.rooms.filter((r) => r.kind === 'bedroom' && poor.get(r)! > LEAST_GAIN && (pairs || !stuck.has(r.room.key))).sort((a, b) => poor.get(b)! - poor.get(a)! || (a.room.key < b.room.key ? -1 : 1));
     for (const r of rooms) {
       enough ||= !!(yield said(r.name));
       if (enough) break;
       const now = value(report);
       const had = comfort(report, r);
       const all: (Try & { score: number; rank: number })[] = [];
-      for (const t of [...(settled.has(mark(r)) ? [] : tries(cur, f, report, kinds, r)), ...(kinds.has('exchange') ? exchanges(cur, f, r) : [])]) {
+      for (const t of pairs ? together(cur, f, report, r) : [...(settled.has(mark(r)) ? [] : tries(cur, f, report, kinds, r)), ...(kinds.has('exchange') ? exchanges(cur, f, r) : [])]) {
         if (t.guess <= 0.2) continue;
-        if (enough || looks >= (o.looks ?? Infinity)) {
-          enough = true;
+        if (enough || (pairs ? paired >= PAIR_LOOKS : looks - paired >= (o.looks ?? Infinity))) {
+          spent = !enough;
           break;
         }
         looks++;
+        if (pairs) paired++;
         const like = spaceReport(t.next, { like: report.score });
         const score = value(like);
         const more = ROOM_FIRST * (comfort(like, r) - had);
         if (score > now + ANY_GAIN && score + more > now + LEAST_GAIN && squeezed(like) <= squeezed(report) + WAYS_LOSS_MM) all.push({ ...t, score, rank: score + more });
         enough = !!(yield said(r.name));
       }
-      if (enough) break;
+      // a room looked at in part gets no change: fewer looks give the first steps of the whole search. Pairs come last.
+      if (enough || (spent && !pairs)) break;
       all.sort((a, b) => b.rank - a.rank);
       let why = all.length ? '' : 'no way was found to make it better with the walls, doors and windows around it';
       let tried = 0;
@@ -420,18 +459,24 @@ export function* recovering(d: Design, o: RecoveryOptions = {}): Generator<strin
         [cur, list, report] = [next, after, full];
         why = '';
         again0 = true;
+        pairs = false;
         // a room next to one that has changed may have a way now; on another floor nothing is different
         const touched = new Set(t.rooms.map((q) => q.room.levelId));
         for (const q of f.rooms) if (touched.has(q.room.levelId)) settled.delete(mark(q));
         stuck.clear();
         break;
       }
-      if (again0 || enough) break;
+      if (again0 || enough || spent) break;
+      if (pairs) continue;
       const old = settled.get(mark(r));
       const text = old && !all.length ? old : why || 'nothing worth the work was found';
       settled.set(mark(r), text);
       stuck.set(r.room.key, `${r.name}: ${text}.`);
     }
+    if (spent) again0 = false;
+    if (!again0 && !enough && !pairs && can2) again0 = pairs = true;
+    else if (spent) break;
+    spent = false;
   }
   return { base, next: cur, report, steps, left: [...stuck.values()] };
 }

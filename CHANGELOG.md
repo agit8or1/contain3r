@@ -11,6 +11,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - Ceiling plans with lights and switches, when ticked under Build plans: which switches work which lights, the ceiling height of each room, and how far each light, alarm, fan and grille is from the walls.
 - Keeping more steel works in L, U, T and E homes: the container wall stays behind the partitions of a wing and is open only at doors and where a room crosses it. With three bedrooms about half as much steel is cut as before.
 - Design wizard: floor, wall and ceiling finishes of your own in place of those of the style; it says that alarms for carbon monoxide are part of the electrical layout.
+- A better use of the floor can exchange two beds and move a wall together, where neither helps alone: the largest bed gets a room that fits it.
+- Check design names a wall that runs along inside a flight of stairs and would cut through its steps.
 - The electrical plans show how the cables could run over the ceiling, from the panel from device to device.
 - **One plan for each goal** (Optimize Design): most usable floor, comfortable bedrooms, lowest cost, least steel cut, storage, open living, privacy, easy to get about in, windows, and a balanced one to start from. Only really different plans are shown, each with what it is best at; “Try other arrangements” looks further.
 - Optimize Design measures the comfort of the bedrooms and the use of the floor too.

@@ -90,7 +90,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
   });
 
   area('Getting around', 'With the doors open, every room and item can be reached on foot from the front door' + (d.outdoorRoutes ? '.' : ', and the rooms of each home from one another without going outdoors.'), (say) => {
-    for (const { stair, wall, levelId, at } of wallsAtStairs(d)) say('fix', 'access.stair-wall', `A wall on ${facts.levelName(levelId)} stands ${at}${at === 'over the steps' ? '' : `: less than ${formatLength(600, d.units)} is left to step onto`}.`, [wall.id, stair.id], levelId);
+    for (const { stair, wall, levelId, at } of wallsAtStairs(d)) say('fix', 'access.stair-wall', `A wall on ${facts.levelName(levelId)} stands ${at}${at === 'over the steps' ? '' : at === 'along the inside of the steps' ? ': it would cut through the flight' : `: less than ${formatLength(600, d.units)} is left to step onto`}.`, [wall.id, stair.id], levelId);
     for (const e of overNothing(d)) say('fix', 'access.no-floor', `The ${label(e.id)} stands in the air: no floor is under it.`, [e.id], e.levelId);
     const ground = d.levels[0]!.id;
     const ways = facts.openings.filter((o) => o.outside && o.passage);

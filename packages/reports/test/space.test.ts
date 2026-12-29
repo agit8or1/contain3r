@@ -144,3 +144,24 @@ describe('recovery', () => {
     expect(beds(r.report)).toBeGreaterThan(beds(r.base) * 1.1);
   }, 240_000);
 });
+
+describe('two changes that are worth it only together', () => {
+  it('the king bed goes to a room that is made larger for it, once no single change helps; every step is whole', () => {
+    const d = finishHome(sampleDesign('large-residence', new Date(0))!, { electrical: true, hvac: true, space: false }).design;
+    const king = (x: Design) => { const r = spaceReport(x).floor.rooms.find((q) => q.room.furniture.some((e) => e.type === 'bedKing'))!; return r.netMm2 / 92903.04; };
+    expect(king(d)).toBeLessThan(90);
+    const r = recover(d, { looks: 160 });
+    expect(king(r.next)).toBeGreaterThan(130);
+    expect(r.steps.some((s) => s.kind === 'exchange' && / and move the wall of /.test(s.label))).toBe(true);
+    const first = r.steps.findIndex((s) => / and move the wall of /.test(s.label));
+    expect(first).toBeGreaterThan(0);
+    for (const s of r.steps) {
+      expect(s.after).toBeGreaterThan(s.before);
+      expect(findings(s.next).filter((x) => x.rule === 'access.stair-wall')).toEqual([]);
+    }
+    const beds = (x: Design) => Object.values(x.entities).flatMap((e) => (e.kind === 'furniture' && /^bed/.test(e.type) ? [e.type] : [])).sort();
+    expect(beds(r.next)).toEqual(beds(d));
+    // without leave to exchange beds there is none
+    expect(recover(d, { looks: 40, kinds: ['wall', 'storage'] }).steps.every((s) => s.kind !== 'exchange')).toBe(true);
+  }, 240_000);
+});

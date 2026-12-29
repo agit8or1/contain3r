@@ -1,6 +1,7 @@
 /** Walls across stairs and against windows, things over no floor, and improvements that keep clear of all three. */
 import { describe, expect, it } from 'vitest';
-import { OPENING_DEFS, SAMPLE_DESIGNS, WIZARD_LAYOUTS, sampleDesign, wizardDesign, type Design, type FurnitureEntity, type WallEntity, type WizardLayout } from '@contain3r/model/v4';
+import { OPENING_DEFS, SAMPLE_DESIGNS, WIZARD_LAYOUTS, sampleDesign, wizardDesign, type Design, type FurnitureEntity, type OutdoorEntity, type WallEntity, type WizardLayout } from '@contain3r/model/v4';
+import { entityRect } from '@contain3r/geometry';
 import { unreachable } from '@contain3r/render3d';
 import { findings, finishHome, recover, slots } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
@@ -32,6 +33,20 @@ describe('what stands where nothing can', () => {
     const edge = ten();
     edge.entities.rail = { ...wall(edge, 'wall-80'), id: 'rail', x1: s.cx - 1500, x2: s.cx + 1500, y1: s.cy + 510, y2: s.cy + 510 };
     expect(wallsAtStairs(edge)).toEqual([]);
+  });
+  it('a wall that runs along inside a flight cuts through it; the walls of a closet under the stairs do not', () => {
+    const d = structuredClone(sampleDesign('large-residence')!);
+    const s = Object.values(d.entities).find((e) => e.kind === 'outdoor' && e.type === 'stairsInterior')! as OutdoorEntity;
+    const q = entityRect(d, s)!;
+    const base = Object.values(d.entities).find((e): e is WallEntity => e.kind === 'wall' && e.levelId === s.levelId)!;
+    const along = (y: number, x1 = q.minX - 1500, x2 = q.minX + 1200): Design => ({ ...d, entities: { ...d.entities, new: { ...base, id: 'new', x1, x2, y1: y, y2: y } } });
+    expect(wallsAtStairs(d)).toEqual([]);
+    expect(wallsAtStairs(along(s.cy + 200)).map((x) => [x.wall.id, x.at])).toEqual([['new', 'along the inside of the steps']]);
+    expect(findings(along(s.cy + 200)).some((x) => x.rule === 'access.stair-wall' && /cut through the flight/.test(x.text))).toBe(true);
+    // along the edge, and across under the high end
+    expect(wallsAtStairs(along(q.maxY + base.thicknessMm / 2))).toEqual([]);
+    const across: Design = { ...d, entities: { ...d.entities, new: { ...base, id: 'new', x1: s.cx, x2: s.cx, y1: q.minY, y2: q.maxY } } };
+    expect(wallsAtStairs(across)).toEqual([]);
   });
   it('a wall along a window covers it; one that meets the outer wall beside it does not', () => {
     const d = ten();

@@ -1,6 +1,6 @@
 # Report on the whole-house and auto-correct work
 
-State of 2026-12-29, after build 94 (`daeb21f`), v1.0.0. Work goes on: this report is brought up to date with each build,
+State of 2026-12-29, after build 95 (`f70bae6`), v1.0.0. Work goes on: this report is brought up to date with each build,
 and it is final only when it says so here. The rows behind it, each with its test or its gap, are in
 [AUTOCORRECT-CHECKLIST.md](AUTOCORRECT-CHECKLIST.md), [WHOLE-HOUSE-CHECKLIST.md](WHOLE-HOUSE-CHECKLIST.md) and
 [SPACE-PLANNING-CHECKLIST.md](SPACE-PLANNING-CHECKLIST.md).
@@ -62,7 +62,11 @@ owner to change the layout. An updated PDF of the home from the final build is s
 
 | Run | On | Result |
 |---|---|---|
-| Unit tests, template gate, browser tests, audit | build 95 | under way, to be entered |
+| Unit tests | build 95, `5cff879` | 11,571 passed, 0 failed |
+| Template gate | build 95, `5cff879` | 67 of 67 |
+| Browser tests, 3D included | build 95, `5cff879` | 265 passed, 0 failed, 21 skipped |
+| Audit | build 95, `5cff879` | 27 passed, 0 failed, 6 for information |
+| Work for build 96 | its own branch | own test files and browser tests only; the full run is to follow |
 | 3D unit tests | `b62cb11` | 8,516 passed |
 | Browser: panels, checks, plans, pictures, 3D | `aad3c2c` | passed; three 3D tests only alone, on a machine that was busy |
 
