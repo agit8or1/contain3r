@@ -7,6 +7,9 @@ import { FURNITURE_DEFS, formatArea, formatLength, type Design, type Entity } fr
 import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import type { Cell, ReportDoc } from '../doc.js';
 import { clearDoor, turningCircle } from './accessible.js';
+import { correcting } from './correct-all.js';
+import { keepingSteel } from './steel.js';
+import { storing } from './storage.js';
 import { RECOVERY_KINDS, recovering, type RecoveryKind } from '../space/recover.js';
 import { spaceReport, type SpaceReport, type SpaceScore } from '../space/score.js';
 import { costDifference } from './check.js';
@@ -16,10 +19,21 @@ import { designFacts } from './facts.js';
 import { findings } from './findings.js';
 import { steelImpact } from './steel.js';
 
+/** Everything Auto-Correct can do here, in the order it is done: what is wrong first, the steel last, on the home as it is lived in. */
+export type ChangeKind = 'problems' | RecoveryKind | 'places' | 'steel';
+export const CHANGE_KINDS: Readonly<Record<ChangeKind, string>> = {
+  problems: 'Problems corrected first',
+  ...RECOVERY_KINDS,
+  places: 'Pantry, coat and linen closets',
+  steel: 'Shorter openings in steel walls',
+};
+const isRecovery = (k: ChangeKind): k is RecoveryKind => k in RECOVERY_KINDS;
+
 export const SPACE_LEVELS = {
-  1: { label: 'Conservative', about: 'Furniture stood another way and closets added. No wall moves.', kinds: ['furniture', 'storage'] },
-  2: { label: 'Balanced', about: 'Also moves interior walls and exchanges beds between rooms.', kinds: ['furniture', 'storage', 'wall', 'exchange'] },
-} as const satisfies Record<number, { label: string; about: string; kinds: readonly RecoveryKind[] }>;
+  1: { label: 'Conservative', about: 'Furniture stood another way and closets added. No wall moves.', kinds: ['problems', 'furniture', 'storage'] },
+  2: { label: 'Balanced', about: 'Also moves interior walls and exchanges beds between rooms.', kinds: ['problems', 'furniture', 'storage', 'wall', 'exchange', 'places'] },
+  3: { label: 'Comprehensive', about: 'Also makes openings in the container walls shorter where every way still works, so that rooms are less open to each other.', kinds: ['problems', 'furniture', 'storage', 'wall', 'exchange', 'places', 'steel'] },
+} as const satisfies Record<number, { label: string; about: string; kinds: readonly ChangeKind[] }>;
 export type SpaceLevel = keyof typeof SPACE_LEVELS;
 
 export interface SpaceFigures {
@@ -44,7 +58,7 @@ export interface SpaceFigures {
 /** a free circle a wheelchair turns in: 60 in, 2010 ADA Standards 304.3.1 */
 const TURN_MM = 1524;
 export interface SpaceStep {
-  kind: RecoveryKind;
+  kind: ChangeKind;
   label: string;
   before: Design;
   next: Design;
@@ -76,17 +90,59 @@ export function spaceFigures(d: Design, r: SpaceReport = spaceReport(d)): SpaceF
   };
 }
 
-/** What the engine would change, each step with its cost. Says what it looks at. */
-export function* improvingSpace(d: Design, kinds: readonly RecoveryKind[] = Object.keys(RECOVERY_KINDS) as RecoveryKind[]): Generator<string, SpacePlan> {
-  const r = yield* recovering(d, { kinds });
+/** What would change, each step with its cost. Says what it looks at; answer true to end the search with what was found so far. */
+export function* improvingSpace(d: Design, kinds: readonly ChangeKind[] = Object.keys(RECOVERY_KINDS) as RecoveryKind[]): Generator<string, SpacePlan> {
+  const base = spaceReport(d);
+  let [cur, report] = [d, base];
+  let enough = false;
+  /** a search inside this one: passes on what it says, and remembers that it was told to end */
+  function* within<T>(run: Generator<string, T>, words = ''): Generator<string, T> {
+    let s = run.next();
+    while (!s.done) {
+      enough = !!(yield `${words}${s.value}`) || enough;
+      s = run.next(...((enough ? [true] : []) as []));
+    }
+    return s.value;
+  }
+  const found: Omit<SpaceStep, 'before' | 'cents'>[] = [];
+  const left: string[] = [];
+  const add = (kind: ChangeKind, label: string, next: Design, rooms: string[] = []) => {
+    const after = spaceReport(next);
+    found.push({ kind, label, next, from: report.score.value ?? 0, to: after.score.value ?? 0, rooms });
+    [cur, report] = [next, after];
+  };
+  if (kinds.includes('problems')) {
+    const plan = yield* within(correcting(d), 'a problem: ');
+    for (const s of plan.steps) add('problems', s.proposal.label, s.proposal.next);
+    for (const s of plan.offers) left.push(`Needs your yes, under Checks: ${s.proposal.label}.`);
+  }
+  const recovery = kinds.filter(isRecovery);
+  if (recovery.length && !enough) {
+    const r = yield* within(recovering(cur, { kinds: recovery }));
+    for (const s of r.steps) found.push({ kind: s.kind, label: s.label, next: s.next, from: s.before, to: s.after, rooms: s.rooms });
+    left.push(...r.left);
+    [cur, report] = [r.next, r.report];
+  }
+  if (kinds.includes('places') && !enough) {
+    const plan = yield* within(storing(cur), 'storage: ');
+    for (const p of plan.places) {
+      const next = follow(cur, { ...cur, entities: { ...cur.entities, [p.item.id]: p.item } });
+      // looked for beside each other, checked one by one
+      if (!newProblems(findings(cur), findings(next)).length) add('places', p.label, next);
+    }
+  }
+  if (kinds.includes('steel') && !enough) {
+    const s = yield* within(keepingSteel(cur), 'the steel that can stay: ');
+    if (s) add('steel', s.changes.join('. '), s.next);
+  }
   let before = d;
   const steps: SpaceStep[] = [];
-  for (const s of r.steps) {
-    yield `the cost of ${steps.length + 1} of ${r.steps.length}`;
-    steps.push({ kind: s.kind, label: s.label, before, next: s.next, from: s.before, to: s.after, rooms: s.rooms, cents: costDifference(before, s.next).cents });
+  for (const s of found) {
+    yield `the cost of ${steps.length + 1} of ${found.length}`;
+    steps.push({ ...s, before, cents: costDifference(before, s.next).cents });
     before = s.next;
   }
-  return { base: d, next: r.next, was: spaceFigures(d, r.base), now: spaceFigures(r.next, r.report), steps, left: r.left, cents: steps.length ? costDifference(d, r.next).cents : 0 };
+  return { base: d, next: cur, was: spaceFigures(d, base), now: spaceFigures(cur, report), steps, left, cents: steps.length ? costDifference(d, cur).cents : 0 };
 }
 
 export interface SpaceChoice {
@@ -110,8 +166,8 @@ export function* choosingSpace(plan: Pick<SpacePlan, 'base' | 'steps'>, wanted: 
     if (!wanted.has(i)) continue;
     yield `change ${i + 1} of ${steps.length}`;
     // outlets and air units are laid out again below: they follow the rooms
-    const ids = [...new Set([...Object.keys(s.before.entities), ...Object.keys(s.next.entities)])].filter((id) => !same(s.before.entities[id], s.next.entities[id]) && !laid(s.before.entities[id] ?? s.next.entities[id]));
-    if (ids.some((id) => !same(cur.entities[id], s.before.entities[id]))) {
+    const ids = [...new Set([...Object.keys(s.before.entities), ...Object.keys(s.next.entities)])].filter((id) => !same(s.before.entities[id], s.next.entities[id]) && (s.kind === 'problems' || !laid(s.before.entities[id] ?? s.next.entities[id])));
+    if (ids.some((id) => !laid(s.before.entities[id] ?? s.next.entities[id]) && !same(cur.entities[id], s.before.entities[id]))) {
       skipped.push({ step: i, why: 'it builds on a change you left out' });
       continue;
     }

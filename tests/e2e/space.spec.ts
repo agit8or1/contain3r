@@ -128,3 +128,36 @@ test('a better use of one part of the floor: only its changes are chosen, and th
   await expect(page.locator('#space-at')).toHaveCount(0);
   expect(await page.locator('#space-steps input:checked').count()).toBe(all);
 });
+
+test('Auto-Correct and improve: a problem is corrected first, the level says how far it goes, and the design waits for a yes', async ({ page }) => {
+  test.setTimeout(300_000);
+  await open(page, 'two-bedroom');
+  await page.evaluate(async () => {
+    const ed = (window as any).__contain3r.editor;
+    const d = structuredClone(ed.store.doc);
+    const es = Object.values(d.entities) as any[];
+    const bed = es.find((e) => e.kind === 'furniture' && /^bed/.test(e.type));
+    // a chair inside a bed: something plainly wrong
+    d.entities.stray = { id: 'stray', kind: 'furniture', type: 'officeChair', levelId: bed.levelId, cx: bed.cx, cy: bed.cy, rot: 0 };
+    await ed.openNewDesign(d, 'With a stray chair');
+  });
+  const doc = () => page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities));
+  const before = await doc();
+  await page.click('#btn-correct-improve');
+  await expect(page.locator('#space-modal')).toBeVisible();
+  await page.check('#space-level-3');
+  for (const k of ['problems', 'places', 'steel']) await expect(page.locator(`#space-kind-${k}`)).toBeChecked();
+  await page.check('#space-level-1');
+  await expect(page.locator('#space-kind-steel')).not.toBeChecked();
+  await expect(page.locator('#space-kind-problems')).toBeChecked();
+  await page.click('#btn-space-go');
+  await expect(page.locator('#btn-space-go')).toHaveText('Look again', { timeout: 200_000 });
+  await expect(page.locator('#space-steps li').first()).toContainText('Problems corrected first');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/improve.png` });
+  expect(await doc()).toBe(before);
+  await page.click('#btn-space-try');
+  await expect(page.locator('#space-modal')).toHaveCount(0);
+  expect(await doc()).not.toBe(before);
+  await page.evaluate(() => (window as any).__contain3r.editor.store.cancelTrial());
+  expect(await doc()).toBe(before);
+});

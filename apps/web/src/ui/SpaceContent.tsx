@@ -4,7 +4,7 @@
  * it can be tried. The design stays as it is until the trial is applied.
  */
 import { useRef, useState } from 'react';
-import { RECOVERY_KINDS, SPACE_LEVELS, applyCorrection, changedIds, spaceComparison, spaceFalls, spaceRows, stepsAt, type RecoveryKind, type SpaceChoice, type SpaceLevel, type SpacePlan } from '@contain3r/reports';
+import { CHANGE_KINDS, SPACE_LEVELS, applyCorrection, changedIds, spaceComparison, spaceFalls, spaceRows, stepsAt, type ChangeKind, type SpaceChoice, type SpaceLevel, type SpacePlan } from '@contain3r/reports';
 import { alternativesFull, saveAlternative, saveSnapshot } from '@contain3r/editor-core';
 import { inBackground } from '../background';
 import { planSheets, safeFileName } from '../export';
@@ -24,7 +24,7 @@ const SEARCH = {
   usual: { label: 'Usual: at most 1 minute', ms: 60_000 },
   thorough: { label: 'Thorough: until nothing better is found', ms: Infinity },
 } as const;
-let last: { time: keyof typeof SEARCH; kinds: ReadonlySet<RecoveryKind>; plan: SpacePlan | null; wanted: ReadonlySet<number>; choice: SpaceChoice | null } = { time: 'usual', kinds: new Set(SPACE_LEVELS[1].kinds), plan: null, wanted: new Set(), choice: null };
+let last: { time: keyof typeof SEARCH; kinds: ReadonlySet<ChangeKind>; plan: SpacePlan | null; wanted: ReadonlySet<number>; choice: SpaceChoice | null } = { time: 'usual', kinds: new Set(SPACE_LEVELS[1].kinds), plan: null, wanted: new Set(), choice: null };
 
 export function SpaceContent() {
   const ed = useEditor();
@@ -114,7 +114,7 @@ export function SpaceContent() {
     });
   return (
     <div id="space">
-      <p className="fine">Looks for bedrooms that are too small or too tight and for floor nobody uses, and makes one change at a time. Each is checked in full, and none is kept that causes a new problem. Nothing in your design changes until you try it and then apply it. Sizes are comfort values, not limits of a code.</p>
+      <p className="fine">Corrects what is wrong first, then looks for bedrooms that are too small or too tight and for floor nobody uses, one change after another. Each is checked in full, and none is kept that causes a new problem. Nothing in your design changes until you try it and then apply it. Sizes are comfort values, not limits of a code.</p>
       {at && (
         <p className="note" id="space-at">
           For: <b>{at.name}</b>. The whole home is looked at, for one change leads to another; only the changes on this part are chosen.{' '}
@@ -131,7 +131,7 @@ export function SpaceContent() {
           </label>
         ))}
         <div className="row wrap">
-          {(Object.keys(RECOVERY_KINDS) as RecoveryKind[]).map((k) => (
+          {(Object.keys(CHANGE_KINDS) as ChangeKind[]).map((k) => (
             <label className="check" key={k}>
               <input
                 type="checkbox"
@@ -144,7 +144,7 @@ export function SpaceContent() {
                   put({ kinds });
                 }}
               />{' '}
-              {RECOVERY_KINDS[k]}
+              {CHANGE_KINDS[k]}
             </label>
           ))}
         </div>
@@ -213,7 +213,7 @@ export function SpaceContent() {
                         {here?.includes(i) && <b> (on this part)</b>}
                       </label>
                       <span className="fine">
-                        {RECOVERY_KINDS[x.kind]}; score {x.from.toFixed(1)} to {x.to.toFixed(1)}; building cost: {money(x.cents)}{x.kind === 'storage' && ', the closet itself is furniture and not in the estimate'}
+                        {CHANGE_KINDS[x.kind]}; score {x.from.toFixed(1)} to {x.to.toFixed(1)}; building cost: {money(x.cents)}{(x.kind === 'storage' || x.kind === 'places') && ', the closet itself is furniture and not in the estimate'}
                       </span>
                       {no && <div className="fine">Not taken: {no.why}.</div>}
                     </li>

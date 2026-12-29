@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Auto-Correct and improve: corrects the problems, then small rooms, wasted floor, storage and steel openings in one run, as far as the chosen level allows. Every change is listed with its score and cost and can be left out before anything is tried.
 - A better use of the floor can exchange two beds and move a wall together, where neither helps alone: the largest bed gets a room that fits it.
 - Check design names a wall that runs along inside a flight of stairs and would cut through its steps.
 - The electrical plans show how the cables could run over the ceiling, from the panel from device to device.

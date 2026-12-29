@@ -381,6 +381,9 @@ export function DesignCheckContent(a: DesignCheckActions) {
         <button className="btn small" id="btn-correct-all" disabled={busy || !!trying} onClick={() => void all({})}>
           Auto-Correct All
         </button>
+        <button className="btn small" id="btn-correct-improve" disabled={busy || !!trying} title="Problems first, then small rooms, wasted floor, storage and steel, as far as you allow. Each change is shown and can be left out" onClick={() => ed.setUi({ modal: 'space', overlay: null, spaceAt: null })}>
+          Auto-Correct and improve…
+        </button>
         <button className="btn small" id="btn-optimize" disabled={busy || !!trying} title="Compare other plans for what matters to you; your design stays as it is" onClick={() => ed.setUi({ modal: 'optimize' })}>
           Optimize Design…
         </button>

@@ -1,8 +1,11 @@
 /** Colours of the floor, and improvements taken one by one (space-planning directive 2026-12-28, sections 18 to 20). */
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
-import { HEAT, HEATS, choosingSpace, spaceComparison, spaceFalls, spaceRows, stepsAt, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
+import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
+import { openingPlacement } from '@contain3r/geometry';
+import { CHANGE_KINDS, HEAT, HEATS, SPACE_LEVELS, choosingSpace, spaceComparison, spaceFalls, spaceRows, stepsAt, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
 import { newProblems } from '../src/checks/correct.js';
+import { countChanges, homeCounts } from '../src/checks/counts.js';
+import { designFacts } from '../src/checks/facts.js';
 
 const NOW = new Date(0);
 const run = <T,>(g: Generator<string, T>): T => { for (;;) { const s = g.next(); if (s.done) return s.value; } };
@@ -108,4 +111,54 @@ describe('improvements one by one', () => {
     expect(rows.find((r) => r.role === 'turn')!.was).toMatch(/^\d+ of \d+$/);
     expect(doc.sections.flatMap((s) => s.figures ?? []).map((f) => f.ref)).toEqual(['was-1', 'was-3d', 'now-1', 'now-3d']);
   }, 60_000);
+});
+
+describe('Auto-Correct and improve, in one run', () => {
+  const run2 = <T,>(g: Generator<string, T>, stopAt = Infinity): { value: T; said: string[] } => {
+    const said: string[] = [];
+    let s = g.next();
+    while (!s.done) {
+      said.push(s.value);
+      s = (g.next as (x: boolean) => typeof s)(said.length >= stopAt);
+    }
+    return { value: s.value, said };
+  };
+  // a chair in a doorway: a problem; and rooms that are small
+  const d = structuredClone(sampleDesign('three-bedroom', new Date(0))!);
+  const door = Object.values(d.entities).find((e) => e.kind === 'opening' && e.type === 'door' && d.entities[e.hostId!]?.kind === 'wall')!;
+  const at = openingPlacement(door as OpeningEntity, d.entities[(door as OpeningEntity).hostId!] as WallEntity)!.center;
+  d.entities.stray = { id: 'stray', kind: 'furniture', type: 'officeChair', levelId: door.levelId, cx: at.x, cy: at.y, rot: 0 } as FurnitureEntity;
+  const copy = JSON.stringify(d);
+  const { value: plan } = run2(improvingSpace(d, SPACE_LEVELS[3].kinds));
+  it('problems come first, then the rooms, then the steel; each step starts where the one before ended', () => {
+    const order = Object.keys(CHANGE_KINDS);
+    const rank = plan.steps.map((s) => (s.kind === 'problems' ? 0 : s.kind === 'steel' ? 3 : s.kind === 'places' ? 2 : 1));
+    expect(order[0]).toBe('problems');
+    expect(rank[0]).toBe(0);
+    expect(rank).toEqual([...rank].sort());
+    expect(new Set(rank).size).toBeGreaterThan(1);
+    plan.steps.forEach((s, i) => expect(s.before).toBe(i ? plan.steps[i - 1]!.next : d));
+    expect(plan.next).toBe(plan.steps.at(-1)!.next);
+    expect(JSON.stringify(d)).toBe(copy);
+  });
+  it('fewer problems, no new one, and every room and bed is still there', () => {
+    const hard = (x: Design) => findings(x).filter((q) => q.severity === 'critical' || q.severity === 'warning').length;
+    expect(hard(plan.next)).toBeLessThan(hard(d));
+    expect(countChanges(homeCounts(designFacts(d)), homeCounts(designFacts(plan.next)))).toEqual([]);
+    expect(validateDesign(JSON.parse(JSON.stringify(plan.next))).ok).toBe(true);
+  });
+  it('only the problems wanted: they are corrected and nothing else changes', () => {
+    const only = new Set(plan.steps.flatMap((s, i) => (s.kind === 'problems' ? [i] : [])));
+    const { value: c } = run2(choosingSpace(plan, only));
+    expect(c.skipped).toEqual([]);
+    expect(findings(c.next).filter((x) => x.ids.includes('stray') && x.severity === 'critical')).toEqual([]);
+    expect(Object.values(c.next.entities).filter((e) => e.kind === 'wall')).toEqual(Object.values(d.entities).filter((e) => e.kind === 'wall'));
+  });
+  it('a lower level changes less: no wall, no steel; told that it is enough, it ends with what it has', () => {
+    const { value: low } = run2(improvingSpace(d, SPACE_LEVELS[1].kinds));
+    expect(low.steps.every((s) => ['problems', 'furniture', 'storage'].includes(s.kind))).toBe(true);
+    const { value: soon, said } = run2(improvingSpace(d, SPACE_LEVELS[3].kinds), 1);
+    expect(soon.steps.every((s) => s.kind === 'problems')).toBe(true);
+    expect(said.some((t) => /the steel/.test(t))).toBe(false);
+  });
 });

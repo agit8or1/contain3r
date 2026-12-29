@@ -14,9 +14,8 @@ import { designFacts } from './checks/facts.js';
 import { designHealth } from './checks/health.js';
 import { planCost } from './costs.js';
 import { spaceMap } from './checks/space-map.js';
-import { choosingSpace, improvingSpace, type SpacePlan } from './checks/space-steps.js';
+import { choosingSpace, improvingSpace, type SpacePlan, type ChangeKind } from './checks/space-steps.js';
 import { storing } from './checks/storage.js';
-import type { RecoveryKind } from './space/recover.js';
 import { optimizing, type OptimizeOptions, type PriorityWeights } from './checks/optimize.js';
 import { redesigning } from './checks/redesign.js';
 import { keepingSteel } from './checks/steel.js';
@@ -61,7 +60,7 @@ export const JOBS = {
   *storage(d: Design) {
     return yield* storing(d);
   },
-  *improveSpace(d: Design, kinds: readonly RecoveryKind[]) {
+  *improveSpace(d: Design, kinds: readonly ChangeKind[]) {
     return yield* improvingSpace(d, kinds);
   },
   *chooseSpace(_d: Design, plan: Pick<SpacePlan, 'base' | 'steps'>, wanted: ReadonlySet<number>) {
