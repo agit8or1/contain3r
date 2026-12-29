@@ -7,6 +7,7 @@
  * are for licensed professionals.
  */
 import { ceilingPlan } from './ceilings.js';
+import { roomSpans, spanLines } from './roomspans.js';
 import { CUT_KEY, boardParts, stickParts } from './cutsheet.js';
 import { drainSpace } from './checks/drain-space.js';
 import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
@@ -94,6 +95,7 @@ export const BUILD_PLAN_PARTS = {
 } as const;
 /** Drawings made when asked for: they show again, for one reader, much of what the full package has already. */
 export const EXTRA_PLAN_PARTS = {
+  dimensions: 'Dimensioned plans: the clear sizes of the rooms',
   ceilings: 'Ceiling plans with lights and switches',
 } as const;
 export type BuildPlanPart = keyof typeof BUILD_PLAN_PARTS | keyof typeof EXTRA_PLAN_PARTS;
@@ -865,6 +867,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       ...(framedOn.length ? {} : { figures: figuresOf('framing', compose({ parts: frames, readable: EASY, number: (n) => `A-${401 + n}`, title: (ids) => `Interior wall framing, ${listed(ids.map((id) => wNo.get(id)!))}` })) }),
     });
   }
+  if (parts.has('dimensions')) dimensions();
   if (parts.has('electrical')) electrical();
   if (parts.has('ceilings')) ceilings();
   let water: PlumbingPlan | null = null;
@@ -1161,6 +1164,18 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         rows: CONDITION_IDS.map((id) => [CONDITION_GROUPS[CONDITIONS[id].group], CONDITIONS[id].label, c[id] ? conditionText(id, c[id]) : 'Not entered', c[id] ? [CONDITION_SOURCE_LABELS[c[id].source], c[id].reference, c[id].file && `file ${files.findIndex((f) => f.sha256 === c[id]!.file!.sha256) + 1}`].filter(Boolean).join(': ') : '']),
       },
     };
+  }
+  function dimensions() {
+    const rooms = snap.rooms.filter((r) => r.finished);
+    if (!rooms.length) return;
+    const stairs = es.flatMap((e) => (e.kind === 'outdoor' && e.type === 'stairsInterior' ? [entityRect(d, e)!] : []));
+    const names = rooms.map((r) => ({ levelId: r.levelId, lines: [`${r.mark} ${r.name}`, formatArea(r.usableMm2, d.units)], mark: r.mark, rects: r.finished!.rects, at: r.finished!.labelAt }));
+    sections.push({
+      heading: EXTRA_PLAN_PARTS.dimensions,
+      pageBreak: true,
+      paragraphs: ['The lines inside the rooms are clear sizes between finished walls. The insulation, linings and finishes of this design decide them: measure again on site before anything is ordered or cut. A room that is not a rectangle has a line for each of its widths and depths. The places of inside walls are in the table of wall framing, those of doors and windows in their schedules.'],
+      figures: floors('dimensions', 'AD', levels.filter((l) => rooms.some((r) => r.levelId === l.id)), 'Dimensioned plan', (l) => ({ clear: 4, furniture: 'none', labels: names, overlay: (P: (x: number, y: number) => Pt) => rooms.flatMap((r, n) => (r.levelId === l.id ? spanLines(roomSpans(r.finished!.rects), P, len, LETTERS, names[n]!, stairs) : [])) }), { enlarged: 'Enlarged dimensioned plan' }),
+    });
   }
   function ceilings() {
     const c = ceilingPlan(d);
