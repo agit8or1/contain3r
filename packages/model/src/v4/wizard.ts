@@ -217,7 +217,7 @@ export function normaliseWizardOptions(options: Partial<WizardOptions>): WizardO
   const m = { ...WIZARD_DEFAULTS, ...options };
   const bedrooms = clampInt(m.bedrooms, WIZARD_LIMITS.bedrooms);
   const shaped = m.layout !== 'side' && m.layout in WIZARD_LAYOUTS;
-  const ownSuite = m.suite === true && m.type !== 'tiny' && !shaped;
+  const ownSuite = m.suite === true && m.type !== 'tiny' && !(shaped && (m.length === 20 || m.layout === 'pinwheel'));
   const bathrooms = Math.max(clampInt(m.bathrooms, WIZARD_LIMITS.bathrooms), ownSuite ? 2 : 1);
   // a shaped layout has one size of large room: a container beside the hall
   const bigSize = (v: number, lim: readonly [number, number]) => (m.type === 'tiny' || !(v > 0) ? 0 : shaped ? 2 : clampInt(v, lim));
@@ -393,7 +393,14 @@ function roomLists(o: WizardOptions): { upper: RoomSpec[]; ground: RoomSpec[] } 
 function shapeInput(o: WizardOptions): ShapeInput {
   const l = roomLists(o);
   const big: RoomSpec[] = [...(o.kitchen === 'large' ? [{ type: 'kitchen' } as const] : []), ...(o.living > 1 ? [{ type: 'familyRoom' } as const] : []), ...(o.theater ? [{ type: 'theater' } as const] : []), ...(o.openRoom ? [{ type: 'studio' } as const] : [])];
-  return { shape: o.layout as ShapeId, storeys: o.storeys, spec: specOf(o), pair: o.length === 20, upper: l.upper, ground: [...big, ...l.ground], widerMm: o.courtyard === null ? 0 : Math.round((o.courtyard - courtyardWidths(o)!.usualFt) * 304.8) };
+  if (o.suite) l.ground.unshift({ type: 'suite', main: true });
+  // on one floor the rooms beside a hall are deep: the washer and dryer stand in the bathroom on the hall
+  const shared = o.suite && o.storeys === 1 ? l.ground.findIndex((r) => r.type === 'full' || r.type === 'shower') : -1;
+  if (shared >= 0 && o.laundry) {
+    l.ground = l.ground.filter((r) => r.type !== 'laundry');
+    l.ground[shared] = { ...l.ground[shared]!, laundry: true };
+  }
+  return { ...(o.access === 'none' ? {} : { hallMm: 1220 }), shape: o.layout as ShapeId, storeys: o.storeys, spec: specOf(o), pair: o.length === 20, upper: l.upper, ground: [...big, ...l.ground], widerMm: o.courtyard === null ? 0 : Math.round((o.courtyard - courtyardWidths(o)!.usualFt) * 304.8) };
 }
 /** The shaped layout for the options; null when the rooms do not fit that shape. */
 function shapeLayout(o: WizardOptions): ShapeLayout | null {

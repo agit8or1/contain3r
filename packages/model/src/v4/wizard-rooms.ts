@@ -96,6 +96,8 @@ export type BigRoom = keyof typeof BIG_ROOMS;
 /** 'suite': the main bedroom across two containers and a bathroom of its own in the next one */
 export type RoomType = BedroomType | BathroomType | BigRoom | 'suite' | 'familyRoom' | 'kitchen' | 'study' | 'laundry';
 export interface RoomSpec {
+  /** a bathroom with the washer and dryer in it: only in a room deeper than a container is wide */
+  laundry?: true;
   type: RoomType;
   /** bathrooms: standard when missing */
   size?: BathroomSize;
@@ -109,7 +111,7 @@ export const isBathroom = (t: RoomType): t is BathroomType => Object.hasOwn(BATH
 export function roomName(r: RoomSpec): string {
   if (isBedroom(r.type)) return `${r.main ? 'Main bedroom' : 'Bedroom'} (${BEDROOM_TYPES[r.type].name})`;
   if (isBathroom(r.type)) {
-    const n: string = BATHROOM_TYPES[r.type].name;
+    const n: string = `${BATHROOM_TYPES[r.type].name}${r.laundry ? ' with laundry' : ''}`;
     return r.size && r.size !== 'standard' ? `${BATHROOM_SIZES[r.size].label} ${n[0]!.toLowerCase()}${n.slice(1)}` : n;
   }
   if (r.type === 'suite') return 'Main suite: king bedroom with its own bathroom';
@@ -145,6 +147,12 @@ export function theaterRow(b: SampleBuilder, box: string, end: 'W' | 'E', row: n
   if (row === rows - 1) b.furn(box, 'armchair', facing('armchair', 'N'), far(2 * GAP + FURNITURE_DEFS.theaterSeats.widthMm), [GAP], true);
 }
 
+/** books and a seat at the west end of a container that is open to the room beside it */
+export function readingCorner(b: SampleBuilder, west: string) {
+  b.furn(west, 'bookshelf', 90, GAP, 100);
+  b.furn(west, 'bookshelf', 90, GAP, 1050);
+  b.furn(west, 'armchair', facing('armchair', 'W'), 1500, 500, true);
+}
 /** The second container of a large living room: a sofa and a television across from it, chairs beside; books and a seat at the other end. */
 export function livingRow(b: SampleBuilder, east: string, west: string, row: number, kitchen = false) {
   if (row === 1) {
@@ -152,9 +160,7 @@ export function livingRow(b: SampleBuilder, east: string, west: string, row: num
     b.furn(east, 'coffeeTable', 90, [1350], 500);
     b.furn(east, 'sofa', facing('sofa', 'E'), [2450], GAP, true);
     if (kitchen) return; // the west end is the large kitchen's
-    b.furn(west, 'bookshelf', 90, GAP, 100);
-    b.furn(west, 'bookshelf', 90, GAP, 1050);
-    b.furn(west, 'armchair', facing('armchair', 'W'), 1500, 500, true);
+    readingCorner(b, west);
     return;
   }
   // further rows: a second sitting group, then a long table; the rest stays open floor
@@ -169,6 +175,7 @@ export function livingRow(b: SampleBuilder, east: string, west: string, row: num
 }
 
 /** The second container of a large kitchen: an island with stools facing the counters, two pantries and a counter at the west end. */
+export const kitchenIsland = (b: SampleBuilder, box: string, at: number) => b.furn(box, 'island', 0, at, 300);
 export function kitchenRow(b: SampleBuilder, west: string) {
   for (const y of [GAP, 2 * GAP + 914]) b.furn(west, 'pantry', facing('pantry', 'E'), GAP, y, true);
   b.furn(west, 'island', 0, 1650, 300);
@@ -323,13 +330,15 @@ export const CELL_MIN: Readonly<Record<RoomType, number>> = {
   // most of a 20′ container
   theater: 5600,
   studio: 5600,
-  suite: 5600,
+  suite: 5230,
   familyRoom: 5600,
   kitchen: 5600,
 };
+/** what a washer and a dryer against the end wall add to a bathroom, with floor to stand at them */
+const LAUNDRY_IN_BATH = 1000;
 /** clear length of a room beside a hall, at its size */
 export const cellMin = (r: RoomSpec): number =>
-  r.size === 'large' ? (bathPlan(r)?.len ?? CELL_MIN[r.type]) : CELL_MIN[r.type];
+  (r.size === 'large' ? (bathPlan(r)?.len ?? CELL_MIN[r.type]) : CELL_MIN[r.type]) + (r.laundry ? LAUNDRY_IN_BATH : 0);
 /** the door's centre, measured from the room's far (east) end, and its width; a pocket door in a bedroom, where a leaf would meet the closet beyond the bed */
 const doorOf = (t: RoomType): { at: number; width: number; pocket: boolean } =>
   t === 'full' ? { at: 440, width: 762, pocket: true } : isBathroom(t) || t === 'laundry' || isBedroom(t) ? { at: 500, width: 864, pocket: true } : { at: 600, width: 864, pocket: false };
@@ -355,11 +364,12 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
     const wide = Math.min(FURNITURE_DEFS[t].widthMm, FURNITURE_DEFS[t].depthMm);
     if (wider) {
       b.furn(box, 'nightstand', 90, at(GAP), 2 * GAP + wide);
-      b.furn(box, 'dresser', 0, at(GAP), S(GAP));
+      b.furn(box, 'dresser', 0, at(3 * GAP + FURNITURE_DEFS.nightstand.widthMm), S(GAP));
     } else if (t !== 'bedKing') b.furn(box, 'nightstand', 0, at(GAP), [GAP]);
   };
   // beyond the bed's foot: a closet, turned to leave wall for the window
   const closet = (bedLen: number) => b.furn(box, 'closet', 0, at(2 * GAP + bedLen), GAP);
+  if (r.laundry && wider) ['washer', 'dryer'].forEach((t, k) => b.furn(box, t as FurnitureType, facing(t as FurnitureType, 'W'), at(z - a - GAP - 762), 760 + 711 * k, true));
   // beside a hall the kits of the small and standard rooms are the same: they are as short as they go
   const plan = r.size === 'small' ? BATH_PLANS[r.type as BathroomType].standard : bathPlan(r);
   if (plan) {

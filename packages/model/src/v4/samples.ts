@@ -635,35 +635,6 @@ function twoBedroom(): Design {
   return b.d;
 }
 
-function threeBedroom(): Design {
-  const b = new SampleBuilder('Three-bedroom family home (three joined 40′ high cubes)');
-  b.box('a', 0, '40hc', 0, 0, 'Main bedroom and kitchen');
-  b.box('b', 0, '40hc', 0, 2438, 'Living and dining');
-  b.box('c', 0, '40hc', 0, 4876, 'Bedrooms and laundry');
-  b.join('a', 'b');
-  b.join('b', 'c');
-  b.opening('c', 'S', -1000, 'door');
-  b.opening('a', 'N', -4300, 'window');
-  b.opening('a', 'N', 1000, 'window');
-  b.opening('c', 'S', -4300, 'window');
-  b.opening('c', 'S', 4300, 'window');
-  b.opening('b', 'E', 2438, 'doubleDoor');
-  b.bedroom('a', -2400, 'W', 'bedKing', 'S');
-  b.bathroom('a', 3600, 'E', 'S');
-  b.kitchen('a', 3700, 'N');
-  b.dining('b', 7000, 579);
-  b.furn('b', 'sofa', 0, 4200, GAP);
-  b.furn('b', 'tvStand', 0, 4500, [GAP]);
-  b.furn('b', 'desk', 0, GAP, 350);
-  b.furn('b', 'officeChair', 0, 900, 800);
-  b.bedroom('c', -2400, 'W', 'bedTwin', 'N');
-  b.bedroom('c', 2400, 'E', 'bedTwin', 'N');
-  b.furn('c', 'washer', 0, 6800, [GAP]);
-  b.furn('c', 'dryer', 0, 6800 + 701 + GAP, [GAP]);
-  b.tag(['a', 'b', 'c'], 'living', 'Home');
-  return b.d;
-}
-
 function townhouse(): Design {
   const b = new SampleBuilder('Stacked townhouse (two 40′ high cubes)', ['Ground', 'Upper']);
   const g = b.lvl(0);
@@ -770,53 +741,6 @@ function cantilever(): Design {
   return b.d;
 }
 
-function largeResidence(): Design {
-  const b = new SampleBuilder('Large residence (six 40′ high cubes, two storeys)', ['Ground', 'Upper']);
-  const g = b.lvl(0);
-  for (const [i, id] of ['a', 'b', 'c'].entries()) b.box(id, 0, '40hc', 0, i * 2438);
-  for (const [i, id] of ['d', 'e', 'f'].entries()) b.box(id, 1, '40hc', 0, i * 2438);
-  b.join('a', 'b');
-  b.join('b', 'c');
-  b.join('d', 'e');
-  b.join('e', 'f');
-  b.opening('a', 'N', 0, 'doubleDoor');
-  b.opening('c', 'S', -1400, 'slidingDoor');
-  b.opening('a', 'N', -4000, 'largeWindow');
-  b.opening('c', 'S', -4000, 'largeWindow');
-  b.opening('d', 'N', -4500, 'window');
-  b.opening('d', 'N', 4500, 'window');
-  b.opening('f', 'S', -4500, 'window');
-  b.opening('f', 'S', 4500, 'window');
-  // ground: kitchen and dining (a), living with the stair (b), guest room, bath and living (c)
-  b.kitchen('a', 6950, 'N', ['fridge', 'counter', 'stove', 'sink']);
-  b.furn('a', 'island', 0, 7400, 1839);
-  b.dining('a', 1700, 579);
-  b.stair(g, true, { minX: -4000, maxX: 0, minY: 2640, maxY: 3540 }, 'W');
-  b.furn('b', 'sofa', 180, 6900, [260], true);
-  b.bedroom('c', -2400, 'W', 'bedQueen', 'N');
-  b.bathroom('c', 3600, 'E', 'N');
-  // the living room across b and c: the TV on the south wall, the sofa facing it from b
-  b.furn('c', 'tvStand', 0, 6650, [GAP]);
-  b.furn('c', 'coffeeTable', 0, 6450, 250);
-  b.furn('c', 'armchair', 270, 7720, 150, true);
-  // upper: three bedrooms and a bath around the hall over b
-  b.bedroom('d', -2400, 'W', 'bedKing', 'S');
-  b.bedroom('d', 2400, 'E', 'bedQueen', 'S');
-  b.furn('d', 'desk', 90, 4100, GAP);
-  b.furn('d', 'officeChair', 0, 4550, 850);
-  // a lounge at the south end of the hall
-  b.furn('f', 'sofa', 0, 5900, [GAP]);
-  b.furn('f', 'coffeeTable', 0, 6360, [GAP + 914 + 350]);
-  b.furn('f', 'armchair', 0, 4700, [GAP]);
-  b.bedroom('f', 2400, 'E', 'bedTwin', 'N');
-  b.bathroom('f', -2400, 'W', 'N');
-  b.furn('e', 'bookshelf', 0, 8900, GAP);
-  b.furn('e', 'loveseat', 90, [GAP], 400);
-  b.tag(['a', 'b', 'c'], 'living', 'Ground floor');
-  b.tag(['d', 'e', 'f'], 'bedroom', 'Upper floor');
-  return b.d;
-}
-
 function workshopCabin(): Design {
   const b = new SampleBuilder('Workshop and cabin (40′ and 20′ standard)');
   const g = b.lvl(0);
@@ -887,45 +811,6 @@ function backyardAdu(): Design {
     interiorWalls: { id: 'drywall-painted', color: '#efe9df' },
     roof: { id: 'standing-seam', color: '#3b3f45' },
   });
-  return b.d;
-}
-
-function lShapedHome(): Design {
-  const b = new SampleBuilder('L-shaped home (one 40′ and two 20′ high cubes)');
-  const g = b.lvl(0);
-  b.box('a', 0, '40hc', 0, 0, 'Kitchen, living and main bedroom');
-  b.box('b', 0, '20hc', -3067, 2438, 'Dining');
-  b.box('c', 0, '20hc', -3067, 4876, 'Bedroom and bath');
-  b.join('a', 'b');
-  b.join('b', 'c');
-  b.opening('b', 'W', 2438, 'door'); // front door
-  b.opening('b', 'E', 2438, 'door'); // to the deck
-  b.opening('a', 'S', 1200, 'slidingDoor');
-  b.opening('a', 'N', 4500, 'window');
-  b.opening('a', 'N', -1500, 'window');
-  b.opening('a', 'E', 0, 'window');
-  b.opening('c', 'S', -1000, 'window');
-  b.opening('c', 'W', 4876, 'window');
-  b.outdoor(g, 'deck', { minX: -38, maxX: 6096, minY: 1219, maxY: 4800 });
-  // a: kitchen run, sofa, main bedroom at the east end
-  b.kitchen('a', GAP, 'N');
-  b.furn('a', 'sofa', 0, 5652, GAP);
-  b.bedroom('a', 2400, 'E', 'bedKing');
-  // b: dining and an armchair
-  b.dining('b', 1500, 579);
-  b.furn('b', 'armchair', 0, 3752, [GAP]);
-  // c: bath and bedroom behind a wall with two doors
-  const w = b.wall(g, -6096, 3657, -38, 3657);
-  b.wallDoor(w, 1596, 'S');
-  b.wallDoor(w, 3696, 'S');
-  b.wall(g, -3067, 3657, -3067, 6095);
-  b.furn('c', 'toilet', 0, TOILET_SIDE, [GAP]);
-  b.furn('c', 'vanitySmall', 0, PAST_TOILET, [GAP]);
-  b.furn('c', 'shower', 0, PAST_TOILET + 610 + GAP, [GAP]);
-  b.furn('c', 'bedQueen', 0, [GAP], [GAP]);
-  b.furn('c', 'nightstand', 0, [GAP + 1524 + GAP], [GAP]);
-  b.tag(['a', 'b', 'c'], 'living', 'Home');
-  b.finishAll({ exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
   return b.d;
 }
 
@@ -1052,48 +937,6 @@ function sideBySideDuplex(): Design {
   return b.d;
 }
 
-function fourBedroomRanch(): Design {
-  const b = new SampleBuilder('Four-bedroom single-storey home (four joined 40′ high cubes)');
-  for (const [i, id] of ['a', 'b', 'c', 'd'].entries()) b.box(id, 0, '40hc', 0, i * 2438);
-  b.join('a', 'b');
-  b.join('b', 'c');
-  b.join('c', 'd');
-  b.opening('d', 'S', 0, 'door');
-  b.opening('a', 'N', -4300, 'window');
-  b.opening('a', 'N', 1000, 'window');
-  b.opening('b', 'E', 2438, 'doubleDoor');
-  b.opening('c', 'W', 4876, 'window');
-  b.opening('c', 'E', 4876, 'window');
-  b.opening('d', 'S', -4300, 'window');
-  b.opening('d', 'S', 4300, 'window');
-  // a: main bedroom, kitchen, bath
-  b.bedroom('a', -2400, 'W', 'bedKing', 'S');
-  b.bathroom('a', 3600, 'E', 'S');
-  b.kitchen('a', 3700, 'N');
-  // b: dining and living
-  b.dining('b', 7000, 579);
-  b.furn('b', 'sofa', 0, 4200, GAP);
-  b.furn('b', 'tvStand', 0, 4500, [GAP]);
-  b.furn('b', 'desk', 0, GAP, 380);
-  b.furn('b', 'officeChair', 0, 900, 850);
-  b.furn('b', 'bookshelf', 0, GAP, GAP);
-  // c: two bedrooms off the hall; d: bedroom, bath, laundry
-  b.bedroom('c', -2400, 'W', 'bedTwin', 'N');
-  b.bedroom('c', 2400, 'E', 'bedTwin', 'N');
-  b.bedroom('d', -2400, 'W', 'bedQueen', 'N');
-  b.bathroom('d', 2400, 'E', 'N');
-  b.furn('d', 'washer', 0, 6800, [GAP]);
-  b.furn('d', 'dryer', 0, 6800 + 701 + GAP, [GAP]);
-  b.tag(['a', 'b', 'c', 'd'], 'living', 'Home');
-  b.finishAll({
-    exterior: { id: 'painted-steel', color: '#6b705c' },
-    floor: { id: 'hardwood' },
-    interiorWalls: { id: 'drywall-painted', color: '#f4f1ea' },
-    roof: { id: 'standing-seam', color: '#3f4238' },
-  });
-  return b.d;
-}
-
 function stackedDuplex(): Design {
   const b = new SampleBuilder('Stacked duplex (two one-bedroom units)', ['Ground', 'Upper']);
   const g = b.lvl(0);
@@ -1204,52 +1047,6 @@ function roofTerrace(): Design {
     interiorWalls: { id: 'drywall-painted', color: '#f7f5f0' },
     roof: { id: 'membrane' },
   });
-  return b.d;
-}
-
-function familyFourBedroom(): Design {
-  const b = new SampleBuilder('Four-bedroom two-storey family home (four 40′ high cubes)', ['Ground', 'Upper']);
-  const g = b.lvl(0);
-  b.box('a', 0, '40hc', 0, 0, 'Kitchen and dining');
-  b.box('b', 0, '40hc', 0, 2438, 'Living and guest room');
-  b.join('a', 'b');
-  b.box('c', 1, '40hc', 0, 0, 'Bedrooms');
-  b.box('d', 1, '40hc', 0, 2438, 'Bath, hall and bedroom');
-  b.join('c', 'd');
-  b.opening('a', 'N', 2700, 'door');
-  b.opening('a', 'N', -3000, 'window');
-  b.opening('b', 'S', -5000, 'window');
-  b.opening('b', 'S', 4300, 'window');
-  b.opening('b', 'E', 2438, 'window');
-  b.opening('c', 'N', -4500, 'window');
-  b.opening('c', 'N', 4500, 'window');
-  b.opening('d', 'S', -4500, 'window');
-  b.opening('d', 'S', 4500, 'window');
-  // ground: stair rising east along the south wall of b
-  b.kitchen('a', GAP, 'N');
-  b.dining('a', 6100, 579);
-  b.bathroom('a', 3600, 'E', 'S');
-  b.stair(g, true, { minX: -3000, maxX: 1000, minY: 2640, maxY: 3540 }, 'E');
-  b.furn('b', 'sofa', 90, GAP, GAP);
-  b.furn('b', 'coffeeTable', 90, 1252, 464);
-  b.furn('b', 'armchair', 0, 3252, GAP);
-  b.bedroom('b', 2400, 'E', 'bedQueen', 'N');
-  // upper: three bedrooms and a bath
-  b.bedroom('c', -2400, 'W', 'bedQueen', 'S');
-  b.bedroom('c', 2400, 'E', 'bedKing', 'S');
-  b.furn('c', 'bookshelf', 0, 3900, GAP);
-  b.furn('c', 'desk', 90, 5300, GAP);
-  b.furn('c', 'officeChair', 0, 5750, 850);
-  b.bathroom('d', -3900, 'W');
-  b.bedroom('d', 3000, 'E', 'bedTwin');
-  b.tag(['a', 'b'], 'living', 'Ground floor');
-  b.tag(['c', 'd'], 'bedroom', 'Upper floor');
-  b.finishAll({
-    exterior: { id: 'fibre-cement', color: '#8a9a8c' },
-    floor: { id: 'vinyl-plank' },
-    roof: { id: 'standing-seam', color: '#2f3a3a' },
-  });
-  b.finish(['c', 'd'], { exterior: { id: 'timber-cladding' }, floor: { id: 'carpet' } });
   return b.d;
 }
 
@@ -1947,52 +1744,6 @@ function pinwheelSixteen(): Design {
   return b.d;
 }
 
-/**
- * A great room two containers wide (owner request 2026-12-21: better living rooms and bathrooms):
- * sofa and TV facing across 3 m with armchairs either side, a spa bath with tub, shower and two
- * vanities beside the main bedroom.
- */
-function greatRoomSpa(): Design {
-  const b = new SampleBuilder('Great-room home with spa bath (three joined 40′ high cubes)');
-  b.box('a', 0, '40hc', 0, 0, 'Main suite');
-  b.box('b', 0, '40hc', 0, 2438, 'Kitchen and great room');
-  b.box('c', 0, '40hc', 0, 4876, 'Dining, great room and bedroom');
-  b.join('a', 'b');
-  b.join('b', 'c');
-  b.opening('a', 'N', -300, 'door');
-  b.opening('a', 'N', -4300, 'window');
-  b.opening('a', 'W', 0, 'window');
-  b.opening('b', 'E', 2438, 'window');
-  b.opening('c', 'E', 5400, 'window');
-  b.opening('c', 'S', 1000, 'slidingDoor');
-  b.opening('c', 'S', -4300, 'window');
-  b.opening('c', 'W', 4876, 'window');
-  // main suite: bedroom west, spa bath east, the entry hall between
-  b.bedroom('a', -2400, 'W', 'bedKing', 'S');
-  b.spaBath('a', 1800, 'E', 'S');
-  // kitchen along b's north side from the west end; dining in c's middle
-  b.kitchen('b', GAP, 'N');
-  b.dining('c', 4220, 579);
-  b.bedroom('c', -2400, 'W', 'bedQueen', 'N');
-  // great room across b and c, east: TV on the suite's wall, sofa on the south wall facing it
-  b.furn('b', 'tvStand', 0, [1390], GAP);
-  b.furn('c', 'sofa', 0, [1085], [GAP]);
-  b.furn('c', 'coffeeTable', 0, [1542], [GAP + 914 + 450]);
-  b.furn('c', 'armchair', 90, [5952 - 1700 - 914], [1174], true);
-  b.furn('c', 'armchair', 270, [GAP], [1174], true);
-  b.furn('c', 'bookshelf', 0, [138], [GAP]);
-  b.outdoor(b.lvl(0), 'deck', { minX: -1000, maxX: 4000, minY: 6095, maxY: 9143 });
-  b.tag(['a', 'b', 'c'], 'living', 'Home');
-  b.finishAll({
-    exterior: { id: 'painted-steel', color: '#2f3e46' },
-    floor: { id: 'hardwood' },
-    interiorWalls: { id: 'drywall-painted', color: '#f4f1ea' },
-    roof: { id: 'standing-seam', color: '#3f4238' },
-  });
-  b.ground('grass');
-  return b.d;
-}
-
 export interface SampleDesign {
   id: string;
   name: string;
@@ -2027,13 +1778,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     build: twoBedroom,
   },
   {
-    id: 'three-bedroom',
-    name: 'Three-bedroom family home',
-    description:
-      'Three joined 40′ high cubes: main bedroom with bath, kitchen, living and dining, two bedrooms and laundry.',
-    build: threeBedroom,
-  },
-  {
     id: 'townhouse',
     name: 'Stacked townhouse',
     description: 'Two stacked 40′ high cubes with an interior stair: living and bath below, bedroom and study above.',
@@ -2059,13 +1803,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     build: cantilever,
   },
   {
-    id: 'large-residence',
-    name: 'Large residence',
-    description:
-      'Six 40′ high cubes on two floors: open ground floor with guest room, three bedrooms and a bath upstairs.',
-    build: largeResidence,
-  },
-  {
     id: 'workshop-cabin',
     name: 'Workshop and cabin',
     description: 'A 40′ standard workshop and a 20′ standard cabin with a kitchenette and shower room around a patio.',
@@ -2082,13 +1819,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     name: 'Backyard ADU',
     description: 'One 40′ high cube with a covered porch: bedroom, kitchen, laundry, living and bath.',
     build: backyardAdu,
-  },
-  {
-    id: 'l-shaped',
-    name: 'L-shaped home',
-    description:
-      'A 40′ and two 20′ high cubes joined in an L around a deck: kitchen, living, dining, two bedrooms and a bath.',
-    build: lShapedHome,
   },
   {
     id: 'u-shaped-courtyard',
@@ -2111,12 +1841,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     build: sideBySideDuplex,
   },
   {
-    id: 'four-bedroom-ranch',
-    name: 'Four-bedroom single-storey home',
-    description: 'Four joined 40′ high cubes on one floor: four bedrooms, two baths, kitchen, dining, living and laundry.',
-    build: fourBedroomRanch,
-  },
-  {
     id: 'stacked-duplex',
     name: 'Stacked duplex',
     description:
@@ -2136,13 +1860,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     description:
       'Two joined 40′ high cubes below, one 40′ suite above opening onto a roof deck; interior stair. Roof decks need an engineer.',
     build: roofTerrace,
-  },
-  {
-    id: 'family-four-bedroom',
-    name: 'Four-bedroom two-storey family home',
-    description:
-      'Four 40′ high cubes on two floors: kitchen, dining, living and guest room below; three bedrooms and a bath above.',
-    build: familyFourBedroom,
   },
   {
     id: 'cantilever-studio',
@@ -2225,13 +1942,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     description:
       'The pinwheel home on two storeys: sixteen 40′ high cubes, about 5,100 sf, seven bedrooms and four baths, with two interior stairs. Large spans and stacked joins need an engineer.',
     build: pinwheelSixteen,
-  },
-  {
-    id: 'great-room-spa',
-    name: 'Great-room home with spa bath',
-    description:
-      'Three joined 40′ high cubes: a great room two containers wide (sofa, TV, armchairs), kitchen and dining, a main suite with a spa bath (tub, shower, two vanities) and a second bedroom.',
-    build: greatRoomSpa,
   },
 ];
 

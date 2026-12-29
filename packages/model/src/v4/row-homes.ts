@@ -5,7 +5,8 @@
  */
 import { FURNITURE_DEFS, type FurnitureType, type OpeningType } from './catalog.js';
 import { SampleBuilder } from './samples.js';
-import type { Finishes, SpaceUse } from './types.js';
+import type { Finishes } from './finishes.js';
+import type { SpaceUse } from './types.js';
 import { facing, kitchenRow } from './wizard-rooms.js';
 
 const ROW = 2438;
@@ -133,7 +134,7 @@ export function mainSuite(a: Band, u0 = BAND, through = false, doorAt?: number) 
   const tall = doorAt === undefined ? 'dresser' : 'closet';
   a.put(tall, 'out', part - IN - FURNITURE_DEFS[tall].widthMm, 3050);
   if (doorAt !== undefined) a.put('dresser', 'in', END, 2750);
-  a.put('armchair', 'up', END + 200, far - SIDE - 914);
+  a.put('armchair', 'up', doorAt === undefined ? END + 200 : 1100, far - SIDE - 914);
   // the bathroom
   const inside = u0 - (through ? END + 10 : IN);
   a.put('showerLarge', 'up', inside - across('showerLarge'), far - SIDE - FURNITURE_DEFS.showerLarge.depthMm);
@@ -241,7 +242,7 @@ function bathLaundryEnd(a: Band) {
 
 /**
  * Two 40′ containers and two 20′ ones south of their west end, in an L: no hall at all. Kitchen, dining and living west,
- * a bedroom, a bath and a closet at the east end; the main suite is the wing, entered from the living room.
+ * a bedroom and a bathroom with the laundry at the east end; the main suite is the wing, entered from the living room.
  */
 export function lHome(name: string, finishes: Finishes) {
   const h = new RowHome({ name, rows: 4, floors: [{ W: [], E: [] }], open: 2, finishes });
@@ -251,7 +252,9 @@ export function lHome(name: string, finishes: Finishes) {
   const wing = -HALF + 6058 / 2;
   for (const r of [2, 3]) b.box(h.box(0, r), 0, '20hc', wing, r * ROW, 'Main suite');
   for (const r of [1, 2, 3]) b.join(h.box(0, r - 1), h.box(0, r));
-  bedroomAndMore(new Band(h, 0, 'E', 0, 2), { kit: 'bedroomAndMore', bed: 'bedQueen', inner: 'bath', outer: 'closet' });
+  bathLaundryEnd(new Band(h, 0, 'E', 0, 1));
+  bedroom(new Band(h, 0, 'E', 1, 1), 0, 'bedQueen');
+  b.keepSteel(h.box(0, 0), h.box(0, 1), 'E', HALL_X);
   const w = new Band(h, 0, 'W', 2, 2);
   mainSuite(w, 6058, true);
   // from the living room into the suite, past its closets

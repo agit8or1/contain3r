@@ -1,5 +1,6 @@
 /** Sample homes drawn with the kits of row-homes.ts. */
 import { lHome, rowHome, type RowHomeSpec } from './row-homes.js';
+import type { SampleDesign } from './samples.js';
 import { WIZARD_STYLES } from './wizard.js';
 
 const more = (inner: 'bath' | 'laundry' | 'study', outer: 'bath' | 'closet', bed: 'bedQueen' | 'bedTwin' = 'bedQueen') => ({ kit: 'bedroomAndMore', inner, outer, bed }) as const;
@@ -85,5 +86,26 @@ export const ROW_SAMPLES: Readonly<Record<string, RowHomeSpec>> = {
     finishes: WIZARD_STYLES.industrial.finishes,
   },
 };
-export const rowSample = (id: string) =>
-  id === 'l-shaped' ? lHome('L-shaped home (two 40′ and two 20′ high cubes)', { exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } }) : rowHome(ROW_SAMPLES[id]!);
+
+const ABOUT: Readonly<Record<string, string>> = {
+  'kitchen-theater-six': 'Six joined 40′ high cubes: a chef’s kitchen with an island, stools and pantries open to dining and living; a home theater; a main suite with closets, a 6 × 4 ft shower and two basins; two more bedrooms, one with its own bathroom and one with a closet room; a hall bathroom and laundry.',
+  'kitchen-theater-seven': 'Seven joined 40′ high cubes: a chef’s kitchen with an island, stools and pantries; a home theater three containers wide with two rows of seats; a main suite with a 6 × 4 ft shower and two basins; three more bedrooms, one with its own bathroom; a hall bathroom and laundry.',
+  'spa-retreat': 'Six joined 40′ high cubes: a spa bathroom with a sauna, a large shower, a freestanding tub and a place to rest; a main suite with its own 6 × 4 ft shower and two basins; two more bedrooms, one with its own bathroom; kitchen with an island, dining and living.',
+  'great-room-spa': 'Four joined 40′ high cubes: a great room two containers wide with a kitchen island; a main suite with a 6 × 4 ft shower and two basins; a second bedroom with its own bathroom; laundry.',
+  'three-bedroom': 'Four joined 40′ high cubes: kitchen with an island, dining and living; a main suite with its own bathroom, two bedrooms with desks, a second bathroom with the laundry.',
+  'four-bedroom-ranch': 'Five joined 40′ high cubes on one floor: a main suite, three more bedrooms, a study, two bathrooms, kitchen with an island, dining, living and laundry.',
+  'gym-studio-four': 'Five joined 40′ high cubes with a large room for a gym, music or a workshop, a main suite with its own bathroom, two more bedrooms, a second bathroom and laundry.',
+  'family-four-bedroom': 'Six 40′ high cubes on two floors: great room, a guest bedroom and a bathroom below; above, a main suite, two bedrooms, one with a closet room, and a bathroom.',
+  'large-residence': 'Seven 40′ high cubes on two floors: great room, two bedrooms and a bathroom below; above, a main suite, two bedrooms, one with its own bathroom, and laundry.',
+  'entertainer-two-storey': 'Nine 40′ high cubes: a large open kitchen and living room, a home theater, a second sitting room and a guest bedroom with a bathroom below; above, a main suite and three bedrooms, one with its own bathroom, a hall bathroom and laundry.',
+};
+
+export const ROW_SAMPLE_DESIGNS: readonly SampleDesign[] = [
+  ...Object.entries(ROW_SAMPLES).map(([id, spec]) => ({ id, name: spec.name.replace(/ \((?:four|five|six|seven) (?:joined )?40′ high cubes\)$/, ''), description: ABOUT[id]!, build: () => rowHome(spec) })),
+  {
+    id: 'l-shaped',
+    name: 'L-shaped home',
+    description: 'Two 40′ and two 20′ high cubes in an L around a deck, without a hall: kitchen, dining and living; the main suite with its own bathroom is the wing; a second bedroom, and a bathroom with the laundry.',
+    build: () => lHome('L-shaped home (two 40′ and two 20′ high cubes)', { exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } }),
+  },
+];
