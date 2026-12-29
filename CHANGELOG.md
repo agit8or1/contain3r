@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Counters 4 ft and 2 ft long, beside the 8 ft one.
+- A kitchen with too little counter: Checks can add some beside the range or the sink and slide the appliances along the wall for it, or use a free wall near them. You see it first and decide. The third level of Auto-Correct and improve does it too.
+- Design wizard: shaped homes of 40 and 45 ft containers have 4 ft of counter between the range and the sink; the front door stands 10 in farther from the table.
 - Design wizard: the width of the courtyard of a U-shaped or square home can be chosen, from 8 ft narrower to 8 ft wider than usual.
 - Build plans: patios, roof terraces and the ground the building covers are listed on their own, and the site coverage where the lot size is entered under Site and ground. The table's “Building footprint, gross” is now “Gross floor area”: with several floors it was the sum of them.
 - A bedroom far from any toilet: Checks can draw one more shower room in a free corner, with its walls, door, fixtures, light and fan. You see it first and decide.

@@ -15,7 +15,7 @@ interface Rect {
   maxY: number;
 }
 const GAP = 10;
-const RUN = /^(fridge|counter|stove|sink|dishwasher|pantry)$/;
+const RUN = /^(fridge|counter(Medium|Small)?|stove|sink|dishwasher|pantry)$/;
 /** floor before furniture that is used from the front */
 const FRONT_MM = 600;
 /** to the side of a door */

@@ -27,8 +27,8 @@ const CORNERS_MM2 = 500_000;
 export const TOILET_FAR_MM = 15_240;
 const DINING_FAR_MM = 7925;
 /** free counter for a home with more than one bed, and for a small one */
-const WORKTOP_MM = 1219;
-const WORKTOP_SMALL_MM = 610;
+export const WORKTOP_MM = 1219;
+export const WORKTOP_SMALL_MM = 610;
 /** sink to stove to refrigerator and back, between the middles of their fronts; a few inches more are not worth a word */
 const TRIANGLE_MM = 8230;
 /** between two runs of cabinets that face each other, for one who cooks */

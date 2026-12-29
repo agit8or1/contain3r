@@ -4,6 +4,7 @@
  * checked again in full. Works on copies; the design given is never changed.
  */
 import { FURNITURE_DEFS, formatArea, formatLength, type Design, type Entity } from '@contain3r/model/v4';
+import { computeTakeoffV2 } from '@contain3r/engine';
 import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import type { Cell, ReportDoc } from '../doc.js';
 import { clearDoor, turningCircle } from './accessible.js';
@@ -13,7 +14,7 @@ import { storing } from './storage.js';
 import { RECOVERY_KINDS, recovering, type RecoveryKind } from '../space/recover.js';
 import { spaceReport, type SpaceReport, type SpaceScore } from '../space/score.js';
 import { costDifference } from './check.js';
-import { follow, newProblems } from './correct.js';
+import { corrections, follow, newProblems } from './correct.js';
 import { countChanges, homeCounts } from './counts.js';
 import { designFacts } from './facts.js';
 import { findings } from './findings.js';
@@ -21,11 +22,12 @@ import { sharingPipes } from './shared-pipes.js';
 import { steelImpact } from './steel.js';
 
 /** Everything Auto-Correct can do here, in the order it is done: what is wrong first, the steel last, on the home as it is lived in. */
-export type ChangeKind = 'problems' | RecoveryKind | 'places' | 'pipes' | 'steel';
+export type ChangeKind = 'problems' | RecoveryKind | 'places' | 'kitchen' | 'pipes' | 'steel';
 export const CHANGE_KINDS: Readonly<Record<ChangeKind, string>> = {
   problems: 'Problems corrected first',
   ...RECOVERY_KINDS,
   places: 'Pantry, coat and linen closets',
+  kitchen: 'More counter beside the stove and the sink',
   pipes: 'Bathrooms and laundries nearer to other pipes',
   steel: 'Shorter openings in steel walls',
 };
@@ -34,7 +36,7 @@ const isRecovery = (k: ChangeKind): k is RecoveryKind => k in RECOVERY_KINDS;
 export const SPACE_LEVELS = {
   1: { label: 'Conservative', about: 'Furniture stood another way, closets added and inside doors moved along their wall. No wall moves.', kinds: ['problems', 'furniture', 'storage', 'door'] },
   2: { label: 'Balanced', about: 'Also moves interior walls and exchanges beds between rooms.', kinds: ['problems', 'furniture', 'storage', 'door', 'wall', 'exchange', 'places'] },
-  3: { label: 'Comprehensive', about: 'Also turns the fixtures of bathrooms and laundries round where that saves pipe, and makes openings in the container walls shorter where every way still works, so that rooms are less open to each other.', kinds: ['problems', 'furniture', 'storage', 'door', 'wall', 'exchange', 'places', 'pipes', 'steel'] },
+  3: { label: 'Comprehensive', about: 'Also adds counter where a kitchen has too little, turns the fixtures of bathrooms and laundries round where that saves pipe, and makes openings in the container walls shorter where every way still works, so that rooms are less open to each other.', kinds: ['problems', 'furniture', 'storage', 'door', 'wall', 'exchange', 'places', 'kitchen', 'pipes', 'steel'] },
 } as const satisfies Record<number, { label: string; about: string; kinds: readonly ChangeKind[] }>;
 export type SpaceLevel = keyof typeof SPACE_LEVELS;
 
@@ -131,6 +133,17 @@ export function* improvingSpace(d: Design, kinds: readonly ChangeKind[] = Object
       const next = follow(cur, { ...cur, entities: { ...cur.entities, [p.item.id]: p.item } });
       // looked for beside each other, checked one by one
       if (!newProblems(findings(cur), findings(next)).length) add('places', p.label, next);
+    }
+  }
+  if (kinds.includes('kitchen') && !enough) {
+    // two homes in one design have two kitchens
+    for (const rule of findings(cur, { takeoff: computeTakeoffV2(cur) }).filter((x) => x.rule === 'livable.worktop')) {
+      enough = !!(yield 'more counter in the kitchen') || enough;
+      if (enough) break;
+      const p = corrections(cur, rule, { takeoff: computeTakeoffV2(cur) }).proposals[0];
+      if (!p) continue;
+      if ((spaceReport(p.next).score.value ?? 0) < (report.score.value ?? 0)) left.push(`${p.label}: possible, and to be had under Checks. It is not done here because the rooms would lose more by it than that is worth.`);
+      else add('kitchen', p.label, p.next, rule.rooms.map((q) => q.key));
     }
   }
   if (kinds.includes('pipes') && !enough) {

@@ -185,7 +185,7 @@ export function planCost(d: Design): PlanCost {
   else if (boxes && !heads) no('Heating and cooling', 'none is on the plans yet');
 
   // a sink drawn on a counter or island is part of its run
-  const tops = kindOf('counter', 'island');
+  const tops = kindOf('counter', 'counterMedium', 'counterSmall', 'island');
   const on = (f: FurnitureEntity) => tops.some((t) => {
     const w = FURNITURE_DEFS[t.type];
     const side = t.rot === 90 || t.rot === 270;
@@ -229,7 +229,7 @@ export function planCost(d: Design): PlanCost {
     }
   }
 
-  const priced = new Set(['fridge', 'stove', 'dishwasher', 'washer', 'dryer', 'counter', 'island', 'pantry', 'hvac', 'waterHeater']);
+  const priced = new Set(['fridge', 'stove', 'dishwasher', 'washer', 'dryer', 'counter', 'counterMedium', 'counterSmall', 'island', 'pantry', 'hvac', 'waterHeater']);
   const things = es.filter((e) => e.kind === 'furniture' && !fixtures.has(e.id) && !priced.has(e.type)).length;
   if (things) no('Furniture', `${count(things, 'item')} on the plans`);
   for (const c of ['containers', 'openings', 'walls', 'outdoor', 'finish'] as const) {

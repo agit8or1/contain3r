@@ -181,7 +181,7 @@ export function hvacLayout(d: Design): DeviceEntity[] {
           const box: Rect = run.horiz ? { minX: t - w / 2, maxX: t + w / 2, minY: Math.min(p.y, p.y + f.y * deep), maxY: Math.max(p.y, p.y + f.y * deep) } : { minY: t - w / 2, maxY: t + w / 2, minX: Math.min(p.x, p.x + f.x * deep), maxX: Math.max(p.x, p.x + f.x * deep) };
           if (tall.some((r) => meets(grow(r, 40), box)) || onWall.some((e) => dist({ x: e.cx, y: e.cy }, p) < 650) || out.some((e) => e.levelId === L && dist({ x: e.cx, y: e.cy }, p) < 1200)) continue;
           // not over a bed's head or the cooking, and blowing along the room
-          const over = fs.some((q) => (/^bed/.test(q.type) && meets(grow(rects.get(q.id)!, 100), box)) || (/^(stove|fridge|counter|sink|dishwasher)$/.test(q.type) && meets(grow(rects.get(q.id)!, 300), box)));
+          const over = fs.some((q) => (/^bed/.test(q.type) && meets(grow(rects.get(q.id)!, 100), box)) || (/^(stove|fridge|counter(Medium|Small)?|sink|dishwasher)$/.test(q.type) && meets(grow(rects.get(q.id)!, 300), box)));
           const ahead = run.horiz ? room.bounds.maxY - room.bounds.minY : room.bounds.maxX - room.bounds.minX;
           spots.push({ run, t, p, score: (isOutside ? 0 : 2500) + (over ? 3000 : 0) - Math.min(ahead, 6000) / 4 + dist(p, room.labelAt) / 20 });
         }

@@ -46,7 +46,7 @@ export function roomFit(f: Facts, r: RoomFacts, items: readonly FurnitureEntity[
 }
 
 /** Where things can stand in a room: on its floor, with their back to a wall, clear of walls, posts, stairs, doors and windows. */
-function placer(d: Design, r: RoomFacts) {
+export function placer(d: Design, r: RoomFacts) {
   const floor = r.finished?.rects ?? [];
   if (!floor.length) return null;
   const L = r.room.levelId;
