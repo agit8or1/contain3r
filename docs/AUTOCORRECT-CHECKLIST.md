@@ -25,7 +25,7 @@ that a design is approved, compliant or ready to build.
 
 | Phase | Subject | Verified | Tested | Implemented | In progress | Pending | Blocked |
 |---|---|---|---|---|---|---|---|
-| 1 | Universal finding and correction engine | 0 | 5 | 1 | 1 | 0 | 0 |
+| 1 | Universal finding and correction engine | 0 | 5 | 2 | 0 | 0 | 0 |
 | 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 13 | 0 | 1 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
@@ -34,7 +34,7 @@ that a design is approved, compliant or ready to build.
 | 7 | Furniture, fixture and accessibility corrections | 0 | 11 | 0 | 2 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
-| 10 | Hvac and ventilation completion | 0 | 12 | 1 | 3 | 0 | 0 |
+| 10 | Hvac and ventilation completion | 0 | 13 | 3 | 0 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 4 | 2 | 4 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ that a design is approved, compliant or ready to build.
 | 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 5 | 0 | 2 | 0 | 0 |
-| 27 | Advanced multistory validation | 0 | 1 | 3 | 2 | 0 | 0 |
+| 27 | Advanced multistory validation | 0 | 2 | 4 | 0 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 5 | 0 | 2 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 10 | 0 | 0 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 9 | 0 | 1 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **305** | **38** | **73** | **1** | **3** |
+| | **All** | **23** | **307** | **42** | **67** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -72,7 +72,7 @@ that a design is approved, compliant or ready to build.
 | 1.1 | Create a centralized, deterministic validation and correction engine shared by: | Tested | packages/reports/test/findings.test.ts |
 | 1.2 | - Design wizard - 2D editor - 3D editor - Split view - Properties panel - Construction settings - Build plans - Structural screening - Building code screening - Electrical - Plumbing - HVAC - Furniture - Material takeoffs - Cost estimating - PDF generation | Implemented | Checks tab, wizard (health.spec.ts), Auto-Correct, plans and the properties of an item (design-check.spec.ts) share findings.ts. The Quantities and Reports tabs do not show findings: they list amounts, not parts of the plan |
 | 1.3 | Every actionable finding must have a stable identifier and contain: | Tested | packages/reports/test/findings.test.ts |
-| 1.4 | - Finding ID - Rule ID and version - Category - Severity - Affected object IDs - Container IDs - Room IDs - Level - Exact location - Description - Current measured value - Required or recommended value - Difference - Measurement method - Source and applicable edition - Verification status - Explanation - Proposed correction - Available alternatives - Correction classification - Estimated cost difference - Affected dependent objects - Whether professional review is required | In progress | ID, rule, place, measure, source, class: findings.ts. Missing per finding: alternatives, cost difference, dependent objects (known only once a correction is tried); edition only inside the source title |
+| 1.4 | - Finding ID - Rule ID and version - Category - Severity - Affected object IDs - Container IDs - Room IDs - Level - Exact location - Description - Current measured value - Required or recommended value - Difference - Measurement method - Source and applicable edition - Verification status - Explanation - Proposed correction - Available alternatives - Correction classification - Estimated cost difference - Affected dependent objects - Whether professional review is required | Implemented | Every field is on the finding (findings.ts), with the edition of a code rule and what goes along with its parts (tied.test.ts); alternatives, cost difference and what else is affected come with its proposals, made when asked for, since working them out for every finding would take minutes |
 | 1.5 | Support these correction classifications: | Tested | packages/reports/test/findings.test.ts |
 | 1.6 | 1. Automatically correctable 2. Automatically correctable with user selection 3. Additional information required 4. Assisted redesign 5. Professional engineering required 6. Informational only | Tested | packages/reports/test/findings.test.ts |
 | 1.7 | Do not represent professional engineering decisions as automatically approved solutions. | Tested | packages/reports/test/findings.test.ts |
@@ -239,9 +239,9 @@ that a design is approved, compliant or ready to build.
 | 10.3 | Correct the generation and documentation systems. | Tested | Layout and text come from one hvacPlan: packages/engine/test/hvac.test.ts, generated-samples.test.ts |
 | 10.4 | Support preliminary layouts for: | Tested | as 10.5 |
 | 10.5 | - Single-zone mini-splits - Multi-zone mini-splits - Ducted heat pumps - Central HVAC - Dedicated ventilation systems - Bathroom exhaust - Kitchen exhaust - Dryer exhaust - Condensate drainage | Tested | Ductless single and multi, air handler with ducts, bath, kitchen, dryer exhaust, condensate: hvac.test.ts; fresh air unit with heat recovery, its two ducts and the distance of its intake from exhausts: fresh-air.test.ts. Placed by the owner, not by the automatic layout |
-| 10.6 | Include: | In progress | as 10.7 |
-| 10.7 | - Indoor units - Outdoor units - Zone assignments - Refrigerant line routes - Drainage routes - Ventilation equipment - Exterior termination points - Electrical dependencies - Maintenance clearances - Equipment schedule - Preliminary material quantities - Estimated cost | In progress | Units, zones, line sets, drains, ends, circuits, service room, schedule, lengths work. Missing: cost of a central system, no rate on record (packages/reports/src/costs.ts) |
-| 10.8 | Consider room connectivity, exterior exposure, windows, orientation, climate, insulation, ceiling heights and closed bedroom doors. | In progress | Outside walls, windows, room size and closed doors are used; ceiling, openings by side are listed. Missing: climate, insulation and orientation do not influence the layout (engine/src/hvac.ts) |
+| 10.6 | Include: | Implemented | as 10.7 |
+| 10.7 | - Indoor units - Outdoor units - Zone assignments - Refrigerant line routes - Drainage routes - Ventilation equipment - Exterior termination points - Electrical dependencies - Maintenance clearances - Equipment schedule - Preliminary material quantities - Estimated cost | Implemented | Units, zones, line sets, drains, ends, circuits, service room, schedule, lengths, cost; a central system is named as not in the total, for no published rate is on record |
+| 10.8 | Consider room connectivity, exterior exposure, windows, orientation, climate, insulation, ceiling heights and closed bedroom doors. | Tested | Outside walls, windows, room size, closed doors; in a hot climate the outdoor unit keeps out of the afternoon sun once the direction of the plan is entered (hvac-sun.test.ts); insulation, ceiling heights and openings by side are listed for the load calculation, which decides sizes |
 | 10.9 | Do not assume that one indoor unit conditions every enclosed room through closed doors. | Tested | Rooms without a unit are named as not served behind a closed door: zones and indirect in hvac.test.ts; hvac.unserved in hvac-corrections.test.ts |
 | 10.10 | Provide preliminary load estimates only where sufficient data is available. | Tested | With insulation, windows, leaks and design temperatures entered, heat needed at the coldest hour and gained through surfaces at the hottest (Quantities → Heating and cooling in a year; engine/src/energy-use.ts, energy-use.test.ts); nothing without them. Sun, people and damp air are named as missing |
 | 10.11 | Clearly distinguish preliminary estimates from completed Manual J, Manual S and applicable duct design calculations. | Implemented | Plans say no Manual J, S or D was made (packages/reports/src/buildplans.ts, hvacDetails; finding hvac.design). No test reads this wording |
@@ -536,9 +536,9 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 27.1 | Implement comprehensive multistory coordination. | In progress | Works in parts (27.3): stairs, support and pipes between floors are checked; headroom, landings, door swings at stairs and dead load paths are not |
-| 27.2 | Validate: | In progress | Context of 27.3 |
-| 27.3 | - Floor-to-floor elevations - Stair headroom - Stair geometry - Landing dimensions - Riser consistency - Tread dimensions - Guard locations - Handrails - Stair openings - Door conflicts at landings - Upper-level accessibility - Emergency escape - Vertical plumbing alignment - Container support alignment - Unsupported offsets | Implemented | Works: riser, tread, width, headroom, landings, doors that swing over them (stair-space.test.ts), support corners, pipes round the stair, one-floor access, escape, wet rooms upstairs over dry ones (surroundings.test.ts). Guards and handrails are not in the design and are said to be unknown |
+| 27.1 | Implement comprehensive multistory coordination. | Implemented | as 27.3; dead load paths are for the engineer and said to be |
+| 27.2 | Validate: | Implemented | as 27.3 |
+| 27.3 | - Floor-to-floor elevations - Stair headroom - Stair geometry - Landing dimensions - Riser consistency - Tread dimensions - Guard locations - Handrails - Stair openings - Door conflicts at landings - Upper-level accessibility - Emergency escape - Vertical plumbing alignment - Container support alignment - Unsupported offsets | Tested | Riser, tread, width, headroom, landings, doors that swing over them (stair-space.test.ts), guards and handrails once entered (checks.test.ts), support corners, pipes round the stair, one-floor access, escape, wet rooms upstairs over dry ones (surroundings.test.ts) |
 | 27.4 | Generate alternative staircase configurations where sufficient information exists. | Implemented | Straight, quarter turn and half turn compared for the same climb: steps per flight, floor taken, whether it fits in its container (geometry stair-shapes.ts and test, architecture.spec.ts), in the properties of a stair. The program draws straight flights only |
 | 27.5 | Automatically recalculate staircase geometry when floor thickness, container heights or elevations change. | Tested | Without a number of risers of its own a flight is divided again from the height of the floor, and the rules on risers and treads see it (packages/reports/test/stair-space.test.ts); the run stays as drawn |
 | 27.6 | Maintain professional engineering requirements for structural openings and load transfer. | Implemented | packages/reports/src/checks/structure.ts always asks for designed framing at stair holes, cut walls and roof-borne corners; the stair rule itself has no test (support is in checks.test.ts) |

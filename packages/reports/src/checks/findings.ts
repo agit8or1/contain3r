@@ -81,6 +81,8 @@ export interface FindingSource {
   /** “Florida Building Code, Residential, 8th Edition (2023), R307.1”, or this program’s planning rule */
   title: string;
   url?: string;
+  /** of the code it is from, such as “8th Edition (2023)” */
+  edition?: string;
   /** whether a person has compared the rule with its source */
   verified: boolean;
   status: string;
@@ -476,7 +478,7 @@ export function fixtureLimits(o: Pick<FindingOptions, 'permitDate' | 'reviews'> 
 }
 function sourceOf(p: RulePack, r: CodeRule, reviews: RuleReviews = {}): FindingSource {
   const by = reviewOf(p, r, reviews);
-  return { title: `${p.code}, ${p.edition}, ${r.section}`, url: r.sourceUrl, verified: !!by, status: by ? `Compared with the source by ${by.by}, ${by.at}` : `${READ_LABELS[r.read]}. Not compared by a person: used as a planning value, not as a code result` };
+  return { title: `${p.code}, ${p.edition}, ${r.section}`, url: r.sourceUrl, edition: p.edition, verified: !!by, status: by ? `Compared with the source by ${by.by}, ${by.at}` : `${READ_LABELS[r.read]}. Not compared by a person: used as a planning value, not as a code result` };
 }
 
 export const toiletsIn = (r: RoomFacts): FurnitureEntity[] => r.furniture.filter((e) => e.type === 'toilet');

@@ -33,6 +33,8 @@ export const HVAC_PLAN = {
   exhaustFromOpening: 900,
   /** outside air is taken in at least this far from any exhaust: a planning value (10 ft), not a code's */
   intakeFromExhaust: 3048,
+  /** extra length of line set that shade for the outdoor unit is worth, mm: a planning value (13 ft) */
+  shadeWorthMm: 4000,
   /** added to measured runs for bends and connections */
   slack: 0.1,
 } as const;
@@ -243,18 +245,34 @@ export function hvacLayout(d: Design): DeviceEntity[] {
   const heads = out.filter((e) => e.type === 'miniSplit');
   const units = central ? 1 : Math.ceil(heads.length / HVAC_PLAN.headsPerOutdoorUnit);
   const spots = outdoorSpots(d);
+  const sun = inTheSun(d);
   const placed: Pt[] = [];
   for (let i = 0; i < units; i++) {
     const mine = central ? all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === 'hvac') : groupHeads(heads, units)[i]!;
     if (!mine.length) continue;
     const c = { x: mine.reduce((s, e) => s + e.cx, 0) / mine.length, y: mine.reduce((s, e) => s + e.cy, 0) / mine.length };
-    const s = spots.filter((q) => placed.every((p) => dist(p, q.p) > 1300)).sort((a, b) => dist(a.p, c) - dist(b.p, c))[0];
+    const s = spots.filter((q) => placed.every((p) => dist(p, q.p) > 1300)).sort((a, b) => dist(a.p, c) + sun(a.rot) - dist(b.p, c) - sun(b.rot))[0];
     if (!s) continue;
     placed.push(s.p);
     put('heatPump', d.levels[0]!.id, s.p, s.rot, `Heat pump${units > 1 ? ` ${i + 1}` : ''}`);
   }
   return out;
 }
+
+/**
+ * How much longer a line set may get to keep the outdoor unit out of the afternoon sun, mm: where it is hot (the climate
+ * of the insulation design) and once the direction of the plan is entered; else 0. North of the equator.
+ */
+function inTheSun(d: Design): (rot: Rotation) => number {
+  const top = d.conditions?.facingDeg?.value;
+  const climate = d.insulation?.climate;
+  if (typeof top !== 'number' || !climate || !HOT.has(climate)) return () => 0;
+  return (rot) => {
+    const faces = (top + rot) % 360;
+    return faces >= 157.5 && faces <= 315 ? HVAC_PLAN.shadeWorthMm : 0;
+  };
+}
+const HOT: ReadonlySet<string> = new Set(['hot-humid', 'mixed-humid', 'dry']);
 
 /** indoor units shared out between outdoor units, neighbours together */
 function groupHeads<T extends { cx: number; cy: number }>(heads: readonly T[], units: number): T[][] {

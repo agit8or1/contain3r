@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The details of a finding say what goes along with its parts, such as the openings of a container and what stands on it.
+- In a hot climate the outdoor unit is kept out of the afternoon sun, once the direction of the plan is entered.
 - Advice when the doors of a closet, pantry or vanity, or the drawers of a dresser, cannot open all the way.
 - Check design names ground floor doors that open high above the ground with nothing, or too little, to step onto.
 - Height of ducts and of beams under the ceiling, entered under Insulation: Check design names every room they leave less than 7 ft in.
