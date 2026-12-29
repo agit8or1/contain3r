@@ -8,6 +8,26 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **One plan for each goal** (Optimize Design): most usable floor, comfortable bedrooms, lowest cost, least steel cut, storage, open living, privacy, easy to get about in, windows, and a balanced one to start from. Only really different plans are shown, each with what it is best at; “Try other arrangements” looks further.
 - Optimize Design measures the comfort of the bedrooms and the use of the floor too.
 - Keeping more steel in the design wizard says which wall it is working on, and “Open the best so far” ends it too. Large homes are finished about a tenth sooner.
+- Where rooms and containers asked for do not fit together, fewer bathrooms are named as a way out too.
+- The pipe list of the plans says how much insulation the hot pipes take.
+- A correction where pipes would run through the opening over the stairs: the fixtures upstairs along the opposite wall.
+- A note for the trades where the vent of a drain has no wall to go up in on the floor above, or would end under a deck.
+- The reach to ask a crane company for, once the distance from the crane to the home is entered under Building site.
+- The details of a finding say what goes along with its parts, such as the openings of a container and what stands on it.
+- In a hot climate the outdoor unit is kept out of the afternoon sun, once the direction of the plan is entered.
+- Advice when the doors of a closet, pantry or vanity, or the drawers of a dresser, cannot open all the way.
+- Check design names ground floor doors that open high above the ground with nothing, or too little, to step onto.
+- Height of ducts and of beams under the ceiling, entered under Insulation: Check design names every room they leave less than 7 ft in.
+- Cutting diagrams in the build plans: every length of trim and framing, and every wall, ceiling and new floor with the sheet each piece is cut from.
+- The list of fittings says for each line whether it is counted, estimated, not counted or unknown.
+- Size as delivered for any piece of furniture or equipment: Check deliveries carries that size in place of the one in the library.
+- Height of the guard on a deck or balcony and of the handrail on stairs: drawn as entered, and compared by the code check.
+- A local cost index with its source, among the site conditions: the published averages in the estimate are taken at it, your own rates are not.
+- **Lock a room** under Rooms: no correction, saving or better use of the floor changes it, its furniture, doors or windows.
+- Cutting plan for replacement floor sheets, with the width of the saw blade taken off at every cut.
+- **Fresh air unit with heat recovery** in the library: its two ducts to outdoors are drawn and measured, with the air taken in away from every exhaust, and it is listed with the equipment.
+- Heating and cooling in a year counts the sun through the glass once its two figures are entered.
+- A bathroom, laundry or kitchen upstairs that stands over a room without a drain is said.
 - Every template and wizard home is given the better use of its floor before it is shown. The wizard says what it is working on and can open the best home found so far.
 - “Find a better use of the floor”: a limit of time, the number of ways looked at with the score so far, and “Show the best so far”.
 - Fixed: the check of walking routes went along the strip of floor beside an open stairwell. A plan with its upper floor closed off could pass; it is reported now, and no such change is suggested.
@@ -207,6 +227,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- 3D: corner posts, roof edges, thresholds and walls between two containers no longer flicker where two faces lay in one plane.
+- An office or shop with a counter is no longer called a kitchen on the plans.
 - A room keeps its name and use when a wall or container beside it is added, taken away or replaced; a name no longer jumps to a neighbouring room.
 - A window moved as a correction no longer ends up where the range hood goes.
 - Optimize Design no longer offers a new plan with fewer beds than you drew: beds standing in open rooms were not counted.

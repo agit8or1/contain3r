@@ -36,6 +36,7 @@ import { addWallRemoval, clearProductSelection, expandGroups, finishSurfacesOf, 
 import { SIDES, selectionStatuses } from '@contain3r/engine';
 import { LEVEL_LABEL, categoryPaths } from '@contain3r/catalog';
 import { ClearSizes } from './ClearSizes';
+import { PackedField } from './PackedField';
 import { CatalogPicker } from './CatalogPicker';
 import { MaterialBrowser, swatchStyle } from './MaterialBrowser';
 import { ItemAssemblies } from './TakeoffSettings';
@@ -827,7 +828,7 @@ function DeviceProps({ e, doc }: { e: Extract<Entity, { kind: 'device' }>; doc: 
         </datalist>
       </label>
       <Select id="prop-rot" label="Rotation" value={e.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
-      {['exhaustFan', 'rangeHood', 'miniSplit'].includes(e.type) && (
+      {['exhaustFan', 'rangeHood', 'miniSplit', 'freshAir'].includes(e.type) && (
         <Select id="prop-out" label={e.type === 'miniSplit' ? 'Water leaves through' : 'Air leaves through'} value={String(e.outRot ?? '')} options={[['', 'The nearest outside wall'], ...([0, 90, 180, 270] as const).map((r) => [String(r), `The ${SIDES[r].toLowerCase()} wall`] as [string, string])]} onChange={(v) => set({ outRot: v }, 'Way out')} />
       )}
       <LevelSelect e={e} doc={doc} />
@@ -866,9 +867,38 @@ function PlacedProps({ e, doc }: { e: Extract<Entity, { kind: 'furniture' | 'out
         </>
       )}
       {e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'stairs' && <StairFields e={e} doc={doc} />}
+      {e.kind === 'outdoor' && (OUTDOOR_DEFS[e.type].kind === 'stairs' || (OUTDOOR_DEFS[e.type].kind === 'deck' && e.type !== 'framedFloor')) && <RailField key={e.id} e={e} doc={doc} />}
       <Select id="prop-rot" label="Rotation" value={e.rot} options={ROTS} onChange={(v) => set({ rot: v }, 'Rotate')} />
       <LevelSelect e={e} doc={doc} />
     </div>
+  );
+}
+
+/** Height of a guard or handrail, empty until someone enters it. */
+function RailField({ e, doc }: { e: Extract<Entity, { kind: 'outdoor' }>; doc: Design }) {
+  const ed = useEditor();
+  const metric = doc.units === 'metric';
+  const stairs = OUTDOOR_DEFS[e.type].kind === 'stairs';
+  const mm = stairs ? e.railMm : e.guardMm;
+  const shown = mm === undefined ? '' : formatLength(mm, doc.units);
+  const [text, setText] = useState(shown);
+  const [err, setErr] = useState('');
+  useEffect(() => setText(shown), [shown]);
+  const commit = () => {
+    if (text.trim() === shown) return setErr('');
+    const v = text.trim() ? parseLength(text, metric ? 'mm' : 'in') : undefined;
+    if (v === null) return setErr('Enter a height.');
+    const r = ed.run(setProps(e.id, { [stairs ? 'railMm' : 'guardMm']: v }, stairs ? 'Handrail height' : 'Guard height'));
+    setErr(r.ok ? '' : `Not saved: ${r.error ?? 'check the height'}.`);
+  };
+  return (
+    <>
+      <div className="field">
+        <label htmlFor="prop-rail">{stairs ? 'Handrail height above the steps' : 'Guard height above the floor'}</label>
+        <input id="prop-rail" value={text} placeholder="Not entered" onChange={(ev) => setText(ev.target.value)} onBlur={commit} onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter') commit(); }} />
+      </div>
+      {err && <div className="note bad" id="prop-rail-error">{err}</div>}
+    </>
   );
 }
 
@@ -1042,6 +1072,7 @@ export function PropertiesPanel() {
       {e.kind === 'opening' && <ClearSizes e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
+      {e.kind === 'furniture' && <PackedField key={e.id} e={e} doc={doc} />}
       {e.kind === 'device' && <DeviceProps e={e} doc={doc} />}
       <Found ids={ids} doc={doc} />
       <ItemAssemblies entityId={e.id} slots={slotsFor(e, doc)} />

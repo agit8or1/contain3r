@@ -5,7 +5,7 @@
  * built parts. An empty list means none of these tests found anything, not that there is none.
  */
 import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, wireCrossings, wiringRuns, type PipeRun, type PlumbingPlan } from '@contain3r/engine';
-import { FURNITURE_DEFS, OPENING_DEFS, deviceDef, formatLength, resolveDoor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, formatLength, resolveDoor, splitAtSteel, systemFor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, expand, facing, furnitureRect, hostSpan, inTheWay, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
 import { furnitureClashes } from '@contain3r/render3d';
 
@@ -41,6 +41,11 @@ export const CONFLICT_NOTICE =
 /** planning clearance in front of an electrical panel, mm; the electrician confirms the code’s */
 const PANEL_SPACE = { widthMm: 762, deepMm: 914 } as const;
 const JOIN_NEAR = 120;
+/** a wall of the floor above this near to the middle of a fixture can take its vent: about half a tub and the wall, a planning value */
+const VENT_NEAR = 900;
+const sidesOf = (r: Rect): Rect[] => [{ ...r, maxX: r.minX }, { ...r, minX: r.maxX }, { ...r, maxY: r.minY }, { ...r, minY: r.maxY }];
+/** headroom under ducts and beams that is pointed out below this: a planning value (7 ft), as for a low ceiling */
+const LOW_MM = 2134;
 /** half a duct and half a drain: both are drawn as lines, and which side of each other they are on is not known, mm */
 const DUCT_NEAR = 150;
 /** a corner post with its weld is about 7 in each way, mm */
@@ -143,6 +148,34 @@ export function conflicts(d: Design): Conflict[] {
     if (hit.length) say({ paths: high(runs.filter((r) => hit.some((b) => meet(r, b)))), on: 'MS', severity: 'warning', kind: 'Duct and beam line', ids: [u.id, ...hit.map((b) => b.x.id)], levelId: u.levelId, at: u.at, text: `The duct of ${u.mark} (${u.label.toLowerCase()}) crosses ${hit.map((b) => b.x.mark).join(', ')}, where a wall was removed and a beam is needed.`, need: 'The beam’s depth and whether it may be pierced', fix: 'Run the duct below the beam, or to a nearer outside wall.' });
   }
 
+  /* the height left under ducts and beams, once somebody entered how far they hang down */
+  const roofOf = (id: string) => (d.insulation && !d.insulation.unconditioned?.includes(id) ? splitAtSteel(systemFor(d.insulation, id, 'roof')?.layers ?? []).inside : []);
+  const thick = (id: string, cavityOnly: boolean) => roofOf(id).reduce((n, l) => n + (!cavityOnly || l.kind === 'service-cavity' ? (l.thicknessMm ?? 0) : 0), 0);
+  const len = (mm: number) => formatLength(mm, d.units);
+  const low = (what: 'Duct' | 'Beam', depth: number, on: string, touches: (r: (typeof snap.rooms)[number]) => { id: string; at: Pt; paths?: RunPath[] } | null) => {
+    for (const r of snap.rooms) {
+      const hit = touches(r);
+      if (!hit) continue;
+      // the least room above the ceiling of its containers: a duct lies in the service cavity, a beam behind the whole build-up
+      const hidden = Math.min(...r.room.containerIds.map((id) => thick(id, what === 'Duct')));
+      const left = r.ceilingMm - Math.max(0, depth - hidden);
+      if (left >= LOW_MM || left >= r.ceilingMm) continue;
+      const word = what === 'Duct' ? 'a duct' : 'the beam of a removed wall';
+      say({ on, severity: 'warning', kind: `${what} and ceiling height`, ids: [hit.id, ...r.room.containerIds], levelId: r.levelId, at: hit.at, ...(hit.paths ? { paths: hit.paths } : {}), text: `${r.mark} ${r.name}: ${len(left)} is left under ${word} ${len(depth)} high${hidden ? `, with ${len(Math.min(hidden, depth))} of it above the ceiling` : ''}; the ceiling is at ${len(r.ceilingMm)}. Boards around it take more.`, need: `${len(LOW_MM)} of headroom, a planning value`, fix: what === 'Duct' ? 'Use a flatter or shorter duct, lead it over a hall, closet or cabinets, or use units without ducts.' : 'Ask the engineer for a shallower beam or one more post, or keep part of the wall.' });
+    }
+  };
+  if (d.overhead?.ductMm)
+    low('Duct', d.overhead.ductMm, 'M', (r) => {
+      const over = air.runs.filter((q) => q.levelId === r.levelId && q.system !== 'lineset' && q.system !== 'condensate' && pieces(q.pts).some((s) => r.room.rects.some((f) => meets(s.rect, f))));
+      const unit = over[0] && air.units.find((x) => x.mark === over[0]!.from);
+      return unit ? { id: unit.id, at: unit.at, paths: high(over) } : null;
+    });
+  if (d.overhead?.beamMm)
+    low('Beam', d.overhead.beamMm, 'S', (r) => {
+      const b = beams.find((q) => q.x.levelId === r.levelId && r.room.rects.some((f) => meets(expand(q.rect, JOIN_NEAR), f)));
+      return b ? { id: b.x.id, at: { x: (b.rect.minX + b.rect.maxX) / 2, y: (b.rect.minY + b.rect.maxY) / 2 } } : null;
+    });
+
   /* what the air conditioning runs through the steel: a corner post carries the container and is never cut, and there is no floor over a stair */
   const posts = boxes.flatMap((c) => {
     if (c.kind !== 'container') return [];
@@ -194,6 +227,29 @@ export function conflicts(d: Design): Conflict[] {
       const r = entityRect(d, e);
       const hit = r ? runs.filter((x) => crossing(x, r)) : [];
       if (hit.length) say({ paths: low0(hit), on: 'P', severity: 'warning', kind: 'Pipes and stair opening', ids: [e.id], levelId: below.id, at: { x: e.cx, y: e.cy }, text: `As drawn, ${kinds(hit)} ${above} run through the opening over the stairs, where there is no floor.`, need: 'A way around the opening with enough fall for the drain', fix: 'Move the fixtures to the side of the stairs where the pipes go down, or plan a second drop.' });
+    }
+  });
+
+  /* vents of the drains go up to the open air: through the storey above in a wall, and not up through a deck people sit on.
+     Vents are not drawn, so this is said for the trades wherever no wall of the floor above is near the fixtures. */
+  d.levels.slice(1).forEach((l, i) => {
+    const below = d.levels[i]!;
+    const walls = es.flatMap((e) => (e.levelId !== l.id ? [] : e.kind === 'wall' ? [around([{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }])] : e.kind === 'container' ? sidesOf(containerRect(e)) : []));
+    const decks = es.flatMap((e) => (e.kind === 'outdoor' && e.levelId === l.id && e.type !== 'framedFloor' && OUTDOOR_DEFS[e.type].kind === 'deck' ? [{ id: e.id, rect: entityRect(d, e)! }] : []));
+    const by = new Map<string, { fs: typeof water.fixtures; over: string; id: string; deck: boolean }>();
+    for (const f of water.fixtures) {
+      if (f.levelId !== below.id || !f.drainIn) continue;
+      const deck = decks.find((q) => containsPt(q.rect, f.at));
+      const over = roomAt(l.id, f.at);
+      if (!deck && (!over || walls.some((q) => gap(f.at, q) < VENT_NEAR))) continue;
+      const id = deck?.id ?? over!.key;
+      const g = by.get(id) ?? { fs: [], over: deck ? 'the deck' : over!.name, id, deck: !!deck };
+      g.fs.push(f);
+      by.set(id, g);
+    }
+    for (const g of by.values()) {
+      const what = [...new Set(g.fs.map((f) => f.label.toLowerCase()))].join(', ');
+      say({ on: 'PA', severity: 'note', kind: g.deck ? 'Drain vent and deck above' : 'Drain vent and room above', ids: [...g.fs.map((f) => f.id), ...(g.deck ? [g.id] : [])], levelId: below.id, at: g.fs[0]!.at, text: g.deck ? `Over the ${what} on the ${below.name} floor people sit on ${g.over}: the vent of these drains cannot end there.` : `Over the ${what} on the ${below.name} floor is the open floor of ${g.over} (${l.name}), with no wall near to take the vent of these drains up.`, need: 'A way for the vent to the open air, by the licensed plumber', fix: g.deck ? 'Lead the vent sideways under the ceiling to an outside wall or a roof nobody uses.' : 'Lead the vent sideways under the ceiling to a wall that goes on above, or box it in a corner of the room above.' });
     }
   });
 

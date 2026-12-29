@@ -246,12 +246,13 @@ function supportParts(s: Supports | undefined): Part[] {
     const alongX = g.y1 === g.y2;
     const len = Math.abs(alongX ? g.x2 - g.x1 : g.y2 - g.y1);
     const [mx, my] = [(g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2];
-    const top = DECK_DRAW_MM + GUARD_HEIGHT_MM;
-    for (const [y0, h, t] of [[top - 50, 50, 80], [top - 400, 40, 30], [top - 750, 40, 30]] as const) out.push(box(mx, my, y0, alongX ? len : t, h, alongX ? t : len));
+    const top = DECK_DRAW_MM + g.heightMm;
+    const k = g.heightMm / GUARD_HEIGHT_MM;
+    for (const [y0, h, t] of [[top - 50, 50, 80], [top - 400 * k, 40, 30], [top - 750 * k, 40, 30]] as const) out.push(box(mx, my, y0, alongX ? len : t, h, alongX ? t : len));
     const bays = Math.max(1, Math.ceil(len / 1800));
     for (let i = 0; i <= bays; i++) {
       const at = -len / 2 + 35 + ((len - 70) * i) / bays;
-      out.push(box(mx + (alongX ? at : 0), my + (alongX ? 0 : at), DECK_DRAW_MM, 70, GUARD_HEIGHT_MM - 50, 70));
+      out.push(box(mx + (alongX ? at : 0), my + (alongX ? 0 : at), DECK_DRAW_MM, 70, g.heightMm - 50, 70));
     }
   }
   return out;
@@ -533,7 +534,7 @@ function openingParts(o: OpeningEntity, p: OpeningPlacement, host: ContainerEnti
     const half = (clear + 50) / 2;
     const g = (x0: number, off: number) => framePart(p, 'window', COLORS.window, x0, x0 + half, mid + off - GLASS_MM / 2, mid + off + GLASS_MM / 2, y0, leafTop);
     out.push(g(a + J, -30), g(slidingPanelAt(L, half), 30));
-    out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0, n1, y0, y0 + 15));
+    out.push(framePart(p, 'trim', COLORS.trim, a + J, b - J, n0 + 4, n1 - 4, y0, y0 + 15)); // a little inside the rail it lies on
     return out;
   }
   const op = L.door?.operation;
@@ -576,13 +577,19 @@ function containerAt(doc: Pick<Design, 'entities'>, levelId: string, x: number, 
  */
 function wallEnds(doc: Pick<Design, 'entities'>, w: WallEntity, len: number, ux: number, uy: number, ctx: PartsContext): [number, number] {
   const trim = (x: number, y: number, dx: number, dy: number) => {
-    const c = containerAt(doc, w.levelId, x + dx * 2, y + dy * 2);
-    if (!c || containerAt(doc, w.levelId, x - dx * 100, y - dy * 100)) return 0;
+    // on the seam of two containers the wall is in neither: either one's lining ends it
+    const near = (t: number) => [0, 3, -3].map((s) => containerAt(doc, w.levelId, x + dx * t - dy * s, y + dy * t + dx * s)).find((q) => q) ?? null;
+    const c = near(2);
+    const seam = !containerAt(doc, w.levelId, x + dx * 2, y + dy * 2);
+    if (!c) return 0;
+    // up to another container: as it is, but between two posts its end stays behind theirs
+    if (near(-100)) return seam && len > 100 ? 4 : 0;
     const i = interiorRect(c);
     const l = shellDims(c, ctx.buildOf?.(c.id)).clear;
     const inner = { minX: (i.minX + l.minX) / 2, minY: (i.minY + l.minY) / 2, maxX: (i.maxX + l.maxX) / 2, maxY: (i.maxY + l.maxY) / 2 };
     // along an outside wall rather than up to it: nothing to trim
-    for (let t = 0; t <= 200 && t < len / 2; t += 2) if (holds(inner, x + dx * t, y + dy * t)) return t;
+    const m = { x: (inner.minX + inner.maxX) / 2, y: (inner.minY + inner.maxY) / 2 };
+    for (let t = 0; t <= 200 && t < len / 2; t += 2) if (holds(inner, seam && dx === 0 ? m.x : x + dx * t, seam && dy === 0 ? m.y : y + dy * t)) return t;
     return 0;
   };
   return [trim(w.x1, w.y1, ux, uy), len - trim(w.x2, w.y2, -ux, -uy)];

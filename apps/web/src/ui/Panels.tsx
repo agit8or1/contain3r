@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, V4_LIMITS, spaceUseWord, finishesFor, formatArea, formatLength, isFinishId, type SpaceUse } from '@contain3r/model/v4';
-import { addLevel, deleteLevel, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
+import { addLevel, deleteLevel, lockRoom, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
 import { openingSchedule, printed, renamedCircuits, roomSize } from '@contain3r/engine';
 import { focusItem } from '../actions';
 import { money } from '../export';
@@ -144,6 +144,15 @@ export function SpacesPanel() {
                     if (name !== (old ?? '')) ed.run(setSpaceTag(r.key, name ? { ...rest, name } : rest, (after) => renamedCircuits(ed.store.doc, after)));
                   }}
                 />
+                <label className="room-lock" title="Corrections, savings and a better use of the floor leave this room, its furniture, doors and windows as they are">
+                  <input
+                    type="checkbox"
+                    aria-label={`Lock room ${i + 1}`}
+                    checked={!!r.tag.locked}
+                    onChange={(e) => ed.run(lockRoom(r.key, r.tag, [...r.wallIds, ...(known.get(r.key)?.furniture ?? []).map((x) => x.id)], e.target.checked))}
+                  />{' '}
+                  Locked
+                </label>
               </td>
               <td>
                 <select aria-label={`Use of room ${i + 1}`} value={r.tag.use} onChange={(e) => ed.run(setSpaceTag(r.key, { ...r.tag, use: e.target.value as SpaceUse }, (after) => renamedCircuits(ed.store.doc, after)))} className="input room-use">
@@ -160,7 +169,7 @@ export function SpacesPanel() {
                   value={r.tag.floor?.id ?? ''}
                   onChange={(e) => {
                     const v = e.target.value;
-                    const rest = { use: r.tag.use, ...(r.tag.name ? { name: r.tag.name } : {}) };
+                    const rest = { use: r.tag.use, ...(r.tag.name ? { name: r.tag.name } : {}), ...(r.tag.locked ? { locked: true } : {}) };
                     ed.run(setSpaceTag(r.key, isFinishId(v) ? { ...rest, floor: { id: v } } : rest));
                   }}
                   className="input room-floor"

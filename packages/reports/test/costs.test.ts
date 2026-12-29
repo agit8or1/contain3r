@@ -219,3 +219,29 @@ it('an opening between containers wider than 8 ft costs what a removed wall cost
   expect(n(5000)).toEqual([walls, large]);
   expect(n(1829)).toEqual([walls - 1, large + 1]);
 });
+
+describe('prices of a region (directive 2026-12-27 part 2, section 16.10)', () => {
+  const at = (value: number, reference?: string): Design => ({ ...two(), conditions: { costIndexPct: { value, source: 'own', ...(reference ? { reference } : {}) } } });
+  it('the averages are taken at the local index, low and high as well, and the plans say so with its source', () => {
+    const [us, here] = [planCost(two()), planCost(at(120, 'Cost guide, January 2027'))];
+    expect(us.region).toBeNull();
+    for (const r of here.rows) {
+      const was = us.rows.find((x) => x.key === r.key)!;
+      expect(r.cents).toBe(Math.round(was.cents * 1.2));
+      expect(r.highCents).toBe(Math.round(was.highCents * 1.2));
+    }
+    expect(here.totalCents).toBeGreaterThan(us.totalCents);
+    expect(JSON.stringify(costSections(here, null, 'Cost'))).toMatch(/at 120% here.*Cost guide, January 2027/);
+    expect(JSON.stringify(costSections(us, null, 'Cost'))).not.toMatch(/local cost index/);
+  });
+  it('never touches a rate the owner entered, and 100 changes nothing', () => {
+    const s = new EditorStore(at(150));
+    expect(s.execute(setAllowanceRate('container.40std', 300000)).ok).toBe(true);
+    expect(planCost(s.doc).rows.find((r) => r.key === 'container.40std')).toMatchObject({ own: true, rateCents: 300000, cents: 600000 });
+    expect(planCost(at(100)).totalCents).toBe(planCost(two()).totalCents);
+  });
+  it('is kept when saved', () => {
+    const v = validateDesign(JSON.parse(JSON.stringify(at(90))));
+    expect(v.ok && v.design.conditions?.costIndexPct?.value).toBe(90);
+  });
+});

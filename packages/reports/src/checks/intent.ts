@@ -86,6 +86,9 @@ export function conflict(d: Design): string | null {
   const least = counts.length ? Math.min(...counts) : null;
   let fits = 0;
   for (let n = bedrooms - 1; n >= 1 && !fits; n--) if (wizardContainerCounts({ ...options, bedrooms: n }).some((c) => c <= boxes.want)) fits = n;
-  const ways = [least ? `${least} containers` : '', fits ? `${some(fits * homes, 'bedroom')} in ${boxes.want}` : ''].filter(Boolean);
+  // the same bedrooms with fewer baths, never none
+  let baths = 0;
+  for (let n = bathrooms - 1; n >= 1 && !baths; n--) if (wizardContainerCounts({ ...options, bathrooms: n }).some((c) => c <= boxes.want)) baths = n;
+  const ways = [least ? `${least} containers` : '', baths ? `${some(baths * homes, 'bathroom')} with all bedrooms in ${boxes.want}` : '', fits ? `${some(fits * homes, 'bedroom')} in ${boxes.want}` : ''].filter(Boolean);
   return `What you asked for does not fit together the way the wizard lays a home out: ${some(bedrooms * homes, 'bedroom')} and ${some(bathrooms * homes, 'bathroom')} need more than ${some(boxes.want, 'container')}. ${ways.length ? `It would fit with ${ways.join(', or with ')}.` : 'Ask for fewer rooms, or another shape.'}`;
 }

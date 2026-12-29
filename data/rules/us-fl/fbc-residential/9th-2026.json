@@ -215,7 +215,7 @@
       "params": {
         "risers": 4
       },
-      "automation": "manual"
+      "automation": "assisted"
     },
     {
       "id": "guards",
@@ -225,9 +225,10 @@
       "sourceUrl": "https://up.codes/viewer/florida/fl-residential-code-2023/chapter/3/building-planning",
       "read": "previous-edition",
       "params": {
-        "dropIn": 30
+        "dropIn": 30,
+        "minIn": 36
       },
-      "automation": "manual"
+      "automation": "assisted"
     },
     {
       "id": "smoke",

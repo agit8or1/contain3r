@@ -90,6 +90,12 @@ import {
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
+  OVERHEAD,
+  PACKED_LIMITS,
+  overheadOk,
+  type OverheadId,
+  RAIL_LIMITS,
+  type PackedSize,
   RISER_LIMITS,
   V4_LIMITS,
   WALL_DEFS,
@@ -495,6 +501,12 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           if (v === null || v === undefined) delete e.risers;
           else if (typeof v !== 'number' || !Number.isInteger(v) || v < RISER_LIMITS[0] || v > RISER_LIMITS[1]) throw new CommandError(`risers must be a whole number from ${RISER_LIMITS[0]} to ${RISER_LIMITS[1]}`);
           else e.risers = v;
+        } else if (k === 'guardMm' || k === 'railMm') {
+          const of = k === 'guardMm' ? 'deck' : 'stairs';
+          if (e.kind !== 'outdoor' || OUTDOOR_DEFS[e.type].kind !== of) throw new CommandError(k === 'guardMm' ? 'a guard applies to decks and balconies' : 'a handrail applies to stairs');
+          if (v === null || v === undefined) delete e[k];
+          else if (typeof v !== 'number' || !(v >= RAIL_LIMITS[0] && v <= RAIL_LIMITS[1])) throw new CommandError(`the height must be between ${RAIL_LIMITS[0]} and ${RAIL_LIMITS[1]} mm`);
+          else e[k] = v;
         } else if (k === 'door') {
           if (e.kind !== 'opening' || !doorOperation(e.type)) throw new CommandError('door options apply to doors');
           e.door = patchDoorOptions(e.door, v);
@@ -1040,16 +1052,33 @@ export function setSpaceTag(key: string, tag: SpaceTag | null, circuits?: (after
       if (key.length > 4096) throw new CommandError('invalid space');
       if (tag?.floor && (!isFinishId(tag.floor.id) || !(FINISHES[tag.floor.id].surfaces as readonly string[]).includes('floor'))) throw new CommandError('not a floor finish');
       if (tag?.floor?.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(tag.floor.color)) throw new CommandError('invalid colour');
-      if (!tag || (tag.use === 'unassigned' && !tag.name && !tag.floor)) delete d.spaces[key];
+      if (!tag || (tag.use === 'unassigned' && !tag.name && !tag.floor && !tag.locked)) delete d.spaces[key];
       else
         d.spaces[key] = {
           use: tag.use,
           ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}),
           ...(tag.floor ? { floor: { id: tag.floor.id, ...(tag.floor.color ? { color: tag.floor.color } : {}) } } : {}),
+          ...(tag.locked ? { locked: true } : {}),
         };
       for (const [id, name] of circuits?.(current(d) as Design) ?? []) {
         const e = d.entities[id];
         if (e?.kind === 'device') e.circuit = name;
+      }
+    },
+  };
+}
+
+/** Keep a room as it is, with the furniture and walls in it (`ids`), or let it change again. */
+export function lockRoom(key: string, tag: SpaceTag, ids: readonly string[], on: boolean): Mutation {
+  return {
+    label: on ? 'Lock room' : 'Unlock room',
+    recipe: (d) => {
+      setSpaceTag(key, { ...tag, locked: on }).recipe(d);
+      for (const id of ids) {
+        const e = d.entities[id];
+        if (!e || e.kind === 'join') continue;
+        if (on) e.locked = true;
+        else delete e.locked;
       }
     },
   };
@@ -1064,6 +1093,22 @@ export function setEnergy(use: EnergyUse, energy: Energy | null): Mutation {
       else if (d.energy) {
         delete d.energy[use];
         if (!Object.keys(d.energy).length) delete d.energy;
+      }
+    },
+  };
+}
+
+/** How far ducts or beams hang down; null: not said. */
+export function setOverhead(id: OverheadId, mm: number | null): Mutation {
+  return {
+    label: mm === null ? 'Height overhead: not entered' : 'Height overhead',
+    recipe: (d) => {
+      if (mm !== null) {
+        if (!overheadOk(id, mm)) throw new CommandError(`from ${OVERHEAD[id].min} to ${OVERHEAD[id].max} mm`);
+        (d.overhead ??= {})[id] = mm;
+      } else if (d.overhead) {
+        delete d.overhead[id];
+        if (!Object.keys(d.overhead).length) delete d.overhead;
       }
     },
   };
@@ -1278,6 +1323,21 @@ export function setOpeningClear(entityId: string, c: Omit<OpeningClear, 'unit'> 
       const wrong = clearProblem(e, c);
       if (wrong) throw new CommandError(wrong);
       e.clear = { ...c, source: c.source.trim().slice(0, 300), unit: { type: e.type, widthMm: e.widthMm, heightMm: e.heightMm } };
+    },
+  };
+}
+
+/** The size a piece of furniture or equipment is delivered in; null: the size of the library counts again. */
+export function setPackedSize(entityId: string, size: Omit<PackedSize, 'type'> | null): Mutation {
+  return {
+    label: 'Size as delivered',
+    recipe: (d) => {
+      const e = get(d, entityId);
+      if (e.kind !== 'furniture') throw new CommandError('only furniture and equipment are delivered this way');
+      if (!size) return void delete e.packed;
+      const { widthMm, depthMm, heightMm } = size;
+      if (![widthMm, depthMm, heightMm].every((n) => n >= PACKED_LIMITS[0] && n <= PACKED_LIMITS[1])) throw new CommandError(`each side must be between ${PACKED_LIMITS[0]} and ${PACKED_LIMITS[1]} mm`);
+      e.packed = { widthMm, depthMm, heightMm, type: e.type };
     },
   };
 }

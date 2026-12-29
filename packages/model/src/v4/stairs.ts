@@ -14,6 +14,8 @@ import type { Entity, OutdoorEntity, Rotation } from './types.js';
  */
 export const DEFAULT_RISER_TARGET_MM = 190.5;
 export const RISER_LIMITS = [2, 40] as const;
+/** heights a guard or a handrail can be entered with, mm (about 1 to 6 ft): not limits of a code */
+export const RAIL_LIMITS = [300, 1830] as const;
 
 /**
  * The `rot` of an item after the plan is turned by `turn` degrees clockwise. A flight rises down the plan at 0,

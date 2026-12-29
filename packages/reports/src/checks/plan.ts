@@ -1,13 +1,19 @@
 /** Will it work as drawn? (types.ts) */
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
-import { inTheWay, SpatialIndex, containerRect, containsPt, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
-import { designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
+import { inTheWay, SpatialIndex, containerRect, containsPt, entityRect, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
+import { HVAC_PLAN, designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
 import { coveredWindows, dividedOpenings, overNothing, wallsAtStairs } from './in-the-way.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
 import { glassMm2, STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { stairSwings } from './ways.js';
+import { floorAboveGround } from './ramps.js';
+
 import { sortItems, type CheckItem, type CheckStatus } from './types.js';
+
+/** a step down from a door that needs nothing outside, and the depth to stand on outside one: planning values, for the local code to confirm */
+const STEP_MM = 203;
+const LANDING_MM = 914;
 
 /** appliances that want an outlet or a wired connection of their own */
 const NEEDS_POWER: Readonly<Record<string, string>> = { stove: 'range', fridge: 'refrigerator', dishwasher: 'dishwasher', washer: 'washer', dryer: 'dryer', waterHeater: 'water heater', sauna: 'sauna', hvac: 'HVAC unit' };
@@ -125,6 +131,20 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
       const onto = facts.decks.some((k) => k.levelId === o.o.levelId && containsPt(k.rect, o.beyond!)) || facts.decks.some((k) => d.levels.findIndex((l) => l.id === k.levelId) === d.levels.findIndex((l) => l.id === o.o.levelId) - 1 && containsPt(k.rect, o.beyond!));
       if (!onto) say('fix', 'access.drop', `The ${label(o.o.id)} opens onto a drop: nothing is drawn outside it. Add a deck, balcony or stairs, or make it a window.`, [o.o.id], o.o.levelId);
     }
+    // on the ground floor it depends on how high the floor is, once both elevations are entered
+    const rise = floorAboveGround(d);
+    if (rise !== null && rise > STEP_MM)
+      for (const o of ways) {
+        if (o.o.levelId !== ground || !o.beyond) continue;
+        const out = es.flatMap((e) => (e.kind === 'outdoor' && e.levelId === ground && (['deck', 'stairs'].includes(OUTDOOR_DEFS[e.type].kind) || e.type === 'ramp') ? [entityRect(d, e)!] : []));
+        const [dx, dy] = [Math.sign(Math.round(o.beyond.x - o.at.x)), Math.sign(Math.round(o.beyond.y - o.at.y))];
+        // how far one can step out of the door before the edge of what is drawn there
+        let deep = 0;
+        while (deep < LANDING_MM && out.some((r) => containsPt(expand(r, 1), { x: o.beyond!.x + dx * (deep - 450), y: o.beyond!.y + dy * (deep - 450) }))) deep += 50;
+        if (deep >= LANDING_MM) continue;
+        const high = formatLength(rise, d.units);
+        say('look', 'access.step', deep ? `Outside the ${label(o.o.id)} is only ${formatLength(deep, d.units)} to stand on, ${high} above the ground. About ${formatLength(LANDING_MM, d.units)} lets a person open the door and turn.` : `The ${label(o.o.id)} is ${high} above the ground, and nothing is drawn outside it. Add a deck, steps or a ramp.`, [o.o.id], ground);
+      }
   });
 
   area('Furniture and fixtures', 'Nothing stands through a wall, stair, door or other item, or in front of a window or doorway.', (say) => {
@@ -237,6 +257,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
     if (fanless.length > airless.length) say('look', 'hvac.no-fan', `No exhaust fan in ${list(fanless.filter((r) => !airless.includes(r)).map((r) => r.name))}.`, undefined, undefined, fanless.filter((r) => !airless.includes(r)).map((r) => r.room.key));
     const hoodless = h.unvented.filter((v) => v.what === 'range');
     if (hoodless.length) say('look', 'hvac.no-hood', `${plural(hoodless.length, 'stove has', 'stoves have')} no range hood to the outside.`, undefined, undefined, hoodless.map((v) => v.roomKey));
+    for (const e of h.ends) if (e.fromExhaustMm !== undefined && e.fromExhaustMm < HVAC_PLAN.intakeFromExhaust) say('look', 'hvac.intake', `${e.mark} would take in outside air ${formatLength(e.fromExhaustMm, d.units)} from where air is blown out; ${formatLength(HVAC_PLAN.intakeFromExhaust, d.units)} is planned with. Let the fan or hood blow out through another wall.`, h.units.filter((u) => u.mark === e.mark).map((u) => u.id), e.levelId);
     say('professional', 'hvac.design', 'Unit sizes are not checked: a contractor sizes them from a load calculation (ACCA Manual J) with the insulation chosen.');
   });
   return sortItems(out);

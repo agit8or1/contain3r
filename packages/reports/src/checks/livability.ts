@@ -38,6 +38,10 @@ const COOK_MM = 762;
 /** an open dishwasher, an open refrigerator */
 const FLAP_MM = 610;
 const FRIDGE_DOOR_MM = 800;
+/** things with doors or drawers in front, how far a leaf of a wide one comes out at most, and an open drawer */
+const CABINET = /^(closet|pantry|dresser|vanity\w*)$/;
+const LEAF_MM = 610;
+const DRAWER_MM = 406;
 /** behind a chair, to sit down */
 const CHAIR_MM = 457;
 /** a machine this near a pillow is heard */
@@ -197,6 +201,16 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     return s ? [{ ...q, o: s.o.o }] : [];
   });
   if (met.length) say('door-appliance', `A room door swings to where the open door of an appliance is: ${met.map((q) => `${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}`).join(', ')}. A door hung on its other side, or a sliding one, stays clear.`, met.map((q) => q.r), met.flatMap((q) => [q.o.id, q.e.id]));
+
+  // the doors and drawers of what things are kept in: a pair of leaves, each half as wide as the cabinet
+  const stuck = of(CABINET).flatMap((q) => {
+    const open = front(q.e, /^dresser/.test(q.e.type) ? DRAWER_MM : Math.min(LEAF_MM, frontSize(q.e.type).acrossMm / 2));
+    const x = q.r.furniture.find((e) => e.id !== q.e.id && !/Chair$|^barStool|^rug/.test(e.type) && intersectionArea(open, box(e)) > 20_000);
+    if (x) return [{ ...q, ids: [q.e.id, x.id], by: `the ${FURNITURE_DEFS[x.type].label.toLowerCase()}` }];
+    const s = swings.find((y) => y.o.o.levelId === q.e.levelId && sweptMm2(y.ls, open) > 60_000);
+    return s ? [{ ...q, ids: [q.e.id, s.o.o.id], by: 'the door of the room' }] : [];
+  });
+  if (stuck.length) say('cabinet-doors', `What is kept in cannot be opened all the way: ${stuck.map((q) => `${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}, by ${q.by}`).join('; ')}.`, stuck.map((q) => q.r), stuck.flatMap((q) => q.ids));
 
   const loud = of(/^(washer|dryer|hvac)$/).filter((q) => beds.some((b) => b.e.levelId === q.e.levelId && gap(box(b.e), box(q.e)) < NOISE_MM));
   if (loud.length) say('noise', `A machine stands within ${len(NOISE_MM)} of a bed, in ${names(loud.map((q) => q.r))}: it is heard at night, through a wall as well.`, loud.map((q) => q.r), loud.map((q) => q.e.id));

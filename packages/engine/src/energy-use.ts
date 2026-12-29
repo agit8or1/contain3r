@@ -2,9 +2,9 @@
  * Heat through the outside of the home in a year, and what less of it would save (directive R1 2026-12-27, phase
  * 31). Areas come from the drawing, insulation from the rated values entered for its layers, climate, windows,
  * leaks, equipment and price from what a person entered. Nothing is filled in: without a figure there is no result
- * that needs it. Steady heat by degree days; no sun, people, humidity or hours, so it compares plans and sizes nothing.
+ * that needs it. Steady heat by degree days; no people, humidity or hours, and the sun only as one figure a person enters, so it compares plans and sizes nothing.
  */
-import { ENERGY_FIGURES, SURFACE_LABELS, systemFor, type Design, type EnergyFigure, type InsulationDesign, type InsulationLayer, type SurfaceClass } from '@contain3r/model/v4';
+import { ENERGY_FIGURES, clearOf, unitGlassMm2, SURFACE_LABELS, systemFor, type Design, type EnergyFigure, type InsulationDesign, type InsulationLayer, type SurfaceClass } from '@contain3r/model/v4';
 import { openingNeighbour } from '@contain3r/geometry';
 import { insulationSurvey, layerR, systemPerformance } from './insulation.js';
 
@@ -32,8 +32,11 @@ export interface EnergyUse {
   /** Btu/h·°F; null while a surface, the windows or the leaks are not known */
   ua: number | null;
   heat: YearOf | null;
-  /** through surfaces and leaks only: sun, people, cooking and damp air come on top and are often the larger part */
+  /** through surfaces and leaks, and the sun when its figures are entered: people, cooking and damp air come on top */
   cool: YearOf | null;
+  /** the sun through the glass over the cooling season, kWh of heat, within `cool`; null without its two figures */
+  sunKwh: number | null;
+  glassSf: number;
   /** Btu/h at the design temperatures entered; null without them. A size to talk about, never one to buy by. */
   peak: { heatBtuh: number | null; coolBtuh: number | null };
   /** the rated insulation is taken as working in full */
@@ -49,7 +52,7 @@ export interface YearOf {
   dollars: number | null;
 }
 export const ENERGY_NOTICE =
-  'A comparison, not a bill and not a load calculation. Heat through surfaces and leaks by degree days: without sun, people, cooking, damp air, thermostat settings or the ground under the floor. An energy rater or HVAC designer works out the rest.';
+  'A comparison, not a bill and not a load calculation. Heat through surfaces and leaks by degree days, and the sun through the glass when its figures are entered: without people, cooking, damp air, thermostat settings or the ground under the floor. An energy rater or HVAC designer works out the rest.';
 
 export function energyOf(d: Design): EnergyUse {
   const f = d.energyFigures ?? {};
@@ -67,6 +70,7 @@ export function energyOf(d: Design): EnergyUse {
   const boxes = Object.values(d.entities).filter((e) => e.kind === 'container');
   const unknown = new Set<string>();
   let holes = 0;
+  let glass = 0;
   let volume = 0;
   for (const c of survey.containers) {
     if (!c.conditioned) continue;
@@ -82,10 +86,13 @@ export function energyOf(d: Design): EnergyUse {
     const box = d.entities[c.id];
     if (box?.kind !== 'container') continue;
     const others = boxes.flatMap((b) => (b.kind === 'container' && b.id !== c.id && b.levelId === box.levelId ? [b] : []));
-    for (const o of Object.values(d.entities)) if (o.kind === 'opening' && o.hostId === c.id && !openingNeighbour(o, box, others)) holes += o.widthMm * o.heightMm;
+    for (const o of Object.values(d.entities)) if (o.kind === 'opening' && o.hostId === c.id && !openingNeighbour(o, box, others)) {
+      holes += o.widthMm * o.heightMm;
+      glass += clearOf(o)?.glassMm2 ?? unitGlassMm2(o);
+    }
     volume += c.finished.finished.L * c.finished.finished.W * c.finished.finished.H;
   }
-  if (!survey.containers.some((c) => c.conditioned)) return { missing: [], parts: [], ua: null, heat: null, cool: null, peak: { heatBtuh: null, coolBtuh: null }, atBest: false, notes: [] };
+  if (!survey.containers.some((c) => c.conditioned)) return { missing: [], parts: [], ua: null, heat: null, cool: null, sunKwh: null, glassSf: 0, peak: { heatBtuh: null, coolBtuh: null }, atBest: false, notes: [] };
   if (!d.insulation) missing.push({ id: 'insulation', text: 'An insulation design' });
   if (unknown.size) missing.push({ id: 'r-values', text: `Rated R-values of the layers in: ${[...unknown].sort().join(', ')}` });
   if (holes) need('windowU');
@@ -99,9 +106,10 @@ export function energyOf(d: Design): EnergyUse {
   if (f.hdd) need('heatCop');
   if (f.cdd) need('coolCop');
   need('priceKwh');
-  const year = (days: number | undefined, cop: number | undefined): YearOf | null => {
+  const sunKwh = f.windowShgc === undefined || f.sunKbtu === undefined ? null : ((glass / FT2) * f.windowShgc * f.sunKbtu * 1000) / BTU_PER_KWH;
+  const year = (days: number | undefined, cop: number | undefined, more = 0): YearOf | null => {
     if (ua === null || days === undefined) return null;
-    const kwh = (ua * 24 * days) / BTU_PER_KWH;
+    const kwh = (ua * 24 * days) / BTU_PER_KWH + more;
     const electricKwh = cop ? kwh / cop : null;
     return { kwh, electricKwh, dollars: electricKwh !== null && f.priceKwh !== undefined ? electricKwh * f.priceKwh : null };
   };
@@ -115,11 +123,13 @@ export function energyOf(d: Design): EnergyUse {
     else if (survey.containers.some((c) => c.conditioned && c.surfaces.floorIn > 0 && !(d.insulation && systemFor(d.insulation, c.id, 'floor')))) notes.push('No insulation is chosen for the floor. It is counted with open air under it and without its plywood, which holds a little: its share is somewhat too high.');
   }
   if (f.worksPct === undefined) notes.push('The rated insulation is taken as working in full. Steel ribs, rails and posts carry heat past it, so what passes the insulated surfaces is really more.');
-  return { missing, parts, ua, heat: year(f.hdd, f.heatCop), cool: year(f.cdd, f.coolCop), peak, atBest: f.worksPct === undefined, notes };
+  if (sunKwh !== null) notes.push('The sun is one figure for all glass: which side each window faces, decks, roofs and trees that shade it, blinds and frames are not in it. The sun that helps to heat in winter is not counted.');
+  else if (glass) notes.push('The sun through the glass is not counted: in a warm place it is often the larger part of cooling.');
+  return { missing, parts, ua, heat: year(f.hdd, f.heatCop), cool: year(f.cdd, f.coolCop, sunKwh ?? 0), sunKwh, glassSf: glass / FT2, peak, atBest: f.worksPct === undefined, notes };
 }
 
 export interface EnergyIdea {
-  id: 'thicker' | 'floor' | 'windows' | 'leaks';
+  id: 'thicker' | 'floor' | 'windows' | 'sun' | 'leaks';
   text: string;
   /** heat not lost or gained, kWh a year, heating and cooling together */
   savedKwh: number;
@@ -161,6 +171,7 @@ export function energyIdeas(d: Design): EnergyIdea[] {
   const wall = d.insulation.surfaces['exterior-wall'];
   if (!d.insulation.surfaces.floor && wall && d.foundation?.system !== 'slab') say('floor', 'The floor insulated as well as the outside walls.', { ...d, insulation: { ...d.insulation, surfaces: { ...d.insulation.surfaces, floor: wall } } });
   if (f.windowU !== undefined && f.windowU - 0.1 >= ENERGY_FIGURES.windowU.min) say('windows', 'Windows and doors with a U-factor 0.10 lower.', { ...d, energyFigures: { ...f, windowU: f.windowU - 0.1 } });
+  if (f.windowShgc !== undefined && f.sunKbtu !== undefined && f.windowShgc - 0.1 >= ENERGY_FIGURES.windowShgc.min) say('sun', 'Glass that lets in a tenth less of the sun’s heat (SHGC 0.10 lower), or shade that does the same.', { ...d, energyFigures: { ...f, windowShgc: f.windowShgc - 0.1 } });
   if (f.airChanges !== undefined && f.airChanges * 0.75 >= ENERGY_FIGURES.airChanges.min) say('leaks', 'A quarter less air through leaks: careful sealing, shown by a blower door test.', { ...d, energyFigures: { ...f, airChanges: f.airChanges * 0.75 } });
   return out.sort((a, b) => b.savedKwh - a.savedKwh);
 }

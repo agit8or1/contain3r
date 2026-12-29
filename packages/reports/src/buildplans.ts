@@ -6,6 +6,7 @@
  * All of it is preliminary and says so: engineering, electrical and plumbing design and the permit
  * are for licensed professionals.
  */
+import { CUT_KEY, boardParts, stickParts } from './cutsheet.js';
 import { drainSpace } from './checks/drain-space.js';
 import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_LABELS,
@@ -18,6 +19,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   SHEET_SIZES,
   bestCuts,
   boardSurfaces,
+  floorSheetPlan,
   breakerSpaces,
   circuits,
   designSnapshot,
@@ -182,6 +184,7 @@ const AIR: Readonly<Record<AirSystem, { color: string; w: number; dash?: number[
   supply: { color: COLD, w: 0.6 },
   return: { color: '#7c3aed', w: 0.6, dash: [3, 1.5] },
   exhaust: { color: WASTE, w: 0.5, dash: [2, 1] },
+  intake: { color: COLD, w: 0.5, dash: [2, 1] },
 };
 const SYSTEM = { cold: 'Cold water', hot: 'Hot water', drain: 'Drain' } as const;
 const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text', empty?: string): Column => ({ key, label, kind, width, ...(empty ? { empty } : {}) });
@@ -374,6 +377,15 @@ function electricalKey(d: Design, types: readonly DeviceType[]): Part {
   return { id: 'key', draw: first!, other: rest };
 }
 
+/** fittings that have no number, and why */
+const NOT_COUNTED: readonly (readonly [string, string])[] = [
+  ['Vent pipe and its fittings', 'Not counted: vents are not drawn'],
+  ['Cleanouts', 'Not counted here: places are under “Places to keep reachable”'],
+  ['Reducers', 'Not counted: where sizes change is for the plumber'],
+  ['Hangers and straps', 'Not counted: spacing is by pipe and code'],
+  ['Couplings', 'Unknown until the pipe is chosen: lengths differ'],
+  ['Adapters', 'Unknown until pipe and fixtures are chosen'],
+];
 const cutTable = (d: Design, r: StockResult) => ({
   columns: [col('n', 'Piece', 7), col('c', 'Cut from it, in order', 88), col('l', 'Left over', 12)],
   // equal sticks on one line
@@ -971,7 +983,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         heading: 'Where air and condensate leave the building',
         level: 2,
         paragraphs: ['Every run ends on an outside wall. Condensate needs a steady fall, which is not worked out. Distances from windows, doors and other intakes follow from the code and the product.'],
-        table: { columns: [col('m', 'Mark', 8), col('w', 'What', 18), col('l', 'Floor', 14), col('s', 'Outside wall', 14), col('n', 'To look at', 44)], rows: h.ends.map((e) => [e.mark, e.what === 'exhaust' ? 'Exhaust air' : 'Condensate', levelName.get(e.levelId) ?? '', e.side, e.what === 'exhaust' && e.nearOpening ? 'Close to a window or door: choose another place' : '-']) },
+        table: { columns: [col('m', 'Mark', 8), col('w', 'What', 18), col('l', 'Floor', 14), col('s', 'Outside wall', 14), col('n', 'To look at', 44)], rows: h.ends.map((e) => [e.mark, e.what === 'exhaust' ? 'Exhaust air' : e.what === 'intake' ? 'Outside air in' : 'Condensate', levelName.get(e.levelId) ?? '', e.side, e.what === 'exhaust' && e.nearOpening ? 'Close to a window or door: choose another place' : '-']) },
       });
     const area = (mm2: number) => (mm2 ? formatArea(mm2, d.units) : '-');
     if (h.zones.length)
@@ -987,14 +999,17 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   if (parts.has('cuts')) {
     const system = d.units === 'metric' ? 'metric' : 'imperial';
     sections.push({ heading: BUILD_PLAN_PARTS.cuts, pageBreak: true, paragraphs: ['Cut the longest pieces first and measure on site before cutting. The number before each line is how many pieces of stock are cut that way.', ...LINEAR_ASSUMPTIONS] });
+    const drawn: Part[] = [];
     for (const item of planLinear(d, i.takeoff, system).items) {
       const r = item.results.find((x) => x.stock.id === item.recommended);
+      if (r) drawn.push(...stickParts(item.itemKey, item.label, r, len));
       if (r) sections.push({ heading: `${item.label}: ${r.sticks} pieces of ${r.stock.label}`, level: 2, table: cutTable(d, r) });
     }
     const { surfaces } = boardSurfaces(d, i.takeoff);
     if (surfaces.length) {
       const plan = planSheets(surfaces, SHEET_SIZES.filter((z) => z.system === system));
       const best = plan.results.find((r) => r.size.id === plan.recommended);
+      if (best) drawn.push(...boardParts('board', surfaces, best.size, len));
       if (best)
         sections.push({
           heading: `Gypsum board: ${best.sheets} sheets of ${best.size.label}`,
@@ -1014,6 +1029,26 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
           },
         });
     }
+    const floor = floorSheetPlan(d);
+    if (floor) {
+      drawn.push(...boardParts('floor', floor.surfaces, floor.size, len, floor.kerfMm));
+      sections.push({
+        heading: `Replacement floor: ${floor.results[0]!.sheets} sheets of ${floor.size.label}`,
+        level: 2,
+        paragraphs: floor.assumptions,
+        table: {
+          columns: [col('s', 'Floor', 34), col('z', 'Size', 20), col('n', 'Sheets', 8, 'number'), col('o', 'Laid', 12)],
+          rows: floor.surfaces.map((x) => { const c = bestCuts(x, floor.size, floor.kerfMm); return [x.label, `${len(x.runMm)} × ${len(x.acrossMm)}`, c.sheets, c.orientation === 'vertical' ? 'across' : 'lengthwise']; }),
+        },
+      });
+    }
+    if (drawn.length)
+      sections.push({
+        heading: 'Cutting diagrams',
+        level: 2,
+        paragraphs: [...CUT_KEY],
+        figures: figuresOf('cutting', compose({ parts: drawn, readable: EASY, number: (n) => `A-${951 + n}`, title: (_, n, of) => `Cutting diagrams${of > 1 ? `, ${n + 1} of ${of}` : ''}` })),
+      });
     sections.push(...report(parts.has('schedules') ? ['steel'] : ['openings', 'steel']).map((s): Section => ({ ...s, level: 2 })));
   }
   if (parts.has('materials')) {
@@ -1037,12 +1072,14 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     return {
       heading: 'Fittings and valves',
       level: 2,
-      paragraphs: ['Counted from the schematic runs: a turn is an elbow, a branch is a tee, and each fixture has its usual stop valves and trap. Vents, cleanouts, hangers, couplings and reducers are not counted. The plumber’s layout decides the final list.'],
-      table: { columns: [col('f', 'Fitting', 34), col('s', 'For', 14), col('z', 'Usual size', 12), col('n', 'Number', 10, 'number')], rows: fittings.map((f) => [FITTING_LABELS[f.kind], SYSTEM[f.system], inches(f.sizeIn), f.qty]) },
+      paragraphs: ['Counted: every turn of a schematic run is an elbow, every branch a tee. Estimated: the usual valves, traps and flanges of the fixtures that are drawn, one set each. Not counted, or unknown, is said in its row: nothing there is zero. The plumber’s layout decides the final list.'],
+      table: { columns: [col('f', 'Fitting', 34), col('s', 'For', 14), col('z', 'Usual size', 12), col('n', 'Number', 10, 'number', '-'), col('h', 'How known', 40)], rows: [...fittings.map((f): Cell[] => [FITTING_LABELS[f.kind], SYSTEM[f.system], inches(f.sizeIn), f.qty, f.kind === 'elbow' || f.kind === 'tee' ? 'Counted' : 'Estimated']), ...NOT_COUNTED.map(([what, why]): Cell[] => [what, '-', '-', null, why])] },
     };
   }
   function pipeTable(pipe: PlumbingPlan['pipe']) {
-    return { columns: [col('s', 'System', 20), col('d', 'Usual size', 14), col('l', 'Length', 16)], rows: pipe.map((p) => [SYSTEM[p.system], inches(p.sizeIn), len(p.lengthMm)]) };
+    // hot pipe along its whole length; for cold pipe it depends on the climate and on where the pipe lies
+    const cover = { hot: (mm: number) => `${len(mm)}, for this pipe size`, cold: () => 'Where it can freeze or drip: by climate', drain: () => '-' };
+    return { columns: [col('s', 'System', 20), col('d', 'Usual size', 14), col('l', 'Length', 16), col('i', 'Pipe insulation', 36)], rows: pipe.map((p) => [SYSTEM[p.system], inches(p.sizeIn), len(p.lengthMm), cover[p.system](p.lengthMm)]) };
   }
   function foundation() {
     const sp = supportPlan(d);

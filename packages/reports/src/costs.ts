@@ -6,7 +6,7 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
-import { COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type Design, type FurnitureEntity, type MarketAverage } from '@contain3r/model/v4';
+import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type Design, type FurnitureEntity, type MarketAverage } from '@contain3r/model/v4';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 
@@ -56,6 +56,8 @@ export interface PlanCost {
   finishedSf: number;
   /** what the design has, or a home needs, that is not in the total */
   excluded: { label: string; what: string }[];
+  /** the local cost index the averages were multiplied by */
+  region: { pct: number; from: string } | null;
 }
 const LARGE_CUT_MM = 1524;
 /** an opening between two containers wider than this is priced like a wall that is gone: it needs a beam, which the rate of a large opening does not have */
@@ -87,6 +89,12 @@ function basisOf(d: Design, r: Pick<CostRow, 'key' | 'unit'>): QuantityBasis {
   if (ASSUMED.has(r.key) || (r.key === 'plan.pier' && !d.foundation)) return 'assumed';
   if (WORKED_OUT.has(r.key)) return 'calculated';
   return r.unit === 'ea' ? 'counted' : 'measured';
+}
+
+/** the local cost index a person entered with the site conditions, and where it is from; null while the national averages stand */
+export function regionOf(d: Design): { pct: number; from: string } | null {
+  const c = d.conditions?.costIndexPct;
+  return typeof c?.value === 'number' && c.value !== 100 ? { pct: c.value, from: c.reference ?? CONDITION_SOURCE_LABELS[c.source] } : null;
 }
 
 export function planCost(d: Design): PlanCost {
@@ -172,6 +180,7 @@ export function planCost(d: Design): PlanCost {
   put('plan.zoneNext', heads - outdoor);
   put('plan.hood', device('rangeHood'));
   put('plan.bathFan', device('exhaustFan'));
+  if (device('freshAir')) no('Fresh air unit', 'the unit, its ducts and grilles: no rate is on record');
   if (kindOf('hvac').length) no('Central heating and cooling', 'air handler, ducts and grilles: no rate is on record');
   else if (boxes && !heads) no('Heating and cooling', 'none is on the plans yet');
 
@@ -237,7 +246,14 @@ export function planCost(d: Design): PlanCost {
     else if (!cents) no(label, 'entered by you as nothing to pay; nobody has confirmed that');
     else raw.push({ key: k, group: PLAN_GROUPS[group], label, quantity: 1, unit: 'sum', rateCents: cents, cents, lowCents: cents, highCents: cents, own: true, provisional: 'your own allowance', source: 'your own sum' });
   }
-  const rows = raw.map((r): CostRow => ({ ...r, basis: basisOf(d, r) }));
+  // what building costs where this home stands, against the country: on published averages only, never on the owner's own figures
+  const region = regionOf(d);
+  const local = (r: (typeof raw)[number]) => {
+    if (!region || r.own) return r;
+    const at = (n: number) => Math.round((n * region.pct) / 100);
+    return { ...r, rateCents: at(r.rateCents), cents: at(r.cents), lowCents: at(r.lowCents), highCents: at(r.highCents) };
+  };
+  const rows = raw.map((r): CostRow => ({ ...local(r), basis: basisOf(d, r) }));
   const totalCents = sum(rows.map((r) => r.cents));
   // the owner's own percentages (Rates); those on materials alone cannot be applied, for these rates do not part materials from work
   const mine = Object.values(d.rates ?? {}).filter((r) => r.include && r.unit === 'percent' && r.percentBp !== undefined);
@@ -251,7 +267,7 @@ export function planCost(d: Design): PlanCost {
   });
   const { total } = designSnapshot(d);
   const provisionalCents = sum(rows.filter((r) => r.provisional).map((r) => r.cents));
-  return { rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added: added.map(({ label, percent, cents }) => ({ label, percent, cents })), areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
+  return { region, rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added: added.map(({ label, percent, cents }) => ({ label, percent, cents })), areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
 }
 
 /** Every kind of work of a build, in its usual order: the rows that are only that, or the sum it is part of. */
@@ -342,7 +358,7 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
           costConfidence(c),
           'Insulation is part of the interior finish. Waste is only in it where a source’s installed price has it: nothing is added for it.',
           'It does not cover everything: what is not in it is listed below. The foundation, crane visit and utility connections are assumptions until the site and the engineer decide them.',
-          `${edited ? 'Some rates were entered in this project. The others are published averages. ' : ''}These are NOT quotes or supplier prices. Averages are for ${MARKET_REGION}, from cost guides and dealer price lists: the middle of what they call typical. Local prices differ, and small jobs often cost more per square foot. Get quotes before relying on a total.`,
+          `${edited ? 'Some rates were entered in this project. The others are published averages. ' : ''}These are NOT quotes or supplier prices. Averages are for ${MARKET_REGION}, from cost guides and dealer price lists: the middle of what they call typical. ${c.region ? `They are taken at ${c.region.pct}% here, the local cost index entered for this project (${c.region.from}); one figure for all kinds of work. ` : ''}Local prices differ, and small jobs often cost more per square foot. Get quotes before relying on a total.`,
         ]
       : ['Nothing in this design has a rate yet, so there is no total.'],
     ...(c.rows.length

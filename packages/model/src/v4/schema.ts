@@ -11,7 +11,9 @@ import { WALKTHROUGH_LIMITS, normaliseYawDeg, type Tour, type Viewpoint, type Wa
 import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
-import { RISER_LIMITS } from './stairs.js';
+import { parseOverhead } from './overhead.js';
+import { PACKED_LIMITS } from './packed.js';
+import { RAIL_LIMITS, RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS, doorOperation } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
@@ -51,6 +53,7 @@ export const V4_LIMITS = Object.freeze({
 
 const coord = z.number().check(z.gte(-V4_LIMITS.maxCoordMm), z.lte(V4_LIMITS.maxCoordMm));
 const size = z.number().check(z.gt(0), z.lte(V4_LIMITS.maxSizeMm));
+const packedSide = z.number().check(z.gte(PACKED_LIMITS[0]), z.lte(PACKED_LIMITS[1]));
 const nonNeg = z.number().check(z.gte(0), z.lte(V4_LIMITS.maxSizeMm));
 const rot = z.number();
 const id = z.string().check(z.regex(ID_PATTERN, 'must be 1-64 letters, digits, _ or -'));
@@ -209,6 +212,7 @@ const SCHEMAS = {
     cx: coord,
     cy: coord,
     rot,
+    packed: z.optional(z.object({ widthMm: packedSide, depthMm: packedSide, heightMm: packedSide, type: z.enum(keys(FURNITURE_DEFS)) })),
   }),
   outdoor: z.object({
     ...base,
@@ -220,6 +224,8 @@ const SCHEMAS = {
     widthMm: size,
     depthMm: size,
     risers: z.optional(z.int().check(z.gte(RISER_LIMITS[0]), z.lte(RISER_LIMITS[1]))),
+    guardMm: z.optional(z.number().check(z.gte(RAIL_LIMITS[0]), z.lte(RAIL_LIMITS[1]))),
+    railMm: z.optional(z.number().check(z.gte(RAIL_LIMITS[0]), z.lte(RAIL_LIMITS[1]))),
     finishes,
   }),
   device: z.object({
@@ -444,6 +450,7 @@ export function validateDesign(input: unknown): ValidateResult {
       if (k.length > 4096 || !SPACE_USES.includes(vo.use as never)) continue;
       spaces[k] = { use: vo.use as Design['spaces'][string]['use'] };
       if (typeof vo.name === 'string' && vo.name.trim()) spaces[k].name = vo.name.trim().slice(0, V4_LIMITS.maxNameLength);
+      if (vo.locked === true) spaces[k].locked = true;
       if (vo.floor !== undefined) {
         const f = finishChoice.safeParse(vo.floor);
         if (f.success && (FINISHES[f.data.id as keyof typeof FINISHES].surfaces as readonly string[]).includes('floor')) spaces[k].floor = f.data as FinishChoice;
@@ -729,6 +736,11 @@ export function validateDesign(input: unknown): ValidateResult {
         else warn(`energy.${k.slice(0, 40)}`, 'removed: not electric or gas');
       }
     if (Object.keys(energy).length) design.energy = energy;
+  }
+  if (root.overhead !== undefined) {
+    const { overhead, bad } = parseOverhead(root.overhead);
+    for (const b of bad) warn(b, 'removed: not a height in its range');
+    if (overhead) design.overhead = overhead;
   }
   if (root.energyFigures !== undefined) {
     const figures: EnergyFigures = {};

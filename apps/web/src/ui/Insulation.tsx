@@ -16,6 +16,8 @@ import {
   INSULATING_KINDS,
   LAYER_KINDS,
   LAYER_LABELS,
+  OVERHEAD,
+  OVERHEAD_IDS,
   PRESET_LABELS,
   SURFACE_CLASSES,
   SURFACE_LABELS,
@@ -37,6 +39,7 @@ import {
   setInsulationOptions,
   setInsulationSurface,
   setInsulationSystem,
+  setOverhead,
   startInsulation,
 } from '@contain3r/editor-core';
 import { insulationSurvey, insulationWarnings, layerR, systemPerformance } from '@contain3r/engine';
@@ -47,7 +50,51 @@ const inch = (mm: number) => Math.round((mm / 25.4) * 100) / 100;
 /** layer kinds with a thickness that matters */
 const THICK: ReadonlySet<LayerKind> = new Set(['ventilated-cavity', 'rigid-board', 'spray-foam-closed', 'spray-foam-open', 'batt', 'service-cavity', 'vapor-retarder', 'thermal-barrier', 'drywall', 'custom']);
 
-export function InsulationSection() {
+/** How far ducts and beams hang down: entered by hand, for the height left under them. */
+function OverheadPart() {
+  const ed = useEditor();
+  const { doc } = useStore();
+  const metric = doc.units === 'metric';
+  const [err, setErr] = useState('');
+  return (
+    <div className="section" id="overhead">
+      <h2>Ducts and beams overhead</h2>
+      <p className="fine">From the drawings of their designers; this program sizes neither. Once entered, Check design works out the height left in every room they cross.</p>
+      {OVERHEAD_IDS.map((id) => {
+        const mm = doc.overhead?.[id];
+        const shown = mm === undefined ? '' : String(metric ? Math.round(mm) : inch(mm));
+        return (
+          <div className="field" key={id}>
+            <label htmlFor={`overhead-${id}`}>{`${OVERHEAD[id].label} (${metric ? 'mm' : 'in'})`}</label>
+            <input
+              id={`overhead-${id}`}
+              key={shown}
+              defaultValue={shown}
+              placeholder="Not entered"
+              onKeyDown={(e) => e.stopPropagation()}
+              onBlur={(e) => {
+                const v = num(e.target.value);
+                if (e.target.value.trim() === shown) return;
+                const r = v !== undefined && !Number.isFinite(v) ? { ok: false, error: 'enter a number' } : ed.run(setOverhead(id, v === undefined ? null : metric ? v : v * 25.4));
+                setErr(r.ok ? '' : `Not changed: ${r.error}.`);
+              }}
+            />
+          </div>
+        );
+      })}
+      {err && <div className="note bad" role="alert">{err}</div>}
+    </div>
+  );
+}
+
+export const InsulationSection = () => (
+  <>
+    <InsulationPart />
+    <OverheadPart />
+  </>
+);
+
+function InsulationPart() {
   const ed = useEditor();
   const s = useStore();
   const doc = s.doc;

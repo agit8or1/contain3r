@@ -195,8 +195,8 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       const said = (mm: number) => (mm >= LOOK_MM ? `${len(LOOK_MM)} or more` : len(mm));
       return ([['foot', q.footMm], ['head', q.topMm]] as const).map(([end, mm]) => ({ text: `${s.label}: ${said(mm)} of free floor straight ahead at its ${end}, over its width`, ids: [s.e.id], ok: (p: Record<string, number>) => mm + TOL >= p.minIn! * IN }));
     }),
-    handrail: () => stairs.map((s) => ({ text: `${s.label}: ${s.g.risers} risers; handrails are not in the design`, ids: [s.e.id], ok: () => null })),
-    guards: () => all.flatMap((e) => (e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' && e.levelId !== ground ? [{ text: `${OUTDOOR_DEFS[e.type].label}, ${f.levelName(e.levelId)}: guard height is not in the design`, ids: [e.id], ok: () => null }] : [])),
+    handrail: () => stairs.map((s) => ({ text: `${s.label}: ${s.g.risers} risers; ${s.e.railMm === undefined ? 'no handrail is entered' : `handrail ${len(s.e.railMm)} above the steps`}`, ids: [s.e.id], ok: (p) => (s.g.risers < p.risers! || s.e.railMm !== undefined ? true : null) })),
+    guards: () => all.flatMap((e) => (e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' && e.type !== 'framedFloor' && e.levelId !== ground ? [{ text: `${OUTDOOR_DEFS[e.type].label}, ${f.levelName(e.levelId)}: ${e.guardMm === undefined ? 'no height of its guard is entered' : `guard ${len(e.guardMm)} high`}`, ids: [e.id], ok: (p: Record<string, number>) => (e.guardMm === undefined ? null : e.guardMm + TOL >= p.minIn! * IN) }] : [])),
     smoke: () => {
       const has = (r: RoomFacts) => r.devices.some((e) => e.type === 'smokeAlarm');
       const levels = [...new Set(rooms.map((r) => r.room.levelId))];

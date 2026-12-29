@@ -47,6 +47,10 @@ export const ROOF_CORRUGATION: Readonly<CorrugationProfile> = Object.freeze({ pi
 /** Door leaves: the same trapezoid, shallower so the leaves read as panels. */
 export const DOOR_CORRUGATION: Readonly<CorrugationProfile> = Object.freeze({ pitchMm: 278, crestMm: 72, valleyMm: 68, depthMm: 25, sheetMm: 2 });
 
+const ROOF_IN_MM = 6;
+/** the underside of a floor lies a little above that of the frame around it */
+const raised = (p: Part) => (p.bucket === 'floor' && p.y0 === 0 && p.sy > 2 * ROOF_IN_MM ? { y0: ROOF_IN_MM, sy: p.sy - ROOF_IN_MM } : {});
+const isCasting = (p: Part) => near(p.sy, CASTING.height) && Math.max(p.sx, p.sz) <= Math.max(CASTING.length, CASTING.width) + 0.5 && Math.min(p.sx, p.sz) >= Math.min(CASTING.length, CASTING.width) - 0.5;
 /** The roof sheet sits this far below the top of the top rails. */
 export const ROOF_SHEET_RECESS_MM = 10;
 /** Locking bar diameter and the door-end layout (inward distances from the outer face, mm). */
@@ -265,9 +269,21 @@ export function hasCargoDoors(c: ContainerEntity, parts: readonly Part[]): boole
  * At simple detail every part is drawn as a box. `cargoOpen` (0 … 1) swings the cargo doors open.
  */
 export function containerVisualParts(c: ContainerEntity, parts: readonly Part[], detail: 'full' | 'simple', cargoOpen = 0): VisualPart[] {
-  if (detail !== 'full') return parts.map((p) => ({ ...p, shape: 'box' as const }));
-  const R = containerRect(c);
   const s = shellDims(c);
+  // faces of two parts in one plane flicker: the roof panel lies a little inside and under the ends of the posts and over
+  // the steel left above a removed wall, and what is left below one stays under the floor
+  if (detail !== 'full') {
+    const floor = parts.find((p) => p.bucket === 'floor');
+    const floorTop = floor ? floor.y0 + floor.sy : null;
+    return parts.map((p) => ({
+      ...p,
+      ...(p.bucket === 'roof' && near(p.y0, s.interiorTopMm) ? { sx: p.sx - 2 * ROOF_IN_MM, sz: p.sz - 2 * ROOF_IN_MM, y0: p.y0 + ROOF_IN_MM, sy: p.sy - 2 * ROOF_IN_MM } : {}),
+      ...(p.bucket === 'container' && floorTop !== null && near(p.y0 + p.sy, floorTop) ? { sy: p.sy - ROOF_IN_MM } : {}),
+      ...raised(p),
+      shape: 'box' as const,
+    }));
+  }
+  const R = containerRect(c);
   const I = s.interior;
   const H = s.heightMm;
   const P = Math.min(POST_MM, (R.maxX - R.minX) / 4, (R.maxY - R.minY) / 4);
@@ -327,7 +343,7 @@ export function containerVisualParts(c: ContainerEntity, parts: readonly Part[],
       case 'frame': {
         const minX = p.cx - p.sx / 2;
         const minY = p.cz - p.sz / 2;
-        if (near(p.sy, CASTING.height) && Math.max(p.sx, p.sz) <= Math.max(CASTING.length, CASTING.width) + 0.5 && Math.min(p.sx, p.sz) >= Math.min(CASTING.length, CASTING.width) - 0.5) {
+        if (isCasting(p)) {
           out.push({ ...p, shape: 'casting' });
           break;
         }
@@ -336,14 +352,16 @@ export function containerVisualParts(c: ContainerEntity, parts: readonly Part[],
           const atMinX = near(minX, R.minX);
           const atMinY = near(minY, R.minY);
           const rotY = atMinX && atMinY ? 0 : atMinX ? Math.PI / 2 : atMinY ? -Math.PI / 2 : Math.PI;
-          out.push({ ...p, shape: 'post', rotY });
+          // from casting to casting: over them it would lie in the same plane as their faces
+          const cast = parts.some((q) => q !== p && q.bucket === 'frame' && isCasting(q)) ? CASTING.height : 0;
+          out.push({ ...p, y0: p.y0 + cast, sy: p.sy - 2 * cast, shape: 'post', rotY });
           break;
         }
         out.push({ ...p, shape: 'box' });
         break;
       }
       default:
-        out.push({ ...p, shape: 'box' });
+        out.push({ ...p, ...raised(p), shape: 'box' });
     }
   }
   return out;

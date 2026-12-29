@@ -26,6 +26,7 @@ import {
   canCorrect,
   ruleFacts,
   statementOf,
+  tiedTo,
   isAdvice,
   CORRECTION_STATUS,
   correctionRecord,
@@ -896,8 +897,12 @@ export function DesignCheckContent(a: DesignCheckActions) {
               )}
               . {x.source.status}.
             </dd>
+            <Tied ids={x.ids} />
             <dt>Correction</dt>
-            <dd>{CORRECTION_CLASSES[x.correction]}</dd>
+            <dd>
+              {CORRECTION_CLASSES[x.correction]}
+              {x.professional ? '. A professional decides it.' : ''}
+            </dd>
             <dt>Name</dt>
             <dd>
               {x.id}, rule {x.rule} v{x.ruleVersion}
@@ -1208,4 +1213,17 @@ function runs(list: readonly Finding[]): Finding[][] {
   const m = new Map<string, Finding[]>();
   for (const x of list) m.set(`${x.rule}|${x.severity}`, [...(m.get(`${x.rule}|${x.severity}`) ?? []), x]);
   return [...m.values()];
+}
+
+/** What is changed along with the parts of a finding. */
+function Tied({ ids }: { ids: readonly string[] }) {
+  const { doc } = useStore();
+  const tied = tiedTo(doc, ids);
+  if (!tied.length) return null;
+  return (
+    <>
+      <dt>Goes along with it</dt>
+      <dd data-role="tied">{tied.join('; ')}</dd>
+    </>
+  );
 }

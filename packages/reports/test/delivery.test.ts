@@ -1,6 +1,7 @@
 /** Carrying large things in and out (directive R2 2026-12-27, section 22). */
 import { describe, expect, it } from 'vitest';
-import { SampleBuilder, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
+import { EditorStore, setPackedSize, setProps } from '@contain3r/editor-core';
+import { SampleBuilder, sampleDesign, validateDesign, wizardDesign, type Design } from '@contain3r/model/v4';
 import { deliveries } from '@contain3r/render3d';
 import { carryWays, deliveryCheck, onFlight } from '../src/checks/delivery.js';
 
@@ -81,6 +82,41 @@ describe('how things are carried', () => {
     expect(carryWays('diningTable4').map((w) => w.how)).toEqual(['upright', 'on its side', 'on end']);
     expect(carryWays('bedQueen').map((w) => w.how)).toEqual(['mattress on edge', 'mattress on end']);
     expect(carryWays('shower')).toEqual([]);
+  });
+});
+
+describe('a size of its own (directive 2026-12-27 part 2, section 28.5)', () => {
+  const home = () => {
+    const b = new SampleBuilder('Own');
+    b.box('a', 0, '40hc', 0, 0);
+    b.opening('a', 'S', -4000, 'door');
+    b.furn('a', 'fridge', 0, 300, 300);
+    b.furn('a', 'nightstand', 0, 2000, 300);
+    return new EditorStore(b.d);
+  };
+  const id = (s: EditorStore, type: string) => Object.values(s.doc.entities).find((e) => e.kind === 'furniture' && e.type === type)!.id;
+  it('takes the place of the library size, both ways, and is named in the answer', () => {
+    const s = home();
+    const row = () => deliveryCheck(s.doc).find((r) => r.id === id(s, 'fridge'))!;
+    expect(row().state).toBe('fits');
+    expect(s.execute(setPackedSize(id(s, 'fridge'), { widthMm: 1000, depthMm: 1000, heightMm: 1900 })).ok).toBe(true);
+    expect([row().state, row().text]).toEqual(['no', expect.stringMatching(/the size entered/)]);
+    expect(s.execute(setPackedSize(id(s, 'fridge'), { widthMm: 600, depthMm: 600, heightMm: 1500 })).ok).toBe(true);
+    expect([row().state, row().text]).toEqual(['fits', expect.not.stringMatching(/library/)]);
+    const back = validateDesign(JSON.parse(JSON.stringify(s.doc)));
+    expect(back.ok && back.design.entities[id(s, 'fridge')]).toMatchObject({ packed: { widthMm: 600, type: 'fridge' } });
+    expect(s.execute(setPackedSize(id(s, 'fridge'), null)).ok).toBe(true);
+    expect(row().text).toMatch(/library size/);
+  });
+  it('brings a small thing into the check, and stops counting once the thing is another', () => {
+    const s = home();
+    const n = id(s, 'nightstand');
+    expect(deliveryCheck(s.doc).some((r) => r.id === n)).toBe(false);
+    expect(s.execute(setPackedSize(n, { widthMm: 500, depthMm: 500, heightMm: 600 })).ok).toBe(true);
+    expect(deliveryCheck(s.doc).some((r) => r.id === n)).toBe(true);
+    expect(s.execute(setProps(n, { type: 'coffeeTable' })).ok).toBe(true);
+    expect(deliveryCheck(s.doc).some((r) => r.id === n)).toBe(false);
+    expect(s.execute(setPackedSize(n, { widthMm: 0, depthMm: 500, heightMm: 600 })).ok).toBe(false);
   });
 });
 

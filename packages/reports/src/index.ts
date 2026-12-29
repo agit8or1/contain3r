@@ -44,5 +44,6 @@ export * from './checks/steel.js';
 export * from './checks/rule-facts.js';
 export * from './checks/intent.js';
 export * from './checks/delivery.js';
+export * from './checks/tied.js';
 export { isAdvice } from './checks/livability.js';
 export * from './space/index.js';

@@ -81,6 +81,8 @@ export interface FindingSource {
   /** “Florida Building Code, Residential, 8th Edition (2023), R307.1”, or this program’s planning rule */
   title: string;
   url?: string;
+  /** of the code it is from, such as “8th Edition (2023)” */
+  edition?: string;
   /** whether a person has compared the rule with its source */
   verified: boolean;
   status: string;
@@ -170,6 +172,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'access.outdoors': { category: 'access', correction: 'redesign', why: 'People would go through rain and dark to reach it. A door or a corridor indoors, or moving the room, solves it; a new opening in steel is designed by an engineer.' },
   'access.outdoors-meant': { category: 'access', correction: 'note', why: 'The design says that some rooms are reached outdoors. Take that back if they should connect indoors.' },
   'access.no-door': { category: 'access', correction: 'redesign', why: 'A room nobody can enter is no use.' },
+  'access.step': { category: 'access', correction: 'redesign', action: OPENING, why: 'People step out with full hands, in the dark and in the rain.' },
   'access.drop': { category: 'access', correction: 'redesign', action: OPENING, why: 'Someone would step out into the air.' },
   'items.through': { category: 'furniture', correction: 'auto', why: 'Two things cannot stand in the same place.' },
   'items.no-room': { category: 'furniture', correction: 'auto', why: 'A closet, bed, appliance or basin nobody can stand at cannot be used. The free floor is a planning value of this program; a door that opens further is in the data sheet of the product.' },
@@ -198,6 +201,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'plumbing.outdoors': { category: 'plumbing', correction: 'engineer', why: 'A pipe in the open freezes or is damaged, and one in the ground cannot be seen or reached.' },
   'plumbing.fall': { category: 'plumbing', correction: 'note', why: 'A drain works by its fall. The longer it is, the deeper it leaves the home.' },
   'plumbing.room': { category: 'plumbing', correction: 'redesign', why: 'A drain that hangs lower than the space under the home lies in the ground, where it is dug in, protected and hard to reach. A home set higher, or bathrooms and a kitchen closer to where the drain leaves, need less room.' },
+  'plumbing.unstacked': { category: 'plumbing', correction: 'redesign', why: 'Bathrooms, laundries and kitchens above each other share one short stack in one wall. Elsewhere the drain crosses a ceiling and comes down through a room, where it takes space and is heard.' },
   'plumbing.vents': { category: 'plumbing', correction: 'engineer', why: 'Without air behind it a trap is sucked empty and lets sewer gas into the home. Vents go up through walls and the roof, so they need a place early.' },
   'plumbing.gas': { category: 'plumbing', correction: 'engineer', why: 'Gas can burn, explode and poison. The pipe, the vent and the air for burning are designed and tested by licensed trades.' },
   'electrical.adrift': { category: 'electrical', correction: 'auto', why: 'A wall device needs a wall.' },
@@ -213,6 +217,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'hvac.airless': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
   'hvac.no-fan': { category: 'hvac', correction: 'auto', why: 'Damp air condenses on steel and feeds mould and rust.' },
   'hvac.no-hood': { category: 'hvac', correction: 'auto', why: 'Grease and moisture from cooking stay indoors.' },
+  'hvac.intake': { category: 'hvac', correction: 'redesign', why: 'Fresh air taken in beside an exhaust brings back the damp air and smells that were just blown out.' },
   'hvac.design': { category: 'hvac', correction: 'engineer', why: 'A unit too large or too small does not dry the air.' },
   'body.door-head': { category: 'access', correction: 'redesign', why: 'Who has to stoop every day hits their head one day. This is a planning value of this program, not a rule of a building code.' },
   'body.ceiling': { category: 'access', correction: 'redesign', why: 'One cannot stand upright there. This is a planning value of this program, not a rule of a building code.' },
@@ -249,6 +254,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.corners': { category: 'living', correction: 'note', why: 'It is built, heated and cleaned, and used for nothing. This is advice of this program, not a rule of a building code.' },
   'livable.toilet-far': { category: 'living', correction: 'note', why: 'It is walked in the dark. This is advice of this program, not a rule of a building code.' },
   'livable.dining-far': { category: 'living', correction: 'note', why: 'Things are carried there several times a day. This is advice of this program, not a rule of a building code.' },
+  'livable.cabinet-doors': { category: 'living', correction: 'note', why: 'What is at the back of a cabinet that opens halfway is not used. This is advice of this program, not a rule of a building code.' },
   'livable.storage': { category: 'living', correction: 'note', why: 'What has no place stands in the way. This is advice of this program, not a rule of a building code.' },
   'livable.worktop': { category: 'living', correction: 'note', why: 'Food is prepared beside the stove and the sink, not in them. This is advice of this program, not a rule of a building code.' },
   'livable.kitchen-aisle': { category: 'living', correction: 'note', why: 'Who opens a drawer or the oven there cannot stand before it. This is advice of this program, not a rule of a building code.' },
@@ -275,7 +281,12 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   trades: { category: 'trades', correction: 'redesign', why: 'Two trades would meet at the same place on site.' },
   'trades.wiring-and-steel-walls': { category: 'trades', correction: 'engineer', why: 'A corner post carries what is above it, and steel edges cut the sheath of a cable.' },
   'trades.wiring-and-corner-post': { category: 'trades', correction: 'note', why: 'A corner post carries what is above it, and steel edges cut the sheath of a cable.' },
+  'trades.drain-vent-and-room-above': { category: 'trades', correction: 'redesign', why: 'Without a vent a drain gurgles and sucks its traps empty; found late, the pipe stands in the middle of a room.' },
+  'trades.drain-vent-and-deck-above': { category: 'trades', correction: 'redesign', why: 'The end of a drain vent smells, and it may not be near where people sit.' },
+  'trades.pipes-and-stair-opening': { category: 'trades', correction: 'auto', why: 'No pipe can hang in the hole of a stair, and people walk there.' },
   'trades.duct-and-beam-line': { category: 'trades', correction: 'auto', why: 'A beam there may not be pierced, and a duct cannot go through it.' },
+  'trades.duct-and-ceiling-height': { category: 'trades', correction: 'redesign', why: 'People bump their heads, and a room can get too low to count as one to live in.' },
+  'trades.beam-and-ceiling-height': { category: 'trades', correction: 'engineer', why: 'People bump their heads, and a room can get too low to count as one to live in.' },
   'trades.duct-and-stair-opening': { category: 'trades', correction: 'auto', why: 'Nothing can hang where there is no ceiling, and people walk there.' },
   'trades.air-conditioning-and-corner-post': { category: 'trades', correction: 'auto', why: 'The corner posts carry the container and cannot be cut.' },
   'trades.ceiling-fixture-and-beam-line': { category: 'trades', correction: 'auto', why: 'The box of a lamp needs a ceiling to sit in, not a beam.' },
@@ -288,7 +299,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
-export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'access.stair-door', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'trades.duct-and-beam-line', 'trades.duct-and-stair-opening', 'trades.air-conditioning-and-corner-post', 'trades.ceiling-fixture-and-beam-line', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'body.door', 'accessible.entry', 'accessible.ramp-length', 'accessible.reach-low', 'accessible.reach-high'] as const;
+export const CORRECTABLE = ['access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'access.stair-door', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'trades.pipes-and-stair-opening', 'trades.duct-and-beam-line', 'trades.duct-and-stair-opening', 'trades.air-conditioning-and-corner-post', 'trades.ceiling-fixture-and-beam-line', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'body.door', 'accessible.entry', 'accessible.ramp-length', 'accessible.reach-low', 'accessible.reach-high'] as const;
 /** the wall of a container with steel cut away: other openings can be tried for it, though an engineer decides */
 export const CUT_WALL = 'structure.cuts.wall';
 export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
@@ -392,6 +403,20 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   if (drain) add({ rule: 'plumbing.fall', severity: 'info', area: 'Water and drains', text: `The longest drain is about ${formatLength(drain.longestMm, d.units)}: at the usual 1/4 in per foot it falls ${formatLength(drain.fallMm, d.units)} before it leaves the home. ${drainSpace(d, water)?.text ?? 'The room under the floor and the depth of the sewer have to allow for that.'}` });
   const under = drainSpace(d, water);
   if (under && under.spaceMm !== null && under.spaceMm < under.deepestMm) add({ rule: 'plumbing.room', severity: 'warning', area: 'Water and drains', text: under.spaceMm < 0 ? 'By the elevations entered, the steel frame is below the ground: there is no room for the drains under the home.' : `The main drain reaches ${formatLength(under.deepestMm, d.units)} below the steel frame, and by the elevations entered there is only ${formatLength(under.spaceMm, d.units)} above the ground.`, levelId: d.levels[0]!.id });
+  // wet rooms upstairs, against what is right below them
+  const drained = new Set(water.fixtures.filter((x) => x.drainIn > 0).map((x) => x.id));
+  const wet = f.rooms.filter((r) => r.furniture.some((e) => drained.has(e.id)));
+  const storey = new Map(d.levels.map((l, i) => [l.id, i]));
+  for (const r of wet) {
+    const n = storey.get(r.room.levelId) ?? 0;
+    if (!n) continue;
+    const fixtures = r.furniture.filter((e) => drained.has(e.id));
+    const on = (q: (typeof f.rooms)[number]) => fixtures.filter((e) => q.room.rects.some((p) => e.cx > p.minX && e.cx < p.maxX && e.cy > p.minY && e.cy < p.maxY)).length;
+    const under = f.rooms.filter((q) => storey.get(q.room.levelId) === n - 1);
+    if (!under.length || under.some((q) => wet.includes(q) && on(q))) continue;
+    const dry = under.filter((q) => on(q)).sort((a, b) => on(b) - on(a))[0];
+    if (dry) add({ rule: 'plumbing.unstacked', severity: 'info', area: 'Water and drains', text: `${r.name} stands over ${dry.name}, which has no drain: its own has to cross the ceiling there and come down in a wall or a box.`, ids: fixtures.map((e) => e.id), rooms: [r.room.key], levelId: r.room.levelId });
+  }
   const traps = water.fixtures.filter((x) => x.drainIn > 0);
   if (traps.length) {
     const at = [...new Set(traps.map((x) => f.rooms.find((r) => r.furniture.some((e) => e.id === x.id))?.name).filter((n) => n !== undefined))];
@@ -456,7 +481,7 @@ export function fixtureLimits(o: Pick<FindingOptions, 'permitDate' | 'reviews'> 
 }
 function sourceOf(p: RulePack, r: CodeRule, reviews: RuleReviews = {}): FindingSource {
   const by = reviewOf(p, r, reviews);
-  return { title: `${p.code}, ${p.edition}, ${r.section}`, url: r.sourceUrl, verified: !!by, status: by ? `Compared with the source by ${by.by}, ${by.at}` : `${READ_LABELS[r.read]}. Not compared by a person: used as a planning value, not as a code result` };
+  return { title: `${p.code}, ${p.edition}, ${r.section}`, url: r.sourceUrl, edition: p.edition, verified: !!by, status: by ? `Compared with the source by ${by.by}, ${by.at}` : `${READ_LABELS[r.read]}. Not compared by a person: used as a planning value, not as a code result` };
 }
 
 export const toiletsIn = (r: RoomFacts): FurnitureEntity[] => r.furniture.filter((e) => e.type === 'toilet');

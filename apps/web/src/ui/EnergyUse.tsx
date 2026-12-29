@@ -98,7 +98,7 @@ export function EnergySection() {
           </table>
           <dl className="find-details" id="energy-year">
             {e.heat && row('Heating', e.heat)}
-            {e.cool && row('Cooling, through surfaces and leaks only', e.cool)}
+            {e.cool && row(e.sunKwh === null ? 'Cooling, through surfaces and leaks only' : `Cooling, ${n(e.sunKwh)} kWh of its heat from the sun`, e.cool)}
           </dl>
           {(e.peak.heatBtuh !== null || e.peak.coolBtuh !== null) && (
             <dl className="find-details" id="energy-peak">

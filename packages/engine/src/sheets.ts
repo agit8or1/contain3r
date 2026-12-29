@@ -23,6 +23,8 @@
  * not on cost; the purchase step prices the chosen product).
  */
 import type { Design } from '@contain3r/model/v4';
+import { floorTreatmentOf } from './foundation.js';
+import { KERF_MM } from './linear.js';
 import { interiorSize, type QuantityRecord, type TakeoffV2 } from './takeoff2/engine.js';
 
 export interface SheetSize {
@@ -55,7 +57,7 @@ export interface BoardSurface {
   id: string;
   /** e.g. "40′ HC 1 — side wall" */
   label: string;
-  kind: 'wall' | 'ceiling';
+  kind: 'wall' | 'ceiling' | 'floor';
   /** horizontal run (walls) or length (ceilings), mm */
   runMm: number;
   /** height (walls) or width (ceilings), mm */
@@ -130,7 +132,7 @@ interface StripCut {
  * piece per strip, from the shortest offcut that is long enough (≥ MIN_OFFCUT_MM kept), else
  * from a new sheet. The one place sheets are counted: the counts and the cutting diagram agree.
  */
-function fillStrips(strips: number, need: number, stock: number): { sheets: number; joints: number; cuts: StripCut[]; offcutsMm: number[] } {
+function fillStrips(strips: number, need: number, stock: number, kerf = 0): { sheets: number; joints: number; cuts: StripCut[]; offcutsMm: number[] } {
   let sheets = 0;
   let joints = 0;
   const offcuts: { len: number; sheet: number }[] = [];
@@ -154,13 +156,13 @@ function fillStrips(strips: number, need: number, stock: number): { sheets: numb
       if (best >= 0) {
         const o = offcuts[best]!;
         cuts.push({ strip: s, at, length: left, sheet: o.sheet, cut: 'offcut' });
-        const rest = o.len - left;
+        const rest = o.len - left - kerf;
         if (rest >= MIN_OFFCUT_MM) o.len = rest;
         else offcuts.splice(best, 1);
       } else {
         sheets++;
         cuts.push({ strip: s, at, length: left, sheet: sheets, cut: Math.abs(left - stock) <= TOL_MM ? 'whole' : 'new' });
-        const rest = stock - left;
+        const rest = stock - left - kerf;
         if (rest >= MIN_OFFCUT_MM) offcuts.push({ len: rest, sheet: sheets });
       }
     }
@@ -170,8 +172,8 @@ function fillStrips(strips: number, need: number, stock: number): { sheets: numb
 }
 
 /** Sheets for one surface in one orientation. */
-export function layoutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation): SurfaceLayout {
-  const c = cutSurface(s, size, orientation);
+export function layoutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation, kerfMm = 0): SurfaceLayout {
+  const c = cutSurface(s, size, orientation, kerfMm);
   return { surfaceId: c.surfaceId, orientation: c.orientation, sheets: c.sheets, buttJoints: c.buttJoints, strips: c.strips };
 }
 
@@ -186,12 +188,12 @@ export interface SurfaceCuts extends SurfaceLayout {
  * The cutting diagram of one surface: where each piece goes and which sheet it is cut from.
  * Surface coordinates: x along the run (walls) or length (ceilings), y up the wall or across.
  */
-export function cutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation): SurfaceCuts {
+export function cutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation, kerfMm = 0): SurfaceCuts {
   if (!(s.runMm > TOL_MM) || !(s.acrossMm > TOL_MM)) return { surfaceId: s.id, orientation, sheets: 0, buttJoints: 0, strips: 0, pieces: [], offcutsMm: [] };
   // vertical: strips across the run, each as long as the surface is high (or wide, for ceilings)
   const [span, need] = orientation === 'vertical' ? [s.runMm, s.acrossMm] : [s.acrossMm, s.runMm];
   const strips = Math.ceil((span - TOL_MM) / size.widthMm);
-  const f = fillStrips(strips, need, size.lengthMm);
+  const f = fillStrips(strips, need, size.lengthMm, kerfMm);
   const pieces = f.cuts.map((c): BoardPiece => {
     const across = Math.min(size.widthMm, span - c.strip * size.widthMm);
     const a = c.strip * size.widthMm;
@@ -204,14 +206,14 @@ export function cutSurface(s: BoardSurface, size: SheetSize, orientation: Orient
 }
 
 /** The cutting diagram in the orientation `bestLayout` chooses. */
-export function bestCuts(s: BoardSurface, size: SheetSize): SurfaceCuts {
-  return cutSurface(s, size, bestLayout(s, size).orientation);
+export function bestCuts(s: BoardSurface, size: SheetSize, kerfMm = 0): SurfaceCuts {
+  return cutSurface(s, size, bestLayout(s, size, kerfMm).orientation, kerfMm);
 }
 
 /** The better orientation for a surface: fewer sheets, then fewer butt joints, then vertical. */
-export function bestLayout(s: BoardSurface, size: SheetSize): SurfaceLayout {
-  const v = layoutSurface(s, size, 'vertical');
-  const h = layoutSurface(s, size, 'horizontal');
+export function bestLayout(s: BoardSurface, size: SheetSize, kerfMm = 0): SurfaceLayout {
+  const v = layoutSurface(s, size, 'vertical', kerfMm);
+  const h = layoutSurface(s, size, 'horizontal', kerfMm);
   if (h.sheets !== v.sheets) return h.sheets < v.sheets ? h : v;
   return h.buttJoints < v.buttJoints ? h : v;
 }
@@ -228,10 +230,10 @@ export const SHEET_ASSUMPTIONS: readonly string[] = [
 const cmpArea = (a: number, b: number) => (Math.abs(a - b) < 1e-3 ? 0 : a - b);
 
 /** Compare stock sizes over a set of surfaces (default: every size in SHEET_SIZES). */
-export function planSheets(surfaces: readonly BoardSurface[], sizes: readonly SheetSize[] = SHEET_SIZES): SheetPlan {
+export function planSheets(surfaces: readonly BoardSurface[], sizes: readonly SheetSize[] = SHEET_SIZES, kerfMm = 0): SheetPlan {
   const areaMm2 = surfaces.reduce((t, s) => t + Math.max(0, s.runMm) * Math.max(0, s.acrossMm), 0);
   const results: SizeResult[] = sizes.map((size) => {
-    const layouts = surfaces.map((s) => bestLayout(s, size));
+    const layouts = surfaces.map((s) => bestLayout(s, size, kerfMm));
     const sheets = layouts.reduce((t, l) => t + l.sheets, 0);
     const sheetMm2 = size.widthMm * size.lengthMm;
     const lowerBound = Math.ceil(areaMm2 / sheetMm2 - 1e-9);
@@ -347,4 +349,29 @@ export function purchaseSheetCounts(doc: Design, takeoff: Pick<TakeoffV2, 'recor
     sizes: plan.results.map((r) => ({ label: r.size.label, widthMm: r.size.widthMm, lengthMm: r.size.lengthMm, sheets: r.sheets, proven: r.proven })),
     ...(best ? { recommended: best.size.label } : {}),
   };
+}
+
+export const FLOOR_SHEET_ASSUMPTIONS: readonly string[] = [
+  `The sheets are sawn: every cut takes ${KERF_MM.toFixed(1)} mm (1/8 in). Offcuts are used again within the same container only.`,
+  'Laid over the whole inside of the container, at typical published interior sizes (unverified), under the interior walls. Holes for pipes and stairs are cut out of whole sheets.',
+  'Joints between sheet ends have to land on the steel cross-members: shift the layout, or add blocking, by the maker’s instructions. That can take more sheets than counted here.',
+];
+/**
+ * The new floor of every container whose factory floor is replaced, laid out in the sheet entered for it and sawn.
+ * Null while no floor is replaced or the size of the sheet is not entered.
+ */
+export function floorSheetPlan(doc: Design): (SheetPlan & { size: SheetSize; kerfMm: number }) | null {
+  const fd = doc.foundation;
+  const f = fd?.floor;
+  if (!fd || !f?.sheetWidthIn || !f.sheetLengthIn) return null;
+  const [a, b] = [f.sheetWidthIn, f.sheetLengthIn].sort((x, y) => x - y) as [number, number];
+  const size: SheetSize = { id: 'floor', label: `${a} × ${b} in`, widthMm: a * IN, lengthMm: b * IN, system: 'imperial' };
+  const surfaces = Object.values(doc.entities).flatMap((c): BoardSurface[] => {
+    if (c.kind !== 'container' || floorTreatmentOf(fd, c.id) !== 'replace') return [];
+    const i = interiorSize(c);
+    const label = c.label || c.spec;
+    return [{ id: `floor:${c.id}`, label: `${label} — floor`, kind: 'floor', runMm: i.L, acrossMm: i.W, from: `${label} interior (${i.status})` }];
+  });
+  if (!surfaces.length) return null;
+  return { ...planSheets(surfaces, [size], KERF_MM), size, kerfMm: KERF_MM, assumptions: [...FLOOR_SHEET_ASSUMPTIONS] };
 }

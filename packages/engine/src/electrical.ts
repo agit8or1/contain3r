@@ -622,7 +622,7 @@ export interface LoadLine {
  * given: ratings come from the data plates of the equipment chosen, and the rest from the code's method.
  */
 export function loadInventory(d: Design, cs: readonly Circuit[] = circuits(d)): LoadLine[] {
-  const PLATE = new Set<DeviceType>(['outletRange', 'outletDryer', 'outletAppliance', 'connection240', 'heatPump', 'rangeHood', 'exhaustFan', 'ceilingFan']);
+  const PLATE = new Set<DeviceType>(['outletRange', 'outletDryer', 'outletAppliance', 'connection240', 'heatPump', 'rangeHood', 'exhaustFan', 'freshAir', 'ceilingFan']);
   return cs.flatMap((c) => {
     const by = new Map<DeviceType, number>();
     for (const e of c.devices) if (deviceDef(e.type).group !== 'switch') by.set(e.type, (by.get(e.type) ?? 0) + 1);

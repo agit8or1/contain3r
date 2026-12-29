@@ -28,6 +28,7 @@ const BROKEN: Record<string, [(es: Es, d: Design) => void, string?]> = {
   'openings.overlap': [(es) => { const w = windows(es)[0]!; es['two'] = { ...w, id: 'two', offsetMm: w.offsetMm + 100 } as Entity; }],
   'access.no-exit': [(es) => drop(es, (e) => e.kind === 'opening' && /door/i.test(e.type) && !!e.hostId && es[e.hostId]?.kind === 'container')],
   'access.drop': [(es, d) => { const c = list(es).find((e) => e.kind === 'container' && e.levelId === d.levels[1]!.id)!; es['out'] = { ...door(es), id: 'out', levelId: c.levelId, hostId: c.id, side: 'N', offsetMm: 9000 } as Entity; }, 'townhouse'],
+  'access.step': [(_, d) => { d.conditions = { floorFt: { value: 13, source: 'own' }, gradeFt: { value: 10, source: 'own' } }; }],
   'rooms.no-window': [(es) => drop(es, (e) => e.kind === 'opening' && /window|glass|slid|french|patio/i.test(e.type))],
   'electrical.no-outlet': [(es) => drop(es, (e) => e.kind === 'device' && /^outlet/.test(e.type))],
   'electrical.no-light': [(es) => drop(es, (e) => e.kind === 'device' && /light|sconce|pendant|fanLight/i.test(e.type))],

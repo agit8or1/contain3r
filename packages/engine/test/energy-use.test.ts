@@ -94,3 +94,33 @@ it('figures are saved with the design, and one out of its range is left out', ()
   expect(r.ok && r.design.energyFigures).toEqual({ hdd: 1000, windowU: 0.3, airChanges: 0.5, heatCop: 3 });
   for (const f of Object.values(ENERGY_FIGURES)) expect(f.from.length).toBeGreaterThan(20);
 });
+
+describe('the sun through the glass', () => {
+  const base = (): Design => ({ ...sampleDesign('two-bedroom', NOW)!, insulation: rated(), energyFigures: { ...all, cdd: 3000, coolCop: 4 } });
+  const sun = (d: Design, windowShgc: number, sunKbtu: number): Design => ({ ...d, energyFigures: { ...d.energyFigures, windowShgc, sunKbtu } });
+  it('glass by its share by the sun on it, on top of what comes through the surfaces', () => {
+    const [d, e] = [base(), energyOf(sun(base(), 0.25, 100))];
+    const without = energyOf(d);
+    expect(without.sunKwh).toBeNull();
+    expect(without.notes.join(' ')).toMatch(/sun through the glass is not counted/);
+    expect(e.glassSf).toBeGreaterThan(20);
+    // 100 kBtu a square foot, a quarter of it let in: 25,000 Btu = 7.3268 kWh
+    expect(e.sunKwh).toBeCloseTo(e.glassSf * 7.3268, 1);
+    expect(e.cool!.kwh).toBeCloseTo(without.cool!.kwh + e.sunKwh!, 6);
+    expect(e.cool!.electricKwh).toBeCloseTo(e.cool!.kwh / 4, 6);
+    // winter sun is not counted, and that is said
+    expect(e.heat).toEqual(without.heat);
+    expect(e.notes.join(' ')).toMatch(/not counted/);
+  });
+  it('one figure of the two is not enough, and neither is asked for', () => {
+    const d = base();
+    const e = energyOf({ ...d, energyFigures: { ...d.energyFigures, windowShgc: 0.25 } });
+    expect(e.sunKwh).toBeNull();
+    expect(e.missing).toEqual([]);
+  });
+  it('better glass is offered with what it saves', () => {
+    const x = energyIdeas(sun(base(), 0.4, 100)).find((i) => i.id === 'sun')!;
+    expect(x.savedKwh).toBeCloseTo(energyOf(sun(base(), 0.4, 100)).glassSf * 0.1 * 100000 / 3412.14, 1);
+    expect(energyIdeas(sun(base(), 0.1, 100)).some((i) => i.id === 'sun')).toBe(false);
+  });
+});

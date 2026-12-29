@@ -30,7 +30,7 @@ describe('site conditions', () => {
     const s = new EditorStore(emptyDesign());
     for (const id of CONDITION_IDS) {
       const d = conditionDef(id);
-      const value = d.type === 'number' ? 1 : d.type === 'choice' ? d.options[0]! : CONDITIONS[id].label;
+      const value = d.type === 'number' ? Math.max(1, d.min) : d.type === 'choice' ? d.options[0]! : CONDITIONS[id].label;
       expect(s.execute(setCondition(id, { value, source: 'engineer', reference: 'R-1' })).ok, id).toBe(true);
     }
     const r = open(s.doc);

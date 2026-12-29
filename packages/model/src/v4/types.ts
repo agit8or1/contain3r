@@ -15,6 +15,7 @@
  * - Derived values (floor elevations, areas, quantities, warnings) are never stored.
  */
 import type { OpeningClear } from './opening-clear.js';
+import type { PackedSize } from './packed.js';
 import type { AllowanceTable } from '../legacy/allowances.js';
 import type { FurnitureType, OpeningType, OutdoorType, WallType } from './catalog.js';
 import type { DeviceType } from './devices.js';
@@ -111,6 +112,8 @@ export interface FurnitureEntity extends EntityBase {
   cx: number;
   cy: number;
   rot: Rotation;
+  /** its own size as delivered (packed.ts); without it the size of the library counts */
+  packed?: PackedSize;
 }
 
 /** An electrical device (devices.ts). */
@@ -141,6 +144,10 @@ export interface OutdoorEntity extends EntityBase {
   depthMm: number;
   /** Stairs only: number of risers in the flight (default: see stairs.ts). */
   risers?: number;
+  /** Decks: height of the guard above the floor, as planned; without it a usual height is drawn and nothing is checked. */
+  guardMm?: number;
+  /** Stairs only: height of the handrail above the front edge of the steps; without it no handrail is planned. */
+  railMm?: number;
   /** Decks and stairs: floor; roofs: roof. */
   finishes?: Finishes;
 }
@@ -209,6 +216,8 @@ export interface SpaceTag {
    * on the room's area and takes that area off the containers' floors.
    */
   floor?: FinishChoice;
+  /** the owner wants this room as it is: no correction, saving or better use of the floor changes it */
+  locked?: boolean;
 }
 
 /**
@@ -365,6 +374,8 @@ export interface Design {
   energy?: import('./energy.js').EnergyChoices;
   /** Climate, window, leak and price figures a person entered to compare heating (energy.ts). */
   energyFigures?: import('./energy.js').EnergyFigures;
+  /** How far ducts and beams hang down, as entered (overhead.ts); without it nobody has said. */
+  overhead?: import('./overhead.js').Overhead;
   /** Kinds of advice the owner has put aside for this project, by rule (`livable.…`). */
   quietAdvice?: string[];
   /** How easy the home has to be to get about in (access.ts); without it: not looked at. */

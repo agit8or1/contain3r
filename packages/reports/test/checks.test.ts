@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { OPENING_DEFS, SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { OPENING_DEFS, SAMPLE_DESIGNS, emptyDesign, sampleDesign, validateDesign, wizardDesign, type Design, type Entity, type FurnitureEntity, type OpeningEntity, type OutdoorEntity } from '@contain3r/model/v4';
 import { computeTakeoffV2, withElectrical, withHvac } from '@contain3r/engine';
-import { detectRooms, detectSpaces } from '@contain3r/geometry';
+import { EditorStore, setProps } from '@contain3r/editor-core';
+import { detectRooms, detectSpaces, outdoorSupports, supportIndex } from '@contain3r/geometry';
 import { CHECK_STATUS, CODE_CHECK_NOTICE, CONTAINER_PACK, FLORIDA_PACKS, buildPlans, codeCheck, editionFor, planCheck, ruleKey, ruleStamp, structureCheck, tally, wallCuts, type CodeRule, type RulePack, type RuleReviews } from '../src/index.js';
 
 const full = (d: Design) => withHvac(withElectrical(d));
@@ -186,6 +187,32 @@ describe('code check', () => {
   });
   it('says how many rules gave what, and never that the design complies', () => {
     expect(tally(codeCheck(HOME(), p8))).toMatch(/^\d+ rules looked at: .*not verified.*not a finding that the design complies\.$/);
+  });
+  it('guards and handrails are compared once their height is entered', () => {
+    const d = emptyDesign('rails');
+    const [low, up] = [d.levels[0]!.id, 'up'];
+    d.levels.push({ ...d.levels[0]!, id: up, name: 'Upper' });
+    d.entities.box = { id: 'box', levelId: low, kind: 'container', spec: '40std', cx: 0, cy: 0, rot: 0 };
+    d.entities.deck = { id: 'deck', levelId: up, kind: 'outdoor', type: 'deck', cx: 0, cy: 0, rot: 0, widthMm: 3000, depthMm: 2400 };
+    d.entities.steps = { id: 'steps', levelId: low, kind: 'outdoor', type: 'stairs', cx: 0, cy: 4000, rot: 0, widthMm: 1000, depthMm: 3600 };
+    expect(row(d, p8, 'guards').result).toBe('unknown');
+    expect(row(d, p8, 'handrail').result).toBe('unknown');
+    const s = new EditorStore(d);
+    expect(s.execute(setProps('deck', { guardMm: 36 * 25.4 })).ok).toBe(true);
+    expect(s.execute(setProps('steps', { railMm: 36 * 25.4 })).ok).toBe(true);
+    expect(row(s.doc, p8, 'guards').result).not.toMatch(/unknown|below/);
+    expect(row(s.doc, p8, 'handrail').result).not.toMatch(/unknown|below/);
+    // drawn as entered, and kept when saved
+    expect(outdoorSupports(s.doc, s.doc.entities.deck as OutdoorEntity, supportIndex(s.doc)).guards.every((g) => g.heightMm === 36 * 25.4)).toBe(true);
+    const back = validateDesign(JSON.parse(JSON.stringify(s.doc)));
+    expect(back.ok && back.design.entities.deck).toMatchObject({ guardMm: 36 * 25.4 });
+    expect(s.execute(setProps('deck', { guardMm: 35 * 25.4 })).ok).toBe(true);
+    expect(row(s.doc, p8, 'guards').result).toBe('below');
+    // only where they belong, and within reason
+    expect(s.execute(setProps('steps', { guardMm: 900 })).ok).toBe(false);
+    expect(s.execute(setProps('deck', { guardMm: 10 })).ok).toBe(false);
+    expect(s.execute(setProps('deck', { guardMm: undefined })).ok).toBe(true);
+    expect(row(s.doc, p8, 'guards').result).toBe('unknown');
   });
   it('what the design does not say stays unknown', () => {
     for (const id of ['handrail', 'guards', 'exhaust', 'heat', 'air']) expect(row(HOME(), p8, id).result, id).toMatch(/unknown|product|below/);

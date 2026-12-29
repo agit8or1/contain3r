@@ -9,13 +9,16 @@ function through(d: Design): string[] {
   const ctx = partsContext(d);
   const out: string[] = [];
   const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [{ levelId: e.levelId, r: containerRect(e) }] : []));
-  const inside = (levelId: string, x: number, y: number) => boxes.some((b) => b.levelId === levelId && x > b.r.minX && x < b.r.maxX && y > b.r.minY && y < b.r.maxY);
+  // the line where two containers touch is indoors; the points looked at are 20 mm off any outside face
+  const inside = (levelId: string, x: number, y: number) => boxes.some((b) => b.levelId === levelId && x >= b.r.minX && x <= b.r.maxX && y >= b.r.minY && y <= b.r.maxY);
+  // what is fixed on an outside face itself is outdoors
+  const within = (levelId: string, x: number, y: number) => boxes.some((b) => b.levelId === levelId && x > b.r.minX && x < b.r.maxX && y > b.r.minY && y < b.r.maxY);
   for (const e of Object.values(d.entities)) {
     if (e.kind !== 'wall' && !(e.kind === 'device' && !['outletOutdoor', 'lightOutdoor', 'heatPump'].includes(e.type))) continue;
     for (const p of entityParts(d, e, 2896, ctx)) {
       const r = partPlanRect(p);
       const [mx, my] = [(r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2];
-      if (!inside(e.levelId, mx, my)) continue;
+      if (!within(e.levelId, mx, my)) continue;
       // 20 mm past each side of the box is still in a container
       for (const [x, y] of [[r.minX - 20, my], [r.maxX + 20, my], [mx, r.minY - 20], [mx, r.maxY + 20]] as const) if (!inside(e.levelId, x, y)) out.push(`${e.kind} ${e.id}`);
     }

@@ -4,7 +4,7 @@
  * only: prices come from the purchase step, never from here.
  */
 import { useMemo, useState } from 'react';
-import { GYPSUM_ITEM, SHEET_SIZES, bestCuts, boardSurfaces, planLinear, planSheets, sheetSavings, type BoardSurface, type ItemTotal, type QuantityRecord, type SheetSize, type StockResult, type TakeoffV2 } from '@contain3r/engine';
+import { GYPSUM_ITEM, SHEET_SIZES, bestCuts, boardSurfaces, floorSheetPlan, planLinear, planSheets, sheetSavings, type BoardSurface, type ItemTotal, type QuantityRecord, type SheetSize, type StockResult, type TakeoffV2 } from '@contain3r/engine';
 import { directorySearchUrl, suppliersForTrade } from '@contain3r/catalog';
 import { focusItem } from '../actions';
 import { download } from '../export';
@@ -211,6 +211,7 @@ export function MaterialTakeoffSection() {
         </table>
       )}
       <SheetSizeSection t={t} />
+      <FloorSheets />
       <LinearStockSection t={t} />
       {t.changed.length > 0 && t.designRevision > 1 && (
         <p className="fine" id="takeoff2-changed">
@@ -379,8 +380,48 @@ const lenLabel = (mm: number, metric: boolean) => {
  * Cutting diagram of one surface: where each piece of board goes, numbered by the sheet it is
  * cut from (the same layout that counts the sheets). Drawn to scale, seen from the room.
  */
-function SheetDiagram({ s, size, metric }: { s: BoardSurface; size: SheetSize; metric: boolean }) {
-  const c = bestCuts(s, size);
+/** The new floors of the containers, sawn from the sheet entered under Foundation. */
+function FloorSheets() {
+  const { doc } = useStore();
+  const plan = useMemo(() => floorSheetPlan(doc), [doc]);
+  const [open, setOpen] = useState<string | null>(null);
+  if (!plan) return null;
+  const metric = doc.units === 'metric';
+  const r = plan.results[0]!;
+  const s = plan.surfaces.find((x) => x.id === open);
+  return (
+    <div id="floor-sheets" style={{ marginTop: 10 }}>
+      <h3>Replacement floor sheets</h3>
+      <p className="fine">
+        {r.sheets} sheets of {plan.size.label} for {plan.surfaces.length} {plan.surfaces.length === 1 ? 'container' : 'containers'}, {Math.round(r.waste * 100)}% waste, {r.buttJoints} joints between sheet ends.
+      </p>
+      <table className="qty">
+        <tbody>
+          {r.layouts.map((l) => (
+            <tr key={l.surfaceId}>
+              <td>{plan.surfaces.find((x) => x.id === l.surfaceId)!.label}</td>
+              <td className="n">{l.sheets} sheets</td>
+              <td>
+                <button className="linklike" aria-expanded={open === l.surfaceId} onClick={() => setOpen(open === l.surfaceId ? null : l.surfaceId)}>
+                  {open === l.surfaceId ? 'Hide the cuts' : 'Show the cuts'}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {s && <SheetDiagram s={s} size={plan.size} metric={metric} kerfMm={plan.kerfMm} />}
+      <ul className="fine">
+        {plan.assumptions.map((a) => (
+          <li key={a}>{a}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SheetDiagram({ s, size, metric, kerfMm = 0 }: { s: BoardSurface; size: SheetSize; metric: boolean; kerfMm?: number }) {
+  const c = bestCuts(s, size, kerfMm);
   const W = s.runMm;
   const H = s.acrossMm;
   const font = Math.max(W, H) / 40;
@@ -389,7 +430,7 @@ function SheetDiagram({ s, size, metric }: { s: BoardSurface; size: SheetSize; m
   return (
     <div id="sheet-diagram" data-surface={s.id} style={{ marginTop: 8 }}>
       <div className="fine">
-        <b>{s.label}</b>, {lenLabel(W, metric)} × {lenLabel(H, metric)}: {c.sheets} sheets of {size.label}, hung {c.orientation === 'vertical' ? (s.kind === 'ceiling' ? 'across' : 'vertically') : s.kind === 'ceiling' ? 'lengthwise' : 'horizontally'}. Numbers are the sheet each piece is cut from.
+        <b>{s.label}</b>, {lenLabel(W, metric)} × {lenLabel(H, metric)}: {c.sheets} sheets of {size.label}, {s.kind === 'floor' ? 'laid' : 'hung'} {c.orientation === 'vertical' ? (s.kind !== 'wall' ? 'across' : 'vertically') : s.kind !== 'wall' ? 'lengthwise' : 'horizontally'}. Numbers are the sheet each piece is cut from.
       </div>
       <svg viewBox={`${-font} ${-font} ${W + 2 * font} ${H + 2 * font}`} style={{ width: '100%', maxHeight: 260, background: 'var(--bg)' }} role="img" aria-label={`Cutting diagram, ${s.label}`}>
         <g transform={`translate(0 ${H}) scale(1 -1)`}>
@@ -406,8 +447,8 @@ function SheetDiagram({ s, size, metric }: { s: BoardSurface; size: SheetSize; m
         ))}
       </svg>
       <div className="fine">
-        <span style={{ background: 'var(--panel-2)', padding: '0 6px' }}>whole length</span> <span style={{ background: 'var(--warn-bg)', padding: '0 6px' }}>cut from a new sheet</span>{' '}
-        <span style={{ outline: '2px solid var(--ok)', padding: '0 6px' }}>cut from an offcut</span> * ripped to the strip width.
+        <span style={{ background: 'var(--panel-2)', padding: '0 6px', whiteSpace: 'nowrap', display: 'inline-block' }}>whole length</span> <span style={{ background: 'var(--warn-bg)', padding: '0 6px', whiteSpace: 'nowrap', display: 'inline-block' }}>cut from a new sheet</span>{' '}
+        <span style={{ outline: '2px solid var(--ok)', padding: '0 6px', whiteSpace: 'nowrap', display: 'inline-block' }}>cut from an offcut</span> * ripped to the strip width.
         {reused.length > 0 && ` Offcuts reused: ${reused.map((p) => `sheet ${p.sheet} → strip ${p.strip + 1}`).join(', ')}.`}
         {c.offcutsMm.length > 0 && ` Left over: ${c.offcutsMm.map((m) => lenLabel(m, metric)).join(', ')}.`}
       </div>

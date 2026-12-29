@@ -31,6 +31,10 @@ export const HVAC_PLAN = {
   outdoorFront: 900,
   /** exhaust that ends nearer than this to a window or door is pointed out: a planning value, not a code's */
   exhaustFromOpening: 900,
+  /** outside air is taken in at least this far from any exhaust: a planning value (10 ft), not a code's */
+  intakeFromExhaust: 3048,
+  /** extra length of line set that shade for the outdoor unit is worth, mm: a planning value (13 ft) */
+  shadeWorthMm: 4000,
   /** added to measured runs for bends and connections */
   slack: 0.1,
 } as const;
@@ -241,18 +245,34 @@ export function hvacLayout(d: Design): DeviceEntity[] {
   const heads = out.filter((e) => e.type === 'miniSplit');
   const units = central ? 1 : Math.ceil(heads.length / HVAC_PLAN.headsPerOutdoorUnit);
   const spots = outdoorSpots(d);
+  const sun = inTheSun(d);
   const placed: Pt[] = [];
   for (let i = 0; i < units; i++) {
     const mine = central ? all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === 'hvac') : groupHeads(heads, units)[i]!;
     if (!mine.length) continue;
     const c = { x: mine.reduce((s, e) => s + e.cx, 0) / mine.length, y: mine.reduce((s, e) => s + e.cy, 0) / mine.length };
-    const s = spots.filter((q) => placed.every((p) => dist(p, q.p) > 1300)).sort((a, b) => dist(a.p, c) - dist(b.p, c))[0];
+    const s = spots.filter((q) => placed.every((p) => dist(p, q.p) > 1300)).sort((a, b) => dist(a.p, c) + sun(a.rot) - dist(b.p, c) - sun(b.rot))[0];
     if (!s) continue;
     placed.push(s.p);
     put('heatPump', d.levels[0]!.id, s.p, s.rot, `Heat pump${units > 1 ? ` ${i + 1}` : ''}`);
   }
   return out;
 }
+
+/**
+ * How much longer a line set may get to keep the outdoor unit out of the afternoon sun, mm: where it is hot (the climate
+ * of the insulation design) and once the direction of the plan is entered; else 0. North of the equator.
+ */
+function inTheSun(d: Design): (rot: Rotation) => number {
+  const top = d.conditions?.facingDeg?.value;
+  const climate = d.insulation?.climate;
+  if (typeof top !== 'number' || !climate || !HOT.has(climate)) return () => 0;
+  return (rot) => {
+    const faces = (top + rot) % 360;
+    return faces >= 157.5 && faces <= 315 ? HVAC_PLAN.shadeWorthMm : 0;
+  };
+}
+const HOT: ReadonlySet<string> = new Set(['hot-humid', 'mixed-humid', 'dry']);
 
 /** indoor units shared out between outdoor units, neighbours together */
 function groupHeads<T extends { cx: number; cy: number }>(heads: readonly T[], units: number): T[][] {
@@ -316,13 +336,14 @@ export function withHvac(d: Design): Design {
 
 /* ------------------------------------------------------------------ runs and schedule */
 
-export type AirSystem = 'lineset' | 'condensate' | 'supply' | 'return' | 'exhaust';
+export type AirSystem = 'lineset' | 'condensate' | 'supply' | 'return' | 'exhaust' | 'intake';
 export const AIR_LABELS: Readonly<Record<AirSystem, string>> = {
   lineset: 'Refrigerant line set, with power and control',
   condensate: 'Condensate drain',
   supply: 'Supply duct',
   return: 'Return duct',
   exhaust: 'Exhaust to outdoors',
+  intake: 'Outside air to the fresh air unit',
 };
 export interface AirRun {
   system: AirSystem;
@@ -359,10 +380,10 @@ export interface HvacPlan {
   /** rooms with neither: warmed and cooled only by air that gets in, so not behind a closed door */
   indirect: { room: Room; name: string }[];
   /** where exhaust air and condensate leave the building: always on an outside wall */
-  ends: { mark: string; what: 'exhaust' | 'condensate'; levelId: string; at: Pt; side: string; nearOpening: string | null }[];
+  ends: { mark: string; what: 'exhaust' | 'condensate' | 'intake'; levelId: string; at: Pt; side: string; nearOpening: string | null; /** outside air taken in: how far from the nearest exhaust of its floor, mm */ fromExhaustMm?: number }[];
   totals: { system: AirSystem; lengthMm: number }[];
 }
-const TAG: Partial<Record<DeviceType, string>> = { miniSplit: 'AH', heatPump: 'HP', rangeHood: 'RH', exhaustFan: 'EF', supplyGrille: 'SA', returnGrille: 'RA' };
+const TAG: Partial<Record<DeviceType, string>> = { miniSplit: 'AH', heatPump: 'HP', rangeHood: 'RH', exhaustFan: 'EF', supplyGrille: 'SA', returnGrille: 'RA', freshAir: 'FA' };
 
 export function hvacPlan(d: Design): HvacPlan {
   const { rooms } = detectRooms(d, detectSpaces(d));
@@ -428,7 +449,7 @@ export function hvacPlan(d: Design): HvacPlan {
     const p = o.kind === 'opening' && o.hostId !== null ? openingPlacement(o, openingHost(d, o)) : null;
     return o.kind === 'opening' && p ? [{ o, at: p.center }] : [];
   });
-  const endOf = (u: HvacUnit, what: 'exhaust' | 'condensate', o: { run: OutsideRun; at: Pt }): HvacPlan['ends'][number] => {
+  const endOf = (u: HvacUnit, what: HvacPlan['ends'][number]['what'], o: { run: OutsideRun; at: Pt }): HvacPlan['ends'][number] => {
     const near = openings.find((q) => q.o.levelId === u.levelId && Math.abs(o.run.horiz ? q.at.y - o.at.y : q.at.x - o.at.x) < 300 && Math.abs(o.run.horiz ? q.at.x - o.at.x : q.at.y - o.at.y) < q.o.widthMm / 2 + HVAC_PLAN.exhaustFromOpening);
     return { mark: u.mark, what, levelId: u.levelId, at: o.at, side: SIDES[o.run.rot], nearOpening: near?.o.id ?? null };
   };
@@ -440,11 +461,24 @@ export function hvacPlan(d: Design): HvacPlan {
     return chosen ?? nearestOutside(runs, u.at);
   };
   for (const u of units) {
-    if (!['exhaustFan', 'rangeHood', 'dryer'].includes(u.type)) continue;
+    if (!['exhaustFan', 'rangeHood', 'dryer', 'freshAir'].includes(u.type)) continue;
     const o = wayOut(u);
     if (!o) continue;
     add('exhaust', u, o.at, u.type === 'dryer' ? 600 : 0);
     ends.push(endOf(u, 'exhaust', o));
+  }
+  // outside air comes in away from all that is blown out: on the nearest wall that is far enough, else the one farthest from it
+  for (const u of units) {
+    if (u.type !== 'freshAir') continue;
+    const bad = ends.filter((e) => e.what === 'exhaust' && e.levelId === u.levelId);
+    const far = (p: Pt) => Math.min(...bad.map((e) => Math.hypot(e.at.x - p.x, e.at.y - p.y)));
+    const spots = walls.get(u.levelId)!.flatMap((run) => { const o = nearestOutside([run], u.at); return o ? [{ o, far: far(o.at) }] : []; });
+    const ok = (s: { far: number }) => Number(s.far >= HVAC_PLAN.intakeFromExhaust);
+    const [best] = spots.sort((a, b) => ok(b) - ok(a) || (ok(a) ? a.o.dist - b.o.dist : b.far - a.far));
+    if (!best) continue;
+    const lengthMm = Math.round((best.o.dist) * (1 + HVAC_PLAN.slack));
+    runs.push({ system: 'intake', levelId: u.levelId, pts: square(u.at, best.o.at), lengthMm, from: u.mark });
+    ends.push({ ...endOf(u, 'intake', best.o), ...(bad.length ? { fromExhaustMm: Math.round(best.far) } : {}) });
   }
   // water from cooling: from each indoor unit out through the nearest outside wall
   for (const u of units) {
