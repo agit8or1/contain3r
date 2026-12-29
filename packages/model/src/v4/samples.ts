@@ -1213,9 +1213,9 @@ function terraceTower(): Design {
   b.furn('b', 'loveseat', 90, GAP, GAP);
   b.bedroom('b', 2400, 'E', 'bedQueen', 'N');
   // upper: kitchen with island, dining and living
-  b.stair(u, true, { minX: -3500, maxX: 500, minY: -1102, maxY: -202 }, 'W');
+  b.stair(u, true, { minX: -3650, maxX: 350, minY: -1102, maxY: -202 }, 'W');
   b.bathroom('c', -4340, 'W', 'S');
-  b.kitchen('c', 7252, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
+  b.kitchen('c', 7102, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
   b.furn('c', 'island', 90, [GAP], GAP);
   b.dining('d', 6952, 579);
   b.furn('d', 'sofa', 0, 9152, [GAP]);
