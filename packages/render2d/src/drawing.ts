@@ -245,6 +245,8 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   }
   // outdoor items (decks, stairs, roofs) first; stairs inside a container after it, or its floor would hide them
   const indoors = (x: Entity) => x.kind === 'outdoor' && x.type === 'stairsInterior';
+  // the names of decks: they give way to the dimensions
+  const deckNames: { p: Extract<Prim, { t: 'text' }>; r: Rect }[] = [];
   const outdoor = (x: Entity, down = false) => {
     if (x.kind !== 'outdoor') return;
     const r = entityRect(d, x)!;
@@ -298,7 +300,10 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
       const b = along ? P(c.x, c.y + half) : P(c.x + half, c.y);
       line(a, b, W_LIGHT);
       text(down ? b : a, down ? 'DN' : 'UP', 2, 'middle', true);
-    } else text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2), def.label, 2.2);
+    } else {
+      text(P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2), def.label, 2.2);
+      deckNames.push({ p: prims.at(-1) as Extract<Prim, { t: 'text' }>, r: paperBox(P, r) });
+    }
   };
   for (const x of by('outdoor')) if (!indoors(x)) outdoor(x);
   // containers: outer face heavy, inner face light (typical interior)
@@ -389,18 +394,25 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   }
   // dimensions, from the building outwards: doors and windows, container edges, overall
   const conts = by('container') as ContainerEntity[];
-  if (conts.length && !o.part) {
+  /** `loose`: names that are moved afterwards where a dimension stands on them */
+  const dimensions = (loose: ReadonlySet<Prim>) => {
     const rs = conts.map(containerRect);
     const bb = unionRect(rs)!;
     const gap = 2 * (1.2 + DIM_TEXT * L) + 0.4;
     const first = gap + (o.clear ?? 0);
     let onto = prims;
-    /** draws strings that much farther out until their numbers clear the marks outside the walls, as far as the sheet has room */
-    const clearly = (rows: number, draw: (more: number, over: boolean) => void, other = false) => {
-      const most = Math.max(0, space - first - gap * rows - DIM_TEXT * L - 2);
-      const marks = prims.flatMap((q) => (q.t === 'text' ? [textBox(q, L)] : []));
-      const hits = (q: Prim) => q.t === 'text' && ((b) => marks.some((m) => m.minX < b.maxX && m.maxX > b.minX && m.minY < b.maxY && m.maxY > b.minY))(textBox(q, L));
+    /**
+     * Draws strings that much farther out until their numbers and ticks clear the marks outside the walls, as far as the
+     * sheet has room. `moved`: how far out the string inside them went already. Says how far these went.
+     */
+    const clearly = (rows: number, draw: (more: number, over: boolean) => void, other = false, moved = 0): number => {
+      const most = Math.max(0, space - first - moved - gap * rows - DIM_TEXT * L - 2);
+      const marks = prims.flatMap((q) => (q.t === 'text' && !loose.has(q) ? [textBox(q, L)] : []));
+      // a long line is broken at lettering; a tick is too short for that
+      const hits = (q: Prim) =>
+        q.t === 'text' ? ((b) => marks.some((m) => m.minX < b.maxX && m.maxX > b.minX && m.minY < b.maxY && m.maxY > b.minY))(textBox(q, L)) : q.t === 'line' && Math.hypot(q.x2 - q.x1, q.y2 - q.y1) < 6 && marks.some((m) => crosses(q, m));
       let best: Prim[] | null = null;
+      let went = 0;
       // farther out, then on the other side of the building
       const tries = [false, ...(other ? [true] : [])].flatMap((over) => Array.from({ length: Math.floor(most) + 1 }, (_, more) => ({ more, over })));
       for (const { more, over } of tries) {
@@ -410,16 +422,20 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
         best ??= made;
         if (made.some(hits)) continue;
         best = made;
+        went = more;
         break;
       }
       onto = prims;
       prims.push(...(best ?? []));
+      return went;
     };
     const chain = (vals: number[], axis: 'x' | 'y', at: number, out: 1 | -1, boxes = 0) => dimChain(onto, vals, (v) => (axis === 'x' ? P(v, 0).x : P(0, v).y), at, axis, d.units, { letters: L, precision: o.precision, out, boxes });
     for (const [axis, lo, hi] of [['x', bb.minX, bb.maxX], ['y', bb.minY, bb.maxY]] as const) {
       const face = (r: Rect, low: boolean) => (axis === 'x' ? (low ? r.minY : r.maxY) : low ? r.minX : r.maxX);
       let row = 0;
       let far = 0;
+      // the strings outside the one of the doors and windows keep their distance from it
+      const moved = { low: 0, high: 0 };
       for (const low of [true, false]) {
         const edge = face(bb, low);
         const at = axis === 'x' ? P(0, edge).y : P(edge, 0).x;
@@ -432,7 +448,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
         });
         if (!mids.length) continue;
         const corners = rs.filter((r) => Math.abs(face(r, low) - edge) < 1).flatMap((r) => (axis === 'x' ? [r.minX, r.maxX] : [r.minY, r.maxY]));
-        clearly(1, (more) => chain(uniqueSorted([...mids, ...corners]), axis, at + (low ? -first - more : first + more), low ? -1 : 1));
+        moved[low ? 'low' : 'high'] = clearly(low ? 2 : 1, (more) => chain(uniqueSorted([...mids, ...corners]), axis, at + (low ? -first - more : first + more), low ? -1 : 1));
         if (low) row = 1;
         else far = 1;
       }
@@ -442,15 +458,29 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
       const end = axis === 'x' ? P(0, bb.maxY).y : P(bb.maxX, 0).x;
       clearly(row + 1, (more, over) => {
         let n = over ? far : row;
-        const to = () => (over ? end + first + more + gap * n : at - first - more - gap * n);
+        const to = () => (over ? end + first + moved.high + more + gap * n : at - first - moved.low - more - gap * n);
         const out = over ? 1 : -1;
         if (edges.length > 2 && edges.length <= 41) {
           chain(edges, axis, to(), out);
           n++;
         }
         chain([lo, hi], axis, to(), out, edges.length - 1);
-      }, true);
+      }, true, moved.low);
     }
+  };
+  if (conts.length && !o.part) {
+    const bare = [...prims];
+    const boxes = conts.map((c) => paperBox(P, containerRect(c)));
+    dimensions(new Set(deckNames.map((n) => n.p)));
+    let places = deckNames.map((n) => ({ n, to: clearOf(n.p, n.r, prims, boxes, L) }));
+    // a deck without a free place for its name: the dimensions keep clear of that one
+    if (places.some((q) => !q.to)) {
+      prims.length = 0;
+      prims.push(...bare);
+      dimensions(new Set(places.flatMap((q) => (q.to ? [q.n.p] : []))));
+      places = places.map(({ n, to }) => ({ n, to: to && clearOf(n.p, n.r, prims, boxes, L) }));
+    }
+    for (const { n, to } of places) if (to) prims[prims.indexOf(n.p)] = to;
   }
   if (o.outside) prims.push(...o.outside(P, unionRect(prims.slice(o.bare ? 0 : 1).map((p) => primBox(p, L)))!));
   const lettered = () => brokenAtLettering(L === 1 ? prims : prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * L } : p)));
@@ -1048,6 +1078,32 @@ function fitted(s: string, r: Rect, size: number, letters: number): Prim[] {
     if (n <= h && across <= w) return two.map((x, j) => t(x, c.x + real * (j ? 1.4 : 0.15) - real * 0.4, c.y, -90));
   }
   return [];
+}
+/** A name in a rectangle, as near its place as it stands clear of other lettering, ticks and containers, and best on no line at all; null when there is no such place. */
+function clearOf(p: Extract<Prim, { t: 'text' }>, r: Rect, drawn: readonly Prim[], solid: readonly Rect[], letters: number): Prim | null {
+  const own = grown(textBox(p, letters), 0.4);
+  const near = drawn.filter((q) => q !== p && (overlap(grown(primBox(q, letters), 0.01), r) > 0 || crosses(q, r)));
+  const short = (q: Prim) => q.t === 'line' && Math.hypot(q.x2 - q.x1, q.y2 - q.y1) < 6;
+  const hard = [...solid, ...near.flatMap((q) => (q.t === 'text' ? [textBox(q, letters)] : []))];
+  const ticks = near.filter(short);
+  const lines = near.filter((q) => q.t !== 'text' && !short(q));
+  // from its place outwards, at most forty places each way
+  const steps = (lo: number, hi: number) => {
+    const by = Math.max(0.5, Math.max(-lo, hi) / 40);
+    return hi < lo ? [] : [lo, hi, ...Array.from({ length: 81 }, (_, i) => (i - 40) * by)].filter((v) => v >= lo && v <= hi).sort((a, b) => Math.abs(a) - Math.abs(b));
+  };
+  let best: { cost: number; p: Prim } | null = null;
+  const across = steps(r.minX - own.minX, r.maxX - own.maxX);
+  for (const dy of steps(r.minY - own.minY, r.maxY - own.maxY))
+    for (const dx of across) {
+      const b = { minX: own.minX + dx, maxX: own.maxX + dx, minY: own.minY + dy, maxY: own.maxY + dy };
+      const far = Math.hypot(dx, dy);
+      if (best && far >= best.cost) break;
+      if (hard.some((q) => overlap(q, b) > 0) || ticks.some((q) => crosses(q, b))) continue;
+      const cost = far + 20 * lines.filter((q) => crosses(q, b)).length;
+      if (!best || cost < best.cost) best = { cost, p: shifted(p, dx, dy) };
+    }
+  return best?.p ?? null;
 }
 /** A name too long for its piece: on free floor near it, with a leader line; nothing when there is no free floor within reach. */
 function nameBeside(s: string, r: Rect, drawn: readonly Prim[], solid: readonly Rect[], floor: readonly Rect[], letters: number): Prim[] {
