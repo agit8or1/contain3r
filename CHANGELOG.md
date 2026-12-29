@@ -22,6 +22,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - Eight more sample designs: homes in a T, a Z and an H, a long house in a line, a home of 20′ containers, a home planned for a wheelchair, a home with a separate workshop, and a tiny home in one 45′ container.
 - 3D lighting: the sun can stand where it really does for a latitude, longitude, date and time on the clock, with sunrise and sunset; north can be taken from “Where the top of the plan faces” under Building site. An impression of the light, not a daylight or energy calculation.
 - 3D view: on computers where it is slow, contact shadows and some sharpness are left out while the view moves and come back when it rests. It can be switched off under Lighting.
+- Outlets, switches, alarms and lights stand out from walls of any color, in 3D and on the plan; the library shows their front.
+- Auto-Correct and improve: the third level also looks for a place at the table for everyone who lives there: chairs at the ends, or a longer table. The floor at the stairs stays free. You see it first and can leave it out.
 - Getting about: Checks name a deck no door opens onto, and a patio or courtyard that nobody on wheels gets down to, once the elevations are entered.
 - Advice: a kitchen without a place for trash and recycling bins is mentioned also when everything else has its place.
 - The courtyard of a home that is drawn already can be made narrower, or wider again: “Width of the courtyard” under Use of the floor shows the narrowest that works, one between and your own width, with the ground taken up, the floor and the estimate. The wings slide with all that is in them; paving is cut to fit, and nothing in the courtyard is built over.
