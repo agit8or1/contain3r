@@ -1333,7 +1333,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       }
       return out;
     };
-    const key: KeyItem[] = [...(['cold', 'hot', 'drain'] as const).map((k) => ({ label: SYSTEM[k], w: k === 'drain' ? 0.5 : 0.35, color: PIPE[k], dash: k === 'hot' ? [2, 1] : undefined })), { label: 'IN: water in and drain out, place to be confirmed' }, { label: 'V: shut-off valve   C: drain cleanout, places proposed' }];
+    const key: KeyItem[] = [...(['cold', 'hot', 'drain'] as const).map((k) => ({ label: SYSTEM[k], w: k === 'drain' ? 0.5 : 0.35, color: PIPE[k], dash: k === 'hot' ? [2, 1] : undefined })), ...(['cold', 'hot', 'drain'] as const).filter((k) => w.runs.some((r) => r.system === k && r.outdoorsMm)).map((k) => ({ label: `${SYSTEM[k]} outdoors`, w: k === 'drain' ? 0.5 : 0.35, color: PIPE[k], dash: [0.6, 0.9] })), { label: 'IN: water in and drain out, place to be confirmed' }, { label: 'V: shut-off valve   C: drain cleanout, places proposed' }];
     sections.push({
       heading: BUILD_PLAN_PARTS.plumbing,
       pageBreak: true,

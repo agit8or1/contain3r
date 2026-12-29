@@ -33,13 +33,13 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#samples-modal')).toHaveCount(0);
 });
 
-async function pdf(page: Page): Promise<Buffer> {
+async function pdf(page: Page, parts = /-(plans|electrical|plumbing|schedules|elevations)$/): Promise<Buffer> {
   await page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'build-plans' }));
   await expect(page.locator('#btn-build-plans')).toBeVisible();
-  for (const x of await page.locator('input[id^="build-plans-"][type="checkbox"]').all()) await x.setChecked(/-(plans|electrical|plumbing|schedules|elevations)$/.test((await x.getAttribute('id'))!));
+  for (const x of await page.locator('input[id^="build-plans-"][type="checkbox"]').all()) await x.setChecked(parts.test((await x.getAttribute('id'))!));
   await page.click('#btn-build-plans');
   await expect(page.locator('#export-precheck')).toBeVisible({ timeout: 40_000 });
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.click('#btn-precheck-export')]);
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 240_000 }), page.click('#btn-precheck-export')]);
   return readFileSync(await dl.path());
 }
 /** each page as a grid, with its picture */
@@ -90,17 +90,33 @@ async function grids(page: Page, file: Buffer): Promise<{ grid: Grid; png: strin
   return out;
 }
 
+/** the pages against the stored ones of that home; with UPDATE_PICTURES they are stored */
+function compare(home: string, pages: readonly { grid: Grid; png: string }[]) {
+  mkdirSync(OUT, { recursive: true });
+  const file = (i: number) => `${OUT}/${home}-${String(i + 1).padStart(2, '0')}.png`;
+  pages.forEach((x, i) => writeFileSync(file(i), Buffer.from(x.png, 'base64')));
+  const all = stored();
+  const was = Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith(`${home} `)));
+  if (process.env.UPDATE_PICTURES) {
+    const others = Object.entries(all).filter(([k]) => !k.startsWith(`${home} `));
+    writeFileSync(STORE, JSON.stringify(Object.fromEntries([...others, ...pages.map((x, i) => [`${home} ${i + 1}`, x.grid])].sort(([a], [b]) => String(a).localeCompare(String(b), 'en', { numeric: true }))), null, 1) + '\n');
+    return;
+  }
+  expect(pages.length, 'number of pages').toBe(Object.keys(was).length);
+  for (const [i, x] of pages.entries()) expect.soft(apart(x.grid, was[`${home} ${i + 1}`]!), `page ${i + 1} (${file(i)})`).toBeLessThan(MAY);
+}
+
 test('every page of the plans looks as it did', async ({ page }) => {
   test.setTimeout(45_000);
-  const pages = await grids(page, await pdf(page));
-  mkdirSync(OUT, { recursive: true });
-  pages.forEach((x, i) => writeFileSync(`${OUT}/page-${String(i + 1).padStart(2, '0')}.png`, Buffer.from(x.png, 'base64')));
-  if (process.env.UPDATE_PICTURES) return writeFileSync(STORE, JSON.stringify(Object.fromEntries(pages.map((x, i) => [`townhouse ${i + 1}`, x.grid])), null, 1) + '\n');
-  const was = stored();
-  expect(pages.length, 'number of pages').toBe(Object.keys(was).length);
-  for (const [i, x] of pages.entries()) {
-    expect.soft(apart(x.grid, was[`townhouse ${i + 1}`]!), `page ${i + 1} (${OUT}/page-${String(i + 1).padStart(2, '0')}.png)`).toBeLessThan(MAY);
-  }
+  compare('townhouse', await grids(page, await pdf(page)));
+});
+
+test('every page of the whole set of the courtyard home looks as it did', async ({ page }) => {
+  test.setTimeout(500_000);
+  await page.evaluate(() => (window as any).__contain3r.editor.openSample('courtyard-six'));
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.name)).toMatch(/^Courtyard/);
+  // the 3D views have a test of their own: another machine draws them a little otherwise
+  compare('courtyard', await grids(page, await pdf(page, /^(?!.*-(views|dimensions|ceilings)$)/)));
 });
 
 test('furniture that is gone is seen', async ({ page }) => {
@@ -114,7 +130,7 @@ test('furniture that is gone is seen', async ({ page }) => {
     return ed.openNewDesign(d, 'Opened');
   });
   const pages = await grids(page, await pdf(page));
-  const was = Object.values(stored());
+  const was = Object.entries(stored()).flatMap(([k, v]) => (k.startsWith('townhouse ') ? [v] : []));
   expect(Math.max(...pages.map((x, i) => (was[i] ? apart(x.grid, was[i]!) : 1)))).toBeGreaterThan(MAY * 2);
 });
 

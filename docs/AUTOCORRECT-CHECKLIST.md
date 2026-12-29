@@ -43,7 +43,7 @@ that a design is approved, compliant or ready to build.
 | 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
-| 19 | Testing and regression requirements | 0 | 15 | 1 | 6 | 0 | 0 |
+| 19 | Testing and regression requirements | 0 | 15 | 4 | 3 | 0 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 9 | 0 | 1 | 0 | 0 |
 | 21 | Universal template inheritance | 0 | 5 | 0 | 0 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **326** | **52** | **39** | **0** | **3** |
+| | **All** | **23** | **326** | **55** | **36** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -435,9 +435,9 @@ that a design is approved, compliant or ready to build.
 | 19.14 | Test desktop and mobile layouts. | Tested | tests/e2e/design-check.spec.ts |
 | 19.15 | Test signed-in and supported guest workflows. | Tested | guest: tests/e2e specs without a server; signed in: tests/e2e/server.spec.ts (Checks and Auto-Correct are not tried signed in) |
 | 19.16 | Generate actual PDFs for representative designs. | Tested | tests/e2e/build-plans.spec.ts, health.spec.ts, pictures.spec.ts; scripts/template-gate.mjs makes one for each template |
-| 19.17 | Render every generated PDF page to images and inspect for: | In progress | tests/e2e/pictures.spec.ts draws the pages of one home (townhouse, five parts); other homes and the 3D, cost and check pages are missing |
-| 19.18 | - Clipping - Overlapping text - Missing geometry - Empty drawings - Broken dimensions - Incorrect scales - Incorrect room names - Incorrect page references - Missing legends - Table overflow - Inconsistent quantities - Incorrect equipment descriptions | In progress | lettering, dimensions, names, page references and quantities tested; table overflow and missing legends are not |
-| 19.19 | Use automated PDF text extraction, geometry assertions, visual regression tests and manual visual inspection. | In progress | text, geometry and picture tests exist; pictures of one home only, and no record of a person looking at the pages |
+| 19.17 | Render every generated PDF page to images and inspect for: | Implemented | tests/e2e/pictures.spec.ts: the townhouse with five parts and the whole set of the courtyard home without 3D views, 57 pages, each against a stored picture; pictures-3d.spec.ts for the 3D views; pages looked at 2026-12-29. The comparison run of the new set is still to be repeated |
+| 19.18 | - Clipping - Overlapping text - Missing geometry - Empty drawings - Broken dimensions - Incorrect scales - Incorrect room names - Incorrect page references - Missing legends - Table overflow - Inconsistent quantities - Incorrect equipment descriptions | Implemented | lettering, dimensions, names, page references and quantities (drawing.test.ts, lettering.test.ts, pdf-look.spec.ts); lines of wiring, water and air missing from the key (sheet-keys.test.ts, all samples; it found the pipes outdoors); a cell of a table running into the next one (pdf-look.spec.ts, not run yet) |
+| 19.19 | Use automated PDF text extraction, geometry assertions, visual regression tests and manual visual inspection. | Implemented | text extraction (pdf-read.ts), geometry (drawingFaults, pdf-inspect.ts), pictures of two homes (pictures.spec.ts); the pages of the courtyard set looked at one by one 2026-12-29 |
 | 19.20 | Run all existing tests, linting, type checking and production builds. | Implemented | .github/workflows/ci.yml and the "ci" script in package.json run all of them; not run in this audit |
 | 19.21 | Fix introduced regressions. | In progress | ongoing: goes on with all work, cannot be closed by one test |
 | 19.22 | Do not weaken tests or disable existing validation rules to obtain passing results. | In progress | ongoing rule; packages/reports/test/every-rule.test.ts guards that the rules still fire |

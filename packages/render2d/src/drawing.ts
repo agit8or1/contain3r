@@ -926,7 +926,8 @@ function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number,
 }
 /** What may be broken for lettering: cables, pipes, ducts, swings, treads, outlines of furniture. Walls, the building, fills and the red symbols stay whole. */
 const breakable = (p: Prim): boolean =>
-  p.t === 'line' ? p.color !== SYMBOL && (p.w <= W_LIGHT || !!p.dash) : p.t === 'poly' && p.w > 0 && !p.fill && p.stroke !== SYMBOL && p.stroke !== '#ffffff' && (!p.closed ? p.w <= W_LIGHT || !!p.dash : p.stroke === '#555' && p.w <= W_FINE);
+  p.t === 'line' ? (p.color !== SYMBOL || !!p.dash) && (p.w <= W_LIGHT || !!p.dash) : p.t === 'poly' && p.w > 0 && !p.fill && (p.stroke !== SYMBOL || !!p.dash) && p.stroke !== '#ffffff' && (!p.closed ? p.w <= W_LIGHT || !!p.dash : p.stroke === '#555' && p.w <= W_FINE);
+/** solid lines of this colour are symbols of devices; hot water has the same red, dashed */
 const SYMBOL = '#b91c1c';
 /**
  * The drawing with its thin lines broken where lettering stands, as a draughtsman leaves them out: a number with a
