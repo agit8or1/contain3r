@@ -37,8 +37,11 @@ const standing = (es: readonly Entity[], d: Design, levelId: string, not: string
     });
 /** The free floor in front of a wall-hung heater at a point of a wall. */
 export const heaterZone = (p: Pt, rot: 0 | 90 | 180 | 270): Rect => inFront(p, facing(rot), 600, 0, SERVICE_MM);
-/** Whether nothing stands in a zone. */
-export const zoneFree = (d: Design, levelId: string, zone: Rect): boolean => !standing(Object.values(d.entities), d, levelId, '').some((s) => intersectionArea(s.r, zone) > 2e4);
+/** Whether nothing stands in a zone of a level: for asking about many zones of one design. */
+export const zoneTest = (d: Design, levelId: string): ((zone: Rect) => boolean) => {
+  const there = standing(Object.values(d.entities), d, levelId, '');
+  return (zone) => !there.some((s) => intersectionArea(s.r, zone) > 2e4);
+};
 /** Whether one walks from an item to a point without leaving its container, or through a wall that was removed. */
 const indoors = (d: Design, e: { levelId: string; cx: number; cy: number }, p: Pt): boolean => {
   const has = (r: Rect, x: number, y: number) => x > r.minX + 40 && x < r.maxX - 40 && y > r.minY + 40 && y < r.maxY - 40;
