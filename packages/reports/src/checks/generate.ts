@@ -88,8 +88,8 @@ export function* finishing(d: Design, systems: HomeSystems = { electrical: true,
   return { ...early, design, corrected: [...home.corrected, ...s.value.changes], left: findings(design).filter((x) => HARD.has(x.severity)) };
 }
 /** The better use of the floor the space engine finds (directive 2026-12-28, sections 21 and 23). A building without bedrooms is not judged as a home: the engine finds nothing in it. */
-export function* withRoom(home: FinishedHome): Generator<string, FinishedHome> {
-  const r = yield* recovering(home.design, { looks: LOOKS });
+export function* withRoom(home: FinishedHome, looks = LOOKS): Generator<string, FinishedHome> {
+  const r = yield* recovering(home.design, { looks });
   if (!r.steps.length) return home;
   return { design: r.next, corrected: [...home.corrected, ...r.steps.map((s) => s.label)], left: findings(r.next).filter((x) => HARD.has(x.severity)) };
 }

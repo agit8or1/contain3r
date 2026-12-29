@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- **One plan for each goal** (Optimize Design): most usable floor, comfortable bedrooms, lowest cost, least steel cut, storage, open living, privacy, easy to get about in, windows, and a balanced one to start from. Only really different plans are shown, each with what it is best at; “Try other arrangements” looks further.
+- Optimize Design measures the comfort of the bedrooms and the use of the floor too.
 - Keeping more steel in the design wizard says which wall it is working on, and “Open the best so far” ends it too. Large homes are finished about a tenth sooner.
 - Every template and wizard home is given the better use of its floor before it is shown. The wizard says what it is working on and can open the best home found so far.
 - “Find a better use of the floor”: a limit of time, the number of ways looked at with the score so far, and “Show the best so far”.

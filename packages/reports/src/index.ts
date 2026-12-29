@@ -30,6 +30,7 @@ export * from './checks/check.js';
 export * from './background.js';
 export * from './checks/traits.js';
 export * from './checks/optimize.js';
+export { GOALS, GOAL_IDS, type GoalId } from './checks/goals.js';
 export * from './checks/foundation-options.js';
 export * from './checks/engineer-questions.js';
 export * from './checks/feasibility.js';
