@@ -99,8 +99,10 @@ const LINING_MM = 150;
 /** times a wall is tried with one more place left open */
 const TURNS = 4;
 const STEP_MM = 50;
+/** floor of a room beyond steel that stays, from the seam: less than this is a strip to walk into and no more */
+const STRIP_MM = 1067;
 /** Where a removed wall has to stay open: one room lies on both sides of it, or a door in a partition beside it leads through. */
-function needed(d: Design, levelId: string, cut: JoinCut, open: ReadonlySet<string>): { from: number; to: number }[] {
+function needed(d: Design, levelId: string, cut: JoinCut, open: ReadonlySet<string>): Span[] {
   const at = (t: number, off: number) => (cut.axis === 'x' ? { x: cut.at + off, y: t } : { x: t, y: cut.at + off });
   const rooms = designFacts(d).rooms.filter((r) => r.room.levelId === levelId);
   const of = (t: number, off: number) => rooms.find((r) => r.room.rects.some((q) => containsPt(q, at(t, off))));
@@ -125,8 +127,13 @@ function needed(d: Design, levelId: string, cut: JoinCut, open: ReadonlySet<stri
     if (Math.abs(across) < 0.5 || Math.abs(off) > BESIDE_MM) continue;
     spans.push({ from: along - o.widthMm / 2 - JAMB_MM, to: along + o.widthMm / 2 + JAMB_MM });
   }
-  const out: { from: number; to: number }[] = [];
-  for (const x of spans.sort((a, b) => a.from - b.from)) {
+  return joined(spans, cut);
+}
+type Span = { from: number; to: number };
+/** Spans of a wall in order, joined where less than a piece worth leaving is between them or at an end. */
+function joined(spans: readonly Span[], cut: JoinCut): Span[] {
+  const out: Span[] = [];
+  for (const x of [...spans].sort((a, b) => a.from - b.from)) {
     const y = { from: Math.max(cut.from, x.from), to: Math.min(cut.to, x.to) };
     if (y.to <= y.from) continue;
     const last = out.at(-1);
@@ -138,6 +145,22 @@ function needed(d: Design, levelId: string, cut: JoinCut, open: ReadonlySet<stri
   const end = out.at(-1);
   if (end && cut.to - end.to < PIECE_MM) end.to = cut.to;
   return out;
+}
+/** Where steel would cut a strip nobody can use off a room that lies on both sides of it: open there. */
+function strips(d: Design, levelId: string, cut: JoinCut): Span[] {
+  const at = (t: number, off: number) => (cut.axis === 'x' ? { x: cut.at + off, y: t } : { x: t, y: cut.at + off });
+  const rooms = designFacts(d).rooms.filter((r) => r.room.levelId === levelId);
+  const inside = (r: (typeof rooms)[number], t: number, off: number) => r.room.rects.some((q) => containsPt(q, at(t, off)));
+  const narrow = (t: number) => {
+    const room = rooms.find((r) => inside(r, t, BESIDE_MM) && inside(r, t, -BESIDE_MM));
+    return room && [1, -1].some((side) => {
+      for (let off = BESIDE_MM; off < STRIP_MM; off += STEP_MM) if (!inside(room, t, side * off)) return true;
+      return false;
+    });
+  };
+  const out: Span[] = [];
+  for (let t = cut.from; t < cut.to; t += STEP_MM) if (narrow(t + STEP_MM / 2)) out.push({ from: t, to: Math.min(cut.to, t + STEP_MM) });
+  return joined(out, cut).filter((x) => x.to - x.from >= PIECE_MM);
 }
 const free = (d: Design, id: string): string => (d.entities[id] ? free(d, `${id}b`) : id);
 
@@ -160,17 +183,29 @@ export function* keepingSteel(d: Design): Generator<string, SteelAlternative | n
     const cut = joinCut(a, b, j);
     if (!cut) continue;
     const length = cut.to - cut.from;
-    let best: { next: Design; list: typeof now; width: number } | null = null;
+    let best: { next: Design; list: typeof now; open: number; many: number } | null = null;
+    const opened = (spans: readonly Span[]): Design => {
+      const cuts = spans.map((x, i): JoinEntity => ({
+        ...j,
+        id: i ? free(cur, `${j.id}-${i + 1}`) : j.id,
+        removal: { offsetMm: Math.round(x.from - cut.face.from), widthMm: Math.round(x.to - x.from), sillMm: 0, headMm: Math.min(HEAD_MM, cut.headMm ?? HEAD_MM) },
+      }));
+      return { ...cur, entities: { ...cur.entities, ...Object.fromEntries(cuts.map((e) => [e.id, e])) } };
+    };
+    const always = strips(cur, j.levelId, cut);
     for (const width of WIDTHS) {
       if (best || width > length * 0.75) break;
       const room = length - width;
       for (const part of [0.5, 0.25, 0.75]) {
         if (yield `wall ${n + 1} of ${joins.length}`) break walls;
-        const offsetMm = Math.round(cut.from - cut.face.from + room * part);
-        const next: Design = { ...cur, entities: { ...cur.entities, [j.id]: { ...j, removal: { offsetMm, widthMm: width, sillMm: 0, headMm: Math.min(HEAD_MM, cut.headMm ?? HEAD_MM) } } } };
+        const from = cut.from + room * part;
+        const spans = joined([...always, { from, to: from + width }], cut);
+        const open = spans.reduce((n, x) => n + x.to - x.from, 0);
+        if (open > length * 0.75) continue;
+        const next = opened(spans);
         const list = findings(next);
         if (newProblems(now, list).length || countChanges(counts, homeCounts(designFacts(next))).length) continue;
-        best = { next, list, width };
+        best = { next, list, open, many: spans.length };
         break;
       }
     }
@@ -183,12 +218,7 @@ export function* keepingSteel(d: Design): Generator<string, SteelAlternative | n
         const open = spans.reduce((n, x) => n + x.to - x.from, 0);
         if (!open || open > length * 0.75) break;
         if (yield `wall ${n + 1} of ${joins.length}`) break walls;
-        const cuts = spans.map((x, i): JoinEntity => ({
-          ...j,
-          id: i ? free(cur, `${j.id}-${i + 1}`) : j.id,
-          removal: { offsetMm: Math.round(x.from - cut.face.from), widthMm: Math.round(x.to - x.from), sillMm: 0, headMm: HEAD_MM },
-        }));
-        const next: Design = { ...cur, entities: { ...cur.entities, ...Object.fromEntries(cuts.map((e) => [e.id, e])) } };
+        const next = opened(spans);
         const list = findings(next);
         const wrong = newProblems(now, list);
         if (!wrong.length && !countChanges(counts, homeCounts(designFacts(next))).length) {
@@ -203,7 +233,7 @@ export function* keepingSteel(d: Design): Generator<string, SteelAlternative | n
       }
     }
     if (!best) continue;
-    changes.push(`An opening ${formatLength(best.width, d.units)} wide in place of ${formatLength(length, d.units)} of removed wall`);
+    changes.push(best.many > 1 ? `${best.many} openings, ${formatLength(best.open, d.units)} together, in place of ${formatLength(length, d.units)} of removed wall` : `An opening ${formatLength(best.open, d.units)} wide in place of ${formatLength(length, d.units)} of removed wall`);
     cur = best.next;
     now = best.list;
   }

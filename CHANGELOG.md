@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Build plans: a floor with more on it than one drawing can show is drawn again in larger parts.
 - Drawings: cables, pipes, stairs and furniture outlines are broken where a number or a name stands, so no line runs through the lettering. A piece too small for its name has the name beside it, with a line to it.
 - “Larger with a container” under Redesign this area: another container beside a room on the lowest floor, with an opening between them and a clear way through it. You see the plan, its cost and what is open before anything changes.
 - “Show other layouts” finds a layout for many more rooms: a piece that fits nowhere else stays where it is, and the rest is arranged round it.
@@ -240,6 +241,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Keeping more steel no longer leaves a wall inside a bedroom that cuts a narrow strip off it.
 - A home with one open room to live and sleep in got two smoke alarms side by side: it gets one.
 - 3D: corner posts, roof edges, thresholds and walls between two containers no longer flicker where two faces lay in one plane.
 - An office or shop with a counter is no longer called a kitchen on the plans.

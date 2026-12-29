@@ -58,3 +58,18 @@ describe('the enlarged plans', () => {
     for (const [k, s] of all) expect(texts(s.prims).some((t) => /^Date {2}.* {3}Revision \d+$/.test(t)), k).toBe(true);
   });
 });
+
+describe('a floor with more on it than one drawing can show', () => {
+  /** `n` more outlets along the walls of the home */
+  const crowded = (n: number) => {
+    const d = withElectrical(sampleDesign('two-bedroom')!);
+    const one = Object.values(d.entities).find((e) => e.kind === 'device' && e.type === 'outlet')!;
+    const more = Array.from({ length: n }, (_, i) => ({ ...one, id: `more-${i}`, cx: (one as { cx: number }).cx + (i % 40) * 60, cy: (one as { cy: number }).cy + Math.floor(i / 40) * 60 }));
+    return { ...d, entities: { ...d.entities, ...Object.fromEntries(more.map((e) => [e.id, e])) } } as Design;
+  };
+  const parts = (d: Design) => [...sheets(d, 'ansiB').keys()].filter((k) => /^electrical-0-part-/.test(k));
+  it('is drawn again in larger parts; a floor that can be read is not', () => {
+    expect(parts(withElectrical(sampleDesign('two-bedroom')!))).toEqual([]);
+    expect(parts(crowded(160)).length).toBeGreaterThan(0);
+  });
+});

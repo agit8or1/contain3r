@@ -59,7 +59,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
 } from '@contain3r/engine';
 import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room, type Rect } from '@contain3r/geometry';
-import { brokenAtLettering, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
+import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth, healthSection } from './checks/health.js';
@@ -594,15 +594,18 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     x: es.flatMap((e) => (e.levelId !== levelId ? [] : e.kind === 'container' ? [containerRect(e).minX, containerRect(e).maxX] : e.kind === 'wall' && Math.abs(e.x1 - e.x2) < 1 ? [e.x1] : [])),
     y: es.flatMap((e) => (e.levelId !== levelId ? [] : e.kind === 'container' ? [containerRect(e).minY, containerRect(e).maxY] : e.kind === 'wall' && Math.abs(e.y1 - e.y2) < 1 ? [e.y1] : [])),
   });
+  /** more on a drawing than it can show: words stand over words wherever they are put */
+  const tooFull = (s: Sheet) => drawingFaults('', s).some((f) => f.includes('” over “'));
   type Split = { ratio: number; parts: PlanPart[]; things: Rect[] } | null;
   const splits = new Map<string, Split>();
   /**
    * The parts of a floor that is drawn too small to read: at least half as large again as the whole plan, on the
    * fewest sheets, and on those at the largest scale. The same for every trade. null: the whole plan is large enough.
+   * `full`: its marks cannot be kept apart at that scale, which makes any scale too small.
    */
-  const splitOf = (l: Level, parent: number): Split => {
-    const key = `${l.id}|${parent}`;
-    if (!splits.has(key)) splits.set(key, parent <= EASY ? null : findSplit(l, parent));
+  const splitOf = (l: Level, parent: number, full = false): Split => {
+    const key = `${l.id}|${parent}|${full}`;
+    if (!splits.has(key)) splits.set(key, parent <= EASY && !full ? null : findSplit(l, parent));
     return splits.get(key)!;
   };
   const findSplit = (l: Level, parent: number): Split => {
@@ -695,7 +698,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const less = papers[1];
     if (less) {
       const small = ls.map((l) => { try { return lay(l, null, PLAN_SCALES.filter((s) => s.ratio <= 25), less); } catch { return null; } });
-      if (small.every((c) => c)) {
+      if (small.every((c) => c && !(more.enlarged && tooFull(c.sheets[0]!)))) {
         const at = Math.max(...small.map((c) => c!.sheets[0]!.scale.ratio));
         const shared = together(at, less);
         if (shared) return shared;
@@ -704,7 +707,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     }
     // floors are drawn at one scale unless one gains much by its own
     const least = Math.max(...own.map((c) => c.sheets[0]!.scale.ratio));
-    if (own.every((c) => c.sheets[0]!.scale.ratio * 1.5 > least) && !(more.enlarged && ls.some((l) => splitOf(l, least)))) {
+    if (own.every((c) => c.sheets[0]!.scale.ratio * 1.5 > least) && !(more.enlarged && ls.some((l, i) => splitOf(l, least, tooFull(own[i]!.sheets[0]!))))) {
       const shared = together(least, wide);
       if (shared) return shared;
     }
@@ -720,7 +723,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         if (both?.sheets.length === 1) [c, extra] = [both, null];
       }
       out.push(figure(`${ref}-${l.n}`, c.sheets[0]!));
-      const split = more.enlarged ? splitOf(l, scales[0]!.ratio) : null;
+      const split = more.enlarged ? splitOf(l, scales[0]!.ratio, tooFull(c.sheets[0]!)) : null;
       const parts = split ? partSheets(letter, l, more.enlarged!, o(l), split) : null;
       if (parts) out.push(...parts.sheets.map((s, n) => figure(`${ref}-${l.n}-part-${n + 1}`, s)));
     }

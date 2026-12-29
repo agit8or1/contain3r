@@ -82,7 +82,7 @@ export function containersBeside(d: Design, f: Facts, room: RoomFacts): AddedCon
               if (places.some((p) => Math.abs((lying ? p.center.y : p.center.x) - edge) < 200 && (lying ? p.center.x : p.center.y) + p.widthMm / 2 > start && (lying ? p.center.x : p.center.y) - p.widthMm / 2 < start + L)) continue;
               const id = `added-${host.id}-${low ? 'low' : 'high'}`.slice(0, 60);
               if (d.entities[id]) continue;
-              const box: ContainerEntity = { id, kind: 'container', levelId, spec, cx: (r.minX + r.maxX) / 2, cy: (r.minY + r.maxY) / 2, rot: lying ? 0 : 90, label: `${room.name}, added`, ...(host.finishes ? { finishes: host.finishes } : {}) };
+              const box: ContainerEntity = { id, kind: 'container', levelId, spec, cx: (r.minX + r.maxX) / 2, cy: (r.minY + r.maxY) / 2, rot: lying ? 0 : 90, label: `${room.name}, extension`, ...(host.finishes ? { finishes: host.finishes } : {}) };
               const face = sharedFace(h, containerRect(box));
               if (!face) continue;
               // with room to walk before it, or else where what stands there has to move
