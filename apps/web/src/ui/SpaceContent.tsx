@@ -282,7 +282,7 @@ export function SpaceContent() {
           )}
           {plan.left.length > 0 && (
             <details>
-              <summary>Rooms for which nothing more was found ({plan.left.length})</summary>
+              <summary>Left as it is, and why ({plan.left.length})</summary>
               <ul className="fine">
                 {plan.left.map((t) => (
                   <li key={t}>{t}</li>
