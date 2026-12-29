@@ -39,13 +39,13 @@ that a design is approved, compliant or ready to build.
 | 12 | Structural design screening and assisted redesign | 0 | 21 | 0 | 0 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 8 | 3 | 8 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 8 | 4 | 7 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 15 | 1 | 6 | 0 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 9 | 0 | 1 | 0 | 0 |
-| 21 | Universal template inheritance | 0 | 3 | 0 | 2 | 0 | 0 |
+| 21 | Universal template inheritance | 0 | 5 | 0 | 0 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **316** | **53** | **48** | **0** | **3** |
+| | **All** | **23** | **318** | **54** | **45** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -348,7 +348,7 @@ that a design is approved, compliant or ready to build.
 | 15.6 | Prevent text from overlapping: | In progress | See 15.7 |
 | 15.7 | - Furniture - Wall lines - Fixtures - Dimension strings - Other labels - Drawing borders - Title blocks | In progress | Labels, dimensions, borders and title block are tested (lettering.test.ts, drawing.test.ts). Missing: furniture is only avoided where possible, wall lines and fixtures are not tested by drawingFaults |
 | 15.8 | Use leader lines and external callouts where needed. | In progress | Leader lines only for valves and cleanouts (buildplans.ts plumbing). Missing: a room or furniture name that does not fit is shortened or left out, not led outside by a line |
-| 15.9 | Create enlarged bathroom and kitchen plans when required for readability. | In progress | Enlarged parts of whole floors at 1/4 in = 1 ft (planParts, enlarged.test.ts). Missing: enlarged plans of one bathroom or kitchen with its fixtures and clearances |
+| 15.9 | Create enlarged bathroom and kitchen plans when required for readability. | Implemented | Where a plan is smaller than 1/4 in = 1 ft it is drawn again in enlarged parts, bathrooms and kitchens with it (planParts, enlarged.test.ts); no plan is smaller without them (sheet-layout.test.ts). A sheet for one bathroom alone is not made, because the plans show it as large |
 | 15.10 | Automatically create additional sheets when drawing density exceeds a readable threshold. | In progress | More sheets come from scale: below 1/4 in = 1 ft the floor is split (planParts, enlarged.test.ts). Missing: a measure of how crowded a drawing is |
 | 15.11 | Include separate sheets where appropriate for: | Implemented | as 15.12 |
 | 15.12 | - Architectural floor plans - Dimensioned floor plans - Furniture plans - Container placement - Container modifications - Interior partitions - Foundation planning - Roof planning - Electrical layouts - Lighting layouts - Plumbing supplies - Drainage - HVAC - Ventilation - Reflected ceiling plans - Door schedules - Window schedules - Room schedules - Material schedules | Implemented | Dimensioned plans and ceiling plans with lights are made when ticked (roomspans.test.ts, ceilings.test.ts): they would take the full package of the ten-container home over its 18 sheets. No sheet of its own, on purpose, because another one has it: furniture (floor plan), ventilation (heating and cooling plan), water and drains (plumbing plan by colour, risers). Not yet looked at in the browser |
@@ -462,10 +462,10 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 21.1 | Automatically discover every registered wizard, template and design generator. | Tested | samples by their registry, wizard kinds and layouts by its own lists |
-| 21.2 | Create a shared generation pipeline that automatically applies all validation, correction, optimization, estimating and blueprint functionality to every existing and future template. | In progress | finishHome and the template gate give checks, correction, costs and PDF to all; optimization is not run for templates |
+| 21.2 | Create a shared generation pipeline that automatically applies all validation, correction, optimization, estimating and blueprint functionality to every existing and future template. | Tested | finishHome and the template gate give checks, correction, costs and PDF to all; every template, layout and kind of building goes through the space engine that improves its floor (every-home-optimized.test.ts). Optimize Design, which makes other plans to choose from, is asked for by the owner and not run by itself |
 | 21.3 | Do not maintain a hardcoded list of supported templates. | Tested | tests/unit/generators.test.ts |
 | 21.4 | Add automated tests that fail whenever a new wizard or template bypasses the shared pipeline. | Tested | tests/unit/generators.test.ts |
-| 21.5 | Include mixed container sizes, mixed heights, rotated containers, multistory structures, detached buildings, connecting structures and irregular configurations. | In progress | rotated, stacked, detached and mixed heights are tested; no home of the wizard mixes container lengths |
+| 21.5 | Include mixed container sizes, mixed heights, rotated containers, multistory structures, detached buildings, connecting structures and irregular configurations. | Tested | rotated, stacked, detached, mixed heights; seven of the templates mix container lengths (among them l-shaped, guest-house, demonstration-home) and pass the same tests (generated-samples.test.ts). A wizard home has one length |
 
 ## Phase 22: Live design validation
 
