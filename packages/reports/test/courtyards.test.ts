@@ -1,6 +1,6 @@
 /** The courtyard's width in the wizard, and the outdoor areas measured one by one (directive 2026-12-28, section 12). */
 import { describe, expect, it } from 'vitest';
-import { normaliseWizardOptions, sampleDesign, wizardContainerCounts, wizardCourtyard, wizardDesign, type Design, type WizardOptions } from '@contain3r/model/v4';
+import { normaliseWizardOptions, sampleDesign, wizardContainerCounts, courtyardWidths, wizardDesign, type Design, type WizardOptions } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces, envelope } from '@contain3r/geometry';
 import { computeTakeoffV2, designSnapshot } from '@contain3r/engine';
 import { buildPlans, findings, finishHome } from '../src/index.js';
@@ -12,10 +12,10 @@ const homes = (['square', 'u'] as const).flatMap((layout) => ([20, 40, 45] as co
 describe('the width of a courtyard', () => {
   it('only in a U and a square, in whole feet, 8 ft narrower to 8 ft wider; without a choice nothing changes', () => {
     const o = (x: Partial<WizardOptions>) => normaliseWizardOptions(x);
-    expect(wizardCourtyard(o({ layout: 'square' }))).toEqual({ usualFt: 24, leastFt: 16, mostFt: 32, depthFt: 40 });
-    expect(wizardCourtyard(o({ layout: 'u', length: 45 }))).toMatchObject({ usualFt: 29, leastFt: 21, mostFt: 37 });
+    expect(courtyardWidths(o({ layout: 'square' }))).toEqual({ usualFt: 24, leastFt: 16, mostFt: 32, depthFt: 40 });
+    expect(courtyardWidths(o({ layout: 'u', length: 45 }))).toMatchObject({ usualFt: 29, leastFt: 21, mostFt: 37 });
     for (const layout of ['side', 'line', 'l', 'pinwheel'] as const) {
-      expect(wizardCourtyard(o({ layout }))).toBeNull();
+      expect(courtyardWidths(o({ layout }))).toBeNull();
       expect(o({ layout, courtyard: 18 }).courtyard).toBeNull();
     }
     expect([5, 18.4, 24, 99, Number.NaN].map((courtyard) => o({ layout: 'square', courtyard }).courtyard)).toEqual([16, 18, null, 32, null]);
@@ -34,7 +34,7 @@ describe('the width of a courtyard', () => {
     }
   });
   it.each(homes)('$layout, $length ft, $storeys floors: nothing is wrong in the narrowest, a middle and the widest', (h) => {
-    const c = wizardCourtyard(normaliseWizardOptions(h))!;
+    const c = courtyardWidths(normaliseWizardOptions(h))!;
     for (const courtyard of [c.leastFt, c.leastFt + 3, c.usualFt - 1, c.mostFt]) {
       const d = finishHome(wizardDesign({ ...h, courtyard }, new Date(0)), { electrical: true, hvac: true, space: false }).design;
       expect(findings(d).filter((x) => x.severity === 'critical' || x.severity === 'warning').map((x) => x.text), `${courtyard} ft`).toEqual([]);
