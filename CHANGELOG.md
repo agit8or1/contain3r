@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Build plans and Checks: the sketched cables find a way round the corner posts of the containers, and stay indoors where they can. What a post still blocks, such as a switch placed at it, is said as before.
 - An upper floor in separate parts: Checks tell you how long the way over the floor below is, and can draw one more container on top of one that is there to join them. You see it first and decide.
 - Counters 4 ft and 2 ft long, beside the 8 ft one.
 - A kitchen with too little counter: Checks can add some beside the range or the sink and slide the appliances along the wall for it, or use a free wall near them. You see it first and decide. The third level of Auto-Correct and improve does it too.
