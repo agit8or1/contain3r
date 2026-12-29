@@ -30,9 +30,11 @@ describe('every generator goes through the shared step', () => {
     expect(uses(/\bsampleDesign\(/)).toEqual(['scripts/build-web.mjs']);
     expect(readFileSync(join(ROOT, 'scripts/build-web.mjs'), 'utf8')).toMatch(/finishHome\(mod\.sampleDesign\(/);
   });
+  // Optimize Design compares many layouts without it, and puts it to work on the few it shows
   it('nothing that is shown leaves the space engine out', () => {
     const all = ['apps/web/src', 'scripts', ...readdirSync(join(ROOT, 'packages')).map((p) => `packages/${p}/src`)].flatMap(files);
-    expect(all.filter((f) => /\bspace: false\b/.test(readFileSync(join(ROOT, f), 'utf8')))).toEqual([]);
+    expect(all.filter((f) => /\bspace: false\b/.test(readFileSync(join(ROOT, f), 'utf8')))).toEqual(['packages/reports/src/checks/optimize.ts']);
+    expect(readFileSync(join(ROOT, 'packages/reports/src/checks/optimize.ts'), 'utf8')).toMatch(/yield\* withRoom\(/);
   });
 });
 /** a kept alternative of the owner's design, an empty one, the insulation of a whole home (no building), and one drawn for tests */

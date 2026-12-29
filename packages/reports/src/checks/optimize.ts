@@ -33,7 +33,7 @@ import type { CorrectionPreference } from './correct.js';
 import { homeCounts, stateOf } from './counts.js';
 import { designFacts, glassMm2, type Facts } from './facts.js';
 import { findings, type Finding } from './findings.js';
-import { finishing } from './generate.js';
+import { finishing, withRoom } from './generate.js';
 import { healthArea } from './health.js';
 import { intentGaps } from './intent.js';
 import { saving } from './savings.js';
@@ -358,6 +358,9 @@ export function budgetText(cents: number | null, budgetCents: number): string {
 }
 
 /** Up to three plans that serve the priorities better than the design; says what it is making. */
+/** larger bedrooms and closets may cost a little of what was chosen, never more than a tenth */
+const KEPT_WORTH = 0.9;
+
 export function* optimizing(d: Design, weights: PriorityWeights = {}, options: OptimizeOptions = {}): Generator<string, OptimizeResult> {
   yield 'your design';
   const share = shares(weights);
@@ -371,6 +374,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
   const budgetCents = options.withinBudget ? (d.budget?.totalCents ?? null) : null;
   const over = (m: MeasuredPlan) => (budgetCents === null || m.measures.cost === null ? 0 : Math.max(0, m.measures.cost - budgetCents));
 
+  const worthOf = (p: MeasuredPlan) => sum(MEASURE_IDS.map((id) => share[id] * gain(id, base.measures, p.measures, parts)));
   const look = (m: Made) => {
     if (seen.has(stateOf(m.next))) return;
     seen.add(stateOf(m.next));
@@ -380,7 +384,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
     const why = givenUp(d, m.next) ?? unfit(d, base, plan);
     if (why) return void leftOut.push({ name: m.name, why });
     if (over(plan) && over(plan) >= over(base)) return void leftOut.push({ name: m.name, why: `It is ${budgetText(plan.measures.cost, budgetCents!)} your budget${over(base) ? ', no less than your design' : ''}.` });
-    const worth = sum(MEASURE_IDS.map((id) => share[id] * gain(id, base.measures, plan.measures, parts)));
+    const worth = worthOf(plan);
     // over the budget, a plan that comes nearer to it is worth seeing whatever else matters
     if (worth <= 0 && over(plan) >= over(base)) return void leftOut.push({ name: m.name, why: 'It serves what you chose no better than your design.' });
     plans.push({ ...m, ...plan, ...compared(base, plan, parts, d.units), worth });
@@ -435,7 +439,8 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
         leftOut.push({ name, why: lost });
         continue;
       }
-      const home = yield* finishing(drawn, systems);
+      // compared as they are laid out; those that are shown get the better use of their floor below
+      const home = yield* finishing(drawn, { ...systems, space: false });
       look({ name, kind: 'new', next: home.design, changes: [`A new plan from what you asked for: ${WIZARD_LAYOUTS[layout].about} None of the rooms, furniture and changes you drew are in it.`] });
     }
   }
@@ -450,6 +455,17 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
     if (twin) leftOut.push({ name: p.name, why: `Almost the same in every measure as: ${twin.name}.` });
     else if (best.length < MAX_PLANS) best.push(p);
     else leftOut.push({ name: p.name, why: 'Better than your design by what you chose, but less so than the plans shown.' });
+  }
+  // the space engine works on the new plans that are shown, and only where what was chosen does not suffer for it
+  for (const [i, p] of best.entries()) {
+    if (p.kind !== 'new') continue;
+    yield `a better use of the floor, ${p.name.toLowerCase()}`;
+    const roomy = yield* withRoom({ design: p.next, corrected: [], left: [] });
+    if (!roomy.corrected.length) continue;
+    const plan = measured(roomy.design, d, findings(roomy.design));
+    const worth = worthOf(plan);
+    if (givenUp(d, roomy.design) || unfit(d, base, plan) || over(plan) > over(p) || worth < p.worth * KEPT_WORTH) continue;
+    best[i] = { ...p, ...plan, ...compared(base, plan, parts, d.units), worth, next: roomy.design, changes: [...p.changes, ...roomy.corrected] };
   }
   return {
     base,

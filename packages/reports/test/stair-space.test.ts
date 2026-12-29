@@ -50,8 +50,17 @@ describe('stairs', () => {
 });
 describe('doors at stairs', () => {
   const about = (d: Design) => findings(d).filter((x) => x.rule === 'access.stair-door');
+  /** the townhouse with its front door nearer to the stairs, hinged on their side */
+  const swinging = (): Design => {
+    const d = structuredClone(sampleDesign('townhouse')!);
+    const door = Object.values(d.entities).find((e) => e.kind === 'opening' && e.type === 'door' && d.entities[e.hostId!]?.kind === 'container')!;
+    if (door.kind !== 'opening') throw new Error('door');
+    door.offsetMm -= 350;
+    delete door.door;
+    return d;
+  };
   it('a door that swings over the foot of the stairs is said, and corrected without a new problem', () => {
-    const d = sampleDesign('townhouse')!;
+    const d = swinging();
     const list = findings(d);
     const x = list.find((q) => q.rule === 'access.stair-door')!;
     expect(x.text).toMatch(/swings over the floor at the foot of the stairs/);
@@ -61,7 +70,7 @@ describe('doors at stairs', () => {
     for (const p of r.proposals) expect(about(p.next), p.label).toEqual([]);
   });
   it('a door that slides, or one on another floor, is not', () => {
-    const d = sampleDesign('townhouse')!;
+    const d = swinging();
     const door = about(d)[0]!.ids.map((id) => d.entities[id]!).find((e) => e.kind === 'opening')!;
     expect(about(withOne(d, { ...door, type: 'slidingDoor' } as Design['entities'][string]))).toEqual([]);
     const s = stairs(d);
