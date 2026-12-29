@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Keeping more steel works in L, U, T and E homes: the container wall stays behind the partitions of a wing and is open only at doors and where a room crosses it. With three bedrooms about half as much steel is cut as before.
 - Design wizard: floor, wall and ceiling finishes of your own in place of those of the style; it says that alarms for carbon monoxide are part of the electrical layout.
 - **One plan for each goal** (Optimize Design): most usable floor, comfortable bedrooms, lowest cost, least steel cut, storage, open living, privacy, easy to get about in, windows, and a balanced one to start from. Only really different plans are shown, each with what it is best at; “Try other arrangements” looks further.
 - Optimize Design measures the comfort of the bedrooms and the use of the floor too.

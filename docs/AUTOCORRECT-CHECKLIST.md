@@ -36,7 +36,7 @@ that a design is approved, compliant or ready to build.
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 13 | 3 | 0 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 4 | 6 | 0 | 0 | 0 |
-| 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
+| 12 | Structural design screening and assisted redesign | 0 | 21 | 0 | 0 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 7 | 1 | 11 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **312** | **51** | **54** | **0** | **3** |
+| | **All** | **23** | **315** | **51** | **51** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -270,9 +270,9 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 12.1 | The reference project removes approximately 99 percent of six long container walls and approximately 96 percent of four end walls. | In progress | Context for 12.4: shares are measured and compared (steel.test.ts), and keeping steel can be asked for in the wizard (wizard-steel.spec.ts). Side by side and courtyard layouts take out no whole wall; in L, U and T layouts keeping steel shortens only 1 of the 5 walls taken out whole (measured 2026-12-29, three bedrooms) |
-| 12.2 | All seven containers have structural modifications. | In progress | as 12.1 |
-| 12.3 | The application reports 24 openings without reinforcement. | In progress | as 12.1; openings without reinforcement are counted (checks/structure.ts) |
+| 12.1 | The reference project removes approximately 99 percent of six long container walls and approximately 96 percent of four end walls. | Tested | Context for 12.4: shares are measured and compared, and keeping steel can be asked for in the wizard. In L, U, T and E layouts the steel stays behind the partitions of the wings: with three bedrooms the share cut falls from about 52 % to 26 % (steel.test.ts); short end walls between wings stay open |
+| 12.2 | All seven containers have structural modifications. | Tested | as 12.1 |
+| 12.3 | The application reports 24 openings without reinforcement. | Tested | as 12.1; openings without reinforcement are counted (checks/structure.ts) |
 | 12.4 | Implement structural modification minimization in the wizard. | Tested | Side by side by itself; in every layout with Walls between containers → Keep more of the steel in the wizard (packages/reports/test/wizard-steel.test.ts: 6 to 12 points less wall cut, same rooms, no new problem) |
 | 12.5 | Provide structural layout preferences: | Tested | In the wizard (as laid out, or keep more of the steel; tests/e2e/wizard-steel.spec.ts), in Auto-Correct and as goals of Optimize Design |
 | 12.6 | - Preserve maximum original steel - Minimize full-length wall removals - Minimize reinforcement cost - Preserve open floor plan - Balanced | Tested | Wizard: keep more steel (wizard-steel.test.ts). Least steel cut, fewest whole walls, lowest cost, open floor plan and balanced are goals of Optimize Design (optimize.test.ts) |
