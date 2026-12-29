@@ -1,6 +1,7 @@
 /** Storage containers and a secure room, joined to the home or set apart (owner request 2026-12-29). */
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, validateDesign, wizardDesign, type Design, type OpeningEntity } from '@contain3r/model/v4';
+import { EditorStore } from '@contain3r/editor-core';
 import { containerRect, entityRect, intersectionArea, sharedFace } from '@contain3r/geometry';
 import { applyCorrection } from '../src/checks/correct-all.js';
 import { designFacts } from '../src/checks/facts.js';
@@ -73,6 +74,40 @@ describe('storage containers', () => {
     applyCorrection(home, p.next, p.label).recipe(d);
     expect(d.spaces).toEqual(p.next.spaces);
     expect(Object.values(d.spaces).map((x) => x.name)).toContain('Secure room');
+  });
+  it('room names and wishes survive a trial, its undo and a second trial', () => {
+    const key = designFacts(home).rooms[0]!.room.key;
+    const named: Design = { ...structuredClone(home), spaces: { ...home.spaces, [key]: { use: 'living', name: 'Our own name' } } };
+    const s = new EditorStore(structuredClone(named));
+    const start = structuredClone(s.doc);
+    const attempt = (use: StorageWish['use']) => {
+      const base = s.doc;
+      const p = run(placingStorage(base, { use, lengthFt: 20, place: 'separate' }, true)).places[0]!;
+      expect(s.startTrial()).toBe(true);
+      expect(s.execute(applyCorrection(base, p.next, p.label)).ok).toBe(true);
+      expect(s.doc.spaces).toEqual(p.next.spaces);
+      expect(s.doc.spaces[key]!.name).toBe('Our own name');
+      expect(s.doc.intent).toEqual(p.next.intent);
+    };
+    const asBefore = () => {
+      expect(s.doc.spaces).toEqual(start.spaces);
+      expect(s.doc.entities).toEqual(start.entities);
+      expect(s.doc.intent).toEqual(start.intent);
+    };
+    attempt('storage');
+    s.cancelTrial();
+    asBefore();
+    attempt('storage');
+    s.applyTrial();
+    const kept = structuredClone(s.doc.spaces);
+    expect(s.undo()).toBe(true);
+    asBefore();
+    expect(s.redo()).toBe(true);
+    expect(s.doc.spaces).toEqual(kept);
+    s.undo();
+    attempt('safe');
+    s.applyTrial();
+    expect(Object.values(s.doc.spaces).map((x) => x.name)).toEqual(expect.arrayContaining(['Our own name', 'Secure room']));
   });
   it('a new home is made with them, and has nothing left to correct', () => {
     const r = finishHome(wizardDesign({}, NOW), { electrical: true, hvac: true, units: [{ use: 'storage', lengthFt: 20, place: 'separate' }, { use: 'safe', lengthFt: 20, place: 'joined' }] });
