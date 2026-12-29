@@ -2,7 +2,7 @@
  * Checking and correcting a design (directive 2026-12-27, phases 1–3): the reference pinwheel home of build 71.
  * Every button does its work, a correction is on trial until it is applied, and undo takes it back.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfText } from '../support/pdf';
 
@@ -30,6 +30,7 @@ async function open(page: Page, d: unknown = HOME) {
 const side = (page: Page) => page.locator('#design-check [data-rule="fixture.toilet-side"]').filter({ hasText: 'Bathroom 1' });
 
 test('one finding: show, try, next, cancel, apply, undo', async ({ page }) => {
+  test.setTimeout(120_000);
   await open(page);
   const before = await entities(page);
   await expect(side(page)).toContainText('0\'-10 3/16"');
@@ -54,6 +55,14 @@ test('one finding: show, try, next, cancel, apply, undo', async ({ page }) => {
   await page.locator('#correct-both summary').click();
   await expect(page.locator('#correct-original .mark').first()).toBeVisible();
   await expect(page.locator('#correct-proposed .mark').first()).toBeVisible();
+  // the same two in 3D, drawn when asked for: two pictures that are not the same
+  await expect(page.locator('#correct-3d img')).toHaveCount(0);
+  await page.locator('#btn-correct-3d').click();
+  await expect(page.locator('#correct-3d img')).toHaveCount(2, { timeout: 60_000 });
+  const in3d = await page.locator('#correct-3d img').evaluateAll((l) => l.map((x) => (x as HTMLImageElement).src));
+  expect(in3d[0]!.length).toBeGreaterThan(5000);
+  if (process.env.SHOTS) in3d.forEach((x, i) => writeFileSync(`${process.env.SHOTS}/correct-3d-${i}.jpg`, Buffer.from(x.split(',')[1]!, 'base64')));
+  expect(in3d[0] === in3d[1], 'the two pictures are the same').toBe(false);
   await page.locator('#correct-changes summary').click();
   await expect(page.locator('#correct-changes [data-group]')).toHaveCount(5);
   await expect(page.locator('#correct-changes [data-group="walls"]')).toContainText('No change');

@@ -5,7 +5,8 @@ import { DEFAULT_RENDER, DEFAULT_VIEW3D, withLightPreset, type CameraPreset, typ
 import { Viewport3D, webglAvailable } from './Viewport3D';
 
 /** Render the 3D view to a data URL using a temporary offscreen preview; `open`: without roofs and ceilings, to look into the rooms. */
-export function render3DImage(doc: Design, w: number, h: number, open = false): string | null {
+/** One picture of the design; `part`: only that place of that floor, from above. */
+export function render3DImage(doc: Design, w: number, h: number, open = false, part?: PlanPart): string | null {
   if (!webglAvailable()) return null;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -17,7 +18,8 @@ export function render3DImage(doc: Design, w: number, h: number, open = false): 
     p.resize(w, h, 1);
     if (open) p.setViewSettings({ ...DEFAULT_VIEW3D, hidden: ['roofs', 'ceilings'] });
     p.sync(doc);
-    p.fit();
+    if (part) p.viewPart(part.rect, part.levelId);
+    else p.fit();
     p.renderNow();
     return canvas.toDataURL('image/jpeg', 0.9);
   } finally {
@@ -25,6 +27,8 @@ export function render3DImage(doc: Design, w: number, h: number, open = false): 
   }
 }
 
+/** a place on the plan of one floor, mm */
+export interface PlanPart { levelId: string; rect: { minX: number; minY: number; maxX: number; maxY: number } }
 export interface ViewPicture { dataUrl: string; widthPx: number; heightPx: number }
 /**
  * Pictures of the design for the build plans, one per view, from one temporary preview; null without WebGL.

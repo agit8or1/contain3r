@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { presetDesign, sampleDesign, validateDesign, type Design } from '@contain3r/model/v4';
 import { EditorStore, setOverhead } from '@contain3r/editor-core';
-import { designSnapshot, withElectrical, withHvac } from '@contain3r/engine';
+import { designSnapshot, plumbingPlan, withElectrical, withHvac } from '@contain3r/engine';
 import { conflicts, findings } from '../src/index.js';
 
 const home = (): Design => withHvac(withElectrical(sampleDesign('great-room-spa', new Date(0))!));
@@ -45,5 +45,37 @@ describe('what hangs under the ceiling', () => {
     expect(s.doc.overhead).toBeUndefined();
     const bad = validateDesign({ ...JSON.parse(JSON.stringify(home())), overhead: { ductMm: -4, x: 1 } });
     expect(bad.ok && bad.design.overhead).toBeUndefined();
+  });
+});
+
+describe('a drain of the floor above', () => {
+  const said = (d: Design) => low(d, 'Drain');
+  it('one that runs far leaves too little under it; the text gives the figures of the plan', () => {
+    const d = sampleDesign('courtyard-ten', new Date(0))!;
+    const deepest = Math.max(...plumbingPlan(d).runs.filter((r) => r.system === 'drain' && r.levelId !== d.levels[0]!.id).map((r) => Math.max(r.belowMm!.from, r.belowMm!.to)));
+    // 114 mm of pipe and 1/4 in for each foot of its way: more than the ceiling can give
+    expect(designSnapshot(d).rooms[0]!.ceilingMm - deepest).toBeLessThan(2134);
+    const all = said(d);
+    expect(all.length).toBeGreaterThan(0);
+    for (const c of all) {
+      expect(c).toMatchObject({ severity: 'note', levelId: d.levels[0]!.id });
+      expect(c.text).toMatch(/is left under a drain of the Upper floor/);
+      expect(c.fix).toMatch(/second stack/);
+      expect(c.paths!.every((p) => p.levelId === d.levels[1]!.id)).toBe(true);
+    }
+    expect(findings(d).some((x) => x.rule === 'trades.drain-and-ceiling-height')).toBe(true);
+    // a duct is measured from what the owner entered, a drain needs nothing entered
+    expect(d.overhead).toBeUndefined();
+  });
+  it('a short one is not mentioned, and neither is a drain of the ground floor', () => {
+    for (const id of ['roof-terrace', 'large-residence', 'three-storey', 'pinwheel-sixteen', 'two-bedroom', 'courtyard-six']) expect(said(sampleDesign(id, new Date(0))!), id).toEqual([]);
+  });
+  it('under a lower ceiling the same drain is too low, in the rooms it crosses only', () => {
+    const d = sampleDesign('large-residence', new Date(0))!;
+    // standard containers in place of high ones: a foot less
+    const std: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).map(([k, e]) => [k, e.kind === 'container' && e.levelId === d.levels[0]!.id ? { ...e, spec: e.spec.replace('hc', 'std') as typeof e.spec } : e])) };
+    const all = said(std);
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.length).toBeLessThan(designSnapshot(std).rooms.filter((r) => r.levelId === d.levels[0]!.id).length);
   });
 });

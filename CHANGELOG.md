@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Corrections: under “Original and proposed plan, side by side” the part of the home that changes can also be shown in 3D, before and after, seen from above.
+- Checks: a drain of an upper floor that runs far and hangs too low in the room below is named, with the height left under it.
 - Upper floors in separate parts can also be joined by a covered deck on the roof below, with a door at both ends; the walk is given with the part of it that is outdoors.
 - Build plans and Checks: the sketched cables find a way round the corner posts of the containers, and stay indoors where they can. What a post still blocks, such as a switch placed at it, is said as before.
 - An upper floor in separate parts: Checks tell you how long the way over the floor below is, and can draw one more container on top of one that is there to join them. You see it first and decide.
