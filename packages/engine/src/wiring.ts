@@ -53,10 +53,14 @@ export function wiringRuns(d: Design, cs: readonly Circuit[] = circuits(d)): Wir
         ...ASIDE.flatMap((s) => [[a, { x: a.x, y: a.y + s }, { x: b.x, y: a.y + s }, b], [a, { x: a.x + s, y: a.y }, { x: a.x + s, y: b.y }, b]]),
       ];
       const { boxes, avoid } = on.get(next.levelId)!;
-      const cost = (pts: Pt[]) => lengthOf(pts) + 10 * outdoorsMm(boxes, pts) + 5000 * avoid.filter((r) => runMeets(pts, r)).length;
       let [best, least] = [ways[0]!, Infinity];
       for (const w of ways) {
-        const n = cost(w);
+        // what is dearer by its length alone, or by what it meets, is not measured further
+        let n = lengthOf(w);
+        if (n >= least - 0.5) continue;
+        for (const r of avoid) if (runMeets(w, r)) n += 5000;
+        if (n >= least - 0.5) continue;
+        n += 10 * outdoorsMm(boxes, w);
         if (n < least - 0.5) [best, least] = [w, n];
       }
       const pts = best.filter((p, i, all) => !i || p.x !== all[i - 1]!.x || p.y !== all[i - 1]!.y);

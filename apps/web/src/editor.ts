@@ -423,7 +423,7 @@ export class Editor {
       const home = await inBackground('finish', design, [systems], step, stopped);
       if (!home) return false;
       const n = home.left.length;
-      await this.openNewDesign(home.design, `${message}. ${n ? `Checked: ${n} ${n === 1 ? 'point' : 'points'} left to look at in the Checks tab` : 'Checked: nothing found that would not work. An engineer and the building department still have to look at it'}`);
+      await this.openNewDesign(home.design, `${message}. ${home.early ? `${home.early}. ` : ''}${n ? `Checked: ${n} ${n === 1 ? 'point' : 'points'} left to look at in the Checks tab` : 'Checked: nothing found that would not work. An engineer and the building department still have to look at it'}`);
       return true;
     } catch (e) {
       this.toast(e instanceof Error ? e.message : 'The home could not be checked, so it was not opened.');

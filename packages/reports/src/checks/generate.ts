@@ -58,13 +58,15 @@ export interface FinishedHome {
   corrected: string[];
   /** what still does not work or should be looked at; empty for a home without an avoidable problem */
   left: Finding[];
+  /** the search was ended early: what was asked for and not looked at to the end */
+  early?: string;
 }
 const HARD: ReadonlySet<Finding['severity']> = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
 
 /** ways the space engine looks at in a home nobody has seen yet: nearly every home has no better one left before that */
 const LOOKS = 160;
 
-/** Says what it is doing. Answer true to end the search for a better use of the floor with the best found so far. */
+/** Says what it is doing. Answer true to end the searches (use of the floor, steel kept) with the best found so far. */
 export function* finishing(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): Generator<string, FinishedHome> {
   yield 'the systems and the checks';
   const planned = finished(d, systems);
@@ -74,15 +76,20 @@ export function* finishing(d: Design, systems: HomeSystems = { electrical: true,
   if (systems.steel !== 'keep') return home;
   // last, on the home as it is lived in: an opening has to leave every way, outlet and duct working
   const steps = keepingSteel(home.design);
+  let enough = false;
   let s = steps.next();
-  while (!s.done) s = steps.next();
-  if (!s.value) return home;
+  while (!s.done) {
+    enough = !!(yield `the steel that can stay, ${s.value}`);
+    s = steps.next(...((enough ? [true] : []) as []));
+  }
+  const early = enough ? { early: 'Not every removed wall was looked at for keeping more steel: the Checks tab has options for each' } : {};
+  if (!s.value) return { ...home, ...early };
   const design = s.value.next;
-  return { design, corrected: [...home.corrected, ...s.value.changes], left: findings(design).filter((x) => HARD.has(x.severity)) };
+  return { ...early, design, corrected: [...home.corrected, ...s.value.changes], left: findings(design).filter((x) => HARD.has(x.severity)) };
 }
 /** The better use of the floor the space engine finds (directive 2026-12-28, sections 21 and 23). A building without bedrooms is not judged as a home: the engine finds nothing in it. */
-export function* withRoom(home: FinishedHome): Generator<string, FinishedHome> {
-  const r = yield* recovering(home.design, { looks: LOOKS });
+export function* withRoom(home: FinishedHome, looks = LOOKS): Generator<string, FinishedHome> {
+  const r = yield* recovering(home.design, { looks });
   if (!r.steps.length) return home;
   return { design: r.next, corrected: [...home.corrected, ...r.steps.map((s) => s.label)], left: findings(r.next).filter((x) => HARD.has(x.severity)) };
 }

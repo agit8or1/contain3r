@@ -6,6 +6,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ### Added
 - Design wizard: floor, wall and ceiling finishes of your own in place of those of the style; it says that alarms for carbon monoxide are part of the electrical layout.
+- **One plan for each goal** (Optimize Design): most usable floor, comfortable bedrooms, lowest cost, least steel cut, storage, open living, privacy, easy to get about in, windows, and a balanced one to start from. Only really different plans are shown, each with what it is best at; “Try other arrangements” looks further.
+- Optimize Design measures the comfort of the bedrooms and the use of the floor too.
+- Keeping more steel in the design wizard says which wall it is working on, and “Open the best so far” ends it too. Large homes are finished about a tenth sooner.
 - Where rooms and containers asked for do not fit together, fewer bathrooms are named as a way out too.
 - The pipe list of the plans says how much insulation the hot pipes take.
 - A correction where pipes would run through the opening over the stairs: the fixtures upstairs along the opposite wall.

@@ -4,7 +4,7 @@
  * or cancelled in the bar under the drawing.
  */
 import { useRef, useState } from 'react';
-import { MEASURES, MEASURE_IDS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, measureText, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
+import { GOALS, MEASURES, MEASURE_IDS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, measureText, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
 import { alternativesFull, applyAlternative, saveAlternative, saveSnapshot, setBudget } from '@contain3r/editor-core';
 import { ESTIMATE_LIMITS, type Design } from '@contain3r/model/v4';
 import { parseDollars } from '../format';
@@ -15,7 +15,7 @@ import { FloorSketch } from './WizardSketch';
 
 const WORDS = ['off', 'a little', 'some', 'usual', 'much', 'most'];
 /** kept while the page is open, so that closing the dialog to look at the drawing loses nothing */
-let last: { weights: PriorityWeights; limit: boolean; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, limit: false, of: null, result: null, kept: {} };
+let last: { weights: PriorityWeights; each: boolean; seed: number; limit: boolean; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, each: false, seed: 1, limit: false, of: null, result: null, kept: {} };
 
 /** whether other plans were looked for since the page was opened, for the list of steps */
 export const optimizedFor = (d: Design): boolean => last.of?.id === d.id && !!last.result;
@@ -32,22 +32,23 @@ export function OptimizeContent() {
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const stop = useRef(false);
   const doc = s.doc;
-  const { weights, result } = last;
+  const { weights, each, result } = last;
   // keeping a plan changes only the list of alternatives, so the drawing itself is compared
   const stale = !!last.of && (last.of.entities !== doc.entities || last.of.id !== doc.id || last.of.levels !== doc.levels);
   const full = alternativesFull(doc);
   const weigh = (k: OptimizePriority, v: number) => put({ weights: { ...weights, [k]: v } });
   const budget = doc.budget?.totalCents;
   const limit = last.limit && budget !== undefined;
-  const any = Object.values(weights).some((v) => v > 0);
+  const any = each || Object.values(weights).some((v) => v > 0);
 
-  const go = async () => {
+  const go = async (seed = 1) => {
     stop.current = false;
+    put({ seed });
     setSaid(null);
     setBusy('Starting…');
     try {
       const own = ed.store.doc;
-      const r = await inBackground('optimize', own, [weights, { withinBudget: limit }], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
+      const r = await inBackground('optimize', own, [weights, { withinBudget: limit, ...(each ? { each, seed } : {}) }], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
       if (!r) setSaid({ text: 'Stopped. Nothing was changed.' });
       else put({ of: own, result: r, kept: {} });
     } catch (e) {
@@ -94,6 +95,16 @@ export function OptimizeContent() {
     <div id="optimize">
       <p className="fine">Auto-Correct mends the plan you have. This looks for other plans that serve what matters to you better: yours with changes, and new ones from what you asked for. Your design is not changed.</p>
       <fieldset disabled={!!busy} className="optimize-weights">
+        <legend>What to look for</legend>
+        <label className="check">
+          <input type="radio" name="optimize-mode" id="optimize-mode-best" checked={!each} onChange={() => put({ each: false })} /> The best plans for what matters to me
+        </label>
+        <label className="check">
+          <input type="radio" name="optimize-mode" id="optimize-mode-each" checked={each} onChange={() => put({ each: true })} /> One plan for each goal
+        </label>
+        {each && <p className="fine">{Object.values(GOALS).map((g) => g.label).join(', ')}. Only plans that are really different are shown: one plan can be the best for several goals.</p>}
+      </fieldset>
+      {!each && <fieldset disabled={!!busy} className="optimize-weights">
         <legend>What matters, and how much</legend>
         {(Object.keys(OPTIMIZE_PRIORITIES) as OptimizePriority[]).map((k) => {
           const v = weights[k] ?? 0;
@@ -110,7 +121,7 @@ export function OptimizeContent() {
             </div>
           );
         })}
-      </fieldset>
+      </fieldset>}
       <fieldset disabled={!!busy} className="optimize-weights">
         <legend>Budget</legend>
         <label>
@@ -141,6 +152,11 @@ export function OptimizeContent() {
         <button className="btn primary" id="btn-optimize-go" disabled={!!busy || !any || s.trialBase !== null} onClick={() => void go()}>
           Find other plans
         </button>
+        {each && result?.goalsKept && !busy && (
+          <button className="btn" id="btn-optimize-more" disabled={s.trialBase !== null} title="Tries other arrangements besides the usual layouts" onClick={() => void go(last.seed + 1)}>
+            Try other arrangements
+          </button>
+        )}
         {busy && (
           <button className="btn" id="btn-optimize-stop" onClick={() => (stop.current = true)}>
             Stop
@@ -176,6 +192,11 @@ export function OptimizeContent() {
                     {columns.map((c, i) => (
                       <th key={i} data-plan={i}>
                         {c.name}
+                        {i > 0 && result.plans[i - 1]!.goals?.map((g) => (
+                          <div key={g} className="fine" data-goal={g}>
+                            {g === 'J' ? <b>{GOALS[g].label}</b> : GOALS[g].label}
+                          </div>
+                        ))}
                       </th>
                     ))}
                   </tr>
@@ -235,6 +256,11 @@ export function OptimizeContent() {
                 </tbody>
               </table>
             </div>
+          )}
+          {!!result.goalsKept?.length && (
+            <p className="note" id="optimize-goals-kept">
+              No plan that was made is better than your design for: {result.goalsKept.map((g) => GOALS[g].label.toLowerCase()).join(', ')}.
+            </p>
           )}
           {full && <p className="note">At most {ESTIMATE_LIMITS.maxAlternatives} alternatives are kept: remove one in the Quantities tab to keep another.</p>}
           {result.noNew && result.plans.length > 0 && <p className="fine">{result.noNew}</p>}

@@ -73,6 +73,8 @@ export function outdoorsMm(boxes: readonly Rect[], pts: readonly Pt[]): number {
     const [a, b] = [pts[i - 1]!, pts[i]!];
     const flat = a.y === b.y;
     const [lo, hi] = flat ? [Math.min(a.x, b.x), Math.max(a.x, b.x)] : [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    // most stretches lie in one container from end to end
+    if (boxes.some((r) => (flat ? a.y > r.minY - EDGE_MM && a.y < r.maxY + EDGE_MM && lo > r.minX - EDGE_MM && hi < r.maxX + EDGE_MM : a.x > r.minX - EDGE_MM && a.x < r.maxX + EDGE_MM && lo > r.minY - EDGE_MM && hi < r.maxY + EDGE_MM))) continue;
     const cuts = [lo, hi, ...boxes.flatMap((r) => (flat ? [r.minX - EDGE_MM, r.maxX + EDGE_MM] : [r.minY - EDGE_MM, r.maxY + EDGE_MM])).filter((v) => v > lo && v < hi)].sort((p, q) => p - q);
     for (let k = 1; k < cuts.length; k++) {
       const m = (cuts[k - 1]! + cuts[k]!) / 2;

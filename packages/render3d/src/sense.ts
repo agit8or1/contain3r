@@ -362,6 +362,8 @@ function placed(d: Design, pts: readonly { x: number; z: number; feet: number }[
   };
   return pts.map((p) => ({ x: p.x, z: p.z, feet: p.feet, levelId: floorAt(p) }));
 }
+const SIDE_I = [1, -1, 0, 0] as const;
+const SIDE_J = [0, 0, 1, -1] as const;
 /** Spots of the walk inside containers, in parts that hang together without a step outdoors. */
 function connected(pts: readonly WalkSpot[], gridMm = 125): IndoorPart[] {
   if (!pts.length) return [];
@@ -384,11 +386,13 @@ function connected(pts: readonly WalkSpot[], gridMm = 125): IndoorPart[] {
     while (todo.length) {
       const c = todo.pop()!;
       spots.push({ levelId: c.levelId, x: c.x, y: c.y });
-      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
-        for (const n of at.get(key(c.i + a, c.j + b)) ?? []) if (!n.seen && Math.abs(n.feet - c.feet) <= DEFAULT_WALK.stepMm) {
+      for (let k = 0; k < 4; k++) {
+        const beside = at.get(key(c.i + SIDE_I[k]!, c.j + SIDE_J[k]!));
+        if (beside) for (const n of beside) if (!n.seen && Math.abs(n.feet - c.feet) <= DEFAULT_WALK.stepMm) {
           n.seen = true;
           todo.push(n);
         }
+      }
     }
     parts.push({ spots });
   }

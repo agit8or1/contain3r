@@ -18,7 +18,7 @@ test('priorities, up to three plans side by side, kept or tried; the design stay
   const before = await doc(page);
   await page.locator('#rtab-checks').click();
   await page.locator('#btn-optimize').click();
-  await expect(page.locator('#optimize .optimize-weight')).toHaveCount(18);
+  await expect(page.locator('#optimize .optimize-weight')).toHaveCount(20);
   // nothing chosen: nothing to look for
   await page.locator('#optimize-on-balanced').uncheck();
   await expect(page.locator('#btn-optimize-go')).toBeDisabled();
@@ -65,4 +65,28 @@ test('priorities, up to three plans side by side, kept or tried; the design stay
   await page.locator('#btn-optimize').click();
   await expect(page.locator('#optimize-table')).toBeVisible();
   expect(bad).toEqual([]);
+});
+
+test('one plan for each goal: really different plans, each with what it is best at; the others are named', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate(() => (window as any).__contain3r.editor.openSample('family-four-bedroom'));
+  const before = await doc(page);
+  await page.locator('#rtab-checks').click();
+  await page.locator('#btn-optimize').click();
+  await page.locator('#optimize-mode-each').check();
+  await expect(page.locator('#optimize .optimize-weight')).toHaveCount(0);
+  await page.locator('#btn-optimize-go').click();
+  await expect(page.locator('#optimize-table')).toBeVisible({ timeout: 240_000 });
+  const plans = await page.locator('#optimize-table [data-try]').count();
+  expect(plans).toBeGreaterThan(1);
+  // every goal is at one plan, or said to be served best by the design
+  const goals = await page.locator('#optimize-table [data-goal]').evaluateAll((es) => es.map((e) => e.getAttribute('data-goal')));
+  expect(new Set(goals).size).toBe(goals.length);
+  const kept = (await page.locator('#optimize-goals-kept').count()) ? (await page.locator('#optimize-goals-kept').innerText()).split(':')[1]!.split(',').length : 0;
+  expect(goals.length + kept).toBe(10);
+  await expect(page.locator('#btn-optimize-more')).toBeEnabled();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/goals.png` });
+  expect(await doc(page)).toBe(before);
 });
