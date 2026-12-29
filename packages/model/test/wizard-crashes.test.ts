@@ -22,6 +22,18 @@ describe('wizard: homes that once stopped it', () => {
         expect(items.filter((e) => !Number.isFinite(e.cx) || !Number.isFinite(e.cy)).map((e) => e.type)).toEqual([]);
       });
 
+  it('a window slid clear of a bed stays in its bedroom, also beside a wall across two containers', () => {
+    const d = wizardDesign({ layout: 'u', storeys: 2, bedrooms: 2, bathrooms: 1, living: 2, laundry: true });
+    const bed = Object.values(d.entities).find((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === 'bedQueen')!;
+    const walls = Object.values(d.entities).flatMap((e) => (e.kind === 'wall' && e.levelId === bed.levelId && e.x1 === e.x2 ? [e.x1] : []));
+    const [from, to] = [Math.max(...walls.filter((x) => x < bed.cx)), Math.min(...walls.filter((x) => x > bed.cx))];
+    const at = Object.values(d.entities).flatMap((e) => {
+      const c = e.kind === 'opening' && e.type === 'window' && e.side === 'N' && e.levelId === bed.levelId ? d.entities[e.hostId!] : undefined;
+      return c?.kind === 'container' && e.kind === 'opening' ? [c.cx - 6096 + e.offsetMm!] : [];
+    });
+    expect(at.some((x) => x - 457 > from && x + 457 < to)).toBe(true);
+  });
+
   it('no file of the model imports itself through others: its tables would be read before they are filled', () => {
     const files = readdirSync(SRC).filter((f) => f.endsWith('.ts') && f !== 'index.ts');
     const direct = new Map(files.map((f) => [f, [...readFileSync(join(SRC, f), 'utf8').matchAll(/^(?:import|export)(?! type)[^;]*?from '\.\/([\w-]+)\.js'/gm)].map((m) => `${m[1]}.ts`)]));

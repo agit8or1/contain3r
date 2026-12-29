@@ -138,8 +138,8 @@ export function clearWindows(d: Pick<Design, 'entities'>) {
       if (e.kind !== 'wall' || e.levelId !== c.levelId) return [];
       const [a0, a1, b0, b1] = r.along === 'x' ? [e.x1, e.x2, e.y1, e.y2] : [e.y1, e.y2, e.x1, e.x2];
       const [lo, hi] = r.along === 'x' ? [r.y0, r.y1] : [r.x0, r.x1];
-      const mid = (b0 + b1) / 2;
-      return Math.abs(a0 - a1) < 1 && Math.abs(b0 - b1) > 1000 && mid > lo && mid < hi ? [a0] : [];
+      // also one that goes on into the container beside this one
+      return Math.abs(a0 - a1) < 1 && Math.min(Math.max(b0, b1), hi) - Math.max(Math.min(b0, b1), lo) > 1000 ? [a0] : [];
     });
     const [c0, c1] = r.along === 'x' ? [r.x0, r.x1] : [r.y0, r.y1];
     const here = Math.min(c1 - 1, Math.max(c0 + 1, r.along === 'x' ? p.cx : p.cy));
