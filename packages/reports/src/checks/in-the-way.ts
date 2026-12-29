@@ -19,12 +19,14 @@ const COVERED_MM = 150;
 const area = (r: Rect) => Math.max(0, r.maxX - r.minX) * Math.max(0, r.maxY - r.minY);
 const walls = (d: Design, levelId: string) => Object.values(d.entities).filter((e): e is WallEntity => e.kind === 'wall' && e.levelId === levelId);
 
+/** a wall inside a flight for more than this much of its length */
+const ALONG_MM = 300;
 export interface StairWall {
   stair: OutdoorEntity;
   wall: WallEntity;
   /** the floor the wall is on */
   levelId: string;
-  at: 'over the steps' | 'before the first step' | 'at the head of the stairs';
+  at: 'along the inside of the steps' | 'over the steps' | 'before the first step' | 'at the head of the stairs';
 }
 /** `clearMm`: floor kept free before the first step and at the head */
 export function wallsAtStairs(d: Design, clearMm = STEP_ON_MM): StairWall[] {
@@ -43,7 +45,15 @@ export function wallsAtStairs(d: Design, clearMm = STEP_ON_MM): StairWall[] {
       for (const wall of walls(d, levelId)) if (intersectionArea(wallObstacle(wall, 0), zone) > 1 && !out.some((x) => x.wall === wall && x.stair === s)) out.push({ stair: s, wall, levelId, at });
     };
     look(s.levelId, beyond(-1), 'before the first step');
-    // under the flight a closet may have its walls; over it the floor is open
+    // under the flight a closet may have its walls, along its edges and across; one that runs along inside it cuts through the steps
+    for (const wall of walls(d, s.levelId)) {
+      const flat = Math.abs(wall.y1 - wall.y2) < 1;
+      if (flat !== (up.x !== 0) || (!flat && Math.abs(wall.x1 - wall.x2) >= 1)) continue;
+      const q = wallObstacle(wall, 0);
+      const long = up.x ? Math.min(q.maxX, lane.maxX) - Math.max(q.minX, lane.minX) : Math.min(q.maxY, lane.maxY) - Math.max(q.minY, lane.minY);
+      if (long > ALONG_MM && intersectionArea(q, lane) > 1 && !out.some((x) => x.wall === wall && x.stair === s)) out.push({ stair: s, wall, levelId: s.levelId, at: 'along the inside of the steps' });
+    }
+    // over it the floor is open
     look(above, up.x ? { ...lane, minX: r.minX + EDGE_MM, maxX: r.maxX - EDGE_MM } : { ...lane, minY: r.minY + EDGE_MM, maxY: r.maxY - EDGE_MM }, 'over the steps');
     look(above, beyond(1), 'at the head of the stairs');
   }

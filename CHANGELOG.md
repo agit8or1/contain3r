@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- A better use of the floor can exchange two beds and move a wall together, where neither helps alone: the largest bed gets a room that fits it.
+- Check design names a wall that runs along inside a flight of stairs and would cut through its steps.
 - The electrical plans show how the cables could run over the ceiling, from the panel from device to device.
 - **One plan for each goal** (Optimize Design): most usable floor, comfortable bedrooms, lowest cost, least steel cut, storage, open living, privacy, easy to get about in, windows, and a balanced one to start from. Only really different plans are shown, each with what it is best at; “Try other arrangements” looks further.
 - Optimize Design measures the comfort of the bedrooms and the use of the floor too.
