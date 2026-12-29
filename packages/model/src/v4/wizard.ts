@@ -42,7 +42,7 @@ import type { DesignIntent, WizardAnswer } from './intent.js';
 import { isAccessLevel, type AccessLevel } from './access.js';
 import { BATHROOM_SIZES, BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, bathroomSizes, endRoom, isLargeBath, kitchenRow, largeBathRow, suite, SUITE_ROWS, SUITE_WIDER_MM, livingRow, smallLength, theaterRow, type BigRoom, isBedroom, isBathroom, roomName, type BathroomSize, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 import { DESIGN_TYPES, mergeBuilding, smallBuilding, smallRooms, type DesignType, type SmallBuilding, type SmallInput } from './wizard-buildings.js';
-import { COURTYARD_CHANGE_FT, COURTYARD_SHAPES, FRONT_DOOR_X, buildShape, courtyardOf, shapeBounds, shapeLayouts, shapeRooms, type ShapeId, type ShapeInput, type ShapeLayout } from './wizard-shapes.js';
+import { COURTYARD_CHANGE_FT, COURTYARD_SHAPES, FRONT_DOOR_X, buildShape, courtyardOf, shapeBounds, shapeLayouts, shapeRooms, type ShapeId, type ShapeInput, type ShapeLayout, bareHalls } from './wizard-shapes.js';
 
 export type WizardLayout = 'side' | ShapeId;
 export const WIZARD_LAYOUTS: Readonly<Record<WizardLayout, { label: string; about: string }>> = {
@@ -405,7 +405,10 @@ function shapeInput(o: WizardOptions): ShapeInput {
 /** The shaped layout for the options; null when the rooms do not fit that shape. */
 function shapeLayout(o: WizardOptions): ShapeLayout | null {
   const all = shapeLayouts(shapeInput(o), MAX_CONTAINERS);
-  return (o.containers !== null ? all.get(o.containers) : undefined) ?? all.values().next().value ?? null;
+  const few = all.values().next().value ?? null;
+  // not chosen: the fewest, or one more where that leaves fewer containers that would be nothing but a hall
+  const more = few && all.get(few.containers + 1);
+  return (o.containers !== null ? all.get(o.containers) : undefined) ?? (more && bareHalls(more.floors) < bareHalls(few.floors) ? more : few);
 }
 
 /** The rooms placed on floors of the given rows, or null when they do not fit. */

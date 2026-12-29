@@ -415,7 +415,9 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
     case 'full':
       b.furn(box, 'bathtub', 0, at(GAP), GAP);
       b.furn(box, 'vanity', 90, at(2 * GAP + 762), GAP);
-      b.furn(box, 'toilet', 0, at(GAP + 762 + TOILET_SIDE), S(GAP));
+      // in a deeper room beyond the frame where the two containers meet, which would be in front of its usual place
+      if (wider) b.furn(box, 'toilet', facing('toilet', 'E'), at(GAP), S(270), true);
+      else b.furn(box, 'toilet', 0, at(GAP + 762 + TOILET_SIDE), S(GAP));
       break;
     case 'shower':
       b.furn(box, 'toilet', 0, at(TOILET_SIDE), TOILET_BACK);
