@@ -54,6 +54,9 @@ const SUITE_DOOR = 640;
 const LANDING_DOOR = 1640;
 /** clear length of a bedroom across the whole end of a wing, where the hall stops: bed, closet and dresser */
 const END_BEDROOM = 3650;
+/** the longest a bedroom gets while another room beside it can take the rest: across the end of a wing, and beside its hall */
+const END_BEDROOM_MOST = 5200;
+const BEDROOM_MOST = 7000;
 const END_BEDS: Readonly<Partial<Record<RoomSpec['type'], readonly FurnitureType[]>>> = { king: ['bedKing'], queen: ['bedQueen'], queenDesk: ['bedQueen'], twin: ['bedTwin'], twoTwins: ['bedTwin', 'bedTwin'] };
 const hallWall = (clear: number) => W / 2 - 115 - clear - WALL_T / 2;
 /** an open stretch this long becomes a sitting room */
@@ -516,6 +519,12 @@ function stretches(rooms: readonly RoomSpec[], len: number, full = false): { len
   if (full && spare < LOUNGE_MM + WALL_T) {
     // beside a narrow hall a corner left open would only be more hall: the rooms take it
     const all = rooms.flatMap((r, k) => (r.type === 'suite' ? [] : [k]));
+    // bedrooms grow to a good size and no further while another room can take the rest: more would be floor nobody has a use for
+    const others = all.filter((k) => !beds.includes(k));
+    if (others.length) {
+      for (const k of beds) grow([k], Math.min(spare / beds.length, Math.max(0, (rooms[k]!.across ? END_BEDROOM_MOST : BEDROOM_MOST) - lengths[k]!)));
+      grow(others, Infinity);
+    }
     grow(beds, Infinity);
     if (!beds.length) grow(big.length ? big : all, Infinity);
   } else if (big.length) {
