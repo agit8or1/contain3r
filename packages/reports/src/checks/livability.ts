@@ -4,7 +4,7 @@
  * aside for a project (`Design.quietAdvice`). Distances are planning values of this program.
  */
 import { behind, forMachines } from '../space/near.js';
-import { CABINET, DRAWER_MM, FLAP_MM, FRIDGE_DOOR_MM, LEAF_MM, WINDOW_REACH_MM, windowReach } from '../space/operate.js';
+import { CABINET, LEAF_MM, reachOf, windowReach } from '../space/operate.js';
 import { peopleOf } from '../space/targets.js';
 import { FURNITURE_DEFS, formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
@@ -223,7 +223,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     // without any counter that has been said above
     if (fridge && stove && has(/^(counter|island)/).length && !has(/^(counter|island|diningTable)/).some((e) => gap(box(e), box(fridge)) <= PUT_DOWN_MM)) say('fridge-counter', `${r.name}: no counter within ${len(PUT_DOWN_MM)} of the refrigerator to put things down.`, [r], [fridge.id]);
     const washers = has(/^dishwasher$/);
-    const clash = fridge ? washers.filter((e) => intersectionArea(front(e, FLAP_MM), front(fridge, FRIDGE_DOOR_MM)) > 10_000) : [];
+    const clash = fridge ? washers.filter((e) => intersectionArea(front(e, reachOf(d).flapMm), front(fridge, reachOf(d).fridgeMm)) > 10_000) : [];
     if (clash.length) say('appliance-doors', `${r.name}: the open dishwasher and the open refrigerator meet. Which way the refrigerator door opens depends on the product.`, [r], [clash[0]!.id, fridge!.id]);
 
     // room to sit down: behind each chair, away from its table
@@ -260,14 +260,14 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   // a machine or oven with its door open, and a door of a room that swings into it
   const swings = f.openings.map((o) => ({ o, ls: leaves(d, o.o) })).filter((q) => q.ls.length);
   const met = of(/^(stove|dishwasher|washer|dryer|stackedLaundry)$/).flatMap((q) => {
-    const s = swings.find((x) => x.o.o.levelId === q.e.levelId && sweptMm2(x.ls, front(q.e, FLAP_MM)) > 30_000);
+    const s = swings.find((x) => x.o.o.levelId === q.e.levelId && sweptMm2(x.ls, front(q.e, reachOf(d).flapMm)) > 30_000);
     return s ? [{ ...q, o: s.o.o }] : [];
   });
   if (met.length) say('door-appliance', `A room door swings to where the open door of an appliance is: ${met.map((q) => `${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}`).join(', ')}. A door hung on its other side, or a sliding one, stays clear.`, met.map((q) => q.r), met.flatMap((q) => [q.o.id, q.e.id]));
 
   // the doors and drawers of what things are kept in: a pair of leaves, each half as wide as the cabinet
   const stuck = of(CABINET).flatMap((q) => {
-    const open = front(q.e, /^dresser/.test(q.e.type) ? DRAWER_MM : Math.min(LEAF_MM, frontSize(q.e.type).acrossMm / 2));
+    const open = front(q.e, /^dresser/.test(q.e.type) ? reachOf(d).drawerMm : Math.min(LEAF_MM, frontSize(q.e.type).acrossMm / 2));
     const x = q.r.furniture.find((e) => e.id !== q.e.id && !/Chair$|^barStool|^rug/.test(e.type) && intersectionArea(open, box(e)) > 20_000);
     if (x) return [{ ...q, ids: [q.e.id, x.id], by: `the ${FURNITURE_DEFS[x.type].label.toLowerCase()}` }];
     const s = swings.find((y) => y.o.o.levelId === q.e.levelId && sweptMm2(y.ls, open) > 60_000);
@@ -277,7 +277,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
 
   // a window is opened by hand: beside the bed or over a counter one reaches it, over a sofa and a table one does not
   const shutIn = windowReach(f).filter((w) => !w.stand && w.ids.length);
-  if (shutIn.length) say('window-reach', `Nobody can stand within ${len(WINDOW_REACH_MM)} of a window to open it, for what stands before it: ${[...new Set(shutIn.map((w) => `${w.room.name}, behind the ${[...new Set(w.ids.map((id) => FURNITURE_DEFS[(d.entities[id] as FurnitureEntity).type].label.toLowerCase()))].join(' and the ')}`))].join('; ')}. A window that does not open needs no reach.`, shutIn.map((w) => w.room), shutIn.flatMap((w) => [w.o.id, ...w.ids]));
+  if (shutIn.length) say('window-reach', `Nobody can stand within ${len(reachOf(d).windowMm)} of a window to open it, for what stands before it: ${[...new Set(shutIn.map((w) => `${w.room.name}, behind the ${[...new Set(w.ids.map((id) => FURNITURE_DEFS[(d.entities[id] as FurnitureEntity).type].label.toLowerCase()))].join(' and the ')}`))].join('; ')}. A window that does not open needs no reach.`, shutIn.map((w) => w.room), shutIn.flatMap((w) => [w.o.id, ...w.ids]));
 
   const loud = of(/^(washer|dryer|hvac)$/).filter((q) => beds.some((b) => b.e.levelId === q.e.levelId && gap(box(b.e), box(q.e)) < NOISE_MM));
   if (loud.length) say('noise', `A machine stands within ${len(NOISE_MM)} of a bed, in ${names(loud.map((q) => q.r))}: it is heard at night, through a wall as well.`, loud.map((q) => q.r), loud.map((q) => q.e.id));

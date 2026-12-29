@@ -32,6 +32,7 @@ export * from './energy.js';
 export * from './intent.js';
 export * from './access.js';
 export * from './body.js';
+export * from './use-distances.js';
 export * from './space-brief.js';
 export * from './corrections.js';
 export { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, MARKET_REGION, MARKET_RESEARCHED, allowanceSourceText, defaultAllowances } from '../legacy/allowances.js';

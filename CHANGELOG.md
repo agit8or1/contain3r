@@ -7,6 +7,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Added
 - Use of the floor: “What the floor is for” adds up every part of the finished floor by use, for each storey and the whole home, and compares it with the figures you kept before a change.
 - Use of the floor: a new layer shows the room to use things: open drawers and doors, chairs pulled back, both sides of a bed, door swings. One room can be coloured alone.
+- Use of the floor: “Room you want to use things” takes your own distances: beside a bed, around a table, before a kitchen or a closet, open drawers and doors, the reach to a window. The colours, the score, the search for a better use and the advice go by them.
+- Use of the floor: a red problem on the plan leads to its line in the list, with the correction; floor too narrow to use can be looked at for a better use.
 - Advice: a window nobody can stand near enough to open is named, with what stands before it.
 - Corrections: a piece of furniture left in a doorway beside a narrow hall is moved into a room the doorway joins; before, nothing was offered.
 - Containers for storage or as a secure room with a gun safe: 20 or 40 ft, joined to the home with a door indoors, or set apart with a door of their own. “Add storage or a secure room…” in the library under Containers shows the places that cause no new problem in the checks; the design wizard adds up to four. Storage shelves and a gun safe are new in the furniture library. A secure room has no rating against burglary, fire or storms, and the floor and supports under a full safe are for an engineer.

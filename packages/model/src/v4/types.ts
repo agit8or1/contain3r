@@ -382,6 +382,8 @@ export interface Design {
   access?: import('./access.js').AccessGoal;
   /** How large the people are who live here (body.ts); without it: not looked at. */
   body?: import('./body.js').Body;
+  /** Free floor the owner wants to use things (use-distances.ts); what is absent has the value of the program. */
+  useDistances?: import('./use-distances.js').UseDistances;
   /** What the owner asked for (intent.ts); never changes the drawing. */
   intent?: import('./intent.js').DesignIntent;
   /** Who lives here and how generous the rooms are to be (space-brief.ts); never changes the drawing. */

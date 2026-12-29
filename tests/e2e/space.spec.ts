@@ -186,3 +186,40 @@ test('Auto-Correct and improve: a problem is corrected first, the level says how
   await page.evaluate(() => (window as any).__contain3r.editor.store.cancelTrial());
   expect(await doc()).toBe(before);
 });
+
+test('own distances: entered, kept with the design, and the colours are asked for again', async ({ page }) => {
+  await open(page, 'family-four-bedroom');
+  await page.locator('#space-use > summary').click();
+  await page.click('#btn-space-map');
+  await expect(page.locator('#space-legend li')).toHaveCount(8);
+  await page.locator('#use-distances > summary').click();
+  await page.check('#distance-bedSideMm-on');
+  await page.fill('#distance-bedSideMm', '3\' 6"');
+  await page.press('#distance-bedSideMm', 'Enter');
+  await expect(page.locator('#use-distances > summary')).toContainText('1 of your own');
+  expect(await page.evaluate(() => Math.round((window as any).__contain3r.editor.store.doc.useDistances.bedSideMm))).toBe(1067);
+  await expect.poll(() => overlay(page)).toBe(0);
+  if (process.env.SHOTS) await page.locator('#use-distances').screenshot({ path: `${process.env.SHOTS}/distances.png` });
+  await page.click('#btn-distances-usual');
+  await expect(page.locator('#use-distances > summary')).toContainText('values of the program');
+});
+
+test('a red area leads to its correction, and floor too narrow to use to a better use of it', async ({ page }) => {
+  await open(page, 'courtyard-six');
+  // a second sofa in the place of the first one
+  await page.evaluate(() => { const ed = (window as any).__contain3r.editor; const d = structuredClone(ed.store.doc); const s: any = Object.values(d.entities).find((e: any) => e.type === 'sofa'); d.entities.twice = { ...s, id: 'twice' }; ed.store.load(d); });
+  await page.locator('#space-use > summary').click();
+  await page.click('#btn-space-map');
+  await expect(page.locator('#space-legend li')).toHaveCount(8);
+  const pick = (find: string) => page.evaluate((x) => { const ed = (window as any).__contain3r.editor; const p = ed.ui.overlay.parts.find((q: any) => q.id.includes(x)); ed.setUi({ overlay: { ...ed.ui.overlay, selected: [p.id] } }); return p.id as string; }, find);
+  await pick('/corner/');
+  await expect(page.locator('#btn-space-here')).toBeVisible();
+  await expect(page.locator('#btn-space-finding')).toHaveCount(0);
+  const id = (await pick('finding/')).replace('finding/', '');
+  await expect(page.locator('#btn-space-here')).toHaveCount(0);
+  await page.click('#btn-space-finding');
+  const line = page.locator(`[data-finding="${id}"]`);
+  await expect(line).toBeInViewport({ timeout: 60_000 });
+  await expect(line.locator('[data-do="correct"]')).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/space-finding.png` });
+});

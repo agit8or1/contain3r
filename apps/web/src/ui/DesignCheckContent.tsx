@@ -250,6 +250,21 @@ export function DesignCheckContent(a: DesignCheckActions) {
     return c;
   };
   const check = () => run('Checking…', async () => void (await look()));
+  /** from a red area of the plan to its line in the list, where the correction is */
+  const toFinding = (id: string) =>
+    run('Checking…', async () => {
+      await fresh();
+      set({ filter: 'all', place: '' });
+      let tries = 0;
+      const go = () => {
+        const li = document.querySelector<HTMLElement>(`[data-finding="${CSS.escape(id)}"]`);
+        if (!li) return void (tries++ < 60 && requestAnimationFrame(go));
+        for (let q = li.closest('details'); q; q = q.parentElement?.closest('details') ?? null) q.open = true;
+        li.scrollIntoView({ block: 'center' });
+        li.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+      };
+      requestAnimationFrame(go);
+    });
   const fresh = async () => (session.check && session.check.doc === ed.store.doc ? session.check : look());
 
   const tryOne = async (x: Finding, proposals: Proposal[], at: number) => {
@@ -429,7 +444,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
           ))}
         </select>
       </label>
-      <SpaceUseSection disabled={busy || !!trying} />
+      <SpaceUseSection disabled={busy || !!trying} toFinding={(id) => void toFinding(id)} />
       <LastPlansNote quiet />
       {areas.length > 0 && (
         <div className="line row wrap" id="redesign-area" title="Other layouts of the furniture and fixtures there. Everything outside stays as it is, and nothing changes until you apply one.">

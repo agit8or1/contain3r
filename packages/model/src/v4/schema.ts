@@ -28,6 +28,7 @@ import { energyFigureOk, isEnergy, isEnergyUse, type EnergyChoices, type EnergyF
 import { parseIntent } from './intent.js';
 import { parseAccess } from './access.js';
 import { parseBody } from './body.js';
+import { parseUseDistances } from './use-distances.js';
 import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
@@ -766,6 +767,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (root.body !== undefined) {
     const { body, bad } = parseBody(root.body);
     if (body) design.body = body;
+    for (const k of bad) warn(k, 'removed: could not be read');
+  }
+  if (root.useDistances !== undefined) {
+    const { distances, bad } = parseUseDistances(root.useDistances);
+    if (distances) design.useDistances = distances;
     for (const k of bad) warn(k, 'removed: could not be read');
   }
   if (root.intent !== undefined) {
