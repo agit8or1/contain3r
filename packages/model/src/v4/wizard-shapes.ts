@@ -302,7 +302,7 @@ function pack(i: ShapeInput, floors: readonly Floor[], len: number, wings: reado
 /** how much longer than its least length a room beside a hall gets better by */
 const GAINS = (r: RoomSpec): number => (isBedroom(r.type) ? 900 : r.type === 'suite' ? 0 : isBathroom(r.type) || r.type === 'laundry' ? 300 : r.type === 'study' ? 600 : r.type === 'dressing' || r.type === 'storeroom' ? 300 : Infinity);
 /** How badly the rooms of one floor are shared out over its wings: bedrooms far from a bathroom, water in many places, length nobody has a use for. */
-function fault(all: readonly Placed[], len: number, floorOf: readonly number[]): number {
+function fault(all: readonly Placed[], len: number, floorOf: readonly number[], wide: readonly boolean[]): number {
   const serves = (r: RoomSpec) => isBathroom(r.type) && r.type !== 'half';
   let n = 0;
   for (const [k, { rooms }] of all.entries()) {
@@ -310,6 +310,8 @@ function fault(all: readonly Placed[], len: number, floorOf: readonly number[]):
     const near = all.some((p, j) => floorOf[j] === floorOf[k] && p.rooms.some(serves));
     // the next wing is far, another floor farther
     n += bath || !all.some((p) => p.rooms.some(serves)) ? 0 : (near ? 3 : 8) * rooms.filter((r) => isBedroom(r.type)).length;
+    // a king bed has room beside it only in a room across the end of a wing
+    if (!wide[k] && wide.some(Boolean) && rooms.some((r) => r.main && r.type === 'king')) n += 4;
     // bedrooms are upstairs where there is an upstairs, unless a whole wing below would stand empty
     if (floorOf[k] === 0 && floorOf.some((f) => f > 0)) n += rooms.filter((r) => isBedroom(r.type)).length;
     if (!bath && rooms.some((r) => r.type === 'laundry')) n += 0.5;
@@ -324,7 +326,8 @@ const GROUND_ONLY: ReadonlySet<RoomSpec['type']> = new Set(['theater', 'studio',
 function settle(all: readonly Placed[], len: number, on: ReadonlyMap<Placed, number>, takesSuite: (p: Placed) => boolean) {
   const fits = (p: Placed, rooms: readonly RoomSpec[]) => used(rooms) <= len && (takesSuite(p) || !rooms.some((r) => r.type === 'suite')) && rooms.filter((r) => r.type === 'suite').length < 2;
   const floorOf = all.map((p) => on.get(p)!);
-  let now = fault(all, len, floorOf);
+  const wide = all.map(takesSuite);
+  let now = fault(all, len, floorOf, wide);
   for (let round = 0; round < 20; round++) {
     let best: { a: Placed; b: Placed; ra: RoomSpec[]; rb: RoomSpec[]; n: number } | null = null;
     for (const a of all)
@@ -339,7 +342,7 @@ function settle(all: readonly Placed[], len: number, on: ReadonlyMap<Placed, num
             const ra = a.rooms.flatMap((r) => (r === x ? (y ? [y] : []) : [r]));
             const rb = y ? b.rooms.map((r) => (r === y ? x : r)) : [...b.rooms, x];
             if (!fits(a, ra) || !fits(b, rb)) continue;
-            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), len, floorOf);
+            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), len, floorOf, wide);
             if (n < (best?.n ?? now) - 0.001) best = { a, b, ra, rb, n };
           }
       }
@@ -354,7 +357,7 @@ function settle(all: readonly Placed[], len: number, on: ReadonlyMap<Placed, num
             // the floor it leaves keeps rooms, and a bathroom for the bedrooms that stay
             const stay = all.filter((p) => on.get(p) === on.get(a)).flatMap((p) => (p === a ? ra : p.rooms));
             if (!stay.length || (stay.some((r) => isBedroom(r.type)) && !stay.some((r) => isBathroom(r.type))) || !fits(b, rb)) continue;
-            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), len, floorOf);
+            const n = fault(all.map((p) => (p === a ? { rooms: ra } : p === b ? { rooms: rb } : p)), len, floorOf, wide);
             if (n < (best?.n ?? now) - 0.001) best = { a, b, ra, rb, n };
           }
         }
