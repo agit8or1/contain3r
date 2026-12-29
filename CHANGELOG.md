@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Auto-Correct and improve: the third level also looks for a place at the table for everyone who lives there: chairs at the ends, or a longer table. The floor at the stairs stays free. You see it first and can leave it out.
 - Getting about: Checks name a deck no door opens onto, and a patio or courtyard that nobody on wheels gets down to, once the elevations are entered.
 - Advice: a kitchen without a place for trash and recycling bins is mentioned also when everything else has its place.
 - The courtyard of a home that is drawn already can be made narrower, or wider again: “Width of the courtyard” under Use of the floor shows the narrowest that works, one between and your own width, with the ground taken up, the floor and the estimate. The wings slide with all that is in them; paving is cut to fit, and nothing in the courtyard is built over.
