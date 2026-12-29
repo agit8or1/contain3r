@@ -66,7 +66,7 @@ export interface SpaceFloor {
 const size = (r: Rect) => (r.maxX - r.minX) * (r.maxY - r.minY);
 const total = (rs: readonly Rect[]) => rs.reduce((n, r) => n + size(r), 0);
 /** the parts of some rectangles inside and outside another one */
-function split(rs: readonly Rect[], q: Rect): { inside: Rect[]; outside: Rect[] } {
+export function split(rs: readonly Rect[], q: Rect): { inside: Rect[]; outside: Rect[] } {
   const inside: Rect[] = [];
   const outside: Rect[] = [];
   for (const r of rs) {
