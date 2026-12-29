@@ -165,3 +165,27 @@ describe('two changes that are worth it only together', () => {
     expect(recover(d, { looks: 40, kinds: ['wall', 'storage'] }).steps.every((s) => s.kind !== 'exchange')).toBe(true);
   }, 240_000);
 });
+
+describe('an inside door moved along its wall', () => {
+  it('over the samples: some home gains by it; the door keeps its size, its wall and its two rooms, and no wall moves', () => {
+    let moved = 0;
+    for (const { id } of SAMPLE_DESIGNS) {
+      const d = finishHome(sampleDesign(id, new Date(0))!, { electrical: true, hvac: true, space: false }).design;
+      const r = recover(d, { looks: 40, kinds: ['door'] });
+      const joins = (x: Design, door: string) => { const o = designFacts(x).openings.find((q) => q.o.id === door)!; return [o.a?.key, o.b?.key].sort(); };
+      let was = d;
+      for (const s of r.steps) {
+        expect(s.after, id).toBeGreaterThan(s.before);
+        const changed = Object.values(was.entities).filter((e) => e.kind === 'opening' && JSON.stringify(e) !== JSON.stringify(s.next.entities[e.id]));
+        expect(changed.length, id).toBe(1);
+        const [a, b] = [changed[0]!, s.next.entities[changed[0]!.id]!];
+        expect({ ...b, offsetMm: 0 }, id).toEqual({ ...a, offsetMm: 0 });
+        expect(joins(s.next, a.id), id).toEqual(joins(was, a.id));
+        expect(Object.values(s.next.entities).filter((e) => e.kind === 'wall'), id).toEqual(Object.values(was.entities).filter((e) => e.kind === 'wall'));
+        was = s.next;
+        moved++;
+      }
+    }
+    expect(moved).toBeGreaterThan(0);
+  }, 600_000);
+});
