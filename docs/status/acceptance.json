@@ -1,6 +1,6 @@
 {
   "$comment": "Acceptance-criteria registry. The in-app Development status page and `npm run status` compute every percentage from this file: met = 1, partial = 0.5, open = 0, divided by the number of criteria in the area. A criterion marked met or partial must list evidence files that exist (checked by scripts/project-info.mjs at every build). Sources: ROADMAP.md acceptance criteria and S9 table, the owner's Phase 3 list (2026-12-12), the backend/version directive (2026-12-13), REQUIREMENTS-TRACE.md. Update a status only together with the test or document that proves it.",
-  "updated": "2026-12-28",
+  "updated": "2026-12-29",
   "areas": [
     {
       "id": "core",

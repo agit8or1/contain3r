@@ -4,7 +4,7 @@
 <rect x="0.5" y="0.5" width="899" height="775" rx="12" fill="#ffffff" stroke="#d8dee8"/>
 <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
 <text x="28" y="38" font-size="18" font-weight="700" fill="#0f172a">Development status</text>
-<text x="872" y="38" font-size="12" fill="#475569" text-anchor="end">v1.0.0 · 308 acceptance criteria · updated 2026-12-28</text>
+<text x="872" y="38" font-size="12" fill="#475569" text-anchor="end">v1.0.0 · 308 acceptance criteria · updated 2026-12-29</text>
 <rect x="28" y="54" width="273.3333333333333" height="74" rx="10" fill="#f6f8fb" stroke="#d8dee8"/>
 <text x="44" y="78" font-size="12" fill="#475569">Development</text>
 <text x="44" y="108" font-size="28" font-weight="700" fill="#2563eb">67%</text>
