@@ -19,6 +19,7 @@ export const REDESIGN_AIMS = {
   near: 'close to how it is, pipes where they are',
   open: 'open floor in the middle',
   other: 'as different as it can be',
+  pipes: 'fixtures next to the pipes of the next room',
 } as const;
 export type RedesignAim = keyof typeof REDESIGN_AIMS;
 
@@ -45,6 +46,9 @@ interface Pose {
 const TURNS: readonly Rotation[] = [0, 90, 180, 270];
 const FREE = /^(diningTable|island|coffeeTable|poolTable|pingPong)/;
 const SEAT = /^(sofa|loveseat|sectional|armchair|recliner|theaterSeat)/i;
+/** fixtures with pipes */
+const WET = /^(sink|dishwasher|washer|waterHeater)/;
+export const isWet = (e: FurnitureEntity): boolean => FURNITURE_DEFS[e.type].category === 'bath' || WET.test(e.type);
 const KITCHEN = /^(fridge|stove|sink|dishwasher|counter|pantry)/;
 const STEP = 100;
 const NET = 200;
@@ -64,8 +68,8 @@ const gapOf = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.minX - b.maxX, b.mi
 const size = (r: Rect) => (r.maxX - r.minX) * (r.maxY - r.minY);
 const outside = (floor: readonly Rect[], q: Rect) => size(q) - floor.reduce((s, p) => s + intersectionArea(p, q), 0);
 
-/** What stands together: groups with their main item first. One locked item holds its whole group. */
-export function furnitureGroups(items: readonly FurnitureEntity[]): Group[] {
+/** What stands together: groups with their main item first. One locked item holds its whole group. `machines`: a dryer stays beside its washer. */
+export function furnitureGroups(items: readonly FurnitureEntity[], machines = false): Group[] {
   const left = [...items].sort((a, b) => a.id.localeCompare(b.id));
   const take = (test: (e: FurnitureEntity) => boolean) => {
     const out = left.filter(test);
@@ -84,6 +88,7 @@ export function furnitureGroups(items: readonly FurnitureEntity[]): Group[] {
   lead(/^diningTable/, /^diningChair/, 500);
   lead(/^desk/, /^officeChair/, 500);
   lead(/^bed/, /^nightstand/, 150);
+  if (machines) lead(/^washer/, /^dryer/, 300);
   lead(/^(sofa|loveseat|sectional)/, /^coffeeTable/, 900);
   // a kitchen run: side by side, facing the same way
   for (let first = left.find((e) => KITCHEN.test(e.type)); first; first = left.find((e) => KITCHEN.test(e.type))) {
@@ -100,7 +105,7 @@ export function furnitureGroups(items: readonly FurnitureEntity[]): Group[] {
   return out.map((g) => ({
     items: g,
     backed: !FREE.test(g[0]!.type),
-    wet: g.some((e) => FURNITURE_DEFS[e.type].category === 'bath' || /^(sink|dishwasher|washer|waterHeater)/.test(e.type)),
+    wet: g.some(isWet),
     area: g.reduce((s, e) => s + size(furnitureRect(e)), 0),
   }));
 }
@@ -122,11 +127,12 @@ export interface RoomLayout {
 }
 /**
  * Layouts of one room, for each aim the best first. `toilet` is the clear floor planned beside the middle of a toilet and
- * before it. Empty when nothing in it may move or nothing else fits.
+ * before it. `machines`: a dryer stays beside its washer; `doorwayMm`: floor kept free before doors. Empty when nothing in it may move or nothing else fits.
  */
-export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; frontMm: number }, fixed: ReadonlySet<string> = new Set()): RoomLayout[] {
+export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; frontMm: number }, fixed: ReadonlySet<string> = new Set(), o: { machines?: boolean; doorwayMm?: number } = {}): RoomLayout[] {
+  const doorway = o.doorwayMm ?? DOORWAY;
   const floor = r.finished?.rects ?? [];
-  const groups = furnitureGroups(r.furniture);
+  const groups = furnitureGroups(r.furniture, o.machines);
   const free = groups.filter((g) => !g.items.some((e) => e.locked || fixed.has(e.id))).sort((a, b) => b.area - a.area || a.items[0]!.id.localeCompare(b.items[0]!.id));
   if (!floor.length || !free.length) return [];
   const mine = new Set(free.flatMap((g) => g.items.map((e) => e.id)));
@@ -145,7 +151,7 @@ export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; f
   const ways = r.openings.filter((o) => o.passage).flatMap((o) => {
     const p = o.o.hostId === null ? null : openingPlacement(o.o, openingHost(d, o.o));
     if (!p) return [];
-    const [x, y] = [Math.abs(p.normal.x) * DOORWAY, Math.abs(p.normal.y) * DOORWAY];
+    const [x, y] = [Math.abs(p.normal.x) * doorway, Math.abs(p.normal.y) * doorway];
     return [{ minX: Math.min(p.a.x, p.b.x) - x, maxX: Math.max(p.a.x, p.b.x) + x, minY: Math.min(p.a.y, p.b.y) - y, maxY: Math.max(p.a.y, p.b.y) + y }];
   });
   // an opening between two containers that is no wider than a way through is kept free like a door
@@ -166,7 +172,10 @@ export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; f
       if (floor.some((p) => cut(p, q))) solid.push(q);
     }
   const never = [...solid, ...ways, ...openings.flatMap((o) => swingRect(d, o) ?? [])];
-  const wetAt = r.furniture.filter((e) => FURNITURE_DEFS[e.type].category === 'bath' || /^(sink|dishwasher|washer|waterHeater)/.test(e.type));
+  const wetAt = r.furniture.filter(isWet);
+  const inside = new Set(r.furniture.map((e) => e.id));
+  // pipes of the rooms beside this one and, from an upper floor, of those below it
+  const pipesAt = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && isWet(e) && !inside.has(e.id) && (e.levelId === L || e.levelId === below));
 
   const pose = (g: Group, at: Pt, turn: Rotation): Pose | null => {
     const items = turned(g, at, turn);
@@ -224,7 +233,7 @@ export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; f
   const all = free.map((g) => ({ g, poses: posesOf(g) }));
   // what has no good place, not even its own, stays where it is, and the rest is arranged round it
   const stuck = all.filter((q) => !q.poses.length).flatMap((q) => q.g.items.map((e) => e.id));
-  if (stuck.length) return roomLayouts(d, r, toilet, new Set([...fixed, ...stuck]));
+  if (stuck.length) return roomLayouts(d, r, toilet, new Set([...fixed, ...stuck]), o);
   // the largest first; among those of a size what has the fewest places
   const hits = (p: Pose, q: Pose) =>
     p.rects.some((s) => q.rects.some((t) => cut(s, t)) || q.zones.some((z) => cut(s, z))) ||
@@ -237,6 +246,7 @@ export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; f
     // seats and beds away from doors, everything a little nearer to where it is: fewer things change for nothing
     let s = -0.05 * p.moved;
     if (aim === 'near' && g.wet) s -= 2 * Math.min(...wetAt.map((e) => Math.hypot(e.cx - c.cx, e.cy - c.cy)));
+    if (aim === 'pipes' && g.wet) s -= 2 * Math.min(...pipesAt.map((e) => Math.abs(e.cx - c.cx) + Math.abs(e.cy - c.cy)));
     if (aim === 'open') s += 0.6 * Math.hypot(c.cx - mid.x, c.cy - mid.y);
     if (aim === 'other') s += (p.turned ? 0.5 * far : 0) + 0.6 * Math.min(p.moved, far / 2);
     if (aim === 'near') s -= 0.3 * p.moved + (p.turned ? 500 : 0);
@@ -269,6 +279,7 @@ export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; f
   const like = (ps: readonly FurnitureEntity[]) => ps.map((e) => `${Math.round(e.cx / 400)},${Math.round(e.cy / 400)},${e.rot}`).join('|');
   const seen = new Set<string>();
   for (const aim of Object.keys(REDESIGN_AIMS) as RedesignAim[]) {
+    if (aim === 'pipes' && (!pipesAt.length || !all.some((q) => q.g.wet))) continue;
     let beam: { ps: Pose[]; score: number }[] = [{ ps: [], score: 0 }];
     for (const { g, poses } of all) {
       const ranked = poses.map((p) => ({ ...p, score: worth(aim, g, p) })).sort((p, q) => q.score - p.score || p.items[0]!.cx - q.items[0]!.cx || p.items[0]!.cy - q.items[0]!.cy || p.items[0]!.rot - q.items[0]!.rot);
@@ -343,7 +354,8 @@ export function* redesigning(d: Design, keys: readonly string[], o: CorrectionOp
   if (!rooms.some((r) => r.furniture.length)) return none(`There is nothing in ${names} to arrange. Place furniture first.`);
   if (!rooms.some((r) => r.furniture.some((e) => !e.locked))) return none(`Everything in ${names} is locked. Unlock what may move.`);
   const x = asked(d, rooms, names);
-  const { work, out, worst } = judging({ d, f, o, x }, list0);
+  // one for each aim
+  const { work, out, worst } = judging({ d, f, o: { max: Object.keys(REDESIGN_AIMS).length, ...o }, x }, list0);
   const lim = fixtureLimits(o);
   let made = 0;
   const put = (base: Design, items: readonly FurnitureEntity[]): Design => ({ ...base, entities: { ...base.entities, ...Object.fromEntries(items.map((e) => [e.id, e])) } });

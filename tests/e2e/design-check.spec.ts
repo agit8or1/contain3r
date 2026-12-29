@@ -516,3 +516,36 @@ test('the building code is screened as provisional: what looks short is listed w
   expect(await page.evaluate(() => (window as any).__contain3r.editor.store.selection.size)).toBeGreaterThan(0);
   if (process.env.SHOTS) await list.screenshot({ path: `${process.env.SHOTS}/screening.png` });
 });
+
+test('a toilet only across the yard: Auto-Correct All names one more shower room, and builds it only after a yes', async ({ page }) => {
+  await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/bath-house.json', 'utf8')));
+  const before = await entities(page);
+  const toilets = () => page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).filter((e: any) => e.type === 'toilet').length);
+  await page.locator('#btn-correct-all').click();
+  const offer = page.locator('#correct-offers > li').filter({ hasText: 'Build a shower room in the' });
+  await expect(offer).toBeVisible({ timeout: 60_000 });
+  await expect(offer).toContainText('A plumber confirms the route');
+  await expect(offer).toContainText('Bathrooms: 2, were 1');
+  await expect(page.locator('#correct-steps')).not.toContainText('shower room');
+  expect(await toilets()).toBe(1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bath-offer.png` });
+  await offer.locator('input').click();
+  await expect(page.locator('#correct-steps')).toContainText('Build a shower room', { timeout: 60_000 });
+  await expect(page.locator('#correct-steps')).toContainText('Accepted by you');
+  expect(await toilets()).toBe(2);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bath-built.png` });
+  await page.locator('#btn-correct-cancel').click();
+  await expect.poll(() => entities(page)).toBe(before);
+});
+
+test('advice with a way: a floor without a toilet gets one shower room, shown first', async ({ page }) => {
+  const d = JSON.parse(readFileSync('packages/reports/test/fixtures/far-toilet.json', 'utf8'));
+  await open(page, d);
+  const before = await entities(page);
+  await page.locator('#check-filters button').filter({ hasText: 'For information' }).click();
+  const advice = page.locator('[data-rule="livable.toilet-far"]');
+  await advice.locator('[data-do="advice-way"]').click();
+  await expect(page.locator('#correct-trial')).toContainText('Build a shower room in the', { timeout: 60_000 });
+  await page.locator('#btn-correct-cancel').click();
+  await expect.poll(() => entities(page)).toBe(before);
+});

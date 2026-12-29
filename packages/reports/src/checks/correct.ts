@@ -10,6 +10,8 @@ import { roomParts } from './blocked.js';
 import { closedOff } from './new-wall.js';
 import { connectionsBetween, type Connections } from './connect.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
+import { newBathrooms } from './new-bathroom.js';
+import { TOILET_FAR_MM } from './livability.js';
 import { arrangeBedroom, resettled } from '../space/arrange.js';
 import { countChanges, homeCounts, lockedChanges } from './counts.js';
 import { roomsIndoors } from './plan.js';
@@ -26,7 +28,7 @@ import {
   OPENING_DEFS,
   containerLabel,
   deviceDef,
-  formatLength,
+  formatArea, formatLength,
   furnitureFront,
   accessLimits,
   withinReach,
@@ -48,7 +50,7 @@ import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPoc
 import { SIDES, hvacPlan, swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac, plumbingPlan } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
 import { designFacts, noStanding, standingPlaces, type Facts, type RoomFacts } from './facts.js';
-import { CUT_WALL, findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
+import { canCorrect, CUT_WALL, findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
 
 export const CORRECTION_PREFERENCES = {
   balanced: 'Balanced',
@@ -125,6 +127,8 @@ export interface CorrectionOptions extends FindingOptions {
   /** stop looking once a proposal does; the ones before it are given all the same */
   enough?: (p: Proposal) => boolean;
   prefer?: CorrectionPreference;
+  /** no room more than there is: for runs that say yes by themselves */
+  sameRooms?: boolean;
   /** room to keep beyond the planned clearances of a toilet, for building tolerances: a wish, never part of the rule */
   marginMm?: number;
   /** at most this many proposals */
@@ -361,7 +365,7 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
   const none = (reason: string): CorrectionResult => ({ proposals: [], reason });
   if (x.correction === 'engineer' || x.severity === 'professional') return none('A licensed professional has to decide this. The program does not propose a structural or system design.');
   if (x.correction === 'information') return none('The program does not know this: enter or choose it, and check again.');
-  if (x.correction === 'note' || x.severity === 'info') return none('Nothing to correct: this is for information.');
+  if (x.correction === 'note' || (x.severity === 'info' && !canCorrect(x.rule))) return none('Nothing to correct: this is for information.');
   const f = o.facts ?? designFacts(d);
   const list0 = before ?? findings(d, { ...o, facts: f });
   if (!list0.some((b) => b.id === x.id)) return none('The design has changed: this finding is gone.');
@@ -1018,6 +1022,34 @@ function throughFurniture(c: Ctx, from: readonly RoomFacts[], to: readonly RoomF
   return out.slice(0, 10);
 }
 
+/** One more shower room in a free corner, for the bedrooms of a floor that have no toilet near. Always the owner's choice. */
+function anotherBath(c: Ctx, rooms: readonly RoomFacts[], farMm: number): Candidate[] {
+  if (c.o.sameRooms || !rooms.length || rooms.some((r) => r.room.levelId !== rooms[0]!.room.levelId)) return [];
+  return newBathrooms(c.d, c.f, rooms, farMm, fixtureLimits(c.o)).map((b): Candidate => {
+    // with the light, the fan and the outlet of a bathroom, when the home has them laid out
+    const auto = Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && (HOLDS.has(e.type) || e.circuit));
+    return {
+      next: auto ? laidOut(b.next, false) : b.next,
+      label: `Build a shower room in the ${b.place.corner} of ${b.from.name}`,
+      score: 8000 + b.score,
+      asks: true,
+      affects: [
+        `${b.from.name} gets smaller by about ${formatArea((b.place.rect.maxX - b.place.rect.minX) * (b.place.rect.maxY - b.place.rect.minY), c.d.units)}.`,
+        `Water, a drain and an exhaust fan have to get there${b.place.toPipesMm === null ? '' : `: the nearest drain is about ${formatLength(Math.round(b.place.toPipesMm / 304.8) * 304.8, c.d.units)} away`}. A plumber confirms the route.`,
+        'The walls are inner partitions: no steel is cut and they carry nothing.',
+      ],
+    };
+  });
+}
+/** A home where a bedroom is far on foot from any toilet. */
+function nearerToilet(c: Ctx): { found: Candidate[]; why?: string } {
+  const mine = c.f.rooms.filter((r) => c.x.rooms.some((q) => q.key === r.room.key));
+  const floors = c.d.levels.map((l) => mine.filter((r) => r.room.levelId === l.id)).filter((x) => x.length);
+  if (floors.length > 1) return { found: [], why: `Bedrooms on ${floors.length} floors are far from a toilet, and one more bathroom is not enough for all of them. Where they go is yours to decide.` };
+  const found = anotherBath(c, floors[0] ?? [], TOILET_FAR_MM);
+  return { found, ...(found.length ? {} : { why: `No free corner has room for a shower room with a shower, a toilet and a basin. Furniture would have to move, or a room give up floor.` }) };
+}
+
 /** A door or an opening that joins the rooms a finding is about with the rest of the home. Always the owner's choice. */
 function connect(c: Ctx): { found: Candidate[]; why?: string } {
   const keys = new Set(c.x.rooms.map((r) => r.key));
@@ -1051,6 +1083,8 @@ function connect(c: Ctx): { found: Candidate[]; why?: string } {
     return `A second bathroom would do: as drawn, a shower room of ${len(SMALL_BATH.shortMm)} by ${len(SMALL_BATH.longMm)} fits in the ${p.corner} of ${p.room.name}. That is yours to decide.`;
   };
   if (!found.length) found.push(...throughFurniture(c, from, to, blocked));
+  // a room more only where no way to the one that is there can be made
+  if (!found.length && c.x.rule.startsWith('rooms.')) found.push(...anotherBath(c, mine, 30_000));
   // the furniture was stood another way for it above: when that gave nothing, moving it by hand gives nothing either
   if (!found.length && b) return { found, why: `${b.between[0].name} and ${b.between[1].name} share a wall where a doorway could go, but the ${list([...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))])} ${b.items.length > 1 ? 'stand' : 'stands'} there, and no other way to stand the furniture of that room leaves space to walk through. ${other()}` };
   return { found, ...(found.length ? {} : { why: `The rooms do not share a wall with free floor on both sides. ${other()}` }) };
@@ -1374,6 +1408,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['access.split', clearWay],
   ['access.stair-door', offTheStairs],
   ['rooms.toilet-without-a-basin', addBasin],
+  ['livable.toilet-far', nearerToilet],
   ['rooms.bed-standing-in-the-open', closeOff],
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],

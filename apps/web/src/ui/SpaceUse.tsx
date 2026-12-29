@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { HEAT, HEATS, STORAGE_USES, spaceOverlay, type Heat, type SpaceMap, type StoragePlan } from '@contain3r/reports';
 import { addEntities, setSpaceBrief } from '@contain3r/editor-core';
-import { formatArea, type Design } from '@contain3r/model/v4';
+import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import { inBackground } from '../background';
 import { useEditor, useStore, useUi } from './hooks';
 
@@ -213,10 +213,18 @@ function StorageSection({ disabled }: { disabled: boolean }) {
             {plan.people > 0 && ` Comfortable for ${plan.people} ${plan.people === 1 ? 'person' : 'people'}: about ${formatArea(plan.wantMm2, u)} (a value of this program, not a rule).`}
           </p>
           {plan.items.length > 0 && (
+            <p className="fine" id="storage-inside">
+              Inside, as is usual for pieces of this size: {formatLength(plan.inside.railMm, u)} of rail to hang clothes, {formatLength(plan.inside.shelfMm, u)} of shelf, {plan.inside.drawers} drawers. The product decides.
+            </p>
+          )}
+          {plan.items.length > 0 && (
             <ul className="fine" id="storage-items">
               {plan.items.map((x) => (
                 <li key={x.id}>
                   {STORAGE_USES[x.use].label}: {x.label.toLowerCase()} in {x.room}, {formatArea(x.areaMm2, u)}
+                  {x.railMm > 0 && `, ${formatLength(x.railMm, u)} of rail`}
+                  {x.shelfMm > 0 && `, ${formatLength(x.shelfMm, u)} of shelf`}
+                  {x.drawers > 0 && `, ${x.drawers} drawers`}
                   {!x.reached && ', nobody can stand before it: not counted'}
                 </li>
               ))}

@@ -110,3 +110,31 @@ it('every bed that is drawn keeps its place: the reference home has two in its o
   expect(r.plans.length).toBeGreaterThan(0);
   for (const p of r.plans) expect(homeCounts(designFacts(p.next)).beds, p.name).toBeGreaterThanOrEqual(beds);
 }, 240_000);
+
+describe('another number of rooms, asked for', () => {
+  const run = (d: Design, rooms: { bedrooms?: number; bathrooms?: number }) => optimizeDesign(d, { balanced: 3 }, { rooms });
+  const was = homeCounts(designFacts(home));
+  it.each([[1, 0], [-1, 0], [0, 1]])('%i bedrooms and %i bathrooms: only new plans that have them, valid, with no more problems', (bedrooms, bathrooms) => {
+    const r = run(home, { bedrooms, bathrooms });
+    expect(r.plans.length, JSON.stringify(r.leftOut)).toBeGreaterThan(0);
+    for (const p of r.plans) {
+      const is = homeCounts(designFacts(p.next));
+      expect(p.kind).toBe('new');
+      expect(is.bedrooms, p.name).toBe(was.bedrooms + bedrooms);
+      expect(is.bathrooms, p.name).toBe(was.bathrooms + bathrooms);
+      if (bedrooms >= 0) expect(is.beds).toBeGreaterThanOrEqual(was.beds);
+      expect(p.problems.critical).toBeLessThanOrEqual(r.base.problems.critical);
+      expect(p.changes[0]).toMatch(/^A new plan with 1 (more|fewer) (bedroom|bathroom):/);
+      expect(validateDesign(p.next).ok).toBe(true);
+    }
+    expect(JSON.stringify(home)).toBe(copy);
+  }, 120_000);
+  it('what was asked for of the project follows, and only that', () => {
+    const must = { want: was.bedrooms, must: true };
+    const d: Design = { ...home, intent: { ...home.intent, needs: { ...home.intent?.needs, bedrooms: must } } };
+    const [p] = run(d, { bedrooms: -1 }).plans;
+    expect(p!.next.intent!.needs!.bedrooms!.want).toBe(was.bedrooms - 1);
+    expect(intentGaps(designFacts(p!.next)).filter((g) => g.key === 'bedrooms')).toEqual([]);
+    expect(d.intent!.needs!.bedrooms).toEqual(must);
+  }, 120_000);
+});

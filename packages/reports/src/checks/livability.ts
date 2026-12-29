@@ -4,6 +4,7 @@
  * aside for a project (`Design.quietAdvice`). Distances are planning values of this program.
  */
 import { behind, forMachines } from '../space/near.js';
+import { peopleOf } from '../space/targets.js';
 import { FURNITURE_DEFS, formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
@@ -23,7 +24,7 @@ const HALL_SHARE = 0.15;
 /** a room with this much floor in corners nobody can use loses something worth having */
 const CORNERS_MM2 = 500_000;
 /** on foot, from the middle of the bedroom through the doorways */
-const TOILET_FAR_MM = 15_240;
+export const TOILET_FAR_MM = 15_240;
 const DINING_FAR_MM = 7925;
 /** free counter for a home with more than one bed, and for a small one */
 const WORKTOP_MM = 1219;
@@ -45,6 +46,16 @@ const LEAF_MM = 610;
 const DRAWER_MM = 406;
 /** behind a chair, to sit down */
 const CHAIR_MM = 457;
+/** floor of one who prepares food, and room between two of them */
+const WORKER_MM = 762;
+/** this many people at home and more cook together now and then */
+const TOGETHER = 3;
+/** a towel bar, and how near the shower or tub it is reached with wet feet */
+const TOWEL_MM = 457;
+const TOWEL_REACH_MM = 1219;
+/** between fixtures: closed up below this, wide enough for a brush from that on */
+const TIGHT_MM = 25;
+const BRUSH_MM = 102;
 /** a machine this near a pillow is heard */
 const NOISE_MM = 1524;
 
@@ -64,6 +75,27 @@ function front(e: FurnitureEntity, deep: number): Rect {
   return { minX: c.x - hx, maxX: c.x + hx, minY: c.y - hy, maxY: c.y + hy };
 }
 
+/** The longest stretch of wall of a room, within reach of a rectangle, with no opening in it and nothing tall before it. */
+function freeWall(f: Facts, r: RoomFacts, near: Rect): number {
+  const rects = r.finished?.rects ?? r.room.rects;
+  const step = 50;
+  const tall = r.furniture.filter((e) => FURNITURE_DEFS[e.type].heightMm > 1100).map((e) => entityRect(f.d, e)!);
+  const doors = f.openings.filter((o) => o.a === r.room || o.b === r.room);
+  let best = 0;
+  for (const q of rects)
+    for (const [alongX, at, out] of [[true, q.minY, -1], [true, q.maxY, 1], [false, q.minX, -1], [false, q.maxX, 1]] as const) {
+      let run = 0;
+      const [from, to] = alongX ? [q.minX, q.maxX] : [q.minY, q.maxY];
+      for (let t = from + step / 2; t < to; t += step) {
+        const p = (off: number): Pt => (alongX ? { x: t, y: at + out * off } : { x: at + out * off, y: t });
+        const ok = !rects.some((z) => containsPt(z, p(30))) && toRect(p(-50), near) <= TOWEL_REACH_MM && !tall.some((z) => toRect(p(-50), z) < 60) && !doors.some((o) => apart(o.at, p(0)) < o.o.widthMm / 2 + 150);
+        run = ok ? run + step : 0;
+        best = Math.max(best, run);
+      }
+    }
+  return best;
+}
+
 export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   const out: Remark[] = [];
   const quiet = new Set(d.quietAdvice ?? []);
@@ -75,6 +107,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   const all = f.rooms.flatMap((r) => r.furniture.map((e) => ({ r, e })));
   const of = (t: RegExp) => all.filter((q) => t.test(q.e.type));
   const beds = of(/^(bed|bunk|crib)/);
+  const people = peopleOf(d).home;
   const sleeping = f.rooms.filter((r) => r.kind === 'bedroom');
   const cooking = of(/^(stove|sink|fridge)$/);
   if (!cooking.length && !beds.length) return out;
@@ -177,6 +210,20 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     // a way through the home, wider than the edge of the cook's floor it may touch
     const crossed = cooks.filter((e) => r.halls.some((h) => h.rects.reduce((n, q) => n + intersectionArea(q, front(e, COOK_MM)), 0) > 0.35 * frontSize(e.type).acrossMm * COOK_MM));
     if (crossed.length) say('kitchen-traffic', `${r.name}: the way through the home passes right before the ${crossed.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()).join(' and the ')}.`, [r], crossed.map((e) => e.id));
+    // two people at work: one floor each at different pieces of the kitchen, neither standing in the other's
+    if (stove && sink && people >= TOGETHER) {
+      const posts = has(/^(counter|island|stove|sink)/).flatMap((e) => {
+        const { acrossMm: w } = frontSize(e.type);
+        const q = front(e, WORKER_MM);
+        const alongX = furnitureFront(e.type, e.rot).y !== 0;
+        const n = Math.max(1, Math.floor(w / WORKER_MM));
+        return Array.from({ length: n }, (_, i): Rect => {
+          const c = (alongX ? q.minX : q.minY) + (w * (i + 0.5)) / n;
+          return alongX ? { ...q, minX: c - WORKER_MM / 2, maxX: c + WORKER_MM / 2 } : { ...q, minY: c - WORKER_MM / 2, maxY: c + WORKER_MM / 2 };
+        }).map((p) => ({ e, p }));
+      }).filter((x) => !r.furniture.some((o) => o.id !== x.e.id && !/Chair$|^barStool|^rug/.test(o.type) && intersectionArea(box(o), x.p) > 60_000));
+      if (!posts.some((a, i) => posts.slice(i + 1).some((b) => intersectionArea(a.p, b.p) < 60_000))) say('one-cook', `${r.name}: only one person at a time can work at the counter, the stove and the sink.`, [r], [stove.id, sink.id]);
+    }
     // without any counter that has been said above
     if (fridge && stove && has(/^(counter|island)/).length && !has(/^(counter|island|diningTable)/).some((e) => gap(box(e), box(fridge)) <= PUT_DOWN_MM)) say('fridge-counter', `${r.name}: no counter within ${len(PUT_DOWN_MM)} of the refrigerator to put things down.`, [r], [fridge.id]);
     const washers = has(/^dishwasher$/);
@@ -194,6 +241,25 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     });
     if (tight.length) say('chairs', `${r.name}: less than ${len(CHAIR_MM)} behind ${tight.length === 1 ? 'a dining chair' : `${tight.length} dining chairs`} to sit down and get up.`, [r], tight.map((e) => e.id));
   }
+
+  // the bathroom: a towel within reach, and no gap that cannot be cleaned
+  const wet = f.rooms.filter((r) => r.kind === 'bathroom');
+  const dry = wet.filter((r) => {
+    const washes = r.furniture.filter((e) => /^(shower|bathtub|tub)/i.test(e.type));
+    return washes.length && !washes.some((w) => freeWall(f, r, box(w)) >= TOWEL_MM);
+  });
+  if (dry.length) say('towels', `No free wall for a towel bar of ${len(TOWEL_MM)} within ${len(TOWEL_REACH_MM)} of the shower or tub: ${names(dry)}. A hook on the door or a heated rail over the toilet would do.`, dry);
+  const gaps = wet.flatMap((r) => {
+    const fixed = r.furniture.filter((e) => /^(toilet|vanity|shower|bathtub|tub|sink)/i.test(e.type));
+    // between two fixtures only: what is between a fixture and the wall depends on the finish
+    return fixed.flatMap((e, i) => fixed.slice(i + 1).flatMap((o) => {
+      const [a, b] = [box(e), box(o)];
+      const [x, y] = [Math.max(a.minX - b.maxX, b.minX - a.maxX), Math.max(a.minY - b.maxY, b.minY - a.maxY)];
+      const mm = Math.max(x, y);
+      return Math.min(x, y) < -150 && mm > TIGHT_MM && mm < BRUSH_MM ? [{ r, mm, ids: [e.id, o.id], name: `${FURNITURE_DEFS[e.type].label.toLowerCase()} and the ${FURNITURE_DEFS[o.type].label.toLowerCase()}` }] : [];
+    }));
+  });
+  if (gaps.length) say('cleaning', `Too narrow to clean, and open to dirt: ${gaps.map((g) => `${len(g.mm)} between the ${g.name} in ${g.r.name}`).join(', ')}. Close it with a filler, or set them ${len(BRUSH_MM)} apart.`, gaps.map((g) => g.r), gaps.flatMap((g) => g.ids));
 
   // a machine or oven with its door open, and a door of a room that swings into it
   const swings = f.openings.map((o) => ({ o, ls: leaves(d, o.o) })).filter((q) => q.ls.length);

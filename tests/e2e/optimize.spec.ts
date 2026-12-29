@@ -90,3 +90,34 @@ test('one plan for each goal: really different plans, each with what it is best 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/goals.png` });
   expect(await doc(page)).toBe(before);
 });
+
+test('one bedroom fewer: only new plans that have it, and what the project asks for follows when one is tried', async ({ page }) => {
+  test.setTimeout(240_000);
+  const bad: string[] = [];
+  page.on('pageerror', (e) => bad.push(e.message));
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  const d = { ...R2, intent: { ...(R2.intent ?? {}), needs: { ...(R2.intent?.needs ?? {}), bedrooms: { want: 2, must: true } } } };
+  await page.evaluate((x) => (window as any).__contain3r.editor.openNewDesign(x, 'Opened'), d);
+  const before = await doc(page);
+  const need = () => page.evaluate(() => (window as any).__contain3r.editor.store.doc.intent.needs.bedrooms.want);
+  await page.locator('#rtab-checks').click();
+  await page.locator('#btn-optimize').click();
+  const rooms = () => page.locator('#optimize-table tr[data-role="rooms"] td').allTextContents();
+  await page.locator('#optimize-rooms-bedrooms').selectOption('-1');
+  await expect(page.locator('#optimize')).toContainText('nothing of your drawing is kept');
+  await page.locator('#btn-optimize-go').click();
+  await expect(page.locator('#optimize-table')).toBeVisible({ timeout: 180_000 });
+  const [was, ...now] = (await rooms()).map((t) => parseInt(t, 10));
+  expect(now.length).toBeGreaterThan(0);
+  for (const n of now) expect(n).toBe(was! - 1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/optimize-rooms.png` });
+  expect(await doc(page)).toBe(before);
+  await page.locator('[data-try="0"]').click();
+  await expect(page.locator('#optimize-modal')).toHaveCount(0);
+  expect(await need()).toBe(was! - 1);
+  await page.evaluate(() => (window as any).__contain3r.editor.store.cancelTrial());
+  expect(await doc(page)).toBe(before);
+  expect(await need()).toBe(2);
+  expect(bad).toEqual([]);
+});

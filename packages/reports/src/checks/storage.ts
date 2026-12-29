@@ -3,7 +3,7 @@
  * at it, how much it is for the people who live there, and where what is missing would fit. A place offered was
  * checked with the whole design: it causes no new problem. Works on copies.
  */
-import { FURNITURE_DEFS, OUTDOOR_DEFS, levelHeightsMm, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OUTDOOR_DEFS, frontSize, levelHeightsMm, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import { resettled } from '../space/arrange.js';
 import { peopleOf } from '../space/targets.js';
@@ -33,6 +33,10 @@ export interface StorageItem {
   volumeMm3: number;
   /** somebody can stand before it: only these are counted */
   reached: boolean;
+  /** what is usual inside a piece of this size, planning values: the product decides */
+  shelfMm: number;
+  railMm: number;
+  drawers: number;
 }
 export interface StoragePlace {
   id: string;
@@ -45,6 +49,8 @@ export interface StoragePlan {
   items: StorageItem[];
   areaMm2: number;
   volumeMm3: number;
+  /** of what can be reached: running length of shelves and rails, and drawers */
+  inside: { shelfMm: number; railMm: number; drawers: number };
   people: number;
   wantMm2: number;
   /** kinds with no place at all, of those a home needs */
@@ -57,6 +63,14 @@ export interface StoragePlan {
   remarks: string[];
 }
 
+/** Usual inside: shelves over each other a person reaches, whether clothes hang in it, drawers. */
+const INSIDE: Readonly<Record<string, { shelves: number; rail?: boolean; drawers?: number }>> = {
+  closet: { shelves: 1, rail: true },
+  pantry: { shelves: 5 },
+  bookshelf: { shelves: 5 },
+  dresser: { shelves: 0, drawers: 6 },
+  filingCab: { shelves: 0, drawers: 4 },
+};
 const useOf = (r: RoomFacts, e: FurnitureEntity): StorageUse =>
   e.type === 'pantry' ? 'food' : /^(bookshelf|filingCab)$/.test(e.type) ? 'books' : r.sleeps ? 'clothes' : 'house';
 
@@ -66,7 +80,7 @@ export function storageItems(f: Facts): StorageItem[] {
     return r.furniture.filter((e) => KEEPS.test(e.type)).map((e) => {
       const def = FURNITURE_DEFS[e.type];
       const areaMm2 = def.widthMm * def.depthMm;
-      return { id: e.id, type: e.type, label: def.label, use: useOf(r, e), room: r.name, areaMm2, volumeMm3: areaMm2 * def.heightMm, reached: !none.has(e.id) };
+      return { id: e.id, type: e.type, label: def.label, use: useOf(r, e), room: r.name, areaMm2, volumeMm3: areaMm2 * def.heightMm, reached: !none.has(e.id), shelfMm: INSIDE[e.type]!.shelves * frontSize(e.type).acrossMm, railMm: INSIDE[e.type]!.rail ? frontSize(e.type).acrossMm : 0, drawers: INSIDE[e.type]!.drawers ?? 0 };
     });
   });
 }
@@ -147,9 +161,17 @@ export function* storing(d: Design): Generator<string, StoragePlan> {
   const remarks: string[] = [];
   const shut = items.filter((x) => !x.reached);
   if (shut.length) remarks.push(`Not counted, because nobody can stand before it: ${shut.map((x) => `${x.label.toLowerCase()} in ${x.room}`).join(', ')}.`);
+  // tools, bicycles, garden and seasonal things: a room for them that is entered from outside or from a hall
+  const kept = f.rooms.filter((r) => !r.sleeps && r.kind !== 'bathroom' && /garage|workshop|shed|storage|store|utility|mudroom/i.test(`${r.room.tag.use} ${r.name}`));
+  if (beds.length) {
+    const outside = kept.filter((r) => r.openings.some((o) => o.outside && o.passage));
+    if (outside.length) remarks.push(`Tools, bicycles, garden and seasonal things: ${outside.map((r) => r.name).join(', ')}, with a door of its own to the outside.`);
+    else if (kept.length) remarks.push(`Seasonal things: ${kept.map((r) => r.name).join(', ')}. For bicycles and garden tools it has no door to the outside.`);
+    else remarks.push('Nothing is drawn for tools, bicycles, garden and seasonal things. A garage, a shed or a 10 ft container beside the home would take them; the closets above are counted without them.');
+  }
   const wet = f.rooms.filter((r) => r.kind === 'bathroom' && r.furniture.some((e) => /^(closet|dresser|bookshelf|pantry)$/.test(e.type)));
   if (wet.length) remarks.push(`Steam gets into what is kept in ${wet.map((r) => r.name).join(', ')}: a fan, and doors that close.`);
-  return { items, areaMm2, volumeMm3: good.reduce((n, x) => n + x.volumeMm3, 0), people, wantMm2: people * STORAGE_EACH_MM2, missing, places, nowhere, underStairs: underStairs(d), remarks };
+  return { items, areaMm2, volumeMm3: good.reduce((n, x) => n + x.volumeMm3, 0), inside: { shelfMm: good.reduce((n, x) => n + x.shelfMm, 0), railMm: good.reduce((n, x) => n + x.railMm, 0), drawers: good.reduce((n, x) => n + x.drawers, 0) }, people, wantMm2: people * STORAGE_EACH_MM2, missing, places, nowhere, underStairs: underStairs(d), remarks };
 }
 export function storagePlan(d: Design): StoragePlan {
   const g = storing(d);

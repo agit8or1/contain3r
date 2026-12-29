@@ -39,22 +39,22 @@ that a design is approved, compliant or ready to build.
 | 12 | Structural design screening and assisted redesign | 0 | 21 | 0 | 0 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 14 | 2 | 3 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 17 | 2 | 0 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
-| 19 | Testing and regression requirements | 0 | 15 | 1 | 6 | 0 | 0 |
-| 20 | Performance, compatibility and reliability | 0 | 9 | 0 | 1 | 0 | 0 |
+| 19 | Testing and regression requirements | 0 | 18 | 1 | 3 | 0 | 0 |
+| 20 | Performance, compatibility and reliability | 0 | 10 | 0 | 0 | 0 | 0 |
 | 21 | Universal template inheritance | 0 | 5 | 0 | 0 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
-| 25 | Redesign this area | 0 | 9 | 0 | 2 | 0 | 0 |
+| 25 | Redesign this area | 0 | 11 | 0 | 0 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 5 | 2 | 0 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 2 | 4 | 0 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 7 | 0 | 0 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 10 | 0 | 0 | 0 | 0 |
-| 30 | Budget-driven design and material optimization | 0 | 9 | 0 | 1 | 0 | 0 |
+| 30 | Budget-driven design and material optimization | 0 | 10 | 0 | 0 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 5 | 3 | 0 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **326** | **52** | **39** | **0** | **3** |
+| | **All** | **23** | **336** | **52** | **29** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -340,10 +340,10 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 15.1 | Improve all generated blueprint sheets. | In progress | Context for 15.4 to 15.12: most is done; see the gaps named there |
+| 15.1 | Improve all generated blueprint sheets. | Tested | Context for 15.4 to 15.12, each with its tests |
 | 15.2 | The current floor plan has overlapping annotations, generic room names and insufficient interior dimensions. | Tested | Overlaps and generic names are solved (lettering.test.ts, buildplans.test.ts). Clear widths and depths of every room as dimension lines on dimensioned plans, made when ticked (roomspans.ts, roomspans.test.ts); the floor plan of the full package gives them as text |
-| 15.3 | Implement: | In progress | See 15.4 |
-| 15.4 | - Vector-based architectural linework - Consistent line weights - Professional dimension strings - Finished interior dimensions - Exterior dimensions - Opening locations - Wall offsets - Room names - Room areas - Room identifiers - Container identifiers - Door and window identifiers - Fixture identifiers - Section references - Elevation references - Drawing legends - Scale bars - North arrows - Consistent title blocks - Revision information - Project information | In progress | Most work and are tested (drawing.test.ts, buildplans.test.ts, enlarged.test.ts); finished interior dimensions on the dimensioned plans (roomspans.test.ts); places of inside walls in the table of wall framing; a key to lines and marks on the floor plan, with how elevations are named (buildplans.test.ts). Missing on the floor plan: fixture marks (only on the plumbing plan) |
+| 15.3 | Implement: | Tested | See 15.4 |
+| 15.4 | - Vector-based architectural linework - Consistent line weights - Professional dimension strings - Finished interior dimensions - Exterior dimensions - Opening locations - Wall offsets - Room names - Room areas - Room identifiers - Container identifiers - Door and window identifiers - Fixture identifiers - Section references - Elevation references - Drawing legends - Scale bars - North arrows - Consistent title blocks - Revision information - Project information | Tested | drawing.test.ts, buildplans.test.ts, enlarged.test.ts; finished interior dimensions on the dimensioned plans (roomspans.test.ts); places of inside walls in the table of wall framing; a key to lines and marks on the floor plan, with how elevations are named; fixtures with their marks of the plumbing plan (buildplans.test.ts) |
 | 15.5 | Implement annotation collision detection. | Tested | placeLabel, dimension strings, markedDevices and drawingFaults in packages/render2d/src/drawing.ts; packages/reports/test/lettering.test.ts, packages/render2d/test/drawing.test.ts |
 | 15.6 | Prevent text from overlapping: | Tested | See 15.7 |
 | 15.7 | - Furniture - Wall lines - Fixtures - Dimension strings - Other labels - Drawing borders - Title blocks | Tested | Labels, dimensions, borders and title block; cables, pipes, treads, swings and outlines of furniture are broken where lettering stands, and drawingFaults reports a line through a word (lettering.test.ts, every sample in feet and metres). Walls and the building outline stay whole: a room label looks for a place clear of them and of furniture first |
@@ -435,9 +435,9 @@ that a design is approved, compliant or ready to build.
 | 19.14 | Test desktop and mobile layouts. | Tested | tests/e2e/design-check.spec.ts |
 | 19.15 | Test signed-in and supported guest workflows. | Tested | guest: tests/e2e specs without a server; signed in: tests/e2e/server.spec.ts (Checks and Auto-Correct are not tried signed in) |
 | 19.16 | Generate actual PDFs for representative designs. | Tested | tests/e2e/build-plans.spec.ts, health.spec.ts, pictures.spec.ts; scripts/template-gate.mjs makes one for each template |
-| 19.17 | Render every generated PDF page to images and inspect for: | In progress | tests/e2e/pictures.spec.ts draws the pages of one home (townhouse, five parts); other homes and the 3D, cost and check pages are missing |
-| 19.18 | - Clipping - Overlapping text - Missing geometry - Empty drawings - Broken dimensions - Incorrect scales - Incorrect room names - Incorrect page references - Missing legends - Table overflow - Inconsistent quantities - Incorrect equipment descriptions | In progress | lettering, dimensions, names, page references and quantities tested; table overflow and missing legends are not |
-| 19.19 | Use automated PDF text extraction, geometry assertions, visual regression tests and manual visual inspection. | In progress | text, geometry and picture tests exist; pictures of one home only, and no record of a person looking at the pages |
+| 19.17 | Render every generated PDF page to images and inspect for: | Tested | tests/e2e/pictures.spec.ts: the townhouse with five parts and the whole set of the courtyard home without 3D views, 57 pages, each against a stored picture; pictures-3d.spec.ts for the 3D views; pages looked at 2026-12-29. Compared again 2026-12-29: no difference beyond the limits |
+| 19.18 | - Clipping - Overlapping text - Missing geometry - Empty drawings - Broken dimensions - Incorrect scales - Incorrect room names - Incorrect page references - Missing legends - Table overflow - Inconsistent quantities - Incorrect equipment descriptions | Tested | lettering, dimensions, names, page references and quantities (drawing.test.ts, lettering.test.ts, pdf-look.spec.ts); lines of wiring, water and air missing from the key (sheet-keys.test.ts, all samples; it found the pipes outdoors); a cell of a table running into the next one (pdf-look.spec.ts) |
+| 19.19 | Use automated PDF text extraction, geometry assertions, visual regression tests and manual visual inspection. | Tested | text extraction (pdf-read.ts), geometry (drawingFaults, pdf-inspect.ts), pictures of two homes (pictures.spec.ts); the pages of the courtyard set looked at one by one 2026-12-29 |
 | 19.20 | Run all existing tests, linting, type checking and production builds. | Implemented | .github/workflows/ci.yml and the "ci" script in package.json run all of them; not run in this audit |
 | 19.21 | Fix introduced regressions. | In progress | ongoing: goes on with all work, cannot be closed by one test |
 | 19.22 | Do not weaken tests or disable existing validation rules to obtain passing results. | In progress | ongoing rule; packages/reports/test/every-rule.test.ts guards that the rules still fire |
@@ -447,7 +447,7 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 20.1 | Keep validation responsive on large projects. | Tested | Checks run in a worker while the page draws (tests/e2e/health.spec.ts); the two largest homes are checked within a limit (packages/reports/test/check-speed.test.ts) |
-| 20.2 | Use spatial indexing, incremental validation, caching and background processing where appropriate. | In progress | spatial index, caches and worker exist (background.test.ts); findings start over after each change: no incremental validation |
+| 20.2 | Use spatial indexing, incremental validation, caching and background processing where appropriate. | Tested | Spatial index, caches by content and a background worker (background.test.ts). After one edit the whole check takes about 0.1 s for one container home and 0.5 s for sixteen containers (measured 2026-12-29 on this server), so no partial check is kept; what the caches give equals a cold start (warm-check.test.ts) |
 | 20.3 | Provide progress indicators and cancellation for expensive correction searches. | Tested | tests/e2e/design-check.spec.ts |
 | 20.4 | Validate imported project data and numeric inputs. | Tested | packages/model/test/import.test.ts, v4.test.ts, properties.test.ts |
 | 20.5 | Reject invalid coordinates, impossible dimensions, NaN, infinite values and malformed geometry. | Tested | packages/model/test/import.test.ts and v4.test.ts: non-finite numbers, far coordinates and bad entities are dropped and reported |
@@ -516,8 +516,8 @@ that a design is approved, compliant or ready to build.
 | 25.6 | Generate multiple layout alternatives. | Tested | Up to three: close to how it is, open floor, as different as possible; packages/reports/test/redesign.test.ts |
 | 25.7 | When individual autocorrection cannot resolve a problem, offer assisted redesign automatically as an option. | Tested | Where a correction finds no way, a button redesigns that room (DesignCheckContent.tsx, data-do=redesign); the redesign itself in tests/e2e/redesign-area.spec.ts; the button after a failed correction has no browser test of its own |
 | 25.8 | Identify conflicting constraints and explain the smallest practical changes needed. | Tested | Wishes that clash are named with the least that would make them fit: containers, bathrooms or bedrooms (intent.test.ts); a finding without a correction says what each try would break |
-| 25.9 | Possible alternatives include: | In progress | See 25.10 |
-| 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | In progress | Moves, turns, other fixtures, partitions and doors; a larger room with another container beside it, only when asked and seen first (checks/add-container.ts, redesign.test.ts, extra-plans.spec.ts); other container arrangements as whole new plans (optimize.test.ts, goals.test.ts). Missing: another number of bedrooms or bathrooms as a proposal on an existing design: Optimize Design keeps them on purpose |
+| 25.9 | Possible alternatives include: | Tested | See 25.10 |
+| 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | Tested | Moves, turns, other fixtures, partitions and doors; a larger room with another container beside it, only when asked and seen first (checks/add-container.ts, redesign.test.ts, extra-plans.spec.ts); other container arrangements as whole new plans (optimize.test.ts, goals.test.ts); one bedroom or bathroom more or fewer as new plans in Optimize Design, only when asked (optimize.test.ts, optimize.spec.ts) |
 | 25.11 | Display cost differences, usable space differences and remaining validation findings before applying changes. | Tested | Cost, usable floor, materials, open floor and problems before and after; packages/reports/test/findings.test.ts, tests/e2e/redesign-area.spec.ts |
 
 ## Phase 26: Three-dimensional system clash detection
@@ -577,7 +577,7 @@ that a design is approved, compliant or ready to build.
 | 30.1 | Add a user-defined target construction budget. | Tested | packages/editor-core/test/estimating.test.ts (set, saved, cleared) and tests/e2e/cost-dashboard.spec.ts |
 | 30.2 | Display the current estimated amount above or below budget. | Tested | tests/e2e/cost-dashboard.spec.ts shows the amount over the budget; it compares the cost dashboard, not the larger estimate of the build plans |
 | 30.3 | Provide optional cost-saving redesign alternatives: | Tested | Optimize Design by cost, with the budget as an optional limit (packages/reports/test/budget.test.ts, tests/e2e/steps.spec.ts) |
-| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements, narrower windows and hinged doors with what each saves (checks/savings.ts, budget.test.ts), boards, sticks and floor sheets cut with least waste (cutsheet.ts, floor-sheets.test.ts). Cheaper finishes cannot be valued: the inside finish is one published sum. Missing: shared wet walls as a proposal on the own plan |
+| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | Tested | Less steel cut, other container arrangements, narrower windows and hinged doors with what each saves (checks/savings.ts, budget.test.ts), boards, sticks and floor sheets cut with least waste (cutsheet.ts, floor-sheets.test.ts), fixtures of bathrooms and laundries next to the pipes of other rooms with the pipe saved (checks/shared-pipes.ts, shared-pipes.test.ts). Pipe is not valued in money: the published averages are by the room. Cheaper finishes cannot be valued: the inside finish is one published sum |
 | 30.5 | Implement material cutting optimization. | Tested | packages/engine/test/linear.test.ts and sheets.test.ts, on hand-worked cases and the demonstration home |
 | 30.6 | Account for: | Tested | as 30.7 |
 | 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | Tested | Stock sizes, kerf on lengths and on sawn floor sheets, orientation, offcuts, smallest rest kept, waste, packs, purchase (sheets, linear, floor-sheets tests); gypsum board is scored, so it loses no width. Finish flooring is bought by area |

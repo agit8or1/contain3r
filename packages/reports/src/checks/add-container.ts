@@ -27,7 +27,7 @@ const ALONG_MM = 300;
 const SIDES = { north: 'the north side', south: 'the south side', west: 'the west side', east: 'the east side' } as const;
 
 /** Names and wishes for rooms stay with the rooms: a room that grows has another key. */
-function keepTags(d: Design, f: Facts, next: Design): Design {
+export function keepTags(d: Design, f: Facts, next: Design): Design {
   const spaces = { ...next.spaces };
   const rooms = designFacts(next).rooms;
   for (const r of f.rooms) {

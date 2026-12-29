@@ -830,6 +830,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
               Alternatives
             </button>
           )}
+          {isAdvice(x.rule) && canCorrect(x.rule) && !reason && (
+            <button className="btn small" data-do="advice-way" title="Looks for a way and shows it first; nothing changes without your yes" disabled={busy} onClick={() => void correct(x)}>
+              Look for a way
+            </button>
+          )}
           {isAdvice(x.rule) && (
             <button className="btn small" data-do="quiet" title="This kind of advice is not given again for this project" disabled={busy || !!trying} onClick={() => ed.run(setAdviceQuiet(x.rule, true)).ok && void check()}>
               Not for this project

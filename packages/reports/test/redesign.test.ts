@@ -7,7 +7,7 @@ import { newProblems } from '../src/checks/correct.js';
 import { designFacts, type RoomFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
 import { finishHome } from '../src/checks/generate.js';
-import { furnitureGroups, openCircle, redesign } from '../src/checks/redesign.js';
+import { REDESIGN_AIMS, furnitureGroups, openCircle, redesign } from '../src/checks/redesign.js';
 
 const R2 = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
 const room = (d: Design, name: string): RoomFacts => designFacts(d).rooms.find((r) => r.name === name)!;
@@ -76,7 +76,8 @@ describe('the whole home at once', () => {
       expect(newProblems(before, p.after)).toEqual([]);
       const ids = new Set(differ(d, p.next));
       const changed = rooms.filter((q) => q.furniture.some((e) => ids.has(e.id)));
-      expect(changed.length).toBeGreaterThan(1);
+      // pipes are shorter when one room moves its fixtures: the others may have none
+      expect(changed.length).toBeGreaterThan(p.label.includes(REDESIGN_AIMS.pipes) ? 0 : 1);
       const said = p.affects.find((x) => x.startsWith('Stays as it is')) ?? '';
       for (const q of rooms) if (said.includes(q.name)) expect(changed).not.toContain(q);
     }

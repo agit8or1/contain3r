@@ -57,6 +57,8 @@ test('the plans are found right, and every kind of damage is noticed', async ({ 
     ['fits', (f) => (word(f, /^D1$/).x = -20)],
     ['overlap', (f) => Object.assign(word(f, /^D1$/), { x: word(f, /^W1$/).x, y: word(f, /^W1$/).y })],
     ['twice', (f) => f.pages[plan]!.words.push({ ...word(f, /^D1$/) })],
+    // a cell of a table that runs into the next one
+    ['overlap', (f) => { const p = f.pages.find((q) => q.words.some((w) => w.text === 'Mark') && q.width < 800)!; const a = p.words.find((w) => w.text === 'Mark')!; const next = p.words.filter((w) => Math.abs(w.y - a.y) < 1 && w.x > a.x).sort((x, y) => x.x - y.x)[0]!; a.width = next.x + next.width - a.x; }],
     ['empty', (f) => Object.assign(f.pages[4]!, { words: [], images: 0 })],
     ['words', (f) => (word(f, /^D1$/).text = 'undefined')],
     ['contents', (f) => f.pages.splice(3, 0, f.pages.splice(plan, 1)[0]!)],

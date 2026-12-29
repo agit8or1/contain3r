@@ -7,6 +7,13 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Added
 - Design wizard: the width of the courtyard of a U-shaped or square home can be chosen, from 8 ft narrower to 8 ft wider than usual.
 - Build plans: patios, roof terraces and the ground the building covers are listed on their own, and the site coverage where the lot size is entered under Site and ground. The table's “Building footprint, gross” is now “Gross floor area”: with several floors it was the sum of them.
+- A bedroom far from any toilet: Checks can draw one more shower room in a free corner, with its walls, door, fixtures, light and fan. You see it first and decide.
+- Auto-Correct and improve: the third level also moves the fixtures of bathrooms and laundries nearer to other pipes.
+- Optimize Design makes plans with one bedroom or bathroom more or fewer, when you ask for it. Your design stays until you apply one.
+- Optimize Design offers your plan with shorter pipes: fixtures of bathrooms and laundries stand next to the pipes of other rooms. "Redesign this area" has the same as a fourth layout.
+- Floor plans name each fixture with its mark on the plumbing plan, such as Sink P1.
+- Living in it: a kitchen where only one person at a time can work, a bathroom without a wall for a towel near the shower, and gaps between fixtures that cannot be cleaned.
+- Storage: rails, shelves and drawers of each piece, and whether there is a room for tools, bicycles and seasonal things.
 - Advice where a bedroom or living room is reached only through the laundry; the use of the floor counts it under privacy.
 - A better use of the floor can move an inside door along its wall, where the bedroom gains by it what no other place for its furniture gives.
 - Build plans: a floor with more on it than one drawing can show is drawn again in larger parts.
@@ -246,6 +253,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Plumbing plans: the key names the dotted lines, pipes that run outdoors.
 - Keeping more steel no longer leaves a wall inside a bedroom that cuts a narrow strip off it.
 - A home with one open room to live and sleep in got two smoke alarms side by side: it gets one.
 - 3D: corner posts, roof edges, thresholds and walls between two containers no longer flicker where two faces lay in one plane.

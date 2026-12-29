@@ -363,3 +363,19 @@ it('a floor plan has a key to what is on it, and to nothing else', () => {
   expect(key('l-shaped', 'A-101')).toContain('Steel wall taken out');
   expect(key('courtyard-ten', 'A-102')).toContain('Containers below');
 });
+
+it('fixtures on the floor plan have the marks of the plumbing plan, once each, when that plan is in the set', () => {
+  for (const id of ['garden-studio', 'courtyard-six']) {
+    const d = sampleDesign(id)!;
+    const sheet = (parts: Parameters<typeof plans>[1], no: string) => texts([...plans(d, parts).sheets.values()].find((s) => s.number === no)!);
+    const on = sheet(['plans', 'plumbing'], 'A-101').flatMap((t) => /\bP\d+$/.exec(t)?.[0] ?? []).sort();
+    expect(on.length, id).toBeGreaterThan(3);
+    expect(new Set(on).size).toBe(on.length);
+    // a tankless heater is a device, drawn on the plumbing plan only
+    const there = new Set(sheet(['plans', 'plumbing'], 'P-101').filter((t) => /^P\d+$/.test(t)));
+    for (const m of on) expect(there.has(m), m).toBe(true);
+    const furniture = new Set(plumbingPlan(d).fixtures.filter((f) => d.entities[f.id]?.kind === 'furniture').map((f) => f.mark));
+    expect(new Set(on), id).toEqual(furniture);
+    expect(sheet(['plans'], 'A-101').some((t) => /\bP\d+$/.test(t))).toBe(false);
+  }
+});

@@ -120,6 +120,8 @@ export interface SheetOptions {
   site?: boolean;
   /** leave the furniture out, or draw it without its names */
   furniture?: 'none' | 'outline';
+  /** written behind the name of a piece, such as its mark in a schedule */
+  pieceMark?: (id: string) => string | undefined;
   /** electrical devices of the level are drawn: all, or those that pass */
   devices?: boolean | ((e: DeviceEntity) => boolean);
   /** a short mark beside each device, such as its circuit; the symbols then keep apart from each other */
@@ -355,11 +357,13 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     rect(r, W_FINE, undefined, '#555');
     solid.push(paperBox(P, r));
     if (o.furniture) continue;
+    const mark = o.pieceMark?.(f.id);
+    const label = `${FURNITURE_DEFS[f.type].label}${mark ? ` ${mark}` : ''}`;
     for (const size of [1.6, 1.25]) {
-      const name = fitted(FURNITURE_DEFS[f.type].label, paperBox(P, r), size, L);
+      const name = fitted(label, paperBox(P, r), size, L);
       prims.push(...name);
       if (name.length) break;
-      if (size === 1.25) unnamed.push({ name: FURNITURE_DEFS[f.type].label, r: paperBox(P, r) });
+      if (size === 1.25) unnamed.push({ name: label, r: paperBox(P, r) });
     }
   }
   // openings
@@ -956,7 +960,8 @@ function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number,
 }
 /** What may be broken for lettering: cables, pipes, ducts, swings, treads, outlines of furniture. Walls, the building, fills and the red symbols stay whole. */
 const breakable = (p: Prim): boolean =>
-  p.t === 'line' ? p.color !== SYMBOL && (p.w <= W_LIGHT || !!p.dash) : p.t === 'poly' && p.w > 0 && !p.fill && p.stroke !== SYMBOL && p.stroke !== '#ffffff' && (!p.closed ? p.w <= W_LIGHT || !!p.dash : p.stroke === '#555' && p.w <= W_FINE);
+  p.t === 'line' ? (p.color !== SYMBOL || !!p.dash) && (p.w <= W_LIGHT || !!p.dash) : p.t === 'poly' && p.w > 0 && !p.fill && (p.stroke !== SYMBOL || !!p.dash) && p.stroke !== '#ffffff' && (!p.closed ? p.w <= W_LIGHT || !!p.dash : p.stroke === '#555' && p.w <= W_FINE);
+/** solid lines of this colour are symbols of devices; hot water has the same red, dashed */
 const SYMBOL = '#b91c1c';
 /**
  * The drawing with its thin lines broken where lettering stands, as a draughtsman leaves them out: a number with a
