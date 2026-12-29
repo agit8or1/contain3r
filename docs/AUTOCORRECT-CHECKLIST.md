@@ -43,13 +43,13 @@ that a design is approved, compliant or ready to build.
 | 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
-| 19 | Testing and regression requirements | 0 | 15 | 4 | 3 | 0 | 0 |
+| 19 | Testing and regression requirements | 0 | 18 | 1 | 3 | 0 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 10 | 0 | 0 | 0 | 0 |
 | 21 | Universal template inheritance | 0 | 5 | 0 | 0 | 0 | 0 |
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
-| 25 | Redesign this area | 0 | 9 | 2 | 0 | 0 | 0 |
+| 25 | Redesign this area | 0 | 11 | 0 | 0 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 5 | 2 | 0 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 2 | 4 | 0 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 7 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **331** | **57** | **29** | **0** | **3** |
+| | **All** | **23** | **336** | **52** | **29** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -435,9 +435,9 @@ that a design is approved, compliant or ready to build.
 | 19.14 | Test desktop and mobile layouts. | Tested | tests/e2e/design-check.spec.ts |
 | 19.15 | Test signed-in and supported guest workflows. | Tested | guest: tests/e2e specs without a server; signed in: tests/e2e/server.spec.ts (Checks and Auto-Correct are not tried signed in) |
 | 19.16 | Generate actual PDFs for representative designs. | Tested | tests/e2e/build-plans.spec.ts, health.spec.ts, pictures.spec.ts; scripts/template-gate.mjs makes one for each template |
-| 19.17 | Render every generated PDF page to images and inspect for: | Implemented | tests/e2e/pictures.spec.ts: the townhouse with five parts and the whole set of the courtyard home without 3D views, 57 pages, each against a stored picture; pictures-3d.spec.ts for the 3D views; pages looked at 2026-12-29. The comparison run of the new set is still to be repeated |
-| 19.18 | - Clipping - Overlapping text - Missing geometry - Empty drawings - Broken dimensions - Incorrect scales - Incorrect room names - Incorrect page references - Missing legends - Table overflow - Inconsistent quantities - Incorrect equipment descriptions | Implemented | lettering, dimensions, names, page references and quantities (drawing.test.ts, lettering.test.ts, pdf-look.spec.ts); lines of wiring, water and air missing from the key (sheet-keys.test.ts, all samples; it found the pipes outdoors); a cell of a table running into the next one (pdf-look.spec.ts, not run yet) |
-| 19.19 | Use automated PDF text extraction, geometry assertions, visual regression tests and manual visual inspection. | Implemented | text extraction (pdf-read.ts), geometry (drawingFaults, pdf-inspect.ts), pictures of two homes (pictures.spec.ts); the pages of the courtyard set looked at one by one 2026-12-29 |
+| 19.17 | Render every generated PDF page to images and inspect for: | Tested | tests/e2e/pictures.spec.ts: the townhouse with five parts and the whole set of the courtyard home without 3D views, 57 pages, each against a stored picture; pictures-3d.spec.ts for the 3D views; pages looked at 2026-12-29. Compared again 2026-12-29: no difference beyond the limits |
+| 19.18 | - Clipping - Overlapping text - Missing geometry - Empty drawings - Broken dimensions - Incorrect scales - Incorrect room names - Incorrect page references - Missing legends - Table overflow - Inconsistent quantities - Incorrect equipment descriptions | Tested | lettering, dimensions, names, page references and quantities (drawing.test.ts, lettering.test.ts, pdf-look.spec.ts); lines of wiring, water and air missing from the key (sheet-keys.test.ts, all samples; it found the pipes outdoors); a cell of a table running into the next one (pdf-look.spec.ts) |
+| 19.19 | Use automated PDF text extraction, geometry assertions, visual regression tests and manual visual inspection. | Tested | text extraction (pdf-read.ts), geometry (drawingFaults, pdf-inspect.ts), pictures of two homes (pictures.spec.ts); the pages of the courtyard set looked at one by one 2026-12-29 |
 | 19.20 | Run all existing tests, linting, type checking and production builds. | Implemented | .github/workflows/ci.yml and the "ci" script in package.json run all of them; not run in this audit |
 | 19.21 | Fix introduced regressions. | In progress | ongoing: goes on with all work, cannot be closed by one test |
 | 19.22 | Do not weaken tests or disable existing validation rules to obtain passing results. | In progress | ongoing rule; packages/reports/test/every-rule.test.ts guards that the rules still fire |
@@ -516,8 +516,8 @@ that a design is approved, compliant or ready to build.
 | 25.6 | Generate multiple layout alternatives. | Tested | Up to three: close to how it is, open floor, as different as possible; packages/reports/test/redesign.test.ts |
 | 25.7 | When individual autocorrection cannot resolve a problem, offer assisted redesign automatically as an option. | Tested | Where a correction finds no way, a button redesigns that room (DesignCheckContent.tsx, data-do=redesign); the redesign itself in tests/e2e/redesign-area.spec.ts; the button after a failed correction has no browser test of its own |
 | 25.8 | Identify conflicting constraints and explain the smallest practical changes needed. | Tested | Wishes that clash are named with the least that would make them fit: containers, bathrooms or bedrooms (intent.test.ts); a finding without a correction says what each try would break |
-| 25.9 | Possible alternatives include: | Implemented | See 25.10 |
-| 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | Implemented | Moves, turns, other fixtures, partitions and doors; a larger room with another container beside it, only when asked and seen first (checks/add-container.ts, redesign.test.ts, extra-plans.spec.ts); other container arrangements as whole new plans (optimize.test.ts, goals.test.ts); one bedroom or bathroom more or fewer as new plans in Optimize Design, only when asked (optimize.test.ts; optimize.spec.ts not run yet) |
+| 25.9 | Possible alternatives include: | Tested | See 25.10 |
+| 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | Tested | Moves, turns, other fixtures, partitions and doors; a larger room with another container beside it, only when asked and seen first (checks/add-container.ts, redesign.test.ts, extra-plans.spec.ts); other container arrangements as whole new plans (optimize.test.ts, goals.test.ts); one bedroom or bathroom more or fewer as new plans in Optimize Design, only when asked (optimize.test.ts, optimize.spec.ts) |
 | 25.11 | Display cost differences, usable space differences and remaining validation findings before applying changes. | Tested | Cost, usable floor, materials, open floor and problems before and after; packages/reports/test/findings.test.ts, tests/e2e/redesign-area.spec.ts |
 
 ## Phase 26: Three-dimensional system clash detection
