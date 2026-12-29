@@ -13,6 +13,8 @@ import { useEditor, useStore, useUi } from './hooks';
 /** kept while the page is open: the tab closes and opens without losing it */
 let last: { doc: Design; map: SpaceMap } | null = null;
 let shown: ReadonlySet<Heat> = new Set(HEATS_FIRST);
+/** the table of the floor stays open while the design is changed and looked at again */
+let opened = false;
 /** only this room is coloured */
 let only: string | null = null;
 /** the figures of the same design as it was, to compare with */
@@ -209,10 +211,10 @@ function FloorAccountTable({ map, doc, again }: { map: SpaceMap; doc: Design; ag
   if (!now) return null;
   const share = map.shares.find((x) => x.levelId === now.levelId);
   const before = was?.id === doc.id ? was.account.find((a) => a.levelId === now.levelId) : undefined;
-  const cell = (mm2: number, of: number) => `${formatArea(mm2, u)}${of > 0 ? `, ${Math.round((100 * mm2) / of)} %` : ''}`;
+  const cell = (mm2: number, of: number) => `${formatArea(mm2, u)}${of > 0 ? `, ${mm2 > 0 && mm2 < 0.005 * of ? 'under 1' : Math.round((100 * mm2) / of)}\u00a0%` : ''}`;
   const rows: [string, string, string, number, number | undefined][] = FLOOR_USE_KINDS.filter((k) => now.uses[k] >= 0.05e6 || (before?.uses[k] ?? 0) >= 0.05e6).map((k) => [k, FLOOR_USES[k].label, FLOOR_USES[k].about, now.uses[k], before?.uses[k]]);
   return (
-    <details id="space-account">
+    <details id="space-account" open={opened} onToggle={(e) => (opened = e.currentTarget.open)}>
       <summary>
         What the floor is for <span className="fine">{formatArea(now.finishedMm2, u)}</span>
       </summary>

@@ -41,7 +41,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 32 | The owner's design protected | [~] | Preview, choose, undo, locks. Missing: protecting a part of the plan. |
 | 33 | Wizard preferences | [~] | "Your wishes". |
 | 34 | Alternatives in the wizard | [ ] | To do first: 20 ft wings on a 40 ft front. A U or Z with 2 or 3 bedrooms on two storeys still has 39 to 46 % of its floor without a use, because every wing is as long as the front. |
-| 35 | Overlay | [~] | Checks → Use of the floor: eight layers with a letter each, one room alone, the size of a place, what the floor is for by storey, compared with kept figures (`space-map.test.ts`, `space.spec.ts`). Not yet looked at. |
+| 35 | Overlay | [~] | Checks → Use of the floor: eight layers with a letter each, one room alone, the size of a place, what the floor is for by storey, compared with kept figures (`space-map.test.ts`, `space.spec.ts`). Looked at on the plan, two samples, and in 3D, one. Missing: recommended corrections as a layer. |
 | 36 | The same everywhere | [ ] | |
 | 37 | Tests | [~] | `efficiency.test.ts`; `layout-matrix.ts` looks at 81 combinations in a minute (no test yet). |
 | 38 | Looked at | [ ] | Every plan, each floor, 2D and 3D. |

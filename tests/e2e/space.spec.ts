@@ -41,7 +41,7 @@ test('use of the floor: coloured, each kind switched off, an area explained when
 });
 
 test('what the floor is for: by storey, one room alone, room to use things, and compared after a change', async ({ page }) => {
-  await open(page, 'courtyard-six-three');
+  await open(page, 'family-four-bedroom');
   await page.locator('#space-use > summary').click();
   await page.click('#btn-space-map');
   await expect(page.locator('#space-legend li')).toHaveCount(8);
@@ -60,6 +60,7 @@ test('what the floor is for: by storey, one room alone, room to use things, and 
   await page.evaluate(() => { const ed = (window as any).__contain3r.editor; const d = structuredClone(ed.store.doc); const e: any = Object.values(d.entities).find((x: any) => x.kind === 'furniture' && x.type === 'closet'); delete d.entities[e.id]; ed.store.load(d); });
   await expect.poll(() => overlay(page)).toBe(0);
   await page.click('#btn-space-map');
+  await expect(page.locator('#space-was')).toBeVisible();
   await expect(page.locator('#space-was')).toContainText(/Score before \d+, now \d+/);
   if (process.env.SHOTS) await page.locator('#space-account').screenshot({ path: `${process.env.SHOTS}/space-account.png` });
 });
@@ -133,7 +134,7 @@ test('storage: what is there, a place for what is missing, added and taken back'
 
 test('a better use of one part of the floor: only its changes are chosen, and the rest stays on offer', async ({ page }) => {
   test.setTimeout(240_000);
-  await open(page, 'two-bedroom');
+  await open(page, 'short-container-home');
   await page.locator('#space-use > summary').click();
   await page.click('#btn-space-map');
   await expect(page.locator('#space-legend li')).toHaveCount(8);

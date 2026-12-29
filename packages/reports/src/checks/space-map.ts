@@ -8,7 +8,7 @@ import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import type { ConstructionOverlay } from '@contain3r/render3d';
 import { floorAccount, type FloorAccount } from '../space/account.js';
 import { floorShares, type FloorShare } from '../space/efficiency.js';
-import { AREA_KINDS, type AreaKind } from '../space/floor.js';
+import { AREA_KINDS, split, type AreaKind } from '../space/floor.js';
 import { OPERATIONS, operatingAreas } from '../space/operate.js';
 import { spaceReport, type SpaceReport, type SpaceScore } from '../space/score.js';
 import { floorOf } from '../sheetparts.js';
@@ -100,11 +100,23 @@ export function spaceMap(d: Design, list: readonly Finding[] = findings(d), r: S
     const name = e?.kind === 'furniture' ? FURNITURE_DEFS[e.type].label : e?.kind === 'opening' ? OPENING_DEFS[e.type].label : '';
     const areaMm2 = a.rects.reduce((m, q) => m + (q.maxX - q.minX) * (q.maxY - q.minY), 0);
     const shut = a.blockedMm2 > 0.1 * areaMm2;
-    areas.push({ id: `use/${n}/${a.id}`, heat: 'use', title: `${OPERATIONS[a.what].label}: ${name}`, about: `${OPERATIONS[a.what].about}${shut ? ` ${Math.round((100 * a.blockedMm2) / areaMm2)} % of it is taken by a wall or by other things.` : ''}`, room: { key: a.room.room.key, name: a.room.name }, levelId: a.levelId, rects: a.rects, areaMm2, spareMm2: 0, ideas: [], findingId: null, counted: false });
+    // only the floor of the room is coloured: beside a bed at the wall there is nothing to stand on
+    const rects = a.rects.flatMap((q) => onFloor(a.room.finished?.rects ?? a.room.room.rects, q));
+    if (!rects.length) continue;
+    areas.push({ id: `use/${n}/${a.id}`, heat: 'use', title: `${OPERATIONS[a.what].label}: ${name}`, about: `${OPERATIONS[a.what].about}${shut ? ` ${Math.round((100 * a.blockedMm2) / areaMm2)} % of it is taken by a wall or by other things.` : ''}`, room: { key: a.room.room.key, name: a.room.name }, levelId: a.levelId, rects, areaMm2: rects.reduce((m, q) => m + (q.maxX - q.minX) * (q.maxY - q.minY), 0), spareMm2: 0, ideas: [], findingId: null, counted: false });
   }
   const sums = Object.fromEntries(HEATS.map((h) => [h, 0])) as Record<Heat, number>;
   for (const a of areas) if (a.counted) sums[a.heat] += a.areaMm2;
   return { areas, sums, totalMm2: r.floor.totalMm2, score: r.score, account: floorAccount(d, r.floor), shares: floorShares(d), centsPerMm2: r.floor.totalMm2 > 0 ? planCost(d).totalCents / r.floor.totalMm2 : 0 };
+}
+
+/** The part of a rectangle that lies on a floor: in one piece where it is one. */
+function onFloor(floor: readonly Rect[], q: Rect): Rect[] {
+  const parts = split(floor, q).inside;
+  if (!parts.length) return [];
+  const all = { minX: Math.min(...parts.map((r) => r.minX)), maxX: Math.max(...parts.map((r) => r.maxX)), minY: Math.min(...parts.map((r) => r.minY)), maxY: Math.max(...parts.map((r) => r.maxY)) };
+  const size = parts.reduce((n, r) => n + (r.maxX - r.minX) * (r.maxY - r.minY), 0);
+  return size > 0.99 * (all.maxX - all.minX) * (all.maxY - all.minY) ? [all] : parts;
 }
 
 /** The colours for the plan and 3D, of the kinds that are shown. */

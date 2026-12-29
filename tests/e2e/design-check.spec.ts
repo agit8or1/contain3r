@@ -431,7 +431,7 @@ test('a cut wall offers shorter openings, tried and cancelled like any correctio
   await page.goto('/apps/web/dist/index.html');
   await page.waitForFunction(() => (window as any).__contain3r?.plan);
   await page.evaluate(() => (window as any).__contain3r.editor.openSample('family-four-bedroom'));
-  const joins = () => page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).filter((e: any) => e.kind === 'join').length);
+  const joins = () => page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).filter((e: any) => e.kind === 'join').map((e) => JSON.stringify(e)).sort());
   const before = await joins();
   await page.locator('#rtab-checks').click();
   await page.locator('#btn-check').click();
@@ -453,12 +453,13 @@ test('a cut wall offers shorter openings, tried and cancelled like any correctio
   await page.locator('#correct-both summary').click();
   await expect(page.locator('#correct-proposed')).toBeVisible();
   await expect(page.locator('#rpanel-checks')).toContainText('an engineer designs the framing');
-  await expect(page.locator('#correct-trial')).toContainText('was the whole shared wall');
+  await expect(page.locator('#correct-trial')).toContainText(/wide, was (the whole shared wall|\d+'-)/);
   await expect(page.locator('#correct-trial')).not.toContainText('Item added');
-  expect(await joins()).toBe(before + 1);
+  // one opening is added, or one that is there made shorter
+  expect((await joins()).filter((x) => !before.includes(x))).toHaveLength(1);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/keep-steel.png` });
   await page.evaluate(() => (window as any).__contain3r.editor.store.cancelTrial());
-  expect(await joins()).toBe(before);
+  expect(await joins()).toEqual(before);
 });
 
 test('next steps for what is not corrected: the opening itself, the product, and a list for the engineer', async ({ page }) => {

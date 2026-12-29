@@ -1,7 +1,7 @@
 /** Colours of the floor, and improvements taken one by one (space-planning directive 2026-12-28, sections 18 to 20). */
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
-import { openingPlacement } from '@contain3r/geometry';
+import { intersectionArea, openingPlacement } from '@contain3r/geometry';
 import { CHANGE_KINDS, HEAT, HEATS, HEATS_FIRST, SPACE_LEVELS, choosingSpace, spaceComparison, spaceFalls, spaceRows, stepsAt, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
 import { corrections, newProblems } from '../src/checks/correct.js';
 import { countChanges, homeCounts } from '../src/checks/counts.js';
@@ -53,6 +53,13 @@ describe('colours of the floor', () => {
     const d = sampleDesign('two-bedroom', NOW)!;
     const m = spaceMap(d);
     const use = m.areas.filter((a) => a.heat === 'use');
+    // coloured only where there is floor
+    const floor = designFacts(d).rooms;
+    for (const a of use) {
+      const r = floor.find((q) => q.room.key === a.room!.key)!;
+      const on = (r.finished?.rects ?? r.room.rects).reduce((n, q) => n + a.rects.reduce((k, x) => k + intersectionArea(x, q), 0), 0);
+      expect(on / a.areaMm2, a.title).toBeGreaterThan(0.98);
+    }
     expect(use.length).toBeGreaterThan(10);
     expect(use.every((a) => !a.counted && a.room && a.title.includes(': '))).toBe(true);
     expect(m.sums.use).toBe(0);
