@@ -1,11 +1,11 @@
 /** What a layout takes out of the steel, a version that keeps more, and what is open about the site (directive sections 6 and 7). */
 import { describe, expect, it } from 'vitest';
-import { FIRST_CONDITIONS, emptyDesign, sampleDesign, type ContainerEntity, type Design, type JoinEntity } from '@contain3r/model/v4';
+import { FIRST_CONDITIONS, emptyDesign, sampleDesign, validateDesign, wizardDesign, type ContainerEntity, type Design, type JoinEntity } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
-import { finishing } from '../src/checks/generate.js';
+import { finishHome, finishing } from '../src/checks/generate.js';
 import { newProblems } from '../src/checks/correct.js';
 import { keepingSteel, steelImpact } from '../src/checks/steel.js';
 
@@ -113,5 +113,30 @@ describe('the building site', () => {
   it('a floor below the ground is said', () => {
     const d = { ...sampleDesign('garden-studio')!, conditions: { gradeFt: { value: 12, source: 'own' }, floorFt: { value: 10, source: 'own' } } } as Design;
     expect(at(d).map((x) => x.rule)).toContain('site.heights');
+  });
+});
+
+describe('a removed wall along a hall with rooms beside it', () => {
+  const d = finishHome(wizardDesign({ layout: 'l', bedrooms: 3, bathrooms: 2 }), { electrical: true, hvac: true, space: false }).design;
+  const g = keepingSteel(d);
+  let s = g.next();
+  while (!s.done) s = g.next();
+  const v = s.value!;
+  it('keeps the steel behind the partitions of two wings: half as much is cut', () => {
+    expect(v.changes.filter((x) => /steel behind the partitions/.test(x))).toHaveLength(2);
+    expect(v.after.share).toBeLessThan(v.before.share * 0.6);
+  });
+  it('every door still leads through, nothing new is wrong, and the openings of one wall lie apart', () => {
+    expect(newProblems(findings(d), findings(v.next))).toEqual([]);
+    const joins = Object.values(v.next.entities).filter((e) => e.kind === 'join');
+    const pairs = new Map<string, { from: number; to: number }[]>();
+    for (const j of joins) if (j.kind === 'join' && j.removal) pairs.set(`${j.a}|${j.b}`, [...(pairs.get(`${j.a}|${j.b}`) ?? []), { from: j.removal.offsetMm, to: j.removal.offsetMm + j.removal.widthMm }]);
+    expect(Math.max(...[...pairs.values()].map((x) => x.length))).toBeGreaterThan(2);
+    for (const xs of pairs.values()) for (const [i, x] of xs.sort((a, b) => a.from - b.from).entries()) if (i) expect(x.from - xs[i - 1]!.to).toBeGreaterThanOrEqual(600);
+  });
+  it('is kept by the file as it is', () => {
+    const r = validateDesign(JSON.parse(JSON.stringify(v.next)));
+    expect(r.issues).toEqual([]);
+    expect(r.ok).toBe(true);
   });
 });

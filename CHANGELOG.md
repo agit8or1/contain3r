@@ -6,6 +6,12 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ### Added
 - Auto-Correct and improve: corrects the problems, then small rooms, wasted floor, storage and steel openings in one run, as far as the chosen level allows. Every change is listed with its score and cost and can be left out before anything is tried.
+- Floor plans have a key to their lines and marks.
+- “Redesign this area” takes all rooms of the home at once. Where a layout of many rooms fails because of one of them, the rooms are arranged one after the other, and those that cannot change are named.
+- Dimensioned plans without furniture, when ticked under Build plans: the clear widths and depths of every room as dimension lines, also of rooms that are not rectangles.
+- Ceiling plans with lights and switches, when ticked under Build plans: which switches work which lights, the ceiling height of each room, and how far each light, alarm, fan and grille is from the walls.
+- Keeping more steel works in L, U, T and E homes: the container wall stays behind the partitions of a wing and is open only at doors and where a room crosses it. With three bedrooms about half as much steel is cut as before.
+- Design wizard: floor, wall and ceiling finishes of your own in place of those of the style; it says that alarms for carbon monoxide are part of the electrical layout.
 - A better use of the floor can exchange two beds and move a wall together, where neither helps alone: the largest bed gets a room that fits it.
 - Check design names a wall that runs along inside a flight of stairs and would cut through its steps.
 - The electrical plans show how the cables could run over the ceiling, from the panel from device to device.
@@ -231,6 +237,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- A home with one open room to live and sleep in got two smoke alarms side by side: it gets one.
 - 3D: corner posts, roof edges, thresholds and walls between two containers no longer flicker where two faces lay in one plane.
 - An office or shop with a counter is no longer called a kitchen on the plans.
 - A room keeps its name and use when a wall or container beside it is added, taken away or replaced; a name no longer jumps to a neighbouring room.

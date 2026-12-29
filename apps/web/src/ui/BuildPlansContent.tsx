@@ -4,7 +4,7 @@
  * In the on-demand dialogs script; the checks themselves run in the reports script.
  */
 import { useState } from 'react';
-import { BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, PLAN_PAPERS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, SCREENING, PLAN_CHECK_NOTICE, READ_LABELS, RULE_METHOD, limitsOf, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
+import { BUILD_PLAN_PARTS, EXTRA_PLAN_PARTS, BUILD_PLAN_PROFILES, PLAN_PAPERS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, SCREENING, PLAN_CHECK_NOTICE, READ_LABELS, RULE_METHOD, limitsOf, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
 import type { CheckResults } from '../buildPlans';
 import { openDesignCheck } from './DesignCheckContent';
@@ -35,6 +35,9 @@ export interface BuildPlansActions {
 }
 type Reviews = Record<string, RuleReview>;
 const PARTS = Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[];
+/** the full package, and what is only made when asked for */
+const EVERY = { ...BUILD_PLAN_PARTS, ...EXTRA_PLAN_PARTS };
+const ALL = Object.keys(EVERY) as BuildPlanPart[];
 const REVIEWS_KEY = 'contain3r.rule-reviews';
 const NAME_KEY = 'contain3r.rule-reviewer';
 
@@ -166,9 +169,9 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
       <p className="fine">A summary, what is still open and the corrections made are in every set.</p>
       <fieldset id="build-plans-parts">
         <legend>Include</legend>
-        {PARTS.map((p) => (
+        {ALL.map((p) => (
           <label key={p} className="line">
-            <input type="checkbox" id={`build-plans-${p}`} checked={parts.includes(p)} onChange={(e) => setParts(PARTS.filter((q) => (q === p ? e.target.checked : parts.includes(q))))} /> {BUILD_PLAN_PARTS[p]}
+            <input type="checkbox" id={`build-plans-${p}`} checked={parts.includes(p)} onChange={(e) => setParts(ALL.filter((q) => (q === p ? e.target.checked : parts.includes(q))))} /> {EVERY[p]}
           </label>
         ))}
       </fieldset>

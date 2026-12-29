@@ -183,6 +183,7 @@ function areasOf(doc: Design, derived: { rooms: readonly Room[]; snapRooms: Read
     const mine = rooms.filter((r) => r.levelId === l.id);
     if (mine.length > 1) out.push({ id: l.id, label: `All rooms on ${l.name}`, rooms: mine.map((r) => r.key) });
   }
+  if (new Set(rooms.map((r) => r.levelId)).size > 1) out.push({ id: 'home', label: 'All rooms of the home', rooms: rooms.map((r) => r.key) });
   return out;
 }
 

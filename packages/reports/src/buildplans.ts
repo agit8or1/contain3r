@@ -6,6 +6,8 @@
  * All of it is preliminary and says so: engineering, electrical and plumbing design and the permit
  * are for licensed professionals.
  */
+import { ceilingPlan } from './ceilings.js';
+import { roomSpans, spanLines } from './roomspans.js';
 import { CUT_KEY, boardParts, stickParts } from './cutsheet.js';
 import { drainSpace } from './checks/drain-space.js';
 import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
@@ -91,7 +93,12 @@ export const BUILD_PLAN_PARTS = {
   systems: 'Structure, waterproofing, insulation and roofing',
   steps: 'Outstanding engineering and construction checklist',
 } as const;
-export type BuildPlanPart = keyof typeof BUILD_PLAN_PARTS;
+/** Drawings made when asked for: they show again, for one reader, much of what the full package has already. */
+export const EXTRA_PLAN_PARTS = {
+  dimensions: 'Dimensioned plans: the clear sizes of the rooms',
+  ceilings: 'Ceiling plans with lights and switches',
+} as const;
+export type BuildPlanPart = keyof typeof BUILD_PLAN_PARTS | keyof typeof EXTRA_PLAN_PARTS;
 /** Sets for one reader each. The summary, what is still open and the corrections made are in every one of them. */
 export const BUILD_PLAN_PROFILES: Readonly<Record<string, { label: string; parts: readonly BuildPlanPart[] }>> = {
   full: { label: 'Full technical package', parts: Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[] },
@@ -744,6 +751,18 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       figures: views.map((v) => ({ ref: v.ref, caption: `${v.caption} (not to scale)` })),
     });
   if (parts.has('plans')) {
+    /** what the lines and marks of the floor plan are, those that are on it */
+    const planKey = (l: Level): KeyItem[] => {
+      const here = es.filter((e) => e.levelId === l.id);
+      const kinds = Object.entries({ D: 'D doors', W: 'W windows', O: 'O openings' }).flatMap(([k, v]) => (here.some((e) => marks.get(e.id)?.startsWith(k)) ? [v] : []));
+      return [
+        { label: 'Steel wall', w: 0.5 },
+        ...(here.some((e) => e.kind === 'join') ? [{ label: 'Steel wall taken out', w: 0.18, dash: [2, 1.2] }] : []),
+        ...(l.n > 0 ? [{ label: 'Containers below', w: 0.13, color: '#9ca3af', dash: [1.2, 1] }] : []),
+        ...(kinds.length ? [{ label: `${kinds.join(', ')}: in the schedules` }] : []),
+        ...(parts.has('elevations') ? [{ label: 'Arrows A, B: sections. Elevations have the name of the side they show' }] : []),
+      ];
+    };
     const tags = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => [
       ...es.flatMap((o) => {
         const p = o.kind === 'opening' && o.levelId === levelId ? openingPlacement(o, openingHost(d, o)) : null;
@@ -789,7 +808,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       figures: [
         // what stands round the home is on a sheet of its own, so that it does not make the plans smaller
         ...(es.some(isSite) ? [figure('site', compose({ parts: [planOf(d.levels[0]!.id, { site: true, openingDims: false, extents: designExtents(onFloor(d.levels[0]!.id)), furniture: 'none' })], readable: Infinity, papers: [wide], number: () => 'A-001', title: () => `Site plan, conceptual — ${d.levels[0]!.name}`, foot: northFoot() }).sheets[0]!)] : []),
-        ...floors('plan', 'A', levels, 'Floor plan', (l) => ({ labels: labels, clear: 4, overlay: tags(l.id), ...(parts.has('elevations') ? { outside: (P: (x: number, y: number) => Pt, b: Rect) => sectionLines(onFloor(l.id), P, b, sectionCuts(d)) } : {}) }), { enlarged: 'Enlarged floor plan' }),
+        ...floors('plan', 'A', levels, 'Floor plan', (l) => ({ key: planKey(l), labels: labels, clear: 4, overlay: tags(l.id), ...(parts.has('elevations') ? { outside: (P: (x: number, y: number) => Pt, b: Rect) => sectionLines(onFloor(l.id), P, b, sectionCuts(d)) } : {}) }), { enlarged: 'Enlarged floor plan' }),
         ...figuresOf('layout', layouts),
       ],
     });
@@ -860,7 +879,9 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       ...(framedOn.length ? {} : { figures: figuresOf('framing', compose({ parts: frames, readable: EASY, number: (n) => `A-${401 + n}`, title: (ids) => `Interior wall framing, ${listed(ids.map((id) => wNo.get(id)!))}` })) }),
     });
   }
+  if (parts.has('dimensions')) dimensions();
   if (parts.has('electrical')) electrical();
+  if (parts.has('ceilings')) ceilings();
   let water: PlumbingPlan | null = null;
   if (parts.has('plumbing')) plumbing();
   if (parts.has('hvac')) hvac();
@@ -1155,6 +1176,60 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         rows: CONDITION_IDS.map((id) => [CONDITION_GROUPS[CONDITIONS[id].group], CONDITIONS[id].label, c[id] ? conditionText(id, c[id]) : 'Not entered', c[id] ? [CONDITION_SOURCE_LABELS[c[id].source], c[id].reference, c[id].file && `file ${files.findIndex((f) => f.sha256 === c[id]!.file!.sha256) + 1}`].filter(Boolean).join(': ') : '']),
       },
     };
+  }
+  function dimensions() {
+    const rooms = snap.rooms.filter((r) => r.finished);
+    if (!rooms.length) return;
+    const stairs = es.flatMap((e) => (e.kind === 'outdoor' && e.type === 'stairsInterior' ? [entityRect(d, e)!] : []));
+    const names = rooms.map((r) => ({ levelId: r.levelId, lines: [`${r.mark} ${r.name}`, formatArea(r.usableMm2, d.units)], mark: r.mark, rects: r.finished!.rects, at: r.finished!.labelAt }));
+    sections.push({
+      heading: EXTRA_PLAN_PARTS.dimensions,
+      pageBreak: true,
+      paragraphs: ['The lines inside the rooms are clear sizes between finished walls. The insulation, linings and finishes of this design decide them: measure again on site before anything is ordered or cut. A room that is not a rectangle has a line for each of its widths and depths. The places of inside walls are in the table of wall framing, those of doors and windows in their schedules.'],
+      figures: floors('dimensions', 'AD', levels.filter((l) => rooms.some((r) => r.levelId === l.id)), 'Dimensioned plan', (l) => ({ clear: 4, furniture: 'none', labels: names, overlay: (P: (x: number, y: number) => Pt) => rooms.flatMap((r, n) => (r.levelId === l.id ? spanLines(roomSpans(r.finished!.rects), P, len, LETTERS, names[n]!, stairs) : [])) }), { enlarged: 'Enlarged dimensioned plan' }),
+    });
+  }
+  function ceilings() {
+    const c = ceilingPlan(d);
+    const things = c.rooms.flatMap((r) => r.things);
+    if (!things.length) {
+      sections.push({ heading: EXTRA_PLAN_PARTS.ceilings, pageBreak: true, paragraphs: ['This design has nothing on its ceilings. Lay out the electrical work (File → Build plans → Lay out electrical), then make the plans again.'] });
+      return;
+    }
+    const names = c.rooms.flatMap((r) => (r.room.finished ? [{ levelId: r.room.levelId, lines: [`${r.room.mark} ${r.room.name}`, `Ceiling ${len(r.heightMm)}`], mark: r.room.mark, rects: r.room.finished.rects, at: r.room.finished.labelAt }] : []));
+    const dark = c.rooms.filter((r) => r.things.some((x) => x.switches === 0));
+    sections.push({
+      heading: EXTRA_PLAN_PARTS.ceilings,
+      pageBreak: true,
+      paragraphs: [
+        ELECTRICAL_NOTICE,
+        'The ceilings seen from above, as the floor plan: north is where it is there. Lights and the switches of the same room on the same circuit have the same letter. A bathroom fan has the letter of the lights, and a switch of its own beside theirs. Symbols that would cover each other are drawn a little apart: the list below has the places.',
+        'Ceiling heights are from finished floor to finished ceiling, the lowest of the containers of the room. Beams where walls were removed, ducts and pipes below the ceiling are not in them.',
+        ...(dark.length ? [`No switch on the circuit of the lights in: ${dark.map((r) => r.room.name).join(', ')}.`] : []),
+      ],
+      figures: floors('ceiling', 'RC', levels.filter((l) => things.some((x) => x.levelId === l.id)), 'Ceiling plan with lights', () => ({ openingDims: false, clear: 9, notice: ELECTRICAL_NOTICE, furniture: 'none', labels: names, devices: (e) => c.marks.has(e.id), deviceMarks: (e) => c.marks.get(e.id) }), { enlarged: 'Enlarged ceiling plan' }),
+    });
+    sections.push({
+      heading: 'Ceilings of the rooms',
+      level: 2,
+      table: {
+        columns: [col('r', 'Room', 30), col('l', 'Floor', 14), col('h', 'Ceiling height', 16), col('f', 'Ceiling finish', 30), col('n', 'On the ceiling and walls', 50)],
+        rows: c.rooms.map((r) => {
+          const n = new Map<string, number>();
+          for (const x of r.things) n.set(x.label, (n.get(x.label) ?? 0) + 1);
+          return [`${r.room.mark} ${r.room.name}`, levelName.get(r.room.levelId) ?? '', len(r.heightMm), r.finish ?? 'Not chosen', [...n].map(([k, q]) => `${q} ${k.charAt(0).toLowerCase()}${k.slice(1)}`).join(', ') || '—'];
+        }),
+      },
+    });
+    sections.push({
+      heading: 'Where things go on the ceilings',
+      level: 2,
+      paragraphs: ['To the middle of each, from the finished wall, or the edge of the room, on its west and on its north side.'],
+      table: {
+        columns: [col('m', 'Mark', 8), col('t', 'What', 40), col('r', 'Room', 28), col('w', 'From the west', 18), col('n', 'From the north', 18), col('s', 'Switches', 12)],
+        rows: things.filter((x) => x.westMm !== null && x.northMm !== null).map((x) => [x.mark, x.label, x.room, len(x.westMm!), len(x.northMm!), x.switches === null ? '—' : x.switches || 'None']),
+      },
+    });
   }
   function electrical() {
     const devices = es.flatMap((e) => (e.kind === 'device' && (!isHvac(e) || e.circuit) ? [e] : []));

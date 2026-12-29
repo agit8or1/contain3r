@@ -36,7 +36,7 @@ import { kitchenBins } from './wizard-bins.js';
 import { clearPockets, clearWindows } from './clearances.js';
 import { SampleBuilder } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
-import type { Finishes } from './finishes.js';
+import { finishesFor, type FinishId, type FinishSurface, type Finishes } from './finishes.js';
 import type { Design, SpaceUse } from './types.js';
 import type { DesignIntent, WizardAnswer } from './intent.js';
 import { isAccessLevel, type AccessLevel } from './access.js';
@@ -108,6 +108,10 @@ export interface WizardOptions extends OutdoorOptions {
   /** how easy it has to be to get about in: written down in the design and checked there; the plan is the same */
   access: 'none' | Exclude<AccessLevel, 'custom'>;
   style: WizardStyle;
+  /** a finish of its own in place of the one of the style; empty: by the style */
+  floorFinish: FinishId | '';
+  wallFinish: FinishId | '';
+  ceilingFinish: FinishId | '';
 }
 
 export const WIZARD_LIMITS = { living: [1, 4], theater: [2, 3], openRoom: [2, 4], storeys: [1, 3], bedrooms: [1, 8], bathrooms: [1, 5] } as const;
@@ -138,6 +142,9 @@ export const WIZARD_DEFAULTS: WizardOptions = {
   roofTerrace: false,
   access: 'none',
   style: 'modern',
+  floorFinish: '',
+  wallFinish: '',
+  ceilingFinish: '',
 };
 
 export const WIZARD_STYLES: Readonly<Record<WizardStyle, { label: string; finishes: Finishes }>> = {
@@ -178,6 +185,8 @@ export const WIZARD_STYLES: Readonly<Record<WizardStyle, { label: string; finish
     },
   },
 };
+
+const finishOr = (id: string, surface: FinishSurface): FinishId | '' => finishesFor(surface).find((x) => x === id) ?? '';
 
 const LEVEL_NAMES = ['Ground', 'Upper', 'Third'];
 
@@ -227,6 +236,9 @@ export function normaliseWizardOptions(options: Partial<WizardOptions>): WizardO
     bathrooms,
     access: isAccessLevel(m.access) && (m.access as string) !== 'custom' ? m.access : 'none',
     style: m.style in WIZARD_STYLES ? m.style : 'modern',
+    floorFinish: finishOr(m.floorFinish, 'floor'),
+    wallFinish: finishOr(m.wallFinish, 'interiorWalls'),
+    ceilingFinish: finishOr(m.ceilingFinish, 'ceiling'),
   };
   if (typeof m.containers === 'number' && Number.isFinite(m.containers)) {
     const counts = wizardContainerCounts(o);
@@ -639,7 +651,12 @@ function buildDesign(o: WizardOptions, now: Date, freeEnd: boolean): Design {
     sideDecks(b, o);
     trimPorchRoofs(b);
     if (o.landscaping) yard(b, o, shapeBounds(b), doors);
-    b.finishAll(WIZARD_STYLES[o.style].finishes);
+    b.finishAll({
+      ...WIZARD_STYLES[o.style].finishes,
+      ...(o.floorFinish ? { floor: { id: o.floorFinish } } : {}),
+      ...(o.wallFinish ? { interiorWalls: { id: o.wallFinish } } : {}),
+      ...(o.ceilingFinish ? { ceiling: { id: o.ceilingFinish } } : {}),
+    });
     b.ground('grass');
     return b.d;
   };

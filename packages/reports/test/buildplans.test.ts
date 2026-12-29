@@ -326,7 +326,7 @@ describe('the summary and the sets for one reader', () => {
     expect(s.find((x) => x.heading === 'What is still open')!.table!.rows.some((r) => r[1] === 'Information')).toBe(false);
   });
   it('every set names parts that exist; the full one has them all', () => {
-    for (const p of Object.values(BUILD_PLAN_PROFILES)) for (const x of p.parts) expect(BUILD_PLAN_PARTS[x]).toBeTruthy();
+    for (const p of Object.values(BUILD_PLAN_PROFILES)) for (const x of p.parts) expect(Object.keys(BUILD_PLAN_PARTS)).toContain(x);
     expect(BUILD_PLAN_PROFILES.full!.parts).toHaveLength(Object.keys(BUILD_PLAN_PARTS).length);
   });
 });
@@ -346,4 +346,15 @@ describe('cables on the electrical plan', () => {
     for (const q of lines!) if (q.t === 'poly') expect(Math.min(Math.abs(q.pts[0]!.x - q.pts[1]!.x), Math.abs(q.pts[0]!.y - q.pts[1]!.y))).toBeLessThan(0.01);
     expect(dashes(sampleDesign('two-bedroom')!).flat()).toEqual([]);
   });
+});
+
+it('a floor plan has a key to what is on it, and to nothing else', () => {
+  const key = (id: string, no: string) => texts([...plans(sampleDesign(id)!, ['plans', 'elevations']).sheets.values()].find((s) => s.number === no)!);
+  const one = key('garden-studio', 'A-101');
+  expect(one).toContain('Steel wall');
+  expect(one).toContain('D doors, W windows: in the schedules');
+  expect(one).not.toContain('Steel wall taken out');
+  expect(one).not.toContain('Containers below');
+  expect(key('l-shaped', 'A-101')).toContain('Steel wall taken out');
+  expect(key('courtyard-ten', 'A-102')).toContain('Containers below');
 });
