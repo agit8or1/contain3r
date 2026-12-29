@@ -42,7 +42,7 @@ import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type Energ
   type ConditionId,
   type SiteConditions,
   wizardContainerCounts,
-  wizardCourtyard,
+  courtyardWidths,
   wizardDesign,
   wizardPlan,
   wizardRoomTypes,
@@ -166,7 +166,7 @@ export function WizardContent() {
   };
   const tiny = o.type === 'tiny';
   const side = o.layout === 'side';
-  const yard = wizardCourtyard(o);
+  const yard = courtyardWidths(o);
   /** containers side by side, by their whole length or up to the hall */
   const bigSize = (n: number, whole: boolean) => {
     const [w, l] = [8 * n, whole ? o.length : Math.round(o.length === 20 ? 14 : (o.length - 12) / 2)];
