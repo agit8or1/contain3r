@@ -31,6 +31,8 @@ export interface GuardRun {
   y1: number;
   x2: number;
   y2: number;
+  /** height above the floor of the deck: the one entered, else the usual one */
+  heightMm: number;
 }
 export interface Supports {
   posts: SupportPost[];
@@ -141,6 +143,7 @@ export function outdoorSupports(d: Pick<Design, 'entities'>, e: OutdoorEntity, i
   if (!deck || e.type === 'framedFloor') return { posts, guards: [] };
 
   const guards: GuardRun[] = [];
+  const heightMm = e.guardMm ?? GUARD_HEIGHT_MM;
   const meets = [...me.boxes.map((b) => b.rect), ...me.decks.flatMap((k) => (k.id === e.id ? [] : [k.rect])), ...me.stairs, ...under!.stairs];
   for (const [horiz, at] of [[true, r.minY], [true, r.maxY], [false, r.minX], [false, r.maxX]] as const) {
     const [from, to] = horiz ? [r.minX, r.maxX] : [r.minY, r.maxY];
@@ -148,7 +151,7 @@ export function outdoorSupports(d: Pick<Design, 'entities'>, e: OutdoorEntity, i
       const [lo, hi, a, b] = horiz ? [m.minY, m.maxY, m.minX, m.maxX] : [m.minX, m.maxX, m.minY, m.maxY];
       return at > lo - TOUCH_MM && at < hi + TOUCH_MM ? [[a, b]] : [];
     });
-    for (const [a, b] of openParts(from, to, cuts)) guards.push(horiz ? { x1: a, y1: at, x2: b, y2: at } : { x1: at, y1: a, x2: at, y2: b });
+    for (const [a, b] of openParts(from, to, cuts)) guards.push(horiz ? { heightMm, x1: a, y1: at, x2: b, y2: at } : { heightMm, x1: at, y1: a, x2: at, y2: b });
   }
   return { posts, guards };
 }

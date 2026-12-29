@@ -90,6 +90,7 @@ import {
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
+  RAIL_LIMITS,
   RISER_LIMITS,
   V4_LIMITS,
   WALL_DEFS,
@@ -495,6 +496,12 @@ export function setProps(id: string, props: Patchable, label = 'Edit properties'
           if (v === null || v === undefined) delete e.risers;
           else if (typeof v !== 'number' || !Number.isInteger(v) || v < RISER_LIMITS[0] || v > RISER_LIMITS[1]) throw new CommandError(`risers must be a whole number from ${RISER_LIMITS[0]} to ${RISER_LIMITS[1]}`);
           else e.risers = v;
+        } else if (k === 'guardMm' || k === 'railMm') {
+          const of = k === 'guardMm' ? 'deck' : 'stairs';
+          if (e.kind !== 'outdoor' || OUTDOOR_DEFS[e.type].kind !== of) throw new CommandError(k === 'guardMm' ? 'a guard applies to decks and balconies' : 'a handrail applies to stairs');
+          if (v === null || v === undefined) delete e[k];
+          else if (typeof v !== 'number' || !(v >= RAIL_LIMITS[0] && v <= RAIL_LIMITS[1])) throw new CommandError(`the height must be between ${RAIL_LIMITS[0]} and ${RAIL_LIMITS[1]} mm`);
+          else e[k] = v;
         } else if (k === 'door') {
           if (e.kind !== 'opening' || !doorOperation(e.type)) throw new CommandError('door options apply to doors');
           e.door = patchDoorOptions(e.door, v);

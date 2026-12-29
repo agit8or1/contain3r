@@ -11,7 +11,7 @@ import { WALKTHROUGH_LIMITS, normaliseYawDeg, type Tour, type Viewpoint, type Wa
 import { clampOffset, hostSideLengthMm, normaliseRotation } from './dims.js';
 import { ID_PATTERN, newId } from './ids.js';
 import { CONTAINER_SPECS, CUSTOM_LIMITS } from './specs.js';
-import { RISER_LIMITS } from './stairs.js';
+import { RAIL_LIMITS, RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS, doorOperation } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
@@ -220,6 +220,8 @@ const SCHEMAS = {
     widthMm: size,
     depthMm: size,
     risers: z.optional(z.int().check(z.gte(RISER_LIMITS[0]), z.lte(RISER_LIMITS[1]))),
+    guardMm: z.optional(z.number().check(z.gte(RAIL_LIMITS[0]), z.lte(RAIL_LIMITS[1]))),
+    railMm: z.optional(z.number().check(z.gte(RAIL_LIMITS[0]), z.lte(RAIL_LIMITS[1]))),
     finishes,
   }),
   device: z.object({

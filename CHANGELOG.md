@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Height of the guard on a deck or balcony and of the handrail on stairs: drawn as entered, and compared by the code check.
 - A local cost index with its source, among the site conditions: the published averages in the estimate are taken at it, your own rates are not.
 - **Lock a room** under Rooms: no correction, saving or better use of the floor changes it, its furniture, doors or windows.
 - Cutting plan for replacement floor sheets, with the width of the saw blade taken off at every cut.

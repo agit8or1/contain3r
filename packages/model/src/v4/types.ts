@@ -141,6 +141,10 @@ export interface OutdoorEntity extends EntityBase {
   depthMm: number;
   /** Stairs only: number of risers in the flight (default: see stairs.ts). */
   risers?: number;
+  /** Decks: height of the guard above the floor, as planned; without it a usual height is drawn and nothing is checked. */
+  guardMm?: number;
+  /** Stairs only: height of the handrail above the front edge of the steps; without it no handrail is planned. */
+  railMm?: number;
   /** Decks and stairs: floor; roofs: roof. */
   finishes?: Finishes;
 }

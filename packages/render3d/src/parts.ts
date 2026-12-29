@@ -246,12 +246,13 @@ function supportParts(s: Supports | undefined): Part[] {
     const alongX = g.y1 === g.y2;
     const len = Math.abs(alongX ? g.x2 - g.x1 : g.y2 - g.y1);
     const [mx, my] = [(g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2];
-    const top = DECK_DRAW_MM + GUARD_HEIGHT_MM;
-    for (const [y0, h, t] of [[top - 50, 50, 80], [top - 400, 40, 30], [top - 750, 40, 30]] as const) out.push(box(mx, my, y0, alongX ? len : t, h, alongX ? t : len));
+    const top = DECK_DRAW_MM + g.heightMm;
+    const k = g.heightMm / GUARD_HEIGHT_MM;
+    for (const [y0, h, t] of [[top - 50, 50, 80], [top - 400 * k, 40, 30], [top - 750 * k, 40, 30]] as const) out.push(box(mx, my, y0, alongX ? len : t, h, alongX ? t : len));
     const bays = Math.max(1, Math.ceil(len / 1800));
     for (let i = 0; i <= bays; i++) {
       const at = -len / 2 + 35 + ((len - 70) * i) / bays;
-      out.push(box(mx + (alongX ? at : 0), my + (alongX ? 0 : at), DECK_DRAW_MM, 70, GUARD_HEIGHT_MM - 50, 70));
+      out.push(box(mx + (alongX ? at : 0), my + (alongX ? 0 : at), DECK_DRAW_MM, 70, g.heightMm - 50, 70));
     }
   }
   return out;

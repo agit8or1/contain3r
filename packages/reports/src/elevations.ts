@@ -68,8 +68,9 @@ function supportShapes(s: Supports, f: (p: Pt) => number, P: Place, base: number
   for (const g of s.guards) {
     const [a, b] = [f({ x: g.x1, y: g.y1 }), f({ x: g.x2, y: g.y2 })].sort((x, y) => x - y) as [number, number];
     if (b - a < 1) continue; // seen from its end
-    const top = base + DECK_MM + GUARD_HEIGHT_MM;
-    for (const h of [top, top - 350, top - 700]) out.push(shape(P, [[a, h], [b, h]], 0.18));
+    const top = base + DECK_MM + g.heightMm;
+    const k = g.heightMm / GUARD_HEIGHT_MM;
+    for (const h of [top, top - 350 * k, top - 700 * k]) out.push(shape(P, [[a, h], [b, h]], 0.18));
     for (const u of [a, b]) out.push(shape(P, [[u, base + DECK_MM], [u, top]], 0.18));
   }
   return out;
@@ -161,7 +162,7 @@ export function elevationParts(d: Design, marks: ReadonlyMap<string, string>): P
   const all = unionRect(items.map((i) => i.r));
   if (!all || !boxes.length) return [];
   const held = supportIndex(d);
-  const top = Math.max(...items.map((i) => topOf(i.e, i.r, H) + (i.e.kind === 'outdoor' && outdoorSupports(d, i.e, held).guards.length ? GUARD_HEIGHT_MM : 0)));
+  const top = Math.max(...items.map((i) => topOf(i.e, i.r, H) + (i.e.kind === 'outdoor' ? Math.max(0, ...outdoorSupports(d, i.e, held).guards.map((g) => g.heightMm)) : 0)));
   const openings = Object.values(d.entities).flatMap((o) => {
     if (o.kind !== 'opening' || o.hostId === null) return [];
     const host = d.entities[o.hostId];

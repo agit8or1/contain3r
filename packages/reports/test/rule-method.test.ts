@@ -40,8 +40,8 @@ describe('what every rule has', () => {
       return new Map(codeCheck(d, q, reviewed(q)).map((r) => [r.rule.id, r.result]));
     };
     const [hard, easy] = [run((k, v) => (/^max/.test(k) ? v / 1000 : v * 1000)), run((k, v) => (/^max/.test(k) ? v * 1000 : v / 1000))];
-    // counts, fuel and products have no limit that a number could change
-    const limits = p.rules.filter((r) => r.automation !== 'manual' && Object.keys(r.params).some((k) => k !== 'min') && !['escape-area', 'bath-air'].includes(r.id) && easy.get(r.id) !== 'none');
+    // counts, fuel and products have no limit that a number could change; the risers of a handrail say where the rule applies
+    const limits = p.rules.filter((r) => r.automation !== 'manual' && Object.keys(r.params).some((k) => k !== 'min') && !['escape-area', 'bath-air', 'handrail'].includes(r.id) && easy.get(r.id) !== 'none');
     expect(limits.length).toBeGreaterThan(12);
     for (const r of limits) expect([r.id, hard.get(r.id), easy.get(r.id) !== 'below']).toEqual([r.id, 'below', true]);
   });
