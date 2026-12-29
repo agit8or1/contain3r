@@ -52,7 +52,7 @@ that a design is approved, compliant or ready to build.
 | 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 5 | 0 | 2 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 2 | 4 | 0 | 0 | 0 |
-| 28 | Construction feasibility simulation | 0 | 5 | 0 | 2 | 0 | 0 |
+| 28 | Construction feasibility simulation | 0 | 7 | 0 | 0 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 10 | 0 | 0 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 9 | 0 | 1 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 5 | 3 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **307** | **42** | **67** | **1** | **3** |
+| | **All** | **23** | **309** | **42** | **65** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -548,8 +548,8 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 28.1 | Add a dedicated construction feasibility checker. | Tested | Checks → Check building it goes through twelve steps of the work on site, by the drawing, with who settles each (packages/reports/test/feasibility.test.ts, tests/e2e/design-check.spec.ts) |
-| 28.2 | Evaluate preliminary feasibility of: | In progress | Context of 28.3 |
-| 28.3 | - Container transportation - Site delivery access - Crane positioning assumptions - Container installation sequence - Welding access - Fastening access - Insulation installation - Interior wall installation - Window and door installation - Equipment installation - Equipment replacement - Appliance delivery - Furniture delivery - Plumbing maintenance - Electrical panel access - Roof maintenance | In progress | Transport, access, crane, order, courtyard, welding, insulation and inner walls, upper windows, equipment, panel, pipes and roof (feasibility.test.ts); deliveries and replacement (delivery.test.ts). Way in and crane reach are not measured: no site plan with roads |
+| 28.2 | Evaluate preliminary feasibility of: | Tested | as 28.3 |
+| 28.3 | - Container transportation - Site delivery access - Crane positioning assumptions - Container installation sequence - Welding access - Fastening access - Insulation installation - Interior wall installation - Window and door installation - Equipment installation - Equipment replacement - Appliance delivery - Furniture delivery - Plumbing maintenance - Electrical panel access - Roof maintenance | Tested | Transport, access, crane with the reach to ask for once its distance is entered, order, courtyard, welding, insulation and inner walls, upper windows, equipment, panel, pipes and roof (feasibility.test.ts); deliveries and replacement (delivery.test.ts). The way in is entered, not measured: no site plan with roads |
 | 28.4 | Detect equipment and furniture that cannot reasonably pass through available openings. | Tested | By doors, halls and turns, and up straight flights to other floors (packages/reports/test/delivery.test.ts); a floor without a flight is said not to be checked |
 | 28.5 | Allow users to specify site restrictions, delivery dimensions and equipment sizes. | Tested | Narrowest place on the way in and lowest wire are site conditions, compared with the containers (feasibility.test.ts); size as delivered of any furniture or equipment is carried in the delivery check in place of the library size (delivery.test.ts) |
 | 28.6 | Provide a preliminary construction sequence showing dependencies between major installation activities. | Tested | packages/engine/test/checklist.test.ts: tasks from the design with what each waits for; also tests/e2e/checklist.spec.ts |

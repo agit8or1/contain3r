@@ -56,6 +56,7 @@ export function feasibility(d: Design): FeasibilityRow[] {
   const a = site.access;
   const num = (v: unknown) => (typeof v === 'number' ? v * 304.8 : null);
   const [gate, over] = [num(site.gateFt?.value), num(site.overheadFt?.value)];
+  const crane = num(site.craneFt?.value);
   const wide = Math.max(...boxes.map((b) => containerDims(b).widthMm));
   const tall = Math.max(...boxes.map((b) => containerDims(b).heightMm));
   const stuck = [
@@ -72,7 +73,7 @@ export function feasibility(d: Design): FeasibilityRow[] {
   const inward = (b: ContainerEntity) => { const r = containerRect(b); const [x, y] = [(r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2]; return Math.min(x - hull.minX, hull.maxX - x, y - hull.minY, hull.maxY - y); };
   const far = [...boxes].sort((p, q) => inward(q) - inward(p) || p.id.localeCompare(q.id))[0]!;
   const slope = site.slopePct?.value;
-  say('crane', 'settle', `${n(boxes.length, 'lift')}, up to floor ${Math.max(...boxes.map((b) => (idx.get(b.levelId) ?? 0) + 1))}. The middle of ${containerLabel(far)} is ${len(inward(far))} in from the nearest side of the home, and the crane stands farther out still.${slope ? ` The ground slopes ${slope} %: the crane needs a level pad.` : ''} Weights come from the data plates and from what is built in before the lift.`, [far.id]);
+  say('crane', 'settle', `${n(boxes.length, 'lift')}, up to floor ${Math.max(...boxes.map((b) => (idx.get(b.levelId) ?? 0) + 1))}. The middle of ${containerLabel(far)} is ${len(inward(far))} in from the nearest side of the home, ${crane === null ? 'and the crane stands farther out still' : `so with the crane ${len(crane)} away it is lifted ${len(crane + inward(far))} from the middle of the crane: the reach to ask for`}.${slope ? ` The ground slopes ${slope} %: the crane needs a level pad.` : ''} Weights come from the data plates and from what is built in before the lift.`, [far.id]);
 
   /* one that has neighbours on both long sides, or on all sides it could be slid in from, is dropped in between them */
   const touching = (b: ContainerEntity) => boxes.filter((q) => q.id !== b.id && q.levelId === b.levelId && sharedFace(containerRect(b), containerRect(q)));

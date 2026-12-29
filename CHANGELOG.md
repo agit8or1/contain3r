@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The reach to ask a crane company for, once the distance from the crane to the home is entered under Building site.
 - The details of a finding say what goes along with its parts, such as the openings of a container and what stands on it.
 - In a hot climate the outdoor unit is kept out of the afternoon sun, once the direction of the plan is entered.
 - Advice when the doors of a closet, pantry or vanity, or the drawers of a dresser, cannot open all the way.

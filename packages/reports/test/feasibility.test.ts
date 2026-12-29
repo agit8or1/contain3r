@@ -34,6 +34,10 @@ describe('building it', () => {
     expect(at(row(1), 'welding')!.state).toBe('clear');
     // half of three widths in, from either long side
     expect(at(row(3), 'crane')!.text).toMatch(/Box 2 is 12'-0/);
+    // 20 ft from the home to the crane, and half of three widths more
+    const near = at({ ...row(3), conditions: { craneFt: { value: 20, source: 'own' } } }, 'crane')!.text;
+    expect(near).toMatch(/crane 20'-0" away it is lifted 32'-0/);
+    expect(near).not.toContain('farther out still');
   });
   it('a closed courtyard is named, an open one is not', () => {
     expect(at(sampleDesign('courtyard-six', NOW)!, 'yard')!.text).toContain('closed on all sides');
