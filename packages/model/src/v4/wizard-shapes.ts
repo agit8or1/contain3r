@@ -26,7 +26,7 @@ const WALL_T = 102;
 /** the stair and the garden door on the inner side of a hall (x in the wing's frame); the stair stays in one of two 20′ containers */
 const STAIR = { minX: 600, maxX: 4600 };
 const GARDEN_DOOR_X = -2500;
-export const FRONT_DOOR_X = 1100;
+export const FRONT_DOOR_X = 1350;
 /** the middle wing of a T, H or E */
 const STEM_X = -1850;
 /** an open stretch this long becomes a sitting room */
@@ -358,7 +358,8 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
           b.furn(west, 'bookshelf', 90, 10, 100);
           b.dining(west, 1800, 579);
         } else {
-          const run = b.kitchen(west, 10, 'N', ['fridge', 'stove', 'sink', 'dishwasher']);
+          // two short containers end to end have no wall for a counter beside the table
+          const run = b.kitchen(west, 10, 'N', ['fridge', 'stove', ...(i.pair ? [] : (['counterMedium'] as const)), 'sink', 'dishwasher']);
           // room for the bins between the counter and the table (wizard-bins.ts)
           b.dining(west, run + 150 + BINS_MM, 579);
         }

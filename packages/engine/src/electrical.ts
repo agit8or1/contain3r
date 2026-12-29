@@ -175,7 +175,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       for (const f of fs) {
         const b = behind(f);
         const at = b ? runPoint(b.run, b.t) : null;
-        if (f.type === 'counter' || f.type === 'sink') {
+        if (f.type.startsWith('counter') || f.type === 'sink') {
           if (b && at && !taken(at, P.counterSpacing * 0.7)) putOn('outletGfci', b.run, b.t, `Kitchen counter ${1 + (counters++ % 2)}`, undefined, f.id);
         } else if (f.type === 'island') put('outletFloor', L, { x: f.cx, y: f.cy }, f.rot, 'Kitchen counter 2', undefined, f.id);
         else if (!b || !at) continue;

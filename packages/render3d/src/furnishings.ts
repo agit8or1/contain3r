@@ -345,8 +345,8 @@ function baseCabinets(k: Kit, x0: number, x1: number, d: number, h: number, top 
   if (top) k.box('quartz', x0, x1, h - topT, h, z0, z1, 0.004);
 }
 
-function counter() {
-  const { w, d, h } = size('counter');
+function counter(type: FurnitureType = 'counter') {
+  const { w, d, h } = size(type);
   const k = new Kit();
   baseCabinets(k, -w / 2, w / 2, d, h);
   // a low backsplash upstand
@@ -994,6 +994,8 @@ const BUILDERS: Partial<Record<FurnitureType, () => Kit>> = {
   fridge,
   stove,
   counter,
+  counterMedium: () => counter('counterMedium'),
+  counterSmall: () => counter('counterSmall'),
   island,
   sink,
   dishwasher,

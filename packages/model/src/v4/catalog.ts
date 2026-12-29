@@ -34,6 +34,9 @@ const V4_FURN = {
   sinkBar: { label: 'Bar Sink', widthFt: 1.5, lengthFt: 2, heightFt: 3, color: '#cbd5e1', cat: 'kitchen' },
   tubFreestanding: { label: 'Freestanding Tub', widthFt: 5.6, lengthFt: 2.6, heightFt: 2, color: '#e5e7eb', cat: 'bath' },
   sauna: { label: 'Sauna', widthFt: 5, lengthFt: 4, heightFt: 7, color: '#b45309', cat: 'bath' },
+  /** the counter in shorter runs, for a wall that has no room for 8 ft */
+  counterMedium: { label: 'Counter, 4 ft', widthFt: 4, lengthFt: 2, heightFt: 3, color: '#a16207', cat: 'kitchen' },
+  counterSmall: { label: 'Counter, 2 ft', widthFt: 2, lengthFt: 2, heightFt: 3, color: '#a16207', cat: 'kitchen' },
   pantry: { label: 'Pantry Cabinet', widthFt: 3, lengthFt: 2, heightFt: 7, color: '#a16207', cat: 'kitchen' },
   trashBins: { label: 'Trash and Recycling Bins', widthFt: 2, lengthFt: 1.25, heightFt: 2.2, color: '#6b7280', cat: 'kitchen' },
   barStool: { label: 'Bar Stool', widthFt: 1.3, lengthFt: 1.3, heightFt: 2.5, color: '#9ca3af', cat: 'dining' },

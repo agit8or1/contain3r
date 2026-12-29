@@ -12,8 +12,8 @@ import { connectionsBetween, type Connections } from './connect.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
 import { CLOSETS, floorLinks, floorParts, walkOnFloor } from './floor-parts.js';
 import { newBathrooms } from './new-bathroom.js';
-import { TOILET_FAR_MM } from './livability.js';
-import { arrangeBedroom, resettled } from '../space/arrange.js';
+import { TOILET_FAR_MM, WORKTOP_MM, WORKTOP_SMALL_MM } from './livability.js';
+import { arrangeBedroom, placer, resettled } from '../space/arrange.js';
 import { countChanges, homeCounts, lockedChanges } from './counts.js';
 import { roomsIndoors } from './plan.js';
 import { wallMoves } from './move-wall.js';
@@ -1439,6 +1439,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['rooms.toilet-without-a-basin', addBasin],
   ['livable.toilet-far', nearerToilet],
   ['livable.split-floor', joinedFloor],
+  ['livable.worktop', moreCounter],
   ['rooms.bed-standing-in-the-open', closeOff],
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],
@@ -1515,6 +1516,106 @@ function addBasin(c: Ctx): { found: Candidate[]; why?: string } {
     }
   }
   return found.length ? { found } : { found, why: 'No wall of this bathroom has room for a basin and someone to stand at it. A larger bathroom, or a smaller shower or tub, would make room.' };
+}
+
+/** floor to stand on before a counter, how far it may be from the stove or the sink, and how nearly backs are at one wall, mm */
+const COUNTER_FLOOR_MM = 914;
+const COUNTER_NEAR_MM = 1219;
+const ONE_WALL_MM = 130;
+/**
+ * Counter where a kitchen has too little: in its run beside the stove or the sink, what follows slid along the
+ * wall, or at a free wall near them. Only the run itself is moved.
+ */
+function moreCounter(c: Ctx): { found: Candidate[]; why?: string } {
+  const found: Candidate[] = [];
+  let locked = false;
+  const need = c.f.rooms.flatMap((r) => r.furniture).filter((e) => /^bed/.test(e.type)).length < 2 ? WORKTOP_SMALL_MM : WORKTOP_MM;
+  const auto = Object.values(c.d.entities).some((x) => x.kind === 'device' && x.auto && (HOLDS.has(x.type) || x.circuit));
+  const boxes = Object.values(c.d.entities).flatMap((e) => (e.kind === 'container' ? [{ L: e.levelId, r: containerRect(e) }] : []));
+  const before = (e: FurnitureEntity, mm: number): Rect => {
+    const q = furnitureRect(e);
+    const g = furnitureFront(e.type, e.rot);
+    return { minX: g.x < 0 ? q.minX - mm : g.x > 0 ? q.maxX : q.minX, maxX: g.x > 0 ? q.maxX + mm : g.x < 0 ? q.minX : q.maxX, minY: g.y < 0 ? q.minY - mm : g.y > 0 ? q.maxY : q.minY, maxY: g.y > 0 ? q.maxY + mm : g.y < 0 ? q.minY : q.maxY };
+  };
+  for (const r of c.f.rooms.filter((q) => c.x.rooms.some((k) => k.key === q.room.key))) {
+    const place = placer(c.d, r);
+    const work = r.furniture.filter((e) => /^(stove|sink)$/.test(e.type));
+    if (!place || !work.length) continue;
+    const id = `counter-${work[0]!.id}`;
+    const used = (e: FurnitureEntity) => !/Chair$|Table|^barStool|^rug/.test(e.type);
+    const has = r.furniture.filter((e) => /^(counter|island)/.test(e.type)).reduce((n, e) => n + frontSize(e.type).acrossMm, 0);
+    /** nothing stands where someone works at these, and they stand on nobody else's floor */
+    const works = (items: readonly FurnitureEntity[], others: readonly FurnitureEntity[]) =>
+      items.every((e) => {
+        const [q, floor] = [furnitureRect(e), before(e, e.type.startsWith('counter') ? COUNTER_FLOOR_MM : 610)];
+        return others.every((o) => !overlap(floor, furnitureRect(o)) && !(used(o) && overlap(before(o, 610), q)));
+      });
+    /** along one container: corner posts stand where two meet */
+    const whole = (e: FurnitureEntity) => boxes.some((b) => b.L === e.levelId && area(furnitureRect(e)) - intersectionArea(b.r, furnitureRect(e)) < 1000);
+    const offer = (items: FurnitureEntity[], label: string, score: number, affects: string[]) => {
+      const next = put(c.d, ...items);
+      found.push({ next: auto ? laidOut(next, false) : next, label, score, asks: true, affects: [...affects, 'Base cabinets, a countertop and wall cabinets are added to the quantities.'] });
+    };
+    for (const [n, type] of (['counter', 'counterMedium', 'counterSmall'] as const).entries()) {
+      const wide = frontSize(type).acrossMm;
+      if (has + wide < need - 5) continue;
+      const len = formatLength(wide, c.d.units);
+      // in the run: what stands on one side of the place moves along the wall by as much
+      for (const w of work) {
+        const g = furnitureFront(w.type, w.rot);
+        const along = (e: FurnitureEntity) => (g.x ? e.cy : e.cx);
+        const back = (e: FurnitureEntity) => { const q = furnitureRect(e); return g.x > 0 ? q.minX : g.x < 0 ? -q.maxX : g.y > 0 ? q.minY : -q.maxY; };
+        const half = (e: FurnitureEntity) => frontSize(e.type).acrossMm / 2;
+        const line = r.furniture.filter((e) => { const k = furnitureFront(e.type, e.rot); return (KITCHEN_RUN.test(e.type) || e.type === 'trashBins') && k.x === g.x && k.y === g.y && Math.abs(back(e) - back(w)) < ONE_WALL_MM; });
+        for (const s of [1, -1] as const) {
+          // the pieces after it that touch one another
+          const after = line.filter((e) => (along(e) - along(w)) * s > 0).sort((p, q) => (along(p) - along(q)) * s);
+          const spare = after.length ? (along(after[0]!) - along(w)) * s - half(after[0]!) - half(w) : Infinity;
+          if (spare > 300) continue;
+          const mm = wide + 10;
+          const moved: FurnitureEntity[] = [];
+          let edge = along(w) * s + half(w);
+          for (const e of after) {
+            if (along(e) * s - half(e) - edge > mm) break;
+            edge = along(e) * s + half(e);
+            moved.push({ ...e, ...(g.x ? { cy: Math.round(e.cy + s * mm) } : { cx: Math.round(e.cx + s * mm) }) });
+          }
+          if (moved.some((e) => e.locked)) { locked = true; continue; }
+          const t = along(w) + s * (half(w) + 10 + wide / 2);
+          const deep = frontSize(type).deepMm / 2;
+          const at = (back(w) * (g.x + g.y)) + (g.x + g.y) * deep;
+          const top = { id, kind: 'furniture', levelId: w.levelId, type, cx: Math.round(g.x ? at : t), cy: Math.round(g.x ? t : at), rot: TURNS.find((k) => { const q = furnitureFront(type, k); return q.x === g.x && q.y === g.y; })! } as FurnitureEntity;
+          const items = [top, ...moved];
+          const others = r.furniture.filter((e) => !moved.some((m) => m.id === e.id));
+          const taken = others.map(furnitureRect);
+          if (!whole(top) || !items.every((e) => place.allowed(e, taken)) || !works(items, others)) continue;
+          const names = moved.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase());
+          const piped = moved.filter((e) => /^(sink|dishwasher|fridge)/.test(e.type)).length;
+          offer(items, `Add ${len} of counter beside the ${FURNITURE_DEFS[w.type].label.toLowerCase()} in ${r.name}`, n * 300 + moved.length * 50 + (w.type === 'stove' ? 0 : 20), [
+            ...(names.length ? [`Along the wall by as much: ${names.join(', ')}.`] : []),
+            ...(piped ? ['Water, drains and outlets go where the appliances stand then.'] : []),
+          ]);
+        }
+      }
+      const taken = r.furniture.map(furnitureRect);
+      const kept: FurnitureEntity[] = [];
+      const spots = place
+        .spots({ id, kind: 'furniture', levelId: r.room.levelId, type, cx: 0, cy: 0, rot: 0 } as FurnitureEntity, taken)
+        .filter((e) => whole(e) && works([e], r.furniture))
+        .map((e) => ({ e, far: Math.min(...work.map((w) => dist(furnitureRect(w), furnitureRect(e)))) }))
+        .filter((x) => x.far <= COUNTER_NEAR_MM)
+        .sort((p, q) => p.far - q.far || p.e.cx - q.e.cx || p.e.cy - q.e.cy);
+      for (const { e, far } of spots) {
+        if (kept.length >= 2) break;
+        if (kept.some((k) => Math.hypot(k.cx - e.cx, k.cy - e.cy) < 700)) continue;
+        kept.push(e);
+        const by = work.find((w) => dist(furnitureRect(w), furnitureRect(e)) === far)!;
+        offer([e], `Add ${len} of counter in ${r.name}, ${formatLength(far, c.d.units)} from the ${FURNITURE_DEFS[by.type].label.toLowerCase()}`, n * 300 + far, []);
+      }
+    }
+  }
+  if (found.length) return { found };
+  return { found, why: locked ? 'The appliances beside it are locked. Unlock them, or change the layout yourself.' : 'There is no room for more counter beside the stove or the sink, nor at a free wall near them. Something else would have to move, or an island stand in the open floor.' };
 }
 
 const NO_SOLVER: Readonly<Record<string, string>> = {

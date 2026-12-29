@@ -88,7 +88,7 @@ export function inFrontOf(d: Pick<Design, 'entities'>, o: Opening, furniture: re
 }
 
 /** may stand under a window: a worktop or desk with its light, and what moves aside */
-export const UNDER_WINDOW: ReadonlySet<FurnitureType> = new Set<FurnitureType>(['counter', 'sink', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'dishwasher', 'desk', 'officeChair', 'coffeeTable']);
+export const UNDER_WINDOW: ReadonlySet<FurnitureType> = new Set<FurnitureType>(['counter', 'counterMedium', 'counterSmall', 'sink', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'dishwasher', 'desk', 'officeChair', 'coffeeTable']);
 
 /** Every item in front of a window (a worktop, desk or coffee table under it aside) or in a doorway. */
 export function placementProblems(d: Pick<Design, 'entities'>): PlacementProblem[] {

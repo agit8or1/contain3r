@@ -134,7 +134,7 @@ const SERVICE: ReadonlySet<SpaceUse> = new Set(['storage', 'mechanical', 'utilit
 const SIGNS: readonly [SpaceUse, RegExp][] = [
   ['bathroom', /^(toilet|bathtub|shower|vanity|tubFreestanding|bidet)/i],
   ['bedroom', /^(bed|crib|bunk)/i],
-  ['kitchen', /^(stove|fridge|dishwasher|island|sink$|counter$)/i],
+  ['kitchen', /^(stove|fridge|dishwasher|island|sink$|counter)/i],
   ['dining', /^dining/i],
   ['living', /^(sofa|loveseat|sectional|tvStand|coffeeTable|theater|recliner)/i],
   ['laundry', /^(washer|dryer)/i],
@@ -155,7 +155,7 @@ export function inferUse(fs: readonly FurnitureEntity[], areaMm2: number, narrow
   if (s.includes('living') && s.includes('kitchen')) return 'great';
   if (mix.cooks) return s.includes('dining') ? 'great' : 'kitchen';
   // a counter alone is a kitchen; beside a desk or a sofa it is a counter
-  const plain = s.filter((u) => u !== 'kitchen' || fs.some((f) => f.type !== 'counter' && signOf(f) === 'kitchen'));
+  const plain = s.filter((u) => u !== 'kitchen' || fs.some((f) => !f.type.startsWith('counter') && signOf(f) === 'kitchen'));
   if (s.length) return (plain[0] ?? s[0])!;
   if (areaMm2 < 3.2e6 && fs.length && fs.every((f) => /closet|wardrobe|shelf|bookshelf/i.test(f.type))) return 'closet';
   if (!fs.length && narrowMm < 1700 && longMm > 2 * narrowMm) return 'circulation';

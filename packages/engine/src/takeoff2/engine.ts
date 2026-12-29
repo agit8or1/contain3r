@@ -278,7 +278,7 @@ export function slotsForEntity(e: Design['entities'][string], doc: Design): stri
     case 'outdoor':
       return OUTDOOR_SLOT[e.type] ? [OUTDOOR_SLOT[e.type]!] : [];
     case 'furniture':
-      return FURNITURE_SLOTS.has(`furniture.${e.type}`) ? [`furniture.${e.type}`] : [];
+      return FURNITURE_SLOTS.has(furnitureSlot(e.type)) ? [furnitureSlot(e.type)] : [];
     case 'opening': {
       const h = e.hostId === null ? undefined : doc.entities[e.hostId];
       const door = OPENING_DEFS[e.type].kind === 'door';
@@ -354,6 +354,8 @@ const OUTDOOR_SLOT: Record<string, string> = {
   roofFlat: 'outdoor.roof-flat',
   roofPitched: 'outdoor.roof-gable',
 };
+/** shorter runs of counter are built as the long one */
+const furnitureSlot = (type: string) => `furniture.${/^counter(Medium|Small)$/.test(type) ? 'counter' : type}`;
 const FURNITURE_SLOTS = new Set(SLOTS.filter((s) => s.subject === 'furniture').map((s) => s.slot));
 
 /* ------------------------------------------------------------------ subjects */
@@ -1108,7 +1110,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
 
   /* ---------------------------------------------------------------- kitchen and bath fixtures */
   for (const f of furniture) {
-    const slot = `furniture.${f.type}`;
+    const slot = furnitureSlot(f.type);
     if (!FURNITURE_SLOTS.has(slot)) continue;
     const d = FURNITURE_DEFS[f.type];
     const { rs, deps } = use(f.id, [slot]);
