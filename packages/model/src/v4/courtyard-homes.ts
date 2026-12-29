@@ -165,12 +165,14 @@ function courtyardSix(): Design {
   return b.d;
 }
 
-/** the dresser stands beside the bed, not before the window at the end */
+/** the dresser stands at the garden wall in place of a chair: the windows are at the end, and the way from the door stays free */
 class ClearWindow extends Band {
   override put(type: FurnitureType, front: 'up' | 'down' | 'in' | 'out', u: number, v: number) {
-    if (type === 'dresser') super.put(type, 'down', 3240, END);
-    else super.put(type, front, u, v);
+    if (type === 'dresser') super.put(type, 'up', 200, 2 * ROW - LINED - deep('dresser'));
+    else if (type !== 'armchair') super.put(type, front, u, v);
   }
+  /** no second window: the dresser is there */
+  override sideWindow() {}
 }
 
 function courtyardTen(): Design {

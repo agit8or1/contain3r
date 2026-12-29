@@ -539,6 +539,7 @@ function stretches(rooms: readonly RoomSpec[], len: number, full = false): { len
   };
   // a room across the end of a wing is large already
   if (full) {
+    grow(beds, 260); // wall for a window clear of the bed and the closet, in each of them
     grow(rooms.flatMap((r, k) => (r.main && !r.across && isBedroom(r.type) ? [k] : [])), 600); // the main bedroom first
     grow(beds, 900);
   }

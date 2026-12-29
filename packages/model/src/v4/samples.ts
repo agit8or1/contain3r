@@ -962,7 +962,7 @@ function stackedDuplex(): Design {
   b.opening('a', 'S', -1000, 'window');
   b.slimBedroom('a', -2240, 'W', 'N');
   b.kitchen('a', 3900, 'N', ['fridge', 'stove', 'counterSmall', 'sink', 'counterMedium']);
-  b.furn('a', 'loveseat', 0, 5600, [GAP]);
+  b.furn('a', 'loveseat', 0, 5540, [GAP]);
   b.bathroom('a', 3100, 'E');
   // upper unit: its own outdoor stair to a landing at its door
   b.stair(g, false, { minX: -7600, maxX: -3600, minY: 1219, maxY: 2119 }, 'E');
