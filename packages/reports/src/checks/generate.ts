@@ -118,7 +118,7 @@ function finished(d: Design, systems: HomeSystems): FinishedHome {
   const want = found.filter((x) => canCorrect(x.rule) && !unwanted(x));
   if (!want.length) return { design, corrected: [], left: found };
   // nobody has chosen anything in this home yet, so another door or a smaller basin takes nothing away
-  const plan = correctAll(design, { allowAsks: true, exclude: new Set(found.filter(unwanted).map((x) => x.id)) });
+  const plan = correctAll(design, { allowAsks: true, sameRooms: true, exclude: new Set(found.filter(unwanted).map((x) => x.id)) });
   design = plan.next;
   return { design, corrected: plan.steps.map((s) => s.proposal.label), left: plan.after.filter((x) => HARD.has(x.severity)) };
 }

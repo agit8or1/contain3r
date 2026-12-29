@@ -127,6 +127,8 @@ export interface CorrectionOptions extends FindingOptions {
   /** stop looking once a proposal does; the ones before it are given all the same */
   enough?: (p: Proposal) => boolean;
   prefer?: CorrectionPreference;
+  /** no room more than there is: for runs that say yes by themselves */
+  sameRooms?: boolean;
   /** room to keep beyond the planned clearances of a toilet, for building tolerances: a wish, never part of the rule */
   marginMm?: number;
   /** at most this many proposals */
@@ -1022,7 +1024,7 @@ function throughFurniture(c: Ctx, from: readonly RoomFacts[], to: readonly RoomF
 
 /** One more shower room in a free corner, for the bedrooms of a floor that have no toilet near. Always the owner's choice. */
 function anotherBath(c: Ctx, rooms: readonly RoomFacts[], farMm: number): Candidate[] {
-  if (!rooms.length || rooms.some((r) => r.room.levelId !== rooms[0]!.room.levelId)) return [];
+  if (c.o.sameRooms || !rooms.length || rooms.some((r) => r.room.levelId !== rooms[0]!.room.levelId)) return [];
   return newBathrooms(c.d, c.f, rooms, farMm, fixtureLimits(c.o)).map((b): Candidate => {
     // with the light, the fan and the outlet of a bathroom, when the home has them laid out
     const auto = Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && (HOLDS.has(e.type) || e.circuit));

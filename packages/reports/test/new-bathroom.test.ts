@@ -52,6 +52,9 @@ describe('one more bathroom, built', () => {
     const all = correctAll(d, { allowAsks: true, takeoff: computeTakeoffV2(d) });
     expect(homeCounts(designFacts(all.next)).bathrooms).toBe(homeCounts(designFacts(d)).bathrooms);
   }, 60_000);
+  it('runs that say yes by themselves, for homes the program makes, get none', () => {
+    expect(corrections(d, x, { takeoff: computeTakeoffV2(d), sameRooms: true }).proposals).toEqual([]);
+  });
   it('says so where no corner is free', () => {
     const full = home(300);
     expect(corrections(full, far(full)!, { takeoff: computeTakeoffV2(full) })).toMatchObject({ proposals: [], reason: expect.stringMatching(/No free corner has room/) });
