@@ -341,7 +341,12 @@ describe('cables on the electrical plan', () => {
     const want = new Set(wiringRuns(d).flatMap((w) => w.pts.slice(1).map((b, i) => [w.pts[i]!, b].map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).sort().join(' '))));
     // the sample line of the key is one more
     expect(lines!.length).toBeGreaterThanOrEqual(want.size);
-    expect(lines!.length).toBeLessThanOrEqual(want.size + 1);
+    // a stretch is in pieces where a number stands on it: together no longer than what there is, and hardly shorter
+    const { ratio } = [...plans(d, ['electrical']).sheets.values()].find((q) => q.number === 'E-101')!.scale;
+    const total = [...want].reduce((n, w) => { const [a, b] = w.split(' ').map((q) => q.split(',').map(Number)); return n + Math.hypot(a![0]! - b![0]!, a![1]! - b![1]!); }, 0);
+    const drawn = lines!.reduce((n, q) => n + (q.t === 'poly' ? Math.hypot(q.pts[0]!.x - q.pts[1]!.x, q.pts[0]!.y - q.pts[1]!.y) : 0), 0) * ratio;
+    expect(drawn).toBeLessThan(total + 20 * ratio);
+    expect(drawn).toBeGreaterThan(total * 0.85);
     expect(new Set(ends).size).toBe(ends.length);
     for (const q of lines!) if (q.t === 'poly') expect(Math.min(Math.abs(q.pts[0]!.x - q.pts[1]!.x), Math.abs(q.pts[0]!.y - q.pts[1]!.y))).toBeLessThan(0.01);
     expect(dashes(sampleDesign('two-bedroom')!).flat()).toEqual([]);

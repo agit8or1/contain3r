@@ -7,6 +7,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Added
 - Advice where a bedroom or living room is reached only through the laundry; the use of the floor counts it under privacy.
 - A better use of the floor can move an inside door along its wall, where the bedroom gains by it what no other place for its furniture gives.
+- Build plans: a floor with more on it than one drawing can show is drawn again in larger parts.
+- Drawings: cables, pipes, stairs and furniture outlines are broken where a number or a name stands, so no line runs through the lettering. A piece too small for its name has the name beside it, with a line to it.
+- “Larger with a container” under Redesign this area: another container beside a room on the lowest floor, with an opening between them and a clear way through it. You see the plan, its cost and what is open before anything changes.
+- “Show other layouts” finds a layout for many more rooms: a piece that fits nowhere else stays where it is, and the rest is arranged round it.
 - Auto-Correct and improve: corrects the problems, then small rooms, wasted floor, storage and steel openings in one run, as far as the chosen level allows. Every change is listed with its score and cost and can be left out before anything is tried.
 - Floor plans have a key to their lines and marks.
 - “Redesign this area” takes all rooms of the home at once. Where a layout of many rooms fails because of one of them, the rooms are arranged one after the other, and those that cannot change are named.
@@ -239,6 +243,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Keeping more steel no longer leaves a wall inside a bedroom that cuts a narrow strip off it.
 - A home with one open room to live and sleep in got two smoke alarms side by side: it gets one.
 - 3D: corner posts, roof edges, thresholds and walls between two containers no longer flicker where two faces lay in one plane.
 - An office or shop with a counter is no longer called a kitchen on the plans.

@@ -133,7 +133,7 @@ export function drawSheet(pdf: JsPdfDoc, s: Sheet) {
       continue;
     }
     pdf.setLineWidth(Math.max(p.w, 0.05) * PT);
-    pdf.setLineDashPattern((p.dash ?? []).map((v) => v * PT), 0);
+    pdf.setLineDashPattern((p.dash ?? []).map((v) => v * PT), (p.phase ?? 0) * PT);
     if (p.t === 'line') {
       pdf.setDrawColor(...rgb(p.color ?? '#000000'));
       pdf.line(p.x1 * PT, p.y1 * PT, p.x2 * PT, p.y2 * PT);

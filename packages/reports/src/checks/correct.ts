@@ -131,6 +131,8 @@ export interface CorrectionOptions extends FindingOptions {
   max?: number;
   /** when nothing else helps, propose moving an interior wall: for one finding a person asks about, never for many at once */
   walls?: boolean;
+  /** a redesign that adds a container beside the room, because the owner asked for more floor */
+  grow?: boolean;
   /** what was found in designs already tried in this run; see `findingsOnce` */
   tried?: Map<string, readonly Finding[]>;
 }

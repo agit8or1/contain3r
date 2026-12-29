@@ -37,10 +37,11 @@ export const DRAWING_ATTRIBUTION = 'Contain3r · originated from the Container H
 export const DRAWING_NOTICE = 'PRELIMINARY — planning information only. Not for construction, not engineering, not a permit approval. Verify all dimensions on site; container interiors are typical published sizes.';
 
 export type Prim =
-  | { t: 'line'; x1: number; y1: number; x2: number; y2: number; w: number; dash?: number[]; color?: string }
-  | { t: 'poly'; pts: Pt[]; closed: boolean; w: number; stroke?: string; fill?: string; dash?: number[] }
+  | { t: 'line'; x1: number; y1: number; x2: number; y2: number; w: number; dash?: number[]; phase?: number; color?: string }
+  | { t: 'poly'; pts: Pt[]; closed: boolean; w: number; stroke?: string; fill?: string; dash?: number[]; phase?: number }
   | { t: 'text'; x: number; y: number; text: string; size: number; anchor: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number; color?: string };
 
+// `phase`: paper mm of the dash pattern already used up where the line begins, so pieces of one line stay in step
 export interface PaperSize {
   id: string;
   label: string;
@@ -342,6 +343,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   }
   // furniture: fine outlines, with the names that fit in them
   const solid: Rect[] = [];
+  const unnamed: { name: string; r: Rect }[] = [];
   for (const f of by('furniture')) {
     if (f.kind !== 'furniture' || o.furniture === 'none') continue;
     const r = furnitureRect(f);
@@ -352,6 +354,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
       const name = fitted(FURNITURE_DEFS[f.type].label, paperBox(P, r), size, L);
       prims.push(...name);
       if (name.length) break;
+      if (size === 1.25) unnamed.push({ name: FURNITURE_DEFS[f.type].label, r: paperBox(P, r) });
     }
   }
   // openings
@@ -370,6 +373,9 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     at: r.labelAt,
   }));
   for (const l of o.part ? labels.flatMap((x) => labelIn(x, o.part!.rect)) : labels) if (l.levelId === levelId) prims.push(...placeLabel(l, prims, solid, P, k, L));
+  // what is too small for its name has it beside it, with a line to the piece
+  const floor = by('container').flatMap((c) => (c.kind === 'container' ? [paperBox(P, interiorRect(c))] : []));
+  for (const u of unnamed) prims.push(...nameBeside(u.name, u.r, prims, solid, o.part ? [paperBox(P, o.part.rect)] : floor, L));
   if (o.part) {
     const r = paperBox(P, o.part.rect);
     const border = o.bare ? null : prims.shift()!;
@@ -447,7 +453,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     }
   }
   if (o.outside) prims.push(...o.outside(P, unionRect(prims.slice(o.bare ? 0 : 1).map((p) => primBox(p, L)))!));
-  const lettered = () => (L === 1 ? prims : prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * L } : p)));
+  const lettered = () => brokenAtLettering(L === 1 ? prims : prims.map((p) => (p.t === 'text' ? { ...p, size: p.size * L } : p)));
   if (o.bare) return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title: o.title ?? 'Floor plan', prims: lettered() };
   // north arrow (plan north = up) and scale bar, bottom-left of the drawing area
   const na = { x: MARGIN + 12, y: H - MARGIN - TITLE_H - 16 };
@@ -918,20 +924,93 @@ function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number,
     prims.push(t);
   }
 }
+/** What may be broken for lettering: cables, pipes, ducts, swings, treads, outlines of furniture. Walls, the building, fills and the red symbols stay whole. */
+const breakable = (p: Prim): boolean =>
+  p.t === 'line' ? p.color !== SYMBOL && (p.w <= W_LIGHT || !!p.dash) : p.t === 'poly' && p.w > 0 && !p.fill && p.stroke !== SYMBOL && p.stroke !== '#ffffff' && (!p.closed ? p.w <= W_LIGHT || !!p.dash : p.stroke === '#555' && p.w <= W_FINE);
+const SYMBOL = '#b91c1c';
+/**
+ * The drawing with its thin lines broken where lettering stands, as a draughtsman leaves them out: a number with a
+ * cable through it cannot be read. A solid line that would be left out nearly whole is kept as it is.
+ */
+export function brokenAtLettering(prims: readonly Prim[], margin = 0.25): Prim[] {
+  const boxes = prims.flatMap((p) => {
+    if (p.t !== 'text' || !p.text.trim()) return [];
+    const b = textBox(p);
+    return [{ minX: b.minX - margin, maxX: b.maxX + margin, minY: b.minY - margin * 0.4, maxY: b.maxY - p.size * 0.1 + Math.min(0, margin) }];
+  });
+  if (!boxes.length) return [...prims];
+  // cables that share a way are cut into the same pieces: each is drawn once, or their dashes would fill up
+  const once = new Set<string>();
+  const first = (q: Prim) => {
+    if (q.t === 'text' || !q.dash) return true;
+    const ps = q.t === 'line' ? [{ x: q.x1, y: q.y1 }, { x: q.x2, y: q.y2 }] : q.pts;
+    const id = `${ps.map((z) => `${z.x.toFixed(2)},${z.y.toFixed(2)}`).sort().join(' ')} ${q.w} ${q.dash.join()} ${q.t === 'line' ? q.color : q.stroke}`;
+    return !once.has(id) && !!once.add(id);
+  };
+  return prims.flatMap((p): Prim[] => {
+    if (p.t === 'text' || !breakable(p)) return [p];
+    const pts: Pt[] = p.t === 'line' ? [{ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 }] : p.closed ? [...p.pts, p.pts[0]!] : p.pts;
+    const all = boxOf(pts);
+    const near = boxes.filter((b) => b.minX < all.maxX + 0.01 && b.maxX > all.minX - 0.01 && b.minY < all.maxY + 0.01 && b.maxY > all.minY - 0.01);
+    if (!near.some((b) => crosses(p, b))) return [p];
+    const runs: { pts: Pt[]; from: number }[] = [];
+    let run: Pt[] = [];
+    let from = 0;
+    let [whole, left] = [0, 0];
+    const end = () => {
+      // a stub too short to be seen as a line is left out
+      if (run.length > 1 && run.reduce((n, q, i) => n + (i ? Math.hypot(q.x - run[i - 1]!.x, q.y - run[i - 1]!.y) : 0), 0) > 0.6) runs.push({ pts: run, from });
+      run = [];
+    };
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1]!, pts[i]!];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const before = whole;
+      whole += len;
+      // what of this stretch is under lettering, from 0 to 1 along it
+      const gaps = near.flatMap((r) => { const w = within(a, b, r); return w ? [w] : []; }).sort((x, y) => x[0] - y[0]);
+      const on = (t: number): Pt => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      let t = 0;
+      const keep = (to: number) => {
+        if ((to - t) * len < 0.05) return;
+        if (!run.length) {
+          run.push(on(t));
+          from = before + t * len;
+        }
+        run.push(on(to));
+        left += (to - t) * len;
+      };
+      for (const [start, to] of gaps) {
+        if (start > t) keep(start);
+        end();
+        t = Math.max(t, to);
+      }
+      if (t < 1) keep(1);
+    }
+    end();
+    // a dashed run all under a word goes on from both its sides; a door leaf would be missed
+    if (left < whole * 0.15 || !runs.length) return p.dash ? [] : [p];
+    const phase = (at: number) => (p.dash ? { phase: ((p.phase ?? 0) + at) % p.dash.reduce((n, q) => n + q, 0) } : {});
+    if (p.t === 'line') return runs.map((r) => ({ ...p, x1: r.pts[0]!.x, y1: r.pts[0]!.y, x2: r.pts.at(-1)!.x, y2: r.pts.at(-1)!.y, ...phase(r.from) })).filter(first);
+    return runs.map((r) => ({ ...p, pts: r.pts, closed: false, ...phase(r.from) })).filter(first);
+  });
+}
+/** from where to where a stretch lies in a box, 0 to 1 along it */
+function within(p: Pt, r: Pt, b: Rect): [number, number] | null {
+  let [lo, hi] = [0, 1];
+  for (const [from, by, min, max] of [[p.x, r.x - p.x, b.minX, b.maxX], [p.y, r.y - p.y, b.minY, b.maxY]] as const) {
+    if (Math.abs(by) < 1e-9) {
+      if (from <= min || from >= max) return null;
+      continue;
+    }
+    const [s, e] = [(min - from) / by, (max - from) / by].sort((x, y) => x - y) as [number, number];
+    [lo, hi] = [Math.max(lo, s), Math.min(hi, e)];
+  }
+  return hi - lo > 1e-6 ? [lo, hi] : null;
+}
 /** whether a line of a drawing runs through a box */
 export function crosses(q: Prim, b: Rect): boolean {
-  const through = (p: Pt, r: Pt) => {
-    let [lo, hi] = [0, 1];
-    for (const [from, by, min, max] of [[p.x, r.x - p.x, b.minX, b.maxX], [p.y, r.y - p.y, b.minY, b.maxY]] as const) {
-      if (Math.abs(by) < 1e-9) {
-        if (from <= min || from >= max) return false;
-        continue;
-      }
-      const [s, e] = [(min - from) / by, (max - from) / by].sort((x, y) => x - y) as [number, number];
-      [lo, hi] = [Math.max(lo, s), Math.min(hi, e)];
-    }
-    return hi - lo > 1e-6;
-  };
+  const through = (p: Pt, r: Pt) => within(p, r, b) !== null;
   if (q.t === 'line') return through({ x: q.x1, y: q.y1 }, { x: q.x2, y: q.y2 });
   return q.t === 'poly' && q.pts.some((p, i) => (i > 0 || q.closed) && through(q.pts.at(i - 1)!, p));
 }
@@ -969,6 +1048,37 @@ function fitted(s: string, r: Rect, size: number, letters: number): Prim[] {
     if (n <= h && across <= w) return two.map((x, j) => t(x, c.x + real * (j ? 1.4 : 0.15) - real * 0.4, c.y, -90));
   }
   return [];
+}
+/** A name too long for its piece: on free floor near it, with a leader line; nothing when there is no free floor within reach. */
+function nameBeside(s: string, r: Rect, drawn: readonly Prim[], solid: readonly Rect[], floor: readonly Rect[], letters: number): Prim[] {
+  const size = 1.25;
+  const [w, h] = [textWidthMm(s, size * letters), size * letters];
+  const reach = 14 * letters;
+  const c = { x: (r.minX + r.maxX) / 2, y: (r.minY + r.maxY) / 2 };
+  const around = { minX: r.minX - reach - w, maxX: r.maxX + reach + w, minY: r.minY - reach, maxY: r.maxY + reach };
+  const near = drawn.filter((p) => overlap(primBox(p, letters), around) > 0 || crosses(p, around));
+  const words = near.flatMap((p) => (p.t === 'text' ? [textBox(p, letters)] : []));
+  const lines = near.filter((p) => p.t !== 'text');
+  let best: { far: number; prims: Prim[] } | null = null;
+  for (let y = around.minY; y <= around.maxY; y += h * 0.6)
+    for (let x = around.minX + w / 2; x <= around.maxX - w / 2; x += h) {
+      const b = { minX: x - w / 2 - 0.4, maxX: x + w / 2 + 0.4, minY: y - h * 0.8, maxY: y + h * 0.35 };
+      if (solid.some((q) => overlap(q, b) > 0) || !floor.some((q) => b.minX > q.minX && b.maxX < q.maxX && b.minY > q.minY && b.maxY < q.maxY)) continue;
+      if (words.some((q) => overlap(q, b) > 0)) continue;
+      // from the nearest edge of the name to just inside the piece
+      const from = { x: Math.max(b.minX, Math.min(b.maxX, c.x)), y: Math.max(b.minY, Math.min(b.maxY, c.y)) };
+      const edge = { x: Math.max(r.minX + 1, Math.min(r.maxX - 1, from.x)), y: Math.max(r.minY + 1, Math.min(r.maxY - 1, from.y)) };
+      const long = Math.hypot(edge.x - from.x, edge.y - from.y);
+      // beside its own piece, not under the next one, with a line long enough to be seen
+      const far = Math.abs(long - 2.5) + Math.min(Math.abs(x - c.x), Math.abs(y - c.y)) * 0.6;
+      if (long > reach || (best && far >= (best as { far: number }).far)) continue;
+      if (lines.some((q) => crosses(q, b))) continue;
+      const leader: Prim = { t: 'line', x1: from.x, y1: from.y, x2: edge.x, y2: edge.y, w: W_FINE, color: '#555' };
+      if (words.some((q) => crosses(leader, q)) || solid.some((q) => !(q.minX === r.minX && q.minY === r.minY) && crosses(leader, q))) continue;
+      const dot: Prim = { t: 'line', x1: edge.x - 0.05, y1: edge.y, x2: edge.x + 0.05, y2: edge.y, w: 0.5, color: '#555' };
+      best = { far, prims: [leader, dot, { t: 'text', x, y, text: s, size, anchor: 'middle' }] };
+    }
+  return best?.prims ?? [];
 }
 /** A room's label at the clearest place in it, with as many of its lines as fit. */
 function placeLabel(l: RoomLabel, drawn: readonly Prim[], solid: readonly Rect[], P: (x: number, y: number) => Pt, k: number, letters: number): Prim[] {
@@ -1108,11 +1218,11 @@ export function sheetToSvg(s: Sheet): string {
   out.push(`<rect width="100%" height="100%" fill="#ffffff"/>`);
   for (const p of s.prims) {
     if (p.t === 'line')
-      out.push(`<line x1="${f(p.x1)}" y1="${f(p.y1)}" x2="${f(p.x2)}" y2="${f(p.y2)}" stroke="${p.color ?? '#000'}" stroke-width="${f(p.w)}"${p.dash ? ` stroke-dasharray="${p.dash.map(f).join(' ')}"` : ''} stroke-linecap="square"/>`);
+      out.push(`<line x1="${f(p.x1)}" y1="${f(p.y1)}" x2="${f(p.x2)}" y2="${f(p.y2)}" stroke="${p.color ?? '#000'}" stroke-width="${f(p.w)}"${p.dash ? ` stroke-dasharray="${p.dash.map(f).join(' ')}"${p.phase ? ` stroke-dashoffset="${f(p.phase)}"` : ''}` : ''} stroke-linecap="square"/>`);
     else if (p.t === 'poly') {
       const pts = p.pts.map((q) => `${f(q.x)},${f(q.y)}`).join(' ');
       const tag = p.closed ? 'polygon' : 'polyline';
-      out.push(`<${tag} points="${pts}" fill="${p.fill ?? 'none'}" stroke="${p.w > 0 ? (p.stroke ?? '#000') : 'none'}" stroke-width="${f(p.w)}"${p.dash ? ` stroke-dasharray="${p.dash.map(f).join(' ')}"` : ''} stroke-linejoin="miter"/>`);
+      out.push(`<${tag} points="${pts}" fill="${p.fill ?? 'none'}" stroke="${p.w > 0 ? (p.stroke ?? '#000') : 'none'}" stroke-width="${f(p.w)}"${p.dash ? ` stroke-dasharray="${p.dash.map(f).join(' ')}"${p.phase ? ` stroke-dashoffset="${f(p.phase)}"` : ''}` : ''} stroke-linejoin="miter"/>`);
     } else {
       const anchor = p.anchor === 'start' ? 'start' : p.anchor === 'end' ? 'end' : 'middle';
       const tr = p.rot ? ` transform="rotate(${f(p.rot)} ${f(p.x)} ${f(p.y)})"` : '';
@@ -1136,6 +1246,17 @@ export function drawingFaults(ref: string, s: Sheet): string[] {
       if (w > 0 && h > 0 && w * h > small * 0.15) out.push(`${ref}: “${a.s}” over “${c.s}”`);
     }
   });
+  // no thin line runs through lettering: it is broken there
+  const whole = new Set(s.prims);
+  const through = brokenAtLettering(s.prims, -0.2);
+  if (through.some((p) => !whole.has(p))) {
+    const kept = new Set(through);
+    for (const p of s.prims) {
+      if (kept.has(p)) continue;
+      const over = t.find((a) => crosses(p, { minX: a.b.minX + 0.2, maxX: a.b.maxX - 0.2, minY: a.b.minY + 0.1, maxY: a.b.maxY - 0.35 }));
+      if (over) out.push(`${ref}: a line runs through “${over.s}”`);
+    }
+  }
   // a mark of the plan is not drawn into the title block
   const ring = s.prims.flatMap((p) => (p.t === 'text' && /^[AB]$/.test(p.text) ? [textBox(p)] : []));
   if (/^plan-/.test(ref)) for (const b of ring) if (b.maxY > s.heightMm - 40) out.push(`${ref}: a section mark is in the title block`);

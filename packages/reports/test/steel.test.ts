@@ -140,3 +140,16 @@ describe('a removed wall along a hall with rooms beside it', () => {
     expect(r.ok).toBe(true);
   });
 });
+
+it('steel that stays cuts no strip off a room: the second bedroom of the courtyard home keeps its floor', () => {
+  const d = finishHome(sampleDesign('courtyard-six')!, { electrical: true, hvac: true }).design;
+  const g = keepingSteel(d);
+  let q = g.next();
+  while (!q.done) q = g.next();
+  const next = q.value!.next;
+  // it still helps
+  expect(q.value!.after.share).toBeLessThan(q.value!.before.share * 0.8);
+  const floor = (x: Design) => new Map(designFacts(x).rooms.map((r) => [r.name, r.areaMm2]));
+  const [was, now] = [floor(d), floor(next)];
+  for (const [name, mm2] of now) if (/^Bedroom/.test(name)) expect(mm2, name).toBeGreaterThan(was.get(name)! * 0.98);
+}, 120_000);

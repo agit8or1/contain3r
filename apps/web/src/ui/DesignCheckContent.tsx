@@ -69,7 +69,7 @@ export interface DesignCheckActions {
   check(reviews: Reviews): Promise<DesignCheck>;
   correct(x: Finding, wish: { prefer: CorrectionPreference; marginMm?: number }, before: readonly Finding[], reviews: Reviews): Promise<CorrectionResult>;
   /** other layouts of some rooms; null when it was stopped */
-  redesign(rooms: readonly string[], wish: { prefer: CorrectionPreference; marginMm?: number }, before: readonly Finding[], reviews: Reviews, step: (text: string) => void, stopped: () => boolean): Promise<RedesignResult | null>;
+  redesign(rooms: readonly string[], wish: { prefer: CorrectionPreference; marginMm?: number; grow?: boolean }, before: readonly Finding[], reviews: Reviews, step: (text: string) => void, stopped: () => boolean): Promise<RedesignResult | null>;
   /** null when it was stopped */
   correctAll(o: CorrectAllOptions, reviews: Reviews, step: (text: string) => void, stopped: () => boolean): Promise<CorrectionPlan | null>;
   cost(base: Design, next: Design): Promise<CostDifference>;
@@ -268,12 +268,12 @@ export function DesignCheckContent(a: DesignCheckActions) {
       if (!r.proposals.length) return set({ reasons: { ...session.reasons, [x.id]: r.reason ?? '' }, open: new Set([...session.open, x.id]) });
       await tryOne(now, r.proposals, Math.min(from, r.proposals.length - 1));
     });
-  const redesign = (rooms: readonly string[]) =>
-    run('Working out other layouts…', async () => {
+  const redesign = (rooms: readonly string[], grow = false) =>
+    run(grow ? 'Looking for a place for a container…' : 'Working out other layouts…', async () => {
       if (ed.store.inTrial) return set({ said: { text: 'You are trying other changes. Apply or cancel them first.', bad: true } });
       stop = false;
       const c = await fresh();
-      const r = await a.redesign(rooms, wish(), c.findings, loadReviews(), (t) => set({ busy: `Redesigning: ${t}` }), () => stop);
+      const r = await a.redesign(rooms, { ...wish(), ...(grow ? { grow } : {}) }, c.findings, loadReviews(), (t) => set({ busy: `Redesigning: ${t}` }), () => stop);
       if (!r) return set({ said: { text: 'Stopped. Nothing was changed.' } });
       if (!r.proposals.length || !r.finding) return set({ said: { text: r.reason ?? 'No other layout was found.', bad: true } });
       await tryOne(r.finding, r.proposals, 0);
@@ -445,6 +445,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
           <button className="btn small" id="btn-redesign" disabled={busy || !!trying} onClick={() => void redesign(area!.rooms)}>
             Show other layouts
           </button>
+          {area!.rooms.length === 1 && doc.levels[0]?.id === derived.rooms.find((r) => r.key === area!.rooms[0])?.levelId && (
+            <button className="btn small" id="btn-redesign-grow" disabled={busy || !!trying} title="Another container beside this room, with an opening between them. You see it, its cost and what is open before anything changes." onClick={() => void redesign(area!.rooms, true)}>
+              Larger with a container
+            </button>
+          )}
         </div>
       )}
       {busy && (

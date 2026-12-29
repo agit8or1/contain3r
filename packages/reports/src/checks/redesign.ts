@@ -5,12 +5,13 @@
  * the full check of the whole home to say (`redesignProposals` in correct.ts). Deterministic.
  */
 import { FURNITURE_DEFS, UNDER_WINDOW, formatLength, frontSize, furnitureFront, inFrontOf, levelElevationsMm, type Design, type FurnitureEntity, type HostedOpening, type Rotation } from '@contain3r/model/v4';
-import { entityRect, expand, furnitureRect, intersectionArea, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
+import { entityRect, expand, furnitureRect, intersectionArea, joinCut, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { buildCollisionWorld } from '@contain3r/render3d';
 import { swingRect, zonesOf } from '@contain3r/engine';
 import { SMALLER, follow, judging, newProblems, type Candidate, type CorrectionOptions, type CorrectionResult } from './correct.js';
 import { designFacts, standingPlaces, type Facts, type RoomFacts } from './facts.js';
 import { findings, fixtureLimits, type Finding } from './findings.js';
+import { containersBeside } from './add-container.js';
 import { wallMoves } from './move-wall.js';
 
 /** what a layout is good for; each gives one alternative */
@@ -55,6 +56,8 @@ const KEEP = 6;
 const ROOM_TRIES = 4;
 /** room kept in front of doorways, mm */
 const DOORWAY = 900;
+/** widest opening between containers that people use as a doorway; past a wider one furniture may stand in part of it */
+const WAY_MM = 2500;
 
 const cut = (a: Rect, b: Rect) => a.minX < b.maxX - 0.5 && b.minX < a.maxX - 0.5 && a.minY < b.maxY - 0.5 && b.minY < a.maxY - 0.5;
 const gapOf = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX), Math.max(0, a.minY - b.maxY, b.minY - a.maxY));
@@ -121,10 +124,10 @@ export interface RoomLayout {
  * Layouts of one room, for each aim the best first. `toilet` is the clear floor planned beside the middle of a toilet and
  * before it. Empty when nothing in it may move or nothing else fits.
  */
-export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; frontMm: number }): RoomLayout[] {
+export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; frontMm: number }, fixed: ReadonlySet<string> = new Set()): RoomLayout[] {
   const floor = r.finished?.rects ?? [];
   const groups = furnitureGroups(r.furniture);
-  const free = groups.filter((g) => !g.items.some((e) => e.locked)).sort((a, b) => b.area - a.area || a.items[0]!.id.localeCompare(b.items[0]!.id));
+  const free = groups.filter((g) => !g.items.some((e) => e.locked || fixed.has(e.id))).sort((a, b) => b.area - a.area || a.items[0]!.id.localeCompare(b.items[0]!.id));
   if (!floor.length || !free.length) return [];
   const mine = new Set(free.flatMap((g) => g.items.map((e) => e.id)));
   const b = unionRect(floor)!;
@@ -145,6 +148,14 @@ export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; f
     const [x, y] = [Math.abs(p.normal.x) * DOORWAY, Math.abs(p.normal.y) * DOORWAY];
     return [{ minX: Math.min(p.a.x, p.b.x) - x, maxX: Math.max(p.a.x, p.b.x) + x, minY: Math.min(p.a.y, p.b.y) - y, maxY: Math.max(p.a.y, p.b.y) + y }];
   });
+  // an opening between two containers that is no wider than a way through is kept free like a door
+  for (const j of Object.values(d.entities)) {
+    if (j.kind !== 'join' || j.levelId !== L || !j.removal || j.removal.widthMm > WAY_MM || !r.room.containerIds.includes(j.a) || !r.room.containerIds.includes(j.b)) continue;
+    const [p, q] = [d.entities[j.a], d.entities[j.b]];
+    const c = p?.kind === 'container' && q?.kind === 'container' ? joinCut(p, q, j) : null;
+    if (!c || (c.sillMm ?? 0) > 2) continue;
+    ways.push(c.axis === 'x' ? { minX: c.at - DOORWAY, maxX: c.at + DOORWAY, minY: c.from, maxY: c.to } : { minX: c.from, maxX: c.to, minY: c.at - DOORWAY, maxY: c.at + DOORWAY });
+  }
   // posts, frames and linings, wherever they reach into the room
   const base = (levelElevationsMm(d)[d.levels.findIndex((l) => l.id === L)] ?? 0) + 200;
   const world = buildCollisionWorld(d);
@@ -211,7 +222,9 @@ export function roomLayouts(d: Design, r: RoomFacts, toilet: { sideMm: number; f
   };
 
   const all = free.map((g) => ({ g, poses: posesOf(g) }));
-  if (all.some((q) => !q.poses.length)) return [];
+  // what has no good place, not even its own, stays where it is, and the rest is arranged round it
+  const stuck = all.filter((q) => !q.poses.length).flatMap((q) => q.g.items.map((e) => e.id));
+  if (stuck.length) return roomLayouts(d, r, toilet, new Set([...fixed, ...stuck]));
   // the largest first; among those of a size what has the fewest places
   const hits = (p: Pose, q: Pose) =>
     p.rects.some((s) => q.rects.some((t) => cut(s, t)) || q.zones.some((z) => cut(s, z))) ||
@@ -356,6 +369,25 @@ export function* redesigning(d: Design, keys: readonly string[], o: CorrectionOp
       }),
     );
   };
+  /** the room with another container beside it, everything where it is or in another layout */
+  function* larger(room: RoomFacts): Generator<string, void> {
+    const affects = ['One more container: its foundation, steel work, insulation, transport and crane. An engineer designs the opening between the two.', 'It has no window or door of its own yet: add them where you want light and a way out.'];
+    for (const m of containersBeside(d, f, room)) {
+      yield `${names} with another container`;
+      const g = designFacts(m.next);
+      const r = g.rooms.find((q) => room.furniture.some((e) => q.furniture.some((w) => w.id === e.id)));
+      if (!r) continue;
+      made++;
+      work([...(m.clear ? [{ next: m.next, label: m.label, score: 0, asks: true, once: m.id, affects: [...affects, ...space(g, [])] }] : []), ...together(m.next, g, [r], `${m.label}, then ${names}: `, { asks: true, affects, once: m.id })], 7);
+    }
+  }
+  if (o.grow) {
+    const [room] = rooms;
+    if (rooms.length !== 1 || !room) return none('Choose one room to make larger.');
+    yield* larger(room);
+    if (out.length) return { proposals: out, reason: null, finding: x };
+    return none(made ? `A container beside ${names} fits on the plan, but the home does not work with it${worst() ? `, for example: ${worst()}` : ''}.` : `There is no free place for another container beside ${names}: it needs a long side on the lowest floor without windows, doors, decks or roofs along at least 10 ft.`);
+  }
   yield `layouts of ${names}`;
   const plain = together(d, f, rooms, `${names}: `);
   for (const aim of Object.keys(REDESIGN_AIMS)) {
@@ -413,6 +445,8 @@ export function* redesigning(d: Design, keys: readonly string[], o: CorrectionOp
       yield `${names} with a wall moved`;
       work(together(m.next, g, [r], `${m.label}, then ${names}: `, { asks: true, affects: ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'] }), 4);
     }
+    // the last resort: another container beside it
+    if (!out.length) yield* larger(room);
   }
   if (out.length) return { proposals: out, reason: null, finding: x };
   return none(

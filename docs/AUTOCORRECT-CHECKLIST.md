@@ -39,7 +39,7 @@ that a design is approved, compliant or ready to build.
 | 12 | Structural design screening and assisted redesign | 0 | 21 | 0 | 0 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 10 | 2 | 7 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 14 | 2 | 3 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **322** | **52** | **43** | **0** | **3** |
+| | **All** | **23** | **326** | **52** | **39** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -345,11 +345,11 @@ that a design is approved, compliant or ready to build.
 | 15.3 | Implement: | In progress | See 15.4 |
 | 15.4 | - Vector-based architectural linework - Consistent line weights - Professional dimension strings - Finished interior dimensions - Exterior dimensions - Opening locations - Wall offsets - Room names - Room areas - Room identifiers - Container identifiers - Door and window identifiers - Fixture identifiers - Section references - Elevation references - Drawing legends - Scale bars - North arrows - Consistent title blocks - Revision information - Project information | In progress | Most work and are tested (drawing.test.ts, buildplans.test.ts, enlarged.test.ts); finished interior dimensions on the dimensioned plans (roomspans.test.ts); places of inside walls in the table of wall framing; a key to lines and marks on the floor plan, with how elevations are named (buildplans.test.ts). Missing on the floor plan: fixture marks (only on the plumbing plan) |
 | 15.5 | Implement annotation collision detection. | Tested | placeLabel, dimension strings, markedDevices and drawingFaults in packages/render2d/src/drawing.ts; packages/reports/test/lettering.test.ts, packages/render2d/test/drawing.test.ts |
-| 15.6 | Prevent text from overlapping: | In progress | See 15.7 |
-| 15.7 | - Furniture - Wall lines - Fixtures - Dimension strings - Other labels - Drawing borders - Title blocks | In progress | Labels, dimensions, borders and title block are tested (lettering.test.ts, drawing.test.ts). Missing: furniture is only avoided where possible, wall lines and fixtures are not tested by drawingFaults |
-| 15.8 | Use leader lines and external callouts where needed. | In progress | Leader lines only for valves and cleanouts (buildplans.ts plumbing). Missing: a room or furniture name that does not fit is shortened or left out, not led outside by a line |
+| 15.6 | Prevent text from overlapping: | Tested | See 15.7 |
+| 15.7 | - Furniture - Wall lines - Fixtures - Dimension strings - Other labels - Drawing borders - Title blocks | Tested | Labels, dimensions, borders and title block; cables, pipes, treads, swings and outlines of furniture are broken where lettering stands, and drawingFaults reports a line through a word (lettering.test.ts, every sample in feet and metres). Walls and the building outline stay whole: a room label looks for a place clear of them and of furniture first |
+| 15.8 | Use leader lines and external callouts where needed. | Tested | Leader lines for valves and cleanouts, and for a piece of furniture too small for its name: the name stands beside it on free floor (nameBeside, lettering.test.ts) |
 | 15.9 | Create enlarged bathroom and kitchen plans when required for readability. | Implemented | Where a plan is smaller than 1/4 in = 1 ft it is drawn again in enlarged parts, bathrooms and kitchens with it (planParts, enlarged.test.ts); no plan is smaller without them (sheet-layout.test.ts). A sheet for one bathroom alone is not made, because the plans show it as large |
-| 15.10 | Automatically create additional sheets when drawing density exceeds a readable threshold. | In progress | More sheets come from scale: below 1/4 in = 1 ft the floor is split (planParts, enlarged.test.ts). Missing: a measure of how crowded a drawing is |
+| 15.10 | Automatically create additional sheets when drawing density exceeds a readable threshold. | Tested | More sheets come from scale (below 1/4 in = 1 ft the floor is split, planParts) and from what is on the drawing: where words cannot be kept apart the floor is drawn again in larger parts (tooFull in buildplans.ts, enlarged.test.ts). A drawing that can be read gets no extra sheet |
 | 15.11 | Include separate sheets where appropriate for: | Tested | as 15.12 |
 | 15.12 | - Architectural floor plans - Dimensioned floor plans - Furniture plans - Container placement - Container modifications - Interior partitions - Foundation planning - Roof planning - Electrical layouts - Lighting layouts - Plumbing supplies - Drainage - HVAC - Ventilation - Reflected ceiling plans - Door schedules - Window schedules - Room schedules - Material schedules | Tested | Dimensioned plans and ceiling plans with lights are made when ticked (roomspans.test.ts, ceilings.test.ts, in the browser with the look at the PDF: extra-plans.spec.ts): they would take the full package of the ten-container home over its 18 sheets. No sheet of its own, on purpose, because another one has it: furniture (floor plan), ventilation (heating and cooling plan), water and drains (plumbing plan by colour, risers) |
 | 15.13 | Ensure printed drawing geometry matches the stated scale. | Tested | Plan mm map exactly to paper mm (40 ft is 254 mm at 1:48): packages/render2d/test/drawing.test.ts; PDF pages keep the sheet size: tests/e2e/build-plans.spec.ts |
@@ -516,8 +516,8 @@ that a design is approved, compliant or ready to build.
 | 25.6 | Generate multiple layout alternatives. | Tested | Up to three: close to how it is, open floor, as different as possible; packages/reports/test/redesign.test.ts |
 | 25.7 | When individual autocorrection cannot resolve a problem, offer assisted redesign automatically as an option. | Tested | Where a correction finds no way, a button redesigns that room (DesignCheckContent.tsx, data-do=redesign); the redesign itself in tests/e2e/redesign-area.spec.ts; the button after a failed correction has no browser test of its own |
 | 25.8 | Identify conflicting constraints and explain the smallest practical changes needed. | Tested | Wishes that clash are named with the least that would make them fit: containers, bathrooms or bedrooms (intent.test.ts); a finding without a correction says what each try would break |
-| 25.9 | Possible alternatives include: | In progress | moves, turns, other fixtures, partitions and doors exist; turning or adding a container and changing room counts are not offered |
-| 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | In progress | moves, turns, other fixtures, partitions and doors exist; turning or adding a container and changing room counts are not offered |
+| 25.9 | Possible alternatives include: | In progress | See 25.10 |
+| 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | In progress | Moves, turns, other fixtures, partitions and doors; a larger room with another container beside it, only when asked and seen first (checks/add-container.ts, redesign.test.ts, extra-plans.spec.ts); other container arrangements as whole new plans (optimize.test.ts, goals.test.ts). Missing: another number of bedrooms or bathrooms as a proposal on an existing design: Optimize Design keeps them on purpose |
 | 25.11 | Display cost differences, usable space differences and remaining validation findings before applying changes. | Tested | Cost, usable floor, materials, open floor and problems before and after; packages/reports/test/findings.test.ts, tests/e2e/redesign-area.spec.ts |
 
 ## Phase 26: Three-dimensional system clash detection

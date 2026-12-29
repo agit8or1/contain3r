@@ -50,3 +50,19 @@ test('all rooms of a home on two floors are arranged again at once, and undone',
   await page.locator('#btn-correct-undo').click();
   await expect.poll(at).toBe(before);
 });
+
+test('a room is made larger with a container, seen first and undone', async ({ page }) => {
+  test.setTimeout(300_000);
+  await sample(page, 'townhouse');
+  const boxes = () => page.evaluate(() => (Object.values((window as any).__contain3r.editor.store.doc.entities) as any[]).filter((e) => e.kind === 'container').length);
+  await page.click('#rtab-checks');
+  await page.selectOption('#redesign-which', { label: 'Great room' });
+  await page.click('#btn-redesign-grow');
+  await expect(page.locator('#correct-trial')).toContainText('Another container', { timeout: 200_000 });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/redesign-grow.png` });
+  await page.locator('#btn-correct-apply').click();
+  await expect.poll(boxes, { timeout: 60_000 }).toBe(3);
+  await expect(page.locator('#correct-said')).toContainText('Applied and checked again', { timeout: 90_000 });
+  await page.locator('#btn-correct-undo').click();
+  await expect.poll(boxes).toBe(2);
+});
