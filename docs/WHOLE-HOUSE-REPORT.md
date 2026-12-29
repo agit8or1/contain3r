@@ -66,7 +66,7 @@ owner to change the layout. An updated PDF of the home from the final build is s
 | Template gate | build 97, `94537d9` | 67 of 67 (65 of 67 on `8c01d18`: a dimension tick ran through the name of a deck) |
 | Browser tests, 3D included | build 97, `8c01d18` | 270 passed, 0 failed, 21 skipped |
 | Audit | build 97, `8c01d18` | 27 passed, 0 failed, 6 for information |
-| Added after that run | `94537d9` | names of decks give way to dimensions: 562 unit tests (all of them on drawings) and the 222 browser tests outside 3D passed |
+| Added after that run | `94537d9` | names of decks give way to dimensions: 562 unit tests, with all those on drawings among them, and the 222 browser tests outside 3D passed |
 | 3D unit tests | `b62cb11` | 8,516 passed |
 | Browser: panels, checks, plans, pictures, 3D | `aad3c2c` | passed; three 3D tests only alone, on a machine that was busy |
 
