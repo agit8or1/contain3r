@@ -1,6 +1,6 @@
 # Report on the whole-house and auto-correct work
 
-State of 2026-12-29, after build 98, v1.0.0. Work goes on: this report is brought up to date with each build,
+State of 2026-12-29, after build 99, v1.0.0. Work goes on: this report is brought up to date with each build,
 and it is final only when it says so here. The rows behind it, each with its test or its gap, are in
 [AUTOCORRECT-CHECKLIST.md](AUTOCORRECT-CHECKLIST.md), [WHOLE-HOUSE-CHECKLIST.md](WHOLE-HOUSE-CHECKLIST.md) and
 [SPACE-PLANNING-CHECKLIST.md](SPACE-PLANNING-CHECKLIST.md).
@@ -62,11 +62,11 @@ owner to change the layout. An updated PDF of the home from the final build is s
 
 | Run | On | Result |
 |---|---|---|
-| Unit tests | build 98, `2bcc480` | 11,725 passed, 2 failed, 1 skipped: a function name taken for a maker of designs (renamed), and pinwheel-sixteen over its 240 s on a busy machine |
-| Template gate | build 98, `2bcc480` | 71 of 71 |
-| Browser tests, 3D included | build 98, `2bcc480` | 273 passed, 2 failed, 21 skipped: two sets of plans have one page more than the stored pictures; the pages were looked at and stored |
-| Audit | build 98, `2bcc480` | 27 passed, 0 failed, 6 for information |
-| Run again after that | `91d4247` | all 41 samples, pinwheel-sixteen among them, within the same limit on a machine with less to do; the test on makers of designs passed |
+| Unit tests | build 99, `0e3eddc` | 11,751 passed, 2 failed, 1 skipped: the two new counters had no picture in the library yet (drawn since) |
+| Template gate | build 99, `0e3eddc` | 71 of 71 |
+| Browser tests, 3D included | build 99, `0e3eddc` | 272 passed, 3 failed, 21 skipped: two for the same missing pictures, one 3D test that ran out of its 90 s with others beside it |
+| Audit | build 99, `0e3eddc` | 27 passed, 0 failed, 6 for information |
+| Run again after that | the same with the pictures | the 2 unit and 3 browser tests that failed passed; the 3D one both alone and with another test beside it |
 | 3D unit tests | `b62cb11` | 8,516 passed |
 | Browser: panels, checks, plans, pictures, 3D | `aad3c2c` | passed; three 3D tests only alone, on a machine that was busy |
 
