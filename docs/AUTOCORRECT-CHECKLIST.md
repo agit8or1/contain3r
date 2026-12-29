@@ -41,7 +41,7 @@ that a design is approved, compliant or ready to build.
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
 | 15 | Blueprint and pdf quality overhaul | 0 | 18 | 1 | 0 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 11 | 1 | 1 | 0 | 0 |
-| 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
+| 17 | Validation user interface | 2 | 15 | 0 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 18 | 1 | 3 | 0 | 0 |
 | 20 | Performance, compatibility and reliability | 0 | 10 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **345** | **43** | **29** | **0** | **3** |
+| | **All** | **23** | **348** | **40** | **29** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -383,11 +383,11 @@ that a design is approved, compliant or ready to build.
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
 | 17.1 | Replace excessively long repetitive validation output with a professional grouped interface. | Verified | tests/e2e/design-check.spec.ts |
-| 17.2 | Provide a summary containing: | Implemented | apps/web/src/ui/DesignCheckContent.tsx: counts on the filters, passed count, unverified and not applicable rules; no test of these counts found |
-| 17.3 | - Critical design issues - Correctable issues - Missing information - Engineering review - Recommendations - Unverified rules - Passed checks - Not applicable | Implemented | apps/web/src/ui/DesignCheckContent.tsx: counts on the filters, passed count, unverified and not applicable rules; no test of these counts found |
+| 17.2 | Provide a summary containing: | Tested | Counts on the filters, passed count, unverified and not applicable rules (DesignCheckContent.tsx); the browser test compares each number with what is listed (design-check.spec.ts) |
+| 17.3 | - Critical design issues - Correctable issues - Missing information - Engineering review - Recommendations - Unverified rules - Passed checks - Not applicable | Tested | Counts on the filters, passed count, unverified and not applicable rules (DesignCheckContent.tsx); the browser test compares each number with what is listed (design-check.spec.ts) |
 | 17.4 | Add filters: | Verified | tests/e2e/design-check.spec.ts |
 | 17.5 | - All - Auto-correctable - Critical - By room - By container - By level - By system - Engineering - Missing information - Resolved | Tested | Filters with counts, by room, container and floor (Only in …), by system as grouping, and Resolved: what an earlier check since opening the page found and is gone (tests/e2e/design-check.spec.ts) |
-| 17.6 | Group repeated findings while retaining access to each individual affected object. | Implemented | apps/web/src/ui/DesignCheckContent.tsx runs(): more than 3 of one rule fold into one line, each can be opened; no test found |
+| 17.6 | Group repeated findings while retaining access to each individual affected object. | Tested | More than 3 of one rule fold into one line that says how many; opened, each has its own buttons (DesignCheckContent.tsx, design-check.spec.ts) |
 | 17.7 | For example: | Tested | See 17.9 |
 | 17.8 | Structural wall modifications — 22 affected walls | Tested | See 17.9 |
 | 17.9 | Expand to show every wall, its measurements, its location and available correction options. | Tested | Each cut wall is listed with its container number, measurements and place, and Options to keep more steel tries shorter openings with their cost (packages/reports/test/cut-walls.test.ts, tests/e2e/design-check.spec.ts). Walls with only doors or windows name what to do instead |
