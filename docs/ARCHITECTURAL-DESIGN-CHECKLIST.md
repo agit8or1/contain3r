@@ -42,7 +42,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 33 | Wizard preferences | [~] | "Your wishes". |
 | 34 | Alternatives in the wizard | [~] | Done: "Shorter wings" (L, T, U, E): 20 ft wings where the rooms fit, the same rooms and number of containers; `short-wings.test.ts`, 16 homes. Raw plans, floor without a use, two storeys and two bedrooms: L 27 to 12 %, T 19 to 2 %, U 45 to 24 %, E 36 to 22 %. To do: Z and H, and homes to compare side by side. |
 | 35 | Overlay | [~] | Checks → Use of the floor: eight layers with a letter each, one room alone, the size of a place, what the floor is for by storey, compared with kept figures (`space-map.test.ts`, `space.spec.ts`). Looked at on the plan, two samples, and in 3D, one. A clicked area leads to a better use of it, a red problem to its line in the list with the correction. |
-| 36 | The same everywhere | [ ] | |
+| 36 | The same everywhere | [~] | `everywhere.test.ts`, every sample and wizard home: place and size of furniture, doors and containers on the plan and in 3D, room areas, walkthrough, room views, schedules, quantities, and a file saved and opened again; it notices a view that is not up to date. The words of the samples agree with their homes. The finished PDF is read back by `pdf-inspect.ts` in the template gate. Samples are made by the program each time, no picture of them is stored in it. Missing: pictures of the README made again after the last change of the samples. |
 | 37 | Tests | [~] | `efficiency.test.ts`; `layout-matrix.ts` looks at 81 combinations in a minute (no test yet). |
 | 38 | Looked at | [ ] | Every plan, each floor, 2D and 3D. |
 | 39 | Speed and gates | [~] | `audit:designs`. |
