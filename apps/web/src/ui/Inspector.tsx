@@ -1070,9 +1070,9 @@ export function PropertiesPanel() {
       {e.kind === 'opening' && <DoorOptionsSection e={e} />}
       {e.kind === 'opening' && <ProductSection e={e} doc={doc} />}
       {e.kind === 'opening' && <ClearSizes e={e} doc={doc} />}
-      {e.kind === 'furniture' && <PackedField key={e.id} e={e} doc={doc} />}
       {e.kind === 'wall' && <WallProps e={e} doc={doc} />}
       {(e.kind === 'furniture' || e.kind === 'outdoor') && <PlacedProps e={e} doc={doc} />}
+      {e.kind === 'furniture' && <PackedField key={e.id} e={e} doc={doc} />}
       {e.kind === 'device' && <DeviceProps e={e} doc={doc} />}
       <Found ids={ids} doc={doc} />
       <ItemAssemblies entityId={e.id} slots={slotsFor(e, doc)} />

@@ -447,8 +447,8 @@ function SheetDiagram({ s, size, metric, kerfMm = 0 }: { s: BoardSurface; size: 
         ))}
       </svg>
       <div className="fine">
-        <span style={{ background: 'var(--panel-2)', padding: '0 6px' }}>whole length</span> <span style={{ background: 'var(--warn-bg)', padding: '0 6px' }}>cut from a new sheet</span>{' '}
-        <span style={{ outline: '2px solid var(--ok)', padding: '0 6px' }}>cut from an offcut</span> * ripped to the strip width.
+        <span style={{ background: 'var(--panel-2)', padding: '0 6px', whiteSpace: 'nowrap', display: 'inline-block' }}>whole length</span> <span style={{ background: 'var(--warn-bg)', padding: '0 6px', whiteSpace: 'nowrap', display: 'inline-block' }}>cut from a new sheet</span>{' '}
+        <span style={{ outline: '2px solid var(--ok)', padding: '0 6px', whiteSpace: 'nowrap', display: 'inline-block' }}>cut from an offcut</span> * ripped to the strip width.
         {reused.length > 0 && ` Offcuts reused: ${reused.map((p) => `sheet ${p.sheet} → strip ${p.strip + 1}`).join(', ')}.`}
         {c.offcutsMm.length > 0 && ` Left over: ${c.offcutsMm.map((m) => lenLabel(m, metric)).join(', ')}.`}
       </div>
