@@ -7,9 +7,13 @@ import { homeCounts } from '../src/checks/counts.js';
 import { newProblems } from '../src/checks/correct.js';
 import { designFacts } from '../src/checks/facts.js';
 import { landings } from '../src/checks/stair-space.js';
+import original from './fixtures/courtyard-ten-original.json' with { type: 'json' };
 
 const run = <T,>(g: Generator<string, T>): T => { for (;;) { const s = g.next(); if (s.done) return s.value; } };
-const home = (id: string) => finishHome(sampleDesign(id, new Date(0))!, { electrical: true, hvac: true, space: false }).design;
+const finished = (d: Design) => finishHome(d, { electrical: true, hvac: true, space: false }).design;
+const home = (id: string) => finished(sampleDesign(id, new Date(0))!);
+/** as the sample was drawn on 2026-12-29: four chairs for seven people */
+const ten = () => finished(structuredClone(original) as unknown as Design);
 const things = (d: Design, re: RegExp) => Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && re.test(e.type));
 const changed = (a: Design, b: Design) => Object.values(b.entities).filter((e) => e.kind !== 'device' && JSON.stringify(a.entities[e.id]) !== JSON.stringify(e));
 
@@ -28,7 +32,7 @@ describe('places around a table', () => {
 });
 describe('a place for everyone', () => {
   it('the ten-container home: seven instead of four, the floor at every stair free, nothing else moved, nothing new wrong', () => {
-    const d = home('courtyard-ten');
+    const d = ten();
     const copy = JSON.stringify(d);
     const p = run(seatingAll(d))!;
     expect([p.from, p.to, p.people]).toEqual([4, 7, 7]);
@@ -47,7 +51,7 @@ describe('a place for everyone', () => {
     expect(run(seatingAll(p.next))).toBeNull();
   }, 60_000);
   it('a locked table or chair stays, and so does the table of a home where everyone sits', () => {
-    const d = home('courtyard-ten');
+    const d = ten();
     for (const e of [things(d, /^diningTable/)[0]!, things(d, /^diningChair$/)[0]!]) expect(run(seatingAll({ ...d, entities: { ...d.entities, [e.id]: { ...e, locked: true } } })), e.type).toBeNull();
     expect(run(seatingAll(home('one-bedroom')))).toBeNull();
   }, 60_000);
