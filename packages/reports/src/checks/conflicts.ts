@@ -61,6 +61,26 @@ const around = (ps: readonly Pt[], by = 0): Rect => expand({ minX: Math.min(...p
 const meets = (a: Rect, b: Rect) => Math.min(a.maxX, b.maxX) >= Math.max(a.minX, b.minX) && Math.min(a.maxY, b.maxY) >= Math.max(a.minY, b.minY);
 /** square runs only: every piece is along x or y */
 const pieces = (pts: readonly Pt[]) => pts.slice(1).map((b, i) => ({ a: pts[i]!, b, rect: around([pts[i]!, b]) })).filter((s) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) > 1);
+/** the pieces of a drain with how far it hangs at both ends of each: it falls evenly from one end of the run to the other */
+const hanging = (pts: readonly Pt[], below: { from: number; to: number }) => {
+  const all = pieces(pts);
+  const length = (s: (typeof all)[number]) => Math.abs(s.b.x - s.a.x) + Math.abs(s.b.y - s.a.y);
+  const total = all.reduce((n, s) => n + length(s), 0);
+  let at = 0;
+  return all.map((s) => {
+    const deep = () => below.from + ((below.to - below.from) * at) / total;
+    const from = deep();
+    at += length(s);
+    return { ...s, from, to: deep() };
+  });
+};
+/** the deepest it hangs within a room */
+const lowestIn = (s: ReturnType<typeof hanging>[number], r: Rect): number => {
+  const along = Math.abs(s.b.x - s.a.x) > Math.abs(s.b.y - s.a.y) ? ('x' as const) : ('y' as const);
+  const [lo, hi] = along === 'x' ? [r.minX, r.maxX] : [r.minY, r.maxY];
+  const deep = (p: Pt) => s.from + ((s.to - s.from) * (Math.min(hi, Math.max(lo, p[along])) - s.a[along])) / (s.b[along] - s.a[along]);
+  return Math.round(Math.max(deep(s.a), deep(s.b)));
+};
 const gap = (p: Pt, r: Rect) => Math.hypot(Math.max(r.minX - p.x, 0, p.x - r.maxX), Math.max(r.minY - p.y, 0, p.y - r.maxY));
 
 const high = (rs: readonly { levelId: string; pts: Pt[] }[]): RunPath[] => rs.map((r) => ({ levelId: r.levelId, pts: r.pts, high: true }));
@@ -227,6 +247,24 @@ export function conflicts(d: Design): Conflict[] {
       const r = entityRect(d, e);
       const hit = r ? runs.filter((x) => crossing(x, r)) : [];
       if (hit.length) say({ paths: low0(hit), on: 'P', severity: 'warning', kind: 'Pipes and stair opening', ids: [e.id], levelId: below.id, at: { x: e.cx, y: e.cy }, text: `As drawn, ${kinds(hit)} ${above} run through the opening over the stairs, where there is no floor.`, need: 'A way around the opening with enough fall for the drain', fix: 'Move the fixtures to the side of the stairs where the pipes go down, or plan a second drop.' });
+    }
+  });
+
+  /* a drain of the floor above hangs under its frame, lower the longer it runs: the height left where it crosses a room.
+     How far it hangs is worked out from the runs as drawn, at the usual slope, all to one stack: a second one is the plumber's to place, so it is a note. */
+  d.levels.slice(1).forEach((l, i) => {
+    const below = d.levels[i]!;
+    const hung = water.runs.flatMap((r) => (r.system === 'drain' && r.levelId === l.id && r.belowMm ? [{ r, parts: hanging(r.pts, r.belowMm) }] : []));
+    if (!hung.length) return;
+    for (const r of snap.rooms) {
+      if (r.levelId !== below.id) continue;
+      const over = hung.flatMap(({ r: run, parts }) => parts.flatMap((p) => r.room.rects.flatMap((f) => (meets(p.rect, f) ? [{ run, mm: lowestIn(p, f) }] : []))));
+      if (!over.length) continue;
+      const worst = over.reduce((a, b) => (b.mm > a.mm ? b : a));
+      const hidden = Math.min(...r.room.containerIds.map((id) => thick(id, true)));
+      const left = r.ceilingMm - Math.max(0, worst.mm - hidden);
+      if (left >= LOW_MM || left >= r.ceilingMm) continue;
+      say({ on: 'PA', severity: 'note', kind: 'Drain and ceiling height', ids: [...r.room.containerIds], levelId: below.id, at: worst.run.pts[0]!, paths: low0([...new Set(over.map((o) => o.run))]), text: `${r.mark} ${r.name}: ${len(left)} is left under a drain of the ${l.name} floor, which hangs up to ${len(worst.mm)} below the frame there at the usual slope${hidden ? `, with ${len(Math.min(hidden, worst.mm))} of it above the ceiling` : ''}; the ceiling is at ${len(r.ceilingMm)}. Boards around it take more.`, need: `${len(LOW_MM)} of headroom, a planning value, and how the plumber runs the drain`, fix: 'Ask the plumber for a second stack that goes down near that bathroom: the drawing has one stack for the whole home. Or put the bathroom nearer to the stack, so its drain is shorter.' });
     }
   });
 

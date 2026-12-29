@@ -2,7 +2,7 @@
  * Checking and correcting a design (directive 2026-12-27, phases 1–3): the reference pinwheel home of build 71.
  * Every button does its work, a correction is on trial until it is applied, and undo takes it back.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { pdfText } from '../support/pdf';
 
@@ -30,6 +30,7 @@ async function open(page: Page, d: unknown = HOME) {
 const side = (page: Page) => page.locator('#design-check [data-rule="fixture.toilet-side"]').filter({ hasText: 'Bathroom 1' });
 
 test('one finding: show, try, next, cancel, apply, undo', async ({ page }) => {
+  test.setTimeout(120_000);
   await open(page);
   const before = await entities(page);
   await expect(side(page)).toContainText('0\'-10 3/16"');
@@ -54,6 +55,14 @@ test('one finding: show, try, next, cancel, apply, undo', async ({ page }) => {
   await page.locator('#correct-both summary').click();
   await expect(page.locator('#correct-original .mark').first()).toBeVisible();
   await expect(page.locator('#correct-proposed .mark').first()).toBeVisible();
+  // the same two in 3D, drawn when asked for: two pictures that are not the same
+  await expect(page.locator('#correct-3d img')).toHaveCount(0);
+  await page.locator('#btn-correct-3d').click();
+  await expect(page.locator('#correct-3d img')).toHaveCount(2, { timeout: 60_000 });
+  const in3d = await page.locator('#correct-3d img').evaluateAll((l) => l.map((x) => (x as HTMLImageElement).src));
+  expect(in3d[0]!.length).toBeGreaterThan(5000);
+  if (process.env.SHOTS) in3d.forEach((x, i) => writeFileSync(`${process.env.SHOTS}/correct-3d-${i}.jpg`, Buffer.from(x.split(',')[1]!, 'base64')));
+  expect(in3d[0] === in3d[1], 'the two pictures are the same').toBe(false);
   await page.locator('#correct-changes summary').click();
   await expect(page.locator('#correct-changes [data-group]')).toHaveCount(5);
   await expect(page.locator('#correct-changes [data-group="walls"]')).toContainText('No change');
@@ -548,4 +557,64 @@ test('advice with a way: a floor without a toilet gets one shower room, shown fi
   await expect(page.locator('#correct-trial')).toContainText('Build a shower room in the', { timeout: 60_000 });
   await page.locator('#btn-correct-cancel').click();
   await expect.poll(() => entities(page)).toBe(before);
+});
+
+test('the summary counts what is listed, and findings of one kind are folded with each part still at hand', async ({ page }) => {
+  await open(page);
+  const rows = page.locator('#design-check [data-finding]');
+  const filter = (f: string) => page.locator(`#check-filters [data-filter="${f}"]`);
+  const number = async (f: string) => ((await filter(f).count()) ? Number(/(\d+)$/.exec((await filter(f).innerText()).trim())![1]) : 0);
+  const all = await number('all');
+  expect(await rows.count()).toBe(all);
+
+  // every kind of severity: its number is what it lists, and together they are everything
+  let sum = 0;
+  for (const s of ['critical', 'warning', 'missing', 'professional', 'info']) {
+    const n = await number(s);
+    sum += n;
+    if (!n) continue;
+    await filter(s).click();
+    await expect(rows).toHaveCount(n);
+    await expect(page.locator(`#design-check [data-finding][data-severity="${s}"]`)).toHaveCount(n);
+  }
+  expect(sum).toBe(all);
+  const fixable = await number('fixable');
+  expect(fixable).toBeGreaterThan(0);
+  await filter('fixable').click();
+  await expect(rows).toHaveCount(fixable);
+  await expect(rows.locator('input[type="checkbox"]')).toHaveCount(fixable);
+  await filter('all').click();
+  await expect(rows).toHaveCount(all);
+
+  // each group says how many it has
+  for (const g of await page.locator('#design-check .find-group[data-group]').all()) expect(await g.locator('[data-finding]').count()).toBe(Number(await g.locator('> summary > .fine').innerText()));
+
+  // what was looked at without a finding, and the rules that give no result, are counted apart
+  const passed = page.locator('#check-passed');
+  expect(await passed.locator('li').count()).toBe(Number(await passed.locator('> summary > .fine').innerText()));
+  expect(await passed.locator('li').count()).toBeGreaterThan(0);
+  const [, unverified, meets, none] = /(\d+) rules? gives? no result because nobody has compared (?:it|them) with the source yet; (\d+) met; (\d+) not applicable/.exec((await passed.textContent())!)!.map(Number);
+  // no rule has been compared with its source by a person, so none may count as met
+  expect(unverified).toBeGreaterThan(0);
+  expect(meets).toBe(0);
+  expect(none).toBeGreaterThanOrEqual(0);
+
+  // more than three of one kind stand behind one line that says how many; opened, each has its own buttons
+  const folds = page.locator('#design-check .find-same');
+  expect(await folds.count()).toBeGreaterThan(0);
+  for (const f of await folds.all()) {
+    const n = Number(/: (\d+) places$/.exec((await f.locator('> summary').textContent())!.trim())![1]);
+    expect(n).toBeGreaterThan(3);
+    expect(await f.locator('[data-finding]').count()).toBe(n);
+    expect(new Set(await f.locator('[data-finding]').evaluateAll((l) => l.map((x) => x.getAttribute('data-rule')))).size).toBe(1);
+  }
+  const group = page.locator('#design-check .find-group[data-group]').filter({ has: page.locator('.find-same') }).first();
+  if (!(await group.evaluate((x) => (x as HTMLDetailsElement).open))) await group.locator('> summary').click();
+  const fold = group.locator('.find-same').first();
+  await expect(fold.locator('[data-finding]').first()).toBeHidden();
+  await fold.locator('> summary').click();
+  const last = fold.locator('[data-finding]').last();
+  await expect(last).toBeVisible();
+  await last.locator('[data-do="details"]').click();
+  await expect(last.locator('.find-details')).toBeVisible();
 });

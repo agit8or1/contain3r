@@ -180,3 +180,63 @@ test('build plans: a set for one reader, no nearly empty page, contents that lea
     expect(pages[at - 1]!.text, `${o.title} on page ${at}`).toContain(name);
   }
 });
+
+test('lettering that does not fit: the set is made once more on larger sheets, and kept only when that is better', async ({ page }) => {
+  test.setTimeout(240_000);
+  await start(page);
+  await page.click('#start-sample-garden-studio');
+  await expect.poll(async () => (await doc(page)).name).toMatch(/^Garden studio/);
+  await page.click('#btn-file-menu');
+  await page.click('#menu-build-plans');
+  for (const box of await page.locator('#build-plans-parts input:checked').all()) if ((await box.getAttribute('id')) !== 'build-plans-plans') await box.uncheck();
+  // the report writers are there after the first check; from then on the inspection says what the test tells it
+  await page.click('#btn-build-plans');
+  await expect(page.locator('#btn-precheck-export')).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as any;
+    const real = w.__contain3rReports;
+    w._papers = [];
+    w._crowded = [];
+    w.__contain3rReports = {
+      ...real,
+      // without the 3D pictures, which take a minute for each set where there is no graphics card
+      buildPlans: (i: any) => {
+        w._papers.push(i.paper ?? 'own choice');
+        const set = real.buildPlans(i);
+        const refs = new Set(set.views.map((v: any) => v.ref));
+        return { ...set, views: [], doc: { ...set.doc, sections: set.doc.sections.map((x: any) => (x.figures ? { ...x, figures: x.figures.filter((f: any) => !refs.has(f.ref)) } : x)) } };
+      },
+      inspectPdf: (...a: any[]) => {
+        const look = real.inspectPdf(...a);
+        const n = w._crowded.shift() ?? 0;
+        return { ...look, points: [...look.points.filter((p: any) => !(p.layout && p.result === 'wrong') && !p.reflow), ...Array.from({ length: n }, () => ({ id: 'overlap', what: 'Lettering', result: 'wrong', found: ['made up by the test'], layout: true }))] };
+      },
+    };
+  });
+  /** the plans, when the inspections find that many places in turn: the papers used and what is said */
+  const plans = async (crowded: number[]) => {
+    await page.evaluate((c) => Object.assign(window as any, { _papers: [], _crowded: c }), crowded);
+    const dl = page.waitForEvent('download');
+    if (!(await page.locator('#btn-precheck-export').isVisible())) await page.click('#btn-build-plans');
+    await page.click('#btn-precheck-export');
+    await dl;
+    await expect(page.locator('#build-plans-status')).toContainText('drawings');
+    return { papers: await page.evaluate(() => (window as any)._papers as string[]), said: await page.locator('#build-plans-status').innerText() };
+  };
+  const larger = /larger sheets were used/;
+  const mended = await plans([2, 0]);
+  expect(mended.papers).toEqual(['own choice', 'archD']);
+  expect(mended.said).toMatch(larger);
+  // no better on larger sheets: the first set is given
+  const same = await plans([2, 2]);
+  expect(same.papers).toEqual(['own choice', 'archD']);
+  expect(same.said).not.toMatch(larger);
+  // nothing wrong: made once
+  expect((await plans([0])).papers).toEqual(['own choice']);
+  // a paper the owner chose is never changed
+  await page.selectOption('#build-plans-paper', { index: 1 });
+  const chosen = await plans([2]);
+  expect(chosen.papers).toHaveLength(1);
+  expect(chosen.papers[0]).not.toBe('own choice');
+  expect(chosen.said).not.toMatch(larger);
+});

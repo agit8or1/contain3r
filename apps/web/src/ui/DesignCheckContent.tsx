@@ -55,6 +55,7 @@ import type { Room } from '@contain3r/geometry';
 import { loadReviews } from './BuildPlansContent';
 import { HealthGrid } from './HealthGrid';
 import { FloorSketch } from './WizardSketch';
+import { ChangeIn3D, changedPart } from './PlansIn3D';
 import { download, safeFileName } from '../format';
 import { wordsFor } from '../findingWords';
 import { READERS, isReader, type Reader } from '../steps';
@@ -990,6 +991,7 @@ function Difference({ plan }: { plan: CorrectionPlan }) {
 /** the plan as it is and as it would be, and every kind of change by name */
 function Changes({ base, next, follows }: { base: Design; next: Design; follows: string[] }) {
   const { groups, ids } = useMemo(() => ({ groups: changeSummary(base, next), ids: changedIds(base, next) }), [base, next]);
+  const part = useMemo(() => changedPart(base, next, ids), [base, next, ids]);
   const [both, setBoth] = useState(false);
   const [touched, setTouched] = useState(false);
   return (
@@ -997,16 +999,19 @@ function Changes({ base, next, follows }: { base: Design; next: Design; follows:
       <details id="correct-both" onToggle={(e) => setBoth(e.currentTarget.open)}>
         <summary>Original and proposed plan, side by side</summary>
         {both && (
-          <div className="sketch-pair">
-            <div>
-              <b>Original</b>
-              <FloorSketch design={base} furnished marks={ids} id="correct-original" />
+          <>
+            <div className="sketch-pair">
+              <div>
+                <b>Original</b>
+                <FloorSketch design={base} furnished marks={ids} id="correct-original" />
+              </div>
+              <div>
+                <b>Proposed</b>
+                <FloorSketch design={next} furnished marks={ids} id="correct-proposed" />
+              </div>
             </div>
-            <div>
-              <b>Proposed</b>
-              <FloorSketch design={next} furnished marks={ids} id="correct-proposed" />
-            </div>
-          </div>
+            {part && <ChangeIn3D base={base} next={next} part={part} id="correct-3d" />}
+          </>
         )}
       </details>
       <details id="correct-changes">

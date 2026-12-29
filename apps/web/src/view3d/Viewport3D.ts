@@ -1246,6 +1246,13 @@ export class Viewport3D {
     this.applyView(framedView(dir, { min: this.bounds.min.toArray(), max: this.bounds.max.toArray() }, ORBIT_FOV_DEG, this.camera.aspect));
     for (let i = 0; i < 500 && this.updateLod(); i++);
   }
+  /** One part of one floor, seen from steeply above: a place on the plan in mm. */
+  viewPart(r: { minX: number; minY: number; maxX: number; maxY: number }, levelId: string) {
+    this.setLevels('activeOnly', levelId);
+    const floor = (this.doc ? levelElevationsMm(this.doc)[Math.max(0, this.levelOrder.indexOf(levelId))]! : 0) / 1000;
+    this.applyView(framedView([0, 1, 0.08], { min: [r.minX / 1000, floor, r.minY / 1000], max: [r.maxX / 1000, floor + 1, r.maxY / 1000] }, ORBIT_FOV_DEG, this.camera.aspect));
+    for (let i = 0; i < 500 && this.updateLod(); i++);
+  }
   /** Frame the given items from the current direction (the whole design when none). */
   fitSelection(ids: readonly string[]) {
     if (this.nav !== 'orbit') this.setWalk(false);
