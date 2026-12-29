@@ -94,14 +94,15 @@ export interface SteelAlternative {
  * working: no new problem, the same rooms and beds, no floor lost. Says what it looks at; null when no wall
  * can stay. An alternative to compare, since it gives up openness: the owner chooses.
  */
+/** Answer true to end with the walls done so far; `early` then says that others were not looked at. */
 export function* keepingSteel(d: Design): Generator<string, SteelAlternative | null> {
   let cur = d;
   let now = findings(d);
   const counts = homeCounts(designFacts(d));
   const changes: string[] = [];
   const joins = Object.values(d.entities).filter((e): e is JoinEntity => e.kind === 'join' && !e.locked && e.status !== 'engineer-specified').sort((a, b) => a.id.localeCompare(b.id));
-  for (const [n, j] of joins.entries()) {
-    yield `wall ${n + 1} of ${joins.length}`;
+  walls: for (const [n, j] of joins.entries()) {
+    if (yield `wall ${n + 1} of ${joins.length}`) break;
     const [a, b] = [d.entities[j.a], d.entities[j.b]];
     if (a?.kind !== 'container' || b?.kind !== 'container') continue;
     const cut = joinCut(a, b, j);
@@ -112,7 +113,7 @@ export function* keepingSteel(d: Design): Generator<string, SteelAlternative | n
       if (best || width > length * 0.75) break;
       const room = length - width;
       for (const part of [0.5, 0.25, 0.75]) {
-        yield `wall ${n + 1} of ${joins.length}`;
+        if (yield `wall ${n + 1} of ${joins.length}`) break walls;
         const offsetMm = Math.round(cut.from - cut.face.from + room * part);
         const next: Design = { ...cur, entities: { ...cur.entities, [j.id]: { ...j, removal: { offsetMm, widthMm: width, sillMm: 0, headMm: Math.min(HEAD_MM, cut.headMm ?? HEAD_MM) } } } };
         const list = findings(next);

@@ -5,6 +5,7 @@ import { computeTakeoffV2 } from '@contain3r/engine';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
+import { finishing } from '../src/checks/generate.js';
 import { newProblems } from '../src/checks/correct.js';
 import { keepingSteel, steelImpact } from '../src/checks/steel.js';
 
@@ -24,6 +25,39 @@ const run = (d: Design) => {
     expect(n).toBeLessThan(200);
   }
 };
+
+describe('ended early', () => {
+  it('the walls done so far are kept, the others stay as they were', () => {
+    const d = sampleDesign('l-shaped')!;
+    const all = run(d)!;
+    expect(all.changes.length).toBeGreaterThan(1);
+    const g = keepingSteel(d);
+    let s = g.next();
+    while (!s.done && !/^wall 2 /.test(s.value)) s = g.next();
+    // the first wall is done by now, or had no shorter opening
+    s = (g.next as (x: boolean) => typeof s)(true);
+    expect(s.done).toBe(true);
+    expect(s.value === null ? [] : (s.value as typeof all).changes).toEqual(all.changes.slice(0, s.value === null ? 0 : 1));
+  }, 60_000);
+  it('a home finished with it says that not every wall was looked at; one that ran to its end does not', () => {
+    const d = sampleDesign('l-shaped')!;
+    const make = (stop: boolean) => {
+      const g = finishing(d, { electrical: false, hvac: false, steel: 'keep', space: false });
+      const said: string[] = [];
+      let s = g.next();
+      while (!s.done) {
+        said.push(s.value);
+        s = (g.next as (x: boolean) => typeof s)(stop && said.some((t) => /the steel that can stay, wall 1/.test(t)));
+      }
+      return { said, home: s.value };
+    };
+    const [whole, cut] = [make(false), make(true)];
+    expect(whole.said.some((t) => /the steel that can stay, wall 2 of/.test(t))).toBe(true);
+    expect(whole.home.early).toBeUndefined();
+    expect(cut.home.early).toMatch(/Not every removed wall/);
+    expect(cut.said.length).toBeLessThan(whole.said.length);
+  }, 60_000);
+});
 
 describe('steel cut away', () => {
   it('nothing cut: nothing counted', () => {
