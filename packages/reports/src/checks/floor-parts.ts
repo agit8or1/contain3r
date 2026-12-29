@@ -4,10 +4,10 @@
  * already, end to end between the parts, with an opening at both ends. Nothing is hung over a courtyard. Whether the
  * home works with it is for the full check in correct.ts to say; an engineer designs the openings and what carries it.
  */
-import { CONTAINER_SPECS, FURNITURE_DEFS, stairUp, type ContainerEntity, type Design, type FurnitureEntity, type JoinEntity, type OpeningEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OPENING_DEFS, stairUp, type ContainerEntity, type Design, type FurnitureEntity, type JoinEntity, type OpeningEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, furnitureRect, interiorRect, intersectionArea, openingHost, openingPlacement, sharedFace, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { keepTags } from './add-container.js';
-import type { Facts, RoomFacts } from './facts.js';
+import { designFacts, type Facts, type RoomFacts } from './facts.js';
 import { indoorWay } from './indoor-way.js';
 import { roomsIndoors } from './plan.js';
 import { landings } from './stair-space.js';
@@ -48,11 +48,14 @@ export function floorParts(f: Facts): FloorParts[] {
       seen.add(first);
       const g = [first];
       for (const r of g) for (const o of r.openings) {
-        if (!o.passage || o.outside) continue;
-        const next = rooms.find((q) => q !== r && (q.room === o.a || q.room === o.b));
-        if (!next || seen.has(next)) continue;
-        seen.add(next);
-        g.push(next);
+        if (!o.passage) continue;
+        // through a door or an opening, or over a deck of that floor that both have a door to
+        const deck = o.outside && o.beyond ? f.decks.find((k) => k.levelId === l.id && containsPt(k.rect, o.beyond!)) : null;
+        const near = deck ? rooms.filter((q) => q.openings.some((w) => w.passage && w.beyond && containsPt(deck.rect, w.beyond))) : o.outside ? [] : rooms.filter((q) => q.room === o.a || q.room === o.b);
+        for (const next of near) if (!seen.has(next)) {
+          seen.add(next);
+          g.push(next);
+        }
       }
       groups.push(g);
     }
@@ -151,36 +154,48 @@ function mouth(d: Design, f: Facts, box: Rect, c: ContainerEntity, below: string
   return null;
 }
 
-/** Containers that would join the first part of a floor with another one, each on top of one below, the best first. */
-export function floorLinks(d: Design, f: Facts, x: FloorParts): FloorLink[] {
+interface Mouth { c: ContainerEntity; offsetMm: number; wideMm: number; moved: FurnitureEntity[] }
+interface Bay { on: ContainerEntity; r: Rect; id: string; ma: Mouth; mb: Mouth }
+/** Containers below that lie free between the first part of a floor and another one, with a way into both; again for narrower ways. */
+function* bays(d: Design, f: Facts, x: FloorParts, prefix: string, widths: readonly number[]): Generator<Bay> {
   const i = d.levels.findIndex((l) => l.id === x.levelId);
   const below = d.levels[i - 1]!.id;
   const all = Object.values(d.entities).filter((e): e is ContainerEntity => e.kind === 'container');
   const here = all.filter((c) => c.levelId === x.levelId);
   const taken = [...here.map((c) => containerRect(c)), ...Object.values(d.entities).flatMap((e) => (e.kind === 'outdoor' && e.levelId === x.levelId ? [entityRect(d, e)!] : []))];
   const part = (c: ContainerEntity) => x.parts.findIndex((p) => p.some((r) => r.room.containerIds.includes(c.id)));
-  const centre = middle({ minX: Math.min(...all.map((c) => containerRect(c).minX)), maxX: Math.max(...all.map((c) => containerRect(c).maxX)), minY: Math.min(...all.map((c) => containerRect(c).minY)), maxY: Math.max(...all.map((c) => containerRect(c).maxY)) });
-  const out: (FloorLink & { score: number })[] = [];
   for (const on of all) {
     if (on.levelId !== below || on.spec === 'custom') continue;
     const r = containerRect(on);
     if (taken.some((q) => intersectionArea(q, r) > 1000)) continue;
     const next = here.filter((c) => part(c) >= 0 && (sharedFace(containerRect(c), r)?.length ?? 0) > OPEN_MM.at(-1)! + 2 * BESIDE_MM);
     const [a, b] = [next.filter((c) => part(c) === 0), next.filter((c) => part(c) > 0)];
-    const id = `link-${on.id}`.slice(0, 50);
+    const id = `${prefix}-${on.id}`.slice(0, 50);
     if (d.entities[id]) continue;
     // wide openings first, and narrow ones where furniture would close another way
     const seen = new Set<string>();
-    for (const most of OPEN_MM) {
-    const [ma, mb] = [a, b].map((cs) => cs.flatMap((c) => { const m = mouth(d, f, r, c, below, most); return m ? [{ c, ...m }] : []; }).sort((p, q) => p.moved.length - q.moved.length || q.wideMm - p.wideMm)[0]);
-    if (!ma || !mb) continue;
-    const key = [ma, mb].map((m) => `${m.c.id} ${m.offsetMm} ${m.wideMm}`).join();
-    if (seen.has(key)) continue;
-    seen.add(key);
+    for (const most of widths) {
+      const [ma, mb] = [a, b].map((cs) => cs.flatMap((c): Mouth[] => { const m = mouth(d, f, r, c, below, most); return m ? [{ c, ...m }] : []; }).sort((p, q) => p.moved.length - q.moved.length || q.wideMm - p.wideMm)[0]);
+      if (!ma || !mb) continue;
+      const key = [ma, mb].map((m) => `${m.c.id} ${m.offsetMm} ${m.wideMm}`).join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      yield { on, r, id, ma, mb };
+    }
+  }
+}
+
+/** Containers that would join the first part of a floor with another one, each on top of one below, the best first. */
+export function floorLinks(d: Design, f: Facts, x: FloorParts): FloorLink[] {
+  const all = Object.values(d.entities).filter((e): e is ContainerEntity => e.kind === 'container');
+  const here = all.filter((c) => c.levelId === x.levelId);
+  const centre = middle({ minX: Math.min(...all.map((c) => containerRect(c).minX)), maxX: Math.max(...all.map((c) => containerRect(c).maxX)), minY: Math.min(...all.map((c) => containerRect(c).minY)), maxY: Math.max(...all.map((c) => containerRect(c).maxY)) });
+  const out: (FloorLink & { score: number })[] = [];
+  for (const { on, r, id, ma, mb } of bays(d, f, x, 'link', OPEN_MM)) {
     const box: ContainerEntity = { id, kind: 'container', levelId: x.levelId, spec: on.spec, cx: on.cx, cy: on.cy, rot: on.rot, label: 'Gallery', ...(here[0]?.finishes ? { finishes: here[0].finishes } : on.finishes ? { finishes: on.finishes } : {}) };
     const ways = [ma, mb].map((m, n): JoinEntity => ({ id: `${id}-way-${n + 1}`, kind: 'join', levelId: x.levelId, a: m.c.id, b: id, status: 'preliminary-engineering', removal: { offsetMm: m.offsetMm, widthMm: m.wideMm, sillMm: 0, headMm: HEAD_MM } }));
     // daylight from the side that looks into the home
-    const L = CONTAINER_SPECS[on.spec].external.lengthMm;
+    const L = Math.max(r.maxX - r.minX, r.maxY - r.minY);
     const light = (side: 'N' | 'S', n: number, at: number): OpeningEntity => ({ id: `${id}-window-${n}`, levelId: x.levelId, kind: 'opening', type: 'window', hostId: id, side, offsetMm: Math.round(at), widthMm: 1219, heightMm: 1219, sillMm: 914 }) as OpeningEntity;
     const far = (side: 'N' | 'S') => { const p = openingPlacement(light(side, 0, L / 2), box)!; return Math.hypot(p.center.x - centre.x, p.center.y - centre.y); };
     const side = far('N') < far('S') ? 'N' : 'S';
@@ -200,7 +215,63 @@ export function floorLinks(d: Design, f: Facts, x: FloorParts): FloorLink[] {
     });
     const parts = [box, ...ways, light(side, 1, L / 4), light(side, 2, (3 * L) / 4), ...closets, ...moved];
     out.push({ id, on, moved, wideMm: Math.min(ma.wideMm, mb.wideMm), score: moved.length * 100 - Math.min(ma.wideMm, mb.wideMm) / 100, next: keepTags(d, f, { ...d, entities: { ...d.entities, ...Object.fromEntries(parts.map((e) => [e.id, e])) } }) });
-    }
   }
   return out.sort((p, q) => p.score - q.score);
+}
+
+export interface FloorWalk {
+  next: Design;
+  on: ContainerEntity;
+  moved: FurnitureEntity[];
+  /** from stair head to stair head by way of it, and how much of that is outdoors, mm; null when it cannot be worked out */
+  walkMm: number | null;
+  outdoorsMm: number;
+}
+const GUARD_MM = 1067;
+/** A door in the outside wall of a container, its middle at a point of the wall. */
+function doorAt(id: string, c: ContainerEntity, at: Pt): OpeningEntity | null {
+  const q = containerRect(c);
+  const [widthMm, lengthMm] = [q.maxX - q.minX, q.maxY - q.minY].sort((a, b) => a - b) as [number, number];
+  for (const side of ['N', 'S', 'E', 'W'] as const) {
+    const long = side === 'N' || side === 'S' ? lengthMm : widthMm;
+    const door = (offsetMm: number) => ({ id, levelId: c.levelId, kind: 'opening', type: 'door', hostId: c.id, side, offsetMm, widthMm: OPENING_DEFS.door.widthMm, heightMm: OPENING_DEFS.door.heightMm, sillMm: 0 }) as OpeningEntity;
+    const p = openingPlacement(door(long / 2), c)!;
+    const along = (at.x - p.center.x) * p.dir.x + (at.y - p.center.y) * p.dir.y;
+    if (Math.abs((at.x - p.center.x) * p.normal.x + (at.y - p.center.y) * p.normal.y) > 200 || Math.abs(along) > long / 2) continue;
+    for (const s of [1, -1]) {
+      const o = door(Math.round(long / 2 + s * along));
+      const q = openingPlacement(o, c)!;
+      if (Math.hypot(q.center.x - at.x, q.center.y - at.y) < 200) return o;
+    }
+  }
+  return null;
+}
+/** Covered decks on the roof of a container below, with a door into both parts: outdoors, without another container. */
+export function floorWalks(d: Design, f: Facts, x: FloorParts): FloorWalk[] {
+  return [...bays(d, f, x, 'gallery', [OPEN_MM.at(-1)!])].flatMap(({ on, r, id, ma, mb }): FloorWalk[] => {
+    const at = [ma, mb].map((m): Pt => {
+      const face = sharedFace(containerRect(m.c), r)!;
+      const t = face.from + m.offsetMm + m.wideMm / 2;
+      return face.axis === 'y' ? { x: t, y: face.at } : { x: face.at, y: t };
+    }) as [Pt, Pt];
+    const doors = [ma, mb].flatMap((m, n) => doorAt(`${id}-door-${n + 1}`, m.c, at[n]!) ?? []);
+    if (doors.length < 2) return [];
+    const slab = (type: 'deck' | 'roofFlat', name: string): OutdoorEntity => ({ id: name, kind: 'outdoor', type, levelId: x.levelId, cx: (r.minX + r.maxX) / 2, cy: (r.minY + r.maxY) / 2, rot: 0, widthMm: Math.round(r.maxX - r.minX), depthMm: Math.round(r.maxY - r.minY), ...(type === 'deck' ? { guardMm: GUARD_MM } : {}) });
+    const moved = [...ma.moved, ...mb.moved];
+    const parts = [slab('deck', id), slab('roofFlat', `${id}-roof`), ...doors, ...moved];
+    const next = keepTags(d, f, { ...d, entities: { ...d.entities, ...Object.fromEntries(parts.map((e) => [e.id, e])) } });
+    const outdoorsMm = Math.hypot(at[0].x - at[1].x, at[0].y - at[1].y);
+    const g = designFacts(next);
+    // the heads belong to the two parts in the same order as the doors
+    const legs = x.heads?.map((h, n) => {
+      const room = g.rooms.find((q) => q.room.levelId === x.levelId && inside(q, h));
+      const c = containerRect([ma, mb][n]!.c);
+      const m = middle(c);
+      const step = { x: at[n]!.x + Math.sign(m.x - at[n]!.x) * (sharedFace(c, r)!.axis === 'x' ? 400 : 0), y: at[n]!.y + (sharedFace(c, r)!.axis === 'y' ? Math.sign(m.y - at[n]!.y) * 400 : 0) };
+      const to = g.rooms.find((q) => q.room.levelId === x.levelId && inside(q, step));
+      return room && to ? indoorWay(g, room, h, to, step) : null;
+    });
+    const walkMm = legs && legs.every((l) => l !== null) ? legs.reduce((s: number, l) => s + l! + 400, 0) + outdoorsMm : null;
+    return [{ next, on, moved, walkMm, outdoorsMm }];
+  }).sort((p, q) => p.moved.length - q.moved.length);
 }

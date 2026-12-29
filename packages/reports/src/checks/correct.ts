@@ -10,7 +10,7 @@ import { roomParts } from './blocked.js';
 import { closedOff } from './new-wall.js';
 import { connectionsBetween, type Connections } from './connect.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
-import { CLOSETS, floorLinks, floorParts, walkOnFloor } from './floor-parts.js';
+import { CLOSETS, floorLinks, floorParts, floorWalks, walkOnFloor } from './floor-parts.js';
 import { newBathrooms } from './new-bathroom.js';
 import { TOILET_FAR_MM, WORKTOP_MM, WORKTOP_SMALL_MM } from './livability.js';
 import { arrangeBedroom, placer, resettled } from '../space/arrange.js';
@@ -1057,10 +1057,28 @@ function joinedFloor(c: Ctx): { found: Candidate[]; why?: string } {
   if (c.o.sameRooms) return { found: [], why: none };
   const levels = new Set(c.f.rooms.filter((r) => c.x.rooms.some((q) => q.key === r.room.key)).map((r) => r.room.levelId));
   const auto = Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && (HOLDS.has(e.type) || e.circuit));
-  const found = floorParts(c.f).filter((x) => levels.has(x.levelId)).flatMap((x) => floorLinks(c.d, c.f, x).map((l, i): Candidate => {
+  const parts = floorParts(c.f).filter((x) => levels.has(x.levelId));
+  const feet = (mm: number) => formatLength(Math.round(mm / 304.8) * 304.8, c.d.units);
+  const stays = 'Both stairs stay: whether one of them could go is a question of the ways out in a fire, for the building department.';
+  const outdoors = parts.flatMap((x) => floorWalks(c.d, c.f, x).map((w, i): Candidate => {
+    const at = containerRect(w.on);
+    return {
+      next: auto ? laidOut(w.next, false) : w.next,
+      label: `Join the parts of the ${c.f.levelName(x.levelId)} floor with a covered deck${w.on.label ? ` on top of ${w.on.label}` : ''}`,
+      score: 9500 + i,
+      asks: true,
+      affects: [
+        ...(w.walkMm === null || x.walkMm === null ? [] : [`From the head of one stair to that of the other it is a walk of about ${feet(w.walkMm)} on that floor, ${feet(w.outdoorsMm)} of it outdoors, instead of ${feet(x.walkMm)} over the floor below.`]),
+        `A deck and a roof over it, about ${formatArea((at.maxX - at.minX) * (at.maxY - at.minY), c.d.units)} each, with guards and two outside doors. No further container and no more indoor floor.`,
+        'The way is outdoors: wind, rain, snow and cold are felt on it, and both doors have to be locked at night.',
+        'The deck stands on the roof of the container below. A structural engineer designs how it is carried at the frame, and the cuts for the doors; the roof below has to stay tight and drained.',
+        stays,
+      ],
+    };
+  }));
+  const found = [...parts.flatMap((x) => floorLinks(c.d, c.f, x).map((l, i): Candidate => {
     const at = containerRect(l.on);
     const walk = walkOnFloor(designFacts(l.next), x);
-    const feet = (mm: number) => formatLength(Math.round(mm / 304.8) * 304.8, c.d.units);
     return {
       next: auto ? laidOut(l.next, false) : l.next,
       label: `Join the parts of the ${c.f.levelName(x.levelId)} floor with one more container${l.on.label ? ` on top of ${l.on.label}` : ''}`,
@@ -1072,10 +1090,10 @@ function joinedFloor(c: Ctx): { found: Candidate[]; why?: string } {
         `Two openings through steel, the narrower one ${formatLength(l.wideMm, c.d.units)} wide. They stay marked as preliminary until a structural engineer has designed them, and what the container below and the foundation carry.`,
         `${CLOSETS} closets along its outer side, for linen, coats and cleaning things; the rest is hall. Take them out if you want it for something else.`,
         'It closes part of the view over the roof below, and takes that roof away as a terrace.',
-        'Both stairs stay: whether one of them could go is a question of the ways out in a fire, for the building department.',
+        stays,
       ],
     };
-  }));
+  })), ...outdoors];
   return { found, ...(found.length ? {} : { why: none }) };
 }
 
