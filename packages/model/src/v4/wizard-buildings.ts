@@ -84,7 +84,8 @@ export function smallBuilding(i: SmallInput, name: string, now: Date): { b: Samp
   const main = bathLen + WALL_T; // where the main room starts, from the west end
   endRoom(b, box, r.minX + bathLen + WALL_T / 2, 'W', { type: bath });
   shiftDoor(b, bath === 'sauna' ? SAUNA_DOOR : 0.47, 813); // between the vanity and the fridge
-  const doorX = Math.round(r.minX + main + 750);
+  // the open front door stands clear of the way into a sauna bathroom, whose own door is nearer that wall
+  const doorX = Math.round(r.minX + main + (bath === 'sauna' && !i.short ? 1250 : 750));
   b.opening(box, 'N', doorX, 'door');
 
   if (i.kind === 'office') {

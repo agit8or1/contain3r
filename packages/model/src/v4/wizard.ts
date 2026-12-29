@@ -737,6 +737,10 @@ function buildDesign(o: WizardOptions, now: Date, freeEnd: boolean): Design {
   return finish(b, [FRONT_DOOR_X, small.doorX + dx]);
 }
 
+/** What a floor is for: an upper one without a bed is a place to live in, not a bedroom. */
+const useOf = (b: SampleBuilder, f: number): SpaceUse =>
+  f > 0 && Object.values(b.d.entities).some((e) => e.kind === 'furniture' && e.type.startsWith('bed') && e.levelId === b.lvl(f)) ? 'bedroom' : 'living';
+
 /** One home of containers side by side; `freeEnd`: the living room's end wall is left free for a door. */
 function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): SampleBuilder {
   const { rows, first, rooms, blocks, lounges, open } = layout(o);
@@ -903,7 +907,7 @@ function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): S
   for (let f = 0; f < o.storeys; f++) {
     const ids: string[] = [];
     for (let r = first[f]!; r < rows; r++) ids.push(...new Set([boxW(f, r), boxE(f, r)]));
-    const use: SpaceUse = f === 0 ? 'living' : 'bedroom';
+    const use = useOf(b, f);
     b.tag(ids, use, o.storeys === 1 ? 'Home' : `${LEVEL_NAMES[f]} floor`);
   }
   return b;
@@ -926,7 +930,7 @@ function shapeHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
   roofOver(b, o);
   for (let f = 0; f < o.storeys; f++) {
     const ids = Object.values(b.d.entities).flatMap((e) => (e.kind === 'container' && e.levelId === b.lvl(f) ? [e.id] : []));
-    b.tag(ids, f === 0 ? 'living' : 'bedroom', o.storeys === 1 ? 'Home' : `${LEVEL_NAMES[f]} floor`);
+    b.tag(ids, useOf(b, f), o.storeys === 1 ? 'Home' : `${LEVEL_NAMES[f]} floor`);
   }
   return b;
 }

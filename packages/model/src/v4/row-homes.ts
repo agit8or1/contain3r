@@ -25,7 +25,7 @@ export const BAND = HALF - HALL_X;
 const INNER = 2300;
 /** the main suite: its bathroom's clear width, and how far from the wall behind the bed it starts */
 const BATH_W = 1980;
-const BATH_FROM = 1866;
+const BATH_FROM = 1856;
 
 type Front = 'out' | 'in' | 'up' | 'down';
 type End = 'W' | 'E';
@@ -127,7 +127,9 @@ export function mainSuite(a: Band, u0 = BAND, through = false, doorAt?: number) 
   a.wall(part, BATH_FROM, part, far);
   // the bed against the first long side, a nightstand at either side, then the closets
   let u = END;
-  for (const [t, gap] of [['nightstand', 50], ['bedKing', 10], ['nightstand', 60], ['closet', 0]] as const) {
+  // the way past the bed to its far side: a longer suite gives it more room, the usual one keeps it for the way past its foot
+  const aisle = 50 + Math.min(120, Math.max(0, u0 - BAND));
+  for (const [t, gap] of [['nightstand', aisle], ['bedKing', 10], ['nightstand', 60], ['closet', 0]] as const) {
     if (t === 'closet' && doorAt !== undefined) continue;
     a.put(t, 'down', u, SIDE);
     u += (t === 'closet' ? across(t) : FURNITURE_DEFS[t].widthMm) + gap;
@@ -139,7 +141,7 @@ export function mainSuite(a: Band, u0 = BAND, through = false, doorAt?: number) 
   // the bathroom
   const inside = u0 - (through ? END + 10 : IN);
   a.put('showerLarge', 'up', inside - across('showerLarge'), far - SIDE - FURNITURE_DEFS.showerLarge.depthMm);
-  a.put('vanityDouble', 'out', inside - FURNITURE_DEFS.vanityDouble.depthMm, far - SIDE - FURNITURE_DEFS.showerLarge.depthMm - 20 - across('vanityDouble'));
+  a.put('vanityDouble', 'out', inside - FURNITURE_DEFS.vanityDouble.depthMm, far - SIDE - FURNITURE_DEFS.showerLarge.depthMm - 6 - across('vanityDouble'));
   // clear of the steel frame where the two containers meet
   a.put('toilet', 'in', part + IN, ROW + 107 + 381 - 259 + 20);
   a.endWindow(ROW * 1.5, 'largeWindow');
@@ -151,7 +153,7 @@ export function mainSuite(a: Band, u0 = BAND, through = false, doorAt?: number) 
  * wall towards the next room and looks at the end window; closet and dresser along the first long side, past the door.
  * `u0`: that wall, from the outside of the end wall.
  */
-export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], doorAt: number) {
+export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], doorAt: number, desk = false) {
   const far = 2 * ROW;
   a.door(a.wall(u0, 0, u0, far), doorAt);
   const stand = FURNITURE_DEFS.nightstand;
@@ -162,7 +164,11 @@ export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], 
     v -= 10;
   };
   // two beds share the nightstand between them
-  if (beds.length === 1) against('nightstand');
+  if (beds.length === 1) {
+    against('nightstand');
+    // wide enough to walk in beside the bed
+    v -= 120;
+  }
   beds.forEach((t, k) => {
     if (k) against('nightstand');
     against(t);
@@ -175,8 +181,16 @@ export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], 
     a.put(t, 'down', u, SIDE);
     u -= 20;
   }
+  // to work at beside the window
+  if (desk) {
+    a.put('desk', 'in', END, 880);
+    a.put('officeChair', 'out', END + deep('desk') + 150, 880 + 450);
+  }
   a.endWindow(far - SIDE - 1500, 'largeWindow');
+  // in a long room the bed is far from that window: one beside it as well
+  if (u0 > LONG_BEDROOM) a.sideWindow(true, u0 - 2900);
 }
+const LONG_BEDROOM = 5200;
 /** floor inside the door of a room, before things stand along the wall */
 const PAST_DOOR = 950;
 
@@ -332,7 +346,7 @@ export const openPlan = (name: string, finishes: Finishes): RowHomeSpec => ({
     for (const [end, bed] of [['W', 'bedKing'], ['E', 'bedQueen']] as const) {
       const a = new Band(h, 0, end, 2, 2);
       a.wall(CORNER_ROOM, 0, CORNER_ROOM, far);
-      a.close(0, CORNER_ROOM, 3850, 914);
+      a.close(0, CORNER_ROOM, 3930, 914);
       const v = far - SIDE - 540 - FURNITURE_DEFS[bed].widthMm;
       a.put('nightstand', 'in', END, v + FURNITURE_DEFS[bed].widthMm + 10);
       a.put(bed, 'in', END, v);
@@ -457,6 +471,9 @@ export function rowHome(spec: RowHomeSpec) {
       a.door(a.wall(BAND, 0, BAND, 2 * ROW), 1500);
       a.endWindow(ROW / 2);
       a.endWindow(ROW * 1.5);
+      // the floor stays free: a place for what is used on it, and a seat
+      a.put('storageShelves', 'out', BAND - IN - deep('storageShelves'), 2 * ROW - SIDE - across('storageShelves'));
+      a.put('loveseat', 'down', 3000, SIDE);
     } else if (k.kit === 'bathLaundryEnd') bathLaundryEnd(a);
   }
   // the steel between two rows is cut from the first place that is open to the last: it stays along the longer of two rooms

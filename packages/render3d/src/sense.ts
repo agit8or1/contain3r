@@ -263,8 +263,14 @@ export interface WalkSpot {
 }
 /** Everywhere one can stand, 125 mm apart, starting in front of the home. */
 export const walkSpots = (d: Design): readonly WalkSpot[] => walkThrough(d).spots;
-/** Containers and furniture the walker cannot reach on foot from the walk start, doors open. */
-export const unreachable = (d: Design): string[] => [...walkThrough(d).missing];
+/**
+ * Containers and furniture the walker cannot reach on foot from the walk start, doors open. What the usual steps miss is
+ * looked for again with small ones: a narrow doorway can lie between two of the usual steps.
+ */
+export const unreachable = (d: Design): string[] => {
+  const { missing } = walkThrough(d);
+  return missing.length ? missingFrom(d, buildCollisionWorld(d, { openDoors: allDoors(d), guards: true }), walkSpotsFine(d), new Set(missing)) : [];
+};
 /** The parts of a home that are connected indoors, the largest first. Two parts: one goes outdoors between them. */
 export const indoorParts = (d: Design): readonly IndoorPart[] => walkThrough(d).indoors;
 /** The step of a walk that finds every gap a person fits through with 50 mm to spare; the usual one, 125 mm, may miss gaps up to 625 mm wide. */
@@ -313,12 +319,18 @@ function walkThrough(d: Design): Walked {
 function walkedPast(d: Design): Walked {
   const w = buildCollisionWorld(d, { openDoors: allDoors(d), guards: true });
   const { out: pts, besides } = explore(w, d, 125);
+  const missing = missingFrom(d, w, pts);
+  const spots = placed(d, pts);
+  return { missing, indoors: connected(spots), spots, besides };
+}
+/** The containers and furniture (all, or only those asked about) that no spot is near enough to. */
+function missingFrom(d: Design, w: ReturnType<typeof buildCollisionWorld>, pts: readonly { x: number; z: number; feet: number }[], only?: ReadonlySet<string>): string[] {
   const elev = levelElevationsMm(d);
   const lvl = new Map(d.levels.map((l, i) => [l.id, elev[i]!]));
   const missing: string[] = [];
   // spots by half metre: an item is looked for near it, not in the whole yard
   const CELL = 500;
-  const cells = new Map<number, typeof pts>();
+  const cells = new Map<number, (typeof pts)[number][]>();
   for (const q of pts) {
     const k = Math.floor(q.x / CELL) * 65536 + Math.floor(q.z / CELL);
     const l = cells.get(k);
@@ -330,6 +342,7 @@ function walkedPast(d: Design): Walked {
     return false;
   };
   for (const e of Object.values(d.entities)) {
+    if (only && !only.has(e.id)) continue;
     const base = lvl.get(e.levelId)!;
     const onFloor = (f: number) => f >= base && f < base + 600;
     if (e.kind === 'container') {
@@ -346,8 +359,7 @@ function walkedPast(d: Design): Walked {
       if (!hit) missing.push(e.id);
     }
   }
-  const spots = placed(d, pts);
-  return { missing, indoors: connected(spots), spots, besides };
+  return missing;
 }
 /** Which floor each spot of the walk is on, inside a container; standing on a roof or in a yard is outdoors. */
 function placed(d: Design, pts: readonly { x: number; z: number; feet: number }[]): WalkSpot[] {

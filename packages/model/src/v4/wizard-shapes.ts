@@ -37,6 +37,8 @@ const stairOf = (i: Pick<ShapeInput, 'pair' | 'shape'>) => (i.shape === 't' || i
  * space"): it starts at the west end and arrives in the middle, so the floors above need no second wing for a stair.
  */
 const STAIR_SECOND = { minX: -4700, maxX: -700 };
+/** what a stair leaves of the way into a wing beside it, at least */
+const WAY_PAST_MM = 1000;
 const GARDEN_DOOR_X = -2500;
 export const FRONT_DOOR_X = 1350;
 /** the middle wing of a T, H or E */
@@ -52,6 +54,9 @@ const SUITE_DOOR = 640;
 const LANDING_DOOR = 1640;
 /** clear length of a bedroom across the whole end of a wing, where the hall stops: bed, closet and dresser */
 const END_BEDROOM = 3650;
+/** the longest a bedroom gets while another room beside it can take the rest: across the end of a wing, and beside its hall */
+const END_BEDROOM_MOST = 5200;
+const BEDROOM_MOST = 7000;
 const END_BEDS: Readonly<Partial<Record<RoomSpec['type'], readonly FurnitureType[]>>> = { king: ['bedKing'], queen: ['bedQueen'], queenDesk: ['bedQueen'], twin: ['bedTwin'], twoTwins: ['bedTwin', 'bedTwin'] };
 const hallWall = (clear: number) => W / 2 - 115 - clear - WALL_T / 2;
 /** an open stretch this long becomes a sitting room */
@@ -426,7 +431,14 @@ export function shapeLayouts(i: ShapeInput, max: number): Map<number, ShapeLayou
   const hall = i.pair ? 2 : 1;
   const best = new Map<number, ShapeLayout & { score: number }>();
   const all = variants(i.shape, L);
-  all.forEach(({ wings }, variant) => {
+  all.forEach(({ wings, links }, variant) => {
+    // the second stair of the first hall may not stand across the way into a wing on the floor it begins on
+    const shut = new Set(
+      links.flatMap(([a, w]) => {
+        const { cx, rot } = wings[w]!;
+        return a === 0 && rot % 180 && Math.max(STAIR_SECOND.minX - (cx - W / 2), cx + W / 2 - STAIR_SECOND.maxX) < WAY_PAST_MM ? [w] : [];
+      }),
+    );
     const every = wings.map((_, w) => w);
     const units = (w: number) => parts.map((part) => ({ wing: w, part }));
     const size = (f: Floor) => f.halls.length * hall + f.units.length;
@@ -458,7 +470,7 @@ export function shapeLayouts(i: ShapeInput, max: number): Map<number, ShapeLayou
         if (i.storeys === 2) consider([g, u]);
         else for (const t of tops) if (within(t, u, false)) consider([g, u, t]);
       }
-      if (i.storeys === 3) for (const u of over) if (within(u, g, true)) for (const t of over) if (within(t, u, false)) consider([g, u, t], true);
+      if (i.storeys === 3) for (const u of over) if (within(u, g, true) && !u.halls.some((w) => shut.has(w))) for (const t of over) if (within(t, u, false)) consider([g, u, t], true);
     }
   });
   // a wing of 20′ containers where its rooms fit in one: floor nobody has a use for is not built
@@ -507,6 +519,12 @@ function stretches(rooms: readonly RoomSpec[], len: number, full = false): { len
   if (full && spare < LOUNGE_MM + WALL_T) {
     // beside a narrow hall a corner left open would only be more hall: the rooms take it
     const all = rooms.flatMap((r, k) => (r.type === 'suite' ? [] : [k]));
+    // bedrooms grow to a good size and no further while another room can take the rest: more would be floor nobody has a use for
+    const others = all.filter((k) => !beds.includes(k));
+    if (others.length) {
+      for (const k of beds) grow([k], Math.min(spare / beds.length, Math.max(0, (rooms[k]!.across ? END_BEDROOM_MOST : BEDROOM_MOST) - lengths[k]!)));
+      grow(others, Infinity);
+    }
     grow(beds, Infinity);
     if (!beds.length) grow(big.length ? big : all, Infinity);
   } else if (big.length) {
@@ -692,7 +710,7 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
           if (room.across) {
             const host = { b, box: (_: number, row: number) => (row < 0 ? box : hallId(f, w, 0)), outside: (_f: number, _r: number, side: 'N' | 'S') => side === 'N', closed: [] };
             const inner = suiteAt === 'W' ? a + lengths[k]! + WALL_T / 2 : x1;
-            endBedroom(new Band(host, f, suiteAt!, -1, 2, true, L / 2), suiteAt === 'W' ? inner + L / 2 : L / 2 - inner, END_BEDS[room.type]!, wider ? SUITE_DOOR : LANDING_DOOR);
+            endBedroom(new Band(host, f, suiteAt!, -1, 2, true, L / 2), suiteAt === 'W' ? inner + L / 2 : L / 2 - inner, END_BEDS[room.type]!, wider ? SUITE_DOOR : LANDING_DOOR, room.type === 'queenDesk');
             if (suiteAt === 'W') {
               x1 = inner;
               a = inner + WALL_T / 2;

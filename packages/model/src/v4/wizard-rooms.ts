@@ -230,8 +230,8 @@ export function suite(b: SampleBuilder, boxes: readonly string[], end: 'W' | 'E'
   // the bedroom
   const into = bathFirst ? 'N' : 'S';
   b.furn(far, 'nightstand', facing('nightstand', into), x(GAP), outer(GAP, !bathFirst), true);
-  b.furn(far, 'bedKing', facing('bedKing', into), x(610), outer(GAP, !bathFirst), true);
-  b.furn(far, 'nightstand', facing('nightstand', into), x(620 + FURNITURE_DEFS.bedKing.widthMm), outer(GAP, !bathFirst), true);
+  b.furn(far, 'bedKing', facing('bedKing', into), x(700), outer(GAP, !bathFirst), true); // wide enough to walk in beside it
+  b.furn(far, 'nightstand', facing('nightstand', into), x(710 + FURNITURE_DEFS.bedKing.widthMm), outer(GAP, !bathFirst), true);
   const closet = Math.max(FURNITURE_DEFS.closet.widthMm, FURNITURE_DEFS.closet.depthMm);
   const clear = (end === 'E' ? b.room(bath).maxX - wallX : wallX - b.room(bath).minX) - 51;
   for (let at = GAP; at + closet + GAP <= clear - SUITE_BATH_DOOR - 381; at += closet + GAP) b.furn(mid, 'closet', facing('closet', bathFirst ? 'S' : 'N'), x(at), outer(GAP + 51, bathFirst), true);
@@ -406,7 +406,7 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
     case 'twoTwins':
       b.furn(box, 'bedTwin', 90, at(GAP), GAP);
       b.furn(box, 'bedTwin', 90, at(GAP), S(GAP));
-      b.furn(box, 'closet', 0, at(z - a - GAP - 610), GAP); // in the far corner: both beds are walked to
+      b.furn(box, 'closet', facing('closet', 'W'), at(z - a - GAP - 610), GAP, true); // in the far corner, open to the room: both beds are walked to
       break;
     case 'queenDesk':
       bed('bedQueen');

@@ -6,6 +6,7 @@
 import { clearDoorways, clearPockets, clearWindows } from './clearances.js';
 import { DRAWN_SAMPLES, type SampleDesign } from './samples.js';
 import { ROW_SAMPLE_DESIGNS } from './row-samples.js';
+import { PINWHEEL } from './pinwheel.js';
 import { THREE_STOREY } from './three-storey.js';
 import type { Design } from './types.js';
 import { wizardDesign, type WizardOptions } from './wizard.js';
@@ -108,7 +109,7 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
   }),
 ];
 
-export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(THREE_STOREY, ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
+export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(THREE_STOREY, PINWHEEL, ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
 
 /** A fresh copy of a sample (new design id and dates). */
 /** drawn as separate buildings or units, or with an outdoor stair, as their descriptions say */
