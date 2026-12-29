@@ -186,3 +186,20 @@ test('Auto-Correct and improve: a problem is corrected first, the level says how
   await page.evaluate(() => (window as any).__contain3r.editor.store.cancelTrial());
   expect(await doc()).toBe(before);
 });
+
+test('own distances: entered, kept with the design, and the colours are asked for again', async ({ page }) => {
+  await open(page, 'family-four-bedroom');
+  await page.locator('#space-use > summary').click();
+  await page.click('#btn-space-map');
+  await expect(page.locator('#space-legend li')).toHaveCount(8);
+  await page.locator('#use-distances > summary').click();
+  await page.check('#distance-bedSideMm-on');
+  await page.fill('#distance-bedSideMm', '3\' 6"');
+  await page.press('#distance-bedSideMm', 'Enter');
+  await expect(page.locator('#use-distances > summary')).toContainText('1 of your own');
+  expect(await page.evaluate(() => Math.round((window as any).__contain3r.editor.store.doc.useDistances.bedSideMm))).toBe(1067);
+  await expect.poll(() => overlay(page)).toBe(0);
+  if (process.env.SHOTS) await page.locator('#use-distances').screenshot({ path: `${process.env.SHOTS}/distances.png` });
+  await page.click('#btn-distances-usual');
+  await expect(page.locator('#use-distances > summary')).toContainText('values of the program');
+});

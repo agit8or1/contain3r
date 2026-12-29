@@ -21,7 +21,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 12 | Every wizard layout | [ ] | |
 | 13 | Windows and furniture together | [ ] | |
 | 14 | Bedrooms | [~] | `arrangeBedroom` compares arrangements. |
-| 15 | Room to use furniture | [~] | `space/fit.ts`, 21 kinds; `space/operate.ts`: drawers, cabinet and appliance doors, chairs, seats, beds, service, door swing and reach to windows, each as an area of its own (`operate.test.ts`). Missing: the distances cannot be changed by the owner; the score does not use these areas. |
+| 15 | Room to use furniture | [~] | `space/fit.ts`, 21 kinds; `space/operate.ts`: drawers, cabinet and appliance doors, chairs, seats, beds, service, door swing and reach to windows, each as an area of its own (`operate.test.ts`). The owner can enter 13 distances of their own (`Design.useDistances`, `use-distances.test.ts`); areas, fit, score and advice go by them; room for service stays with the manual of the product. Missing: the score knows comfortable, tight and too little, not how much is missing. |
 | 16 | Anchoring and direction | [ ] | |
 | 17 | Living rooms | [~] | No loveseat in halls any more; one seating group round a television; a reading corner at a window. Missing: `furnishEmptyRooms`, the older samples. |
 | 18 | Kitchen and dining | [~] | |

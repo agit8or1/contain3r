@@ -3,7 +3,7 @@
  * item, measured to walls, linings and other items. An item that fits between two walls is not yet usable.
  * Nothing is made smaller or exchanged here. The distances are planning values, not rules.
  */
-import { FURNITURE_DEFS, frontSize, furnitureFront, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, frontSize, furnitureFront, type Design, type FurnitureEntity, type FurnitureType, type UseDistance } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, wallObstacle, type Rect } from '@contain3r/geometry';
 import { LIGHT } from '@contain3r/engine';
 import type { Facts, RoomFacts } from '../checks/facts.js';
@@ -43,6 +43,27 @@ export const FIT_NEEDS: Readonly<Partial<Record<FurnitureType, Need>>> = {
   vanity: { front: [533, 762] },
   vanityDouble: { front: [533, 762] },
 };
+const OWN: readonly (readonly [RegExp, UseDistance])[] = [
+  [/^bed/, 'bedFootMm'],
+  [/^diningTable/, 'tableMm'],
+  [/^desk$/, 'deskMm'],
+  [/^(sofa|loveseat)$/, 'seatMm'],
+  [/^(island|stove|fridge|sink|dishwasher)$/, 'kitchenMm'],
+  [/^(washer|dryer)$/, 'laundryMm'],
+  [/^(closet|dresser|pantry)$/, 'storageMm'],
+  [/^vanity/, 'vanityMm'],
+];
+/** What an item needs in this design: the owner's own distance where one is entered, else the planning value. */
+export function needsOf(d: Design, type: FurnitureType): Need | undefined {
+  const need = FIT_NEEDS[type];
+  const own = d.useDistances;
+  if (!need || !own) return need;
+  const k = OWN.find(([re]) => re.test(type))?.[1];
+  const front = k && own[k];
+  // who is content with less is not told that it does not work
+  const by = (n: readonly [number, number], mm: number | undefined) => (mm === undefined ? n : ([Math.min(n[0], mm), mm] as const));
+  return { ...need, front: by(need.front, front), ...(need.side ? { side: by(need.side, own.bedSideMm) } : {}), ...(need.round ? { round: by(need.round, front) } : {}) };
+}
 /** a table stands beside the head of a bed and does not close its side */
 const AT_BED = /^nightstand$/;
 /** low things people reach round */
@@ -89,7 +110,7 @@ export function furnitureFit(f: Facts, r: RoomFacts): FitResult[] {
   const walls = wallsOn(f.d, r.room.levelId);
   const box = (e: FurnitureEntity) => entityRect(f.d, e)!;
   return r.furniture.flatMap((e): FitResult[] => {
-    const need = FIT_NEEDS[e.type];
+    const need = needsOf(f.d, e.type);
     if (!need) return [];
     const bed = /^bed/.test(e.type);
     const all = [...walls, ...r.furniture.filter((x) => x.id !== e.id && !LIGHT.has(x.type) && !LOW.test(x.type) && !(bed && AT_BED.test(x.type))).map(box)];
@@ -130,9 +151,9 @@ export function furnitureFit(f: Facts, r: RoomFacts): FitResult[] {
 }
 
 /** Whether a bed for two could be got into from both sides in this room, whichever way it is turned. */
-export function bedFitsRoom(r: RoomFacts, type: FurnitureType): boolean {
+export function bedFitsRoom(d: Design, r: RoomFacts, type: FurnitureType): boolean {
   const { acrossMm: w, deepMm: l } = frontSize(type);
-  const n = FIT_NEEDS[type]!;
+  const n = needsOf(d, type)!;
   const [across, along] = [w + 2 * (n.side?.[1] ?? 0), l + n.front[1]];
   return (r.finished?.rects ?? r.room.rects).some((q) => {
     const [x, y] = [q.maxX - q.minX, q.maxY - q.minY];

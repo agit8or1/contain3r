@@ -3,6 +3,7 @@
  * switched on its own, and for the area clicked its size, the reason and what could be made of it.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { UseDistancesSection } from './UseDistances';
 import { FLOOR_USES, FLOOR_USE_KINDS, HEAT, HEATS, HEATS_FIRST, RATINGS, STORAGE_USES, spaceOverlay, type Heat, type SpaceMap, type StoragePlan } from '@contain3r/reports';
 import { addEntities, setSpaceBrief } from '@contain3r/editor-core';
 import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
@@ -199,6 +200,7 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
           </details>
         </>
       )}
+      <UseDistancesSection disabled={disabled || busy} />
     </details>
   );
 }

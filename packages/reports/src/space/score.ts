@@ -123,7 +123,7 @@ export function spaceReport(d: Design, o: { facts?: Facts; findings?: readonly F
     for (const x of fit) {
       if (x.state === 'good') continue;
       const s = [...x.short].sort((a, b) => a.mm - a.leastMm - (b.mm - b.leastMm))[0]!;
-      const room = /^bed(King|Queen|Full)$/.test(x.type) && !bedFitsRoom(x.room, x.type) ? ' The room is too small for it whichever way it is turned.' : '';
+      const room = /^bed(King|Queen|Full)$/.test(x.type) && !bedFitsRoom(d, x.room, x.type) ? ' The room is too small for it whichever way it is turned.' : '';
       less('furniture', (100 * weight(x) * (x.state === 'poor' ? 1 : 0.4)) / all, `${itemName(x.type)} in ${x.room.name}: ${formatLength(s.mm, u)} free ${s.where}; ${formatLength(s.goodMm, u)} is comfortable${s.mm < s.leastMm ? `, ${formatLength(s.leastMm, u)} the least that works` : ''}.${room}`, [x.room], [x.id]);
     }
 

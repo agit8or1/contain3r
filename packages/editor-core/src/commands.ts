@@ -8,7 +8,9 @@ import {
   ACCESS_LEVELS,
   parseAccess,
   parseBody,
+  parseUseDistances,
   type Body,
+  type UseDistances,
   parseSpaceBrief,
   type SpaceBrief,
   type AccessGoal,
@@ -1172,6 +1174,19 @@ export function setBody(body: Body | null): Mutation {
       if (r.bad.length) throw new CommandError('a height is 3 ft 3 in to 8 ft 2 in, shoulders are 1 ft to 2 ft 11 in');
       if (r.body) d.body = r.body;
       else delete d.body;
+    },
+  };
+}
+
+/** Free floor wanted to use things; null: the values of the program. The drawing does not change. */
+export function setUseDistances(own: UseDistances | null): Mutation {
+  return {
+    label: own ? 'Room to use things' : 'Room to use things: values of the program',
+    recipe: (d) => {
+      const r = own && Object.keys(own).length ? parseUseDistances(own) : { distances: null, bad: [] };
+      if (r.bad.length) throw new CommandError('enter lengths from 6 in to 8 ft 2 in');
+      if (r.distances) d.useDistances = r.distances;
+      else delete d.useDistances;
     },
   };
 }

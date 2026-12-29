@@ -2,25 +2,28 @@
  * The floor things need to be used (owner's directive 2026-12-29, section 15), apart from the floor they stand on:
  * where one stands before them, how far their drawers, doors and flaps come out, where chairs are pulled back, how a
  * door swings, and where one stands to open a window. Two of these areas may lie over each other: nobody uses
- * everything at once. The distances are planning values of this program; a product's own sizes come first.
+ * everything at once. The distances are planning values of this program, or the owner's own (`Design.useDistances`); a
+ * product's own sizes come first.
  */
-import { FURNITURE_DEFS, OPENING_DEFS, frontSize, furnitureFront, type FurnitureEntity, type FurnitureType, type OpeningEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OPENING_DEFS, frontSize, furnitureFront, type Design, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, openingHost, openingPlacement, unionArea, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { LIGHT, SERVICE_MM } from '@contain3r/engine';
 import { leaves } from '../checks/ways.js';
 import type { Facts, OpeningFacts, RoomFacts } from '../checks/facts.js';
-import { FIT_NEEDS } from './fit.js';
+import { needsOf } from './fit.js';
 
 /** an open dishwasher, oven or washer, and the door of a refrigerator */
-export const FLAP_MM = 610;
-export const FRIDGE_DOOR_MM = 800;
+const FLAP_MM = 610;
+const FRIDGE_DOOR_MM = 800;
 /** things with doors or drawers in front, how far a leaf of a wide one comes out at most, and an open drawer */
 export const CABINET = /^(closet|pantry|dresser|vanity\w*)$/;
 export const LEAF_MM = 610;
-export const DRAWER_MM = 406;
+const DRAWER_MM = 406;
 /** a person who opens a window stands on this, and reaches over things no deeper than a counter */
 const STAND_MM = 450;
-export const WINDOW_REACH_MM = 660;
+const WINDOW_REACH_MM = 660;
+/** how far things come out and one reaches, in this design */
+export const reachOf = (d: Design) => ({ flapMm: d.useDistances?.applianceMm ?? FLAP_MM, fridgeMm: d.useDistances?.fridgeMm ?? FRIDGE_DOOR_MM, drawerMm: d.useDistances?.drawerMm ?? DRAWER_MM, windowMm: d.useDistances?.windowMm ?? WINDOW_REACH_MM });
 /** as far to the side of a window as an arm goes */
 const ASIDE_MM = 300;
 
@@ -51,7 +54,7 @@ export interface OperatingArea {
 
 const SEAT = /^(sofa|loveseat|sectional|armchair|recliner|theaterSeats)$/;
 const TABLE = /^(diningTable\w*|desk)$/;
-const APPLIANCE: Readonly<Partial<Record<FurnitureType, number>>> = { stove: FLAP_MM, dishwasher: FLAP_MM, washer: FLAP_MM, dryer: FLAP_MM, fridge: FRIDGE_DOOR_MM };
+const FLAPS = /^(stove|dishwasher|washer|dryer)$/;
 const SERVICED = /^(waterHeater|hvac)$/;
 
 const size = (r: Rect) => Math.max(0, r.maxX - r.minX) * Math.max(0, r.maxY - r.minY);
@@ -63,22 +66,23 @@ const strip = (r: Rect, dx: number, dy: number, deep: number): Rect => ({
   maxY: dy > 0 ? r.maxY + deep : dy < 0 ? r.minY : r.maxY,
 });
 
-function wantedBy(e: FurnitureEntity, r: Rect): { what: Operation; rects: Rect[]; oneOf?: boolean }[] {
+function wantedBy(d: Design, e: FurnitureEntity, r: Rect): { what: Operation; rects: Rect[]; oneOf?: boolean }[] {
   const g = furnitureFront(e.type, e.rot);
   const front = (deep: number) => [strip(r, g.x, g.y, deep)];
-  const need = FIT_NEEDS[e.type];
+  const need = needsOf(d, e.type);
+  const reach = reachOf(d);
   const good = need?.front[1] ?? SERVICE_MM;
-  const flap = APPLIANCE[e.type];
+  const flap = e.type === 'fridge' ? reach.fridgeMm : FLAPS.test(e.type) ? reach.flapMm : null;
   if (/^bed/.test(e.type) && need?.side) {
     const sides = [strip(r, -g.y, g.x, need.side[1]), strip(r, g.y, -g.x, need.side[1])];
     return [{ what: 'bed', rects: sides, oneOf: need.sides !== 2 }, { what: 'bed', rects: front(good) }];
   }
   if (TABLE.test(e.type)) return [{ what: 'chairs', rects: need?.round ? [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => strip(r, x!, y!, need.round![1])) : front(good) }];
-  if (SEAT.test(e.type)) return [{ what: 'seat', rects: front(need?.front[0] ?? 457) }];
+  if (SEAT.test(e.type)) return [{ what: 'seat', rects: front(d.useDistances?.seatMm ?? need?.front[0] ?? 457) }];
   if (SERVICED.test(e.type)) return [{ what: 'service', rects: front(SERVICE_MM) }];
   return [
     ...(flap ? [{ what: 'appliance' as const, rects: front(flap) }] : []),
-    ...(CABINET.test(e.type) ? [e.type === 'dresser' ? { what: 'drawers' as const, rects: front(DRAWER_MM) } : { what: 'doors' as const, rects: front(Math.min(LEAF_MM, frontSize(e.type).acrossMm / 2)) }] : []),
+    ...(CABINET.test(e.type) ? [e.type === 'dresser' ? { what: 'drawers' as const, rects: front(reach.drawerMm) } : { what: 'doors' as const, rects: front(Math.min(LEAF_MM, frontSize(e.type).acrossMm / 2)) }] : []),
     ...(need ? [{ what: 'stand' as const, rects: front(good) }] : []),
   ];
 }
@@ -133,7 +137,7 @@ export function windowReach(f: Facts): WindowReach[] {
     const most = o.o.widthMm / 2 + ASIDE_MM;
     const steps = [0];
     for (let t = 100; t <= most; t += 100) steps.push(t, -t);
-    for (let deep = 0; deep <= WINDOW_REACH_MM; deep += 60) for (const t of steps) {
+    for (let deep = 0; deep <= reachOf(f.d).windowMm; deep += 60) for (const t of steps) {
       const q = spot(t, face + deep);
       if (taken(g, q, '') < 3000) return [{ o: o.o, room, stand: q, ids: [] }];
     }
@@ -154,7 +158,7 @@ export function operatingAreas(f: Facts): OperatingArea[] {
   };
   for (const r of f.rooms) for (const e of r.furniture) {
     const g = grounds.get(r)!;
-    for (const w of wantedBy(e, entityRect(f.d, e)!)) add(e.id, w.what, r, w.oneOf ? [[...w.rects].sort((a, b) => taken(g, a, e.id) - taken(g, b, e.id))[0]!] : w.rects);
+    for (const w of wantedBy(f.d, e, entityRect(f.d, e)!)) add(e.id, w.what, r, w.oneOf ? [[...w.rects].sort((a, b) => taken(g, a, e.id) - taken(g, b, e.id))[0]!] : w.rects);
   }
   for (const o of f.openings) for (const l of leaves(f.d, o.o)) {
     // of the full circle round the hinge, the quarter the leaf moves over
