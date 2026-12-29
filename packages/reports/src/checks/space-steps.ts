@@ -17,14 +17,16 @@ import { follow, newProblems } from './correct.js';
 import { countChanges, homeCounts } from './counts.js';
 import { designFacts } from './facts.js';
 import { findings } from './findings.js';
+import { sharingPipes } from './shared-pipes.js';
 import { steelImpact } from './steel.js';
 
 /** Everything Auto-Correct can do here, in the order it is done: what is wrong first, the steel last, on the home as it is lived in. */
-export type ChangeKind = 'problems' | RecoveryKind | 'places' | 'steel';
+export type ChangeKind = 'problems' | RecoveryKind | 'places' | 'pipes' | 'steel';
 export const CHANGE_KINDS: Readonly<Record<ChangeKind, string>> = {
   problems: 'Problems corrected first',
   ...RECOVERY_KINDS,
   places: 'Pantry, coat and linen closets',
+  pipes: 'Bathrooms and laundries nearer to other pipes',
   steel: 'Shorter openings in steel walls',
 };
 const isRecovery = (k: ChangeKind): k is RecoveryKind => k in RECOVERY_KINDS;
@@ -32,7 +34,7 @@ const isRecovery = (k: ChangeKind): k is RecoveryKind => k in RECOVERY_KINDS;
 export const SPACE_LEVELS = {
   1: { label: 'Conservative', about: 'Furniture stood another way, closets added and inside doors moved along their wall. No wall moves.', kinds: ['problems', 'furniture', 'storage', 'door'] },
   2: { label: 'Balanced', about: 'Also moves interior walls and exchanges beds between rooms.', kinds: ['problems', 'furniture', 'storage', 'door', 'wall', 'exchange', 'places'] },
-  3: { label: 'Comprehensive', about: 'Also makes openings in the container walls shorter where every way still works, so that rooms are less open to each other.', kinds: ['problems', 'furniture', 'storage', 'door', 'wall', 'exchange', 'places', 'steel'] },
+  3: { label: 'Comprehensive', about: 'Also turns the fixtures of bathrooms and laundries round where that saves pipe, and makes openings in the container walls shorter where every way still works, so that rooms are less open to each other.', kinds: ['problems', 'furniture', 'storage', 'door', 'wall', 'exchange', 'places', 'pipes', 'steel'] },
 } as const satisfies Record<number, { label: string; about: string; kinds: readonly ChangeKind[] }>;
 export type SpaceLevel = keyof typeof SPACE_LEVELS;
 
@@ -130,6 +132,11 @@ export function* improvingSpace(d: Design, kinds: readonly ChangeKind[] = Object
       // looked for beside each other, checked one by one
       if (!newProblems(findings(cur), findings(next)).length) add('places', p.label, next);
     }
+  }
+  if (kinds.includes('pipes') && !enough) {
+    const p = yield* within(sharingPipes(cur), 'shorter pipes: ');
+    if (p && (spaceReport(p.next).score.value ?? 0) < (report.score.value ?? 0)) left.push('The fixtures of bathrooms and laundries stay where they are: other places would save pipe, but the rooms would lose more by it than that is worth.');
+    else for (const q of p?.steps ?? []) add('pipes', q.label, q.next, [q.room]);
   }
   if (kinds.includes('steel') && !enough) {
     const s = yield* within(keepingSteel(cur), 'the steel that can stay: ');

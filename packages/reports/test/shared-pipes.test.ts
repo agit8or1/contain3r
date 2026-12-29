@@ -6,6 +6,7 @@ import { newProblems } from '../src/checks/correct.js';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
 import { REDESIGN_AIMS, furnitureGroups, isWet, redesign } from '../src/checks/redesign.js';
+import { SPACE_LEVELS, choosingSpace, improvingSpace } from '../src/checks/space-steps.js';
 import { pipeMm, sharingPipes } from '../src/checks/shared-pipes.js';
 
 const NOW = new Date('2026-12-29T00:00:00Z');
@@ -60,3 +61,24 @@ describe('shorter pipes', () => {
     expect(pipeMm(p!.next)).toBeLessThan(pipeMm(d));
   }, 60_000);
 });
+
+it('is a kind of its own in "Auto-Correct and improve": in the third level, room by room, each left out on its own', () => {
+  expect(SPACE_LEVELS[2].kinds).not.toContain('pipes');
+  expect(SPACE_LEVELS[3].kinds).toContain('pipes');
+  const run = <T,>(g: Generator<string, T>): T => { for (;;) { const s = g.next(); if (s.done) return s.value; } };
+  let kept = 0;
+  for (const id of ['side-by-side-duplex', 'kitchen-theater-six', 'one-bedroom']) {
+    const d = laidOut(id);
+    const plan = run(improvingSpace(d, ['pipes']));
+    // done, or said why not: where the rooms lose by it
+    if (!plan.steps.length) { expect(plan.left.join(' '), id).toMatch(/would save pipe/); continue; }
+    kept++;
+    expect(plan.now.score.value!).toBeGreaterThanOrEqual(plan.was.score.value!);
+    expect(pipeMm(plan.next)).toBeLessThan(pipeMm(d));
+    const c = run(choosingSpace(plan, new Set([0])));
+    expect(c.skipped).toEqual([]);
+    expect(pipeMm(c.next)).toBeLessThan(pipeMm(d));
+    expect(newProblems(findings(d), findings(c.next))).toEqual([]);
+  }
+  expect(kept).toBeGreaterThan(0);
+}, 120_000);

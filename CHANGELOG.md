@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Auto-Correct and improve: the third level also moves the fixtures of bathrooms and laundries nearer to other pipes.
 - Optimize Design makes plans with one bedroom or bathroom more or fewer, when you ask for it. Your design stays until you apply one.
 - Optimize Design offers your plan with shorter pipes: fixtures of bathrooms and laundries stand next to the pipes of other rooms. "Redesign this area" has the same as a fourth layout.
 - Floor plans name each fixture with its mark on the plumbing plan, such as Sink P1.

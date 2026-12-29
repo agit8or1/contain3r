@@ -23,6 +23,8 @@ export const pipeMm = (d: Design): number => plumbingPlan(d).pipe.reduce((n, p) 
 export interface PipesPlan {
   next: Design;
   changes: string[];
+  /** one room after another, each on top of the one before */
+  steps: { label: string; next: Design; room: string }[];
   savedMm: number;
 }
 /** Says which room it looks at; null when the pipes cannot get shorter without giving something up. */
@@ -36,7 +38,7 @@ export function* sharingPipes(d: Design): Generator<string, PipesPlan | null> {
   const lim = fixtureLimits({});
   const start = pipeMm(d);
   let [cur, mm] = [d, start];
-  const changes: string[] = [];
+  const steps: PipesPlan['steps'] = [];
   // small rooms first: they have the fewest places for their fixtures
   for (const was of [...rooms].sort((a, b) => a.areaMm2 - b.areaMm2)) {
     yield `pipes of ${was.name}`;
@@ -57,10 +59,10 @@ export function* sharingPipes(d: Design): Generator<string, PipesPlan | null> {
       // a heater on the wall may have moved with the rest
       const now = pipeMm(next);
       if (now > mm - WORTH_MM) continue;
-      changes.push(`Fixtures of ${was.name} moved next to the pipes of other rooms: ${formatLength(Math.round((mm - now) / 304.8) * 304.8, d.units)} less pipe`);
+      steps.push({ next, room: was.name, label: `Fixtures of ${was.name} moved next to the pipes of other rooms: ${formatLength(Math.round((mm - now) / 304.8) * 304.8, d.units)} less pipe` });
       [cur, mm] = [next, now];
       break;
     }
   }
-  return changes.length ? { next: cur, changes, savedMm: start - mm } : null;
+  return steps.length ? { next: cur, changes: steps.map((s) => s.label), steps, savedMm: start - mm } : null;
 }
