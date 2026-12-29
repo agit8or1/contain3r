@@ -4,6 +4,10 @@ import { SAMPLE_DESIGNS, SCORE_PARTS, sampleDesign, validateDesign, type Design,
 import { AREA_KINDS, findings, finishHome, furnitureFit, recover, roomComfort, spaceFloor, spaceReport } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
+import old from './fixtures/homes-build-100.json' with { type: 'json' };
+
+/** Plans of build 100, kept as they were: they have the faults the engine is to find and mend. The samples of today no longer have them. */
+const OLD = old as unknown as Record<keyof typeof old, Design>;
 
 const area = (rs: readonly { minX: number; maxX: number; minY: number; maxY: number }[]) => rs.reduce((n, r) => n + (r.maxX - r.minX) * (r.maxY - r.minY), 0);
 const bedroomWith = (type: FurnitureEntity['type']) => {
@@ -128,7 +132,7 @@ describe('recovery', () => {
     expect(types(r.next)).toEqual(types(d));
   }, 120_000);
   it('a limit of work gives the same plan every time, the first steps of the whole one', () => {
-    const d = finishHome(sampleDesign('three-bedroom')!, { electrical: true, hvac: true, space: false }).design;
+    const d = finishHome(OLD['three-bedroom'], { electrical: true, hvac: true, space: false }).design;
     const [a, b, all] = [recover(d, { looks: 30 }), recover(d, { looks: 30 }), recover(d)];
     const labels = (r: typeof a) => r.steps.map((s) => s.label);
     expect(labels(a)).toEqual(labels(b));
@@ -147,7 +151,7 @@ describe('recovery', () => {
 
 describe('two changes that are worth it only together', () => {
   it('the king bed goes to a room that is made larger for it, once no single change helps; every step is whole', () => {
-    const d = finishHome(sampleDesign('large-residence', new Date(0))!, { electrical: true, hvac: true, space: false }).design;
+    const d = finishHome(OLD['large-residence'], { electrical: true, hvac: true, space: false }).design;
     const king = (x: Design) => { const r = spaceReport(x).floor.rooms.find((q) => q.room.furniture.some((e) => e.type === 'bedKing'))!; return r.netMm2 / 92903.04; };
     expect(king(d)).toBeLessThan(90);
     const r = recover(d, { looks: 160 });
@@ -167,10 +171,11 @@ describe('two changes that are worth it only together', () => {
 });
 
 describe('an inside door moved along its wall', () => {
-  it('over the samples: some home gains by it; the door keeps its size, its wall and its two rooms, and no wall moves', () => {
+  it('over the samples and the homes of build 100: some home gains by it; the door keeps its size, its wall and its two rooms, and no wall moves', () => {
     let moved = 0;
-    for (const { id } of SAMPLE_DESIGNS) {
-      const d = finishHome(sampleDesign(id, new Date(0))!, { electrical: true, hvac: true, space: false }).design;
+    const homes: [string, Design][] = [...SAMPLE_DESIGNS.map(({ id }): [string, Design] => [id, sampleDesign(id, new Date(0))!]), ...Object.entries(OLD).map(([id, d]): [string, Design] => [`${id} (build 100)`, d])];
+    for (const [id, home] of homes) {
+      const d = finishHome(home, { electrical: true, hvac: true, space: false }).design;
       const r = recover(d, { looks: 40, kinds: ['door'] });
       const joins = (x: Design, door: string) => { const o = designFacts(x).openings.find((q) => q.o.id === door)!; return [o.a?.key, o.b?.key].sort(); };
       let was = d;

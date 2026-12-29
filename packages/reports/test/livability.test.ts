@@ -1,4 +1,5 @@
 /** Advice on living in the home (directive R2 2026-12-27, section 21). */
+import old from './fixtures/homes-build-100.json' with { type: 'json' };
 import { describe, expect, it } from 'vitest';
 import { EditorStore, setAdviceQuiet } from '@contain3r/editor-core';
 import { FURNITURE_DEFS, SAMPLE_DESIGNS, SampleBuilder, frontSize, furnitureFront, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
@@ -43,7 +44,9 @@ describe('advice', () => {
     expect(rules(d), `table at ${table.cx}`).toContain('chairs');
   });
   it('a home of halls, and a bedroom without a toilet on its floor', () => {
-    expect(rules(wizardDesign({ layout: 'line', bedrooms: 4, bathrooms: 2 }))).toContain('halls');
+    // the plan of build 100: the wizard no longer makes a home of halls out of the same wishes
+    expect(rules(old['line-four-bedrooms'] as unknown as Design)).toContain('halls');
+    expect(rules(wizardDesign({ layout: 'line', bedrooms: 4, bathrooms: 2 }))).not.toContain('halls');
     expect(advice(sampleDesign('townhouse')!).find((x) => x.rule === 'livable.toilet-far')!.text).toMatch(/^No toilet on the floor of Bedroom/);
   });
 });
