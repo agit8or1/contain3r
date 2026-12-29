@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Advice when the doors of a closet, pantry or vanity, or the drawers of a dresser, cannot open all the way.
+- Check design names ground floor doors that open high above the ground with nothing, or too little, to step onto.
 - Height of ducts and of beams under the ceiling, entered under Insulation: Check design names every room they leave less than 7 ft in.
 - Cutting diagrams in the build plans: every length of trim and framing, and every wall, ceiling and new floor with the sheet each piece is cut from.
 - The list of fittings says for each line whether it is counted, estimated, not counted or unknown.

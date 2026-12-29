@@ -1,7 +1,7 @@
 /** Advice on living in the home (directive R2 2026-12-27, section 21). */
 import { describe, expect, it } from 'vitest';
 import { EditorStore, setAdviceQuiet } from '@contain3r/editor-core';
-import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, SAMPLE_DESIGNS, SampleBuilder, frontSize, furnitureFront, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { designFacts } from '../src/checks/facts.js';
 import { deadEnds } from '../src/checks/dead-ends.js';
 import { findings } from '../src/checks/findings.js';
@@ -135,6 +135,23 @@ describe('advice about a small home made to earn it', () => {
     // the outside door of the south wall swings in beside x = 0
     const home = (cx: number) => row((b) => { at(b, 'stove', cx, 600, 90); b.opening('a', 'S', 0, 'door'); });
     expect([home(-900), home(900)].map((d) => rules(d).includes('door-appliance'))).toEqual([true, false]);
+  });
+  it('a cabinet whose doors meet a table is named with it; with room before it nothing is said', () => {
+    const at = (gapMm: number) => {
+      const b = new SampleBuilder('Cabinet');
+      b.box('a', 0, '40hc', 0, 0);
+      b.opening('a', 'S', -4000, 'door');
+      b.furn('a', 'closet', 0, 6000, 100);
+      b.furn('a', 'bedQueen', 90, 1000, 200);
+      const d = b.d;
+      const c = Object.values(d.entities).find((e) => e.kind === 'furniture' && e.type === 'closet')!;
+      if (c.kind !== 'furniture') return d;
+      const f = furnitureFront(c.type, c.rot);
+      const far = (frontSize('closet').deepMm + FURNITURE_DEFS.bookshelf.depthMm) / 2 + gapMm;
+      d.entities.x = { id: 'x', levelId: c.levelId, kind: 'furniture', type: 'bookshelf', cx: c.cx + f.x * far, cy: c.cy + f.y * far, rot: 0 };
+      return d;
+    };
+    expect([at(250), at(900)].map((d) => rules(d).includes('cabinet-doors'))).toEqual([true, false]);
   });
   it('a table far from the stove', () => {
     const b = new SampleBuilder('Long', ['Ground'], new Date(0));

@@ -31,7 +31,7 @@ that a design is approved, compliant or ready to build.
 | 4 | Correct the wizard generators | 0 | 8 | 0 | 4 | 0 | 0 |
 | 5 | Room detection and space optimization | 0 | 12 | 2 | 0 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 14 | 0 | 0 | 0 | 0 |
-| 7 | Furniture, fixture and accessibility corrections | 0 | 9 | 0 | 4 | 0 | 0 |
+| 7 | Furniture, fixture and accessibility corrections | 0 | 11 | 0 | 2 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 12 | 1 | 3 | 0 | 0 |
@@ -53,7 +53,7 @@ that a design is approved, compliant or ready to build.
 | 26 | Three-dimensional system clash detection | 0 | 5 | 0 | 2 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 1 | 3 | 2 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 5 | 0 | 2 | 0 | 0 |
-| 29 | Realistic human usability simulation | 0 | 8 | 0 | 2 | 0 | 0 |
+| 29 | Realistic human usability simulation | 0 | 10 | 0 | 0 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 9 | 0 | 1 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 5 | 3 | 0 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **301** | **38** | **77** | **1** | **3** |
+| | **All** | **23** | **305** | **38** | **73** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -183,8 +183,8 @@ that a design is approved, compliant or ready to build.
 | 7.1 | Implement accurate collision and clearance calculations. | Tested | Clashes, front and side clearances, room to stand, finished walls: packages/reports/test/findings.test.ts, every-rule.test.ts, closet.test.ts |
 | 7.2 | Use oriented geometry and actual object footprints. | In progress | Every item is one box of its real size, turned by quarter turns (furnitureRect in packages/geometry/src/footprint.ts); tested in findings.test.ts. Missing: round or irregular outlines, turns in between |
 | 7.3 | Support arbitrary rotations and mirrored objects. | In progress | Quarter turns and mirror images work (turned.test.ts, mirrored.test.ts). Missing: any other angle; Rotation is 0, 90, 180 or 270 only (packages/model/src/v4/types.ts) |
-| 7.4 | Check: | In progress | as 7.5 |
-| 7.5 | - Door swings - Sliding door operation - Pocket door cavities - Window access - Emergency escape access - Furniture approach zones - Cabinet doors - Refrigerator doors - Dishwasher doors - Oven doors - Washer and dryer access - Appliance maintenance space - Toilet clearances - Shower access - Bathtub access - Vanity access - Bed access - Closet operation - Hallway circulation - Exterior door approach - Mechanical equipment service access | In progress | Equipment service space, open dishwasher against refrigerator, and a room door against an open oven, dishwasher, washer or dryer (livability.test.ts). Missing: cabinet doors one by one; landing outside a ground floor exterior door |
+| 7.4 | Check: | Tested | as 7.5 |
+| 7.5 | - Door swings - Sliding door operation - Pocket door cavities - Window access - Emergency escape access - Furniture approach zones - Cabinet doors - Refrigerator doors - Dishwasher doors - Oven doors - Washer and dryer access - Appliance maintenance space - Toilet clearances - Shower access - Bathtub access - Vanity access - Bed access - Closet operation - Hallway circulation - Exterior door approach - Mechanical equipment service access | Tested | Equipment service space, open appliances, room doors against them, cabinet doors and drawers (livability.test.ts), and what one steps onto outside a ground floor door once the elevations are entered (outside-doors.test.ts) |
 | 7.6 | The reference design has a closet obstructing both a pocket door and a window in Bedroom 2. | Tested | fixture reference-pinwheel.json; packages/reports/test/findings.test.ts |
 | 7.7 | Provide a correction that searches valid positions and orientations for the closet while preserving its purpose. | Tested | packages/reports/test/findings.test.ts |
 | 7.8 | Try corrections in this order where appropriate: | Tested | as 7.9 |
@@ -562,8 +562,8 @@ that a design is approved, compliant or ready to build.
 | 29.1 | Add configurable occupant profiles. | Tested | Getting about (walker, wheelchair, aging in place, own limits) and the size of the people (model body.ts: tallest, widest, bed from both sides), kept with the project (accessible.test.ts, body.test.ts, design-check.spec.ts). One set for the home: the tallest and the widest decide |
 | 29.2 | Include: | Tested | Context of 29.3 |
 | 29.3 | - Occupant height - Shoulder width - Walking clearance - Mobility requirements - Wheelchair turning envelopes - Furniture access preferences | Tested | Height, shoulder width, walking clearance, mobility, turning circle, bed side and beds reached from both sides (checks/body.ts, accessible.ts; body.test.ts) |
-| 29.4 | Simulate whether occupants can: | In progress | Context of 29.5 |
-| 29.5 | - Enter every room - Access beds - Open cabinets - Open appliances - Operate doors - Use toilets - Enter showers - Reach sinks - Access closets - Sit at dining tables - Move through furnished rooms - Reach required exits | In progress | Works: rooms, beds, appliances, toilets, showers, sinks, closets, dining chairs, furnished ways, door leaves clear of furniture and of each other (ways.ts swingClashes), room doors against open machines (livability.test.ts), way out. Missing: cabinet doors one by one, fit to a person’s size |
+| 29.4 | Simulate whether occupants can: | Tested | Context of 29.5 |
+| 29.5 | - Enter every room - Access beds - Open cabinets - Open appliances - Operate doors - Use toilets - Enter showers - Reach sinks - Access closets - Sit at dining tables - Move through furnished rooms - Reach required exits | Tested | Rooms, beds, appliances, toilets, showers, sinks, closets, dining chairs, furnished ways, door leaves (ways.ts), room doors against open machines, cabinet doors (livability.test.ts), way out; fit to a person’s size where it was entered (body.ts) |
 | 29.6 | Improve first-person walkthrough collision detection. | Tested | packages/render3d/test/walk.test.ts and nav.test.ts: sliding along walls, no tunnelling at 5 fps, stairs, openings, start points |
 | 29.7 | Prevent walking through walls, appliances, furniture, closed doors and structural objects. | Tested | Walls, closed doors, windows, sofa, appliances, cabinets, bathtub and corner posts stop the walker (packages/render3d/test/walk.test.ts) |
 | 29.8 | Allow supported doors to open during walkthrough mode. | Tested | tests/e2e/view3d.spec.ts (E opens a closed door and the walker steps in), packages/render3d/test/walk.test.ts and doors.test.ts |
