@@ -89,15 +89,6 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
     laundry: true,
     style: 'natural',
   }),
-  /* @__PURE__ */ home('wheelchair-home', 'Two-bedroom home planned for a wheelchair', 'On one level, with a large level shower and clear space to turn in the bathroom. Checks measures doors, turning circles and ways against planning values for a wheelchair and names what is still short: not a statement that an accessibility standard is met.', {
-    access: 'wheelchair',
-    living: 2,
-    bedrooms: 2,
-    bathrooms: 1,
-    bathroomTypes: ['openFloor'],
-    laundry: true,
-    style: 'coastal',
-  }),
   /* @__PURE__ */ home('home-and-workshop', 'Home with a separate workshop', 'A two-bedroom home, and a one-container workshop beside it with double doors and workbenches.', {
     type: 'workshop',
     bedrooms: 2,

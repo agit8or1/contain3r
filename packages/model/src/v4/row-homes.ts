@@ -110,6 +110,7 @@ export type Kit = { row?: number } & (
 const ROWS: Readonly<Record<Kit['kit'], number>> = { suite: 2, bedroom: 1, bedroomAndMore: 2, theater: 2, spa: 2, gym: 2, bathLaundryEnd: 1, sitting: 1 };
 const rowsOf = (k: Kit) => ('rows' in k ? k.rows : ROWS[k.kit]);
 
+const deep = (t: FurnitureType) => Math.min(FURNITURE_DEFS[t].widthMm, FURNITURE_DEFS[t].depthMm);
 const across = (t: FurnitureType) => Math.max(FURNITURE_DEFS[t].widthMm, FURNITURE_DEFS[t].depthMm);
 
 /**
@@ -311,6 +312,58 @@ export function lHome(name: string, finishes: Finishes) {
   return b.d;
 }
 
+/** the bedrooms of the home without a hall, from the end wall to the middle of their inner wall */
+const CORNER_ROOM = 4450;
+/**
+ * Four 40′ containers side by side without any hall (planned for a wheelchair): behind the living rooms a bedroom at
+ * either end and one large bathroom with the laundry between them, each with its door in the living room. Beside each bed,
+ * before the closet and in the middle of the bathroom there is a circle of five feet to turn in.
+ */
+export const openPlan = (name: string, finishes: Finishes): RowHomeSpec => ({
+  name,
+  rows: 4,
+  open: 2,
+  floors: [{ W: [], E: [] }],
+  finishes,
+  noBack: true,
+  more: (h) => {
+    const { b } = h;
+    const far = 2 * ROW;
+    for (const [end, bed] of [['W', 'bedKing'], ['E', 'bedQueen']] as const) {
+      const a = new Band(h, 0, end, 2, 2);
+      a.wall(CORNER_ROOM, 0, CORNER_ROOM, far);
+      a.close(0, CORNER_ROOM, 3850, 914);
+      const v = far - SIDE - 540 - FURNITURE_DEFS[bed].widthMm;
+      a.put('nightstand', 'in', END, v + FURNITURE_DEFS[bed].widthMm + 10);
+      a.put(bed, 'in', END, v);
+      a.put('nightstand', 'in', END, v - 10 - FURNITURE_DEFS.nightstand.widthMm);
+      a.put('closet', 'out', CORNER_ROOM - IN - deep('closet'), 1700);
+      a.put('dresser', 'out', CORNER_ROOM - IN - deep('dresser'), 1700 + across('closet') + 20);
+      a.endWindow(1000);
+      // out to the deck without a step
+      b.opening(h.box(0, 3), 'S', a.x(2950), 'door');
+    }
+    const bath = new Band(h, 0, 'W', 2, 2);
+    const [w, e] = [CORNER_ROOM + IN, 2 * HALF - CORNER_ROOM - IN];
+    const north = bath.wall(CORNER_ROOM, 0, 2 * HALF - CORNER_ROOM, 0);
+    bath.door(north, HALF - CORNER_ROOM, 914);
+    bath.put('showerLarge', 'in', w, far - SIDE - across('showerLarge'));
+    bath.put('vanity', 'in', w, far - SIDE - across('showerLarge') - 100 - across('vanity'));
+    // its middle 18 in from the wall beside it
+    bath.put('toilet', 'out', e - across('toilet'), IN + 470 - deep('toilet') / 2);
+    // at the outside wall: the dryer's duct crosses no beam
+    let at = far - SIDE;
+    for (const t of ['dryer', 'washer', 'waterHeater'] as const) {
+      at -= FURNITURE_DEFS[t].widthMm + 10;
+      bath.put(t, 'out', e - FURNITURE_DEFS[t].depthMm, at);
+    }
+    b.opening(h.box(0, 3), 'S', 0, 'window');
+    const back = 3.5 * ROW;
+    b.outdoor(b.lvl(0), 'deck', { minX: -4200, maxX: 4200, minY: back, maxY: back + 2438 });
+    b.d.access = { level: 'wheelchair' };
+  },
+});
+
 interface Closed {
   floor: number;
   row: number;
@@ -333,6 +386,8 @@ export interface RowHomeSpec {
   /** rows of the ground floor that are kitchen, dining and living */
   open: 1 | 2;
   finishes: Finishes;
+  /** what stands behind the living rooms has its own ways out */
+  noBack?: true;
   more?: (h: RowHome) => void;
 }
 const STAIR_LONG = 4000;
@@ -459,8 +514,9 @@ function livingRooms(h: RowHome) {
     kitchenRow(b, two);
     b.dining(two, -1500 - b.room(two).minX, 579);
   }
+  b.outdoor(b.lvl(0), 'deck', { minX: -480, maxX: 3180, minY: -ROW / 2 - 1829, maxY: -ROW / 2 });
+  if (spec.noBack) return;
   const back = (spec.rows - 0.5) * ROW;
   b.opening(h.box(0, spec.rows - 1), 'S', 0, 'door');
   b.outdoor(b.lvl(0), 'deck', { minX: -2438, maxX: 2438, minY: back, maxY: back + 3048 });
-  b.outdoor(b.lvl(0), 'deck', { minX: -480, maxX: 3180, minY: -ROW / 2 - 1829, maxY: -ROW / 2 });
 }
