@@ -929,6 +929,13 @@ const ASIDE_MM = 3000;
 const ASIDE_STEP_MM = 100;
 /** walks tried for one finding */
 const WALKS = 40;
+/** the item covers part of the opening itself, in the thickness of the wall */
+function inDoorway(d: Design, o: OpeningFacts['o'], e: FurnitureEntity): boolean {
+  const p = o.hostId === null ? null : openingPlacement(o, openingHost(d, o));
+  if (!p) return false;
+  const line = { minX: Math.min(p.a.x, p.b.x) - 1, maxX: Math.max(p.a.x, p.b.x) + 1, minY: Math.min(p.a.y, p.b.y) - 1, maxY: Math.max(p.a.y, p.b.y) + 1 };
+  return overlap(furnitureRect(e), line);
+}
 /** Move what stands in the way aside, a table with its chairs, the least that opens it. */
 function clearWay(c: Ctx): { found: Candidate[]; why?: string } {
   const found: Candidate[] = [];
@@ -972,6 +979,15 @@ function clearWay(c: Ctx): { found: Candidate[]; why?: string } {
     if (n === 0 || (was > 0 && n >= was)) continue;
     const names = [...new Set(t.set.map((x) => FURNITURE_DEFS[x.type].label.toLowerCase()))];
     found.push({ next, label: `Move the ${t.set.length > 1 ? `${names[0]} and its chairs` : names[0]} ${formatLength(t.mm, c.d.units)} aside`, score: t.mm + (t.set.length - 1) * 50 });
+  }
+  // it stands in the doorway itself, and beside it there is no room, as in a hall: into a room the doorway joins
+  for (const e of blockers) {
+    if (e.locked) continue;
+    const joins = c.f.rooms.filter((r) => r.openings.some((o) => o.passage && !o.outside && inDoorway(c.d, o.o, e)));
+    for (const r of joins) {
+      const p = arrange(c, r, [{ e, type: e.type }])?.poses[0];
+      if (p && (p.cx !== e.cx || p.cy !== e.cy)) found.push({ next: put(c.d, { ...e, cx: p.cx, cy: p.cy, rot: p.rot }), label: `Move the ${FURNITURE_DEFS[e.type].label.toLowerCase()} out of the doorway, into ${r.name}`, score: OTHER_ROOM + Math.hypot(p.cx - e.cx, p.cy - e.cy) });
+    }
   }
   return { found };
 }

@@ -7,7 +7,7 @@
 import type { Design, SpaceUse } from '@contain3r/model/v4';
 import { entityRect, type Rect } from '@contain3r/geometry';
 import { designSnapshot, type LevelAreas } from '@contain3r/engine';
-import { walkSpots } from '@contain3r/render3d';
+import { walkSpots, walkSpotsFine } from '@contain3r/render3d';
 import { landings } from '../checks/stair-space.js';
 import { operatingAreas, operatingFloor } from './operate.js';
 import { spaceFloor, split, type FloorArea, type SpaceFloor } from './floor.js';
@@ -78,6 +78,8 @@ export function floorAccount(d: Design, f: SpaceFloor = spaceFloor(d)): FloorAcc
     const sum = uses.get(levelId)!;
     const floor = room.finished?.rects ?? room.room.rects;
     const here = spots.filter((p) => p.levelId === levelId && has(floor, { x: p.x, y: p.z }));
+    // the usual walk goes in long steps and can miss a tight way in: what it does not find is looked for in short ones
+    const reached = (rects: readonly Rect[]) => here.some((p) => has(rects, { x: p.x, y: p.z })) || walkSpotsFine(d).some((p) => p.levelId === levelId && has(rects, { x: p.x, y: p.z }));
     const parts = areas.filter((a) => a.rects.length).map((a) => ({ a, rects: a.rects, was: a.areaMm2 }));
     let under = areas.reduce((n, a) => n + (a.rects.length ? 0 : a.areaMm2), 0);
     let left: readonly Rect[] = floor;
@@ -100,7 +102,7 @@ export function floorAccount(d: Design, f: SpaceFloor = spaceFloor(d)): FloorAcc
     for (const e of stairs) if (above.get(e.levelId) === levelId) carve(entityRect(d, e)!);
     for (const e of stairs) if (e.levelId === levelId) sum.stairs += carve(entityRect(d, e)!);
     const base = OF[s.use];
-    if (!here.length && room.areaMm2 >= PLACE_MM * PLACE_MM) {
+    if (room.areaMm2 >= PLACE_MM * PLACE_MM && !reached(floor)) {
       sum.shut += total(left);
       continue;
     }
@@ -121,7 +123,7 @@ export function floorAccount(d: Design, f: SpaceFloor = spaceFloor(d)): FloorAcc
     for (const { a, rects, was } of parts) {
       const area = total(rects);
       if (area < 1) continue;
-      if (WALKED.has(a.kind) && rects.some((r) => Math.min(r.maxX - r.minX, r.maxY - r.minY) >= PLACE_MM) && !here.some((p) => has(rects, { x: p.x, y: p.z }))) sum.shut += area;
+      if (WALKED.has(a.kind) && rects.some((r) => Math.min(r.maxX - r.minX, r.maxY - r.minY) >= PLACE_MM) && !reached(rects)) sum.shut += area;
       else if (a.kind === 'activity') sum[open ? OF[zones.get(a.rects) ?? s.use] : base] += area;
       else if (a.kind === 'corner') sum.residual += area;
       else if (a.kind === 'unused') sum.unassigned += area;
