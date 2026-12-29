@@ -31,7 +31,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Chef’s kitchen and home theater (6 containers) (`sample:kitchen-theater-six`) | Passed | 4 | 0 | 0 | 19 | 8 | `electrical.no-circuit` | 13 |
 | L-shaped home (`sample:l-shaped`) | Passed | 5 | 1 | 0 | 15 | 8 | `electrical.no-circuit` | 11 |
 | L-shaped home with long wings (`sample:l-shaped-long-wings`) | Passed | 5 | 2 | 0 | 29 | 8 | `electrical.no-circuit` | 21 |
-| Large residence (`sample:large-residence`) | Passed | 7 | 5 | 0 | 19 | 8 | `electrical.no-circuit` | 17 |
+| Large residence (`sample:large-residence`) | Passed | 7 | 6 | 0 | 19 | 8 | `electrical.no-circuit` | 17 |
 | Live-work shop and apartment (`sample:live-work`) | Passed | 6 | 0 | 0 | 10 | 8 | `electrical.no-circuit` | 15 |
 | Two-storey long house (45′) (`sample:long-house-45`) | Passed | 6 | 1 | 0 | 11 | 8 | `electrical.no-circuit` | 11 |
 | Home office and guest suite (`sample:office-guest`) | Passed | 4 | 0 | 0 | 10 | 8 | `electrical.no-circuit` | 11 |
