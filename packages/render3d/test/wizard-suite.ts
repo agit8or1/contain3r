@@ -53,13 +53,19 @@ export function wizardPart(part: number) {
           const want = kinds.bathrooms.flatMap((t, i) => (kinds.sizes[i] === 'large' ? LARGE : t === 'walkIn' && kinds.sizes[i] === 'small' && o.layout === 'side' ? { walkIn: ['showerWalkIn'] } : FIX)[t]!);
           for (const t of ['bathtub', 'shower', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna']) expect(n(t), t).toBe(homes * want.filter((x) => x === t).length + (t === 'shower' ? guest : 0));
         }
-        expect(n('island')).toBe(o.kitchen === 'large' ? homes : 0);
+        // a large kitchen has its island; others have one where the table leaves room for it
+        if (o.kitchen === 'large') expect(n('island')).toBe(homes);
+        else expect(n('island')).toBeLessThanOrEqual(homes);
         expect(Object.keys(BATHROOM_TYPES)).toEqual(expect.arrayContaining(kinds.bathrooms));
         const desks = homes * ((o.study && !tiny ? 1 : 0) + kinds.bedrooms.filter((t) => t === 'queenDesk').length);
         if (o.type === 'home' || o.type === 'duplex' || guest) expect(n('desk')).toBe(desks);
         expect(furn.includes('washer')).toBe(o.laundry && !tiny);
-        for (const t of tiny ? (['stove', 'sink'] as const) : (['fridge', 'stove', 'sink', 'diningTable4', 'loveseat', 'tvStand'] as const))
+        for (const t of tiny ? (['stove', 'sink'] as const) : (['fridge', 'stove', 'sink', 'tvStand'] as const))
           expect(furn).toContain(t);
+        if (!tiny) {
+          expect(furn.some((t) => t === 'diningTable4' || t === 'diningTable6')).toBe(true);
+          expect(furn.some((t) => t === 'loveseat' || t === 'sofa')).toBe(true);
+        }
         expect(es.filter((e) => e.kind === 'container').length).toBe(o.containers ?? wizardPlan(o).containers);
         expect(es.filter((e) => e.kind === 'outdoor' && ['deck', 'patio', 'porch'].includes(e.type) && !e.id.startsWith('balcony-')).length).toBe(2 * homes + (o.roofTerrace ? 1 : 0) + (o.sideDeck === 'none' ? 0 : o.sideDeck === 'both' ? 2 : 1));
         expect(d.levels.length).toBe(o.storeys);

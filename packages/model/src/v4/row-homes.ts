@@ -153,7 +153,7 @@ export function mainSuite(a: Band, u0 = BAND, through = false, doorAt?: number) 
  * wall towards the next room and looks at the end window; closet and dresser along the first long side, past the door.
  * `u0`: that wall, from the outside of the end wall.
  */
-export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], doorAt: number) {
+export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], doorAt: number, desk = false) {
   const far = 2 * ROW;
   a.door(a.wall(u0, 0, u0, far), doorAt);
   const stand = FURNITURE_DEFS.nightstand;
@@ -164,7 +164,11 @@ export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], 
     v -= 10;
   };
   // two beds share the nightstand between them
-  if (beds.length === 1) against('nightstand');
+  if (beds.length === 1) {
+    against('nightstand');
+    // wide enough to walk in beside the bed
+    v -= 120;
+  }
   beds.forEach((t, k) => {
     if (k) against('nightstand');
     against(t);
@@ -177,8 +181,16 @@ export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], 
     a.put(t, 'down', u, SIDE);
     u -= 20;
   }
+  // to work at beside the window
+  if (desk) {
+    a.put('desk', 'in', END, 880);
+    a.put('officeChair', 'out', END + deep('desk') + 150, 880 + 450);
+  }
   a.endWindow(far - SIDE - 1500, 'largeWindow');
+  // in a long room the bed is far from that window: one beside it as well
+  if (u0 > LONG_BEDROOM) a.sideWindow(true, u0 - 2900);
 }
+const LONG_BEDROOM = 5200;
 /** floor inside the door of a room, before things stand along the wall */
 const PAST_DOOR = 950;
 

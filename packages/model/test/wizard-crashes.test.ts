@@ -28,8 +28,9 @@ describe('wizard: homes that once stopped it', () => {
     const walls = Object.values(d.entities).flatMap((e) => (e.kind === 'wall' && e.levelId === bed.levelId && e.x1 === e.x2 ? [e.x1] : []));
     const [from, to] = [Math.max(...walls.filter((x) => x < bed.cx)), Math.min(...walls.filter((x) => x > bed.cx))];
     const at = Object.values(d.entities).flatMap((e) => {
-      const c = e.kind === 'opening' && e.type === 'window' && e.side === 'N' && e.levelId === bed.levelId ? d.entities[e.hostId!] : undefined;
-      return c?.kind === 'container' && e.kind === 'opening' ? [c.cx - 6096 + e.offsetMm!] : [];
+      if (e.kind !== 'opening' || e.type !== 'window' || e.hostId === null || e.side !== 'N' || e.levelId !== bed.levelId) return [];
+      const c = d.entities[e.hostId];
+      return c?.kind === 'container' ? [c.cx - 6096 + e.offsetMm] : [];
     });
     expect(at.some((x) => x - 457 > from && x + 457 < to)).toBe(true);
   });
