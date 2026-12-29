@@ -107,20 +107,14 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
   }),
 ];
 
-/**
- * Plans that are no longer offered (owner request 2026-12-29: too much floor in halls and open corners). Links to them
- * and designs compared with them keep working: `sampleDesign` still draws them.
- */
-const RETIRED: ReadonlySet<string> = new Set(['courtyard-ten', 'pinwheel-eight', 'pinwheel-sixteen']);
-
-export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.filter((x) => !RETIRED.has(x.id)).concat(ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
+export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
 
 /** A fresh copy of a sample (new design id and dates). */
 /** drawn as separate buildings or units, or with an outdoor stair, as their descriptions say */
 const OUTDOOR_ROUTES: ReadonlySet<string> = new Set(['demonstration-home', 'courtyard', 'office-guest', 'cantilever', 'workshop-cabin', 'u-shaped-courtyard', 'guest-house', 'side-by-side-duplex', 'stacked-duplex', 'live-work', 'cabin-loft', 'studio-roof-deck']);
 
 export function sampleDesign(id: string, now = new Date()): Design | null {
-  const s = SAMPLE_DESIGNS.find((x) => x.id === id) ?? DRAWN_SAMPLES.find((x) => x.id === id);
+  const s = SAMPLE_DESIGNS.find((x) => x.id === id);
   if (!s) return null;
   const d = s.build();
   if (OUTDOOR_ROUTES.has(id)) d.outdoorRoutes = true;
