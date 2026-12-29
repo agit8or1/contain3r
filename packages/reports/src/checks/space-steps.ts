@@ -133,7 +133,9 @@ export function* improvingSpace(d: Design, kinds: readonly ChangeKind[] = Object
   }
   if (kinds.includes('steel') && !enough) {
     const s = yield* within(keepingSteel(cur), 'the steel that can stay: ');
-    if (s) add('steel', s.changes.join('. '), s.next);
+    // less steel cut is no gain where the rooms lose more by it
+    if (s && (spaceReport(s.next).score.value ?? 0) < (report.score.value ?? 0)) left.push('The openings in the steel walls stay as they are: shorter ones would cost less, but the rooms would lose more by it than that is worth.');
+    else if (s) add('steel', s.changes.join('. '), s.next);
   }
   let before = d;
   const steps: SpaceStep[] = [];

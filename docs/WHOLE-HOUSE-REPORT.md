@@ -1,6 +1,6 @@
 # Report on the whole-house and auto-correct work
 
-State of 2026-12-29, after build 95 (`f70bae6`), v1.0.0. Work goes on: this report is brought up to date with each build,
+State of 2026-12-29, after build 96, v1.0.0. Work goes on: this report is brought up to date with each build,
 and it is final only when it says so here. The rows behind it, each with its test or its gap, are in
 [AUTOCORRECT-CHECKLIST.md](AUTOCORRECT-CHECKLIST.md), [WHOLE-HOUSE-CHECKLIST.md](WHOLE-HOUSE-CHECKLIST.md) and
 [SPACE-PLANNING-CHECKLIST.md](SPACE-PLANNING-CHECKLIST.md).
@@ -62,11 +62,11 @@ owner to change the layout. An updated PDF of the home from the final build is s
 
 | Run | On | Result |
 |---|---|---|
-| Unit tests | build 95, `5cff879` | 11,571 passed, 0 failed |
-| Template gate | build 95, `5cff879` | 67 of 67 |
-| Browser tests, 3D included | build 95, `5cff879` | 265 passed, 0 failed, 21 skipped |
-| Audit | build 95, `5cff879` | 27 passed, 0 failed, 6 for information |
-| Work for build 96 | its own branch | own test files and browser tests only; the full run is to follow |
+| Unit tests | build 96, `c9e5cea` | 11,602 passed, 0 failed |
+| Template gate | build 96, `c9e5cea` | 67 of 67 |
+| Browser tests, 3D included | build 96, `c9e5cea` | 269 passed, 0 failed, 21 skipped |
+| Audit | build 96, `c9e5cea` | 27 passed, 0 failed, 6 for information |
+| Added after that run | the release of build 96 | shorter steel openings only where the score does not fall: 13 unit and 7 browser tests passed |
 | 3D unit tests | `b62cb11` | 8,516 passed |
 | Browser: panels, checks, plans, pictures, 3D | `aad3c2c` | passed; three 3D tests only alone, on a machine that was busy |
 

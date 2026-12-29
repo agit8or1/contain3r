@@ -161,4 +161,15 @@ describe('Auto-Correct and improve, in one run', () => {
     expect(soon.steps.every((s) => s.kind === 'problems')).toBe(true);
     expect(said.some((t) => /the steel/.test(t))).toBe(false);
   });
+  it('shorter steel openings are taken where the home gains by them, and left with a reason where the rooms lose more', () => {
+    const steel = (id: string) => run2(improvingSpace(finishHome(sampleDesign(id, new Date(0))!, { electrical: true, hvac: true }).design, ['steel'])).value;
+    const good = steel('l-shaped-long-wings');
+    expect(good.steps.map((s) => s.kind)).toEqual(['steel']);
+    expect(good.steps[0]!.to).toBeGreaterThanOrEqual(good.steps[0]!.from);
+    expect(good.now.steel).toBeLessThan(good.was.steel);
+    const bad = steel('courtyard-six');
+    expect(bad.steps).toEqual([]);
+    expect(bad.next).toBe(bad.base);
+    expect(bad.left.some((t) => /openings in the steel walls stay/.test(t))).toBe(true);
+  }, 240_000);
 });
