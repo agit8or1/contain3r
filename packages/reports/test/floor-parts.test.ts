@@ -2,13 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, validateDesign, wizardCombinations, wizardDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
-import { containerRect } from '@contain3r/geometry';
+import { containerRect, type Room } from '@contain3r/geometry';
 import { correctAll, corrections } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { newProblems } from '../src/checks/correct.js';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
-import { floorLinks, floorParts, walkOnFloor } from '../src/checks/floor-parts.js';
+import { floorLinks, floorParts, floorWalks, walkOnFloor } from '../src/checks/floor-parts.js';
+import { acrossRoom } from '../src/checks/indoor-way.js';
 
 const split = (d: Design) => findings(d, { takeoff: computeTakeoffV2(d) }).find((x) => x.rule === 'livable.split-floor');
 
@@ -36,6 +37,10 @@ describe('an upper floor in separate parts', () => {
       expect([b.bedrooms, b.beds, b.bathrooms]).toEqual([a.bedrooms, a.beds, a.bathrooms]);
       const added = Object.values(p.next.entities).filter((e) => !d.entities[e.id]);
       const boxes = added.flatMap((e) => (e.kind === 'container' ? [e] : []));
+      if (/covered deck/.test(p.label)) {
+        expect(boxes).toHaveLength(0);
+        continue;
+      }
       expect(boxes).toHaveLength(1);
       // it stands on a container for its whole length
       expect(Object.values(d.entities).some((e) => e.kind === 'container' && e.levelId !== boxes[0]!.levelId && JSON.stringify(containerRect(e)) === JSON.stringify(containerRect(boxes[0]!)))).toBe(true);
@@ -47,10 +52,29 @@ describe('an upper floor in separate parts', () => {
     }
     expect(JSON.stringify(d)).toBe(was);
   });
-  it('makes the way much shorter', () => {
+  it('makes the way shorter, and never shorter than the line from end to end of the container', () => {
     const f = designFacts(d);
     const p = floorParts(f)[0]!;
-    for (const l of floorLinks(d, f, p)) expect(walkOnFloor(designFacts(l.next), p)!).toBeLessThan(p.walkMm! * 0.8);
+    for (const l of floorLinks(d, f, p)) {
+      const mm = walkOnFloor(designFacts(l.next), p)!;
+      // by hand on the plan, past the two inner corners of the container: 2.1 + 12.2 + 5.9 m; nothing is shorter
+      expect(mm).toBeGreaterThan(20_200);
+      expect(mm).toBeLessThan(p.walkMm! - 4000);
+    }
+  });
+  it('or by a covered deck there: outdoors, no container more, said so', () => {
+    const f = designFacts(d);
+    const w = floorWalks(d, f, floorParts(f)[0]!);
+    expect(w.length).toBeGreaterThan(0);
+    for (const q of w) {
+      expect(q.outdoorsMm).toBeGreaterThan(12_000);
+      expect(q.walkMm!).toBeGreaterThan(q.outdoorsMm);
+      expect(floorParts(designFacts(q.next))).toEqual([]);
+      const added = Object.values(q.next.entities).filter((e) => !d.entities[e.id]);
+      expect(added.map((e) => (e.kind === 'outdoor' || e.kind === 'opening' ? e.type : e.kind)).sort()).toEqual(['deck', 'door', 'door', 'roofFlat']);
+    }
+    const p = r.proposals.find((q) => /covered deck/.test(q.label))!;
+    expect(p.affects.join(' ')).toMatch(/of it outdoors/);
   });
   it('is never joined by Auto-Correct All or for homes the program makes', () => {
     const n = (q: Design) => Object.values(q.entities).filter((e) => e.kind === 'container').length;
@@ -68,4 +92,28 @@ describe('an upper floor in separate parts', () => {
   it('is not said of floors in one piece', () => {
     for (const c of wizardCombinations().filter((o) => o.storeys > 1).filter((_, i) => i % 40 === 0)) expect(floorParts(designFacts(wizardDesign(c, new Date(0)))), JSON.stringify(c)).toEqual([]);
   }, 60_000);
+});
+
+describe('a walk through a room', () => {
+  const box = (minX: number, maxX: number, minY: number, maxY: number) => ({ minX, maxX, minY, maxY });
+  const room = (...rects: ReturnType<typeof box>[]) => ({ rects }) as unknown as Room;
+  it('goes round a courtyard, not over it', () => {
+    // a ring 2 m wide round a court of 6 by 10 m
+    const ring = room(box(0, 10_000, 0, 2000), box(0, 10_000, 12_000, 14_000), box(0, 2000, 2000, 12_000), box(8000, 10_000, 2000, 12_000));
+    const [a, b] = [{ x: 5000, y: 1000 }, { x: 5000, y: 13_000 }];
+    const by = Math.hypot(3000, 1000);
+    expect(acrossRoom(ring, a, b)).toBeCloseTo(2 * by + 10_000, 0);
+  });
+  it('is straight where nothing is between, and round the corner of an L', () => {
+    const l = room(box(0, 10_000, 0, 2000), box(0, 2000, 2000, 10_000));
+    expect(acrossRoom(l, { x: 500, y: 1000 }, { x: 9000, y: 1000 })).toBe(8500);
+    expect(acrossRoom(l, { x: 9000, y: 1000 }, { x: 1000, y: 9000 })).toBeCloseTo(Math.hypot(7000, 1000) + Math.hypot(1000, 7000), 0);
+  });
+  it('not through the thin wall between two containers, only through its opening', () => {
+    const two = room(box(0, 10_000, 0, 2300), box(0, 10_000, 2450, 4750), box(8000, 9000, 2300, 2450));
+    expect(acrossRoom(two, { x: 500, y: 1200 }, { x: 500, y: 3500 })).toBeGreaterThan(15_000);
+  });
+  it('from a doorway in the wall counts too', () => {
+    expect(acrossRoom(room(box(0, 4000, 0, 2000), box(0, 2000, 2000, 6000)), { x: 4100, y: 1000 }, { x: 1000, y: 1000 })).toBe(3100);
+  });
 });

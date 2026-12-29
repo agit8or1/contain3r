@@ -5,7 +5,7 @@ import { FURNITURE_DEFS, SAMPLE_DESIGNS, SampleBuilder, frontSize, furnitureFron
 import { designFacts } from '../src/checks/facts.js';
 import { deadEnds } from '../src/checks/dead-ends.js';
 import { findings } from '../src/checks/findings.js';
-import { indoorWay } from '../src/checks/indoor-way.js';
+import { acrossRoom, indoorWay } from '../src/checks/indoor-way.js';
 import { livabilityRemarks } from '../src/checks/livability.js';
 import { nearness } from '../src/space/near.js';
 
@@ -92,7 +92,7 @@ describe('the way to a toilet at night', () => {
     const entities = Object.fromEntries(Object.entries(planned.entities).filter(([id]) => id !== second.id));
     expect(text({ ...planned, entities })).toMatch(/^From (Bedroom 3, Bedroom 2|Bedroom 2, Bedroom 3) no toilet is reached without going outside or through another bedroom/);
   });
-  it('is measured from doorway to doorway', () => {
+  it('is measured from doorway to doorway, round the courtyard and not over it', () => {
     const d = move(planned, second.id, { cx: 5500, cy: -9500 });
     expect(text(d)).toMatch(/^The nearest toilet is a walk of about \d+'-0" from Bedroom/);
     const f = designFacts(d);
@@ -101,7 +101,10 @@ describe('the way to a toilet at night', () => {
     const door = bed.openings.find((o) => o.passage && !o.outside)!.at;
     const end = { x: 5500, y: -9500 };
     const by = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
-    expect(indoorWay(f, bed, bed.room.labelAt, great, end)).toBeCloseTo(by(bed.room.labelAt, door) + by(door, end), 3);
+    const way = indoorWay(f, bed, bed.room.labelAt, great, end)!;
+    expect(way).toBeCloseTo(by(bed.room.labelAt, door) + acrossRoom(great.room, door, end), 3);
+    // the straight line from that door lies over the courtyard
+    expect(way).toBeGreaterThan(by(bed.room.labelAt, door) + by(door, end) + 3000);
   });
 });
 

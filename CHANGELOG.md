@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Upper floors in separate parts can also be joined by a covered deck on the roof below, with a door at both ends; the walk is given with the part of it that is outdoors.
 - Build plans and Checks: the sketched cables find a way round the corner posts of the containers, and stay indoors where they can. What a post still blocks, such as a switch placed at it, is said as before.
 - An upper floor in separate parts: Checks tell you how long the way over the floor below is, and can draw one more container on top of one that is there to join them. You see it first and decide.
 - Counters 4 ft and 2 ft long, beside the 8 ft one.
@@ -259,6 +260,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ### Fixed
 - Cost: the price for each square foot of the whole home is said to be for the gross floor area. With several floors it was called the footprint, which is the ground the home covers.
+- Walks on foot, such as to the nearest toilet at night, no longer cut across an open courtyard where one room goes round it. They were given too short in such homes.
 - Plumbing plans: the key names the dotted lines, pipes that run outdoors.
 - Keeping more steel no longer leaves a wall inside a bedroom that cuts a narrow strip off it.
 - A home with one open room to live and sleep in got two smoke alarms side by side: it gets one.
