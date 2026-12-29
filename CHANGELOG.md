@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The pipe list of the plans says how much insulation the hot pipes take.
 - A correction where pipes would run through the opening over the stairs: the fixtures upstairs along the opposite wall.
 - A note for the trades where the vent of a drain has no wall to go up in on the floor above, or would end under a deck.
 - The reach to ask a crane company for, once the distance from the crane to the home is entered under Building site.

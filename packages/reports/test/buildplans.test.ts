@@ -273,6 +273,16 @@ describe('plumbing plan', () => {
     expect(sum('elbow')).toBeGreaterThanOrEqual(w.runs.length);
     expect(new Set(w.fixtures.map((f) => f.mark)).size).toBe(w.fixtures.length);
   });
+  it('hot pipe is listed with as much insulation as there is pipe, drains with none', () => {
+    const d = sampleDesign('two-bedroom')!;
+    for (const [part, heading] of [['materials', 'Pipe'], ['plumbing', 'Pipe lengths']] as const) {
+      const rows = plans(d, [part]).doc.sections.find((q) => q.heading === heading)!.table!.rows;
+      const hot = rows.filter((r) => /hot/i.test(String(r[0])));
+      expect(hot.length).toBeGreaterThan(0);
+      for (const r of hot) expect(String(r[3])).toContain(String(r[2]));
+      for (const r of rows.filter((q) => /drain/i.test(String(q[0])))) expect(r[3]).toBe('-');
+    }
+  });
   it('the list of materials and the plumbing part count the same fittings, and neither says they are not counted', () => {
     const d = sampleDesign('courtyard-ten')!;
     const make = (part: 'materials' | 'plumbing') => buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: [part] }).doc.sections;

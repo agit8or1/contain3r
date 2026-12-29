@@ -1077,7 +1077,9 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     };
   }
   function pipeTable(pipe: PlumbingPlan['pipe']) {
-    return { columns: [col('s', 'System', 20), col('d', 'Usual size', 14), col('l', 'Length', 16)], rows: pipe.map((p) => [SYSTEM[p.system], inches(p.sizeIn), len(p.lengthMm)]) };
+    // hot pipe along its whole length; for cold pipe it depends on the climate and on where the pipe lies
+    const cover = { hot: (mm: number) => `${len(mm)}, for this pipe size`, cold: () => 'Where it can freeze or drip: by climate', drain: () => '-' };
+    return { columns: [col('s', 'System', 20), col('d', 'Usual size', 14), col('l', 'Length', 16), col('i', 'Pipe insulation', 36)], rows: pipe.map((p) => [SYSTEM[p.system], inches(p.sizeIn), len(p.lengthMm), cover[p.system](p.lengthMm)]) };
   }
   function foundation() {
     const sp = supportPlan(d);

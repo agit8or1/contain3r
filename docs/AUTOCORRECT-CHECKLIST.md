@@ -35,7 +35,7 @@ that a design is approved, compliant or ready to build.
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 13 | 3 | 0 | 0 | 0 |
-| 11 | Plumbing and water systems | 0 | 4 | 3 | 3 | 0 | 0 |
+| 11 | Plumbing and water systems | 0 | 4 | 6 | 0 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **309** | **45** | **62** | **1** | **3** |
+| | **All** | **23** | **309** | **48** | **59** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -255,9 +255,9 @@ that a design is approved, compliant or ready to build.
 
 | # | Requirement | Status | Evidence or what is missing |
 |---|---|---|---|
-| 11.1 | Improve preliminary plumbing layout generation and validation. | In progress | as 11.3 and 11.5 |
-| 11.2 | Include: | In progress | as 11.3 |
-| 11.3 | - Cold water - Hot water - Sanitary drainage - Vent planning - Water heater - Shutoff valves - Fixture connections - Cleanout planning - Exterior connections - Sewer or septic connection assumptions - Pipe routing - Fittings - Pipe lengths - Insulation - Material quantities - Estimated costs | In progress | Pipes, heater, valves, cleanouts, entries, fittings, lengths work (pipe-route, service-points, utilities tests). Missing: vent planning, amount of pipe insulation, cost by pipe and fittings (by room only) |
+| 11.1 | Improve preliminary plumbing layout generation and validation. | Implemented | as 11.3 and 11.5 |
+| 11.2 | Include: | Implemented | as 11.3 |
+| 11.3 | - Cold water - Hot water - Sanitary drainage - Vent planning - Water heater - Shutoff valves - Fixture connections - Cleanout planning - Exterior connections - Sewer or septic connection assumptions - Pipe routing - Fittings - Pipe lengths - Insulation - Material quantities - Estimated costs | Implemented | Pipes with lengths and the insulation of hot pipe (buildplans.test.ts), heater, valves, cleanouts, entries, fittings, where vents have no way up (trades.test.ts). Pipe is priced in the published average of a bathroom or kitchen, not by the foot: no rate by the foot is on record, and the estimate says what long runs are left out. Vents are laid out by the plumber |
 | 11.4 | Detect: | Implemented | as 11.5 |
 | 11.5 | - Disconnected fixtures - Missing water supplies - Missing drains - Impossible pipe routes - Routing through prohibited structural locations - Missing vent information - Conflicting elevations - Insufficient available routing depth | Implemented | Open ground, supports, rails, beams, ducts, stair hole and no heater are found; drains lower than the space under the home (plumbing.room) and vents not drawn (plumbing.vents) have findings of their own (every-rule.test.ts). Water and drains are routed to every fixture that needs them, so none can be left without; the sizes of pipes against the depth of a floor are not checked |
 | 11.6 | Provide correction proposals for missing connections, fixture grouping and conflicting routes. | Implemented | Heater, pocket door at pipes, and pipes through the opening of a stair have a correction (trades.test.ts); routes go round supports by themselves; wet rooms not over others are named and their room can be planned again as a whole. Beams and ducts are notes for the trades: their depth decides, and it is theirs |
@@ -577,7 +577,7 @@ that a design is approved, compliant or ready to build.
 | 30.1 | Add a user-defined target construction budget. | Tested | packages/editor-core/test/estimating.test.ts (set, saved, cleared) and tests/e2e/cost-dashboard.spec.ts |
 | 30.2 | Display the current estimated amount above or below budget. | Tested | tests/e2e/cost-dashboard.spec.ts shows the amount over the budget; it compares the cost dashboard, not the larger estimate of the build plans |
 | 30.3 | Provide optional cost-saving redesign alternatives: | Tested | Optimize Design by cost, with the budget as an optional limit (packages/reports/test/budget.test.ts, tests/e2e/steps.spec.ts) |
-| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements, narrower windows and hinged doors in place of pocket or barn doors with what each saves (checks/savings.ts, budget.test.ts). Missing: shared wet walls as a proposal on the own plan, framing, drywall and flooring waste, cheaper finishes |
+| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements, narrower windows and hinged doors with what each saves (checks/savings.ts, budget.test.ts), boards, sticks and floor sheets cut with least waste (cutsheet.ts, floor-sheets.test.ts). Cheaper finishes cannot be valued: the inside finish is one published sum. Missing: shared wet walls as a proposal on the own plan |
 | 30.5 | Implement material cutting optimization. | Tested | packages/engine/test/linear.test.ts and sheets.test.ts, on hand-worked cases and the demonstration home |
 | 30.6 | Account for: | Tested | as 30.7 |
 | 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | Tested | Stock sizes, kerf on lengths and on sawn floor sheets, orientation, offcuts, smallest rest kept, waste, packs, purchase (sheets, linear, floor-sheets tests); gypsum board is scored, so it loses no width. Finish flooring is bought by area |
