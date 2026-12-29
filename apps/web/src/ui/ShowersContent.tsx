@@ -21,7 +21,7 @@ export function ShowersContent() {
     setStep('Starting…');
     inBackground('showers', doc, [], (t) => live && setStep(`Looking at ${t}…`), () => !live).then(
       (list) => {
-        if (!live) return;
+        if (!live || !list) return;
         setStep(null);
         setGot({ of: doc, list });
       },
