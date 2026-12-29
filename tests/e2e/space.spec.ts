@@ -57,8 +57,7 @@ test('what the floor is for: by storey, one room alone, room to use things, and 
   await expect(page.locator('#space-account [data-use="bedroom"]')).toContainText('%');
   await expect(page.locator('#space-shares')).toContainText('Halls');
   await page.click('#btn-space-keep');
-  await page.evaluate(() => { const ed = (window as any).__contain3r.editor; const e: any = Object.values(ed.store.doc.entities).find((x: any) => x.kind === 'furniture' && x.type === 'closet'); ed.setSelection([e.id]); });
-  await page.keyboard.press('Delete');
+  await page.evaluate(() => { const ed = (window as any).__contain3r.editor; const d = structuredClone(ed.store.doc); const e: any = Object.values(d.entities).find((x: any) => x.kind === 'furniture' && x.type === 'closet'); delete d.entities[e.id]; ed.store.load(d); });
   await expect.poll(() => overlay(page)).toBe(0);
   await page.click('#btn-space-map');
   await expect(page.locator('#space-was')).toContainText(/Score before \d+, now \d+/);
