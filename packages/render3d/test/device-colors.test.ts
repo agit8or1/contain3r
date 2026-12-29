@@ -1,7 +1,8 @@
 /** Outlets, switches, alarms and lights stand out from the wall whatever its colour (owner request 2026-12-29). */
 import { describe, expect, it } from 'vitest';
 import { DEVICE_TYPES, EXTERIOR_LOOKS, FINISHES, PAINT_COLORS, deviceDef, sampleDesign, type DeviceEntity, type Rotation } from '@contain3r/model/v4';
-import { deviceEdges, entityParts, luminance, type Part } from '../src/index.js';
+import { withElectrical } from '@contain3r/engine';
+import { deviceEdges, entityParts, luminance, partsContext, type Part } from '../src/index.js';
 
 const contrast = (a: number, b: number) => {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number];
@@ -34,5 +35,22 @@ describe('devices stand out from what they are fixed to', () => {
     const front = { 0: [0, -1], 90: [1, 0], 180: [0, 1], 270: [-1, 0] }[rot];
     expect(sockets).toHaveLength(2);
     for (const s of sockets) expect((s.cx - plate!.cx) * front[0]! + (s.cz - plate!.cz) * front[1]!).toBeGreaterThan(0);
+  });
+  it.each(['l-shaped', 'kitchen-theater-six', 'two-bedroom'] as const)('%s: no outlet or switch is inside the lining of a wall', (id) => {
+    const d = withElectrical(sampleDesign(id)!);
+    const ctx = partsContext(d);
+    const all = Object.values(d.entities);
+    const lining = all.flatMap((e) => (e.kind === 'container' ? entityParts(d, e, 2896, ctx).flatMap((p) => (p.bucket === 'lining' ? [{ ...p, levelId: e.levelId }] : [])) : []));
+    let n = 0;
+    for (const e of all) {
+      if (e.kind !== 'device' || deviceDef(e.type).mount !== 'wall') continue;
+      const p = entityParts(d, e, 2896, ctx)[0] as Part;
+      const [fx, fz] = { 0: [0, -1], 90: [1, 0], 180: [0, 1], 270: [-1, 0] }[e.rot] as [number, number];
+      const [x, y, z] = [p.cx + fx * (p.sx / 2 + 1), p.y0 + p.sy / 2, p.cz + fz * (p.sz / 2 + 1)];
+      const hit = lining.find((l) => l.levelId === e.levelId && Math.abs(x - l.cx) < l.sx / 2 && Math.abs(z - l.cz) < l.sz / 2 && y > l.y0 && y < l.y0 + l.sy);
+      expect(hit, `${e.type} at ${e.cx}, ${e.cy}`).toBeUndefined();
+      n++;
+    }
+    expect(n).toBeGreaterThan(20);
   });
 });
