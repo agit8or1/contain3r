@@ -15,7 +15,7 @@ test('use of the floor: coloured, each kind switched off, an area explained when
   await open(page, 'courtyard-six');
   await page.locator('#space-use > summary').click();
   await page.click('#btn-space-map');
-  await expect(page.locator('#space-legend li')).toHaveCount(7);
+  await expect(page.locator('#space-legend li')).toHaveCount(8);
   const all = await overlay(page);
   expect(all).toBeGreaterThan(10);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/space-map.png` });
@@ -38,6 +38,31 @@ test('use of the floor: coloured, each kind switched off, an area explained when
   }
   await page.evaluate(() => { const ed = (window as any).__contain3r.editor; const d = structuredClone(ed.store.doc); const s: any = Object.values(d.entities).find((e: any) => e.kind === 'furniture'); delete d.entities[s.id]; ed.store.load(d); });
   await expect.poll(() => overlay(page)).toBe(0);
+});
+
+test('what the floor is for: by storey, one room alone, room to use things, and compared after a change', async ({ page }) => {
+  await open(page, 'courtyard-six-three');
+  await page.locator('#space-use > summary').click();
+  await page.click('#btn-space-map');
+  await expect(page.locator('#space-legend li')).toHaveCount(8);
+  const first = await overlay(page);
+  await expect(page.locator('#space-legend [data-heat="use"] input')).not.toBeChecked();
+  await page.locator('#space-legend [data-heat="use"] input').check();
+  expect(await overlay(page)).toBeGreaterThan(first);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/space-operate.png` });
+  await page.locator('#space-room').selectOption({ index: 1 });
+  expect(await overlay(page)).toBeLessThan(first);
+  await page.locator('#space-room').selectOption('');
+  await page.locator('#space-account > summary').click();
+  await expect(page.locator('#space-account [data-use="bedroom"]')).toContainText('%');
+  await expect(page.locator('#space-shares')).toContainText('Halls');
+  await page.click('#btn-space-keep');
+  await page.evaluate(() => { const ed = (window as any).__contain3r.editor; const e: any = Object.values(ed.store.doc.entities).find((x: any) => x.kind === 'furniture' && x.type === 'closet'); ed.setSelection([e.id]); });
+  await page.keyboard.press('Delete');
+  await expect.poll(() => overlay(page)).toBe(0);
+  await page.click('#btn-space-map');
+  await expect(page.locator('#space-was')).toContainText(/Score before \d+, now \d+/);
+  if (process.env.SHOTS) await page.locator('#space-account').screenshot({ path: `${process.env.SHOTS}/space-account.png` });
 });
 
 test('a better use of the floor: changes listed, one left out and checked, tried and applied in one undo step', async ({ page }) => {
@@ -112,7 +137,7 @@ test('a better use of one part of the floor: only its changes are chosen, and th
   await open(page, 'two-bedroom');
   await page.locator('#space-use > summary').click();
   await page.click('#btn-space-map');
-  await expect(page.locator('#space-legend li')).toHaveCount(7);
+  await expect(page.locator('#space-legend li')).toHaveCount(8);
   const id = await page.evaluate(() => (window as any).__contain3r.editor.ui.overlay.parts.find((q: any) => q.mark === '?' || q.mark === '!')?.id as string);
   await page.evaluate((x) => { const ed = (window as any).__contain3r.editor; ed.setUi({ overlay: { ...ed.ui.overlay, selected: [x] } }); }, id);
   expect(id).toBeTruthy();

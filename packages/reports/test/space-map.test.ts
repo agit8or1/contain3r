@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, SampleBuilder, sampleDesign, validateDesign, wizardDesign, type Design, type FurnitureEntity, type OpeningEntity, type WallEntity } from '@contain3r/model/v4';
 import { openingPlacement } from '@contain3r/geometry';
-import { CHANGE_KINDS, HEAT, HEATS, SPACE_LEVELS, choosingSpace, spaceComparison, spaceFalls, spaceRows, stepsAt, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
+import { CHANGE_KINDS, HEAT, HEATS, HEATS_FIRST, SPACE_LEVELS, choosingSpace, spaceComparison, spaceFalls, spaceRows, stepsAt, findings, finishHome, improvingSpace, spaceMap, spaceOverlay, type SpaceChoice, type SpacePlan } from '../src/index.js';
 import { newProblems } from '../src/checks/correct.js';
 import { countChanges, homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
@@ -36,15 +36,31 @@ describe('colours of the floor', () => {
     at('s2', 300);
     const list = findings(d);
     const m = spaceMap(d, list);
-    const red = m.areas.filter((a) => a.heat === 'bad');
+    const red = m.areas.filter((a) => a.heat === 'bad' && !a.counted);
     expect(red.length).toBeGreaterThan(0);
     expect(red.every((a) => list.some((x) => x.id === a.findingId) && !a.counted)).toBe(true);
-    expect(m.sums.bad).toBe(0);
+    // only corners nobody can use are part of the sum
+    expect(m.sums.bad).toBeCloseTo(m.areas.filter((a) => a.heat === 'bad' && a.counted).reduce((n, a) => n + a.areaMm2, 0), 0);
     const o = spaceOverlay(d, m, new Set(['bad']), red[0]!.id);
-    expect(o.parts.map((p) => p.color)).toEqual(red.map(() => HEAT.bad.color));
+    expect(new Set(o.parts.map((p) => p.color))).toEqual(new Set([HEAT.bad.color]));
+    expect(red.every((a) => o.parts.some((p) => p.id === a.id))).toBe(true);
     expect(o.selected).toEqual([red[0]!.id]);
     // drawn last, so that a click finds it
     expect(spaceOverlay(d, m, new Set(HEATS)).parts.at(-1)!.id).toBe(red.at(-1)!.id);
+  });
+  it('room to use things lies over the floor, is in no sum and is not shown at first; one room can be shown alone', () => {
+    const d = sampleDesign('two-bedroom', NOW)!;
+    const m = spaceMap(d);
+    const use = m.areas.filter((a) => a.heat === 'use');
+    expect(use.length).toBeGreaterThan(10);
+    expect(use.every((a) => !a.counted && a.room && a.title.includes(': '))).toBe(true);
+    expect(m.sums.use).toBe(0);
+    expect(HEATS_FIRST).not.toContain('use');
+    const key = use[0]!.room!.key;
+    const one = spaceOverlay(d, m, new Set(HEATS), null, key).parts.map((p) => p.id);
+    expect(one.length).toBeGreaterThan(0);
+    expect(one.every((id) => m.areas.find((a) => a.id === id)!.room!.key === key)).toBe(true);
+    expect(m.account.map((a) => a.levelId)).toEqual(m.shares.map((x) => x.levelId));
   });
   it('a room left open on purpose is grey, and its floor no longer counts as unused', () => {
     const d = SAMPLE_DESIGNS.map((s) => sampleDesign(s.id, NOW)!).find((x) => spaceMap(x).areas.some((a) => a.heat === 'spare'))!;

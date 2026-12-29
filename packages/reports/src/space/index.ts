@@ -3,6 +3,7 @@ export * from './targets.js';
 export * from './fit.js';
 export { AREA_KINDS, areaText, spaceFloor, type AreaKind, type FloorArea, type RoomSpace, type SpaceFloor } from './floor.js';
 export * from './account.js';
+export { OPERATIONS, operatingAreas, operatingFloor, windowReach, type OperatingArea, type Operation, type WindowReach } from './operate.js';
 export * from './near.js';
 export * from './efficiency.js';
 export * from './score.js';

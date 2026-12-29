@@ -3,7 +3,7 @@
  * switched on its own, and for the area clicked its size, the reason and what could be made of it.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { HEAT, HEATS, STORAGE_USES, spaceOverlay, type Heat, type SpaceMap, type StoragePlan } from '@contain3r/reports';
+import { FLOOR_USES, FLOOR_USE_KINDS, HEAT, HEATS, HEATS_FIRST, RATINGS, STORAGE_USES, spaceOverlay, type Heat, type SpaceMap, type StoragePlan } from '@contain3r/reports';
 import { addEntities, setSpaceBrief } from '@contain3r/editor-core';
 import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import { envelope } from '@contain3r/geometry';
@@ -12,7 +12,11 @@ import { useEditor, useStore, useUi } from './hooks';
 
 /** kept while the page is open: the tab closes and opens without losing it */
 let last: { doc: Design; map: SpaceMap } | null = null;
-let shown: ReadonlySet<Heat> = new Set(HEATS);
+let shown: ReadonlySet<Heat> = new Set(HEATS_FIRST);
+/** only this room is coloured */
+let only: string | null = null;
+/** the figures of the same design as it was, to compare with */
+let was: { id: string; account: SpaceMap['account']; score: number | null } | null = null;
 
 export function SpaceUseSection({ disabled }: { disabled: boolean }) {
   const ed = useEditor();
@@ -26,7 +30,7 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
   const map = mine?.map ?? null;
   const on = !!ui.overlay?.parts.some((p) => map?.areas.some((a) => a.id === p.id));
   const stale = !!mine && mine.doc !== doc;
-  const paint = (m: SpaceMap, pick: string | null = null) => ed.setUi({ overlay: spaceOverlay(ed.store.doc, m, shown, pick) });
+  const paint = (m: SpaceMap, pick: string | null = null) => ed.setUi({ overlay: spaceOverlay(ed.store.doc, m, shown, pick, m.areas.some((a) => a.room?.key === only) ? only : null) });
   const clear = () => ed.setUi({ overlay: null });
 
   // colours of a design that has changed would lie
@@ -69,6 +73,7 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
     else setErr(r.error ?? 'That did not work.');
   };
   const u = doc.units;
+  const rooms = map ? [...new Map(map.areas.flatMap((a) => (a.room ? [[a.room.key, a.room.name] as const] : [])))] : [];
   const yard = useMemo(() => !!doc.levels[0] && envelope(doc, doc.levels[0].id).courtyards.length > 0, [doc]);
   return (
     <details className="find-group" id="space-use">
@@ -112,6 +117,25 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
               );
             })}
           </ul>
+          <label className="row">
+            Room{' '}
+            <select
+              id="space-room"
+              value={rooms.some(([k]) => k === only) ? only! : ''}
+              onChange={(e) => {
+                only = e.target.value || null;
+                paint(map);
+                again((n) => n + 1);
+              }}
+            >
+              <option value="">Every room</option>
+              {rooms.map(([k, name]) => (
+                <option key={k} value={k}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
           {on && !area && <p className="fine">Click a coloured area on the plan to see why it has its colour.</p>}
           {area && (
             <div className="note" id="space-area" data-heat={area.heat}>
@@ -119,6 +143,11 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
               {area.room && `, ${area.room.name}`}: {formatArea(area.areaMm2, u)}
               {area.spareMm2 > 0 && area.spareMm2 < area.areaMm2 - 1 && `, ${formatArea(area.spareMm2, u)} of it of no use now`}
               <div>{area.about}</div>
+              {area.rects.length === 1 && (
+                <div className="fine" id="space-area-size">
+                  {formatLength(area.rects[0]!.maxX - area.rects[0]!.minX, u)} × {formatLength(area.rects[0]!.maxY - area.rects[0]!.minY, u)}
+                </div>
+              )}
               {area.ideas.length > 0 && (
                 <ul>
                   {area.ideas.map((i) => (
@@ -131,12 +160,12 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
                   This floor is about ${Math.round((area.areaMm2 * map!.centsPerMm2) / 100).toLocaleString('en-US')} of the estimate, at the average of the whole design. Leaving it out would save less: most of the cost is not the floor.
                 </div>
               )}
-              {area.heat !== 'good' && area.heat !== 'bad' && (
+              {area.heat !== 'good' && area.heat !== 'bad' && area.heat !== 'use' && (
                 <button className="btn small" id="btn-space-here" disabled={disabled} onClick={() => ed.setUi({ modal: 'space', overlay: null, spaceAt: { name: `${area.title}${area.room ? `, ${area.room.name}` : ''}`, levelId: area.levelId, rects: area.rects } })}>
                   Look for a better use of this part…
                 </button>
               )}
-              {area.room && area.heat !== 'bad' && area.heat !== 'good' && area.heat !== 'way' && (
+              {area.room && area.heat !== 'bad' && area.heat !== 'good' && area.heat !== 'way' && area.heat !== 'use' && (
                 <label className="check">
                   <input type="checkbox" id="space-keep-open" checked={open.has(area.room.key)} onChange={(e) => keepOpen(area.room!.key, e.target.checked)} /> Leave the open floor of this room as it is on purpose
                 </label>
@@ -144,6 +173,7 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
               {area.findingId && <div className="fine">It is in the list under “Will not work”, with its correction.</div>}
             </div>
           )}
+          <FloorAccountTable map={map} doc={doc} again={() => again((n) => n + 1)} />
           <details>
             <summary>
               The score by part <span className="fine">{map.score.value === null ? 'nothing to measure' : `${Math.round(map.score.value)} of 100`}</span>
@@ -167,6 +197,88 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
           </details>
         </>
       )}
+    </details>
+  );
+}
+
+/** What the floor is for, by storey, with the figures of the design as it was beside it. */
+function FloorAccountTable({ map, doc, again }: { map: SpaceMap; doc: Design; again: () => void }) {
+  const [level, setLevel] = useState('');
+  const u = doc.units;
+  const now = map.account.find((a) => (a.levelId ?? '') === level) ?? map.account.at(-1);
+  if (!now) return null;
+  const share = map.shares.find((x) => x.levelId === now.levelId);
+  const before = was?.id === doc.id ? was.account.find((a) => a.levelId === now.levelId) : undefined;
+  const cell = (mm2: number, of: number) => `${formatArea(mm2, u)}${of > 0 ? `, ${Math.round((100 * mm2) / of)} %` : ''}`;
+  const rows: [string, string, string, number, number | undefined][] = FLOOR_USE_KINDS.filter((k) => now.uses[k] >= 0.05e6 || (before?.uses[k] ?? 0) >= 0.05e6).map((k) => [k, FLOOR_USES[k].label, FLOOR_USES[k].about, now.uses[k], before?.uses[k]]);
+  return (
+    <details id="space-account">
+      <summary>
+        What the floor is for <span className="fine">{formatArea(now.finishedMm2, u)}</span>
+      </summary>
+      {map.account.length > 2 && (
+        <label className="row">
+          Floor{' '}
+          <select id="space-level" value={now.levelId ?? ''} onChange={(e) => setLevel(e.target.value)}>
+            <option value="">Whole home</option>
+            {map.account.slice(0, -1).map((a) => (
+              <option key={a.levelId} value={a.levelId!}>
+                {doc.levels.find((l) => l.id === a.levelId)?.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <table className="qty">
+        <thead>
+          <tr>
+            <th scope="col">Used for</th>
+            <th scope="col">Floor</th>
+            {before && <th scope="col">Before</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([k, label, about, a, b]) => (
+            <tr key={k} data-use={k} title={about}>
+              <th scope="row">{label}</th>
+              <td>{cell(a, now.finishedMm2)}</td>
+              {before && <td>{cell(b ?? 0, before.finishedMm2)}</td>}
+            </tr>
+          ))}
+          <tr>
+            <th scope="row">Finished floor</th>
+            <td>{formatArea(now.finishedMm2, u)}</td>
+            {before && <td>{formatArea(before.finishedMm2, u)}</td>}
+          </tr>
+        </tbody>
+      </table>
+      <p className="fine">
+        Each part of the floor once. Over it lie furniture and fixtures, {formatArea(now.furnitureMm2, u)}, and the free floor to use them, {formatArea(now.operatingMm2, u)}. Walls and linings take {formatArea(now.wallsMm2, u)} of the {formatArea(now.grossMm2, u)} the containers cover
+        {now.overStairsMm2 > 0 && `, openings over stairs ${formatArea(now.overStairsMm2, u)}`}.
+        {now.outdoors.courtyardMm2 + now.outdoors.deckMm2 + now.outdoors.coveredMm2 > 0 && ` Outdoors: ${[[now.outdoors.courtyardMm2, 'courtyard'], [now.outdoors.deckMm2, 'decks and patios'], [now.outdoors.coveredMm2, 'under roofs of their own']].filter(([a]) => (a as number) > 0).map(([a, t]) => `${formatArea(a as number, u)} ${t}`).join(', ')}.`}
+      </p>
+      {share && (
+        <p className="fine" id="space-shares">
+          Halls {Math.round(100 * share.hallShare)} %: {RATINGS[share.halls].toLowerCase()}. Floor of no use {Math.round(100 * share.unusedShare)} %: {RATINGS[share.unused].toLowerCase()}. {share.reasons.join(' ')}
+        </p>
+      )}
+      <div className="row wrap">
+        <button
+          className="btn small"
+          id="btn-space-keep"
+          onClick={() => {
+            was = { id: doc.id, account: map.account, score: map.score.value };
+            again();
+          }}
+        >
+          Keep these figures to compare
+        </button>
+        {before && was!.score !== null && map.score.value !== null && (
+          <span className="fine" id="space-was">
+            Score before {Math.round(was!.score)}, now {Math.round(map.score.value)}
+          </span>
+        )}
+      </div>
     </details>
   );
 }

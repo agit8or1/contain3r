@@ -9,6 +9,7 @@ import { entityRect, type Rect } from '@contain3r/geometry';
 import { designSnapshot, type LevelAreas } from '@contain3r/engine';
 import { walkSpots } from '@contain3r/render3d';
 import { landings } from '../checks/stair-space.js';
+import { operatingAreas, operatingFloor } from './operate.js';
 import { spaceFloor, split, type FloorArea, type SpaceFloor } from './floor.js';
 
 export const FLOOR_USES = {
@@ -54,6 +55,8 @@ export interface FloorAccount {
   overStairsMm2: number;
   /** over the parts above, not beside them: floor under furniture and fixtures */
   furnitureMm2: number;
+  /** free floor to stand at things and open them, overlaps once */
+  operatingMm2: number;
   /** outside, in no figure above */
   outdoors: { courtyardMm2: number; deckMm2: number; coveredMm2: number };
 }
@@ -131,7 +134,7 @@ export function floorAccount(d: Design, f: SpaceFloor = spaceFloor(d)): FloorAcc
     }
     sum[base] += Math.max(0, under);
   }
-  const one = (levelId: string | null, l: LevelAreas, mine: Record<FloorUseKind, number>, furnitureMm2: number): FloorAccount => ({
+  const one = (levelId: string | null, l: LevelAreas, mine: Record<FloorUseKind, number>, furnitureMm2: number, operatingMm2: number): FloorAccount => ({
     levelId,
     uses: mine,
     finishedMm2: l.finishedMm2,
@@ -139,11 +142,13 @@ export function floorAccount(d: Design, f: SpaceFloor = spaceFloor(d)): FloorAcc
     wallsMm2: l.grossMm2 - l.finishedMm2 - l.stairVoidMm2,
     overStairsMm2: l.stairVoidMm2,
     furnitureMm2,
+    operatingMm2,
     outdoors: { courtyardMm2: l.courtyardMm2, deckMm2: l.deckMm2, coveredMm2: l.coveredMm2 },
   });
   const under = (id: string | null) => snap.rooms.reduce((n, r) => n + (id === null || r.levelId === id ? r.furnishedMm2 : 0), 0);
-  const list = snap.levels.flatMap((l) => (uses.has(l.levelId) ? [one(l.levelId, l, uses.get(l.levelId)!, under(l.levelId))] : []));
+  const use = operatingAreas(f.facts);
+  const list = snap.levels.flatMap((l) => (uses.has(l.levelId) ? [one(l.levelId, l, uses.get(l.levelId)!, under(l.levelId), operatingFloor(f.facts, use, l.levelId))] : []));
   if (!list.length) return [];
   const all = Object.fromEntries(FLOOR_USE_KINDS.map((k) => [k, list.reduce((n, x) => n + x.uses[k], 0)])) as Record<FloorUseKind, number>;
-  return [...list, one(null, snap.total, all, under(null))];
+  return [...list, one(null, snap.total, all, under(null), operatingFloor(f.facts, use))];
 }

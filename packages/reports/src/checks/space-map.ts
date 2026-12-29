@@ -1,12 +1,15 @@
 /**
- * How the floor is used, as colours on the plan and in 3D (space-planning directive 2026-12-28, section 19). The
+ * How the floor is used, as colours on the plan and in 3D (space-planning directive 2026-12-28, section 19; architectural design 2026-12-29, section 35). The
  * areas and their measures are those of the space engine (../space/); what cannot work comes from the design check.
  * Every colour has a letter as well, so that it can be read without seeing colours.
  */
-import { levelElevationsMm, stairUp, type Design } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OPENING_DEFS, levelElevationsMm, stairUp, type Design } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import type { ConstructionOverlay } from '@contain3r/render3d';
+import { floorAccount, type FloorAccount } from '../space/account.js';
+import { floorShares, type FloorShare } from '../space/efficiency.js';
 import { AREA_KINDS, type AreaKind } from '../space/floor.js';
+import { OPERATIONS, operatingAreas } from '../space/operate.js';
 import { spaceReport, type SpaceReport, type SpaceScore } from '../space/score.js';
 import { floorOf } from '../sheetparts.js';
 import { planCost } from '../costs.js';
@@ -16,16 +19,19 @@ export const HEAT = {
   good: { label: 'Good use', color: '#22c55e', mark: 'G' },
   way: { label: 'Ways to walk', color: '#3b82f6', mark: 'W' },
   spare: { label: 'Could be used better', color: '#eab308', mark: '?' },
-  poor: { label: 'Poorly laid out', color: '#f97316', mark: '!' },
-  bad: { label: 'Does not work', color: '#dc2626', mark: '×' },
-  store: { label: 'Room for storage', color: '#a855f7', mark: 'S' },
+  poor: { label: 'More way than needed', color: '#f97316', mark: '!' },
+  bad: { label: 'Cannot be used, or does not work', color: '#dc2626', mark: '×' },
+  store: { label: 'Room for storage', color: '#14b8a6', mark: 'S' },
+  use: { label: 'Room to use things', color: '#a855f7', mark: 'U' },
   left: { label: 'Left as it is on purpose', color: '#94a3b8', mark: '–' },
 } as const;
 export type Heat = keyof typeof HEAT;
 export const HEATS = Object.keys(HEAT) as Heat[];
+/** shown at first: the room to use things lies over everything else and is switched on when wanted */
+export const HEATS_FIRST: readonly Heat[] = HEATS.filter((h) => h !== 'use');
 const OF: Readonly<Record<AreaKind, Heat>> = {
   activity: 'good', under: 'good', open: 'good', 'meant-open': 'left', passage: 'way',
-  spare: 'spare', unused: 'spare', 'wide-passage': 'poor', corner: 'poor', 'dead-end': 'poor',
+  spare: 'spare', unused: 'spare', 'wide-passage': 'poor', corner: 'bad', 'dead-end': 'poor',
 };
 /** a closet takes about 2 ft each way */
 const CLOSET_MM = 600;
@@ -56,6 +62,10 @@ export interface SpaceMap {
   sums: Record<Heat, number>;
   totalMm2: number;
   score: SpaceScore;
+  /** what the floor is for, each storey and the whole home as the last one */
+  account: FloorAccount[];
+  /** halls and floor of no use against the planning values, in the same order */
+  shares: FloorShare[];
   /** the estimated cost of the whole design per mm² of its floor, an average */
   centsPerMm2: number;
 }
@@ -85,20 +95,27 @@ export function spaceMap(d: Design, list: readonly Finding[] = findings(d), r: S
     if (!rects.length || !levelId) continue;
     areas.push({ id: `finding/${x.id}`, heat: 'bad', title: HEAT.bad.label, about: x.text, room: room ? { key: room.room.room.key, name: room.room.name } : null, levelId, rects: [...rects], areaMm2: rects.reduce((n, q) => n + (q.maxX - q.minX) * (q.maxY - q.minY), 0), spareMm2: 0, ideas: [], findingId: x.id, counted: false });
   }
+  for (const [n, a] of operatingAreas(r.floor.facts).entries()) {
+    const e = d.entities[a.id];
+    const name = e?.kind === 'furniture' ? FURNITURE_DEFS[e.type].label : e?.kind === 'opening' ? OPENING_DEFS[e.type].label : '';
+    const areaMm2 = a.rects.reduce((m, q) => m + (q.maxX - q.minX) * (q.maxY - q.minY), 0);
+    const shut = a.blockedMm2 > 0.1 * areaMm2;
+    areas.push({ id: `use/${n}/${a.id}`, heat: 'use', title: `${OPERATIONS[a.what].label}: ${name}`, about: `${OPERATIONS[a.what].about}${shut ? ` ${Math.round((100 * a.blockedMm2) / areaMm2)} % of it is taken by a wall or by other things.` : ''}`, room: { key: a.room.room.key, name: a.room.name }, levelId: a.levelId, rects: a.rects, areaMm2, spareMm2: 0, ideas: [], findingId: null, counted: false });
+  }
   const sums = Object.fromEntries(HEATS.map((h) => [h, 0])) as Record<Heat, number>;
   for (const a of areas) if (a.counted) sums[a.heat] += a.areaMm2;
-  return { areas, sums, totalMm2: r.floor.totalMm2, score: r.score, centsPerMm2: r.floor.totalMm2 > 0 ? planCost(d).totalCents / r.floor.totalMm2 : 0 };
+  return { areas, sums, totalMm2: r.floor.totalMm2, score: r.score, account: floorAccount(d, r.floor), shares: floorShares(d), centsPerMm2: r.floor.totalMm2 > 0 ? planCost(d).totalCents / r.floor.totalMm2 : 0 };
 }
 
 /** The colours for the plan and 3D, of the kinds that are shown. */
-export function spaceOverlay(d: Design, m: SpaceMap, shown: ReadonlySet<Heat>, selected: string | null = null): ConstructionOverlay {
+export function spaceOverlay(d: Design, m: SpaceMap, shown: ReadonlySet<Heat>, selected: string | null = null, room: string | null = null): ConstructionOverlay {
   const elev = levelElevationsMm(d);
   const floor = new Map(d.levels.map((l, i) => {
     const box = Object.values(d.entities).find((e) => e.kind === 'container' && e.levelId === l.id);
     return [l.id, (elev[i] ?? 0) + (box?.kind === 'container' ? floorOf(box) : 0)];
   }));
   // what lies over other areas is drawn last
-  const list = m.areas.filter((a) => shown.has(a.heat) && a.rects.length).sort((a, b) => Number(b.counted) - Number(a.counted));
+  const list = m.areas.filter((a) => shown.has(a.heat) && a.rects.length && (!room || a.room?.key === room)).sort((a, b) => Number(b.counted) - Number(a.counted) || Number(a.heat === 'bad') - Number(b.heat === 'bad'));
   const parts = list.map((a) => {
     const z = floor.get(a.levelId)! + 12 + (a.counted ? 0 : 6);
     return { id: a.id, levelId: a.levelId, color: HEAT[a.heat].color, mark: HEAT[a.heat].mark, boxes: a.rects.map((r) => ({ cx: (r.minX + r.maxX) / 2, cy: (r.minY + r.maxY) / 2, hx: (r.maxX - r.minX) / 2, hy: (r.maxY - r.minY) / 2, rot: 0, z0: z, z1: z + 4 })) };

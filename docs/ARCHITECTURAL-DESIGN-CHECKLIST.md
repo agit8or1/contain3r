@@ -10,7 +10,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 1 | Audit and baseline | [x] | `npm run audit:designs`; build 100 is kept in `docs/audit/designs-build-100.json`: 71 homes, none skipped. 41 samples: halls 10.0 %, floor of no use 11.6 %, score 76.2. 30 wizard homes: 25.2 %, 9.1 %, 77.0. Causes below. |
 | 2 | Every design covered | [~] | `packages/reports/test/templates.ts` finds samples, layouts and kinds of building through their own lists; a home that cannot be measured fails the audit. Missing: the inventory with a state for each. |
 | 3 | One engine | [~] | `space/`; the layouts of the wizard draw their rooms from the same kits as the samples (`wizard-rooms.ts`, `row-homes.ts`). |
-| 4 | Floor accounting | [~] | `space/floor.ts` has every part of a floor once. Missing: storage, utility, stairs and floor nobody can reach as kinds of their own; a test that the kinds add up to the finished floor of every home. |
+| 4 | Floor accounting | [~] | `space/floor.ts` has every part of a floor once; `space/account.ts` adds it up by use: living, bedrooms, kitchen, bathrooms, storage, laundry and equipment, hallways, ways through rooms, stairs and landings, free without a use, too narrow, out of reach. Checked on every home the program offers against the finished floor (`account.test.ts`). Furniture, free floor to use things and outdoor areas stand beside it. |
 | 5 | Targets | [~] | `space/efficiency.ts`, `efficiency.test.ts`: the bands of the directive for each floor and the whole home, with reasons from the design. A sofa put into a hall does not make the hall smaller (it did in the measure of the floor: 12.7 % to 3.9 % in the pinwheel home). Missing: shown in the app; other kinds of buildings. |
 | 6 | No containers that are only halls | [~] | Hall 3 ft 9 in beside rooms; it stops at a room across the end of the wing; upstairs the end behind the stairs is a room; between plans of the same size the one with fewer bare halls. One floor, 27 combinations: halls 15 %, no use 14 % on average. Missing: two and three floors with few rooms (29 % and 40 % no use), pinwheel, square, side by side. |
 | 7 | Room allocation | [~] | `settle()`: bedrooms by a bathroom, laundry by other water, spare length evened out, leftovers as laundry, dressing room or pantry; the same result every time. Missing: requested room sizes, daylight. |
@@ -21,7 +21,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 12 | Every wizard layout | [ ] | |
 | 13 | Windows and furniture together | [ ] | |
 | 14 | Bedrooms | [~] | `arrangeBedroom` compares arrangements. |
-| 15 | Room to use furniture | [~] | `space/fit.ts`, 21 kinds. Missing: drawers, window access. |
+| 15 | Room to use furniture | [~] | `space/fit.ts`, 21 kinds; `space/operate.ts`: drawers, cabinet and appliance doors, chairs, seats, beds, service, door swing and reach to windows, each as an area of its own (`operate.test.ts`). Missing: the distances cannot be changed by the owner; the score does not use these areas. |
 | 16 | Anchoring and direction | [ ] | |
 | 17 | Living rooms | [~] | No loveseat in halls any more; one seating group round a television; a reading corner at a window. Missing: `furnishEmptyRooms`, the older samples. |
 | 18 | Kitchen and dining | [~] | |
@@ -41,7 +41,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 32 | The owner's design protected | [~] | Preview, choose, undo, locks. Missing: protecting a part of the plan. |
 | 33 | Wizard preferences | [~] | "Your wishes". |
 | 34 | Alternatives in the wizard | [ ] | |
-| 35 | Overlay | [~] | Checks → Use of the floor. |
+| 35 | Overlay | [~] | Checks → Use of the floor: eight layers with a letter each, one room alone, the size of a place, what the floor is for by storey, compared with kept figures (`space-map.test.ts`, `space.spec.ts`). Not yet looked at. |
 | 36 | The same everywhere | [ ] | |
 | 37 | Tests | [~] | `efficiency.test.ts`; `layout-matrix.ts` looks at 81 combinations in a minute (no test yet). |
 | 38 | Looked at | [ ] | Every plan, each floor, 2D and 3D. |
