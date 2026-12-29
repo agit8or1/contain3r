@@ -354,7 +354,7 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
     pageBreak: true,
     paragraphs: c.rows.length
       ? [
-          `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of the containers’ footprint (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).` : ''}`,
+          `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of gross floor area (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).` : ''}`,
           costConfidence(c),
           'Insulation is part of the interior finish. Waste is only in it where a source’s installed price has it: nothing is added for it.',
           'It does not cover everything: what is not in it is listed below. The foundation, crane visit and utility connections are assumptions until the site and the engineer decide them.',

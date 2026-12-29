@@ -1,9 +1,10 @@
 /** Halls and places inside open rooms, in the plans and the code check (directive 2026-12-27, phase 5). */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { designSnapshot } from '@contain3r/engine';
-import { validateDesign, wizardDesign, type Design } from '@contain3r/model/v4';
-import { codeCheck, editionFor } from '../src/index.js';
+import { USE_LABELS, computeTakeoffV2, designSnapshot } from '@contain3r/engine';
+import { detectRooms, detectSpaces } from '@contain3r/geometry';
+import { validateDesign, wizardDesign, type Design, type SpaceUse } from '@contain3r/model/v4';
+import { buildPlans, codeCheck, editionFor } from '../src/index.js';
 
 const v = validateDesign(JSON.parse(readFileSync(new URL('./fixtures/reference-pinwheel.json', import.meta.url), 'utf8')));
 const d = (v as { design: Design }).design;
@@ -38,5 +39,19 @@ describe('open rooms', () => {
     const names = designSnapshot({ ...d, entities }).rooms.map((r) => r.name);
     expect(names).toContain('Half bathroom');
     expect(names).toContain('Bathroom');
+  });
+  it('every use a person can choose names the room, in the drawing data and in the plans', () => {
+    const bed = designSnapshot(d).rooms.find((r) => r.use === 'bedroom')!;
+    for (const [use, label] of Object.entries(USE_LABELS) as [SpaceUse, string][]) {
+      if (use === 'unassigned') continue;
+      const next: Design = { ...d, spaces: { ...d.spaces, [bed.key]: { use } } };
+      const r = designSnapshot(next).rooms.find((x) => x.key === bed.key)!;
+      expect(r.use, use).toBe(use);
+      // the second of a kind has a number, and the largest bedroom a name of its own
+      expect(r.name, use).toMatch(use === 'bedroom' ? /bedroom/i : new RegExp(`^${label}( \\d+)?$`));
+      const sheet = buildPlans({ project: { name: 'x', revision: 1, appVersion: 'test' }, at: new Date(0), doc: next, takeoff: computeTakeoffV2(next), rooms: detectRooms(next, detectSpaces(next)).rooms, parts: ['plans'] });
+      // a long name may stand in two lines
+      expect([...sheet.sheets.values()].flatMap((q) => q.prims.flatMap((t) => (t.t === 'text' ? [t.text] : []))).join(' ').toLowerCase(), use).toContain(r.name.toLowerCase());
+    }
   });
 });

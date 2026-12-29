@@ -29,18 +29,18 @@ that a design is approved, compliant or ready to build.
 | 2 | Manual auto-correct buttons | 11 | 7 | 0 | 0 | 0 | 0 |
 | 3 | Auto-correct all | 2 | 13 | 0 | 1 | 0 | 0 |
 | 4 | Correct the wizard generators | 0 | 8 | 3 | 1 | 0 | 0 |
-| 5 | Room detection and space optimization | 0 | 12 | 2 | 0 | 0 | 0 |
+| 5 | Room detection and space optimization | 0 | 14 | 0 | 0 | 0 | 0 |
 | 6 | Finished dimension engine | 0 | 14 | 0 | 0 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 11 | 0 | 2 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
-| 9 | Electrical design completion | 0 | 8 | 2 | 0 | 0 | 2 |
-| 10 | Hvac and ventilation completion | 0 | 13 | 3 | 0 | 0 | 0 |
+| 9 | Electrical design completion | 0 | 9 | 1 | 0 | 0 | 2 |
+| 10 | Hvac and ventilation completion | 0 | 14 | 2 | 0 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 4 | 6 | 0 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 21 | 0 | 0 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 17 | 2 | 0 | 0 | 0 |
-| 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 18 | 1 | 0 | 0 | 0 |
+| 16 | Cost estimator and material takeoff | 0 | 11 | 1 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
 | 19 | Testing and regression requirements | 0 | 18 | 1 | 3 | 0 | 0 |
@@ -55,7 +55,7 @@ that a design is approved, compliant or ready to build.
 | 28 | Construction feasibility simulation | 0 | 7 | 0 | 0 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 10 | 0 | 0 | 0 | 0 |
 | 30 | Budget-driven design and material optimization | 0 | 10 | 0 | 0 | 0 | 0 |
-| 31 | Energy efficiency optimization | 0 | 5 | 3 | 0 | 0 | 0 |
+| 31 | Energy efficiency optimization | 0 | 6 | 2 | 0 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
 | 34 | Automated template and design stress testing | 0 | 9 | 4 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **337** | **51** | **29** | **0** | **3** |
+| | **All** | **23** | **345** | **43** | **29** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -145,8 +145,8 @@ that a design is approved, compliant or ready to build.
 | 5.1 | Correct room identification throughout the application. | Tested | packages/engine snapshot rooms, one source for plans, checks and schedules |
 | 5.2 | The reference PDF identifies every scheduled space as "Room", even though the validation engine recognizes individual bedrooms, bathrooms, kitchen and laundry. | Tested | packages/reports/test/open-rooms.test.ts |
 | 5.3 | Use persistent room identifiers and semantic room classifications. | Tested | Name, use and floor of a room follow its floor when a wall or container beside it is added, taken away or replaced, in the same undo step (editor-core room-names.ts and test); uses are kept when furniture moves (courtyard-r2.test.ts) |
-| 5.4 | Support: | Implemented | as 5.5 |
-| 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | Implemented | All listed kinds are uses with names: USE_LABELS and nameRooms in packages/engine/src/snapshot.ts; great room, half bath, landing, bedroom tested (open-rooms.test.ts), not office, pantry, closet, mechanical |
+| 5.4 | Support: | Tested | as 5.5 |
+| 5.5 | - Living room - Great room - Dining room - Kitchen - Primary bedroom - Additional bedrooms - Bathroom - Half bathroom - Laundry - Utility room - Mechanical room - Hallway - Entry hall - Closet - Pantry - Office - Other occupied spaces | Tested | All listed kinds are uses with names (USE_LABELS and nameRooms in packages/engine/src/snapshot.ts); every use a person can choose names the room and stands on the floor plan (packages/reports/test/open-rooms.test.ts) |
 | 5.6 | Maintain correct room names across all reports and views. | Tested | Names come from the snapshot everywhere; circuits named after a room follow when its use is changed under Spaces (renamedCircuits, plumbing-lists.test.ts) |
 | 5.7 | Differentiate enclosed rooms from functional zones inside open-plan spaces. | Tested | packages/geometry/test/floor-use.test.ts |
 | 5.8 | The reference design contains a 1,691.9-square-foot combined space. Identify its functional zones and circulation areas without inventing physical walls. | Tested | packages/reports/test/open-rooms.test.ts |
@@ -228,7 +228,7 @@ that a design is approved, compliant or ready to build.
 | 9.9 | Preserve existing user-placed electrical equipment. | Tested | electrical.test.ts, electrical-layout.test.ts, electrical-corrections.test.ts |
 | 9.10 | Use stable identifiers to prevent duplicate devices. | Tested | ids from what a device serves or its place: device-places.test.ts |
 | 9.11 | Provide individual automatic corrections for missing devices and incomplete electrical coverage. | Tested | adds only what is missing, moves only the misplaced device: electrical-corrections.test.ts |
-| 9.12 | Distinguish preliminary electrical planning from engineered circuit sizing, service sizing and installation approval. | Implemented | notices on sheets, schedule and load inventory; no test of the new wording |
+| 9.12 | Distinguish preliminary electrical planning from engineered circuit sizing, service sizing and installation approval. | Tested | Preliminary in the text and on every electrical sheet; the load inventory says it is not a load calculation (packages/reports/test/plan-wording.test.ts) |
 
 ## Phase 10: Hvac and ventilation completion
 
@@ -244,7 +244,7 @@ that a design is approved, compliant or ready to build.
 | 10.8 | Consider room connectivity, exterior exposure, windows, orientation, climate, insulation, ceiling heights and closed bedroom doors. | Tested | Outside walls, windows, room size, closed doors; in a hot climate the outdoor unit keeps out of the afternoon sun once the direction of the plan is entered (hvac-sun.test.ts); insulation, ceiling heights and openings by side are listed for the load calculation, which decides sizes |
 | 10.9 | Do not assume that one indoor unit conditions every enclosed room through closed doors. | Tested | Rooms without a unit are named as not served behind a closed door: zones and indirect in hvac.test.ts; hvac.unserved in hvac-corrections.test.ts |
 | 10.10 | Provide preliminary load estimates only where sufficient data is available. | Tested | With insulation, windows, leaks and design temperatures entered, heat needed at the coldest hour and gained through surfaces at the hottest (Quantities → Heating and cooling in a year; engine/src/energy-use.ts, energy-use.test.ts); nothing without them. Sun, people and damp air are named as missing |
-| 10.11 | Clearly distinguish preliminary estimates from completed Manual J, Manual S and applicable duct design calculations. | Implemented | Plans say no Manual J, S or D was made (packages/reports/src/buildplans.ts, hvacDetails; finding hvac.design). No test reads this wording |
+| 10.11 | Clearly distinguish preliminary estimates from completed Manual J, Manual S and applicable duct design calculations. | Tested | The plans say no load is worked out and no unit sized, and that Manual J, S and D are the contractor's work (packages/reports/test/plan-wording.test.ts) |
 | 10.12 | Add individual correction actions: | Tested | as 10.13 |
 | 10.13 | [Add Heating and Cooling] [Add Bathroom Exhaust] [Add Range Hood] [Connect Outdoor Unit] [Route Condensate] [Complete Ventilation] | Tested | One correction each for unit, fan, hood, outdoor unit (hvac-corrections.test.ts), whole layout (courtyard-faults.test.ts); condensate is always routed. The buttons read Auto-Correct, not these names |
 | 10.14 | Verify that exhaust routes terminate outdoors and do not terminate inside walls, ceilings or concealed cavities. | Tested | Every fan, hood and dryer run ends on an outside wall, in all samples: packages/engine/test/hvac.test.ts |
@@ -354,7 +354,7 @@ that a design is approved, compliant or ready to build.
 | 15.12 | - Architectural floor plans - Dimensioned floor plans - Furniture plans - Container placement - Container modifications - Interior partitions - Foundation planning - Roof planning - Electrical layouts - Lighting layouts - Plumbing supplies - Drainage - HVAC - Ventilation - Reflected ceiling plans - Door schedules - Window schedules - Room schedules - Material schedules | Tested | Dimensioned plans and ceiling plans with lights are made when ticked (roomspans.test.ts, ceilings.test.ts, in the browser with the look at the PDF: extra-plans.spec.ts): they would take the full package of the ten-container home over its 18 sheets. No sheet of its own, on purpose, because another one has it: furniture (floor plan), ventilation (heating and cooling plan), water and drains (plumbing plan by colour, risers) |
 | 15.13 | Ensure printed drawing geometry matches the stated scale. | Tested | Plan mm map exactly to paper mm (40 ft is 254 mm at 1:48): packages/render2d/test/drawing.test.ts; PDF pages keep the sheet size: tests/e2e/build-plans.spec.ts |
 | 15.14 | Verify physical PDF page size and scale mathematically. | Tested | Dimension lines in the finished PDF are measured against the scale of their sheet, in feet and metric (pdf-look.spec.ts) |
-| 15.15 | Remove empty or misleading system sheets. | Implemented | A system not laid out gives a notice with the way to add it, never an empty sheet; assumed supports are titled so: packages/reports/src/buildplans.ts (electrical, plumbing, hvac, foundation). No test asserts it |
+| 15.15 | Remove empty or misleading system sheets. | Tested | A system not laid out gives a notice with the way to add it and no sheet; supports nobody chose are titled as assumed (packages/reports/test/plan-wording.test.ts) |
 | 15.16 | If a requested system is missing, present a clear incomplete system notice and provide the correction action before export. | Tested | Missing systems listed before export, with correct and review buttons: checks/export-state.ts, BuildPlansContent.tsx; export-state.test.ts, tests/e2e/design-check.spec.ts |
 | 15.17 | Improve the 3D export views: | Tested | as 15.18 |
 | 15.18 | - Accurate geometry - Consistent materials - Appropriate lighting - Correct roof visibility - Correct ceiling visibility - No clipping - No floating furniture - No missing walls - No z-fighting - Suitable resolution for printing | Tested | Roof, ceiling and floor views, light and geometry (buildplans.test.ts, shell.test.ts, through-steel.test.ts, pictures-3d.spec.ts); no two visible faces of different colours in one plane and every item on its finished floor, in every sample (same-plane.test.ts) |
@@ -369,8 +369,8 @@ that a design is approved, compliant or ready to build.
 | 16.3 | - Containers - Delivery - Crane and placement - Site preparation - Foundation - Structural modifications - Reinforcement allowances - Welding - Corrosion protection - Roofing - Waterproofing - Insulation - Interior framing - Drywall - Flooring - Painting - Doors - Windows - Electrical - Plumbing - HVAC - Ventilation - Appliances - Cabinetry - Countertops - Bathroom fixtures - Utility connections - Engineering - Permits - Labor - Equipment - Contractor overhead - Contractor profit - Taxes - Contingency - Other project-specific costs | Implemented | Every kind listed has a line with its sum, the sum it is part of, or that it is missing. No separate price for insulation, drywall, flooring, paint (one published sum), welding, corrosion protection, labor: the sources do not part them |
 | 16.4 | Distinguish: | Tested | Each line says counted, measured, worked out, assumed or entered; provisional, own rates, added and excluded are apart (packages/reports/test/costs.test.ts) |
 | 16.5 | - Measured quantities - Calculated quantities - Estimated quantities - Allowances - User-entered quotes - Unknown costs - Excluded costs | Tested | Each line says counted, measured, worked out, assumed or entered; provisional, own rates, added and excluded are apart (packages/reports/test/costs.test.ts) |
-| 16.6 | Provide: | Implemented | packages/reports/src/costs.ts: all eight figures; costs.test.ts covers the totals, ranges and missing list, buildplans.test.ts the finished sq ft; no test found for the gross sq ft figure |
-| 16.7 | - Known subtotal - Preliminary construction estimate - Estimated all-in project cost where supportable - Low, expected and high ranges - Cost per gross square foot - Cost per finished usable square foot - Missing cost categories - Estimate completeness | Implemented | packages/reports/src/costs.ts: all eight figures; costs.test.ts covers the totals, ranges and missing list, buildplans.test.ts the finished sq ft; no test found for the gross sq ft figure |
+| 16.6 | Provide: | Tested | packages/reports/src/costs.ts: all eight figures; costs.test.ts covers the totals, ranges and missing list, buildplans.test.ts the finished sq ft, plan-wording.test.ts the gross and finished price for each sq ft as printed |
+| 16.7 | - Known subtotal - Preliminary construction estimate - Estimated all-in project cost where supportable - Low, expected and high ranges - Cost per gross square foot - Cost per finished usable square foot - Missing cost categories - Estimate completeness | Tested | packages/reports/src/costs.ts: all eight figures; costs.test.ts covers the totals, ranges and missing list, buildplans.test.ts the finished sq ft, plan-wording.test.ts the gross and finished price for each sq ft as printed |
 | 16.8 | Never represent an unknown cost as zero. | Tested | packages/reports/test/costs.test.ts, packages/engine/test/estimate.test.ts: an unknown cost is listed, never $0 |
 | 16.9 | Do not present unsupported regional pricing as current verified supplier pricing. | Tested | packages/reports/test/costs.test.ts: averages are named as not quotes, with dated sources |
 | 16.10 | Add regional pricing configuration with source dates. | Tested | Own rates have date and location (rates.ts); averages have dated sources; a local cost index with its source, entered with the site conditions, is applied to the averages only and printed with the estimate (costs.test.ts). The program holds no index of its own |
@@ -596,7 +596,7 @@ that a design is approved, compliant or ready to build.
 | 31.5 | Display estimated construction cost differences, potential operating cost differences and estimated payback periods where sufficient data exists. | Tested | Saving a year in heat and dollars, and what it may cost to pay back within 10 years; no price of an improvement is on record, so no payback time is made up (energy-use.test.ts, energy.spec.ts) |
 | 31.6 | Allow configurable utility rates. | Tested | Price of electricity entered with the design (energy-use.test.ts, energy.spec.ts); no gas price |
 | 31.7 | Identify assumptions and calculation limitations. | Tested | What is left out, what is missing and which figures are too high or low are said with the result (energy-use.test.ts) |
-| 31.8 | Do not claim certified energy performance without appropriate professional verification. | Implemented | packages/reports/src/checks/optimize.ts and packages/engine/src/insulation.ts say 'Not an energy calculation' and 'Not calculated'; no test looks for a claim |
+| 31.8 | Do not claim certified energy performance without appropriate professional verification. | Tested | The plans of samples of every kind are searched for wording that claims a certified, compliant or approved result (packages/reports/test/plan-wording.test.ts); optimize.ts and insulation.ts say 'Not an energy calculation' and 'Not calculated' |
 
 ## Phase 32: Complete design revision management
 
