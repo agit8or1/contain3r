@@ -1197,9 +1197,9 @@ function terraceTower(): Design {
   b.opening('c', 'N', -5000, 'window');
   b.opening('d', 'S', 3800, 'window');
   b.opening('d', 'S', -2000, 'picWindow');
-  b.opening('e', 'S', 1400, 'slidingDoor');
+  b.opening('e', 'S', 2150, 'slidingDoor');
   b.opening('e', 'N', -1000, 'window');
-  b.opening('e', 'N', 4500, 'window');
+  b.opening('e', 'N', 2900, 'window');
   // ground: laundry, office, shower room; guest bedroom and sitting area
   b.furn('a', 'washer', 0, GAP, GAP);
   b.furn('a', 'dryer', 0, 721, GAP);
@@ -1221,13 +1221,13 @@ function terraceTower(): Design {
   b.furn('d', 'sofa', 0, 9152, [GAP]);
   b.furn('d', 'armchair', 0, [GAP], GAP);
   b.furn('d', 'coffeeTable', 0, 9152, 574);
-  // third: main bedroom opening onto the terrace over d
-  b.bedroom('e', 2400, 'E', 'bedKing');
-  // beside the stairs only the way past them is left
+  // third: main bedroom from the end of the stairs to the end of the container, opening onto the terrace over d
+  b.partition('e', 560, 'E', undefined, 0.5, 'pocketDoor');
+  b.furn('e', 'bedKing', 90, [GAP], GAP);
+  b.furn('e', 'closet', 90, 6700, GAP, true); // flat against the wall: the foot of the bed stays free
+  // a place to read at the head of the stairs; beside them only the way past is left
   b.furn('e', 'loveseat', 90, GAP, GAP);
-  b.furn('e', 'dresser', 90, GAP, [GAP]);
   b.furn('e', 'bookshelf', 180, 1600, [GAP]);
-  b.furn('e', 'desk', 90, 6700, GAP);
   b.tag(['a', 'b'], 'bedroom', 'Ground floor');
   b.tag(['c', 'd'], 'living', 'Upper floor');
   b.tag(['e'], 'bedroom', 'Main bedroom');
