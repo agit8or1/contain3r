@@ -8,7 +8,7 @@ Written by `packages/reports/test/reference-home.test.ts` (`UPDATE_REPORT=1`) fr
 | Should be looked at | 9 | 4 |
 | Information missing | 9 | 9 |
 | For a professional | 21 | 21 |
-| Advice and notes | 8 | 11 |
+| Advice and notes | 9 | 12 |
 | Containers | 6 | 6 |
 | Closed bedrooms | 2 | 4 |
 | Bathrooms | 1 | 1 |
