@@ -421,7 +421,7 @@ test('a cut wall offers shorter openings, tried and cancelled like any correctio
   test.setTimeout(180_000);
   await page.goto('/apps/web/dist/index.html');
   await page.waitForFunction(() => (window as any).__contain3r?.plan);
-  await page.evaluate(() => (window as any).__contain3r.editor.openSample('three-bedroom'));
+  await page.evaluate(() => (window as any).__contain3r.editor.openSample('family-four-bedroom'));
   const joins = () => page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).filter((e: any) => e.kind === 'join').length);
   const before = await joins();
   await page.locator('#rtab-checks').click();
@@ -430,8 +430,17 @@ test('a cut wall offers shorter openings, tried and cancelled like any correctio
   await expect(page.locator('#check-place')).toBeVisible({ timeout: 90_000 });
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
   await expect(wall).toContainText(/C\d+ /);
-  await wall.locator('[data-do="keep-steel"]').click();
-  await expect(page.locator('#correct-both')).toBeVisible({ timeout: 90_000 });
+  // a wall with no shorter opening that works says why and loses its button; another one has an option
+  const buttons = page.locator('[data-rule="structure.cuts.wall"] [data-do="keep-steel"]');
+  for (let left = await buttons.count(); ; left--) {
+    expect(left, 'walls left to ask').toBeGreaterThan(0);
+    const asked = page.locator(`[data-rule="structure.cuts.wall"]`).filter({ hasText: (await wall.innerText()).split('\n').find((t) => /long wall/.test(t))!.slice(0, 60) });
+    await wall.locator('[data-do="keep-steel"]').click();
+    await expect.poll(async () => (await page.locator('#correct-both').count()) > 0 || (await buttons.count()) < left, { timeout: 90_000 }).toBe(true);
+    if (await page.locator('#correct-both').count()) break;
+    await expect(asked.first()).toContainText(/Every way tried would cause a problem|is short already/);
+  }
+  await expect(page.locator('#correct-both')).toBeVisible();
   await page.locator('#correct-both summary').click();
   await expect(page.locator('#correct-proposed')).toBeVisible();
   await expect(page.locator('#rpanel-checks')).toContainText('an engineer designs the framing');

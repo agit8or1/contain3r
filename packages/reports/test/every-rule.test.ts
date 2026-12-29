@@ -48,7 +48,7 @@ const BROKEN: Record<string, [(es: Es, d: Design) => void, string?]> = {
 };
 const homes = new Map<string, Design>();
 const home = (id: string) => {
-  if (!homes.has(id)) homes.set(id, finishHome(sampleDesign(id)!).design);
+  if (!homes.has(id)) homes.set(id, finishHome(sampleDesign(id)!, { electrical: true, hvac: true, space: false }).design);
   return structuredClone(homes.get(id)!);
 };
 const rules = (d: Design) => new Set(findings(d, { takeoff: computeTakeoffV2(d) }).map((x) => x.rule));

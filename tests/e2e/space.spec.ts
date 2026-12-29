@@ -43,6 +43,13 @@ test('use of the floor: coloured, each kind switched off, an area explained when
 test('a better use of the floor: changes listed, one left out and checked, tried and applied in one undo step', async ({ page }) => {
   test.setTimeout(240_000);
   await open(page, 'two-bedroom');
+  // the sample has the better use of its floor already: one without its closets has something to gain
+  await page.evaluate(async () => {
+    const ed = (window as any).__contain3r.editor;
+    const d = structuredClone(ed.store.doc);
+    for (const e of Object.values(d.entities) as any[]) if (e.kind === 'furniture' && e.type === 'closet') delete d.entities[e.id];
+    await ed.openNewDesign(d, 'Without closets');
+  });
   const before = await page.evaluate(() => JSON.stringify(Object.entries((window as any).__contain3r.editor.store.doc.entities).sort(([a], [b]) => (a < b ? -1 : 1))));
   await page.locator('#space-use > summary').click();
   await page.click('#btn-space-improve');

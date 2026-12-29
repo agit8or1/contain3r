@@ -40,19 +40,23 @@ function look(d: Design, paper?: string) {
   return sheets;
 }
 
+/** each home is finished once: the search for a better use of the floor takes a while in the largest */
+const homes = new Map<string, Design>();
+const home = (id: string): Design => homes.get(id) ?? homes.set(id, finishHome(sampleDesign(id)!).design).get(id)!;
+
 describe('every home on its sheets', () => {
   it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s', (id) => {
-    look(finishHome(sampleDesign(id)!).design);
+    look(home(id));
   });
   it.each((Object.keys(WIZARD_LAYOUTS) as WizardLayout[]).map((l) => [l] as const))('wizard layout %s, metric, two storeys', (layout) => {
     look({ ...finishHome(wizardDesign({ layout, storeys: 2, bedrooms: 3, bathrooms: 2 })).design, units: 'metric' });
   });
   it.each(['courtyard-ten', 'pinwheel-eight', 'guest-house'])('%s on 17 × 11: enlarged parts, each at least half as large again', (id) => {
-    const sheets = look(finishHome(sampleDesign(id)!).design, 'ansiB');
+    const sheets = look(home(id), 'ansiB');
     if (id !== 'guest-house') expect([...sheets.keys()].some((k) => /-part-/.test(k))).toBe(true);
   });
   it('the ten-container courtyard home: few sheets, at scales that can be read', () => {
-    const sheets = make(finishHome(sampleDesign('courtyard-ten')!).design).sheets;
+    const sheets = make(home('courtyard-ten')).sheets;
     // 48 sheets before 2026-12-28, some enlarged plans smaller than the plans they belonged to
     expect(sheets.size).toBeLessThanOrEqual(18);
     expect([...sheets.keys()].filter((k) => /-part-/.test(k))).toEqual([]);
