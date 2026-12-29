@@ -30,6 +30,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - Fixed: the check of walking routes went along the strip of floor beside an open stairwell. A plan with its upper floor closed off could pass; it is reported now, and no such change is suggested.
 - Fixed: an improvement could leave a passage too narrow at the head of the stairs, or a useless slot between two walls.
 - Corrected: six templates in which furniture, a wall or a door closed a way upstairs (stacked townhouse, cantilevered studio, home with roof terrace, four-bedroom family home, large residence, three-storey home with terrace).
+- Fixed: after mirroring, turning or moving a whole home, rooms could have each other’s names.
 - Windows and doors can carry their clear opening and glass from the maker’s data sheet; the code check, widths through doors and light use them in place of the size of the unit.
 - Each cut steel wall says how much wall is left to the nearest corner post and up to the top rail, and how many containers bear down through it.
 - Foundation: a closed crawlspace on continuous footings, with its walls, openings for air and ways in counted.

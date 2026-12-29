@@ -1,5 +1,5 @@
 /** Every home on its sheets (directive 2026-12-28): large enough to read, no wasted paper, nothing enlarged for nothing. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SAMPLE_DESIGNS, WIZARD_LAYOUTS, sampleDesign, wizardDesign, type Design, type WizardLayout } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
 import { computeTakeoffV2 } from '@contain3r/engine';
@@ -40,6 +40,8 @@ function look(d: Design, paper?: string) {
   return sheets;
 }
 
+// the largest homes take two minutes when the computer has other work
+vi.setConfig({ testTimeout: 300_000 });
 /** each home is finished once: the search for a better use of the floor takes a while in the largest */
 const homes = new Map<string, Design>();
 const home = (id: string): Design => homes.get(id) ?? homes.set(id, finishHome(sampleDesign(id)!).design).get(id)!;

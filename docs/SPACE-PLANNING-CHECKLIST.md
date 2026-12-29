@@ -6,7 +6,7 @@ One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and
 | # | Section | State | Where, and what is missing |
 |---|---|---|---|
 | 1 | Ten-container home as the test case | [~] | Measured and improved (below); four of its six bedrooms, one of them much. |
-| 2 | One central engine | [~] | Measures, score and recovery work on finished floors of any design. Every template and wizard home goes through it (row 23), and so do the new plans of Optimize Design. Auto-Correct does not call it yet. |
+| 2 | One central engine | [~] | Measures, score and recovery work on finished floors of any design. Every template and wizard home goes through it (row 23), and so do the new plans that Optimize Design shows (it compares them without it, then keeps the better floor where at most a tenth of what was chosen is lost). Auto-Correct does not call it yet. |
 | 3 | Room sizes | [x] | `space-brief.ts`, `targets.ts`: comfort ranges in the project file, scaled by people and by compact, comfortable, generous; own ranges win. Least and comfortable values are kept apart and never called code. No screen for them yet (21). |
 | 4 | Wasted space | [~] | `floor.ts`: ends of halls, corners, halls wider than needed, floor beyond the room's generous size, rooms without a use; every part of the floor once. Missing: needless loops, doubled rooms, space under stairs, cost and structural effect of each area. |
 | 5 | Recovery | [~] | `recover.ts`: furniture stood another way, closets, interior walls moved (with the walls beside them, clear of stairs and windows), a TV with its seats, beds exchanged. Missing: doors moved, pantry, linen, laundry and mud rooms made out of spare floor. |
@@ -25,7 +25,7 @@ One engine does all of it: `packages/reports/src/space/`. Marks: `[x]` built and
 | 18 | Auto-Correct | [~] | Checks → Find a better use of the floor: two levels and four kinds to choose (`checks/space-steps.ts`, `SpaceContent.tsx`); whole new plans are Optimize Design. Missing: the other categories in the same place, doors, laundry and stairs. |
 | 19 | Heatmap | [x] | Checks → Use of the floor: seven colours with letters, on the plan and in 3D, each switched on its own; size, reason, ideas and “leave it on purpose” for the area clicked (`checks/space-map.ts`, `tests/e2e/space.spec.ts`). The area's share of the estimate, and “Look for a better use of this part”, which chooses only the changes made there (`stepsAt`). |
 | 20 | Before and after | [x] | Side by side with marked changes, score by part, floor, halls, storage, steel, cost and rooms; each change taken or left out and checked again; tried, applied in one undo step or kept as an alternative (`space-map.test.ts`, `space.spec.ts`). Turning circles and the narrowest door; the comparison as a PDF with both plans and pictures (`spaceComparison`). |
-| 21 | Wizard | [~] | “Your wishes”: people, rooms to match, priorities, seats, storage, lot, containers, storeys, budget; other homes for the same rooms when a limit is not kept (`wizard-wishes.ts`, `wizard-wishes.test.ts`, `wizard-wishes.spec.ts`). Bedroom sizes of one's own are kept in the brief and compared with the finished rooms; “Separate rooms” keeps the steel between kitchen, dining and living. Missing: the space engine run before the home opens. |
+| 21 | Wizard | [~] | “Your wishes”: people, rooms to match, priorities, seats, storage, lot, containers, storeys, budget; other homes for the same rooms when a limit is not kept (`wizard-wishes.ts`, `wizard-wishes.test.ts`, `wizard-wishes.spec.ts`). Bedroom sizes of one's own are kept in the brief and compared with the finished rooms; “Separate rooms” keeps the steel between kitchen, dining and living. The space engine runs before the home opens. Missing: bedroom sizes and a closed plan given to the layout itself. |
 | 22 | One source of truth | [~] | Every step is made on a copy, checked in full and kept only when nothing new is wrong. |
 | 23 | Every design and template | [~] | `finishHome` runs the engine on every template and wizard home before anyone sees it; `every-home-optimized.test.ts` finds them through their own lists and fails if one goes round it. Buildings without bedrooms are not judged as homes. Missing: the search takes one step at a time, so a gain that needs two together is not found (large residence: the king bed stays in the smaller room). |
 | 24 | Speed | [~] | Runs in a background worker with progress, ways looked at and the best score; it can be stopped, or ended with the best found so far; 15 seconds, 1 minute or no limit. Homes the program makes get at most 160 ways, a count and not a time, so the result is the same on every machine. Missing: an estimate of the work that is left. |
@@ -39,10 +39,10 @@ The great room really is one room of 1,375 sq ft: its walls are found correctly,
 The bedrooms are what is wrong: five of six are 86 sq ft, the king bed of the primary bedroom has 6 in at one side,
 and no room is wider than one container, though the containers beside them are joined.
 
-What recovery makes of it (2026-12-28, `in-the-way.test.ts`; every plan looked at): the upper south bedroom with the king bed
-grows from 86 to 176 sq ft and the upper north-east one from 86 to 138, each over two containers with a closet; the ground
-bedroom in the west wing from 113 to 127 and the south-west one from 86 to 93. All six together have 30 % more floor. The
-score goes from 71.5 to 74.2, though its part for getting around falls from 79 to 54: the rooms upstairs are smaller around the same halls. Two bedrooms stay at 86 sq ft: one is shut in by a bathroom, the other by the stairs. A window goes
+What recovery makes of it (2026-12-29, `in-the-way.test.ts`; every plan looked at): the bedroom with the king bed has 161 sq ft,
+the others 127, 93, 93, 86 and 86. All six together have about 19 % more floor. The score goes from 71.5 to 75.8, and its part for
+getting around from 79 to 73. In build 93 it was 30 % more floor, at the price of a passage too narrow at the head of the stairs
+(getting around fell to 54): no step may narrow a hall like that any more. Two bedrooms stay at 86 sq ft: one is shut in by a bathroom, the other by the stairs. A window goes
 along its own wall where a moved wall would end on it: same size, same room; outer doors stay.
 
 Looking at the plans showed what scores and checks had let through: walls at the head of the stairs, against a window and in
