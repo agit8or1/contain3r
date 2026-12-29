@@ -33,7 +33,7 @@ that a design is approved, compliant or ready to build.
 | 6 | Finished dimension engine | 0 | 14 | 0 | 0 | 0 | 0 |
 | 7 | Furniture, fixture and accessibility corrections | 0 | 11 | 0 | 2 | 0 | 0 |
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
-| 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
+| 9 | Electrical design completion | 0 | 8 | 2 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 13 | 3 | 0 | 0 | 0 |
 | 11 | Plumbing and water systems | 0 | 4 | 6 | 0 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 21 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **336** | **52** | **29** | **0** | **3** |
+| | **All** | **23** | **337** | **51** | **29** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -220,7 +220,7 @@ that a design is approved, compliant or ready to build.
 | 9.1 | The current reference PDF contains an empty electrical section. | Tested | electrical sheets, symbols, panel schedule: reports/test/buildplans.test.ts |
 | 9.2 | Implement and integrate preliminary electrical generation for all residential wizard designs. | Tested | finishHome lays it out by default: generated-wizard.test.ts, generated-samples.test.ts |
 | 9.3 | Include: | Implemented | as 9.4 |
-| 9.4 | - Main electrical panel - Receptacles - Switches - Lighting - Exterior lighting - Exterior receptacles - Kitchen receptacles - Bathroom receptacles - Laundry connections - Dedicated appliance circuits - HVAC electrical connections - Water heater connection - Smoke alarms - Conditional carbon monoxide alarms - Exhaust fan connections - Range hood connection - Preliminary circuit assignments - Preliminary panel schedule - Preliminary load inventory - Estimated wiring routes - Material quantities - Estimated cost | Implemented | All listed are there: devices, circuits, schedule, loads, materials, and wiring runs over the ceiling with cable lengths (engine/src/wiring.ts, wiring.test.ts, design-check.spec.ts), drawn in plan and 3D from the Checks tab. Missing: the runs on the electrical sheet; the cost goes by floor area, because the published prices do |
+| 9.4 | - Main electrical panel - Receptacles - Switches - Lighting - Exterior lighting - Exterior receptacles - Kitchen receptacles - Bathroom receptacles - Laundry connections - Dedicated appliance circuits - HVAC electrical connections - Water heater connection - Smoke alarms - Conditional carbon monoxide alarms - Exhaust fan connections - Range hood connection - Preliminary circuit assignments - Preliminary panel schedule - Preliminary load inventory - Estimated wiring routes - Material quantities - Estimated cost | Tested | All listed are there: devices, circuits, schedule, loads, materials, and wiring runs over the ceiling with cable lengths, round corner posts and indoors where there is a way (engine/src/wiring.ts, wiring.test.ts), drawn on the electrical sheet (buildplans.test.ts), in plan and 3D from the Checks tab (design-check.spec.ts). The cost goes by floor area, because the published prices do |
 | 9.5 | Use verified jurisdiction-specific requirements and adopted electrical code editions. | Blocked | no electrical code edition is held, and a person has to compare rules with their source |
 | 9.6 | Account for appropriate GFCI, AFCI and wet-location requirements where applicable. | Blocked | Wet places and rooms per circuit are named (circuitProtection, device-places.test.ts). Whether protection is required needs the adopted electrical code, which is not held, and a person to compare it |
 | 9.7 | Avoid placing devices: | Tested | see the next row |
