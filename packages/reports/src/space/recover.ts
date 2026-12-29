@@ -312,6 +312,9 @@ const DOOR_PIER_MM = 100;
  */
 function* doors(d: Design, f: Facts, r: RoomFacts, add: 'closet' | null): Generator<Try> {
   const now = roomFit(f, r, r.furniture);
+  const ways = [null, ...(add ? [add] : [])];
+  // a door is only moved for what the room cannot have with the door where it is
+  const still = Math.max(now, ...ways.flatMap((k) => arrangeBedroom(d, f, r, k, 1)).map((a) => a.worth));
   for (const { o, passage, outside, a, b } of r.openings) {
     if (!passage || outside || o.locked || o.hostId === null || !a || !b) continue;
     const host = d.entities[o.hostId];
@@ -328,8 +331,8 @@ function* doors(d: Design, f: Facts, r: RoomFacts, add: 'closet' | null): Genera
       const door = room?.openings.find((q) => q.o.id === o.id);
       // it still joins the same two rooms
       if (!room || !door?.a || !door.b || [door.a.key, door.b.key].sort().join() !== pair) continue;
-      const best = [null, ...(add ? [add] : [])].flatMap((k) => arrangeBedroom(next, g, room, k, 1)).sort((p, q) => q.worth - p.worth)[0];
-      if (!best || best.worth <= now + 0.2) continue;
+      const best = ways.flatMap((k) => arrangeBedroom(next, g, room, k, 1)).sort((p, q) => q.worth - p.worth)[0];
+      if (!best || best.worth <= still + 0.2) continue;
       const by = formatLength(Math.abs(at - o.offsetMm), d.units);
       found.push({ kind: 'door', label: `Move the door of ${r.name} ${by} along its wall${best.items.length > r.furniture.length ? ' and add a closet' : ''}`, next: put(next, best.items), rooms: [r], guess: best.worth - now });
     }

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- A better use of the floor can move an inside door along its wall, where the bedroom gains by it what no other place for its furniture gives.
 - Auto-Correct and improve: corrects the problems, then small rooms, wasted floor, storage and steel openings in one run, as far as the chosen level allows. Every change is listed with its score and cost and can be left out before anything is tried.
 - Floor plans have a key to their lines and marks.
 - “Redesign this area” takes all rooms of the home at once. Where a layout of many rooms fails because of one of them, the rooms are arranged one after the other, and those that cannot change are named.
