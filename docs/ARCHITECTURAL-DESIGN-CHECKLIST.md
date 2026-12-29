@@ -17,7 +17,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 8 | Rooms sized by their furniture | [~] | Kits. |
 | 9 | The whole house together | [~] | `recover.ts` changes a wall, a door and a bed together. |
 | 10 | E-shaped home | [~] | Alternative B is drawn (living and dining between the courtyards, main suite in one wing, two bedrooms in the other): halls 15 to 11 %, floor of no use 39 to 25 %, score 66 to 79, bedrooms 103, 91, 91 to 196, 252, 172 sq ft. Eight containers are more than its rooms need; the version with fewer is still to be measured. Missing: A and C, pictures. |
-| 11 | Every sample redesigned | [~] | Every sample of build 100 is on the list, none skipped. Open: `pinwheel-sixteen` and `courtyard-ten` (halls 23 and 19 %), `three-storey-terrace` (main bedroom 84 sq ft). The number of containers differs from build 100 in six samples: l-shaped, three-bedroom, great-room-spa 3 to 4, spa-retreat 5 to 6, entertainer-two-storey 8 to 9 (a main suite), l-shaped-long-wings 8 to 6; the owner decides. |
+| 11 | Every sample redesigned | [~] | Every sample of build 100 is on the list, none skipped. The last three, `pinwheel-sixteen`, `courtyard-ten` and `three-storey-terrace`, are drawn anew. Open: the full drawing tests, and the look at every floor in plan and 3D. The number of containers differs from build 100 in six samples: l-shaped, three-bedroom, great-room-spa 3 to 4, spa-retreat 5 to 6, entertainer-two-storey 8 to 9 (a main suite), l-shaped-long-wings 8 to 6; the owner agreed on 2026-12-29. |
 | 12 | Every wizard layout | [ ] | |
 | 13 | Windows and furniture together | [ ] | |
 | 14 | Bedrooms | [~] | `arrangeBedroom` compares arrangements. |

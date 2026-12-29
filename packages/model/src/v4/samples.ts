@@ -1461,50 +1461,6 @@ function courtyardSixPlanned(bedrooms: 3 | 4): Design {
   return b.d;
 }
 
-/** The six-box courtyard with four more upstairs over the north and south wings, each reached by an interior stair. */
-function courtyardTen(): Design {
-  const b = new SampleBuilder('Two-storey courtyard home (ten 40′ high cubes)', ['Ground', 'Upper']);
-  courtyardSixGround(b);
-  const g = b.lvl(0);
-  b.box('nu1', 1, '40hc', 0, -9753, 'Upper north: bedrooms');
-  b.box('nu2', 1, '40hc', 0, -7315, 'Upper north: lounge and bath');
-  b.box('su2', 1, '40hc', 0, 7315, 'Upper south: hall and bath');
-  b.box('su1', 1, '40hc', 0, 9753, 'Upper south: main suite');
-  b.join('nu1', 'nu2');
-  b.join('su1', 'su2');
-  // stairs: north up from the living room (n2, along its north side), south up from the family room (s2)
-  b.stair(g, true, { minX: -1300, maxX: 2358, minY: -8417, maxY: -7503 }, 'E');
-  b.stair(g, true, { minX: -1700, maxX: 1958, minY: 7127, maxY: 8041 }, 'W');
-  // upper north: two bedrooms in nu1 behind walls, a lounge and bath in nu2
-  b.opening('nu1', 'N', -3800, 'window');
-  b.opening('nu1', 'N', 3800, 'window');
-  b.opening('nu2', 'S', 0, 'window');
-  b.opening('nu2', 'S', -4000, 'window');
-  b.bedroom('nu1', -2400, 'W', 'bedQueen', 'S');
-  b.bedroom('nu1', 2400, 'E', 'bedQueen', 'S');
-  b.bathroom('nu2', -2400, 'W', 'N');
-  b.furn('nu2', 'sofa', 0, 9000, [GAP]);
-  b.furn('nu2', 'tvStand', 0, 9300, GAP);
-  // upper south: main suite (bed in su1, bath at the east end), study corner in su2
-  b.opening('su1', 'S', -3800, 'window');
-  b.opening('su1', 'S', 3800, 'window');
-  b.opening('su2', 'N', -4000, 'window');
-  b.opening('su2', 'N', 4000, 'window');
-  b.bedroom('su1', -2400, 'W', 'bedKing', 'N');
-  b.bathroom('su1', 3600, 'E', 'N');
-  b.furn('su2', 'desk', 90, 9200, GAP);
-  b.furn('su2', 'officeChair', 0, 9650, 850);
-  b.furn('su2', 'sofa', 90, GAP, GAP);
-  b.furn('su1', 'bookshelf', 0, 7000, [GAP]);
-  b.tag(['nu1', 'nu2'], 'bedroom', 'Upper north');
-  b.tag(['su1', 'su2'], 'bedroom', 'Upper south');
-  b.finishAll({ exterior: { id: 'fibre-cement', color: '#d9d3c7' }, floor: { id: 'vinyl-plank' }, roof: { id: 'membrane' } });
-  b.finish(['w', 'e'], { exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
-  b.finish(['nu1', 'su1'], { floor: { id: 'carpet' } });
-  b.ground('grass');
-  return b.d;
-}
-
 export interface SampleDesign {
   id: string;
   name: string;
@@ -1675,13 +1631,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     description:
       'The same home with a fourth bedroom in place of the utility room; laundry and water heater stand along the gallery. The bedrooms are a little narrower than with three, and there is no study.',
     build: () => courtyardSixPlanned(4),
-  },
-  {
-    id: 'courtyard-ten',
-    name: 'Two-storey courtyard home (10 containers)',
-    description:
-      'The six-box courtyard home with four more upstairs over the north and south wings (about 3,200 sf), reached by two interior stairs: three more bedrooms, a lounge and two baths.',
-    build: courtyardTen,
   },
 ];
 
