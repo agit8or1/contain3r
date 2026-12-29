@@ -36,7 +36,7 @@ export function thumbDesign(id: string): Design {
     add(w);
     d.entities.opening1 = { id: 'opening1', levelId, kind: 'opening', type: k as OpeningType, hostId: 'wall1', side: 'S', offsetMm: half, widthMm: o.widthMm, heightMm: o.heightMm, sillMm: o.sillMm } as Entity;
   } else if (k in FURNITURE_DEFS) add({ ...makeFurniture(k as FurnitureType, at), rot: 180 } as Entity); // its front towards the camera
-  else if (k in DEVICE_DEFS) add(makeDevice(k as DeviceType, at));
+  else if (k in DEVICE_DEFS) add({ ...makeDevice(k as DeviceType, at), rot: 180 } as Entity); // the same: its sockets, not its back
   else add(makeOutdoor(k as OutdoorType, at));
   return d;
 }

@@ -628,6 +628,9 @@ function wallEnds(doc: Pick<Design, 'entities'>, w: WallEntity, len: number, ux:
 const OUTSIDE_DEVICES: ReadonlySet<string> = new Set(['outletOutdoor', 'lightOutdoor', 'heatPump']);
 /** free-standing or hanging units, seen by their own shape and shade */
 const NO_EDGE: ReadonlySet<string> = new Set(['heatPump', 'rangeHood', 'pendant']);
+/** the edge of a device deeper than this is only a line, this deep */
+const THICK = 45;
+const EDGE_LINE = 14;
 const EDGE_DARK = 0x0f172a;
 const EDGE_LIGHT = 0xf8fafc;
 /** Relative luminance of a colour, 0 (black) to 1 (white). */
@@ -642,16 +645,27 @@ export function luminance(c: number): number {
 export const deviceEdges = (body: number): readonly number[] => (luminance(body) > 0.4 ? [EDGE_DARK] : luminance(body) < 0.08 ? [EDGE_LIGHT] : [EDGE_LIGHT, EDGE_DARK]);
 /**
  * A narrow edge round a device (owner request 2026-12-29: "outlets/switches/etc dont always show when they are same
- * color of walls"). It is shallower than the device, so that no two faces lie in one plane. `q`: turned a quarter.
+ * color of walls"). It is shallower than the device, so that no two faces lie in one plane. On a thick
+ * device it is a line where the device meets the wall or the ceiling, not a band round it. `q`: turned a quarter.
  */
-function deviceEdge(type: string, b: Part, q: boolean): Part[] {
+function deviceEdge(type: string, b: Part, q: boolean, rot: number): Part[] {
   if (NO_EDGE.has(type)) return [];
+  const [fx, fz] = frontOf(rot);
   return deviceEdges(b.color).map((color, k) => {
     // each one farther out is shallower than the one inside it
     const low = 0.4 + 0.2 * k;
-    if (b.bucket === 'overhead') return { ...b, sx: b.sx + 24 * (k + 1), sz: b.sz + 24 * (k + 1), y0: b.y0 + b.sy * low, sy: b.sy * (1 - low) - 1 - k, color };
+    if (b.bucket === 'overhead') {
+      const high = Math.min(b.sy * (1 - low) - 1 - k, EDGE_LINE - 4 * k);
+      return { ...b, sx: b.sx + 24 * (k + 1), sz: b.sz + 24 * (k + 1), y0: b.y0 + b.sy - 1 - k - high, sy: high, color };
+    }
     const wide = (Math.max(b.sx, b.sz, b.sy) > 200 ? 12 : 7) * (k + 1);
     const deep = 0.6 - 0.2 * k;
+    const depth = q ? b.sx : b.sz;
+    if (depth > THICK) {
+      const line = EDGE_LINE - 4 * k;
+      const back = depth / 2 - 4 - 2 * k - line / 2;
+      return { ...b, cx: b.cx - fx * back, cz: b.cz - fz * back, sx: q ? line : b.sx + 2 * wide, sz: q ? b.sz + 2 * wide : line, y0: b.y0 - wide, sy: b.sy + 2 * wide, color };
+    }
     return { ...b, sx: q ? b.sx * deep : b.sx + 2 * wide, sz: q ? b.sz + 2 * wide : b.sz * deep, y0: b.y0 - wide, sy: b.sy + 2 * wide, color };
   });
 }
@@ -833,7 +847,7 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       if (e.type === 'ceilingFan') return [box(50, 50, y0 + 170, h - 170), box(230, 230, y0 + 70, 100), box(w, 130, y0 + 110, 14), box(130, d, y0 + 110, 14), box(170, 170, y0, 70, 0xf5f5f4)];
       const [sx, sz] = q ? [d, w] : [w, d];
       const body = { ...box(sx, sz, y0, h), ...(def.mount === 'wall' ? deviceSpot(doc, e, sx, sz, y0 + h / 2, ctx) : {}) };
-      return [body, ...deviceEdge(e.type, body, q), ...deviceFace(e.type, body, e.rot)];
+      return [body, ...deviceEdge(e.type, body, q, e.rot), ...deviceFace(e.type, body, e.rot)];
     }
     case 'join':
       return [];

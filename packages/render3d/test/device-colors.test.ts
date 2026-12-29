@@ -36,6 +36,23 @@ describe('devices stand out from what they are fixed to', () => {
     expect(sockets).toHaveLength(2);
     for (const s of sockets) expect((s.cx - plate!.cx) * front[0]! + (s.cz - plate!.cz) * front[1]!).toBeGreaterThan(0);
   });
+  it.each(['light', 'smokeAlarm', 'freshAir', 'miniSplit', 'tanklessHeater', 'panel'] as const)('%s: its edge is a line by the wall or the ceiling, not a band', (type) => {
+    for (const rot of [0, 90, 180, 270] as const) {
+      const [body, ...rest] = parts(type, rot);
+      const edges = rest.slice(0, deviceEdges(body!.color).length);
+      const front = { 0: [0, -1], 90: [1, 0], 180: [0, 1], 270: [-1, 0] }[rot];
+      for (const e of edges) {
+        if (body!.bucket === 'overhead') {
+          expect(e.sy).toBeLessThanOrEqual(14);
+          expect(body!.y0 + body!.sy - e.y0).toBeLessThan(20);
+        } else {
+          const deep = rot % 180 ? 'sx' : 'sz';
+          expect(e[deep]).toBeLessThanOrEqual(body![deep] > 45 ? 14 : 27);
+          expect((e.cx - body!.cx) * front[0]! + (e.cz - body!.cz) * front[1]!).toBeLessThanOrEqual(0);
+        }
+      }
+    }
+  });
   it.each(['l-shaped', 'kitchen-theater-six', 'two-bedroom'] as const)('%s: no outlet or switch is inside the lining of a wall', (id) => {
     const d = withElectrical(sampleDesign(id)!);
     const ctx = partsContext(d);
