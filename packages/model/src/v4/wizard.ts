@@ -217,7 +217,7 @@ export function normaliseWizardOptions(options: Partial<WizardOptions>): WizardO
   const m = { ...WIZARD_DEFAULTS, ...options };
   const bedrooms = clampInt(m.bedrooms, WIZARD_LIMITS.bedrooms);
   const shaped = m.layout !== 'side' && m.layout in WIZARD_LAYOUTS;
-  const ownSuite = m.suite === true && m.type !== 'tiny' && !(shaped && (m.length === 20 || m.layout === 'pinwheel'));
+  const ownSuite = m.suite === true && m.type !== 'tiny' && !(shaped && (m.length === 20 || m.layout === 'pinwheel' || m.layout === 'square'));
   const bathrooms = Math.max(clampInt(m.bathrooms, WIZARD_LIMITS.bathrooms), ownSuite ? 2 : 1);
   // a shaped layout has one size of large room: a container beside the hall
   const bigSize = (v: number, lim: readonly [number, number]) => (m.type === 'tiny' || !(v > 0) ? 0 : shaped ? 2 : clampInt(v, lim));

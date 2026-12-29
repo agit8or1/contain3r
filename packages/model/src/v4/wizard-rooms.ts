@@ -160,9 +160,9 @@ export function readingCorner(b: SampleBuilder, west: string) {
 /** a place to read at the east end of a container, by its window: two armchairs with a table between them, and books */
 export function readingEnd(b: SampleBuilder, east: string) {
   for (const y of [GAP, 2 * GAP + 924]) b.furn(east, 'bookshelf', 90, [GAP], y);
-  b.furn(east, 'armchair', facing('armchair', 'S'), [1100], GAP, true);
-  b.furn(east, 'nightstand', facing('nightstand', 'S'), [2030], GAP, true);
-  b.furn(east, 'armchair', facing('armchair', 'S'), [2500], GAP, true);
+  b.furn(east, 'armchair', facing('armchair', 'S'), [1100], 60, true);
+  b.furn(east, 'nightstand', facing('nightstand', 'S'), [2030], 60, true);
+  b.furn(east, 'armchair', facing('armchair', 'S'), [2500], 60, true);
 }
 /** The second container of a large living room: a sofa and a television across from it, chairs beside; books and a seat at the other end. */
 export function livingRow(b: SampleBuilder, east: string, west: string, row: number, kitchen = false) {
@@ -377,7 +377,7 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
     const wide = Math.min(FURNITURE_DEFS[t].widthMm, FURNITURE_DEFS[t].depthMm);
     if (wider) {
       b.furn(box, 'nightstand', 90, at(GAP), 2 * GAP + wide);
-      b.furn(box, 'dresser', 0, at(3 * GAP + FURNITURE_DEFS.nightstand.widthMm), S(GAP));
+      b.furn(box, 'dresser', facing('dresser', 'N'), at(3 * GAP + FURNITURE_DEFS.nightstand.widthMm), S(GAP), true);
     } else if (t !== 'bedKing') b.furn(box, 'nightstand', 0, at(GAP), [GAP]);
   };
   // beyond the bed's foot: a closet, turned to leave wall for the window
@@ -446,8 +446,8 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
       b.furn(box, 'waterHeater', 0, at(GAP), S(GAP));
       break;
     case 'dressing':
-      // closets along one wall, a dresser across from them past the door
-      for (const y of [GAP, 2 * GAP + 1219]) b.furn(box, 'closet', facing('closet', 'E'), at(GAP), y, true);
+      // closets along one wall
+      for (const y of [GAP, S(GAP)]) b.furn(box, 'closet', facing('closet', 'E'), at(GAP), y, true);
       break;
     case 'storeroom':
       // near the kitchen: provisions, shelves for the house, the water heater

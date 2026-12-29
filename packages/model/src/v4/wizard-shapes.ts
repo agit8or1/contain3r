@@ -41,6 +41,8 @@ const STEM_X = -1850;
 const HALL_CLEAR = 1150;
 /** the suite's door from the hall that ends at it */
 const SUITE_DOOR = 640;
+/** the same where stairs stand along the outer wall: past them */
+const LANDING_DOOR = 1640;
 /** clear length of a bedroom across the whole end of a wing, where the hall stops: bed, closet and dresser */
 const END_BEDROOM = 3650;
 const END_BEDS: Readonly<Partial<Record<RoomSpec['type'], readonly FurnitureType[]>>> = { king: ['bedKing'], queen: ['bedQueen'], queenDesk: ['bedQueen'], twin: ['bedTwin'], twoTwins: ['bedTwin', 'bedTwin'] };
@@ -232,7 +234,7 @@ const slim = (i: Pick<ShapeInput, 'storeys'>, wing: number) => wing > 0 && wing 
 const LIVING_WING: Readonly<Partial<Record<ShapeId, number>>> = { e: 2 };
 const livingWingOf = (i: ShapeInput, storeys = i.storeys) => (i.livingWing && storeys === 1 && !i.pair ? LIVING_WING[i.shape] : undefined);
 const suiteEnd = (i: ShapeInput, wings: readonly Wing[], wing: number, floor = 0, alone = false) => {
-  if (i.pair || i.shape === 'pinwheel') return undefined;
+  if (i.pair || i.shape === 'pinwheel' || i.shape === 'square') return undefined;
   if (slim(i, wing)) return wings[wing]!.suite ?? wings[wing]!.free.at(-1);
   // on the floor where the stairs of this hall arrive: the end behind them, when no other wing begins there
   return alone && floor === wing + 1 && wings[wing]!.free.includes('W') ? 'W' : undefined;
@@ -520,7 +522,8 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
       const inner = !suiteAt ? null : own!.some((r) => r.across) ? endOf(own!, w) : L / 2 - BAND;
       const clear = (x: number) => inner === null || Math.abs(x) + 1000 < inner || Math.sign(x) === (suiteAt === 'W' ? 1 : -1);
       const doorX = [suiteAt === 'W' ? -usual : usual, -usual, suiteAt === 'W' ? 3000 : -3000].find(clear)!;
-      if (!wing.noDoor) b.opening(hallAt(doorX), 'S', doorX, f === 0 ? 'slidingDoor' : 'window');
+      // with stairs in the first hall of a courtyard home the table stands there, and the doors of the other wings lead out
+      if (!wing.noDoor && !(w === 0 && f === 0 && stairAbove && !westFree)) b.opening(hallAt(doorX), 'S', doorX, f === 0 ? 'slidingDoor' : 'window');
 
       if (f === 0 && w === 0) {
         // the great room: kitchen and dining west, the front door, living east
@@ -588,7 +591,7 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
         rooms.forEach((room, k) => {
           if (room.type === 'suite') {
             const host = { b, box: (_: number, row: number) => (row < 0 ? box : hallId(f, w, 0)), outside: (_f: number, _r: number, side: 'N' | 'S') => side === 'N', closed: [] };
-            mainSuite(new Band(host, f, suiteAt!, -1, 2, true, L / 2), BAND, false, SUITE_DOOR);
+            mainSuite(new Band(host, f, suiteAt!, -1, 2, true, L / 2), BAND, false, wider ? SUITE_DOOR : LANDING_DOOR);
             if (suiteAt === 'W') {
               x1 = -L / 2 + BAND;
               a = x1 + WALL_T / 2;
@@ -598,7 +601,7 @@ export function buildShape(b: SampleBuilder, i: ShapeInput, l: ShapeLayout, rise
           if (room.across) {
             const host = { b, box: (_: number, row: number) => (row < 0 ? box : hallId(f, w, 0)), outside: (_f: number, _r: number, side: 'N' | 'S') => side === 'N', closed: [] };
             const inner = suiteAt === 'W' ? a + lengths[k]! + WALL_T / 2 : x1;
-            endBedroom(new Band(host, f, suiteAt!, -1, 2, true, L / 2), suiteAt === 'W' ? inner + L / 2 : L / 2 - inner, END_BEDS[room.type]!, SUITE_DOOR);
+            endBedroom(new Band(host, f, suiteAt!, -1, 2, true, L / 2), suiteAt === 'W' ? inner + L / 2 : L / 2 - inner, END_BEDS[room.type]!, wider ? SUITE_DOOR : LANDING_DOOR);
             if (suiteAt === 'W') {
               x1 = inner;
               a = inner + WALL_T / 2;
@@ -679,7 +682,8 @@ function sittingGroup(a: Band, end: number) {
   a.put('coffeeTable', 'in', end + 1500, W - 610);
   a.put('sofa', 'out', end + 2600, W - 1067);
   a.put('loveseat', 'up', end + 1000, 2 * W - 125 - 914);
-  a.put('armchair', 'down', end + 1300, 125);
+  // on the side of the loveseat: the other one is the way past
+  a.put('armchair', 'up', end + 30, 2 * W - 125 - 914);
 }
 
 /** Turn and move everything drawn since `before` from the wing's frame into place. */
