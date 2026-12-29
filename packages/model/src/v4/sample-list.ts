@@ -8,6 +8,7 @@ import { DRAWN_SAMPLES, type SampleDesign } from './samples.js';
 import { ROW_SAMPLE_DESIGNS } from './row-samples.js';
 import { COURTYARD_SIX, COURTYARD_TEN } from './courtyard-homes.js';
 import { PINWHEEL, PINWHEEL_SIXTEEN } from './pinwheel.js';
+import { SHORT_HOME } from './short-home.js';
 import { THREE_STOREY } from './three-storey.js';
 import type { Design } from './types.js';
 import { wizardDesign, type WizardOptions } from './wizard.js';
@@ -39,9 +40,10 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
     laundry: true,
     style: 'coastal',
   }),
-  /* @__PURE__ */ home('e-shaped-three-bedroom', 'E-shaped three-bedroom home', 'Eight 40′ high cubes in an E round two courtyards, on one level: kitchen and dining in front, a living room between the courtyards in the middle wing, the main suite and a study in one wing, two bedrooms with a bathroom and laundry in the other.', {
+  /* @__PURE__ */ home('e-shaped-three-bedroom', 'E-shaped three-bedroom home', 'Eight high cubes, four of 40′ and four of 20′, in an E round two courtyards, on one level: kitchen, dining and living in front, a study between the courtyards, the main suite in one short wing, two bedrooms with a bathroom and laundry in the long one.', {
     layout: 'e',
     containers: 8,
+    shortWings: true,
     suite: true,
     bedrooms: 3,
     bathrooms: 2,
@@ -84,14 +86,6 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
     laundry: true,
     style: 'industrial',
   }),
-  /* @__PURE__ */ home('short-container-home', 'Two-bedroom home of 20′ containers', 'Short high cubes, easier to bring to a tight lot, in pairs end to end: living room and kitchen, two bedrooms, a shower room and laundry.', {
-    length: 20,
-    bedrooms: 2,
-    bathrooms: 1,
-    bathroomTypes: ['shower'],
-    laundry: true,
-    style: 'natural',
-  }),
   /* @__PURE__ */ home('home-and-workshop', 'Home with a separate workshop', 'A two-bedroom home, and a one-container workshop beside it with double doors and workbenches.', {
     type: 'workshop',
     bedrooms: 2,
@@ -110,7 +104,7 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
   }),
 ];
 
-export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(THREE_STOREY, COURTYARD_SIX, COURTYARD_TEN, PINWHEEL, PINWHEEL_SIXTEEN, ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
+export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(THREE_STOREY, COURTYARD_SIX, COURTYARD_TEN, SHORT_HOME, PINWHEEL, PINWHEEL_SIXTEEN, ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
 
 /** A fresh copy of a sample (new design id and dates). */
 /** drawn as separate buildings or units, or with an outdoor stair, as their descriptions say */
