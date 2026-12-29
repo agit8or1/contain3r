@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The courtyard of a home that is drawn already can be made narrower, or wider again: “Width of the courtyard” under Use of the floor shows the narrowest that works, one between and your own width, with the ground taken up, the floor and the estimate. The wings slide with all that is in them; paving is cut to fit, and nothing in the courtyard is built over.
 - An upper floor in separate parts: “Compare the ways” in Checks sets the ways to join it side by side, with the estimate, the floor gained, the walks, the weather and what an engineer has to settle. Two of them can be tried; what is not worked out says so.
 - Upper floors in separate parts can also be joined by a covered deck on the roof below, with a door at both ends; the walk is given with the part of it that is outdoors.
 - Build plans and Checks: the sketched cables find a way round the corner posts of the containers, and stay indoors where they can. What a post still blocks, such as a switch placed at it, is said as before.

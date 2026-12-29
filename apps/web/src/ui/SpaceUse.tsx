@@ -2,10 +2,11 @@
  * How the floor is used (space-planning directive 2026-12-28, section 19): colours on the plan and in 3D, each kind
  * switched on its own, and for the area clicked its size, the reason and what could be made of it.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { HEAT, HEATS, STORAGE_USES, spaceOverlay, type Heat, type SpaceMap, type StoragePlan } from '@contain3r/reports';
 import { addEntities, setSpaceBrief } from '@contain3r/editor-core';
 import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
+import { envelope } from '@contain3r/geometry';
 import { inBackground } from '../background';
 import { useEditor, useStore, useUi } from './hooks';
 
@@ -68,6 +69,7 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
     else setErr(r.error ?? 'That did not work.');
   };
   const u = doc.units;
+  const yard = useMemo(() => !!doc.levels[0] && envelope(doc, doc.levels[0].id).courtyards.length > 0, [doc]);
   return (
     <details className="find-group" id="space-use">
       <summary>
@@ -81,6 +83,11 @@ export function SpaceUseSection({ disabled }: { disabled: boolean }) {
         <button className="btn small" id="btn-space-improve" disabled={disabled || busy} onClick={() => ed.setUi({ modal: 'space', overlay: null, spaceAt: null })}>
           Find a better use of the floor…
         </button>
+        {yard && (
+          <button className="btn small" id="btn-courtyard" disabled={disabled || busy} onClick={() => ed.setUi({ modal: 'courtyard', overlay: null })}>
+            Width of the courtyard…
+          </button>
+        )}
       </div>
       <StorageSection disabled={disabled} />
       {err && (

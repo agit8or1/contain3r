@@ -6,6 +6,7 @@
 import { seatsOf, type Design, type Entity } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { designCheck } from './checks/check.js';
+import { sizingCourtyard } from './checks/courtyard-sizes.js';
 import { correcting, type CorrectAllOptions } from './checks/correct-all.js';
 import { corrections, type CorrectionOptions } from './checks/correct.js';
 import type { Finding } from './checks/findings.js';
@@ -53,6 +54,9 @@ export const JOBS = {
   },
   *floorWays(d: Design) {
     return yield* comparingFloors(d);
+  },
+  *courtyard(d: Design, wishFt: number | null) {
+    return yield* sizingCourtyard(d, wishFt);
   },
   *keepSteel(d: Design) {
     return yield* keepingSteel(d);

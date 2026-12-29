@@ -2,12 +2,12 @@
  * An upper floor in parts: the ways to join it side by side (space-planning directive 2026-12-28, section 11). Worked
  * out in the background; the design stays as it is until a way is tried and the trial applied.
  */
-import { useEffect, useRef, useState } from 'react';
-import { saveSnapshot } from '@contain3r/editor-core';
+import { useEffect, useState } from 'react';
 import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
-import { FLOOR_WAYS_NOTICE, applyCorrection, changedIds, type FloorWay, type FloorWays } from '@contain3r/reports';
+import { FLOOR_WAYS_NOTICE, changedIds, type FloorWay, type FloorWays } from '@contain3r/reports';
 import { inBackground } from '../background';
 import { useEditor, useStore } from './hooks';
+import { tryDesign } from './tryDesign';
 import { FloorSketch } from './WizardSketch';
 
 const STATE: Readonly<Record<FloorWay['state'], readonly [string, string]>> = { now: ['met', 'Now'], drawn: ['met', 'Can be tried'], figures: ['partial', 'Figures only'], 'not-drawn': ['partial', 'Not drawn'] };
@@ -20,10 +20,8 @@ export function FloorWaysContent() {
   const [got, setGot] = useState<{ of: Design; floors: FloorWays[] } | null>(null);
   const [step, setStep] = useState('Starting…');
   const [bad, setBad] = useState<string | null>(null);
-  const asked = useRef<Design | null>(null);
   useEffect(() => {
     let live = true;
-    asked.current = doc;
     setGot(null);
     setBad(null);
     inBackground('floorWays', doc, [], (t) => live && setStep(`Looking at ${t}…`), () => !live).then(
@@ -35,22 +33,14 @@ export function FloorWaysContent() {
     };
   }, [doc]);
   const len = (mm: number) => formatLength(Math.round(mm / 304.8) * 304.8, doc.units);
-  const tryIt = (w: FloorWay) => {
-    if (!w.next || got?.of !== ed.store.doc || !ed.store.startTrial()) return setBad('The design has changed since, or another trial is open.');
-    const own = ed.store.doc;
-    const r = ed.store.execute(applyCorrection(own, w.next, w.label, []));
-    if (!r.ok) {
-      ed.store.cancelTrial();
-      return setBad(r.error ?? 'That did not work.');
-    }
-    ed.run(saveSnapshot(`Before joining the upper floor, ${new Date().toLocaleString()}`, own, new Date(), 'optimize'));
-    ed.setUi({ modal: null });
-  };
-  if (bad) return <div className="note bad" role="alert">{bad}</div>;
+  const tryIt = (w: FloorWay) => setBad(tryDesign(ed, got!.of, w.next!, w.label, 'Before joining the upper floor'));
+  const alert = bad && <div className="note bad" role="alert">{bad}</div>;
+  if (!got && bad) return alert;
   if (!got) return <p className="fine" role="status">{step}</p>;
   if (!got.floors.length) return <p id="floor-ways-none">Every upper floor is in one piece, or its parts are homes of their own.</p>;
   return (
     <div id="floor-ways">
+      {alert}
       <p className="note">{FLOOR_WAYS_NOTICE}</p>
       {got.floors.map((f) => (
         <section key={f.levelId} aria-label={f.level}>
