@@ -274,7 +274,8 @@ function pack(i: ShapeInput, floors: readonly Floor[], lens: readonly number[], 
   const living = livingWingOf(i, wings);
   if (living !== undefined && floors[0]!.units.some((u) => u.wing === living)) {
     // its container is in the plan and stays empty of rooms
-    const rest = floors.map((f) => ({ ...f, units: f.units.filter((u) => u.wing !== living) }));
+    // on the ground floor only: above it there can be bedrooms
+    const rest = floors.map((f, k) => (k === 0 ? { ...f, units: f.units.filter((u) => u.wing !== living) } : f));
     // the study at the quiet end of it, with the gardens on both sides
     const study = i.ground.find((r) => r.type === 'study');
     const p = study && lens[living]! < STUDY_ACROSS + SEATS_MM ? null : pack({ ...i, livingWing: false, ground: i.ground.filter((r) => r !== study) }, rest, lens, wings);
