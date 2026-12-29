@@ -40,7 +40,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 31 | Corrections as a whole | [~] | |
 | 32 | The owner's design protected | [~] | Preview, choose, undo, locks. Missing: protecting a part of the plan. |
 | 33 | Wizard preferences | [~] | "Your wishes". |
-| 34 | Alternatives in the wizard | [ ] | To do first: 20 ft wings on a 40 ft front. A U or Z with 2 or 3 bedrooms on two storeys still has 39 to 46 % of its floor without a use, because every wing is as long as the front. |
+| 34 | Alternatives in the wizard | [~] | Done: "Shorter wings" (L, T, U, E): 20 ft wings where the rooms fit, the same rooms and number of containers; `short-wings.test.ts`, 16 homes. Raw plans, floor without a use, two storeys and two bedrooms: L 27 to 12 %, T 19 to 2 %, U 45 to 24 %, E 36 to 22 %. To do: Z and H, and homes to compare side by side. |
 | 35 | Overlay | [~] | Checks → Use of the floor. |
 | 36 | The same everywhere | [ ] | |
 | 37 | Tests | [~] | `efficiency.test.ts`; `layout-matrix.ts` looks at 81 combinations in a minute (no test yet). |

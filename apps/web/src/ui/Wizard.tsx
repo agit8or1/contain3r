@@ -76,7 +76,7 @@ const range = ([lo, hi]: readonly [number, number]) => Array.from({ length: hi -
 export function WizardContent() {
   const ed = useEditor();
   const metric = useStore().doc.units === 'metric';
-  const [o, setO] = useState<WizardOptions>({ ...WIZARD_DEFAULTS, name: '' });
+  const [o, setO] = useState<WizardOptions>({ ...WIZARD_DEFAULTS, shortWings: true, name: '' });
   const set = (p: Partial<WizardOptions>) => setO((x) => ({ ...x, ...p }));
   const plan = wizardPlan(o);
   const auto = wizardPlan({ ...o, containers: null }).containers;
@@ -219,7 +219,7 @@ export function WizardContent() {
       )}
     </div>
   );
-  const check = (k: 'study' | 'laundry' | 'roofTerrace' | 'highCube', text: string) => (
+  const check = (k: 'study' | 'laundry' | 'roofTerrace' | 'highCube' | 'shortWings', text: string) => (
     <label>
       <input type="checkbox" id={`wizard-${k}`} checked={o[k]} onChange={(e) => set({ [k]: e.target.checked })} /> {text}
     </label>
@@ -308,11 +308,12 @@ export function WizardContent() {
             </select>
           </label>
         )}{' '}
-        {check('highCube', 'High cube (9′6″)')}
+        {check('highCube', 'High cube (9′6″)')}{' '}
+        {!tiny && o.length !== 20 && ['l', 't', 'u', 'e'].includes(o.layout) && check('shortWings', 'Shorter wings (20′ containers) where the rooms fit')}
       </div>
       {yard && (
         <p className="fine" id="wizard-courtyard-size">
-          Courtyard of about {ft(o.courtyard ?? yard.usualFt)} × {ft(yard.depthFt)}. The rooms and the number of containers stay the same whatever its width.
+          Courtyard of about {ft(o.courtyard ?? yard.usualFt)} × {ft(yard.depthFt)}{o.shortWings && o.layout === 'u' && o.length !== 20 ? ', or 20′ deep beside a shorter wing' : ''}. The rooms and the number of containers stay the same whatever its width.
         </p>
       )}
       <div className="row wrap" hidden={tiny}>
