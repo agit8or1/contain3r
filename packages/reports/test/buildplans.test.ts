@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, containerDims, emptyDesign, levelElevationsMm, sampleDesign, starterFoundation, wizardDesign, type Design } from '@contain3r/model/v4';
-import { computeTakeoffV2, plumbingPlan, withElectrical, withHvac } from '@contain3r/engine';
+import { computeTakeoffV2, plumbingPlan, wiringRuns, withElectrical, withHvac } from '@contain3r/engine';
 import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
 import { IMPERIAL_SCALES, PAPER, composeSheets, planSheet, type Part, type Prim, type Sheet } from '@contain3r/render2d';
 import { CUT, STEEL } from '../src/sheetparts.js';
@@ -328,5 +328,22 @@ describe('the summary and the sets for one reader', () => {
   it('every set names parts that exist; the full one has them all', () => {
     for (const p of Object.values(BUILD_PLAN_PROFILES)) for (const x of p.parts) expect(BUILD_PLAN_PARTS[x]).toBeTruthy();
     expect(BUILD_PLAN_PROFILES.full!.parts).toHaveLength(Object.keys(BUILD_PLAN_PARTS).length);
+  });
+});
+
+describe('cables on the electrical plan', () => {
+  const dashes = (d: Design) => [...buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: detectRooms(d, detectSpaces(d)).rooms, parts: ['electrical'] }).sheets]
+    .filter(([k]) => /^electrical-\d+$/.test(k)).map(([, x]) => x.prims.filter((q) => q.t === 'poly' && q.stroke === '#55657d' && q.pts.length === 2));
+  it('every stretch once, square to the walls, and named beside the plan; none without devices', () => {
+    const d = withElectrical(sampleDesign('two-bedroom')!);
+    const [lines] = dashes(d);
+    const ends = lines!.map((q) => (q.t === 'poly' ? q.pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).sort().join(' ') : ''));
+    const want = new Set(wiringRuns(d).flatMap((w) => w.pts.slice(1).map((b, i) => [w.pts[i]!, b].map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).sort().join(' '))));
+    // the sample line of the key is one more
+    expect(lines!.length).toBeGreaterThanOrEqual(want.size);
+    expect(lines!.length).toBeLessThanOrEqual(want.size + 1);
+    expect(new Set(ends).size).toBe(ends.length);
+    for (const q of lines!) if (q.t === 'poly') expect(Math.min(Math.abs(q.pts[0]!.x - q.pts[1]!.x), Math.abs(q.pts[0]!.y - q.pts[1]!.y))).toBeLessThan(0.01);
+    expect(dashes(sampleDesign('two-bedroom')!).flat()).toEqual([]);
   });
 });

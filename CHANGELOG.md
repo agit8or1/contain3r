@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The electrical plans show how the cables could run over the ceiling, from the panel from device to device.
 - **One plan for each goal** (Optimize Design): most usable floor, comfortable bedrooms, lowest cost, least steel cut, storage, open living, privacy, easy to get about in, windows, and a balanced one to start from. Only really different plans are shown, each with what it is best at; “Try other arrangements” looks further.
 - Optimize Design measures the comfort of the bedrooms and the use of the floor too.
 - Keeping more steel in the design wizard says which wall it is working on, and “Open the best so far” ends it too. Large homes are finished about a tenth sooner.
