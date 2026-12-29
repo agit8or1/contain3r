@@ -566,7 +566,7 @@ function demonstrationHome(): Design {
   b.furn('e', 'bedQueen', 0, 200, GAP);
   b.furn('e', 'nightstand', 0, 200 + 1524 + GAP, GAP);
   b.furn('e', 'dresser', 90, 3600, GAP);
-  b.furn('e', 'closet', 0, 5250, GAP);
+  b.furn('e', 'closet', 180, 5250, GAP, true); // its back to the partition
   b.furn('e', 'bedTwin', 0, [GAP], GAP);
   b.furn('e', 'desk', 90, 6100, GAP);
   b.furn('e', 'officeChair', 0, 6500, 800);

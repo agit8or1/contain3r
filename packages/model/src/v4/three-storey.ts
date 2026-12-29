@@ -2,7 +2,7 @@
  * The three-storey home. In a file of its own: it takes its main suite from the kits of row-homes.ts, which are
  * themselves drawn with the builder of samples.ts, so samples.ts may not import them.
  */
-import { Band, mainSuite } from './row-homes.js';
+import { BAND, Band, mainSuite } from './row-homes.js';
 import { SampleBuilder, type SampleDesign } from './samples.js';
 import type { Design } from './types.js';
 
@@ -51,7 +51,7 @@ function threeStoreyTower(): Design {
   b.furn('d', 'desk', 90, 6300, [GAP]);
   b.furn('d', 'officeChair', 0, 6750, [GAP + 762 + 60]);
   // third: the main suite across both containers, away from the stairs, and a lounge
-  mainSuite(new Band({ b, box: (_, row) => (row === 0 ? 'e' : 'f'), outside: () => true, closed: [] }, 2, 'E', 0, 2, true));
+  mainSuite(new Band({ b, box: (_, row) => (row === 0 ? 'e' : 'f'), outside: () => true, closed: [] }, 2, 'E', 0, 2, true), BAND + 125);
   b.furn('f', 'sofa', 0, 2952, [GAP]);
   b.furn('f', 'tvStand', 0, 3250, GAP);
   b.furn('e', 'loveseat', 90, GAP, 350);
