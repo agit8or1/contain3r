@@ -18,6 +18,7 @@ import { planCost } from './costs.js';
 import { spaceMap } from './checks/space-map.js';
 import { choosingSpace, improvingSpace, type SpacePlan, type ChangeKind } from './checks/space-steps.js';
 import { sizingShowers } from './checks/shower-size.js';
+import { placingStorage, type StorageWish } from './checks/storage-unit.js';
 import { storing } from './checks/storage.js';
 import { optimizing, type OptimizeOptions, type PriorityWeights } from './checks/optimize.js';
 import { redesigning } from './checks/redesign.js';
@@ -58,6 +59,11 @@ export const JOBS = {
   },
   *courtyard(d: Design, wishFt: number | null) {
     return yield* sizingCourtyard(d, wishFt);
+  },
+  /** a storage container or a secure room beside the home */
+  *storageUnit(d: Design, wish: StorageWish) {
+    yield 'the outside walls';
+    return yield* placingStorage(d, wish);
   },
   /** larger showers, each where there is room for it now */
   *showers(d: Design) {

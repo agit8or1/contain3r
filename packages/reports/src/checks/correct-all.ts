@@ -153,6 +153,14 @@ export function applyCorrection(base: Design, next: Design, label: string, recor
         if (!e) delete d.entities[id];
         else if (!same(base.entities[id], e)) d.entities[id] = structuredClone(e) as (typeof d.entities)[string];
       }
+      // a new room brings its name and use; a wish for a number of containers grows with one that is added
+      for (const key of new Set([...Object.keys(base.spaces), ...Object.keys(next.spaces)])) {
+        if (JSON.stringify(base.spaces[key]) === JSON.stringify(next.spaces[key])) continue;
+        if (!next.spaces[key]) delete d.spaces[key];
+        else d.spaces[key] = structuredClone(next.spaces[key]!);
+      }
+      const want = next.intent?.needs.containers;
+      if (want && d.intent && JSON.stringify(want) !== JSON.stringify(base.intent?.needs.containers)) d.intent.needs.containers = structuredClone(want);
       if (records.length) d.corrections = [...(d.corrections ?? []), ...records].slice(-MAX_CORRECTIONS);
     },
   };

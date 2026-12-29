@@ -59,7 +59,7 @@ import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type Energ
   FINISHES,
   finishesFor,
 } from '@contain3r/model/v4';
-import type { HealthArea } from '@contain3r/reports';
+import type { HealthArea, StorageWish } from '@contain3r/reports';
 import { HealthGrid } from './HealthGrid';
 import { useEditor, useStore } from './hooks';
 import { FloorSketch, LayoutDiagram } from './WizardSketch';
@@ -102,6 +102,8 @@ export function WizardContent() {
   const [energy, setEnergy] = useState<EnergyChoices>({});
   /** every shower as large as its room takes */
   const [bigShowers, setBigShowers] = useState(false);
+  /** containers for storage or as a secure room */
+  const [units, setUnits] = useState<StorageWish[]>([]);
   const [busy, setBusy] = useState(false);
   /** what is being done to the home, and whether the owner has waited long enough */
   const [stage, setStage] = useState('');
@@ -135,6 +137,7 @@ export function WizardContent() {
     ...(steel ? { steel } : {}),
     ...(wishes.storage ? { storage: true } : {}),
     ...(bigShowers ? { showers: 'large' as const } : {}),
+    ...(units.length ? { units } : {}),
     ...(Object.keys(energy).length ? { energy } : {}),
   });
   const answers = JSON.stringify([o, systems(), site, wishes]);
@@ -430,6 +433,37 @@ export function WizardContent() {
           {side && <p className="fine">Sizes are the outside of the containers. Removing the walls between them needs beams designed by an engineer; the estimate lists them.</p>}
         </fieldset>
       )}
+      <fieldset id="wizard-units">
+        <legend>Storage containers and secure room</legend>
+        {units.map((u, i) => {
+          const change = (p: Partial<StorageWish>) => setUnits(units.map((x, k) => (k === i ? { ...x, ...p } : x)));
+          return (
+            <div className="row wrap" key={i} data-unit={i + 1}>
+              <select aria-label={`Use of container ${i + 1}`} id={`wizard-unit-${i + 1}-use`} value={u.use} onChange={(e) => change({ use: e.target.value as StorageWish['use'] })}>
+                <option value="storage">Storage: shelves</option>
+                <option value="safe">Secure room: gun safe and shelves, no windows</option>
+              </select>{' '}
+              <select aria-label={`Length of container ${i + 1}`} id={`wizard-unit-${i + 1}-length`} value={u.lengthFt} onChange={(e) => change({ lengthFt: Number(e.target.value) as 20 | 40 })}>
+                <option value={20}>20 ft</option>
+                <option value={40}>40 ft</option>
+              </select>{' '}
+              <select aria-label={`Place of container ${i + 1}`} id={`wizard-unit-${i + 1}-place`} value={u.place} onChange={(e) => change({ place: e.target.value as StorageWish['place'] })}>
+                <option value="joined">Joined to the home</option>
+                <option value="separate">Set apart</option>
+              </select>{' '}
+              <button type="button" className="btn small" aria-label={`Remove container ${i + 1}`} onClick={() => setUnits(units.filter((_, k) => k !== i))}>
+                Remove
+              </button>
+            </div>
+          );
+        })}
+        {units.length < 4 && (
+          <button type="button" className="btn small" id="btn-wizard-unit" onClick={() => setUnits([...units, { use: 'storage', lengthFt: 20, place: 'joined' }])}>
+            Add a container
+          </button>
+        )}
+        {units.length > 0 && <p className="fine">These come on top of the containers of the home. One that finds no free outside wall is set apart instead. A secure room is no storm shelter and has no rating against burglary or fire; an engineer has to check the floor and supports under a full safe.</p>}
+      </fieldset>
       <div className="row wrap">
         {!tiny && check('study', 'Study')} {!tiny && check('laundry', 'Laundry room')}{' '}
         <label title="A planning layout for an electrician to check">

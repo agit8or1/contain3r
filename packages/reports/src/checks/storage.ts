@@ -20,7 +20,7 @@ export const STORAGE_USES = {
   books: { label: 'Books and papers' },
 } as const;
 export type StorageUse = keyof typeof STORAGE_USES;
-const KEEPS = /^(closet|pantry|dresser|bookshelf|filingCab)$/;
+const KEEPS = /^(closet|pantry|dresser|bookshelf|filingCab|storageShelves)$/;
 
 export interface StorageItem {
   id: string;
@@ -68,6 +68,7 @@ const INSIDE: Readonly<Record<string, { shelves: number; rail?: boolean; drawers
   closet: { shelves: 1, rail: true },
   pantry: { shelves: 5 },
   bookshelf: { shelves: 5 },
+  storageShelves: { shelves: 5 },
   dresser: { shelves: 0, drawers: 6 },
   filingCab: { shelves: 0, drawers: 4 },
 };

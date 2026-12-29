@@ -246,6 +246,11 @@ export function Modals() {
           <DialogPanel name="SpaceContent" />
         </Dialog>
       )}
+      {ui.modal === 'storage-unit' && (
+        <Dialog title="Add a storage container or a secure room" onClose={() => ed.setUi({ modal: null })} wide id="storage-unit-modal">
+          <DialogPanel name="StorageUnitContent" />
+        </Dialog>
+      )}
       {ui.modal === 'showers' && (
         <Dialog title="A bigger shower" onClose={() => ed.setUi({ modal: null })} wide id="showers-modal">
           <DialogPanel name="ShowersContent" />

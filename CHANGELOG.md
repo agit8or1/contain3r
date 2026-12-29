@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Containers for storage or as a secure room with a gun safe: 20 or 40 ft, joined to the home with a door indoors, or set apart with a door of their own. “Add storage or a secure room…” in the library under Containers shows the places that cause no new problem in the checks; the design wizard adds up to four. Storage shelves and a gun safe are new in the furniture library. A secure room has no rating against burglary, fire or storms, and the floor and supports under a full safe are for an engineer.
 - Design wizard: a main suite for homes of containers side by side: a king bedroom two containers wide, with a bathroom of its own (6 × 4 ft shower, two basins, toilet) that only the bedroom leads to. At least one more bathroom is for everyone.
 - Bigger showers: 4 × 3 ft and 8 × 4 ft are new sizes. “Bigger shower…” on a selected shower or bathtub lists the larger ones and tries those that fit without moving anything else and without a new problem in the checks. The design wizard can make every shower as large as its bathroom takes.
 - The sample “Chef’s kitchen and home theater” has a real main suite and three bedrooms in the same six containers; its home theater is two containers wide instead of three. A new one of seven containers keeps the theater three wide and has four bedrooms.

@@ -1,4 +1,5 @@
 /** Will it work as drawn? (types.ts) */
+import { isStorageRoom } from './storage-room.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { inTheWay, SpatialIndex, containerRect, containsPt, entityRect, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
 import { HVAC_PLAN, designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
@@ -271,10 +272,10 @@ function nearEdge(r: Rect, x: number, y: number): boolean {
 /** a group of rooms with its own bed, kitchen and toilet */
 const ownHome = (g: readonly RoomFacts[]) => g.some((r) => r.sleeps) && g.some((r) => r.furniture.some((e) => e.type === 'stove')) && g.some((r) => r.furniture.some((e) => e.type === 'toilet'));
 
-/** The main group of rooms, and those one reaches from it only by going outdoors. A guest house or the other half of a duplex is a home of its own and is not among them. */
+/** The main group of rooms, and those one reaches from it only by going outdoors. A guest house or the other half of a duplex is a home of its own and is not among them, nor is a storage container set apart on purpose. */
 export function outdoorsOnly(f: Facts): { main: RoomFacts[]; apart: RoomFacts[][] } {
   const [main = [], ...rest] = roomsIndoors(f);
-  return { main, apart: rest.filter((g) => !(ownHome(g) && ownHome(main))) };
+  return { main, apart: rest.filter((g) => !(ownHome(g) && ownHome(main)) && !g.every(isStorageRoom)) };
 }
 
 /** The rooms in groups that are connected indoors, the group with the kitchen first (else the largest). Rooms nobody can stand in are left out. */

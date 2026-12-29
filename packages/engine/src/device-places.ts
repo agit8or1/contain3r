@@ -14,7 +14,7 @@ export interface DevicePlace {
   by: string | null;
 }
 /** items that stay where they are built in: what is behind them cannot be reached */
-const FIXED = new Set<FurnitureType>(['closet', 'pantry', 'fridge', 'counter', 'counterMedium', 'counterSmall', 'sink', 'dishwasher', 'stove', 'vanity', 'vanityDouble', 'vanitySmall', 'vanityWall', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'shower', 'bathtub', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge', 'tubFreestanding', 'sauna', 'theaterScreen', 'waterHeater', 'hvac'] as FurnitureType[]);
+const FIXED = new Set<FurnitureType>(['closet', 'pantry', 'fridge', 'counter', 'counterMedium', 'counterSmall', 'sink', 'dishwasher', 'stove', 'vanity', 'vanityDouble', 'vanitySmall', 'vanityWall', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'shower', 'bathtub', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge', 'tubFreestanding', 'sauna', 'theaterScreen', 'gunSafe', 'storageShelves', 'waterHeater', 'hvac'] as FurnitureType[]);
 /** connections that belong behind the item they serve */
 const SERVES: Readonly<Partial<Record<DeviceType, readonly string[]>>> = {
   outletAppliance: ['fridge', 'dishwasher', 'washer', 'counter', 'counterMedium', 'counterSmall', 'sink'],

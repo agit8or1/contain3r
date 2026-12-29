@@ -13,6 +13,7 @@ import { furnishEmptyRooms } from './furnish.js';
 import { follow } from './correct.js';
 import { keepingSteel } from './steel.js';
 import { largestShowers } from './shower-size.js';
+import { withStorageUnits, type StorageWish } from './storage-unit.js';
 import { storagePlan } from './storage.js';
 import { recovering } from '../space/recover.js';
 
@@ -37,6 +38,8 @@ export interface HomeSystems {
   storage?: boolean;
   /** 'large': every shower as large as its room takes without a new problem; missing: as the kind of bathroom has it */
   showers?: 'large';
+  /** containers for storage or as a secure room, joined to the home or set apart */
+  units?: readonly StorageWish[];
 }
 /**
  * The construction choices a home starts with. They are the starting points of the Construction panels:
@@ -71,8 +74,11 @@ const LOOKS = 160;
 
 /** Says what it is doing. Answer true to end the searches (use of the floor, steel kept) with the best found so far. */
 export function* finishing(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): Generator<string, FinishedHome> {
+  // before the systems: their lights, outlets and alarms are laid out with those of the home
+  const more = systems.units?.length ? yield* withStorageUnits(d, systems.units) : { design: d, changes: [] };
   yield 'the systems and the checks';
-  const planned = finished(d, systems);
+  const made = finished(more.design, systems);
+  const planned = more.changes.length ? { ...made, corrected: [...more.changes, ...made.corrected] } : made;
   let roomy = systems.space === false ? planned : yield* withRoom(planned);
   if (systems.showers === 'large') {
     const r = yield* largestShowers(roomy.design);

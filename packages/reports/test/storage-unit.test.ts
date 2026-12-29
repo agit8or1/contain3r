@@ -1,0 +1,85 @@
+/** Storage containers and a secure room, joined to the home or set apart (owner request 2026-12-29). */
+import { describe, expect, it } from 'vitest';
+import { emptyDesign, validateDesign, wizardDesign, type Design, type OpeningEntity } from '@contain3r/model/v4';
+import { containerRect, entityRect, intersectionArea, sharedFace } from '@contain3r/geometry';
+import { applyCorrection } from '../src/checks/correct-all.js';
+import { designFacts } from '../src/checks/facts.js';
+import { finishHome } from '../src/checks/generate.js';
+import { newlyFound, ruleCounts } from '../src/checks/no-worse.js';
+import { outdoorsOnly, roomsIndoors } from '../src/checks/plan.js';
+import { isStorageRoom } from '../src/checks/storage-room.js';
+import { placingStorage, type StorageWish } from '../src/checks/storage-unit.js';
+
+const NOW = new Date(0);
+const run = <T,>(g: Generator<string, T>): T => {
+  for (;;) {
+    const s = g.next();
+    if (s.done) return s.value;
+  }
+};
+const home = finishHome(wizardDesign({}, NOW)).design;
+const boxes = (d: Design) => Object.values(d.entities).filter((e) => e.kind === 'container');
+const added = (d: Design) => boxes(d).filter((e) => !home.entities[e.id]);
+
+const WISHES: StorageWish[] = (['storage', 'safe'] as const).flatMap((use) => ([20, 40] as const).flatMap((lengthFt) => (['joined', 'separate'] as const).map((place) => ({ use, lengthFt, place }))));
+
+describe.each(WISHES)('$use, $lengthFt ft, $place', (wish) => {
+  const { places, why } = run(placingStorage(home, wish));
+  it('has a place, and every place causes nothing new', () => {
+    expect(why).toBeUndefined();
+    expect(places.length).toBeGreaterThan(0);
+    const before = ruleCounts(home);
+    for (const p of places) {
+      expect(newlyFound(before, p.next).map((x) => x.text), p.label).toEqual([]);
+      expect(validateDesign(JSON.parse(JSON.stringify(p.next))).issues, p.label).toEqual([]);
+    }
+  });
+  it('is one container of that length that overlaps nothing, with one door and no window', () => {
+    for (const { next, label } of places) {
+      const [c, ...more] = added(next);
+      expect(more).toEqual([]);
+      if (c?.kind !== 'container') throw new Error('no container');
+      expect(c.spec).toBe(`${wish.lengthFt}hc`);
+      for (const e of Object.values(home.entities)) if (e.kind === 'container' || e.kind === 'outdoor') expect(intersectionArea(entityRect(home, e)!, containerRect(c)), label).toBeLessThan(2000);
+      const its = Object.values(next.entities).filter((e): e is OpeningEntity => e.kind === 'opening' && e.hostId === c.id);
+      expect(its.map((o) => o.type)).toEqual(['door']);
+      const touching = boxes(home).filter((b) => b.kind === 'container' && sharedFace(containerRect(b), containerRect(c)));
+      expect(touching.length > 0, label).toBe(wish.place === 'joined');
+    }
+  });
+  it('holds what it is for, and is reached as asked', () => {
+    for (const { next, label } of places) {
+      const f = designFacts(next);
+      const room = f.rooms.find((r) => isStorageRoom(r))!;
+      const types = room.furniture.map((e) => e.type);
+      expect(types.includes('gunSafe'), label).toBe(wish.use === 'safe');
+      expect(types.filter((t) => t === 'storageShelves').length).toBeGreaterThan(0);
+      const group = roomsIndoors(f).find((g) => g.includes(room))!;
+      expect(group.length > 1, label).toBe(wish.place === 'joined');
+      if (wish.place === 'separate') expect(outdoorsOnly(f).apart.flat()).not.toContain(room);
+      // never through a bedroom or a bathroom
+      for (const o of room.openings) for (const q of [o.a, o.b]) if (q && q !== room.room) expect(['bedroom', 'bathroom']).not.toContain(f.rooms.find((r) => r.room === q)!.kind);
+    }
+  });
+});
+
+describe('storage containers', () => {
+  it('nothing to place it beside is said', () => {
+    expect(run(placingStorage(emptyDesign(), WISHES[0]!)).why).toContain('place a container first');
+  });
+  it('its name and use come along when the change is applied', () => {
+    const p = run(placingStorage(home, { use: 'safe', lengthFt: 20, place: 'separate' }, true)).places[0]!;
+    const d = structuredClone(home);
+    applyCorrection(home, p.next, p.label).recipe(d);
+    expect(d.spaces).toEqual(p.next.spaces);
+    expect(Object.values(d.spaces).map((x) => x.name)).toContain('Secure room');
+  });
+  it('a new home is made with them, and has nothing left to correct', () => {
+    const r = finishHome(wizardDesign({}, NOW), { electrical: true, hvac: true, units: [{ use: 'storage', lengthFt: 20, place: 'separate' }, { use: 'safe', lengthFt: 20, place: 'joined' }] });
+    expect(boxes(r.design).length).toBe(boxes(home).length + 2);
+    expect(r.left.map((x) => x.text)).toEqual([]);
+  });
+  it('without a wish the home is as it was', () => {
+    expect(finishHome(wizardDesign({}, NOW), { electrical: true, hvac: true, units: [] }).design.entities).toEqual(home.entities);
+  });
+});

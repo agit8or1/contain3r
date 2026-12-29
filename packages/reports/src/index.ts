@@ -34,6 +34,7 @@ export { GOALS, GOAL_IDS, type GoalId } from './checks/goals.js';
 export * from './checks/foundation-options.js';
 export { COURTYARD_NOTICE, type CourtyardSize, type CourtyardSizes } from './checks/courtyard-sizes.js';
 export { SHOWERS, largestShowers, showerLabel, sizingShowers, type ShowerChoice, type ShowerSizes, type ShowerType } from './checks/shower-size.js';
+export { STORAGE_MOST, STORAGE_NOTICE, STORAGE_USES, placingStorage, withStorageUnits, type StoragePlace, type StoragePlaces, type StorageUse, type StorageWish } from './checks/storage-unit.js';
 export { FLOOR_WAYS_NOTICE, type FloorWay, type FloorWays } from './checks/floor-ways.js';
 export * from './checks/engineer-questions.js';
 export * from './checks/feasibility.js';

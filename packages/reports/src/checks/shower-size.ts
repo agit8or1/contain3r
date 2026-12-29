@@ -7,7 +7,8 @@ import { FURNITURE_DEFS, formatLength, type Design, type FurnitureEntity, type F
 import { furnitureRect, intersectionArea, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { LIGHT, STAND_MM, standingPlaces, swingRect, zonesOf } from '@contain3r/engine';
 import { designFacts, type Facts, type RoomFacts } from './facts.js';
-import { findings, fixtureLimits, type Finding } from './findings.js';
+import { fixtureLimits } from './findings.js';
+import { newlyFound, ruleCounts, type RuleCounts } from './no-worse.js';
 
 /** the showers of the catalog, smallest first */
 export const SHOWERS = (['shower', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge'] as const satisfies readonly FurnitureType[]);
@@ -41,7 +42,6 @@ const BACK_MM = 60;
 const DOORWAY_MM = 700;
 /** places looked at with all the checks, for one size */
 const TRIES = 4;
-const HARD: ReadonlySet<Finding['severity']> = new Set<Finding['severity']>(['critical', 'warning', 'missing']);
 
 export const showerLabel = (t: FurnitureType, units: Design['units']) => {
   const f = FURNITURE_DEFS[t];
@@ -92,18 +92,11 @@ function placesFor(f: Facts, r: RoomFacts, e: FurnitureEntity, type: ShowerType)
   return out.sort((p, q) => p.far - q.far || p.at.cx - q.at.cx || p.at.cy - q.at.cy || p.at.rot - q.at.rot).map((p) => p.at);
 }
 
-/** how often each rule finds something that has to be looked at */
-function counted(d: Design): Map<string, number> {
-  const n = new Map<string, number>();
-  for (const x of findings(d)) if (HARD.has(x.severity)) n.set(x.rule, (n.get(x.rule) ?? 0) + 1);
-  return n;
-}
-
-function* fitting(f: Facts, r: RoomFacts, e: FurnitureEntity, type: ShowerType, before: ReadonlyMap<string, number>): Generator<string, Design | null> {
+function* fitting(f: Facts, r: RoomFacts, e: FurnitureEntity, type: ShowerType, before: RuleCounts): Generator<string, Design | null> {
   for (const at of placesFor(f, r, e, type).slice(0, TRIES)) {
     yield `a shower of ${showerLabel(type, f.d.units).replace(/^.*?, /, '')} in ${r.name}`;
     const next: Design = { ...f.d, entities: { ...f.d.entities, [e.id]: at } };
-    if ([...counted(next)].every(([rule, n]) => n <= (before.get(rule) ?? 0))) return next;
+    if (!newlyFound(before, next).length) return next;
   }
   return null;
 }
@@ -114,7 +107,7 @@ const larger = (e: FurnitureEntity) => SHOWERS.filter((t) => areaOf(t) > areaOf(
 /** Every shower and tub of the design with the larger showers there is room for. */
 export function* sizingShowers(d: Design): Generator<string, ShowerSizes[]> {
   const f = designFacts(d);
-  const before = counted(d);
+  const before = ruleCounts(d);
   const out: ShowerSizes[] = [];
   for (const { r, e } of baths(f)) {
     const choices: ShowerChoice[] = [];
@@ -133,7 +126,7 @@ export function* largestShowers(d: Design): Generator<string, { design: Design; 
   let design = d;
   const changes: string[] = [];
   const ids = baths(designFacts(d)).filter(({ e }) => !TUBS.has(e.type) && !e.locked).map(({ e }) => e.id);
-  const before = ids.length ? counted(d) : new Map<string, number>();
+  const before = ids.length ? ruleCounts(d) : new Map<string, number>();
   for (const id of ids) {
     const f = designFacts(design);
     const at = baths(f).find(({ e }) => e.id === id);

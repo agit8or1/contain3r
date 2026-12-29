@@ -9,6 +9,7 @@ export { VersionsContent } from './ui/VersionsContent';
 export { StepsContent } from './ui/StepsContent';
 export { FoundationsContent } from './ui/FoundationsContent';
 export { ShowersContent } from './ui/ShowersContent';
+export { StorageUnitContent } from './ui/StorageUnitContent';
 export { CourtyardContent } from './ui/CourtyardContent';
 export { FloorWaysContent } from './ui/FloorWaysContent';
 export { SpaceContent } from './ui/SpaceContent';

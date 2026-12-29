@@ -141,6 +141,7 @@ const SIGNS: readonly [SpaceUse, RegExp][] = [
   ['office', /^(desk|officeChair|filingCab)/i],
   ['mechanical', /^(waterHeater|hvac)/i],
   ['pantry', /^pantry/i],
+  ['storage', /^(storageShelves|gunSafe)/],
 ];
 const signOf = (f: FurnitureEntity) => SIGNS.find(([, re]) => re.test(f.type))?.[0] ?? null;
 const signs = (fs: readonly FurnitureEntity[]) => SIGNS.filter(([, re]) => fs.some((f) => re.test(f.type))).map(([u]) => u);

@@ -13,7 +13,7 @@ export const STAND_MM = 533;
  * not known here: it is in its data sheet.
  */
 export const STAND_AT: Readonly<Partial<Record<FurnitureEntity['type'], 'middle' | 'along' | 'round'>>> = {
-  fridge: 'middle', stove: 'middle', dishwasher: 'middle', sink: 'middle', washer: 'middle', dryer: 'middle', pantry: 'middle', closet: 'along',
+  fridge: 'middle', stove: 'middle', dishwasher: 'middle', sink: 'middle', washer: 'middle', dryer: 'middle', pantry: 'middle', gunSafe: 'middle', storageShelves: 'along', closet: 'along',
   bedKing: 'round', bedQueen: 'round', bedTwin: 'round', bedFull: 'round', bedBunk: 'round',
   vanity: 'middle', vanitySmall: 'middle', vanityDouble: 'middle', vanityWall: 'middle', sinkLaundry: 'middle', sinkUtility: 'middle', sinkBar: 'middle', bathtubShower: 'along', shower: 'middle', showerMedium: 'middle', showerWalkIn: 'middle', showerLarge: 'middle', showerExtraLarge: 'middle', bathtub: 'along' };
 /** The floor in front of a fixture where someone stands to use it, for each place along its front that will do. */

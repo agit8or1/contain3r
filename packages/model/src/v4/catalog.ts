@@ -40,6 +40,8 @@ const V4_FURN = {
   counterMedium: { label: 'Counter, 4 ft', widthFt: 4, lengthFt: 2, heightFt: 3, color: '#a16207', cat: 'kitchen' },
   counterSmall: { label: 'Counter, 2 ft', widthFt: 2, lengthFt: 2, heightFt: 3, color: '#a16207', cat: 'kitchen' },
   pantry: { label: 'Pantry Cabinet', widthFt: 3, lengthFt: 2, heightFt: 7, color: '#a16207', cat: 'kitchen' },
+  storageShelves: { label: 'Storage Shelves', widthFt: 4, lengthFt: 1.5, heightFt: 6, color: '#94a3b8', cat: 'storage' },
+  gunSafe: { label: 'Gun Safe', widthFt: 2.5, lengthFt: 2.2, heightFt: 5, color: '#374151', cat: 'storage' },
   trashBins: { label: 'Trash and Recycling Bins', widthFt: 2, lengthFt: 1.25, heightFt: 2.2, color: '#6b7280', cat: 'kitchen' },
   barStool: { label: 'Bar Stool', widthFt: 1.3, lengthFt: 1.3, heightFt: 2.5, color: '#9ca3af', cat: 'dining' },
   theaterSeats: { label: 'Theater Seats (3)', widthFt: 8, lengthFt: 3.2, heightFt: 3.4, color: '#7f1d1d', cat: 'living' },

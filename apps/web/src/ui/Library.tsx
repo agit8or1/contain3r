@@ -184,6 +184,13 @@ export function Library() {
           </div>
         ))}
         <div className="section">
+          <h2>Storage and secure room</h2>
+          <button className="btn" id="btn-storage-unit" onClick={() => ed.setUi({ modal: 'storage-unit' })}>
+            Add storage or a secure room…
+          </button>
+          <p className="fine">A 20 or 40 ft container with shelves or a gun safe, joined to the home or set apart from it.</p>
+        </div>
+        <div className="section">
           <h2>Custom</h2>
           <div className="palette">
             <PaletteItem id="pal-custom" make={() => makeContainer('custom', { levelId: L, cx: 0, cy: 0 })} label="Custom size container" sub="Edit length, width and height after placing" />

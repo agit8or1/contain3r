@@ -912,6 +912,31 @@ function filingCab() {
   return k;
 }
 
+/** open steel shelving: four posts and five decks */
+function storageShelves() {
+  const { w, d, h } = size('storageShelves');
+  const k = new Kit();
+  for (const x of [-w / 2 + 0.02, w / 2 - 0.02]) for (const z of [-d / 2 + 0.02, d / 2 - 0.02]) k.box('steel', x - 0.02, x + 0.02, 0, h, z - 0.02, z + 0.02);
+  for (let i = 0; i < 5; i++) {
+    const y = 0.08 + (i * (h - 0.13)) / 4;
+    k.box('steel', -w / 2, w / 2, y, y + 0.035, -d / 2, d / 2, 0.003);
+  }
+  return k;
+}
+
+/** a closed safe: body, one door with hinges, a dial and a handle */
+function gunSafe() {
+  const { w, d, h } = size('gunSafe');
+  const k = new Kit();
+  const z1 = d / 2;
+  k.box('blackGlass', -w / 2, w / 2, 0.03, h, -d / 2, z1 - 0.05, 0.012);
+  k.box('steel', -w / 2 + 0.03, w / 2 - 0.03, 0.07, h - 0.04, z1 - 0.05, z1 - 0.02, 0.008);
+  for (const y of [h * 0.2, h * 0.8]) k.box('brushed', -w / 2 + 0.005, -w / 2 + 0.03, y - 0.05, y + 0.05, z1 - 0.05, z1 - 0.015, 0.004);
+  k.disc('chrome', w * 0.22, h * 0.62, z1 - 0.02, 0.045, 0.02);
+  k.barX('chrome', w * 0.12, w * 0.32, h * 0.5, z1 - 0.02, 0.05, 0.01);
+  return k;
+}
+
 /* ------------------------------------------------------------------------------- utility */
 
 function laundry(t: 'washer' | 'dryer') {
@@ -1025,6 +1050,8 @@ const BUILDERS: Partial<Record<FurnitureType, () => Kit>> = {
   theaterScreen,
   officeChair,
   filingCab,
+  storageShelves,
+  gunSafe,
   washer: () => laundry('washer'),
   dryer: () => laundry('dryer'),
   waterHeater,
