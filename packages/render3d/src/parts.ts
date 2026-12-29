@@ -596,10 +596,86 @@ function wallEnds(doc: Pick<Design, 'entities'>, w: WallEntity, len: number, ux:
 }
 /** devices that belong outside */
 const OUTSIDE_DEVICES: ReadonlySet<string> = new Set(['outletOutdoor', 'lightOutdoor', 'heatPump']);
+/** free-standing or hanging units, seen by their own shape and shade */
+const NO_EDGE: ReadonlySet<string> = new Set(['heatPump', 'rangeHood', 'pendant']);
+/** the edge of a device deeper than this is only a line, this deep */
+const THICK = 45;
+const EDGE_LINE = 14;
+const EDGE_DARK = 0x0f172a;
+const EDGE_LIGHT = 0xf8fafc;
+/** Relative luminance of a colour, 0 (black) to 1 (white). */
+export function luminance(c: number): number {
+  const [r, g, b] = [c >> 16, (c >> 8) & 255, c & 255].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/**
+ * The edge of a light device is dark and that of a dark one light; one of a middle grey has both, from the inside out.
+ * Whatever colour the wall has, something of the device stands out from it.
+ */
+export const deviceEdges = (body: number): readonly number[] => (luminance(body) > 0.4 ? [EDGE_DARK] : luminance(body) < 0.08 ? [EDGE_LIGHT] : [EDGE_LIGHT, EDGE_DARK]);
+/**
+ * A narrow edge round a device (owner request 2026-12-29: "outlets/switches/etc dont always show when they are same
+ * color of walls"). It is shallower than the device, so that no two faces lie in one plane. On a thick
+ * device it is a line where the device meets the wall or the ceiling, not a band round it. `q`: turned a quarter.
+ */
+function deviceEdge(type: string, b: Part, q: boolean, rot: number): Part[] {
+  if (NO_EDGE.has(type)) return [];
+  const [fx, fz] = frontOf(rot);
+  return deviceEdges(b.color).map((color, k) => {
+    // each one farther out is shallower than the one inside it
+    const low = 0.4 + 0.2 * k;
+    if (b.bucket === 'overhead') {
+      const high = Math.min(b.sy * (1 - low) - 1 - k, EDGE_LINE - 4 * k);
+      return { ...b, sx: b.sx + 24 * (k + 1), sz: b.sz + 24 * (k + 1), y0: b.y0 + b.sy - 1 - k - high, sy: high, color };
+    }
+    const wide = (Math.max(b.sx, b.sz, b.sy) > 200 ? 12 : 7) * (k + 1);
+    const deep = 0.6 - 0.2 * k;
+    const depth = q ? b.sx : b.sz;
+    if (depth > THICK) {
+      const line = EDGE_LINE - 4 * k;
+      const back = depth / 2 - 4 - 2 * k - line / 2;
+      return { ...b, cx: b.cx - fx * back, cz: b.cz - fz * back, sx: q ? line : b.sx + 2 * wide, sz: q ? b.sz + 2 * wide : line, y0: b.y0 - wide, sy: b.sy + 2 * wide, color };
+    }
+    return { ...b, sx: q ? b.sx * deep : b.sx + 2 * wide, sz: q ? b.sz + 2 * wide : b.sz * deep, y0: b.y0 - wide, sy: b.sy + 2 * wide, color };
+  });
+}
+/** What is on the front of a plate: [across from its middle, up from its middle, width, height] as shares of the plate, and the colour. */
+const FACES: Readonly<Record<string, readonly (readonly [number, number, number, number, number])[]>> = {
+  outlet: [[0, 0.21, 0.5, 0.26, 0x475569], [0, -0.21, 0.5, 0.26, 0x475569]],
+  switch: [[0, 0, 0.46, 0.56, 0x94a3b8]],
+  dimmer: [[-0.12, 0, 0.3, 0.56, 0x94a3b8], [0.22, 0, 0.1, 0.56, 0x475569]],
+  network: [[0, 0, 0.3, 0.18, 0x475569]],
+  thermostat: [[0, 0.08, 0.7, 0.45, 0x334155]],
+  outlet240: [[0, 0, 0.55, 0.55, 0xcbd5e1]],
+  miniSplit: [[0, -0.36, 0.86, 0.1, 0x64748b]],
+};
+const FACE_OF: Readonly<Record<string, string>> = { outlet: 'outlet', outletGfci: 'outlet', outletFloor: 'outlet', outletAppliance: 'outlet', outletRange: 'outlet240', outletDryer: 'outlet240', switch: 'switch', switch3: 'switch', dimmer: 'dimmer', network: 'network', thermostat: 'thermostat', miniSplit: 'miniSplit' };
+function deviceFace(type: string, b: Part, rot: number): Part[] {
+  const [fx, fz] = frontOf(rot);
+  const across = fx ? b.sz : b.sx;
+  const deep = fx ? b.sx : b.sz;
+  return (FACES[FACE_OF[type] ?? ''] ?? []).map(([u, v, w, h, color]) => ({
+    ...b, color, cx: b.cx + fx * (deep / 2) + (fx ? 0 : u * across), cz: b.cz + fz * (deep / 2) + (fx ? u * across : 0),
+    y0: b.y0 + b.sy * (0.5 + v - h / 2), sy: b.sy * h, sx: fx ? 6 : w * across, sz: fx ? w * across : 6,
+  }));
+}
 /** An indoor wall device that would stick out through the steel is drawn on the lining it is fixed to. */
-function deviceSpot(doc: Pick<Design, 'entities'>, e: { type: string; levelId: string; cx: number; cy: number }, sx: number, sz: number, ctx: PartsContext): { cx: number; cz: number } {
+function deviceSpot(doc: Pick<Design, 'entities'>, e: { type: string; levelId: string; cx: number; cy: number; rot: number }, sx: number, sz: number, y: number, ctx: PartsContext): { cx: number; cz: number } {
   const at = { cx: e.cx, cz: e.cy };
   if (OUTSIDE_DEVICES.has(e.type)) return at;
+  if (e.type === 'outletFloor') {
+    // the outlet of an island: on the side of the island it faces, not inside it
+    const [fx, fz] = frontOf(e.rot);
+    for (const f of Object.values(doc.entities)) {
+      if (f.kind !== 'furniture' || f.levelId !== e.levelId) continue;
+      const q = f.rot === 90 || f.rot === 270;
+      const size = furnitureDims(f);
+      const [hx, hz] = q ? [size.widthMm / 2, size.lengthMm / 2] : [size.lengthMm / 2, size.widthMm / 2];
+      if (Math.abs(e.cx - f.cx) > hx || Math.abs(e.cy - f.cy) > hz) continue;
+      return fx ? { cx: f.cx + fx * (hx + sx / 2), cz: e.cy } : { cx: e.cx, cz: f.cy + fz * (hz + sz / 2) };
+    }
+    return at;
+  }
   const c = containerAt(doc, e.levelId, e.cx, e.cy);
   if (!c) return at;
   const [i, l] = [interiorRect(c), shellDims(c, ctx.buildOf?.(c.id)).clear];
@@ -608,7 +684,28 @@ function deviceSpot(doc: Pick<Design, 'entities'>, e: { type: string; levelId: s
   else if (e.cx + sx / 2 > i.maxX && !open(i.maxX + 200, e.cy)) at.cx = l.maxX - sx / 2;
   if (e.cy - sz / 2 < i.minY && !open(e.cx, i.minY - 200)) at.cz = l.minY + sz / 2;
   else if (e.cy + sz / 2 > i.maxY && !open(e.cx, i.maxY + 200)) at.cz = l.maxY - sz / 2;
+  // a wall that was kept between two joined containers: its lining is there although there is a room behind it
+  const [fx, fz] = frontOf(e.rot);
+  const [x, z] = [at.cx + fx * (sx / 2), at.cz + fz * (sz / 2)];
+  for (const p of liningOf(doc, c, ctx)) {
+    if (x <= p.cx - p.sx / 2 || x >= p.cx + p.sx / 2 || z <= p.cz - p.sz / 2 || z >= p.cz + p.sz / 2 || y <= p.y0 || y >= p.y0 + p.sy) continue;
+    // a lining across the device, not one it stands beside
+    if ((fx ? p.sx : p.sz) > 200) continue;
+    if (fx) at.cx = p.cx + fx * (p.sx / 2 + sx / 2);
+    else at.cz = p.cz + fz * (p.sz / 2 + sz / 2);
+    break;
+  }
   return at;
+}
+/** Which way a wall device faces, as furniture: 0 faces plan north. */
+const frontOf = (rot: number): readonly [number, number] => (rot === 90 ? [1, 0] : rot === 180 ? [0, 1] : rot === 270 ? [-1, 0] : [0, -1]);
+const linings = new WeakMap<PartsContext, Map<string, Part[]>>();
+function liningOf(doc: Pick<Design, 'entities'>, c: ContainerEntity, ctx: PartsContext): readonly Part[] {
+  let of = linings.get(ctx);
+  if (!of) linings.set(ctx, (of = new Map()));
+  let l = of.get(c.id);
+  if (!l) of.set(c.id, (l = entityParts(doc, c, 0, ctx).filter((p): p is Part => p.bucket === 'lining')));
+  return l;
 }
 
 export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design, 'levels' | 'insulation'>>, e: Entity, levelHeightMm: number, ctx: PartsContext = partsContext(doc)): (Part | GablePart)[] {
@@ -719,7 +816,8 @@ export function entityParts(doc: Pick<Design, 'entities'> & Partial<Pick<Design,
       // a ceiling fan: rod, motor, four blades and the light under them, not the box they sweep
       if (e.type === 'ceilingFan') return [box(50, 50, y0 + 170, h - 170), box(230, 230, y0 + 70, 100), box(w, 130, y0 + 110, 14), box(130, d, y0 + 110, 14), box(170, 170, y0, 70, 0xf5f5f4)];
       const [sx, sz] = q ? [d, w] : [w, d];
-      return [{ ...box(sx, sz, y0, h), ...(def.mount === 'wall' ? deviceSpot(doc, e, sx, sz, ctx) : {}) }];
+      const body = { ...box(sx, sz, y0, h), ...(def.mount === 'wall' ? deviceSpot(doc, e, sx, sz, y0 + h / 2, ctx) : {}) };
+      return [body, ...deviceEdge(e.type, body, q, e.rot), ...deviceFace(e.type, body, e.rot)];
     }
     case 'join':
       return [];
