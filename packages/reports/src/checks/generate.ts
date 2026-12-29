@@ -12,6 +12,7 @@ import { canCorrect, findings, type Finding } from './findings.js';
 import { furnishEmptyRooms } from './furnish.js';
 import { follow } from './correct.js';
 import { keepingSteel } from './steel.js';
+import { largestShowers } from './shower-size.js';
 import { storagePlan } from './storage.js';
 import { recovering } from '../space/recover.js';
 
@@ -34,6 +35,8 @@ export interface HomeSystems {
   space?: false;
   /** a pantry, and closets for clothes, coats and linen, where they fit and cause nothing */
   storage?: boolean;
+  /** 'large': every shower as large as its room takes without a new problem; missing: as the kind of bathroom has it */
+  showers?: 'large';
 }
 /**
  * The construction choices a home starts with. They are the starting points of the Construction panels:
@@ -70,7 +73,11 @@ const LOOKS = 160;
 export function* finishing(d: Design, systems: HomeSystems = { electrical: true, hvac: true }): Generator<string, FinishedHome> {
   yield 'the systems and the checks';
   const planned = finished(d, systems);
-  const roomy = systems.space === false ? planned : yield* withRoom(planned);
+  let roomy = systems.space === false ? planned : yield* withRoom(planned);
+  if (systems.showers === 'large') {
+    const r = yield* largestShowers(roomy.design);
+    if (r.changes.length) roomy = { design: r.design, corrected: [...roomy.corrected, ...r.changes], left: findings(r.design).filter((x) => HARD.has(x.severity)) };
+  }
   yield 'the last checks';
   const home = systems.storage ? withStorage(roomy) : roomy;
   if (systems.steel !== 'keep') return home;

@@ -242,7 +242,7 @@ export function clearDoorways(d: Pick<Design, 'entities'>) {
 }
 
 /** what has pipes in the wall or floor beside it */
-const PIPED: ReadonlySet<FurnitureType> = new Set<FurnitureType>(['toilet', 'vanity', 'vanitySmall', 'vanityDouble', 'vanityWall', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'shower', 'showerWalkIn', 'showerLarge', 'bathtub', 'tubFreestanding', 'sink', 'dishwasher', 'washer', 'waterHeater']);
+const PIPED: ReadonlySet<FurnitureType> = new Set<FurnitureType>(['toilet', 'vanity', 'vanitySmall', 'vanityDouble', 'vanityWall', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'shower', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge', 'bathtub', 'tubFreestanding', 'sink', 'dishwasher', 'washer', 'waterHeater']);
 /** nearer than this to a wall's face, an item is served through that wall */
 const PIPES_NEAR_MM = 95;
 /** a barn door's leaf and track stand off the wall */

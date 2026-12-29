@@ -857,6 +857,11 @@ function PlacedProps({ e, doc }: { e: Extract<Entity, { kind: 'furniture' | 'out
           onChange={(v) => set({ type: v }, 'Change type')}
         />
       )}
+      {e.kind === 'furniture' && /^(shower|bathtub|tub)/.test(e.type) && (
+        <button type="button" className="btn small" id="btn-bigger-shower" onClick={() => ed.setUi({ modal: 'showers' })}>
+          {/^shower/.test(e.type) ? 'Bigger shower…' : 'A shower instead…'}
+        </button>
+      )}
       <EdgeFields e={e} doc={doc} />
       {e.kind === 'outdoor' && (
         <>

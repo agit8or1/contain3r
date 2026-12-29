@@ -32,7 +32,7 @@ export const ELECTRICAL_PLAN = {
 
 export type RoomKind = 'bathroom' | 'bedroom' | 'kitchen' | 'laundry' | 'theater' | 'living' | 'other';
 /** nothing is placed on the wall behind these */
-const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
+const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge', 'tubFreestanding', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
 
 /** uses a person chose that settle it, whatever stands in the room */
 const SAID: Readonly<Partial<Record<string, RoomKind>>> = { bathroom: 'bathroom', bedroom: 'bedroom', guest: 'bedroom', multi: 'living', kitchen: 'kitchen', laundry: 'laundry' };
@@ -223,7 +223,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
           [w.fromDoor, w.from + P.switchFromDoor],
           [w.toDoor, w.to - P.switchFromDoor],
         ] as const)
-          if (door && w.to - w.from > 2 * P.switchFromDoor && !against(w, t, 300).some((f) => ['closet', 'fridge', 'pantry', 'shower', 'showerWalkIn', 'showerLarge', 'sauna', 'theaterScreen'].includes(f.type)) && !ways.some((x) => x.door === door)) ways.push({ w, t, door });
+          if (door && w.to - w.from > 2 * P.switchFromDoor && !against(w, t, 300).some((f) => ['closet', 'fridge', 'pantry', 'shower', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge', 'sauna', 'theaterScreen'].includes(f.type)) && !ways.some((x) => x.door === door)) ways.push({ w, t, door });
       // hinged and sliding doors first, then ways through removed walls
       ways.sort((a, b) => Number(d.entities[b.door]?.kind === 'opening') - Number(d.entities[a.door]?.kind === 'opening'));
       if (!ways.length) {
@@ -563,7 +563,7 @@ export const PROTECTION_PLACES: Readonly<Record<ProtectionPlace, string>> = {
 };
 /** an outlet this near to a basin or tub is said to be near water: a planning distance, mm */
 const NEAR_WATER = 1829;
-const WATER = new Set<string>(['sink', 'vanity', 'vanityDouble', 'vanitySmall', 'vanityWall', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'shower', 'bathtub', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'washer']);
+const WATER = new Set<string>(['sink', 'vanity', 'vanityDouble', 'vanitySmall', 'vanityWall', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'shower', 'bathtub', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge', 'tubFreestanding', 'washer']);
 export interface CircuitProtection {
   /** places of its devices where ground-fault protection is usually asked for */
   ground: ProtectionPlace[];

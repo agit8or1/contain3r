@@ -29,14 +29,23 @@ const landing = (items: readonly (readonly [FurnitureType, string, number, numbe
 };
 
 const WIZARD_SAMPLES: readonly SampleDesign[] = [
-  /* @__PURE__ */ home('kitchen-theater-six', 'Chef’s kitchen and home theater (6 containers)', 'Six joined 40′ high cubes: an open kitchen two containers wide with an island, stools and pantries; a home theater three containers wide; a main suite, a second bedroom, a large walk-in shower bathroom, a shower room and laundry.', {
+  /* @__PURE__ */ home('kitchen-theater-six', 'Chef’s kitchen and home theater (6 containers)', 'Six joined 40′ high cubes: an open kitchen two containers wide with an island, stools and pantries; a home theater; a main suite with a king bedroom two containers wide and a bathroom of its own; two more bedrooms, a second bathroom and laundry.', {
     containers: 6,
     kitchen: 'large',
-    theater: 3,
-    bedrooms: 2,
+    theater: 2,
+    suite: true,
+    bedrooms: 3,
     bathrooms: 2,
-    bathroomTypes: ['walkIn', 'shower'],
-    bathroomSizes: ['large', 'standard'],
+    laundry: true,
+    style: 'modern',
+  }),
+  /* @__PURE__ */ home('kitchen-theater-seven', 'Chef’s kitchen, large home theater and four bedrooms (7 containers)', 'Seven joined 40′ high cubes: an open kitchen two containers wide with an island, stools and pantries; a home theater three containers wide; a main suite with a king bedroom two containers wide and a bathroom of its own; three more bedrooms, a second bathroom and laundry.', {
+    containers: 7,
+    kitchen: 'large',
+    theater: 3,
+    suite: true,
+    bedrooms: 4,
+    bathrooms: 2,
     laundry: true,
     style: 'modern',
   }),

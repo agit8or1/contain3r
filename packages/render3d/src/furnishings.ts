@@ -535,8 +535,8 @@ function toilet() {
   return k;
 }
 
-function shower() {
-  const { w, d, h } = size('shower');
+function shower(t: 'shower' | 'showerMedium' = 'shower') {
+  const { w, d, h } = size(t);
   const k = new Kit();
   const hw = w / 2;
   const z0 = -d / 2;
@@ -621,7 +621,7 @@ function vanity() {
 }
 
 /** a walk-in shower: a level tiled floor with a linear drain, a tiled back and side, one fixed glass panel, two heads, a niche */
-function walkInShower(t: 'showerWalkIn' | 'showerLarge') {
+function walkInShower(t: 'showerWalkIn' | 'showerLarge' | 'showerExtraLarge') {
   const { w, d, h } = size(t);
   const k = new Kit();
   const hw = w / 2;
@@ -1002,11 +1002,13 @@ const BUILDERS: Partial<Record<FurnitureType, () => Kit>> = {
   diningTable4: () => diningTable('diningTable4'),
   diningTable6: () => diningTable('diningTable6'),
   toilet,
-  shower,
+  shower: () => shower(),
+  showerMedium: () => shower('showerMedium'),
   bathtub,
   vanity,
   showerWalkIn: () => walkInShower('showerWalkIn'),
   showerLarge: () => walkInShower('showerLarge'),
+  showerExtraLarge: () => walkInShower('showerExtraLarge'),
   vanityDouble,
   vanitySmall,
   vanityWall,

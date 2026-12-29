@@ -23,8 +23,10 @@ const V4_FURN = {
   bedFull: { label: 'Full Bed', widthFt: 4.5, lengthFt: 6.4, heightFt: 2, color: '#a78bfa', cat: 'bedroom' },
   /** two twin mattresses, one above the other: two people sleep in it */
   bedBunk: { label: 'Bunk Bed', widthFt: 3.4, lengthFt: 6.5, heightFt: 5.4, color: '#8b5cf6', cat: 'bedroom' },
+  showerMedium: { label: 'Shower, 4 × 3 ft', widthFt: 4, lengthFt: 3, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
   showerWalkIn: { label: 'Walk-in Shower', widthFt: 5, lengthFt: 3, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
   showerLarge: { label: 'Large Walk-in Shower', widthFt: 6, lengthFt: 4, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
+  showerExtraLarge: { label: 'Extra-large Walk-in Shower', widthFt: 8, lengthFt: 4, heightFt: 7, color: '#7dd3fc', cat: 'bath' },
   vanityDouble: { label: 'Double Vanity', widthFt: 5, lengthFt: 1.8, heightFt: 2.8, color: '#e5e7eb', cat: 'bath' },
   vanitySmall: { label: 'Small Vanity', widthFt: 2, lengthFt: 1.5, heightFt: 2.8, color: '#e5e7eb', cat: 'bath' },
   vanityWall: { label: 'Wall-hung Basin', widthFt: 1.6, lengthFt: 1.3, heightFt: 2.8, color: '#e5e7eb', cat: 'bath' },

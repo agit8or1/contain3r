@@ -93,7 +93,8 @@ export const BIG_ROOMS = {
 export type BigRoom = keyof typeof BIG_ROOMS;
 
 /** 'familyRoom' and 'kitchen': an open sitting room or large kitchen beside a hall, without a wall towards it */
-export type RoomType = BedroomType | BathroomType | BigRoom | 'familyRoom' | 'kitchen' | 'study' | 'laundry';
+/** 'suite': the main bedroom across two containers and a bathroom of its own in the next one */
+export type RoomType = BedroomType | BathroomType | BigRoom | 'suite' | 'familyRoom' | 'kitchen' | 'study' | 'laundry';
 export interface RoomSpec {
   type: RoomType;
   /** bathrooms: standard when missing */
@@ -111,6 +112,7 @@ export function roomName(r: RoomSpec): string {
     const n: string = BATHROOM_TYPES[r.type].name;
     return r.size && r.size !== 'standard' ? `${BATHROOM_SIZES[r.size].label} ${n[0]!.toLowerCase()}${n.slice(1)}` : n;
   }
+  if (r.type === 'suite') return 'Main suite: king bedroom with its own bathroom';
   if (r.type === 'theater') return 'Home theater';
   if (r.type === 'studio') return 'Open room';
   if (r.type === 'familyRoom') return 'Large family room';
@@ -184,6 +186,47 @@ export function largeBathRow(b: SampleBuilder, box: string, end: 'W' | 'E', r: R
     b.furn(box, 'toilet', 0, far(2300), [GAP]);
   }
 }
+
+/** containers side by side that the main suite takes: two for the bedroom, one for its bathroom */
+export const SUITE_ROWS = 3;
+/**
+ * The main suite at the `end` of three containers side by side, `boxes` from north to south, its cross wall at `wallX`.
+ * The bathroom is in the last of them, or in the first with `bathFirst`; its only door leads into the bedroom. The bed
+ * stands against the wall farthest from the bathroom, clear of the windows in the end wall.
+ */
+export function suite(b: SampleBuilder, boxes: readonly string[], end: 'W' | 'E', wallX: number, bathFirst: boolean) {
+  const [bath, mid, far] = (bathFirst ? boxes : [...boxes].reverse()) as [string, string, string];
+  // from the end wall, and from the wall a thing stands against: north or south
+  const x = (n: number): At => (end === 'E' ? [n] : n);
+  const outer = (n: number, north: boolean): At => (north ? n : [n]);
+  const cross = (box: string) => b.wall(b.levelOf(box), wallX, b.ext(box).minY, wallX, b.ext(box).maxY);
+  // into the bedroom from the hall, in the container beside the bathroom: past the foot of the bed
+  b.partition(mid, wallX, end, undefined, 0.5, 'pocketDoor');
+  cross(far);
+  cross(bath);
+  const e = b.ext(bath);
+  const [x1, x2] = end === 'E' ? [wallX, e.maxX] : [e.minX, wallX];
+  const between = b.sideWall(bath, bathFirst ? 'S' : 'N', x1, x2);
+  b.wallDoor(between, end === 'E' ? SUITE_BATH_DOOR : x2 - x1 - SUITE_BATH_DOOR, 'N', 762, 'pocketDoor');
+
+  // the bedroom
+  const into = bathFirst ? 'N' : 'S';
+  b.furn(far, 'nightstand', facing('nightstand', into), x(GAP), outer(GAP, !bathFirst), true);
+  b.furn(far, 'bedKing', facing('bedKing', into), x(610), outer(GAP, !bathFirst), true);
+  b.furn(far, 'nightstand', facing('nightstand', into), x(620 + FURNITURE_DEFS.bedKing.widthMm), outer(GAP, !bathFirst), true);
+  const closet = Math.max(FURNITURE_DEFS.closet.widthMm, FURNITURE_DEFS.closet.depthMm);
+  const clear = (end === 'E' ? b.room(bath).maxX - wallX : wallX - b.room(bath).minX) - 51;
+  for (let at = GAP; at + closet + GAP <= clear - SUITE_BATH_DOOR - 381; at += closet + GAP) b.furn(mid, 'closet', facing('closet', bathFirst ? 'S' : 'N'), x(at), outer(GAP + 51, bathFirst), true);
+
+  // its bathroom: the shower across the end, then the toilet and two basins along the outer wall
+  const face = bathFirst ? 'S' : 'N';
+  b.furn(bath, 'showerLarge', facing('showerLarge', end === 'E' ? 'W' : 'E'), x(GAP), outer(GAP, bathFirst), true);
+  const past = GAP + FURNITURE_DEFS.showerLarge.depthMm;
+  b.furn(bath, 'toilet', facing('toilet', face), x(past + TOILET_SIDE), outer(TOILET_BACK, bathFirst), true);
+  b.furn(bath, 'vanityDouble', facing('vanityDouble', face), x(past + PAST_TOILET), outer(GAP, bathFirst), true);
+}
+/** the middle of the bathroom's door, from the cross wall */
+const SUITE_BATH_DOOR = 600;
 
 /* ------------------------------------------------------------------ at the end of a container */
 
@@ -275,6 +318,7 @@ export const CELL_MIN: Readonly<Record<RoomType, number>> = {
   // most of a 20′ container
   theater: 5600,
   studio: 5600,
+  suite: 5600,
   familyRoom: 5600,
   kitchen: 5600,
 };

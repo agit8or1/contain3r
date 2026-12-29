@@ -914,12 +914,14 @@ const vanity = fixture('vanity', 'Vanity installation', {}, [
   L('plumbing.supply-line', 'Faucet supply lines', 'ea', '2', 'plumbing', '22 11 00', { rounding: 'none', confidence: 'derived' }),
   L('sealant.silicone', 'Silicone at vanity top and backsplash', 'lf', 'long', 'plumbing', '07 92 00', { confidence: 'derived' }),
 ]);
-const shower = fixture('shower', 'Shower installation', {}, [
+const panShower = (id: string, label: string) => fixture(id, label, {}, [
   one('fixture.shower', 'Shower base or pan', 'plumbing', '22 41 00'),
   G('fixture.shower-valve', 'Shower valve and trim', 'ea', 'Missing specification: valve type and trim per the selected shower system.', 'plumbing', '22 41 00'),
   one('plumbing.shower-drain', 'Shower drain', 'plumbing', '22 13 00', { confidence: 'derived' }),
   L('sealant.silicone', 'Silicone at shower base', 'lf', 'long + 2*short', 'plumbing', '07 92 00', { confidence: 'derived', assumptions: ['Alcove: the back and both ends against walls.'] }),
 ]);
+const shower = panShower('shower', 'Shower installation');
+const showerMedium = panShower('showerMedium', 'Shower installation, 4 × 3 ft');
 const bathtub = fixture('bathtub', 'Bathtub installation', {}, [
   one('fixture.bathtub', 'Bathtub', 'plumbing', '22 41 00'),
   one('plumbing.tub-drain', 'Tub drain and overflow', 'plumbing', '22 13 00', { confidence: 'derived' }),
@@ -991,6 +993,7 @@ const walkIn = (id: string, label: string) =>
   ]);
 const showerWalkIn = walkIn('showerWalkIn', 'Walk-in shower installation');
 const showerLarge = walkIn('showerLarge', 'Large walk-in shower installation');
+const showerExtraLarge = walkIn('showerExtraLarge', 'Extra-large walk-in shower installation');
 const tubFreestanding = fixture('tubFreestanding', 'Freestanding tub installation', {}, [
   one('fixture.tub-freestanding', 'Freestanding bathtub', 'plumbing', '22 41 00'),
   one('plumbing.tub-drain', 'Tub drain and overflow', 'plumbing', '22 13 00', { confidence: 'derived' }),
@@ -1181,8 +1184,10 @@ export const ASSEMBLIES = {
   sinkLaundry,
   sinkUtility,
   sinkBar,
+  showerMedium,
   showerWalkIn,
   showerLarge,
+  showerExtraLarge,
   tubFreestanding,
   sauna,
   pantry,
@@ -1277,8 +1282,10 @@ export const SLOTS: SlotDef[] = [
   { slot: 'furniture.sinkUtility', label: 'Utility sinks', subject: 'furniture', default: 'furniture.sinkUtility' },
   { slot: 'furniture.sinkBar', label: 'Bar sinks', subject: 'furniture', default: 'furniture.sinkBar' },
   { slot: 'furniture.vanityDouble', label: 'Double vanities', subject: 'furniture', default: 'furniture.vanityDouble' },
+  { slot: 'furniture.showerMedium', label: 'Showers, 4 × 3 ft', subject: 'furniture', default: 'furniture.showerMedium' },
   { slot: 'furniture.showerWalkIn', label: 'Walk-in showers', subject: 'furniture', default: 'furniture.showerWalkIn' },
   { slot: 'furniture.showerLarge', label: 'Large walk-in showers', subject: 'furniture', default: 'furniture.showerLarge' },
+  { slot: 'furniture.showerExtraLarge', label: 'Extra-large walk-in showers', subject: 'furniture', default: 'furniture.showerExtraLarge' },
   { slot: 'furniture.tubFreestanding', label: 'Freestanding tubs', subject: 'furniture', default: 'furniture.tubFreestanding' },
   { slot: 'furniture.sauna', label: 'Saunas', subject: 'furniture', default: 'furniture.sauna' },
   { slot: 'furniture.washer', label: 'Washers', subject: 'furniture', default: 'furniture.washer' },

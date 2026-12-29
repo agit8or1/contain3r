@@ -100,6 +100,8 @@ export function WizardContent() {
     if (p.first === 'storage') setWishes((x) => ({ ...x, storage: true }));
   };
   const [energy, setEnergy] = useState<EnergyChoices>({});
+  /** every shower as large as its room takes */
+  const [bigShowers, setBigShowers] = useState(false);
   const [busy, setBusy] = useState(false);
   /** what is being done to the home, and whether the owner has waited long enough */
   const [stage, setStage] = useState('');
@@ -132,6 +134,7 @@ export function WizardContent() {
     ...(foundation ? { foundation } : {}),
     ...(steel ? { steel } : {}),
     ...(wishes.storage ? { storage: true } : {}),
+    ...(bigShowers ? { showers: 'large' as const } : {}),
     ...(Object.keys(energy).length ? { energy } : {}),
   });
   const answers = JSON.stringify([o, systems(), site, wishes]);
@@ -327,8 +330,16 @@ export function WizardContent() {
           </select>
         </label>
       </div>
+      {side && !tiny && (
+        <label className="line">
+          <input type="checkbox" id="wizard-suite" checked={o.suite} onChange={(e) => set({ suite: e.target.checked, ...(e.target.checked && o.bathrooms < 2 ? { bathrooms: 2 } : {}) })} /> Main suite: a king bedroom two containers wide, with a bathroom of its own (6′ × 4′ shower, two basins)
+        </label>
+      )}
+      <label className="line">
+        <input type="checkbox" id="wizard-big-showers" checked={bigShowers} onChange={(e) => setBigShowers(e.target.checked)} /> Every shower as large as its bathroom takes
+      </label>
       <div className="wizard-kinds">
-        {kinds.bedrooms.slice(0, tiny ? 1 : undefined).map((now, i) => (
+        {kinds.bedrooms.slice(0, tiny ? 1 : undefined).map((now, i) => o.suite && i === 0 ? null : (
           <label key={`bed${i}`}>
             {tiny ? 'Bed' : i === 0 ? 'Main bedroom' : `Bedroom ${i + 1}`}{' '}
             <select id={`wizard-bedroom-${i + 1}`} value={o.bedroomTypes[i] ?? 'auto'} onChange={(e) => setKind('bedroomTypes', i, e.target.value)}>
@@ -341,7 +352,7 @@ export function WizardContent() {
             </select>
           </label>
         ))}
-        {kinds.bathrooms.slice(0, tiny ? 1 : undefined).map((now, i) => (
+        {kinds.bathrooms.slice(0, tiny ? 1 : undefined).map((now, i) => o.suite && i === 0 ? null : (
           <div key={`bath${i}`}>
           <label>
             Bathroom {i + 1}{' '}

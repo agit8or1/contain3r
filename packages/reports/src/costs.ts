@@ -158,7 +158,7 @@ export function planCost(d: Design): PlanCost {
   if (hung) no('Wall-hung basins', `${hung}: no rate is on record`);
   const both = kindOf('bathtubShower').length;
   if (both) no('Tub with shower', `${both}: no rate is on record for the two in one`);
-  put('plan.shower', kindOf('shower', 'showerWalkIn', 'showerLarge').length);
+  put('plan.shower', kindOf('shower', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge').length);
   put('plan.bathtub', kindOf('bathtub', 'tubFreestanding').length);
   put('plan.kitchenSink', kindOf('sink').length);
   // the published averages are for electric heaters: a gas one is not priced with them

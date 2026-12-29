@@ -21,7 +21,7 @@ const APART_MM = 150;
 /** wall between the outside and the room */
 const WALL_DEPTH_MM = 115;
 /** a door does not lead out of a room with one of these */
-const WET = new Set(['toilet', 'vanity', 'bathtub', 'shower', 'showerLarge', 'showerWalkIn', 'tubFreestanding', 'sauna', 'washer', 'dryer', 'waterHeater']);
+const WET = new Set(['toilet', 'vanity', 'bathtub', 'shower', 'showerMedium', 'showerLarge', 'showerExtraLarge', 'showerWalkIn', 'tubFreestanding', 'sauna', 'washer', 'dryer', 'waterHeater']);
 
 export interface DoorSpot {
   hostId: string;
