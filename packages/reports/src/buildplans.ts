@@ -543,6 +543,8 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   const date = i.at.toISOString().slice(0, 10);
   const parts = new Set<BuildPlanPart>(i.parts ?? (Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[]));
   const sheets = new Map<string, Sheet>();
+  /** worked out once, when a part of the set has it */
+  let water: PlumbingPlan | null = null;
   /** where a sheet's drawing is now, when several floors share one */
   const moved = new Map<string, string>();
   // from the same design object as everything below: it cannot be about another state of the design
@@ -754,6 +756,8 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       figures: views.map((v) => ({ ref: v.ref, caption: `${v.caption} (not to scale)` })),
     });
   if (parts.has('plans')) {
+    // fixtures have the marks of the plumbing plan behind their names, where that plan is in the set
+    const fixtureMarks = parts.has('plumbing') ? new Map((water ??= plumbingPlan(d)).fixtures.map((f) => [f.id, f.mark])) : null;
     /** what the lines and marks of the floor plan are, those that are on it */
     const planKey = (l: Level): KeyItem[] => {
       const here = es.filter((e) => e.levelId === l.id);
@@ -763,6 +767,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         ...(here.some((e) => e.kind === 'join') ? [{ label: 'Steel wall taken out', w: 0.18, dash: [2, 1.2] }] : []),
         ...(l.n > 0 ? [{ label: 'Containers below', w: 0.13, color: '#9ca3af', dash: [1.2, 1] }] : []),
         ...(kinds.length ? [{ label: `${kinds.join(', ')}: in the schedules` }] : []),
+        ...(fixtureMarks && here.some((e) => fixtureMarks.has(e.id)) ? [{ label: 'P fixtures: on the plumbing plan' }] : []),
         ...(parts.has('elevations') ? [{ label: 'Arrows A, B: sections. Elevations have the name of the side they show' }] : []),
       ];
     };
@@ -811,7 +816,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       figures: [
         // what stands round the home is on a sheet of its own, so that it does not make the plans smaller
         ...(es.some(isSite) ? [figure('site', compose({ parts: [planOf(d.levels[0]!.id, { site: true, openingDims: false, extents: designExtents(onFloor(d.levels[0]!.id)), furniture: 'none' })], readable: Infinity, papers: [wide], number: () => 'A-001', title: () => `Site plan, conceptual — ${d.levels[0]!.name}`, foot: northFoot() }).sheets[0]!)] : []),
-        ...floors('plan', 'A', levels, 'Floor plan', (l) => ({ key: planKey(l), labels: labels, clear: 4, overlay: tags(l.id), ...(parts.has('elevations') ? { outside: (P: (x: number, y: number) => Pt, b: Rect) => sectionLines(onFloor(l.id), P, b, sectionCuts(d)) } : {}) }), { enlarged: 'Enlarged floor plan' }),
+        ...floors('plan', 'A', levels, 'Floor plan', (l) => ({ key: planKey(l), labels: labels, clear: 4, overlay: tags(l.id), ...(fixtureMarks ? { pieceMark: (id: string) => fixtureMarks.get(id) } : {}), ...(parts.has('elevations') ? { outside: (P: (x: number, y: number) => Pt, b: Rect) => sectionLines(onFloor(l.id), P, b, sectionCuts(d)) } : {}) }), { enlarged: 'Enlarged floor plan' }),
         ...figuresOf('layout', layouts),
       ],
     });
@@ -885,7 +890,6 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   if (parts.has('dimensions')) dimensions();
   if (parts.has('electrical')) electrical();
   if (parts.has('ceilings')) ceilings();
-  let water: PlumbingPlan | null = null;
   if (parts.has('plumbing')) plumbing();
   if (parts.has('hvac')) hvac();
   if (parts.has('hvac') && containers.length) {
@@ -1305,7 +1309,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       });
   }
   function plumbing() {
-    const w = (water = plumbingPlan(d));
+    const w = (water ??= plumbingPlan(d));
     if (!w.fixtures.length) {
       sections.push({ heading: BUILD_PLAN_PARTS.plumbing, pageBreak: true, paragraphs: ['This design has no fixtures that need water or a drain.'] });
       return;

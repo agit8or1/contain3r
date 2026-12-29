@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Floor plans name each fixture with its mark on the plumbing plan, such as Sink P1.
 - Living in it: a kitchen where only one person at a time can work, a bathroom without a wall for a towel near the shower, and gaps between fixtures that cannot be cleaned.
 - Storage: rails, shelves and drawers of each piece, and whether there is a room for tools, bicycles and seasonal things.
 - Advice where a bedroom or living room is reached only through the laundry; the use of the floor counts it under privacy.

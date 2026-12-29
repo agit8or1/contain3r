@@ -120,6 +120,8 @@ export interface SheetOptions {
   site?: boolean;
   /** leave the furniture out, or draw it without its names */
   furniture?: 'none' | 'outline';
+  /** written behind the name of a piece, such as its mark in a schedule */
+  pieceMark?: (id: string) => string | undefined;
   /** electrical devices of the level are drawn: all, or those that pass */
   devices?: boolean | ((e: DeviceEntity) => boolean);
   /** a short mark beside each device, such as its circuit; the symbols then keep apart from each other */
@@ -350,11 +352,13 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     rect(r, W_FINE, undefined, '#555');
     solid.push(paperBox(P, r));
     if (o.furniture) continue;
+    const mark = o.pieceMark?.(f.id);
+    const label = `${FURNITURE_DEFS[f.type].label}${mark ? ` ${mark}` : ''}`;
     for (const size of [1.6, 1.25]) {
-      const name = fitted(FURNITURE_DEFS[f.type].label, paperBox(P, r), size, L);
+      const name = fitted(label, paperBox(P, r), size, L);
       prims.push(...name);
       if (name.length) break;
-      if (size === 1.25) unnamed.push({ name: FURNITURE_DEFS[f.type].label, r: paperBox(P, r) });
+      if (size === 1.25) unnamed.push({ name: label, r: paperBox(P, r) });
     }
   }
   // openings
