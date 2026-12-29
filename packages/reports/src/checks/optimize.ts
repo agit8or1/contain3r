@@ -38,6 +38,7 @@ import { GOALS, GOAL_IDS, OTHER_LAYOUT, apart, floorPattern, variants, type Floo
 import { healthArea } from './health.js';
 import { intentGaps } from './intent.js';
 import { saving } from './savings.js';
+import { sharingPipes } from './shared-pipes.js';
 import { keepingSteel } from './steel.js';
 import { homeTraits, type HomeTraits } from './traits.js';
 import { roomComfort, spaceReport } from '../space/score.js';
@@ -439,6 +440,19 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
         continue;
       }
       if (s.value) look({ name: 'Your plan, cheaper parts', kind: 'own', next: s.value.next, changes: [...s.value.changes, ...mended.steps.map((q) => q.proposal.label)] });
+      break;
+    }
+  }
+
+  if (options.each || share.plumbing > 1 / MEASURE_IDS.length) {
+    const short = sharingPipes(mended.next);
+    for (;;) {
+      const s = short.next();
+      if (!s.done) {
+        yield `your plan with shorter pipes, ${s.value}`;
+        continue;
+      }
+      if (s.value) look({ name: 'Your plan, shorter pipes', kind: 'own', next: s.value.next, changes: [...s.value.changes, ...mended.steps.map((q) => q.proposal.label)] });
       break;
     }
   }

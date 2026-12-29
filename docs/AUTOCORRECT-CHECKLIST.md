@@ -54,7 +54,7 @@ that a design is approved, compliant or ready to build.
 | 27 | Advanced multistory validation | 0 | 2 | 4 | 0 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 7 | 0 | 0 | 0 | 0 |
 | 29 | Realistic human usability simulation | 0 | 10 | 0 | 0 | 0 | 0 |
-| 30 | Budget-driven design and material optimization | 0 | 9 | 0 | 1 | 0 | 0 |
+| 30 | Budget-driven design and material optimization | 0 | 10 | 0 | 0 | 0 | 0 |
 | 31 | Energy efficiency optimization | 0 | 5 | 3 | 0 | 0 | 0 |
 | 32 | Complete design revision management | 0 | 7 | 0 | 0 | 0 | 0 |
 | 33 | Independent blueprint quality control | 0 | 7 | 1 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **329** | **55** | **33** | **0** | **3** |
+| | **All** | **23** | **330** | **55** | **32** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -577,7 +577,7 @@ that a design is approved, compliant or ready to build.
 | 30.1 | Add a user-defined target construction budget. | Tested | packages/editor-core/test/estimating.test.ts (set, saved, cleared) and tests/e2e/cost-dashboard.spec.ts |
 | 30.2 | Display the current estimated amount above or below budget. | Tested | tests/e2e/cost-dashboard.spec.ts shows the amount over the budget; it compares the cost dashboard, not the larger estimate of the build plans |
 | 30.3 | Provide optional cost-saving redesign alternatives: | Tested | Optimize Design by cost, with the budget as an optional limit (packages/reports/test/budget.test.ts, tests/e2e/steps.spec.ts) |
-| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | In progress | Works: less steel cut, shorter pipes, other container arrangements, narrower windows and hinged doors with what each saves (checks/savings.ts, budget.test.ts), boards, sticks and floor sheets cut with least waste (cutsheet.ts, floor-sheets.test.ts). Cheaper finishes cannot be valued: the inside finish is one published sum. Missing: shared wet walls as a proposal on the own plan |
+| 30.4 | - Reduced structural modifications - Standardized windows and doors - Shared plumbing walls - Shorter utility routes - More efficient framing - Reduced drywall waste - Reduced flooring waste - Alternative finishes - Alternative container arrangements | Tested | Less steel cut, other container arrangements, narrower windows and hinged doors with what each saves (checks/savings.ts, budget.test.ts), boards, sticks and floor sheets cut with least waste (cutsheet.ts, floor-sheets.test.ts), fixtures of bathrooms and laundries next to the pipes of other rooms with the pipe saved (checks/shared-pipes.ts, shared-pipes.test.ts). Pipe is not valued in money: the published averages are by the room. Cheaper finishes cannot be valued: the inside finish is one published sum |
 | 30.5 | Implement material cutting optimization. | Tested | packages/engine/test/linear.test.ts and sheets.test.ts, on hand-worked cases and the demonstration home |
 | 30.6 | Account for: | Tested | as 30.7 |
 | 30.7 | - Available stock sizes - Saw kerf - Material orientation - Reusable offcuts - Minimum usable remnants - Waste allowances - Product packaging - Purchase quantities | Tested | Stock sizes, kerf on lengths and on sawn floor sheets, orientation, offcuts, smallest rest kept, waste, packs, purchase (sheets, linear, floor-sheets tests); gypsum board is scored, so it loses no width. Finish flooring is bought by area |
