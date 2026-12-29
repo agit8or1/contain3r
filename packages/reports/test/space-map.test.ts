@@ -141,7 +141,7 @@ describe('Auto-Correct and improve, in one run', () => {
   };
   // a chair in a doorway: a problem; and rooms that are small
   const d = structuredClone(sampleDesign('three-bedroom', new Date(0))!);
-  const door = Object.values(d.entities).find((e) => e.kind === 'opening' && e.type === 'door' && d.entities[e.hostId!]?.kind === 'wall')!;
+  const door = Object.values(d.entities).find((e) => e.kind === 'opening' && /door$/i.test(e.type) && d.entities[e.hostId!]?.kind === 'wall')!;
   const at = openingPlacement(door as OpeningEntity, d.entities[(door as OpeningEntity).hostId!] as WallEntity)!.center;
   d.entities.stray = { id: 'stray', kind: 'furniture', type: 'officeChair', levelId: door.levelId, cx: at.x, cy: at.y, rot: 0 } as FurnitureEntity;
   const copy = JSON.stringify(d);

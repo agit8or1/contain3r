@@ -276,8 +276,8 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   if (stuck.length) say('cabinet-doors', `What is kept in cannot be opened all the way: ${stuck.map((q) => `${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}, by ${q.by}`).join('; ')}.`, stuck.map((q) => q.r), stuck.flatMap((q) => q.ids));
 
   // a window is opened by hand: beside the bed or over a counter one reaches it, over a sofa and a table one does not
-  const far = windowReach(f).filter((w) => !w.stand && w.ids.length);
-  if (far.length) say('window-reach', `Nobody can stand within ${len(WINDOW_REACH_MM)} of a window to open it, for what stands before it: ${[...new Set(far.map((w) => `${w.room.name}, behind the ${[...new Set(w.ids.map((id) => FURNITURE_DEFS[(d.entities[id] as FurnitureEntity).type].label.toLowerCase()))].join(' and the ')}`))].join('; ')}. A window that does not open needs no reach.`, far.map((w) => w.room), far.flatMap((w) => [w.o.id, ...w.ids]));
+  const shutIn = windowReach(f).filter((w) => !w.stand && w.ids.length);
+  if (shutIn.length) say('window-reach', `Nobody can stand within ${len(WINDOW_REACH_MM)} of a window to open it, for what stands before it: ${[...new Set(shutIn.map((w) => `${w.room.name}, behind the ${[...new Set(w.ids.map((id) => FURNITURE_DEFS[(d.entities[id] as FurnitureEntity).type].label.toLowerCase()))].join(' and the ')}`))].join('; ')}. A window that does not open needs no reach.`, shutIn.map((w) => w.room), shutIn.flatMap((w) => [w.o.id, ...w.ids]));
 
   const loud = of(/^(washer|dryer|hvac)$/).filter((q) => beds.some((b) => b.e.levelId === q.e.levelId && gap(box(b.e), box(q.e)) < NOISE_MM));
   if (loud.length) say('noise', `A machine stands within ${len(NOISE_MM)} of a bed, in ${names(loud.map((q) => q.r))}: it is heard at night, through a wall as well.`, loud.map((q) => q.r), loud.map((q) => q.e.id));
