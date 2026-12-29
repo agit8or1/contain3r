@@ -36,12 +36,12 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
     laundry: true,
     style: 'coastal',
   }),
-  /* @__PURE__ */ home('e-shaped-three-bedroom', 'E-shaped five-bedroom home', 'Eight 40′ high cubes in an E round two courtyards, on one level: great room, a home theater beside the main suite, four more bedrooms, two bathrooms, one with the laundry, and a study.', {
+  /* @__PURE__ */ home('e-shaped-three-bedroom', 'E-shaped three-bedroom home', 'Eight 40′ high cubes in an E round two courtyards, on one level: kitchen and dining in front, a living room between the courtyards in the middle wing, the main suite and a study in one wing, two bedrooms with a bathroom and laundry in the other.', {
     layout: 'e',
+    containers: 8,
     suite: true,
-    bedrooms: 5,
-    bathrooms: 3,
-    theater: 2,
+    bedrooms: 3,
+    bathrooms: 2,
     study: true,
     laundry: true,
     style: 'modern',

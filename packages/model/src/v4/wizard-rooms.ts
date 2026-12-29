@@ -94,7 +94,7 @@ export type BigRoom = keyof typeof BIG_ROOMS;
 
 /** 'familyRoom' and 'kitchen': an open sitting room or large kitchen beside a hall, without a wall towards it */
 /** 'suite': the main bedroom across two containers and a bathroom of its own in the next one */
-export type RoomType = BedroomType | BathroomType | BigRoom | 'suite' | 'familyRoom' | 'kitchen' | 'study' | 'laundry';
+export type RoomType = BedroomType | BathroomType | BigRoom | 'suite' | 'familyRoom' | 'kitchen' | 'study' | 'laundry' | 'dressing' | 'storeroom';
 export interface RoomSpec {
   /** a bathroom with the washer and dryer in it: only in a room deeper than a container is wide */
   laundry?: true;
@@ -103,6 +103,8 @@ export interface RoomSpec {
   size?: BathroomSize;
   /** the first bedroom */
   main?: boolean;
+  /** a bedroom across both containers at the end of a wing, where the hall stops at its door */
+  across?: true;
 }
 
 export const isBedroom = (t: RoomType): t is BedroomType => Object.hasOwn(BEDROOM_TYPES, t);
@@ -119,6 +121,8 @@ export function roomName(r: RoomSpec): string {
   if (r.type === 'studio') return 'Open room';
   if (r.type === 'familyRoom') return 'Large family room';
   if (r.type === 'kitchen') return 'Large kitchen';
+  if (r.type === 'dressing') return 'Dressing room';
+  if (r.type === 'storeroom') return 'Pantry and storage';
   return r.type === 'study' ? 'Study' : 'Laundry';
 }
 
@@ -152,6 +156,13 @@ export function readingCorner(b: SampleBuilder, west: string) {
   b.furn(west, 'bookshelf', 90, GAP, 100);
   b.furn(west, 'bookshelf', 90, GAP, 1050);
   b.furn(west, 'armchair', facing('armchair', 'W'), 1500, 500, true);
+}
+/** a place to read at the east end of a container, by its window: two armchairs with a table between them, and books */
+export function readingEnd(b: SampleBuilder, east: string) {
+  for (const y of [GAP, 2 * GAP + 924]) b.furn(east, 'bookshelf', 90, [GAP], y);
+  b.furn(east, 'armchair', facing('armchair', 'S'), [1100], GAP, true);
+  b.furn(east, 'nightstand', facing('nightstand', 'S'), [2030], GAP, true);
+  b.furn(east, 'armchair', facing('armchair', 'S'), [2500], GAP, true);
 }
 /** The second container of a large living room: a sofa and a television across from it, chairs beside; books and a seat at the other end. */
 export function livingRow(b: SampleBuilder, east: string, west: string, row: number, kitchen = false) {
@@ -331,6 +342,8 @@ export const CELL_MIN: Readonly<Record<RoomType, number>> = {
   theater: 5600,
   studio: 5600,
   suite: 5230,
+  dressing: 1800,
+  storeroom: 1800,
   familyRoom: 5600,
   kitchen: 5600,
 };
@@ -341,7 +354,7 @@ export const cellMin = (r: RoomSpec): number =>
   (r.size === 'large' ? (bathPlan(r)?.len ?? CELL_MIN[r.type]) : CELL_MIN[r.type]) + (r.laundry ? LAUNDRY_IN_BATH : 0);
 /** the door's centre, measured from the room's far (east) end, and its width; a pocket door in a bedroom, where a leaf would meet the closet beyond the bed */
 const doorOf = (t: RoomType): { at: number; width: number; pocket: boolean } =>
-  t === 'full' ? { at: 440, width: 762, pocket: true } : isBathroom(t) || t === 'laundry' || isBedroom(t) ? { at: 500, width: 864, pocket: true } : { at: 600, width: 864, pocket: false };
+  t === 'full' ? { at: 440, width: 762, pocket: true } : isBathroom(t) || t === 'laundry' || t === 'dressing' || t === 'storeroom' || isBedroom(t) ? { at: 500, width: 864, pocket: true } : { at: 600, width: 864, pocket: false };
 
 /**
  * Furnish a stretch of a container from `a` to `z` (clear x), the hall along its south side: a wall
@@ -429,6 +442,15 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
       b.furn(box, 'washer', 90, at(GAP), GAP);
       b.furn(box, 'dryer', 90, at(GAP), GAP + 701 + GAP);
       b.furn(box, 'waterHeater', 0, at(GAP), S(GAP));
+      break;
+    case 'dressing':
+      // closets along one wall, a dresser across from them past the door
+      for (const y of [GAP, 2 * GAP + 1219]) b.furn(box, 'closet', facing('closet', 'E'), at(GAP), y, true);
+      break;
+    case 'storeroom':
+      // near the kitchen: provisions, shelves for the house, the water heater
+      for (const y of [GAP, 2 * GAP + 914]) b.furn(box, 'pantry', facing('pantry', 'E'), at(GAP), y, true);
+      b.furn(box, 'storageShelves', facing('storageShelves', 'E'), at(GAP), 3 * GAP + 1828, true);
       break;
     case 'theater':
       // the screen on the end wall, two rows facing it, the way in along the hall side

@@ -400,7 +400,7 @@ function shapeInput(o: WizardOptions): ShapeInput {
     l.ground = l.ground.filter((r) => r.type !== 'laundry');
     l.ground[shared] = { ...l.ground[shared]!, laundry: true };
   }
-  return { ...(o.access === 'none' ? {} : { hallMm: 1220 }), shape: o.layout as ShapeId, storeys: o.storeys, spec: specOf(o), pair: o.length === 20, upper: l.upper, ground: [...big, ...l.ground], widerMm: o.courtyard === null ? 0 : Math.round((o.courtyard - courtyardWidths(o)!.usualFt) * 304.8) };
+  return { livingWing: o.layout === 'e', ...(o.access === 'none' ? {} : { hallMm: 1220 }), shape: o.layout as ShapeId, storeys: o.storeys, spec: specOf(o), pair: o.length === 20, upper: l.upper, ground: [...big, ...l.ground], widerMm: o.courtyard === null ? 0 : Math.round((o.courtyard - courtyardWidths(o)!.usualFt) * 304.8) };
 }
 /** The shaped layout for the options; null when the rooms do not fit that shape. */
 function shapeLayout(o: WizardOptions): ShapeLayout | null {

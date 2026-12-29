@@ -145,6 +145,40 @@ export function mainSuite(a: Band, u0 = BAND, through = false, doorAt?: number) 
   a.sideWindow(true, 1900);
 }
 
+/**
+ * A bedroom across both rows at the end of a wing: the hall stops at its door. The bed stands with its head against the
+ * wall towards the next room and looks at the end window; closet and dresser along the first long side, past the door.
+ * `u0`: that wall, from the outside of the end wall.
+ */
+export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], doorAt: number) {
+  const far = 2 * ROW;
+  a.door(a.wall(u0, 0, u0, far), doorAt);
+  const stand = FURNITURE_DEFS.nightstand;
+  let v = far - SIDE;
+  const against = (t: FurnitureType) => {
+    v -= FURNITURE_DEFS[t].widthMm;
+    a.put(t, 'out', u0 - IN - FURNITURE_DEFS[t].depthMm, v);
+    v -= 10;
+  };
+  // two beds share the nightstand between them
+  if (beds.length === 1) against('nightstand');
+  beds.forEach((t, k) => {
+    if (k) against('nightstand');
+    against(t);
+  });
+  if (beds.length === 1 && v - stand.widthMm > doorAt + 500) against('nightstand');
+  let u = u0 - IN - PAST_DOOR;
+  for (const t of ['closet', 'dresser'] as const) {
+    u -= across(t);
+    if (u < END) break;
+    a.put(t, 'down', u, SIDE);
+    u -= 20;
+  }
+  a.endWindow(far - SIDE - 1500, 'largeWindow');
+}
+/** floor inside the door of a room, before things stand along the wall */
+const PAST_DOOR = 950;
+
 /** a bedroom one row wide: the bed at the end wall, then a closet and a desk along the same side */
 function bedroom(a: Band, v: number, bed: FurnitureType, u0 = BAND) {
   const bottom = v + ROW - SIDE;
