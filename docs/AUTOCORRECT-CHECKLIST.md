@@ -39,7 +39,7 @@ that a design is approved, compliant or ready to build.
 | 12 | Structural design screening and assisted redesign | 0 | 21 | 0 | 0 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 7 | 1 | 11 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 7 | 2 | 10 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **315** | **51** | **51** | **0** | **3** |
+| | **All** | **23** | **315** | **52** | **50** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -351,7 +351,7 @@ that a design is approved, compliant or ready to build.
 | 15.9 | Create enlarged bathroom and kitchen plans when required for readability. | In progress | Enlarged parts of whole floors at 1/4 in = 1 ft (planParts, enlarged.test.ts). Missing: enlarged plans of one bathroom or kitchen with its fixtures and clearances |
 | 15.10 | Automatically create additional sheets when drawing density exceeds a readable threshold. | In progress | More sheets come from scale: below 1/4 in = 1 ft the floor is split (planParts, enlarged.test.ts). Missing: a measure of how crowded a drawing is |
 | 15.11 | Include separate sheets where appropriate for: | In progress | See 15.12 |
-| 15.12 | - Architectural floor plans - Dimensioned floor plans - Furniture plans - Container placement - Container modifications - Interior partitions - Foundation planning - Roof planning - Electrical layouts - Lighting layouts - Plumbing supplies - Drainage - HVAC - Ventilation - Reflected ceiling plans - Door schedules - Window schedules - Room schedules - Material schedules | In progress | Most are in buildplans.ts. Missing sheets: dimensioned plan apart, furniture plan, lighting, reflected ceiling, ventilation apart from HVAC, supply apart from drains (only risers are), finish schedule |
+| 15.12 | - Architectural floor plans - Dimensioned floor plans - Furniture plans - Container placement - Container modifications - Interior partitions - Foundation planning - Roof planning - Electrical layouts - Lighting layouts - Plumbing supplies - Drainage - HVAC - Ventilation - Reflected ceiling plans - Door schedules - Window schedules - Room schedules - Material schedules | Implemented | Ceiling plans with lights, switch letters, ceiling heights and places from the walls (ceilings.ts, ceilings.test.ts), made when ticked: they would take the full package of the ten-container home over its 18 sheets. No sheet of its own, on purpose, because another one has it: furniture and dimensions (floor plan), ventilation (heating and cooling plan), water and drains (plumbing plan by colour, risers). Not yet looked at in the browser |
 | 15.13 | Ensure printed drawing geometry matches the stated scale. | Tested | Plan mm map exactly to paper mm (40 ft is 254 mm at 1:48): packages/render2d/test/drawing.test.ts; PDF pages keep the sheet size: tests/e2e/build-plans.spec.ts |
 | 15.14 | Verify physical PDF page size and scale mathematically. | Tested | Dimension lines in the finished PDF are measured against the scale of their sheet, in feet and metric (pdf-look.spec.ts) |
 | 15.15 | Remove empty or misleading system sheets. | Implemented | A system not laid out gives a notice with the way to add it, never an empty sheet; assumed supports are titled so: packages/reports/src/buildplans.ts (electrical, plumbing, hvac, foundation). No test asserts it |

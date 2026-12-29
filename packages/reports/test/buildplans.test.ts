@@ -326,7 +326,7 @@ describe('the summary and the sets for one reader', () => {
     expect(s.find((x) => x.heading === 'What is still open')!.table!.rows.some((r) => r[1] === 'Information')).toBe(false);
   });
   it('every set names parts that exist; the full one has them all', () => {
-    for (const p of Object.values(BUILD_PLAN_PROFILES)) for (const x of p.parts) expect(BUILD_PLAN_PARTS[x]).toBeTruthy();
+    for (const p of Object.values(BUILD_PLAN_PROFILES)) for (const x of p.parts) expect(Object.keys(BUILD_PLAN_PARTS)).toContain(x);
     expect(BUILD_PLAN_PROFILES.full!.parts).toHaveLength(Object.keys(BUILD_PLAN_PARTS).length);
   });
 });

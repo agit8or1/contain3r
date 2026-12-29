@@ -37,7 +37,7 @@ owner to change the layout. An updated PDF of the home from the final build is s
 | Conflicts between trades | works, tested; ceiling framing is not in the drawing | `checks/conflicts.ts` |
 | Building it: transport, crane, order, deliveries | works, tested; weights and method are for the companies | `checks/feasibility.ts`, `delivery.ts` |
 | Materials, cutting plans, costs | works, tested; averages of published prices, not a quote | `engine/src/takeoff2/`, `sheets.ts`, `costs.ts` |
-| Plans as PDF | works, tested; separate furniture, lighting and ceiling sheets are missing | `buildplans.ts` |
+| Plans as PDF | works, tested; ceiling plans with lights are made when ticked | `buildplans.ts` |
 | Building code | screening only: every rule is a draft until a person compared it | `checks/code.ts` |
 
 ## Limits

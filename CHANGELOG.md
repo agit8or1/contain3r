@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Ceiling plans with lights and switches, when ticked under Build plans: which switches work which lights, the ceiling height of each room, and how far each light, alarm, fan and grille is from the walls.
 - Keeping more steel works in L, U, T and E homes: the container wall stays behind the partitions of a wing and is open only at doors and where a room crosses it. With three bedrooms about half as much steel is cut as before.
 - Design wizard: floor, wall and ceiling finishes of your own in place of those of the style; it says that alarms for carbon monoxide are part of the electrical layout.
 - The electrical plans show how the cables could run over the ceiling, from the panel from device to device.
@@ -230,6 +231,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- A home with one open room to live and sleep in got two smoke alarms side by side: it gets one.
 - 3D: corner posts, roof edges, thresholds and walls between two containers no longer flicker where two faces lay in one plane.
 - An office or shop with a counter is no longer called a kitchen on the plans.
 - A room keeps its name and use when a wall or container beside it is added, taken away or replaced; a name no longer jumps to a neighbouring room.

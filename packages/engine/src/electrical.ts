@@ -311,7 +311,9 @@ export function electricalLayout(d: Design): DeviceEntity[] {
 
     /* one alarm on every storey outside the bedrooms */
     const common = here.filter((r) => !['bathroom', 'bedroom'].includes(roomKind(r, inRoom.get(r.key)!))).sort((x, y) => Number(y.tag.use === 'circulation') - Number(x.tag.use === 'circulation') || y.areaMm2 - x.areaMm2)[0];
-    if (common) put('smokeAlarm', L, { x: common.labelAt.x + 400, y: common.labelAt.y + 300 }, 0, 'Smoke alarms');
+    // people sleep in it: its own alarm hangs there already
+    const alarmed = common && out.some((e) => e.levelId === L && e.type === 'smokeAlarm' && roomOf(here, L, { x: e.cx, y: e.cy }) === common);
+    if (common && !alarmed) put('smokeAlarm', L, { x: common.labelAt.x + 400, y: common.labelAt.y + 300 }, 0, 'Smoke alarms');
 
     /* outside the exterior doors */
     for (const o of all) {
