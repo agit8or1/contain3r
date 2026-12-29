@@ -57,6 +57,12 @@ describe('a design without what was asked for', () => {
     expect(conflict(d)).toMatch(/6 bedrooms and 1 bathroom need more than 3 containers\. It would fit with \d+ containers, or with \d bedrooms? in 3\./);
     expect(findings(d).some((q) => q.rule === 'intent.conflict')).toBe(true);
   });
+  it('fewer bathrooms with all the bedrooms are named where that is enough', () => {
+    const d = wizardDesign({ layout: 'side', bedrooms: 2, bathrooms: 1 });
+    const must = (want: number) => ({ want, must: true });
+    d.intent = { needs: { bedrooms: must(3), bathrooms: must(3), containers: must(3) }, wizard: { layout: 'side', bedrooms: 2, bathrooms: 1 } };
+    expect(conflict(d)).toContain('It would fit with 4 containers, or with 1 bathroom with all bedrooms in 3');
+  });
   it('corrections keep it, and what cannot be had stays said', () => {
     const d = wants(R2, { bedrooms: { want: 3, must: true }, courtyard: { want: 1, must: true }, laundry: { want: 1, must: true } });
     const r = correctAll(d);

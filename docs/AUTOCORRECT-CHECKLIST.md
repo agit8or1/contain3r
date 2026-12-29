@@ -39,7 +39,7 @@ that a design is approved, compliant or ready to build.
 | 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
-| 15 | Blueprint and pdf quality overhaul | 0 | 5 | 1 | 13 | 0 | 0 |
+| 15 | Blueprint and pdf quality overhaul | 0 | 7 | 1 | 11 | 0 | 0 |
 | 16 | Cost estimator and material takeoff | 0 | 9 | 3 | 1 | 0 | 0 |
 | 17 | Validation user interface | 2 | 12 | 3 | 0 | 0 | 0 |
 | 18 | Export precheck | 8 | 2 | 0 | 0 | 0 | 0 |
@@ -49,7 +49,7 @@ that a design is approved, compliant or ready to build.
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
-| 25 | Redesign this area | 0 | 6 | 0 | 5 | 0 | 0 |
+| 25 | Redesign this area | 0 | 7 | 0 | 4 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 5 | 2 | 0 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 2 | 4 | 0 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 7 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **309** | **48** | **59** | **1** | **3** |
+| | **All** | **23** | **312** | **48** | **56** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -356,8 +356,8 @@ that a design is approved, compliant or ready to build.
 | 15.14 | Verify physical PDF page size and scale mathematically. | Tested | Dimension lines in the finished PDF are measured against the scale of their sheet, in feet and metric (pdf-look.spec.ts) |
 | 15.15 | Remove empty or misleading system sheets. | Implemented | A system not laid out gives a notice with the way to add it, never an empty sheet; assumed supports are titled so: packages/reports/src/buildplans.ts (electrical, plumbing, hvac, foundation). No test asserts it |
 | 15.16 | If a requested system is missing, present a clear incomplete system notice and provide the correction action before export. | Tested | Missing systems listed before export, with correct and review buttons: checks/export-state.ts, BuildPlansContent.tsx; export-state.test.ts, tests/e2e/design-check.spec.ts |
-| 15.17 | Improve the 3D export views: | In progress | See 15.18 |
-| 15.18 | - Accurate geometry - Consistent materials - Appropriate lighting - Correct roof visibility - Correct ceiling visibility - No clipping - No floating furniture - No missing walls - No z-fighting - Suitable resolution for printing | In progress | Roof, ceiling and floor views, light and geometry work (buildplans.test.ts, shell.test.ts, through-steel.test.ts, pictures-3d.spec.ts). Missing: tests for floating furniture and z-fighting (not found) |
+| 15.17 | Improve the 3D export views: | Tested | as 15.18 |
+| 15.18 | - Accurate geometry - Consistent materials - Appropriate lighting - Correct roof visibility - Correct ceiling visibility - No clipping - No floating furniture - No missing walls - No z-fighting - Suitable resolution for printing | Tested | Roof, ceiling and floor views, light and geometry (buildplans.test.ts, shell.test.ts, through-steel.test.ts, pictures-3d.spec.ts); no two visible faces of different colours in one plane and every item on its finished floor, in every sample (same-plane.test.ts) |
 | 15.19 | All exported views must come from the actual saved design. | Tested | Sheets, lists and 3D views are made from the one open design: packages/reports/test/same-revision.test.ts, buildplans.test.ts; apps/web/src/view3d/pictures.ts |
 
 ## Phase 16: Cost estimator and material takeoff
@@ -515,7 +515,7 @@ that a design is approved, compliant or ready to build.
 | 25.5 | Preserve everything outside the selected area unless dependent changes are explicitly approved. | Tested | packages/reports/test/redesign.test.ts: nothing outside the room differs except devices the program placed itself; a wall moves only as a proposal to agree to |
 | 25.6 | Generate multiple layout alternatives. | Tested | Up to three: close to how it is, open floor, as different as possible; packages/reports/test/redesign.test.ts |
 | 25.7 | When individual autocorrection cannot resolve a problem, offer assisted redesign automatically as an option. | Tested | Where a correction finds no way, a button redesigns that room (DesignCheckContent.tsx, data-do=redesign); the redesign itself in tests/e2e/redesign-area.spec.ts; the button after a failed correction has no browser test of its own |
-| 25.8 | Identify conflicting constraints and explain the smallest practical changes needed. | In progress | the reason names what each try would break, checks/intent.ts names wishes that clash; the smallest change needed is not worked out in general |
+| 25.8 | Identify conflicting constraints and explain the smallest practical changes needed. | Tested | Wishes that clash are named with the least that would make them fit: containers, bathrooms or bedrooms (intent.test.ts); a finding without a correction says what each try would break |
 | 25.9 | Possible alternatives include: | In progress | moves, turns, other fixtures, partitions and doors exist; turning or adding a container and changing room counts are not offered |
 | 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | In progress | moves, turns, other fixtures, partitions and doors exist; turning or adding a container and changing room counts are not offered |
 | 25.11 | Display cost differences, usable space differences and remaining validation findings before applying changes. | Tested | Cost, usable floor, materials, open floor and problems before and after; packages/reports/test/findings.test.ts, tests/e2e/redesign-area.spec.ts |

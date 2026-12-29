@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Where rooms and containers asked for do not fit together, fewer bathrooms are named as a way out too.
 - The pipe list of the plans says how much insulation the hot pipes take.
 - A correction where pipes would run through the opening over the stairs: the fixtures upstairs along the opposite wall.
 - A note for the trades where the vent of a drain has no wall to go up in on the floor above, or would end under a deck.
@@ -222,6 +223,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- 3D: corner posts, roof edges, thresholds and walls between two containers no longer flicker where two faces lay in one plane.
 - An office or shop with a counter is no longer called a kitchen on the plans.
 - A room keeps its name and use when a wall or container beside it is added, taken away or replaced; a name no longer jumps to a neighbouring room.
 - A window moved as a correction no longer ends up where the range hood goes.
