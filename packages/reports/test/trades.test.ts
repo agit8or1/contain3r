@@ -112,3 +112,19 @@ describe('the vents of drains', () => {
     expect(x[0]!.text).not.toContain('fridge');
   });
 });
+
+describe('pipes at the opening over a stair', () => {
+  it('the bathroom upstairs is offered along its opposite wall, where the pipes go down beside the hole', () => {
+    const d = sampleDesign('entertainer-two-storey', NOW)!;
+    d.entities.st = { id: 'st', levelId: d.levels[0]!.id, kind: 'outdoor', type: 'stairsInterior', cx: 5028, cy: 6822, rot: 0, widthMm: 914, depthMm: 1800 };
+    const list = findings(d);
+    const x = list.find((q) => q.rule === 'trades.pipes-and-stair-opening' && q.ids[0] === 'st')!;
+    const r = corrections(d, x, {}, list);
+    expect(r.proposals.map((p) => p.label)).toContain('Put the fixtures of Bathroom 2 (Upper) along the opposite wall');
+    for (const p of r.proposals) {
+      expect(p.asks).toBe(true);
+      expect(conflicts(p.next).some((c) => c.kind === 'Pipes and stair opening' && c.ids[0] === 'st')).toBe(false);
+      expect(validateDesign(JSON.parse(JSON.stringify(p.next))).ok).toBe(true);
+    }
+  });
+});

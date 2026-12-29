@@ -154,7 +154,9 @@ export function inferUse(fs: readonly FurnitureEntity[], areaMm2: number, narrow
   if (s.includes('bathroom') && !mix.cooks) return 'bathroom';
   if (s.includes('living') && s.includes('kitchen')) return 'great';
   if (mix.cooks) return s.includes('dining') ? 'great' : 'kitchen';
-  if (s.length) return s[0]!;
+  // a counter alone is a kitchen; beside a desk or a sofa it is a counter
+  const plain = s.filter((u) => u !== 'kitchen' || fs.some((f) => f.type !== 'counter' && signOf(f) === 'kitchen'));
+  if (s.length) return (plain[0] ?? s[0])!;
   if (areaMm2 < 3.2e6 && fs.length && fs.every((f) => /closet|wardrobe|shelf|bookshelf/i.test(f.type))) return 'closet';
   if (!fs.length && narrowMm < 1700 && longMm > 2 * narrowMm) return 'circulation';
   return 'unassigned';

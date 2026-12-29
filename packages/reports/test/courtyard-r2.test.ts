@@ -25,6 +25,9 @@ describe('what a room is', () => {
     expect(inferUse(items('bedKing', 'stove', 'sofa'), 60e6, 2200, 9000)).toBe('great');
     expect(inferUse(items('stove', 'diningTable4'), 20e6, 2200, 9000)).toBe('great');
     expect(inferUse(items('toilet', 'vanity'), 5e6, 2200, 2400)).toBe('bathroom');
+    // a counter in an office or shop is no kitchen; alone it is
+    expect(inferUse(items('counter', 'desk', 'bookshelf'), 20e6, 2200, 9000)).toBe('office');
+    expect(inferUse(items('counter'), 20e6, 2200, 9000)).toBe('kitchen');
   });
   it('a use a person chose comes first, whatever stands in the room', () => {
     const d = load();

@@ -45,7 +45,7 @@ import {
 import { clearThrough } from './accessible.js';
 import { ELBOW_MM } from './body.js';
 import { containerRect, containsPt, entityRect, facing, runPoint, runsClearOfPockets, expand, furnitureRect, hostSpan, intersectionArea, joinCut, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { SIDES, hvacPlan, swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac } from '@contain3r/engine';
+import { SIDES, hvacPlan, swingRect, zonesOf, placeTest, roomOf, withElectrical, withHvac, plumbingPlan } from '@contain3r/engine';
 import { withContents } from '@contain3r/editor-core';
 import { designFacts, noStanding, standingPlaces, type Facts, type RoomFacts } from './facts.js';
 import { CUT_WALL, findings, fixtureLimits, type Finding, type FindingOptions } from './findings.js';
@@ -889,6 +889,30 @@ function moveItems(c: Ctx): { found: Candidate[]; why?: string } {
   }
   return { found };
 }
+/**
+ * Pipes of the floor above that run where they cannot: the bathroom or kitchen they come from with its fixtures along
+ * the opposite wall, so that they go down on the other side.
+ */
+function otherWall(c: Ctx): Solved {
+  const levelId = c.d.levels[c.d.levels.findIndex((l) => l.id === c.x.levelId) + 1]?.id;
+  if (!levelId) return { found: [] };
+  const wet = new Set(plumbingPlan(c.d).fixtures.filter((q) => q.levelId === levelId && q.drainIn > 0).map((q) => q.id));
+  const rooms = c.f.rooms.filter((r) => r.room.levelId === levelId && r.furniture.some((e) => wet.has(e.id)));
+  const found: Candidate[] = [];
+  let locked = false;
+  for (const r of rooms) {
+    // a kitchen in a large room keeps its other furniture; a bathroom is turned whole
+    const items = r.furniture.filter((e) => r.kind === 'bathroom' || wet.has(e.id) || KITCHEN_RUN.test(e.type));
+    if (items.some((e) => e.locked)) { locked = true; continue; }
+    const b = r.room.bounds;
+    for (const [x, y] of [[true, false], [false, true], [true, true]] as const) {
+      const turned = items.map((e): FurnitureEntity => ({ ...e, cx: x ? b.minX + b.maxX - e.cx : e.cx, cy: y ? b.minY + b.maxY - e.cy : e.cy, rot: ((e.rot % 180 === 0 ? y : x) ? (e.rot + 180) % 360 : e.rot) as FurnitureEntity['rot'] }));
+      found.push({ next: put(c.d, ...turned), label: `Put the fixtures of ${r.name} along the opposite wall${x && y ? 's' : ''}`, score: 1e4 + items.length * 100 + (x && y ? 50 : 0), asks: true });
+    }
+  }
+  return { found, ...(locked && !found.length ? { why: 'The fixtures upstairs are locked. Unlock them, or change the layout yourself.' } : {}) };
+}
+const KITCHEN_RUN = /^(counter|sink|stove|fridge|dishwasher|pantry)/;
 const SITTING = /^(sofa|loveseat|armchair|recliner|coffeeTable|tvStand)/i;
 /** tried after every way to keep it in its room */
 const OTHER_ROOM = 1e5;
@@ -1352,6 +1376,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],
   ['trades.pocket-door-and-plumbing', otherDoor],
+  ['trades.pipes-and-stair-opening', otherWall],
   ['trades.duct-and-beam-line', elsewhere],
   ['trades.duct-and-stair-opening', elsewhere],
   ['trades.air-conditioning-and-corner-post', elsewhere],

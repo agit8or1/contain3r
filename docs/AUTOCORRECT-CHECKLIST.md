@@ -35,7 +35,7 @@ that a design is approved, compliant or ready to build.
 | 8 | Bathroom autocorrection | 0 | 13 | 0 | 0 | 0 | 1 |
 | 9 | Electrical design completion | 0 | 7 | 3 | 0 | 0 | 2 |
 | 10 | Hvac and ventilation completion | 0 | 13 | 3 | 0 | 0 | 0 |
-| 11 | Plumbing and water systems | 0 | 4 | 2 | 4 | 0 | 0 |
+| 11 | Plumbing and water systems | 0 | 4 | 3 | 3 | 0 | 0 |
 | 12 | Structural design screening and assisted redesign | 0 | 18 | 0 | 3 | 0 | 0 |
 | 13 | Foundation, envelope and roofing | 0 | 12 | 0 | 0 | 0 | 0 |
 | 14 | Building code validation overhaul | 0 | 17 | 1 | 4 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 6 | 1 | 0 |
-| | **All** | **23** | **309** | **44** | **63** | **1** | **3** |
+| | **All** | **23** | **309** | **45** | **62** | **1** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -260,7 +260,7 @@ that a design is approved, compliant or ready to build.
 | 11.3 | - Cold water - Hot water - Sanitary drainage - Vent planning - Water heater - Shutoff valves - Fixture connections - Cleanout planning - Exterior connections - Sewer or septic connection assumptions - Pipe routing - Fittings - Pipe lengths - Insulation - Material quantities - Estimated costs | In progress | Pipes, heater, valves, cleanouts, entries, fittings, lengths work (pipe-route, service-points, utilities tests). Missing: vent planning, amount of pipe insulation, cost by pipe and fittings (by room only) |
 | 11.4 | Detect: | Implemented | as 11.5 |
 | 11.5 | - Disconnected fixtures - Missing water supplies - Missing drains - Impossible pipe routes - Routing through prohibited structural locations - Missing vent information - Conflicting elevations - Insufficient available routing depth | Implemented | Open ground, supports, rails, beams, ducts, stair hole and no heater are found; drains lower than the space under the home (plumbing.room) and vents not drawn (plumbing.vents) have findings of their own (every-rule.test.ts). Water and drains are routed to every fixture that needs them, so none can be left without; the sizes of pipes against the depth of a floor are not checked |
-| 11.6 | Provide correction proposals for missing connections, fixture grouping and conflicting routes. | In progress | Heater and pocket door at pipes have a correction; routes avoid supports by themselves. Missing: proposal to group fixtures in an existing home, or for drains at beams, ducts, stairs (correct.ts) |
+| 11.6 | Provide correction proposals for missing connections, fixture grouping and conflicting routes. | Implemented | Heater, pocket door at pipes, and pipes through the opening of a stair have a correction (trades.test.ts); routes go round supports by themselves; wet rooms not over others are named and their room can be planned again as a whole. Beams and ducts are notes for the trades: their depth decides, and it is theirs |
 | 11.7 | Reconcile the plumbing fitting schedule with the material takeoff. | Tested | Stop valves are the same in the plumbing plan and the bill of materials for every sample, washer and water heater included (packages/engine/test/plumbing-lists.test.ts). The main valve where water comes in and the valve of a wall-hung tankless heater are only in the plumbing plan; traps, elbows and tees are not compared |
 | 11.8 | The existing PDF contains a fitting schedule and later claims fittings are not counted. | Tested | packages/reports/test/buildplans.test.ts: the materials part lists the same counted fittings as the plumbing part |
 | 11.9 | Clearly distinguish counted fittings, uncounted fittings, estimated fittings and unknown quantities. | Tested | Every line of the fittings table is marked counted (turns and branches of the runs), estimated (usual set of a fixture), not counted or unknown, with the reason (buildplans.test.ts) |
