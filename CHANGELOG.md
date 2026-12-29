@@ -16,6 +16,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - A better use of the floor can move an inside door along its wall, where the bedroom gains by it what no other place for its furniture gives.
 - Build plans: a floor with more on it than one drawing can show is drawn again in larger parts.
 - Drawings: cables, pipes, stairs and furniture outlines are broken where a number or a name stands, so no line runs through the lettering. A piece too small for its name has the name beside it, with a line to it.
+- Drawings: the name of a deck gives way to the dimensions over it, and the strings of dimensions outside the doors and windows keep their distance.
 - “Larger with a container” under Redesign this area: another container beside a room on the lowest floor, with an opening between them and a clear way through it. You see the plan, its cost and what is open before anything changes.
 - “Show other layouts” finds a layout for many more rooms: a piece that fits nowhere else stays where it is, and the rest is arranged round it.
 - Auto-Correct and improve: corrects the problems, then small rooms, wasted floor, storage and steel openings in one run, as far as the chosen level allows. Every change is listed with its score and cost and can be left out before anything is tried.

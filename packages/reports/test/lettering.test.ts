@@ -1,10 +1,10 @@
 /** Lettering on the drawings: nothing over anything else, nothing off its sheet, on every sheet size. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, sampleDesign, type Design } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, sampleDesign, wizardDesign, type Design } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
 import { computeTakeoffV2, withElectrical, withHvac } from '@contain3r/engine';
-import { PAPER, brokenAtLettering, drawingFaults, planFoot, primBox, shifted, type Prim, type Sheet } from '@contain3r/render2d';
+import { PAPER, brokenAtLettering, drawingFaults, planFoot, planSheet, primBox, shifted, type Prim, type Sheet } from '@contain3r/render2d';
 import { buildPlans } from '../src/buildplans.js';
 
 const r2 = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
@@ -83,3 +83,25 @@ it('dimensions keep clear of the marks outside the walls, in metric and in feet,
   }
   expect(wrong).toEqual([]);
 }, 240_000);
+
+it('the name of a deck gives way to the dimensions over it: nothing touches it, and the strings keep their distance', () => {
+  for (const storeys of [1, 2]) {
+    const d = wizardDesign({ layout: 'line', storeys, bedrooms: storeys + 1, bathrooms: storeys }, new Date(0));
+    const s = planSheet(d, d.levels[0]!.id);
+    expect(drawingFaults('plan', s)).toEqual([]);
+    const deck = Object.values(d.entities).find((e) => e.kind === 'outdoor' && e.type.startsWith('deck'))!;
+    expect(deck).toBeTruthy();
+    const name = s.prims.find((p) => p.t === 'text' && p.text === 'Deck')!;
+    const b = primBox(name, 1);
+    const area = primBox(s.prims.find((p) => p.t === 'poly' && p.fill === '#f5f0e6')!, 1);
+    expect(b.minX > area.minX && b.maxX < area.maxX && b.minY > area.minY && b.maxY < area.maxY).toBe(true);
+    for (const p of s.prims) if (p.t === 'text' && p !== name) {
+      const q = primBox(p, 1);
+      expect(q.minX < b.maxX && q.maxX > b.minX && q.minY < b.maxY && q.maxY > b.minY, p.text).toBe(false);
+    }
+    // the long level lines above the building: the strings of dimensions there
+    const rows = [...new Set(s.prims.flatMap((p) => (p.t === 'line' && p.w === 0.13 && p.y1 === p.y2 && Math.abs(p.x2 - p.x1) > 8 && p.y1 < area.maxY - 1 ? [Math.round(p.y1 * 100) / 100] : [])))].sort((x, y) => x - y);
+    expect(rows).toHaveLength(3);
+    for (const [i, y] of rows.entries()) if (i) expect(y - rows[i - 1]!).toBeGreaterThan(5);
+  }
+});
