@@ -7,6 +7,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Added
 - Getting about: Checks name a deck no door opens onto, and a patio or courtyard that nobody on wheels gets down to, once the elevations are entered.
 - Advice: a kitchen without a place for trash and recycling bins is mentioned also when everything else has its place.
+- The courtyard of a home that is drawn already can be made narrower, or wider again: “Width of the courtyard” under Use of the floor shows the narrowest that works, one between and your own width, with the ground taken up, the floor and the estimate. The wings slide with all that is in them; paving is cut to fit, and nothing in the courtyard is built over.
+- An upper floor in separate parts: “Compare the ways” in Checks sets the ways to join it side by side, with the estimate, the floor gained, the walks, the weather and what an engineer has to settle. Two of them can be tried; what is not worked out says so.
 - Corrections: under “Original and proposed plan, side by side” the part of the home that changes can also be shown in 3D, before and after, seen from above.
 - Checks: a drain of an upper floor that runs far and hangs too low in the room below is named, with the height left under it.
 - Upper floors in separate parts can also be joined by a covered deck on the roof below, with a door at both ends; the walk is given with the part of it that is outdoors.
@@ -263,6 +265,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Electrical plans: a long name in the list of symbols no longer runs into the symbols beside it.
 - Cost: the price for each square foot of the whole home is said to be for the gross floor area. With several floors it was called the footprint, which is the ground the home covers.
 - Walks on foot, such as to the nearest toilet at night, no longer cut across an open courtyard where one room goes round it. They were given too short in such homes.
 - Plumbing plans: the key names the dotted lines, pipes that run outdoors.

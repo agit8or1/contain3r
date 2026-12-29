@@ -6,10 +6,12 @@
 import { seatsOf, type Design, type Entity } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { designCheck } from './checks/check.js';
+import { sizingCourtyard } from './checks/courtyard-sizes.js';
 import { correcting, type CorrectAllOptions } from './checks/correct-all.js';
 import { corrections, type CorrectionOptions } from './checks/correct.js';
 import type { Finding } from './checks/findings.js';
 import { finishing, type HomeSystems } from './checks/generate.js';
+import { comparingFloors } from './checks/floor-ways.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth } from './checks/health.js';
 import { planCost } from './costs.js';
@@ -49,6 +51,12 @@ export const JOBS = {
     const areas = designHealth(home, { takeoff: computeTakeoffV2(home) });
     yield 'its cost';
     return { areas, cents: planCost(home).totalCents, seats: seatsOf(home), bedrooms: designFacts(home).rooms.filter((r) => r.kind === 'bedroom').map((r) => ({ name: r.name, areaMm2: r.areaMm2, primary: /^primary/i.test(r.name) })) };
+  },
+  *floorWays(d: Design) {
+    return yield* comparingFloors(d);
+  },
+  *courtyard(d: Design, wishFt: number | null) {
+    return yield* sizingCourtyard(d, wishFt);
   },
   *keepSteel(d: Design) {
     return yield* keepingSteel(d);

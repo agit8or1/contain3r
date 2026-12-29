@@ -846,6 +846,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
               {x.rule === 'access.outdoors' ? 'This is intended' : 'Should connect indoors'}
             </button>
           )}
+          {x.rule === 'livable.split-floor' && (
+            <button className="btn small" data-do="floor-ways" title="Cost, floor, walks, weather and structure of each way, side by side" onClick={() => ed.setUi({ modal: 'floors' })}>
+              Compare the ways
+            </button>
+          )}
           {x.rule === 'layout.product-orphaned' && (
             <button className="btn small" data-do="drop-product" title="Takes the choice away; the product stays in the catalog" disabled={busy || !!trying} onClick={dropProducts}>
               Remove the product

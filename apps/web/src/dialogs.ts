@@ -8,5 +8,7 @@ export { OptimizeContent } from './ui/OptimizeContent';
 export { VersionsContent } from './ui/VersionsContent';
 export { StepsContent } from './ui/StepsContent';
 export { FoundationsContent } from './ui/FoundationsContent';
+export { CourtyardContent } from './ui/CourtyardContent';
+export { FloorWaysContent } from './ui/FloorWaysContent';
 export { SpaceContent } from './ui/SpaceContent';
 export { ReadinessContent } from './ui/ReadinessContent';
