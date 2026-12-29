@@ -1,8 +1,11 @@
 /**
- * Furniture for the large rooms a generator left nearly empty, mostly where the stairs arrive (directive
- * 2026-12-27, phases 4 and 5). Whole groups are placed with their back to a wall, clear of stairs, doors
- * and windows, and one is kept only when the full check of the home finds nothing new. Only for homes the
- * program makes: finishHome calls it. A room the owner asked to be left open is not touched.
+ * Furniture for the large rooms a generator left without a use, mostly where the stairs arrive (directives
+ * 2026-12-27, phases 4 and 5, and 2026-12-29, section 29). A group is placed only for something the home still
+ * lacks: a place to sit together on this storey, a desk, a place to keep things. No group comes twice, and no
+ * number of things is aimed at: floor that is too much stays free and is counted as such. A room that is mostly a
+ * way through gets nothing. Groups stand with their back to a wall, clear of stairs, doors and windows, and one is
+ * kept only when the full check of the home finds nothing new. Only for homes the program makes: finishHome calls
+ * it. A room the owner asked to be left open is not touched.
  */
 import {
   FURNITURE_DEFS,
@@ -17,7 +20,7 @@ import {
 } from '@contain3r/model/v4';
 import { entityRect, expand, intersectionArea, unionRect, type Rect } from '@contain3r/geometry';
 import { newProblems } from './correct.js';
-import { designFacts, type RoomFacts } from './facts.js';
+import { designFacts, type Facts, type RoomFacts } from './facts.js';
 import { findings } from './findings.js';
 
 /** from the wall to the back of the group; `side`: middle of the item, along the wall; `turned`: it faces the wall */
@@ -41,16 +44,23 @@ const work: Place[] = [
   { type: 'desk', from: GAP, side: 0 },
   { type: 'officeChair', from: GAP + depth('desk') + 50, side: 0, turned: true },
 ];
-const reading: Place[] = [
-  { type: 'loveseat', from: GAP, side: 0 },
-  { type: 'bookshelf', from: GAP, side: 1450 },
-];
 const shelves: Place[] = [
   { type: 'bookshelf', from: GAP, side: -470 },
   { type: 'bookshelf', from: GAP, side: 470 },
 ];
-/** the rule that says a room is nearly empty counts these */
-const counted = (t: FurnitureType) => !/Chair$/.test(t);
+/** more of a room than this is hall: it is a way through, and a seat does not change that */
+const MOSTLY_HALL = 0.5;
+const SEATS = /^(sofa|loveseat|sectional)/;
+/** what the home, or this storey of it, has nothing for; in the order of what is missed most */
+function lacking(f: Facts, r: RoomFacts): Place[][] {
+  const has = (rooms: readonly RoomFacts[], t: RegExp) => rooms.some((x) => x.furniture.some((e) => t.test(e.type)));
+  const storey = f.rooms.filter((x) => x.room.levelId === r.room.levelId);
+  return [
+    ...(has(storey, SEATS) ? [] : [seating, small]),
+    ...(has(f.rooms, /^desk/) ? [] : [work]),
+    ...(has(f.rooms.filter((x) => x.kind !== 'bedroom'), /^(closet|bookshelf|storageShelves|filingCab)/) ? [] : [shelves]),
+  ];
+}
 const TURNS: readonly Rotation[] = [0, 90, 180, 270];
 const WAY = 900;
 const STEP = 300;
@@ -170,10 +180,10 @@ export function furnishEmptyRooms(d: Design): Design {
       })
     )
       continue;
-    const seats = room()?.furniture.some((f) => /^(sofa|loveseat|sectional)/.test(f.type));
-    for (const group of [...(seats ? [] : [seating, small]), work, reading, shelves, reading, shelves]) {
+    if (!first || first.halls.reduce((n, h) => n + h.areaMm2, 0) > MOSTLY_HALL * first.room.areaMm2) continue;
+    for (const group of lacking(designFacts(design), first)) {
       const r = room();
-      if (!r || r.room.tag.locked || r.furniture.filter((f) => counted(f.type)).length >= Math.floor(r.room.areaMm2 / 14e6)) break;
+      if (!r || r.room.tag.locked) break;
       if (group === small && r.furniture.some((f) => f.type === 'sofa')) continue;
       const all = places(design, r, group, `furnish-${++made}`);
       // the best place, and a spread of the others

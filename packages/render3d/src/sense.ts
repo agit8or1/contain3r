@@ -8,6 +8,9 @@ import { containerRect, detectRooms, detectSpaces, entityRect, openingHost, open
 import { roomMix, roomOf } from '@contain3r/engine';
 import { DEFAULT_WALK, buildCollisionWorld, findStart, startPlaces, onBox, type Collider, type CollisionWorld } from './walk.js';
 
+/** what a room can be for, by the thing nobody does it without */
+export const ROOM_USES: readonly RegExp[] = [/^(sofa|loveseat|sectional|theaterSeats)/, /^(diningTable|barStool)/, /^stove$/, /^(bed|crib)/, /^desk/, /^(washer|dryer)$/, /^(toilet|shower|bathtub)/, /^(closet|bookshelf|pantry|storageShelves|filingCab|gunSafe)/];
+
 export interface HomeProblem {
   text: string;
   /** the room it is about; null for the whole home */
@@ -454,8 +457,8 @@ export function homeProblems(d: Design): HomeProblem[] {
       });
       if (!gaps.some((g) => g >= 700 && g <= 5000)) say('TV without a seat in front of it', r);
     }
-  // furniture for the floor there is: one item for every 14 m2 of a large room, its halls included
-  for (const r of rooms) if (r.areaMm2 > 25e6 && inside.get(r)!.filter((f) => !/Chair$/.test(f.type)).length < Math.floor(r.areaMm2 / 14e6)) say('large and nearly empty', r);
+  // what people do in it, not how many things stand there: a large room has a use, one of the size of two rooms has two
+  for (const r of rooms) if (r.areaMm2 > 25e6 && ROOM_USES.filter((u) => inside.get(r)!.some((f) => u.test(f.type))).length < (r.areaMm2 > 50e6 ? 2 : 1)) say('large and nearly empty', r);
 
   // how the rooms connect: doors in walls and shared container walls, and interior stairs
   const links: [Room, Room][] = [];

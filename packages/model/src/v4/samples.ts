@@ -1244,93 +1244,6 @@ function terraceTower(): Design {
 // ---- courtyard homes (owner request 2026-12-18: 6, 8 and 10 containers round a courtyard, up to ~6,000 sf)
 
 /**
- * Six 40′ high cubes round a 24 × 40 ft courtyard: a two-deep north wing (kitchen, dining and
- * living), a two-deep south wing (bedrooms, bath, family room, laundry) and single east and west
- * wings turned 90° (main bedroom; study and guest room). The wings open off the living room.
- */
-function courtyardSixGround(b: SampleBuilder, front = true) {
-  const g = b.lvl(0);
-  b.box('n1', 0, '40hc', 0, -9753, 'Kitchen and living');
-  b.box('n2', 0, '40hc', 0, -7315, 'Dining and living');
-  b.boxNS('w', 0, '40hc', -4877, 0, 'Main bedroom wing');
-  b.boxNS('e', 0, '40hc', 4877, 0, 'Study and guest wing');
-  b.box('s2', 0, '40hc', 0, 7315, 'Family room and bedroom');
-  b.box('s1', 0, '40hc', 0, 9753, 'Bedroom, laundry and bath');
-  b.join('n1', 'n2');
-  b.join('n2', 'w');
-  b.join('n2', 'e');
-  b.join('s1', 's2');
-  b.join('e', 's2'); // the east wing leads from the living room to the south wing
-  b.outdoor(g, 'deck', { minX: -3658, maxX: 3658, minY: -6096, maxY: 6096 });
-  // north wing: front door, kitchen, sofa; dining in n2
-  if (front) b.opening('n1', 'N', 500, 'door');
-  b.opening('n1', 'N', -3800, 'window');
-  b.opening('n1', 'N', 4500, 'window');
-  b.opening('n1', 'E', -9753, 'window');
-  b.opening('n2', 'S', 0, 'slidingDoor');
-  b.kitchen('n1', GAP, 'N');
-  b.furn('n1', 'sofa', 0, 7452, GAP);
-  b.furn('n1', 'armchair', 0, 9886, GAP);
-  b.furn('n2', 'tvStand', 0, 7952, [GAP]);
-  b.dining('n2', 2700, 579); // clear of the way to the west wing
-  // west wing: main bedroom at the south end, closet and dresser, a door to the courtyard
-  b.opening('w', 'W', -900, 'window');
-  b.opening('w', 'W', 3500, 'window');
-  b.opening('w', 'E', -900, 'frenchDoor');
-  b.furn('w', 'bedKing', 0, GAP + 140, [GAP]);
-  b.furn('w', 'closet', 0, GAP, [GAP + 2042 + 900]);
-  b.furn('w', 'dresser', 0, [GAP], [GAP + 2042 + 900]);
-  // its bathroom beside the passage from the living room, then a sitting room, then the bedroom door
-  const wb = b.wall(g, -4640, -6096, -4640, -2900);
-  b.wallDoor(wb, 2600, 'S', 700, 'pocketDoor');
-  b.wall(g, -6096, -6096, -4640, -6096);
-  b.wall(g, -6096, -2900, -4640, -2900);
-  b.furn('w', 'shower', 0, GAP, 60);
-  // the toilet past the floor one stands on to step into the shower
-  b.furn('w', 'toilet', 90, TOILET_BACK, 60 + 914 + 540);
-  b.furn('w', 'vanitySmall', 90, GAP, 60 + 914 + 540 + 518 + TOILET_SIDE);
-  b.furn('w', 'armchair', 0, GAP, 3400);
-  b.furn('w', 'bookshelf', 90, GAP, 5700);
-  const wd = b.wall(g, -6096, 1200, -3658, 1200);
-  b.wallDoor(wd, 1219, 'S');
-  // east wing: a study and library on the way to the south wing
-  b.opening('e', 'E', -1500, 'window');
-  b.opening('e', 'E', 3500, 'window');
-  b.opening('e', 'W', -3000, 'frenchDoor');
-  // the desk past the French door: its leaves and a chair would close the way south
-  b.furn('e', 'bookshelf', 90, [GAP], 2600);
-  b.furn('e', 'desk', 0, [GAP], 4400);
-  b.furn('e', 'officeChair', 0, [GAP + 762 + 60], 4850);
-  b.furn('e', 'loveseat', 270, [GAP], 7600);
-  b.furn('e', 'bookshelf', 90, [GAP], 9300);
-  // south wing: two bedrooms at the west end, bath at the east end, family room and laundry between
-  b.opening('s2', 'N', 0, 'slidingDoor');
-  b.opening('s2', 'N', -4200, 'window');
-  b.opening('s1', 'S', -4200, 'window');
-  b.opening('s1', 'S', 0, 'window');
-  b.bedroom('s2', -2400, 'W', 'bedQueen', 'S');
-  b.bedroom('s1', -2400, 'W', 'bedTwin');
-  b.bathroom('s1', 3600, 'E', 'N');
-  b.furn('s2', 'sofa', 0, 7252, GAP);
-  b.furn('s1', 'tvStand', 0, 7500, [GAP]);
-  b.furn('s1', 'washer', 0, 4100, [GAP]);
-  b.furn('s1', 'dryer', 0, 4811, [GAP]);
-  b.tag(['n1', 'n2'], 'living', 'Kitchen, dining and living');
-  b.tag(['w'], 'bedroom', 'Main bedroom');
-  b.tag(['e'], 'office', 'Study and library');
-  b.tag(['s1', 's2'], 'bedroom', 'South wing');
-}
-
-function courtyardSix(): Design {
-  const b = new SampleBuilder('Courtyard home (six 40′ high cubes)');
-  courtyardSixGround(b);
-  b.finishAll({ exterior: { id: 'stucco', color: '#efe6d8' }, floor: { id: 'tile-porcelain' }, roof: { id: 'membrane' } });
-  b.finish(['w', 'e'], { exterior: { id: 'timber-cladding' }, floor: { id: 'hardwood' }, roof: { id: 'membrane' } });
-  b.ground('grass');
-  return b.d;
-}
-
-/**
  * The improved six-box courtyard (directive R2 2026-12-27, section 16): the same boxes and courtyard. The
  * north wing is kitchen, dining and living. West of it lies the main suite: bedroom, wardrobes, bath, one
  * behind the other, so it needs no corridor. The gallery to the east leads to a hall along the courtyard with
@@ -1610,13 +1523,6 @@ export const DRAWN_SAMPLES: readonly SampleDesign[] = [
     description:
       'Five 40′ high cubes on three floors: office, laundry and guest suite; kitchen and living; main bedroom opening onto a terrace.',
     build: terraceTower,
-  },
-  {
-    id: 'courtyard-six',
-    name: 'Courtyard home (6 containers)',
-    description:
-      'Six 40′ high cubes (about 1,900 sf) round a 24 × 40 ft courtyard deck: kitchen, dining and living to the north, the main suite to the west, a study and library to the east leading to two bedrooms, family room and bath to the south.',
-    build: courtyardSix,
   },
   {
     id: 'courtyard-six-three',
