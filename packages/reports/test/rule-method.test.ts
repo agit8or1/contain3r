@@ -1,6 +1,6 @@
 /** Every code rule says what it applies to, how it is measured and in which unit; each has a design that falls short of it (directive 2026-12-27 part 2, sections 14.4, 14.5, 14.8, 12.20). */
 import { describe, expect, it } from 'vitest';
-import { sampleDesign, validateDesign, type Design } from '@contain3r/model/v4';
+import { OUTDOOR_DEFS, sampleDesign, validateDesign, type Design } from '@contain3r/model/v4';
 import { CONTAINER_PACK, FLORIDA_PACKS, codeCheck, ruleKey, ruleStamp, type RulePack } from '../src/checks/code.js';
 import { RULE_METHOD, limitsOf, unitOf } from '../src/checks/rule-method.js';
 import { checkSections } from '../src/checks/sections.js';
@@ -33,7 +33,9 @@ describe('what every rule has', () => {
     expect(limitsOf({ params: { minSqft: 5.7, gradeSqft: 5 } })).toBe('at least 5.7 square feet, at ground level 5 square feet');
   });
   it('each rule that measures something tells a home that is short of an impossible limit from one that is not', () => {
-    const d = finishHome(sampleDesign('demonstration-home', new Date(0))!).design;
+    const made = finishHome(sampleDesign('demonstration-home', new Date(0))!).design;
+    // the height of a guard is only known once someone enters it
+    const d: Design = { ...made, entities: Object.fromEntries(Object.entries(made.entities).map(([id, e]) => [id, e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' ? { ...e, guardMm: 1000 } : e])) };
     const p = FLORIDA_PACKS[0]!;
     const run = (f: (k: string, v: number) => number) => {
       const q: RulePack = { ...p, rules: p.rules.map((r) => ({ ...r, params: Object.fromEntries(Object.entries(r.params).map(([k, v]) => [k, f(k, v)])) })) };
