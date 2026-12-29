@@ -5,7 +5,7 @@
  */
 import { useRef, useState } from 'react';
 import { GOALS, MEASURES, MEASURE_IDS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, measureText, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
-import { alternativesFull, applyAlternative, saveAlternative, saveSnapshot, setBudget } from '@contain3r/editor-core';
+import { alternativesFull, applyAlternative, saveAlternative, saveSnapshot, setBudget, setNeed } from '@contain3r/editor-core';
 import { ESTIMATE_LIMITS, type Design } from '@contain3r/model/v4';
 import { parseDollars } from '../format';
 import { inBackground } from '../background';
@@ -15,7 +15,7 @@ import { FloorSketch } from './WizardSketch';
 
 const WORDS = ['off', 'a little', 'some', 'usual', 'much', 'most'];
 /** kept while the page is open, so that closing the dialog to look at the drawing loses nothing */
-let last: { weights: PriorityWeights; each: boolean; seed: number; limit: boolean; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, each: false, seed: 1, limit: false, of: null, result: null, kept: {} };
+let last: { weights: PriorityWeights; each: boolean; seed: number; limit: boolean; bedrooms: number; bathrooms: number; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, each: false, seed: 1, limit: false, bedrooms: 0, bathrooms: 0, of: null, result: null, kept: {} };
 
 /** whether other plans were looked for since the page was opened, for the list of steps */
 export const optimizedFor = (d: Design): boolean => last.of?.id === d.id && !!last.result;
@@ -48,7 +48,7 @@ export function OptimizeContent() {
     setBusy('Starting…');
     try {
       const own = ed.store.doc;
-      const r = await inBackground('optimize', own, [weights, { withinBudget: limit, ...(each ? { each, seed } : {}) }], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
+      const r = await inBackground('optimize', own, [weights, { withinBudget: limit, ...(last.bedrooms || last.bathrooms ? { rooms: { bedrooms: last.bedrooms, bathrooms: last.bathrooms } } : {}), ...(each ? { each, seed } : {}) }], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
       if (!r) setSaid({ text: 'Stopped. Nothing was changed.' });
       else put({ of: own, result: r, kept: {} });
     } catch (e) {
@@ -76,6 +76,11 @@ export function OptimizeContent() {
     // part of the trial: kept when it is applied, gone when it is cancelled
     ed.run(saveSnapshot(`Before Optimize Design, ${new Date().toLocaleString()}`, own, new Date(), 'optimize'));
     const r = ed.run(applyAlternative(id));
+    // another number of rooms was asked for here: what the project asks for says the same
+    if (r.ok) for (const k of ['bedrooms', 'bathrooms'] as const) {
+      const [was, now] = [own.intent?.needs[k], p.next.intent?.needs[k]];
+      if (was && now && was.want !== now.want) ed.run(setNeed(k, now));
+    }
     if (r.ok) ed.setUi({ modal: null });
     else setSaid({ text: r.error ?? 'That did not work.', bad: true });
   };
@@ -122,6 +127,20 @@ export function OptimizeContent() {
           );
         })}
       </fieldset>}
+      <fieldset disabled={!!busy} className="optimize-weights">
+        <legend>Rooms</legend>
+        {(['bedrooms', 'bathrooms'] as const).map((k) => (
+          <label key={k}>
+            {k === 'bedrooms' ? 'Bedrooms' : 'Bathrooms'}{' '}
+            <select id={`optimize-rooms-${k}`} value={last[k]} onChange={(e) => put({ [k]: Number(e.target.value) })}>
+              <option value={0}>as many as now</option>
+              <option value={1}>one more</option>
+              <option value={-1}>one fewer</option>
+            </select>{' '}
+          </label>
+        ))}
+        {(last.bedrooms !== 0 || last.bathrooms !== 0) && <p className="fine">Another number of rooms needs a new plan: nothing of your drawing is kept in it. Your design stays as it is until you apply one.</p>}
+      </fieldset>
       <fieldset disabled={!!busy} className="optimize-weights">
         <legend>Budget</legend>
         <label>

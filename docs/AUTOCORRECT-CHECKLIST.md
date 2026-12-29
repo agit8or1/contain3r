@@ -49,7 +49,7 @@ that a design is approved, compliant or ready to build.
 | 22 | Live design validation | 0 | 8 | 0 | 0 | 0 | 0 |
 | 23 | Intelligent dependency corrections | 0 | 6 | 0 | 0 | 0 | 0 |
 | 24 | Intelligent design optimization | 0 | 7 | 1 | 0 | 0 | 0 |
-| 25 | Redesign this area | 0 | 9 | 0 | 2 | 0 | 0 |
+| 25 | Redesign this area | 0 | 9 | 2 | 0 | 0 | 0 |
 | 26 | Three-dimensional system clash detection | 0 | 5 | 2 | 0 | 0 | 0 |
 | 27 | Advanced multistory validation | 0 | 2 | 4 | 0 | 0 | 0 |
 | 28 | Construction feasibility simulation | 0 | 7 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ that a design is approved, compliant or ready to build.
 | A | Final acceptance criteria | 0 | 4 | 0 | 3 | 0 | 0 |
 | D | Final deliverables | 0 | 0 | 1 | 7 | 0 | 0 |
 | C | Implementation and completion requirements | 0 | 1 | 7 | 7 | 0 | 0 |
-| | **All** | **23** | **330** | **55** | **32** | **0** | **3** |
+| | **All** | **23** | **330** | **57** | **30** | **0** | **3** |
 
 ## Phase 1: Universal finding and correction engine
 
@@ -516,8 +516,8 @@ that a design is approved, compliant or ready to build.
 | 25.6 | Generate multiple layout alternatives. | Tested | Up to three: close to how it is, open floor, as different as possible; packages/reports/test/redesign.test.ts |
 | 25.7 | When individual autocorrection cannot resolve a problem, offer assisted redesign automatically as an option. | Tested | Where a correction finds no way, a button redesigns that room (DesignCheckContent.tsx, data-do=redesign); the redesign itself in tests/e2e/redesign-area.spec.ts; the button after a failed correction has no browser test of its own |
 | 25.8 | Identify conflicting constraints and explain the smallest practical changes needed. | Tested | Wishes that clash are named with the least that would make them fit: containers, bathrooms or bedrooms (intent.test.ts); a finding without a correction says what each try would break |
-| 25.9 | Possible alternatives include: | In progress | See 25.10 |
-| 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | In progress | Moves, turns, other fixtures, partitions and doors; a larger room with another container beside it, only when asked and seen first (checks/add-container.ts, redesign.test.ts, extra-plans.spec.ts); other container arrangements as whole new plans (optimize.test.ts, goals.test.ts). Missing: another number of bedrooms or bathrooms as a proposal on an existing design: Optimize Design keeps them on purpose |
+| 25.9 | Possible alternatives include: | Implemented | See 25.10 |
+| 25.10 | - Rearranging fixtures - Changing furniture - Moving partitions - Increasing room dimensions - Changing door configurations - Changing container orientation - Adding another container - Changing requested room counts | Implemented | Moves, turns, other fixtures, partitions and doors; a larger room with another container beside it, only when asked and seen first (checks/add-container.ts, redesign.test.ts, extra-plans.spec.ts); other container arrangements as whole new plans (optimize.test.ts, goals.test.ts); one bedroom or bathroom more or fewer as new plans in Optimize Design, only when asked (optimize.test.ts; optimize.spec.ts not run yet) |
 | 25.11 | Display cost differences, usable space differences and remaining validation findings before applying changes. | Tested | Cost, usable floor, materials, open floor and problems before and after; packages/reports/test/findings.test.ts, tests/e2e/redesign-area.spec.ts |
 
 ## Phase 26: Three-dimensional system clash detection

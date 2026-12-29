@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Optimize Design makes plans with one bedroom or bathroom more or fewer, when you ask for it. Your design stays until you apply one.
 - Optimize Design offers your plan with shorter pipes: fixtures of bathrooms and laundries stand next to the pipes of other rooms. "Redesign this area" has the same as a fourth layout.
 - Floor plans name each fixture with its mark on the plumbing plan, such as Sink P1.
 - Living in it: a kitchen where only one person at a time can work, a bathroom without a wall for a towel near the shower, and gaps between fixtures that cannot be cleaned.
