@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, validateDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { containerRect, intersectionArea } from '@contain3r/geometry';
 import { newProblems } from '../src/checks/correct.js';
 import { designFacts, type RoomFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
@@ -82,6 +83,51 @@ describe('the whole home at once', () => {
     expect(new Set(r.proposals.flatMap((p) => rooms.filter((q) => q.furniture.some((e) => differ(d, p.next).includes(e.id))).map((q) => q.room.levelId))).size).toBe(2);
   }, 120_000);
 });
+
+describe('larger with a container', () => {
+  const done = (id: string) => finishHome(sampleDesign(id)!, { electrical: true, hvac: true, space: false }).design;
+  const boxes = (d: Design) => Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [{ id: e.id, r: containerRect(e) }] : []));
+  it.each([['townhouse', 'Great room (Ground)'], ['one-bedroom', 'Great room']])('%s: one container more, joined to the room, over nothing else, and nothing new is wrong', (id, name) => {
+    const d = done(id);
+    const at = room(d, name);
+    const r = redesign(d, [at.room.key], { grow: true });
+    expect(r.proposals.length, r.reason ?? '').toBeGreaterThan(0);
+    for (const p of r.proposals) {
+      expect(p.asks).toBe(true);
+      const [was, now] = [boxes(d), boxes(p.next)];
+      expect(now).toHaveLength(was.length + 1);
+      const added = now.find((b) => !was.some((q) => q.id === b.id))!;
+      for (const b of was) if (p.next.entities[b.id]!.levelId === p.next.entities[added.id]!.levelId) expect(intersectionArea(b.r, added.r)).toBeLessThan(1000);
+      const grown = designFacts(p.next).rooms.find((q) => q.furniture.some((e) => at.furniture.some((w) => w.id === e.id)))!;
+      expect(grown.room.containerIds).toContain(added.id);
+      expect(grown.room.areaMm2).toBeGreaterThan(at.room.areaMm2 + 5e6);
+      expect(newProblems(findings(d), p.after)).toEqual([]);
+      expect(validateDesign(JSON.parse(JSON.stringify(p.next))).ok).toBe(true);
+    }
+    expect(redesign(d, [at.room.key], { grow: true }).proposals.map((p) => p.id)).toEqual(r.proposals.map((p) => p.id));
+  }, 120_000);
+  it('a name the owner gave the room stays with it', () => {
+    const d0 = done('townhouse');
+    const key = room(d0, 'Great room (Ground)').room.key;
+    const d = { ...d0, spaces: { ...d0.spaces, [key]: { ...(d0.spaces[key] ?? { use: 'living' as const }), name: 'Our den' } } };
+    const p = redesign(d, [key], { grow: true }).proposals[0]!;
+    expect(designFacts(p.next).rooms.some((r) => r.name.startsWith('Our den') && r.room.containerIds.some((id) => id.startsWith('added-')))).toBe(true);
+  }, 120_000);
+  it('says why not: upstairs, and for several rooms', () => {
+    const d = done('townhouse');
+    const [up] = designFacts(d).rooms.filter((r) => r.room.levelId !== d.levels[0]!.id);
+    expect(redesign(d, [up!.room.key], { grow: true }).reason).toMatch(/lowest floor/);
+    expect(redesign(d, designFacts(d).rooms.map((r) => r.room.key), { grow: true }).reason).toMatch(/one room/);
+  });
+});
+
+it('one piece that fits nowhere else stays, and the rest of the room is arranged round it', () => {
+  const d = finishHome(sampleDesign('backyard-adu')!, { electrical: true, hvac: true, space: false }).design;
+  // before 2026-12-29 this room had no other layout at all
+  const r = redesign(d, [room(d, 'Great room').room.key]);
+  expect(r.proposals.length, r.reason ?? '').toBeGreaterThan(0);
+  for (const p of r.proposals) expect(newProblems(findings(d), p.after)).toEqual([]);
+}, 60_000);
 
 it('what belongs together moves together', () => {
   const d = sampleDesign('two-bedroom')!;
