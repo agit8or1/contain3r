@@ -3,7 +3,7 @@
  * item, measured to walls, linings and other items. An item that fits between two walls is not yet usable.
  * Nothing is made smaller or exchanged here. The distances are planning values, not rules.
  */
-import { FURNITURE_DEFS, frontSize, furnitureFront, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, frontSize, furnitureFront, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, wallObstacle, type Rect } from '@contain3r/geometry';
 import { LIGHT } from '@contain3r/engine';
 import type { Facts, RoomFacts } from '../checks/facts.js';
@@ -74,16 +74,29 @@ function free(ground: readonly Rect[], solids: readonly Rect[], r: Rect, dx: num
   return mm;
 }
 
+/** the walls of a floor, by design: a room is measured again for every place its things could stand */
+const wallsOf = new WeakMap<Design, Map<string, Rect[]>>();
+function wallsOn(d: Design, levelId: string): readonly Rect[] {
+  let floors = wallsOf.get(d);
+  if (!floors) wallsOf.set(d, (floors = new Map()));
+  let walls = floors.get(levelId);
+  if (!walls) floors.set(levelId, (walls = Object.values(d.entities).flatMap((e) => (e.kind === 'wall' && e.levelId === levelId ? [wallObstacle(e, 0)] : []))));
+  return walls;
+}
+
 export function furnitureFit(f: Facts, r: RoomFacts): FitResult[] {
   const ground = r.finished?.rects ?? r.room.rects;
-  const walls = Object.values(f.d.entities).flatMap((e) => (e.kind === 'wall' && e.levelId === r.room.levelId ? [wallObstacle(e, 0)] : []));
+  const walls = wallsOn(f.d, r.room.levelId);
   const box = (e: FurnitureEntity) => entityRect(f.d, e)!;
   return r.furniture.flatMap((e): FitResult[] => {
     const need = FIT_NEEDS[e.type];
     if (!need) return [];
     const bed = /^bed/.test(e.type);
-    const solids = [...walls, ...r.furniture.filter((x) => x.id !== e.id && !LIGHT.has(x.type) && !LOW.test(x.type) && !(bed && AT_BED.test(x.type))).map(box)];
+    const all = [...walls, ...r.furniture.filter((x) => x.id !== e.id && !LIGHT.has(x.type) && !LOW.test(x.type) && !(bed && AT_BED.test(x.type))).map(box)];
     const q = box(e);
+    // what is farther from its edges than is measured, to any side, is never in the way
+    const reach: Rect = { minX: q.minX - FAR, minY: q.minY - FAR, maxX: q.maxX + FAR, maxY: q.maxY + FAR };
+    const solids = all.filter((s) => intersectionArea(s, reach) > 0);
     const g = furnitureFront(e.type, e.rot);
     const { acrossMm, deepMm } = frontSize(e.type);
     const mid = { x: (q.minX + q.maxX) / 2, y: (q.minY + q.maxY) / 2 };
@@ -95,14 +108,16 @@ export function furnitureFit(f: Facts, r: RoomFacts): FitResult[] {
     };
     const short: FitResult['short'] = [];
     const say = (where: string, mm: number, [leastMm, goodMm]: readonly [number, number]) => mm < goodMm - STEP && short.push({ where, mm, leastMm, goodMm });
-    const [front, back, s1, s2] = [at(g.x, g.y), need.round ? at(-g.x, -g.y) : 0, at(-g.y, g.x), at(g.y, -g.x)];
+    const front = at(g.x, g.y);
+    const sides = () => [at(-g.y, g.x), at(g.y, -g.x)] as const;
     if (need.round) {
       // one side may stand at a wall
-      const around = [front, back, s1, s2].sort((a, b) => a - b).slice(1);
+      const around = [front, at(-g.x, -g.y), ...sides()].sort((a, b) => a - b).slice(1);
       say('around it, with one side at a wall', around[0]!, need.round);
     } else {
       say(bed ? 'at the foot' : 'before it', front, need.front);
       if (need.side) {
+        const [s1, s2] = sides();
         const best = Math.max(s1, s2);
         const other = Math.min(s1, s2);
         if (need.sides === 2) say('at the narrower side', other, need.side);
