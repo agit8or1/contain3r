@@ -16,12 +16,14 @@ const planned = sampleDesign('courtyard-six-three')!;
 const item = (d: Design, t: string) => Object.values(d.entities).find((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === t)!;
 const move = (d: Design, id: string, by: Partial<FurnitureEntity>): Design => ({ ...d, entities: { ...d.entities, [id]: { ...d.entities[id]!, ...by } as FurnitureEntity } });
 
+const withBins = (d: Design): Design => ({ ...d, entities: { ...d.entities, bins: { id: 'bins', levelId: 'ground', kind: 'furniture', type: 'trashBins', cx: 0, cy: -8000, rot: 0 } as FurnitureEntity } });
+
 describe('advice', () => {
   it('is always a note: each kind once for the whole home or once for a room, never a warning', () => {
     for (const s of SAMPLE_DESIGNS) for (const x of advice(sampleDesign(s.id)!)) expect(x.severity, x.text).toBe('info');
   });
   it('misses a place for food and for linen, and says nothing where both are drawn', () => {
-    expect(rules(planned)).not.toContain('storage');
+    expect(rules(withBins(planned))).not.toContain('storage');
     expect(advice(without(planned, /^pantry/)).find((x) => x.rule === 'livable.storage')!.text).toMatch(/food \(a pantry cabinet\)\. Plan one for the trash/);
     expect(advice(without(planned, /^(pantry|closet)/)).find((x) => x.rule === 'livable.storage')!.text).toMatch(/food .*nor for linen/);
   });
@@ -73,6 +75,11 @@ describe('floor of no use', () => {
 });
 
 describe('bins for trash and recycling', () => {
+  it('missing alone, they are asked for too; where nobody cooks they are not', () => {
+    expect(advice(planned).find((x) => x.rule === 'livable.storage')!.text).toMatch(/^No place is drawn for the trash and recycling bins/);
+    expect(advice(withBins(planned)).some((x) => x.rule === 'livable.storage')).toBe(false);
+    expect(advice(without(planned, /^(stove|sink|fridge)$/)).find((x) => x.rule === 'livable.storage')?.text ?? '').not.toContain('bins');
+  });
   it('are asked for with the other places to keep things, until they are drawn', () => {
     const d = without(planned, /^pantry/);
     expect(advice(d).find((x) => x.rule === 'livable.storage')!.text).toContain('trash and recycling bins');

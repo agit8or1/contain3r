@@ -183,6 +183,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   const closets = of(/^(closet|dresser|bookshelf)/).filter((q) => q.r.kind !== 'bedroom');
   const missing = [...(stoves.length && !of(/^pantry/).length ? ['food (a pantry cabinet)'] : []), ...(sleeping.length && !closets.some((q) => q.e.type === 'closet') ? ['linen, coats and cleaning things (a closet outside the bedrooms)'] : [])];
   if (missing.length) say('storage', `No place is drawn for ${missing.join(', nor for ')}.${of(/^trashBins$/).length ? '' : ' Plan one for the trash and recycling bins as well.'}`);
+  else if (stoves.length && !of(/^trashBins$/).length) say('storage', 'No place is drawn for the trash and recycling bins: beside the kitchen counter, or outside near its door.');
 
   for (const r of f.rooms) {
     const has = (t: RegExp) => r.furniture.filter((e) => t.test(e.type));

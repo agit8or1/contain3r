@@ -5,7 +5,7 @@
  * its handrails, its surface and the fall of the ground along it are not looked at.
  */
 import { OUTDOOR_DEFS, type Design, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
-import { across, ahead, back, edgeOf, entityRect, meet, midOf, rampRuns, type Dir, type RampRun, type Rect } from '@contain3r/geometry';
+import { across, ahead, back, edgeOf, entityRect, envelope, meet, midOf, rampRuns, type Dir, type RampRun, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts } from './facts.js';
 
 const IN = 25.4;
@@ -105,6 +105,50 @@ export function ramps(d: Design, f: Facts): RampFacts[] {
       before: things.filter((t) => !own.has(t.id) && meet(t.rect, foot)).map((t) => t.id),
     };
   });
+}
+
+export interface OutdoorPlace {
+  name: string;
+  levelId: string;
+  ids: string[];
+  /** no door: nothing opens onto it; down: it lies lower than the floor, and no ramp leads there; court: so does a courtyard */
+  why: 'no-door' | 'down' | 'court';
+}
+/**
+ * Places outdoors that nobody on wheels gets to from inside. Decks, porches and balconies lie level with their
+ * floor: a door has to open onto them, or onto one that touches them. Patios and courtyards lie on the ground:
+ * without steps only where the floor is level with it, or down a ramp. Nothing is said of those while the
+ * elevations are not entered.
+ */
+export function cutOffOutdoors(d: Design, f: Facts): OutdoorPlace[] {
+  const out: OutdoorPlace[] = [];
+  const base = ground(d);
+  const between = rampRuns(d).landings;
+  const down = ramps(d, f).filter((r) => r.doors.length);
+  const feet = down.map((r) => { const { rect, up } = r.runs.at(-1)!; return ahead(edgeOf(rect, back(up)), back(up), midOf(rect, up), 300, 300); });
+  const level: { rect: Rect; levelId: string; reached: boolean }[] = [];
+  for (const l of d.levels) {
+    const here = Object.values(d.entities).flatMap((e) => (e.kind === 'outdoor' && e.levelId === l.id && OUTDOOR_DEFS[e.type].kind === 'deck' && e.type !== 'patio' && e.type !== 'framedFloor' && !between.has(e.id) ? [{ e, rect: entityRect(d, e)! }] : []));
+    const doors = f.openings.filter((o) => o.outside && o.passage && o.o.levelId === l.id && o.beyond);
+    const reached = new Set(here.filter((q) => doors.some((o) => holds(q.rect, o.beyond!, 100))));
+    for (let more = true; more; ) {
+      more = false;
+      for (const q of here) if (!reached.has(q) && [...reached].some((r) => meet({ minX: r.rect.minX - 50, maxX: r.rect.maxX + 50, minY: r.rect.minY - 50, maxY: r.rect.maxY + 50 }, q.rect))) { reached.add(q); more = true; }
+    }
+    for (const q of here) {
+      level.push({ rect: q.rect, levelId: l.id, reached: reached.has(q) });
+      if (!reached.has(q)) out.push({ name: OUTDOOR_DEFS[q.e.type].label.toLowerCase(), levelId: l.id, ids: [q.e.id], why: 'no-door' });
+    }
+  }
+  const rise = floorAboveGround(d);
+  if (!base || rise === null || Math.abs(rise) <= RAMP.sillMm) return out;
+  if (!down.length) for (const e of Object.values(d.entities)) if (e.kind === 'outdoor' && e.type === 'patio' && e.levelId === base) out.push({ name: OUTDOOR_DEFS.patio.label.toLowerCase(), levelId: base, ids: [e.id], why: 'down' });
+  for (const y of envelope(d, base).courtyards) {
+    // a deck level with the floor and large enough to turn on is a way out into it
+    const deck = level.some((q) => q.reached && q.levelId === base && y.rects.some((r) => Math.min(r.maxX, q.rect.maxX) - Math.max(r.minX, q.rect.minX) >= RAMP.landingMm && Math.min(r.maxY, q.rect.maxY) - Math.max(r.minY, q.rect.minY) >= RAMP.landingMm));
+    if (!deck && !feet.some((r) => y.rects.some((q) => meet(r, q)))) out.push({ name: 'courtyard', levelId: base, ids: y.containerIds, why: 'court' });
+  }
+  return out;
 }
 
 export interface RampPlace {

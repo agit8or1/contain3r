@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Getting about: Checks name a deck no door opens onto, and a patio or courtyard that nobody on wheels gets down to, once the elevations are entered.
+- Advice: a kitchen without a place for trash and recycling bins is mentioned also when everything else has its place.
 - Corrections: under “Original and proposed plan, side by side” the part of the home that changes can also be shown in 3D, before and after, seen from above.
 - Checks: a drain of an upper floor that runs far and hangs too low in the room below is named, with the height left under it.
 - Upper floors in separate parts can also be joined by a covered deck on the roof below, with a door at both ends; the walk is given with the part of it that is outdoors.

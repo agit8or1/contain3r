@@ -237,6 +237,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'accessible.reach-low': { category: 'access', correction: 'auto', why: 'It has to be used sitting, or without bending down.' },
   'accessible.reach-high': { category: 'access', correction: 'auto', why: 'It has to be used sitting.' },
   'accessible.entry': { category: 'access', correction: 'auto', action: SITE, why: 'One step at the door is enough to shut someone out.' },
+  'accessible.outdoor': { category: 'access', correction: 'redesign', why: 'A deck or courtyard is part of the home for everyone who lives there.' },
   'accessible.ramp-length': { category: 'access', correction: 'auto', why: 'On a steeper ramp a wheelchair tips or runs away.' },
   'accessible.ramp-width': { category: 'access', correction: 'redesign', why: 'A wheelchair has to pass between the handrails.' },
   'accessible.ramp-landing': { category: 'access', correction: 'redesign', why: 'Nobody can open a door while holding a wheelchair on a slope.' },

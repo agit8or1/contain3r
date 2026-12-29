@@ -4,7 +4,7 @@
  * hardware, forces, heights of fixtures and what the products really measure are not in it, so nothing here says
  * that a home complies.
  */
-import { RAMP, floorAboveGround, ramps } from './ramps.js';
+import { RAMP, cutOffOutdoors, floorAboveGround, ramps } from './ramps.js';
 import { ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, clearOf, deviceDef, doorOperation, formatLength, furnitureFront, usedByHand, type OpeningEntity, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, RoomFacts } from './facts.js';
@@ -251,6 +251,16 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
   /* what the drawing does not have */
   const info = (rule: string, severity: Remark['severity'], text: string, more: Partial<AccessRemark> = {}) => say(rule, text, { severity, ...more });
   wayIn(d, f, say, len);
+  const under = floorAboveGround(d);
+  const lower = under === null ? '' : `lies ${len(Math.abs(under))} ${under > 0 ? 'below' : 'above'} the floor`;
+  for (const p of cutOffOutdoors(d, f))
+    say(
+      'outdoor',
+      p.why === 'no-door' ? `No door opens onto the ${p.name}: from inside nobody gets there without steps.`
+        : p.why === 'down' ? `The ${p.name} ${lower}, and no ramp leads down from a door: nobody on wheels gets there.`
+          : `The courtyard ${lower}: nobody on wheels gets out into it. A deck level with the floor, ${len(RAMP.landingMm)} each way or more, before one of its doors does it, or a ramp that ends in it.`,
+      { ids: p.ids, levelId: p.levelId, key: p.ids[0]! },
+    );
   if (baths.length) info('grab-bars', 'info', `Put solid backing in the walls beside and behind the toilet and in the shower before they are closed, so that grab bars can be added later: their top is 33 to 36 in above the floor (2010 ADA Standards, 609.4). It is not in the material list.`, { rooms: baths.map((r) => r.room.key), key: 'grab-bars' });
   return out;
 }
