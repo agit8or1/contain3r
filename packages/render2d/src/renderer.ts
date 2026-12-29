@@ -513,28 +513,36 @@ export class PlanRenderer {
     if (k * DEVICE_R_MM < 2 && !s.selection.has(e.id)) return; // too small to read
     const on = s.selection.has(e.id);
     const color = on ? this.theme.selection : s.hover === e.id ? this.theme.hover : this.theme.device;
-    ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.lineWidth = on ? 2.5 : 1.3;
-    ctx.beginPath();
-    for (const p of deviceSymbol(e)) {
-      if (p.t === 'line') {
-        const a = toScreen(this.view, p.a.x, p.a.y);
-        const b = toScreen(this.view, p.b.x, p.b.y);
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-      } else if (p.t === 'circle') {
-        const c = toScreen(this.view, p.c.x, p.c.y);
-        ctx.moveTo(c.x + p.r * k, c.y);
-        ctx.arc(c.x, c.y, p.r * k, 0, Math.PI * 2);
-      } else if (p.h * k >= 5) {
-        const c = toScreen(this.view, p.p.x, p.p.y);
-        ctx.font = `600 ${Math.min(18, p.h * k)}px Inter, system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(p.s, c.x, c.y);
+    const width = on ? 2.5 : 1.3;
+    const symbol = deviceSymbol(e);
+    // first a thin outline in the colour of the paper: the symbol can be read over a wall or a cabinet of any colour
+    ctx.lineJoin = 'round';
+    for (const under of [true, false]) {
+      ctx.strokeStyle = ctx.fillStyle = under ? this.theme.background : color;
+      ctx.lineWidth = under ? width + 2.4 : width;
+      ctx.beginPath();
+      const words: { s: string; c: Pt; h: number }[] = [];
+      for (const p of symbol) {
+        if (p.t === 'line') {
+          const a = toScreen(this.view, p.a.x, p.a.y);
+          const b = toScreen(this.view, p.b.x, p.b.y);
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        } else if (p.t === 'circle') {
+          const c = toScreen(this.view, p.c.x, p.c.y);
+          ctx.moveTo(c.x + p.r * k, c.y);
+          ctx.arc(c.x, c.y, p.r * k, 0, Math.PI * 2);
+        } else if (p.h * k >= 5) words.push({ s: p.s, c: toScreen(this.view, p.p.x, p.p.y), h: p.h });
+      }
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const w of words) {
+        ctx.font = `600 ${Math.min(18, w.h * k)}px Inter, system-ui, sans-serif`;
+        if (under) ctx.strokeText(w.s, w.c.x, w.c.y);
+        else ctx.fillText(w.s, w.c.x, w.c.y);
       }
     }
-    ctx.stroke();
   }
 
   private drawOutdoor(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, s: RenderState, o: OutdoorEntity) {
