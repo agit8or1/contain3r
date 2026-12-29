@@ -24,7 +24,10 @@ claimed. It belongs at `docs/requirements/reference-mockup.png`.
 - [~] Tone mapping, sky turned to the sun, haze, light presets, sun by time or by hand.
 - [~] Indoor light: a precomputed grid per level (an approximation, not ray-traced global illumination; the control says so).
 - [~] Ambient occlusion at High and Ultra; still-picture refinement by accumulated samples.
-- [ ] Lower effects while the camera moves; sun position from place and date.
+- [~] Lower effects while the camera moves, only where frames come slowly (`render3d/src/motion.ts`): no ambient occlusion and
+  shadows kept from the last full frame, then 70 % of the pixels along each edge; all of it is back 160 ms after the last movement and in every
+  picture taken. Open: how much it gains on a real graphics card is not measured.
+- [x] Sun from place, date and clock (`render3d/src/solar.ts`), with sunrise and sunset; north can be taken from the building site.
 
 ## Phase 4: materials, containers, glass, doors, interiors
 - [~] Architectural Graphite and 13 more exterior looks, on one or all containers; posts and rails take the paint;

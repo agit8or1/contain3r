@@ -1126,6 +1126,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
       {showLight && nav === 'orbit' && (
         <LightingPanel
           value={ui.settings.render}
+          facingDeg={typeof ed.store.doc.conditions?.facingDeg?.value === 'number' ? ed.store.doc.conditions.facingDeg.value : null}
           effective={v3.current?.vp.quality ?? 'medium'}
           gpu={v3.current?.vp.gpu.renderer ?? ''}
           textures={texStatus}

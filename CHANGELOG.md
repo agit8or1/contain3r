@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- 3D lighting: the sun can stand where it really does for a latitude, longitude, date and time on the clock, with sunrise and sunset; north can be taken from “Where the top of the plan faces” under Building site. An impression of the light, not a daylight or energy calculation.
+- 3D view: on computers where it is slow, contact shadows and some sharpness are left out while the view moves and come back when it rests. It can be switched off under Lighting.
 - The courtyard of a home that is drawn already can be made narrower, or wider again: “Width of the courtyard” under Use of the floor shows the narrowest that works, one between and your own width, with the ground taken up, the floor and the estimate. The wings slide with all that is in them; paving is cut to fit, and nothing in the courtyard is built over.
 - An upper floor in separate parts: “Compare the ways” in Checks sets the ways to join it side by side, with the estimate, the floor gained, the walks, the weather and what an engineer has to settle. Two of them can be tried; what is not worked out says so.
 - Corrections: under “Original and proposed plan, side by side” the part of the home that changes can also be shown in 3D, before and after, seen from above.

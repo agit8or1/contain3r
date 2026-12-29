@@ -15,6 +15,8 @@ export * from './shapes.js';
 export * from './materials.js';
 export * from './finishSchedule.js';
 export * from './lighting.js';
+export * from './solar.js';
+export * from './motion.js';
 export * from './cameras.js';
 export * from './models.js';
 export * from './furnishings.js';

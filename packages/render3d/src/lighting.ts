@@ -9,9 +9,11 @@
  * - Quality Low … Ultra (or Auto from the GPU): shadow map size, soft shadows, pixel-ratio cap,
  *   texture anisotropy, textures at all, ambient occlusion. Rendering only: geometry and
  *   measurements are the same at every level.
- * - Sun from the time of day (equinox path at a fixed latitude, turned by a site orientation),
+ * - Sun by hand, from the time of day (equinox path at a fixed latitude) or from a place, a date and
+ *   the clock (solar.ts), turned by a site orientation,
  *   intensities, exposure and environment. Kept in the browser with the other view settings.
  */
+import { isSunDate, solarPosition, type SunPlace } from './solar.js';
 
 export type RenderMode = 'design' | 'realistic' | 'presentation';
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
@@ -39,8 +41,14 @@ export interface RenderSettings {
   interiorLights: boolean;
   /** the light preset last picked; 'custom' once a value was changed by hand */
   preset: LightPresetId | 'custom';
-  /** 'time': the sun follows the time of day; 'manual': the direction and height below */
-  sun: 'time' | 'manual';
+  /** 'time': the sun follows the time of day; 'manual': the direction and height below; 'place': place, date and clock below */
+  sun: 'time' | 'manual' | 'place';
+  /** for 'place': degrees north and east, hours ahead of UTC, YYYY-MM-DD, and the hour on the clock */
+  sunLatitudeDeg: number;
+  sunLongitudeDeg: number;
+  sunUtcOffsetH: number;
+  sunDate: string;
+  sunClock: number;
   /** where the sun stands: degrees clockwise from plan north (up on the plan). 315 = upper left. */
   sunAzimuthDeg: number;
   /** degrees above the horizon */
@@ -58,6 +66,8 @@ export interface RenderSettings {
   keepRoofShade: boolean;
   /** scenery round the home in the realistic views (surroundings.ts); never part of the design */
   surroundings: SurroundingsId;
+  /** where frames come slowly, fewer effects while the camera moves (motion.ts) */
+  lighterMoving: boolean;
 }
 
 /** Scenery of the realistic views (surroundings.ts). */
@@ -139,12 +149,19 @@ export const DEFAULT_RENDER: Readonly<RenderSettings> = Object.freeze({
   ...lightOf('golden'),
   preset: 'golden',
   sun: 'manual',
+  // no place in particular: the southeastern United States, winter time
+  sunLatitudeDeg: 32,
+  sunLongitudeDeg: -82,
+  sunUtcOffsetH: -5,
+  sunDate: '2027-03-20',
+  sunClock: 12,
   antialias: 'auto',
   textureQuality: 'auto',
   reflections: true,
   indirect: true,
   keepRoofShade: true,
   surroundings: 'residential',
+  lighterMoving: true,
 });
 
 export const RENDER_LIMITS = {
@@ -157,6 +174,10 @@ export const RENDER_LIMITS = {
   sunAzimuthDeg: [0, 359],
   sunElevationDeg: [0, 90],
   sunKelvin: [0, 12000],
+  sunLatitudeDeg: [-90, 90],
+  sunLongitudeDeg: [-180, 180],
+  sunUtcOffsetH: [-12, 14],
+  sunClock: [0, 24],
 } as const;
 
 const MODES: readonly RenderMode[] = ['design', 'realistic', 'presentation'];
@@ -172,7 +193,7 @@ export function normaliseRenderSettings(raw: unknown): RenderSettings {
     return typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d[k];
   };
   const one = <T extends string>(v: unknown, of: readonly T[], or: T): T => (of.includes(v as T) ? (v as T) : or);
-  const flag = (k: 'shadows' | 'ambientOcclusion' | 'interiorLights' | 'reflections' | 'indirect' | 'keepRoofShade') => (typeof r[k] === 'boolean' ? (r[k] as boolean) : d[k]);
+  const flag = (k: 'shadows' | 'ambientOcclusion' | 'interiorLights' | 'reflections' | 'indirect' | 'keepRoofShade' | 'lighterMoving') => (typeof r[k] === 'boolean' ? (r[k] as boolean) : d[k]);
   const mode = one(r.mode, MODES, d.mode);
   const style = styleOf({ mode, style: one(r.style, VIEW_STYLES, mode) });
   const quality = one(r.quality, QUALITIES, d.quality);
@@ -197,7 +218,12 @@ export function normaliseRenderSettings(raw: unknown): RenderSettings {
     environment: r.environment === 'day' || r.environment === 'dusk' ? r.environment : 'auto',
     interiorLights: flag('interiorLights'),
     preset: one(r.preset, [...(Object.keys(LIGHT_PRESETS) as LightPresetId[]), 'custom'], 'custom'),
-    sun: one(r.sun, ['time', 'manual'], d.sun),
+    sun: one(r.sun, ['time', 'manual', 'place'], d.sun),
+    sunLatitudeDeg: num('sunLatitudeDeg'),
+    sunLongitudeDeg: num('sunLongitudeDeg'),
+    sunUtcOffsetH: num('sunUtcOffsetH'),
+    sunDate: isSunDate(r.sunDate) ? r.sunDate : d.sunDate,
+    sunClock: num('sunClock'),
     sunAzimuthDeg: Math.round(num('sunAzimuthDeg')),
     sunElevationDeg: num('sunElevationDeg'),
     sunKelvin: num('sunKelvin'),
@@ -207,6 +233,7 @@ export function normaliseRenderSettings(raw: unknown): RenderSettings {
     indirect: flag('indirect'),
     keepRoofShade: flag('keepRoofShade'),
     surroundings: one(r.surroundings, SURROUNDINGS, d.surroundings),
+    lighterMoving: flag('lighterMoving'),
   };
 }
 
@@ -348,8 +375,9 @@ export function sunLight(elevationDeg: number): { color: number; intensity: numb
 }
 
 /** Environment for a time of day under 'auto'. */
-export function environmentFor(s: Pick<RenderSettings, 'environment' | 'timeOfDay'>): EnvironmentId {
+export function environmentFor(s: Pick<RenderSettings, 'environment' | 'timeOfDay'> & Partial<RenderSettings>): EnvironmentId {
   if (s.environment !== 'auto') return s.environment;
+  if (s.sun === 'place') return sunOf({ ...DEFAULT_RENDER, ...s }).elevationDeg < 8 ? 'dusk' : 'day';
   return s.timeOfDay < 8 || s.timeOfDay > 17.5 ? 'dusk' : 'day';
 }
 
@@ -363,12 +391,24 @@ export function kelvinColor(k: number): number {
   return (c(r) << 16) | (c(g) << 8) | c(b);
 }
 
+/** Place, date and clock of the settings. */
+export const sunPlaceOf = (s: Pick<RenderSettings, 'sunLatitudeDeg' | 'sunLongitudeDeg' | 'sunUtcOffsetH' | 'sunDate'>): SunPlace => ({ latitudeDeg: s.sunLatitudeDeg, longitudeDeg: s.sunLongitudeDeg, utcOffsetH: s.sunUtcOffsetH, date: s.sunDate });
+/** What the North setting has to be when the top of the plan faces `facingDeg` clockwise from true north. */
+export const northFromFacing = (facingDeg: number): number => (((-Math.round(facingDeg) % 360) + 360) % 360);
+
 /** The sun of the settings: where it stands (towards it, in scene axes), its height, colour and strength. */
 export function sunOf(s: RenderSettings): { dir: [number, number, number]; elevationDeg: number; azimuthDeg: number; color: number; intensity: number } {
   if (s.sun === 'time') {
     const p = sunPosition(s.timeOfDay, s.northDeg);
     const l = sunLight(p.elevationDeg);
     return { ...p, color: s.sunKelvin ? kelvinColor(s.sunKelvin) : l.color, intensity: l.intensity * s.sunIntensity };
+  }
+  if (s.sun === 'place') {
+    const p = solarPosition(sunPlaceOf(s), s.sunClock);
+    const l = sunLight(p.elevationDeg);
+    const up = (p.elevationDeg * Math.PI) / 180;
+    const to = ((p.azimuthDeg + s.northDeg) * Math.PI) / 180;
+    return { ...p, dir: [Math.sin(to) * Math.cos(up), Math.sin(up), -Math.cos(to) * Math.cos(up)], color: s.sunKelvin ? kelvinColor(s.sunKelvin) : l.color, intensity: l.intensity * s.sunIntensity };
   }
   const el = (s.sunElevationDeg * Math.PI) / 180;
   const az = ((s.sunAzimuthDeg + s.northDeg) * Math.PI) / 180;

@@ -466,3 +466,62 @@ test('site and landscaping: placed from the library, drawn in plan and 3D (model
   await expect(page.getByText('not a takeoff quantity')).toBeVisible();
   expect(await lines()).toBe(lines0);
 });
+
+test('sun from place, date and clock: worked out, said in words, north from the building site, kept after a reload', async ({ page }) => {
+  await openDemo(page);
+  await page.click('#btn-lighting');
+  await page.selectOption('#render-sun-from', 'place');
+  await page.fill('#render-lat', '40.7');
+  await page.fill('#render-lon', '-74');
+  await page.fill('#render-utc', '-5');
+  await page.fill('#render-date', '2027-12-21');
+  await page.locator('#render-clock').fill('12');
+  await expect(page.locator('#render-sun-now')).toHaveText(/Sun 26° high in the south \(18\d° from true north\)\. Rises 7:1\d, sets 16:3\d\./);
+  const noon = (await vpState(page)).sunY;
+  await page.fill('#render-date', '2027-06-21');
+  await expect.poll(async () => (await vpState(page)).sunY).toBeGreaterThan(noon);
+  // half a number, or one that no place has, changes nothing
+  await page.fill('#render-lat', '140');
+  await expect(page.locator('#render-lat')).toHaveAttribute('aria-invalid', 'true');
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.ui.settings.render.sunLatitudeDeg)).toBe(40.7);
+  await page.locator('#render-lat').blur();
+  await expect(page.locator('#render-lat')).toHaveValue('40.7');
+  await page.locator('#render-clock').fill('23');
+  await expect(page.locator('#render-sun-now')).toContainText('below the horizon');
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r3d.sun.intensity)).toBe(0);
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.ui.settings.render.preset)).toBe('custom');
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  expect(await page.evaluate(() => (window as any).__contain3r.editor.ui.settings.render)).toMatchObject({ sun: 'place', sunLongitudeDeg: -74, sunDate: '2027-06-21', sunClock: 23 });
+});
+
+test('fewer effects while a slow view moves; all of them again when it rests, and never when switched off', async ({ page }) => {
+  await openDemo(page);
+  await page.click('#btn-lighting');
+  await page.selectOption('#render-quality', 'medium');
+  await expect.poll(async () => (await vpState(page)).env, { timeout: 90_000 }).toBe(true);
+  // drawn without a graphics card every frame is slow
+  const move = () =>
+    page.evaluate(async () => {
+      const vp = (window as any).__contain3r3d;
+      const full = vp.canvas.width;
+      let most = 0;
+      let least = full;
+      for (let i = 0; i < 14; i++) {
+        vp.camera.position.x += 0.15;
+        vp.controls.update();
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+        most = Math.max(most, vp.motionInfo().shown);
+        least = Math.min(least, vp.canvas.width);
+      }
+      return { full, most, least };
+    });
+  const m = await move();
+  expect(m.most).toBe(2);
+  expect(m.least).toBeLessThan(m.full * 0.75);
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r3d.motionInfo().shown)).toBe(0);
+  expect(await page.evaluate(() => (window as any).__contain3r3d.canvas.width)).toBe(m.full);
+  await page.uncheck('#render-lighter');
+  const off = await move();
+  expect([off.most, off.least]).toEqual([0, off.full]);
+});

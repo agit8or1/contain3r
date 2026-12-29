@@ -76,6 +76,11 @@ import {
   environmentFor,
   modeConfig,
   sunOf,
+  motionAfter,
+  MOTION_PIXELS,
+  MOTION_REST_MS,
+  MOTION_START,
+  type MotionState,
   groundMean,
   naturalGround,
   autoQuality,
@@ -356,7 +361,7 @@ export class Viewport3D {
     this.controls.enableDamping = false;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
     this.controls.screenSpacePanning = false;
-    this.controls.addEventListener('change', () => this.requestRender());
+    this.controls.addEventListener('change', () => this.requestRender(true));
     // the user takes over: a camera transition stops where it is
     this.controls.addEventListener('start', () => (this.camAnim = null));
     const onKey = (e: KeyboardEvent, down: boolean) => {
@@ -500,6 +505,8 @@ export class Viewport3D {
    */
   setRenderSettings(rs: RenderSettings) {
     this.renderSettings = { ...rs };
+    this.fullDetail();
+    this.motion = MOTION_START;
     this.quality = effectiveQuality(rs, this.gpu);
     const cfg = (this.modeCfg = modeConfig(rs, this.quality));
     const r = this.renderer;
@@ -666,7 +673,7 @@ export class Viewport3D {
   private placeSun() {
     const sp = sunOf(this.renderSettings);
     this.sun.color.setHex(sp.color);
-    this.sun.intensity = this.modeCfg.environmentMap ? sp.intensity * SUN_GAIN : 1.6 * this.renderSettings.sunIntensity;
+    this.sun.intensity = this.modeCfg.environmentMap ? sp.intensity * SUN_GAIN : this.renderSettings.sun === 'place' && sp.elevationDeg <= 0 ? 0 : 1.6 * this.renderSettings.sunIntensity;
     // turn the sky picture so that its own sun stands where the drawn sun does
     const turn = this.envSunAngle === null ? 0 : this.envSunAngle - Math.atan2(sp.dir[2], sp.dir[0]);
     this.scene.backgroundRotation.y = this.scene.environmentRotation.y = turn;
@@ -695,9 +702,7 @@ export class Viewport3D {
   private cutout: number | null = null;
   resize(w: number, h: number, dpr: number) {
     this.size = { w, h, dpr };
-    this.renderer.setPixelRatio(Math.min(dpr, this.modeCfg.pixelRatioCap));
-    this.renderer.setSize(w, h, false);
-    this.ao?.setSize();
+    this.sizeBuffer();
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
     if (this.orthoActive) {
@@ -707,6 +712,61 @@ export class Viewport3D {
       this.ortho.updateProjectionMatrix();
     }
     this.requestRender();
+  }
+
+  /** The pixels of the canvas: fewer while the camera moves and frames come slowly. */
+  private sizeBuffer() {
+    const { w, h, dpr } = this.size;
+    const less = this.drawnLevel === 2;
+    this.renderer.setPixelRatio(Math.min(dpr, this.modeCfg.pixelRatioCap) * (less ? MOTION_PIXELS : 1));
+    this.renderer.setSize(w, h, false);
+    if (!less) this.ao?.setSize();
+  }
+
+  /** how much is left out while the camera moves, learnt from the frames so far (render3d motion.ts) */
+  private motion: Readonly<MotionState> = MOTION_START;
+  /** what the frame on the canvas leaves out: 0 = nothing */
+  private drawnLevel: MotionState['level'] = 0;
+  private settleTimer = 0;
+  private askedAt = 0;
+  /** something other than the camera changed since the last frame: the shadows have to follow */
+  private changed = true;
+  /** Effects left out of the picture now shown (0: none), and what the next movement starts with. */
+  motionInfo() {
+    return { shown: this.drawnLevel, next: this.motion.level };
+  }
+  private setDrawnLevel(level: MotionState['level']) {
+    const was = this.drawnLevel;
+    this.drawnLevel = level;
+    if ((was === 2) !== (level === 2)) this.sizeBuffer();
+  }
+  /** Back to every effect at once, before a picture is taken or the settings change. */
+  private fullDetail() {
+    clearTimeout(this.settleTimer);
+    this.settleTimer = 0;
+    this.setDrawnLevel(0);
+  }
+  /** Draw a frame of a moving view, and learn from how long the picture kept waiting. */
+  private drawMoving(waited: number) {
+    const lighter = this.renderSettings.lighterMoving;
+    this.setDrawnLevel(lighter ? this.motion.level : 0);
+    const maps = this.renderer.shadowMap;
+    const auto = maps.autoUpdate;
+    // the sun and the home stand still: so do the shadows
+    if (this.drawnLevel && !this.changed) maps.autoUpdate = false;
+    const t0 = performance.now();
+    try {
+      this.draw();
+    } finally {
+      maps.autoUpdate = auto;
+    }
+    if (lighter) this.motion = motionAfter(this.motion, Math.max(waited, performance.now() - t0));
+    this.onRender();
+    clearTimeout(this.settleTimer);
+    this.settleTimer = window.setTimeout(() => {
+      this.settleTimer = 0;
+      this.requestRender();
+    }, MOTION_REST_MS);
   }
 
   /** only draw when told to (pictures): no frame for every texture that arrives */
@@ -808,6 +868,7 @@ export class Viewport3D {
     const rows = Math.ceil(o.height / tile);
     const cam = this.view as THREE.PerspectiveCamera;
     this.stopRefining();
+    this.fullDetail();
     this.frameFor(o.width, o.height);
     let done = 0;
     const of = cols * rows * o.samples;
@@ -836,20 +897,37 @@ export class Viewport3D {
     }
     return out;
   }
-  requestRender() {
+  /** Draw again soon. `camera`: only the view moved, the scene is as it was. */
+  requestRender(camera = false) {
     if (this.restTimer || this.refineRaf || this.refined.of) this.stopRefining();
+    if (camera) this.moved = true;
+    else this.changed = true;
     if (this.raf || this.onDemand) return;
+    this.askedAt = performance.now();
     this.raf = requestAnimationFrame((t) => {
       this.raf = 0;
+      const waited = performance.now() - this.askedAt;
+      const moving = this.moved || !!this.camAnim || (this.walking && this.travelling());
+      this.moved = false;
       if (this.camAnim) this.camStep(t);
       if (this.design.doorsMoving) this.design.stepDoors(t);
       if (this.nav === 'fly') this.flyStep(t);
       else if (this.nav === 'walk') this.physicsFrame(t);
       const lodLeft = this.updateLod();
-      this.renderNow();
-      if (lodLeft || this.camAnim || this.design.doorsMoving || (this.nav === 'fly' && this.flyMoving()) || (this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing'))) this.requestRender();
-      else this.rest();
+      if (this.design.doorsMoving) this.changed = true;
+      if (moving) this.drawMoving(waited);
+      else this.renderNow();
+      this.changed = lodLeft || this.design.doorsMoving;
+      // left-over detail is no movement of its own, and does not end one
+      if (this.changed) this.requestRender(moving);
+      else if (this.camAnim || this.travelling()) this.requestRender(true);
+      else if (!moving) this.rest();
     });
+  }
+  private moved = false;
+  /** walking, flying or being walked */
+  private travelling() {
+    return this.nav === 'fly' ? this.flyMoving() : this.nav === 'walk' && (this.walkerMoving() || this.tour?.status === 'playing');
   }
   /** Distance level of detail from where the view is; true while redraws are left over. */
   private updateLod(): boolean {
@@ -867,6 +945,7 @@ export class Viewport3D {
   }
 
   renderNow() {
+    this.fullDetail();
     this.draw();
     this.onRender();
   }
@@ -879,7 +958,7 @@ export class Viewport3D {
       this.camera.quaternion.copy(this.ortho.quaternion);
     }
     this.surroundings.aim.value.set(this.controls.target.x, this.controls.target.z, this.walking ? 0 : 1);
-    if (this.ao) this.ao.render(this.view, this.design.shadeOnly());
+    if (this.ao && !this.drawnLevel) this.ao.render(this.view, this.design.shadeOnly());
     else this.renderer.render(this.scene, this.view);
   }
 
@@ -1326,6 +1405,7 @@ export class Viewport3D {
     const guides = this.guides?.visible ?? false;
     this.gizmo.visible = false;
     if (this.guides) this.guides.visible = false;
+    this.fullDetail();
     try {
       this.renderer.setPixelRatio(scale);
       this.renderer.setSize(w, h, false);
@@ -1723,7 +1803,7 @@ export class Viewport3D {
     this.yaw = l.yaw;
     this.pitch = l.pitch;
     this.applyLook();
-    this.requestRender();
+    this.requestRender(true);
   }
   private applyLook() {
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -1969,6 +2049,7 @@ export class Viewport3D {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.settleTimer);
     this.stopRefining();
     this.acc?.dispose();
     this.wireMat?.dispose();
