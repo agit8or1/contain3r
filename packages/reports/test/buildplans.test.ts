@@ -347,3 +347,14 @@ describe('cables on the electrical plan', () => {
     expect(dashes(sampleDesign('two-bedroom')!).flat()).toEqual([]);
   });
 });
+
+it('a floor plan has a key to what is on it, and to nothing else', () => {
+  const key = (id: string, no: string) => texts([...plans(sampleDesign(id)!, ['plans', 'elevations']).sheets.values()].find((s) => s.number === no)!);
+  const one = key('garden-studio', 'A-101');
+  expect(one).toContain('Steel wall');
+  expect(one).toContain('D doors, W windows: in the schedules');
+  expect(one).not.toContain('Steel wall taken out');
+  expect(one).not.toContain('Containers below');
+  expect(key('l-shaped', 'A-101')).toContain('Steel wall taken out');
+  expect(key('courtyard-ten', 'A-102')).toContain('Containers below');
+});

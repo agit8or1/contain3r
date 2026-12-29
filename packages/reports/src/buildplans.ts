@@ -751,6 +751,18 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       figures: views.map((v) => ({ ref: v.ref, caption: `${v.caption} (not to scale)` })),
     });
   if (parts.has('plans')) {
+    /** what the lines and marks of the floor plan are, those that are on it */
+    const planKey = (l: Level): KeyItem[] => {
+      const here = es.filter((e) => e.levelId === l.id);
+      const kinds = Object.entries({ D: 'D doors', W: 'W windows', O: 'O openings' }).flatMap(([k, v]) => (here.some((e) => marks.get(e.id)?.startsWith(k)) ? [v] : []));
+      return [
+        { label: 'Steel wall', w: 0.5 },
+        ...(here.some((e) => e.kind === 'join') ? [{ label: 'Steel wall taken out', w: 0.18, dash: [2, 1.2] }] : []),
+        ...(l.n > 0 ? [{ label: 'Containers below', w: 0.13, color: '#9ca3af', dash: [1.2, 1] }] : []),
+        ...(kinds.length ? [{ label: `${kinds.join(', ')}: in the schedules` }] : []),
+        ...(parts.has('elevations') ? [{ label: 'Arrows A, B: sections. Elevations have the name of the side they show' }] : []),
+      ];
+    };
     const tags = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => [
       ...es.flatMap((o) => {
         const p = o.kind === 'opening' && o.levelId === levelId ? openingPlacement(o, openingHost(d, o)) : null;
@@ -796,7 +808,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       figures: [
         // what stands round the home is on a sheet of its own, so that it does not make the plans smaller
         ...(es.some(isSite) ? [figure('site', compose({ parts: [planOf(d.levels[0]!.id, { site: true, openingDims: false, extents: designExtents(onFloor(d.levels[0]!.id)), furniture: 'none' })], readable: Infinity, papers: [wide], number: () => 'A-001', title: () => `Site plan, conceptual — ${d.levels[0]!.name}`, foot: northFoot() }).sheets[0]!)] : []),
-        ...floors('plan', 'A', levels, 'Floor plan', (l) => ({ labels: labels, clear: 4, overlay: tags(l.id), ...(parts.has('elevations') ? { outside: (P: (x: number, y: number) => Pt, b: Rect) => sectionLines(onFloor(l.id), P, b, sectionCuts(d)) } : {}) }), { enlarged: 'Enlarged floor plan' }),
+        ...floors('plan', 'A', levels, 'Floor plan', (l) => ({ key: planKey(l), labels: labels, clear: 4, overlay: tags(l.id), ...(parts.has('elevations') ? { outside: (P: (x: number, y: number) => Pt, b: Rect) => sectionLines(onFloor(l.id), P, b, sectionCuts(d)) } : {}) }), { enlarged: 'Enlarged floor plan' }),
         ...figuresOf('layout', layouts),
       ],
     });

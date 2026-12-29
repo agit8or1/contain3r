@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Floor plans have a key to their lines and marks.
 - “Redesign this area” takes all rooms of the home at once. Where a layout of many rooms fails because of one of them, the rooms are arranged one after the other, and those that cannot change are named.
 - Dimensioned plans without furniture, when ticked under Build plans: the clear widths and depths of every room as dimension lines, also of rooms that are not rectangles.
 - Ceiling plans with lights and switches, when ticked under Build plans: which switches work which lights, the ceiling height of each room, and how far each light, alarm, fan and grille is from the walls.
