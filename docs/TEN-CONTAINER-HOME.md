@@ -149,7 +149,7 @@ The wings slide along the rows they stand between, with all that is in them. The
 
 ## In 3D
 
-Roofs and ceilings taken off; drawn by `node scripts/ten-container-3d.mjs`. An illustration, not to scale.
+Roofs and ceilings taken off; drawn by `node tests/support/ten-container-3d.mjs`. An illustration, not to scale.
 
 **As drawn, whole and the ground floor alone**
 

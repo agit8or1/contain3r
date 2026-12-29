@@ -1,8 +1,7 @@
-/* global window, document */
 /**
  * The 3D pictures of docs/TEN-CONTAINER-HOME.md: both homes with the roofs off, whole and with the ground floor alone.
  * After `npm run build:web` and `npm run report:ten -- --designs=<folder>`:
- *   node scripts/ten-container-3d.mjs <folder>
+ *   node tests/support/ten-container-3d.mjs <folder>
  */
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const folder = process.argv[2];
 if (!folder) throw new Error('Which folder has the designs?');
 const PORT = '5433';
