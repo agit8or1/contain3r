@@ -48,6 +48,8 @@ export interface ChecklistTask {
   issues: string[];
   /** element id of the section of the Quantities tab where they are resolved */
   where?: string;
+  /** work stops here until it has been looked at: what follows covers it */
+  hold?: true;
   status: TaskStatus;
   mark?: ChecklistMark;
 }
@@ -70,6 +72,7 @@ interface Def {
   issues?: string[];
   where?: string;
   when?: boolean;
+  hold?: true;
 }
 
 export const CHECKLIST_NOTE =
@@ -91,6 +94,9 @@ export function constructionChecklist(doc: Design, takeoff: Pick<TakeoffV2, 'rec
   const has = (prefix: string) => takeoff.records.some((r) => r.itemKey.startsWith(prefix) && (r.required ?? 0) > 0);
   const foam = has('insulation.spray-foam');
   const hotWork = cuts > 0 || welded;
+  const entities = Object.values(doc.entities);
+  const walls = entities.filter((e) => e.kind === 'wall').length;
+  const showers = entities.filter((e) => e.kind === 'furniture' && /^(shower|bathtub)/.test(e.type)).length;
   const warn = (xs: readonly { severity: string; message?: string; text?: string }[]) => [...new Set(xs.filter((w) => w.severity === 'warning').map((w) => w.message ?? w.text ?? ''))];
 
   const structural = [...new Set(rep.flags.filter((f) => f.code !== 'safety-open' && f.code !== 'hot-work-before-foam').map((f) => f.message))];
@@ -124,11 +130,15 @@ export function constructionChecklist(doc: Design, takeoff: Pick<TakeoffV2, 'rec
     { id: 'waterproofing', phase: 'envelope', label: 'Waterproofing and sealing', after: ['corrosion-protection', 'windows-doors'], where: 'weatherproofing', issues: doc.weatherproofing ? warn(weatherproofingWarnings(doc)) : none('weatherproofing design'), detail: 'Joints between containers, corners and penetrations.' },
     { id: 'roofing', phase: 'envelope', label: 'Roofing and drainage', after: ['corrosion-protection'], where: 'roofing', issues: doc.roofing ? warn(roofingWarnings(doc)) : none('roofing design'), detail: 'Slope, covering, edges, gutters and drains.' },
     { id: 'leak-test', phase: 'envelope', label: 'Leak test', after: ['windows-doors', 'waterproofing', 'roofing'], detail: 'Hose or flood test of the roof, joints and openings, with the inside still open to see it.' },
-    { id: 'rough-in', phase: 'interior', label: 'Rough electrical, plumbing and mechanical work', after: ['leak-test', 'reinforcement'], professional: 'Licensed trades and the building inspector', detail: 'Runs and penetrations in place and inspected before they are covered; new penetrations sealed.' },
-    { id: 'insulation', phase: 'interior', label: 'Insulation', after: ['leak-test', 'rough-in', 'weld-inspection', 'wall-modifications'], where: 'insulation', issues: doc.insulation ? warn(ins.filter((w) => !BARRIER.has(w.code))) : none('insulation design'), detail: foam ? 'All cutting and welding finished before any foam goes in.' : 'Continuous, with thermal bridges broken.' },
-    { id: 'thermal-barrier', phase: 'interior', label: 'Thermal barrier over the foam', after: ['insulation'], when: foam, professional: 'Building inspector', where: 'insulation', issues: barrier, detail: 'Foam plastic covered as its listing and the building code require.' },
+    { id: 'framing', phase: 'interior', label: 'Frame the interior walls and linings', after: ['leak-test', 'reinforcement', 'weld-inspection'], when: walls > 0 || !!doc.insulation, where: 'insulation', detail: `${walls ? `${plural(walls, 'interior wall')}. ` : ''}Backing for cabinets, televisions, rails, grab bars, sinks and shelves goes in with the frame. Fixings into the container steel only where the design names them.` },
+    { id: 'rough-in', phase: 'interior', label: 'Rough electrical, plumbing and mechanical work', after: ['leak-test', 'reinforcement', 'framing'], professional: 'Licensed trades and the building inspector', detail: 'Runs and penetrations in place and inspected before they are covered; new penetrations sealed.' },
+    { id: 'hold-services', phase: 'interior', label: 'STOP: look at frames, pipes and cables before insulating', after: ['framing', 'rough-in'], hold: true, professional: 'Licensed trades, and the building inspector where required', detail: 'Pipes tested under pressure, drains tested with water, boxes and drains clear of the steel and of the finished face, backing in place and supported. Photograph every wall and ceiling with a tape measure in view.' },
+    { id: 'insulation', phase: 'interior', label: 'Insulation', after: ['leak-test', 'rough-in', 'hold-services', 'weld-inspection', 'wall-modifications'], where: 'insulation', issues: doc.insulation ? warn(ins.filter((w) => !BARRIER.has(w.code))) : none('insulation design'), detail: foam ? 'All cutting and welding finished before any foam goes in.' : 'Continuous, with thermal bridges broken.' },
+    { id: 'hold-closure', phase: 'interior', label: 'STOP: look at insulation and seals before boards go on', after: ['insulation'], hold: true, professional: 'Building inspector where required', detail: 'No gaps in the insulation, air and moisture layers sealed around openings, boxes and pipes, no screw tip or frame touching the steel where the design keeps them apart, access panels where valves and joints are.' },
+    { id: 'thermal-barrier', phase: 'interior', label: 'Thermal barrier over the foam', after: ['insulation', 'hold-closure'], when: foam, professional: 'Building inspector', where: 'insulation', issues: barrier, detail: 'Foam plastic covered as its listing and the building code require.' },
+    { id: 'hold-wet-areas', phase: 'interior', label: 'STOP: test the waterproofing of showers and baths before tiling', after: ['hold-closure', 'thermal-barrier'], when: showers > 0, hold: true, professional: 'Tile or waterproofing contractor, and the building inspector where required', detail: `${plural(showers, 'shower or bath', 'showers and baths')}: backing, waterproofing, corners and drain connection as the maker of the system describes, then a water test by its instructions.` },
     { id: 'humidity-control', phase: 'interior', label: 'Ventilation and humidity control', after: ['insulation', 'rough-in'], professional: 'HVAC contractor', detail: 'Fresh air, dehumidifying and bathroom and kitchen exhaust sized for a tight steel building.' },
-    { id: 'interior-finishes', phase: 'interior', label: 'Interior finishes', after: ['insulation', 'thermal-barrier'], detail: 'Walls, ceilings, floors, cabinets and fixtures.' },
+    { id: 'interior-finishes', phase: 'interior', label: 'Interior finishes', after: ['insulation', 'hold-closure', 'thermal-barrier', 'hold-wet-areas'], detail: 'Walls, ceilings, floors, cabinets and fixtures.' },
     { id: 'final-verification', phase: 'closeout', label: 'Final verification', after: ['interior-finishes', 'humidity-control'], professional: 'Building inspector', detail: 'Final inspections, smoke and carbon monoxide alarms, drainage after rain, and the records kept together.' },
   ];
 
@@ -161,11 +171,11 @@ export function constructionChecklist(doc: Design, takeoff: Pick<TakeoffV2, 'rec
     // defs are in dependency order: everything before this one is settled already
     const waitingFor = after.filter((a) => !finished.has(a));
     let status: TaskStatus;
-    if (mark?.state === 'not-needed' && !d.professional) status = 'not-needed';
+    if (mark?.state === 'not-needed' && !d.professional && !d.hold) status = 'not-needed';
     else if (mark?.state) status = issues.length || waitingFor.length ? 'attention' : 'done';
     else status = waitingFor.length ? 'blocked' : 'ready';
     if (status === 'done' || status === 'not-needed') finished.add(d.id);
-    return { id: d.id, phase: d.phase, label: d.label, detail: d.detail, after, waitingFor, ...(d.professional ? { professional: d.professional } : {}), issues, ...(d.where ? { where: d.where } : {}), status, ...(mark ? { mark } : {}) };
+    return { id: d.id, phase: d.phase, label: d.label, detail: d.detail, after, waitingFor, ...(d.professional ? { professional: d.professional } : {}), issues, ...(d.where ? { where: d.where } : {}), ...(d.hold ? { hold: true as const } : {}), status, ...(mark ? { mark } : {}) };
   });
   return { tasks, done: finished.size, reviews: tasks.filter((t) => t.professional && !finished.has(t.id)).length, unresolved: tasks.reduce((n, t) => n + (t.status === 'not-needed' ? 0 : t.issues.length), 0) };
 }

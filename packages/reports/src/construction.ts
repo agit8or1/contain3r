@@ -358,7 +358,7 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
     const c = constructionChecklist(doc, takeoff);
     const no = new Map(c.tasks.map((t, i) => [t.id, i + 1]));
     top('checklist', {
-      paragraphs: [CHECKLIST_NOTE, `${c.done} of ${c.tasks.length} finished; ${c.reviews} still need a professional; ${c.unresolved} open points.`],
+      paragraphs: [CHECKLIST_NOTE, `${c.done} of ${c.tasks.length} finished; ${c.reviews} still need a professional; ${c.unresolved} open points.`, ...(c.tasks.some((t) => t.hold) ? ['At each task that begins with STOP, work waits until someone has looked: the next task covers what is to be seen.'] : [])],
       ...(c.tasks.length
         ? {
             table: {

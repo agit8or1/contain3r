@@ -56,7 +56,7 @@ function Task({ t, label, open, toggle }: { t: ChecklistTask; label: Map<string,
   const [note, setNote] = useState<string | null>(null);
   const state = t.mark?.state ?? null;
   return (
-    <li data-task={t.id} data-status={t.status}>
+    <li data-task={t.id} data-status={t.status} {...(t.hold ? { 'data-hold': '' } : {})}>
       <div className="checklist-row">
         <input type="checkbox" aria-label={`${t.label}: done`} checked={state === 'done'} onChange={(e) => ed.run(markChecklistTask(t.id, e.target.checked ? 'done' : null))} />
         <button className="linklike" aria-expanded={open} onClick={toggle}>

@@ -106,6 +106,24 @@ describe('construction checklist', () => {
     expect(task(d, 'permits')!.status).not.toBe('not-needed');
   });
 
+  it('stops before anything is covered: nothing is insulated, closed or tiled before someone has looked', () => {
+    const d = design();
+    const L = d.entities.a!.levelId;
+    expect(task(d, 'hold-wet-areas')).toBeUndefined();
+    d.entities.s = { id: 's', kind: 'furniture', type: 'showerMedium', levelId: L, cx: 0, cy: 0, rot: 0 } as Design['entities'][string];
+    const waits = (id: string, on: string): boolean => {
+      const t = task(d, id)!;
+      return t.after.some((a) => a === on || waits(a, on));
+    };
+    for (const [id, on] of [['insulation', 'hold-services'], ['hold-closure', 'insulation'], ['hold-wet-areas', 'hold-closure'], ['interior-finishes', 'hold-wet-areas'], ['final-verification', 'hold-closure']] as const) expect(waits(id, on), `${id} after ${on}`).toBe(true);
+    // everything else finished: the stop alone still holds the insulation back
+    tick(d, ...list(d).tasks.map((t) => t.id).filter((id) => id !== 'hold-services'));
+    expect(task(d, 'insulation')!.waitingFor).toEqual(['hold-services']);
+    d.checklist = { ...d.checklist, 'hold-services': { state: 'not-needed' } };
+    expect(task(d, 'hold-services')!.status).not.toBe('not-needed');
+    expect(list(d).tasks.filter((t) => t.hold).every((t) => t.label.startsWith('STOP: '))).toBe(true);
+  });
+
   it('marks are saved with the design; bad ones are dropped with a warning', () => {
     const d = tick(design(), 'permits');
     const raw = JSON.parse(JSON.stringify(d));
