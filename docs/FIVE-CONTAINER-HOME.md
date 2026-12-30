@@ -64,4 +64,15 @@ One container more behind the living room makes it two containers deep: the sofa
 
 Not covered: three bedrooms and three baths with theater and laundry, for which six containers have more room than its rooms need. It keeps the earlier plan.
 
+## Four containers
+
+Three bedrooms and two baths. Behind the living room there are two rows: the main bedroom takes both on the west side, with a shower room and a dressing room between it and the hall. The shared bathroom is beside the mouth of the hall; past it is the laundry, or a storage room, with its door at the dining table. Same containers and rooms as before.
+
+| Rooms | Score before | after | No use before | after | Steel taken out before | after | Estimate before | after |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 3 bedrooms, 2 baths | 80.9 | 88.2 | 8.4 % | 1.8 % | 14.4 m | 19.3 m | $221,992 | $218,987 |
+| 3 bedrooms, 2 baths, laundry | 83.5 | 89.1 | 4.1 % | 0.4 % | 14.4 m | 19.3 m | $224,917 | $221,037 |
+
+The main bedroom has 182 sq ft in place of 84, the others 114. The shared bathroom and the laundry have 42 sq ft each, less than the 55 and 50 aimed at. The laundry is within 5 ft of a bed in the next room: its machines are heard there. The main bathroom has a walk-in shower and one basin, the shared one the tub.
+
 The second and third bedroom may each have a queen or a twin bed. With other beds, special bathrooms, a study, a larger kitchen or living room, more storeys, or other numbers of containers the wizard still draws its earlier plan.

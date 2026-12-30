@@ -90,6 +90,27 @@ describe('the home of the directive', () => {
     expect(bad.map((q) => `${q.rule}: ${q.text}`)).toEqual([]);
   });
 
+  it.each<[string, Partial<WizardOptions>, string[]]>([
+    ['three bedrooms, two baths', { laundry: false }, ['Storage']],
+    ['with a laundry', {}, ['Laundry']],
+    ['with two showers', { bathroomTypes: ['walkIn', 'shower'] }, ['Laundry']],
+    ['with queen beds', { bedroomTypes: ['king', 'queen', 'queen'] }, ['Laundry']],
+  ])('in four containers: %s', (_, more, named) => {
+    const x = wizardDesign({ ...FIVE_SIDE, containers: 4, theater: 0, ...more }, new Date(0));
+    const g = designFacts(x);
+    expect(boxes(x)).toBe(4);
+    expect(['bedroom', 'bathroom'].map((k) => g.rooms.filter((r) => r.kind === k).length)).toEqual([3, 2]);
+    expect(g.rooms.map((r) => r.name)).toEqual(expect.arrayContaining(named));
+    const share = floorShares(x).at(-1)!;
+    expect(share.hallShare).toBeLessThan(0.12);
+    expect(share.unusedShare).toBeLessThan(0.05);
+    const ways = windowWays(g);
+    expect(ways).toHaveLength(3);
+    expect(ways.filter((w) => tooNarrow(w.widthMm))).toEqual([]);
+    const bad = findings(x, { takeoff: computeTakeoffV2(x) }).filter((q) => (q.severity === 'critical' || q.severity === 'warning') && /^(access|items|fixture|livable|openings)\./.test(q.rule));
+    expect(bad.map((q) => `${q.rule}: ${q.text}`)).toEqual([]);
+  });
+
   it('is drawn the same each time, and the rooms chosen otherwise are kept', () => {
     expect(fiveSideHome().entities).toEqual(d.entities);
     const x = wizardDesign({ ...FIVE_SIDE, bedroomTypes: ['queen', 'auto', 'auto'] }, new Date(0));
