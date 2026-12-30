@@ -111,6 +111,31 @@ describe('the home of the directive', () => {
     expect(bad.map((q) => `${q.rule}: ${q.text}`)).toEqual([]);
   });
 
+  it.each<[string, Partial<WizardOptions>, string]>([
+    ['two bedrooms, one bath', { laundry: false }, 'Storage'],
+    ['with a laundry', {}, 'Laundry'],
+    ['with a shower', { bathroomTypes: ['shower'] }, 'Laundry'],
+    ['with a twin bed', { bedroomTypes: ['king', 'twin'] }, 'Laundry'],
+  ])('in three containers: %s', (_, more, named) => {
+    const x = wizardDesign({ ...FIVE_SIDE, containers: 3, bedrooms: 2, bathrooms: 1, bathroomTypes: [], theater: 0, ...more }, new Date(0));
+    const g = designFacts(x);
+    expect(boxes(x)).toBe(3);
+    expect(['bedroom', 'bathroom'].map((k) => g.rooms.filter((r) => r.kind === k).length)).toEqual([2, 1]);
+    expect(g.rooms.map((r) => r.name)).toContain(named);
+    for (const r of g.rooms.filter((q) => q.kind === 'bedroom')) expect(r.areaMm2 / SQFT, r.name).toBeGreaterThan(105);
+    const share = floorShares(x).at(-1)!;
+    expect(share.hallShare).toBeLessThan(0.12);
+    expect(share.unusedShare).toBeLessThan(0.05);
+    const ways = windowWays(g);
+    expect(ways).toHaveLength(2);
+    expect(ways.filter((w) => tooNarrow(w.widthMm))).toEqual([]);
+    const all = findings(x, { takeoff: computeTakeoffV2(x) });
+    // the main bedroom is entered from the living room, not through another room
+    expect(all.some((q) => q.rule === 'rooms.through-closet')).toBe(false);
+    const bad = all.filter((q) => (q.severity === 'critical' || q.severity === 'warning') && /^(access|items|fixture|livable|openings)\./.test(q.rule));
+    expect(bad.map((q) => `${q.rule}: ${q.text}`)).toEqual([]);
+  });
+
   it('is drawn the same each time, and the rooms chosen otherwise are kept', () => {
     expect(fiveSideHome().entities).toEqual(d.entities);
     const x = wizardDesign({ ...FIVE_SIDE, bedroomTypes: ['queen', 'auto', 'auto'] }, new Date(0));

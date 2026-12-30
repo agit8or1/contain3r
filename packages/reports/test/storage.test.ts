@@ -24,7 +24,9 @@ describe('storage', () => {
   });
   it('what it offers can all be added together without a new problem', () => {
     for (const id of ['courtyard-six', 'l-shaped-long-wings', 'demonstration-home']) {
-      const d = sampleDesign(id)!;
+      // as it was before places to keep things were drawn in it
+      const now0 = sampleDesign(id)!;
+      const d: Design = { ...now0, entities: Object.fromEntries(Object.entries(now0.entities).filter(([k]) => !k.startsWith('kept-'))) };
       const p = storagePlan(d);
       expect(p.places.length, id).toBeGreaterThan(0);
       const next = { ...d, entities: { ...d.entities, ...Object.fromEntries(p.places.map((x) => [x.item.id, x.item])) } };

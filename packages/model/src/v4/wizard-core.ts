@@ -1,15 +1,15 @@
 /**
- * Four to six 40′ containers side by side with rooms sized by what they are for (owner's directive of 2026-12-30, section 6):
+ * Three to six 40′ containers side by side with rooms sized by what they are for (owner's directive of 2026-12-30, section 6):
  * the front two for kitchen, living and dining, behind them one short hall with the rooms with water in the middle of
  * the home, the main suite west of them, bedrooms and perhaps a theater east.
  * Lengths in mm, x from the middle of the containers, rows from the front.
  */
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import { FURNITURE_DEFS } from './catalog.js';
-import type { At, SampleBuilder } from './samples.js';
+import { SampleBuilder, type At } from './samples.js';
 import { facing, suite, theaterRow } from './wizard-rooms.js';
 
-export const CORE_ROWS = [4, 5, 6] as const;
+export const CORE_ROWS = [3, 4, 5, 6] as const;
 /** the wall of the suite, the two sides of the hall, and the wall of the theater */
 const SUITE_X = -2280;
 const HALL_W = -60;
@@ -33,6 +33,8 @@ export interface CorePlan {
   nook: CoreCell | null;
   /** four containers: the shared bathroom and this room stand beside the living room */
   four?: 'laundry' | 'storeroom';
+  /** three containers: one bathroom, and this room beside the kitchen */
+  three?: 'laundry' | 'storeroom';
 }
 export interface CoreAsk {
   beds: readonly ('queen' | 'twin')[];
@@ -42,6 +44,7 @@ export interface CoreAsk {
 }
 /** The plan for the rooms asked for besides the main suite; null where they do not fit, or leave a place without a use. */
 export function corePlan(a: CoreAsk, rows: number): CorePlan | null {
+  if (rows === 3) return !a.theater && a.beds.length === 1 && a.baths.length === 1 ? { three: a.laundry ? 'laundry' : 'storeroom', cells: [a.baths[0]!, a.laundry ? 'laundry' : 'storeroom'], theater: false, beds: a.beds, front: null, nook: null } : null;
   if (rows === 4) return !a.theater && a.beds.length === 2 && a.baths.length === 1 ? { four: a.laundry ? 'laundry' : 'storeroom', cells: [a.baths[0]!, a.laundry ? 'laundry' : 'storeroom'], theater: false, beds: a.beds, front: null, nook: null } : null;
   if (rows === 6) {
     const small: CoreCell[] = [...(a.laundry ? ['laundry' as const] : []), ...a.baths];
@@ -56,7 +59,7 @@ export function corePlan(a: CoreAsk, rows: number): CorePlan | null {
   return null;
 }
 /** what the rooms are called in the wizard's list */
-export const coreRooms = (p: CorePlan): string[] => [
+export const coreRooms = (p: CorePlan): string[] => p.three ? ['main bedroom with a king bed', `bedroom with a ${p.beds[0]} bed`, p.cells[0] === 'shower' ? 'shower room' : 'bathroom with a tub', p.three === 'laundry' ? 'laundry with storage' : 'storage room'] : [
   p.four ? 'main suite with a king bed, a shower room and a dressing room' : 'main suite with a king bed, a bathroom and a dressing room',
   ...p.beds.map((t) => `bedroom with a ${t} bed`),
   ...[...(p.nook ? [p.nook] : []), ...p.cells].map((c) => ({ laundry: 'laundry', full: 'bathroom with a tub', shower: 'shower room', storeroom: 'storage room' })[c]),
@@ -78,29 +81,34 @@ function livingFront(b: SampleBuilder, r0: string, r1: string, wall = GAP) {
   b.furn(r0, 'diningTable6', 90, [800], wall);
   for (const x of [950, 1550, 2150]) b.furn(r0, 'diningChair', 0, [x], 1077 + wall, true);
   for (const x of [2950, 330]) b.furn(r0, 'diningChair', 90, [x], 355);
-  // living room across from the kitchen: the television at the end wall, the armchairs facing it, the sofa between them along the wall
-  b.furn(r1, 'tvStand', facing('tvStand', 'E'), GAP, 360, true);
-  b.furn(r1, 'sofa', facing('sofa', 'N'), 1450, [GAP], true);
-  b.furn(r1, 'coffeeTable', 0, 1900, [1400]);
-  for (const y of [GAP, 1020]) b.furn(r1, 'armchair', facing('armchair', 'W'), 3800, y, true);
+  livingGroup(b, r1);
 }
-/** The bedrooms east of the hall, front to back; the last one is at the back of the home. */
-function eastBedrooms(b: SampleBuilder, boxes: readonly string[], types: readonly ('queen' | 'twin')[]) {
+function livingGroup(b: SampleBuilder, r1: string) {
+  // living room across from the kitchen: the sofa faces the television at the end wall, the armchairs stand along the wall between them
+  b.furn(r1, 'tvStand', facing('tvStand', 'E'), GAP, 360, true);
+  for (const x of [1250, 2180]) b.furn(r1, 'armchair', facing('armchair', 'N'), x, [GAP], true);
+  b.furn(r1, 'coffeeTable', 0, 1650, 60);
+  b.furn(r1, 'sofa', facing('sofa', 'W'), 3420, 60, true);
+}
+/** The bedrooms at one `end` of the home beside the hall, whose wall is at `x`, front to back; the last one is at the back of the home. */
+function eastBedrooms(b: SampleBuilder, boxes: readonly string[], types: readonly ('queen' | 'twin')[], end: 'W' | 'E' = 'E', x = HALL_E) {
+  const far = (n: number): At => (end === 'E' ? [n] : n);
+  const away = end === 'E' ? 'W' : 'E';
   // bed, closet and desk along one side, the way in and to the window along the other
   boxes.forEach((box, k) => {
     const bed = types[k] === 'queen' ? 'bedQueen' : 'bedTwin';
-    b.partition(box, HALL_E, 'E', undefined, 0.42, 'pocketDoor', LEAF);
+    b.partition(box, x, end, undefined, 0.42, 'pocketDoor', LEAF);
     const long = Math.max(FURNITURE_DEFS[bed].widthMm, FURNITURE_DEFS[bed].depthMm);
-    b.furn(box, bed, facing(bed, 'W'), [10], 10, true);
+    b.furn(box, bed, facing(bed, away), far(10), 10, true);
     // beside the pillow; next to a twin bed there is still a way to the window and the window itself
     const wide = Math.min(FURNITURE_DEFS[bed].widthMm, FURNITURE_DEFS[bed].depthMm);
-    b.furn(box, 'nightstand', facing('nightstand', 'W'), [10], 20 + wide, true);
-    b.furn(box, 'closet', facing('closet', 'S'), [20 + long], 10, true);
+    b.furn(box, 'nightstand', facing('nightstand', away), far(10), 20 + wide, true);
+    b.furn(box, 'closet', facing('closet', 'S'), far(20 + long), 10, true);
     // beside the way in, clear of the way past the closet
-    if (bed === 'bedTwin') b.furn(box, 'desk', facing('desk', 'N'), [3180], [10], true);
+    if (bed === 'bedTwin') b.furn(box, 'desk', facing('desk', 'N'), far(end === 'E' ? 3180 : 3060), [10], true);
     // in the last container the long wall has room for a wide window; elsewhere the end wall is the only one outside
-    if (k === boxes.length - 1) b.opening(box, 'S', 3500, 'window');
-    else b.opening(box, 'E', mid(b, box) + 700, 'window');
+    if (k === boxes.length - 1) b.opening(box, 'S', end === 'E' ? 3500 : -3500, 'window');
+    else b.opening(box, end, mid(b, box) + 700, 'window');
   });
 }
 
@@ -135,6 +143,7 @@ function deepLiving(b: SampleBuilder, r0: string, r1: string, extra: string) {
 
 /** The rooms and their furniture, in containers `boxes` that stand side by side, front to back; not joined yet. */
 export function coreHome(b: SampleBuilder, boxes: readonly string[], spec: SpecId, frontDoorX: number, plan: CorePlan) {
+  if (plan.three) return coreThree(b, boxes, spec, frontDoorX, plan, plan.three);
   if (plan.four) return coreFour(b, boxes, spec, frontDoorX, plan, plan.four);
   // `extra`: the sixth container, third from the front; the main suite and its small rooms are always in the last three
   const [r0, r1] = boxes as [string, string];
@@ -285,4 +294,55 @@ function coreFour(b: SampleBuilder, boxes: readonly string[], spec: SpecId, fron
   for (const box of [r2, r3]) b.opening(box, 'W', mid(b, box), 'window');
   b.opening(r3, 'S', (HALL_W + HALL_E) / 2, 'door');
   eastBedrooms(b, [r2, r3], plan.beds);
+}
+
+/**
+ * Three containers, two bedrooms, one bathroom: the main bedroom takes the last two at the east side and is entered from
+ * the living room; behind it a short hall leads to the bathroom, the second bedroom and the back door. Laundry and
+ * storage are beside the kitchen.
+ */
+function coreThree(b: SampleBuilder, boxes: readonly string[], spec: SpecId, frontDoorX: number, plan: CorePlan, room: 'laundry' | 'storeroom') {
+  const [r0, r1, r2] = boxes as [string, string, string];
+  const g = b.lvl(0);
+  const { minX: west, maxX: east } = b.ext(r0);
+  const north = (box: string) => b.ext(box).minY;
+  const south = (box: string) => b.ext(box).maxY;
+  const [WEST, EAST] = [-1250, -50];
+  const cut = (a: string, z: string, from: number, to: number) => b.join(a, z, { offsetMm: Math.round(from - west), widthMm: Math.round(to - from), sillMm: 0, headMm: CONTAINER_SPECS[spec].interior.heightMm });
+  cut(r0, r1, west + 1200, THEATER_X - GAP);
+  cut(r1, r2, WEST + GAP, east);
+  kitchenFront(b, r0, frontDoorX);
+  livingGroup(b, r1);
+  // between the armchairs and the door of the main bedroom
+  const TABLE_X = 5700;
+  b.furn(r1, 'diningTable4', 90, TABLE_X, 80);
+  const table = SampleBuilder.furnSize('diningTable4', 90);
+  for (const x of [0.25, 0.75]) for (const y of [80 - 467, 80 + table.y + 10]) b.furn(r1, 'diningChair', 0, TABLE_X + table.x * x - 229, y);
+
+  // beside the kitchen: laundry and what is kept, or storage alone
+  b.partition(r0, THEATER_X, 'E', undefined, 0.5, 'pocketDoor', LEAF);
+  b.furn(r0, 'closet', facing('closet', 'S'), [GAP], GAP, true);
+  b.furn(r0, 'trashBins', 0, [2870], GAP); // just inside the door from the kitchen
+  if (room === 'laundry') {
+    b.furn(r0, 'washer', facing('washer', 'N'), [60], [60], true);
+    b.furn(r0, 'dryer', facing('dryer', 'N'), [770], [60], true);
+    b.furn(r0, 'waterHeater', 0, [1480], [60]);
+  } else for (const x of [GAP, GAP + 1229]) b.furn(r0, 'storageShelves', facing('storageShelves', 'N'), [x], [GAP], true);
+
+  // the main bedroom over both containers
+  b.partition(r1, THEATER_X, 'E', undefined, 0.5, 'pocketDoor', LEAF);
+  b.wall(g, THEATER_X, north(r2), THEATER_X, south(r2));
+  b.wall(g, EAST, north(r2), THEATER_X, north(r2));
+  const king = FURNITURE_DEFS.bedKing.widthMm;
+  b.furn(r2, 'nightstand', facing('nightstand', 'N'), [10], [10], true);
+  b.furn(r2, 'bedKing', facing('bedKing', 'N'), [700], [10], true);
+  b.furn(r2, 'nightstand', facing('nightstand', 'N'), [710 + king], [10], true);
+  for (const x of [61, 71 + 1524]) b.furn(r1, 'closet', facing('closet', 'S'), [x], 61, true);
+  for (const box of [r1, r2]) b.opening(box, 'E', mid(b, box), 'window');
+
+  // the bathroom, against the wall of the main bedroom, and the second bedroom
+  b.wallDoor(b.wall(g, EAST, north(r2), EAST, south(r2)), 720, 'S', LEAF, 'pocketDoor');
+  bathCell(b, r2, plan.cells[0] === 'shower' ? 'shower' : 'full', (n) => [b.room(r2).maxX - THEATER_X + n]);
+  b.opening(r2, 'S', (WEST + EAST) / 2, 'door');
+  eastBedrooms(b, [r2], plan.beds, 'W', WEST);
 }

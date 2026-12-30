@@ -595,11 +595,13 @@ function demonstrationHome(): Design {
   b.furn('e', 'bedTwin', 0, [GAP], GAP);
   b.furn('e', 'desk', 90, 6100, GAP);
   b.furn('e', 'officeChair', 0, 6500, 800);
+  b.furn('e', 'closet', 270, 8500, [GAP], true); // against the hall, past the door
   const bath = b.wall(u, 3000, 1219, 3000, 3657);
   b.wallDoor(bath, 1081, 'N');
-  // the hall: a chair and books at its west end, clear of the stair
+  // the landing: a place to read at its west end, linen between the doors of the bedrooms, clear of the stair
   b.furn('f', 'armchair', 90, GAP, 200);
-  b.furn('f', 'bookshelf', 0, 4500, GAP);
+  b.furn('f', 'bookshelf', 0, 1200, GAP);
+  b.furn('f', 'closet', 90, 4500, GAP, true);
   b.furn('f', 'bathtub', 90, [GAP], [GAP]);
   b.furn('f', 'toilet', 0, [TOILET_SIDE], TOILET_BACK);
   b.furn('f', 'vanity', 90, [PAST_TOILET], GAP);

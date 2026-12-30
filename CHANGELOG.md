@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Homes of three containers with two bedrooms and one bath: larger bedrooms with closets, the main one across two containers. The sample home with a workshop has this plan.
+- In homes of three to five containers the sofa faces the television.
+- 28 sample homes have a pantry, a closet for linen and coats, or both; the demonstration home also has a closet in its second bedroom.
 - Insulation panel: whether cables, boxes and drains fit in the walls. The wires in each box are counted against the room inside it that you enter; steel plates, bends and cleanouts are named. Where a wall is too shallow, its outlets and switches can go on a raceway.
 - Most sample homes have a place for trash and recycling bins at the kitchen counter.
 - Making a room larger with another container: where a 20 ft one needs the room arranged anew, a 10 ft one that leaves everything in its place is offered too, if there is room for it.
