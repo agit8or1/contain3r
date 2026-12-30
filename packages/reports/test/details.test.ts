@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { FACE_SIDES, emptyDesign, parseDesignFile, presetDesign, serializeDesignV4, type Design } from '@contain3r/model/v4';
+import { FACE_SIDES, emptyDesign, parseDesignFile, presetDesign, serializeDesignV4, type Design, starterWeatherproofing } from '@contain3r/model/v4';
 import { assemblySchedule, backingPlaces, boardSeams, computeTakeoffV2, reachPlaces, wallOptions } from '@contain3r/engine';
 import { EditorStore, setBacking } from '@contain3r/editor-core';
 import { buildPlans, finishHome } from '../src/index.js';
@@ -16,7 +16,16 @@ beforeAll(() => {
 const words = (d: Design, id: string) => wallDetails(d, len).find((x) => x.id === id)!.part.draw(1 / 4, 1).flatMap((p) => (p.t === 'text' ? [p.text] : []));
 
 describe('details drawn from the layers', () => {
-  it('has every detail the brief names', () => expect(wallDetails(now, len).map((x) => x.id)).toEqual(['plan', 'base', 'head', 'ceiling', 'corner', 'opening', 'joint', 'backing', 'wet']));
+  it('has every detail the brief names', () => expect(wallDetails(now, len).map((x) => x.id)).toEqual(['plan', 'base', 'head', 'ceiling', 'corner', 'opening', 'sill', 'rails', 'joint', 'backing', 'wet']));
+  it('says at windows and rails what water, air and warmth leave open, and stops saying it when a seal is entered', () => {
+    expect(words(now, 'sill')).toContain('Seal and flashing: not chosen');
+    expect(wallDetails(now, len).find((x) => x.id === 'sill')!.open.join(' ')).toMatch(/water at the window: .*warmth at the window: /);
+    const wp = starterWeatherproofing();
+    const sealed: Design = { ...now, weatherproofing: { ...wp, joints: { ...wp.joints, window: { enabled: true, sealant: 'silicone', flashing: 'flexible' } } } };
+    expect(words(sealed, 'sill').join(' ')).not.toContain('Seal and flashing: not chosen');
+    expect(wallDetails(sealed, len).find((x) => x.id === 'sill')!.open.join(' ')).not.toMatch(/water at the window/);
+    expect(words(now, 'rails').join(' ')).toMatch(/Top rail: typical size/);
+  });
   it('writes the thickness and hold of each layer as entered, and names what is not', () => {
     const w = words(now, 'plan').join('\n');
     expect(w).toMatch(/drywall, 13mm/i);

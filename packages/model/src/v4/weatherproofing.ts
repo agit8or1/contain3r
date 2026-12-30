@@ -163,6 +163,12 @@ export interface Penetration {
   sealant?: Sealant;
   jointWidthIn?: number;
   jointDepthIn?: number;
+  /** why the steel has to be pierced here */
+  reason?: string;
+  /** how the cut edge is kept from rusting */
+  corrosion?: string;
+  /** who reviewed it, as entered: a note, not an approval */
+  reviewedBy?: string;
 }
 
 /* ------------------------------------------------------------------ corrosion protection */
@@ -401,6 +407,9 @@ export const penetrationSchema = z.object({
   sealant: z.optional(z.enum(SEALANTS)),
   jointWidthIn: z.optional(pos(12)),
   jointDepthIn: z.optional(pos(12)),
+  reason: z.optional(txt(300)),
+  corrosion: z.optional(txt(300)),
+  reviewedBy: z.optional(txt(120)),
 });
 export const coatLayerSchema = z.object({
   product: z.enum(COAT_PRODUCTS),

@@ -4,10 +4,10 @@
  * on the drawing instead of being filled in with something usual.
  */
 import {
-  FACE_SIDES, HELD_KINDS, HOLD_LABELS, SUPPORT_ITEMS, SUPPORT_LABELS, splitAtSteel, systemFor, systemForSide,
-  type Design, type InsulationLayer, type InsulationSystem, type SurfaceClass,
+  FACE_SIDES, HELD_KINDS, HOLD_LABELS, INSULATING_KINDS, JOINT_LABELS, SUPPORT_ITEMS, SUPPORT_LABELS, splitAtSteel, systemFor, systemForSide,
+  type Design, type InsulationLayer, type InsulationSystem, type JointKind, type SurfaceClass,
 } from '@contain3r/model/v4';
-import { DRAIN_OD_MM, applicableLayers, assemblySchedule, backingPlaces, boardSeams, reachPlaces, insulationSurvey, layerName } from '@contain3r/engine';
+import { CONTROLS, CONTROL_LABELS, DRAIN_OD_MM, applicableLayers, assemblySchedule, backingPlaces, boardSeams, controlLayers, reachPlaces, insulationSurvey, layerName } from '@contain3r/engine';
 import type { DrawingScale, Part, Prim } from '@contain3r/render2d';
 import { serviceNotes } from './checks/service-space.js';
 import type { Cell, Section } from './doc.js';
@@ -159,6 +159,18 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
   const base = openOf(wall, 'exterior-wall');
   const spaced = (list: readonly Strip[]) => list.some((s) => s.layer?.kind === 'service-cavity' && s.layer.framing !== 'none' && !s.layer.spacingIn);
 
+  // what the table of water, air, vapor and warmth leaves open where the steel is opened or ends
+  const control = controlLayers(d)?.rows ?? [];
+  const at = (k: JointKind) => control.find((r) => r.place === JOINT_LABELS[k]);
+  const openAt = (k: JointKind, where: string) => {
+    const r = at(k);
+    return r ? CONTROLS.filter((c) => r[c].state === 'gap' || r[c].state === 'open').map((c) => `${CONTROL_LABELS[c].toLowerCase()} at the ${where}: ${r[c].text}`) : [];
+  };
+  const sealWords = (k: JointKind, where: string) => {
+    const r = at(k);
+    return r?.water.state === 'entered' ? { words: `${where}: ${r.water.text}`, warn: false } : { words: `${where}: not chosen`, warn: true };
+  };
+
   add('plan', 'Wall, seen from above, through rib and valley', [...base, ...(spaced(W) ? ['spacing of the framing, drawn at 16 in'] : [])], (k, L) => {
     const P: Place = (v, a) => ({ x: v * k, y: a * k });
     const y1 = 560 * k;
@@ -171,7 +183,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
       ...layers(P, W, 0, H), quad(P, -RIB.depth, 0, 0, H, '#e5e7eb'),
       quad(P, -RIB.depth, 0, H, H + 170, '#9ca3af'), quad(P, 0, inner + 260, H, H + 28, WOOD), quad(P, 40, 85, H + 28, H + 150, '#d1d5db'),
       ...labels(W, (v) => v * k, 0, L),
-      text((inner + 10) * k, (H + 14) * k + 0.7 * L, 'Container floor: measure it', 1.8 * L, 'start'), text((inner + 10) * k, (H - 12) * k, 'Gap under the board: not decided', 1.8 * L, 'start', false, OPEN),
+      text((inner + 268) * k, (H + 14) * k + 0.7 * L, 'Container floor: measure it', 1.8 * L, 'start'), text((inner + 10) * k, (H - 12) * k, 'Gap under the board: not decided', 1.8 * L, 'start', false, OPEN),
       title(`Foot of the wall${M}`, outer * k, (H + 170) * k + 6 * L, L),
     ];
   });
@@ -215,7 +227,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
       text(42 * k, 46 * k, 'Post', 1.8 * L), title(`Outside corner, from above${M}`, outer * k, E * k + 7 * L, L),
     ];
   });
-  add('opening', 'Edge of a window or door, from above', [...base, 'frame, rough opening and flashing of the product chosen', 'steel frame round the cut, from the engineer', 'what holds the edge of the board at the opening'], (k, L) => {
+  add('opening', 'Edge of a window or door, from above', [...base, ...(at('window') ? [] : openAt('door', 'door')), 'frame, rough opening and flashing of the product chosen', 'steel frame round the cut, from the engineer', 'what holds the edge of the board at the opening'], (k, L) => {
     const P: Place = (v, a) => ({ x: v * k, y: a * k });
     return [
       ...layers(P, W, 0, 260), ribs(P, 0, 260), quad(P, -RIB.depth, 40, 210, 260, '#9ca3af'), quad(P, -45, 45, 275, 335, '#dbeafe'), quad(P, outer, inner, 262, 273, undefined, [1, 1]),
@@ -223,6 +235,51 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
       title(`Edge of an opening, from above${M}`, outer * k, 335 * k + 7 * L, L),
     ];
   });
+  if (at('window'))
+    add('sill', 'Window, top and bottom, from the side', [...base, ...openAt('window', 'window'), 'frame, rough opening and slope of the sill of the window chosen', 'steel frame round the cut, from the engineer'], (k, L) => {
+      const P: Place = (v, a) => ({ x: v * k, y: a * k });
+      const X = Math.max(inner, 45) + 8;
+      const seal = sealWords('window', 'Seal and flashing');
+      const note = (a: number, words: string, warn: boolean) => text(X * k, a * k, words, 1.8 * L, 'start', false, warn ? OPEN : undefined);
+      return [
+        ...layers(P, W, 0, 170), quad(P, -RIB.depth, 0, 0, 170, '#e5e7eb'), quad(P, -RIB.depth, 40, 120, 170, '#9ca3af'), quad(P, outer, inner, 172, 183, undefined, [1, 1]),
+        quad(P, -45, 45, 185, 235, '#dbeafe'), quad(P, -6, 6, 235, 345, '#eff6ff', [2, 1]), quad(P, -45, 45, 345, 395, '#dbeafe'),
+        quad(P, outer, inner, 397, 408, undefined, [1, 1]), ...layers(P, W, 410, 580), quad(P, -RIB.depth, 0, 410, 580, '#e5e7eb'), quad(P, -RIB.depth, 40, 410, 460, '#9ca3af'),
+        ...labels(W, (v) => v * k, 0, L),
+        note(180, seal.words, seal.warn), note(215, 'Window frame', false), note(375, 'Window frame', false), note(405, 'Water at the sill has to run outward: slope and pan not designed', true),
+        title(`Window, top and bottom${M}`, outer * k, 580 * k + 7 * L, L),
+      ];
+    });
+  {
+    // rails of a container are drawn at a typical size: 60 mm square on top, 160 mm high below
+    const roofed = roof ? strips(roof, 'roof', len) : [];
+    const top = Math.min(0, ...roofed.map((s) => s.from));
+    const below = Math.max(0, ...roofed.map((s) => s.to));
+    const covers = applicableLayers(wall, 'exterior-wall').outside.some((l) => INSULATING_KINDS.has(l.kind));
+    const wallRow = control.find((r) => r.mark && M.endsWith(r.mark));
+    add('rails', 'Rails at the roof and at the floor, from the side', [
+      ...base, ...openAt('roof-intersection', 'edge of the roof'), ...openAt('floor-intersection', 'floor'),
+      ...(wallRow && wallRow.vapor.state !== 'entered' ? [`vapor in the wall: ${wallRow.vapor.text}`] : []),
+      covers ? 'how the insulation outside the wall meets that of the roof and ends below the floor' : 'what insulates the rails: they are steel from outside to inside', 'coating of the rails, and how it is looked at later behind the layers',
+    ], (k, L) => {
+      const P: Place = (v, a) => ({ x: v * k, y: a * k });
+      const C: Place = (v, a) => ({ x: a * k, y: v * k });
+      const X = Math.max(inner, 30) + 230;
+      const note = (a: number, words: string, warn: boolean) => text(X * k + 2, a * k, words, 1.8 * L, 'start', false, warn ? OPEN : undefined);
+      const r = sealWords('roof-intersection', 'Edge of the roof');
+      const f = sealWords('floor-intersection', 'Wall at the floor');
+      const y0 = Math.max(below, 60);
+      return [
+        ...layers(C, roofed, 30, X - 20), quad(C, 0, 6, 30, X - 20, '#e5e7eb'),
+        ...layers(P, W.filter((s) => s.to <= 0), 0, 560), ...layers(P, W.filter((s) => s.from >= 0), y0, 382), quad(P, -RIB.depth, 0, 60, 390, '#e5e7eb'),
+        quad(P, -RIB.depth, 60 - RIB.depth, 0, 60, '#9ca3af'), quad(P, -RIB.depth, 12, 390, 550, '#9ca3af'), quad(P, 12, X - 20, 390, 418, WOOD),
+        ...labels(W, (v) => v * k, top * k, L),
+        note(20, 'Top rail: typical size', false), note(50, r.words, r.warn), note(375, f.words, f.warn), note(408, 'Container floor', false), note(470, 'Bottom rail: typical size', false),
+        note(500, covers ? 'End of the outside insulation: not decided' : 'No insulation outside: the rail is cold inside too', true),
+        title(`Rails at roof and floor${M}`, outer * k, 560 * k + 7 * L, L),
+      ];
+    });
+  }
   if (shared) {
     const S = strips(shared, 'shared-wall', len);
     const deep = Math.max(...S.map((s) => s.to));

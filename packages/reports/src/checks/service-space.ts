@@ -8,7 +8,7 @@
  */
 import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemForSide, type FaceSide } from '@contain3r/model/v4';
 import { containerRect, containsPt, sideNames, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { DRAIN_OD_MM, circuits, applicableLayers, insulationSurvey, plumbingPlan, shellSurvey, soundSurvey } from '@contain3r/engine';
+import { DRAIN_OD_MM, circuits, applicableLayers, insulationSurvey, plumbingPlan, shellOthers, shellSurvey, soundSurvey } from '@contain3r/engine';
 import type { Remark } from './surroundings.js';
 
 /** the four answers of the brief; "verified" only from entered data */
@@ -224,6 +224,15 @@ export function wallRemarks(d: Design): Remark[] {
         : 'No insulation is designed, so it is not known whether the lining is fastened into the container steel.',
     });
   }
+  const wrong = shellOthers(d).filter((x) => x.state === 'failed');
+  if (wrong.length)
+    out.push({
+      rule: 'shell.other',
+      severity: 'info',
+      area: 'Container shell',
+      text: `Besides the lining, ${count(wrong.length, 'thing goes', 'things go')} into the container steel or ${wrong.length === 1 ? 'has' : 'have'} no complete record: ${wrong.slice(0, 3).map((x) => x.what).join('; ')}${wrong.length > 3 ? '; and more' : ''}. ${wrong[0]!.text}`,
+      ids: [...new Set(wrong.flatMap((x) => x.ids))].filter((id) => d.entities[id]),
+    });
   const fits = serviceFits(d);
   for (const what of ['drain', 'box'] as const) {
     const own = fits.filter((x) => x.what === what);

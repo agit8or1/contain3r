@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Wall details: two more, a window at its top and sill, and the steel rails at roof and floor. They name what is still open there for water, air and warmth.
+- Insulation panel: what else touches the container is listed too: a roof covering fastened into it, gutters, things hung on its walls, holes for pipes and cables, and bracing. A hole counts as failed until its place, reason, seal, rust protection and reviewer are entered.
 - Insulation panel: whether cables, boxes and drains fit in the walls. The wires in each box are counted against the room inside it that you enter; steel plates, bends and cleanouts are named. Where a wall is too shallow, its outlets and switches can go on a raceway.
 - Most sample homes have a place for trash and recycling bins at the kitchen counter.
 - Making a room larger with another container: where a 20 ft one needs the room arranged anew, a 10 ft one that leaves everything in its place is offered too, if there is room for it.

@@ -6,7 +6,7 @@
  * or is allowed is at best "unverified" here: it needs a person or a document from outside the program.
  */
 import type { Design } from '@contain3r/model/v4';
-import { shellSurvey, soundSurvey } from '@contain3r/engine';
+import { shellOthers, shellOverall, shellSurvey, soundSurvey } from '@contain3r/engine';
 import type { Finding } from './findings.js';
 import { overallFit, serviceFits, type FitStatus } from './service-space.js';
 
@@ -51,7 +51,14 @@ export function areaStates(d: Design, list: readonly Finding[]): AreaState[] {
     const rest = xs.filter((x) => x.severity === 'missing' || x.severity === 'professional');
     return bad.length ? { area, status: 'failed', text: `${many(bad.length)}. ${open}`, findings: ids(bad) } : { area, status: 'unverified', text: open, findings: ids(rest) };
   };
-  const shell = shellSurvey(d);
+  const lining = shellSurvey(d)?.state ?? 'not-applicable';
+  const shell = shellOverall(d);
+  const others = shellOthers(d);
+  /** named, so that it is known where to look: two of them and how many more */
+  const named = (state: FitStatus) => {
+    const xs = others.filter((x) => x.state === state).map((x) => x.what.charAt(0).toLowerCase() + x.what.slice(1));
+    return xs.length ? `${xs.slice(0, 2).join('; ')}${xs.length > 2 ? `; and ${xs.length - 2} more` : ''}` : '';
+  };
   const sound = soundSurvey(d);
   const fit = overallFit(serviceFits(d));
   const pipes = of((x) => ['electrical', 'plumbing', 'hvac', 'service'].includes(x.category));
@@ -63,8 +70,15 @@ export function areaStates(d: Design, list: readonly Finding[]): AreaState[] {
     outside('support', of((x) => ['structure', 'foundation'].includes(x.category)), 'What the containers, cut openings and foundation carry is for a structural engineer.'),
     {
       area: 'penetration',
-      status: shell?.state ?? 'not-applicable',
-      text: !shell ? 'Nothing is lined.' : shell.state === 'failed' ? 'Layers are fastened into the container steel.' : shell.state === 'verified' ? 'Each layer names the document that shows how it is held without the steel. That is not an approval.' : 'How the lining is held is not documented.',
+      status: shell,
+      text:
+        shell === 'not-applicable'
+          ? 'Nothing is lined.'
+          : shell === 'verified'
+            ? 'Each layer, and all else at the containers, names the document that shows how it is held without the steel. That is not an approval.'
+            : shell === 'failed'
+              ? [...(lining === 'failed' ? ['Layers are fastened into the container steel.'] : []), ...(named('failed') ? [`Into the steel, or without a complete record: ${named('failed')}.`] : [])].join(' ')
+              : [...(lining === 'unverified' ? ['How the lining is held is not documented.'] : []), ...(named('unverified') ? [`Not decided or documented: ${named('unverified')}.`] : [])].join(' '),
       findings: ids(of((x) => x.rule.startsWith('shell.'))),
     },
     outside('moisture', of((x) => x.category === 'envelope' && !x.rule.startsWith('shell.')), 'Whether the walls and roof stay dry needs the data of the products and someone who works it out for this climate.'),

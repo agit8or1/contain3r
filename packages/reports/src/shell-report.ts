@@ -3,7 +3,7 @@
  * rooms, storage, seats, steel cut, materials, cost, and what is still open. Nothing is judged here and nothing is approved.
  */
 import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
-import { boardSeams, computeTakeoffV2, designSnapshot, shellSurvey } from '@contain3r/engine';
+import { boardSeams, computeTakeoffV2, designSnapshot, shellOthers, shellSurvey } from '@contain3r/engine';
 import { planCost } from './costs.js';
 import { serviceFits } from './checks/service-space.js';
 import { storagePlan } from './checks/storage.js';
@@ -51,6 +51,7 @@ export function shellReport(before: Design, after: Design): ShellReport {
   const area = (mm2: number) => formatArea(mm2, before.units);
   const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
   const storageWords = (x: (typeof a)['storage']) => `${formatLength(x.inside.shelfMm, before.units)} shelf, ${formatLength(x.inside.railMm, before.units)} rail, ${x.inside.drawers} drawers`;
+  const others = (d: Design) => { const xs = shellOthers(d); return { failed: xs.filter((x) => x.state === 'failed').length, unverified: xs.filter((x) => x.state === 'unverified').length }; };
   const line = (what: string, x: string, y: string): ReportLine => ({ what, before: x, after: y });
   const now = new Map(b.snap.rooms.map((r) => [r.key, r]));
   const amount = (x: { n: number; unit: string; open: boolean } | undefined) => (!x ? '—' : x.open && !(x.n > 0) ? 'open' : `${Math.round(x.n).toLocaleString('en-US')} ${x.unit}${x.open ? ', part of it open' : ''}`);
@@ -68,6 +69,8 @@ export function shellReport(before: Design, after: Design): ShellReport {
       line('Edges of steel cut', cut(a), cut(b)),
       line('Layers fastened into the steel', String(a.shell?.counts.failed ?? 0), String(b.shell?.counts.failed ?? 0)),
       line('Layers whose support is not documented', String(a.shell?.counts.unverified ?? 0), String(b.shell?.counts.unverified ?? 0)),
+      line('Other places where something goes into the steel', String(others(before).failed), String(others(after).failed)),
+      line('Other places at the steel not documented', String(others(before).unverified), String(others(after).unverified)),
       line('Drains too thick for the wall behind them', fails(a), fails(b)),
       line('Estimated cost, averages', dollars(a.cost.totalCents), dollars(b.cost.totalCents)),
     ],
