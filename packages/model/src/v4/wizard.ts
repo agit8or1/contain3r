@@ -881,7 +881,8 @@ function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): S
 
   // dining in the ground floor's second row; the back door in the last row
   const dw = boxW(0, 1);
-  b.dining(dw, DINING_X - b.room(dw).minX, 579);
+  // clear of the door of a sauna bathroom beside it, whose wall stands farther in
+  b.dining(dw, DINING_X + (room(0, 1, 'W')?.type === 'sauna' ? SUITE_WIDER_MM : 0) - b.room(dw).minX, 579);
   b.opening(boxAt(0, last, 1300), 'S', 1300, 'slidingDoor');
 
   // stairs in the last row: from the ground floor along the north side of the east half rising

@@ -48,10 +48,14 @@ export function wizardPart(part: number) {
         expect(n('toilet')).toBe(homes * o.bathrooms + guest + (o.type === 'office' ? 1 : 0));
         if (!tiny) {
           // the main fixtures of every bathroom, by its kind and size
-          const FIX: Record<string, string[]> = { full: ['bathtub'], shower: ['shower'], spa: ['bathtub', 'shower'], half: [], walkIn: ['showerLarge'], wet: ['tubFreestanding', 'showerWalkIn'], family: ['bathtub', 'shower'], sauna: ['sauna', 'showerWalkIn'], openFloor: ['showerLarge'] };
+          const FIX: Record<string, string[]> = { full: ['bathtub'], shower: ['shower'], spa: ['bathtub', 'shower'], half: [], walkIn: ['showerLarge'], wet: ['tubFreestanding', 'showerWalkIn'], family: ['bathtub', 'shower'], sauna: ['sauna', 'showerWalkIn or showerMedium'], openFloor: ['showerLarge'] };
           const LARGE: Record<string, string[]> = { ...FIX, full: ['tubFreestanding'], shower: ['showerLarge'], spa: ['tubFreestanding', 'showerLarge'], wet: ['tubFreestanding', 'showerLarge'], family: ['bathtub', 'showerLarge'], sauna: ['sauna', 'showerLarge'] };
           const want = kinds.bathrooms.flatMap((t, i) => (kinds.sizes[i] === 'large' ? LARGE : t === 'walkIn' && kinds.sizes[i] === 'small' && o.layout === 'side' ? { walkIn: ['showerWalkIn'] } : FIX)[t]!);
-          for (const t of ['bathtub', 'shower', 'showerWalkIn', 'showerLarge', 'tubFreestanding', 'sauna']) expect(n(t), t).toBe(homes * want.filter((x) => x === t).length + (t === 'shower' ? guest : 0));
+          // a sauna bathroom has the 5 ft shower where it is deeper than one container, else the 4 ft one
+          const saunas = want.filter((x) => x === 'sauna').length * homes;
+          expect(n('showerMedium') + n('showerWalkIn'), 'showers of 4 and 5 ft').toBe(homes * want.filter((x) => x.startsWith('showerWalkIn')).length);
+          expect(n('showerMedium')).toBeLessThanOrEqual(saunas);
+          for (const t of ['bathtub', 'shower', 'showerLarge', 'tubFreestanding', 'sauna']) expect(n(t), t).toBe(homes * want.filter((x) => x === t).length + (t === 'shower' ? guest : 0));
         }
         // a large kitchen has its island; others have one where the table leaves room for it
         if (o.kitchen === 'large') expect(n('island')).toBe(homes);

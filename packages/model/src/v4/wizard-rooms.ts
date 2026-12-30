@@ -25,7 +25,7 @@ export const BATHROOM_TYPES = {
   walkIn: { label: 'Walk-in shower and double vanity', name: 'Walk-in shower bathroom' },
   wet: { label: 'Wet room: freestanding tub beside an open shower', name: 'Wet room' },
   family: { label: 'Family: bathtub, separate shower, double vanity', name: 'Family bathroom' },
-  sauna: { label: 'Sauna bath: sauna and walk-in shower', name: 'Sauna bathroom' },
+  sauna: { label: 'Sauna bath: sauna and a shower 4 or 5 ft wide', name: 'Sauna bathroom' },
   openFloor: { label: 'Open floor: large level shower, clear space to turn', name: 'Open-floor shower room' },
   half: { label: 'Half bath: toilet and sink', name: 'Half bath' },
 } as const;
