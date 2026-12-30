@@ -9,7 +9,7 @@
  */
 import { atService, outdoorsMm, outsideNear, pipeRoute, supportsNear } from './pipe-route.js';
 import { supportPlan } from './foundation.js';
-import { DEVICE_DEFS, FURNITURE_DEFS, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { DEVICE_DEFS, FURNITURE_DEFS, type Design, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, entityRect, unionRect, type Pt, type Rect } from '@contain3r/geometry';
 
 export const PLUMBING_NOTICE =
@@ -136,10 +136,28 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   const key = JSON.stringify([d.levels, d.foundation ?? null, d.energy ?? null, parts]);
   let plan = plans.get(key);
   if (plan) plans.delete(key); // the latest used last
-  else plan = planned(d);
+  else plan = facingAny(d, parts);
   plans.set(key, plan);
   if (plans.size > PLANS) plans.delete(plans.keys().next().value!);
   return plan;
+}
+/**
+ * The plan of a home that faces any way: planned as if its first container lay along x, and turned back. A corner taken
+ * one way first would otherwise give a home that was turned other lengths and other heights under its drains.
+ */
+function facingAny(d: Design, parts: readonly Entity[]): PlumbingPlan {
+  const first = parts.find((e) => e.kind === 'container' && e.levelId === d.levels[0]?.id);
+  const quarters = first?.kind === 'container' ? first.rot / 90 : 0;
+  if (!quarters) return planned(d);
+  const spin = (p: Pt, n: number): Pt => { for (let i = 0; i < n; i++) p = { x: 0 - p.y, y: p.x }; return p; };
+  const flat = (e: Entity): Entity => {
+    if (!('cx' in e) || !('rot' in e)) return e;
+    const { x, y } = spin({ x: e.cx, y: e.cy }, 4 - quarters);
+    return { ...e, cx: x, cy: y, rot: ((e.rot + 360 - quarters * 90) % 360) as Rotation } as Entity;
+  };
+  const p = planned({ ...d, entities: Object.fromEntries(parts.map((e) => [e.id, flat(e)])) });
+  const back = (q: Pt) => spin(q, quarters);
+  return { ...p, fixtures: p.fixtures.map((f) => ({ ...f, at: back(f.at) })), runs: p.runs.map((r) => ({ ...r, pts: r.pts.map(back) })), service: p.service && back(p.service), stack: p.stack && back(p.stack) };
 }
 /** the stack leaves the toilet nearest the service point only for this much more room under the drains */
 const LESS_MM = 75;
