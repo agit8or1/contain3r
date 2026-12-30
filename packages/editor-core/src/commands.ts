@@ -69,6 +69,8 @@ import {
   insulationProblem,
   freeOfShell,
   presetDesign,
+  type FaceLining,
+  type FaceSide,
   presetLayers,
   PRESET_LABELS,
   type InsulationDesign,
@@ -717,6 +719,16 @@ export function mirrorEntities(ids: string[], topToBottom = false): Mutation {
         }
       }
       for (const [j, offsetMm] of removals) j.removal!.offsetMm = offsetMm;
+      // the long sides of a container change places, as for its openings; its ends stay its ends
+      for (const id of going) {
+        const f = d.insulation?.faces?.[id];
+        if (!f) continue;
+        const { N, S } = f;
+        delete f.N;
+        delete f.S;
+        if (N) f.S = N;
+        if (S) f.N = S;
+      }
       const across: Partial<Record<RoofLowSide, RoofLowSide>> = topToBottom ? { minY: 'maxY', maxY: 'minY' } : { minX: 'maxX', maxX: 'minX' };
       turnLowSides(d, movable, (s) => across[s] ?? s);
     },
@@ -1790,6 +1802,21 @@ export function freeInsulationOfShell(): Mutation {
     const next = freeOfShell(ins);
     if (JSON.stringify(next) === JSON.stringify(ins)) throw new CommandError('nothing in this insulation design is fastened to the steel');
     ins.systems = next.systems;
+    if (next.faces) ins.faces = next.faces;
+  });
+}
+
+/** Another framing behind the board of one side of one container, or none of its own (`null`). */
+export function setFaceLining(containerId: string, side: FaceSide, lining: FaceLining | null): Mutation {
+  return insulationEdit('Insulation: one wall', (ins, d) => {
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    const own = { ...(ins.faces?.[containerId] ?? {}) };
+    if (lining) own[side] = { ...lining };
+    else delete own[side];
+    const faces = { ...(ins.faces ?? {}), [containerId]: own };
+    if (!Object.keys(own).length) delete faces[containerId];
+    if (Object.keys(faces).length) ins.faces = faces;
+    else delete ins.faces;
   });
 }
 

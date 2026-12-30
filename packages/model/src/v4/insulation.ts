@@ -202,12 +202,24 @@ export const CLIMATE_LABELS: Readonly<Record<Climate, string>> = {
   dry: 'Hot-dry or mixed-dry',
 };
 
+/** sides of a container as its openings name them: N = local −y face, E = +x, S = +y, W = −x; they turn with it */
+export const FACE_SIDES = ['N', 'E', 'S', 'W'] as const;
+export type FaceSide = (typeof FACE_SIDES)[number];
+/** Another framing behind the board of one side only, such as a deeper one where a drain runs. All other layers stay. */
+export interface FaceLining {
+  framing: Exclude<CavityFraming, 'none'>;
+  thicknessMm: number;
+  held?: LayerHold;
+}
+
 export interface InsulationDesign {
   systems: Record<string, InsulationSystem>;
   /** surface class → system id; null or absent = not insulated or finished */
   surfaces: Partial<Record<SurfaceClass, string | null>>;
   /** container id → its own choices (override the project's) */
   containers?: Record<string, Partial<Record<SurfaceClass, string | null>>>;
+  /** container id → side → its own framing behind the board */
+  faces?: Record<string, Partial<Record<FaceSide, FaceLining>>>;
   /** containers that are not conditioned: nothing from the insulation design */
   unconditioned?: string[];
   /** average extra depth spray foam fills in the corrugation, in (from the profile drawing) */
@@ -292,6 +304,25 @@ export function systemFor(d: InsulationDesign, containerId: string, s: SurfaceCl
   return (id && d.systems[id]) || null;
 }
 
+/** the same system with the framing of one side; one without framing stays as it is */
+export function withLining(s: InsulationSystem, f: FaceLining): InsulationSystem {
+  return { ...s, layers: s.layers.map((l) => {
+    if (l.kind !== 'service-cavity' || !l.enabled || l.framing === 'none') return l;
+    const next: InsulationLayer = { ...l, framing: f.framing, thicknessMm: f.thicknessMm };
+    // what was documented was for the other framing
+    delete next.support;
+    delete next.thermalBreak;
+    delete next.held;
+    return f.held ? { ...next, held: f.held } : next;
+  }) };
+}
+/** the system behind one side of a container: `systemFor`, with the framing of that side where it has its own */
+export function systemForSide(d: InsulationDesign, containerId: string, side: FaceSide, s: SurfaceClass): InsulationSystem | null {
+  const sys = systemFor(d, containerId, s);
+  const own = d.faces?.[containerId]?.[side];
+  return sys && own ? withLining(sys, own) : sys;
+}
+
 /** layers outside the steel, the steel's index (−1 when there is none), layers inside */
 export function splitAtSteel(layers: readonly InsulationLayer[]): { outside: InsulationLayer[]; steel: InsulationLayer | null; inside: InsulationLayer[] } {
   const i = layers.findIndex((l) => l.kind === 'container-steel');
@@ -314,7 +345,8 @@ export function freeOfShell(d: InsulationDesign): InsulationDesign {
   const excepted = new Set(Object.values(d.shellExceptions ?? {}).map((e) => `${e.systemId}|${e.layerId}`));
   const free = (s: InsulationSystem, l: InsulationLayer): InsulationLayer =>
     HELD_KINDS.has(l.kind) && !(l.kind === 'service-cavity' && l.framing === 'none') && (l.held === undefined || l.held === 'shell-fastened') && !excepted.has(`${s.id}|${l.id}`) ? { ...l, held: 'self-supporting' } : l;
-  return { ...d, systems: Object.fromEntries(Object.entries(d.systems).map(([k, s]) => [k, { ...s, layers: s.layers.map((l) => free(s, l)) }])) };
+  const faces = d.faces && Object.fromEntries(Object.entries(d.faces).map(([id, m]) => [id, Object.fromEntries(Object.entries(m).map(([k, f]) => [k, f.held === undefined || f.held === 'shell-fastened' ? { ...f, held: 'self-supporting' as const } : f]))]));
+  return { ...d, systems: Object.fromEntries(Object.entries(d.systems).map(([k, s]) => [k, { ...s, layers: s.layers.map((l) => free(s, l)) }])), ...(faces ? { faces } : {}) };
 }
 
 /* ------------------------------------------------------------------ schema */
@@ -357,11 +389,13 @@ export const insulationSystemSchema = z.object({
   preset: z.optional(z.enum(['A', 'A-roof', 'B', 'finish-only'])),
   layers: z.array(insulationLayerSchema).check(z.maxLength(INSULATION_LIMITS.layers)),
 });
+const faceSchema = z.object({ framing: z.enum(['wood-furring', 'steel-furring', 'steel-stud', 'wood-stud']), thicknessMm: pos(600), held: z.optional(z.enum(LAYER_HOLDS)) });
 const surfaceMap = z.partialRecord(z.enum(SURFACE_CLASSES), z.nullable(id));
 export const insulationDesignSchema = z.object({
   systems: z.record(id, insulationSystemSchema),
   surfaces: surfaceMap,
   containers: z.optional(z.record(z.string().check(z.maxLength(80)), surfaceMap)),
+  faces: z.optional(z.record(z.string().check(z.maxLength(80)), z.partialRecord(z.enum(FACE_SIDES), faceSchema))),
   unconditioned: z.optional(z.array(z.string().check(z.maxLength(80))).check(z.maxLength(INSULATION_LIMITS.containers))),
   corrugationFillIn: z.optional(z.number().check(z.gte(0), z.lte(6))),
   climate: z.optional(z.enum(CLIMATES)),

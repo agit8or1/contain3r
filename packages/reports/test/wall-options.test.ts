@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { insulationProblem, insulationDesignSchema, presetDesign, splitAtSteel, systemFor, type Design } from '@contain3r/model/v4';
-import { battenFit, computeTakeoffV2, drainWalls, wallOptions, type WallOptionId } from '@contain3r/engine';
+import { insulationProblem, insulationDesignSchema, presetDesign, splitAtSteel, systemForSide, FACE_SIDES, type Design } from '@contain3r/model/v4';
+import { sideNames } from '@contain3r/geometry';
+import { battenFit, computeTakeoffV2, drainWalls, insulationSurvey, wallOptions, type WallOptionId } from '@contain3r/engine';
 import { fiveSideHome } from './five-side-home.js';
 
 const home = (): Design => ({ ...fiveSideHome(), insulation: presetDesign('A') });
@@ -20,15 +21,17 @@ describe('ways to hold the inner lining, on the home of the brief', () => {
     const d = home();
     const walls = drainWalls(d);
     expect(walls.size).toBeGreaterThan(0);
-    expect([...walls.values()].some((x) => x.has('shared-wall'))).toBe(true);
     const h = of('hybrid').design;
     for (const e of Object.values(d.entities)) {
       if (e.kind !== 'container') continue;
-      for (const k of ['exterior-wall', 'shared-wall'] as const) {
-        const depth = splitAtSteel(systemFor(h, e.id, k)!.layers).inside.find((l) => l.kind === 'service-cavity')!.thicknessMm;
-        expect(depth, `${e.id} ${k}`).toBe(walls.get(e.id)?.has(k) ? 89 : 38);
+      for (const side of FACE_SIDES) {
+        const depth = splitAtSteel(systemForSide(h, e.id, side, 'shared-wall')!.layers).inside.find((l) => l.kind === 'service-cavity')!.thicknessMm;
+        expect(depth, `${e.id} ${side}`).toBe(walls.get(e.id)?.has(side) ? 89 : 38);
       }
     }
+    // one of them stands between two containers
+    const s = insulationSurvey(d);
+    expect([...walls].some(([id, sides]) => { const e = d.entities[id]!; return e.kind === 'container' && Object.entries(sideNames(e)).some(([at, n]) => sides.has(n) && s.containers.find((c) => c.id === id)!.surfaces.sides[at as 'minX'].shared > 0); })).toBe(true);
     expect(of('hybrid').lostMm2).toBeGreaterThan(of('flat').lostMm2);
     expect(of('hybrid').lostMm2).toBeLessThan(of('own-frame').lostMm2);
   });

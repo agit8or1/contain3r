@@ -351,6 +351,7 @@ function around(d: Design, plan: Design): Design {
   if (d.insulation) {
     next.insulation = { ...d.insulation };
     delete next.insulation.containers;
+    delete next.insulation.faces;
     delete next.insulation.unconditioned;
   }
   if (d.foundation) next.foundation = { ...d.foundation, containers: {} };

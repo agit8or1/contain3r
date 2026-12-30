@@ -18,7 +18,7 @@
 import type { ContainerEntity, OpeningEntity } from '@contain3r/model/v4';
 import { openingNeighbour, sharedFace, TOUCH_TOL } from './analysis.js';
 import type { WallRun } from './envelope.js';
-import { containerRect, openingPlacement } from './footprint.js';
+import { containerRect, containerSides, openingPlacement } from './footprint.js';
 
 export interface SurfaceInput {
   c: ContainerEntity;
@@ -57,10 +57,24 @@ export interface ContainerSurfaces {
   courtyardLenMm: number;
   /** per side: 'shared' when any of it is against a conditioned container (for finished dimensions) */
   sides: Record<Side, { shared: number; unconditioned: number; courtyard: number; exterior: number }>;
+  /** per side: inside area of each kind of wall, less openings and removals, mm² */
+  insideOf: Record<Side, { shared: number; unconditioned: number; courtyard: number; exterior: number }>;
 }
 
 export type Side = 'minX' | 'maxX' | 'minY' | 'maxY';
 const SIDES: Side[] = ['minX', 'maxX', 'minY', 'maxY'];
+
+/** the container's own name of each side of the plan: its sides turn with it, those of the plan do not */
+export function sideNames(c: ContainerEntity): Record<Side, 'N' | 'E' | 'S' | 'W'> {
+  const r = containerRect(c);
+  const out = {} as Record<Side, 'N' | 'E' | 'S' | 'W'>;
+  for (const s of containerSides(c)) {
+    const [x, y] = [(s.a.x + s.b.x) / 2, (s.a.y + s.b.y) / 2];
+    const near: [Side, number][] = [['minX', Math.abs(x - r.minX)], ['maxX', Math.abs(x - r.maxX)], ['minY', Math.abs(y - r.minY)], ['maxY', Math.abs(y - r.maxY)]];
+    out[near.sort((a, b) => a[1] - b[1])[0]![0]] = s.side;
+  }
+  return out;
+}
 
 export function containerSurfaces(p: SurfaceInput): ContainerSurfaces {
   const R = containerRect(p.c);
@@ -87,6 +101,8 @@ export function containerSurfaces(p: SurfaceInput): ContainerSurfaces {
 
   const H = p.interior.H;
   const out = { exteriorOut: 0, exteriorIn: 0, courtyardOut: 0, courtyardIn: 0, sharedIn: 0, unconditionedIn: 0 };
+  const insideOf = Object.fromEntries(SIDES.map((s) => [s, { shared: 0, unconditioned: 0, courtyard: 0, exterior: 0 }])) as ContainerSurfaces['insideOf'];
+  const facing = new Map(p.neighbours.flatMap((n) => { const f = sharedFace(R, containerRect(n.c)); return f ? [[n.c.id, sideOf(f.axis, f.at)] as const] : []; }));
   let exteriorLenMm = 0;
   let courtyardLenMm = 0;
   for (const s of SIDES) {
@@ -98,6 +114,7 @@ export function containerSurfaces(p: SurfaceInput): ContainerSurfaces {
     out.courtyardIn += v.courtyard * k * H;
     out.sharedIn += v.shared * k * H;
     out.unconditionedIn += v.unconditioned * k * H;
+    for (const key of ['shared', 'unconditioned', 'courtyard', 'exterior'] as const) insideOf[s][key] = v[key] * k * H;
     exteriorLenMm += v.exterior;
     courtyardLenMm += v.courtyard;
   }
@@ -109,6 +126,8 @@ export function containerSurfaces(p: SurfaceInput): ContainerSurfaces {
     const inA = o.widthMm * Math.min(o.heightMm, H);
     const other = openingNeighbour(o, p.c, nb, TOUCH_TOL);
     if (other) {
+      const at = facing.get(other.id);
+      if (at) insideOf[at][cond.get(other.id) ? 'shared' : 'unconditioned'] -= inA;
       if (cond.get(other.id)) out.sharedIn -= inA;
       else out.unconditionedIn -= inA;
       continue;
@@ -122,6 +141,7 @@ export function containerSurfaces(p: SurfaceInput): ContainerSurfaces {
       const hi = vertical ? Math.max(pl.a.y, pl.b.y) : Math.max(pl.a.x, pl.b.x);
       yard = p.courtyardRuns.some((r) => r.faces === 'courtyard' && (r.axis === 'x') === vertical && Math.abs(r.at - line) <= TOUCH_TOL + 1 && Math.min(hi, r.to) - Math.max(lo, r.from) >= (hi - lo) / 2);
     }
+    if (pl) insideOf[Math.abs(pl.normal.x) > Math.abs(pl.normal.y) ? sideOf('x', pl.a.x) : sideOf('y', pl.a.y)][yard ? 'courtyard' : 'exterior'] -= inA;
     if (yard) {
       out.courtyardOut -= o.widthMm * o.heightMm;
       out.courtyardIn -= inA;
@@ -131,10 +151,14 @@ export function containerSurfaces(p: SurfaceInput): ContainerSurfaces {
     }
   }
   for (const [id, a] of p.removedMm2 ?? []) {
+    const at = facing.get(id);
+    if (at) insideOf[at][cond.get(id) === false ? 'unconditioned' : 'shared'] -= a;
     if (cond.get(id) === false) out.unconditionedIn -= a;
     else out.sharedIn -= a;
   }
   for (const k of Object.keys(out) as (keyof typeof out)[]) out[k] = Math.max(0, out[k]);
+
+  for (const s of SIDES) for (const k of ['shared', 'unconditioned', 'courtyard', 'exterior'] as const) insideOf[s][k] = Math.max(0, insideOf[s][k]);
 
   const A = spanX * spanY;
   const inArea = p.interior.L * p.interior.W;
@@ -153,5 +177,6 @@ export function containerSurfaces(p: SurfaceInput): ContainerSurfaces {
     exteriorLenMm,
     courtyardLenMm,
     sides,
+    insideOf,
   };
 }

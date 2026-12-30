@@ -4,6 +4,7 @@
  * any price. Steel is listed as ready for fabrication only where a licensed engineer's approved,
  * current document covers it; everything else structural is listed apart as unresolved.
  */
+import { sideNames } from '@contain3r/geometry';
 import {
   CHECKLIST_NOTE,
   CHECKLIST_PHASES,
@@ -43,9 +44,22 @@ import {
   type CostCategory,
   type Design,
   type StructureDesign,
-  type SurfaceClass,
-} from '@contain3r/model/v4';
+  type SurfaceClass, type FaceSide } from '@contain3r/model/v4';
 import type { Cell, Column, ReportDoc, Section, Table } from './doc.js';
+
+/** “2 walls”: sides of this kind of wall with framing of their own */
+function wallSides(doc: Design, s: ReturnType<typeof insulationSurvey>, cls: SurfaceClass): string {
+  const kind = ({ 'exterior-wall': 'exterior', 'courtyard-wall': 'courtyard', 'shared-wall': 'shared', 'unconditioned-wall': 'unconditioned' } as const)[cls as 'exterior-wall'];
+  if (!kind || !doc.insulation?.faces) return '';
+  let n = 0;
+  for (const c of s.containers) {
+    const e = doc.entities[c.id];
+    const own = doc.insulation.faces[c.id];
+    if (!own || !c.conditioned || e?.kind !== 'container') continue;
+    for (const [at, side] of Object.entries(sideNames(e)) as [keyof typeof c.surfaces.sides, FaceSide][]) if (own[side] && c.surfaces.sides[at][kind] > 0) n++;
+  }
+  return n ? `${n} ${n === 1 ? 'wall' : 'walls'}` : '';
+}
 
 export const CONSTRUCTION_SECTIONS = ['takeoff', 'structure', 'openings', 'steel', 'welding', 'waterproofing', 'insulation', 'roofing', 'labour', 'equipment', 'costs', 'alternatives', 'engineering', 'checklist'] as const;
 export type ConstructionSection = (typeof CONSTRUCTION_SECTIONS)[number];
@@ -274,9 +288,10 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
         if (!(s.areaIn[cls] > 0)) continue;
         // containers may override the project's system
         const systems = new Map(s.containers.filter((c) => c.conditioned && c.surfaces[INSIDE[cls]] > 0).map((c) => systemFor(d, c.id, cls)).map((x) => [x?.id ?? '', x]));
+        const deeper = wallSides(doc, s, cls);
         for (const sys of systems.values()) {
           const p = sys ? systemPerformance(sys, cls) : null;
-          rows.push([SURFACE_LABELS[cls], sys?.name ?? 'none', sys ? sys.layers.filter((l) => l.enabled).map((l) => `${layerName(l)}${l.thicknessMm ? ` ${len(l.thicknessMm)}` : ''}`).join(' / ') : '', formatArea(s.areaIn[cls], doc.units), p ? (p.nominalR === null ? 'not known' : `R-${p.nominalR}`) : '']);
+          rows.push([SURFACE_LABELS[cls], `${sys?.name ?? 'none'}${deeper ? `; ${deeper} with framing of their own` : ''}`, sys ? sys.layers.filter((l) => l.enabled).map((l) => `${layerName(l)}${l.thicknessMm ? ` ${len(l.thicknessMm)}` : ''}`).join(' / ') : '', formatArea(s.areaIn[cls], doc.units), p ? (p.nominalR === null ? 'not known' : `R-${p.nominalR}`) : '']);
         }
       }
     top('insulation', {

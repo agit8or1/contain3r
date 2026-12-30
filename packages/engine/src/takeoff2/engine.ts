@@ -47,7 +47,7 @@ import {
   type TakeoffUnit,
   type WallEntity,
 } from '@contain3r/model/v4';
-import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces, envelope, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, type JoinCut, type Rect, type Room, type SteelCut, type WallRun } from '@contain3r/geometry';
+import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces, envelope, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, sideNames, type JoinCut, type Rect, type Room, type SteelCut, type WallRun } from '@contain3r/geometry';
 import { insulationAssemblyFor } from '../insulation.js';
 import { connectionFacts, cutGeometry, memberFacts } from '../structure.js';
 import { WEATHERPROOFING_BASIS, jointAssembly, penetrationAssembly, protectionAssembly, sealLabel, weatherproofingSurvey } from '../weatherproofing.js';
@@ -555,6 +555,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             yardLen: fv(ft(sfc.courtyardLenMm), 'ft', 'length of walls facing a courtyard (external)'),
             sharedIn: fv(sf(sfc.sharedIn), 'sf', 'walls against a conditioned container, inside face less passages and removals'),
             unconIn: fv(sf(sfc.unconditionedIn), 'sf', 'walls against an unconditioned container, inside face less passages and removals'),
+            ...(ins?.faces?.[c.id] ? Object.fromEntries((Object.entries(sideNames(c)) as [keyof typeof sfc.insideOf, string][]).flatMap(([at, side]) => ([['extIn', 'exterior', 'exterior walls'], ['yardIn', 'courtyard', 'walls facing a courtyard'], ['sharedIn', 'shared', 'walls against a conditioned container'], ['unconIn', 'unconditioned', 'walls against an unconditioned container']] as const).map(([k, of, words]) => [`${k}${side}`, fv(sf(sfc.insideOf[at][of]), 'sf', `${words} on side ${side} of the container, inside face less openings and removals`)]))) : {}),
             roofOut: fv(sf(sfc.roofOut), 'sf', 'roof not under a container above, external footprint'),
             roofIn: fv(sf(sfc.roofIn), 'sf', 'ceiling below the exposed roof, interior'),
             ceilShIn: fv(sf(sfc.ceilingSharedIn), 'sf', 'ceiling under a container above, interior'),

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Insulation design: one wall of a container can have framing of its own, such as a deeper one where a drain runs. Room sizes, quantities and the shell check follow it, and it turns and is mirrored with its container.
 - Insulation design: “Compare ways to hold the walls” puts five build-ups without screws into the steel beside yours: floor lost, narrowest width, height, and room for pipes and boxes behind the outer walls. Depths that nobody has given are named. One click takes a way, one undo brings yours back.
 - Insulation design: a preview shows your home with nothing fastened to the container steel before you change it.
 - Insulation design: each layer can say how it is held: into the container steel, glued, on an independent frame, standing by itself, or clamped. A check names what goes into the steel, glue without an approval, screws whose tips reach the ribs, and supports that are not designed yet. Without screws into the steel, the missing support is listed as unresolved in the quantities. Designs from before keep their quantities.

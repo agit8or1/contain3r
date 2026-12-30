@@ -21,7 +21,10 @@ import {
   SURFACE_LABELS,
   WALL_SURFACES,
   freeOfShell,
+  systemFor,
+  systemForSide,
   type Design,
+  type FaceSide,
   type InsulationDesign,
   type InsulationLayer,
   type InsulationSystem,
@@ -30,6 +33,7 @@ import {
   type SupportItem,
   type SurfaceClass,
 } from '@contain3r/model/v4';
+import { sideNames } from '@contain3r/geometry';
 import { applicableLayers, insulationSurvey, layerName } from './insulation.js';
 
 export type ShellState = 'verified' | 'failed' | 'unverified' | 'not-applicable';
@@ -113,6 +117,8 @@ function judge(d: InsulationDesign, s: InsulationSystem, l: InsulationLayer, sur
   return missing.length ? { held, state: 'unverified', text: `Its support is not designed yet. Not documented: ${listed(missing)}.`, missing } : { held, state: 'verified', text: '', missing };
 }
 
+const WALL_KINDS = [['exterior-wall', 'exterior'], ['courtyard-wall', 'courtyard'], ['shared-wall', 'shared'], ['unconditioned-wall', 'unconditioned']] as const;
+const FLAT_AREAS = { roof: 'roofIn', 'ceiling-shared': 'ceilingSharedIn', floor: 'floorIn', 'floor-shared': 'floorSharedIn' } as const;
 const RANK: Readonly<Record<ShellState, number>> = { failed: 3, unverified: 2, verified: 1, 'not-applicable': 0 };
 const cache = new WeakMap<Design, ShellSurvey>();
 /** Every layer of the systems in use and how it is held; null without a container. Without an insulation design the finish the takeoff assumes is named, as unverified. */
@@ -127,24 +133,29 @@ export function shellSurvey(doc: Design): ShellSurvey | null {
     cache.set(doc, out);
     return out;
   }
-  const { present, containers } = insulationSurvey(doc);
+  const { containers } = insulationSurvey(doc);
   const rows = new Map<string, ShellAttachment>();
-  for (const surface of SURFACE_CLASSES) {
-    if (!present.has(surface)) continue;
-    const ids = new Set(containers.filter((c) => c.conditioned).map((c) => { const own = d.containers?.[c.id]; return own && surface in own ? own[surface] : d.surfaces[surface]; }));
-    for (const id of ids) {
-      const s = id ? d.systems[id] : undefined;
-      if (!s) continue;
-      const { outside, inside } = applicableLayers(s, surface);
-      for (const side of [outside, inside])
-        for (const l of side) {
-          const j = judge(d, s, l, surface, side, side === outside);
-          const key = `${s.id}|${l.id}|${j.state}|${j.text}`;
-          const row = rows.get(key);
-          if (row) row.surfaces.push(surface);
-          else rows.set(key, { systemId: s.id, system: s.name, layerId: l.id, layer: layerName(l), surfaces: [surface], ...j, how: j.how ?? (j.held ? HOLD_LABELS[j.held].toLowerCase() : 'not decided') });
-        }
-    }
+  // the build-ups in use: walls side by side, for one side can have framing of its own
+  const uses = new Map<string, { surface: SurfaceClass; s: InsulationSystem }>();
+  const use = (surface: SurfaceClass, sys: InsulationSystem | null, own = '') => { if (sys) uses.set(`${surface}|${sys.id}|${own}`, { surface, s: sys }); };
+  for (const c of containers) {
+    const e = doc.entities[c.id];
+    if (!c.conditioned || e?.kind !== 'container') continue;
+    for (const [at, side] of Object.entries(sideNames(e)) as [keyof typeof c.surfaces.sides, FaceSide][])
+      for (const [surface, kind] of WALL_KINDS) if (c.surfaces.sides[at][kind] > 0) use(surface, systemForSide(d, c.id, side, surface), JSON.stringify(d.faces?.[c.id]?.[side] ?? ''));
+    for (const surface of SURFACE_CLASSES) if (!WALL_SURFACES.has(surface) && c.surfaces[FLAT_AREAS[surface as keyof typeof FLAT_AREAS]] > 0) use(surface, systemFor(d, c.id, surface));
+  }
+  for (const { surface, s } of [...uses.values()].sort((x, y) => SURFACE_CLASSES.indexOf(x.surface) - SURFACE_CLASSES.indexOf(y.surface))) {
+    const { outside, inside } = applicableLayers(s, surface);
+    for (const side of [outside, inside])
+      for (const l of side) {
+        const j = judge(d, s, l, surface, side, side === outside);
+        const key = `${s.id}|${l.id}|${j.held}|${j.state}|${j.text}`;
+        const row = rows.get(key);
+        if (row) {
+          if (!row.surfaces.includes(surface)) row.surfaces.push(surface);
+        } else rows.set(key, { systemId: s.id, system: s.name, layerId: l.id, layer: layerName(l), surfaces: [surface], ...j, how: j.how ?? (j.held ? HOLD_LABELS[j.held].toLowerCase() : 'not decided') });
+      }
   }
   const attachments = [...rows.values()];
   const counts: Record<ShellState, number> = { verified: 0, failed: 0, unverified: 0, 'not-applicable': 0 };
