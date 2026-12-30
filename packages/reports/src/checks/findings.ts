@@ -187,6 +187,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'rooms.bedroom-open': { category: 'rooms', correction: 'redesign', why: 'A bedroom without a door gives no privacy, and nothing holds back noise or smoke.' },
   'rooms.large-landing': { category: 'rooms', correction: 'note', why: 'It is only for getting from the stairs to the rooms. Rooms beside it may take some of its floor.' },
   'rooms.no-storage': { category: 'rooms', correction: 'note', why: 'There is no closet or dresser in it. Add one from Furniture where there is room, or plan storage elsewhere.' },
+  'rooms.through-closet': { category: 'rooms', correction: 'note', why: 'Everyone who enters passes between the clothes, and whoever gets dressed there stands in the way. Some want it so in a suite; a short hall of its own costs floor.' },
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   intent: { category: 'rooms', correction: 'redesign', why: 'It is written down with this project as something you asked for. No correction gives it up.' },
@@ -416,6 +417,13 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   items(planCheck(d, f, o.still));
   for (const t of toiletClearances(d, f, o)) add(t);
   const CLOTHES = /^(closet|dresser|wardrobe)/i;
+  // a bedroom whose only way in from the home leads between the clothes
+  const stores = f.rooms.filter((r) => r.furniture.length > 0 && r.furniture.every((e) => CLOTHES.test(e.type)));
+  for (const r of f.rooms) {
+    if (r.kind !== 'bedroom' || r.openings.some((o) => o.passage && o.outside)) continue;
+    const next = f.rooms.filter((q) => q !== r && q.kind !== 'bathroom' && q.openings.some((o) => o.passage && r.openings.some((p) => p.passage && p.o.id === o.o.id)));
+    if (next.length && next.every((q) => stores.includes(q))) add({ rule: 'rooms.through-closet', severity: 'info', area: 'Rooms', text: `${r.name} is reached only through ${next[0]!.name}, where the clothes are.`, rooms: [r.room.key, next[0]!.room.key], levelId: r.room.levelId });
+  }
   const bare = f.rooms.filter((r) => r.kind === 'bedroom' && !r.furniture.some((e) => CLOTHES.test(e.type)));
   // a landing as large as a room, with nothing people do there
   for (const r of f.rooms) if (r.room.areaMm2 > LARGE_ROOM_MM2 && mostlyHall(r) && !r.furniture.some((e) => ROOM_USES.some((u) => u.test(e.type)))) add({ rule: 'rooms.large-landing', severity: 'info', area: 'Rooms', text: `${r.name} is large for a place people only pass through: ${d.units === 'metric' ? `${(r.areaMm2 / 1e6).toFixed(1)} m²` : `${Math.round(r.areaMm2 / 92903.04)} sq ft`}.`, levelId: r.room.levelId, rooms: [r.room.key] });

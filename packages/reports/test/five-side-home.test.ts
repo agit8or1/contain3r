@@ -50,4 +50,11 @@ describe('the home of the directive', () => {
     const beds = Object.values(x.entities).flatMap((e) => (e.kind === 'furniture' && e.type.startsWith('bed') ? [e.type] : []));
     expect(beds.sort()).toEqual(['bedQueen', 'bedQueen', 'bedTwin']);
   });
+
+  it('says that the main bedroom is reached through its closet, for information', () => {
+    const about = findings(d).filter((x) => x.rule === 'rooms.through-closet');
+    expect(about.map((x) => [x.severity, x.rooms.map((r) => r.name)])).toEqual([['info', ['Primary bedroom', 'Closet']]]);
+    const old = wizardDesign({ layout: 'l', storeys: 1, bedrooms: 3, bathrooms: 2, laundry: true } as WizardOptions, new Date(0));
+    expect(findings(old).some((x) => x.rule === 'rooms.through-closet')).toBe(false);
+  });
 });
