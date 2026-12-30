@@ -65,7 +65,18 @@ Cost on published averages. What holds the layers without the steel has no quant
 
 ## 4. Tests run
 
-To fill in: version, unit tests passed and failed, browser tests, types, lint, and the PDFs looked at sheet by sheet.
+Full run on `db5572c`, 2026-12-30:
+
+| Part | Passed | Failed | Other |
+|---|---:|---:|---|
+| Templates checked | 81 | 0 | |
+| Unit tests | 13,217 | 0 | every file loaded |
+| Browser tests | 297 | 0 | 21 skipped |
+| Audit | 27 | 0 | 6 for information |
+
+Two full runs before it, on `4d1ef25` and `8dfad57`, had failures. Those that were faults in the program were corrected, tests that expected earlier plans were renewed, and the whole run was made again.
+
+PDFs looked at sheet by sheet: to fill in.
 
 ## 5. What stays open
 
