@@ -11,6 +11,8 @@ export const OWN: Readonly<Record<string, readonly string[]>> = {
   // drawn to show an upper box that reaches out over nothing: an engineer has to design the frame, and the check keeps saying so
   cantilever: ['structure.support.none'],
   'cantilever-studio': ['structure.support.none'],
+  // whether its door is level with the ground depends on the heights of the owner's site
+  'wheelchair-home': ['accessible.entry'],
   // more floors or living rooms than the rooms asked for can fill: nothing is put there to hide it, the owner is told
   'mixed 11': ['rooms.large-and-nearly-empty'],
   '{"storeys":3,"bedrooms":2}': ['rooms.large-and-nearly-empty'],

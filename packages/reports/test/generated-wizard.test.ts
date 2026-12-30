@@ -4,6 +4,7 @@ import { DESIGN_TYPES, WIZARD_LAYOUTS, WIZARD_LENGTHS, WIZARD_LIMITS, normaliseW
 import { computeTakeoffV2, designSnapshot } from '@contain3r/engine';
 import { finishHome, findings, withConstruction, type HomeSystems } from '../src/index.js';
 import { expectFinished } from './generated-homes.js';
+import { designFacts, mostlyHall } from '../src/checks/facts.js';
 
 const make = (o: Partial<WizardOptions>) => wizardDesign(o, new Date(0));
 /** what the wizard's form starts with */
@@ -51,7 +52,10 @@ describe('wizard homes are finished homes', () => {
   it('upper floors are furnished, also three of them', () => {
     for (const o of [{ storeys: 2 }, { storeys: 3, bedrooms: 2 }, { storeys: 3, bedrooms: 6, bathrooms: 3, layout: 'line' as const }]) {
       const h = expectFinished(JSON.stringify(o), make(o), USUAL);
-      expect(Object.keys(h.design.entities).some((id) => id.startsWith('furnish-')), JSON.stringify(o)).toBe(true);
+      // every room upstairs has its things; a landing is for getting past and stays free
+      const f = designFacts(h.design);
+      const bare = f.rooms.filter((r) => r.room.levelId !== h.design.levels[0]!.id && r.areaMm2 > 6e6 && !mostlyHall(r) && !r.furniture.length);
+      expect(bare.map((r) => r.name), JSON.stringify(o)).toEqual([]);
     }
   }, 240_000);
   it('a room the owner wants open stays empty, and the check still says so', () => {
