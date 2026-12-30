@@ -360,12 +360,12 @@ Plans of the samples whose score changed by half a point or more, finished as th
 
 ## Tests
 
-On commit 195ade6:
+On commit a519dc4:
 
 - 3D view, reach on foot and clearances in every sample and wizard test home: 8,746 passed, none failed.
-- Checks, wizard, drawings and app logic: 4,028 passed, none failed.
+- Checks, wizard, drawings and app logic: 4,033 passed, none failed.
 - Browser tests: 288 passed, none failed. 21 were skipped, as in every ordinary run: 15 make pictures or measurements on request, and 6 are marked as not written for this editor.
-- All 1,571 wizard homes, in 40 parts: 1,567 passed and 4 failed. One had no outdoor unit, because decks leave no wall free; that is corrected. Three homes of 24 containers only ran past the time limit of 120 s, which is now 600 s. All four pass on commit 48ed122. The run began before the correction of the outdoor unit and its later parts already had it; the other 1,567 were not run again afterwards. The correction acts only where no wall is free.
+- All 1,571 wizard homes, in 40 parts: 1,567 passed and 4 failed. One had no outdoor unit, because decks leave no wall free; that is corrected. Three homes of 24 containers only ran past the time limit of 120 s, which is now 600 s. All four pass on commit 48ed122. The run began before the correction of the outdoor unit and its later parts already had it; the other 1,567 were not run again afterwards. The correction acts only where no wall is free. The later corrections of this day (the place of the drain stack, furniture in doorways, locked devices beside a new storage container) were not followed by another run of all of them; 101 wizard homes of two and three storeys were compared before and after the change of the stack.
 
 ## Looked at
 
@@ -381,6 +381,8 @@ Forty wizard homes of all kinds, finished and corrected on the same computer: ha
 - Large wizard homes can have nearly empty upper floors.
 - “Larger with a container” finds a place in one of seven sample living rooms tried; elsewhere there is no free side or no way through, and the app says so.
 - A closet can end up 11 in from a bed over a part of its front when Auto-Correct exchanges two beds (seen in the E-shaped home).
+- *Findings* above counts problems and warnings, not notes. Two notes stay on purpose: in `entertainer-two-storey` two bathrooms and the laundry upstairs stand over the theater, and in `pinwheel-sixteen` one bathroom upstairs does. Their drains cross its ceiling and come down in a wall or a box. The program draws one stack for a home; a plumber may well plan two.
+- Nine of 101 wizard homes of two and three storeys that were looked at have a drain of the floor above that leaves less than 7 ft under it; the checks say so.
 - The gym has no equipment: the library has none.
 - The checklist names the sections of the directive that are open.
 
