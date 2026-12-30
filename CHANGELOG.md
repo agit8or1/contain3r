@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Insulation design: a layer can get an exception to go into the container steel, with its place, reason, sealing, corrosion protection and review. It counts as failed until all of them are filled in.
+- Construction checklist: a step to look at everything once more before the walls are closed, with what is still open in this design.
 - Cost: what holds the layers without the container steel is named as not in the total until somebody designs it.
 - “Compare ways to hold the walls” counts the floor by rooms: where the steel between two containers is cut away, no lining takes any.
 - Build plans: a sheet of wall, floor edge and ceiling details can be added, drawn from the layers of your insulation design. What nobody has decided or documented is written on it in orange. With it come the edges of boards that miss the framing, and the valves and traps that need a panel that opens.
