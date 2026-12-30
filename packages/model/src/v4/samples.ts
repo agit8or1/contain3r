@@ -390,8 +390,8 @@ export class SampleBuilder {
    * Bedroom at the end of a one-container home: bed and closet along one long side, `along`, the way in and the window
    * at the other. The wall is 2250 mm or less from the middle of a 40′ container.
    */
-  slimBedroom(box: string, wallX: number, into: 'E' | 'W', along: 'N' | 'S', bed: FurnitureType = 'bedQueen') {
-    this.partition(box, wallX, into, undefined, along === 'N' ? 0.6 : 0.4, 'pocketDoor', 762);
+  slimBedroom(box: string, wallX: number, into: 'E' | 'W', along: 'N' | 'S', bed: FurnitureType = 'bedQueen', door: OpeningType = 'pocketDoor') {
+    this.partition(box, wallX, into, undefined, along === 'N' ? 0.6 : 0.4, door, 762);
     const far = (n: number): At => (into === 'E' ? [n] : n);
     const at: At = along === 'N' ? GAP : [GAP];
     this.furn(box, bed, 90, far(GAP), at);
@@ -787,7 +787,8 @@ function workshopCabin(): Design {
   // the bed along the wall, the chair in the corner beside it; the kitchenette starts past the bed's foot
   b.furn('c', 'bedTwin', 90, GAP, GAP);
   b.furn('c', 'armchair', 90, GAP, [GAP]);
-  b.kitchen('c', 1670, 'S', ['sink', 'stove', 'fridge']);
+  // a hand’s breadth from the wall with the pocket door: the refrigerator’s water pipe has no place in it
+  b.kitchen('c', 1560, 'S', ['sink', 'stove', 'fridge']);
   b.bathroom('c', 1300, 'E');
   b.tag(['w'], 'utility', 'Workshop');
   b.tag(['c'], 'bedroom', 'Cabin');
@@ -926,7 +927,7 @@ function guestHouse(): Design {
   b.bathroom('h', 8700, 'W');
   b.furn('h', 'bedQueen', 90, [GAP], GAP);
   b.furn('h', 'nightstand', 0, [GAP], [GAP]);
-  b.furn('h', 'closet', 0, [2 * GAP + SampleBuilder.furnSize('bedQueen', 90).x], GAP);
+  b.furn('h', 'closet', 180, [2 * GAP + SampleBuilder.furnSize('bedQueen', 90).x], GAP);
   b.tag(['m'], 'living', 'Main house');
   b.tag(['h'], 'bedroom', 'Guest house');
   b.finishAll({
@@ -956,7 +957,8 @@ function sideBySideDuplex(): Design {
   b.opening('b', 'S', -4300, 'window');
   b.opening('b', 'S', 4800, 'window');
   b.opening('b', 'E', 2438, 'window');
-  b.slimBedroom('b', 2240, 'E', 'N');
+  // the water pipe of the refrigerator is in this wall: no pocket
+  b.slimBedroom('b', 2240, 'E', 'N', 'bedQueen', 'barnDoor');
   b.kitchen('b', 3760, 'N', ['counterMedium', 'sink', 'counterSmall', 'stove', 'fridge']);
   b.furn('b', 'loveseat', 0, 3408, [GAP]);
   b.bathroom('b', -3100, 'W');
