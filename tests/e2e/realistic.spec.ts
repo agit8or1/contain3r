@@ -496,6 +496,8 @@ test('sun from place, date and clock: worked out, said in words, north from the 
 });
 
 test('fewer effects while a slow view moves; all of them again when it rests, and never when switched off', async ({ page }) => {
+  // some thirty frames of up to 8 s each on a computer without a graphics card
+  test.setTimeout(480_000);
   await openDemo(page);
   await page.click('#btn-lighting');
   await page.selectOption('#render-quality', 'medium');

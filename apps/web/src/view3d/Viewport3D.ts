@@ -760,7 +760,15 @@ export class Viewport3D {
     } finally {
       maps.autoUpdate = auto;
     }
-    if (lighter) this.motion = motionAfter(this.motion, Math.max(waited, performance.now() - t0));
+    if (lighter) {
+      // a slow computer spends most of the time after this, on showing the picture: a task of its own runs only
+      // when that is over
+      const settings = this.renderSettings;
+      setTimeout(() => {
+        // learnt under other settings: says nothing about these
+        if (settings === this.renderSettings) this.motion = motionAfter(this.motion, Math.max(waited, performance.now() - t0));
+      });
+    }
     this.onRender();
     clearTimeout(this.settleTimer);
     this.settleTimer = window.setTimeout(() => {
