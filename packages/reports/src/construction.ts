@@ -4,9 +4,9 @@
  * any price. Steel is listed as ready for fabrication only where a licensed engineer's approved,
  * current document covers it; everything else structural is listed apart as unresolved.
  */
-import { sideNames } from '@contain3r/geometry';
 import {
   CHECKLIST_NOTE,
+  assemblySchedule,
   CHECKLIST_PHASES,
   TASK_STATUS_LABELS,
   computeTakeoffV2,
@@ -14,7 +14,6 @@ import {
   insulationSurvey,
   itemCategory,
   designSnapshot,
-  layerName,
   projectEstimate,
   roofingSurvey,
   steelCutPlan,
@@ -32,34 +31,21 @@ import {
   MEMBER_ROLE_LABELS,
   OPENING_DEFS,
   ROOF_CONFIG_LABELS,
-  SURFACE_CLASSES,
   SURFACE_LABELS,
   containerLabel,
   documentStatus,
   engineeredElements,
   formatArea,
   formatLength,
-  systemFor,
   type AlternativeDesign,
   type CostCategory,
   type Design,
   type StructureDesign,
-  type SurfaceClass, type FaceSide } from '@contain3r/model/v4';
+ } from '@contain3r/model/v4';
 import type { Cell, Column, ReportDoc, Section, Table } from './doc.js';
 
-/** “2 walls”: sides of this kind of wall with framing of their own */
-function wallSides(doc: Design, s: ReturnType<typeof insulationSurvey>, cls: SurfaceClass): string {
-  const kind = ({ 'exterior-wall': 'exterior', 'courtyard-wall': 'courtyard', 'shared-wall': 'shared', 'unconditioned-wall': 'unconditioned' } as const)[cls as 'exterior-wall'];
-  if (!kind || !doc.insulation?.faces) return '';
-  let n = 0;
-  for (const c of s.containers) {
-    const e = doc.entities[c.id];
-    const own = doc.insulation.faces[c.id];
-    if (!own || !c.conditioned || e?.kind !== 'container') continue;
-    for (const [at, side] of Object.entries(sideNames(e)) as [keyof typeof c.surfaces.sides, FaceSide][]) if (own[side] && c.surfaces.sides[at][kind] > 0) n++;
-  }
-  return n ? `${n} ${n === 1 ? 'wall' : 'walls'}` : '';
-}
+const SUPPORT_WORDS = { verified: 'documented', failed: 'FAILED', unverified: 'not verified', 'not-applicable': '' } as const;
+
 
 export const CONSTRUCTION_SECTIONS = ['takeoff', 'structure', 'openings', 'steel', 'welding', 'waterproofing', 'insulation', 'roofing', 'labour', 'equipment', 'costs', 'alternatives', 'engineering', 'checklist'] as const;
 export type ConstructionSection = (typeof CONSTRUCTION_SECTIONS)[number];
@@ -98,16 +84,6 @@ export interface ConstructionOptions {
 
 const PLANNING = 'Planning quantities from a design takeoff. Not engineering, not a permit approval, not a quote.';
 const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text', empty?: string): Column => ({ key, label, kind, width, ...(empty ? { empty } : {}) });
-const INSIDE = {
-  'exterior-wall': 'exteriorIn',
-  'courtyard-wall': 'courtyardIn',
-  'shared-wall': 'sharedIn',
-  'unconditioned-wall': 'unconditionedIn',
-  roof: 'roofIn',
-  'ceiling-shared': 'ceilingSharedIn',
-  floor: 'floorIn',
-  'floor-shared': 'floorSharedIn',
-} as const satisfies Record<SurfaceClass, string>;
 const PRELIM = 'preliminary-engineering';
 /** an item nobody should order or fabricate from yet */
 const onHold = (i: { confidence: string }) => i.confidence === PRELIM;
@@ -281,23 +257,44 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
   if (want('waterproofing')) group('waterproofing', 'Joints, flashing, sealants, membranes and coatings.', 'No weatherproofing is designed yet.', 'waterproofing', 'corrosion');
   if (want('insulation')) {
     const d = doc.insulation;
-    const s = d ? insulationSurvey(doc) : null;
-    const rows: Cell[][] = [];
-    if (d && s)
-      for (const cls of SURFACE_CLASSES) {
-        if (!(s.areaIn[cls] > 0)) continue;
-        // containers may override the project's system
-        const systems = new Map(s.containers.filter((c) => c.conditioned && c.surfaces[INSIDE[cls]] > 0).map((c) => systemFor(d, c.id, cls)).map((x) => [x?.id ?? '', x]));
-        const deeper = wallSides(doc, s, cls);
-        for (const sys of systems.values()) {
-          const p = sys ? systemPerformance(sys, cls) : null;
-          rows.push([SURFACE_LABELS[cls], `${sys?.name ?? 'none'}${deeper ? `; ${deeper} with framing of their own` : ''}`, sys ? sys.layers.filter((l) => l.enabled).map((l) => `${layerName(l)}${l.thicknessMm ? ` ${len(l.thicknessMm)}` : ''}`).join(' / ') : '', formatArea(s.areaIn[cls], doc.units), p ? (p.nominalR === null ? 'not known' : `R-${p.nominalR}`) : '']);
-        }
-      }
+    const builds = assemblySchedule(doc);
+    const side = (a: { containerId: string; side?: string }) => {
+      const c = doc.entities[a.containerId];
+      return `${c?.kind === 'container' ? containerLabel(c) : ''}${a.side ? `, side ${a.side}` : ''}`;
+    };
+    // the ones that differ are named; the rest of that surface needs no list
+    const where = (b: (typeof builds)[number]) => {
+      const others = builds.filter((x) => x !== b && x.surface === b.surface);
+      if (!others.length) return 'all of this kind';
+      return !b.own && others.every((x) => x.own) ? 'all others of this kind' : [...new Set(b.at.map(side))].join('; ');
+    };
+    // a surface that nobody has chosen a build-up for is in no schedule: it is named
+    const bare = d ? [...insulationSurvey(doc).present].filter((x) => !builds.some((b) => b.surface === x)) : [];
     top('insulation', {
-      paragraphs: [d ? 'Layers from the outside in; layers outside the steel apply only where the wall or roof is exposed. Nominal R-values are the sum of the rated layers, not the effective value. Area is the whole surface class.' : 'No insulation design is entered yet.'],
-      ...(rows.length ? { table: { columns: [col('s', 'Surface', 20), col('y', 'System', 20), col('l', 'Layers', 44), col('a', 'Area', 9), col('r', 'Nominal', 8)], rows } } : {}),
+      paragraphs: [
+        d ? 'One line for each build-up; its layers follow below under the same mark. Nominal R-values are the sum of the rated layers, not the effective value. Areas are inside faces, less openings.' : 'No insulation design is entered yet.',
+        ...(bare.length ? [`No build-up is chosen for: ${bare.map((x) => SURFACE_LABELS[x].toLowerCase()).join(', ')}.`] : []),
+      ],
+      ...(builds.length
+        ? {
+            table: {
+              columns: [col('m', 'Mark', 7), col('s', 'Surface', 20), col('y', 'Build-up', 28), col('w', 'Where', 26), col('a', 'Area', 9), col('d', 'Depth inside the steel', 12), col('r', 'Nominal', 9)],
+              rows: builds.map((b): Cell[] => {
+                const p = systemPerformance(b.s, b.surface);
+                return [b.mark, SURFACE_LABELS[b.surface], `${b.s.name}${b.own ? ', with framing of its own' : ''}`, where(b), formatArea(b.areaMm2, doc.units), b.insideMm === null ? 'not known' : len(b.insideMm), p.nominalR === null ? 'not known' : `R-${p.nominalR}`];
+              }),
+            },
+          }
+        : {}),
     });
+    if (builds.length)
+      sub('Build-ups, layer by layer', {
+        paragraphs: ['From the outside in. “Not verified” means that a document for it is missing; “failed”, that as entered it goes into the container steel, reaches it, or hangs on glue without an approval. No layer here is an approved detail.'],
+        table: {
+          columns: [col('m', 'Mark', 7), col('n', 'No.', 5), col('l', 'Layer', 28), col('t', 'Thickness', 11), col('h', 'How it is held', 26), col('s', 'Support', 13), col('o', 'Open', 40)],
+          rows: builds.flatMap((b) => b.layers.map((x, n): Cell[] => [b.mark, String(n + 1), x.name, x.layer.thicknessMm ? len(x.layer.thicknessMm) : x.thin ? '' : 'not entered', x.how, SUPPORT_WORDS[x.state], x.text])),
+        },
+      });
     const l = byCategory('insulation');
     if (l.length) sub('Insulation quantities', { table: itemTable(l) });
   }
@@ -358,7 +355,7 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
     const c = constructionChecklist(doc, takeoff);
     const no = new Map(c.tasks.map((t, i) => [t.id, i + 1]));
     top('checklist', {
-      paragraphs: [CHECKLIST_NOTE, `${c.done} of ${c.tasks.length} finished; ${c.reviews} still need a professional; ${c.unresolved} open points.`],
+      paragraphs: [CHECKLIST_NOTE, `${c.done} of ${c.tasks.length} finished; ${c.reviews} still need a professional; ${c.unresolved} open points.`, ...(c.tasks.some((t) => t.hold) ? ['At each task that begins with STOP, work waits until someone has looked: the next task covers what is to be seen.'] : [])],
       ...(c.tasks.length
         ? {
             table: {

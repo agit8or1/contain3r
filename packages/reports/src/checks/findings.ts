@@ -187,6 +187,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'rooms.bedroom-open': { category: 'rooms', correction: 'redesign', why: 'A bedroom without a door gives no privacy, and nothing holds back noise or smoke.' },
   'rooms.large-landing': { category: 'rooms', correction: 'note', why: 'It is only for getting from the stairs to the rooms. Rooms beside it may take some of its floor.' },
   'rooms.no-storage': { category: 'rooms', correction: 'note', why: 'There is no closet or dresser in it. Add one from Furniture where there is room, or plan storage elsewhere.' },
+  'rooms.through-closet': { category: 'rooms', correction: 'note', why: 'Everyone who enters passes between the clothes, and whoever gets dressed there stands in the way. Some want it so in a suite; a short hall of its own costs floor.' },
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   intent: { category: 'rooms', correction: 'redesign', why: 'It is written down with this project as something you asked for. No correction gives it up.' },
@@ -264,6 +265,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.glare': { category: 'living', correction: 'note', why: 'A bright window in the screen hides the picture. This is advice of this program, not a rule of a building code.' },
   'livable.cabinet-doors': { category: 'living', correction: 'note', why: 'What is at the back of a cabinet that opens halfway is not used. This is advice of this program, not a rule of a building code.' },
   'livable.window-reach': { category: 'living', correction: 'note', why: 'A window nobody gets to stays shut, also when smoke has to go out. This is advice of this program, not a rule of a building code.' },
+  'livable.window-way': { category: 'living', correction: 'note', why: 'Who has to leave by the window finds the way in the dark. This is advice of this program, not a rule of a building code; whether the window is large enough is another question.' },
   'livable.storage': { category: 'living', correction: 'note', why: 'What has no place stands in the way. This is advice of this program, not a rule of a building code.' },
   'livable.worktop': { category: 'living', correction: 'auto', why: 'Food is prepared beside the stove and the sink, not in them. This is advice of this program, not a rule of a building code.' },
   'livable.kitchen-aisle': { category: 'living', correction: 'note', why: 'Who opens a drawer or the oven there cannot stand before it. This is advice of this program, not a rule of a building code.' },
@@ -284,6 +286,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'service.wall-hung': { category: 'service', correction: 'note', why: 'No wall of a room with water has free floor in front of it here. Another place, or a unit made for outdoors, may suit better.' },
   'envelope.insulation-none': { category: 'envelope', correction: 'information', action: INSULATION, why: 'The build-up decides the inside sizes, the comfort and whether water condenses on the steel.' },
   shell: { category: 'envelope', correction: 'information', action: INSULATION, why: 'Each screw through the container steel is a place for water and rust, and one that hits a rib or rail holds nothing. Glue on painted steel holds only as well as the paint.' },
+  'sound.defeated': { category: 'rooms', correction: 'information', why: 'Sound takes the easiest way: a good wall does little beside a door or a pair of open boxes. This is no sound rating.' },
+  'sound.bridge': { category: 'rooms', correction: 'information', why: 'Sound takes the easiest way, so such places are worth settling before a wall is built up against noise. This is no sound rating.' },
   'services.drain-too-deep': { category: 'plumbing', correction: 'information', action: INSULATION, why: 'A drain squeezed into a wall that is too shallow ends up in front of it, or the insulation behind it is cut away and the steel sweats there.' },
   'services.drain-open': { category: 'plumbing', correction: 'information', action: INSULATION, why: 'The pipe is only part of what a drain needs: elbows are wider than it is, it falls, and it has a vent.' },
   'services.box-too-deep': { category: 'electrical', correction: 'information', action: INSULATION, why: 'A box pressed against the steel leaves no room for its cable, and the insulation behind it is gone.' },
@@ -416,6 +420,13 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   items(planCheck(d, f, o.still));
   for (const t of toiletClearances(d, f, o)) add(t);
   const CLOTHES = /^(closet|dresser|wardrobe)/i;
+  // a bedroom whose only way in from the home leads between the clothes
+  const stores = f.rooms.filter((r) => r.furniture.length > 0 && r.furniture.every((e) => CLOTHES.test(e.type)));
+  for (const r of f.rooms) {
+    if (r.kind !== 'bedroom' || r.openings.some((o) => o.passage && o.outside)) continue;
+    const next = f.rooms.filter((q) => q !== r && q.kind !== 'bathroom' && q.openings.some((o) => o.passage && r.openings.some((p) => p.passage && p.o.id === o.o.id)));
+    if (next.length && next.every((q) => stores.includes(q))) add({ rule: 'rooms.through-closet', severity: 'info', area: 'Rooms', text: `${r.name} is reached only through ${next[0]!.name}, where the clothes are.`, rooms: [r.room.key, next[0]!.room.key], levelId: r.room.levelId });
+  }
   const bare = f.rooms.filter((r) => r.kind === 'bedroom' && !r.furniture.some((e) => CLOTHES.test(e.type)));
   // a landing as large as a room, with nothing people do there
   for (const r of f.rooms) if (r.room.areaMm2 > LARGE_ROOM_MM2 && mostlyHall(r) && !r.furniture.some((e) => ROOM_USES.some((u) => u.test(e.type)))) add({ rule: 'rooms.large-landing', severity: 'info', area: 'Rooms', text: `${r.name} is large for a place people only pass through: ${d.units === 'metric' ? `${(r.areaMm2 / 1e6).toFixed(1)} m²` : `${Math.round(r.areaMm2 / 92903.04)} sq ft`}.`, levelId: r.room.levelId, rooms: [r.room.key] });

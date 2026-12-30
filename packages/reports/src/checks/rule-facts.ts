@@ -45,6 +45,8 @@ const OF_CATEGORY: Readonly<Record<FindingCategory, RuleFacts>> = {
 /** where a rule is narrower than its kind */
 const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
   'rooms.toilet-without-a-basin': { applies: 'Rooms with a toilet. A kitchen, laundry, utility or bar sink is no basin.' },
+  'sound.defeated': { applies: 'Bedrooms beside a louder room, where something was chosen against noise.', needs: 'The doors, outlets, ducts and linings drawn, and what was chosen against noise.' },
+  'sound.bridge': { applies: 'Bedrooms beside a louder room.', needs: 'The doors, outlets, ducts and linings drawn.' },
   'rooms.no-window': { applies: 'Bedrooms.' },
   'rooms.large-landing': { applies: 'Landings and halls.' },
   'rooms.no-storage': { applies: 'Bedrooms.' },

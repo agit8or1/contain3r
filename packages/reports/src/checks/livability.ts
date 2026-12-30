@@ -15,6 +15,7 @@ import { LANDING_MM, stairSpace } from './stair-space.js';
 import { leaves, sweptMm2 } from './ways.js';
 import { floorParts } from './floor-parts.js';
 import { indoorWay } from './indoor-way.js';
+import { WINDOW_WAY_MM, tooNarrow, windowWays } from './window-way.js';
 import type { Remark } from './surroundings.js';
 
 /** as near as this, a door opens onto what stands there */
@@ -158,6 +159,8 @@ function freeWall(f: Facts, r: RoomFacts, near: Rect): number {
   return best;
 }
 
+/** nobody passes a gap this narrow */
+const STEPPING_MM = 150;
 export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   const out: Remark[] = [];
   const quiet = new Set(d.quietAdvice ?? []);
@@ -370,5 +373,10 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   const ways = f.openings.filter((o) => o.outside && o.passage && o.o.levelId === first);
   const into = ways.map((o) => f.rooms.find((r) => r.room === o.a || r.room === o.b));
   if (f.rooms.length > 1 && ways.length && into.every((r) => r && (r.kind === 'bedroom' || r.kind === 'bathroom'))) say('entry', 'Every door from outside leads into a bedroom or a bathroom: guests walk through it.', into.filter((r) => !!r), ways.map((o) => o.o.id));
+  for (const w of windowWays(f)) {
+    if (!tooNarrow(w.widthMm)) continue;
+    const names = [...new Set(w.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))];
+    say('window-way', `In ${w.room.name} ${w.widthMm < STEPPING_MM ? 'there is no free way' : `the way is only ${len(w.widthMm)} wide`} from the door to a window that opens${names.length ? `. In the way: ${names.join(', ')}` : ''}. Planned for here: ${len(WINDOW_WAY_MM)}.`, [w.room], [w.window.o.id, ...w.items.map((e) => e.id)]);
+  }
   return out;
 }

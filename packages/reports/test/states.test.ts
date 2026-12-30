@@ -1,7 +1,7 @@
 /** Owner's brief 2026-12-30, section 7: separate answers, and none that says more than the program knows. */
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, presetDesign, wizardDesign, type Design, type WizardOptions } from '@contain3r/model/v4';
-import { computeTakeoffV2 } from '@contain3r/engine';
+import { computeTakeoffV2, soundSurvey } from '@contain3r/engine';
 import { finishHome } from '../src/checks/generate.js';
 import { findings } from '../src/checks/findings.js';
 import { STATE_AREAS, areaStates, type StateArea } from '../src/checks/states.js';
@@ -21,6 +21,20 @@ describe('eight separate answers', () => {
     expect(s.get('utilities')!.status).toBe('failed');
     expect(s.get('utilities')!.findings.length).toBeGreaterThan(0);
     expect(s.get('geometry')!.status).toBe('verified');
+  });
+  it('sound fails only where something drawn defeats what was chosen, and names it', () => {
+    const p = soundSurvey(base).paths.find((x) => x.topic === 'airborne' && x.bridges.length)!;
+    expect(p).toBeTruthy();
+    const before = findings(base, { takeoff: computeTakeoffV2(base) }).filter((x) => x.rule.startsWith('sound.'));
+    expect(before.length).toBeGreaterThan(0);
+    expect(before.every((x) => x.rule === 'sound.bridge' && x.severity === 'info' && x.ids.length > 0)).toBe(true);
+    expect(states(base).get('acoustics')!.status).toBe('unverified');
+    const chosen: Design = { ...base, acoustics: { choices: Object.fromEntries(p.hosts.map((h) => [h, { measures: ['mineral-wool'] }])) } } as Design;
+    const now = states(chosen).get('acoustics')!;
+    const all = findings(chosen, { takeoff: computeTakeoffV2(chosen) });
+    expect(now.status).toBe('failed');
+    expect(now.findings.length).toBeGreaterThan(0);
+    expect(now.findings.every((id) => all.find((x) => x.id === id)?.rule === 'sound.defeated')).toBe(true);
   });
   it('an empty page has nothing to answer', () => {
     expect([...states(emptyDesign()).values()].every((s) => s.status === 'not-applicable')).toBe(true);

@@ -1025,7 +1025,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       sections.push({
         heading: 'Rooms heated and cooled',
         level: 2,
-        paragraphs: ['A unit or grille serves the room it is in. Air reaches the other rooms only through open doors: with the door closed they are not heated or cooled.'],
+        paragraphs: ['A unit or grille serves the room it is in. Air reaches the other rooms only through open doors: with the door closed they are not heated or cooled. A closed closet stays damp in a humid climate: a door that lets air through, or a grille, is for the contractor to choose.'],
         table: { columns: [col('l', 'Floor', 14), col('r', 'Room', 34), col('u', 'Served by', 40)], rows: [...h.zones.map((z) => [at(z.room), z.name, z.marks.join(', ')]), ...h.indirect.map((z) => [at(z.room), z.name, 'No unit of its own'])] },
       });
     if (h.ends.length)

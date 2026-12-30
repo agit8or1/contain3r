@@ -40,7 +40,7 @@ import { finishesFor, type FinishId, type FinishSurface, type Finishes } from '.
 import type { Design, SpaceUse } from './types.js';
 import type { DesignIntent, WizardAnswer } from './intent.js';
 import { isAccessLevel, type AccessLevel } from './access.js';
-import { CORE_ROOMS, CORE_ROWS, coreHome } from './wizard-core.js';
+import { CORE_ROWS, coreHome, corePlan, coreRooms, type CorePlan } from './wizard-core.js';
 import { BATHROOM_SIZES, BATHROOM_TYPES, BEDROOM_TYPES, BIG_ROOMS, bathroomSizes, endRoom, isLargeBath, kitchenRow, largeBathRow, suite, SUITE_ROWS, SUITE_WIDER_MM, livingRow, smallLength, theaterRow, type BigRoom, isBedroom, isBathroom, roomName, type BathroomSize, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 import { DESIGN_TYPES, mergeBuilding, smallBuilding, smallRooms, type DesignType, type SmallBuilding, type SmallInput } from './wizard-buildings.js';
 import { COURTYARD_CHANGE_FT, COURTYARD_SHAPES, FRONT_DOOR_X, buildShape, courtyardOf, shapeBounds, shapeLayouts, shapeRooms, shortBoxes, type ShapeId, type ShapeInput, type ShapeLayout } from './wizard-shapes.js';
@@ -627,13 +627,14 @@ export function wizardPlan(options: Partial<WizardOptions>): WizardPlan {
   }
   const l = layout(o);
   const containers = l.first.reduce((n, first) => n + (l.rows - first) * perRow(o), 0);
+  const core = coreOf(o, l);
   const named = [...l.blocks.map((b) => blockName(o, b)), ...[...l.rooms.values()].map(roomName)];
   return {
     containers,
     rows: l.rows,
     rowsByFloor: l.first.map((first) => l.rows - first),
     ...area(o, containers),
-    rooms: hasCore(o, l) ? [...common, ...CORE_ROOMS] : [...common, ...named, ...l.lounges.map(loungeName), ...(l.open.length ? [l.open.length === 1 ? 'an open row end' : `${l.open.length} open row ends`] : [])],
+    rooms: core ? [...common, ...coreRooms(core)] : [...common, ...named, ...l.lounges.map(loungeName), ...(l.open.length ? [l.open.length === 1 ? 'an open row end' : `${l.open.length} open row ends`] : [])],
   };
 }
 
@@ -741,21 +742,31 @@ function buildDesign(o: WizardOptions, now: Date, freeEnd: boolean): Design {
 const useOf = (b: SampleBuilder, f: number): SpaceUse =>
   f > 0 && Object.values(b.d.entities).some((e) => e.kind === 'furniture' && e.type.startsWith('bed') && e.levelId === b.lvl(f)) ? 'bedroom' : 'living';
 
-/** The rooms of the plan with its water in the middle (wizard-core.ts), and nothing chosen that it does not have. */
-function hasCore(o: WizardOptions, l: Layout): boolean {
+/** The plan with its water in the middle (wizard-core.ts) for these options; null where something is chosen that it does not have. */
+function coreOf(o: WizardOptions, l: Layout): CorePlan | null {
+  if (!(CORE_ROWS as readonly number[]).includes(l.rows) || o.length !== 40 || o.storeys !== 1 || o.bathrooms < 2 || o.suite || o.study || o.openRoom || o.living !== 1 || o.kitchen !== 'standard' || o.access !== 'none') return null;
   const t = wizardRoomTypes(o);
-  const beds = o.bedroomTypes.every((x, i) => x === 'auto' || x === ['king', 'queen', 'twin'][i]);
-  const baths = o.bathroomTypes.every((x, i) => x === 'auto' || (i === 0 && x === 'full')) && t.sizes.every((x) => x === 'standard');
-  return l.rows === CORE_ROWS && o.length === 40 && o.storeys === 1 && o.bedrooms === 3 && o.bathrooms === 2 && o.theater === 2 && o.laundry
-    && !o.suite && !o.study && !o.openRoom && o.living === 1 && o.kitchen === 'standard' && o.access === 'none' && beds && baths && !l.lounges.length && !l.open.length;
+  if (t.bedrooms[0] !== 'king' || !['auto', 'full', 'walkIn'].includes(o.bathroomTypes[0] ?? 'auto') || t.sizes.some((x) => x !== 'standard')) return null;
+  const beds = t.bedrooms.slice(1);
+  // the main bathroom has a walk-in shower: a tub that was asked for is in the next one
+  const baths = t.bathrooms.slice(1).map((x, i) => (i === 0 && x === 'shower' && t.bathrooms[0] === 'full' ? 'full' : x));
+  if (!beds.every((x) => x === 'queen' || x === 'twin') || !baths.every((x) => x === 'full' || x === 'shower')) return null;
+  return corePlan({ beds: [...beds].reverse(), baths, theater: o.theater === 2, laundry: o.laundry }, l.rows);
 }
 /** The same home with one hall and its rooms sized by what they are for. */
-function coreSideHome(o: WizardOptions, name: string, now: Date): SampleBuilder {
+function coreSideHome(o: WizardOptions, plan: CorePlan, name: string, now: Date): SampleBuilder {
   const b = new SampleBuilder(name, LEVEL_NAMES.slice(0, 1), now);
-  const labels = ['Kitchen and dining', 'Living room and theater', 'Bathroom, laundry, theater', 'Main bedroom, bathroom, bedroom', 'Main bedroom, dressing room, bedroom'];
+  const labels = plan.four ? ['Kitchen and dining', 'Living room, bathroom', 'Main bedroom and shower room, bedroom', 'Main bedroom, dressing room, bedroom'] : [
+    'Kitchen and dining',
+    plan.theater ? 'Living room and theater' : 'Living room',
+    ...(plan.nook ? ['Living room, theater'] : []),
+    `Main bathroom, ${plan.theater && !plan.nook ? 'theater' : 'bedroom'}`,
+    'Main bedroom, bedroom',
+    'Main bedroom, dressing room, bedroom',
+  ];
   const boxes = labels.map((label, r) => { b.box(`f1-r${r + 1}`, 0, specOf(o), 0, r * ROW_W, label); return `f1-r${r + 1}`; });
-  coreHome(b, boxes, specOf(o), FRONT_DOOR_X);
-  decks(b, o, -ROW_W / 2, (CORE_ROWS - 1) * ROW_W + ROW_W / 2, FRONT_DOOR_X);
+  coreHome(b, boxes, specOf(o), FRONT_DOOR_X, plan);
+  decks(b, o, -ROW_W / 2, (boxes.length - 1) * ROW_W + ROW_W / 2, FRONT_DOOR_X);
   roofOver(b, o);
   b.tag(boxes, 'living', 'Home');
   return b;
@@ -763,7 +774,8 @@ function coreSideHome(o: WizardOptions, name: string, now: Date): SampleBuilder 
 /** One home of containers side by side; `freeEnd`: the living room's end wall is left free for a door. */
 function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): SampleBuilder {
   const plan = layout(o);
-  if (hasCore(o, plan)) return coreSideHome(o, name, now);
+  const core = coreOf(o, plan);
+  if (core) return coreSideHome(o, core, name, now);
   const { rows, first, rooms, blocks, lounges, open } = plan;
   const blockAt = (f: number, r: number, end: 'W' | 'E') => blocks.find((x) => inBlock(x, f, r, end));
   const spec = specOf(o);

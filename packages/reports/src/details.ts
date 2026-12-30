@@ -7,7 +7,7 @@ import {
   FACE_SIDES, HELD_KINDS, HOLD_LABELS, SUPPORT_ITEMS, SUPPORT_LABELS, splitAtSteel, systemFor, systemForSide,
   type Design, type InsulationLayer, type InsulationSystem, type SurfaceClass,
 } from '@contain3r/model/v4';
-import { DRAIN_OD_MM, applicableLayers, backingPlaces, boardSeams, reachPlaces, insulationSurvey, layerName } from '@contain3r/engine';
+import { DRAIN_OD_MM, applicableLayers, assemblySchedule, backingPlaces, boardSeams, reachPlaces, insulationSurvey, layerName } from '@contain3r/engine';
 import type { DrawingScale, Part, Prim } from '@contain3r/render2d';
 import type { Cell, Section } from './doc.js';
 import { INK, line, text } from './sheetparts.js';
@@ -48,7 +48,7 @@ export interface DetailDef {
 
 function strips(s: InsulationSystem, surface: SurfaceClass, len: (mm: number) => string): Strip[] {
   const { outside, inside } = applicableLayers(s, surface);
-  const word = (l: InsulationLayer) => `${layerName(l)}, ${l.thicknessMm ? len(l.thicknessMm) : 'thickness not entered'}${HELD_KINDS.has(l.kind) && !(l.kind === 'service-cavity' && l.framing === 'none') ? `; ${l.held ? `${HOLD_LABELS[l.held].toLowerCase()}${l.held === 'framing' && l.kind === 'service-cavity' ? ', which is not designed and not drawn' : ''}` : l.kind === 'service-cavity' ? SCREWED : 'how it is held is not decided'}` : ''}`;
+  const word = (l: InsulationLayer) => `${layerName(l)}, ${l.thicknessMm ? len(l.thicknessMm) : 'thickness not entered'}${HELD_KINDS.has(l.kind) && !(l.kind === 'service-cavity' && l.framing === 'none') ? `; ${l.held ? l.held === 'framing' && l.kind === 'service-cavity' ? 'on a second frame, not designed' : HOLD_LABELS[l.held].toLowerCase() : l.kind === 'service-cavity' ? SCREWED : 'how it is held is not decided'}` : ''}`;
   const out: Strip[] = [];
   let at = -RIB.depth;
   for (const l of [...outside].reverse()) {
@@ -129,6 +129,20 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
   const out: DetailDef[] = [];
   const add = (id: string, name: string, open: string[], draw: (k: number, L: number) => Prim[]) => out.push({ id, title: name, open, part: { id, draw } });
   const inner = Math.max(...W.map((s) => s.to));
+  // a size has only what is entered in it; a finish without a thickness is drawn, and named as extra
+  const schedule = assemblySchedule(d);
+  const mark = (s: InsulationSystem | null, surface: SurfaceClass) => {
+    const m = s && schedule.find((b) => b.surface === surface && JSON.stringify(b.s.layers) === JSON.stringify(s.layers))?.mark;
+    return m ? `: ${m}` : '';
+  };
+  const sized = (list: readonly Strip[]) => {
+    const inside = list.filter((s) => s.from >= 0);
+    const known = inside.filter((s) => s.layer?.thicknessMm);
+    const mm = known.reduce((n, s) => n + s.layer!.thicknessMm!, 0);
+    return { mm, to: Math.max(0, ...known.map((s) => s.to)), more: inside.length > known.length ? ' and the finish' : '' };
+  };
+  const w = sized(W);
+  const M = mark(wall, 'exterior-wall');
   const outer = Math.min(...W.map((s) => s.from));
   const layers = (P: Place, list: readonly Strip[], a0: number, a1: number) => list.filter((s) => s.layer).map((s) => layerQuad(P, s, a0, a1));
   /** members of a cavity, cut across: 38 mm wide, at the spacing entered */
@@ -147,7 +161,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
   add('plan', 'Wall, seen from above, through rib and valley', [...base, ...(spaced(W) ? ['spacing of the framing, drawn at 16 in'] : [])], (k, L) => {
     const P: Place = (v, a) => ({ x: v * k, y: a * k });
     const y1 = 560 * k;
-    return [...layers(P, W, 0, 560), ribs(P, 0, 560), ...members(P, W, 0, 560), ...labels(W, (v) => v * k, 0, L), ...across(0, inner * k, y1 + 4 * L, `${len(inner)} inside the steel`, L), title('Rib and valley, from above', outer * k, y1 + 13 * L, L)];
+    return [...layers(P, W, 0, 560), ribs(P, 0, 560), ...members(P, W, 0, 560), ...labels(W, (v) => v * k, 0, L), ...across(0, w.to * k, y1 + 4 * L, `${len(w.mm)}${w.more} inside the steel`, L), title(`Rib and valley, from above${M}`, outer * k, y1 + 13 * L, L)];
   });
   add('base', 'Foot of the wall at the floor', [...base, 'how far the board stays above the floor', 'seal between wall, floor and steel', 'floor finish and its thickness'], (k, L) => {
     const P: Place = (v, a) => ({ x: v * k, y: a * k });
@@ -157,22 +171,24 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
       quad(P, -RIB.depth, 0, H, H + 170, '#9ca3af'), quad(P, 0, inner + 260, H, H + 28, WOOD), quad(P, 40, 85, H + 28, H + 150, '#d1d5db'),
       ...labels(W, (v) => v * k, 0, L),
       text((inner + 10) * k, (H + 14) * k + 0.7 * L, 'Container floor: measure it', 1.8 * L, 'start'), text((inner + 10) * k, (H - 12) * k, 'Gap under the board: not decided', 1.8 * L, 'start', false, OPEN),
-      title('Foot of the wall', outer * k, (H + 170) * k + 6 * L, L),
+      title(`Foot of the wall${M}`, outer * k, (H + 170) * k + 6 * L, L),
     ];
   });
   if (roof) {
     const R = strips(roof, 'roof', len);
     const deep = Math.max(...R.map((s) => s.to));
     const up = Math.min(...R.map((s) => s.from));
+    const c = sized(R);
+    const MR = mark(roof, 'roof');
     add('head', 'Top of the wall at the ceiling', [...base, ...openOf(roof, 'roof'), 'gap at the top that lets the steel move', 'which of wall and ceiling carries the edge of the board'], (k, L) => {
       const P: Place = (v, a) => ({ x: v * k, y: a * k });
       const C: Place = (v, a) => ({ x: a * k, y: v * k });
       return [
         ...layers(P, W.filter((s) => s.from >= 0), deep, deep + 330), ...layers(P, W.filter((s) => s.to < 0), 0, deep + 330), quad(P, -RIB.depth, 0, 0, deep + 330, '#e5e7eb'),
         ...layers(C, R, 0, inner + 330), quad(C, -20, 0, -RIB.depth, inner + 330, '#e5e7eb'),
-        ...across(0, inner * k, (deep + 330) * k + 4 * L, `${len(inner)} wall`, L),
-        line((inner + 200) * k, 0, (inner + 200) * k, deep * k, 0.13), text((inner + 206) * k, (deep + 14) * k + 1.5 * L, `${len(deep)} ceiling`, 2 * L, 'start'),
-        title('Top of the wall', outer * k, (deep + 330) * k + 13 * L, L),
+        ...across(0, w.to * k, (deep + 330) * k + 4 * L, `${len(w.mm)}${w.more}`, L),
+        line((inner + 200) * k, 0, (inner + 200) * k, c.to * k, 0.13), text((inner + 206) * k, (deep + 14) * k + 1.5 * L, `${len(c.mm)}${c.more}`, 2 * L, 'start'),
+        title(`Top of the wall${M}${MR.replace(':', ' and')}`, outer * k, (deep + 330) * k + 13 * L, L),
       ];
     });
     add('ceiling', 'Ceiling under the roof', [...openOf(roof, 'roof'), 'span and carrying frame of the ceiling: a ceiling is not hung on glue alone'], (k, L) => {
@@ -184,7 +200,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
       return [
         ...layers(C, R, 0, 560), quad(C, -20, 0, 0, 560, '#e5e7eb'), ...members(C, R, 0, 560),
         ...mids.flatMap((m, i) => [line(right, m.y, right + 7, from + i * row, 0.1), text(right + 8, from + i * row + 0.7 * L, m.words, 2 * L, 'start', false, m.warn ? OPEN : undefined)]),
-        title(`Ceiling, ${len(deep)} below the steel`, 0, Math.max(deep * k, from + mids.length * row) + 7 * L, L),
+        title(`Ceiling, ${len(c.mm)}${c.more} below the steel${MR}`, 0, Math.max(deep * k, from + mids.length * row) + 7 * L, L),
       ];
     });
   }
@@ -195,7 +211,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
     return [
       ...W.filter((s) => s.layer).flatMap((s) => [quad(A, s.from, s.to, s.from, E, FILL[s.layer!.kind] ?? '#f9fafb'), quad(B, s.from, s.to, s.from, E, FILL[s.layer!.kind] ?? '#f9fafb')]),
       quad(A, -RIB.depth, 0, 120, E, '#e5e7eb'), quad(B, -RIB.depth, 0, 120, E, '#e5e7eb'), quad(A, -RIB.depth, 120, -RIB.depth, 120, '#9ca3af'),
-      text(42 * k, 46 * k, 'Post', 1.8 * L), title('Outside corner, from above', outer * k, E * k + 7 * L, L),
+      text(42 * k, 46 * k, 'Post', 1.8 * L), title(`Outside corner, from above${M}`, outer * k, E * k + 7 * L, L),
     ];
   });
   add('opening', 'Edge of a window or door, from above', [...base, 'frame, rough opening and flashing of the product chosen', 'steel frame round the cut, from the engineer', 'what holds the edge of the board at the opening'], (k, L) => {
@@ -203,16 +219,17 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
     return [
       ...layers(P, W, 0, 260), ribs(P, 0, 260), quad(P, -RIB.depth, 40, 210, 260, '#9ca3af'), quad(P, -45, 45, 275, 335, '#dbeafe'), quad(P, outer, inner, 262, 273, undefined, [1, 1]),
       ...labels(W, (v) => v * k, 0, L), text((Math.max(inner, 45) + 8) * k, 310 * k, 'Window or door frame', 1.8 * L, 'start'), text((Math.max(inner, 45) + 8) * k, 270 * k, 'Seal and flashing: not chosen', 1.8 * L, 'start', false, OPEN),
-      title('Edge of an opening, from above', outer * k, 335 * k + 7 * L, L),
+      title(`Edge of an opening, from above${M}`, outer * k, 335 * k + 7 * L, L),
     ];
   });
   if (shared) {
     const S = strips(shared, 'shared-wall', len);
     const deep = Math.max(...S.map((s) => s.to));
+    const j = sized(S);
     add('joint', 'Joint of two containers, from above', [...openOf(shared, 'shared-wall'), 'gap between the containers as set, and how it moves', 'cover and seal of the joint from outside'], (k, L) => {
       const R: Place = (v, a) => ({ x: (v + RIB.depth) * k, y: a * k });
       const Q: Place = (v, a) => ({ x: -(v + RIB.depth) * k, y: a * k });
-      return [...layers(R, S, 0, 420), ...layers(Q, S, 0, 420), ribs(R, 0, 420), ribs(Q, 0, 420), ...members(R, S, 0, 420), ...members(Q, S, 0, 420), ...labels(S, (v) => (v + RIB.depth) * k, 0, L), ...across(-(deep + RIB.depth) * k, (deep + RIB.depth) * k, 420 * k + 4 * L, `${len(2 * (deep + RIB.depth))} from room to room, without a gap`, L), title('Two containers side by side', -(deep + RIB.depth) * k, 420 * k + 13 * L, L)];
+      return [...layers(R, S, 0, 420), ...layers(Q, S, 0, 420), ribs(R, 0, 420), ribs(Q, 0, 420), ...members(R, S, 0, 420), ...members(Q, S, 0, 420), ...labels(S, (v) => (v + RIB.depth) * k, 0, L), ...across(RIB.depth * k, (j.to + RIB.depth) * k, 420 * k + 4 * L, `${len(j.mm)}${j.more} on each side`, L), title(`Two containers side by side${mark(shared, 'shared-wall')}`, -(deep + RIB.depth) * k, 420 * k + 13 * L, L)];
     });
   }
   const cavityOf = (list: readonly Strip[]) => list.find((s) => s.from >= 0 && s.layer?.kind === 'service-cavity' && s.layer.framing !== 'none');
@@ -227,25 +244,26 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
         ...(room ? [quad(P, Math.max(room.from, room.to - 18), room.to, 110, 310, WOOD, [1.5, 1])] : []),
         quad(P, inner, inner + 120, 130, 290, '#f3f4f6'), ...labels(W, (v) => v * k, 0, L),
         text((inner + 60) * k, 212 * k, 'Hung', 1.8 * L), text((inner + 8) * k, 330 * k, room ? 'Backing between the framing: not designed' : 'No room for backing in this wall', 1.8 * L, 'start', false, OPEN),
-        title('Behind something heavy', outer * k, 420 * k + 7 * L, L),
+        title(`Behind something heavy${M}`, outer * k, 420 * k + 7 * L, L),
       ];
     });
   }
   // the wall a drain runs in: the deepest one there is
-  let wet: { s: InsulationSystem; deep: number } | null = null;
+  let wet: { s: InsulationSystem; surface: SurfaceClass; deep: number } | null = null;
   for (const c of own) for (const side of FACE_SIDES) for (const k of ['exterior-wall', 'shared-wall'] as const) {
-    if (!ins.faces?.[c.id]?.[side]) continue;
+    if (!ins.faces?.[c.id]?.[side] || !schedule.some((b) => b.own && b.surface === k && b.at.some((x) => x.containerId === c.id && x.side === side))) continue;
     const s = systemForSide(ins, c.id, side, k);
     const deep = splitAtSteel(s?.layers ?? []).inside.filter((l) => l.kind === 'service-cavity').reduce((n, l) => n + (l.thicknessMm ?? 0), 0);
-    if (s && (!wet || deep > wet.deep)) wet = { s, deep };
+    if (s && (!wet || deep > wet.deep)) wet = { s, surface: k, deep };
   }
-  const V = strips(wet?.s ?? wall, 'exterior-wall', len);
+  const V = strips(wet?.s ?? wall, wet?.surface ?? 'exterior-wall', len);
+  const wetMark = mark(wet?.s ?? wall, wet?.surface ?? 'exterior-wall');
   const room = cavityOf(V);
   const od = DRAIN_OD_MM['1.5']!;
   const clear = room ? room.to - room.from : 0;
   const face = Math.max(...V.map((s) => s.to));
   add('wet', 'Wall behind a sink or shower, from above', [
-    ...openOf(wet?.s ?? wall, 'exterior-wall'), 'backing board for wet places, and the waterproofing that goes with it', 'a panel that opens, where a joint of the pipe has to be reached',
+    ...openOf(wet?.s ?? wall, wet?.surface ?? 'exterior-wall'), 'backing board for wet places, and the waterproofing that goes with it', 'a panel that opens, where a joint of the pipe has to be reached',
     ...(clear < od ? [`a 1 1/2 in drain is ${len(od)} across and the wall has ${len(clear)}: it does not fit`] : ['fittings, slope and vent of the drain in this depth']),
   ], (k, L) => {
     const P: Place = (v, a) => ({ x: v * k, y: a * k });
@@ -256,7 +274,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
       quad(P, face, face + 10, 0, 420, '#bae6fd', [1, 1]), ...labels(V, (v) => v * k, 0, L),
       text((face + 18) * k, 120 * k, 'Waterproofing and tile: not chosen', 1.8 * L, 'start', false, OPEN),
       text((face + 18) * k, (c.a + 5) * k, clear < od ? `Drain ${len(od)}: does not fit in ${len(clear)}` : `Drain ${len(od)} in ${len(clear)}`, 1.8 * L, 'start', false, clear < od ? '#b91c1c' : undefined),
-      title('Behind a sink or shower, from above', Math.min(...V.map((s) => s.from)) * k, 420 * k + 7 * L, L),
+      title(`Behind a sink or shower, from above${wetMark}`, Math.min(...V.map((s) => s.from)) * k, 420 * k + 7 * L, L),
     ];
   });
   return out;

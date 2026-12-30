@@ -6,7 +6,7 @@
  * or is allowed is at best "unverified" here: it needs a person or a document from outside the program.
  */
 import type { Design } from '@contain3r/model/v4';
-import { shellSurvey } from '@contain3r/engine';
+import { shellSurvey, soundSurvey } from '@contain3r/engine';
 import type { Finding } from './findings.js';
 import { overallFit, serviceFits, type FitStatus } from './service-space.js';
 
@@ -52,6 +52,7 @@ export function areaStates(d: Design, list: readonly Finding[]): AreaState[] {
     return bad.length ? { area, status: 'failed', text: `${many(bad.length)}. ${open}`, findings: ids(bad) } : { area, status: 'unverified', text: open, findings: ids(rest) };
   };
   const shell = shellSurvey(d);
+  const sound = soundSurvey(d);
   const fit = overallFit(serviceFits(d));
   const pipes = of((x) => ['electrical', 'plumbing', 'hvac', 'service'].includes(x.category));
   const utilities = outside('utilities', pipes, 'Sizes, vents, slopes and connections are for the trades.');
@@ -67,7 +68,7 @@ export function areaStates(d: Design, list: readonly Finding[]): AreaState[] {
       findings: ids(of((x) => x.rule.startsWith('shell.'))),
     },
     outside('moisture', of((x) => x.category === 'envelope' && !x.rule.startsWith('shell.')), 'Whether the walls and roof stay dry needs the data of the products and someone who works it out for this climate.'),
-    { area: 'acoustics', status: 'unverified', text: 'No sound rating is given: only a tested wall or floor has one, and ratings of parts cannot be added up.', findings: [] },
+    { area: 'acoustics', status: sound.state, text: sound.text, findings: ids(of((x) => (sound.state === 'failed' ? x.rule === 'sound.defeated' : x.rule === 'sound.bridge'))) },
     fit === 'failed' && utilities.status !== 'failed' ? { ...utilities, status: 'failed', text: `Pipes or boxes do not fit in the walls behind them. ${utilities.text}`, findings: ids(noRoom) } : utilities,
     { area: 'regulatory', status: 'unverified', text: 'Only the building department and the professionals it asks for can say this. Nothing here is a permit or an approval.', findings: ids(of((x) => x.severity === 'professional')) },
   ];

@@ -117,9 +117,90 @@ function judge(d: InsulationDesign, s: InsulationSystem, l: InsulationLayer, sur
   return missing.length ? { held, state: 'unverified', text: `Its support is not designed yet. Not documented: ${listed(missing)}.`, missing } : { held, state: 'verified', text: '', missing };
 }
 
+const howText = (j: { how?: string; held: LayerHold | null }): string => j.how ?? (j.held ? HOLD_LABELS[j.held].toLowerCase() : 'not decided');
+
 const WALL_KINDS = [['exterior-wall', 'exterior'], ['courtyard-wall', 'courtyard'], ['shared-wall', 'shared'], ['unconditioned-wall', 'unconditioned']] as const;
 const FLAT_AREAS = { roof: 'roofIn', 'ceiling-shared': 'ceilingSharedIn', floor: 'floorIn', 'floor-shared': 'floorSharedIn' } as const;
 const RANK: Readonly<Record<ShellState, number>> = { failed: 3, unverified: 2, verified: 1, 'not-applicable': 0 };
+interface Use {
+  surface: SurfaceClass;
+  s: InsulationSystem;
+  /** this side has framing of its own */
+  own: boolean;
+  areaMm2: number;
+  at: { containerId: string; side?: FaceSide }[];
+}
+/** The build-ups in use, in the order of the surfaces: walls side by side, for one side can have framing of its own. */
+function usesOf(doc: Design, d: InsulationDesign): Use[] {
+  const uses = new Map<string, Use>();
+  const use = (surface: SurfaceClass, sys: InsulationSystem | null, areaMm2: number, at: Use['at'][number], own = '') => {
+    if (!sys) return;
+    const key = `${surface}|${sys.id}|${own}`;
+    const u = uses.get(key) ?? { surface, s: sys, own: own !== '', areaMm2: 0, at: [] };
+    u.areaMm2 += areaMm2;
+    u.at.push(at);
+    uses.set(key, u);
+  };
+  for (const c of insulationSurvey(doc).containers) {
+    const e = doc.entities[c.id];
+    if (!c.conditioned || e?.kind !== 'container') continue;
+    for (const [at, side] of Object.entries(sideNames(e)) as [keyof typeof c.surfaces.sides, FaceSide][]) {
+      const face = d.faces?.[c.id]?.[side];
+      for (const [surface, kind] of WALL_KINDS) if (c.surfaces.sides[at][kind] > 0) use(surface, systemForSide(d, c.id, side, surface), c.surfaces.insideOf[at][kind], { containerId: c.id, side }, face ? JSON.stringify(face) : '');
+    }
+    for (const surface of SURFACE_CLASSES) {
+      const area = WALL_SURFACES.has(surface) ? 0 : c.surfaces[FLAT_AREAS[surface as keyof typeof FLAT_AREAS]];
+      if (area > 0) use(surface, systemFor(d, c.id, surface), area, { containerId: c.id });
+    }
+  }
+  return [...uses.values()].sort((x, y) => SURFACE_CLASSES.indexOf(x.surface) - SURFACE_CLASSES.indexOf(y.surface));
+}
+
+export interface AssemblyLayer {
+  layer: InsulationLayer;
+  name: string;
+  where: 'outside' | 'steel' | 'inside';
+  how: string;
+  state: ShellState;
+  text: string;
+  /** thin by nature: no depth is asked for */
+  thin: boolean;
+}
+/** One build-up as it stands at one kind of surface, for a schedule. */
+export interface BuildUp extends Use {
+  /** BU1, BU2 … in the order of the schedule */
+  mark: string;
+  /** from the outside in, with the steel */
+  layers: AssemblyLayer[];
+  /** what the layers inside the steel take from the room, mm; null where a depth is not entered */
+  insideMm: number | null;
+}
+/** depth of layers that take none worth naming is left empty in a design; every other one has to be entered */
+const THIN: ReadonlySet<InsulationLayer['kind']> = new Set(['interior-finish', 'exterior-coating', 'air-water-barrier', 'vapor-retarder']);
+/** Every build-up in use, layer by layer. Empty without an insulation design. */
+export function assemblySchedule(doc: Design): BuildUp[] {
+  const d = doc.insulation;
+  if (!d) return [];
+  return usesOf(doc, d).map((u, i): BuildUp => {
+    const { outside, inside, steel } = applicableLayers(u.s, u.surface);
+    const row = (l: InsulationLayer, side: readonly InsulationLayer[], where: 'outside' | 'inside'): AssemblyLayer => {
+      const j = judge(d, u.s, l, u.surface, side, where === 'outside');
+      return { layer: l, name: layerName(l), where, how: howText(j), state: j.state, text: j.text, thin: THIN.has(l.kind) };
+    };
+    const open = inside.some((l) => l.thicknessMm === undefined && !THIN.has(l.kind));
+    return {
+      ...u,
+      mark: `BU${i + 1}`,
+      layers: [
+        ...outside.map((l) => row(l, outside, 'outside')),
+        ...(steel ? [{ layer: steel, name: layerName(steel), where: 'steel' as const, how: 'the container itself', state: 'not-applicable' as const, text: '', thin: true }] : []),
+        ...inside.map((l) => row(l, inside, 'inside')),
+      ],
+      insideMm: open ? null : inside.reduce((n, l) => n + (l.thicknessMm ?? 0), 0),
+    };
+  });
+}
+
 const cache = new WeakMap<Design, ShellSurvey>();
 /** Every layer of the systems in use and how it is held; null without a container. Without an insulation design the finish the takeoff assumes is named, as unverified. */
 export function shellSurvey(doc: Design): ShellSurvey | null {
@@ -133,19 +214,8 @@ export function shellSurvey(doc: Design): ShellSurvey | null {
     cache.set(doc, out);
     return out;
   }
-  const { containers } = insulationSurvey(doc);
   const rows = new Map<string, ShellAttachment>();
-  // the build-ups in use: walls side by side, for one side can have framing of its own
-  const uses = new Map<string, { surface: SurfaceClass; s: InsulationSystem }>();
-  const use = (surface: SurfaceClass, sys: InsulationSystem | null, own = '') => { if (sys) uses.set(`${surface}|${sys.id}|${own}`, { surface, s: sys }); };
-  for (const c of containers) {
-    const e = doc.entities[c.id];
-    if (!c.conditioned || e?.kind !== 'container') continue;
-    for (const [at, side] of Object.entries(sideNames(e)) as [keyof typeof c.surfaces.sides, FaceSide][])
-      for (const [surface, kind] of WALL_KINDS) if (c.surfaces.sides[at][kind] > 0) use(surface, systemForSide(d, c.id, side, surface), JSON.stringify(d.faces?.[c.id]?.[side] ?? ''));
-    for (const surface of SURFACE_CLASSES) if (!WALL_SURFACES.has(surface) && c.surfaces[FLAT_AREAS[surface as keyof typeof FLAT_AREAS]] > 0) use(surface, systemFor(d, c.id, surface));
-  }
-  for (const { surface, s } of [...uses.values()].sort((x, y) => SURFACE_CLASSES.indexOf(x.surface) - SURFACE_CLASSES.indexOf(y.surface))) {
+  for (const { surface, s } of usesOf(doc, d)) {
     const { outside, inside } = applicableLayers(s, surface);
     for (const side of [outside, inside])
       for (const l of side) {
@@ -154,7 +224,7 @@ export function shellSurvey(doc: Design): ShellSurvey | null {
         const row = rows.get(key);
         if (row) {
           if (!row.surfaces.includes(surface)) row.surfaces.push(surface);
-        } else rows.set(key, { systemId: s.id, system: s.name, layerId: l.id, layer: layerName(l), surfaces: [surface], ...j, how: j.how ?? (j.held ? HOLD_LABELS[j.held].toLowerCase() : 'not decided') });
+        } else rows.set(key, { systemId: s.id, system: s.name, layerId: l.id, layer: layerName(l), surfaces: [surface], ...j, how: howText(j) });
       }
   }
   const attachments = [...rows.values()];
