@@ -2,7 +2,7 @@
 
 Section 40 of the [directive of 2026-12-29](requirements/ARCHITECTURAL-DESIGN-DIRECTIVE-2026-12-29.md), measured on 2026-12-30.
 
-What is still open is in the [checklist](ARCHITECTURAL-DESIGN-CHECKLIST.md).
+Since the first version of this report the samples got places for food, linen and trash bins, and the home with a workshop a new plan. What is still open is in the [checklist](ARCHITECTURAL-DESIGN-CHECKLIST.md).
 
 *Before* is web build 100. Both sides were completed by the same step (sockets, switches, heating and cooling) and measured by today’s program, as the app shows it under Checks → Use of the floor, so the figures differ from those of build 100 itself. Halls include the ways people have to keep free to pass, such as the way to a stair. The score compares plans; it is not an architect’s judgement. Costs are the program’s averages, not offers.
 
@@ -369,7 +369,9 @@ On commit a519dc4:
 
 ## Looked at
 
-Every floor of the 32 samples that changed since the first redesign was looked at on the plan and in 3D with the roof off, by a second AI session: no new fault was seen. No architect has reviewed them.
+For the redesign, every floor of the 32 samples that had changed since its first version was looked at on the plan and in 3D with the roof off, by a second AI session: no new fault was seen. No architect has reviewed them.
+
+After that, pantries and closets were added to 28 samples, and the home with a workshop was drawn anew. Each floor with a new pantry or closet, both floors of the demonstration home and the home with a workshop were looked at on the plan by the AI session that drew them, not in 3D. Samples that only got trash bins were not looked at one by one.
 
 ## How long a wizard home takes
 
@@ -379,7 +381,9 @@ Forty wizard homes of all kinds, finished and corrected on the same computer: ha
 
 - 131 of 1,562 wizard homes have a wing on the ground floor with nothing but a hall in it.
 - Large wizard homes can have nearly empty upper floors.
-- “Larger with a container” finds a place in one of seven sample living rooms tried; elsewhere there is no free side or no way through, and the app says so.
+- “Larger with a container” found a place in one of seven sample living rooms tried; elsewhere there was no free side or no way through, and the app says so. Since then it also offers a 10 ft container that leaves the furniture where it is, and looks along the whole wall for the opening. The seven rooms were not tried again.
+- 21 samples still have no pantry, no closet for linen and coats outside the bedrooms, or neither: no free wall for one was found, or only a poor place. The checks name it.
+- In the plan of three containers, which the home with a workshop has, the queen bed of the second bedroom has one long side at the wall.
 - A closet can end up 11 in from a bed over a part of its front when Auto-Correct exchanges two beds (seen in the E-shaped home).
 - *Findings* above counts problems and warnings, not notes. Two notes stay on purpose: in `entertainer-two-storey` two bathrooms and the laundry upstairs stand over the theater, and in `pinwheel-sixteen` one bathroom upstairs does. Their drains cross its ceiling and come down in a wall or a box. The program draws one stack for a home; a plumber may well plan two.
 - Nine of 101 wizard homes of two and three storeys that were looked at have a drain of the floor above that leaves less than 7 ft under it; the checks say so.
