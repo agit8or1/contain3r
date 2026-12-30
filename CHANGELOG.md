@@ -298,6 +298,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ### Fixed
 - Estimated cost: the roof covering chosen for the containers (membrane, metal or coating) and the gutters are in the total, at published averages with their sources. Before, they were only named as missing. A pitched roof of standing-seam metal is priced as metal. A sum of your own for the outside takes their place.
+- Furniture with nothing behind it: the design checks name a bed, dresser or basin that stands with its back to the open room, and Auto-Correct offers to move it to a wall. It never offers a smaller bed for that. In three samples the bed gets a bookcase as its headboard (in two of them in place of the nightstand), and in the home of 20-foot containers the dresser stands at its wall.
+- Auto-Correct: a smaller basin in place of a larger one looks the same way, where it could be turned sideways; and a bathroom that has a shower no longer gives up its tub for a second one.
 - Electrical plan: the smoke alarm of a narrow room always hangs on the ceiling of that room. In some shapes of room it was put past the wall, and other sizes for a courtyard were then refused for that reason.
 - Heating plans: a home with decks or patios on every side gets its outdoor unit, on the ground at the edge of a deck. It had none.
 - Heating plans: a refrigerant line goes around a courtyard, in or along the home, where it was drawn straight across. Its length is that of the way drawn.

@@ -732,7 +732,9 @@ function officeAndGuest(): Design {
   b.furn('o', 'officeChair', 0, 900, 750);
   b.furn('o', 'bookshelf', 0, 2000, [GAP]);
   b.furn('o', 'filingCab', 0, 3400, [GAP]);
-  b.furn('s', 'bedQueen', 90, 1000, [GAP]);
+  // a bookcase is the headboard, clear of the door
+  b.furn('s', 'bookshelf', 270, 960, [GAP + 305], true);
+  b.furn('s', 'bedQueen', 90, 1275, [GAP]);
   b.bathroom('s', 5800, 'E');
   b.tag(['o'], 'office', 'Office');
   b.tag(['s'], 'bedroom', 'Guest suite');
@@ -1054,7 +1056,7 @@ function roofTerrace(): Design {
   b.opening('b', 'W', 2438, 'window');
   b.opening('c', 'N', -5000, 'slidingDoor');
   b.opening('c', 'S', 1200, 'largeWindow');
-  b.opening('c', 'N', 4800, 'window');
+  b.opening('c', 'S', 4550, 'window');
   // ground
   b.kitchen('a', GAP, 'N');
   b.dining('a', 6100, 579);
@@ -1067,9 +1069,10 @@ function roofTerrace(): Design {
   b.furn('c', 'closet', 90, 2152, GAP);
   b.furn('c', 'loveseat', 90, GAP, [GAP]);
   b.furn('c', 'dresser', 90, 4000, GAP);
-  b.furn('c', 'bedQueen', 90, 6790, GAP);
-  b.furn('c', 'nightstand', 0, 6790 + 2042 + GAP, GAP);
-  b.bathroom('c', 3600, 'E');
+  // past the stairs, with a bookcase as its headboard
+  b.furn('c', 'bedQueen', 270, 6790, GAP, true);
+  b.furn('c', 'bookshelf', 90, 8842, GAP + 305, true);
+  b.bathroom('c', 3860, 'E');
   b.tag(['a', 'b'], 'living', 'Ground floor');
   b.tag(['c'], 'bedroom', 'Main suite');
   b.finishAll({
@@ -1194,12 +1197,13 @@ function studioOverLiving(): Design {
   b.furn('a', 'sofa', 0, 5652, [GAP]);
   b.furn('a', 'armchair', 0, 7852, [GAP]);
   b.bathroom('a', 3600, 'E');
-  b.opening('b', 'E', 0, 'door');
+  b.opening('b', 'E', 610, 'door'); // past the foot of the bed
   b.opening('b', 'S', -2700, 'largeWindow');
   // its own shower room at the west end, the bed along the north wall
   b.bathroom('b', -4300, 'W');
-  b.furn('b', 'nightstand', 0, 2010, GAP);
-  b.furn('b', 'bedQueen', 90, 2540, GAP);
+  // with a bookcase as its headboard
+  b.furn('b', 'bookshelf', 270, 2560, GAP + 305, true);
+  b.furn('b', 'bedQueen', 90, 2872, GAP);
   b.tag(['a'], 'living', 'Living');
   b.tag(['b'], 'bedroom', 'Bedroom studio');
   b.finish(['a'], { exterior: { id: 'concrete-exterior' }, floor: { id: 'vinyl-plank' } });
