@@ -60,6 +60,7 @@ export function healthArea(x: Pick<Finding, 'rule' | 'category' | 'ids'>, d?: De
   const { rule } = x;
   // these rules are named after what they say (render3d/src/sense.ts)
   if (/^rooms\.(bedroom-open|bed-standing|reached-only-through|its-toilet-is-through|toilet-without-a-room)/.test(rule)) return 'privacy';
+  if (rule.startsWith('sound.')) return 'privacy';
   if (/^accessible\.(toilet|shower|grab-bars)/.test(rule)) return 'bathrooms';
   if (/^accessible\.reach/.test(rule)) return 'electrical';
   if (/^rooms\..*toilet|^rooms\..*(bath|basin)/.test(rule)) return 'bathrooms';

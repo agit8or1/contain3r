@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Checks: doors, boxes and ducts that lead sound from a louder room into a bedroom are named and can be clicked. The answer on sound fails only where such a place defeats what was chosen against noise; no rating is given.
 - Construction checklist and plans: work stops before insulating, before boards go on, and before showers and baths are tiled, until someone has looked. A stop cannot be marked as not needed.
 - Sound: the insulation panel lists each wall and floor between a bedroom and a louder room, what can be done there, and what leads sound past it, such as a door, outlets face to face, shared ducts or a lining screwed to the steel. A rating is shown only from a test report you name and have compared. A mat for ringing steel can be priced for comparison; it never joins the quantities.
 - Insulation design: one wall of a container can have framing of its own, such as a deeper one where a drain runs. Room sizes, quantities and the shell check follow it, and it turns and is mirrored with its container.

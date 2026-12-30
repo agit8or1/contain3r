@@ -8,7 +8,7 @@
  */
 import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemForSide } from '@contain3r/model/v4';
 import { containerRect, containsPt, sideNames, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { DRAIN_OD_MM, applicableLayers, insulationSurvey, plumbingPlan, shellSurvey } from '@contain3r/engine';
+import { DRAIN_OD_MM, applicableLayers, insulationSurvey, plumbingPlan, shellSurvey, soundSurvey } from '@contain3r/engine';
 import type { Remark } from './surroundings.js';
 
 /** the four answers of the brief; "verified" only from entered data */
@@ -155,5 +155,17 @@ export function wallRemarks(d: Design): Remark[] {
     if (no.length) out.push({ rule: `services.${what}-too-deep`, severity: 'info', area: 'Pipes and boxes in walls', text: `${count(no.length, name[0]!, name[1]!)} not fit in the wall behind. ${no[0]!.text}`, ids: no.map((x) => x.id), key: what });
     if (open.length) out.push({ rule: `services.${what}-open`, severity: 'info', area: 'Pipes and boxes in walls', text: `Not confirmed for ${count(open.length, what === 'drain' ? 'drain' : 'outlet or switch box', what === 'drain' ? 'drains' : 'outlet and switch boxes')}: room in the wall. To be known: ${[...new Set(open.flatMap((x) => x.missing))].join('; ')}.`, ids: open.map((x) => x.id), key: what });
   }
+  // only what is drawn and can be changed: a boundary without such a place is listed under Quantities, not here
+  for (const p of soundSurvey(d).paths)
+    for (const [i, b] of p.bridges.entries())
+      out.push({
+        rule: p.state === 'failed' ? 'sound.defeated' : 'sound.bridge',
+        severity: 'info',
+        area: 'Sound between rooms',
+        text: `${p.quiet.name} and ${p.loud.name}: ${b.text}${p.state === 'failed' ? ' It defeats what was chosen against noise there.' : ''}`,
+        ids: b.ids.length ? b.ids : p.hosts.filter((h) => d.entities[h]),
+        rooms: [p.quiet.key, p.loud.key],
+        key: `${p.id}|${i}`,
+      });
   return out;
 }
