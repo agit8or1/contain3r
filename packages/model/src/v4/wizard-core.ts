@@ -156,12 +156,14 @@ export function coreHome(b: SampleBuilder, boxes: readonly string[], spec: SpecI
     b.partition(box, HALL_E, 'E', undefined, 0.42, 'pocketDoor', LEAF);
     const long = Math.max(FURNITURE_DEFS[bed].widthMm, FURNITURE_DEFS[bed].depthMm);
     b.furn(box, bed, facing(bed, 'W'), [10], 10, true);
-    b.furn(box, 'nightstand', facing('nightstand', 'W'), [10], [10], true);
+    // beside the pillow; next to a twin bed there is still a way to the window and the window itself
+    const wide = Math.min(FURNITURE_DEFS[bed].widthMm, FURNITURE_DEFS[bed].depthMm);
+    b.furn(box, 'nightstand', facing('nightstand', 'W'), [10], 20 + wide, true);
     b.furn(box, 'closet', facing('closet', 'S'), [20 + long], 10, true);
     // beside the way in, clear of the way past the closet
     if (bed === 'bedTwin') b.furn(box, 'desk', facing('desk', 'N'), [3180], [10], true);
     // in the last container the long wall has room for a wide window; elsewhere the end wall is the only one outside
     if (box === r4) b.opening(box, 'S', 3500, 'window');
-    else b.opening(box, 'E', middle(box) + 500, 'window');
+    else b.opening(box, 'E', middle(box) + 700, 'window');
   });
 }
