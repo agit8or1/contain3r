@@ -50,7 +50,7 @@ import {
   setOverhead,
   startInsulation,
 } from '@contain3r/editor-core';
-import { attachmentText, insulationSurvey, insulationWarnings, layerR, shellPreview, shellSurvey, systemPerformance, wallOptions, type ShellState } from '@contain3r/engine';
+import { attachmentText, insulationSurvey, insulationWarnings, layerR, shellOthers, shellPreview, shellSurvey, systemPerformance, wallOptions, type ShellState } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 import { BackingPart } from './Backing';
 import { ServicesPart } from './Services';
@@ -556,6 +556,7 @@ function ShellPart({ doc, run }: { doc: Design; run: (m: ReturnType<typeof freeI
   const [open, setOpen] = useState(false);
   const now = useMemo(() => shellSurvey(doc), [doc]);
   const next = useMemo(() => shellPreview(doc), [doc]);
+  const others = useMemo(() => shellOthers(doc), [doc]);
   if (!now) return null;
   const list = now.attachments.filter((a) => a.state === 'failed' || a.state === 'unverified' || a.exceptionId);
   return (
@@ -602,6 +603,18 @@ function ShellPart({ doc, run }: { doc: Design; run: (m: ReturnType<typeof freeI
             Cancel
           </button>
         </div>
+      )}
+      {others.length > 0 && (
+        <>
+          <h3>What else touches the container</h3>
+          <ul id="shell-others">
+            {others.map((x) => (
+              <li key={x.id} data-other={x.id} data-state={x.state}>
+                <b>{SHELL_WORDS[x.state]}:</b> {x.what}. {x.text}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <p className="fine">“Documented” means that each part of a support names where it is documented. It is not an engineer’s approval.</p>
     </div>

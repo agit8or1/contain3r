@@ -27,7 +27,9 @@ import {
   PROTECTION_TEMPLATES,
   SEALANTS,
   SEALANT_LABELS,
+  containerLabel,
   corrugationFactor,
+  type Design,
   coatCoverage,
   formatArea,
   formatLength,
@@ -54,7 +56,7 @@ import {
   setWeatherproofingOptions,
   startWeatherproofing,
 } from '@contain3r/editor-core';
-import { weatherproofingSurvey, weatherproofingWarnings } from '@contain3r/engine';
+import { penetrationGaps, weatherproofingSurvey, weatherproofingWarnings } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
@@ -200,7 +202,7 @@ export function WeatherproofingSection() {
       <h3>Penetrations</h3>
       <div id="wp-penetrations">
         {Object.values(wp.penetrations).map((p) => (
-          <PenetrationRow key={p.id} p={p} onSave={(n) => run(setPenetration(n))} onRemove={() => run(removePenetration(p.id))} />
+          <PenetrationRow key={p.id} p={p} doc={doc} onSave={(n) => run(setPenetration(n))} onRemove={() => run(removePenetration(p.id))} />
         ))}
       </div>
       <div className="row">
@@ -323,8 +325,10 @@ function JointEditor({ kind, seal, measured, onSave }: { kind: JointKind; seal: 
   );
 }
 
-function PenetrationRow({ p, onSave, onRemove }: { p: Penetration; onSave: (p: Penetration) => void; onRemove: () => void }) {
+function PenetrationRow({ p, doc, onSave, onRemove }: { p: Penetration; doc: Design; onSave: (p: Penetration) => void; onRemove: () => void }) {
   const set = (more: Partial<Penetration>) => onSave(patch(p, more));
+  const gaps = penetrationGaps(p);
+  const containers = Object.values(doc.entities).filter((e) => e.kind === 'container');
   return (
     <div className="ins-item" data-penetration={p.id}>
       <div className="ins-head">
@@ -354,6 +358,25 @@ function PenetrationRow({ p, onSave, onRemove }: { p: Penetration; onSave: (p: P
           <Num label="Depth" unit="in" value={p.jointDepthIn} onSave={(v) => set({ jointDepthIn: v })} max={12} width={52} />
         </div>
       )}
+      <div className="row">
+        <select aria-label="Container of this hole" value={p.containerId ?? ''} onChange={(e) => set({ containerId: e.target.value || undefined })}>
+          <option value="">(which container?)</option>
+          {containers.map((c, i) => (
+            <option key={c.id} value={c.id}>
+              Container {i + 1}, {containerLabel(c)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {([['reason', 'Why it is needed'], ['corrosion', 'Protection against corrosion'], ['reviewedBy', 'Reviewed by, and when']] as const).map(([k, label]) => (
+        <label key={k} className="fine" style={{ display: 'block' }}>
+          {label}{' '}
+          <input data-field={k} maxLength={k === 'reviewedBy' ? 120 : 300} defaultValue={p[k] ?? ''} key={`${k}${p[k] ?? ''}`} onBlur={(e) => e.target.value.trim() !== (p[k] ?? '') && set({ [k]: e.target.value.trim() || undefined })} />
+        </label>
+      ))}
+      <p className="fine" data-role="gaps">
+        {gaps.length ? `Counted as failed: the record lacks ${gaps.join(', ')}.` : 'Recorded. A name entered here is your note; the program approves nothing.'}
+      </p>
     </div>
   );
 }

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Insulation panel: what else touches the container is listed too: a roof covering fastened into it, gutters, things hung on its walls, holes for pipes and cables, and bracing. A hole counts as failed until its place, reason, seal, rust protection and reviewer are entered.
 - Insulation panel: whether cables, boxes and drains fit in the walls. The wires in each box are counted against the room inside it that you enter; steel plates, bends and cleanouts are named. Where a wall is too shallow, its outlets and switches can go on a raceway.
 - Insulation design: a layer can get an exception to go into the container steel, with its place, reason, sealing, corrosion protection and review. It counts as failed until all of them are filled in.
 - Construction checklist: the stop before boards go on names what is still open in this design: supports, backing, board edges, and valves and traps behind a finish.

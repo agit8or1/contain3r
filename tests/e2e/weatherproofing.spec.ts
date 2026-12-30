@@ -81,6 +81,14 @@ test('weatherproofing: joints once, opening flashing, cartridges, penetrations, 
   await expect(sec.locator('#wp-warnings li[data-code="unprotected-penetration"]')).toHaveCount(1);
   await page.click('#btn-undo');
   await expect(sec.locator('#wp-warnings li[data-code="unprotected-penetration"]')).toHaveCount(0);
+  // a hole through the steel fails until its record is complete
+  await expect(pen.locator('[data-role="gaps"]')).toContainText('Counted as failed');
+  await pen.locator('[aria-label="Container of this hole"]').selectOption({ index: 1 });
+  for (const k of ['reason', 'corrosion', 'reviewedBy']) {
+    await pen.locator(`[data-field="${k}"]`).fill('as noted');
+    await pen.locator(`[data-field="${k}"]`).blur();
+  }
+  await expect(pen.locator('[data-role="gaps"]')).toContainText('Recorded');
 
   // coastal: a warning until the walls have a protection system; the template fills products, not coverage
   await sec.locator('#wp-exposure').selectOption('coastal');
