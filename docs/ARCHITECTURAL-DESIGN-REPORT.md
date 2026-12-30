@@ -2,7 +2,7 @@
 
 Section 40 of the [directive of 2026-12-29](requirements/ARCHITECTURAL-DESIGN-DIRECTIVE-2026-12-29.md), measured on 2026-12-30.
 
-**This report is not finished.** The container counts of three samples wait for the owner. What is still open is in the [checklist](ARCHITECTURAL-DESIGN-CHECKLIST.md).
+What is still open is in the [checklist](ARCHITECTURAL-DESIGN-CHECKLIST.md).
 
 *Before* is web build 100. Both sides were completed by the same step (sockets, switches, heating and cooling) and measured by today’s program, as the app shows it under Checks → Use of the floor, so the figures differ from those of build 100 itself. Halls include the ways people have to keep free to pass, such as the way to a stair. The score compares plans; it is not an architect’s judgement. Costs are the program’s averages, not offers.
 
