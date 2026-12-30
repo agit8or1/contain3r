@@ -1197,7 +1197,7 @@ function studioOverLiving(): Design {
   b.furn('a', 'sofa', 0, 5652, [GAP]);
   b.furn('a', 'armchair', 0, 7852, [GAP]);
   b.bathroom('a', 3600, 'E');
-  b.opening('b', 'E', 650, 'door'); // past the foot of the bed
+  b.opening('b', 'E', 610, 'door'); // past the foot of the bed
   b.opening('b', 'S', -2700, 'largeWindow');
   // its own shower room at the west end, the bed along the north wall
   b.bathroom('b', -4300, 'W');
