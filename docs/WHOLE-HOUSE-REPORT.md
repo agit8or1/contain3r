@@ -62,11 +62,10 @@ owner to change the layout. An updated PDF of the home from the final build is s
 
 | Run | On | Result |
 |---|---|---|
-| Unit tests | build 103, `4ee4705` | 13,027 passed, 2 failed, 1 skipped: two tests that go through every combination of outdoor parts and every sample ran out of their time on the busy machine |
-| Template gate | build 103, `4ee4705` | 81 of 81 |
-| Browser tests, 3D included | build 103, `4ee4705` | 288 passed, 0 failed, 21 skipped |
-| Audit | build 103, `4ee4705` | 27 passed, 0 failed, 6 for information |
-| Run again after that | the same code | the two that failed passed alone; their time limit is 10 minutes now, what they check is the same |
+| Unit tests | the version after build 103, `db5572c` | 13,217 passed, 0 failed |
+| Template gate | the same code | 81 of 81 |
+| Browser tests, 3D included | the same code | 297 passed, 0 failed, 21 skipped |
+| Audit | the same code | 27 passed, 0 failed, 6 for information |
 | 3D unit tests | `b62cb11` | 8,516 passed |
 | Browser: panels, checks, plans, pictures, 3D | `aad3c2c` | passed; three 3D tests only alone, on a machine that was busy |
 
