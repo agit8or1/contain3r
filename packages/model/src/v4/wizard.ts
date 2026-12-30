@@ -756,7 +756,7 @@ function coreOf(o: WizardOptions, l: Layout): CorePlan | null {
 /** The same home with one hall and its rooms sized by what they are for. */
 function coreSideHome(o: WizardOptions, plan: CorePlan, name: string, now: Date): SampleBuilder {
   const b = new SampleBuilder(name, LEVEL_NAMES.slice(0, 1), now);
-  const labels = [
+  const labels = plan.four ? ['Kitchen and dining', 'Living room, bathroom', 'Main bedroom and shower room, bedroom', 'Main bedroom, dressing room, bedroom'] : [
     'Kitchen and dining',
     plan.theater ? 'Living room and theater' : 'Living room',
     ...(plan.nook ? ['Living room, theater'] : []),
