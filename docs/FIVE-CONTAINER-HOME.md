@@ -19,7 +19,7 @@ Five 40′ high cubes side by side, three bedrooms, two baths, laundry and theat
 
 | Measure | Before | After |
 |---|---:|---:|
-| Score of the use of space | 78.1 | 88.9 |
+| Score of the use of space | 78.1 | 88.3 |
 | Floor counted as hall | 1.5 % | 6.0 % |
 | Floor of no use | 10.6 % | 0.4 % |
 | Steel taken out between containers | 22.9 m | 25.1 m |
@@ -31,10 +31,24 @@ The hall share before is too low: the empty floor in the middle of the great roo
 What is not met, and why:
 
 - **Pantry room:** none. The kitchen has a tall pantry cabinet; a room of 25 sq ft would come out of the dining or living area.
-- **The queen bed of one bedroom** has one long side at the wall and one nightstand. The directive asks for both sides free: not met. The room is 7′-4″ wide, and a queen bed in its middle leaves about 13 in on each side. Tried: the wall between the two bedrooms moved 17 in, which makes them about 94 and 139 sq ft and takes about 5 m more steel out. A smaller bed or this wall is the owner's choice.
-- **The main bedroom is entered through its dressing room.** Tried: a short entry of its own with the closet behind it. The closet falls from 52 to 26 sq ft, with too little room to stand before the clothes, and 23 sq ft become hall. This too is the owner's choice.
+- **The queen bed of one bedroom** has one long side at the wall and one nightstand. The directive asks for both sides free: not met. The room is 7′-4″ wide, and a queen bed in its middle leaves about 13 in on each side. Tried: the wall between the two bedrooms moved 17 in, which makes them about 94 and 139 sq ft and takes about 5 m more steel out. **Decided by the owner on 2026-12-30, for this home only: it stays as drawn.** For other homes two free long sides stay the aim, and where they are not reached the plan's notes say so.
+- **The main bedroom is entered through its dressing room.** Tried: a short entry of its own with the closet behind it. The closet falls from 52 to 26 sq ft, with too little room to stand before the clothes, and 23 sq ft become hall. **Decided by the owner on 2026-12-30, for this home only: it stays as drawn.**
 - **Dining:** a table for six with five chairs; its other long side is at the wall. Two of them have less than 1′-6″ behind to sit down and get up.
 - **Heating and cooling:** no unit is drawn in the dressing room.
 - **A door to a deck on the east side** opens from the theater.
 
-This plan is drawn for exactly these rooms with the wizard's own choice of beds and baths. With other choices the wizard still draws its earlier plan.
+- **Windows of the bedrooms between two others** are 2 ft wide, as in the wizard's other plans: the end wall is the only one outside, and the bed's head takes part of it. Whether such a window is large enough as a way out depends on the product; the checks ask for its clear opening.
+
+## Other rooms in five containers
+
+The same plan is drawn for these, always with five containers, bedrooms of 114 sq ft or more, 6 % hall and at most 1 % floor of no use. Before, bedrooms had 84 sq ft and 9 to 15 % of the floor had no use.
+
+| Rooms | Before | After |
+|---|---:|---:|
+| 3 bedrooms, 2 baths, theater | 74.9 | 87.3 |
+| 3 bedrooms, 3 baths, theater | 77.8 | 87.7 |
+| 4 bedrooms, 2 baths, laundry | 78.0 | 89.4 |
+| 4 bedrooms, 3 baths | 77.8 | 89.0 |
+| 4 bedrooms, 3 baths, laundry | 81.0 | 88.6 |
+
+The second and third bedroom may each have a queen or a twin bed. With other beds, special bathrooms, a study, a larger kitchen or living room, more storeys, or another number of containers the wizard still draws its earlier plan.
