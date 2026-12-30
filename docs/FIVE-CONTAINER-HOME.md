@@ -84,7 +84,7 @@ Two bedrooms and one bath. The main bedroom takes the last two containers at the
 | 2 bedrooms, 1 bath | 85.4 | 89.6 | 1.6 % | 2.9 % | 9.6 m | 14.5 m | $171,210 | $170,176 |
 | 2 bedrooms, 1 bath, laundry | 84.8 | 89.1 | 3.8 % | 2.9 % | 9.6 m | 14.5 m | $174,135 | $169,851 |
 
-What is not met: the queen bed of the second bedroom has one long side at the wall, which was not decided for this plan. The door of the second bedroom opens near the table. The sample "Home with a separate workshop" uses this plan.
+What is not met: the queen bed of the second bedroom has one long side at the wall. Decided by the owner on 2026-12-30: it stays as drawn. The door of the second bedroom opens near the table. The sample "Home with a separate workshop" uses this plan.
 
 ## The seats in the living room
 
