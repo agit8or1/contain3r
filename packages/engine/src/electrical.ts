@@ -135,6 +135,12 @@ export function electricalLayout(d: Design): DeviceEntity[] {
     };
     const taken = (p: Pt, min: number) => out.some((e) => e.levelId === L && deviceDef(e.type).mount === 'wall' && Math.hypot(e.cx - p.x, e.cy - p.y) < min);
     const test = placeTest(d, L);
+    /** Beside the middle of a room, where its light is: on whichever side the ceiling of this room still is. */
+    const alarmAt = (room: Room, aside: number): Pt => {
+      const c = room.labelAt;
+      const on = (p: Pt) => roomOf(here, L, p) === room && !test({ type: 'smokeAlarm', cx: Math.round(p.x), cy: Math.round(p.y), rot: 0, heightMm: DEVICE_DEFS.smokeAlarm.heightMm });
+      return [1, 0.5].flatMap((k) => [[aside, 300], [-aside, 300], [aside, -300], [-aside, -300]].map(([x, y]) => ({ x: c.x + k * x!, y: c.y + k * y! }))).find(on) ?? { x: c.x, y: c.y };
+    };
     /** the nearest place to `t` on a wall where a device can be built, seen and reached */
     const placeOn = (type: DeviceType, w: WallRunPiece, t: number, heightMm: number = DEVICE_DEFS[type].heightMm): number | null => {
       const half = DEVICE_DEFS[type].size[0] / 2;
@@ -296,7 +302,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
         put('exhaustFan', L, p, 0, lights);
       }
       // where people sleep, also in the open
-      if (kind === 'bedroom' || roomMix(fs, room.areaMm2).beds) put('smokeAlarm', L, { x: room.labelAt.x + 500, y: room.labelAt.y + 300 }, 0, 'Smoke alarms');
+      if (kind === 'bedroom' || roomMix(fs, room.areaMm2).beds) put('smokeAlarm', L, alarmAt(room, 500), 0, 'Smoke alarms');
       if (!thermostat && (kind === 'living' || kind === 'kitchen')) {
         // an inner wall before an outside one, the longest first
         const inner = (x: WallRunPiece) => Number(d.entities[x.hostId]?.kind === 'wall');
@@ -313,7 +319,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
     const common = here.filter((r) => !['bathroom', 'bedroom'].includes(roomKind(r, inRoom.get(r.key)!))).sort((x, y) => Number(y.tag.use === 'circulation') - Number(x.tag.use === 'circulation') || y.areaMm2 - x.areaMm2)[0];
     // people sleep in it: its own alarm hangs there already
     const alarmed = common && out.some((e) => e.levelId === L && e.type === 'smokeAlarm' && roomOf(here, L, { x: e.cx, y: e.cy }) === common);
-    if (common && !alarmed) put('smokeAlarm', L, { x: common.labelAt.x + 400, y: common.labelAt.y + 300 }, 0, 'Smoke alarms');
+    if (common && !alarmed) put('smokeAlarm', L, alarmAt(common, 400), 0, 'Smoke alarms');
 
     /* outside the exterior doors */
     for (const o of all) {

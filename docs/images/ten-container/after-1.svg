@@ -74,12 +74,12 @@
 <line x1="166.635" y1="147.612" x2="181.53" y2="147.612" stroke="#000" stroke-width="0.18" stroke-dasharray="2 1.2" stroke-dashoffset="2.659" stroke-linecap="square"/>
 <line x1="188.86" y1="147.612" x2="203.755" y2="147.612" stroke="#000" stroke-width="0.18" stroke-dasharray="2 1.2" stroke-dashoffset="2.484" stroke-linecap="square"/>
 <line x1="211.085" y1="147.612" x2="475.976" y2="147.612" stroke="#000" stroke-width="0.18" stroke-dasharray="2 1.2" stroke-dashoffset="2.309" stroke-linecap="square"/>
-<polygon points="99.976,221.112 171.164,221.112 171.164,226.487 99.976,226.487" fill="#ffffff" stroke="none" stroke-width="0" stroke-linejoin="miter"/>
-<line x1="99.976" y1="223.799" x2="171.164" y2="223.799" stroke="#000" stroke-width="0.18" stroke-dasharray="2 1.2" stroke-linecap="square"/>
+<polygon points="144.351,221.112 173.664,221.112 173.664,226.487 144.351,226.487" fill="#ffffff" stroke="none" stroke-width="0" stroke-linejoin="miter"/>
+<line x1="144.351" y1="223.799" x2="173.664" y2="223.799" stroke="#000" stroke-width="0.18" stroke-dasharray="2 1.2" stroke-linecap="square"/>
 <polygon points="404.789,221.112 475.976,221.112 475.976,226.487 404.789,226.487" fill="#ffffff" stroke="none" stroke-width="0" stroke-linejoin="miter"/>
 <line x1="404.789" y1="223.799" x2="475.976" y2="223.799" stroke="#000" stroke-width="0.18" stroke-dasharray="2 1.2" stroke-linecap="square"/>
-<polygon points="99.976,678.299 475.976,678.299 475.976,683.674 99.976,683.674" fill="#ffffff" stroke="none" stroke-width="0" stroke-linejoin="miter"/>
-<line x1="99.976" y1="680.987" x2="475.976" y2="680.987" stroke="#000" stroke-width="0.18" stroke-dasharray="2 1.2" stroke-linecap="square"/>
+<polygon points="118.851,678.299 399.039,678.299 399.039,683.674 118.851,683.674" fill="#ffffff" stroke="none" stroke-width="0" stroke-linejoin="miter"/>
+<line x1="118.851" y1="680.987" x2="399.039" y2="680.987" stroke="#000" stroke-width="0.18" stroke-dasharray="2 1.2" stroke-linecap="square"/>
 <polygon points="404.789,602.112 475.976,602.112 475.976,607.487 404.789,607.487" fill="#ffffff" stroke="none" stroke-width="0" stroke-linejoin="miter"/>
 <line x1="404.789" y1="604.799" x2="475.976" y2="604.799" stroke="#000" stroke-width="0.18" stroke-dasharray="2 1.2" stroke-linecap="square"/>
 <polygon points="141.382,223.799 141.382,323.674 144.57,323.674 144.57,223.799" fill="#9ca3af" stroke="#000" stroke-width="0.35" stroke-linejoin="miter"/>
@@ -145,10 +145,10 @@
 <text x="460.539" y="490.508" font-size="2.56" text-anchor="middle" fill="#000">Loveseat</text>
 <polygon points="465.307,518.918 474.832,518.918 474.832,547.493 465.307,547.493" fill="none" stroke="#555" stroke-width="0.13" stroke-linejoin="miter"/>
 <text x="470.966" y="533.205" font-size="2.56" text-anchor="middle" fill="#000" transform="rotate(-90 470.966 533.205)">Bookshelf</text>
-<polygon points="102.285,608.455 166.104,608.455 166.104,656.08 102.285,656.08" fill="none" stroke="#555" stroke-width="0.13" stroke-linejoin="miter"/>
-<text x="134.195" y="633.164" font-size="2.56" text-anchor="middle" fill="#000">Queen Bed</text>
-<polygon points="102.285,661.14 118.479,661.14 118.479,677.334 102.285,677.334" fill="none" stroke="#555" stroke-width="0.13" stroke-linejoin="miter"/>
-<text x="110.382" y="670.133" font-size="2.56" text-anchor="middle" fill="#000">Nightstand</text>
+<polygon points="121.976,614.327 169.601,614.327 169.601,678.146 121.976,678.146" fill="none" stroke="#555" stroke-width="0.13" stroke-linejoin="miter"/>
+<text x="145.789" y="647.133" font-size="2.56" text-anchor="middle" fill="#000">Queen Bed</text>
+<polygon points="169.914,661.952 186.107,661.952 186.107,678.146 169.914,678.146" fill="none" stroke="#555" stroke-width="0.13" stroke-linejoin="miter"/>
+<text x="178.01" y="670.945" font-size="2.56" text-anchor="middle" fill="#000">Nightstand</text>
 <polygon points="103.229,702.49 162.285,702.49 162.285,733.921 103.229,733.921" fill="none" stroke="#555" stroke-width="0.13" stroke-linejoin="miter"/>
 <text x="132.757" y="719.101" font-size="2.56" text-anchor="middle" fill="#000">Twin Bed</text>
 <polygon points="103.229,734.234 119.423,734.234 119.423,750.427 103.229,750.427" fill="none" stroke="#555" stroke-width="0.13" stroke-linejoin="miter"/>
@@ -322,23 +322,23 @@
 <text x="217.351" y="717.48" font-size="2.56" text-anchor="middle" font-weight="bold" fill="#000">D9</text>
 <polygon points="408.776,719.08 408.525,720.343 407.809,721.414 406.739,722.129 405.476,722.38 404.213,722.129 403.143,721.414 402.427,720.343 402.176,719.08 402.427,717.818 403.143,716.747 404.213,716.032 405.476,715.78 406.739,716.032 407.809,716.747 408.525,717.818" fill="#ffffff" stroke="#000" stroke-width="0.18" stroke-linejoin="miter"/>
 <text x="405.476" y="719.98" font-size="2.56" text-anchor="middle" font-weight="bold" fill="#000">D10</text>
-<text x="124.443" y="268.695" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">101 Bathroom 1</text>
-<text x="124.443" y="273.239" font-size="3.2" text-anchor="middle" fill="#000">43.2 sq ft</text>
+<text x="124.867" y="263.789" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">101 Bathroom 1</text>
+<text x="124.867" y="268.333" font-size="3.2" text-anchor="middle" fill="#000">41.9 sq ft</text>
+<text x="124.867" y="272.653" font-size="3.2" text-anchor="middle" fill="#000">4&#39;-3 1/8&quot; × 9&#39;-10 1/8&quot;</text>
 <text x="311.414" y="182.633" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">102 Great room</text>
-<text x="311.414" y="187.177" font-size="3.2" text-anchor="middle" fill="#000">1,352.9 sq ft</text>
+<text x="311.414" y="187.177" font-size="3.2" text-anchor="middle" fill="#000">1,350.7 sq ft</text>
 <text x="311.414" y="191.497" font-size="3.2" text-anchor="middle" fill="#000">irregular, narrowest 2&#39;-6 1/2&quot;</text>
-<text x="121.679" y="514.399" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">103 Bedroom 2</text>
-<text x="121.679" y="518.943" font-size="3.2" text-anchor="middle" fill="#000">126.9 sq ft</text>
-<text x="121.679" y="523.263" font-size="3.2" text-anchor="middle" fill="#000">7&#39;-3 1/2&quot; × 17&#39;-4 3/4&quot;</text>
-<text x="141.649" y="667.07" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">104 Bedroom 5</text>
-<text x="141.649" y="671.614" font-size="3.2" text-anchor="middle" fill="#000">85.9 sq ft</text>
-<text x="141.649" y="675.934" font-size="3.2" text-anchor="middle" fill="#000">11&#39;-5 7/8&quot; × 7&#39;-5 3/4&quot;</text>
-<text x="125.798" y="686.82" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">105 Bedroom 4</text>
-<text x="125.798" y="691.364" font-size="3.2" text-anchor="middle" fill="#000">93.2 sq ft</text>
-<text x="125.798" y="695.684" font-size="3.2" text-anchor="middle" fill="#000">irregular, narrowest 7&#39;-3 7/8&quot;</text>
-<text x="449.131" y="710.258" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">106 Bathroom 2</text>
-<text x="449.131" y="714.802" font-size="3.2" text-anchor="middle" fill="#000">56.5 sq ft</text>
-<text x="449.131" y="719.122" font-size="3.2" text-anchor="middle" fill="#000">7&#39;-6 5/8&quot; × 7&#39;-5 3/4&quot;</text>
+<text x="148.305" y="517.008" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">103 Bedroom 2</text>
+<text x="148.305" y="521.552" font-size="3.2" text-anchor="middle" fill="#000">126.9 sq ft</text>
+<text x="148.305" y="525.872" font-size="3.2" text-anchor="middle" fill="#000">7&#39;-3 1/2&quot; × 17&#39;-4 3/4&quot;</text>
+<text x="195.281" y="620.195" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">104 Bedroom 6</text>
+<text x="195.281" y="624.739" font-size="3.2" text-anchor="middle" fill="#000">85.6 sq ft</text>
+<text x="196.111" y="741.508" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">105 Bedroom 5</text>
+<text x="196.111" y="746.052" font-size="3.2" text-anchor="middle" fill="#000">92.9 sq ft</text>
+<text x="196.111" y="750.372" font-size="3.2" text-anchor="middle" fill="#000">irregular, narrowest 7&#39;-3 1/2&quot;</text>
+<text x="449.131" y="712.008" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">106 Bathroom 2</text>
+<text x="449.131" y="716.552" font-size="3.2" text-anchor="middle" fill="#000">55.1 sq ft</text>
+<text x="449.131" y="720.872" font-size="3.2" text-anchor="middle" fill="#000">7&#39;-6 5/8&quot; × 7&#39;-3 1/2&quot;</text>
 <text x="290.865" y="423.352" font-size="3.84" text-anchor="middle" font-weight="bold" fill="#000">CY1 Courtyard, Ground</text>
 <text x="290.865" y="427.896" font-size="3.2" text-anchor="middle" fill="#000">960.1 sq ft, outside</text>
 <line x1="97.476" y1="58.544" x2="478.476" y2="58.544" stroke="#000" stroke-width="0.13" stroke-linecap="square"/>

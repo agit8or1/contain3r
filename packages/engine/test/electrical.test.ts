@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, deviceDef, validateDesign, type DeviceEntity, type Entity } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, deviceDef, emptyDesign, validateDesign, type Design, type DeviceEntity, type Entity } from '@contain3r/model/v4';
 import { containerRect, containsPt, detectRooms, detectSpaces, facing, openingHost, openingPlacement, wallRuns } from '@contain3r/geometry';
-import { ELECTRICAL_PLAN, breakerSpaces, circuits, electricalMaterials, roomOf, withElectrical } from '../src/index.js';
+import { ELECTRICAL_PLAN, breakerSpaces, circuits, devicePlaces, electricalMaterials, roomOf, withElectrical } from '../src/index.js';
 
 const devicesOf = (d: { entities: Record<string, unknown> }) => Object.values(d.entities).filter((e): e is DeviceEntity => (e as DeviceEntity).kind === 'device');
 
@@ -90,4 +90,25 @@ describe('lighting circuits', () => {
     // only a circuit of one large room may pass the limit
     expect(cs.filter((c) => c.devices.filter(lit).length > ELECTRICAL_PLAN.lightsPerCircuit).length).toBeLessThanOrEqual(1);
   });
+});
+
+it('hangs the alarm of a narrow bedroom on its own ceiling, also where a point beside the middle is past the wall', () => {
+  const build = (turn: boolean): Design => {
+    const d = emptyDesign('alarm', new Date(0));
+    const levelId = d.levels[0]!.id;
+    // two short walls at the far end cut the floor into three strips; the widest lies along the outside wall
+    const lines = [[-1131, 2000, 1131, 2000], [-450, 2000, -450, 6000], [300, 2000, 300, 6000]] as const;
+    d.entities.c = { id: 'c', kind: 'container', levelId, spec: '40hc', cx: 0, cy: 0, rot: turn ? 0 : 90 };
+    lines.forEach(([x1, y1, x2, y2], i) => { d.entities[`w${i}`] = { id: `w${i}`, kind: 'wall', type: 'interior', levelId, thicknessMm: 100, ...(turn ? { x1: y1, y1: x1, x2: y2, y2: x2 } : { x1, y1, x2, y2 }) }; });
+    d.entities.bed = { id: 'bed', kind: 'furniture', type: 'bedQueen', levelId, cx: turn ? -3000 : 0, cy: turn ? 0 : -3000, rot: 0 };
+    return d;
+  };
+  for (const d of [build(false), build(true)]) {
+    const { rooms } = detectRooms(d, detectSpaces(d));
+    const room = roomOf(rooms, d.levels[0]!.id, { x: d.entities.bed!.kind === 'furniture' ? d.entities.bed!.cx : 0, y: d.entities.bed!.kind === 'furniture' ? d.entities.bed!.cy : 0 });
+    const out = withElectrical(d);
+    const alarms = devicesOf(out).filter((e) => e.type === 'smokeAlarm');
+    expect(alarms.some((e) => roomOf(rooms, e.levelId, { x: e.cx, y: e.cy }) === room)).toBe(true);
+    expect(devicePlaces(out).filter((x) => x.device.type === 'smokeAlarm')).toEqual([]);
+  }
 });

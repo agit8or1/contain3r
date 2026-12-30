@@ -68,7 +68,7 @@ export function tenContainers(say: (what: string) => void): { text: string; pict
   for (const x of [a, b, ...others.map((o) => o.look)])
     if (x.counts.containers !== 10 || x.counts.bedrooms !== 6 || x.counts.bathrooms !== 4 || x.problems.length) throw new Error(`not a home to compare: ${JSON.stringify(x.counts)} ${x.problems.map((p) => p.text).join('; ')}`);
   say('ways to join the upper floor');
-  const floors = run(comparingFloors(now));
+  const [floorsWas, floors] = [run(comparingFloors(was)), run(comparingFloors(now))];
   say('sizes of the courtyard');
   const yard = run(sizingCourtyard(now));
 
@@ -85,6 +85,14 @@ export function tenContainers(say: (what: string) => void): { text: string; pict
   const missed = [...new Set([...total.without, ...others.flatMap((o) => o.cost.without)])];
   const drop = a.g.score.parts.flatMap((p) => { const q = b.g.score.parts.find((x) => x.part === p.part); return p.value !== null && q?.value != null && q.value < p.value - 1 ? [`${p.label} from ${Math.round(p.value)} to ${Math.round(q.value)}`] : []; });
 
+  const waysOf = (all: typeof floors) => all.map((w) => {
+    const no = w.ways.filter((y) => y.state === 'not-drawn');
+    return [table(['Way', 'Estimate', 'Floor gained', 'Walk between the stairs', 'Outdoors', 'Farthest room to a stair'], w.ways.filter((y) => y.state !== 'not-drawn').map((y) => [y.label, y.id === 'apart' ? '–' : y.cents ? `${usd(y.cents.is)} (${range(y.cents)})` : 'not worked out', y.floorMm2 === null ? 'not worked out' : b.area(y.floorMm2), y.walkMm === null ? 'not worked out' : formatLength(y.walkMm, now.units), y.walkMm === null ? 'not worked out' : formatLength(y.outdoorsMm, now.units), y.farthestMm === null ? 'not worked out' : formatLength(y.farthestMm, now.units)])),
+      ...(no.length ? [`Not worked out:\n\n${no.map((y) => `- ${y.label}: ${[...(y.id === 'bridge' ? [y.structure] : []), ...y.points].join(' ')}`).join('\n')}`] : [])].join('\n\n');
+  }).join('\n\n');
+  // what could be drawn on the home as it was and no longer can
+  const lost = floorsWas.flatMap((w) => w.ways.filter((y) => y.state === 'drawn' && floors.some((q) => q.levelId === w.levelId && q.ways.some((z) => z.id === y.id && z.state === 'not-drawn'))).map((y) => y.label.charAt(0).toLowerCase() + y.label.slice(1)));
+
   const text = `# The ten-container courtyard home, before and after
 
 Made by \`npm run report:ten\`; every figure is measured by the program, none is written by hand. It is section 25 of the
@@ -96,7 +104,7 @@ four bathrooms in every plan. For planning only: no engineering, no statement ab
 - Improved, the home scores ${score(b)} instead of ${score(a)}. Its six bedrooms have ${b.area(b.bedMm2)} instead of ${a.area(a.bedMm2)}, and ${b.seats} people sit at the table instead of ${a.seats}; ${people} live there, counted by the beds.
 - The estimate changes by ${usd(total.cents)} (${range({ low: total.lowCents, high: total.highCents })}). Furniture and closets are not in it.
 - ${drop.length ? `It gets worse at: ${drop.join('; ')}. The total score hides that.` : 'No part of the score falls.'}
-- Not reached: ${[b.laundry ? '' : 'a laundry room of its own', poor(b) ? `room around the bed in ${poor(b)} of six bedrooms` : ''].filter(Boolean).join(', and ') || 'nothing of what was looked at'}.
+${lost.length ? `- The parts of the upper floor can no longer be joined by ${lost.join(' or by ')}: rooms that grew now stand where it would begin.\n` : ''}- Not reached: ${[b.laundry ? '' : 'a laundry room of its own', poor(b) ? `room around the bed in ${poor(b)} of six bedrooms` : ''].filter(Boolean).join(', and ') || 'nothing of what was looked at'}.
 - Three new plans with the same containers and rooms score ${others.map((o) => score(o.look)).join(', ')}: about as much. They differ in what they are good at, so there is no single best one.
 
 ## What was changed
@@ -150,7 +158,13 @@ ${missed.length ? `The estimates leave out, for lack of a rate: ${missed.join(',
 
 ${FLOOR_WAYS_NOTICE}
 
-${floors.map((w) => table(['Way', 'Estimate', 'Floor gained', 'Walk between the stairs', 'Outdoors', 'Farthest room to a stair'], w.ways.map((y) => [y.label, y.id === 'apart' ? '–' : y.cents ? `${usd(y.cents.is)} (${range(y.cents)})` : 'not worked out', y.floorMm2 === null ? 'not worked out' : b.area(y.floorMm2), y.walkMm === null ? 'not worked out' : formatLength(y.walkMm, now.units), y.walkMm === null ? 'not worked out' : formatLength(y.outdoorsMm, now.units), y.farthestMm === null ? 'not worked out' : formatLength(y.farthestMm, now.units)]))).join('\n\n')}
+**The home as drawn**
+
+${waysOf(floorsWas)}
+
+**The improved home**
+
+${waysOf(floors)}
 
 One more container on top makes eleven: it is outside the comparison with ten.
 
