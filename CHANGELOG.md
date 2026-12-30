@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The wizard draws the five-container home with three bedrooms, two baths, laundry and theater anew: a main suite with its own bath and dressing room, larger bedrooms with closets, a storage room, and one short hall in place of the empty floor in the middle. Same containers and rooms; saved designs are not changed.
 - Checks: “What is known and what is not” gives eight separate answers, from the drawing to sound and permits. What the program cannot see for itself is never better than “Not verified”.
 - Checks: outlet and switch boxes, and the drains of sinks, vanities and washers, are compared with the clear depth of the wall behind them. The depth of the boxes is entered in the insulation panel; without it nothing passes. What is fastened into the container steel is named as well.
 - Insulation design: “Compare ways to hold the walls” puts five build-ups without screws into the steel beside yours: floor lost, narrowest width, height, and room for pipes and boxes behind the outer walls. Depths that nobody has given are named. One click takes a way, one undo brings yours back.
