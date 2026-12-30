@@ -5,8 +5,9 @@
  * What has no rate is listed as not in the total, never as $0. Prices entered in the project
  * (products, labour, contractors) are a second view and are not added to it.
  */
-import { computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
-import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type Design, type FurnitureEntity, type MarketAverage } from '@contain3r/model/v4';
+import { computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
+import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { containerRect, containsPt, entityRect, rectsIntersect } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 
@@ -95,6 +96,37 @@ function basisOf(d: Design, r: Pick<CostRow, 'key' | 'unit'>): QuantityBasis {
 export function regionOf(d: Design): { pct: number; from: string } | null {
   const c = d.conditions?.costIndexPct;
   return typeof c?.value === 'number' && c.value !== 100 ? { pct: c.value, from: c.reference ?? CONDITION_SOURCE_LABELS[c.source] } : null;
+}
+
+const ROOF_RATES: Readonly<Record<RoofSystem, PlanRateKey>> = { tpo: 'plan.roofMembrane', epdm: 'plan.roofMembrane', pvc: 'plan.roofPvc', 'standing-seam': 'plan.roofMetal', 'container-upgrade': 'plan.roofCoating', 'over-roof': 'plan.roofMetal' };
+/** the share of an exposed container roof that no roof drawn on the plan covers: a drawn one has its own line */
+function bareShare(d: Design, containerId: string, levelId: string, openMm2: number): number {
+  const c = d.entities[containerId];
+  if (c?.kind !== 'container' || !(openMm2 > 0)) return 0;
+  const r = containerRect(c);
+  const above = d.levels[d.levels.findIndex((l) => l.id === levelId) + 1]?.id;
+  const over = Object.values(d.entities).flatMap((e) => (e.kind === 'container' && e.levelId === above ? [containerRect(e)] : e.kind === 'outdoor' && e.levelId === levelId && (e.type === 'roofFlat' || e.type === 'roofPitched') ? [entityRect(d, e)!] : [])).filter((o) => rectsIntersect(o, r));
+  const cuts = (lo: number, hi: number, at: number[]) => [...new Set([lo, hi, ...at.filter((v) => v > lo && v < hi)])].sort((a, b) => a - b);
+  const xs = cuts(r.minX, r.maxX, over.flatMap((o) => [o.minX, o.maxX]));
+  const ys = cuts(r.minY, r.maxY, over.flatMap((o) => [o.minY, o.maxY]));
+  let bare = 0;
+  for (let i = 1; i < xs.length; i++)
+    for (let j = 1; j < ys.length; j++) {
+      const p = { x: (xs[i]! + xs[i - 1]!) / 2, y: (ys[j]! + ys[j - 1]!) / 2 };
+      if (!over.some((o) => containsPt(o, p))) bare += (xs[i]! - xs[i - 1]!) * (ys[j]! - ys[j - 1]!);
+    }
+  return Math.min(1, bare / openMm2);
+}
+/** Square feet of the chosen covering that lie on the containers themselves, with slope and overhang, and feet of gutter. */
+export function roofQuantities(d: Design): { sf: number; gutterFt: number } {
+  const rs = roofingSurvey(d);
+  if (!rs || !d.roofing) return { sf: 0, gutterFt: 0 };
+  const oh = (d.roofing.overhangIn ?? 0) / 12;
+  const sf = sum(rs.plans.map((p) => {
+    const f = rs.facts.get(p.part.containerId)!;
+    return (f.plan + f.openEdge * oh) * slopeFactor(p.pitchIn12 ?? 0) * bareShare(d, p.part.containerId, p.part.levelId, p.part.planMm2);
+  }));
+  return { sf: sf + rs.coveredYardSf, gutterFt: d.roofing.gutters?.enabled ? sum(rs.gutters.map((g) => g.gutter)) : 0 };
 }
 
 export function planCost(d: Design): PlanCost {
@@ -236,12 +268,24 @@ export function planCost(d: Design): PlanCost {
     const l = left(c).filter((x) => !((x.key === 'opening.pocketDoor' || x.key === 'opening.bifoldDoor' || x.key === 'opening.barnDoor') && x.quantity <= inside(x.key.slice(8))));
     if (l.length) no(`${GROUPS[c]} without a rate`, l.map((x) => `${x.label} (${Math.round(x.quantity * 10) / 10} ${x.unit})`).join(', '));
   }
+  // the owner's own sum for the outside has the roof in it: nothing is counted beside it
+  const roofed = !!d.roofing && !d.allowances['plan.sumOutside'];
+  if (roofed && d.roofing) {
+    const { system, overRoofCovering } = d.roofing;
+    const key = system === 'over-roof' && overRoofCovering === 'membrane' ? 'plan.roofMembrane' : ROOF_RATES[system];
+    const { sf, gutterFt } = roofQuantities(d);
+    // a pitched roof on the plan is priced as the middle of shingles and metal until metal is chosen for it
+    const drawn = key === 'plan.roofMetal' ? raw.findIndex((r) => r.key === 'outdoor.roofPitched' && !r.own) : -1;
+    put(key, sf + (drawn < 0 ? 0 : raw.splice(drawn, 1)[0]!.quantity));
+    put('plan.gutter', gutterFt);
+    if (system === 'over-roof') no('Frame of the separate roof', 'posts, purlins and their connections come from the engineer; no rate is on record');
+  }
   no('Land', 'its price is not part of a building estimate');
   for (const k of boxes ? OWN_SUM_KEYS : []) {
     const { group, label, what } = OWN_SUMS[k];
     const own = d.allowances[k];
     const cents = Math.round(own?.rateCents ?? 0);
-    const chosen = k === 'plan.sumOutside' && (d.roofing || d.weatherproofing) ? `chosen in this design, and ${what}` : what;
+    const chosen = k !== 'plan.sumOutside' ? what : roofed ? 'paint and cladding have no rate on record. The roof covering and gutters are counted above; a sum entered here takes their place' : d.weatherproofing ? `chosen in this design, and ${what}` : what;
     if (!own) no(label, chosen);
     else if (!cents) no(label, 'entered by you as nothing to pay; nobody has confirmed that');
     else raw.push({ key: k, group: PLAN_GROUPS[group], label, quantity: 1, unit: 'sum', rateCents: cents, cents, lowCents: cents, highCents: cents, own: true, provisional: 'your own allowance', source: 'your own sum' });
@@ -281,7 +325,8 @@ const WORK: readonly { label: string; rows?: RegExp; partOf?: readonly [row: Reg
   { label: 'Extra steel and reinforcement', rows: /^plan\.sumSteel$/, own: 'Extra steel from the engineer' },
   { label: 'Welding', partOf: [/^plan\.(cut\w+|wallRemoved)$/, 'cutting the steel, which its sources call “cut and framed”'], without: 'welds between containers and to the foundation, for which no rate is on record' },
   { label: 'Corrosion protection', without: 'paint on cut edges, welds and the underside has no rate on record' },
-  { label: 'Roof covering, waterproofing and outside finish', rows: /^plan\.sumOutside$/, own: 'Outside paint or cladding, roof covering and gutters' },
+  { label: 'Roof covering and gutters', rows: /^plan\.(roof\w+|gutter)$/, without: 'no covering is chosen, it is in your own sum for the outside, or it is a roof drawn on the plan, listed with the decks' },
+  { label: 'Waterproofing and outside finish', rows: /^plan\.sumOutside$/, own: 'Outside paint or cladding, roof covering and gutters' },
   { label: 'Rain drainage', rows: /^plan\.sumDrainage$/, own: 'Rain drainage around the home' },
   { label: 'Insulation', partOf: [/^finish\.interior$/, 'the interior finish'] },
   { label: 'Interior walls, with their framing', rows: /^wall\./ },

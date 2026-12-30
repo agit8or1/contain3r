@@ -296,6 +296,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Estimated cost: the roof covering chosen for the containers (membrane, metal or coating) and the gutters are in the total, at published averages with their sources. Before, they were only named as missing. A pitched roof of standing-seam metal is priced as metal. A sum of your own for the outside takes their place.
 - Heating plans: a home with decks or patios on every side gets its outdoor unit, on the ground at the edge of a deck. It had none.
 - Heating plans: a refrigerant line goes around a courtyard, in or along the home, where it was drawn straight across. Its length is that of the way drawn.
 - A walk-in closet with a dresser in it is named Closet, no longer Room.

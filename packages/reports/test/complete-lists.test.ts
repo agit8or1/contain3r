@@ -104,7 +104,7 @@ describe('water and drains', () => {
 });
 
 describe('the estimate names every kind of work of phase 16', () => {
-  const NAMED = ['Containers', 'Delivery', 'Crane and placement', 'Site preparation', 'Foundation', 'Cutting the steel', 'Extra steel and reinforcement', 'Welding', 'Corrosion protection', 'Roof covering, waterproofing', 'Insulation', 'Interior walls, with their framing', 'Drywall', 'Flooring', 'Painting', 'Doors', 'Windows', 'Electrical', 'Plumbing', 'Heating and cooling', 'Ventilation', 'Appliances', 'Cabinets', 'Countertops', 'Bathroom fixtures', 'Utility connections', 'Engineering', 'Permits', 'Labor and equipment', 'Taxes'];
+  const NAMED = ['Containers', 'Delivery', 'Crane and placement', 'Site preparation', 'Foundation', 'Cutting the steel', 'Extra steel and reinforcement', 'Welding', 'Corrosion protection', 'Roof covering and gutters', 'Waterproofing and outside finish', 'Insulation', 'Interior walls, with their framing', 'Drywall', 'Flooring', 'Painting', 'Doors', 'Windows', 'Electrical', 'Plumbing', 'Heating and cooling', 'Ventilation', 'Appliances', 'Cabinets', 'Countertops', 'Bathroom fixtures', 'Utility connections', 'Engineering', 'Permits', 'Labor and equipment', 'Taxes'];
   it.each(homes)('%s', (_, d) => {
     const c = planCost(d);
     const work = costByWork(c);
