@@ -42,10 +42,14 @@ export const HVAC_PLAN = {
 
 const GROUP = (e: DeviceEntity) => deviceDef(e.type).group;
 export const isHvac = (e: DeviceEntity) => GROUP(e) === 'hvac';
+/** a dressing room or store no larger than this has no unit of its own; planning value, mm² */
+const STORE_MM2 = 10e6;
+/** Clothes and things are kept there and nobody stays: air reaches it through its door, and the plans say it has no unit. */
+const onlyKeeps = (r: Room, furniture: readonly FurnitureEntity[]) => r.areaMm2 <= STORE_MM2 && furniture.length > 0 && furniture.every((e) => /^(closet|dresser|storageShelves|gunSafe)$/.test(e.type));
 /** rooms where people spend time: heated and cooled directly */
 export function needsConditioning(r: Room, furniture: readonly FurnitureEntity[]): boolean {
   const k = roomKind(r, furniture);
-  return k !== 'bathroom' && k !== 'laundry' && r.areaMm2 >= HVAC_PLAN.smallestRoomMm2 && !['storage', 'utility', 'circulation', 'mudroom'].includes(r.tag.use);
+  return k !== 'bathroom' && k !== 'laundry' && r.areaMm2 >= HVAC_PLAN.smallestRoomMm2 && !onlyKeeps(r, furniture) && !['storage', 'utility', 'circulation', 'mudroom'].includes(r.tag.use);
 }
 
 const meets = (a: Rect, b: Rect) => a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;
