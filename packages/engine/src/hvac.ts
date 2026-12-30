@@ -11,6 +11,7 @@ import { SERVICE_MM, heaterZone, zoneTest } from './service.js';
 import { DEVICE_DEFS, FURNITURE_DEFS, withinReach, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, levelHeightsMm, type ContainerEntity, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, detectRooms, detectSpaces, entityRect, facing, furnitureRect, nearestRun, openingHost, openingPlacement, runPoint, runsClearOfPockets, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
 import { placeName, roomKind, roomOf } from './electrical.js';
+import { atService, outdoorsMm, pipeRoute } from './pipe-route.js';
 import { plumbingPlan } from './plumbing.js';
 import { designSnapshot } from './snapshot.js';
 
@@ -346,6 +347,9 @@ export function withHvac(d: Design): Design {
 
 /* ------------------------------------------------------------------ runs and schedule */
 
+/** a line this near to a wall runs along it, not across a yard */
+const ALONG_WALL_MM = 900;
+
 export type AirSystem = 'lineset' | 'condensate' | 'supply' | 'return' | 'exhaust' | 'intake';
 export const AIR_LABELS: Readonly<Record<AirSystem, string>> = {
   lineset: 'Refrigerant line set, with power and control',
@@ -431,6 +435,26 @@ export function hvacPlan(d: Design): HvacPlan {
     u.runMm = lengthMm;
   };
 
+  /** Line sets run in or along the home. The straight way is kept unless it crosses a yard or the ground between two wings. */
+  const addLineSet = (u: HvacUnit, o: HvacUnit, extra: number) => {
+    const home = all.flatMap((e) => (e.kind === 'container' && (e.levelId === u.levelId || e.levelId === o.levelId) ? [containerRect(e)] : []));
+    const near = home.map((r) => grow(r, ALONG_WALL_MM));
+    const long = (pts: readonly Pt[]) => pts.reduce((n, p, i) => (i ? n + Math.abs(p.x - pts[i - 1]!.x) + Math.abs(p.y - pts[i - 1]!.y) : 0), 0);
+    let best = square(u.at, o.at);
+    let open = outdoorsMm(near, best);
+    for (const way of [() => square(o.at, u.at).reverse(), () => pipeRoute([...home, atService(o.at)], [[u.at, u.at]], o.at)]) {
+      if (!open) break;
+      const pts = way();
+      const mm = pts ? outdoorsMm(near, pts) : Infinity;
+      if (pts && mm < open) [best, open] = [pts, mm];
+    }
+    const lengthMm = Math.round((long(best) + extra) * (1 + HVAC_PLAN.slack));
+    // drawn from the indoor unit, whichever way it was looked for
+    const starts = Math.hypot(best[0]!.x - u.at.x, best[0]!.y - u.at.y) < 1;
+    runs.push({ system: 'lineset', levelId: u.levelId, pts: starts ? best : [...best].reverse(), lengthMm, from: u.mark });
+    u.runMm = lengthMm;
+  };
+
   const outdoor = units.filter((u) => u.type === 'heatPump');
   const heads = units.filter((u) => u.type === 'miniSplit');
   const drop = DEVICE_DEFS.miniSplit.heightMm;
@@ -442,14 +466,14 @@ export function hvacPlan(d: Design): HvacPlan {
     if (h.outdoor || load.get(o)! >= share) continue;
     h.outdoor = o.mark;
     load.set(o, load.get(o)! + 1);
-    add('lineset', h, o.at, drop + rise(h.levelId, o.levelId));
+    addLineSet(h, o, drop + rise(h.levelId, o.levelId));
   }
   if (handler) {
     const a = units.find((u) => u.id === handler.id)!;
     const o = outdoor[0];
     if (o) {
       a.outdoor = o.mark;
-      add('lineset', a, o.at, 1000 + rise(a.levelId, o.levelId));
+      addLineSet(a, o, 1000 + rise(a.levelId, o.levelId));
     }
     for (const u of units) if (u.type === 'supplyGrille' || u.type === 'returnGrille') add(u.type === 'supplyGrille' ? 'supply' : 'return', u, a.at, rise(u.levelId, a.levelId));
   }

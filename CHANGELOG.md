@@ -290,6 +290,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Heating plans: a refrigerant line goes around a courtyard, in or along the home, where it was drawn straight across. Its length is that of the way drawn.
+- A walk-in closet with a dresser in it is named Closet, no longer Room.
 - Checks: a closet, chair or toilet no longer counts as within reach because someone can stand near it on the other side of a wall. Beds and tables that close the way to what is behind them are now named.
 - Electrical plans: a long name in the list of symbols no longer runs into the symbols beside it.
 - Cost: the price for each square foot of the whole home is said to be for the gross floor area. With several floors it was called the footprint, which is the ground the home covers.

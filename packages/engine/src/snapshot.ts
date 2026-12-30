@@ -146,6 +146,9 @@ const SIGNS: readonly [SpaceUse, RegExp][] = [
 const signOf = (f: FurnitureEntity) => SIGNS.find(([, re]) => re.test(f.type))?.[0] ?? null;
 const signs = (fs: readonly FurnitureEntity[]) => SIGNS.filter(([, re]) => fs.some((f) => re.test(f.type))).map(([u]) => u);
 
+/** a room of closets larger than this may be a bedroom whose bed is not drawn yet */
+const WALK_IN_MM2 = 8e6;
+
 /** What a space is used for, from what stands in it and its shape; `unassigned` when nothing says. */
 export function inferUse(fs: readonly FurnitureEntity[], areaMm2: number, narrowMm: number, longMm: number): SpaceUse {
   const s = signs(fs);
@@ -159,6 +162,8 @@ export function inferUse(fs: readonly FurnitureEntity[], areaMm2: number, narrow
   const plain = s.filter((u) => u !== 'kitchen' || fs.some((f) => !f.type.startsWith('counter') && signOf(f) === 'kitchen'));
   if (s.length) return (plain[0] ?? s[0])!;
   if (areaMm2 < 3.2e6 && fs.length && fs.every((f) => /closet|wardrobe|shelf|bookshelf/i.test(f.type))) return 'closet';
+  // a walk-in closet is larger, and has a dresser in it at times
+  if (areaMm2 < WALK_IN_MM2 && fs.some((f) => /closet|wardrobe/i.test(f.type)) && fs.every((f) => /closet|wardrobe|dresser|shelf/i.test(f.type))) return 'closet';
   if (!fs.length && narrowMm < 1700 && longMm > 2 * narrowMm) return 'circulation';
   return 'unassigned';
 }
