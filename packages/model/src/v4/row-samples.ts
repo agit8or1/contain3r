@@ -67,12 +67,12 @@ export const ROW_SAMPLES: Readonly<Record<string, RowHomeSpec>> = {
     finishes: WIZARD_STYLES.coastal.finishes,
   },
   'large-residence': {
-    name: 'Large residence (seven 40′ high cubes)',
-    rows: 4,
+    name: 'Large residence (six 40′ high cubes)',
+    rows: 3,
     open: 2,
     floors: [
-      { W: [more('bath', 'closet')], E: [{ kit: 'bedroom', bed: 'bedTwin' }], stair: 'N' },
-      { first: 1, W: [{ kit: 'suite' }, { kit: 'bedroom', bed: 'bedTwin' }], E: [more('laundry', 'bath')] },
+      { W: [{ kit: 'bedroom', bed: 'bedQueen' }], E: [{ kit: 'bathLaundryEnd', row: 1 }], stair: 'N' },
+      { W: [{ kit: 'suite' }, { kit: 'bedroom', bed: 'bedTwin' }], E: [more('study', 'bath')] },
     ],
     finishes: WIZARD_STYLES.modern.finishes,
   },
@@ -98,7 +98,7 @@ const ABOUT: Readonly<Record<string, string>> = {
   'four-bedroom-ranch': 'Five joined 40′ high cubes on one floor: a main suite, three more bedrooms, a study, two bathrooms, kitchen with an island, dining, living and laundry.',
   'gym-studio-four': 'Five joined 40′ high cubes with a large room for a gym, music or a workshop, a main suite with its own bathroom, two more bedrooms, a second bathroom and laundry.',
   'family-four-bedroom': 'Six 40′ high cubes on two floors: great room, a guest bedroom and a bathroom below; above, a main suite, two bedrooms, one with a closet room, and a bathroom.',
-  'large-residence': 'Seven 40′ high cubes on two floors: great room, two bedrooms and a bathroom below; above, a main suite, two bedrooms, one with its own bathroom, and laundry.',
+  'large-residence': 'Six 40′ high cubes on two floors: great room, a bedroom and a bathroom with the laundry below; above, a main suite, two bedrooms, one with its own bathroom, and a study.',
   'entertainer-two-storey': 'Nine 40′ high cubes: a large open kitchen and living room, a home theater, a second sitting room and a guest bedroom with a bathroom below; above, a main suite and three bedrooms, one with its own bathroom, a hall bathroom and laundry.',
 };
 
