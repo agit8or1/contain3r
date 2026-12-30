@@ -131,6 +131,12 @@ test('from Build plans, and nothing to correct is said', async ({ page }) => {
   await expect(page.locator('#correct-trial')).toBeVisible({ timeout: 60_000 });
   await page.locator('#btn-correct-apply').click();
   await expect(page.locator('#correct-said')).toContainText('Applied', { timeout: 30_000 });
+  // what is left is for the owner to choose: shown as such, and after a yes there is nothing more
+  await page.locator('#btn-correct-all').click();
+  await expect(page.locator('#correct-steps > li').first()).toContainText('Yours to decide', { timeout: 60_000 });
+  await expect(page.locator('#correct-steps > li').filter({ hasNotText: 'Yours to decide' })).toHaveCount(0);
+  await page.locator('#btn-correct-apply').click();
+  await expect(page.locator('#correct-said')).toContainText('Applied', { timeout: 30_000 });
   await page.locator('#btn-correct-all').click();
   await expect(page.locator('#correct-said')).toContainText(/Nothing/, { timeout: 60_000 });
 });
@@ -314,6 +320,21 @@ test('Auto-Correct All: one yes to all choices, one of them left out again, noth
   await expect(page.locator('#correct-steps')).not.toContainText('Add a fridge');
   await page.locator('#correct-trial').getByRole('button', { name: 'Cancel' }).click();
   await expect.poll(() => entities(page)).toBe(before);
+});
+
+test('what is known and what is not: eight answers, none better than what the program can see, each leads to its findings', async ({ page }) => {
+  await open(page);
+  await page.locator('#design-states > summary').click();
+  const row = (area: string) => page.locator(`#area-states > li[data-area="${area}"]`);
+  await expect(page.locator('#area-states > li')).toHaveCount(8);
+  await expect(row('geometry')).toHaveAttribute('data-status', 'failed');
+  for (const area of ['support', 'acoustics', 'regulatory', 'penetration']) await expect(row(area)).toHaveAttribute('data-status', /unverified|failed/);
+  await row('livability').locator('details > summary').click();
+  const go = row('livability').locator('[data-goto]').first();
+  const id = await go.getAttribute('data-goto');
+  await go.click();
+  await expect(page.locator(`#design-check [data-finding="${id}"]`).first()).toBeInViewport();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
 
 test('what was asked for: written down, compared after a check, and a lack of it is listed', async ({ page }) => {

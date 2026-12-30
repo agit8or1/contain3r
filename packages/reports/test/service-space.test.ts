@@ -1,7 +1,9 @@
 /** Owner's brief 2026-12-30, section 4: a shallow box, a drain thicker than its wall, and nothing passed on a guess. */
 import { describe, expect, it } from 'vitest';
 import { presetDesign, wizardDesign, type Design, type WizardOptions } from '@contain3r/model/v4';
+import { computeTakeoffV2 } from '@contain3r/engine';
 import { finishHome } from '../src/checks/generate.js';
+import { findings } from '../src/checks/findings.js';
 import { overallFit, serviceFits } from '../src/checks/service-space.js';
 
 const base: Design = finishHome(wizardDesign({ layout: 'side', storeys: 1, bedrooms: 3, bathrooms: 2, laundry: true } as WizardOptions, new Date(0)), { electrical: true, hvac: true, space: false }).design;
@@ -34,5 +36,15 @@ describe('what goes into a wall fits in it', () => {
     expect(at(deep(90), 'box', 90).every((x) => x.status === 'verified')).toBe(true);
     expect(at(deep(90), 'box', 90.1).every((x) => x.status === 'failed')).toBe(true);
     expect(at(deep(undefined), 'box', 90).every((x) => x.status === 'unverified')).toBe(true);
+  });
+  it('stands in the list for information, with the things it is about', () => {
+    const full = (d: Design) => findings(d, { takeoff: computeTakeoffV2(d) });
+    const list = full(deep(38.1));
+    const drain = list.find((x) => x.rule === 'services.drain-too-deep')!;
+    expect(drain.severity).toBe('info');
+    expect(drain.ids.length).toBeGreaterThan(0);
+    expect(list.some((x) => x.rule.startsWith('shell.'))).toBe(true);
+    const entered = { ...deep(90), insulation: { ...deep(90).insulation!, boxDepthMm: 60 } };
+    expect(full(entered).some((x) => x.rule.startsWith('services.box'))).toBe(false);
   });
 });

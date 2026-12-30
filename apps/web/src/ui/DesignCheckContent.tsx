@@ -53,6 +53,7 @@ import { containerLabel, formatArea, formatLength, type CorrectionRecord, type D
 import { designSnapshot } from '@contain3r/engine';
 import type { Room } from '@contain3r/geometry';
 import { loadReviews } from './BuildPlansContent';
+import { AreaStates } from './AreaStates';
 import { HealthGrid } from './HealthGrid';
 import { FloorSketch } from './WizardSketch';
 import { ChangeIn3D, changedPart } from './PlansIn3D';
@@ -254,7 +255,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
   const toFinding = (id: string) =>
     run('Checking…', async () => {
       await fresh();
-      set({ filter: 'all', place: '' });
+      set({ filter: 'all', place: '', part: null });
       let tries = 0;
       const go = () => {
         const li = document.querySelector<HTMLElement>(`[data-finding="${CSS.escape(id)}"]`);
@@ -509,6 +510,12 @@ export function DesignCheckContent(a: DesignCheckActions) {
               <b>Design health</b>
             </summary>
             <HealthGrid areas={v.check.health} picked={v.part} pick={(id) => set({ part: id, filter: 'all' })} />
+          </details>
+          <details className="find-group" id="design-states">
+            <summary>
+              <b>What is known and what is not</b>
+            </summary>
+            <AreaStates states={v.check.states} findings={v.check.findings} show={toFinding} />
           </details>
           {forProfessionals(v.check.findings).length > 0 && (
             <p>

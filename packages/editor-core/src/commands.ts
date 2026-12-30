@@ -1776,7 +1776,7 @@ export function startInsulation(main: 'A' | 'B'): Mutation {
   return {
     label: `Insulation: start from preset ${main}`,
     recipe: (d) => {
-      const keep = d.insulation ? { climate: d.insulation.climate, unconditioned: d.insulation.unconditioned, corrugationFillIn: d.insulation.corrugationFillIn } : {};
+      const keep = d.insulation ? { climate: d.insulation.climate, unconditioned: d.insulation.unconditioned, corrugationFillIn: d.insulation.corrugationFillIn, boxDepthMm: d.insulation.boxDepthMm } : {};
       const next = presetDesign(main);
       for (const [k, v] of Object.entries(keep)) if (v !== undefined) (next as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(v));
       d.insulation = checkedInsulation(next) as D['insulation'];
@@ -1867,7 +1867,7 @@ export function setContainerConditioned(containerId: string, conditioned: boolea
 }
 
 /** Climate (for the moisture checks) and the corrugation fill depth; null removes a value. */
-export function setInsulationOptions(o: { climate?: InsulationDesign['climate'] | null; corrugationFillIn?: number | null }): Mutation {
+export function setInsulationOptions(o: { climate?: InsulationDesign['climate'] | null; corrugationFillIn?: number | null; boxDepthMm?: number | null }): Mutation {
   return insulationEdit('Insulation: options', (ins) => {
     if (o.climate !== undefined) {
       if (o.climate === null) delete ins.climate;
@@ -1876,6 +1876,10 @@ export function setInsulationOptions(o: { climate?: InsulationDesign['climate'] 
     if (o.corrugationFillIn !== undefined) {
       if (o.corrugationFillIn === null) delete ins.corrugationFillIn;
       else ins.corrugationFillIn = o.corrugationFillIn;
+    }
+    if (o.boxDepthMm !== undefined) {
+      if (o.boxDepthMm === null) delete ins.boxDepthMm;
+      else ins.boxDepthMm = o.boxDepthMm;
     }
   });
 }

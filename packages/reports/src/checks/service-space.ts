@@ -6,10 +6,10 @@
  * unverified: its fittings, slope, insulation and fixings take room that is not drawn. A box is unverified until its
  * real depth is entered. No wall is taken to be deep enough because walls usually are.
  */
-import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemFor } from '@contain3r/model/v4';
 import { containerRect, containsPt, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { DRAIN_OD_MM, applicableLayers, insulationSurvey, plumbingPlan } from '@contain3r/engine';
-import { systemFor } from '@contain3r/model/v4';
+import { DRAIN_OD_MM, applicableLayers, insulationSurvey, plumbingPlan, shellSurvey } from '@contain3r/engine';
+import type { Remark } from './surroundings.js';
 
 /** the four answers of the brief; "verified" only from entered data */
 export type FitStatus = 'verified' | 'failed' | 'unverified' | 'not-applicable';
@@ -88,7 +88,7 @@ const OTHER_WAY = 'Use a surface raceway or a baseboard chase that can be opened
 const OTHER_PIPE = 'Bring it up through the floor where the frame and the building department allow it, stand the fixture at a framed inner wall, or build a chase inside the insulation.';
 
 /** Every wall box and every drain that leaves through a wall, with what is known about the room for it. */
-export function serviceFits(d: Design, facts: ServiceFacts = {}): ServiceFit[] {
+export function serviceFits(d: Design, facts: ServiceFacts = d.insulation?.boxDepthMm ? { boxDepthMm: d.insulation.boxDepthMm } : {}): ServiceFit[] {
   const len = (mm: number) => formatLength(mm, d.units);
   const out: ServiceFit[] = [];
   for (const e of Object.values(d.entities)) {
@@ -126,4 +126,32 @@ export function serviceFits(d: Design, facts: ServiceFacts = {}): ServiceFit[] {
 export function overallFit(fits: readonly ServiceFit[]): FitStatus {
   const own = fits.filter((x) => x.status !== 'not-applicable');
   return !own.length ? 'not-applicable' : own.some((x) => x.status === 'failed') ? 'failed' : own.some((x) => x.status === 'unverified') ? 'unverified' : 'verified';
+}
+
+/** Both questions of the brief as lines of the check: for information until every home can be drawn without them. */
+export function wallRemarks(d: Design): Remark[] {
+  const out: Remark[] = [];
+  const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const shell = shellSurvey(d);
+  if (shell && (shell.state === 'failed' || shell.state === 'unverified')) {
+    const { failed, unverified } = shell.counts;
+    out.push({
+      rule: `shell.${shell.state}`,
+      severity: 'info',
+      area: 'Container shell',
+      text: d.insulation
+        ? `${[...(failed ? [`${count(failed, 'layer is', 'layers are')} fastened into the container steel`] : []), ...(unverified ? [`for ${count(unverified, 'layer')} nobody has documented how they are held`] : [])].join(', and ')}. The insulation panel lists them and shows a build-up that fastens nothing to the steel; what carries it stays open until someone documents it.`
+        : 'No insulation is designed, so it is not known whether the lining is fastened into the container steel.',
+    });
+  }
+  const fits = serviceFits(d);
+  for (const what of ['drain', 'box'] as const) {
+    const own = fits.filter((x) => x.what === what);
+    const no = own.filter((x) => x.status === 'failed');
+    const open = own.filter((x) => x.status === 'unverified');
+    const name = what === 'drain' ? ['drain does', 'drains do'] : ['outlet or switch box does', 'outlet and switch boxes do'];
+    if (no.length) out.push({ rule: `services.${what}-too-deep`, severity: 'info', area: 'Pipes and boxes in walls', text: `${count(no.length, name[0]!, name[1]!)} not fit in the wall behind. ${no[0]!.text}`, ids: no.map((x) => x.id), key: what });
+    if (open.length) out.push({ rule: `services.${what}-open`, severity: 'info', area: 'Pipes and boxes in walls', text: `Not confirmed for ${count(open.length, what === 'drain' ? 'drain' : 'outlet or switch box', what === 'drain' ? 'drains' : 'outlet and switch boxes')}: room in the wall. To be known: ${[...new Set(open.flatMap((x) => x.missing))].join('; ')}.`, ids: open.map((x) => x.id), key: what });
+  }
+  return out;
 }

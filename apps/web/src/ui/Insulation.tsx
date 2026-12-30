@@ -175,6 +175,20 @@ function InsulationPart() {
             onBlur={(e) => run(setInsulationOptions({ corrugationFillIn: num(e.target.value) ?? null }))}
           />
         </label>{' '}
+        <label title="From the data sheet of the outlet and switch boxes, with the room the cable needs behind them. Without it the check cannot say whether they fit in the walls.">
+          Box depth, in{' '}
+          <input
+            id="insulation-box-depth"
+            type="number"
+            min={0.5}
+            max={11}
+            step={0.125}
+            style={{ width: 70 }}
+            defaultValue={ins.boxDepthMm ? Math.round((ins.boxDepthMm / 25.4) * 1000) / 1000 : ''}
+            key={`box${ins.boxDepthMm}`}
+            onBlur={(e) => run(setInsulationOptions({ boxDepthMm: num(e.target.value) ? num(e.target.value)! * 25.4 : null }))}
+          />
+        </label>{' '}
         <button className="btn small" id="btn-insulation-remove" onClick={() => run(clearInsulation())} title="Containers go back to the interior assembly of the takeoff settings">
           Remove insulation design
         </button>

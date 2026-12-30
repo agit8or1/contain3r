@@ -212,6 +212,8 @@ export interface InsulationDesign {
   unconditioned?: string[];
   /** average extra depth spray foam fills in the corrugation, in (from the profile drawing) */
   corrugationFillIn?: number;
+  /** depth of the outlet and switch boxes used, from their data sheet, with room for the cable behind them, mm */
+  boxDepthMm?: number;
   /** climate for the moisture warnings (the code pack decides any requirement) */
   climate?: Climate;
   /** places where the steel may be pierced after all, by id */
@@ -364,6 +366,7 @@ export const insulationDesignSchema = z.object({
   containers: z.optional(z.record(z.string().check(z.maxLength(80)), surfaceMap)),
   unconditioned: z.optional(z.array(z.string().check(z.maxLength(80))).check(z.maxLength(INSULATION_LIMITS.containers))),
   corrugationFillIn: z.optional(z.number().check(z.gte(0), z.lte(6))),
+  boxDepthMm: z.optional(z.number().check(z.gt(0), z.lte(300))),
   climate: z.optional(z.enum(CLIMATES)),
   shellExceptions: z.optional(z.record(id, shellExceptionSchema)),
 });
