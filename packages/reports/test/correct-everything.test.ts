@@ -1,13 +1,14 @@
 /** Owner's report 2026-12-30: Auto-Correct did not correct all it could. Each case is a finished home damaged by hand. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { wizardDesign, type Design, type Entity, type WizardOptions } from '@contain3r/model/v4';
+import { validateDesign, type Design, type Entity } from '@contain3r/model/v4';
 import { finishHome } from '../src/checks/generate.js';
 import { correctAll, smallerBeds } from '../src/checks/correct-all.js';
 import { findings } from '../src/checks/findings.js';
 
 const hard = (d: Design) => findings(d).filter((x) => ['critical', 'warning'].includes(x.severity));
-const base = finishHome(wizardDesign({ layout: 'side', storeys: 1, bedrooms: 3, bathrooms: 2, laundry: true } as WizardOptions, new Date(0)), { electrical: true, hvac: true, space: false }).design;
+// made and saved by build 103: these cases need the same home whatever the wizard draws today
+const base = (validateDesign(JSON.parse(readFileSync(new URL('./fixtures/home-build-103.json', import.meta.url), 'utf8'))) as { ok: true; design: Design }).design;
 const change = (f: (es: Record<string, Entity>) => void): Design => {
   const entities = { ...base.entities };
   f(entities);
