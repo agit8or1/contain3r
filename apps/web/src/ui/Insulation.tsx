@@ -46,6 +46,7 @@ import {
   setInsulationOptions,
   setInsulationSurface,
   setInsulationSystem,
+  setShellException,
   setOverhead,
   startInsulation,
 } from '@contain3r/editor-core';
@@ -504,12 +505,49 @@ function FinishedInterior({ doc, survey, onConditioned }: { doc: Design; survey:
 const SHELL_WORDS: Readonly<Record<ShellState, string>> = { failed: 'Failed', unverified: 'Not verified', verified: 'Documented', 'not-applicable': 'Not applicable' };
 
 /** What is fastened to the container steel, and the same home with nothing fastened to it: looked at first, then one undo step. */
+const EXCEPTION_FIELDS = [['location', 'Where exactly'], ['reason', 'Why it has to go into the steel'], ['sealing', 'How the holes are sealed'], ['corrosion', 'Protection against corrosion'], ['reviewedBy', 'Reviewed by, and when']] as const;
+/** One layer that may go into the steel after all. The check goes on failing until every field is filled in. */
+function ExceptionPart({ doc, systemId, layerId, run }: { doc: Design; systemId: string; layerId: string; run: (m: ReturnType<typeof setShellException>) => void }) {
+  const kept = Object.values(doc.insulation?.shellExceptions ?? {}).find((e) => e.systemId === systemId && e.layerId === layerId);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const value = (k: (typeof EXCEPTION_FIELDS)[number][0]) => draft[k] ?? kept?.[k] ?? '';
+  return (
+    <details className="fine" data-exception={layerId}>
+      <summary>{kept ? 'Exception entered' : 'Ask for an exception'}</summary>
+      {EXCEPTION_FIELDS.map(([k, label]) => (
+        <label key={k} style={{ display: 'block' }}>
+          {label} <input data-field={k} maxLength={200} value={value(k)} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+        </label>
+      ))}
+      <button
+        className="btn small"
+        data-act="save"
+        disabled={!value('location').trim() || !value('reason').trim()}
+        onClick={() => {
+          const e: Parameters<typeof setShellException>[2] = { location: value('location').trim(), reason: value('reason').trim() };
+          for (const k of ['sealing', 'corrosion', 'reviewedBy'] as const) if (value(k).trim()) e[k] = value(k).trim();
+          run(setShellException(systemId, layerId, e));
+          setDraft({});
+        }}
+      >
+        Keep
+      </button>{' '}
+      {kept && (
+        <button className="btn small" data-act="remove" onClick={() => run(setShellException(systemId, layerId, null))}>
+          Remove
+        </button>
+      )}
+      <p>The check counts it as failed until every field is filled in. A name entered here is your note; the program approves nothing.</p>
+    </details>
+  );
+}
+
 function ShellPart({ doc, run }: { doc: Design; run: (m: ReturnType<typeof freeInsulationOfShell>) => void }) {
   const [open, setOpen] = useState(false);
   const now = useMemo(() => shellSurvey(doc), [doc]);
   const next = useMemo(() => shellPreview(doc), [doc]);
   if (!now) return null;
-  const list = now.attachments.filter((a) => a.state === 'failed' || a.state === 'unverified');
+  const list = now.attachments.filter((a) => a.state === 'failed' || a.state === 'unverified' || a.exceptionId);
   return (
     <div id="shell-attachments" data-state={now.state}>
       <h3>Fastened to the container</h3>
@@ -519,8 +557,9 @@ function ShellPart({ doc, run }: { doc: Design; run: (m: ReturnType<typeof freeI
       {list.length > 0 && (
         <ul>
           {list.map((a) => (
-            <li key={`${a.systemId}|${a.layerId}|${a.state}|${a.text}`} data-state={a.state}>
+            <li key={`${a.systemId}|${a.layerId}|${a.surfaces.join()}`} data-state={a.state}>
               <b>{SHELL_WORDS[a.state]}:</b> {attachmentText(a)}
+              {a.layerId && (a.held === 'shell-fastened' || (a.held === null && a.state === 'failed')) && !a.missing.length && <ExceptionPart doc={doc} systemId={a.systemId} layerId={a.layerId} run={run} />}
             </li>
           ))}
         </ul>

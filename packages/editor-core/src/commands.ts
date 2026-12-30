@@ -72,6 +72,7 @@ import {
   freeOfShell,
   presetDesign,
   type FaceLining,
+  type ShellException,
   type FaceSide,
   presetLayers,
   PRESET_LABELS,
@@ -1805,6 +1806,19 @@ export function freeInsulationOfShell(): Mutation {
     if (JSON.stringify(next) === JSON.stringify(ins)) throw new CommandError('nothing in this insulation design is fastened to the steel');
     ins.systems = next.systems;
     if (next.faces) ins.faces = next.faces;
+  });
+}
+
+/** Allow one layer to be fastened into the steel after all, for a stated place and reason; `null` takes that back. Until all of it is filled in and reviewed the shell check still fails. */
+export function setShellException(systemId: string, layerId: string, e: Omit<ShellException, 'systemId' | 'layerId'> | null): Mutation {
+  return insulationEdit('Insulation: exception for the steel', (ins) => {
+    if (!ins.systems[systemId]?.layers.some((l) => l.id === layerId)) throw new CommandError('no such layer');
+    const all = { ...(ins.shellExceptions ?? {}) };
+    const key = Object.keys(all).find((k) => all[k]!.systemId === systemId && all[k]!.layerId === layerId) ?? newId();
+    if (e) all[key] = { systemId, layerId, ...e };
+    else delete all[key];
+    if (Object.keys(all).length) ins.shellExceptions = all;
+    else delete ins.shellExceptions;
   });
 }
 

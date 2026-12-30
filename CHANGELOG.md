@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Insulation design: a layer can get an exception to go into the container steel, with its place, reason, sealing, corrosion protection and review. It counts as failed until all of them are filled in.
+- Construction checklist: the stop before boards go on names what is still open in this design: supports, backing, board edges, and valves and traps behind a finish.
 - Contractor documents and plans: a schedule of the wall, roof and floor build-ups. Each has a mark, and each layer says how thick it is, how it is held, and what is not documented yet.
 - Checks: a bedroom whose way from the door to a window that opens is narrower than 24 in is named, with what stands in the way. That is a planning value of this program, not a rule of a code.
 - Checks: doors, boxes and ducts that lead sound from a louder room into a bedroom are named and can be clicked. The answer on sound fails only where such a place defeats what was chosen against noise; no rating is given.

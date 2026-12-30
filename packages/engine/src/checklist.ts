@@ -4,6 +4,9 @@
  * Pure. A task is listed only when the design calls for it, with the open points of the design's own
  * checks as its unresolved prerequisites. It is a planning list: not a code, a permit or an approval.
  */
+import { backingPlaces } from './backing.js';
+import { boardSeams, reachPlaces } from './closing.js';
+import { shellSurvey } from './shell.js';
 import { containersOnLevel } from '@contain3r/geometry';
 import { SAFETY_ITEMS, SAFETY_LABELS, WELDED_METHODS, type ChecklistMark, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { foundationWarnings } from './foundation.js';
@@ -105,6 +108,15 @@ export function constructionChecklist(doc: Design, takeoff: Pick<TakeoffV2, 'rec
   const ins = doc.insulation ? insulationWarnings(doc.insulation, survey.present, containers.map((c) => c.id)) : [];
   const BARRIER = new Set(['missing-thermal-barrier', 'exposed-foam']);
   const barrier = warn(ins.filter((w) => BARRIER.has(w.code)));
+  const hung = backingPlaces(doc).filter((p) => p.why !== 'grab' && !p.document).length;
+  const hidden = reachPlaces(doc).length;
+  const support = (shellSurvey(doc)?.attachments ?? []).filter((a) => a.missing.length > 0).length;
+  const closing = [
+    ...(support ? [`${plural(support, 'layer has', 'layers have')} no documented support without the container steel.`] : []),
+    ...(hung ? [`Backing is not documented for ${plural(hung, 'thing')} that ${hung === 1 ? 'hangs' : 'hang'} or ${hung === 1 ? 'is' : 'are'} tied back.`] : []),
+    ...(hidden ? [`${plural(hidden, 'fixture needs', 'fixtures need')} a panel that opens, for a valve or trap behind the finish.`] : []),
+    ...boardSeams(doc).filter((s) => s.state !== 'lands').map((s) => s.text),
+  ];
   const none = (what: string) => [`No ${what} is entered for this design yet.`];
 
   const defs: Def[] = [
@@ -134,7 +146,7 @@ export function constructionChecklist(doc: Design, takeoff: Pick<TakeoffV2, 'rec
     { id: 'rough-in', phase: 'interior', label: 'Rough electrical, plumbing and mechanical work', after: ['leak-test', 'reinforcement', 'framing'], professional: 'Licensed trades and the building inspector', detail: 'Runs and penetrations in place and inspected before they are covered; new penetrations sealed.' },
     { id: 'hold-services', phase: 'interior', label: 'STOP: look at frames, pipes and cables before insulating', after: ['framing', 'rough-in'], hold: true, professional: 'Licensed trades, and the building inspector where required', detail: 'Pipes tested under pressure, drains tested with water, boxes and drains clear of the steel and of the finished face, backing in place and supported. Photograph every wall and ceiling with a tape measure in view.' },
     { id: 'insulation', phase: 'interior', label: 'Insulation', after: ['leak-test', 'rough-in', 'hold-services', 'weld-inspection', 'wall-modifications'], where: 'insulation', issues: doc.insulation ? warn(ins.filter((w) => !BARRIER.has(w.code))) : none('insulation design'), detail: foam ? 'All cutting and welding finished before any foam goes in.' : 'Continuous, with thermal bridges broken.' },
-    { id: 'hold-closure', phase: 'interior', label: 'STOP: look at insulation and seals before boards go on', after: ['insulation'], hold: true, professional: 'Building inspector where required', detail: 'No gaps in the insulation, air and moisture layers sealed around openings, boxes and pipes, no screw tip or frame touching the steel where the design keeps them apart, access panels where valves and joints are.' },
+    { id: 'hold-closure', phase: 'interior', label: 'STOP: look at insulation and seals before boards go on', after: ['insulation'], hold: true, where: 'insulation', issues: closing, professional: 'Building inspector where required', detail: 'No gaps in the insulation, air and moisture layers sealed around openings, boxes and pipes, no screw tip or frame touching the steel where the design keeps them apart, access panels where valves and joints are.' },
     { id: 'thermal-barrier', phase: 'interior', label: 'Thermal barrier over the foam', after: ['insulation', 'hold-closure'], when: foam, professional: 'Building inspector', where: 'insulation', issues: barrier, detail: 'Foam plastic covered as its listing and the building code require.' },
     { id: 'hold-wet-areas', phase: 'interior', label: 'STOP: test the waterproofing of showers and baths before tiling', after: ['hold-closure', 'thermal-barrier'], when: showers > 0, hold: true, professional: 'Tile or waterproofing contractor, and the building inspector where required', detail: `${plural(showers, 'shower or bath', 'showers and baths')}: backing, waterproofing, corners and drain connection as the maker of the system describes, then a water test by its instructions.` },
     { id: 'humidity-control', phase: 'interior', label: 'Ventilation and humidity control', after: ['insulation', 'rough-in'], professional: 'HVAC contractor', detail: 'Fresh air, dehumidifying and bathroom and kitchen exhaust sized for a tight steel building.' },

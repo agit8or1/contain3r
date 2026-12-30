@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FACE_SIDES, emptyDesign, parseDesignFile, presetDesign, serializeDesignV4, type Design } from '@contain3r/model/v4';
-import { backingPlaces, boardSeams, computeTakeoffV2, reachPlaces, wallOptions } from '@contain3r/engine';
+import { assemblySchedule, backingPlaces, boardSeams, computeTakeoffV2, reachPlaces, wallOptions } from '@contain3r/engine';
 import { EditorStore, setBacking } from '@contain3r/editor-core';
 import { buildPlans, finishHome } from '../src/index.js';
 import { wallDetails } from '../src/details.js';
@@ -24,6 +24,18 @@ describe('details drawn from the layers', () => {
     expect(w).toContain('thickness not entered');
     expect(wallDetails(now, len).every((x) => x.open.length > 0)).toBe(true);
   });
+  it('a size has only entered layers in it, and each title names its build-up of the schedule', () => {
+    const marks = assemblySchedule(hybrid).map((b) => b.mark);
+    const plan = words(hybrid, 'plan');
+    // 38 mm of framing and 13 mm of board; the finish has no thickness
+    expect(plan).toContain('51mm and the finish inside the steel');
+    expect(plan.some((t) => /^Rib and valley, from above: BU\d+$/.test(t))).toBe(true);
+    const wet = words(hybrid, 'wet').find((t) => t.startsWith('Behind a sink'))!;
+    const deep = assemblySchedule(hybrid).find((b) => b.own)!;
+    expect(assemblySchedule(hybrid).filter((b) => b.own).map((b) => b.mark)).toContain(wet.split(': ')[1]);
+    expect(deep.insideMm).toBe(102);
+    for (const x of wallDetails(hybrid, len)) for (const m of (words(hybrid, x.id).join(' ').match(/BU\d+/g) ?? [])) expect(marks).toContain(m);
+  });
   it('the wet wall takes the deep side; without one it says that the drain does not fit', () => {
     expect(Object.values(hybrid.insulation!.faces!).some((f) => FACE_SIDES.some((s) => f[s]))).toBe(true);
     expect(words(hybrid, 'wet')).toContain('Drain 48mm in 89mm');
@@ -33,7 +45,7 @@ describe('details drawn from the layers', () => {
     const plan = wallDetails(hybrid, len)[0]!.part.draw(1 / 4, 1);
     const c = plan.find((p) => p.t === 'text' && /service cavity/i.test(p.text));
     expect(c).toMatchObject({ color: '#b45309' });
-    expect(c && 'text' in c && c.text).toContain('not designed and not drawn');
+    expect(c && 'text' in c && c.text).toContain('on a second frame, not designed');
   });
   it('is a sheet of its own when asked for, and not in the full package yet', () => {
     const make = (parts?: ['details']) => buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date(0), doc: hybrid, takeoff: computeTakeoffV2(hybrid), rooms: [], ...(parts ? { parts } : {}) });

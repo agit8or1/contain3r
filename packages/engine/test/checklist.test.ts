@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvalFingerprints, emptyDesign, emptyStructure, starterWeatherproofing, validateDesign, type Design } from '@contain3r/model/v4';
+import { approvalFingerprints, emptyDesign, emptyStructure, starterWeatherproofing, validateDesign, type Design, presetDesign } from '@contain3r/model/v4';
 import { CHECKLIST_PHASES, computeTakeoffV2, constructionChecklist, type ChecklistTask } from '../src/index.js';
 
 const FT = 304.8;
@@ -54,6 +54,14 @@ describe('construction checklist', () => {
     expect(task(design(), 'corrosion-protection')!.after).toEqual(['reinforcement']);
     expect(task(design(), 'reinforcement')!.after).toEqual(['wall-modifications']);
     expect(task(design(false), 'corrosion-protection')!.after).toEqual(['set-containers', 'coating-assessment']);
+  });
+
+  it('everything is looked at before the walls are closed; what is open is named', () => {
+    const d = design(false);
+    d.entities.w = { id: 'w', kind: 'furniture', type: 'washer', levelId: d.entities.a!.levelId, cx: 0, cy: 0, rot: 0 };
+    d.insulation = presetDesign('A');
+    const t = task(d, 'hold-closure')!;
+    expect(t.issues.join(' ')).toMatch(/1 fixture needs a panel that opens/);
   });
 
   it('waits for the tasks before it, then is ready', () => {

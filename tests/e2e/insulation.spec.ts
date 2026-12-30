@@ -125,3 +125,27 @@ test('ways to hold the walls: compared on request, chosen as one step, undone', 
   await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
   expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.insulation))).toBe(before);
 });
+
+test('an exception for the steel: failed until every field is filled in, then documented, and taken back', async ({ page }) => {
+  await openPair(page);
+  await page.click('#btn-insulation-a');
+  const all = page.locator('#shell-attachments [data-exception]');
+  await expect(all.first()).toBeVisible();
+  const n = await page.locator('#shell-attachments li[data-state="failed"]').count();
+  const part = all.first();
+  await part.locator('summary').click();
+  await expect(part.locator('[data-act="save"]')).toBeDisabled();
+  await part.locator('[data-field="location"]').fill('North wall, beside the panel');
+  await part.locator('[data-field="reason"]').fill('Panel board');
+  await part.locator('[data-act="save"]').click();
+  await expect(page.locator('#shell-attachments')).toContainText('The exception for it lacks');
+  await expect(page.locator('#shell-attachments li[data-state="failed"]')).toHaveCount(n);
+  const again = all.first();
+  await again.locator('[data-field="sealing"]').fill('Sealant and gasket');
+  await again.locator('[data-field="corrosion"]').fill('Zinc primer');
+  await again.locator('[data-field="reviewedBy"]').fill('Test, 2026-12-30');
+  await again.locator('[data-act="save"]').click();
+  await expect(page.locator('#shell-attachments li[data-state="failed"]')).toHaveCount(n - 1);
+  await page.locator('#shell-attachments li[data-state="verified"] [data-act="remove"]').click();
+  await expect(page.locator('#shell-attachments li[data-state="failed"]')).toHaveCount(n);
+});
