@@ -38,6 +38,7 @@ import {
 } from '@contain3r/model/v4';
 import {
   addInsulationSystem,
+  chooseInsulationDesign,
   clearInsulation,
   freeInsulationOfShell,
   removeInsulationSystem,
@@ -48,7 +49,7 @@ import {
   setOverhead,
   startInsulation,
 } from '@contain3r/editor-core';
-import { attachmentText, insulationSurvey, insulationWarnings, layerR, shellPreview, shellSurvey, systemPerformance, type ShellState } from '@contain3r/engine';
+import { attachmentText, insulationSurvey, insulationWarnings, layerR, shellPreview, shellSurvey, systemPerformance, wallOptions, type ShellState } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
@@ -244,6 +245,7 @@ function InsulationPart() {
 
       <FinishedInterior doc={doc} survey={survey} onConditioned={(id, c) => run(setContainerConditioned(id, c))} />
       <ShellPart doc={doc} run={run} />
+      <WaysPart doc={doc} run={run} />
       <Comparison doc={doc} />
     </div>
   );
@@ -536,6 +538,66 @@ function ShellPart({ doc, run }: { doc: Design; run: (m: ReturnType<typeof freeI
       )}
       <p className="fine">“Documented” means that each part of a support names where it is documented. It is not an engineer’s approval.</p>
     </div>
+  );
+}
+
+/** Ways to hold the inner lining without touching the steel: measured only when asked for, chosen as one undo step. */
+function WaysPart({ doc, run }: { doc: Design; run: (m: ReturnType<typeof chooseInsulationDesign>) => void }) {
+  const [open, setOpen] = useState(false);
+  const ways = useMemo(() => (open ? wallOptions(doc) : []), [doc, open]);
+  const u = doc.units;
+  if (!open)
+    return (
+      <button className="btn small" id="btn-ways" onClick={() => setOpen(true)}>
+        Compare ways to hold the walls
+      </button>
+    );
+  return (
+    <>
+      <h3>Ways to hold the walls</h3>
+      <table className="qty" id="wall-ways">
+        <thead>
+          <tr>
+            <th>Way</th>
+            <th>Usable floor</th>
+            <th>Lost</th>
+            <th>Narrowest</th>
+            <th>Lowest</th>
+            <th>Room behind outer walls</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {ways.map((w) => (
+            <tr key={w.id} data-way={w.id}>
+              <td>
+                <b>{w.label}</b>
+                <div className="fine">
+                  {w.what} {w.failed ? `${w.failed} layers go into the steel. ` : ''}
+                  {w.open.length ? `Not in the figures: ${w.open.join('; ')}.` : ''}
+                </div>
+              </td>
+              <td className="n">{formatArea(w.finishedMm2, u)}</td>
+              <td className="n">{w.id === 'now' ? '—' : w.lostMm2 <= 0 && w.open.length ? 'not known' : `${w.open.length ? 'at least ' : ''}${formatArea(Math.max(0, w.lostMm2), u)}`}</td>
+              <td className="n">{formatLength(w.widthMm, u)}</td>
+              <td className="n">{formatLength(w.heightMm, u)}</td>
+              <td className="n">{w.cavityMm[0] === w.cavityMm[1] ? formatLength(w.cavityMm[0], u) : `${formatLength(w.cavityMm[0], u)} to ${formatLength(w.cavityMm[1], u)}`}</td>
+              <td>
+                {w.id !== 'now' && (
+                  <button className="btn small" aria-label={`Use: ${w.label}`} onClick={() => run(chooseInsulationDesign(w.label, w.design))}>
+                    Use
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="fine">
+        None of these is a structural design. Heights, spans and connections come from a table or an engineer. Costs are not compared: no price is on record for these supports. Check the furniture after a
+        change, for rooms get narrower.
+      </p>
+    </>
   );
 }
 

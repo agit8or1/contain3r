@@ -111,3 +111,17 @@ test('nothing fastened to the steel: looked at first, applied as one step, undon
   await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
   await expect(box).toHaveAttribute('data-state', 'failed');
 });
+
+test('ways to hold the walls: compared on request, chosen as one step, undone', async ({ page }) => {
+  await openPair(page);
+  await page.click('#btn-insulation-a');
+  await page.click('#btn-ways');
+  const rows = page.locator('#wall-ways tbody tr');
+  await expect(rows).toHaveCount(6);
+  await expect(page.locator('#wall-ways [data-way="own-frame"]')).toContainText('at least');
+  const before = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.insulation));
+  await page.getByRole('button', { name: 'Use: Own frame, 2×4 on edge' }).click();
+  await expect(page.locator('#shell-attachments')).toHaveAttribute('data-state', 'unverified');
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.insulation))).toBe(before);
+});

@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Insulation design: “Compare ways to hold the walls” puts five build-ups without screws into the steel beside yours: floor lost, narrowest width, height, and room for pipes and boxes behind the outer walls. Depths that nobody has given are named. One click takes a way, one undo brings yours back.
+- Insulation design: a preview shows your home with nothing fastened to the container steel before you change it.
 - Insulation design: each layer can say how it is held: into the container steel, glued, on an independent frame, standing by itself, or clamped. A check names what goes into the steel, glue without an approval, screws whose tips reach the ribs, and supports that are not designed yet. Without screws into the steel, the missing support is listed as unresolved in the quantities. Designs from before keep their quantities.
 - Auto-Correct reaches far more. It moves an inner wall back to where it closes its room, closes gaps between walls, puts in a missing outside door or a door to a room without one, brings back or adds a missing range, fridge or sink, and turns a TV or seat so that they face each other. Two corrections that only work together are found together.
 - Auto-Correct: “Say yes to all” takes every choice at once and corrects further with them. Each can be unticked again, and nothing changes before you press Apply. When only choices are left they are shown; before, the page said that nothing could be corrected.
