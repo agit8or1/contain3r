@@ -141,7 +141,11 @@ export function plumbingPlan(d: Design): PlumbingPlan {
   if (plans.size > PLANS) plans.delete(plans.keys().next().value!);
   return plan;
 }
-function planned(d: Design): PlumbingPlan {
+/** the stack leaves the toilet nearest the service point only for this much more room under the drains */
+const LESS_MM = 75;
+/** how far the drains of the floors above hang below the frames at the most, mm */
+const hangs = (p: PlumbingPlan) => Math.max(0, ...p.runs.map((r) => (r.system === 'drain' && r.levelId !== p.fixtures[0]!.levelId && r.belowMm ? Math.max(r.belowMm.from, r.belowMm.to) : 0)));
+function planned(d: Design, stackAt?: PlumbingFixture): PlumbingPlan {
   const heat = d.energy?.water === 'gas' ? 'Gas, as chosen: gas pipe, vent and size by the licensed trades' : d.energy?.water === 'electric' ? 'Electric, as chosen: sized by the plumber' : 'Electric or gas is not chosen; sized by the plumber';
   const level = new Map(d.levels.map((l, i) => [l.id, i]));
   const furniture = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type in PLUMBING_NEEDS);
@@ -248,8 +252,31 @@ function planned(d: Design): PlumbingPlan {
     }
   };
 
-  // one riser and one stack serve the floors above, at the toilet nearest the service point
-  const wc = low.filter((f) => f.type === 'toilet').sort((a, b) => Math.hypot(a.at.x - service.x, a.at.y - service.y) - Math.hypot(b.at.x - service.x, b.at.y - service.y))[0];
+  // one riser and one stack serve the floors above, at the toilet nearest the service point, or at the one with the
+  // shortest way to the farthest drain up there where that hangs less far under the ceiling
+  const upper = d.levels.map((l) => fixtures.filter((f) => f.drainIn > 0 && f.levelId === l.id && l.id !== low[0]!.levelId));
+  /** the drains run from fixture to fixture, as `tree` leads them, but without its detours */
+  const farthest = (root: Pt) =>
+    Math.max(...upper.map((fs) => {
+      const met = [{ p: root, way: 0 }];
+      const left = [...fs];
+      while (left.length) {
+        let next = { i: 0, len: Infinity, way: 0 };
+        left.forEach((f, i) => met.forEach((m) => { const len = Math.abs(f.at.x - m.p.x) + Math.abs(f.at.y - m.p.y); if (len < next.len) next = { i, len, way: m.way + len }; }));
+        met.push({ p: left.splice(next.i, 1)[0]!.at, way: next.way });
+      }
+      return Math.max(...met.map((m) => m.way));
+    }));
+  const wcs = low.filter((f) => f.type === 'toilet').sort((a, b) => Math.hypot(a.at.x - service.x, a.at.y - service.y) - Math.hypot(b.at.x - service.x, b.at.y - service.y));
+  if (!stackAt && wcs.length > 1 && upper.some((fs) => fs.length)) {
+    const ways = new Map(wcs.map((f) => [f, farthest(f.at)]));
+    const best = [...wcs].sort((a, b) => ways.get(a)! - ways.get(b)!)[0]!;
+    const near = planned(d, wcs[0]!);
+    if (best === wcs[0]) return near;
+    const other = planned(d, best);
+    return hangs(other) < hangs(near) - LESS_MM ? other : near;
+  }
+  const wc = stackAt ?? wcs[0];
   const stack = wc?.at ?? low[0]!.at;
   for (const l of d.levels) {
     const here = fixtures.filter((f) => f.levelId === l.id);

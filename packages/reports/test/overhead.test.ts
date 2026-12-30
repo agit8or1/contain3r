@@ -69,7 +69,7 @@ describe('a drain of the floor above', () => {
     expect(d.overhead).toBeUndefined();
   });
   it('a short one is not mentioned, and neither is a drain of the ground floor', () => {
-    for (const id of ['roof-terrace', 'large-residence', 'three-storey', 'stacked-duplex', 'two-bedroom', 'courtyard-six']) expect(said(sampleDesign(id, new Date(0))!), id).toEqual([]);
+    for (const id of ['roof-terrace', 'large-residence', 'three-storey', 'pinwheel-sixteen', 'stacked-duplex', 'two-bedroom', 'courtyard-six']) expect(said(sampleDesign(id, new Date(0))!), id).toEqual([]);
   });
   it('under a lower ceiling the same drain is too low, in the rooms it crosses only', () => {
     const d = sampleDesign('large-residence', new Date(0))!;
