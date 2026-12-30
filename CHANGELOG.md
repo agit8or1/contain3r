@@ -321,6 +321,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Construction document: a table of where water, air, vapor and warmth are stopped, for each build-up outdoors and each kind of joint: entered, gap or open, and what is still needed. Nothing in it says that a wall stays dry.
 - Wizard: “Keep more of the steel” also decides the plan. Where the newer plan of a home side by side needs wider openings, the earlier one is drawn.
 - A new home that comes out without a way in is no longer given a door through the steel unasked: it is reported. Auto-Correct offers the door as your choice, as before.
 - Advice on living in the home: a tall cabinet that no wall can hold has to be fastened to the floor or the ceiling, and daylight that shows in a television or in the screen on a desk.

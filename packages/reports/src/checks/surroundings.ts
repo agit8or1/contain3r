@@ -6,7 +6,7 @@
  */
 import { CLIMATE_LABELS, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, formatArea, formatLength, openingFrame, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { containerJoints, containerRect, entityRect, envelope, type Rect } from '@contain3r/geometry';
-import { SERVICE_MM, designSteelCuts, insulationSurvey, insulationWarnings, loadInputs, roofingWarnings, serviceZones, weatherproofingWarnings } from '@contain3r/engine';
+import { SERVICE_MM, controlLayers, designSteelCuts, insulationSurvey, insulationWarnings, loadInputs, roofingWarnings, serviceZones, weatherproofingWarnings } from '@contain3r/engine';
 import type { Facts, RoomFacts } from './facts.js';
 import type { Section } from '../doc.js';
 
@@ -56,6 +56,9 @@ export function envelopeRemarks(d: Design): Remark[] {
       say(`envelope.${w.code}`, w.code === 'climate' ? 'missing' : w.severity === 'warning' ? 'warning' : 'info', 'Insulation', `${(where + w.text).replace(/^./, (c) => c.toUpperCase())}`, { key: `${w.code}|${w.surface ?? ''}|${w.text}` });
     }
   }
+
+  const breaks = controlLayers(d)?.breaks ?? [];
+  if (breaks.length) say('envelope.layer-break', 'info', 'Insulation', `The walls are insulated outside the steel, but not here: ${breaks.join(', ').toLowerCase()}. At the rails between them warmth goes past the insulation, and damp can settle on the steel. A detail for the rails has to be drawn by the designer of the envelope.`);
 
   /* roof */
   if (!d.roofing) say('roof.none', 'missing', 'Roof', `No roof covering is chosen for ${count(boxes.length, 'container')}. A container roof is thin, nearly flat steel, dished between the rails: it is not a finished roof of a home. Slope, covering, edges, drains and where the water goes are open.`);
