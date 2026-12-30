@@ -1,7 +1,7 @@
 /** Wings of 20′ containers where their rooms fit (owner request 2026-12-29: "still too much wasted space on designs"). */
 import { describe, expect, it } from 'vitest';
 import { CONTAINER_SPECS, wizardDesign, wizardPlan, type Design, type WizardOptions } from '@contain3r/model/v4';
-import { findings, finishHome, floorShares } from '../src/index.js';
+import { findings, finishHome, floorShares, spaceReport } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 
@@ -25,7 +25,13 @@ describe('shorter wings', () => {
     expect(sum(short)).toBeLessThanOrEqual(sum(long));
     // the plan before building gives the same floor as the home
     expect(wizardPlan({ ...h, shortWings: true }).areaM2).toBeCloseTo((sum(short) * 2438) / 1e6, 0);
-    if (sum(short) < sum(long)) expect(floorShares(short).at(-1)!.unusedShare).toBeLessThan(floorShares(long).at(-1)!.unusedShare);
+    // in area, not as a share: what is left over is a larger part of a smaller home
+    const [was, is] = [long, short].map((d) => floorShares(d).at(-1)!);
+    expect(is!.unusedMm2).toBeLessThanOrEqual(was!.unusedMm2 + 1e5);
+    if (sum(short) < sum(long)) {
+      expect(is!.unusedMm2 + is!.hallMm2).toBeLessThan(was!.unusedMm2 + was!.hallMm2);
+      expect(spaceReport(short).score.value).toBeGreaterThan(spaceReport(long).score.value);
+    }
     expect(bad(finishHome(short, { electrical: true, hvac: true, space: false }).design)).toEqual([]);
   }, 120_000);
   it('in most of them at least one wing is shorter', () => {
