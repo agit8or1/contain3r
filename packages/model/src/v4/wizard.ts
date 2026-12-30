@@ -835,7 +835,9 @@ function sideHome(o: WizardOptions, name: string, now: Date, freeEnd = false): S
   /** the cross wall of a room at a row's end: a small bathroom's stands nearer the end */
   const roomX = (box: string, end: 'W' | 'E', k: RoomSpec | undefined) => {
     const len = k ? smallLength(k) : null;
-    if (len === null) return end === 'W' ? -WALL_X : WALL_X;
+    // a sauna, a shower and a toilet one past the other need the length
+    const wall = k?.type === 'sauna' ? WALL_X - SUITE_WIDER_MM : WALL_X;
+    if (len === null) return end === 'W' ? -wall : wall;
     return Math.round(end === 'W' ? b.room(box).minX + len + 51 : b.room(box).maxX - len - 51);
   };
   // end rooms: a cross wall with a door onto the hall, windows in the outside walls

@@ -39,7 +39,7 @@ export const BATHROOM_SIZES = {
 } as const;
 export type BathroomSize = keyof typeof BATHROOM_SIZES;
 
-/** the door of a sauna bathroom at the end of a container, 30 in wide: between the shower along the south wall and the vanity on the north one */
+/** the door of a sauna bathroom at the end of a container, 30 in wide: clear of the toilet at the south wall */
 export const SAUNA_DOOR = 0.416;
 
 /** An item and where it starts, mm from the far end of the room. */
@@ -52,6 +52,8 @@ interface BathPlan {
   s: readonly Put[];
   /** at the end of a container, where the door is in the cross wall: other places, and the door's place along that wall (0 north … 1 south) */
   end?: { n: BathPlan['n']; s: BathPlan['s']; door?: number };
+  /** beside a hall, where the room is no wider than its container: other places */
+  narrow?: { n: BathPlan['n']; s: BathPlan['s'] };
 }
 const largePlan = (a: FurnitureType, extra?: FurnitureType): BathPlan => ({ len: 4700, n: [[a, 10], ['vanityDouble', 1850], ['toilet', 3500]], s: extra ? [[extra, 1950]] : [] });
 /**
@@ -69,7 +71,17 @@ const BATH_PLANS: Readonly<Record<BathroomType, Partial<Record<BathroomSize, Bat
   },
   wet: { standard: { len: 3350, n: [['showerWalkIn', 10], ['vanityDouble', 1544]], s: [['tubFreestanding', 10], ['toilet', 1850]] }, large: /* @__PURE__ */ largePlan('showerLarge', 'tubFreestanding') },
   family: { standard: { len: 3150, n: [['bathtub', 10], ['vanityDouble', 1544]], s: [['shower', 10], ['toilet', 1100]] }, large: /* @__PURE__ */ largePlan('showerLarge', 'bathtub') },
-  sauna: { standard: { len: 3720, n: [['sauna', 10], ['showerWalkIn', 1544], ['vanitySmall', 3078]], s: [['toilet', 1670]], end: { n: [['toilet', 1670], ['vanitySmall', 1545 + PAST_TOILET]], s: [['sauna', 10], ['showerWalkIn', 1544]], door: SAUNA_DOOR } }, large: /* @__PURE__ */ largePlan('showerLarge', 'sauna') },
+  sauna: {
+    standard: {
+      len: 3720,
+      n: [['sauna', 10], ['showerWalkIn', 1544], ['vanitySmall', 3078]],
+      s: [['toilet', 1670]],
+      // in one container: a toilet across from a shower would leave 21 in of way to the sauna, so it stands past a shorter one
+      end: { n: [['sauna', 10], ['showerMedium', 1544]], s: [['vanitySmall', 1670], ['toilet', 2940]], door: SAUNA_DOOR },
+      narrow: { n: [['sauna', 10], ['showerMedium', 1544], ['toilet', 2870]], s: [['vanitySmall', 1670]] },
+    },
+    large: /* @__PURE__ */ largePlan('showerLarge', 'sauna'),
+  },
   openFloor: { standard: { len: 3870, n: [['showerLarge', 10], ['vanity', 1850]], s: [['toilet', 2400]], end: { n: [['showerLarge', 10], ['vanity', 1850]], s: [['toilet', 2330]] } }, large: /* @__PURE__ */ largePlan('showerLarge') },
   half: { small: { len: 1300, n: [['toilet', TOILET_SIDE]], s: [['vanity', 10]] } },
 };
@@ -181,8 +193,10 @@ export function livingRow(b: SampleBuilder, east: string, west: string, row: num
     b.furn(east, 'loveseat', facing('loveseat', 'E'), [2450], 350, true);
     return;
   }
-  b.furn(west, 'diningTable6', 90, 700, 579);
-  for (const x of [850, 1500, 2150]) for (const y of [579 - 457 - GAP, 579 + 1067 + GAP]) b.furn(west, 'diningChair', 0, x, y);
+  // over the joint to the container before it, which is open there: a way past the chairs on either side
+  const y0 = 79;
+  b.furn(west, 'diningTable6', 90, 700, y0);
+  for (const x of [850, 1500, 2150]) for (const y of [y0 - 457 - GAP, y0 + 1067 + GAP]) b.furn(west, 'diningChair', 0, x, y);
 }
 
 /** The second container of a large kitchen: an island with stools facing the counters, two pantries and a counter at the west end. */
@@ -390,8 +404,9 @@ export function hallRoom(b: SampleBuilder, box: string, a: number, z: number, x1
   // beside a hall the kits of the small and standard rooms are the same: they are as short as they go
   const plan = r.size === 'small' ? BATH_PLANS[r.type as BathroomType].standard : bathPlan(r);
   if (plan) {
-    for (const [t, u] of plan.n) b.furn(box, t, bathRot(t), at(u), t === 'toilet' ? TOILET_BACK : GAP);
-    for (const [t, u] of plan.s) b.furn(box, t, bathRot(t), at(u), S(t === 'toilet' ? TOILET_BACK : GAP));
+    const on = (!wider && plan.narrow) || plan;
+    for (const [t, u] of on.n) b.furn(box, t, bathRot(t), at(u), t === 'toilet' ? TOILET_BACK : GAP);
+    for (const [t, u] of on.s) b.furn(box, t, bathRot(t), at(u), S(t === 'toilet' ? TOILET_BACK : GAP));
     return;
   }
   switch (r.type) {

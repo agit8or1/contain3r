@@ -24,7 +24,7 @@ export type SmallBuilding = 'tiny' | 'guest' | 'office' | 'workshop';
 const GAP = 10;
 const WALL_T = 102;
 /** clear length of the bathroom at the west end */
-const BATH_LEN: Readonly<Record<BathroomType, number>> = { full: 2250, shower: 2000, spa: 2950, walkIn: 3400, wet: 3150, family: 3100, sauna: 3450, openFloor: 3200, half: 2000 };
+const BATH_LEN: Readonly<Record<BathroomType, number>> = { full: 2250, shower: 2000, spa: 2950, walkIn: 3400, wet: 3150, family: 3100, sauna: 3600, openFloor: 3200, half: 2000 };
 const BED_LEN = 3500;
 
 export interface SmallInput {
