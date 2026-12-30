@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Contractor documents and plans: a schedule of the wall, roof and floor build-ups. Each has a mark, and each layer says how thick it is, how it is held, and what is not documented yet.
+- Checks: a bedroom whose way from the door to a window that opens is narrower than 24 in is named, with what stands in the way. That is a planning value of this program, not a rule of a code.
 - Checks: doors, boxes and ducts that lead sound from a louder room into a bedroom are named and can be clicked. The answer on sound fails only where such a place defeats what was chosen against noise; no rating is given.
 - Construction checklist and plans: work stops before insulating, before boards go on, and before showers and baths are tiled, until someone has looked. A stop cannot be marked as not needed.
 - Sound: the insulation panel lists each wall and floor between a bedroom and a louder room, what can be done there, and what leads sound past it, such as a door, outlets face to face, shared ducts or a lining screwed to the steel. A rating is shown only from a test report you name and have compared. A mat for ringing steel can be priced for comparison; it never joins the quantities.

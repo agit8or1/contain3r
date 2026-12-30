@@ -29,8 +29,6 @@ export interface WindowWay {
   items: FurnitureEntity[];
 }
 
-const apart = (p: Pt, r: Rect) => Math.hypot(Math.max(r.minX - p.x, 0, p.x - r.maxX), Math.max(r.minY - p.y, 0, p.y - r.maxY));
-
 /** where one stands before an opening: the middle of its inside face, along the wall, and into the room */
 function before(f: Facts, r: RoomFacts, floor: readonly Rect[], o: OpeningFacts): { at: Pt; along: Pt; into: Pt; half: number } | null {
   const p = openingPlacement(o.o, openingHost(f.d, o.o));
@@ -52,13 +50,19 @@ function widest(floor: readonly Rect[], things: readonly Rect[], from: NonNullab
   const ny = Math.floor((Math.max(...floor.map((r) => r.maxY)) - y0) / STEP) + 1;
   const at = (i: number): Pt => ({ x: x0 + (i % nx) * STEP, y: y0 + Math.floor(i / nx) * STEP });
   // free floor around each point
-  const free = Array.from({ length: nx * ny }, (_, i) => {
-    const p = at(i);
-    if (!floor.some((r) => containsPt(r, p))) return 0;
-    let least = MOST_MM;
-    for (const r of solid) least = Math.min(least, apart(p, r));
-    return least;
-  });
+  const free = new Float64Array(nx * ny);
+  for (let i = 0; i < free.length; i++) {
+    const [px, py] = [x0 + (i % nx) * STEP, y0 + Math.floor(i / nx) * STEP];
+    if (!floor.some((r) => px >= r.minX && px <= r.maxX && py >= r.minY && py <= r.maxY)) continue;
+    let least = MOST_MM * MOST_MM;
+    for (const r of solid) {
+      const dx = px < r.minX ? r.minX - px : px > r.maxX ? px - r.maxX : 0;
+      const dy = py < r.minY ? r.minY - py : py > r.maxY ? py - r.maxY : 0;
+      const q = dx * dx + dy * dy;
+      if (q < least) least = q;
+    }
+    free[i] = Math.sqrt(least);
+  }
   const near = (p: Pt, z: (typeof from)[number], radius: number) => {
     const d = { x: p.x - z.at.x, y: p.y - z.at.y };
     return Math.abs(d.x * z.along.x + d.y * z.along.y) <= z.half && d.x * z.into.x + d.y * z.into.y <= radius + 2 * STEP;
@@ -67,13 +71,17 @@ function widest(floor: readonly Rect[], things: readonly Rect[], from: NonNullab
     const radius = width / 2;
     const ok = (i: number) => free[i]! >= radius - STEP / 2 && free[i]! > 0;
     const seen = new Uint8Array(nx * ny);
-    const next = free.flatMap((_, i) => (ok(i) && from.some((z) => near(at(i), z, radius)) ? [i] : []));
-    for (const i of next) seen[i] = 1;
+    const next: number[] = [];
+    for (let i = 0; i < free.length; i++) if (ok(i) && from.some((z) => near(at(i), z, radius))) { seen[i] = 1; next.push(i); }
     while (next.length) {
       const i = next.pop()!;
       if (near(at(i), to, radius)) return true;
       const x = i % nx;
-      for (const j of [x > 0 ? i - 1 : -1, x < nx - 1 ? i + 1 : -1, i - nx, i + nx]) if (j >= 0 && j < seen.length && !seen[j] && ok(j)) { seen[j] = 1; next.push(j); }
+      const go = (j: number) => { if (j >= 0 && j < seen.length && !seen[j] && ok(j)) { seen[j] = 1; next.push(j); } };
+      if (x > 0) go(i - 1);
+      if (x < nx - 1) go(i + 1);
+      go(i - nx);
+      go(i + nx);
     }
     return false;
   };

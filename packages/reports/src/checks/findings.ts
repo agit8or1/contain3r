@@ -265,6 +265,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.glare': { category: 'living', correction: 'note', why: 'A bright window in the screen hides the picture. This is advice of this program, not a rule of a building code.' },
   'livable.cabinet-doors': { category: 'living', correction: 'note', why: 'What is at the back of a cabinet that opens halfway is not used. This is advice of this program, not a rule of a building code.' },
   'livable.window-reach': { category: 'living', correction: 'note', why: 'A window nobody gets to stays shut, also when smoke has to go out. This is advice of this program, not a rule of a building code.' },
+  'livable.window-way': { category: 'living', correction: 'note', why: 'Who has to leave by the window finds the way in the dark. This is advice of this program, not a rule of a building code; whether the window is large enough is another question.' },
   'livable.storage': { category: 'living', correction: 'note', why: 'What has no place stands in the way. This is advice of this program, not a rule of a building code.' },
   'livable.worktop': { category: 'living', correction: 'auto', why: 'Food is prepared beside the stove and the sink, not in them. This is advice of this program, not a rule of a building code.' },
   'livable.kitchen-aisle': { category: 'living', correction: 'note', why: 'Who opens a drawer or the oven there cannot stand before it. This is advice of this program, not a rule of a building code.' },

@@ -54,7 +54,7 @@ export interface HealthArea {
 export const HEALTH_NOTICE = 'Automated checks of this program on this design. They are not engineering, not a code approval and not a permission to build.';
 
 /** advice about living in a home, by what it is about; the rest is about furnishing */
-const ADVICE: Readonly<Record<string, HealthAreaId>> = { noise: 'privacy', 'bath-door': 'privacy', 'bedroom-door': 'privacy', halls: 'circulation', 'dead-end': 'circulation', 'stair-landing': 'circulation', corners: 'rooms', entry: 'circulation', 'kitchen-way': 'circulation', 'dining-far': 'circulation', 'toilet-far': 'circulation', 'split-floor': 'circulation' };
+const ADVICE: Readonly<Record<string, HealthAreaId>> = { noise: 'privacy', 'bath-door': 'privacy', 'bedroom-door': 'privacy', halls: 'circulation', 'dead-end': 'circulation', 'stair-landing': 'circulation', corners: 'rooms', entry: 'circulation', 'kitchen-way': 'circulation', 'dining-far': 'circulation', 'toilet-far': 'circulation', 'split-floor': 'circulation', 'window-way': 'circulation' };
 /** The area a finding belongs to: every one has exactly one. */
 export function healthArea(x: Pick<Finding, 'rule' | 'category' | 'ids'>, d?: Design): HealthAreaId {
   const { rule } = x;

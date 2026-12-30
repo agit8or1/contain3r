@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
-import { computeTakeoffV2 } from '@contain3r/engine';
-import { approvalFingerprints, emptyDesign, emptyStructure, sampleDesign, starterRoofing, starterWeatherproofing, type Design } from '@contain3r/model/v4';
+import { assemblySchedule, computeTakeoffV2, insulationSurvey } from '@contain3r/engine';
+import { approvalFingerprints, emptyDesign, emptyStructure, presetDesign, sampleDesign, starterRoofing, starterWeatherproofing, type Design } from '@contain3r/model/v4';
 import { CONSTRUCTION_SECTIONS, cellText, constructionReport, quoteRequest, quoteTrades, toCsv, toDocx, toXlsx, type ConstructionInput, type ReportDoc } from '../src/index.js';
 
 const FT = 304.8;
@@ -131,5 +131,28 @@ describe('quote request for a trade', () => {
       for (const s of r.sections) for (const row of s.table?.rows ?? []) expect(row.slice(3, 5)).toEqual(['', '']);
     }
     expect(sec(quoteRequest(i, 'steel'), 'Budget figure only: engineering outstanding')).toBeTruthy();
+  });
+
+  it('build-ups: one mark each, every layer with how it is held, and a wall of its own by name', () => {
+    const d: Design = { ...pair(), insulation: presetDesign('A') };
+    d.insulation = { ...d.insulation!, faces: { a: { N: { framing: 'wood-stud', thicknessMm: 89, held: 'self-supporting' } } } };
+    const r = make(d);
+    const marks = sec(r, 'insulation')!.table!.rows;
+    const layers = sec(r, 'Build-ups, layer by layer')!.table!.rows;
+    expect(marks.map((x) => x[0])).toEqual(marks.map((_, i) => `BU${i + 1}`));
+    expect(new Set(layers.map((x) => x[0]))).toEqual(new Set(marks.map((x) => x[0])));
+    const own = marks.filter((x) => /framing of its own/.test(String(x[2])));
+    expect(own.map((x) => x[3])).toEqual(['North, side N']);
+    expect(marks.filter((x) => x[1] === own[0]![1]).length).toBe(2);
+    const cavity = (mark: unknown) => layers.find((x) => x[0] === mark && /service cavity/.test(String(x[2])))!;
+    expect(cavity(own[0]![0])[5]).toBe('not verified');
+    expect(cavity(own[0]![0])[6]).toMatch(/what holds its top/);
+    // the others are screwed to the steel as before, and it says so
+    expect(cavity(marks.find((x) => x[1] === own[0]![1] && x !== own[0])![0]).slice(4, 6)).toEqual(['fastened into the container steel', 'FAILED']);
+    // no wall is counted twice, and none is lost
+    const survey = insulationSurvey(d);
+    const sum = assemblySchedule(d).filter((b) => b.surface === 'exterior-wall').reduce((n, b) => n + b.areaMm2, 0);
+    expect(sum / survey.areaIn['exterior-wall']).toBeCloseTo(1, 3);
+    expect(sec(make(pair()), 'insulation')!.table).toBeUndefined();
   });
 });

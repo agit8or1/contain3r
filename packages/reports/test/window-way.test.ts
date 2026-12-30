@@ -1,6 +1,8 @@
 /** The way from a bedroom's door to a window one could leave by. */
 import { describe, expect, it } from 'vitest';
 import { SampleBuilder, type FurnitureEntity } from '@contain3r/model/v4';
+import { computeTakeoffV2 } from '@contain3r/engine';
+import { findings } from '../src/checks/findings.js';
 import { designFacts } from '../src/checks/facts.js';
 import { MOST_MM, WINDOW_WAY_MM, tooNarrow, windowWays } from '../src/checks/window-way.js';
 import { FIVE_SIDE, fiveSideHome } from './five-side-home.js';
@@ -58,5 +60,23 @@ describe('the way to a bedroom window', () => {
       for (const w of ways) expect(tooNarrow(w.widthMm), `${w.room.name} ${w.widthMm}`).toBe(false);
     }
     expect(MOST_MM).toBeGreaterThan(WINDOW_WAY_MM);
+  });
+
+  it('is named by the full check with what is in the way, and only then', () => {
+    const home = (gap: boolean) => {
+      const b = new SampleBuilder('Way', ['Ground'], new Date(0));
+      b.box('a', 0, '40hc', 0, 0, 'A');
+      b.opening('a', 'S', -4000, 'door');
+      b.partition('a', 2000, 'E', undefined, 0.5, 'pocketDoor');
+      b.opening('a', 'E', 0, 'window');
+      if (gap) b.furn('a', 'bedTwin', 90, [10], 10, true);
+      else b.furn('a', 'bedTwin', 0, [900], 10, true);
+      return findings(b.d, { takeoff: computeTakeoffV2(b.d) }).filter((x) => x.rule === 'livable.window-way');
+    };
+    expect(home(true)).toEqual([]);
+    const [x] = home(false);
+    expect(x).toMatchObject({ severity: 'info', category: 'living' });
+    expect(x!.text).toMatch(/In the way: .*bed/);
+    expect(x!.ids.length).toBe(2);
   });
 });
