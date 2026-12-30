@@ -706,7 +706,7 @@ function courtyard(): Design {
   // living and a table for four east of the doors
   b.furn('a', 'sofa', 0, 7000, [GAP]);
   b.furn('a', 'tvStand', 0, 7300, GAP);
-  b.diningAtWall('a', 10010, 'N');
+  b.diningAtWall('a', 9900, 'N');
   b.bedroom('b', -2400, 'W', 'bedQueen');
   b.bathroom('b', 3600, 'E');
   b.furn('b', 'desk', 90, 4300, [GAP]);
@@ -862,7 +862,7 @@ function uShapedCourtyard(): Design {
   b.opening('w2', 'E', 5000, 'window');
   // the bedroom takes the whole west wing, behind a wall with a door from the kitchen
   const wl = b.wall(g, -6096, 1219, -3105, 1219);
-  b.wallDoor(wl, 2500, 'S', 762, 'pocketDoor');
+  b.wallDoor(wl, 2590, 'S', 762, 'pocketDoor');
   b.opening('w2', 'S', -3900, 'window');
   b.opening('e1', 'E', 2438, 'window');
   b.opening('e2', 'W', 4600, 'door');
@@ -875,11 +875,11 @@ function uShapedCourtyard(): Design {
   b.furn('a', 'tvStand', 0, 8752, [GAP]);
   // the laundry across from the kitchen
   b.furn('a', 'waterHeater', 0, GAP, [GAP]);
-  b.furn('a', 'washer', 0, 640, [GAP]);
-  b.furn('a', 'dryer', 0, 640 + 701 + GAP, [GAP]);
+  b.furn('a', 'washer', 0, 630, [GAP]);
+  b.furn('a', 'dryer', 0, 630 + 701 + GAP, [GAP]);
   b.furn('w1', 'closet', 0, GAP, 100);
-  b.furn('w2', 'nightstand', 0, GAP, -250);
-  b.furn('w2', 'bedQueen', 90, GAP, 278);
+  b.furn('w2', 'nightstand', 0, GAP, -400);
+  b.furn('w2', 'bedQueen', 90, GAP, 135);
   b.furn('w2', 'nightstand', 0, GAP, [GAP]);
   // e1 bathroom behind a wall with a door from the living room
   const w = b.wall(g, 3105, 1219, 6096, 1219);

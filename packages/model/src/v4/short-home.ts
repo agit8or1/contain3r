@@ -38,7 +38,8 @@ function shortHome(): Design {
   bath.put('washer', 'up', 1140, ROW - SIDE - 762);
   bath.put('dryer', 'up', 1851, ROW - SIDE - 762);
   const room = side('E', 2, 1);
-  room.door(room.wall(0, 0, LONG, 0), 3560);
+  // past the table
+  room.door(room.wall(0, 0, LONG, 0), 3140, 762);
   const bed = FURNITURE_DEFS.bedQueen;
   room.put('bedQueen', 'in', END, ROW - SIDE - bed.widthMm);
   room.put('nightstand', 'in', END, SIDE);
@@ -55,7 +56,7 @@ function shortHome(): Design {
   living.put('coffeeTable', 'in', END + 1250, 650);
   // short enough to walk past
   living.put('loveseat', 'out', END + 2250, 250);
-  b.diningAtWall('E1', 490, 'S');
+  b.diningAtWall('E1', 480, 'S');
   b.outdoor(b.lvl(0), 'deck', { minX: -600, maxX: 3000, minY: -ROW / 2 - 1829, maxY: -ROW / 2 });
   b.tag(['W0', 'E0', 'E1'], 'living', 'Kitchen, living and dining');
   b.tag(['W1', 'W2'], 'bedroom', 'Main suite');

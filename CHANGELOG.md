@@ -11,6 +11,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - Checks: the room before a toilet is measured to the next real wall, also where the room goes on into the next container.
 - Foundation plan: the marks of water, power and drain stand clear of each other and of the marks of the supports.
 - Wizard: when the number of containers is left to it, a shaped home gets the fewest its rooms fit in; it no longer takes one more to avoid a hall without rooms.
+- Wizard: homes in an E have wider gardens beside the middle wing, about 6 and 10 ft instead of 2 and 6. With short wings, a study alone in the middle wing is the whole wing, with glass to the garden, and no hall runs past it.
+- Wizard: homes in a T or an H have pantries beside the kitchen where an armchair stood behind the island.
+- Samples: every chair, sofa and water heater can be reached; eight more bedrooms have a closet and four more kitchens a counter; the outside stairs of the stacked duplex no longer pass the bedroom window below; the bedroom of the U-shaped home is two containers wide and no longer reached through the laundry.
 - Library: pictures of the gun safe, the storage shelves and the two new shower sizes.
 - The samples are drawn anew with a main suite, less hall and less floor without a use. Six of them have another number of containers than before.
 - Use of the floor: the score has a word for its number, from excellent to poor, and every storey and room has a score of its own. Getting around counts apart from the halls, daylight counts more, and a piece of furniture with an inch too little room loses less than one with none. Scores of earlier versions are not comparable.

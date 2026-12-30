@@ -45,7 +45,7 @@ function threeStoreyTower(): Design {
   b.bathroom('c', -4340, 'W', 'S');
   b.bedroom('c', 2330, 'E', 'bedQueen', 'S', 'pocketDoor');
   b.bedroom('d', 2330, 'E', 'bedTwin');
-  b.furn('c', 'bookshelf', 0, 7400, GAP);
+  b.furn('c', 'bookshelf', 0, 7300, GAP);
   // the hall is a study and sitting room
   b.furn('d', 'sofa', 90, GAP, GAP);
   b.furn('d', 'desk', 90, 6300, [GAP]);
