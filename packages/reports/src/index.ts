@@ -47,6 +47,7 @@ export { RULE_METHOD, limitsOf, unitOf } from './checks/rule-method.js';
 export { dependents, type Dependent } from './checks/dependents.js';
 export * from './checks/dining.js';
 export * from './checks/storage.js';
+export { racewaySides, serviceFits, serviceNotes } from './checks/service-space.js';
 export * from './checks/summary.js';
 export * from './checks/steel.js';
 export * from './checks/rule-facts.js';

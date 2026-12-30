@@ -6,9 +6,9 @@
  * unverified: its fittings, slope, insulation and fixings take room that is not drawn. A box is unverified until its
  * real depth is entered. No wall is taken to be deep enough because walls usually are.
  */
-import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemForSide } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemForSide, type FaceSide } from '@contain3r/model/v4';
 import { containerRect, containsPt, sideNames, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { DRAIN_OD_MM, applicableLayers, insulationSurvey, plumbingPlan, shellSurvey, soundSurvey } from '@contain3r/engine';
+import { DRAIN_OD_MM, circuits, applicableLayers, insulationSurvey, plumbingPlan, shellSurvey, soundSurvey } from '@contain3r/engine';
 import type { Remark } from './surroundings.js';
 
 /** the four answers of the brief; "verified" only from entered data */
@@ -30,6 +30,8 @@ export interface ServiceFit {
 export interface ServiceFacts {
   /** depth of the boxes used, from their data sheet, with the room the cable needs behind them */
   boxDepthMm?: number;
+  /** room inside a box, cubic inches */
+  boxCuIn?: number;
 }
 
 /** ½ in gypsum board on both faces of an inner wall: how the inner walls of this program are drawn and taken off */
@@ -43,6 +45,8 @@ interface Place {
   id: string;
   clearMm: number | null;
   steel: boolean;
+  /** the side of a container, by its own name */
+  side?: FaceSide;
   /** why the clear depth is not known, or that there is none */
   note: string | null;
 }
@@ -79,7 +83,7 @@ function placeAt(d: Design, levelId: string, p: Pt): Place | null {
     const all = kinds.map(([k]) => clearOf(systemForSide(d.insulation!, c.id, sideNames(c as ContainerEntity)[side], k), k));
     const open = all.find((x) => x.mm === null);
     const least = open ?? all.sort((a, b) => a.mm! - b.mm!)[0]!;
-    return { id: c.id, clearMm: least.mm, steel: true, note: least.note };
+    return { id: c.id, clearMm: least.mm, steel: true, side: sideNames(c as ContainerEntity)[side], note: least.note };
   }
   return null;
 }
@@ -87,10 +91,34 @@ function placeAt(d: Design, levelId: string, p: Pt): Place | null {
 const OTHER_WAY = 'Use a surface raceway or a baseboard chase that can be opened, or a deeper lining that stands by itself.';
 const OTHER_PIPE = 'Bring it up through the floor where the frame and the building department allow it, stand the fixture at a framed inner wall, or build a chase inside the insulation.';
 
+const entered = (d: Design): ServiceFacts => ({ ...(d.insulation?.boxDepthMm ? { boxDepthMm: d.insulation.boxDepthMm } : {}), ...(d.insulation?.boxCuIn ? { boxCuIn: d.insulation.boxCuIn } : {}) });
+
+/**
+ * Cubic inches one conductor takes in a box by its size, as the US electrical code (NEC 314.16) counts it. The edition
+ * adopted where the home stands decides, and the electrician counts what is really pulled in.
+ */
+const WIRE_CUIN: Readonly<Record<string, number>> = { 14: 2, 12: 2.25, 10: 2.5, 8: 3, 6: 5 };
+/** What the wires in each box take: the cable that comes in and the one that goes on, one for the grounds, two for the device, one for clamps. */
+export function boxFills(d: Design): Map<string, { cuIn: number; how: string }> {
+  const out = new Map<string, { cuIn: number; how: string }>();
+  for (const c of circuits(d)) {
+    const each = WIRE_CUIN[c.wire];
+    const wires = Number(c.cable.split('/')[1]);
+    if (!each || !wires) continue;
+    for (const [i, e] of c.route.entries()) {
+      const cables = i < c.route.length - 1 || deviceDef(e.type).group === 'switch' ? 2 : 1;
+      const n = cables * wires + 1 + 2 + 1;
+      out.set(e.id, { cuIn: Math.round(n * each * 100) / 100, how: `${cables} ${cables === 1 ? 'cable' : 'cables'} of ${c.cable}, grounds, device and clamps` });
+    }
+  }
+  return out;
+}
+
 /** Every wall box and every drain that leaves through a wall, with what is known about the room for it. */
-export function serviceFits(d: Design, facts: ServiceFacts = d.insulation?.boxDepthMm ? { boxDepthMm: d.insulation.boxDepthMm } : {}): ServiceFit[] {
+export function serviceFits(d: Design, facts: ServiceFacts = entered(d)): ServiceFit[] {
   const len = (mm: number) => formatLength(mm, d.units);
   const out: ServiceFit[] = [];
+  const fills = boxFills(d);
   for (const e of Object.values(d.entities)) {
     if (e.kind !== 'device') continue;
     const def = deviceDef((e as DeviceEntity).type);
@@ -100,9 +128,17 @@ export function serviceFits(d: Design, facts: ServiceFacts = d.insulation?.boxDe
     const name = def.label.toLowerCase();
     const base = { id: e.id, what: 'box' as const, hostId: at?.id ?? null, clearMm: at?.clearMm ?? null, needMm: need };
     if (!at) out.push({ ...base, status: 'unverified', text: `The ${name} is at no wall whose depth is known.`, missing: ['the wall it is in'] });
+    else if (at.side && d.insulation?.raceways?.[at.id]?.includes(at.side)) out.push({ ...base, status: 'unverified', text: `The ${name} sits on the lining and is fed by a raceway. It stands out into the room, and no product, route or fixing is entered.`, missing: ['the raceway with its boxes, its route, and what it is fixed to'] });
     else if (at.clearMm === 0) out.push({ ...base, status: 'failed', text: `The ${name} has no room behind the lining. ${at.note ?? ''} ${OTHER_WAY}`.replace(/ {2,}/g, ' '), missing: [] });
     else if (at.clearMm !== null && need !== null && need > at.clearMm) out.push({ ...base, status: 'failed', text: `The box of the ${name} needs ${len(need)}, and the wall has ${len(at.clearMm)} clear. ${OTHER_WAY}`, missing: [] });
-    else if (at.clearMm !== null && need !== null) out.push({ ...base, status: 'verified', text: `The box of the ${name} needs ${len(need)} by the depth entered, and the wall has ${len(at.clearMm)} clear.`, missing: [] });
+    else if (at.clearMm !== null && need !== null) {
+      const fill = fills.get(e.id);
+      const deep = `The box of the ${name} needs ${len(need)} by the depth entered, and the wall has ${len(at.clearMm)} clear.`;
+      if (!fill) out.push({ ...base, status: 'verified', text: deep, missing: [] });
+      else if (facts.boxCuIn === undefined) out.push({ ...base, status: 'unverified', text: `${deep} Its wires take about ${fill.cuIn} cu in (${fill.how}); the room inside the box is not entered.`, missing: ['the room inside the box'] });
+      else if (facts.boxCuIn < fill.cuIn) out.push({ ...base, status: 'failed', text: `The box of the ${name} has ${facts.boxCuIn} cu in inside, and its wires take about ${fill.cuIn} (${fill.how}). Use a larger box.`, missing: [] });
+      else out.push({ ...base, status: 'verified', text: `${deep} Its wires take about ${fill.cuIn} of ${facts.boxCuIn} cu in (${fill.how}).`, missing: [] });
+    }
     else out.push({ ...base, status: 'unverified', text: `Whether the box of the ${name} fits is not known.${at.note ? ` ${at.note}` : ''}`, missing: [...(at.clearMm === null ? ['the depth of the service cavity'] : []), ...(need === null ? ['the depth of the box, with room for its cable'] : [])] });
   }
   for (const w of plumbingPlan(d).fixtures) {
@@ -128,6 +164,48 @@ export function serviceFits(d: Design, facts: ServiceFacts = d.insulation?.boxDe
 export function overallFit(fits: readonly ServiceFit[]): FitStatus {
   const own = fits.filter((x) => x.status !== 'not-applicable');
   return !own.length ? 'not-applicable' : own.some((x) => x.status === 'failed') ? 'failed' : own.some((x) => x.status === 'unverified') ? 'unverified' : 'verified';
+}
+
+/** least distance from the edge of a wood member to the hole of a cable without a steel plate over it (NEC 300.4), 1 1/4 in */
+const HOLE_EDGE_MM = 31.75;
+/** a usual hole for one cable, 3/4 in */
+const HOLE_MM = 19;
+/** What else the walls ask of cables and drains. Nothing here is counted as fitting. */
+export function serviceNotes(d: Design): string[] {
+  const len = (mm: number) => formatLength(mm, d.units);
+  const linings = new Map<string, number>();
+  const surface = new Set<string>();
+  for (const e of Object.values(d.entities)) {
+    if (e.kind !== 'device' || deviceDef(e.type).mount !== 'wall' || !['outlet', 'switch'].includes(deviceDef(e.type).group)) continue;
+    const at = placeAt(d, e.levelId, { x: e.cx, y: e.cy });
+    if (!at?.side) continue;
+    if (d.insulation?.raceways?.[at.id]?.includes(at.side)) surface.add(`${at.id}|${at.side}`);
+    else if (at.clearMm) linings.set(`${at.id}|${at.side}`, at.clearMm);
+  }
+  const edge = (mm: number) => (mm - HOLE_MM) / 2;
+  const shallow = [...linings.values()].filter((mm) => edge(mm) < HOLE_EDGE_MM);
+  const bend = d.insulation?.cableBendMm;
+  const tight = bend ? [...linings.values()].filter((mm) => mm < bend) : [];
+  const walls = (n: number) => `${n} ${n === 1 ? 'wall' : 'walls'}`;
+  const drains = plumbingPlan(d).fixtures.some((f) => f.drainIn > 0);
+  return [
+    ...(shallow.length ? [`Steel plates over the cables: in ${walls(shallow.length)} a hole in the middle of the framing leaves ${len(Math.max(0, Math.min(...shallow.map(edge))))} to its edge, less than the 1 1/4 in the electrical code usually asks for. Screws of the board can reach the cable there.`] : []),
+    ...(tight.length ? [`Bends: the cable entered needs a radius of ${len(bend!)}. In ${walls(tight.length)} it cannot turn from the wall toward the room within the cavity; it can only run along it.`] : linings.size && !bend ? ['Bends: the tightest bend of the cable is not entered, so it is not known where it can turn inside the walls.'] : []),
+    ...(surface.size ? [`Raceway on ${walls(surface.size)}: it has to be fixed to the framing of the lining, not to the steel, and it takes room in front of the wall that is not in the room sizes.`] : []),
+    ...(drains ? ['Cleanouts: none is drawn. The plumber sets them, usually where a drain turns and where it leaves the home, and each has to stay in reach.'] : []),
+    ...(linings.size ? ['Where a cable goes through steel framing or a steel edge it needs a bushing; power and data cables keep apart. Neither is drawn.'] : []),
+  ];
+}
+/** Sides of containers where a box does not fit in the wall as it is: those a raceway would help. */
+export function racewaySides(d: Design): { containerId: string; side: FaceSide }[] {
+  const out = new Map<string, { containerId: string; side: FaceSide }>();
+  for (const f of serviceFits(d)) {
+    const e = d.entities[f.id];
+    if (f.what !== 'box' || f.status !== 'failed' || e?.kind !== 'device' || (f.clearMm !== null && f.needMm !== null && f.needMm <= f.clearMm && f.clearMm > 0)) continue;
+    const at = placeAt(d, e.levelId, { x: e.cx, y: e.cy });
+    if (at?.side) out.set(`${at.id}|${at.side}`, { containerId: at.id, side: at.side });
+  }
+  return [...out.values()];
 }
 
 /** Both questions of the brief as lines of the check: for information until every home can be drawn without them. */

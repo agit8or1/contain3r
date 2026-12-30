@@ -149,3 +149,27 @@ test('an exception for the steel: failed until every field is filled in, then do
   await page.locator('#shell-attachments li[data-state="verified"] [data-act="remove"]').click();
   await expect(page.locator('#shell-attachments li[data-state="failed"]')).toHaveCount(n);
 });
+
+test('boxes that do not fit in a shallow wall: seen, moved to a raceway, and put back', async ({ page }) => {
+  await openPair(page);
+  await page.evaluate(() => {
+    (window as any).__contain3r.editor.store.execute({
+      label: 'outlet',
+      recipe: (d: any) => {
+        d.entities.o = { id: 'o', kind: 'device', levelId: d.levels[0].id, type: 'outlet', cx: 0, cy: -1130, rot: 180, circuit: 'A' };
+      },
+    });
+  });
+  await page.click('#btn-insulation-a');
+  await page.fill('#insulation-box-depth', '2.5');
+  await page.locator('#insulation-box-depth').blur();
+  await page.click('#btn-services');
+  await expect(page.locator('#services-sum')).toContainText('Boxes: 1 do not fit');
+  await page.click('#btn-raceway');
+  await page.click('#btn-services');
+  await expect(page.locator('#services-sum')).toContainText('Boxes: 0 do not fit, 1 not verified');
+  await expect(page.locator('#services')).toContainText('Raceway on 1 wall');
+  await page.click('#btn-raceway-off');
+  await page.click('#btn-services');
+  await expect(page.locator('#services-sum')).toContainText('Boxes: 1 do not fit');
+});

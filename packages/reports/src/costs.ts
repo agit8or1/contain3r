@@ -290,6 +290,7 @@ export function planCost(d: Design): PlanCost {
     else if (!cents) no(label, 'entered by you as nothing to pay; nobody has confirmed that');
     else raw.push({ key: k, group: PLAN_GROUPS[group], label, quantity: 1, unit: 'sum', rateCents: cents, cents, lowCents: cents, highCents: cents, own: true, provisional: 'your own allowance', source: 'your own sum' });
   }
+  if (Object.values(d.insulation?.raceways ?? {}).some((x) => x.length)) no('Raceways on the walls', 'no product or route is entered');
   // the finish rates are for board on ordinary framing: what keeps it off the steel is in none of them
   const undecided = (shellSurvey(d)?.attachments ?? []).filter((x) => x.state === 'unverified' && x.missing.length > 0).map((x) => x.layer.toLowerCase());
   if (undecided.length) no('What holds the layers without the container steel', `not designed, so it has no quantity and no price: ${[...new Set(undecided)].join(', ')}`);

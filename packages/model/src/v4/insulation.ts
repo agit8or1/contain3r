@@ -226,6 +226,12 @@ export interface InsulationDesign {
   corrugationFillIn?: number;
   /** depth of the outlet and switch boxes used, from their data sheet, with room for the cable behind them, mm */
   boxDepthMm?: number;
+  /** room inside one of these boxes, stamped in it or from its data sheet, cubic inches */
+  boxCuIn?: number;
+  /** tightest bend the maker of the cable allows, as a radius, mm */
+  cableBendMm?: number;
+  /** container id → sides whose outlets and switches sit on the lining, fed by a raceway, instead of in it */
+  raceways?: Record<string, FaceSide[]>;
   /** climate for the moisture warnings (the code pack decides any requirement) */
   climate?: Climate;
   /** places where the steel may be pierced after all, by id */
@@ -401,6 +407,9 @@ export const insulationDesignSchema = z.object({
   unconditioned: z.optional(z.array(z.string().check(z.maxLength(80))).check(z.maxLength(INSULATION_LIMITS.containers))),
   corrugationFillIn: z.optional(z.number().check(z.gte(0), z.lte(6))),
   boxDepthMm: z.optional(z.number().check(z.gt(0), z.lte(300))),
+  boxCuIn: z.optional(z.number().check(z.gt(0), z.lte(500))),
+  cableBendMm: z.optional(z.number().check(z.gt(0), z.lte(1000))),
+  raceways: z.optional(z.record(z.string().check(z.maxLength(80)), z.array(z.enum(FACE_SIDES)).check(z.maxLength(4)))),
   climate: z.optional(z.enum(CLIMATES)),
   shellExceptions: z.optional(z.record(id, shellExceptionSchema)),
 });
