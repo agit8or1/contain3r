@@ -125,7 +125,7 @@ describe('storage containers', () => {
 describe('what is locked at the wall of the home', () => {
   const wish: StorageWish = { use: 'storage', lengthFt: 20, place: 'joined' };
   const devices = (d: Design) => Object.values(d.entities).filter((e): e is DeviceEntity => e.kind === 'device');
-  const finished = finishHome(sampleDesign('four-bedroom-ranch', NOW)!, { electrical: true, hvac: true, space: false }).design;
+  const finished = finishHome(sampleDesign('three-bedroom', NOW)!, { electrical: true, hvac: true, space: false }).design;
   const lockedTo = (test: (e: DeviceEntity) => boolean): Design => {
     const d = structuredClone(finished);
     for (const e of devices(d)) if (test(e)) e.locked = true;

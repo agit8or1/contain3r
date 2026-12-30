@@ -464,7 +464,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   }
 
   /** A long table in two columns side by side, each with the headings, where that takes less of the paper; false when it does not. */
-  function drawInTwo(t: Table, FS: number, LH: number, PAD: number): boolean {
+  function drawInTwo(t: Table, FS: number, LH: number, PAD: number, closer = false): boolean {
     if (t.total || t.rows.length < 8 || t.columns.some((c) => c.kind === 'check' || c.kind === 'link')) return false;
     const GAP = 16;
     const width = (W - 2 * M - GAP) / 2;
@@ -500,6 +500,21 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
     const high = rows.map(highOf);
     const all = high.reduce((a, b) => a + b, 0);
     if (all / 2 > 0.8 * rows.length * (LH + 2 * PAD)) return false;
+    /** how many rows stand alone on the last page, after both columns of the pages before are full */
+    const over = (less: number) => {
+      const head = headH - 2 * less;
+      let top = y + head + 3 * (LH + 2 * PAD) > BOTTOM ? M : y;
+      for (let i = 0, pages = 1; ; pages++, top = M) {
+        const from = i;
+        for (let side = 0; side < 2; side++) for (let used = 0; i < rows.length && used + high[i]! - 2 * less <= BOTTOM - top - head; i++) used += high[i]! - 2 * less;
+        if (i >= rows.length) return { pages, rows: rows.length - from };
+        if (i === from) return { pages: Infinity, rows: 0 };
+      }
+    };
+    // a page for one to three rows: the lines stand a little closer where that saves it
+    const LESS = 0.7;
+    const plain = over(0);
+    if (!closer && plain.pages > 1 && plain.rows <= 3 && over(LESS).pages < plain.pages) return drawInTwo(t, FS, LH, PAD - LESS, true);
     const row = (lines: string[][], left: number, top: number, isHead: boolean) => {
       const h = isHead ? headH : highOf(lines);
       if (isHead) {

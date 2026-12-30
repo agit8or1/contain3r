@@ -46,6 +46,9 @@ export function wizardPart(part: number) {
         expect(beds).toBe(homes * (o.bedrooms + kinds.bedrooms.filter((t) => t === 'twoTwins').length) + guest);
         expect(n('bedKing')).toBe(homes * kinds.bedrooms.filter((t) => t === 'king').length);
         expect(n('toilet')).toBe(homes * o.bathrooms + guest + (o.type === 'office' ? 1 : 0));
+        // the plan with its water in the middle has a walk-in shower in the main bathroom, and a tub that was asked for in the next one
+        const drawn = (x: typeof d) => Object.values(x.entities).map((e) => (e.kind === 'furniture' ? `${e.type}${e.cx},${e.cy}` : '')).join();
+        const middle = o.layout === 'side' && o.bathrooms > 1 && drawn(wizardDesign({ ...o, steel: 'keep' }, new Date(0))) !== drawn(d);
         if (!tiny) {
           // the main fixtures of every bathroom, by its kind and size
           const FIX: Record<string, string[]> = { full: ['bathtub'], shower: ['shower'], spa: ['bathtub', 'shower'], half: [], walkIn: ['showerLarge'], wet: ['tubFreestanding', 'showerWalkIn'], family: ['bathtub', 'shower'], sauna: ['sauna', 'showerWalkIn or showerMedium'], openFloor: ['showerLarge'] };
@@ -53,16 +56,26 @@ export function wizardPart(part: number) {
           const want = kinds.bathrooms.flatMap((t, i) => (kinds.sizes[i] === 'large' ? LARGE : t === 'walkIn' && kinds.sizes[i] === 'small' && o.layout === 'side' ? { walkIn: ['showerWalkIn'] } : FIX)[t]!);
           // a sauna bathroom has the 5 ft shower where it is deeper than one container, else the 4 ft one
           const saunas = want.filter((x) => x === 'sauna').length * homes;
-          expect(n('showerMedium') + n('showerWalkIn'), 'showers of 4 and 5 ft').toBe(homes * want.filter((x) => x.startsWith('showerWalkIn')).length);
+          if (middle) {
+            const showers = (xs: readonly string[]) => xs.filter((x) => x.startsWith('shower')).length;
+            expect(showers(furn), 'showers').toBe(showers(want));
+            expect(n('bathtub'), 'tubs').toBe(want.filter((x) => x === 'bathtub').length);
+            expect(n('showerWalkIn') + n('showerLarge'), 'walk-in shower').toBeGreaterThanOrEqual(1);
+          } else expect(n('showerMedium') + n('showerWalkIn'), 'showers of 4 and 5 ft').toBe(homes * want.filter((x) => x.startsWith('showerWalkIn')).length);
           expect(n('showerMedium')).toBeLessThanOrEqual(saunas);
-          for (const t of ['bathtub', 'shower', 'showerLarge', 'tubFreestanding', 'sauna']) expect(n(t), t).toBe(homes * want.filter((x) => x === t).length + (t === 'shower' ? guest : 0));
+          if (!middle) for (const t of ['bathtub', 'shower', 'showerLarge', 'tubFreestanding', 'sauna']) expect(n(t), t).toBe(homes * want.filter((x) => x === t).length + (t === 'shower' ? guest : 0));
         }
         // a large kitchen has its island; others have one where the table leaves room for it
         if (o.kitchen === 'large') expect(n('island')).toBe(homes);
         else expect(n('island')).toBeLessThanOrEqual(homes);
         expect(Object.keys(BATHROOM_TYPES)).toEqual(expect.arrayContaining(kinds.bathrooms));
         const desks = homes * ((o.study && !tiny ? 1 : 0) + kinds.bedrooms.filter((t) => t === 'queenDesk').length);
-        if (o.type === 'home' || o.type === 'duplex' || guest) expect(n('desk')).toBe(desks);
+        // the wider rooms for one in the plan with its water in the middle have a desk nobody has to ask for
+        const spare = middle ? kinds.bedrooms.filter((t) => t === 'twin').length : 0;
+        if (o.type === 'home' || o.type === 'duplex' || guest) {
+          expect(n('desk')).toBeGreaterThanOrEqual(desks);
+          expect(n('desk')).toBeLessThanOrEqual(desks + spare);
+        }
         expect(furn.includes('washer')).toBe(o.laundry && !tiny);
         for (const t of tiny ? (['stove', 'sink'] as const) : (['fridge', 'stove', 'sink', 'tvStand'] as const))
           expect(furn).toContain(t);

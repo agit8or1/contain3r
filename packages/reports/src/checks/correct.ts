@@ -562,7 +562,27 @@ export function follow(a: Design, b: Design): Design {
   let next = b;
   if (auto.some((e) => deviceDef(e.type).group !== 'hvac' && (HOLDS.has(e.type) || e.circuit))) next = laidOut(next, false);
   if (auto.some((e) => deviceDef(e.type).group === 'hvac')) next = laidOut(next, true);
-  return next;
+  return next === b ? b : keptOverhead(a, next, auto);
+}
+/** the layout as the engine makes it for a design, for the things at the ceiling */
+const plainLayouts = new WeakMap<Design, Design>();
+/**
+ * A fan, grille or light at the ceiling that a correction has moved stays there when the layout is made anew: where the
+ * engine would put it in the same place as before, nothing about it has changed, and its first place was the problem.
+ */
+function keptOverhead(a: Design, next: Design, auto: readonly DeviceEntity[]): Design {
+  const above = auto.filter((e) => deviceDef(e.type).mount === 'ceiling');
+  if (!above.length) return next;
+  let plain = plainLayouts.get(a);
+  if (!plain) {
+    plain = a;
+    if (above.some((e) => deviceDef(e.type).group !== 'hvac')) plain = laidOut(plain, false);
+    if (above.some((e) => deviceDef(e.type).group === 'hvac')) plain = laidOut(plain, true);
+    plainLayouts.set(a, plain);
+  }
+  const at = (e: Entity | undefined) => (e?.kind === 'device' ? `${e.type}|${e.levelId}|${e.cx}|${e.cy}|${e.rot}` : '');
+  const back = above.filter((e) => at(plain.entities[e.id]) && at(plain.entities[e.id]) !== at(e) && at(next.entities[e.id]) === at(plain.entities[e.id]));
+  return back.length ? put(next, ...back.map((e) => ({ ...(next.entities[e.id] as DeviceEntity), cx: e.cx, cy: e.cy, rot: e.rot }))) : next;
 }
 /** The engine's layout; locked devices count as placed by hand, so they stay where they are. */
 function laidOut(d: Design, hvac: boolean): Design {

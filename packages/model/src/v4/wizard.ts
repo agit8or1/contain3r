@@ -748,7 +748,7 @@ const useOf = (b: SampleBuilder, f: number): SpaceUse =>
 function coreOf(o: WizardOptions, l: Layout): CorePlan | null {
   // its rooms lie across the seams of the containers: more is cut there than in the plan with a room in each
   if (o.steel === 'keep') return null;
-  if (!(CORE_ROWS as readonly number[]).includes(l.rows) || o.length !== 40 || o.storeys !== 1 || o.bathrooms < (l.rows === 3 ? 1 : 2) || o.suite || o.study || o.openRoom || o.living !== 1 || o.kitchen !== 'standard' || o.access !== 'none') return null;
+  if (!(CORE_ROWS as readonly number[]).includes(l.rows) || o.length !== 40 || o.storeys !== 1 || (l.rows === 3 ? o.bathrooms !== 1 : o.bathrooms < 2) || o.suite || o.study || o.openRoom || o.living !== 1 || o.kitchen !== 'standard' || o.access !== 'none') return null;
   const t = wizardRoomTypes(o);
   if (t.bedrooms[0] !== 'king' || !['auto', 'full', o.bathrooms === 1 ? 'shower' : 'walkIn'].includes(o.bathroomTypes[0] ?? 'auto') || t.sizes.some((x) => x !== 'standard')) return null;
   const beds = t.bedrooms.slice(1);

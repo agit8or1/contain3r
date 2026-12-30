@@ -138,6 +138,8 @@ const STRUCTURE: FindingAction = { label: 'Review structural options', open: 'st
 const SITE: FindingAction = { label: 'Enter missing information', open: 'site' };
 const ENERGY: FindingAction = { label: 'Choose electric or gas', open: 'site' };
 const INSULATION: FindingAction = { label: 'Choose insulation', open: 'insulation' };
+/** the panel about sound is part of the one about the walls */
+const SOUND: FindingAction = { label: 'Look at the sound between rooms', open: 'insulation' };
 const PRODUCT: FindingAction = { label: 'Select product', open: 'product' };
 const OPENING: FindingAction = { label: 'Redesign opening', open: 'opening' };
 /** for what only a professional decides and nothing in the program can be entered for */
@@ -286,8 +288,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'service.wall-hung': { category: 'service', correction: 'note', why: 'No wall of a room with water has free floor in front of it here. Another place, or a unit made for outdoors, may suit better.' },
   'envelope.insulation-none': { category: 'envelope', correction: 'information', action: INSULATION, why: 'The build-up decides the inside sizes, the comfort and whether water condenses on the steel.' },
   shell: { category: 'envelope', correction: 'information', action: INSULATION, why: 'Each screw through the container steel is a place for water and rust, and one that hits a rib or rail holds nothing. Glue on painted steel holds only as well as the paint.' },
-  'sound.defeated': { category: 'rooms', correction: 'information', why: 'Sound takes the easiest way: a good wall does little beside a door or a pair of open boxes. This is no sound rating.' },
-  'sound.bridge': { category: 'rooms', correction: 'information', why: 'Sound takes the easiest way, so such places are worth settling before a wall is built up against noise. This is no sound rating.' },
+  'sound.defeated': { category: 'rooms', correction: 'information', action: SOUND, why: 'Sound takes the easiest way: a good wall does little beside a door or a pair of open boxes. This is no sound rating.' },
+  'sound.bridge': { category: 'rooms', correction: 'information', action: SOUND, why: 'Sound takes the easiest way, so such places are worth settling before a wall is built up against noise. This is no sound rating.' },
   'services.drain-too-deep': { category: 'plumbing', correction: 'information', action: INSULATION, why: 'A drain squeezed into a wall that is too shallow ends up in front of it, or the insulation behind it is cut away and the steel sweats there.' },
   'services.drain-open': { category: 'plumbing', correction: 'information', action: INSULATION, why: 'The pipe is only part of what a drain needs: elbows are wider than it is, it falls, and it has a vent.' },
   'services.box-too-deep': { category: 'electrical', correction: 'information', action: INSULATION, why: 'A box pressed against the steel leaves no room for its cable, and the insulation behind it is gone.' },
