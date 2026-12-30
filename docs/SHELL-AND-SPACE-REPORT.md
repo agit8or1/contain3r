@@ -79,7 +79,7 @@ To fill in: version, unit tests passed and failed, browser tests, types, lint, a
 - Pipes: the way of each drain is drawn with a usual fall and kept clear of supports, rails, beams and stairs. Vents and cleanouts are named and not drawn, fittings are counted and not placed, and how each hole through the floor or a wall is made is open: the program lists how many are needed and adds none.
 - Wizard: other storeys, other numbers of containers, special bathrooms, a study, or a larger kitchen or living room still get the earlier plan. The full list is in `docs/FIVE-CONTAINER-HOME.md`.
 - Targets of the brief that the five-container home does not meet: no pantry room (a cabinet in the kitchen instead) and a kitchen, dining and living area smaller than aimed at (587 of 650 sq ft). Bedrooms 2 and 3, the shared bath and the storage room are up to 2 sq ft short. The queen bed has one long side at the wall and the main bedroom is entered through its dressing room; the owner decided on 2026-12-30 that both stay.
-- Three containers: the queen bed of the second bedroom also has one long side at the wall. The owner has not decided that for this plan.
+- Three containers: the queen bed of the second bedroom also has one long side at the wall. The owner decided on 2026-12-30 that it stays.
 - Four containers: the shared bathroom and the laundry have 42 sq ft each, less than the 55 and 50 aimed at.
 - The new plans take more steel out than the earlier ones. Every opening needs an engineer's design.
 
@@ -89,7 +89,7 @@ Structural engineer: load path of every free-standing layer, cut openings, braci
 
 ## 7. Files changed
 
-From `6898407` (build 103) to `8dfad57`: 117 files, 6,907 lines added, 252 removed. The built app in `apps/web/dist` is not counted. Later commits that only fill in this report are not counted either.
+**To renew on the final version; the figures here are those of `8dfad57`.** From `6898407` (build 103) to `8dfad57`: 117 files, 6,907 lines added, 252 removed. The built app in `apps/web/dist` is not counted. Later commits that only fill in this report are not counted either.
 
 | Part | New | Changed |
 |---|---|---|
