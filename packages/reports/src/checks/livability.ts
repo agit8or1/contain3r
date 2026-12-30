@@ -6,7 +6,7 @@
 import { behind, forMachines } from '../space/near.js';
 import { CABINET, LEAF_MM, reachOf, windowReach } from '../space/operate.js';
 import { peopleOf } from '../space/targets.js';
-import { FURNITURE_DEFS, formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OPENING_DEFS, formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
@@ -79,6 +79,45 @@ export function withoutBack(f: Facts): { r: RoomFacts; e: FurnitureEntity }[] {
       const beside = (s: number) => !inside({ x: e.cx + g.y * s * (acrossMm / 2 + 150), y: e.cy + g.x * s * (acrossMm / 2 + 150) });
       return !(e.type === 'bedTwin' && (beside(1) || beside(-1)));
     }).map((e) => ({ r, e }));
+  });
+}
+
+/** a cabinet at least this high tips when it is pulled or climbed on, unless something holds it */
+const TIPS_MM = 1500;
+/** this near a wall it can be fastened to it */
+const FASTEN_MM = 150;
+/** Tall cabinets with no wall at their back or side. */
+export function standingFree(f: Facts): { r: RoomFacts; e: FurnitureEntity }[] {
+  return f.rooms.flatMap((r) => {
+    const floor = r.finished?.rects ?? r.room.rects;
+    const inside = (p: Pt) => floor.some((q) => containsPt(q, p));
+    return !floor.length ? [] : r.furniture.filter((e) => {
+      if (!/^(bookshelf|closet|wardrobe|pantry)/.test(e.type) || FURNITURE_DEFS[e.type].heightMm < TIPS_MM) return false;
+      const b = entityRect(f.d, e)!;
+      const g = furnitureFront(e.type, e.rot);
+      const [hx, hy] = [(b.maxX - b.minX) / 2 + FASTEN_MM, (b.maxY - b.minY) / 2 + FASTEN_MM];
+      return [[-g.x, -g.y], [g.y, g.x], [-g.y, -g.x]].every(([x, y]) => inside({ x: e.cx + x! * hx, y: e.cy + y! * hy }));
+    }).map((e) => ({ r, e }));
+  });
+}
+
+/** a window farther away than this no longer shows in a screen */
+const GLARE_MM = 6000;
+/** within about 25° of straight ahead */
+const GLARE_COS = 0.9;
+/** Televisions with a window across from them, and desks with one behind whoever sits there. */
+export function inGlare(f: Facts): { r: RoomFacts; e: FurnitureEntity; o: OpeningFacts }[] {
+  return f.rooms.flatMap((r) => {
+    const glass = r.openings.filter((o) => o.outside && (OPENING_DEFS[o.o.type].kind === 'window' || /^(sliding|french|glass)/i.test(o.o.type)));
+    return r.furniture.filter((e) => /^(tvStand|desk)/.test(e.type)).flatMap((e) => {
+      const g = furnitureFront(e.type, e.rot);
+      const o = glass.find((q) => {
+        const [x, y] = [q.at.x - e.cx, q.at.y - e.cy];
+        const l = Math.hypot(x, y);
+        return l < GLARE_MM && x * g.x + y * g.y > GLARE_COS * l;
+      });
+      return o ? [{ r, e, o }] : [];
+    });
   });
 }
 
@@ -305,6 +344,12 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
 
   const loose = withoutBack(f);
   if (loose.length) say('backs', `Nothing is behind it: ${loose.map((q) => (/^bed/.test(q.e.type) ? `the head of the ${FURNITURE_DEFS[q.e.type].label.toLowerCase()}` : `the back of the ${FURNITURE_DEFS[q.e.type].label.toLowerCase()}`) + ` in ${q.r.name}`).join(', ')}. ${loose.some((q) => /^vanity/.test(q.e.type)) ? 'A basin also needs a wall for its pipes. ' : ''}It belongs against a wall, or a cabinet for a bed or a dresser.`, loose.map((q) => q.r), loose.map((q) => q.e.id));
+
+  const free = standingFree(f);
+  if (free.length) say('tall-free', `Tall, and with no wall at its back or side: ${free.map((q) => `the ${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}`).join(', ')}. Fasten it to the floor or the ceiling, as its maker says, so that it cannot tip.`, free.map((q) => q.r), free.map((q) => q.e.id));
+
+  const glare = inGlare(f);
+  if (glare.length) say('glare', `Daylight shows in the screen: ${glare.map((q) => `a window or glass door is ${/^desk/.test(q.e.type) ? 'behind whoever sits at the desk' : 'across from the television'} in ${q.r.name}`).join('; ')}. A curtain or blind there helps, or a place with the window at its side.`, glare.map((q) => q.r), glare.map((q) => q.e.id));
 
   // a window is opened by hand: beside the bed or over a counter one reaches it, over a sofa and a table one does not
   const shutIn = windowReach(f).filter((w) => !w.stand && w.ids.length);

@@ -301,6 +301,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Advice on living in the home: a tall cabinet that no wall can hold has to be fastened to the floor or the ceiling, and daylight that shows in a television or in the screen on a desk.
 - Furniture with nothing behind it: the design checks name a bed, dresser or basin that stands with its back to the open room, and Auto-Correct offers to move it to a wall. It never offers a smaller bed for that. In three samples the bed gets a bookcase as its headboard (in two of them in place of the nightstand), and in the home of 20-foot containers the dresser stands at its wall.
 - Auto-Correct: a smaller basin in place of a larger one looks the same way, where it could be turned sideways; and a bathroom that has a shower no longer gives up its tub for a second one.
 - Electrical plan: the smoke alarm of a narrow room always hangs on the ceiling of that room. In some shapes of room it was put past the wall, and other sizes for a courtyard were then refused for that reason.
