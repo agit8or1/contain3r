@@ -146,6 +146,10 @@ const SIGNS: readonly [SpaceUse, RegExp][] = [
 const signOf = (f: FurnitureEntity) => SIGNS.find(([, re]) => re.test(f.type))?.[0] ?? null;
 const signs = (fs: readonly FurnitureEntity[]) => SIGNS.filter(([, re]) => fs.some((f) => re.test(f.type))).map(([u]) => u);
 
+/** what stands at the side of a landing without making it a room of its own */
+const BESIDE_THE_WAY = /^(bookshelf|storageShelves|armchair)$/;
+/** an empty room larger than this may be waiting for its furniture */
+const ENTRY_MM2 = 6e6;
 /** a room of closets larger than this may be a bedroom whose bed is not drawn yet */
 const WALK_IN_MM2 = 8e6;
 
@@ -480,12 +484,15 @@ function measure(d: Design): Snapshot {
   const voidIn = (r: Room | null, levelId: string) => (r ? unionArea(voids(levelId).flatMap((v) => r.rects.flatMap((q) => clip(q, v) ?? []))) : 0);
   // floor just inside each outside door
   const ways = new Map<string, Pt[]>();
+  const entries = new Map<string, Pt[]>();
   for (const o of es) {
     const p = o.kind === 'opening' && o.hostId !== null && OPENING_DEFS[o.type].kind === 'door' ? openingPlacement(o, openingHost(d, o)) : null;
     if (!p || !p.normal) continue;
     const [a, b] = [500, -500].map((s) => ({ x: p.center.x + p.normal.x * s, y: p.center.y + p.normal.y * s })) as [Pt, Pt];
     const isIn = (q: Pt) => containers.some((c) => c.levelId === o.levelId && q.x > c.rect.minX && q.x < c.rect.maxX && q.y > c.rect.minY && q.y < c.rect.maxY);
-    if (isIn(a) !== isIn(b) && o.levelId === d.levels[0]?.id) (ways.get(o.levelId) ?? ways.set(o.levelId, []).get(o.levelId)!).push(isIn(a) ? a : b);
+    if (isIn(a) === isIn(b)) continue;
+    (entries.get(o.levelId) ?? entries.set(o.levelId, []).get(o.levelId)!).push(isIn(a) ? a : b);
+    if (o.levelId === d.levels[0]?.id) (ways.get(o.levelId) ?? ways.set(o.levelId, []).get(o.levelId)!).push(isIn(a) ? a : b);
   }
   // 101, 102 … on the first floor, 201 … on the next
   const count = new Map<string, number>();
@@ -505,15 +512,17 @@ function measure(d: Design): Snapshot {
     });
     const said = room.tag.use !== 'unassigned';
     const guess = said ? room.tag.use : inferUse(fs, room.areaMm2, narrow, Math.max(w, h));
-    // an empty room the stairs arrive in is where people walk on from
-    const landing = guess === 'unassigned' && !fs.length && !!f && voidIn(f, room.levelId) > 0;
-    const use = landing ? 'circulation' : guess;
+    // a room the stairs arrive in, with no more in it than shelves or a chair, is where people walk on from
+    const landing = guess === 'unassigned' && fs.every((x) => BESIDE_THE_WAY.test(x.type)) && !!f && voidIn(f, room.levelId) > 0;
+    // and a small one with nothing but doors, one of them to the outside
+    const entry = !landing && guess === 'unassigned' && !fs.length && room.areaMm2 < ENTRY_MM2 && (entries.get(room.levelId) ?? []).some((q) => room.rects.some((r) => q.x > r.minX && q.x < r.maxX && q.y > r.minY && q.y < r.maxY));
+    const use = landing || entry ? 'circulation' : guess;
     if (!f) issues.push({ code: 'finish', severity: 'error', levelId: room.levelId, ids: room.containerIds, text: 'The wall build-up leaves no floor in a room.' });
     return {
       key: room.key,
       mark: `${(order.get(room.levelId) ?? 0) + 1}${String(n).padStart(2, '0')}`,
       levelId: room.levelId,
-      name: room.tag.name ?? (landing ? 'Landing' : ''),
+      name: room.tag.name ?? (landing ? 'Landing' : entry ? 'Entry' : ''),
       use,
       basis: room.tag.name || said ? 'user' : use === 'unassigned' ? 'none' : 'inferred',
       room,

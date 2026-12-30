@@ -54,6 +54,8 @@ export const ROW_SAMPLES: Readonly<Record<string, RowHomeSpec>> = {
     rows: 5,
     open: 2,
     floors: [{ W: [{ kit: 'suite' }, { kit: 'bedroom', bed: 'bedQueen' }], E: [{ kit: 'bathLaundryEnd', row: 1 }, { kit: 'gym' }, { kit: 'bedroom', bed: 'bedTwin' }] }],
+    // a seat and a shelf do not say what the room is for (its key: the containers of the floor and the walls around it)
+    more: (h) => void (h.b.d.spaces['f1-r1+f1-r2+f1-r3+f1-r4+f1-r5#wall-24,wall-31,wall-37'] = { use: 'multi', name: 'Gym' }),
     finishes: WIZARD_STYLES.industrial.finishes,
   },
   'family-four-bedroom': {

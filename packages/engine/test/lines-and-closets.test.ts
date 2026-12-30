@@ -1,6 +1,6 @@
-/** Refrigerant lines keep to the home, and a walk-in closet has its name. */
+/** Refrigerant lines keep to the home; closets, landings, entries and the gym have their names. */
 import { describe, expect, it } from 'vitest';
-import { FURNITURE_DEFS, sampleDesign, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, SAMPLE_DESIGNS, sampleDesign, type FurnitureEntity } from '@contain3r/model/v4';
 import { designSnapshot, hvacPlan, inferUse, withHvac } from '../src/index.js';
 
 describe('refrigerant lines', () => {
@@ -40,5 +40,20 @@ describe('walk-in closets', () => {
     const r = designSnapshot(sampleDesign('spa-retreat')!).rooms;
     expect(r.some((q) => q.name === 'Closet')).toBe(true);
     expect(r.some((q) => q.name === 'Room')).toBe(false);
+  });
+});
+
+describe('names of rooms in the samples', () => {
+  const names = (id: string) => designSnapshot(sampleDesign(id)!).rooms.map((r) => r.name);
+  it('the gym is one', () => {
+    const r = designSnapshot(sampleDesign('gym-studio-four')!).rooms.find((q) => q.name === 'Gym');
+    expect(r?.furniture.map((f) => f.type).sort()).toEqual(['loveseat', 'storageShelves']);
+  });
+  it('where stairs arrive is a landing, also with shelves; the small room behind an outside door upstairs is an entry', () => {
+    for (const id of ['family-four-bedroom', 'large-residence', 'entertainer-two-storey', 'demonstration-home']) expect(names(id), id).toContain('Landing');
+    expect(names('cantilever')).toContain('Entry');
+  });
+  it('no room of a sample is only a “Room”', () => {
+    expect(SAMPLE_DESIGNS.flatMap((s) => names(s.id).filter((n) => /^Room\b/.test(n)).map((n) => `${s.id}: ${n}`))).toEqual([]);
   });
 });
