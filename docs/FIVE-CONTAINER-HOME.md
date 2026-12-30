@@ -38,6 +38,7 @@ What is not met, and why:
 - **A door to a deck on the east side** opens from the theater.
 
 - **Windows of the bedrooms between two others** are 2 ft wide, as in the wizard's other plans: the end wall is the only one outside, and the bed's head takes part of it. Whether such a window is large enough as a way out depends on the product; the checks ask for its clear opening.
+- **A queen bed in a bedroom between two others** has no nightstand: beside it there is only the way to the window. A twin bed there has one, next to the pillow.
 
 ## Other rooms in five containers
 
