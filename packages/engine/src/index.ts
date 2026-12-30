@@ -11,6 +11,7 @@ export * from './insulation.js';
 export * from './shell.js';
 export * from './acoustics.js';
 export * from './backing.js';
+export * from './closing.js';
 export * from './wall-options.js';
 export * from './energy-use.js';
 export * from './structure.js';

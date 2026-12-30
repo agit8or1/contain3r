@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FACE_SIDES, emptyDesign, parseDesignFile, presetDesign, serializeDesignV4, type Design } from '@contain3r/model/v4';
-import { backingPlaces, computeTakeoffV2, wallOptions } from '@contain3r/engine';
+import { backingPlaces, boardSeams, computeTakeoffV2, reachPlaces, wallOptions } from '@contain3r/engine';
 import { EditorStore, setBacking } from '@contain3r/editor-core';
 import { buildPlans, finishHome } from '../src/index.js';
 import { wallDetails } from '../src/details.js';
@@ -50,6 +50,32 @@ describe('details drawn from the layers', () => {
     delete d.insulation;
     expect(wallDetails(d, len)).toEqual([]);
     expect(wallDetails(emptyDesign('x'), len)).toEqual([]);
+  });
+});
+
+describe('before the walls are closed', () => {
+  const spaced = (spacingIn: number | null): Design => {
+    const ins = structuredClone(presetDesign('A'));
+    for (const s of Object.values(ins.systems)) for (const l of s.layers) if (l.kind === 'service-cavity') { if (spacingIn) l.spacingIn = spacingIn; else delete l.spacingIn; }
+    return { ...now, insulation: ins };
+  };
+  const states = (d: Design) => [...new Set(boardSeams(d).map((x) => x.state))];
+  it('edges of 4 ft boards fall on framing at 16 and 24 in, not at 20 in, and are open when no spacing is entered', () => {
+    expect(states(spaced(16))).toEqual(['lands']);
+    expect(states(spaced(24))).toEqual(['lands']);
+    // 48 / 20 = 2.4 bays
+    expect(states(spaced(20))).toEqual(['bare']);
+    expect(states(spaced(null))).toEqual(['open']);
+  });
+  it('board with no framing behind it is named', () => {
+    const d = spaced(16);
+    for (const s of Object.values(d.insulation!.systems)) for (const l of s.layers) if (l.kind === 'service-cavity') l.framing = 'none';
+    expect(states(d)).toEqual(['bare']);
+  });
+  it('valves and traps behind a finish are listed with their mark', () => {
+    const r = reachPlaces(now);
+    expect(r.map((x) => now.entities[x.id]!.kind === 'furniture' && (now.entities[x.id] as { type: string }).type).sort()).toEqual(['bathtub', 'showerLarge', 'washer']);
+    expect(r.every((x) => /^P\d+$/.test(x.mark))).toBe(true);
   });
 });
 

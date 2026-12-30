@@ -7,7 +7,7 @@ import {
   FACE_SIDES, HELD_KINDS, HOLD_LABELS, SUPPORT_ITEMS, SUPPORT_LABELS, splitAtSteel, systemFor, systemForSide,
   type Design, type InsulationLayer, type InsulationSystem, type SurfaceClass,
 } from '@contain3r/model/v4';
-import { DRAIN_OD_MM, applicableLayers, backingPlaces, insulationSurvey, layerName } from '@contain3r/engine';
+import { DRAIN_OD_MM, applicableLayers, backingPlaces, boardSeams, reachPlaces, insulationSurvey, layerName } from '@contain3r/engine';
 import type { DrawingScale, Part, Prim } from '@contain3r/render2d';
 import type { Cell, Section } from './doc.js';
 import { INK, line, text } from './sheetparts.js';
@@ -265,6 +265,8 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
 /** The list beside the details: what is open in each, and what hangs on the walls and ceilings. */
 export function detailSections(d: Design, defs: readonly DetailDef[], heading: string, levelName: (id: string) => string, hostName: (id: string) => string): Section[] {
   const places = backingPlaces(d);
+  const seams = boardSeams(d);
+  const reach = reachPlaces(d);
   const rows = (list: typeof places): Cell[][] => list.map((p) => [p.label, levelName(p.levelId), p.under === 'ceiling' ? 'ceiling' : p.hostId ? hostName(p.hostId) : 'no wall', p.document ?? 'open', p.text]);
   // what is open for the wall itself is written once, not again for every detail of that wall
   const said = new Set<string>();
@@ -287,6 +289,13 @@ export function detailSections(d: Design, defs: readonly DetailDef[], heading: s
     },
     ...(places.length
       ? [{ heading: 'What needs something solid behind it', level: 2 as const, paragraphs: ['Gypsum board carries none of these by itself. Backing has to be in place, and looked at, before the board is closed.'], table: { columns: [c('w', 'What', 22), c('l', 'Floor', 10), c('h', 'On', 10), c('b', 'Backing', 14), c('t', 'What it needs', 44)], rows: rows(places) } }]
+      : []),
+    ...(seams.length || reach.length
+      ? [{
+          heading: 'Before the walls are closed', level: 2 as const,
+          paragraphs: [...seams.map((x) => x.text), ...(reach.length ? ['Each of these needs a panel that opens, or another way to reach it. None is drawn.'] : [])],
+          ...(reach.length ? { table: { columns: [c('m', 'Mark', 8), c('f', 'Fixture', 28), c('l', 'Floor', 14), c('w', 'What has to be reached', 50)], rows: reach.map((x): Cell[] => [x.mark, x.label, levelName(x.levelId), x.what]) } } : {}),
+        }]
       : []),
   ];
 }
