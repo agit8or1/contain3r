@@ -270,12 +270,19 @@ export interface WalkSpot {
 export const walkSpots = (d: Design): readonly WalkSpot[] => walkThrough(d).spots;
 /**
  * Containers and furniture the walker cannot reach on foot from the walk start, doors open. What the usual steps miss is
- * looked for again with small ones: a narrow doorway can lie between two of the usual steps.
+ * looked for again with small ones: a narrow doorway can lie between two of the usual steps. And once more with no door
+ * leaves in the way: in a small bathroom the door is closed behind one before the toilet is reached.
  */
 export const unreachable = (d: Design): string[] => {
   const { missing } = walkThrough(d);
-  return missing.length ? missingFrom(d, buildCollisionWorld(d, { openDoors: allDoors(d), guards: true }), walkSpotsFine(d), new Set(missing)) : [];
+  if (!missing.length) return [];
+  const still = missingFrom(d, buildCollisionWorld(d, { openDoors: allDoors(d), guards: true }), walkSpotsFine(d), new Set(missing));
+  if (!still.length || !Object.values(d.entities).some(swings)) return still;
+  const open: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).map(([id, e]) => [id, swings(e) ? ({ ...e, type: 'cutout' } as Entity) : e])) };
+  const w = buildCollisionWorld(open, { openDoors: allDoors(open), guards: true });
+  return missingFrom(open, w, reachable(w, open, FINE_MM), new Set(still));
 };
+const swings = (e: Entity): boolean => e.kind === 'opening' && /swing/.test(doorOperation(e.type) ?? '');
 /** The parts of a home that are connected indoors, the largest first. Two parts: one goes outdoors between them. */
 export const indoorParts = (d: Design): readonly IndoorPart[] => walkThrough(d).indoors;
 /** The step of a walk that finds every gap a person fits through with 50 mm to spare; the usual one, 125 mm, may miss gaps up to 625 mm wide. */
@@ -328,7 +335,31 @@ function walkedPast(d: Design): Walked {
   const spots = placed(d, pts);
   return { missing, indoors: connected(spots), spots, besides };
 }
-/** The containers and furniture (all, or only those asked about) that no spot is near enough to. */
+/** what an arm does not reach through; an open door leaf is reached past */
+const WALLS = new Set(['container', 'frame', 'lining', 'wall', 'window']);
+/** Is there a wall, at the height of a hand, between where someone stands and the nearest side of an item? */
+function wallBetween(w: CollisionWorld, q: { x: number; z: number; feet: number }, item: Collider): boolean {
+  const y = q.feet + 1000;
+  const [dx, dz] = [Math.max(item.minX, Math.min(item.maxX, q.x)) - q.x, Math.max(item.minZ, Math.min(item.maxZ, q.z)) - q.z];
+  const far = Math.hypot(dx, dz);
+  if (far < 1) return false;
+  return w.query(q.x + dx / 2, q.z + dz / 2, far / 2).some((c) => {
+    if (!WALLS.has(c.bucket) || c.y1 <= y || c.y0 >= y) return false;
+    // the way of the arm against the box, along each of its two directions
+    let [t0, t1] = [0, 1];
+    const [px, pz] = [q.x - c.cx, q.z - c.cz];
+    for (const [at, by, h] of [[px * c.c - pz * c.s, dx * c.c - dz * c.s, c.hx], [px * c.s + pz * c.c, dx * c.s + dz * c.c, c.hz]] as const) {
+      if (Math.abs(by) < 1e-6) {
+        if (Math.abs(at) >= h) return false;
+        continue;
+      }
+      const [a, b] = [(-h - at) / by, (h - at) / by];
+      [t0, t1] = [Math.max(t0, Math.min(a, b)), Math.min(t1, Math.max(a, b))];
+    }
+    return t1 - t0 > 1e-6;
+  });
+}
+/** The containers and furniture (all, or only those asked about) that no spot is near enough to, on the same side of the walls. */
 function missingFrom(d: Design, w: ReturnType<typeof buildCollisionWorld>, pts: readonly { x: number; z: number; feet: number }[], only?: ReadonlySet<string>): string[] {
   const elev = levelElevationsMm(d);
   const lvl = new Map(d.levels.map((l, i) => [l.id, elev[i]!]));
@@ -360,7 +391,7 @@ function missingFrom(d: Design, w: ReturnType<typeof buildCollisionWorld>, pts: 
       const c = w.colliders(e.id)[0];
       if (!c) continue;
       const reach = 600;
-      const hit = near(c.minX - reach, c.maxX + reach, c.minZ - reach, c.maxZ + reach, (q) => onFloor(q.feet) && q.x > c.minX - reach && q.x < c.maxX + reach && q.z > c.minZ - reach && q.z < c.maxZ + reach);
+      const hit = near(c.minX - reach, c.maxX + reach, c.minZ - reach, c.maxZ + reach, (q) => onFloor(q.feet) && q.x > c.minX - reach && q.x < c.maxX + reach && q.z > c.minZ - reach && q.z < c.maxZ + reach && !wallBetween(w, q, c));
       if (!hit) missing.push(e.id);
     }
   }

@@ -290,6 +290,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Checks: a closet, chair or toilet no longer counts as within reach because someone can stand near it on the other side of a wall. Beds and tables that close the way to what is behind them are now named.
 - Electrical plans: a long name in the list of symbols no longer runs into the symbols beside it.
 - Cost: the price for each square foot of the whole home is said to be for the gross floor area. With several floors it was called the footprint, which is the ground the home covers.
 - Walks on foot, such as to the nearest toilet at night, no longer cut across an open courtyard where one room goes round it. They were given too short in such homes.
