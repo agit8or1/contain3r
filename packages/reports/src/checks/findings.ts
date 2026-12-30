@@ -19,6 +19,7 @@ import { structureCheck } from './structure.js';
 import { livabilityRemarks } from './livability.js';
 import { accessRemarks } from './accessible.js';
 import { bodyRemarks } from './body.js';
+import { wallRemarks } from './service-space.js';
 import { envelopeRemarks, lightRemarks, serviceRemarks } from './surroundings.js';
 import type { CheckItem } from './types.js';
 
@@ -282,6 +283,11 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'service.room': { category: 'service', correction: 'redesign', why: 'Equipment is serviced and one day replaced. The free floor is a planning value of this program; the manual of the product says what it really needs.' },
   'service.wall-hung': { category: 'service', correction: 'note', why: 'No wall of a room with water has free floor in front of it here. Another place, or a unit made for outdoors, may suit better.' },
   'envelope.insulation-none': { category: 'envelope', correction: 'information', action: INSULATION, why: 'The build-up decides the inside sizes, the comfort and whether water condenses on the steel.' },
+  shell: { category: 'envelope', correction: 'information', action: INSULATION, why: 'Each screw through the container steel is a place for water and rust, and one that hits a rib or rail holds nothing. Glue on painted steel holds only as well as the paint.' },
+  'services.drain-too-deep': { category: 'plumbing', correction: 'information', action: INSULATION, why: 'A drain squeezed into a wall that is too shallow ends up in front of it, or the insulation behind it is cut away and the steel sweats there.' },
+  'services.drain-open': { category: 'plumbing', correction: 'information', action: INSULATION, why: 'The pipe is only part of what a drain needs: elbows are wider than it is, it falls, and it has a vent.' },
+  'services.box-too-deep': { category: 'electrical', correction: 'information', action: INSULATION, why: 'A box pressed against the steel leaves no room for its cable, and the insulation behind it is gone.' },
+  'services.box-open': { category: 'electrical', correction: 'information', action: INSULATION, why: 'Boxes differ in depth, and the cable needs room behind and beside them. Enter the depth in the insulation panel.' },
   envelope: { category: 'envelope', correction: 'information', action: INSULATION, why: 'Heat, damp and rust find the weak place of a build-up. The designer of the envelope decides it for the climate.' },
   'roof.uplift': { category: 'envelope', correction: 'engineer', action: ROOFING, why: 'Wind lifts roofs at their edges and corners first.' },
   roof: { category: 'envelope', correction: 'information', action: ROOFING, why: 'Water that stands on a roof finds a way in, and its weight is not planned for.' },
@@ -463,7 +469,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   if (o.takeoff) {
     items(structureCheck(d, o.takeoff));
     // what is not designed is missing, never in order
-    for (const x of [...envelopeRemarks(d), ...lightRemarks(d, f), ...livabilityRemarks(d, f)]) add(x);
+    for (const x of [...envelopeRemarks(d), ...wallRemarks(d), ...lightRemarks(d, f), ...livabilityRemarks(d, f)]) add(x);
   }
   const roots = rootCauses([...out.values()]);
   for (const [id, root] of roots) out.set(id, { ...out.get(id)!, follows: root });

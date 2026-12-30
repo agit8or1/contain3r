@@ -1,9 +1,10 @@
 /** Owner's report 2026-12-30: Auto-Correct did not correct all it could. Each case is a finished home damaged by hand. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { wizardDesign, type Design, type Entity, type WizardOptions } from '@contain3r/model/v4';
+import { wallOptions } from '@contain3r/engine';
+import { presetDesign, sampleDesign, wizardDesign, type Design, type Entity, type WizardOptions } from '@contain3r/model/v4';
 import { finishHome } from '../src/checks/generate.js';
-import { correctAll } from '../src/checks/correct-all.js';
+import { correctAll, smallerBeds } from '../src/checks/correct-all.js';
 import { findings } from '../src/checks/findings.js';
 
 const hard = (d: Design) => findings(d).filter((x) => ['critical', 'warning'].includes(x.severity));
@@ -64,6 +65,16 @@ describe('Auto-Correct reaches what is wrong', () => {
     expect(all(r.next, 'furniture').some((e) => e.type === 'fridge')).toBe(false);
     expect(r.excluded.map((x) => x.id)).toContain(step.finding.id);
   }, 120_000);
+
+  it('makes no bed smaller where nobody is asked: the finding stays, and the swap is offered', () => {
+    const d = sampleDesign('great-room-spa', new Date(0))!;
+    const home = finishHome(d, { electrical: true, hvac: true, space: false } as Parameters<typeof finishHome>[1]).design;
+    const lined = { ...home, insulation: wallOptions({ ...home, insulation: presetDesign('A') }).find((o) => o.id === 'hybrid')!.design };
+    const again = finishHome(lined, { electrical: false, hvac: false, space: false } as Parameters<typeof finishHome>[1]);
+    expect(smallerBeds(home, again.design)).toBe(false);
+    const asked = correctAll(again.design);
+    expect(smallerBeds(again.design, asked.next)).toBe(false);
+  }, 240_000);
 
   it('gives the same answer twice, and leaves what is locked', () => {
     const tv = all(base, 'furniture').find((e) => e.type === 'tvStand')!;

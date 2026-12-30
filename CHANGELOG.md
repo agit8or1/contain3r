@@ -6,6 +6,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ### Added
 - Insulation design: one wall of a container can have framing of its own, such as a deeper one where a drain runs. Room sizes, quantities and the shell check follow it, and it turns and is mirrored with its container.
+- Checks: “What is known and what is not” gives eight separate answers, from the drawing to sound and permits. What the program cannot see for itself is never better than “Not verified”.
+- Checks: outlet and switch boxes, and the drains of sinks, vanities and washers, are compared with the clear depth of the wall behind them. The depth of the boxes is entered in the insulation panel; without it nothing passes. What is fastened into the container steel is named as well.
 - Insulation design: “Compare ways to hold the walls” puts five build-ups without screws into the steel beside yours: floor lost, narrowest width, height, and room for pipes and boxes behind the outer walls. Depths that nobody has given are named. One click takes a way, one undo brings yours back.
 - Insulation design: a preview shows your home with nothing fastened to the container steel before you change it.
 - Insulation design: each layer can say how it is held: into the container steel, glued, on an independent frame, standing by itself, or clamped. A check names what goes into the steel, glue without an approval, screws whose tips reach the ribs, and supports that are not designed yet. Without screws into the steel, the missing support is listed as unresolved in the quantities. Designs from before keep their quantities.
@@ -305,6 +307,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ### Fixed
 - Advice on living in the home: a tall cabinet that no wall can hold has to be fastened to the floor or the ceiling, and daylight that shows in a television or in the screen on a desk.
+- Estimated cost: the roof covering chosen for the containers (membrane, metal or coating) and the gutters are in the total, at published averages with their sources. Before, they were only named as missing. A pitched roof of standing-seam metal is priced as metal. A sum of your own for the outside takes their place.
 - Furniture with nothing behind it: the design checks name a bed, dresser or basin that stands with its back to the open room, and Auto-Correct offers to move it to a wall. It never offers a smaller bed for that. In three samples the bed gets a bookcase as its headboard (in two of them in place of the nightstand), and in the home of 20-foot containers the dresser stands at its wall.
 - Auto-Correct: a smaller basin in place of a larger one looks the same way, where it could be turned sideways; and a bathroom that has a shower no longer gives up its tub for a second one.
 - Electrical plan: the smoke alarm of a narrow room always hangs on the ceiling of that room. In some shapes of room it was put past the wall, and other sizes for a courtyard were then refused for that reason.

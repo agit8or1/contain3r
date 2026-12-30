@@ -130,8 +130,9 @@ function finished(d: Design, systems: HomeSystems): FinishedHome {
   const found = findings(design).filter((x) => HARD.has(x.severity));
   const want = found.filter((x) => canCorrect(x.rule) && !unwanted(x));
   if (!want.length) return { design, corrected: [], left: found };
-  // nobody has chosen anything in this home yet, so another door or a smaller basin takes nothing away
-  const plan = correctAll(design, { allowAsks: true, sameRooms: true, exclude: new Set(found.filter(unwanted).map((x) => x.id)) });
+  // nobody has chosen anything in this home yet, so another door or a smaller basin takes nothing away;
+  // a bed was asked for by its size: a smaller one waits for the owner's yes
+  const plan = correctAll(design, { allowAsks: true, sameRooms: true, keepBeds: true, exclude: new Set(found.filter(unwanted).map((x) => x.id)) });
   design = plan.next;
   return { design, corrected: plan.steps.map((s) => s.proposal.label), left: plan.after.filter((x) => HARD.has(x.severity)) };
 }

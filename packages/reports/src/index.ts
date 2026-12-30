@@ -26,6 +26,7 @@ export * from './checks/history.js';
 export * from './checks/generate.js';
 export * from './checks/export-state.js';
 export * from './checks/health.js';
+export * from './checks/states.js';
 export * from './checks/check.js';
 export * from './background.js';
 export * from './checks/traits.js';
