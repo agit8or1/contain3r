@@ -93,7 +93,7 @@ function westWing(b: SampleBuilder, study: boolean) {
   const [bathN, bathS, bathX] = [-2900, 300, -4600];
   b.wall(g, -HALF, bathN, bathX, bathN);
   const wet = b.wall(g, bathX, bathN, bathX, bathS);
-  b.wallDoor(wet, 2680, 'N', 711, 'pocketDoor');
+  b.wallDoor(wet, 2640, 'N', 864, 'pocketDoor');
   const room = b.wall(g, -HALF, bathS, -HALF + ROW, bathS);
   b.wallDoor(room, 1960, 'S', 762);
   put(g, 'shower', 'S', -HALF + END, bathN + IN);
