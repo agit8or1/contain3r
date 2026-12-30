@@ -335,6 +335,8 @@ function walkedPast(d: Design): Walked {
   const spots = placed(d, pts);
   return { missing, indoors: connected(spots), spots, besides };
 }
+/** a nightstand no farther than this from the bed is at the bed */
+const AT_BED_MM = 150;
 /** what an arm does not reach through; an open door leaf is reached past */
 const WALLS = new Set(['container', 'frame', 'lining', 'wall', 'window']);
 /** Is there a wall, at the height of a hand, between where someone stands and the nearest side of an item? */
@@ -395,7 +397,17 @@ function missingFrom(d: Design, w: ReturnType<typeof buildCollisionWorld>, pts: 
       if (!hit) missing.push(e.id);
     }
   }
-  return missing;
+  // a nightstand is reached from the bed it stands at, between two beds only so
+  const lost = new Set(missing);
+  const beds = missing.length ? Object.values(d.entities).filter((e) => e.kind === 'furniture' && /^bed/.test(e.type) && !lost.has(e.id)) : [];
+  return missing.filter((id) => {
+    const e = d.entities[id]!;
+    const c = e.kind === 'furniture' && e.type === 'nightstand' ? w.colliders(id)[0] : undefined;
+    return !c || !beds.some((b) => {
+      const q = b.levelId === e.levelId ? w.colliders(b.id)[0] : undefined;
+      return !!q && q.minX < c.maxX + AT_BED_MM && q.maxX > c.minX - AT_BED_MM && q.minZ < c.maxZ + AT_BED_MM && q.maxZ > c.minZ - AT_BED_MM;
+    });
+  });
 }
 /** Which floor each spot of the walk is on, inside a container; standing on a roof or in a yard is outdoors. */
 function placed(d: Design, pts: readonly { x: number; z: number; feet: number }[]): WalkSpot[] {
