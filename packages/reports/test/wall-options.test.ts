@@ -42,6 +42,14 @@ describe('ways to hold the inner lining, on the home of the brief', () => {
     expect(fits('hybrid').length).toBe(fits('now').length);
     expect(fits('hybrid').every((f) => f.status === 'unverified')).toBe(true);
   });
+  it('a basin at an inner wall that stands where the steel is cut out is measured by that wall', () => {
+    const d = home();
+    const v = Object.values(d.entities).find((e) => e.kind === 'furniture' && e.type === 'vanitySmall')!;
+    const f = serviceFits(d).find((x) => x.id === v.id)!;
+    expect(d.entities[f.hostId!]!.kind).toBe('wall');
+    // a 102 mm wall less two boards of 12.7 mm
+    expect(f.clearMm).toBeCloseTo(76.6, 6);
+  });
   it('without a fixture at a wall nothing is made deep', () => {
     const d = home();
     const dry: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => e.kind !== 'furniture')) };

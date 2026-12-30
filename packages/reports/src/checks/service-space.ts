@@ -111,7 +111,9 @@ export function serviceFits(d: Design, facts: ServiceFacts = d.insulation?.boxDe
     const f = e as FurnitureEntity;
     const g = furnitureFront(f.type, f.rot);
     const back = frontSize(f.type).deepMm / 2;
-    const at = [40, 100, 180].map((k) => placeAt(d, f.levelId, { x: f.cx - g.x * (back + k), y: f.cy - g.y * (back + k) })).find((x) => x !== null) ?? null;
+    const behind = [40, 100, 180].flatMap((k) => placeAt(d, f.levelId, { x: f.cx - g.x * (back + k), y: f.cy - g.y * (back + k) }) ?? []);
+    // an inner wall in an opening cut between two containers stands before the line of the steel: it is the one the drain is in
+    const at = behind.find((x) => !x.steel) ?? behind[0] ?? null;
     const need = DRAIN_OD_MM[String(w.drainIn)] ?? null;
     const name = FURNITURE_DEFS[f.type].label.toLowerCase();
     const base = { id: f.id, what: 'drain' as const, hostId: at?.id ?? null, clearMm: at?.clearMm ?? null, needMm: need };
