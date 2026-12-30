@@ -20,7 +20,7 @@ import {
 } from '@contain3r/model/v4';
 import { entityRect, expand, intersectionArea, unionRect, type Rect } from '@contain3r/geometry';
 import { newProblems } from './correct.js';
-import { designFacts, type Facts, type RoomFacts } from './facts.js';
+import { designFacts, mostlyHall, type Facts, type RoomFacts } from './facts.js';
 import { findings } from './findings.js';
 
 /** from the wall to the back of the group; `side`: middle of the item, along the wall; `turned`: it faces the wall */
@@ -48,8 +48,6 @@ const shelves: Place[] = [
   { type: 'bookshelf', from: GAP, side: -470 },
   { type: 'bookshelf', from: GAP, side: 470 },
 ];
-/** more of a room than this is hall: it is a way through, and a seat does not change that */
-const MOSTLY_HALL = 0.5;
 const SEATS = /^(sofa|loveseat|sectional)/;
 /** what the home, or this storey of it, has nothing for; in the order of what is missed most */
 function lacking(f: Facts, r: RoomFacts): Place[][] {
@@ -180,7 +178,7 @@ export function furnishEmptyRooms(d: Design): Design {
       })
     )
       continue;
-    if (!first || first.halls.reduce((n, h) => n + h.areaMm2, 0) > MOSTLY_HALL * first.room.areaMm2) continue;
+    if (!first || mostlyHall(first)) continue;
     for (const group of lacking(designFacts(design), first)) {
       const r = room();
       if (!r || r.room.tag.locked) break;

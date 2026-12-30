@@ -251,8 +251,14 @@ function floorsFrom(order: readonly ({ hall: number } | { wing: number; part: nu
 const within = (a: Floor, b: Floor, onGreatRoom: boolean) =>
   a.halls.every((h) => b.halls.includes(h)) && a.units.every((u) => (onGreatRoom && u.wing === 0) || b.units.some((v) => v.wing === u.wing && v.part === u.part));
 
-/** No stair stands in the hall of this wing: its rooms can reach into it. */
-const slim = (i: Pick<ShapeInput, 'storeys' | 'oneStairHall'>, wing: number) => wing > 0 && (!!i.oneStairHall || wing >= i.storeys - 1);
+/**
+ * No stair stands in the hall of this wing: its rooms can reach into it. With `floor`: none on that floor, where the hall
+ * of another floor of the wing may have one (each stair stands on one floor and arrives on the next).
+ */
+const slim = (i: Pick<ShapeInput, 'storeys' | 'oneStairHall'>, wing: number, floor?: number) =>
+  (wing > 0 && (!!i.oneStairHall || wing >= i.storeys - 1)) || (floor !== undefined && !i.oneStairHall && floor !== wing && floor !== wing + 1);
+/** the same from the key of a container of rooms */
+const slimAt = (i: Pick<ShapeInput, 'storeys' | 'oneStairHall'>, k: string) => slim(i, Number(k.split(':')[1]), Number(k.split(':')[0]));
 /** Where the main suite can stand: the outside end of a wing, of one container and without a stair. */
 /** The wing that is the living room itself: no hall in it, and no rooms. */
 const LIVING_WING: Readonly<Partial<Record<ShapeId, number>>> = { e: 2 };
@@ -267,11 +273,11 @@ const livingWingOf = (i: ShapeInput, wings: readonly Wing[]): number | undefined
 const suiteEnd = (i: ShapeInput, wings: readonly Wing[], wing: number, floor = 0, alone = false) => {
   // round a courtyard every hall leads on to the next one: only upstairs, where the first hall stands alone, an end is free
   if (i.pair || ((i.shape === 'pinwheel' || i.shape === 'square') && !(alone && floor > 0 && wing === 0))) return undefined;
-  if (slim(i, wing)) return wings[wing]!.suite ?? wings[wing]!.free.at(-1);
+  if (slim(i, wing, floor)) return wings[wing]!.suite ?? wings[wing]!.free.at(-1);
   // both flights in this hall: on the top floor the end away from them (outside there, also where a wing goes on below), on the floor between none
   if (i.oneStairHall) return alone && floor === 2 ? 'E' : undefined;
-  // on the floor where the stairs of this hall arrive: the end behind them, when no other wing begins there
-  return alone && floor === wing + 1 && wings[wing]!.free.includes('W') ? 'W' : undefined;
+  // on the floor where the stairs of this hall arrive: the end behind them, when no other wing is on this floor
+  return alone && floor === wing + 1 ? 'W' : undefined;
 };
 
 /** Put the rooms in the room containers; null when they do not fit. */
@@ -317,14 +323,14 @@ function pack(i: ShapeInput, floors: readonly Floor[], lens: readonly number[], 
   if (up.some((p) => p.rooms.some((r) => i.ground.includes(r)) && lenOf(p) - used(p.rooms) < 900 * p.rooms.filter((r) => isBedroom(r.type)).length)) return null;
   if (!i.pair) {
     const floorOf = new Map<Placed, number>([...down.map((p) => [p, 0] as const), ...floors.slice(1).flatMap((f, k) => f.units.map((u) => [placed.get(key(k + 1, u.wing, u.part))!, k + 1] as const))]);
-    const broadOf = new Set([...placed].flatMap(([k, p]) => (slim(i, Number(k.split(':')[1])) ? [p] : [])));
+    const broadOf = new Set([...placed].flatMap(([k, p]) => (slimAt(i, k) ? [p] : [])));
     settle([...floorOf.keys()], lenOf, floorOf, (p) => ends.get(p) !== undefined, (p) => broadOf.has(p), i.oneStairHall);
   }
   // two short containers end to end: the container with the main bedroom, its bathroom and all, changes places with one
   // that stands in a wider spot of its floor
   if (i.pair) {
     const floorAt = (k: string) => k.split(':')[0];
-    const broad = (k: string) => slim(i, Number(k.split(':')[1]));
+    const broad = (k: string) => slimAt(i, k);
     const main = [...placed].find(([k, p]) => !broad(k) && p.rooms.some((r) => r.main && isBedroom(r.type)));
     const near = main ? [...placed].filter(([k, q]) => q !== main[1] && floorAt(k) === floorAt(main[0]) && q.rooms.length) : [];
     const other = near.find(([k, q]) => broad(k) && lenOf(q) === lenOf(main![1]));
@@ -577,7 +583,7 @@ export function shapeRooms(l: ShapeLayout, spec: SpecId): string[] {
     const f = Number(k.split(':')[0]);
     rooms.push(...p.rooms.map(roomName));
     const len = l.short?.includes(Number(k.split(':')[1])) ? clearLength(shortSpec(spec)) : whole;
-    const o = stretches(p.rooms, len, slim({ storeys: l.floors.length, ...(l.oneStairHall ? { oneStairHall: true } : {}) }, Number(k.split(':')[1]))).open;
+    const o = stretches(p.rooms, len, slimAt({ storeys: l.floors.length, ...(l.oneStairHall ? { oneStairHall: true } : {}) }, k)).open;
     if (o >= LOUNGE_MM && !seen.has(f)) {
       seen.add(f);
       lounges.push(openName(f));
@@ -637,7 +643,7 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
       const own = i.pair ? undefined : l.placed.get(key(f, w, 0))?.rooms;
       // the end of the wing where the main suite stands, across both containers
       const suiteAt = own?.some((r) => r.type === 'suite' || r.across) ? suiteEnd(i, wings, w, f, floor.halls.length === 1)! : null;
-      const wider = slim(i, w) ? hallWall(i.hallMm ?? HALL_CLEAR) + W / 2 : 0;
+      const wider = slim(i, w, f) ? hallWall(i.hallMm ?? HALL_CLEAR) + W / 2 : 0;
       if (wing.free.includes('W') && suiteAt !== 'W' && !(w === 0 && f === 0 && corner)) b.opening(hallId(f, w, 0), 'W', wider ? W / 2 - 700 : 0, 'window');
       if (wing.free.includes('E') && suiteAt !== 'E' && !(f === 0 && isLiving(w))) b.opening(hallId(f, w, end), 'E', wider ? W / 2 - 700 : 0, 'window');
       // the inner side: a garden door on the ground floor, a window above

@@ -5,6 +5,7 @@ import { AREA_KINDS, findings, finishHome, furnitureFit, lackOf, placeScores, re
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 import old from './fixtures/homes-build-100.json' with { type: 'json' };
+import { drawnBefore } from './drawn-before.js';
 
 /** Plans of build 100, kept as they were: they have the faults the engine is to find and mend. The samples of today no longer have them. */
 const OLD = old as unknown as Record<keyof typeof old, Design>;
@@ -167,7 +168,7 @@ describe('recovery', () => {
     expect(labels(all).slice(0, a.steps.length)).toEqual(labels(a));
   }, 120_000);
   it('a wider bedroom is not paid for with a passage one squeezes through', () => {
-    const d = finishHome(sampleDesign('courtyard-ten')!, { electrical: true, hvac: true, space: false }).design;
+    const d = finishHome(drawnBefore('courtyard-ten'), { electrical: true, hvac: true, space: false }).design;
     const r = recover(d);
     const lack = (x: typeof r.report) => x.floor.facts.rooms.reduce((n, q) => n + q.halls.reduce((m, h) => m + Math.max(0, 914 - h.widthMm), 0), 0);
     expect(lack(r.report)).toBeLessThanOrEqual(lack(r.base) + 25 * r.steps.length);

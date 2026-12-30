@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, sampleDesign, type FurnitureEntity } from '@contain3r/model/v4';
 import { HOME_BANDS, floorShares, rate, spaceFloor } from '../src/index.js';
+import { drawnBefore } from './drawn-before.js';
 
 describe('how sparing a home is with its floor', () => {
   it('uses the bands of the directive', () => {
@@ -21,7 +22,8 @@ describe('how sparing a home is with its floor', () => {
     for (const x of all) expect(x.hallShare >= 0 && x.unusedShare >= 0).toBe(true);
   });
   it.each(['pinwheel-eight', 'courtyard-ten'])('%s: a sofa in the longest hall does not make the halls smaller', (id) => {
-    const d = sampleDesign(id)!;
+    // the gallery of the ten containers has desks now, and a seat by a desk is no stray
+    const d = id === 'courtyard-ten' ? drawnBefore(id) : sampleDesign(id)!;
     const was = floorShares(d).at(-1)!;
     const halls = spaceFloor(d).rooms.flatMap((r) => r.areas).filter((a) => a.kind === 'wide-passage' || a.kind === 'passage').sort((a, b) => b.areaMm2 - a.areaMm2);
     const like = Object.values(d.entities).find((e): e is FurnitureEntity => e.kind === 'furniture')!;

@@ -4,6 +4,7 @@ import { presetDesign, sampleDesign, validateDesign, type Design } from '@contai
 import { EditorStore, setOverhead } from '@contain3r/editor-core';
 import { designSnapshot, plumbingPlan, withElectrical, withHvac } from '@contain3r/engine';
 import { conflicts, findings } from '../src/index.js';
+import { drawnBefore } from './drawn-before.js';
 
 const home = (): Design => withHvac(withElectrical(sampleDesign('great-room-spa', new Date(0))!));
 const with_ = (d: Design, overhead: NonNullable<Design['overhead']>): Design => ({ ...d, overhead });
@@ -51,7 +52,7 @@ describe('what hangs under the ceiling', () => {
 describe('a drain of the floor above', () => {
   const said = (d: Design) => low(d, 'Drain');
   it('one that runs far leaves too little under it; the text gives the figures of the plan', () => {
-    const d = sampleDesign('courtyard-ten', new Date(0))!;
+    const d = drawnBefore('courtyard-ten');
     const deepest = Math.max(...plumbingPlan(d).runs.filter((r) => r.system === 'drain' && r.levelId !== d.levels[0]!.id).map((r) => Math.max(r.belowMm!.from, r.belowMm!.to)));
     // 114 mm of pipe and 1/4 in for each foot of its way: more than the ceiling can give
     expect(designSnapshot(d).rooms[0]!.ceilingMm - deepest).toBeLessThan(2134);
@@ -68,7 +69,7 @@ describe('a drain of the floor above', () => {
     expect(d.overhead).toBeUndefined();
   });
   it('a short one is not mentioned, and neither is a drain of the ground floor', () => {
-    for (const id of ['roof-terrace', 'large-residence', 'three-storey', 'pinwheel-sixteen', 'two-bedroom', 'courtyard-six']) expect(said(sampleDesign(id, new Date(0))!), id).toEqual([]);
+    for (const id of ['roof-terrace', 'large-residence', 'three-storey', 'stacked-duplex', 'two-bedroom', 'courtyard-six']) expect(said(sampleDesign(id, new Date(0))!), id).toEqual([]);
   });
   it('under a lower ceiling the same drain is too low, in the rooms it crosses only', () => {
     const d = sampleDesign('large-residence', new Date(0))!;

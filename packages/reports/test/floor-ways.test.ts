@@ -5,6 +5,7 @@ import { costDifference } from '../src/index.js';
 import { designFacts } from '../src/checks/facts.js';
 import { FLOOR_WAYS, comparingFloors } from '../src/checks/floor-ways.js';
 import { floorParts } from '../src/checks/floor-parts.js';
+import { drawnBefore } from './drawn-before.js';
 
 const compared = (d: Design) => {
   const g = comparingFloors(d);
@@ -13,7 +14,7 @@ const compared = (d: Design) => {
   return r.value;
 };
 describe('ways to join an upper floor, side by side', () => {
-  const d = sampleDesign('courtyard-ten', new Date(0))!;
+  const d = drawnBefore('courtyard-ten');
   const was = JSON.stringify(d);
   const [floor, ...more] = compared(d);
   const way = (id: keyof typeof FLOOR_WAYS) => floor!.ways.find((w) => w.id === id)!;

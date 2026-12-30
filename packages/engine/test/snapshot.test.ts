@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FURNITURE_DEFS, SAMPLE_DESIGNS, emptyDesign, sampleDesign, type ContainerEntity, type Design, type Entity } from '@contain3r/model/v4';
 import { narrowestMm } from '@contain3r/geometry';
 import { chainStops, designSnapshot } from '../src/index.js';
+import { drawnBefore } from '../../reports/test/drawn-before.js';
 
 const box = (id: string, cx: number, cy: number, extra: Partial<ContainerEntity> = {}): ContainerEntity => ({ id, levelId: 'g', kind: 'container', spec: '40hc', cx, cy, rot: 0, ...extra }) as ContainerEntity;
 const design = (...es: Entity[]): Design => {
@@ -87,7 +88,7 @@ describe('design snapshot', () => {
   }, 60_000);
 
   it('the pinwheel: 23 openings in steel are 31 cuts, the courtyard is outside, and no room is lost', () => {
-    const s = designSnapshot(sampleDesign('pinwheel-eight')!);
+    const s = designSnapshot(drawnBefore('pinwheel-eight'));
     expect(s.structural).toHaveLength(23);
     expect(s.steelCuts).toBe(31);
     expect(s.structural.every((x) => x.engineering === 'unresolved')).toBe(true);

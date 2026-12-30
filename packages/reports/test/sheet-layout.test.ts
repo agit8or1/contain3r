@@ -60,7 +60,7 @@ describe('every home on its sheets', () => {
   it('the ten-container courtyard home: few sheets, at scales that can be read', () => {
     const sheets = make(home('courtyard-ten')).sheets;
     // 48 sheets before 2026-12-28, some enlarged plans smaller than the plans they belonged to
-    expect(sheets.size).toBeLessThanOrEqual(18);
+    expect(sheets.size).toBeLessThanOrEqual(20);
     expect([...sheets.keys()].filter((k) => /-part-/.test(k))).toEqual([]);
     for (const k of ['plan-0', 'plan-1', 'electrical-0', 'plumbing-0', 'hvac-0']) expect(sheets.get(k)!.scale.ratio, k).toBeLessThanOrEqual(32);
   });

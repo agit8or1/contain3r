@@ -1,6 +1,6 @@
 /** What the checks need to know about each room, measured once from the design. */
 import { unitGlassMm2, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
-import { closetDoor, containerRect, containsPt, entityRect, facing, finishedRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect, type Room } from '@contain3r/geometry';
+import { closetDoor, containerRect, containsPt, entityRect, facing, finishedRect, intersectionArea, openingHost, openingPlacement, wallObstacle, wallRuns, type Pt, type Rect, type Room } from '@contain3r/geometry';
 import { LIGHT, STAND_AT, STAND_MM, standingPlaces, designSnapshot, faceBuilds, roomKind, roomMix, roomOf, type RoomKind, type SnapHall } from '@contain3r/engine';
 
 export interface OpeningFacts {
@@ -146,6 +146,8 @@ function throughItsDoor(f: Facts, r: RoomFacts, e: FurnitureEntity): boolean {
   });
 }
 
+/** finished wall in front of the steel, where it is not measured for the container itself */
+const LINED_MM = 64;
 /** Free distance from a fixture's middle to each side, and from its front, to walls, linings and other items. */
 export function clearAround(f: Facts, r: RoomFacts, e: FurnitureEntity): { sideMm: number; frontMm: number } {
   const front = furnitureFront(e.type, e.rot);
@@ -156,6 +158,31 @@ export function clearAround(f: Facts, r: RoomFacts, e: FurnitureEntity): { sideM
   ];
   const shell = Object.values(f.d.entities).filter((c): c is ContainerEntity => c.kind === 'container' && r.room.containerIds.includes(c.id)).find((c) => containsPt(containerRect(c), { x: e.cx, y: e.cy }));
   const k = shell ? finishedRect(shell, faceBuilds(f.d).get(shell.id)) : r.room.bounds;
+  /** where a room goes on into the next container, the edge of this one is no wall: what is free up to the next real one */
+  const beyondJoint = (dir: Pt, start: number, a0: number, a1: number, best: number): number => {
+    if (!shell) return best;
+    const sign = dir.x + dir.y;
+    const [at, side] = dir.x ? [e.cx, e.cy] : [e.cy, e.cx];
+    const edge = (dir.x ? (sign > 0 ? k.maxX : k.minX) : sign > 0 ? k.maxY : k.minY) - at;
+    // something stands nearer than the edge
+    if (best < edge * sign - 1) return best;
+    const b = r.room.bounds;
+    let far = (dir.x ? (sign > 0 ? b.maxX : b.minX) : sign > 0 ? b.maxY : b.minY) - at;
+    far *= sign;
+    // walls that stand, of steel or studs, with what lines them
+    for (const w of wallRuns(f.d, e.levelId)) {
+      const d = (w.at - at) * sign;
+      if (w.horiz !== (dir.x === 0) || d <= start || w.to - side <= a0 + 1 || w.from - side >= a1 - 1) continue;
+      // the wall of this container was measured already, lining and all
+      far = Math.min(far, d < edge * sign + 200 ? edge * sign : d - (f.d.entities[w.hostId]?.kind === 'container' ? LINED_MM : 0));
+    }
+    for (const s of solids) {
+      const [u0, u1, v0, v1] = dir.x ? [s.minX, s.maxX, s.minY, s.maxY] : [s.minY, s.maxY, s.minX, s.maxX];
+      const n0 = sign > 0 ? u0 - at : at - u1;
+      if (n0 > start && v1 - side > a0 + 1 && v0 - side < a1 - 1) far = Math.min(far, n0);
+    }
+    return far;
+  };
   /** free length from the item's middle in a direction, over the band a0 … a1 across it, beyond `start` */
   const cast = (dir: Pt, start: number, a0: number, a1: number): number => {
     let best = dir.x > 0 ? k.maxX - e.cx : dir.x < 0 ? e.cx - k.minX : dir.y > 0 ? k.maxY - e.cy : e.cy - k.minY;
@@ -167,8 +194,11 @@ export function clearAround(f: Facts, r: RoomFacts, e: FurnitureEntity): { sideM
       if (n1 <= start || side[1] <= a0 + 1 || side[0] >= a1 - 1) continue;
       best = Math.min(best, Math.max(start, n0));
     }
-    return best - start;
+    return Math.max(best, beyondJoint(dir, start, a0, a1, best)) - start;
   };
   const sides = [1, -1].map((s) => cast({ x: across.x * s, y: across.y * s }, 0, -dp / 2, dp / 2));
   return { sideMm: Math.min(...sides), frontMm: cast(front, dp / 2, -w / 2, w / 2) };
 }
+
+/** More than half of it is hall: a landing, a way through. A seat does not change that. */
+export const mostlyHall = (r: RoomFacts): boolean => r.halls.reduce((n, h) => n + h.areaMm2, 0) > r.room.areaMm2 / 2;

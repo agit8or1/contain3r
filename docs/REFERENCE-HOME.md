@@ -14,7 +14,7 @@ Written by `packages/reports/test/reference-home.test.ts` (`UPDATE_REPORT=1`) fr
 | Bathrooms | 1 | 1 |
 | Beds | 4 | 4 |
 | Finished floor | 1,762.2 sq ft | 1,757.3 sq ft |
-| Use of the floor, of 100 | 73 | 73 |
+| Use of the floor, of 100 | 79 | 79 |
 | Estimated cost, from averages | $289,850 | $330,678 |
 | Range of the estimate | $135,928 to $529,366 | $155,107 to $604,702 |
 

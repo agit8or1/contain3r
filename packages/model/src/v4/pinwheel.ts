@@ -84,14 +84,14 @@ const PANTRY = GUEST + 1350;
 function boxes(b: SampleBuilder, storey: number, names: readonly [string, string, string, string]) {
   const id = (k: string) => (storey ? `${k}u` : k);
   const [n, e, s, w] = names;
-  b.box(id('na'), storey, '40hc', -ROW, -3 * ROW, n);
-  b.box(id('nb'), storey, '40hc', -ROW, -2 * ROW, `${n}, courtyard side`);
-  b.boxNS(id('ea'), storey, '40hc', 3 * ROW, -ROW, e);
-  b.boxNS(id('eb'), storey, '40hc', 2 * ROW, -ROW, `${e}, courtyard side`);
-  b.box(id('sa'), storey, '40hc', ROW, 3 * ROW, s);
-  b.box(id('sb'), storey, '40hc', ROW, 2 * ROW, `${s}, courtyard side`);
-  b.boxNS(id('wa'), storey, '40hc', -3 * ROW, ROW, w);
-  b.boxNS(id('wb'), storey, '40hc', -2 * ROW, ROW, `${w}, courtyard side`);
+  b.box(id('na'), storey, '40hc', -ROW, -7315, n);
+  b.box(id('nb'), storey, '40hc', -ROW, -2 * ROW, 'North wing, yard side');
+  b.boxNS(id('ea'), storey, '40hc', 7315, -ROW, e);
+  b.boxNS(id('eb'), storey, '40hc', 2 * ROW, -ROW, 'East wing, yard side');
+  b.box(id('sa'), storey, '40hc', ROW, 7315, s);
+  b.box(id('sb'), storey, '40hc', ROW, 2 * ROW, 'South wing, yard side');
+  b.boxNS(id('wa'), storey, '40hc', -7315, ROW, w);
+  b.boxNS(id('wb'), storey, '40hc', -2 * ROW, ROW, 'West wing, yard side');
   for (const [a, c] of [['na', 'nb'], ['ea', 'eb'], ['sa', 'sb'], ['wa', 'wb'], ['nb', 'eb'], ['sb', 'wb'], ['wb', 'nb']] as const) b.join(id(a), id(c));
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type ContainerEntity, type Design, type DeviceEntity, type Entity, type WallEntity } from '@contain3r/model/v4';
 import { circuits, computeTakeoffV2, foundationSurvey, openCircuits, plumbingPlan, supportPlan, withElectrical, withHvac } from '@contain3r/engine';
 import { buildPlans, conflicts, readiness, type ReadyAreaId } from '../src/index.js';
+import { drawnBefore } from './drawn-before.js';
 
 const full = (d: Design) => withHvac(withElectrical(d));
 const box = (id: string, cx: number, cy: number): ContainerEntity => ({ id, levelId: '', kind: 'container', spec: '40hc', cx, cy, rot: 0 }) as ContainerEntity;
@@ -140,7 +141,7 @@ describe('roof plan and riser diagrams', () => {
   const plans = (d: Design, parts: string[]) => buildPlans({ project: { name: 'x', revision: 1, appVersion: '1' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts } as never);
   const words = (s: { prims: readonly { t: string }[] }) => s.prims.flatMap((p) => (p.t === 'text' ? [(p as unknown as { text: string }).text] : []));
   it('no roofing design: no slope is given, the courtyard needs a drain and is not roof area', () => {
-    const d = sampleDesign('pinwheel-eight')!;
+    const d = drawnBefore('pinwheel-eight');
     const p = plans(d, ['roof']);
     const w = words(p.sheets.get('roof-0')!);
     expect(w).toContain('open to the sky');

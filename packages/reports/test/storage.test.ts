@@ -7,6 +7,7 @@ import { findings } from '../src/checks/findings.js';
 import { newProblems } from '../src/checks/correct.js';
 import { livabilityRemarks } from '../src/checks/livability.js';
 import { storageItems, storagePlan } from '../src/checks/storage.js';
+import { drawnBefore } from './drawn-before.js';
 
 const without = (d: Design, t: RegExp): Design => ({ ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => !(e.kind === 'furniture' && t.test(e.type)))) });
 const put = (d: Design, id: string, by: Partial<FurnitureEntity>): Design => ({ ...d, entities: { ...d.entities, [id]: { ...d.entities[id]!, ...by } as FurnitureEntity } });
@@ -34,7 +35,7 @@ describe('storage', () => {
     }
   }, 60_000);
   it('a pantry fits in the courtyard home', () => {
-    expect(storagePlan(sampleDesign('courtyard-six')!).places.map((x) => x.use)).toContain('food');
+    expect(storagePlan(drawnBefore('courtyard-six')).places.map((x) => x.use)).toContain('food');
   }, 60_000);
   it('does not count a closet nobody can stand before', () => {
     const c = item(planned, 'closet');

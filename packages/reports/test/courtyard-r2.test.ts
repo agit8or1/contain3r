@@ -5,6 +5,7 @@ import { designSnapshot, inferUse, roomKind, roomMix } from '@contain3r/engine';
 import { correctAll, corrections, findings } from '../src/index.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
+import { drawnBefore } from './drawn-before.js';
 
 /**
  * The six-box courtyard home as the owner exported it (R2, 2026-12-27): the sample as it was before
@@ -132,7 +133,7 @@ describe('ways closed by furniture', () => {
   const closed = (d: Design) => findings(d).filter((x) => /^access\.(room|split)$/.test(x.rule));
   const moved = (d: Design, id: string, at: { cx: number; cy: number }): Design => ({ ...d, entities: { ...d.entities, [id]: { ...d.entities[id]!, ...at } as never } });
   it('the chairs before the hall of the west wing cut the great room in two, although the courtyard leads there; moving the table with its chairs opens it', () => {
-    let d = sampleDesign('courtyard-six')!;
+    let d = drawnBefore('courtyard-six');
     for (const e of Object.values(d.entities)) if (e.kind === 'furniture' && e.type.startsWith('dining')) d = moved(d, e.id, { cx: e.cx - 1200, cy: e.cy });
     const [x, ...more] = closed(d);
     expect(more).toEqual([]);
@@ -143,7 +144,7 @@ describe('ways closed by furniture', () => {
     expect(closed(p!.next)).toEqual([]);
   }, 60_000);
   it('a bedroom behind a sofa is not reached, although the bed is near on the other side of the wall', () => {
-    const d = sampleDesign('stacked-duplex')!;
+    const d = drawnBefore('stacked-duplex');
     const sofa = Object.values(d.entities).find((e) => e.kind === 'furniture' && e.type === 'sofa')!;
     const [x] = closed(moved(d, sofa.id, { cx: -1300, cy: 300 }));
     expect(x).toMatchObject({ rule: 'access.room', severity: 'critical' });
@@ -187,7 +188,7 @@ describe('a way indoors is suggested, never made by itself', () => {
 
 describe('bedrooms', () => {
   it('one that a cut-out leads into cannot be closed; with its door it can', () => {
-    const d = sampleDesign('courtyard-six')!;
+    const d = drawnBefore('courtyard-six');
     const open = (x: Design) => findings(x).filter((q) => q.rule === 'rooms.bedroom-open').map((q) => q.text);
     expect(open(d)).toEqual([]);
     const bed = designFacts(d).rooms.find((r) => r.name === 'Bedroom 2')!;
@@ -195,7 +196,7 @@ describe('bedrooms', () => {
     expect(open({ ...d, entities: { ...d.entities, [door.id]: { ...door, type: 'cutout' } as never } })).toEqual(['Bedroom 2 cannot be closed: a cut-out without a door leads into it.']);
   });
   it('one without a closet or dresser is named, for information', () => {
-    const x = findings(sampleDesign('courtyard-six')!).filter((q) => q.rule === 'rooms.no-storage');
+    const x = findings(drawnBefore('courtyard-six')).filter((q) => q.rule === 'rooms.no-storage');
     expect(x.map((q) => [q.severity, q.text])).toEqual([['info', 'Nowhere to keep clothes: Bedroom 2.']]);
   });
 });

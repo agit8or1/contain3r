@@ -12,7 +12,8 @@ import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type R
 import { conflicts, type RunPath } from './conflicts.js';
 import { rootCauses } from './rule-facts.js';
 import { drainSpace } from './drain-space.js';
-import { STAND_MM, clearAround, designFacts, standing, type Facts, type RoomFacts } from './facts.js';
+import { STAND_MM, clearAround, designFacts, mostlyHall, standing, type Facts, type RoomFacts } from './facts.js';
+import { LARGE_ROOM_MM2, ROOM_USES } from '@contain3r/render3d';
 import { outdoorsOnly, planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import { livabilityRemarks } from './livability.js';
@@ -182,6 +183,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'fixture.toilet-front': { category: 'fixtures', correction: 'auto', why: 'A toilet needs knee room in front.' },
   'rooms.bed-standing-in-the-open': { category: 'rooms', correction: 'auto', why: 'Who sleeps there has no door to close: no quiet, and nothing between them and the smoke of a fire in the kitchen. A small home of one room is a studio and is not named.' },
   'rooms.bedroom-open': { category: 'rooms', correction: 'redesign', why: 'A bedroom without a door gives no privacy, and nothing holds back noise or smoke.' },
+  'rooms.large-landing': { category: 'rooms', correction: 'note', why: 'It is only for getting from the stairs to the rooms. Rooms beside it may take some of its floor.' },
   'rooms.no-storage': { category: 'rooms', correction: 'note', why: 'There is no closet or dresser in it. Add one from Furniture where there is room, or plan storage elsewhere.' },
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
@@ -405,6 +407,8 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   for (const t of toiletClearances(d, f, o)) add(t);
   const CLOTHES = /^(closet|dresser|wardrobe)/i;
   const bare = f.rooms.filter((r) => r.kind === 'bedroom' && !r.furniture.some((e) => CLOTHES.test(e.type)));
+  // a landing as large as a room, with nothing people do there
+  for (const r of f.rooms) if (r.room.areaMm2 > LARGE_ROOM_MM2 && mostlyHall(r) && !r.furniture.some((e) => ROOM_USES.some((u) => u.test(e.type)))) add({ rule: 'rooms.large-landing', severity: 'info', area: 'Rooms', text: `${r.name} is large for a place people only pass through: ${d.units === 'metric' ? `${(r.areaMm2 / 1e6).toFixed(1)} m²` : `${Math.round(r.areaMm2 / 92903.04)} sq ft`}.`, levelId: r.room.levelId, rooms: [r.room.key] });
   if (bare.length) add({ rule: 'rooms.no-storage', severity: 'info', area: 'Rooms', text: `Nowhere to keep clothes: ${bare.map((r) => r.name).join(', ')}.`, levelId: bare[0]!.room.levelId, rooms: bare.map((r) => r.room.key) });
   const water = plumbingPlan(d);
   const drain = water.drain;

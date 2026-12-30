@@ -1136,6 +1136,22 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     const [gx, gy] = [spaced(sp.gridX), spaced(sp.gridY)];
     const near = (vs: readonly number[], v: number) => vs.reduce((b, x, n) => (Math.abs(x - v) < Math.abs(vs[b]! - v) ? n : b), 0);
     const entries = utilityEntries(d);
+    /** each where it comes in, or as near as it is clear of the others and of the marks of the supports: then a line leads to the place */
+    const utilityMarks = (P: (x: number, y: number) => Pt): Prim[] => {
+      const R = 3.6;
+      const rings: Pt[] = [];
+      const names = sp.points.map((p) => { const c = P(p.x, p.y); return { minX: c.x - 1.6, maxX: c.x + 2.2 + p.mark.length * 1.3, minY: c.y - 4, maxY: c.y + 1.6 }; });
+      const clear = (c: Pt) => rings.every((q) => Math.hypot(q.x - c.x, q.y - c.y) > 2 * R) && names.every((b) => c.x + R < b.minX || c.x - R > b.maxX || c.y + R < b.minY || c.y - R > b.maxY);
+      return entries.flatMap((u): Prim[] => {
+        if (!u.at) return [];
+        const at = P(u.at.x, u.at.y);
+        const steps = [0, ...Array.from({ length: 30 }, (_, k) => [k + 1, -k - 1]).flat()];
+        const c = steps.flatMap((k) => [{ x: at.x + k, y: at.y }, { x: at.x, y: at.y + k }]).find(clear) ?? at;
+        rings.push(c);
+        const far = Math.hypot(c.x - at.x, c.y - at.y);
+        return [...(far > R ? [line(at.x, at.y, c.x + ((at.x - c.x) * 3.3) / far, c.y + ((at.y - c.y) * 3.3) / far, 0.13, COLD)] : []), ...badge(c, UTILITY_MARKS[u.utility], COLD)];
+      });
+    };
     const overlay = (P: (x: number, y: number) => Pt): Prim[] => [
       ...gx.flatMap((x, n) => { const p = P(x, low.minY); const q = P(x, low.maxY); return [line(p.x, p.y, q.x, q.y + 10, 0.13, '#555', [4, 1, 1, 1]), ...badge({ x: q.x, y: q.y + 13 }, String(n + 1), INK)]; }),
       ...gy.flatMap((y, n) => { const p = P(low.minX, y); const q = P(low.maxX, y); return [line(p.x, p.y, q.x + 10, q.y, 0.13, '#555', [4, 1, 1, 1]), ...badge({ x: q.x + 13, y: q.y }, letter(n), INK)]; }),
@@ -1144,13 +1160,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         const r = p.kind === 'corner' ? 1.5 : 1.1;
         return [{ t: 'poly', pts: [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y - r }, { x: c.x + r, y: c.y + r }, { x: c.x - r, y: c.y + r }], closed: true, w: 0.35, stroke: INK, fill: '#fff' }, text(c.x + 2.2, c.y - 2, p.mark, 1.8, 'start', true)];
       }),
-      ...entries.flatMap((u, n): Prim[] => {
-        if (!u.at) return [];
-        // water and drain come in at one place: beside each other
-        const c = P(u.at.x, u.at.y);
-        const same = entries.slice(0, n).filter((q) => q.at && q.at.x === u.at!.x && q.at.y === u.at!.y).length;
-        return badge({ x: c.x + same * 9, y: c.y }, UTILITY_MARKS[u.utility], COLD);
-      }),
+      ...utilityMarks(P),
       ...containers.filter((c) => c.levelId === ground.id).map((c) => { const m = P(c.cx, c.cy); return text(m.x, m.y, cNo.get(c.id)!, 3, 'middle', true, '#555'); }),
     ];
     const boxesOnly: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => e.kind === 'container')) };

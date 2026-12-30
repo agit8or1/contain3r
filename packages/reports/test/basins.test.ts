@@ -7,6 +7,7 @@ import { planCost } from '../src/costs.js';
 import { newProblems, corrections } from '../src/checks/correct.js';
 import { designFacts, noStanding } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
+import { drawnBefore } from './drawn-before.js';
 
 const r2 = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
 const NEW: FurnitureType[] = ['vanityWall', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar'];
@@ -57,7 +58,7 @@ describe('a basin where there is none', () => {
     }
   });
   it('a bathroom that had one gets one back', () => {
-    const d = without(sampleDesign('three-bedroom')!, /^vanity/);
+    const d = without(drawnBefore('three-bedroom'), /^vanity/);
     for (const x of basin(d)) expect(corrections(d, x).proposals.length, x.text).toBeGreaterThan(0);
   });
 });

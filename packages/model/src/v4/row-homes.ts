@@ -373,7 +373,7 @@ export const openPlan = (name: string, finishes: Finishes): RowHomeSpec => ({
     }
     b.opening(h.box(0, 3), 'S', 0, 'window');
     const back = 3.5 * ROW;
-    b.outdoor(b.lvl(0), 'deck', { minX: -4200, maxX: 4200, minY: back, maxY: back + 2438 });
+    b.outdoor(b.lvl(0), 'deck', { minX: -4200, maxX: 4200, minY: back, maxY: back + 2440 });
     b.d.access = { level: 'wheelchair' };
   },
 });

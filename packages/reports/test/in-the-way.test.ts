@@ -8,8 +8,9 @@ import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 import { coveredWindows, dividedOpenings, overNothing, wallsAtStairs } from '../src/checks/in-the-way.js';
 import { isPiped, resettled, viewingGroups } from '../src/space/arrange.js';
+import { drawnBefore } from './drawn-before.js';
 
-const ten = () => structuredClone(sampleDesign('courtyard-ten')!);
+const ten = () => drawnBefore('courtyard-ten');
 const wrong = (d: Design) => ({ stairs: wallsAtStairs(d).map((x) => x.wall.id), windows: coveredWindows(d).map((x) => x.window.id), air: overNothing(d).map((e) => e.id), divided: dividedOpenings(d).map((x) => x.opening.id) });
 const none = { stairs: [], windows: [], air: [], divided: [] };
 const rules = (d: Design) => findings(d, { still: true }).map((x) => x.rule);
@@ -35,7 +36,7 @@ describe('what stands where nothing can', () => {
     expect(wallsAtStairs(edge)).toEqual([]);
   });
   it('a wall that runs along inside a flight cuts through it; the walls of a closet under the stairs do not', () => {
-    const d = structuredClone(sampleDesign('large-residence')!);
+    const d = drawnBefore('large-residence');
     const s = Object.values(d.entities).find((e) => e.kind === 'outdoor' && e.type === 'stairsInterior')! as OutdoorEntity;
     const q = entityRect(d, s)!;
     const base = Object.values(d.entities).find((e): e is WallEntity => e.kind === 'wall' && e.levelId === s.levelId)!;
@@ -118,7 +119,7 @@ function kept(d: Design, next: Design) {
 describe('improved homes', () => {
   // the last one has no better plan: what used to be found there led along the edge of the open stairs
   it.each([['courtyard-six', 4], ['three-bedroom', 4], ['family-four-bedroom', -0.01]] as const)('%s keeps its ways out and its pipes', (id, gain) => {
-    const d = finishHome(sampleDesign(id)!, { electrical: true, hvac: true, space: false }).design;
+    const d = finishHome(id === 'family-four-bedroom' ? sampleDesign(id)! : drawnBefore(id), { electrical: true, hvac: true, space: false }).design;
     const r = recover(d);
     expect(r.report.score.value!).toBeGreaterThan(r.base.score.value! + gain);
     expect(unreachable(r.next)).toEqual([]);
@@ -152,7 +153,7 @@ describe('improved homes', () => {
 
 describe('the floor beside an open stairwell', () => {
   it('is no way: a landing closed by walls leaves the upper floor out of reach', () => {
-    const home = finishHome(sampleDesign('large-residence')!, { electrical: true, hvac: true, space: false }).design;
+    const home = finishHome(drawnBefore('large-residence'), { electrical: true, hvac: true, space: false }).design;
     const d = structuredClone(home);
     const upper = d.levels[1]!.id;
     expect(findings(home).filter((x) => x.rule === 'access.item')).toEqual([]);
@@ -169,7 +170,7 @@ describe('the floor beside an open stairwell', () => {
 
 describe('walls that face each other', () => {
   it('no floor is left between two of them that is of no use', () => {
-    const d = finishHome(sampleDesign('large-residence')!, { electrical: true, hvac: true, space: false }).design;
+    const d = finishHome(drawnBefore('large-residence'), { electrical: true, hvac: true, space: false }).design;
     const r = recover(d);
     expect(r.steps.some((s) => s.kind === 'wall')).toBe(true);
     expect(slots(r.next)).toEqual(slots(d));

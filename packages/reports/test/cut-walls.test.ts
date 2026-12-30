@@ -7,9 +7,10 @@ import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 import { steelImpact } from '../src/checks/steel.js';
 import { wallCuts } from '../src/checks/structure.js';
+import { drawnBefore } from './drawn-before.js';
 
 const found = (d: Design) => findings(d, { takeoff: computeTakeoffV2(d) });
-const laidOut = (id: string) => withHvac(withElectrical(sampleDesign(id)!));
+const laidOut = (id: 'great-room-spa') => withHvac(withElectrical(drawnBefore(id)));
 
 describe('a sentence about a cut wall', () => {
   it.each(SAMPLE_DESIGNS.map((s) => s.id))('%s: names the container by its mark on the plans, and no two are alike', (id) => {

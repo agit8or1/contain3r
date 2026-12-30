@@ -6,7 +6,7 @@ import { HVAC_PLAN, designWarnings, devicePlaces, hvacPlan, equipment, openCircu
 import { blockedRooms } from './blocked.js';
 import { coveredWindows, dividedOpenings, overNothing, wallsAtStairs } from './in-the-way.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
-import { glassMm2, STAND_MM, designFacts, noStanding, type Facts, type RoomFacts } from './facts.js';
+import { glassMm2, STAND_MM, designFacts, mostlyHall, noStanding, type Facts, type RoomFacts } from './facts.js';
 import { stairSwings } from './ways.js';
 import { floorAboveGround } from './ramps.js';
 
@@ -164,6 +164,8 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
   area('Rooms', 'The rooms have what they need to be lived in.', (say) => {
     for (const p of homeProblems(d)) {
       const r = facts.rooms.find((x) => x.room.levelId === p.room?.levelId && x.room.key === p.room?.key);
+      // a landing is for getting past: how much of it there is says findings.ts, as information
+      if (p.text === 'large and nearly empty' && r && mostlyHall(r)) continue;
       say('look', `rooms.${p.rule ?? p.text.replace(/\d+ /g, '').replace(/\W+/g, '-').toLowerCase()}`, `${r ? `${r.name}: ` : ''}${p.text}.`, undefined, p.room?.levelId, p.room ? [p.room.key] : undefined);
     }
     // a bedroom closes with a door; a cut-out or a removed wall to another room leaves it open

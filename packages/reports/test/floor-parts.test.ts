@@ -1,6 +1,6 @@
 /** An upper floor in separate parts, and one more container that joins them (space-planning directive, section 11). */
 import { describe, expect, it } from 'vitest';
-import { sampleDesign, validateDesign, wizardCombinations, wizardDesign, type Design } from '@contain3r/model/v4';
+import { validateDesign, wizardCombinations, wizardDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { containerRect, type Room } from '@contain3r/geometry';
 import { correctAll, corrections } from '../src/index.js';
@@ -10,11 +10,12 @@ import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
 import { floorLinks, floorParts, floorWalks, walkOnFloor } from '../src/checks/floor-parts.js';
 import { acrossRoom } from '../src/checks/indoor-way.js';
+import { drawnBefore } from './drawn-before.js';
 
 const split = (d: Design) => findings(d, { takeoff: computeTakeoffV2(d) }).find((x) => x.rule === 'livable.split-floor');
 
 describe('an upper floor in separate parts', () => {
-  const d = sampleDesign('courtyard-ten', new Date(0))!;
+  const d = drawnBefore('courtyard-ten');
   const was = JSON.stringify(d);
   const x = split(d)!;
   const r = corrections(d, x, { takeoff: computeTakeoffV2(d) });

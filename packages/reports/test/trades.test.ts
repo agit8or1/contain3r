@@ -5,9 +5,10 @@ import { EditorStore, mirrorEntities, rotateEntities, setProps } from '@contain3
 import { hvacPlan, withElectrical, withHvac } from '@contain3r/engine';
 import { containerRect } from '@contain3r/geometry';
 import { conflicts, corrections, findingOverlay, findings } from '../src/index.js';
+import { drawnBefore } from './drawn-before.js';
 
 const NOW = new Date(0);
-const full = (id: string) => withHvac(withElectrical(sampleDesign(id, NOW)!));
+const full = (id: string) => withHvac(withElectrical(id === 'great-room-spa' ? drawnBefore(id) : sampleDesign(id, NOW)!));
 
 describe('ducts', () => {
   const d = full('great-room-spa');
@@ -106,7 +107,7 @@ describe('the vents of drains', () => {
     expect(mid[0]!.text).toContain('no wall near');
   });
   it('under a deck on the roof the vent cannot end; a refrigerator has no drain', () => {
-    const x = kinds(sampleDesign('entertainer-two-storey', NOW)!);
+    const x = kinds(drawnBefore('entertainer-two-storey'));
     expect(x.map((c) => c.kind)).toEqual(['Drain vent and deck above']);
     expect(x[0]!.text).toContain('sink');
     expect(x[0]!.text).not.toContain('fridge');
@@ -115,7 +116,7 @@ describe('the vents of drains', () => {
 
 describe('pipes at the opening over a stair', () => {
   it('the bathroom upstairs is offered along its opposite wall, where the pipes go down beside the hole', () => {
-    const d = sampleDesign('entertainer-two-storey', NOW)!;
+    const d = drawnBefore('entertainer-two-storey');
     d.entities.st = { id: 'st', levelId: d.levels[0]!.id, kind: 'outdoor', type: 'stairsInterior', cx: 5028, cy: 6822, rot: 0, widthMm: 914, depthMm: 1800 };
     const list = findings(d);
     const x = list.find((q) => q.rule === 'trades.pipes-and-stair-opening' && q.ids[0] === 'st')!;

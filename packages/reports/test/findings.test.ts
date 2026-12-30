@@ -6,6 +6,7 @@ import { furnitureRect } from '@contain3r/geometry';
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { CORRECTABLE, applyCorrection, costDifference, planCost, solvedRules, corrections, correctAll, findings, fixtureLimits, newProblems, planCheck, ruleInfo, type Finding } from '../src/index.js';
 import { clearAround, designFacts, noStanding } from '../src/checks/facts.js';
+import { drawnBefore } from './drawn-before.js';
 
 /** the seven-container pinwheel home the owner reported (build 71): as the wizard made it then */
 const load = () => JSON.parse(readFileSync(new URL('./fixtures/reference-pinwheel.json', import.meta.url), 'utf8')) as Design;
@@ -229,7 +230,7 @@ describe('Auto-Correct All on homes of every kind', () => {
       expect(r.after.filter((x) => x.rule === 'trades.panel-and-furniture')).toEqual([]);
     }, 60_000);
   it('a layout says which part it left out', () => {
-    const d = sampleDesign('great-room-spa', new Date(0))!;
+    const d = drawnBefore('great-room-spa');
     const x = findings(d).find((f) => f.rule === 'hvac.none')!;
     const p = corrections(d, x).proposals[0]!;
     expect(p.label).toMatch(/without the range hood/);
@@ -272,7 +273,7 @@ describe('room to use things', () => {
       }
   });
   it('a king bed in a container is said to be got into from its foot, for information', () => {
-    const x = findings(sampleDesign('courtyard-six')!).filter((q) => q.rule === 'items.bed-foot');
+    const x = findings(drawnBefore('courtyard-six')).filter((q) => q.rule === 'items.bed-foot');
     expect(x.map((q) => q.severity)).toEqual(x.map(() => 'info'));
     expect(x.some((q) => /king bed/.test(q.text))).toBe(true);
   });

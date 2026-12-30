@@ -8,13 +8,15 @@ import { homeCounts } from '../src/checks/counts.js';
 import { newProblems } from '../src/checks/correct.js';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
+import { drawnBefore } from './drawn-before.js';
 
 const home = (n: number) => finishHome(wizardDesign(wizardCombinations()[n]!, new Date(0)), { electrical: true, hvac: true, space: false }).design;
 const far = (d: Design) => findings(d, { takeoff: computeTakeoffV2(d) }).find((x) => x.rule === 'livable.toilet-far');
 const added = (a: Design, b: Design) => Object.values(b.entities).filter((e) => !a.entities[e.id]);
 
 describe('one more bathroom, built', () => {
-  const d = home(225);
+  // three storeys as the wizard drew them before: it leaves no such corner now
+  const d = finishHome(drawnBefore('wizard-three-storey'), { electrical: true, hvac: true, space: false }).design;
   const was = JSON.stringify(d);
   const x = far(d)!;
   const r = corrections(d, x, { takeoff: computeTakeoffV2(d) });
@@ -56,7 +58,7 @@ describe('one more bathroom, built', () => {
     expect(corrections(d, x, { takeoff: computeTakeoffV2(d), sameRooms: true }).proposals).toEqual([]);
   });
   it('says so where no corner is free', () => {
-    const full = home(300);
+    const full = home(163);
     expect(corrections(full, far(full)!, { takeoff: computeTakeoffV2(full) })).toMatchObject({ proposals: [], reason: expect.stringMatching(/No free corner has room/) });
   });
 });

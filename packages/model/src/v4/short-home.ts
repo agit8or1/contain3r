@@ -48,7 +48,7 @@ function shortHome(): Design {
 
   b.kitchen('W0', 10, 'N', ['fridge', 'counterMedium', 'stove', 'counterMedium', 'sink', 'dishwasher']);
   b.opening('W0', 'N', -1330, 'window');
-  b.opening('E0', 'N', 800, 'door');
+  b.opening('E0', 'N', 1000, 'door');
   b.opening('E0', 'N', 4700, 'largeWindow');
   const living = side('E', 0, 1);
   living.put('tvStand', 'in', END, 500);

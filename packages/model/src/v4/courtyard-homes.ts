@@ -267,7 +267,7 @@ function courtyardTen(): Design {
 const BATH = 2420;
 
 export const COURTYARD_TEN: SampleDesign = { id: 'courtyard-ten', name: 'Two-storey courtyard home (10 containers)', description:
-    'Six 40′ high cubes round a 24 × 40 ft courtyard and four more upstairs over the north and south wings (about 3,200 sf), reached by two interior stairs: a main suite, a guest room and four bedrooms upstairs, four baths, a kitchen with an island, a family room, a study gallery along the courtyard, an office and a lounge.', build: courtyardTen };
+    'Ten 40′ high cubes: six round a 24 × 40 ft courtyard and four upstairs over the north and south wings (about 3,200 sf), reached by two interior stairs: a main suite, a guest room and four bedrooms upstairs, four baths, a kitchen with an island, a family room, a study gallery along the courtyard, an office and a lounge.', build: courtyardTen };
 
 export const COURTYARD_SIX: SampleDesign = { id: 'courtyard-six', name: 'Courtyard home (6 containers)', description:
     'Six 40′ high cubes (about 1,900 sf) round a 24 × 40 ft courtyard deck: kitchen with an island, dining and living to the north, a guest room, bath and laundry to the west, a study gallery to the east, and the main suite, a bedroom and the family room to the south.', build: courtyardSix };

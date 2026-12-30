@@ -46,6 +46,7 @@ const OF_CATEGORY: Readonly<Record<FindingCategory, RuleFacts>> = {
 const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
   'rooms.toilet-without-a-basin': { applies: 'Rooms with a toilet. A kitchen, laundry, utility or bar sink is no basin.' },
   'rooms.no-window': { applies: 'Bedrooms.' },
+  'rooms.large-landing': { applies: 'Landings and halls.' },
   'rooms.no-storage': { applies: 'Bedrooms.' },
   'electrical.no-smoke-alarm': { applies: 'Rooms someone sleeps in, and each floor.' },
   'electrical.no-circuit': { applies: 'Appliances and units on the plans.', needs: 'Electric or gas, and the product chosen.' },

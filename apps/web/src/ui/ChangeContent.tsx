@@ -74,7 +74,7 @@ export function ChangeContent() {
       ed.store.cancelTrial();
       return setSaid({ text: 'That did not work. Nothing was changed.', bad: true });
     }
-    setSaid({ text: 'Done. The button below takes it back.' });
+    setSaid({ text: 'Done. “Undo last change” takes it back.' });
   };
   const undo = () => {
     const what = s.undoLabel;

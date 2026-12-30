@@ -1,6 +1,6 @@
 /** What a layout takes out of the steel, a version that keeps more, and what is open about the site (directive sections 6 and 7). */
 import { describe, expect, it } from 'vitest';
-import { FIRST_CONDITIONS, emptyDesign, sampleDesign, validateDesign, wizardDesign, type ContainerEntity, type Design, type JoinEntity } from '@contain3r/model/v4';
+import { FIRST_CONDITIONS, emptyDesign, sampleDesign, validateDesign, type ContainerEntity, type Design, type JoinEntity } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
@@ -8,6 +8,7 @@ import { findings } from '../src/checks/findings.js';
 import { finishHome, finishing } from '../src/checks/generate.js';
 import { newProblems } from '../src/checks/correct.js';
 import { keepingSteel, steelImpact } from '../src/checks/steel.js';
+import { drawnBefore } from './drawn-before.js';
 
 const box = (id: string, cx: number, cy: number, levelId: string): ContainerEntity => ({ id, kind: 'container', levelId, cx, cy, rot: 0, spec: '40hc', label: id }) as unknown as ContainerEntity;
 const join = (id: string, a: string, b: string, levelId: string, more = {}) => ({ id, kind: 'join', levelId, a, b, status: 'preliminary-engineering', ...more }) as unknown as JoinEntity;
@@ -28,7 +29,7 @@ const run = (d: Design) => {
 
 describe('ended early', () => {
   it('the walls done so far are kept, the others stay as they were', () => {
-    const d = sampleDesign('l-shaped')!;
+    const d = drawnBefore('l-shaped');
     const all = run(d)!;
     expect(all.changes.length).toBeGreaterThan(1);
     const g = keepingSteel(d);
@@ -40,7 +41,7 @@ describe('ended early', () => {
     expect(s.value === null ? [] : (s.value as typeof all).changes).toEqual(all.changes.slice(0, s.value === null ? 0 : 1));
   }, 60_000);
   it('a home finished with it says that not every wall was looked at; one that ran to its end does not', () => {
-    const d = sampleDesign('l-shaped')!;
+    const d = drawnBefore('l-shaped');
     const make = (stop: boolean) => {
       const g = finishing(d, { electrical: false, hvac: false, steel: 'keep', space: false });
       const said: string[] = [];
@@ -117,7 +118,8 @@ describe('the building site', () => {
 });
 
 describe('a removed wall along a hall with rooms beside it', () => {
-  const d = finishHome(wizardDesign({ layout: 'l', bedrooms: 3, bathrooms: 2 }), { electrical: true, hvac: true, space: false }).design;
+  // as the wizard drew it before: rooms reach into the hall now, and leave no wall to be kept in three pieces
+  const d = finishHome(drawnBefore('wizard-l'), { electrical: true, hvac: true, space: false }).design;
   const g = keepingSteel(d);
   let s = g.next();
   while (!s.done) s = g.next();
@@ -142,7 +144,7 @@ describe('a removed wall along a hall with rooms beside it', () => {
 });
 
 it('steel that stays cuts no strip off a room: the second bedroom of the courtyard home keeps its floor', () => {
-  const d = finishHome(sampleDesign('courtyard-six')!, { electrical: true, hvac: true }).design;
+  const d = finishHome(drawnBefore('courtyard-six'), { electrical: true, hvac: true }).design;
   const g = keepingSteel(d);
   let q = g.next();
   while (!q.done) q = g.next();

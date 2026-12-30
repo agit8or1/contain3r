@@ -6,6 +6,7 @@ import { IMPERIAL_SCALES, PAPER, composeSheets, planSheet, type Part, type Prim,
 import { CUT, STEEL } from '../src/sheetparts.js';
 import { elevationParts, gableAt, sectionCuts, sectionParts } from '../src/elevations.js';
 import { finishHome, BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, buildPlans, contentsEntries, openingMarks, planViews, wallFraming } from '../src/index.js';
+import { drawnBefore } from './drawn-before.js';
 
 const at = new Date('2026-12-22T00:00:00Z');
 const plans = (d: Design, parts?: Parameters<typeof buildPlans>[0]['parts']) =>
@@ -67,7 +68,7 @@ describe('build plans', () => {
   });
 
   it('the pinwheel: areas, rooms, openings and steel, against values worked by hand', () => {
-    const d = sampleDesign('pinwheel-eight')!;
+    const d = drawnBefore('pinwheel-eight');
     const r = plans(d, ['plans', 'containers', 'schedules', 'costs']);
     const table = (h: string) => r.doc.sections.find((s) => s.heading === h)!.table!;
     const area = (label: string) => String(table('Areas').rows.find((x) => x[0] === label)!.at(-1));

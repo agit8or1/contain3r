@@ -6,6 +6,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ### Added
 - “Change…” in the top bar: change one or a few things of a home that is drawn, such as bigger showers, floor nobody uses, added storage or finishes. You try the result in the editor first, and one Undo takes all of it back.
+- Wizard: upstairs, where no hall begins at the end behind the stairs, a bedroom takes the whole end of the floor: a main bedroom of about 230 sq ft where it had 85 to 120. Rooms reach into halls that have no stair on that floor.
+- Checks: a landing as large as a room is named, for information, with its size. No chair is put there to make it look used.
+- Checks: the room before a toilet is measured to the next real wall, also where the room goes on into the next container.
+- Foundation plan: the marks of water, power and drain stand clear of each other and of the marks of the supports.
 - The samples are drawn anew with a main suite, less hall and less floor without a use. Six of them have another number of containers than before.
 - Use of the floor: the score has a word for its number, from excellent to poor, and every storey and room has a score of its own. Getting around counts apart from the halls, daylight counts more, and a piece of furniture with an inch too little room loses less than one with none. Scores of earlier versions are not comparable.
 - Use of the floor: “What the floor is for” adds up every part of the finished floor by use, for each storey and the whole home, and compares it with the figures you kept before a change.

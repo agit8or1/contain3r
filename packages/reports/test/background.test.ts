@@ -7,6 +7,7 @@ import { computeTakeoffV2 } from '@contain3r/engine';
 import { bringHome, serve, toSend, type JobReply, type JobRequest, type JobResult } from '../src/background.js';
 import { designCheck } from '../src/checks/check.js';
 import { applyCorrection, correctAll } from '../src/checks/correct-all.js';
+import { drawnBefore } from './drawn-before.js';
 
 const r2 = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
 /** as between a page and its worker: everything is copied on the way */
@@ -72,7 +73,7 @@ describe('work in the background', () => {
     expect(kinds(got)).toEqual(kinds(here));
   }, 30_000);
   it('told that it is enough, the search ends early and sends the best found so far', async () => {
-    const d = sampleDesign('three-bedroom')!;
+    const d = drawnBefore('three-bedroom');
     const first = (xs: JobReply[]) => xs.findIndex((x) => 'step' in x && /, now /.test(x.step)) + 1;
     const all = await asked('improveSpace', d, [['furniture', 'storage', 'wall', 'exchange']]);
     const some = await asked('improveSpace', d, [['furniture', 'storage', 'wall', 'exchange']], first(all));

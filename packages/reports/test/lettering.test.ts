@@ -6,6 +6,7 @@ import { detectRooms, detectSpaces } from '@contain3r/geometry';
 import { computeTakeoffV2, withElectrical, withHvac } from '@contain3r/engine';
 import { PAPER, brokenAtLettering, drawingFaults, planFoot, planSheet, primBox, shifted, type Prim, type Sheet } from '@contain3r/render2d';
 import { buildPlans } from '../src/buildplans.js';
+import { drawnBefore } from './drawn-before.js';
 
 const r2 = JSON.parse(readFileSync(new URL('./fixtures/courtyard-r2.json', import.meta.url), 'utf8')) as Design;
 const sheets = (d: Design, paper?: string) =>
@@ -62,7 +63,7 @@ describe('lines are broken where lettering stands', () => {
 });
 
 it('a piece too small for its name has the name beside it, on free floor, with a line to it', () => {
-  const d = sampleDesign('l-shaped-long-wings')!;
+  const d = drawnBefore('l-shaped-long-wings');
   const plan = [...sheets(d)].find(([k]) => k === 'plan-0')![1];
   const leaders = plan.prims.flatMap((p, i) => (p.t === 'line' && p.color === '#555' && p.w === 0.13 && plan.prims[i + 2]?.t === 'text' ? [{ p, name: plan.prims[i + 2] as Extract<Prim, { t: 'text' }> }] : []));
   expect(leaders.map((l) => l.name.text.replace(/ P\d+$/, ''))).toEqual(expect.arrayContaining(['Dishwasher', 'Trash and Recycling Bins']));

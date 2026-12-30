@@ -7,6 +7,7 @@ import { corrections, newProblems } from '../src/checks/correct.js';
 import { countChanges, homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
 import old from './fixtures/homes-build-100.json' with { type: 'json' };
+import { drawnBefore } from './drawn-before.js';
 
 const NOW = new Date(0);
 const run = <T,>(g: Generator<string, T>): T => { for (;;) { const s = g.next(); if (s.done) return s.value; } };
@@ -191,7 +192,7 @@ describe('Auto-Correct and improve, in one run', () => {
     expect(good.steps.map((s) => s.kind)).toEqual(['steel']);
     expect(good.steps[0]!.to).toBeGreaterThanOrEqual(good.steps[0]!.from);
     expect(good.now.steel).toBeLessThan(good.was.steel);
-    const bad = steel(sampleDesign('courtyard-six', new Date(0))!);
+    const bad = steel(drawnBefore('courtyard-six-four'));
     expect(bad.steps).toEqual([]);
     expect(bad.next).toBe(bad.base);
     expect(bad.left.some((t) => /openings in the steel walls stay/.test(t))).toBe(true);
