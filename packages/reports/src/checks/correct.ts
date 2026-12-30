@@ -19,6 +19,7 @@ import { roomsIndoors } from './plan.js';
 import { wallMoves } from './move-wall.js';
 import { RAMP, RUNS_MOST, floorAboveGround, longer, rampPlaces, ramps } from './ramps.js';
 import { offTheWalls } from './off-walls.js';
+import { closedGaps, broughtIn, closingLines, elsewhereInRoom, facingSeat, missingAppliance, twinInstead, type Way } from './missing-parts.js';
 import { steelImpact } from './steel.js';
 import { wallCuts } from './structure.js';
 import {
@@ -124,6 +125,14 @@ export interface CorrectionResult {
 /** extra room at a toilet the owner can ask for, mm; the preference has its own when nothing is chosen */
 export const EXTRA_ROOM_MM = [0, 13, 25, 51, 76] as const;
 
+export interface Miss {
+  next: Design;
+  label: string;
+  asks: boolean;
+  affects: readonly string[];
+  /** what is wrong in it that was not wrong before */
+  bad: readonly Finding[];
+}
 export interface CorrectionOptions extends FindingOptions {
   /** stop looking once a proposal does; the ones before it are given all the same */
   enough?: (p: Proposal) => boolean;
@@ -138,6 +147,8 @@ export interface CorrectionOptions extends FindingOptions {
   walls?: boolean;
   /** a redesign that adds a container beside the room, because the owner asked for more floor */
   grow?: boolean;
+  /** gets the designs in which the finding is gone and something else is wrong: a next correction may solve that */
+  misses?: Miss[];
   /** what was found in designs already tried in this run; see `findingsOnce` */
   tried?: Map<string, readonly Finding[]>;
 }
@@ -149,6 +160,7 @@ export interface CorrectionOptions extends FindingOptions {
 function findingsOnce(next: Design, o: CorrectionOptions): readonly Finding[] {
   const { tried, ...rest } = o;
   delete rest.facts;
+  delete rest.misses;
   if (!tried) return findings(next, rest);
   const key = JSON.stringify(next.entities);
   let out = tried.get(key);
@@ -250,6 +262,8 @@ interface Solved {
   again?: () => Candidate[];
   /** and when that fails too */
   last?: () => Candidate[];
+  /** when the finding names more than one place: whether it still holds for the place worked on */
+  stays?: Ctx['stays'];
 }
 interface Ctx {
   /** whether what was asked about is still so; without it, whether the finding is still there */
@@ -387,9 +401,9 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
   const solve = solvers().find(([rule]) => x.rule === rule || x.rule.startsWith(`${rule}.`))?.[1];
   if (!solve) return none(NO_SOLVER[x.rule] ?? 'The program cannot correct this by itself: it needs a change to the layout that you decide.');
   const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);
-  const { found, why: why0, more, again, last } = solve(ctx);
+  const { found, why: why0, more, again, last, stays } = solve(ctx);
   let why = why0;
-  const { work, full, out, worst } = judging(ctx, list0);
+  const { work, full, out, worst } = judging(stays ? { ...ctx, stays } : ctx, list0);
   const tried = work(found.sort((a, b) => a.score - b.score), TRIES);
   // what costs a search comes only when the simple ways are not enough
   if (more && !full() && tried < TRIES) {
@@ -441,6 +455,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: r
         const bad = newProblems(list0, seen0);
         if (bad.length) {
           worst ??= bad[0]!.text;
+          o.misses?.push({ next, label: c.label, asks: !!c.asks, affects: c.affects ?? [], bad });
           continue;
         }
       }
@@ -463,6 +478,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: r
           queue.push({ ...c, next: { ...c.next, entities }, label: `${c.label.split(', without')[0]}, without the ${without.join(' and the ')}`, without, trims: c.trims - 1 });
         }
         worst ??= bad[0]?.text ?? crowded!;
+        if (bad.length) o.misses?.push({ next, label: c.label, asks: !!c.asks, affects: c.affects ?? [], bad });
         continue;
       }
       // nobody loses a bedroom, a bed or a bathroom without being asked
@@ -1460,6 +1476,12 @@ function elsewhere(c: Ctx): { found: Candidate[]; why?: string } {
   return { found: [...found, ...onWall.found], why: 'No other place in the same room avoids it. The run drawn is a scheme: the trades settle where it really goes.' };
 }
 /** first the least that helps, then the whole layout again */
+/** to a free piece of wall nearby; what the program placed itself is laid out again where there is none */
+function moveOrLayOut(c: Ctx): Solved {
+  const { found, why } = moveDevice(c);
+  const auto = c.x.ids.some((id) => { const e = c.d.entities[id]; return e?.kind === 'device' && e.auto && !e.locked; });
+  return { found, ...(why ? { why } : {}), ...(auto ? { last: () => layout(false)(c).found } : {}) };
+}
 const least = (...full: boolean[]) => (c: Ctx): { found: Candidate[] } => ({ found: [...missingDevices(c), ...full.flatMap((h) => layout(h)(c).found.map((x) => ({ ...x, score: 100 })))] });
 
 /** made when asked for, so a page that only reads names from here does not carry the engine */
@@ -1529,14 +1551,17 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['openings.wall-end', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.overlap', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.too-high', tooHigh],
-  ['items.through', outOfTheWall],
-  ['items.no-room', moveItems],
+  ['items.through', orElsewhere(outOfTheWall)],
+  ['items.outside', (c) => ({ found: broughtIn(c.f, c.x.ids.flatMap((id) => { const e = c.d.entities[id]; return e?.kind === 'furniture' ? [e] : []; })).map((w) => ({ ...w, next: Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && e.circuit) ? laidOut(w.next, false) : w.next })), why: 'The room it belongs to has no free wall for it.' })],
+  ['items.no-room', orElsewhere(moveItems)],
   ['items.before-opening', beforeOpening],
-  ['access.item', moveItems],
+  ['access.item', reached],
+  ['access.no-exit', frontDoor],
+  ['access.container', frontDoor],
   ['access.outdoors', connect],
   ['access.no-door', connect],
   ['rooms.no-toilet-without-going-outdoors', connect],
-  ['access.room', clearWay],
+  ['access.room', orElsewhere(clearWay)],
   ['access.split', clearWay],
   ['access.stair-door', offTheStairs],
   ['rooms.toilet-without-a-basin', addBasin],
@@ -1544,10 +1569,20 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['livable.backs', moveItems],
   ['livable.split-floor', joinedFloor],
   ['livable.worktop', moreCounter],
-  ['rooms.bed-standing-in-the-open', closeOff],
+  ['rooms.bed-standing-in-the-open', (c) => { const [a, b] = [closeOff(c), meetingWalls(c)]; return { ...a, found: [...b.found, ...a.found] }; }],
+  ['rooms.toilet-without-a-room-of-its-own', meetingWalls],
+  ['rooms.reached-only-through-another-bedroom-or-a-bathroom', meetingWalls],
+  ['intent.bathrooms', meetingWalls],
+  ['intent.bedrooms', meetingWalls],
+  ['rooms.tv-without-a-seat-in-front-of-it', (c) => ({ found: facingSeat(c.f, roomsOf(c)), why: 'No seat of this home can look at the TV from about 2 to 15 ft away with the doors, windows and furniture as they are.' })],
+  ['rooms.kitchen-without-stove', appliance('stove')],
+  ['rooms.kitchen-without-fridge', appliance('fridge')],
+  ['rooms.kitchen-without-sink', appliance('sink')],
+  ['openings.divided', (c) => ({ found: [...openingsOf(c).flatMap((o) => slide(c, o, true).map((q) => ({ ...q, asks: true }))), ...meetingWalls(c).found], why: 'No place along its wall is clear of the inner wall. Whether the wall or the opening goes is yours to decide.' })],
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],
   ['trades.pocket-door-and-plumbing', otherDoor],
+  ['trades.pocket-door-and-device', moveOrLayOut],
   ['trades.pipes-and-stair-opening', otherWall],
   ['trades.duct-and-beam-line', elsewhere],
   ['trades.duct-and-stair-opening', elsewhere],
@@ -1556,13 +1591,61 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   // the electrical layout places bathroom fans
   ['hvac.airless', least(true, false)],
   ['hvac.no-fan', least(true, false)],
-  ['electrical.in-opening', moveDevice],
-  ['electrical.hidden', moveDevice],
-  ['electrical.off-surface', moveDevice],
+  ['electrical.in-opening', moveOrLayOut],
+  ['electrical.hidden', moveOrLayOut],
+  ['electrical.off-surface', moveOrLayOut],
   ['electrical', least(false)],
   ['hvac', least(true)],
   ['plumbing.no-heater', least()],
 ];
+/** where that finds nothing: any free place at a wall of the room */
+const orElsewhere = (solve: (c: Ctx) => Solved) => (c: Ctx): Solved => {
+  const s = solve(c);
+  return { ...s, last: () => [...(s.last?.() ?? []), ...elsewhereInRoom(c.f, c.x.ids), ...(c.o.sameRooms ? [] : chosen(twinInstead(c.f, c.x.ids), ['A twin bed sleeps one person. No larger bed fits in this room as it is.']))] };
+};
+const roomsOf = (c: Ctx) => c.f.rooms.filter((r) => c.x.rooms.some((q) => q.key === r.room.key));
+const chosen = (ways: readonly Way[], affects: string[]): Candidate[] => ways.map((w) => ({ ...w, asks: true, affects }));
+/** walls that ended on one another and no longer do */
+function meetingWalls(c: Ctx): { found: Candidate[]; why?: string } {
+  const levels = new Set(c.x.rooms.length ? roomsOf(c).map((r) => r.room.levelId) : c.d.levels.map((l) => l.id));
+  return { found: chosen([...closedGaps(c.d, levels), ...closingLines(c.d, levels)], ['An interior wall is built at another place or longer: its studs and linings, and the size of the rooms beside it.']), why: 'No inner wall stands or ends just beside the place where it would close the room: a wall or a door is missing, and where it goes is yours to decide.' };
+}
+const appliance = (type: 'stove' | 'fridge' | 'sink') => (c: Ctx): { found: Candidate[]; why?: string } => ({
+  found: chosen(missingAppliance(c.f, roomsOf(c), type).map((w) => ({ ...w, next: Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && e.circuit) ? laidOut(w.next, false) : w.next })), [type === 'sink' ? 'It needs water and a drain: the plumbing plan and the cost follow.' : 'It needs its outlet or connection: the electrical plan and the cost follow.']),
+  why: `No free wall of this kitchen has room for a ${FURNITURE_DEFS[type].label.toLowerCase()} and someone to stand at it.`,
+});
+/** Out of reach on foot: a room without any way in gets a door; in one that has a way in, things are moved. */
+function reached(c: Ctx): Solved {
+  const ids = new Set(c.x.ids);
+  const shut = c.f.rooms.filter((r) => r.furniture.some((e) => ids.has(e.id)) && !r.openings.some((o) => o.passage));
+  if (!shut.length) return moveItems(c);
+  const r = shut[0]!;
+  const mine = new Set(r.furniture.filter((e) => ids.has(e.id)).map((e) => e.id));
+  return { ...connect({ ...c, x: { ...c.x, rooms: [{ key: r.room.key, name: r.name }] } }), stays: (after) => after.some((a) => a.rule === 'access.item' && a.ids.some((id) => mine.has(id))) };
+}
+/** An outside door where there is none: into a room people live in before one they sleep or wash in. */
+function frontDoor(c: Ctx): { found: Candidate[]; why?: string } {
+  const ground = c.d.levels[0]?.id;
+  const only = new Set(c.x.rule === 'access.container' ? c.x.ids : []);
+  const boxes = Object.values(c.d.entities).filter((e): e is ContainerEntity => e.kind === 'container' && e.levelId === ground);
+  const found: Candidate[] = [];
+  for (const host of boxes.filter((b) => !only.size || only.has(b.id))) for (const side of ['N', 'E', 'S', 'W'] as const) {
+    const [lo, hi] = hostSpan(host, side);
+    for (const k of [0.5, 0.2, 0.8]) {
+      const o = { id: `front-${host.id}-${side}`, levelId: host.levelId, kind: 'opening', type: 'door', hostId: host.id, side, offsetMm: Math.round(lo + (hi - lo) * k), widthMm: 914, heightMm: 2032, sillMm: OPENING_DEFS.door.sillMm } as HostedOpening;
+      const p = openingPlacement(o, host);
+      if (!p) continue;
+      const at = (mm: number): Pt => ({ x: p.center.x + p.normal.x * mm, y: p.center.y + p.normal.y * mm });
+      if (boxes.some((b) => b !== host && (containsPt(containerRect(b), at(400)) || containsPt(containerRect(b), at(-400))))) continue;
+      const room = c.f.rooms.find((r) => r.room.levelId === ground && [at(500), at(-500)].some((q) => r.room.rects.some((x) => containsPt(x, q))));
+      const [q] = room ? slide(c, o, true, 1) : [];
+      if (!q) continue;
+      const priv = ['bedroom', 'bathroom'].includes(room!.kind);
+      found.push({ ...q, label: `Put an outside door in the ${{ N: 'north', E: 'east', S: 'south', W: 'west' }[side]} wall of ${room!.name}${k === 0.5 ? '' : `, place ${k < 0.5 ? 2 : 3}`}`, score: q.score + (priv ? 20000 : 0) + (['living', 'kitchen'].includes(room!.kind) ? 0 : 3000) + (k === 0.5 ? 0 : 300), asks: true, affects: ['It cuts the steel of an outside wall: the frame around it has to be designed by a structural engineer.', ...(priv ? [`The way in leads through ${room!.name}.`] : [])] });
+    }
+  }
+  return { found, why: 'No outside wall has a free place for a door: windows, inner walls or furniture are in the way everywhere.' };
+}
 /** a wall with a door across the container, between a bed and the room it stands open in */
 function closeOff(c: Ctx): { found: Candidate[]; why?: string } {
   const rooms = c.f.rooms.filter((r) => c.x.rooms.some((q) => q.key === r.room.key));
@@ -1723,12 +1806,9 @@ function moreCounter(c: Ctx): { found: Candidate[]; why?: string } {
 }
 
 const NO_SOLVER: Readonly<Record<string, string>> = {
-  'access.no-exit': 'Where the front door goes is yours to decide: place a door on an outside wall.',
   'openings.covered': 'Whether the wall or the window goes is yours to decide: move or delete one of them.',
-  'openings.divided': 'Whether the wall or the opening moves is yours to decide.',
   'access.stair-wall': 'Where this wall goes is yours to decide: move it clear of the stairs, or turn the stairs round.',
   'access.no-floor': 'Where it goes is yours to decide: move it onto a floor, or delete it.',
-  'access.container': 'Which wall to open is yours to decide: add a door or a cut-out to the container, or combine it with the one beside it.',
   'access.drop': 'Whether this becomes a window or gets a balcony is yours to decide.',
   'rooms.no-window': 'No window can be added without cutting steel: choose an outside wall for it, or use the room for something else.',
 };

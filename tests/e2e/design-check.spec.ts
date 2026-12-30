@@ -285,7 +285,7 @@ test('Auto-Correct All: a doorway in steel waits for a yes; the design as it was
   expect(await joins()).toBe(n);
   await expect(page.locator('#correct-trial [data-stays="professional"]')).toHaveCount(1);
   await offers.filter({ hasText: 'doorway' }).first().locator('input').click();
-  await expect(page.locator('#correct-steps')).toContainText('Accepted by you', { timeout: 60_000 });
+  await expect(page.locator('#correct-steps')).toContainText('Yours to decide: untick it', { timeout: 60_000 });
   expect(await joins()).toBe(n + 1);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.locator('#btn-correct-apply').click();
@@ -293,6 +293,26 @@ test('Auto-Correct All: a doorway in steel waits for a yes; the design as it was
   const kept = await page.evaluate(() => Object.values<any>((window as any).__contain3r.editor.store.doc.alternatives).map((x) => ({ name: x.name, entities: JSON.stringify(x.design.entities) })));
   expect(kept).toEqual([{ name: expect.stringMatching(/^Before Auto-Correct/), entities: before }]);
   await page.locator('#btn-correct-undo').click();
+  await expect.poll(() => entities(page)).toBe(before);
+});
+
+test('Auto-Correct All: one yes to all choices, one of them left out again, nothing changed before Apply', async ({ page }) => {
+  test.setTimeout(240_000);
+  const d = JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8'));
+  for (const [id, e] of Object.entries<any>(d.entities)) if (e.kind === 'furniture' && (e.type === 'fridge' || (e.cx > 3658 && e.cy > 3000 && e.cy < 6096))) delete d.entities[id];
+  await open(page, d);
+  const before = await entities(page);
+  await page.locator('#btn-correct-all').click();
+  await expect(page.locator('#btn-accept-all')).toBeVisible({ timeout: 60_000 });
+  await page.locator('#btn-accept-all').click();
+  const mine = page.locator('#correct-steps > li').filter({ hasText: 'Yours to decide' });
+  await expect(mine.filter({ hasText: /fridge/i }).first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('#correct-offers')).toHaveCount(0);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await mine.filter({ hasText: /Add a fridge/i }).first().locator('input').click();
+  await expect(page.locator('#correct-trial')).toContainText('Left out: ', { timeout: 90_000 });
+  await expect(page.locator('#correct-steps')).not.toContainText('Add a fridge');
+  await page.locator('#correct-trial').getByRole('button', { name: 'Cancel' }).click();
   await expect.poll(() => entities(page)).toBe(before);
 });
 
@@ -541,7 +561,7 @@ test('a toilet only across the yard: Auto-Correct All names one more shower room
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bath-offer.png` });
   await offer.locator('input').click();
   await expect(page.locator('#correct-steps')).toContainText('Build a shower room', { timeout: 60_000 });
-  await expect(page.locator('#correct-steps')).toContainText('Accepted by you');
+  await expect(page.locator('#correct-steps')).toContainText('Yours to decide: untick it');
   expect(await toilets()).toBe(2);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bath-built.png` });
   await page.locator('#btn-correct-cancel').click();

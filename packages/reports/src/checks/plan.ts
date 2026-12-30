@@ -1,4 +1,5 @@
 /** Will it work as drawn? (types.ts) */
+import { outsideItems } from './missing-parts.js';
 import { isStorageRoom } from './storage-room.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { inTheWay, SpatialIndex, containerRect, containsPt, entityRect, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
@@ -155,6 +156,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
       pairs.set([m[1]!, m[2]!].sort().join('|'), [m[1]!, m[2]!, m[3]!]);
     }
     for (const [a, b, part] of pairs.values()) say('fix', 'items.through', part === 'lining' ? `The ${label(a)} stands in the finished wall of ${label(b)}.` : `The ${label(a)} stands through the ${label(b)}.`, [a, b], d.entities[a]!.levelId);
+    for (const e of outsideItems(facts)) say('fix', 'items.outside', `The ${label(e.id)} stands outside the home.`, [e.id], e.levelId);
     for (const r of facts.rooms) for (const e of noStanding(facts, r)) say('look', 'items.no-room', `Nowhere to stand at the ${label(e.id)}: it needs ${formatLength(STAND_MM, d.units)} of free floor ${/^bed/.test(e.type) ? 'beside it or at its foot' : 'in front'}.`, [e.id], e.levelId);
     const by = new Map<string, string[]>();
     for (const p of inTheWay(d)) by.set(p.openingId, [...(by.get(p.openingId) ?? []), p.furnitureId]);

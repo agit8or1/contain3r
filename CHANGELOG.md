@@ -6,6 +6,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 
 ### Added
 - Insulation design: each layer can say how it is held: into the container steel, glued, on an independent frame, standing by itself, or clamped. A check names what goes into the steel, glue without an approval, screws whose tips reach the ribs, and supports that are not designed yet. Without screws into the steel, the missing support is listed as unresolved in the quantities. Designs from before keep their quantities.
+- Auto-Correct reaches far more. It moves an inner wall back to where it closes its room, closes gaps between walls, puts in a missing outside door or a door to a room without one, brings back or adds a missing range, fridge or sink, and turns a TV or seat so that they face each other. Two corrections that only work together are found together.
+- Auto-Correct: “Say yes to all” takes every choice at once and corrects further with them. Each can be unticked again, and nothing changes before you press Apply. When only choices are left they are shown; before, the page said that nothing could be corrected.
+- Checks: furniture and appliances that stand outside the home, on no deck or patio, are named and can be brought back in.
 - “Change…” in the top bar: change one or a few things of a home that is drawn, such as bigger showers, floor nobody uses, added storage or finishes. You try the result in the editor first, and one Undo takes all of it back.
 - Wizard: upstairs, where no hall begins at the end behind the stairs, a bedroom takes the whole end of the floor: a main bedroom of about 230 sq ft where it had 85 to 120. Rooms reach into halls that have no stair on that floor.
 - Checks: a landing as large as a room is named, for information, with its size. It is no longer a warning that the room is large and nearly empty. No chair is put there to make it look used.
