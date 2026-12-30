@@ -17,7 +17,8 @@ Released before this work: build 103 (`6898407`). This work is not deployed and 
 | Design check | eight separate answers: verified, failed, unverified or not applicable |
 | Checklist | stops before anything is covered |
 | Auto-Correct | reaches more, shows every choice, makes no bed smaller without a yes |
-| Wizard and samples | to complete from the final version |
+| Wizard | a new plan for many homes of three to six containers side by side: larger bedrooms with closets, a short hall, no empty middle; asks for the climate; "Keep more of the steel" draws the earlier plan |
+| Samples | more places for bins, food and linen; no bed or dresser with its back to the open room; the home with a workshop has the new three-container plan |
 
 ## 2. The home of the brief: before and after
 
@@ -76,7 +77,11 @@ To fill in: version, unit tests passed and failed, browser tests, types, lint, a
 - Screw patterns, board layout and fire details of tested assemblies are not filled in: they belong to the assembly chosen.
 - Nothing is worked out about dew points and drying.
 - Pipes: the way of each drain is drawn with a usual fall and kept clear of supports, rails, beams and stairs. Vents and cleanouts are named and not drawn, fittings are counted and not placed, and how each hole through the floor or a wall is made is open: the program lists how many are needed and adds none.
-- Wizard and samples: to complete.
+- Wizard: other storeys, other numbers of containers, special bathrooms, a study, or a larger kitchen or living room still get the earlier plan. The full list is in `docs/FIVE-CONTAINER-HOME.md`.
+- Targets of the brief that the five-container home does not meet: no pantry room (a cabinet in the kitchen instead) and a kitchen, dining and living area smaller than aimed at (587 of 650 sq ft). Bedrooms 2 and 3, the shared bath and the storage room are up to 2 sq ft short. The queen bed has one long side at the wall and the main bedroom is entered through its dressing room; the owner decided on 2026-12-30 that both stay.
+- Three containers: the queen bed of the second bedroom also has one long side at the wall. The owner decided on 2026-12-30 that it stays.
+- Four containers: the shared bathroom and the laundry have 42 sq ft each, less than the 55 and 50 aimed at.
+- The new plans take more steel out than the earlier ones. Every opening needs an engineer's design.
 
 ## 6. Reviews nobody has done
 
@@ -84,4 +89,18 @@ Structural engineer: load path of every free-standing layer, cut openings, braci
 
 ## 7. Files changed
 
-To list from `git diff --stat 6898407..` on the final version.
+**To renew on the final version; the figures here are those of `8dfad57`.** From `6898407` (build 103) to `8dfad57`: 117 files, 6,907 lines added, 252 removed. The built app in `apps/web/dist` is not counted. Later commits that only fill in this report are not counted either.
+
+| Part | New | Changed |
+|---|---|---|
+| Model: layers and how they are held, sound, weatherproofing, wizard, samples | 3 | 12 |
+| Geometry: surfaces | 0 | 1 |
+| Engine: shell, wall options, holes, sound, backing, checklist, quantities | 11 | 8 |
+| Editor commands | 1 | 2 |
+| Reports: checks, Auto-Correct, details, build plans, costs, space | 24 | 25 |
+| 3D view | 0 | 1 |
+| App: panels and loading | 4 | 7 |
+| Browser tests and stored examples | 2 | 5 |
+| Documents, changelog, build script | 5 | 6 |
+
+New and changed count tests as well as program files. The full list: `git diff --name-status 6898407 8dfad57 -- . ':!apps/web/dist'`.
