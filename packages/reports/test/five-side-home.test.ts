@@ -44,6 +44,31 @@ describe('the home of the directive', () => {
     expect(bad.map((q) => `${q.rule}: ${q.text}`)).toEqual([]);
   });
 
+  // rooms the same plan is drawn for, and the bedrooms and bathrooms each must have
+  it.each<[string, Partial<WizardOptions>, number, number, string[]]>([
+    ['without a laundry', { laundry: false }, 3, 2, ['Theater']],
+    ['three baths, no laundry', { bathrooms: 3, laundry: false }, 3, 3, ['Theater']],
+    ['four bedrooms, no theater', { bedrooms: 4, theater: 0 }, 4, 2, ['Laundry']],
+    ['four bedrooms, three baths', { bedrooms: 4, bathrooms: 3, theater: 0, laundry: false }, 4, 3, []],
+    ['four bedrooms, three baths, laundry', { bedrooms: 4, bathrooms: 3, theater: 0 }, 4, 3, ['Laundry']],
+    ['queen beds', { bedroomTypes: ['king', 'queen', 'queen'] }, 3, 2, ['Theater', 'Laundry']],
+    ['twin beds', { bedroomTypes: ['king', 'twin', 'twin'] }, 3, 2, ['Theater', 'Laundry']],
+  ])('keeps its rooms, its containers and little waste: %s', (_, more, beds, baths, named) => {
+    const x = wizardDesign({ ...FIVE_SIDE, ...more }, new Date(0));
+    const g = designFacts(x);
+    expect(boxes(x)).toBe(5);
+    expect(['bedroom', 'bathroom'].map((k) => g.rooms.filter((r) => r.kind === k).length)).toEqual([beds, baths]);
+    expect(g.rooms.map((r) => r.name)).toEqual(expect.arrayContaining(named));
+    expect(g.rooms.filter((r) => r.kind === 'bedroom').every((r) => r.areaMm2 > 110 * SQFT)).toBe(true);
+    const share = floorShares(x).at(-1)!;
+    expect(share.hallShare).toBeLessThan(0.12);
+    expect(share.unusedShare).toBeLessThan(0.05);
+    // a bed for each bedroom, with a window to the outside
+    for (const r of g.rooms.filter((q) => q.kind === 'bedroom')) expect(r.openings.some((o) => o.outside), r.name).toBe(true);
+    const bad = findings(x, { takeoff: computeTakeoffV2(x) }).filter((q) => (q.severity === 'critical' || q.severity === 'warning') && /^(access|items|fixture|livable|openings)\./.test(q.rule));
+    expect(bad.map((q) => `${q.rule}: ${q.text}`)).toEqual([]);
+  });
+
   it('is drawn the same each time, and the rooms chosen otherwise are kept', () => {
     expect(fiveSideHome().entities).toEqual(d.entities);
     const x = wizardDesign({ ...FIVE_SIDE, bedroomTypes: ['queen', 'auto', 'auto'] }, new Date(0));
