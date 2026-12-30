@@ -25,8 +25,6 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - Insulation panel: a list of what hangs on walls and ceilings and needs something solid behind it, with a place to note where the backing is designed.
 - Sound: the insulation panel lists each wall and floor between a bedroom and a louder room, what can be done there, and what leads sound past it, such as a door, outlets face to face, shared ducts or a lining screwed to the steel. A rating is shown only from a test report you name and have compared. A mat for ringing steel can be priced for comparison; it never joins the quantities.
 - Insulation design: one wall of a container can have framing of its own, such as a deeper one where a drain runs. Room sizes, quantities and the shell check follow it, and it turns and is mirrored with its container.
-- The wizard draws the five-container home with three bedrooms, two baths, laundry and theater anew: a main suite with its own bath and dressing room, larger bedrooms with closets, a storage room, and one short hall in place of the empty floor in the middle. Same containers and rooms; saved designs are not changed.
-- The wizard draws the five-container home with three bedrooms, two baths, laundry and theater anew: a main suite with its own bath and dressing room, larger bedrooms with closets, a storage room, and one short hall in place of the empty floor in the middle. The same plan serves five more choices of rooms, with up to four bedrooms and three baths. Same containers and rooms; saved designs are not changed.
 - The wizard draws the five-container home with three bedrooms, two baths, laundry and theater anew: a main suite with its own bath and dressing room, larger bedrooms with closets, a storage room, and one short hall in place of the empty floor in the middle. The same plan serves five more choices of rooms, with up to four bedrooms and three baths. Homes of six containers with four bedrooms and a theater get it too, with a living room two containers deep, and so do homes of four containers with three bedrooms and two baths. Same containers and rooms; saved designs are not changed.
 - Checks: “What is known and what is not” gives eight separate answers, from the drawing to sound and permits. What the program cannot see for itself is never better than “Not verified”.
 - Checks: outlet and switch boxes, and the drains of sinks, vanities and washers, are compared with the clear depth of the wall behind them. The depth of the boxes is entered in the insulation panel; without it nothing passes. What is fastened into the container steel is named as well.
@@ -328,6 +326,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Auto-correct: a fan that had to move away from a beam stays in its new place when the ducts are laid out again. Before, that refused other corrections.
+- Notes about sound between rooms have a button that opens the insulation panel.
+- Build plans: the sheets with wall details have numbers of their own, from A-901. With the cutting diagrams in the same set, two sheets were called A-951.
+- Build plans: a long list no longer leaves up to three rows alone on a page where slightly closer lines save it.
 - Wizard: asks for the climate, with Jacksonville, Florida, as an example. It fills in the climate and the place; wind, flood zone and soil stay open.
 - Weatherproofing and construction document: the holes that pipes, cables and ducts of the home need, beside those entered. None is added by itself.
 - The answer “Nothing through the steel shell” also looks at the roof covering, hung things, holes and bracing.

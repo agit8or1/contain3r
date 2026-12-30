@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { FACE_SIDES, emptyDesign, parseDesignFile, presetDesign, serializeDesignV4, type Design, starterWeatherproofing } from '@contain3r/model/v4';
 import { assemblySchedule, backingPlaces, boardSeams, computeTakeoffV2, reachPlaces, wallOptions } from '@contain3r/engine';
 import { EditorStore, setBacking } from '@contain3r/editor-core';
-import { buildPlans, finishHome } from '../src/index.js';
+import { BUILD_PLAN_PARTS, EXTRA_PLAN_PARTS, buildPlans, finishHome, type BuildPlanPart } from '../src/index.js';
 import { wallDetails } from '../src/details.js';
 import { fiveSideHome } from './five-side-home.js';
 
@@ -118,3 +118,12 @@ describe('something solid behind what hangs', () => {
     expect(s.execute(setBacking('nothing', 'x'))).toMatchObject({ ok: false });
   });
 });
+
+it('gives no two sheets of a full set with details the same number', () => {
+  const d = { ...hybrid, name: 'x' };
+  const parts = [...Object.keys(BUILD_PLAN_PARTS), ...Object.keys(EXTRA_PLAN_PARTS)] as BuildPlanPart[];
+  const { sheets } = buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts });
+  const numbers = [...sheets.values()].map((s) => s.number);
+  expect(numbers.length).toBeGreaterThan(12);
+  expect(numbers.filter((n, i) => numbers.indexOf(n) !== i)).toEqual([]);
+}, 120_000);

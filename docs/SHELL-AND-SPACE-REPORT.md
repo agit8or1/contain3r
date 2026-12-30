@@ -13,7 +13,7 @@ Released before this work: build 103 (`6898407`). This work is not deployed and 
 | Insulation panel | whether boxes, cables and drains fit in the walls; a raceway where a wall is too shallow |
 | Insulation panel | sound between rooms; what hangs on the walls and needs backing |
 | Weatherproofing panel | each hole through the steel with its record |
-| Build plans | sheet A-951 with wall details; schedule of build-ups; water, air, vapor and warmth place by place |
+| Build plans | sheet A-901 with wall details; schedule of build-ups; water, air, vapor and warmth place by place |
 | Design check | eight separate answers: verified, failed, unverified or not applicable |
 | Checklist | stops before anything is covered |
 | Auto-Correct | reaches more, shows every choice, makes no bed smaller without a yes |
