@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, validateDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
+import { drawnBefore } from './drawn-before.js';
 import { newProblems } from '../src/checks/correct.js';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
@@ -10,7 +11,8 @@ import { SPACE_LEVELS, choosingSpace, improvingSpace } from '../src/checks/space
 import { pipeMm, sharingPipes } from '../src/checks/shared-pipes.js';
 
 const NOW = new Date('2026-12-29T00:00:00Z');
-const laidOut = (id: string) => withHvac(withElectrical(sampleDesign(id, NOW)!));
+// the duplex as it was before its bathrooms were drawn along one line of pipes
+const laidOut = (id: string) => withHvac(withElectrical(id === 'side-by-side-duplex' ? drawnBefore(id) : sampleDesign(id, NOW)!));
 const shorter = (d: Design) => {
   const g = sharingPipes(d);
   for (;;) {

@@ -210,6 +210,7 @@ describe('a chair in a doorway', () => {
     const p = corrections(d, x).proposals[0]!;
     expect(p, x.text).toBeTruthy();
     expect(findings(p.next).filter((q) => q.rule === 'access.room')).toEqual([]);
+    expect(findings(p.next).filter((q) => /^Out of reach on foot/.test(q.text)).map((q) => q.text)).toEqual([]);
     expect(Object.values(p.next.entities).filter((e) => e.kind !== 'furniture' && e.kind !== 'device')).toEqual(Object.values(d.entities).filter((e) => e.kind !== 'furniture' && e.kind !== 'device'));
   });
 });

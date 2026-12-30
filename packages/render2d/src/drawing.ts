@@ -1307,6 +1307,12 @@ export function drawingFaults(ref: string, s: Sheet): string[] {
       if (w > 0 && h > 0 && w * h > small * 0.15) out.push(`${ref}: “${a.s}” over “${c.s}”`);
     }
   });
+  // what a filled mark drawn later covers behind the lettering, such as the circle of a tag, is not seen
+  const hidden = (line: Prim, b: { minX: number; minY: number; maxX: number; maxY: number }) =>
+    s.prims.slice(s.prims.indexOf(line) + 1).some((q) => q.t === 'poly' && q.closed && !!q.fill && q.fill !== 'none' && [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]].every(([x, y]) => q.pts.reduce((on, c, i) => {
+      const e = q.pts[(i + q.pts.length - 1) % q.pts.length]!;
+      return c.y > y! !== e.y > y! && x! < ((e.x - c.x) * (y! - c.y)) / (e.y - c.y) + c.x ? !on : on;
+    }, false)));
   // no thin line runs through lettering: it is broken there
   const whole = new Set(s.prims);
   const through = brokenAtLettering(s.prims, -0.2);
@@ -1314,7 +1320,7 @@ export function drawingFaults(ref: string, s: Sheet): string[] {
     const kept = new Set(through);
     for (const p of s.prims) {
       if (kept.has(p)) continue;
-      const over = t.find((a) => crosses(p, { minX: a.b.minX + 0.2, maxX: a.b.maxX - 0.2, minY: a.b.minY + 0.1, maxY: a.b.maxY - 0.35 }));
+      const over = t.find((a) => !hidden(p, a.b) && crosses(p, { minX: a.b.minX + 0.2, maxX: a.b.maxX - 0.2, minY: a.b.minY + 0.1, maxY: a.b.maxY - 0.35 }));
       if (over) out.push(`${ref}: a line runs through “${over.s}”`);
     }
   }

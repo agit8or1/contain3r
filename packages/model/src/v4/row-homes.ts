@@ -136,8 +136,13 @@ export function mainSuite(a: Band, u0 = BAND, through = false, doorAt?: number) 
   }
   const tall = doorAt === undefined ? 'dresser' : 'closet';
   a.put(tall, 'out', part - IN - FURNITURE_DEFS[tall].widthMm, 3050);
-  if (doorAt !== undefined) a.put('dresser', 'in', END, 2750);
-  a.put('armchair', 'up', doorAt === undefined ? END + 200 : 1100, far - SIDE - 914);
+  if (doorAt === undefined) a.put('armchair', 'up', END + 200, far - SIDE - 914);
+  else {
+    // in the corner, the chair past the floor its drawers need
+    const front = far - SIDE - deep('dresser');
+    a.put('dresser', 'up', END, front);
+    a.put('armchair', 'in', END, front - 640 - 914);
+  }
   // the bathroom
   const inside = u0 - (through ? END + 10 : IN);
   a.put('showerLarge', 'up', inside - across('showerLarge'), far - SIDE - FURNITURE_DEFS.showerLarge.depthMm);

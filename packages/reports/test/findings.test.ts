@@ -154,6 +154,18 @@ describe('Auto-Correct All', () => {
     expect(plan.after.some((x) => x.severity === 'professional')).toBe(true);
     for (const s of plan.stays) expect(s.reason.length).toBeGreaterThan(10);
   }, 30_000);
+  it('a basin nobody can walk up to is no correction: another place is found, the same each time', () => {
+    const x = plan.before.find((q) => q.rule.startsWith('fixture') && /^Bathroom 2: .*middle of the toilet/.test(q.text))!;
+    const free = () => corrections(d, x).proposals.filter((p) => !p.asks);
+    const found = free();
+    expect(found.length).toBeGreaterThan(0);
+    for (const p of found) expect(p.after.filter((q) => /^Out of reach on foot/.test(q.text)).map((q) => q.text)).toEqual([]);
+    expect(free().map((p) => p.id)).toEqual(found.map((p) => p.id));
+    // locked, everything stays, and the finding with it
+    const names = new Set(designFacts(d).rooms.find((r) => r.name === 'Bathroom 2')!.furniture.map((e) => e.id));
+    const shut: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).map(([id, e]) => [id, names.has(id) ? { ...e, locked: true } : e])) };
+    expect(corrections(shut, findings(shut).find((q) => q.id === x.id)!).proposals.filter((p) => [...names].some((id) => JSON.stringify(p.next.entities[id]) !== JSON.stringify(shut.entities[id])))).toEqual([]);
+  }, 60_000);
   it('a second run finds nothing to do', () => {
     const again = correctAll(plan.next);
     expect(again.steps).toEqual([]);

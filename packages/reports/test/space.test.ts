@@ -138,7 +138,7 @@ describe('the score', () => {
 });
 
 describe('recovery', () => {
-  it.each(['three-bedroom', 'courtyard-six'])('%s: the score only rises, nothing new is wrong, and the home stays what it is', (id) => {
+  it.each(['two-bedroom', 'courtyard-six'])('%s: the score only rises, nothing new is wrong, and the home stays what it is', (id) => {
     const d = sampleDesign(id)!;
     const was = JSON.stringify(d);
     const r = recover(d, { most: 3 });

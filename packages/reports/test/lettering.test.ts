@@ -59,6 +59,11 @@ describe('lines are broken where lettering stands', () => {
     const l: Prim = { t: 'line', x1: 20, y1: 19.5, x2: 90, y2: 19.5, w: 0.13 };
     expect(drawingFaults('x', s([l, word]))).toEqual(['x: a line runs through “16”']);
     expect(drawingFaults('x', s(brokenAtLettering([l, word])))).toEqual([]);
+    // a line under the white circle of a tag is not seen; one drawn over it is
+    const at = primBox(word, 1);
+    const disc: Prim = { t: 'poly', closed: true, w: 0.18, fill: '#ffffff', pts: [{ x: at.minX - 1, y: at.minY - 1 }, { x: at.maxX + 1, y: at.minY - 1 }, { x: at.maxX + 1, y: at.maxY + 1 }, { x: at.minX - 1, y: at.maxY + 1 }] };
+    expect(drawingFaults('x', s([l, disc, word]))).toEqual([]);
+    expect(drawingFaults('x', s([disc, l, word]))).toHaveLength(1);
   });
 });
 

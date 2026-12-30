@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, validateDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, intersectionArea } from '@contain3r/geometry';
+import { drawnBefore } from './drawn-before.js';
 import { newProblems } from '../src/checks/correct.js';
 import { designFacts, type RoomFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
@@ -67,7 +68,7 @@ describe('redesigning a room', () => {
 
 describe('the whole home at once', () => {
   it('rooms on both floors change, a room that cannot is named and left alone, and nothing new is wrong', () => {
-    const d = finishHome(sampleDesign('townhouse')!, { electrical: true, hvac: true, space: false }).design;
+    const d = finishHome(sampleDesign('stacked-duplex')!, { electrical: true, hvac: true, space: false }).design;
     const rooms = designFacts(d).rooms;
     const r = redesign(d, rooms.map((q) => q.room.key));
     expect(r.proposals.length, r.reason ?? '').toBeGreaterThanOrEqual(2);
@@ -86,7 +87,8 @@ describe('the whole home at once', () => {
 });
 
 describe('larger with a container', () => {
-  const done = (id: string) => finishHome(sampleDesign(id)!, { electrical: true, hvac: true, space: false }).design;
+  // a great room with a side that is free: as it was before it was drawn again
+  const done = (id: string) => finishHome(id === 'one-bedroom' ? drawnBefore(id) : sampleDesign(id)!, { electrical: true, hvac: true, space: false }).design;
   const boxes = (d: Design) => Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [{ id: e.id, r: containerRect(e) }] : []));
   it.each([['townhouse', 'Great room (Ground)'], ['one-bedroom', 'Great room']])('%s: one container more, joined to the room, over nothing else, and nothing new is wrong', (id, name) => {
     const d = done(id);
