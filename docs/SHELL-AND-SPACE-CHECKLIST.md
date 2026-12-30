@@ -13,9 +13,9 @@ Status words: open, in work, done (with the test that shows it).
 | 4 | Clear way along a whole pipe or cable: slope, vents, supports, access | in part: drains against supports, steel rails, beams, stairs, ducts, ceiling height and the room under the home; cables against steel walls and posts. Open: cable bends, box fill, plates, cleanouts, raceways |
 | 4 | Water, air and vapor layers around openings, rails and joins; Jacksonville as an example | in part: climate, vapor and condensation remarks exist (`insulationWarnings`) |
 | 5 | Sound: no rating added up, automotive mat left out by default | done: panel under Quantities, findings `sound.*`, `states.test.ts` |
-| 6 | Usable space: soft targets, beds, seats, storage; regression home of five containers | in part: the five-container home is drawn anew (`five-side-home.test.ts`); the owner keeps its closet entry and the queen bed at the wall (2026-12-30). Open: other choices of the wizard, samples |
+| 6 | Usable space: soft targets, beds, seats, storage; regression home of five containers | in part: the five-container home is drawn anew (`five-side-home.test.ts`); the owner keeps its closet entry and the queen bed at the wall (2026-12-30). The same plan serves other choices in five containers and three in six. Open: four containers, the rest of the wizard, samples |
 | 7 | Separate statuses: verified, failed, unverified, not applicable | done: eight answers, `states.test.ts` |
-| 7 | Furnished plans, framing elevations, service overlays, installation order | in part: plans at a readable scale with larger parts, framing, service plans; stops before anything is covered (`checklist.test.ts`). Open: assembly schedule with detail references, framing of outer linings |
+| 7 | Furnished plans, framing elevations, service overlays, installation order | in part: plans at a readable scale with larger parts, framing, service plans; stops before anything is covered (`checklist.test.ts`). The build-ups have a schedule, layer by layer (`construction.test.ts`). Open: detail references, framing of outer linings |
 | 7 | Figures before and after, remaining gaps, unresolved reviews | open |
 
 ## Known so far
