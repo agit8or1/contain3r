@@ -4,7 +4,7 @@ import { wizardDesign, type FurnitureEntity, type WizardOptions } from '@contain
 import { needsConditioning } from '../src/hvac.js';
 
 describe('a room that only keeps things', () => {
-  const d = wizardDesign({ layout: 'side', storeys: 1, bedrooms: 3, bathrooms: 2, laundry: true } as WizardOptions, new Date(0));
+  const d = wizardDesign({ layout: 'side', storeys: 1, bedrooms: 3, bathrooms: 2, laundry: true, steel: 'keep' } as WizardOptions, new Date(0));
   const room = detectRooms(d, detectSpaces(d)).rooms.find((r) => r.areaMm2 > 5e6 && r.areaMm2 < 10e6)!;
   const thing = (type: string) => ({ id: type, kind: 'furniture', levelId: room.levelId, type, cx: 0, cy: 0, rot: 0 }) as unknown as FurnitureEntity;
   const plain = { ...room, tag: { ...room.tag, use: 'other' } } as unknown as typeof room;

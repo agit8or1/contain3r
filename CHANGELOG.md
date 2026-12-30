@@ -327,6 +327,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Plans: trash and recycling bins are named “Bins” where the whole name would be too small to read.
+- A landing with a linen closet is still called a landing.
 - Auto-correct: a fan that had to move away from a beam stays in its new place when the ducts are laid out again. Before, that refused other corrections.
 - Notes about sound between rooms have a button that opens the insulation panel.
 - Build plans: the sheets with wall details have numbers of their own, from A-901. With the cutting diagrams in the same set, two sheets were called A-951.

@@ -116,7 +116,7 @@ test('a better use of the floor: changes listed, one left out and checked, tried
 });
 
 test('storage: what is there, a place for what is missing, added and taken back', async ({ page }) => {
-  await open(page, 'courtyard-six');
+  await open(page, 'live-work');
   await page.locator('#space-use > summary').click();
   await page.locator('#storage-plan > summary').click();
   await page.locator('#btn-storage').click();

@@ -382,7 +382,7 @@ Forty wizard homes of all kinds, finished and corrected on the same computer: ha
 - 131 of 1,562 wizard homes have a wing on the ground floor with nothing but a hall in it.
 - Large wizard homes can have nearly empty upper floors.
 - “Larger with a container” found a place in one of seven sample living rooms tried; elsewhere there was no free side or no way through, and the app says so. Since then it also offers a 10 ft container that leaves the furniture where it is, and looks along the whole wall for the opening. The seven rooms were not tried again.
-- 21 samples still have no pantry, no closet for linen and coats outside the bedrooms, or neither: no free wall for one was found, or only a poor place. The checks name it.
+- 22 samples still have no pantry, no closet for linen and coats outside the bedrooms, or neither: no free wall for one was found, or only a poor place. The checks name it.
 - In the plan of three containers, which the home with a workshop has, the queen bed of the second bedroom has one long side at the wall. The owner decided on 2026-12-30 that it stays as drawn.
 - A closet can end up 11 in from a bed over a part of its front when Auto-Correct exchanges two beds (seen in the E-shaped home).
 - *Findings* above counts problems and warnings, not notes. Two notes stay on purpose: in `entertainer-two-storey` two bathrooms and the laundry upstairs stand over the theater, and in `pinwheel-sixteen` one bathroom upstairs does. Their drains cross its ceiling and come down in a wall or a box. The program draws one stack for a home; a plumber may well plan two.

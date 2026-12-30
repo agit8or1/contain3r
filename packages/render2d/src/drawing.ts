@@ -360,7 +360,11 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
     const mark = o.pieceMark?.(f.id);
     const label = `${FURNITURE_DEFS[f.type].label}${mark ? ` ${mark}` : ''}`;
     for (const size of [1.6, 1.25]) {
-      const name = fitted(label, paperBox(P, r), size, L);
+      let name = fitted(label, paperBox(P, r), size, L);
+      // a long name that only fits in small letters: its short form in the usual ones
+      const short = size < 1.6 && name.length ? SHORT_NAMES[f.type] : undefined;
+      const said = short ? fitted(`${short}${mark ? ` ${mark}` : ''}`, paperBox(P, r), 1.6, L) : [];
+      if (said.length) name = said;
       prims.push(...name);
       if (name.length) break;
       if (size === 1.25) unnamed.push({ name: label, r: paperBox(P, r) });
@@ -510,6 +514,9 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
   titleBlock(prims, d, paper, { letters: L, title, scale: scale.label, number, date: o.date, notice: o.notice });
   return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, number, prims: lettered() };
 }
+
+/** What a piece is called on a plan where its whole name would be too small to read. */
+const SHORT_NAMES: Readonly<Partial<Record<string, string>>> = { trashBins: 'Bins' };
 
 /** The symbol of a device on paper, never smaller than can be read. */
 export function devicePrims(e: DeviceEntity, P: (x: number, y: number) => Pt, k: number, letters = 1, color = '#b91c1c'): Prim[] {

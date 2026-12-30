@@ -147,7 +147,7 @@ const signOf = (f: FurnitureEntity) => SIGNS.find(([, re]) => re.test(f.type))?.
 const signs = (fs: readonly FurnitureEntity[]) => SIGNS.filter(([, re]) => fs.some((f) => re.test(f.type))).map(([u]) => u);
 
 /** what stands at the side of a landing without making it a room of its own */
-const BESIDE_THE_WAY = /^(bookshelf|storageShelves|armchair)$/;
+const BESIDE_THE_WAY = /^(bookshelf|storageShelves|armchair|closet)$/;
 /** an empty room larger than this may be waiting for its furniture */
 const ENTRY_MM2 = 6e6;
 /** a room of closets larger than this may be a bedroom whose bed is not drawn yet */

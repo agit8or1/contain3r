@@ -29,7 +29,7 @@ const PLACES: Readonly<Record<string, readonly Place[]>> = {
   'gym-studio-four': [['ground', 'closet', 1503, 3204, 270]],
   'large-residence': [['level-2', 'closet', -314, 2360, 0]],
   'l-shaped': [['ground', 'pantry', -5606, 1091, 90], ['ground', 'closet', 1653, 766, 270]],
-  'courtyard-main-suite': [['ground', 'pantry', -5606, -1347, 90], ['ground', 'closet', -4608, 6687, 0]],
+  'courtyard-main-suite': [['ground', 'pantry', -5606, -1347, 90]],
   'l-shaped-long-wings': [['ground', 'closet', 1806, 766, 270]],
   'e-shaped-three-bedroom': [['ground', 'pantry', -5606, -1347, 90], ['ground', 'closet', -5827, 6887, 0]],
   'z-shaped-garden-home': [['ground', 'closet', 1806, 766, 270]],

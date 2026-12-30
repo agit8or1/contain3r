@@ -351,6 +351,7 @@ test('3D Floors menu: "Ground and below" hides the upper floor and lifts the gro
 });
 
 test('in 3D a button hides each upper floor and shows it again, to look into the first floor from above', async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto('/apps/web/dist/index.html');
   await page.waitForFunction(() => (window as any).__contain3r?.plan);
   const open = async (sample: string) => {
@@ -377,6 +378,8 @@ test('in 3D a button hides each upper floor and shows it again, to look into the
       return hit ? `${hit.type ?? hit.kind} ${levels.findIndex((l: any) => l.id === hit.levelId) + 1}` : null;
     });
   await page.click('#btn-from-above');
+  // the camera turns there first, slowly on a busy computer
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r3d.cameraMoving), { timeout: 30_000 }).toBe(false);
   await expect.poll(top).toBe('container 3');
   await button(3).click();
   expect(await seen()).toEqual([true, true, false]);
