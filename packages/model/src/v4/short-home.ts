@@ -43,9 +43,9 @@ function shortHome(): Design {
   const bed = FURNITURE_DEFS.bedQueen;
   room.put('bedQueen', 'in', END, ROW - SIDE - bed.widthMm);
   room.put('nightstand', 'in', END, SIDE);
-  room.put('dresser', 'up', 3350, ROW - SIDE - FURNITURE_DEFS.dresser.depthMm);
+  room.put('dresser', 'up', 3350, ROW - SIDE - FURNITURE_DEFS.dresser.widthMm);
   room.put('closet', 'out', LONG - END - 610, 600);
-  room.sideWindow(true, 2550, 'largeWindow');
+  room.sideWindow(true, 2100, 'largeWindow');
 
   b.kitchen('W0', 10, 'N', ['fridge', 'counterMedium', 'stove', 'counterMedium', 'sink', 'dishwasher']);
   b.opening('W0', 'N', -1330, 'window');
