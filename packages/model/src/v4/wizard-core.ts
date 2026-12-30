@@ -43,14 +43,15 @@ export function coreHome(b: SampleBuilder, boxes: readonly string[], spec: SpecI
   b.opening(r0, 'N', -1300, 'window');
   b.opening(r0, 'N', frontDoorX, 'door');
   b.opening(r0, 'E', middle(r0) + 500, 'window');
+  b.furn(r0, 'trashBins', 0, [3430], GAP);
   b.furn(r0, 'diningTable6', 90, [800], GAP);
   for (const x of [950, 1550, 2150]) b.furn(r0, 'diningChair', 0, [x], 1127, true);
   for (const x of [2950, 330]) b.furn(r0, 'diningChair', 90, [x], 355);
-  // living room across from the kitchen, the television at the end wall
+  // living room across from the kitchen: the television at the end wall, the armchairs facing it, the sofa between them along the wall
   b.furn(r1, 'tvStand', facing('tvStand', 'E'), GAP, 360, true);
-  b.furn(r1, 'coffeeTable', 90, 1500, 510);
-  b.furn(r1, 'sofa', facing('sofa', 'W'), 2650, GAP, true);
-  for (const x of [4300, 5260]) b.furn(r1, 'armchair', facing('armchair', 'N'), x, [GAP], true);
+  b.furn(r1, 'sofa', facing('sofa', 'N'), 1450, [GAP], true);
+  b.furn(r1, 'coffeeTable', 0, 1900, [1400]);
+  for (const y of [GAP, 1020]) b.furn(r1, 'armchair', facing('armchair', 'W'), 3800, y, true);
 
   // theater: the screen in the second container, the seats in the third
   b.partition(r1, THEATER_X, 'E', undefined, 0.5, 'pocketDoor');
