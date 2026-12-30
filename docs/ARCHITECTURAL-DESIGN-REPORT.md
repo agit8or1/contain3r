@@ -2,7 +2,7 @@
 
 Section 40 of the [directive of 2026-12-29](requirements/ARCHITECTURAL-DESIGN-DIRECTIVE-2026-12-29.md), measured on 2026-12-30.
 
-**This report is not finished.** The full set of wizard homes and the pictures are to be added, and the container counts of three samples wait for the owner. What is still open is in the [checklist](ARCHITECTURAL-DESIGN-CHECKLIST.md).
+**This report is not finished.** The container counts of three samples wait for the owner. What is still open is in the [checklist](ARCHITECTURAL-DESIGN-CHECKLIST.md).
 
 *Before* is web build 100. Both sides were completed by the same step (sockets, switches, heating and cooling) and measured by today’s program, as the app shows it under Checks → Use of the floor, so the figures differ from those of build 100 itself. Halls include the ways people have to keep free to pass, such as the way to a stair. The score compares plans; it is not an architect’s judgement. Costs are the program’s averages, not offers.
 
@@ -119,14 +119,253 @@ The two parts of the score that cost most, in points, with the heaviest reason i
 - **Two-storey family home** (`family-four-bedroom`, 85.0): Furniture fit −4 (Queen Bed in Bedroom 3 (Ground): 0'-1" free at the foot; 2'-6" is comfortable, 1'-6" the least that works. The room is too small for it whichever way it is turned). Use of the floor −2 (Hall that leads nowhere: 33 sq ft in Great room (Ground)).
 - **Home with a separate workshop** (`home-and-workshop`, 85.0): Furniture fit −6 (King Bed in Primary bedroom: 0'-0" free at the narrower side; 2'-0" is comfortable, 1'-2" the least that works. The room is too small for it whichever way it is turned). Storage −2 (Closets, shelves and pantries stand on 6 sq ft; 19.4 sq ft is comfortable for 3).
 
+## Wizard homes
+
+The wizard list has 1,571 homes. Each is made, finished and checked by the full wizard test.
+
+| Layout | Homes |
+|---|---:|
+| Side by side | 697 |
+| L | 155 |
+| U | 95 |
+| E | 94 |
+| Ring round a square courtyard | 92 |
+| Pinwheel | 92 |
+| T | 89 |
+| Z | 88 |
+| H | 88 |
+| In a line | 81 |
+
+1,371 are family homes, 138 tiny homes, 16 duplexes, 16 guest houses, 15 offices and 15 workshops. 761 have one storey, 452 two and 358 three. They have one to eight bedrooms, one to five bathrooms and containers of 20, 40 and 45 ft. Few of the homes ask for a main suite (12) or a roof terrace (20), and none for the shorter wings or for step-free access; those have tests of their own. The wizard homes were tested, not looked at one by one, and have no figures from before to compare with.
+
+## Auto-Correct
+
+The checks have 43 kinds of problem, single rules or groups of rules, for which Auto-Correct has a correction.
+
+- 25 faults are put into a finished home one at a time; at least one correction ends each, brings no new problem and keeps rooms and beds. Four more tests put four or five of them into one home at once.
+- Most of the other kinds are tested in files of their own. Two have no test that names them: a duct through a stair opening, and an air-conditioning unit at a corner post.
+- Every template of the gate is corrected, and then corrected again, which must change nothing more. Every fourth sample is also corrected twice, turned and not turned.
+- Locked things stay where they are, and what cannot be corrected is reported with a reason.
+- “Larger with a container” is the weakest part: see the last section.
+
+## Before and now, in pictures
+
+Plans of the samples whose score changed by half a point or more, finished as the app opens them, and of the new ones. Each home is drawn at one scale on both sides; the outermost dimension lines can be missing. *Before* is drawn by build 100.
+
+<details><summary>One-bedroom home (<code>one-bedroom</code>)</summary>
+
+![One-bedroom home: before and now](images/samples-2026-12/one-bedroom.png)
+
+</details>
+<details><summary>Two-bedroom home (<code>two-bedroom</code>)</summary>
+
+![Two-bedroom home: before and now](images/samples-2026-12/two-bedroom.png)
+
+</details>
+<details><summary>Cantilevered two-storey (<code>cantilever</code>)</summary>
+
+![Cantilevered two-storey: before and now](images/samples-2026-12/cantilever.png)
+
+</details>
+<details><summary>Workshop and cabin (<code>workshop-cabin</code>)</summary>
+
+![Workshop and cabin: before and now](images/samples-2026-12/workshop-cabin.png)
+
+</details>
+<details><summary>Backyard ADU (<code>backyard-adu</code>)</summary>
+
+![Backyard ADU: before and now](images/samples-2026-12/backyard-adu.png)
+
+</details>
+<details><summary>U-shaped courtyard home (<code>u-shaped-courtyard</code>)</summary>
+
+![U-shaped courtyard home: before and now](images/samples-2026-12/u-shaped-courtyard.png)
+
+</details>
+<details><summary>Main house and guest house (<code>guest-house</code>)</summary>
+
+![Main house and guest house: before and now](images/samples-2026-12/guest-house.png)
+
+</details>
+<details><summary>Side-by-side duplex (<code>side-by-side-duplex</code>)</summary>
+
+![Side-by-side duplex: before and now](images/samples-2026-12/side-by-side-duplex.png)
+
+</details>
+<details><summary>Stacked duplex (<code>stacked-duplex</code>)</summary>
+
+![Stacked duplex: before and now](images/samples-2026-12/stacked-duplex.png)
+
+</details>
+<details><summary>Live-work shop and apartment (<code>live-work</code>)</summary>
+
+![Live-work shop and apartment: before and now](images/samples-2026-12/live-work.png)
+
+</details>
+<details><summary>Two-storey home with roof terrace (<code>roof-terrace</code>)</summary>
+
+![Two-storey home with roof terrace: before and now](images/samples-2026-12/roof-terrace.png)
+
+</details>
+<details><summary>Cantilevered studio (<code>cantilever-studio</code>)</summary>
+
+![Cantilevered studio: before and now](images/samples-2026-12/cantilever-studio.png)
+
+</details>
+<details><summary>Cabin with sleeping loft (<code>cabin-loft</code>)</summary>
+
+![Cabin with sleeping loft: before and now](images/samples-2026-12/cabin-loft.png)
+
+</details>
+<details><summary>Three-storey home with terrace (<code>three-storey-terrace</code>)</summary>
+
+![Three-storey home with terrace: before and now](images/samples-2026-12/three-storey-terrace.png)
+
+</details>
+<details><summary>Three-storey home (<code>three-storey</code>)</summary>
+
+![Three-storey home: before and now](images/samples-2026-12/three-storey.png)
+
+</details>
+<details><summary>Courtyard home (6 containers) (<code>courtyard-six</code>)</summary>
+
+![Courtyard home (6 containers): before and now](images/samples-2026-12/courtyard-six.png)
+
+</details>
+<details><summary>Two-storey courtyard home (10 containers) (<code>courtyard-ten</code>)</summary>
+
+![Two-storey courtyard home (10 containers): before and now](images/samples-2026-12/courtyard-ten.png)
+
+</details>
+<details><summary>Two-bedroom home of 20′ containers (<code>short-container-home</code>), new</summary>
+
+![Two-bedroom home of 20′ containers: floor plans](images/samples-2026-12/short-container-home.png)
+
+</details>
+<details><summary>Pinwheel courtyard home (8 containers) (<code>pinwheel-eight</code>)</summary>
+
+![Pinwheel courtyard home (8 containers): before and now](images/samples-2026-12/pinwheel-eight.png)
+
+</details>
+<details><summary>Two-storey pinwheel courtyard home (16 containers) (<code>pinwheel-sixteen</code>)</summary>
+
+![Two-storey pinwheel courtyard home (16 containers): before and now](images/samples-2026-12/pinwheel-sixteen.png)
+
+</details>
+<details><summary>Two-bedroom home planned for a wheelchair (<code>wheelchair-home</code>), new</summary>
+
+![Two-bedroom home planned for a wheelchair: floor plans](images/samples-2026-12/wheelchair-home.png)
+
+</details>
+<details><summary>Chef’s kitchen and home theater (6 containers) (<code>kitchen-theater-six</code>)</summary>
+
+![Chef’s kitchen and home theater (6 containers): before and now](images/samples-2026-12/kitchen-theater-six.png)
+
+</details>
+<details><summary>Chef’s kitchen, large home theater and four bedrooms (7 containers) (<code>kitchen-theater-seven</code>), new</summary>
+
+![Chef’s kitchen, large home theater and four bedrooms (7 containers): floor plans](images/samples-2026-12/kitchen-theater-seven.png)
+
+</details>
+<details><summary>Spa retreat (<code>spa-retreat</code>)</summary>
+
+![Spa retreat: before and now](images/samples-2026-12/spa-retreat.png)
+
+</details>
+<details><summary>Great-room home with a main suite (<code>great-room-spa</code>)</summary>
+
+![Great-room home with a main suite: before and now](images/samples-2026-12/great-room-spa.png)
+
+</details>
+<details><summary>Three-bedroom family home (<code>three-bedroom</code>)</summary>
+
+![Three-bedroom family home: before and now](images/samples-2026-12/three-bedroom.png)
+
+</details>
+<details><summary>Four-bedroom single-storey home (<code>four-bedroom-ranch</code>)</summary>
+
+![Four-bedroom single-storey home: before and now](images/samples-2026-12/four-bedroom-ranch.png)
+
+</details>
+<details><summary>Three-bedroom home with a gym (<code>gym-studio-four</code>)</summary>
+
+![Three-bedroom home with a gym: before and now](images/samples-2026-12/gym-studio-four.png)
+
+</details>
+<details><summary>Two-storey family home (<code>family-four-bedroom</code>)</summary>
+
+![Two-storey family home: before and now](images/samples-2026-12/family-four-bedroom.png)
+
+</details>
+<details><summary>Large residence (<code>large-residence</code>)</summary>
+
+![Large residence: before and now](images/samples-2026-12/large-residence.png)
+
+</details>
+<details><summary>Entertainer’s two-storey home (<code>entertainer-two-storey</code>)</summary>
+
+![Entertainer’s two-storey home: before and now](images/samples-2026-12/entertainer-two-storey.png)
+
+</details>
+<details><summary>L-shaped home (<code>l-shaped</code>)</summary>
+
+![L-shaped home: before and now](images/samples-2026-12/l-shaped.png)
+
+</details>
+<details><summary>Courtyard home with a main suite (<code>courtyard-main-suite</code>), new</summary>
+
+![Courtyard home with a main suite: floor plans](images/samples-2026-12/courtyard-main-suite.png)
+
+</details>
+<details><summary>L-shaped home with a long wing (<code>l-shaped-long-wings</code>)</summary>
+
+![L-shaped home with a long wing: before and now](images/samples-2026-12/l-shaped-long-wings.png)
+
+</details>
+<details><summary>E-shaped three-bedroom home (<code>e-shaped-three-bedroom</code>)</summary>
+
+![E-shaped three-bedroom home: before and now](images/samples-2026-12/e-shaped-three-bedroom.png)
+
+</details>
+<details><summary>T-shaped two-bedroom home (<code>t-shaped-two-bedroom</code>), new</summary>
+
+![T-shaped two-bedroom home: floor plans](images/samples-2026-12/t-shaped-two-bedroom.png)
+
+</details>
+<details><summary>Z-shaped garden home (<code>z-shaped-garden-home</code>), new</summary>
+
+![Z-shaped garden home: floor plans](images/samples-2026-12/z-shaped-garden-home.png)
+
+</details>
+<details><summary>H-shaped home with two wings (<code>h-shaped-two-wings</code>), new</summary>
+
+![H-shaped home with two wings: floor plans](images/samples-2026-12/h-shaped-two-wings.png)
+
+</details>
+<details><summary>Long house in a line (<code>long-line-house</code>), new</summary>
+
+![Long house in a line: floor plans](images/samples-2026-12/long-line-house.png)
+
+</details>
+<details><summary>Home with a separate workshop (<code>home-and-workshop</code>), new</summary>
+
+![Home with a separate workshop: floor plans](images/samples-2026-12/home-and-workshop.png)
+
+</details>
+<details><summary>Tiny home (45′ high cube) (<code>tiny-home-45</code>), new</summary>
+
+![Tiny home (45′ high cube): floor plans](images/samples-2026-12/tiny-home-45.png)
+
+</details>
+
 ## Tests
 
-On commit b4f5e66 (what came after it is a fix for homes with decks on every side, new stored pictures and a longer wait in one browser test):
+On commit 195ade6:
 
 - 3D view, reach on foot and clearances in every sample and wizard test home: 8,746 passed, none failed.
-- Checks, wizard, drawings and app logic: 4,027 passed, counting one that needs a fresh build of the web app and was run with one.
-- Browser tests: all pass but one, which measures how a slow 3D view drops effects. The computer was too busy for it; it is repeated when nothing else runs.
-- The full set of wizard homes is still running. Of its first 246 tests one found a fault (no outdoor unit where decks leave no wall free), which is corrected, and two ran out of time.
+- Checks, wizard, drawings and app logic: 4,028 passed, none failed.
+- Browser tests: 288 passed, none failed. 21 were skipped, as in every ordinary run: 15 make pictures or measurements on request, and 6 are marked as not written for this editor.
+- All 1,571 wizard homes, in 40 parts: 1,567 passed and 4 failed. One had no outdoor unit, because decks leave no wall free; that is corrected. Three homes of 24 containers only ran past the time limit of 120 s, which is now 600 s. All four pass on commit 48ed122. The run began before the correction of the outdoor unit and its later parts already had it; the other 1,567 were not run again afterwards. The correction acts only where no wall is free.
 
 ## Looked at
 
@@ -134,7 +373,7 @@ Every floor of the 32 samples that changed since the first redesign was looked a
 
 ## How long a wizard home takes
 
-Forty wizard homes of all kinds, finished and corrected on the same computer: half of them within 3.5 s (5.0 s in build 100), nine in ten within 18 s (23 s), the slowest 33 s (83 s). A few take longer than before, because the layout is improved before the home opens; the window says what it does and can be told to stop.
+Forty wizard homes of all kinds, finished and corrected on the same computer: half of them within 3.5 s (5.0 s in build 100), nine in ten within 18 s (23 s), the slowest 33 s (83 s). A few take longer than before, because the layout is improved before the home opens; the window says what it does and can be told to stop. The largest homes are not among the forty: how long a person waits for a home of 24 containers was not measured. Its test, which does more than the wizard, takes 100 s or more.
 
 ## What the redesign does not do yet
 
@@ -144,3 +383,231 @@ Forty wizard homes of all kinds, finished and corrected on the same computer: ha
 - A closet can end up 11 in from a bed over a part of its front when Auto-Correct exchanges two beds (seen in the E-shaped home).
 - The gym has no equipment: the library has none.
 - The checklist names the sections of the directive that are open.
+
+## Changed files
+
+217 files since web build 100, without the built web app and the pictures of this report (A added, M changed, D deleted, R renamed).
+
+<details><summary>The list</summary>
+
+```
+M CHANGELOG.md
+M README.md
+M apps/web/assets/thumbs/manifest.json
+M apps/web/assets/thumbs/pal-connection240.webp
+M apps/web/assets/thumbs/pal-dimmer.webp
+M apps/web/assets/thumbs/pal-exhaustFan.webp
+M apps/web/assets/thumbs/pal-freshAir.webp
+A apps/web/assets/thumbs/pal-gunSafe.webp
+M apps/web/assets/thumbs/pal-light.webp
+M apps/web/assets/thumbs/pal-lightOutdoor.webp
+M apps/web/assets/thumbs/pal-miniSplit.webp
+M apps/web/assets/thumbs/pal-network.webp
+M apps/web/assets/thumbs/pal-outlet.webp
+M apps/web/assets/thumbs/pal-outletAppliance.webp
+M apps/web/assets/thumbs/pal-outletDryer.webp
+M apps/web/assets/thumbs/pal-outletFloor.webp
+M apps/web/assets/thumbs/pal-outletGfci.webp
+M apps/web/assets/thumbs/pal-outletOutdoor.webp
+M apps/web/assets/thumbs/pal-outletRange.webp
+M apps/web/assets/thumbs/pal-panel.webp
+M apps/web/assets/thumbs/pal-recessed.webp
+M apps/web/assets/thumbs/pal-returnGrille.webp
+A apps/web/assets/thumbs/pal-showerExtraLarge.webp
+A apps/web/assets/thumbs/pal-showerMedium.webp
+M apps/web/assets/thumbs/pal-smokeAlarm.webp
+A apps/web/assets/thumbs/pal-storageShelves.webp
+M apps/web/assets/thumbs/pal-supplyGrille.webp
+M apps/web/assets/thumbs/pal-switch.webp
+M apps/web/assets/thumbs/pal-switch3.webp
+M apps/web/assets/thumbs/pal-tanklessHeater.webp
+M apps/web/assets/thumbs/pal-thermostat.webp
+M apps/web/assets/thumbs/pal-wallLight.webp
+M apps/web/src/dialogs.ts
+M apps/web/src/dialogsLoader.tsx
+M apps/web/src/editor.ts
+M apps/web/src/styles.css
+A apps/web/src/ui/ChangeContent.tsx
+M apps/web/src/ui/DesignCheckContent.tsx
+M apps/web/src/ui/Inspector.tsx
+M apps/web/src/ui/Library.tsx
+M apps/web/src/ui/Modals.tsx
+M apps/web/src/ui/OptimizeContent.tsx
+A apps/web/src/ui/ShowersContent.tsx
+M apps/web/src/ui/SpaceUse.tsx
+A apps/web/src/ui/StorageUnitContent.tsx
+M apps/web/src/ui/TopBar.tsx
+A apps/web/src/ui/UseDistances.tsx
+M apps/web/src/ui/View3DPane.tsx
+M apps/web/src/ui/ViewModes.tsx
+M apps/web/src/ui/Wizard.tsx
+M apps/web/src/ui/tryDesign.ts
+M apps/web/src/view3d/Viewport3D.ts
+M apps/web/src/view3d/thumbs.ts
+A docs/ARCHITECTURAL-DESIGN-CHECKLIST.md
+A docs/ARCHITECTURAL-DESIGN-REPORT.md
+M docs/CHECK-RULES.md
+M docs/GRAPHICS-OVERHAUL-CHECKLIST.md
+M docs/HANDOFF.md
+M docs/REFERENCE-HOME.md
+M docs/SPACE-PLANNING-CHECKLIST.md
+M docs/TEMPLATE-QUALITY.md
+A docs/TEN-CONTAINER-HOME.md
+A docs/TEST-COVERAGE.md
+M docs/WHOLE-HOUSE-CHECKLIST.md
+M docs/WHOLE-HOUSE-REPORT.md
+A docs/audit/designs-build-100.json
+A docs/images/ten-container/after-1.svg
+A docs/images/ten-container/after-2.svg
+A docs/images/ten-container/after-3d-ground.webp
+A docs/images/ten-container/after-3d-upper.webp
+A docs/images/ten-container/before-1.svg
+A docs/images/ten-container/before-2.svg
+A docs/images/ten-container/before-3d-ground.webp
+A docs/images/ten-container/before-3d-upper.webp
+A docs/requirements/ARCHITECTURAL-DESIGN-DIRECTIVE-2026-12-29.md
+M package.json
+M packages/editor-core/src/commands.ts
+M packages/engine/src/device-places.ts
+M packages/engine/src/electrical.ts
+M packages/engine/src/hvac.ts
+M packages/engine/src/plumbing.ts
+M packages/engine/src/snapshot.ts
+M packages/engine/src/standing.ts
+M packages/engine/src/takeoff2/assemblies.ts
+A packages/engine/test/lines-and-closets.test.ts
+M packages/engine/test/snapshot.test.ts
+M packages/model/src/v4/catalog.ts
+M packages/model/src/v4/clearances.ts
+A packages/model/src/v4/courtyard-homes.ts
+M packages/model/src/v4/index.ts
+A packages/model/src/v4/pinwheel.ts
+A packages/model/src/v4/row-homes.ts
+A packages/model/src/v4/row-samples.ts
+M packages/model/src/v4/sample-list.ts
+M packages/model/src/v4/samples.ts
+M packages/model/src/v4/schema.ts
+A packages/model/src/v4/short-home.ts
+M packages/model/src/v4/space-brief.ts
+A packages/model/src/v4/three-storey.ts
+M packages/model/src/v4/types.ts
+A packages/model/src/v4/use-distances.ts
+M packages/model/src/v4/wizard-buildings.ts
+M packages/model/src/v4/wizard-doors.ts
+M packages/model/src/v4/wizard-rooms.ts
+M packages/model/src/v4/wizard-shapes.ts
+M packages/model/src/v4/wizard.ts
+A packages/model/test/wizard-crashes.test.ts
+M packages/render2d/src/drawing.ts
+M packages/render2d/src/renderer.ts
+M packages/render3d/src/furnishings.ts
+M packages/render3d/src/index.ts
+M packages/render3d/src/lighting.ts
+A packages/render3d/src/motion.ts
+M packages/render3d/src/parts.ts
+M packages/render3d/src/scene.ts
+M packages/render3d/src/sense.ts
+A packages/render3d/src/solar.ts
+M packages/render3d/test/design-checks.ts
+A packages/render3d/test/device-colors.test.ts
+A packages/render3d/test/narrow-doorway.test.ts
+M packages/render3d/test/nav.test.ts
+A packages/render3d/test/reach-walls.test.ts
+A packages/render3d/test/shared-door.test.ts
+A packages/render3d/test/solar.test.ts
+M packages/render3d/test/wizard-suite.ts
+M packages/reports/src/background.ts
+M packages/reports/src/buildplans.ts
+M packages/reports/src/checks/accessible.ts
+A packages/reports/src/checks/change-home.ts
+M packages/reports/src/checks/correct-all.ts
+M packages/reports/src/checks/correct.ts
+A packages/reports/src/checks/dining.ts
+M packages/reports/src/checks/facts.ts
+M packages/reports/src/checks/findings.ts
+M packages/reports/src/checks/furnish.ts
+M packages/reports/src/checks/generate.ts
+M packages/reports/src/checks/livability.ts
+A packages/reports/src/checks/no-worse.ts
+M packages/reports/src/checks/plan.ts
+M packages/reports/src/checks/ramps.ts
+M packages/reports/src/checks/rule-facts.ts
+A packages/reports/src/checks/shower-size.ts
+M packages/reports/src/checks/space-map.ts
+M packages/reports/src/checks/space-steps.ts
+A packages/reports/src/checks/storage-room.ts
+A packages/reports/src/checks/storage-unit.ts
+M packages/reports/src/checks/storage.ts
+M packages/reports/src/costs.ts
+M packages/reports/src/index.ts
+A packages/reports/src/space/account.ts
+A packages/reports/src/space/efficiency.ts
+M packages/reports/src/space/fit.ts
+M packages/reports/src/space/floor.ts
+M packages/reports/src/space/index.ts
+A packages/reports/src/space/operate.ts
+M packages/reports/src/space/score.ts
+A packages/reports/test/account.test.ts
+M packages/reports/test/background.test.ts
+M packages/reports/test/basins.test.ts
+M packages/reports/test/buildplans.test.ts
+A packages/reports/test/change-home.test.ts
+M packages/reports/test/courtyard-planned.test.ts
+M packages/reports/test/courtyard-r2.test.ts
+M packages/reports/test/cut-walls.test.ts
+A packages/reports/test/design-audit.ts
+A packages/reports/test/dining.test.ts
+A packages/reports/test/drawn-before.ts
+A packages/reports/test/efficiency.test.ts
+A packages/reports/test/everywhere.test.ts
+M packages/reports/test/findings.test.ts
+A packages/reports/test/fixtures/courtyard-ten-original.json
+A packages/reports/test/fixtures/homes-build-100.json
+A packages/reports/test/fixtures/homes-redrawn.json
+M packages/reports/test/floor-parts.test.ts
+M packages/reports/test/floor-ways.test.ts
+M packages/reports/test/generated-wizard.test.ts
+M packages/reports/test/in-the-way.test.ts
+A packages/reports/test/layout-matrix.ts
+M packages/reports/test/lettering.test.ts
+M packages/reports/test/livability.test.ts
+M packages/reports/test/may-stay.ts
+A packages/reports/test/named-homes.test.ts
+M packages/reports/test/new-bathroom.test.ts
+A packages/reports/test/operate.test.ts
+M packages/reports/test/overhead.test.ts
+M packages/reports/test/ramps.test.ts
+M packages/reports/test/readiness.test.ts
+M packages/reports/test/redesign.test.ts
+M packages/reports/test/shared-pipes.test.ts
+M packages/reports/test/sheet-layout.test.ts
+A packages/reports/test/short-wings.test.ts
+M packages/reports/test/space-map.test.ts
+M packages/reports/test/space.test.ts
+M packages/reports/test/steel.test.ts
+A packages/reports/test/storage-unit.test.ts
+M packages/reports/test/storage.test.ts
+A packages/reports/test/suite-showers.test.ts
+A packages/reports/test/ten-container.ts
+M packages/reports/test/trades.test.ts
+A packages/reports/test/use-distances.test.ts
+A packages/reports/test/wizard-bedrooms.test.ts
+A packages/reports/test/wizard-matrix.test.ts
+A scripts/design-audit.mjs
+A scripts/ten-container.mjs
+M tests/e2e/build-plans.spec.ts
+A tests/e2e/change-wizard.spec.ts
+M tests/e2e/design-check.spec.ts
+M tests/e2e/floor-ways.spec.ts
+M tests/e2e/optimize.spec.ts
+M tests/e2e/realistic.spec.ts
+M tests/e2e/space.spec.ts
+A tests/e2e/storage-showers.spec.ts
+M tests/e2e/wizard-courtyard.spec.ts
+M tests/fixtures/picture-editor.json
+M tests/fixtures/pictures.json
+A tests/support/ten-container-3d.mjs
+A tests/unit/test-coverage.test.ts
+```
+
+</details>
