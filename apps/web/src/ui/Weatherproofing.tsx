@@ -54,7 +54,7 @@ import {
   setWeatherproofingOptions,
   startWeatherproofing,
 } from '@contain3r/editor-core';
-import { weatherproofingSurvey, weatherproofingWarnings } from '@contain3r/engine';
+import { passageList, weatherproofingSurvey, weatherproofingWarnings } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
@@ -96,6 +96,7 @@ export function WeatherproofingSection() {
   };
   const survey = useMemo(() => weatherproofingSurvey(doc), [doc]);
   const warnings = useMemo(() => weatherproofingWarnings(doc), [doc]);
+  const holes = useMemo(() => passageList(doc), [doc]);
   const u = doc.units;
 
   if (!wp)
@@ -198,6 +199,20 @@ export function WeatherproofingSection() {
       </div>
 
       <h3>Penetrations</h3>
+      {holes && holes.kinds.length > 0 && (
+        <div className="fine" id="wp-holes">
+          <p>What is drawn needs these holes. None is added by itself: enter each group once its place is settled.</p>
+          <ul>
+            {holes.passages.map((p) => (
+              <li key={p.what}>
+                {p.what}: {p.count ?? 'at least 1'}, through the {p.through}
+                {p.note ? ` (${p.note})` : ''}
+              </li>
+            ))}
+          </ul>
+          <p>Entered so far: {holes.kinds.map((k) => `${k.kind === 'hvac' ? 'HVAC' : k.kind} ${k.entered} of at least ${k.needed}`).join(', ')}.</p>
+        </div>
+      )}
       <div id="wp-penetrations">
         {Object.values(wp.penetrations).map((p) => (
           <PenetrationRow key={p.id} p={p} onSave={(n) => run(setPenetration(n))} onRemove={() => run(removePenetration(p.id))} />

@@ -11,6 +11,7 @@ import {
   CONTROL_LABELS,
   CONTROL_WORDS,
   controlLayers,
+  passageList,
   CHECKLIST_PHASES,
   TASK_STATUS_LABELS,
   computeTakeoffV2,
@@ -259,6 +260,19 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
     top(key, { paragraphs: [l.length ? note : none], ...(l.length ? { table: itemTable(l) } : {}) });
   };
   if (want('waterproofing')) group('waterproofing', 'Joints, flashing, sealants, membranes and coatings.', 'No weatherproofing is designed yet.', 'waterproofing', 'corrosion');
+  const holes = want('waterproofing') ? passageList(doc) : null;
+  if (holes?.passages.length)
+    sub('Holes that pipes, cables and ducts need', {
+      paragraphs: [
+        'Worked out from what is drawn, to be settled before the containers are lined. No hole is added to the design by this list; how each is made and closed is for the trades and the structural engineer.',
+        `Entered under Weatherproofing so far: ${holes.kinds.map((k) => `${{ plumbing: 'plumbing', electrical: 'electrical', hvac: 'heating, cooling and air', roof: 'roof' }[k.kind]} ${k.entered} of at least ${k.needed}`).join('; ')}. Holes that serve two pipes count once when they are entered.`,
+        `Not in the list: ${holes.open.join('; ')}.`,
+      ],
+      table: {
+        columns: [col('w', 'For', 40), col('t', 'Through', 10), col('n', 'Number', 12), col('o', 'Note', 42)],
+        rows: holes.passages.map((p): Cell[] => [p.what, p.through, p.count === null ? 'at least 1' : String(p.count), p.note ?? '']),
+      },
+    });
   if (want('insulation')) {
     const d = doc.insulation;
     const builds = assemblySchedule(doc);
