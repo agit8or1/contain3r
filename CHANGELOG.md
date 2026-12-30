@@ -320,6 +320,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Wizard: “Keep more of the steel” also decides the plan. Where the newer plan of a home side by side needs wider openings, the earlier one is drawn.
 - A new home that comes out without a way in is no longer given a door through the steel unasked: it is reported. Auto-Correct offers the door as your choice, as before.
 - Advice on living in the home: a tall cabinet that no wall can hold has to be fastened to the floor or the ceiling, and daylight that shows in a television or in the screen on a desk.
 - Estimated cost: the roof covering chosen for the containers (membrane, metal or coating) and the gutters are in the total, at published averages with their sources. Before, they were only named as missing. A pitched roof of standing-seam metal is priced as metal. A sum of your own for the outside takes their place.
