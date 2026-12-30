@@ -89,18 +89,18 @@ Structural engineer: load path of every free-standing layer, cut openings, braci
 
 ## 7. Files changed
 
-**To renew on the final version; the figures here are those of `8dfad57`.** From `6898407` (build 103) to `8dfad57`: 117 files, 6,907 lines added, 252 removed. The built app in `apps/web/dist` is not counted. Later commits that only fill in this report are not counted either.
+From `6898407` (build 103) to `db5572c`: 125 files, 7,049 lines added, 260 removed. The built app in `apps/web/dist` is not counted. Later commits that only fill in this report are not counted either.
 
 | Part | New | Changed |
 |---|---|---|
 | Model: layers and how they are held, sound, weatherproofing, wizard, samples | 3 | 12 |
 | Geometry: surfaces | 0 | 1 |
-| Engine: shell, wall options, holes, sound, backing, checklist, quantities | 11 | 8 |
+| Engine: shell, wall options, holes, sound, backing, checklist, quantities | 11 | 9 |
 | Editor commands | 1 | 2 |
 | Reports: checks, Auto-Correct, details, build plans, costs, space | 24 | 25 |
-| 3D view | 0 | 1 |
-| App: panels and loading | 4 | 7 |
-| Browser tests and stored examples | 2 | 5 |
-| Documents, changelog, build script | 5 | 6 |
+| Drawings and 3D view | 0 | 2 |
+| App: panels, loading, buttons that hide upper floors in 3D | 4 | 9 |
+| Browser tests and stored examples | 2 | 8 |
+| Documents, changelog, build script | 5 | 7 |
 
-New and changed count tests as well as program files. The full list: `git diff --name-status 6898407 8dfad57 -- . ':!apps/web/dist'`.
+New and changed count tests as well as program files. The full list: `git diff --name-status 6898407 db5572c -- . ':!apps/web/dist'`.
