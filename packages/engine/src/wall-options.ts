@@ -8,6 +8,7 @@
 import { freeOfShell, frontSize, furnitureFront, splitAtSteel, systemForSide, withLining, type Design, type FaceLining, type FaceSide, type InsulationDesign, type SurfaceClass } from '@contain3r/model/v4';
 import { containerRect, containsPt, expand, sideNames, wallRect, type Side } from '@contain3r/geometry';
 import { insulationSurvey } from './insulation.js';
+import { designSnapshot } from './snapshot.js';
 import { shellSurvey, type ShellState } from './shell.js';
 
 export type WallOptionId = 'now' | 'own-frame' | 'own-frame-steel' | 'flat' | 'channel' | 'hybrid';
@@ -86,6 +87,8 @@ function measure(doc: Design, id: WallOptionId, label: string, what: string, des
   const d: Design = { ...doc, insulation: design };
   const v = insulationSurvey(d);
   const s = shellSurvey(d);
+  // by rooms: where the steel between two containers is cut away no lining takes floor
+  const floor = designSnapshot(d).rooms.reduce((n, r) => n + (r.conditioned ? r.usableMm2 : 0), 0);
   const cs = v.containers.filter((c) => c.conditioned);
   const cavities = cs.flatMap((c) => {
     const e = doc.entities[c.id];
@@ -97,8 +100,8 @@ function measure(doc: Design, id: WallOptionId, label: string, what: string, des
   });
   return {
     id, label, what, design,
-    finishedMm2: v.finishedMm2,
-    lostMm2: now === null ? 0 : now - v.finishedMm2,
+    finishedMm2: floor,
+    lostMm2: now === null ? 0 : now - floor,
     widthMm: Math.min(...cs.map((c) => c.finished.finished.W)),
     heightMm: Math.min(...cs.map((c) => c.finished.finished.H)),
     cavityMm: cavities.length ? [Math.min(...cavities), Math.max(...cavities)] : [0, 0],
@@ -117,7 +120,6 @@ export function wallOptions(doc: Design): WallOption[] {
   const ins = doc.insulation;
   const conditioned = Object.values(doc.entities).filter((e) => e.kind === 'container' && !ins?.unconditioned?.includes(e.id)).map((e) => e.id);
   if (!ins || !conditioned.length) return [];
-  const rects = insulationSurvey(doc);
   const wet = drainWalls(doc);
   const now = measure(doc, 'now', 'As it is now', 'The insulation design in use.', ins, null, []);
   const carrier = 'the depth of the frame that carries the strips';
@@ -131,7 +133,7 @@ export function wallOptions(doc: Design): WallOption[] {
     ['channel', withMember(ins, CHANNEL), [carrier, ceiling, boxes]],
     ['hybrid', withMember(ins, FLAT, wet), [carrier, gap, ceiling, boxes]],
   ];
-  const out = [now, ...build.map(([id, design, open]) => measure(doc, id, WALL_OPTIONS[id].label, WALL_OPTIONS[id].what, design, rects.finishedMm2, open))];
+  const out = [now, ...build.map(([id, design, open]) => measure(doc, id, WALL_OPTIONS[id].label, WALL_OPTIONS[id].what, design, now.finishedMm2, open))];
   cache.set(doc, out);
   return out;
 }

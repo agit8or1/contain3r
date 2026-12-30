@@ -62,7 +62,7 @@ const STEEL_FAR = 0.7;
 /** closets and shelves for each person, by their floor */
 const STORAGE_EACH_MM2 = 0.6e6;
 const STORAGE = /^(closet|pantry|dresser|bookshelf|filingCab|storageShelves)$/;
-const SEATS: Readonly<Partial<Record<FurnitureType, number>>> = { sofa: 3, loveseat: 2, armchair: 1, theaterSeats: 3 };
+export const SEATS: Readonly<Partial<Record<FurnitureType, number>>> = { sofa: 3, loveseat: 2, armchair: 1, theaterSeats: 3 };
 const between = (v: number, good: number, far: number) => Math.min(1, Math.max(0, (v - good) / (far - good)));
 
 const LIVED: ReadonlySet<string> = new Set(['bedroom', 'living', 'kitchen', 'theater']);

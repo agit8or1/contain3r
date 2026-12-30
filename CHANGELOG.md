@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Cost: what holds the layers without the container steel is named as not in the total until somebody designs it.
+- “Compare ways to hold the walls” counts the floor by rooms: where the steel between two containers is cut away, no lining takes any.
 - Build plans: a sheet of wall, floor edge and ceiling details can be added, drawn from the layers of your insulation design. What nobody has decided or documented is written on it in orange. With it come the edges of boards that miss the framing, and the valves and traps that need a panel that opens.
 - Insulation panel: a list of what hangs on walls and ceilings and needs something solid behind it, with a place to note where the backing is designed.
 - Sound: the insulation panel lists each wall and floor between a bedroom and a louder room, what can be done there, and what leads sound past it, such as a door, outlets face to face, shared ducts or a lining screwed to the steel. A rating is shown only from a test report you name and have compared. A mat for ringing steel can be priced for comparison; it never joins the quantities.
