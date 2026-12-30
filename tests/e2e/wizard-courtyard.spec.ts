@@ -19,7 +19,8 @@ test('the courtyard is made as wide as chosen; layouts without one do not ask', 
   await page.selectOption('#wizard-length', '40');
   await expect(page.locator('#wizard-courtyard')).toHaveValue('16');
   await page.click('#btn-wizard-create');
-  await expect(page.locator('#wizard-modal')).toHaveCount(0);
+  // this home is improved in several steps before it opens: about 10 s of work
+  await expect(page.locator('#wizard-modal')).toHaveCount(0, { timeout: 40_000 });
   const gap = await page.evaluate(() => {
     const d = (window as any).__contain3r.editor.store.doc;
     const side = Object.values(d.entities).filter((e: any) => e.kind === 'container' && e.label === 'Hall' && e.levelId === d.levels[0].id && (e.rot === 90 || e.rot === 270)) as any[];
